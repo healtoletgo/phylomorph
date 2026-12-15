@@ -340,3 +340,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-15 | critic | Landfall lighting picture audit: 5 views x 8 sun positions | 66,423 | 13 calls |
 | 2026-12-15 | orin | Landfall lighting design review: shadow-height map, output() in each pass, SH on the sky clock | 63,080 | 18 calls |
 | 2026-12-15 | designer (Opus 5.5) | Review of Codex's commits, the rock threshold, one light sum and the land's shadows (no agents) | 37.3k output, 225.2k cache write, 4.6M cache read | 27 requests, $3.47 estimated |
+| 2026-12-15 | general-purpose (opus) | Landfall rendering rethink: design page, blade counts, desktop prototype (meta/design/render-rethink.md) | 258,583 | 44 calls |

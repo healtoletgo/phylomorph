@@ -56,6 +56,7 @@ export const STREAM = {
   FOAM_A: 29,
   FOAM_B: 30,
   TILE_KICK: 31, // the simulated tiles' stir
+  TUFT_PLACE: 33, // which quarter of its subcell, then which sixteenth, each tuft in turn stands in
   TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
 export type StreamName = keyof typeof STREAM;

@@ -64,7 +64,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
   **A third, the same shape** (9bbac2a, 2026-12-15 11:56): 296 s in, frame 7738, after the ground's draw, the dozen
   frames before it a steady 37 to 41 ms, 142.1 MB on the GPU (also its peak). Still the old trail (513d989 went live
   about two minutes before), so it cannot tell a stall from a closed tab.
-- [ ] **A new build's first load is slow on the phone** (9bbac2a): about 11 s from opening to the first frame done, where a repeat load bakes everything in 0.2 s. Every bake read 30 to 430 ms, which is its shader compiling. The report now gives the compile time. Then: start all the compiles together (KHR_parallel_shader_compile) and show that the page is loading. M.
+- [ ] **A new build's first load is slow on the phone** (9bbac2a): about 11 s from opening to the first frame done, where a repeat load bakes everything in 0.2 s. Every bake read 30 to 430 ms, which is its shader compiling. The report now gives the compile time. **4.1 s of it is our own 17 programs compiling** (4e2686f; the sky's are not counted). Then: start all the compiles together (KHR_parallel_shader_compile) and show that the page is loading. M.
 - [ ] **The warm phone is the target** (Shawn, 2026-12-15: a high-end phone throttles, so users' phones will; it is part of the device). Two minutes after the 922b9c3 bench the page took 56 ms a frame (18 fps) on a view that ran at 17 ms at the start; other reports after a bench say 26 to 93. Eleven minutes later the same visit and view were back at 16 ms, so it was heat, not a leak. Make the sustained frame cheaper: the meadow's volume first (about half a still frame at 60°: 6.5 of 13.3 ms), and consider drawing less when frames stay slow (density stops at 2x today). M.
   **Benched hot** (d23c673, 2026-12-15 11:57, against 922b9c3): the fixed CPU task took 155 ms at the start, where every
   earlier run started at 45 to 46. Everything is 2 to 2.6x slower: at 60° 30.1 ms a draw (was 13.3), the ground alone 10.2
@@ -77,8 +77,25 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
   **The meadow's volume made cheaper, the look kept:** most of its cost was not the volume but its march compiled into
   the ground's shader as a fallback few pixels took; that march is gone (such a pixel takes its neighbour nearest in
   depth), the tiles' wobble is worked out once a pixel, and no step is marched where the blades carry it all. Desktop at
-  the phone's size, "Rolling grass hills": 6.5 to 3.6 ms a draw. Zoom sweep 0.176 (was 0.179). **The phone is not
-  measured yet.**
+  the phone's size, "Rolling grass hills": 6.5 to 3.6 ms a draw. Zoom sweep 0.176 (was 0.179). On the phone
+  (4e2686f, a cool start, against 922b9c3's cool start): the hills view 46 to 58 fps, still at 60° 12.9 to 11.7 ms a draw,
+  still at 5° 17.9 to 16.8, turning about level (48/47/38/33/34 fps, was 43/46/40/37/36). Far less than the desktop's gain.
+  By the pairs: the volume 4.0 of 10.0 ms at 60° and 1.2 of 15.0 at 5°; **the blades 7.8 of 15.7 at 5°, now the dearest**
+  (2.3 at 60°); cloud shadows 0.2 (2%); the night nothing.
+- [ ] **The sharp canvas at rest halves the frame rate** (4e2686f): a still view now passes the 18 ms gate, goes to 3x
+  (2.25 times the pixels) and is kept as long as it holds 33 ms: 31 ms a frame after the bench. It also heats the phone.
+  Decided (Shawn, 2026-12-15): quality is never traded for speed, so 3x stays; the rendering is being rethought
+  instead.
+- [ ] **The rendering rethink** (meta/design/render-rethink.md; Shawn, 2026-12-15: yes to the three steps). Not its slices
+  redrawn one in eight a frame: that would slow the undergrowth and stale the cloud shadows, and light has no memory.
+  1. [x] **Run only the blades a view sees.** A subcell is listed by its quarters or sixteenths when the view is narrow
+     (`partOf`, `grassCells`), counts are near exact, not a power of two. Slots on "Rolling grass hills": 5° 2.32M to
+     0.38M, 15° 2.01M to 0.49M, 60° 594k to 298k. Blades past 24 m stand in new places, the meadow's colour and contrast
+     the same. Not yet benched on the phone.
+  2. [ ] **Keep what the land is, light it every frame:** shape and material kept by direction, so a turn or a zoom
+     reuses them.
+  3. [ ] **The undergrowth as Shawn's overlapping pictures,** moving with the wind every frame. A prototype first: half the
+     volume's 4 ms on the phone or less, and no difference to be seen.
 - [x] **The clouds cast shadows** (the sky's own map, read inside `shadowAt()`, so the ground, blades, volume, rocks and water all take them; it slides with the wind between makes). The scene's cumulus went from 0.12 to 0.28: at 0.12 the clouds were too thin to shade anything. Not yet benched on the phone. The moon casts no cloud shadows.
 - [x] **Shadows keep up with the sky** (Shawn, 2026-12-15: they lagged when he dragged time). The land's map was made an
   eighth a frame and shown 8 to 15 frames late; now the slice the view sees is made whole in the frame that reads it,

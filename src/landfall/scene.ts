@@ -34,15 +34,18 @@ import {
 } from './gl.ts';
 import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 import { COLUMN_INDICES, DU, MESH_COLS, MESH_ROWS, meshColumns, meshIndices, NT, NU, R0 } from './grid.ts';
+import { hash3, STREAM, streamSalt } from './hash.ts';
 import { info, note, problem } from './log.ts';
 import {
   BLADE_LIGHT,
   bladeBakeProgram,
+  bladeReach,
   CELL0,
   type CellFacts,
   D0,
   GRASS_DENSITY,
   GRASS_REACH,
+  type GrassGroup,
   grassCells,
   grassProgram,
   icosphere,
@@ -50,7 +53,9 @@ import {
   MEADOW,
   MEADOW_BEND,
   meadowCoverProgram,
+  PART_FLOATS,
   RINGS,
+  type Ring,
   type Rock,
   rockConstants,
   rockDepth,
@@ -123,21 +128,17 @@ export function packMatter(m: Matter): number[] {
 }
 
 /** one draw of the blades: a ring's subcells that need the same slots, at in the cells' buffer, n of them */
+/** a draw of the blades, or of the points that bake their rows: n instances from at in the buffer, each running slots, of ring k */
 interface GrassDraw {
   k: number;
-  near: number;
-  far: number;
-  before: number;
-  cut: boolean;
+  parts: number; // of a subcell's 4 or 16 parts, one an instance; 1: whole
   slots: number;
   at: number;
   n: number;
-  bakeAt: number; // the instances of it that were given new blocks this listing: where they stand in the buffer (after the draws'), and how many
-  bakeN: number;
 }
 /** the blade table's pool: 4M rows (TABLE_W wide, POOL_ROWS tall) */
 const POOL_ROWS = 1024;
-const CELL_FLOATS = 5; // a listed instance: aCell (4), then the first row of its block
+const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of its block, then which part of its subcell
 /** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart = 'blades' | 'rocks' | 'volume' | 'water' | 'cloud shadows' | 'night';
 export class Spine {
@@ -210,7 +211,7 @@ export class Spine {
   /** the finest footprint the pool was baked at: a new one (the canvas or the detail changed) bakes the place again */
   private poolPx = 0;
   /** the last listing's wedge (draw's uWedge) */
-  private grassWedge: [number, number, number] = [0, 0, 4];
+  private grassWedge: [number, number, number, number] = [0, 0, 4, 2];
   /** rows the last listing baked (the blocks no earlier view had made) */
   grassBaked = 0;
   /** the costliest blade listing since it was last read (main's bench line): ms by part, and the GL calls of its bake */
@@ -385,6 +386,8 @@ export class Spine {
     gl.vertexAttribDivisor(0, 1);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
     this.grassVao = gv;
     this.grassCells = gb;
@@ -1401,65 +1404,77 @@ export class Spine {
     this.last = 'listing the blades';
     const tStart = performance.now();
     const w = this.groundWedge();
-    const R = GRASS_REACH;
-    const lists: { k: number; near: number; far: number; before: number; cut: boolean; slots: number; ij: number[] }[] =
-      [];
-    let before = 0;
-    for (const [k, ring] of RINGS.entries()) {
-      const near = 0.8 * before;
-      if (near >= R) break;
-      const far = Math.min(ring.end, R);
+    const reach = bladeReach(this.meadow.height[1], WEATHER.windSpeed);
+    const order = (i: number, j: number, sub: number): number =>
+      hash3(i, j, streamSalt(this.meadow?.number ?? 0, STREAM.TUFT_PLACE) ^ Math.imul(sub, 0x85ebca6b));
+    const lists: { k: number; group: GrassGroup }[] = [];
+    for (const k of RINGS.keys()) {
+      const ring = ringOf(k);
+      if (!ring) break;
       const groups = grassCells(
         [ex, this.ground + EYE_HEIGHT, ez],
         (i, j, cell) => this.cellFacts(i, j, cell),
+        order,
         { fwd: this.basis.fwd, up: this.basis.up, tn: Math.tan(this.fov / 2) },
         w,
-        near,
-        far,
-        CELL0 * 2 ** k,
+        ring,
         px,
+        reach,
       );
-      // the most slots first: a ring's nearer cells have the more blades (nearest first again)
-      for (const [slots, ij] of [...groups].sort((x, y) => y[0] - x[0]))
-        lists.push({ k, near, far, before, cut: far < ring.end, slots, ij });
-      before = ring.end;
+      for (const group of groups) lists.push({ k, group });
     }
     const tListed = performance.now();
     // the blocks: each instance's (ring, i, j, subcell) has one; the pool full, earlier listings' blocks are evicted, least recently asked first; when this listing's own blocks, split
     // among the earlier ones' gaps, still leave no room, all are dropped and this listing's made again (said once)
-    const place = (): { draws: GrassDraw[]; all: number[]; fresh: number[]; baked: number } | null => {
+    const place = (): { draws: GrassDraw[]; all: number[]; bakes: GrassDraw[]; baked: number } | null => {
       this.bladePool.begin();
+      const keyAt = (k: number, at: number[], c: number): number =>
+        blockKey(k, at[c] as number, at[c + 1] as number, at[c + 2] as number);
       // stamp every block this view uses first, so allocating its new ones never evicts one it still draws
-      for (const l of lists)
-        for (let c = 0; c < l.ij.length / 4; c++)
-          this.bladePool.touch(
-            blockKey(l.k, l.ij[4 * c] as number, l.ij[4 * c + 1] as number, l.ij[4 * c + 2] as number),
-          );
+      for (const { k, group } of lists)
+        for (let c = 0; c < group.at.length; c += PART_FLOATS) this.bladePool.touch(keyAt(k, group.at, c));
       const draws: GrassDraw[] = [];
       const all: number[] = [];
-      const fresh: number[] = [];
+      const fresh = new Map<number, { k: number; size: number; at: number[] }>(); // the blocks to bake, by ring and size
       let baked = 0;
-      for (const l of lists) {
+      for (const { k, group } of lists) {
         const at = all.length / CELL_FLOATS;
-        const n = l.ij.length / 4;
-        const own: number[] = [];
-        for (let c = 0; c < n; c++) {
-          const i = l.ij[4 * c] as number;
-          const j = l.ij[4 * c + 1] as number;
-          const sub = l.ij[4 * c + 2] as number;
-          const sine = l.ij[4 * c + 3] as number;
-          const blk = this.bladePool.block(blockKey(l.k, i, j, sub), l.slots);
+        for (let c = 0; c < group.at.length; c += PART_FLOATS) {
+          const [i, j, sub, sine, part, rows] = group.at.slice(c, c + PART_FLOATS) as [
+            number,
+            number,
+            number,
+            number,
+            number,
+            number,
+          ];
+          const blk = this.bladePool.block(keyAt(k, group.at, c), rows);
           if (!blk) return null;
-          all.push(i, j, sub, sine, blk.base);
-          if (blk.fresh) {
-            own.push(i, j, sub, sine, blk.base);
-            baked += blk.size;
+          all.push(i, j, sub, sine, blk.base, part);
+          if (!blk.fresh) continue;
+          const bakeKey = k * 2 ** 32 + blk.size;
+          let f = fresh.get(bakeKey);
+          if (!f) {
+            f = { k, size: blk.size, at: [] };
+            fresh.set(bakeKey, f);
           }
+          f.at.push(i, j, sub, sine, blk.base, 0);
+          baked += blk.size;
         }
-        draws.push({ ...l, at, n, bakeAt: fresh.length / CELL_FLOATS, bakeN: own.length / CELL_FLOATS });
-        for (const v of own) fresh.push(v);
+        draws.push({ k, parts: group.parts, slots: group.tufts * 3, at, n: all.length / CELL_FLOATS - at });
       }
-      return { draws, all, fresh, baked };
+      const bakes: GrassDraw[] = [];
+      for (const f of fresh.values()) {
+        bakes.push({
+          k: f.k,
+          parts: 1,
+          slots: f.size,
+          at: all.length / CELL_FLOATS,
+          n: f.at.length / CELL_FLOATS,
+        });
+        for (const v of f.at) all.push(v);
+      }
+      return { draws, all, bakes, baked };
     };
     let placed = place();
     if (!placed) {
@@ -1472,27 +1487,23 @@ export class Spine {
         throw new Error(`the view's blades need more than the blade table's ${this.bladePool.capacity} rows`);
     }
     const tPlaced = performance.now();
-    const { draws, all, fresh } = placed;
+    const { draws, all, bakes } = placed;
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
-    const drawn = all.length;
-    const data = new Float32Array(drawn + fresh.length);
-    data.set(all, 0);
-    data.set(fresh, drawn);
+    const data = Float32Array.from(all);
     if (data.byteLength > this.grassCellsSize) {
       this.grassCellsSize = 2 * data.byteLength;
       gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
       gpuHold('blade pool', this.grassCells, this.grassCellsSize);
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
-    for (const d of draws) d.bakeAt += drawn / CELL_FLOATS;
     this.grassDraws = draws;
-    this.grassCellCount = drawn / CELL_FLOATS;
+    this.grassCellCount = draws.reduce((n, d) => n + d.n, 0);
     this.grassBaked = placed.baked;
     const tUploaded = performance.now();
     this.grassWedge = w
-      ? [Math.sin(0.5 * (w[0] + w[1])), -Math.cos(0.5 * (w[0] + w[1])), 0.5 * (w[1] - w[0])]
-      : [0, 0, 4];
+      ? [Math.sin(0.5 * (w[0] + w[1])), -Math.cos(0.5 * (w[0] + w[1])), 0.5 * (w[1] - w[0]), reach]
+      : [0, 0, 4, reach];
     let bakeDraws = 0;
     let bakeCalls = 9; // the fixed ones: bind framebuffer, viewport, 2 disables, the table's textures (counted as 1), 2 uniforms, getError
     if (placed.baked > 0) {
@@ -1522,11 +1533,10 @@ export class Spine {
       this.textures.use(bake);
       gl.uniform1f(this.loc(bake, 'uTableRows'), POOL_ROWS);
       gl.uniform1f(this.loc(bake, 'uFinePx'), fine);
-      for (const d of draws) {
-        if (d.bakeN === 0) continue;
+      for (const d of bakes) {
         this.grassUniforms(bake, d);
-        this.pointAtCells(d.bakeAt);
-        gl.drawArraysInstanced(gl.POINTS, 0, d.slots, d.bakeN);
+        this.pointAtCells(d.at);
+        gl.drawArraysInstanced(gl.POINTS, 0, d.slots, d.n);
         bakeDraws++;
         bakeCalls += 7; // 4 uniform sets, 2 attribute pointers, 1 draw
       }
@@ -1557,26 +1567,21 @@ export class Spine {
     const gl = this.gl;
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, CELL_FLOATS * 4, at * CELL_FLOATS * 4);
     gl.vertexAttribPointer(1, 1, gl.FLOAT, false, CELL_FLOATS * 4, at * CELL_FLOATS * 4 + 16);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, CELL_FLOATS * 4, at * CELL_FLOATS * 4 + 20);
   }
   /** what a draw of the blades says to the table's bake and to the blades alike: its ring and its band */
   private grassUniforms(p: Prog, d: GrassDraw): void {
     const gl = this.gl;
-    const ring = RINGS[d.k] as { end: number; segs: number };
-    const cell = CELL0 * 2 ** d.k;
-    const last = d.k === RINGS.length - 1;
-    const R = GRASS_REACH;
+    const { segs } = RINGS[d.k] as { end: number; segs: number };
+    const ring = ringOf(d.k);
+    if (!ring) throw new Error(`the grass has no ring ${d.k} within its reach`);
+    const { cell, near, far, band } = ring;
     gl.uniform1f(this.loc(p, 'uCell'), cell);
-    gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
+    gl.uniform1f(this.loc(p, 'uSegs'), segs);
     gl.uniform1f(this.loc(p, 'uSub'), subdivisions(cell));
-    gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * GRASS_DENSITY * cell * cell);
-    // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
-    gl.uniform4f(
-      this.loc(p, 'uBand'),
-      d.near,
-      d.before,
-      d.cut ? 0.6 * R : last ? 0 : 0.8 * ring.end,
-      d.cut ? R : last ? 0 : ring.end,
-    );
+    gl.uniform1f(this.loc(p, 'uParts'), d.parts);
+    gl.uniform3f(this.loc(p, 'uRing'), near, far, D0 * GRASS_DENSITY * cell * cell);
+    gl.uniform4f(this.loc(p, 'uBand'), ...band);
   }
   /** The blades, each reading its row of the table listGrass baked. */
   private drawGrass(): void {
@@ -1587,7 +1592,7 @@ export class Spine {
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
-    gl.uniform3f(this.loc(p, 'uWedge'), ...this.grassWedge);
+    gl.uniform4f(this.loc(p, 'uWedge'), ...this.grassWedge);
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
     this.grassSlots = 0;
@@ -1605,6 +1610,24 @@ export class Spine {
   }
 }
 
+/** ring k of the grass, or undefined past the grass's reach. Its blades come in over the last fifth of the ring before, and go out over its own last fifth, or (the ring the reach cuts) over the
+ * reach's last 40%: thinned by rank into the volume beneath, never cut at a line */
+const ringOf = (k: number): Ring | undefined => {
+  const ring = RINGS[k];
+  if (!ring) throw new Error(`the grass has no ring ${k}`);
+  const before = RINGS[k - 1]?.end ?? 0;
+  const R = GRASS_REACH;
+  const near = 0.8 * before;
+  if (near >= R) return undefined;
+  const last = k === RINGS.length - 1;
+  const out = ring.end > R ? [0.6 * R, R] : last ? [0, 0] : [0.8 * ring.end, ring.end];
+  return {
+    near,
+    far: Math.min(ring.end, R),
+    cell: CELL0 * 2 ** k,
+    band: [near, before, out[0] as number, out[1] as number],
+  };
+};
 /** a subcell's name in the pool: its ring, the cell's world index and the subcell (the indices within 2^18 of zero, the subcell under 256, fewer than 16 rings) */
 const blockKey = (k: number, i: number, j: number, sub: number): number => {
   const OFF = 262144;

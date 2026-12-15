@@ -7,12 +7,16 @@ import { DIFFUSE_VARIANCE, FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_STRIDE, 
 import { WIND } from './wind.ts';
 
 // ---- the meadow's response to the one wind (wind.ts), and its colour (meadow.glsl) ----
+const GRASS_LEAN = 0.0329; // (MEADOW_BEND says what it is)
 export const MEADOW_BEND = /* glsl */ `
-// how far the blades lean for a metre a second of wind: 0.24 / 7.3 m/s, what the old v8's breeze (0.3) bent them,
+// GRASS_LEAN: how far the blades lean for a metre a second of wind: 0.24 / 7.3 m/s, what the old v8's breeze (0.3) bent them,
 // so the meadow looks as it did; the meadow reads the wind's velocity and answers it, the wind knows no meadow
-const float GRASS_LEAN = 0.0329;
+const float GRASS_LEAN = ${GRASS_LEAN};
 vec2 meadowBend(vec2 xz) { float un; return wind(xz, 0.0, 0.0, un) * GRASS_LEAN; }
 `;
+
+/** metres: a subcell at least this wide can be listed by its quarters or sixteenths */
+export const PARTED_M = 2;
 
 export const MEADOW = /* glsl */ `${HASH}${RESOLVED}
 #define MEADOW_NO uint(fr_meadow.x)   // the meadow's number: its patches, blades and tufts are streams of it
@@ -273,10 +277,14 @@ layout(location = 0) in vec4 aCell;   // the cell (its world index), the subcell
 uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
 uniform vec4 uBand;    // where the ring's blades come in (from, to) and go out (from, to)
 layout(location = 1) in float aBase;   // the first row of the subcell's block in the blade table
+layout(location = 2) in float aPart;   // which of the subcell's parts is drawn, when uParts (4 or 16) of them are listed apart; 0 of 1: the whole
+uniform float uParts;
 const int TABLE_W = ${TABLE_W};
 const int TUFT = 3;
 const float GROW = 0.25;
 // the draw's slot as the cell's own blade: its tuft is the subcell's, every S*S-th tuft of the cell (so a blade is the same blade at every zoom, its subcell or not)
+// the slot in the subcell's block of the draw's slot: a part's tufts are every uParts-th of the subcell's
+int blockSlot(int slot) { int tl = slot / TUFT; return (int(aPart) + int(uParts) * tl) * TUFT + (slot - tl * TUFT); }
 int bladeOf(int slot) { int S = int(uSub), sub = int(aCell.z), tl = slot / TUFT; return (sub + S * S * tl) * TUFT + (slot - tl * TUFT); }
 // its own numbers: r (jitter, cover, rank), s (facing, height, lean, width); and its root on the ground
 void bladeNumbers(int blade, out vec4 r, out vec4 s) {
@@ -288,7 +296,16 @@ vec2 bladeRoot(int blade, vec4 r) {
   ivec2 c = ivec2(aCell.xy);
   int S = int(uSub), sub = int(aCell.z);
   vec4 tu = rand4(streamSalt(MEADOW_NO, S_TUFT), ivec3(c, blade / TUFT));
-  return (vec2(c) + (vec2(float(sub % S), float(sub / S)) + tu.xy) / uSub) * uCell + (r.xy - 0.5) * 0.012;
+  vec2 at = tu.xy;
+  if (uCell >= uSub * ${PARTED_M.toFixed(1)}) {
+    // a wide subcell's tufts go round its quarters in turn, and round each quarter's quarters, in an order of the subcell's
+    // own: so a part of it is every 4th or 16th tuft, and a narrow view runs only the parts it sees (partOf, below)
+    int tl = blade / TUFT / (S * S);
+    uint u = hashAt(streamSalt(MEADOW_NO, S_TUFT_PLACE), ivec3(c, sub));
+    uint q0 = uint(tl & 3) ^ (u & 3u), q1 = uint((tl >> 2) & 3) ^ ((u >> (2u + 2u * q0)) & 3u);
+    at = 0.5 * vec2(float(q0 & 1u), float(q0 >> 1)) + 0.25 * (vec2(float(q1 & 1u), float(q1 >> 1)) + tu.xy);
+  }
+  return (vec2(c) + (vec2(float(sub % S), float(sub / S)) + at) / uSub) * uCell + (r.xy - 0.5) * 0.012;
 }
 // the share of the cell's blades kept at this distance and pixel, and the ring's band: a blade is drawn while its rank is under keep
 float bladeKeep(float dist, float px, out float share) {
@@ -356,11 +373,11 @@ void main() { o = vRow; }`;
 /** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl. Its root and the ground under it are its row of the blade table; the tuft's width and the blade's height are drawn by its own number. */
 const GRASS_VS = /* glsl */ `
 uniform highp sampler2D uBlades;
-uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and half angle (radians; 4: all round). A blade is drawn within 2 m (WEDGE_M) of it
+uniform vec4 uWedge;   // the view's wedge on the ground: its axis (x, z), its half angle (radians; 4: all round), and how far beside it a blade can stand and lean in (metres, bladeReach)
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vPast;
 void main() {
   int V = (2 * int(uSegs) - 1) * 3;
-  int slot = gl_VertexID / V, k = gl_VertexID - slot * V;
+  int drawn = gl_VertexID / V, k = gl_VertexID - drawn * V, slot = blockSlot(drawn);
   int blade = bladeOf(slot);
   vec4 r, s;
   bladeNumbers(blade, r, s);
@@ -369,9 +386,9 @@ void main() {
   vec2 rel = xz - eye.xz;
   float dist = length(rel);
   float px = fr_view.x;
-  // outside the view's wedge (with WEDGE_M beside it): a far cell is wider than a narrow view, so most of its blades are
+  // outside the view's wedge (with a blade's reach beside it): a far cell is wider than a narrow view, so most of its blades are
   float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
-  if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + 2.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + uWedge.w / cos(uWedge.z))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float share;
   float keep = bladeKeep(dist, px, share);
   float rank = (float(blade) + r.w) / uRing.z;
@@ -633,7 +650,21 @@ export const RINGS: { end: number; segs: number }[] = [
   { end: 512, segs: 1 },
   { end: 1024, segs: 1 },
 ];
-export const WEDGE_M = 2; // metres a cell may lie outside the view's wedge on the ground (as GRASS_VS's): a blade leaning in from beside the view
+/** how far (metres) the tallest blade's tip can lean from its root, at the wind's strongest gust (GRASS_VS's lean, every term at its most), and a tuft's spread */
+export const bladeReach = (tallest: number, windSpeed: number): number => {
+  const lenF = Math.min(1.7, Math.max(0.6, tallest / 0.45));
+  const own = lenF * 0.62 * 0.8;
+  return tallest * (Math.max(own, 2 * windSpeed * GRASS_LEAN * lenF + 0.25 * own) + 0.06) + 0.01;
+};
+/** The number of a subcell's part (its place cx, cz among side x side, side 2 or 4): what its tufts' numbers leave over side * side (bladeRoot's order, undone). u: the subcell's own hash */
+export function partOf(u: number, cx: number, cz: number, side: number): number {
+  const half = side / 2;
+  const p0 = Math.floor(cx / half) + 2 * Math.floor(cz / half);
+  const t0 = p0 ^ (u & 3);
+  if (side === 2) return t0;
+  const p1 = (cx % 2) + 2 * (cz % 2);
+  return t0 + 4 * (p1 ^ ((u >>> (2 + 2 * p0)) & 3));
+}
 export const FACING_REF = 0.25; // as GRASS_VS's
 export const facing = (sine: number, f: number): number => {
   const t = Math.max(0, Math.min(1, (f - FAR_PX_M) / FAR_PX_M));
@@ -655,23 +686,47 @@ export interface CellFacts {
   sine: number;
   hidden: boolean;
 }
-/** The cells of one ring the view's wedge holds, grouped by how many blade slots each needs: the most its nearest point can keep (share falls with distance), rounded up to a power of two.
- * Each group is one draw, so a far cell no longer runs the slots of the ring's nearest. A cell wider than SUB_M is listed by subcells of about SUB_M (subdivisions), each with its own slots: at a narrow view a far ring's cell is far wider than the view and spans a long run of distance. Returns slot count to the (cell i, cell j, subcell, sine) of each. */
+/** What one draw runs: subcells (or parts of them, parts of the subcell's 4 or 16 at a time; 1: whole) that need the same number of tufts. at holds PART_FLOATS numbers each: the cell i, j, the
+ * subcell, its sine, the part, and the rows its whole subcell's block must hold (a power of two) */
+export interface GrassGroup {
+  parts: number;
+  tufts: number;
+  at: number[];
+}
+export const PART_FLOATS = 6;
+/** a ring of cells: its near and far end, its cell's size, and where its blades come in (from, to) and go out (from, to; 0, 0: not) */
+export interface Ring {
+  near: number;
+  far: number;
+  cell: number;
+  band: readonly [number, number, number, number];
+}
+const TUFT = 3; // as the shader's: blades a tuft
+/** tufts rounded up to at most a quarter more: so subcells share draws and few slots run for nothing */
+const roundTufts = (n: number): number => {
+  const step = 2 ** Math.max(0, Math.floor(Math.log2(n)) - 2);
+  return Math.ceil(n / step) * step;
+};
+/** Part of a subcell is listed apart when the subcell is wider than this share of the view's width where it stands */
+const PART_VIEW = 0.25;
+/** The cells of one ring the view's wedge holds, grouped by how many tufts each needs: the most its nearest point can keep (share falls with distance, and the ring's band). Each group is one draw,
+ * so a far cell no longer runs the slots of the ring's nearest. A cell wider than SUB_M is listed by subcells of about SUB_M (subdivisions), and a subcell much wider than the view where it stands
+ * by its quarters or sixteenths (parts), so a narrow view runs few blades beside it. The blades are the same however they are listed. */
 export function grassCells(
   eye: readonly [number, number, number],
   facts: (i: number, j: number, cell: number) => CellFacts,
+  order: (i: number, j: number, sub: number) => number,
   view: { fwd: readonly number[]; up: readonly number[]; tn: number },
   w: [number, number] | null,
-  near: number,
-  far: number,
-  whole: number,
+  ring: Ring,
   px: number,
-): Map<number, number[]> {
+  reach: number,
+): GrassGroup[] {
   const [ex, ey, ez] = eye;
+  const { near, far, cell: whole, band } = ring;
   const S = subdivisions(whole);
   const cell = whole / S;
-  const groups = new Map<number, number[]>();
-  const near_ = new Map<number, [number, number, number, number, number][]>();
+  const groups = new Map<number, GrassGroup>();
   let x0 = ex - far;
   let x1 = ex + far;
   let z0 = ez - far;
@@ -698,16 +753,82 @@ export function grassCells(
     return !(
       w &&
       cd > 2 * slack + 3 &&
-      Math.acos(Math.max(-1, Math.min(1, (cx * ax + cz * az) / cd))) > half + (WEDGE_M + slack) / cd
+      Math.acos(Math.max(-1, Math.min(1, (cx * ax + cz * az) / cd))) > half + (reach + slack) / cd
     );
   };
+  const ease = (a: number, b: number, d: number): number => {
+    const t = Math.max(0, Math.min(1, (d - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  // the most of the ring's band a square from d0 to d1 from the eye reaches (bladeKeep's ring)
+  const banded = (d0: number, d1: number): number =>
+    (band[1] > 0 ? ease(band[0], band[1], d1) : 1) * (band[3] > 0 ? 1 - ease(band[2], band[3], d0) : 1);
   const [fx, fy, fz] = view.fwd as [number, number, number];
   const [ux, uy, uz] = view.up as [number, number, number];
+  // above or below the view: a square's ground and its grass (a blade's height, a metre at most) wholly past the bottom or top edge of the screen (its own spread as slack)
+  const offScreen = (cx: number, cz: number, size: number, c: CellFacts): boolean => {
+    const spread = 0.75 * size + Math.abs(c.nx) + Math.abs(c.nz);
+    const ahead = (y: number): number => cx * fx + (y - ey) * fy + cz * fz;
+    const upward = (y: number): number => cx * ux + (y - ey) * uy + cz * uz;
+    return upward(c.h + 1) + view.tn * ahead(c.h + 1) < -spread || upward(c.h) - view.tn * ahead(c.h) > spread;
+  };
+  // the blades a square keeps at the most, at the thinning of its subcell's sine (as the shader thins it)
+  const blades = (cd: number, size: number, sine: number): number => {
+    const dmin = Math.max(0, cd - 0.75 * size);
+    const n = D0 * GRASS_DENSITY * share(dmin, px);
+    return n * thin(sine, dmin * px, n) * size * size * banded(dmin, cd + 0.75 * size);
+  };
+  const add = (parts: number, most: number, at: number[]): void => {
+    const tufts = roundTufts(Math.ceil(most / TUFT));
+    const key = tufts * 32 + parts;
+    let g = groups.get(key);
+    if (!g) {
+      g = { parts, tufts, at: [] };
+      groups.set(key, g);
+    }
+    for (const v of at) g.at.push(v);
+  };
+  const subcell = (pi: number, pj: number, si: number, sj: number): void => {
+    const i = pi * S + si;
+    const j = pj * S + sj;
+    const cx = (i + 0.5) * cell - ex;
+    const cz = (j + 0.5) * cell - ez;
+    const cd = Math.sqrt(cx * cx + cz * cz);
+    if (!inside(cx, cz, cd, cell)) return;
+    const c = facts(i, j, cell);
+    if (c.hidden || offScreen(cx, cz, cell, c)) return;
+    const most = blades(cd, cell, c.sine);
+    if (most <= 0) return;
+    const rows = 2 ** Math.ceil(Math.log2(Math.max(1, Math.ceil(most))));
+    // the subcell's number among the cell's S x S, which its tufts' numbers fall in (GRASS_VS)
+    const sub = si + S * sj;
+    const wide = cell / Math.max(1e-6, 2 * PART_VIEW * half * cd);
+    const side = cell < PARTED_M || wide <= 1 ? 1 : wide <= 2 ? 2 : 4;
+    if (side === 1) {
+      add(1, most, [pi, pj, sub, c.sine, 0, rows]);
+      return;
+    }
+    const size = cell / side;
+    const u = order(pi, pj, sub);
+    for (let qz = 0; qz < side; qz++)
+      for (let qx = 0; qx < side; qx++) {
+        const qi = i * side + qx;
+        const qj = j * side + qz;
+        const gx = (qi + 0.5) * size - ex;
+        const gz = (qj + 0.5) * size - ez;
+        const gd = Math.sqrt(gx * gx + gz * gz);
+        if (!inside(gx, gz, gd, size)) continue;
+        const q = facts(qi, qj, size);
+        if (q.hidden || offScreen(gx, gz, size, q)) continue;
+        const some = blades(gd, size, c.sine);
+        if (some > 0) add(side * side, some, [pi, pj, sub, c.sine, partOf(u, qx, qz, side), rows]);
+      }
+  };
   // the ring's own cells first, then (a cell wider than SUB_M) the subcells of those that pass
-  const pi0 = Math.floor((x0 - WEDGE_M) / whole) - 1;
-  const pi1 = Math.floor((x1 + WEDGE_M) / whole) + 1;
-  const pj0 = Math.floor((z0 - WEDGE_M) / whole) - 1;
-  const pj1 = Math.floor((z1 + WEDGE_M) / whole) + 1;
+  const pi0 = Math.floor((x0 - reach) / whole) - 1;
+  const pi1 = Math.floor((x1 + reach) / whole) + 1;
+  const pj0 = Math.floor((z0 - reach) / whole) - 1;
+  const pj1 = Math.floor((z1 + reach) / whole) + 1;
   for (let pj = pj0; pj <= pj1; pj++)
     for (let pi = pi0; pi <= pi1; pi++) {
       if (S > 1) {
@@ -715,41 +836,9 @@ export function grassCells(
         const pz0 = (pj + 0.5) * whole - ez;
         if (!inside(px0, pz0, Math.hypot(px0, pz0), whole)) continue;
       }
-      for (let sj = 0; sj < S; sj++)
-        for (let si = 0; si < S; si++) {
-          const i = pi * S + si;
-          const j = pj * S + sj;
-          const cx = (i + 0.5) * cell - ex;
-          const cz = (j + 0.5) * cell - ez;
-          const cd = Math.sqrt(cx * cx + cz * cz);
-          if (!inside(cx, cz, cd, cell)) continue;
-          const c = facts(i, j, cell);
-          if (c.hidden) continue;
-          // above or below the view: the cell's ground and its grass (a blade's height, a metre at most) wholly past the bottom or top edge of the screen (the cell's own spread as slack)
-          const spread = 0.75 * cell + Math.abs(c.nx) + Math.abs(c.nz);
-          const ahead = (y: number): number => cx * fx + (y - ey) * fy + cz * fz;
-          const upward = (y: number): number => cx * ux + (y - ey) * uy + cz * uz;
-          if (upward(c.h + 1) + view.tn * ahead(c.h + 1) < -spread) continue;
-          if (upward(c.h) - view.tn * ahead(c.h) > spread) continue;
-          const dmin = Math.max(0, cd - 0.75 * cell);
-          const n = D0 * GRASS_DENSITY * share(dmin, px);
-          const want = Math.max(1, Math.ceil(n * thin(c.sine, dmin * px, n) * cell * cell));
-          const slots = 2 ** Math.ceil(Math.log2(want));
-          // the subcell's number among the cell's S x S, which its tufts' numbers fall in (GRASS_VS)
-          const sub = si + S * sj;
-          const g = near_.get(slots);
-          if (g) g.push([cd, pi, pj, sub, c.sine]);
-          else near_.set(slots, [[cd, pi, pj, sub, c.sine]]);
-        }
+      for (let sj = 0; sj < S; sj++) for (let si = 0; si < S; si++) subcell(pi, pj, si, sj);
     }
-  // each group nearest first: a nearer blade drawn first hides those behind it from the blade's pixel shader (the depth test before it), and a far ring's cells stand hill behind hill
-  for (const [slots, list] of near_) {
-    list.sort((a, b) => a[0] - b[0]);
-    const flat: number[] = [];
-    for (const [, pi, pj, sub, sine] of list) flat.push(pi, pj, sub, sine);
-    groups.set(slots, flat);
-  }
-  return groups;
+  return [...groups.values()];
 }
 export const D0 = 195; // blades a square metre at the first density (5 a cell of 0.16 m)
 export const GRASS_DENSITY = 3.2; // as the shader's: blades a cell holds at every distance, in units of D0 (a blade's rank is over them)
