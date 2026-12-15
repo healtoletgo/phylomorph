@@ -328,3 +328,5 @@
 | 2026-12-15 | builder | Landfall: skip the volume where blades cover (never fires: the geometry keeps under half the blades at 60 degrees; reverted) | 61,172 | 18 calls |
 | 2026-12-15 | builder | Landfall meadow volume at half size in its own pass, depth-aware upsample, #volume=half/full | 92,587 | 36 calls |
 | 2026-12-15 | builder | Landfall grass: a stand-in for unbaked cells and a 64 MB pool (reverted in fe5e61a with the spread bake: visible on the phone, and slower) | 90,794 | 27 calls |
+| 2026-12-15 | builder | Landfall bench: the arrival's own work split into listing, pool, upload, bake calls | 72,439 | 24 calls |
+| 2026-12-15 | builder | Landfall grass listing: cheaper per-cell arithmetic (cell facts were already kept per place) | 71,170 | 19 calls |
