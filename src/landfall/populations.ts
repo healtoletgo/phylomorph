@@ -46,6 +46,10 @@ float meadowFacing(float facing, float f) { return mix(1.0, clamp(facing / FACIN
 // and never more than PIXEL_BLADES a pixel: n blades a square metre, a pixel f metres across seeing its ground at the sine facing spans f * f / facing of it. Half a blade a
 // pixel binds only where a narrow view looks along far ground (counted at 5° on a phone: about six a pixel there, none of the views at 60° changed); the stricter of the two rules applies
 const float PIXEL_BLADES = 0.5;
+// a blade kept when the meadow is thinned (share under 1) stands with fewer neighbours, so more of its darker base is seen: it is brightened by what the dense
+// meadow would hide, so a patch keeps the colour it has zoomed in at every zoom (Shawn, 2026-12-15). Fitted by the zoom sweep: three patches at 20, 40 and 56 m,
+// 5° to 60°, the blades' own mean solved apart from the volume's: the gain each zoom needed is 1 + 0.42 (1 - share), within 3%
+const float THIN_GAIN = 0.42;
 float meadowThin(float facing, float f, float n) { return min(meadowFacing(facing, f), PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
@@ -137,15 +141,9 @@ const float MOTTLE = 1.0;
 const float VOL_UNDER_STEPS = 3.0;   // the volume's steps under the geometry blades, past twice FAR_D0
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
-const float VOL_REACH = ${GRASS_REACH}.0;   // the geometry blades' reach (GRASS_REACH): past it the volume is alone
-// the volume's colour where it draws the meadow alone (no geometry blades there: shorter than BLADE_PX on screen, or past their reach), as a share of its own: the mean
-// colour the same grass has with its blades standing in it, so a hill does not change colour as its blades come in (Shawn, 2026-12-15). Measured at 60°: blades over the
-// volume against the volume alone, linear, then a far hill at 60° (volume alone) against the same at 15° (blades). Where blades stand the volume is as it was (it shows between them): volTint fades it in as they fade out
-const vec3 VOL_TINT = vec3(0.59, 0.69, 0.67);
-vec3 volTint(float dist, float px) {
-  float blades = bladeSeen(0.5 * (fr_stand.z + fr_stand.w), dist, px) * (1.0 - smoothstep(0.6 * VOL_REACH, VOL_REACH, dist));
-  return mix(VOL_TINT, vec3(1.0), blades);
-}
+// the volume's colour as a share of its own: the meadow's look zoomed in (the dense blades' mean), where the volume shows (between thinned blades, and alone past them).
+// Measured by the zoom sweep (Shawn, 2026-12-15: a hill changed colour as it was zoomed): the patch's mean at 5° with blades, against the volume alone at 40° to 60°
+const vec3 VOL_K = vec3(0.71, 0.79, 0.76);
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
 vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
   vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
@@ -447,7 +445,7 @@ void main() {
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
   float tone = (0.8 + 0.4 * fract(r.w * 61.7)) * (0.8 + 0.4 * meadowGrain(xz));
   float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share));
-  vCol = meadowBladeCol(tm) * tone;
+  vCol = meadowBladeCol(tm) * tone * (1.0 + THIN_GAIN * (1.0 - share));
   vT = t;
   vP = q;
   gl_Position = fr_viewProj * vec4(p, 1.0);
