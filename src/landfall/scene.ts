@@ -168,7 +168,18 @@ export class Spine {
   private readonly sky: ReturnType<typeof createSky>;
   private exposure: number | null = null;
   private exposureAt = 0;
-  private light = { dir: [0, 1, 0], sun: [1, 1, 1], exposure: 1, beta: 0, cover: 0, wind: 0, rain: 0, sunVis: 1 };
+  private light = {
+    dir: [0, 1, 0],
+    sun: [1, 1, 1],
+    exposure: 1,
+    beta: 0,
+    cover: 0,
+    wind: 0,
+    rain: 0,
+    sunVis: 1,
+    glow: [0, 0, 0] as [number, number, number],
+    night: 0,
+  };
   /** the clouds' shadow map this frame: each layer's centre and side, and how much it counts (sky.shadow fills it) */
   private readonly clouds = [0, 0, 1, 0, 0, 0, 1, 0];
   private readonly fbo: WebGLFramebuffer;
@@ -421,6 +432,8 @@ export class Spine {
       dir: l.dir,
       sun: l.sun,
       exposure: l.exposure,
+      glow: l.glow,
+      night: l.night,
       beta: air.beta,
       cover: air.cover,
       wind: air.wind,
@@ -1042,6 +1055,7 @@ export class Spine {
           (this.light.exposure - this.exposure) * (1 - Math.exp(-Math.min(1, (now - this.exposureAt) / 1000)));
     this.exposureAt = now;
     f.set('sun', [...this.light.dir, this.exposure]);
+    f.set('glow', [...this.light.glow, this.light.night]);
     f.set('light', [...this.light.sun, this.light.beta]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     const [nx, nz, near, share, fx, fz, far] = this.clouds as [number, number, number, number, number, number, number];
@@ -1127,6 +1141,7 @@ export class Spine {
     const deg = 180 / Math.PI;
     this.sky.scale = 0.5;
     this.sky.exposure = this.exposure ?? 1;
+    this.sky.glow = this.light.glow;
     this.sky.draw(
       { yaw: this.camera.yaw * deg + 90, pitch: this.camera.pitch * deg, fov: this.fov * deg },
       Math.max(1, this.ground + EYE_HEIGHT - this.sea),

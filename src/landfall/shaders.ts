@@ -114,8 +114,10 @@ float lit(vec3 n, vec3 l, vec3 v, float var) {
 // the sky's own light, one value for a pixel: from above, from the ground, and from the horizon away from the sun
 struct SkyLight { vec3 above; vec3 below; vec3 horizon; vec3 horizonDir; };
 SkyLight skyLight() {
-  return SkyLight(texelFetch(uAmb, ivec2(0, 0), 0).rgb, texelFetch(uAmb, ivec2(1, 0), 0).rgb,
-    texelFetch(uAmb, ivec2(2, 0), 0).rgb, normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z)));
+  // the night's glow comes from overhead, half as much from the ground and the horizon: faces keep their form
+  vec3 g = fr_glow.rgb;
+  return SkyLight(texelFetch(uAmb, ivec2(0, 0), 0).rgb + g, texelFetch(uAmb, ivec2(1, 0), 0).rgb + 0.5 * g,
+    texelFetch(uAmb, ivec2(2, 0), 0).rgb + 0.5 * g, normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z)));
 }
 // The light arriving at a surface that faces n: the one sum everything in the land is lit by. sun is the share of the
 // direct light it takes (its angle, its shadow), open the share of the sky it sees.
@@ -149,7 +151,16 @@ vec3 airAt(vec3 d) {
   return mix(air, vec3(dot(air, L)), 0.6 * fr_weather.x);
 }
 ${OUTPUT}
-vec3 weathered(vec3 col, vec3 vP) { return mix(col, airAt(vP), 1.0 - exp(-fr_light.w * hazeLength(vP))); }
+// The eye in the dark: its colour vision fades with the light that reaches it, and what is left leans blue. It goes by
+// each place's own brightness, not the hour alone, so a lamp's pool keeps its colours in the middle of the night.
+vec3 byNight(vec3 col) {
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float dark = fr_glow.w * (1.0 - smoothstep(0.03, 0.3, lum));
+  return mix(col, lum * vec3(0.6, 0.98, 1.8), 0.75 * dark);
+}
+vec3 weathered(vec3 col, vec3 vP) {
+  return mix(byNight(col), airAt(vP) + glowSeen(fr_glow.rgb), 1.0 - exp(-fr_light.w * hazeLength(vP)));
+}
 `;
 
 // the ground's matter, read from the constants texture after the field's:

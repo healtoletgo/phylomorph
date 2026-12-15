@@ -174,3 +174,5 @@ Net: per pixel, one new fetch (the shadow) against a dozen ALU removed and one p
 ## Shawn's decisions (2026-12-15)
 
 "Go, with your recommendations": 1. build in steps, each benched on the phone and judged on the grid; 2. the shadow-height map; 3. night exposure adapts, within bounds; 4. at dusk the one light (glint and shadows with it) swings smoothly from the sun to the moon; 5. the vendored sky is changed to give linear light; 6. no general specular for now (later as a matter property).
+
+**Night (Shawn, 2026-12-15), in place of "stylised dark":** like Hollywood midnight. Everything is always visible; a moon is clearly brighter than starlight; with neither, or under cloud, a diffuse glow remains. The dark loses its colour and leans blue, as the eye's does, but by each place's own brightness, so a small lit pocket stays colourful.

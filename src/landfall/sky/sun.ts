@@ -14,6 +14,10 @@ export type Light = {
   sun: [number, number, number];
   /** what the output multiplies by this moment (1 by day; where the eye is adapting to, not where it is) */
   exposure: number;
+  /** the night's own light from overhead (linear): added to the sky's everywhere, zero by day, never zero at night */
+  glow: [number, number, number];
+  /** how far the eye sees by night, 0 to 1: its dark places lose their colour with it */
+  night: number;
 };
 
 /**
@@ -50,7 +54,7 @@ export function lightAt(s: SkyState): Light {
   const bodies = [ls.sun, ls.moon].map((b, n) => ({
     d: direction(b.elevation, b.azimuth),
     i: ((b.intensity as number) / Math.max(ramp[n] as number, 1e-6)) * smooth(-DISC, DISC, Math.sin(b.elevation)),
-    c: b.color as number[],
+    c: (b.color as number[]).map((x, k) => x * (n === 1 ? (MOONLIGHT[k] as number) : 1)),
   }));
   const sum = (f: (b: (typeof bodies)[number]) => number[]): number[] =>
     [0, 1, 2].map((k) => bodies.reduce((a, b) => a + (f(b)[k] as number), 0));
@@ -62,8 +66,20 @@ export function lightAt(s: SkyState): Light {
   ) as [number, number, number];
   // the eye's adaptation, from the sky's own day factor (lights.ts): the night is read up to EXPOSURE_NIGHT times
   const day = smooth(-0.17, 0.14, Math.sin(s.sunElevation));
-  return { dir, sun: radiance, exposure: EXPOSURE_NIGHT + (1 - EXPOSURE_NIGHT) * day };
+  // starlight through what the clouds leave open, over a floor no weather takes away
+  const night = 1 - day;
+  const open = night * (NIGHT_FLOOR + (1 - NIGHT_FLOOR) * (1 - s.cloudCover));
+  const glow = NIGHT_GLOW.map((x) => x * open) as [number, number, number];
+  return { dir, sun: radiance, exposure: EXPOSURE_NIGHT + (1 - EXPOSURE_NIGHT) * day, glow, night };
 }
 
 /** the most the eye's adaptation reads the night up by (the day is 1) */
 const EXPOSURE_NIGHT = 1.4;
+// The night is lit as a film lights it (Shawn, 2026-12-15): always visible, cool, the moon clearly brighter than the
+// stars, and never black.
+/** the clear, moonless night's light from overhead, linear */
+const NIGHT_GLOW = [0.09, 0.135, 0.22] as const;
+/** the share of it that is left under a full overcast */
+const NIGHT_FLOOR = 0.7;
+/** what the moon's light on the land is multiplied by: brighter than the sky library's, and cool */
+const MOONLIGHT = [1.8, 2.2, 2.9] as const;

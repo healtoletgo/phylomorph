@@ -168,7 +168,7 @@ vec3 waterShade(vec3 rd, vec2 xz, float depth, vec2 fx, vec2 fy, float fp, vec2 
   r.y = max(r.y, 0.01);
   float angSd = sqrt(roughness) * (0.2 + 0.8 * v.y);   // the reflected ray's spread: what the pixel cannot see of the bands
   float lod = clamp(log2(max(angSd / 0.01227, 1.0)), 0.0, 4.0);
-  vec3 mir = pow(textureLod(uCube, vec3(r.x, r.y, -r.z), lod).rgb, vec3(2.2));
+  vec3 mir = pow(textureLod(uCube, vec3(r.x, r.y, -r.z), lod).rgb, vec3(2.2)) + glowSeen(fr_glow.rgb);
   {   // the light's image: a lobe as wide as the disc and the roughness together: glints from the bands' slope
     float ang = acos(clamp(dot(r, fr_sun.xyz), -1.0, 1.0));
     const float S0 = 1.0 / 18000.0;

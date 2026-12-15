@@ -46,12 +46,12 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
   v = vec2(p.x, mix(p.y, 1.0 - p.y, uFlip)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 // the sky on the screen: display-coded sRGB in, through the same output transform the land ends with
 const SCREEN = `#version 300 es
-precision highp float; uniform sampler2D uT; uniform float uExposure; in vec2 v; out vec4 o;
+precision highp float; uniform sampler2D uT; uniform float uExposure; uniform vec3 uGlow; in vec2 v; out vec4 o;
 ${OUTPUT}
 void main() {
   vec3 c = texture(uT, v).rgb;
   c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-  o = vec4(output_(c, uExposure), 1.0);
+  o = vec4(output_(c + glowSeen(uGlow), uExposure), 1.0);
 }`;
 const BLIT = `#version 300 es
 precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
@@ -192,6 +192,7 @@ export function createSky(
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ambient, 0);
   complete(gl, 'sky ambient');
 
+  let glow: [number, number, number] = [0, 0, 0]; // the night's own light (sun.ts), from the frame
   let exposure = 1; // the output transform's, from the frame (the land's own)
   let scale = 1; // the share of the canvas the sky is drawn at, before the night floor; the governor's to set
   const st = { k: 1, w: 0, h: 0, cubeDraws: 0, cubeMs: 0, cubeAt: [] as number[] };
@@ -400,6 +401,9 @@ export function createSky(
     set exposure(e: number) {
       exposure = e;
     },
+    set glow(g: [number, number, number]) {
+      glow = g;
+    },
     get scale() {
       return scale;
     },
@@ -458,6 +462,7 @@ export function createSky(
         gl.uniform1i(screenU('uT'), 0);
         gl.uniform1f(screenU('uFlip'), 0);
         gl.uniform1f(screenU('uExposure'), exposure);
+        gl.uniform3f(screenU('uGlow'), ...glow);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
       // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
