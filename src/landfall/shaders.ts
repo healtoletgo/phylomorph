@@ -89,6 +89,9 @@ float lightPast(Shadow s, float above) { return smoothstep(-s.land.y, s.land.y, 
 // The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light.
 // Below: the land's lighting as
 // terrain/land.frag.glsl and haze.glsl have it, with their constants.
+/** the opening fog's clearing, all in seconds: how much longer overhead takes than the horizon, how long each place
+ * takes to come out, how far the banks put a place forward or back, and when the sky at the horizon begins */
+export const FOG = { rise: 9, fade: 4.5, banks: 2.4, sky: 9.2 } as const;
 export const LAND = /* glsl */ `
 // the sky's light, linear, one row: sky, ground, horizon, the clear horizon,
 // then the clear air's colour at AIR_N bearings (sky.ts)
@@ -178,9 +181,18 @@ float fogNoise(vec3 p) {
   vec2 d = mix(c.xz, c.yw, f.x);
   return mix(d.x, d.y, f.y);
 }
-const float FOG_TOP = 1500.0;   // metres: straight up there is this much of it, toward the horizon no end
-/** rgb: the fog's colour toward d (unit), w: the share it hides of what is seen through so many metres of it */
-vec4 fogAt(vec3 d, float through) {
+// When the clearing reaches a place: by its distance, and by its height in the view. Distance alone clears a view in
+// steps, as a view is not evenly deep (a meadow to 100 m, then a mountain at 9 km and nothing between); but along any
+// bearing what is farther stands higher, so height carries the clearing up a mountain and on up the sky.
+const float FOG_RISE = ${FOG.rise.toFixed(1)}, FOG_FADE = ${FOG.fade.toFixed(1)};
+const float FOG_BANKS = ${FOG.banks.toFixed(1)};
+float clearingAt(vec3 d, float far) {
+  float near = 1.9 * log(max(far, 4.0) / 4.0), past = 6.12 + 0.45 * log(max(far, 100.0) / 100.0);
+  return (far < 100.0 ? near : past) + FOG_RISE * pow(clamp(d.y, 0.0, 1.0), 0.8);
+}
+const float FOG_SKY = ${FOG.sky.toFixed(1)};   // the sky's share of it for distance: after the farthest land (8.1)
+/** rgb: the fog's colour toward d (unit), w: the share it hides of what the clearing reaches at that moment */
+vec4 fogAt(vec3 d, float when) {
   vec3 way = vec3(fr_wind.y, 0.0, fr_wind.z) * fr_fog.z;
   vec3 p = d * vec3(1.0, 2.6, 1.0);   // (banks lie flat)
   float n = 0.5 * fogNoise(p * 2.3 - way * 0.10 + 11.0)
@@ -189,15 +201,15 @@ vec4 fogAt(vec3 d, float through) {
   n = mix(0.5, smoothstep(0.2, 0.8, n), fr_fog.y);
   vec3 sky = 0.5 * (texelFetch(uAmb, ivec2(0, 0), 0).rgb + texelFetch(uAmb, ivec2(2, 0), 0).rgb);
   vec3 pale = mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.98, 1.0, 1.03), sky, 0.15) * 1.75;
-  // (the power, under 1: banks of uneven fog hide a place more gradually than even fog would)
-  float hidden = 1.0 - exp(-pow(fr_fog.x * through * (0.45 + 1.1 * n), 0.75));
+  // thick banks let go later; each place takes FOG_FADE seconds, so its neighbours near and far are always part-way too
+  float hidden = 1.0 - smoothstep(0.0, FOG_FADE, fr_fog.w - when - FOG_BANKS * (n - 0.5));
   return vec4(pale * (0.9 + 0.2 * n) + glowSeen(fr_glow.rgb), hidden);
 }
 vec3 weathered(vec3 col, vec3 vP) {
   col = mix(byNight(col), airAt(vP) + glowSeen(fr_glow.rgb), 1.0 - exp(-fr_light.w * hazeLength(vP)));
   if (fr_fog.x <= 0.0) return col;
   float far = length(vP);
-  vec4 fog = fogAt(vP / far, min(far, FOG_TOP / max(vP.y / far, 1e-4)));
+  vec4 fog = fogAt(vP / far, clearingAt(vP / far, far));
   return mix(col, fog.rgb, fog.w);
 }
 `;
@@ -320,9 +332,7 @@ uniform vec3 uFwd, uRight, uUp;
 out vec4 o;
 void main() {
   vec3 d = normalize(uFwd + v.x * uRight + v.y * uUp);
-  // the sky lies behind eight times the fog a mountain does, so that it comes last: the peaks stand out against white,
-  // and only then is there blue behind them
-  vec4 fog = fogAt(d, min(60000.0, 8.0 * FOG_TOP / max(d.y, 1e-4)));
+  vec4 fog = fogAt(d, FOG_SKY + FOG_RISE * pow(clamp(d.y, 0.0, 1.0), 0.8));
   o = vec4(output_(fog.rgb, fr_sun.w), fog.w);
 }`,
 });

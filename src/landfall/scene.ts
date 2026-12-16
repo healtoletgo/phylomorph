@@ -178,9 +178,10 @@ interface Source {
 }
 /** the river and the sea lie farther from the eye than this (m): short of it the world is whole without its water */
 const NEAR_READY = 30;
-/** the opening fog: how far one sees at first (m), and how fast that grows (e-folds a second) */
-const FOG_START = 5;
-const FOG_LIFT = 1.15;
+/** where the opening fog's clearing waits for the water to be made (s): the ground at NEAR_READY is just showing */
+const FOG_WAITS = 3;
+/** and its pace: so many of clearingAt's seconds a second */
+const FOG_PACE = 1.2;
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
@@ -337,10 +338,9 @@ export class Spine {
   private opening: Generator<'more' | 'waiting'> | undefined; // the steps left of a world opened in steps
   /** how far from the eye the world is ready to be drawn (m): 0 nothing, at first; without end when all of it is */
   reach = 0;
-  private seen = FOG_START; // how far one sees in the opening fog (m)
-  private fog = 3.912 / FOG_START; // and that fog's extinction (per metre)
+  private clearing = 1.5; // how far the opening fog's clearing has come (s, as clearingAt counts); no end: it is gone
   private fogAge = 0; // seconds it has been seen
-  private lifting = 0; // how fast sight grows now (e-folds a second)
+  private lifting = 0; // how fast the clearing moves now
   private liftedAt = 0;
   private groundProg: Prog | undefined;
   private waterProg: Prog | undefined; // the ground's, for the cells that hold water
@@ -1288,7 +1288,7 @@ export class Spine {
     f.set('glow', this.off.has('night') ? [0, 0, 0, 0] : [...this.light.glow, this.light.night]);
     f.set('light', [...this.light.sun, this.light.beta]);
     const age = this.fogAge;
-    f.set('fog', [this.fog, 1 - Math.exp(-age / 1.2), age, 0]); // (its texture comes in from the loading's flat colour)
+    f.set('fog', [this.foggy ? 1 : 0, 1 - Math.exp(-age / 1.2), age, this.foggy ? this.clearing : 0]); // (its texture comes in from the loading's flat colour)
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     const [nx, nz, near, share, fx, fz, far] = this.clouds as [number, number, number, number, number, number, number];
     f.set('cloudsNear', [nx, nz, near, share * this.light.sunVis]); // (under a full overcast no pattern, only its dimming)
@@ -1327,25 +1327,27 @@ export class Spine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
-  /** The fog the world opens in: it thins as far as the world is ready, and then is gone. Koschmieder's law. */
+  /** The fog the world opens in: it clears from the foreground to the sky (shaders.ts clearingAt), no farther than the
+   * world is ready, and then is gone. */
   private lift(): void {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.liftedAt) / 1000); // (a slow frame holds the fog, it does not skip it)
     this.liftedAt = now;
-    if (this.seen === Number.POSITIVE_INFINITY || this.reach === 0) return;
+    if (!this.foggy || this.reach === 0) return;
     this.fogAge += dt;
-    // sight grows by a share of itself a second, so every distance, near or far, takes as long to come out. The share
-    // itself is eased: it slows before the edge of what is ready and picks up again, with no stop or start to see
-    const want = FOG_LIFT * Math.max(0, 1 - this.seen / this.reach);
+    // the clearing moves on at an even pace; while the world past the near ground is still being made it slows to a
+    // stop short of it, and then picks up again, with no jolt either way
+    const want = this.reach === Number.POSITIVE_INFINITY ? FOG_PACE : Math.max(0, 1 - this.clearing / FOG_WAITS);
     this.lifting += (want - this.lifting) * (1 - Math.exp(-dt / 0.6));
-    this.seen = Math.min(this.seen * Math.exp(this.lifting * dt), this.reach);
-    this.fog = 3.912 / this.seen;
-    if (this.fog < 0.0005 * this.light.beta) this.clearAir(); // (by then it hides nothing)
+    this.clearing += this.lifting * dt;
+    if (this.clearing > shaders.FOG.sky + shaders.FOG.rise + shaders.FOG.fade + shaders.FOG.banks / 2) this.clearAir(); // (it hides nothing now)
+  }
+  private get foggy(): boolean {
+    return this.clearing !== Number.POSITIVE_INFINITY;
   }
   /** no fog: for the benchmark, the pictures and the measurements */
   clearAir(): void {
-    this.seen = Number.POSITIVE_INFINITY;
-    this.fog = 0;
+    this.clearing = Number.POSITIVE_INFINITY;
   }
   /** the fog before the sky: a layer on the land, so straight up there is little of it and toward the horizon no end */
   private drawFog(): void {
@@ -1413,7 +1415,7 @@ export class Spine {
     );
     this.textures.set('uAmb', this.sky.ambient);
     this.textures.set('uCube', this.sky.cube);
-    if (this.fog > 0) this.drawFog();
+    if (this.foggy) this.drawFog();
     if (halfVolume) {
       this.drawVolume();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
