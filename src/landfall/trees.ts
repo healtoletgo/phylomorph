@@ -709,7 +709,18 @@ export function grove(trees: readonly Standing[]): {
  */
 export const sizeAt = (growth: number): number => growth ** 2.2 * (1 + 2.2 * (1 - growth));
 /** how far behind the first the last tree starts, as a share of the time one takes */
-const LATE = 0.5;
+const LATE = 0.8;
+/**
+ * How far behind the first each tree starts: the one with the most wood (its height by its trunk's section) first, the
+ * slightest last. Shrinking is growing backwards, so the biggest are also the last to go.
+ */
+export function startsOf(trees: readonly Tree[]): Float32Array {
+  const wood = trees.map((t) => t.height * trunkOf(t) ** 2);
+  const bySize = [...trees.keys()].sort((a, b) => (wood[b] as number) - (wood[a] as number));
+  const late = new Float32Array(trees.length);
+  for (const [rank, i] of bySize.entries()) late[i] = (LATE * rank) / Math.max(1, trees.length - 1);
+  return late;
+}
 
 // ---- the pictures ----
 const SIDE = 512;
@@ -1224,6 +1235,7 @@ export class Trees {
   private behind: Uint8Array = new Uint8Array(0);
   private behindOf: unknown;
   private order: Standing[] = [];
+  private starts: Float32Array = new Float32Array(0);
   /** the table's numbers, and how far all the trees are grown, 0 to 1 (each is a little behind or ahead: growthOf) */
   private rows: Float32Array = new Float32Array(12);
   private growth = 1;
@@ -1254,6 +1266,7 @@ export class Trees {
     this.key = key;
     const made = grove(trees);
     this.order = made.order;
+    this.starts = startsOf(made.order);
     this.first = made.first;
     this.firstWood = made.firstWood;
     this.reach = made.reach;
@@ -1297,11 +1310,10 @@ export class Trees {
     const [n, m] = [made.pieces.length / PIECE, made.limbs.length / 4];
     return `${this.order.length} trees in ${n} pieces on ${m} limbs, in ${ms} ms`;
   }
-  /** a tree's own growth, 0 to 1: they do not all start at once */
+  /** a tree's own growth, 0 to 1: the biggest start first (startsOf) */
   private growthOf(i: number): number {
     if (this.growth >= 1) return 1;
-    const late = LATE * draws((this.order[i] as Standing).number, 10)();
-    return Math.min(1, Math.max(0, this.growth * (1 + LATE) - late));
+    return Math.min(1, Math.max(0, this.growth * (1 + LATE) - (this.starts[i] as number)));
   }
   private fillGrowth(): void {
     for (let i = 0; i < this.order.length; i++) {

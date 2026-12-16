@@ -200,7 +200,7 @@ const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of it
 /** what grows: each has one growth */
 export type Plants = 'trees' | 'grass' | 'flowers';
 /** seconds from nothing to full grown, and back */
-const GROWS: Record<Plants, number> = { trees: 18, grass: 7, flowers: 8 };
+const GROWS: Record<Plants, number> = { trees: 21, grass: 7, flowers: 8 };
 const PLANTS = Object.keys(GROWS) as Plants[];
 /** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart =
