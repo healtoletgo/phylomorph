@@ -321,7 +321,42 @@ void cliff(inout vec3 alb, inout vec3 n, inout float cavity, vec3 m, float fp) {
   cavity -= 0.5 * (1.0 - open);
 }
 `;
+/**
+ * Bare ground: what lies where the land would be grass but none stands (by rocks and trunks, at the shore, where
+ * the grass thins into a cliff). Dry soil, thin turf in patches, stones lying on it; each size is drawn as far as a
+ * pixel shows it, and its mean stands in past that (BARE_MEAN, which the water's mirror reads).
+ */
+const BARE = /* glsl */ `
+void bareGround(inout vec3 alb, inout vec3 n, vec3 m, float share, float fp) {
+  uint salt = streamSalt(uint(fr_meadow.x), S_ROCK_SPECK);
+  vec4 none = vec4(0.0, 0.0, 0.0, 0.5);
+  float a = resolved(2.5, fp), b = resolved(0.4, fp), c = resolved(0.05, fp);
+  vec4 wide = a > 0.0 ? mix(none, vnoise3Grad(m * 0.4, salt), a) : none;
+  vec4 mid = b > 0.0 ? mix(none, vnoise3Grad(m * 2.5, salt), b) : none;
+  vec4 fine = c > 0.0 ? mix(none, vnoise3Grad(m * 20.0, salt), c) : none;
+  float turf = mix(0.5, smoothstep(0.38, 0.62, 0.5 * wide.w + 0.35 * mid.w + 0.15 * fine.w), max(a, b));
+  vec3 col = mix(BARE_SOIL, BARE_TURF, turf) * (0.7 + 0.6 * fine.w) * (0.8 + 0.4 * mid.w);
+  vec3 g = 0.12 * mid.xyz + 0.18 * fine.xyz;
+  float size = 0.26;
+  for (int k = 0; k < 2; k++) {
+    float seen = resolved(size, 2.0 * fp);
+    vec4 s = seen > 0.0 ? cellAt(m / (size * vec3(1.2, 0.8, 1.0)) + 9.1 * float(k), salt) : vec4(0.0);
+    float lies = mix(0.05, step(0.33, s.x) * smoothstep(0.2, 0.32, s.w), seen);
+    col = mix(col, BARE_STONE * (0.8 + 0.4 * (s.y + 0.5) * seen) * (0.7 + 0.6 * fine.w), lies);
+    float edge = smoothstep(0.04, 0.18, s.w) * (1.0 - smoothstep(0.18, 0.26, s.w));   // the shade at its foot
+    col *= 1.0 - 0.35 * seen * step(0.33, s.x) * edge;
+    g -= 0.7 * seen * lies * s.xyz;
+    size *= 0.24;
+  }
+  alb = mix(alb, col, share);
+  n = normalize(n - share * (g - n * dot(g, n)));
+}
+`;
 export const MATTER = /* glsl */ `
+// bare ground, linear: its soil, its turf, its stones, and the mean of them all (bareGround draws them)
+const vec3 BARE_SOIL = vec3(0.2, 0.15, 0.085), BARE_TURF = vec3(0.125, 0.13, 0.05);
+const vec3 BARE_STONE = vec3(0.23, 0.205, 0.155);
+const vec3 BARE_MEAN = vec3(0.169, 0.146, 0.076);
 struct Matter { vec3 color; float roughness; float transmission; };
 Matter matterAt(float slope, float above) {
   int o = int(fr_matter.x);
@@ -558,9 +593,10 @@ void main() { o = vAt; }`,
 });
 /** The ground's depth alone, by the same corners as groundCache. */
 export const groundDepth = (l: Lowered) => ({ vs: groundVs(l), fs: `${HEAD}\nvoid main() {}` });
+const GROUND_SKINS = `${ROCK_SKIN}${CLIFF}${BARE}`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${ROCK_SKIN}${CLIFF}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${GROUND_SKINS}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
     meadow
   }
 uniform highp sampler2D uWater;
@@ -626,6 +662,14 @@ void main() {
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
   }
   float cavity = sh.z, bare = bareRock(slope, above);
+  // where the land is grass and the meadow is not, its bare ground shows; the edge between them is ragged
+  float grassy = grassCover(slope, above);
+  if (fr_stand.w > 0.0 && grassy > 0.01 && mc < 0.8) {
+    float seen = resolved(0.8, f);
+    float ragged = seen > 0.0 ? mix(0.5, vnoise3(vec3(own.x, vH, own.y) / 0.8, 7u), seen) : 0.5;
+    float open = 1.0 - smoothstep(0.2, 0.75, mc + 0.3 * (ragged - 0.5));
+    bareGround(alb, n, vec3(vP.x, vH, vP.y), grassy * open, f);
+  }
   if (bare > 0.01) {
     vec3 stone_ = mt.color, face = n;
     float hollow = cavity;

@@ -33,6 +33,10 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [x] **Trees bend limb by limb in the wind** (2026-12-16): roots hold still, trunks sway, each limb turns about its base.
 - [ ] **The land's bare rock while turning:** it costs 2 to 3.5 ms more a frame on the Mac at 2270 x 1152 (1 to 2 at the phone's size) where rock fills the view, nothing once the view rests. Not measured on the iPhone. A small repeating volume of the cells would replace most of it. M.
 - [x] **A cliff's outline is smooth** though its face is broken: near cliffs (to 1 km) now have crags, a finer mesh pushed out by the blocks of their face (2026-12-16).
+- [x] **Bare ground was plain green:** it has its own look now, soil, thin turf and half-buried stones (2026-12-16).
+- [ ] **Rings of bare ground round the small rocks** (under 1 m wide the grass keeps 1.5 widths off); in the reference photos grass grows right up to them. S.
+- [ ] **No grass on land seaward of the written coastline** (the headland's foot, the strip along the cliff): the meadow's `where` reads the coast's course, not the land that is dry. S.
+- [ ] **The meadow's colour drifts with zoom past its tolerance** (landfall-zoom: 0.117, tolerance 0.08; the same on f65d0f4, before bare ground). M.
 - [ ] **The crags are only in the picture of the land:** the land's shadow and the water's mirror still use the smooth cliff under them. S.
 - [ ] **The pines on the iPhone:** 26 ms a frame (90th percentile 33, worst 87) looking into the grove at zoom 33 on 9bf8a5b, and still frames fall back to 2x. Find what the trees take of it and bring it down without losing detail. M.
 - [ ] **A sliver of land stands in the sea at the river's mouth** (pan 205, tilt -6, fov 30): there without the trees and without the five added hills. S.

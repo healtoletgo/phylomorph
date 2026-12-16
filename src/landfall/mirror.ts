@@ -38,6 +38,7 @@ void main() {
   float cover = meadowCoverAt(texelFetch(uMeadow, ij, 0).x, slope, above) ;
   float blades = 0.5 * (fr_stand.z + fr_stand.w);   // the meadow's height, metres (0: no meadow)
   cover *= step(1e-3, blades);
+  if (blades > 0.0) col = mix(col, BARE_MEAN, grassCover(slope, above) * (1.0 - smoothstep(0.2, 0.75, cover)));
   col = mix(col, meadowBladeCol(0.8), cover);
   float top = h + cover * blades;
   col = mix(col, BED, smoothstep(-0.05, 0.15, level - h));
