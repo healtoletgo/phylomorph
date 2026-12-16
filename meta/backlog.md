@@ -21,6 +21,13 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [x] **Lint rules** (Shawn: yes): functions at most 150 lines (biome, Landfall and scripts; the 8 longer today carry a biome-ignore naming their backlog item). Line width: see section 4. [C]
 - Pinned: the water's own surface causes (swell, painted turbulence). Decide when they are built. [F]
 
+## 0. Trees (first version live 2026-12-15: src/landfall/trees.ts)
+- [ ] **Shawn's judgement on the phone**: the look, the wind, and the frame rate. On the desktop trees add about 1 ms a frame (2.5 ms at the phone's size) with the pines filling the view. S.
+- [ ] **The water does not reflect the trees.** Its store holds one solid top a place, and a crown is open below and full of gaps. M.
+- [ ] **Trees do not shade each other, rocks high up, or the grass's sky light**: a crown shades itself and the ground under it. M.
+- [ ] **The far groves.** Headland, valley, northeast and foothill stand behind hills; alpine and eastern are written at about 2,400 m, over the tree line, and stay empty. Move them in v8.form, or raise `TREE_LINE`. Shawn's to decide. S.
+- [ ] **Words Form lacks**: a tree's matter (the colours are in trees.ts), a grove's habit (all are pines), the tree line, clearings. To Orin before any is added. S.
+
 ## 1. Now, in order (decided)
 1. [x] **One wind function** (9456135; the meadow measured unchanged with the clouds held at the old speed; the water rougher, with larger waves: **judge it moving on the phone**; `unresolved` is read by nobody yet). It returns a velocity in m/s at (xz, height above ground, t, footprint). Water, grass and clouds all include it; the weather blows at about 7.3 m/s. `MEADOW_WIND`, `WIND_VARS` and the second copy of the gusts go. Contract: [F] "The one wind function". S/M. Done: src/landfall/wind.ts; the clouds take the same speed through skystate and drift the same way (their sampling plane is z-flipped), but do not include the function yet.
 2. [x] **One integer hash with named streams, and one `resolved()` curve** (3867c03: src/landfall/hash.ts, 31 streams, `WORLD_NUMBER`, time wrapped on the CPU). The new patterns broke the fitted `THIN_GAIN`/`VOL_K`: the zoom sweep is 0.103 off at 15° (was 0.079); the grass rewrite removes the fit. Left: foam lace and the swell still use float time; the field's gully hash is separate; no 10 h precision check yet. Was: Today there are five hash families, two of them sin hashes, and three `resolved()` (water.ts, populations.ts, sky/resolved.glsl). Wrap `uT`. Re-baseline the seam and zoom checks. [R4, W6, W10] M.

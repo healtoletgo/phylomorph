@@ -102,6 +102,7 @@ import {
   stripsSeen,
 } from './strips.ts';
 import { step } from './trail.ts';
+import { plant, type Standing, type Tree, Trees, treeProgram } from './trees.ts';
 import { standingProgram, swellProgram, swellRow, WATERS } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
@@ -122,6 +123,7 @@ const WEATHER = {
 const SKY = { weather: WEATHER, magnification: { sun: DEFAULT_MOON_MAGNIFICATION } };
 // the world's number: the wind's and the water's noise are streams of it (hash.ts). One number, here for now; the language backlog's "one world" moves it into the scene text.
 const WORLD_NUMBER = 1;
+const TREE_LINE = 1386; // metres over the sea: no grove's tree grows higher (the V8 world's own rule; Form has no word for it)
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
 function basisOf(
   yaw: number,
@@ -170,7 +172,7 @@ interface GrassDraw {
 const POOL_ROWS = 1024;
 const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of its block, then which part of its subcell
 /** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
-export type FramePart = 'blades' | 'rocks' | 'volume' | 'grass pictures' | 'cloud shadows' | 'night';
+export type FramePart = 'blades' | 'rocks' | 'trees' | 'volume' | 'grass pictures' | 'cloud shadows' | 'night';
 interface Source {
   name: string;
   key: string;
@@ -204,6 +206,7 @@ export class Spine {
         this.bladeBakeProg,
         this.grassProg,
         this.rockProg,
+        this.treeProg,
         this.stripProg,
         this.placeProg,
       ].includes(p),
@@ -241,6 +244,9 @@ export class Spine {
   private populationK: number[] = []; // after the matter: the meadow's `where` constants, then the rocks' (twelve each)
   private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
   private rockKey = '';
+  private readonly trees: Trees;
+  private treeProg: Prog | undefined;
+  private woodKey = ''; // the trees and groves as the scene writes them
   private matterKey = '';
   private noTilesTex: WebGLTexture | undefined;
   private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
@@ -322,7 +328,7 @@ export class Spine {
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
   private riverMatter: World['river'];
   private riverAt = -1; // the index of the river's matter in the constants, or -1
-  private world: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
+  private world: Pick<World, 'trees' | 'groves' | 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
   /** the sea level: the one value, the scene's ocean level, read everywhere */
   private get sea(): number {
     return this.look.sea;
@@ -493,6 +499,7 @@ export class Spine {
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       this.rockMeshes.push({ vao: rv, inst, count: ico.tris.length, n: 0 });
     }
+    this.trees = new Trees(gl);
     this.textures.set('uConstants', constants);
     checkError(gl, 'setting up the spine');
   }
@@ -656,6 +663,7 @@ export class Spine {
     this.riverMatter = w.river;
     this.meadow = w.meadow;
     this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color, roughness: r.matter.roughness }));
+    this.woodKey = cyrb53(JSON.stringify([w.trees, w.groves]));
     this.setField(w.height, inSteps);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
@@ -705,7 +713,7 @@ export class Spine {
         const at = this.started.get(s.key);
         return (s.far && !far) || !at || programDone(at);
       });
-    const own = [this.waves.started, this.shadows.started];
+    const own = [this.waves.started, this.shadows.started, this.shadows.startedTrees];
     if (inSteps) {
       yield 'more';
       while (!(come(false) && own.every(programDone) && this.sky.ready)) yield 'waiting';
@@ -719,11 +727,12 @@ export class Spine {
     this.bladeBakeProg = this.where ? this.need('blade table') : undefined;
     this.grassProg = this.where ? this.need('grass') : undefined;
     this.rockProg = this.rocks.length ? this.need('rocks') : undefined;
+    this.treeProg = this.need('trees');
     this.resetGrass(); // a new program reads a new table
     yield* this.nearStores(l);
     if (inSteps) {
       // each part drawn once, unseen, before the first frame that is: a program's first draw waits on the GPU again
-      const held: FramePart[] = ['volume', 'blades', 'rocks'].filter(
+      const held: FramePart[] = ['volume', 'blades', 'rocks', 'trees'].filter(
         (x): x is FramePart => !this.off.has(x as FramePart),
       );
       for (const x of held) this.off.add(x);
@@ -782,6 +791,7 @@ export class Spine {
       { name: 'strip placement', key: `place:${l.shape}`, make: () => placeProgram(l) },
       { name: 'ground', key: `ground:${l.shape}`, make: () => shaders.ground(l) },
       this.rocks.length > 0 && { name: 'rocks', key: `rocks:${l.shape}`, make: () => rockProgram(l) },
+      { name: 'trees', key: 'trees', make: treeProgram },
       w && { name: 'meadowcover', key: `meadowcover:${l.shape}:${w.shape}`, make: () => meadowCoverProgram(l, w) },
       w && { name: 'blade table', key: `bladebake:${l.shape}:${w.shape}`, make: () => bladeBakeProgram(l, w) },
       w && { name: 'grass', key: 'grass', make: () => grassProgram() },
@@ -1004,7 +1014,7 @@ export class Spine {
     this.textures.set('uWater', wat);
     yield 'more';
     // the two stores, read back once for this world, sea and eye: the page asks them for heights, and they part the mesh
-    const key = `${l.value}|${this.rockKey}|${this.sea}|${eye}`;
+    const key = `${l.value}|${this.rockKey}|${this.woodKey}|${this.sea}|${eye}`;
     if (key !== this.storesKey) {
       this.last = 'reading the stores back';
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
@@ -1013,6 +1023,7 @@ export class Spine {
       this.horizon = undefined; // made again for this store on the next frame with blades
       this.cells.clear(); // and the cells' facts with it
       this.resetGrass(); // and the listed blades and their rows: the ground they stand on has changed
+      this.plantTrees(stores.water);
       this.storesKey = key;
     }
     yield 'more';
@@ -1063,6 +1074,39 @@ export class Spine {
       this.textures.set('uTiles', this.noTiles());
       this.textures.set('uGP', this.noTiles());
     }
+  }
+  /** The scene's trees, each on the ground as drawn: its own where it writes them, a grove's where the land is dry and not too steep. */
+  private plantTrees(water: Float32Array): void {
+    const w = this.world;
+    if (!w) throw new Error('trees: no world set');
+    this.last = 'growing the trees';
+    const level = (x: number, z: number): number => {
+      const [dx, dz] = [x - this.eye[0], z - this.eye[1]];
+      const i = Math.min(NU, Math.round(Math.log(1 + Math.hypot(dx, dz) / R0) / DU));
+      const j = ((Math.round(Math.atan2(dz, dx) / DU) % NT) + NT) % NT;
+      return Math.max(this.sea, water[(j * (NU + 1) + i) * 4] as number);
+    };
+    const stands = (x: number, z: number): boolean => {
+      const s = Math.max(1, 0.02 * Math.hypot(x - this.eye[0], z - this.eye[1])); // (a texel of the store or so)
+      const steep = Math.hypot(
+        this.storeHeight(x + s, z) - this.storeHeight(x - s, z),
+        this.storeHeight(x, z + s) - this.storeHeight(x, z - s),
+      );
+      const h = this.storeHeight(x, z);
+      return h > level(x, z) + 0.5 && h < this.sea + TREE_LINE && steep < 2 * s; // (45 degrees)
+    };
+    const up = this.ground + EYE_HEIGHT;
+    const standing = (t: Tree): Standing => ({
+      ...t,
+      foot: [t.x - this.eye[0], this.storeHeight(t.x, t.z) - up, t.z - this.eye[1]],
+    });
+    const planted = w.groves.map((g) => plant(g, stands));
+    const said = this.trees.set([...w.trees, ...planted.flat()].map(standing), this.textures);
+    if (!said) return;
+    info(said);
+    const bare = w.groves.filter((_, i) => !planted[i]?.length).map((g) => g.name);
+    if (bare.length)
+      note(`no tree can stand in ${bare.join(', ')}: all of it is water, steeper than 45° or over ${TREE_LINE} m`);
   }
   /** and what only the water needs, which stands farther off */
   private *farStores(l: Lowered): Generator<'more'> {
@@ -1442,9 +1486,12 @@ export class Spine {
     this.writeFrame();
     this.last = 'making the shadow map';
     this.shadows.update(
-      `${this.lowered?.value}|${this.rockKey}|${this.sea}|${this.eye.join(',')}`,
+      `${this.lowered?.value}|${this.rockKey}|${this.storesKey}|${this.sea}|${this.eye.join(',')}|${this.off.has('trees')}`,
       this.light.dir,
       this.groundWedge(),
+      this.off.has('trees') ? undefined : this.trees,
+      this.eye,
+      EYE_HEIGHT,
     );
     if (!this.off.has('blades')) this.listGrass();
     this.cacheGround();
@@ -1481,6 +1528,8 @@ export class Spine {
     if (!this.off.has('rocks')) this.drawRocks();
     this.last = 'drawing the blades';
     if (!this.off.has('blades')) this.drawGrass();
+    this.last = "drawing the trees' wood";
+    if (!this.off.has('trees')) this.drawTrees(true);
     this.last = 'the ground: binding its textures and program';
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
@@ -1491,6 +1540,8 @@ export class Spine {
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
     if (!this.off.has('volume') && this.drawsPictures && this.meadow) this.drawStrips();
+    this.last = 'drawing the trees';
+    if (!this.off.has('trees')) this.drawTrees(false);
     this.drawLoading();
     // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
     if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
@@ -1918,6 +1969,22 @@ export class Spine {
       m.n = ids.length;
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  /** solid: the wood alone, where it fills its pixels (it hides the ground); else the rest, blended over all that stands behind */
+  private drawTrees(solid: boolean): void {
+    const gl = this.gl;
+    if (!this.treeProg || !this.trees.count) return;
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    if (!solid) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+    }
+    this.trees.draw(this.treeProg, this.textures, this.groundWedge(), solid);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
   private drawRocks(): void {
     const gl = this.gl;

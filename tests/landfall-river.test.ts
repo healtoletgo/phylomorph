@@ -110,14 +110,14 @@ test('a trench lowers to one program: no pass when the levels are written, a pas
   assert.match(lower(land).glsl, /F_water\(vec2 p, float s\) \{ return -1e5; \}/);
 });
 
-test('the whole v8 scene: its river is cut into the ground, its views are written, the rocks and the meadow are drawn, the trees wait', () => {
+test('the whole v8 scene: its river is cut into the ground, its views are written, the rocks and the meadow are drawn, the trees too', () => {
   const w = world(file('scenes/v8.form'), prelude, 'v8.form');
   assert.equal(w.views.length, 20);
   const v = w.views.find((x) => x.name === 'River valley');
   assert.deepEqual([v?.pan, v?.tilt, v?.fov], [135, -2, 50]);
   assert.ok(w.river, 'the river has a matter');
-  assert.ok(w.notDrawn.length > 20, `${w.notDrawn.length} forms wait`);
-  assert.ok(!w.notDrawn.some((n) => n.includes('boulderA')), 'a rock is drawn');
+  assert.deepEqual(w.notDrawn, [], 'no form waits');
+  assert.deepEqual([w.trees.length, w.groves.length], [14, 9]);
   assert.equal(w.rocks.length, 28);
   assert.ok(w.meadow, 'the meadow is drawn');
   // the meadow stands inland of the coast: positive on the land, negative at sea

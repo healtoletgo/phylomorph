@@ -835,7 +835,7 @@ function boot(): void {
         // each part switched off and on in turn within seconds, so both sides are equally warm and the difference
         // is the part's own cost (two runs, or two stages, differ more by the phone's heat than by a part).
         // 'grass pictures' off is the marched volume they replaced: its cost is new less old, below zero a saving
-        const parts60: FramePart[] = ['grass pictures', 'volume', 'blades', 'rocks', 'cloud shadows'];
+        const parts60: FramePart[] = ['grass pictures', 'volume', 'blades', 'rocks', 'trees', 'cloud shadows'];
         for (const [fov, offs] of [
           [60, parts60],
           [5, ['grass pictures', 'volume', 'blades']],
@@ -1287,7 +1287,8 @@ function boot(): void {
           'arise, transform and dissolve.',
       ),
       para(
-        'Landfall is the V8 coast written in the new Form: its ground, river, rocks and grass are drawn from the ' +
+        'Landfall is the V8 coast written in the new Form: its ground, river, rocks, grass and trees are drawn ' +
+          'from the ' +
           'scene.',
       ),
       para(link('How Landfall works, and the 2026-12-13 review', '../../landfall-review.html')),

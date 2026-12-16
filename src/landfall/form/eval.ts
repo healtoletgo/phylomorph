@@ -16,6 +16,7 @@
 // Anything else in a field position (a number, text, an object, a product of fields)
 // is a `not-lowerable` error at its span; the
 // evaluation is lazy, so `check` forces every member and that is the checker.
+
 import {
   add,
   blur,
@@ -37,7 +38,9 @@ import {
   shoreOf,
   trenchOf,
 } from '../field.ts';
+import { hash3, STREAM } from '../hash.ts';
 import { scatterCones } from '../scatter.ts';
+import { type Grove, HABITS, type Tree } from '../trees.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
 import { parse } from './parse.ts';
@@ -1160,6 +1163,9 @@ export interface World {
   views: { name: string; pan: number; tilt: number; fov: number }[];
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
+  /** the trees the scene writes one by one, and the groves others grow in (trees.ts plants them) */
+  trees: Tree[];
+  groves: Grove[];
   /**
    * the grass the scene writes (the first stand): a blade's height and a tuft's width are ranges drawn by the blade's
    * own number; it stands where `where` is positive
@@ -1221,6 +1227,49 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     });
     return true;
   };
+  const trees: Tree[] = [];
+  const groves: Grove[] = [];
+  // a tree is a form that stands at a place and writes its crown
+  const treeOf = (v: Obj, where: { x: number; z: number }, path: string): void => {
+    const habit = get(v, 'habit', 'str').v;
+    const known = HABITS.find((h) => h === habit);
+    if (!known)
+      fail(
+        'type-mismatch',
+        at,
+        `The tree "${path}" has the habit "${habit}", which nothing draws.`,
+        `Write habit = ${HABITS.map((h) => `"${h}"`).join(' or ')}.`,
+      );
+    trees.push({
+      x: where.x,
+      z: where.z,
+      height: get(v, 'height', 'num').v,
+      crownWidth: get(v, 'crownWidth', 'num').v,
+      crownBase: get(v, 'crownBase', 'num').v,
+      habit: known,
+      number: numberOf(v, path, at),
+    });
+  };
+  // a grove's trees take their crowns' shape from the woodland it is a part of
+  const groveOf = (v: Obj, woodland: Obj, where: { x: number; z: number }, path: string): void => {
+    const height = get(v, 'height', 'range');
+    const ratio = get(woodland, 'crownRatio', 'range');
+    const spacing = get(v, 'spacing', 'num').v;
+    if (!(spacing > 0))
+      fail('type-mismatch', at, `The grove "${path}" has a spacing of ${spacing} m.`, 'Write spacing = 10m.');
+    groves.push({
+      name: path,
+      x: where.x,
+      z: where.z,
+      across: get(v, 'across', 'num').v,
+      along: get(v, 'along', 'num').v,
+      spacing,
+      height: [height.lo, height.hi],
+      crownRatio: [ratio.lo, ratio.hi],
+      crownBase: get(woodland, 'crownBase', 'num').v,
+      number: hash3(numberOf(woodland, path, at), STREAM.TREE_PLACE, numberOf(v, path, at)),
+    });
+  };
   let meadow: World['meadow'];
   const stand = (v: Obj, path: string): void => {
     const rg = (n: string): [number, number] => {
@@ -1248,7 +1297,10 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       }
       const where = lookup(v, 'where') ? read(v, 'where', at) : undefined;
       if (where?.t === 'place' && where.h !== undefined) continue; // a pin: the ground holds to it
-      if (where?.t === 'place') notDrawn.push(`${path}${n}`);
+      if (where?.t === 'place' && lookup(v, 'crownWidth')) treeOf(v, where, `${path}${n}`);
+      else if (where?.t === 'place' && lookup(v, 'spacing') && lookup(o, 'crownRatio'))
+        groveOf(v, o, where, `${path}${n}`);
+      else if (where?.t === 'place') notDrawn.push(`${path}${n}`);
       else if (objParts(v).length === 0) notDrawn.push(`${path}${n}`);
       else unread(v, `${path}${n}.`);
     }
@@ -1286,6 +1338,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     river: first?.t === 'obj' && lookup(first, 'matter') ? (read(first, 'matter', at) as Matter) : undefined,
     notDrawn,
     rocks,
+    trees,
+    groves,
     meadow,
     views,
     height: get(ground, 'height', 'field').node,

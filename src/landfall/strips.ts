@@ -451,7 +451,7 @@ void main() {
   vec3 P = vec3(pv.x, hg - 0.05 + (top + 0.05) * cn.y, pv.y);
   vMc = mix(t1.x, t1.y, side);
   Shadow sL = shadowAt(vec3(pL.x, t0.z, pL.y)), sR = shadowAt(vec3(pR.x, t0.w, pR.y));
-  vShd = mix(vec3(sL.land, sL.clouds), vec3(sR.land, sR.clouds), side);
+  vShd = mix(vec3(sL.land, sL.clouds * sL.trees), vec3(sR.land, sR.clouds * sR.trees), side);
   vUV = vec2(t2.z + (cn.x * w) / ${PIC_METRES.toFixed(1)}, cn.y);
   vRel = P - fr_eye.xyz;
   vEnd = cn.x; vStays = stays;
@@ -490,7 +490,7 @@ void main() {
   float tone = mix(0.8 + 0.4 * fract(num * 61.7), 1.0, coarse) * vA.w;
   vec3 bn = normalize(vec3(vC.x, vC.z * zr * 0.8, vC.y));
   bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-  Shadow sh = Shadow(vShd.xy, vShd.z);
+  Shadow sh = Shadow(vShd.xy, vShd.z, 1.0);
   vec3 col = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn,
     bladeGlow(normalize(vRel)), lightPast(sh, z), skyLight());
   col = weathered(col, vRel);

@@ -1,0 +1,790 @@
+// Trees. The eye never moves, so a tree is at one distance for good and its parts stand in one order behind each other.
+// So a tree is one list of pieces that face the eye, wood (a tapered strip, lit as a round limb) and foliage (a picture
+// of a shoot with its leaves), sorted once, far to near, and blended by the share of the pixel each covers. Nothing
+// changes with the zoom and nothing is handed over: how finely a tree is made is fixed by its distance, for the most
+// zoom.
+// The pictures hold no light: leaf tint, the way each leaf faces, and coverage. Light, air and wind are the frame's.
+import { checkError, type Prog, type Textures } from './gl.ts';
+import { gpuFree, gpuHold } from './gpumem.ts';
+import { DU, NT, NU, R0, U_MAX } from './grid.ts';
+import { HASH, hash3, RESOLVED, STREAM } from './hash.ts';
+import { GLOW_SEEN, OUTPUT } from './output.ts';
+import { GRID, HEAD, LAND, SHADOW } from './shaders.ts';
+import { WIND } from './wind.ts';
+
+export const HABITS = ['pine', 'deciduous'] as const;
+export type Habit = (typeof HABITS)[number];
+export interface Tree {
+  x: number;
+  z: number;
+  height: number;
+  crownWidth: number;
+  /** metres from the ground to the lowest of the crown */
+  crownBase: number;
+  habit: Habit;
+  number: number;
+}
+export interface Grove {
+  /** its path in the scene, to speak of it by */
+  name: string;
+  x: number;
+  z: number;
+  across: number;
+  along: number;
+  spacing: number;
+  height: [number, number];
+  /** a crown's width, and how far up it begins, as shares of its tree's height */
+  crownRatio: [number, number];
+  crownBase: number;
+  number: number;
+}
+/** a tree where it stands: its foot, in metres from the eye */
+export interface Standing extends Tree {
+  foot: [number, number, number];
+}
+
+/** draws in [0, 1) from one stream of a thing's number, in turn */
+const draws = (number: number, part: number): (() => number) => {
+  const salt = hash3(number | 0, STREAM.TREE_SHAPE, part);
+  let i = 0;
+  return () => hash3(salt, STREAM.TREE_SHAPE, i++) / 4294967296;
+};
+
+/** The trees of a grove: one to a cell `spacing` wide, somewhere in it, where `stands` lets a tree stand. */
+export function plant(g: Grove, stands: (x: number, z: number) => boolean): Tree[] {
+  const out: Tree[] = [];
+  const ni = Math.ceil(g.across / 2 / g.spacing);
+  const nj = Math.ceil(g.along / 2 / g.spacing);
+  for (let i = -ni; i <= ni; i++)
+    for (let j = -nj; j <= nj; j++) {
+      const number = hash3(hash3(g.number | 0, STREAM.TREE_PLACE, i), STREAM.TREE_PLACE, j) >>> 1;
+      const r = draws(number, 0);
+      const dx = (i + 0.8 * (r() - 0.5)) * g.spacing;
+      const dz = (j + 0.8 * (r() - 0.5)) * g.spacing;
+      if ((2 * dx) ** 2 / g.across ** 2 + (2 * dz) ** 2 / g.along ** 2 > 1) continue;
+      const height = g.height[0] + (g.height[1] - g.height[0]) * r();
+      const crownWidth = height * (g.crownRatio[0] + (g.crownRatio[1] - g.crownRatio[0]) * r());
+      const x = g.x + dx;
+      const z = g.z + dz;
+      if (stands(x, z)) out.push({ x, z, height, crownWidth, crownBase: height * g.crownBase, habit: 'pine', number });
+    }
+  return out;
+}
+
+// ---- the shape ----
+type V3 = [number, number, number];
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a: V3, b: V3): V3 => add(a, b, -1);
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const lerp = (a: V3, b: V3, t: number): V3 => add(a, sub(b, a), t);
+
+/** a piece: where it starts (from the eye), the way to its other end, half widths, picture (-1: wood), phase */
+export const PIECE = 11; // floats: 3 + 3 + 2 + 1 + 1, and the tree's row
+type Piece = { at: V3; way: V3; w0: number; w1: number; picture: number; phase: number };
+const WOOD = -1;
+/** a shoot's length, metres, and how long its picture may stand before one of a whole bough takes over */
+const SHOOT = 0.55;
+const BOUGH = 1.1;
+/** a shoot grows no smaller than this share of its distance (0.2 degrees: forty pixels at the most zoom) */
+const LEAST = 0.0035;
+/** the pictures: two of each, shoot then bough, the pine's then the broad leaf's */
+const PICTURES = 8;
+const pictureOf = (habit: Habit, length: number, which: number): number =>
+  (habit === 'pine' ? 0 : 4) + (length > BOUGH ? 2 : 0) + (which < 0.5 ? 0 : 1);
+
+function grow(t: Standing): Piece[] {
+  const out: Piece[] = [];
+  const far = Math.hypot(...t.foot);
+  const size = Math.min(Math.max(SHOOT, LEAST * far), 0.75 * t.crownWidth);
+  const H = t.height;
+  const R = t.crownWidth / 2;
+  const wood = (a: V3, b: V3, w0: number, w1: number): void => {
+    out.push({ at: a, way: sub(b, a), w0, w1, picture: WOOD, phase: 0 });
+  };
+  const foliage = (at: V3, dir: V3, length: number, next: () => number): void => {
+    // one that points at the eye would be seen as a line: it is turned half aside
+    const sight = unit(at);
+    const d = unit(add(unit(dir), sight, -0.6 * dot(unit(dir), sight)));
+    const way: V3 = [d[0] * length, d[1] * length, d[2] * length];
+    out.push({ at, way, w0: length / 2, w1: length / 2, picture: pictureOf(t.habit, length, next()), phase: next() });
+  };
+  const r = draws(t.number, 1);
+  const bend = [(r() - 0.5) * 0.05 * H, (r() - 0.5) * 0.05 * H, r() * 6.28, 1.5 + 2 * r()] as const;
+  const trunk = (y: number): V3 => {
+    const s = y / H;
+    const k = s * s * (1.5 - s) * 2;
+    const wave = 0.006 * H * Math.sin(bend[3] * 3 * s + bend[2]) * s;
+    return add(t.foot, [bend[0] * k + wave, y, bend[1] * k - wave]);
+  };
+  const stem = (t.habit === 'pine' ? 0.0115 : 0.015) * H * (0.9 + 0.2 * r()); // the trunk's radius over its flare
+  const flare = (y: number): number => 1 + 0.7 * Math.exp(-Math.max(0, y) / (2.2 * stem));
+  const trunkTo = (top: number, radius: (y: number) => number): void => {
+    const n = Math.max(3, Math.min(14, Math.ceil(top / Math.max(0.8, 2 * size))));
+    const ys = [
+      -0.4,
+      0,
+      1.2 * stem,
+      3 * stem,
+      ...Array.from({ length: n }, (_, i) => 6 * stem + ((top - 6 * stem) * (i + 1)) / n),
+    ];
+    for (let i = 1; i < ys.length; i++) {
+      const a = ys[i - 1] as number;
+      const b = ys[i] as number;
+      wood(trunk(a), trunk(b), radius(a), radius(b));
+    }
+  };
+  if (t.habit === 'pine') {
+    const radius = (y: number): number => Math.max(0.012, stem * (1 - Math.max(0, y) / H) ** 0.85) * flare(y);
+    trunkTo(H, radius);
+    const crown = H - t.crownBase;
+    const step = Math.max(0.42, 0.5 * size);
+    const whorls = Math.ceil(crown / step);
+    const limbs = draws(t.number, 2);
+    const shoots = draws(t.number, 3);
+    for (let k = 0; k <= whorls; k++) {
+      const s = k / whorls; // 0 the lowest limbs, 1 the tip
+      // widest a fifth of the way up, then in to the tip, some limbs lost and some long
+      const reach = R * Math.min(1, 0.55 + 2.2 * s) * (1 - s) ** 0.72;
+      const n = s > 0.94 ? 3 : 5;
+      const turn = limbs() * 6.28;
+      for (let j = 0; j < n; j++) {
+        const a = turn + (6.283 * (j + 0.5 * (limbs() - 0.5))) / n;
+        const long = Math.max(0.25, reach * (0.62 + 0.5 * limbs()));
+        const y = t.crownBase + crown * Math.min(0.99, s + ((limbs() - 0.5) * 0.7) / whorls);
+        const gone = limbs() < 0.22 * (1 - s); // a limb the tree has dropped
+        if (gone) continue;
+        const rise = -0.22 + 0.95 * s + 0.25 * (limbs() - 0.5);
+        const out1 = unit([Math.cos(a), rise, Math.sin(a)]);
+        const out2 = unit([Math.cos(a + 0.2 * (limbs() - 0.5)), rise + 0.4, Math.sin(a)]);
+        const p0 = trunk(y);
+        const p1 = add(p0, out1, 0.6 * long);
+        const p2 = add(p1, out2, 0.4 * long);
+        const thick = Math.min(0.6 * radius(y), 0.008 + 0.011 * long);
+        wood(p0, p1, thick, 0.6 * thick);
+        wood(p1, p2, 0.6 * thick, 0.003);
+        const count = Math.max(1, Math.round((1.9 * long) / (0.42 * size)));
+        for (let i = 0; i < count; i++) {
+          const f = count === 1 ? 0.45 : 0.22 + (0.74 * i) / (count - 1);
+          const q = f < 0.6 ? lerp(p0, p1, f / 0.6) : lerp(p1, p2, (f - 0.6) / 0.4);
+          const side = (i % 2 ? 1 : -1) * (0.35 + 0.6 * shoots()) * (1.15 - f);
+          const b = a + side;
+          foliage(
+            q,
+            [Math.cos(b), 0.15 + rise * 0.5 + 0.5 * shoots(), Math.sin(b)],
+            size * (0.8 + 0.4 * shoots()),
+            shoots,
+          );
+        }
+      }
+    }
+    foliage(trunk(H - 0.55 * size), [0, 1, 0], size, shoots);
+    // the stubs of limbs long dead, on the bare trunk
+    const stubs = draws(t.number, 4);
+    if (far < 80)
+      for (let k = 0; k < 9; k++) {
+        const y = t.crownBase * (0.35 + 0.65 * stubs());
+        const a = stubs() * 6.28;
+        wood(
+          trunk(y),
+          add(trunk(y), unit([Math.cos(a), 0.1 - 0.4 * stubs(), Math.sin(a)]), 0.2 + 0.7 * stubs() ** 2),
+          0.014,
+          0.004,
+        );
+      }
+  } else {
+    // The crown first: its shoots fill a lumpy round of lobes; then the wood that would hold them, a limb parting its
+    // shoots in two, as thick as what it carries asks (the pipe model).
+    const fork = 0.85 * t.crownBase;
+    const ry = (H - t.crownBase) / 2;
+    const mid = add(trunk(fork), [0, t.crownBase - fork + ry, 0]);
+    const l = draws(t.number, 2);
+    const lobes = Array.from({ length: 11 }, (): V3 => unit([l() - 0.5, 0.9 * l() - 0.3, l() - 0.5]));
+    const n = Math.round(Math.min(1100, Math.max(14, (1.9 * 4 * Math.PI * R * ry) / (size * size))));
+    const s = draws(t.number, 3);
+    const tips = Array.from({ length: n }, (_, i): V3 => {
+      const y = 1 - (2 * (i + s())) / n;
+      const a = i * 2.39996 + 0.5 * s();
+      const flat = Math.sqrt(Math.max(0, 1 - y * y));
+      const d: V3 = [flat * Math.cos(a), y, flat * Math.sin(a)];
+      const lobe = Math.max(...lobes.map((v) => dot(v, d)));
+      const k = (0.5 + 0.56 * Math.max(0, lobe) ** 5) * (0.45 + 0.55 * s() ** 0.5);
+      return add(mid, [R * k * d[0], ry * k * (d[1] < 0 ? 0.8 * d[1] : d[1]), R * k * d[2]]);
+    });
+    const thick = (count: number): number => Math.max(0.003, 0.8 * stem * (count / n) ** 0.45);
+    trunkTo(fork, (y) => (stem + (0.8 * stem - stem) * Math.min(1, Math.max(0, y) / fork)) * flare(y));
+    const mean = (set: V3[]): V3 => {
+      const m = set.reduce<V3>((a, b) => add(a, b), [0, 0, 0]);
+      return [m[0] / set.length, m[1] / set.length, m[2] / set.length];
+    };
+    const farthest = (from: V3, set: V3[]): V3 => {
+      let best = set[0] as V3;
+      let most = -1;
+      for (const p of set) {
+        const d = sub(p, from);
+        const q = dot(d, d);
+        if (q > most) [best, most] = [p, q];
+      }
+      return best;
+    };
+    const w = draws(t.number, 4);
+    const limb = (from: V3, set: V3[]): void => {
+      if (set.length <= 3) {
+        for (const tip of set) {
+          const d = unit(sub(tip, from));
+          wood(from, tip, thick(1), 0.002);
+          foliage(
+            add(tip, d, -0.5 * size),
+            add(d, [0.5 * (s() - 0.5), 0.25, 0.5 * (s() - 0.5)]),
+            size * (0.85 + 0.4 * s()),
+            s,
+          );
+        }
+        return;
+      }
+      const a = farthest(mean(set), set);
+      const b = farthest(a, set);
+      const near = (p: V3, q: V3): number => dot(sub(p, q), sub(p, q));
+      const halves = [set.filter((p) => near(p, a) <= near(p, b)), set.filter((p) => near(p, a) > near(p, b))];
+      for (const half of halves) {
+        if (!half.length) continue;
+        const to = lerp(from, mean(half), 0.44);
+        const off = 0.1 * Math.hypot(...sub(to, from));
+        const at = add(to, [off * (w() - 0.5) * 2, off * (w() - 0.2), off * (w() - 0.5) * 2]);
+        wood(from, at, thick(half.length), 0.9 * thick(half.length));
+        limb(at, half);
+      }
+    };
+    limb(trunk(fork), tips);
+  }
+  return out;
+}
+
+/** every tree's pieces, the farthest tree first and in it the farthest piece first */
+export function grove(trees: readonly Standing[]): { order: Standing[]; pieces: Float32Array; first: Uint32Array } {
+  const order = [...trees].sort((a, b) => Math.hypot(...b.foot) - Math.hypot(...a.foot));
+  const first = new Uint32Array(order.length + 1);
+  const all = order.map((t, i) => {
+    const far = (p: Piece): number => Math.hypot(...add(p.at, p.way, 0.5));
+    const pieces = grow(t)
+      .map((p) => ({ p, d: far(p) }))
+      .sort((a, b) => b.d - a.d);
+    first[i + 1] = (first[i] as number) + pieces.length;
+    return pieces;
+  });
+  const pieces = new Float32Array((first[order.length] as number) * PIECE);
+  let k = 0;
+  for (const [i, list] of all.entries())
+    for (const { p } of list) {
+      pieces.set([...p.at, ...p.way, p.w0, p.w1, p.picture, p.phase, i], k);
+      k += PIECE;
+    }
+  return { order, pieces, first };
+}
+
+// ---- the pictures ----
+const SIDE = 512;
+/**
+ * The foliage, drawn once: each picture a shoot that grows up from the middle of its bottom edge. red: the leaf's tint;
+ * green, blue: the way it faces, across the picture and along it; alpha: coverage (premultiplied, so a smaller copy
+ * holds the true share of the pixel that is leaf).
+ */
+function drawPicture(c: OffscreenCanvasRenderingContext2D, layer: number): void {
+  const broad = layer >= 4;
+  const r = draws(layer + 1, 9);
+  const ink = (tint: number, nx: number, ny: number): string => {
+    const b = (v: number): number => Math.round(255 * Math.min(1, Math.max(0, v)));
+    return `rgb(${b(tint)},${b(0.5 + 0.5 * nx)},${b(0.5 + 0.5 * ny)})`;
+  };
+  const leaf = (x: number, y: number, a: number, long: number, tint: number): void => {
+    const [dx, dy] = [Math.cos(a), -Math.sin(a)]; // (a: from the right, up; the canvas counts down)
+    const wide = long * (0.26 + 0.08 * r());
+    const tilt = 0.5 * (r() - 0.5);
+    for (const side of [-1, 1]) {
+      const [sx, sy] = [side * -dy * wide, side * dx * wide];
+      c.fillStyle = ink(tint * (side < 0 ? 0.92 : 1), side * -dy * 0.45 + tilt, -(side * dx) * 0.45 + tilt);
+      c.beginPath();
+      c.moveTo(x, y);
+      c.bezierCurveTo(
+        x + dx * long * 0.2 + sx,
+        y + dy * long * 0.2 + sy,
+        x + dx * long * 0.6 + sx,
+        y + dy * long * 0.6 + sy,
+        x + dx * long,
+        y + dy * long,
+      );
+      c.closePath();
+      c.fill();
+    }
+  };
+  const twig = (x: number, y: number, a: number, long: number, wide: number): void => {
+    c.strokeStyle = ink(0.3, 0, 0);
+    c.lineWidth = wide;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + Math.cos(a) * long, y - Math.sin(a) * long);
+    c.stroke();
+  };
+  // a twig in its leaves; `one`: a leaf's or a needle's length, pixels
+  const dressed = (x: number, y: number, a: number, long: number, one: number): void => {
+    twig(x, y, a, long, Math.max(1, 0.06 * one));
+    const n = Math.max(3, Math.round((broad ? 3.4 : 15) * (long / one)));
+    for (let i = 0; i <= n; i++) {
+      const f = (i + 0.3 * r()) / n;
+      const [px, py] = [x + Math.cos(a) * long * f, y - Math.sin(a) * long * f];
+      const tint = 0.5 + 0.5 * r() * (0.6 + 0.4 * f);
+      if (broad) leaf(px, py, a + (i === n ? 0 : (i % 2 ? 1 : -1) * (0.6 + 0.7 * r())), one * (0.75 + 0.5 * r()), tint);
+      else
+        for (const side of [-1, 1]) {
+          const b = a + side * (0.25 + 0.65 * r()) * (1.1 - 0.5 * f);
+          c.strokeStyle = ink(tint, side * Math.sin(b) * 0.6, 0.35 + 0.3 * (r() - 0.5));
+          c.lineWidth = Math.max(0.9, 0.028 * one);
+          c.beginPath();
+          c.moveTo(px, py);
+          c.lineTo(px + Math.cos(b) * one * (0.7 + 0.4 * r()), py - Math.sin(b) * one * (0.7 + 0.4 * r()));
+          c.stroke();
+        }
+    }
+  };
+  const shoot = (x: number, y: number, a: number, long: number, one: number): void => {
+    const sides = broad ? 6 : 5;
+    for (let i = 0; i < sides; i++) {
+      const f = 0.12 + (0.72 * (i + 0.7 * (r() - 0.5))) / sides;
+      const b = a + (i % 2 ? 1 : -1) * (broad ? 0.6 + 0.35 * r() : 0.35 + 0.5 * r());
+      dressed(
+        x + Math.cos(a) * long * f,
+        y - Math.sin(a) * long * f,
+        b,
+        long * (broad ? 0.42 : 0.3 + 0.2 * r()) * (1.1 - 0.6 * f),
+        one,
+      );
+    }
+    dressed(x, y, a, long * 0.86, one);
+  };
+  const up = Math.PI / 2;
+  const full = SIDE * (broad ? 0.135 : 0.125); // a leaf or a needle 7 cm long, on a shoot of 55
+  c.lineCap = 'round';
+  if (layer % 4 < 2) {
+    shoot(SIDE / 2, SIDE - 2, up, SIDE * 0.95, full);
+    return;
+  }
+  // a bough: shoots on a limb, their leaves a third the size, as the picture is about three times as wide
+  twig(SIDE / 2, SIDE - 2, up, SIDE * 0.8, 4);
+  for (let i = 0; i < 17; i++) {
+    const f = 0.04 + (0.66 * i) / 16;
+    const b = up + (i % 2 ? 1 : -1) * (0.35 + 0.75 * r()) * (1.1 - 0.6 * f);
+    shoot(SIDE / 2, SIDE * (1 - f), b, SIDE * 0.36 * (0.85 + 0.3 * r()), full * 0.34);
+  }
+}
+export function makePictures(gl: WebGL2RenderingContext): WebGLTexture {
+  const t = gl.createTexture();
+  const c = new OffscreenCanvas(SIDE, SIDE).getContext('2d', { willReadFrequently: true });
+  if (!t || !c) throw new Error('the foliage pictures: could not create a texture and a canvas');
+  const levels = Math.log2(SIDE) + 1;
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, SIDE, SIDE, PICTURES);
+  gpuHold('other', t, (SIDE * SIDE * 4 * PICTURES * 4) / 3);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  for (let i = 0; i < PICTURES; i++) {
+    c.clearRect(0, 0, SIDE, SIDE);
+    drawPicture(c, i);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, SIDE, SIDE, 1, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas);
+  }
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  checkError(gl, 'making the foliage pictures');
+  return t;
+}
+
+// ---- the shaders ----
+/** how much of the light a metre of crown takes */
+const CROWN = /* glsl */ `
+const float CROWN_TAKES = 0.5;
+// the metres of a crown (an ellipsoid: its radii) a ray from p, which is measured from the crown's middle, goes through
+float crownAhead(vec3 p, vec3 way, vec3 radii) {
+  vec3 e = p / radii, l = way / radii;
+  float a = dot(l, l), b = dot(e, l), d = b * b - a * (dot(e, e) - 1.0);
+  if (d <= 0.0) return 0.0;
+  d = sqrt(d);
+  return max(0.0, (d - b) / a) - max(0.0, (-d - b) / a);
+}
+`;
+export const treeProgram = () => ({
+  vs: `${HEAD}${WIND}${GRID}${SHADOW}${LAND.replace(OUTPUT, GLOW_SEEN)}${CROWN}
+layout(location = 0) in vec3 aAt;    // where it starts, from the eye
+layout(location = 1) in vec3 aWay;
+layout(location = 2) in vec4 aWidth; // half its width at each end, its picture (-1: wood), its phase
+layout(location = 3) in float aTree;
+uniform highp sampler2D uTrees;      // a row a tree: its foot from the eye, height; its crown's middle, radii, habit
+uniform bool uSolid;                 // the pass of solid wood alone, before the ground
+out vec3 vUv;                        // foliage: in its picture; wood: across (metres), up the tree, 0
+flat out int vPicture;
+flat out vec3 vTint;
+flat out vec3 vThrough;              // what a leaf lets through
+out float vHalf; out float vPx; out float vShare;
+out vec3 vSun; out vec3 vSky; out vec3 vAir; out vec3 vClear;
+flat out vec3 vSide; flat out vec3 vUp; flat out vec3 vToEye; out vec3 vRound;
+flat out float vNumber;
+// how far the wind carries a point of the tree: one field of its place, so limbs and shoots that meet stay together
+vec3 carried(vec3 q, float tall, vec2 w, float number) {
+  float up = clamp(q.y / tall, 0.0, 1.0), speed = length(w), out_ = min(length(q.xz), 4.0);
+  vec3 lean = vec3(w.x, 0.0, w.y) * 0.003 * tall * up * up * (1.0 + 0.4 * sin(uT * 1.5 + number));
+  float beat = uT * 2.4 + dot(q, vec3(1.3, 0.9, 1.1)) + number;
+  return lean + speed * 0.006 * out_ * vec3(0.5 * sin(beat * 0.83), sin(beat), 0.5 * cos(beat * 0.91));
+}
+void main() {
+  int id = gl_VertexID;
+  vec2 c = vec2((id & 1) == 0 ? -1.0 : 1.0, float(id >> 1));
+  bool leaf = aWidth.z >= 0.0;
+  if (uSolid && leaf) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 foot = texelFetch(uTrees, ivec2(0, int(aTree)), 0), crown = texelFetch(uTrees, ivec2(1, int(aTree)), 0);
+  float number = fract(aTree * 0.618) * 6.283;
+  float lost;
+  vec2 w = wind(foot.xz + fr_eye.xz, 0.5 * foot.w, 2.0, lost);
+  vec3 a = aAt + carried(aAt - foot.xyz, foot.w, w, number);
+  vec3 end = aAt + aWay;
+  vec3 b = end + carried(end - foot.xyz, foot.w, w, number);
+  float len = length(aWay);
+  if (leaf) b += 0.008 * length(w) * len * sin(uT * vec3(6.1, 7.3, 5.2) + 40.0 * aWidth.w + vec3(0.0, 2.0, 4.0));
+  vec3 mid = 0.5 * (a + b);
+  float far = length(mid), px = fr_view.x * far;
+  vec3 toEye = -mid / far, side = normalize(cross(b - a, toEye) + vec3(1e-6, 0.0, 0.0));
+  vec3 p;
+  vShare = 1.0;
+  if (leaf) {
+    // one under two pixels wide is drawn two wide, and thinner by as much
+    float k = max(1.0, px / aWidth.x);
+    vShare = 1.0 / (k * k);
+    p = mid + (mix(a, b, c.y) - mid) * k + side * c.x * aWidth.x * k;
+    vUv = vec3(0.5 + 0.5 * c.x, 1.0 - c.y, aWidth.z);
+  } else {
+    float wide = mix(aWidth.x, aWidth.y, c.y), least = max(wide, 0.5 * px);
+    vShare = wide / least;
+    vHalf = least;
+    vUv = vec3(c.x * (least + 0.5 * px), mix(a, b, c.y).y - foot.y, 0.0);
+    p = mix(a, b, c.y) + side * vUv.x;
+  }
+  vPx = px;
+  vPicture = int(aWidth.z);
+  vNumber = aTree;
+  vSide = side; vToEye = toEye; vUp = cross(toEye, side);
+  bool pine = crown.w < 0.5;
+  // the light: what the land and the clouds let past, then what the tree's own crown does
+  vec3 radii = vec3(crown.y, crown.z, crown.y), at = leaf ? mid : mix(a, b, c.y);
+  vec3 from = at - foot.xyz - vec3(0.0, crown.x, 0.0);
+  vec3 e = from / radii;
+  float deep = crownAhead(from, fr_sun.xyz, radii) * (0.6 + 0.8 * aWidth.w);
+  float past = landPast(shadowAt(at + fr_eye.xyz), at.y - foot.y) * exp(-CROWN_TAKES * deep);
+  float out_ = clamp(length(e), 0.0, 1.0);
+  float open = mix(0.3, 1.0, out_ * out_) * (0.75 + 0.25 * clamp(e.y, -1.0, 1.0));
+  vRound = normalize(e / radii + vec3(0.0, 0.15, 0.0));
+  SkyLight s = skyLight();
+  vec3 dark = lightOn(vRound, 0.0, 0.0, s);
+  vSky = lightOn(vRound, 0.0, leaf ? open : 0.7 * open + 0.1, s) - dark * (1.0 - open);
+  vSun = lightOn(vRound, past, 0.0, s) - dark;
+  // the air's share and its colour, worked out at the corners (weathered is a multiple of the colour and a sum)
+  vAir = weathered(vec3(0.0), p);
+  vClear = weathered(vec3(1.0), p) - vAir;
+  float own = fract(aTree * 0.754877), shoot = aWidth.w;
+  if (leaf) {
+    vTint = pine ? mix(vec3(0.040, 0.072, 0.030), vec3(0.062, 0.088, 0.030), own)
+      : mix(vec3(0.070, 0.125, 0.026), vec3(0.105, 0.135, 0.028), own);
+    vTint *= 0.6 + 0.8 * shoot;
+    vThrough = pine ? vec3(0.05, 0.07, 0.015) : vec3(0.17, 0.23, 0.02);
+    // light that comes through toward the eye, most when the light is behind
+    vThrough *= 0.35 + 1.3 * pow(max(dot(-toEye, fr_sun.xyz), 0.0), 4.0);
+  } else {
+    vTint = pine ? mix(vec3(0.15, 0.095, 0.065), vec3(0.12, 0.10, 0.085), own) : vec3(0.15, 0.135, 0.115);
+    vThrough = vec3(0.0);
+  }
+  gl_Position = fr_viewProj * vec4(p + fr_eye.xyz, 1.0);
+}`,
+  fs: `${HEAD}${HASH}${RESOLVED}${LAND}
+uniform highp sampler2DArray uFoliage;
+uniform bool uSolid;
+in vec3 vUv;
+flat in int vPicture;
+flat in vec3 vTint; flat in vec3 vThrough;
+in float vHalf; in float vPx; in float vShare;
+in vec3 vSun; in vec3 vSky; in vec3 vAir; in vec3 vClear;
+flat in vec3 vSide; flat in vec3 vUp; flat in vec3 vToEye; in vec3 vRound;
+flat in float vNumber;
+out vec4 o;
+void main() {
+  vec3 col; float share;
+  if (vPicture >= 0) {
+    vec4 t = texture(uFoliage, vUv);
+    share = t.a * vShare;
+    if (share < 0.004) discard;
+    t.rgb /= t.a;
+    vec2 f = t.gb * 2.0 - 1.0;
+    vec3 n = normalize(0.8 * (vSide * f.x + vUp * f.y) + 0.45 * vToEye + 0.7 * vRound);
+    float face = dot(n, fr_sun.xyz);
+    vec3 own = vTint * (0.45 + 0.9 * t.r);
+    col = own * (vSun * max(0.85 * face + 0.15, 0.0) + vSky * (0.85 + 0.3 * n.y))
+      + vThrough * t.r * vSun * (0.6 - 0.4 * face);
+  } else {
+    share = clamp((vHalf - abs(vUv.x)) / vPx + 0.5, 0.0, 1.0) * vShare;
+    // the solid wood is drawn before the ground and hides it; its edges and its thin twigs are blended after
+    if (uSolid != (share > 0.99)) discard;
+    if (share < 0.004) discard;
+    float x = clamp(vUv.x / vHalf, -1.0, 1.0);
+    vec3 n = normalize(vSide * x + vToEye * sqrt(max(1.0 - x * x, 0.0)));
+    // bark: plates longer than wide, and the cracks between them, as far as the pixel shows them
+    uint salt = streamSalt(uint(vNumber), S_TREE_BARK);
+    vec2 q = vec2(asin(x) * vHalf, vUv.y);
+    float plates = mix(0.5, vnoise(q * vec2(28.0, 6.0), salt), resolved(0.035, vPx));
+    float grain = mix(0.5, vnoise(q * vec2(120.0, 30.0) + 7.0, salt), resolved(0.008, vPx));
+    col = vTint * (0.45 + 0.75 * smoothstep(0.2, 0.6, plates) + 0.35 * (grain - 0.5));
+    col *= vSun * max(dot(n, fr_sun.xyz), 0.0) + vSky * (0.85 + 0.25 * n.y);
+  }
+  col = byNight(col) * vClear + vAir;
+  o = vec4(output_(col, fr_sun.w) * share, share);
+}`,
+});
+
+/**
+ * What the trees leave of the light on the ground: a factor drawn into the shadow map's third channel, one box of the
+ * map to a tree (boxes, below), each the crown's metres along the ray to the light, gaps and all, and the trunk.
+ */
+export const treeShadeProgram = () => ({
+  vs: `${HEAD}${GRID}
+layout(location = 0) in vec4 aBox;   // in the map's texels: from, to
+layout(location = 1) in vec4 aFoot;  // place, height over the ground at the eye, the tree's height
+layout(location = 2) in vec4 aCrown; // its middle over the foot, radii, the trunk's radius
+flat out vec4 vFoot; flat out vec4 vCrown;
+void main() {
+  vFoot = aFoot; vCrown = aCrown;
+  vec2 c = mix(aBox.xy, aBox.zw, vec2(gl_VertexID & 1, gl_VertexID >> 1));
+  gl_Position = vec4(2.0 * c / vec2(float(NU + 1), float(NT)) - 1.0, 0.0, 1.0);
+}`,
+  fs: `${HEAD}${HASH}${GRID}${CROWN}
+uniform sampler2D uShade;
+uniform vec3 uToLight;
+flat in vec4 vFoot; flat in vec4 vCrown;
+out vec4 o;
+void main() {
+  float u = floor(gl_FragCoord.x) * DU, th = floor(gl_FragCoord.y) * DU, texel = gridS(u);
+  vec3 p = vec3(placeAt(u, th), texelFetch(uShade, ivec2(gl_FragCoord.xy), 0).w).xzy - vFoot.xzy;   // from the foot
+  vec3 l = uToLight, from = p - vec3(0.0, vCrown.x, 0.0);
+  // (the box knows no slope: ground far over or under the foot is met where it is)
+  float metres = crownAhead(from, l, vCrown.yzy);
+  float past = 1.0;
+  if (metres > 0.0) {
+    // where the ray goes through the crown's middle, across the light: the gaps there move with the light
+    vec3 at = from - l * dot(from, l), ax = normalize(cross(l, vec3(0.0, 0.0, 1.0))), ay = cross(l, ax);
+    vec2 q = vec2(dot(at, ax), dot(at, ay));
+    uint salt = streamSalt(uint(abs(vFoot.x * 64.0)), S_TREE_SHADE);
+    float gaps = 0.65 * vnoise(q * 1.7, salt) + 0.35 * vnoise(q * 4.3, salt);
+    gaps = mix(0.5, gaps, 1.0 - smoothstep(0.2, 0.6, texel));
+    past = exp(-CROWN_TAKES * metres * 2.2 * smoothstep(0.1, 0.9, gaps));
+  }
+  float level = max(length(l.xz), 1e-3);
+  vec2 way = l.xz / level;
+  float along = dot(-p.xz, way), aside = abs(dot(-p.xz, vec2(-way.y, way.x)));
+  if (along > -vCrown.w && p.y + along * l.y / level < vFoot.w) {
+    float soft = 0.5 * texel + 0.0047 * max(along, 0.0) / level;
+    past *= 1.0 - min(1.0, vCrown.w / soft) * (1.0 - smoothstep(max(vCrown.w - soft, 0.0), vCrown.w + soft, aside));
+  }
+  o = vec4(past);
+}`,
+});
+
+const trunkOf = (t: Tree): number => (t.habit === 'pine' ? 0.0115 : 0.015) * t.height;
+const crownOf = (t: Tree): [number, number, number] => {
+  const ry = (t.height - t.crownBase) / 2;
+  // a pine's is a cone, fullest low down
+  return t.habit === 'pine'
+    ? [t.crownBase + 0.8 * ry, 0.4 * t.crownWidth, ry]
+    : [t.crownBase + ry, 0.5 * t.crownWidth, ry];
+};
+const BOX = 12; // floats
+/** each tree's box in the shadow map for a light, twice where it crosses the map's seam; `up`: the eye's height */
+export function shadeBoxes(
+  trees: readonly Standing[],
+  eye: readonly [number, number],
+  up: number,
+  l: readonly number[],
+): Float32Array {
+  const [lx = 0, ly = 0, lz = 0] = l;
+  if (ly <= 0.01) return new Float32Array(0);
+  const level = Math.max(1e-3, Math.hypot(lx, lz));
+  const way = [-lx / level, -lz / level] as const;
+  const out: number[] = [];
+  for (const t of trees) {
+    const [mid, rx, ry] = crownOf(t);
+    const [x, y, z] = t.foot;
+    const wide = rx + 0.5;
+    const long = Math.min((t.height * level) / ly, 40 * t.height) * 1.25 + wide; // (more, for ground that falls)
+    // the strip of ground it can shade, sampled; where the eye is in it, the box is every bearing
+    const along = -(x * way[0] + z * way[1]);
+    const aside = Math.abs(x * way[1] - z * way[0]);
+    let [u0, u1, a0, a1] = [Infinity, 0, Infinity, -Infinity];
+    const c0 = Math.atan2(z + way[1] * 0.5 * long, x + way[0] * 0.5 * long);
+    const round = aside < wide + 1 && along > -wide - 1 && along < long + 1;
+    for (let i = 0; i <= 24; i++)
+      for (const s of [-wide, 0, wide]) {
+        const d = -wide + ((long + wide) * i) / 24;
+        const px = x + way[0] * d - way[1] * s;
+        const pz = z + way[1] * d + way[0] * s;
+        const u = Math.log(1 + Math.hypot(px, pz) / R0);
+        let a = Math.atan2(pz, px) - c0;
+        a -= 2 * Math.PI * Math.round(a / (2 * Math.PI));
+        u0 = Math.min(u0, u);
+        u1 = Math.max(u1, u);
+        a0 = Math.min(a0, a);
+        a1 = Math.max(a1, a);
+      }
+    if (round) [u0, a0, a1] = [0, -Math.PI, Math.PI];
+    // (the nearest the strip comes may fall between samples)
+    else if (along > 0 && along < long) u0 = Math.min(u0, Math.log(1 + Math.max(0, aside - wide) / R0));
+    const from = Math.max(0, Math.floor(u0 / DU) - 2);
+    const to = Math.min(NU + 1, Math.ceil(Math.min(u1, U_MAX) / DU) + 3);
+    let t0 = Math.floor((c0 + a0) / DU) - 2;
+    const n = Math.min(NT, Math.ceil((a1 - a0) / DU) + 5);
+    t0 = ((t0 % NT) + NT) % NT;
+    const tree = [x + eye[0], z + eye[1], y + up, t.height, mid, rx, ry, trunkOf(t)];
+    out.push(from, t0, to, Math.min(NT, t0 + n), ...tree);
+    if (t0 + n > NT) out.push(from, 0, to, t0 + n - NT, ...tree);
+  }
+  return Float32Array.from(out);
+}
+
+/** floats per instance, as consecutive attributes of these sizes, read from a byte offset on */
+function attributes(gl: WebGL2RenderingContext, sizes: readonly number[], stride: number, from: number): void {
+  let at = 0;
+  for (const [i, n] of sizes.entries()) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, from + at * 4);
+    gl.vertexAttribDivisor(i, 1);
+    at += n;
+  }
+}
+
+/** The trees of a world, on the GPU. */
+export class Trees {
+  private readonly gl: WebGL2RenderingContext;
+  private readonly vao: WebGLVertexArrayObject;
+  private readonly pieces: WebGLBuffer;
+  private readonly boxVao: WebGLVertexArrayObject;
+  private readonly boxes: WebGLBuffer;
+  private table: WebGLTexture | undefined;
+  private pictures: WebGLTexture | undefined;
+  private first: Uint32Array = new Uint32Array(1);
+  private order: Standing[] = [];
+  /** changes when the trees do: what the shadow map is made from */
+  key = '';
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl;
+    const [vao, pieces, boxVao, boxes] = [
+      gl.createVertexArray(),
+      gl.createBuffer(),
+      gl.createVertexArray(),
+      gl.createBuffer(),
+    ];
+    if (!vao || !pieces || !boxVao || !boxes) throw new Error('trees: could not create GL objects (context lost?)');
+    [this.vao, this.pieces, this.boxVao, this.boxes] = [vao, pieces, boxVao, boxes];
+  }
+  get count(): number {
+    return this.order.length;
+  }
+  /** these trees from now on; says what it made, or '' when they are the ones it has */
+  set(trees: readonly Standing[], textures: Textures): string {
+    const key = JSON.stringify(trees);
+    if (key === this.key) return '';
+    const t0 = performance.now();
+    const { gl } = this;
+    this.key = key;
+    const made = grove(trees);
+    this.order = made.order;
+    this.first = made.first;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.pieces);
+    gl.bufferData(gl.ARRAY_BUFFER, made.pieces, gl.STATIC_DRAW);
+    gpuHold('other', this.pieces, made.pieces.byteLength);
+    if (!trees.length) return 'no trees';
+    if (!this.pictures) {
+      this.pictures = makePictures(gl);
+      textures.set('uFoliage', this.pictures);
+    }
+    if (this.table) {
+      gpuFree(this.table);
+      gl.deleteTexture(this.table);
+    }
+    const t = gl.createTexture();
+    if (!t) throw new Error('trees: could not create their table (context lost?)');
+    const rows = Float32Array.from(
+      this.order.flatMap((x) => [...x.foot, x.height, ...crownOf(x), HABITS.indexOf(x.habit)]),
+    );
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2, this.order.length, 0, gl.RGBA, gl.FLOAT, rows);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gpuHold('other', t, rows.byteLength);
+    this.table = t;
+    textures.set('uTrees', t);
+    checkError(gl, 'making the trees');
+    const ms = (performance.now() - t0).toFixed(0);
+    return `${this.order.length} trees in ${made.pieces.length / PIECE} pieces, in ${ms} ms`;
+  }
+  /** Draws what stands in the wedge (bearings from north through east; null: all round), the farthest first. */
+  draw(p: Prog, textures: Textures, wedge: [number, number] | null, solid: boolean): void {
+    const { gl } = this;
+    textures.use(p);
+    gl.uniform1i(gl.getUniformLocation(p.program, 'uSolid'), solid ? 1 : 0);
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.pieces);
+    const run = (tree: number, end: number): void => {
+      const [a, b] = [this.first[tree] as number, this.first[end] as number];
+      if (b === a) return;
+      attributes(gl, [3, 3, 4, 1], PIECE, a * PIECE * 4);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
+    };
+    let from = -1;
+    for (const [i, t] of this.order.entries()) {
+      const seen = wedge === null || this.within(t, wedge);
+      if (seen && from < 0) from = i;
+      if (!seen && from >= 0) {
+        run(from, i);
+        from = -1;
+      }
+    }
+    if (from >= 0) run(from, this.order.length);
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  private within(t: Standing, [a, b]: [number, number]): boolean {
+    const [x, , z] = t.foot;
+    const reach = t.crownWidth + 0.1 * t.height; // (a shoot past the crown, and the wind)
+    const d = Math.hypot(x, z);
+    if (d <= reach) return true;
+    const slack = Math.asin(reach / d);
+    const mid = (a + b) / 2;
+    let off = Math.atan2(x, -z) - mid;
+    off -= 2 * Math.PI * Math.round(off / (2 * Math.PI));
+    return Math.abs(off) <= (b - a) / 2 + slack;
+  }
+  /** The boxes of a light, to be drawn over any part of the shadow map: the caller binds its target and program. */
+  shadeFor(eye: readonly [number, number], up: number, light: readonly number[]): () => void {
+    const { gl } = this;
+    const data = shadeBoxes(this.order, eye, up, light);
+    gl.bindVertexArray(this.boxVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    gpuHold('other', this.boxes, data.byteLength);
+    attributes(gl, [4, 4, 4], BOX, 0);
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return () => {
+      gl.bindVertexArray(this.boxVao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / BOX);
+      gl.bindVertexArray(null);
+    };
+  }
+}

@@ -64,6 +64,10 @@ export const STREAM = {
   CAUSTIC_B: 39,
   BED_A: 40, // the stones of a bed, two sizes
   BED_B: 41,
+  TREE_PLACE: 42, // a grove's trees: which tree stands in each cell
+  TREE_SHAPE: 43, // a tree's wood and shoots, a sub-stream a part
+  TREE_BARK: 44,
+  TREE_SHADE: 45, // the gaps in a tree's shadow
   TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
 export type StreamName = keyof typeof STREAM;

@@ -1,10 +1,12 @@
 // The output transform: the one function every final shader ends with (ground, blades, rocks, sky).
 // Exposure (the eye's adaptation, from the frame block's sun.w), a soft shoulder above a knee (noon snow keeps
 // its form, nothing clips), true sRGB, and a dither of one 8-bit step (no bands). Targets stay 8-bit, no extra pass.
-export const OUTPUT = /* glsl */ `
+export const GLOW_SEEN = /* glsl */ `
 // the night's glow as the sky itself shows it, behind its stars: what the land's haze and the water's mirror see too
 vec3 glowSeen(vec3 glow) { return 0.014 * glow; }
-vec3 output_(vec3 c, float exposure) {
+`;
+/** a fragment stage's alone: its dither reads the pixel */
+export const OUTPUT = /* glsl */ `${GLOW_SEEN}vec3 output_(vec3 c, float exposure) {
   c = max(c * exposure, 0.0);
   const float K = 0.6;
   vec3 x = max(c - K, 0.0);

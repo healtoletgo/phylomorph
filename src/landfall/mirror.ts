@@ -139,8 +139,9 @@ vec4 landMirrored(vec2 p, float level, vec3 r, float spread) {
   vec4 seen = textureLod(uLandSeen, at, 0.0), sh = textureLod(uShade, at, 0.0);
   float c = cos(pq.y), sn = sin(pq.y);
   vec3 n = normalize(vec3(-(sh.x * c - sh.y * sn), 1.0, -(sh.x * sn + sh.y * c)));
-  vec2 shadow = textureLod(uShadow, at, 0.0).xy;
-  float past = smoothstep(-shadow.y, shadow.y, seen.a - sh.w - shadow.x) * cloudsAt(vec3(q.x, level + s * tanE, q.y));
+  vec3 shadow = textureLod(uShadow, at, 0.0).xyz;
+  float past = smoothstep(-shadow.y, shadow.y, seen.a - sh.w - shadow.x) * shadow.z
+    * cloudsAt(vec3(q.x, level + s * tanE, q.y));
   vec3 col = seen.rgb * lightOn(n, max(dot(n, fr_sun.xyz), 0.0) * past, 0.85, skyLight());
   return vec4(weathered(col, vec3(way.x, tanE, way.y) * s), share);
 }

@@ -2,7 +2,7 @@
 // Bearings are degrees clockwise from
 // north, a place stands on the ground when it writes no height, and there is no Form suffix.
 // Round 4 of meta/design/landfall-next.md: the river and all of today's
-// v8.form; the rocks and the grass are drawn (round 5); the woodland is written and waits.
+// v8.form; the rocks and the grass are drawn (round 5); the trees since 2026-12-15.
 // The masses under the summits are hand-placed cones (the old range scattered them at random):
 // the pins hold the heights.
 world {
@@ -149,7 +149,7 @@ world {
   }
 
   // Trees grow in groves and stand alone. The old generation space (no trees within 7 m of the coast, 4 m of the water,
-  // 19 m of the eye, above 1386 m, or in three clearings) is not written yet. Not drawn yet.
+  // 19 m of the eye, above 1386 m, or in three clearings) is not written yet.
   part woodland = woodland {
     part nearGrove = grove {
       where = @NNW.41153245/34.928m; across = 11m; along = 18m; spacing = 5.6m; height = 9m..18m }

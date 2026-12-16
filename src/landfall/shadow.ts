@@ -4,7 +4,8 @@
 // the map is not already of this light: a still sun and a still view cost nothing, a turn costs what it newly shows.
 // A texel holds how far above the ground there a point must stand to see the light (negative: the ground itself
 // is lit, with that much to spare; under the sea, above its surface) and half the width of the shadow's soft edge, both
-// in metres (the read is shaders.ts SHADOW). So the ground, a blade's
+// in metres; then the share of the light the trees leave the ground there (the read is shaders.ts
+// SHADOW). So the ground, a blade's
 // tip, a rock's top and the water's surface read the same texel, each at its own height.
 import { FIELD_PRELUDE } from './field.ts';
 import {
@@ -19,6 +20,7 @@ import {
 import { gpuHold } from './gpumem.ts';
 import { DU, meshColumns, NT, NU, R0 } from './grid.ts';
 import { FULL, GRID, HEAD, ROCK_STRIDE } from './shaders.ts';
+import { type Trees, treeShadeProgram } from './trees.ts';
 
 const TAPS = 48;
 /**
@@ -76,7 +78,7 @@ void main() {
     float over = heightAt(p + to) + sqrt(tall * tall + deep * deep * rise * rise) - along * rise - h;
     if (over > most.x) most = vec2(over, along * DISC + edge + 0.1 * tall);
   }
-  o = vec4(most, 0.0, 1.0);
+  o = vec4(most, 1.0, 1.0);
 }`,
 });
 
@@ -93,6 +95,9 @@ export class ShadowMap {
   texels = 0;
 
   readonly started: Started;
+  /** the trees' part, drawn over the land's */
+  readonly startedTrees: Started;
+  private treeProg: Prog | undefined;
   constructor(gl: WebGL2RenderingContext, textures: Textures) {
     this.gl = gl;
     this.textures = textures;
@@ -102,9 +107,11 @@ export class ShadowMap {
     this.fbo = fbo;
     const s = bake();
     this.started = startProgram(gl, 'shadow', s.vs, s.fs);
+    const trees = treeShadeProgram();
+    this.startedTrees = startProgram(gl, "the trees' shade", trees.vs, trees.fs);
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, NU + 1, NT);
-    gpuHold('bakes', t, (NU + 1) * NT * 4);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, NU + 1, NT);
+    gpuHold('bakes', t, (NU + 1) * NT * 8);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -112,14 +119,21 @@ export class ShadowMap {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     checkFramebuffer(gl, 'the shadow map');
-    gl.clearBufferfv(gl.COLOR, 0, [0, 1, 0, 1]); // never read before it is made; a soft edge of 0 would be no number
+    gl.clearBufferfv(gl.COLOR, 0, [0, 1, 1, 1]); // never read before it is made; a soft edge of 0 would be no number
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     textures.set('uShadow', t);
     checkError(gl, 'making the shadow map');
   }
 
   /** Makes what a view (its wedge of the ground, null: all round) will read and the map does not yet hold. */
-  update(place: string, light: readonly number[], view: [number, number] | null): void {
+  update(
+    place: string,
+    light: readonly number[],
+    view: [number, number] | null,
+    trees: Trees | undefined,
+    eye: readonly [number, number],
+    up: number,
+  ): void {
     const of = `${place}|${light.join(',')}`;
     const moved = of !== this.of;
     if (moved) {
@@ -157,6 +171,25 @@ export class ShadowMap {
     };
     if (moved) make(0, 0, DISC, NT);
     for (const [first, n] of runs) make(DISC, first, NU + 1 - DISC, n);
+    if (trees?.count) {
+      this.treeProg ??= finishProgram(this.startedTrees);
+      const shade = trees.shadeFor(eye, up, light);
+      this.textures.use(this.treeProg);
+      gl.uniform3f(gl.getUniformLocation(this.treeProg.program, 'uToLight'), ...(light as [number, number, number]));
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+      gl.colorMask(false, false, true, false);
+      if (moved) {
+        gl.scissor(0, 0, DISC, NT);
+        shade();
+      }
+      for (const [first, n] of runs) {
+        gl.scissor(DISC, first, NU + 1 - DISC, n);
+        shade();
+      }
+      gl.colorMask(true, true, true, true);
+      gl.disable(gl.BLEND);
+    }
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }

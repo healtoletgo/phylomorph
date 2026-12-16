@@ -66,7 +66,8 @@ uniform sampler2D uShadow;
 uniform highp sampler2DArray uCloudShadow;   // the light the clouds let through: a near layer and a far one
 // land: how far over the ground the light is seen from, and half the soft edge (metres); clouds: their share of the
 // light, against the mean the light's own colour is already dimmed to (so over 1 in a gap)
-struct Shadow { vec2 land; float clouds; };
+// (trees: the share their crowns and trunks leave of the light on the ground under them)
+struct Shadow { vec2 land; float clouds; float trees; };
 float cloudsAt(vec3 p) {
   if (fr_cloudsNear.w <= 0.0) return 1.0;
   vec2 q = p.xz - fr_sun.xz / max(fr_sun.y, 0.05) * (p.y - fr_eye.y);   // down the light's ray to the map's level
@@ -81,9 +82,12 @@ float cloudsAt(vec3 p) {
 // p: the place, at the height its surface stands
 Shadow shadowAt(vec3 p) {
   vec2 q = polarOf(p.xz);
-  return Shadow(textureLod(uShadow, gridUV(min(q.x, float(NU) * DU), q.y), 0.0).xy, cloudsAt(p));
+  vec3 land = textureLod(uShadow, gridUV(min(q.x, float(NU) * DU), q.y), 0.0).xyz;
+  return Shadow(land.xy, cloudsAt(p), land.z);
 }
-float lightPast(Shadow s, float above) { return smoothstep(-s.land.y, s.land.y, above - s.land.x) * s.clouds; }
+float landPast(Shadow s, float above) { return smoothstep(-s.land.y, s.land.y, above - s.land.x) * s.clouds; }
+// on the ground and what stands low on it
+float lightPast(Shadow s, float above) { return landPast(s, above) * s.trees; }
 `;
 
 // The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light.

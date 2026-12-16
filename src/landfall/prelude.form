@@ -123,7 +123,9 @@ let grass = object {
   input tuftWidth: Range = 13cm..29cm
   input matter: Matter = grassMatter
 }
-// Not drawn yet: trees, and the groves they grow in.
+// Trees, and the groves they grow in: a grove's trees are pines, one about every `spacing`, where the land is dry and
+// no steeper than 45 degrees, up to 1386 m over the sea; their crowns are the woodland's shares of their heights.
+// habit: "pine" or "deciduous".
 let tree = object {
   input where: Place
   input height: Length
