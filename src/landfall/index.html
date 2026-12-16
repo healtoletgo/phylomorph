@@ -103,7 +103,7 @@
       --col: 0px;
       --inset: 0px;
       --band-top: 26px; /* the compass's band, above the scene */
-      --band-bottom: 26px; /* the time strip's band, below it */
+      --band-bottom: 26px; /* the strip's band, below it */
       --band-left: 12px; /* the tilt and zoom bar, left of it (its reach for a finger is wider, over the scene) */
     }
     :root[data-theme="light"] {
@@ -262,7 +262,7 @@
       cursor: ns-resize;
     }
 
-    /* the time strip: a band of its own along the bottom, edge to edge; the scene ends above it */
+    /* the strip (latitude, date, time): a band of its own along the bottom, edge to edge; the scene ends above it */
     #strip {
       position: fixed;
       z-index: 4;
@@ -285,11 +285,20 @@
       cursor: grab;
     }
 
-    #strip .modebtn {
+    /* the two scales that are closed: labels, each on its own side of the open one */
+    #strip .closed {
       position: absolute;
       left: 3px;
       top: 50%;
       transform: translateY(-50%);
+      display: flex;
+      gap: 4px;
+    }
+    #strip .closed.right {
+      left: auto;
+      right: 3px;
+    }
+    #strip .modebtn {
       height: 22px;
       padding: 0 7px;
       font:
@@ -301,11 +310,6 @@
       border: 1px solid rgba(255, 255, 255, 0.35);
       border-radius: 6px;
       cursor: pointer;
-    }
-    /* the two scales not showing: one label at each end */
-    #strip .modebtn.right {
-      left: auto;
-      right: 3px;
     }
     .dateIn {
       position: absolute;
@@ -433,7 +437,7 @@
       position: fixed;
       z-index: 6;
       right: 12px;
-      bottom: calc(var(--inset) + var(--band-bottom) + 12px); /* just above the time strip */
+      bottom: calc(var(--inset) + var(--band-bottom) + 12px); /* just above the strip */
       width: var(--tap);
       height: var(--tap);
       padding: 0;

@@ -103,6 +103,25 @@ export type Heaven = {
   stars: number[];
 };
 
+/** Greenwich mean sidereal time, radians, at `d` UT days since J2000: the local one, at longitude 0 */
+const siderealAt = (d: number) => {
+  const T = d / 36525;
+  return (280.46061837 + 360.98564736629 * d + 0.000387933 * T * T) * RAD;
+};
+/** the sun's right ascension and declination, radians, at a moment */
+function sunPlace(when: Date): { ra: number; dec: number } {
+  const eps = obliquityOfDate(when);
+  const sl = solarEcliptic(when).longitude;
+  return { ra: Math.atan2(Math.cos(eps) * Math.sin(sl), Math.cos(sl)), dec: Math.asin(Math.sin(eps) * Math.sin(sl)) };
+}
+/** how high the sun stands, degrees, at `hours` of a day number and a latitude in degrees: as `heaven` has it */
+export function sunElevation(day: number, hours: number, lat: number): number {
+  const { ra, dec } = sunPlace(new Date((day + hours / 24) * DAY));
+  const turn = siderealAt(day + hours / 24 - 10957.5) - ra;
+  const up = Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(turn);
+  return Math.asin(Math.min(1, Math.max(-1, up))) / RAD;
+}
+
 /**
  * the heavens at `hours` of the day `date` and latitude `lat` (degrees):
  * elevations in radians, bearings in degrees (north 0, east 90)
@@ -113,8 +132,7 @@ export function heaven(date: string, hours: number, lat: number): Heaven {
   const when = new Date((day + hours / 24) * DAY);
   const d = day + hours / 24 - 10957.5; // UT days since J2000
   const T = d / 36525;
-  // Greenwich mean sidereal time = local, at longitude 0
-  const lst = (280.46061837 + 360.98564736629 * d + 0.000387933 * T * T) * RAD;
+  const lst = siderealAt(d);
   const H = horizonRows(lst, lat * RAD);
   const eps = obliquityOfDate(when);
   const place = (ra: number, dec: number) => {
@@ -128,7 +146,8 @@ export function heaven(date: string, hours: number, lat: number): Heaven {
     };
   };
   const sl = solarEcliptic(when).longitude;
-  const sun = place(Math.atan2(Math.cos(eps) * Math.sin(sl), Math.cos(sl)), Math.asin(Math.sin(eps) * Math.sin(sl)));
+  const at = sunPlace(when);
+  const sun = place(at.ra, at.dec);
   const { longitude: ml, latitude: mb, distance: md } = lunarEcliptic(when);
   const moon = place(
     Math.atan2(Math.sin(ml) * Math.cos(eps) - Math.tan(mb) * Math.sin(eps), Math.cos(ml)),

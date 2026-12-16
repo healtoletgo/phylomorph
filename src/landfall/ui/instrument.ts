@@ -1,4 +1,4 @@
-// What the page's instruments (the compass, the time strip, the tilt) share:
+// What the page's instruments (the compass, the strip, the tilt) share:
 // a canvas that is a slider for the keyboard and a screen reader,
 // the drag's speed, the glide after a flick, an eased move, the wheel and the keys,
 // and a picture repainted only when what it shows changed.
@@ -29,8 +29,8 @@ export const dragSpeed = (prev: number, dx: number, perUnit: number, dt: number)
 
 /**
  * a flick's glide: `step(by)` is called each frame with the distance gone,
- * the speed (units a ms) falling by e in `tau` ms, until it is under `min`; a frame is at most `maxDt` ms.
- * Returns what stops it
+ * the speed (units a ms) falling by e in `tau` ms, until it is under `min`; a frame is at most `maxDt` ms;
+ * `rest` is called when it has come to rest. Returns what stops it
  */
 export function glide(
   speed: number,
@@ -38,6 +38,7 @@ export function glide(
   min: number,
   step: (by: number) => void,
   maxDt = Number.POSITIVE_INFINITY,
+  rest = () => {},
 ): () => void {
   let id = 0;
   let t = performance.now();
@@ -48,6 +49,7 @@ export function glide(
     step(v * dt);
     v *= Math.exp(-dt / tau);
     if (Math.abs(v) > min) id = requestAnimationFrame(go);
+    else rest();
   };
   id = requestAnimationFrame(go);
   return () => cancelAnimationFrame(id);

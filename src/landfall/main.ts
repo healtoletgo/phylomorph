@@ -1,4 +1,4 @@
-// Landfall, round 8: the interface, read-only. The canvas, and over it the instruments (the compass, the time strip,
+// Landfall, round 8: the interface, read-only. The canvas, and over it the instruments (the compass, the strip,
 // the tilt band) and the drawer: Source (the scene's text),
 // Forms (its parts; a part selected is drawn in gold), Views (where the eye turns), About (the messages log,
 // Copy report). Every failure goes to the messages log (log.ts).
@@ -22,8 +22,8 @@ import { easeOutCubic } from './ui/math.ts';
 import { notice } from './ui/notice.ts';
 import { createPlayer, type PlayerState } from './ui/player.ts';
 import { block, createShell, link, para } from './ui/shell.ts';
+import { createStrip } from './ui/strip.ts';
 import { createTilt } from './ui/tilt.ts';
-import { createTimeStrip } from './ui/timestrip.ts';
 import { el, row } from './ui/ui.ts';
 import { dayNumber, isoOf } from './ui/when.ts';
 
@@ -330,7 +330,7 @@ function boot(): void {
       ];
     },
   });
-  const strip = createTimeStrip({
+  const strip = createStrip({
     time: () => when.time,
     set: (d, h) => setWhen({ date: isoOf(d), time: h }),
     day: () => {
@@ -340,12 +340,13 @@ function boot(): void {
     },
     setDay: (d) => setWhen({ date: isoOf(d) }),
     lat: () => when.lat,
+    setLat: (lat) => setWhen({ lat }),
   });
   const tilt = createTilt({
     pitch: () => view.pitch,
     fov: () => fovAt(view.zoom),
     range: () => [fovAt(MAX_ZOOM), fovAt(widest())],
-    hour: () => when.time,
+    sun: () => spine.bodies().sun[1],
     set: (pitch, fov) => look({ pitch, zoom: zoomFor(fov) }),
     points: () => [],
     glideTo: (fov) => {
@@ -931,6 +932,7 @@ function boot(): void {
   // ---- day and night (About): daynight.ts played over a length of time, the picture alone on the screen ----
   // `gone`: the ms played before `since`, the moment it last began or went on (null while it is paused)
   let playing: { ms: number; gone: number; since: number | null } | null = null;
+  let latWas = when.lat; // the latitude before the film
   const goneMs = (p: NonNullable<typeof playing>): number =>
     Math.min(p.ms, p.gone + (p.since === null ? 0 : performance.now() - p.since));
   const stateOf = (p: NonNullable<typeof playing>): PlayerState =>
@@ -981,6 +983,8 @@ function boot(): void {
     }
     if (playing) return;
     stopHoming();
+    strip.stop();
+    latWas = when.lat;
     if (drag) dragEnd(false);
     touches.clear();
     tap = null;
@@ -999,10 +1003,14 @@ function boot(): void {
         .catch((e: unknown) => note(`the day and night plays in the window: full screen was refused (${e})`));
     else note('the day and night plays in the window: this browser has no full screen for a page');
   };
-  /** the page's instruments come back over the picture as it stands: the view, the day and the hour stay */
+  /**
+   * the page's instruments come back over the picture as it stands: the view, the day and the hour stay, and the
+   * latitude is the viewer's own again (the film has one of its own)
+   */
   const leave = (): void => {
     if (!playing) return;
     playing = null;
+    setWhen({ lat: latWas });
     document.body.classList.remove('playing', 'quiet');
     player.hide();
     letSleep();

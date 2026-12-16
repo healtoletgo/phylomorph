@@ -1,7 +1,7 @@
 // The tilt and zoom band: a vertical band along the left of the scene, the horizon across its middle,
 // straight up and straight down
 // toward its ends (which reach half the widest view past them, so the window is always whole)
-// (the sky's colour for the hour above it, the land's below). A window on it is what the view shows:
+// (the sky's colour for the sun's height above it, the land's below). A window on it is what the view shows:
 // drag the window to tilt, drag
 // its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit:
 // then it comes along, and the drag tilts).
@@ -9,14 +9,14 @@
 // dragging an edge near one snaps to it, a tap
 // on a label glides to it.
 import { onKeys, onWheel, repainted, sliderCanvas } from './instrument.ts';
-import { skyAt } from './timestrip.ts';
+import { skyAt } from './strip.ts';
 import { clamp, el, GOLD, sized } from './ui.ts';
 
 type Source = {
   pitch: () => number; // degrees, up positive
   fov: () => number; // the view's height, degrees
   range: () => [number, number]; // the least and the most the view's height may be, degrees
-  hour: () => number;
+  sun: () => number; // how high the sun stands, degrees
   /** a new tilt and height (the page clamps the tilt) */
   set: (pitch: number, fov: number) => void;
   /** the named zoom points (1x, Life size) as view heights, degrees; none where the view has no such zoom (Above) */
@@ -49,8 +49,8 @@ export function createTilt(src: Source) {
     const { c, w, h } = s;
     c.clearRect(0, 0, w, h); // past the bar: the scene, and the bar's wider reach for a finger
     const bw = wide ? BAR_WIDE : BAR;
-    const sky = skyAt(((src.hour() % 24) + 24) % 24);
-    const day = (0.2126 * sky[0] + 0.7152 * sky[1] + 0.0722 * sky[2]) / 255; // how light the hour's sky is
+    const sky = skyAt(src.sun());
+    const day = (0.2126 * sky[0] + 0.7152 * sky[1] + 0.0722 * sky[2]) / 255; // how light that sky is
     const mix = (a: number, b: number) => Math.round(a + (b - a) * clamp(day * 1.6, 0, 1));
     const hy = yOf(0, h);
     c.fillStyle = `rgb(${sky[0]},${sky[1]},${sky[2]})`;
@@ -111,11 +111,11 @@ export function createTilt(src: Source) {
   };
   /**
    * the page calls this whenever it may have changed: the picture is made again only if the tilt, the height,
-   * its limits or the hour moved
+   * its limits or the sun moved
    */
   const update = repainted(
     cv,
-    () => `${src.pitch()}|${src.fov()}|${src.range()}|${src.hour()}|${src.points().map((p) => p.fov)}`,
+    () => `${src.pitch()}|${src.fov()}|${src.range()}|${src.sun()}|${src.points().map((p) => p.fov)}`,
     paint,
   );
 

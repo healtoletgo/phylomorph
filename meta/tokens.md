@@ -347,3 +347,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-15 | designer (Opus 5.5) | Shadows in step with the sky, the bench's on/off pairs, the meadow's march, the blades a view sees, the grass as pictures (Opus totals include the rendering-rethink agent's) | 285.4k output, 943.0k cache write, 37.2M cache read | 126 requests on the main thread, $20.04 estimated; the session $24.12 with the builders' Sonnet ($4.02) |
 | 2026-12-15 | orin | Landfall day and night: design review of the mode, its words and its one owner of the view | 36,435 | 3 calls |
 | 2026-12-16 | fork (Opus 5.5) | Visual explainer of how Landfall is drawn, where its time goes and what is left (a private page) | 147,710 | 113 calls |
+| 2026-12-16 | orin | Landfall latitude strip: design review before building (three scales, the real sun's colours, the film) | 54,276 | 4 calls |
+| 2026-12-16 | orin | Landfall latitude strip: the built change against its design | 60,512 | 7 calls |
