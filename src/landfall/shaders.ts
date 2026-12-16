@@ -412,6 +412,69 @@ float meadowCoverAt(float stored, float slope, float above) {
 float shortened(float cover) { return mix(0.3, 1.0, smoothstep(0.05, 0.9, cover)); }
 `;
 
+/**
+ * Where snow lies, and its skin. The layer by height says how high the snow begins on even ground; here that height is
+ * bent by the land: snow lies lower in hollows and on slopes turned from the noon sun, higher on ribs and on sunny
+ * ones, slides off what is steep, and ends in patches. Each size is drawn as far as a pixel shows it.
+ */
+export const SNOW = /* glsl */ `${HASH}${RESOLVED}
+// the first layer by height: where it begins, metres over the sea (1e9: none)
+float snowLine() {
+  int o = int(fr_matter.x);
+  for (int j = 0, n = int(K(o + 5)); j < n; j++) {
+    int q = o + 6 + 8 * j;
+    if (K(q) > 0.5) return K(q + 1) * (1.0 - 0.5 * K(q + 2));
+  }
+  return 1e9;
+}
+// streaks down the slope: noise drawn out along y, each size turned its own way so no lattice shows through them
+vec4 streaks(vec3 m, float size, float seen, uint salt) {
+  vec4 none = vec4(0.0, 0.0, 0.0, 0.5);
+  if (seen <= 0.0) return none;
+  float c = cos(size * 1.7), s = sin(size * 1.7);
+  vec4 v = vnoise3Grad(vec3(c * m.x - s * m.z, 0.22 * m.y + 0.31 * m.x, s * m.x + c * m.z) / size, salt);
+  return mix(none, vec4(c * v.x + s * v.z + 0.31 * v.y, 0.22 * v.y, c * v.z - s * v.x, v.w), seen);
+}
+// the height the layers are read at, in place of the ground's: the snow's own height there. g: the slope; hollow: the
+// land's cavity (under 0 in a hollow); m: the place; fp: the pixel there, metres
+float snowHeight(vec2 g, float above, float cavity, vec3 m, float fp) {
+  float line = snowLine();
+  if (above < 0.35 * line) return above;
+  uint salt = streamSalt(uint(fr_meadow.x), S_SNOW);
+  float steep = atan(length(g));
+  float north = g.y / max(length(g), 1e-3) * smoothstep(0.1, 0.6, steep);   // 1: it faces north, -z
+  vec4 a = streaks(m, 420.0, resolved(420.0, fp), salt), b = streaks(m + 91.0, 130.0, resolved(130.0, fp), salt);
+  vec4 c = streaks(m + 37.0, 38.0, resolved(38.0, fp), salt), d = streaks(m + 11.0, 11.0, resolved(11.0, fp), salt);
+  float broken = 1.1 * (a.w - 0.5) + 1.0 * (b.w - 0.5) + 0.65 * (c.w - 0.5) + 0.4 * (d.w - 0.5);
+  float lies = above - line + 620.0 * broken - 420.0 * cavity + 170.0 * north;
+  // off the steep it slides, whatever the height: the faces stay rock, and ledges and clefts in them hold some
+  // (more the higher they are: it is colder, and falls more often)
+  float high = clamp((above - line) / 1400.0, 0.0, 1.0);
+  float holds = 1.0 - smoothstep(1.08, 1.38, steep - 0.42 * broken + 0.3 * cavity - 0.17 * high);
+  lies = min(lies, mix(-260.0, 700.0, holds));
+  return line + 7.0 * lies;   // (a clean edge, where the layer's own is soft over hundreds of metres)
+}
+void snowSkin(inout vec3 alb, inout vec3 n, inout float cavity, vec2 g, vec3 m, float fp) {
+  uint salt = streamSalt(uint(fr_meadow.x), S_SNOW);
+  float steep = smoothstep(0.45, 1.0, atan(length(g)));
+  // flutes down the steep, drifts across the wind on the level
+  vec4 a = streaks(m + 5.0, 90.0, resolved(90.0, fp), salt), b = streaks(m + 23.0, 27.0, resolved(27.0, fp), salt);
+  vec4 c = streaks(m + 71.0, 8.0, resolved(8.0, fp), salt);
+  vec2 w = fr_wind.yz;
+  vec3 over = vec3(dot(m.xz, w) / 9.0, m.y / 14.0, dot(m.xz, vec2(-w.y, w.x)) / 40.0);
+  float seen = resolved(9.0, fp);
+  vec4 drift = seen > 0.0 ? mix(vec4(0.0, 0.0, 0.0, 0.5), vnoise3Grad(over, salt), seen) : vec4(0.0, 0.0, 0.0, 0.5);
+  vec3 across = vec3(drift.x * w.x - drift.z * w.y, 0.0, drift.x * w.y + drift.z * w.x);
+  vec3 bump = steep * (0.5 * a.xyz + 0.42 * b.xyz + 0.25 * c.xyz) + (1.0 - steep) * 0.22 * across;
+  n = normalize(n - bump + n * dot(bump, n));
+  float low = 0.5 * a.w + 0.3 * b.w + 0.2 * c.w;   // 0 in a flute, 1 on its rib; on the level there are none
+  low = mix(0.5 + 0.35 * (drift.w - 0.5), low, steep);
+  // packed and shaded snow is bluer and darker, the wind's crust warm and bright
+  alb *= mix(vec3(0.70, 0.79, 0.90), vec3(1.03, 1.02, 1.0), smoothstep(0.25, 0.65, low));
+  cavity -= 0.5 * (0.5 - low);
+}
+`;
+
 /** the meadow's edge as the ground and the blades both read it: ragged, tongues of grass out into the bare ground */
 export const MEADOW_EDGE = /* glsl */ `
 float raggedCover(float cover, vec2 p, float fp) {
@@ -617,7 +680,7 @@ void main() { o = vAt; }`,
 });
 /** The ground's depth alone, by the same corners as groundCache. */
 export const groundDepth = (l: Lowered) => ({ vs: groundVs(l), fs: `${HEAD}\nvoid main() {}` });
-const GROUND_SKINS = `${ROCK_SKIN}${CLIFF}${BARE}${MEADOW_EDGE}`;
+const GROUND_SKINS = `${ROCK_SKIN}${CLIFF}${BARE}${SNOW}${MEADOW_EDGE}`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${GROUND_SKINS}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
@@ -672,6 +735,9 @@ void main() {
   vec3 n = normalize(vec3(-litSlope.x, 1.0, -litSlope.y));
   // Rock, snow and meadow follow the store's height and slope at every zoom.
   float slope = atan(length(g)), above = baseH - fr_sea.x;
+  // the layers are read where the snow lies, which is not at one height
+  vec3 snowAt = vec3(own.x, baseH, own.y);
+  above = snowHeight(g, above, sh.z, snowAt, f * max(1.0, 0.5 * length(g)));
   Matter mt = matterAt(slope, above);
   vec3 alb = mt.color;
   float mc = 0.0;
@@ -712,6 +778,15 @@ void main() {
     alb = mix(alb, stone_, bare);
     n = normalize(mix(n, face, bare));
     cavity = mix(cavity, hollow, bare);
+  }
+  float snow = smoothstep(0.0, 1.0, (above - snowLine()) / 200.0);
+  if (snow > 0.01) {
+    vec3 lit_ = alb, face = n;
+    float hollow = cavity;
+    snowSkin(lit_, face, hollow, g, snowAt, f);
+    alb = mix(alb, lit_, snow);
+    n = normalize(mix(n, face, snow));
+    cavity = mix(cavity, hollow, snow);
   }
   float wl = -1e5; vec2 wflow = vec2(0.0);
   if (inStore(up)) {

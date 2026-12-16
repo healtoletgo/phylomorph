@@ -730,7 +730,10 @@ void carry(inout vec3 a, inout vec3 b, int limb, vec3 foot, float tall, vec2 w, 
     limb = back > 0 ? limb - back : -1;
   }
   vec2 up = clamp((vec2(p.y, q.y) - foot.y) / tall, 0.0, 1.0);
-  vec3 lean = vec3(w.x, 0.0, w.y) * 0.0025 * tall * (1.0 + 0.4 * sin(uT * 1.3 + number));
+  // the trunk: it gives to the wind and rocks in it, the taller the slower, a little across it too
+  float rock = uT * 6.5 / sqrt(max(tall, 1.0)) + number;
+  vec3 lean = (vec3(w.x, 0.0, w.y) * (1.0 + 0.5 * sin(rock)) + vec3(-w.y, 0.0, w.x) * 0.22 * sin(0.83 * rock + 1.7))
+    * 0.0055 * tall;
   a += by + lean * up.x * up.x;
   b += by + lean * up.y * up.y;
 }

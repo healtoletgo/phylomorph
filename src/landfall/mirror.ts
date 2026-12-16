@@ -10,7 +10,7 @@ import { FIELD_PRELUDE } from './field.ts';
 import { checkError, checkFramebuffer, type Prog, type Textures } from './gl.ts';
 import { gpuHold, texBytes } from './gpumem.ts';
 import { NT, NU } from './grid.ts';
-import { FULL, GRID, HEAD, MATTER, ROCK_STRIDE } from './shaders.ts';
+import { FULL, GRID, HEAD, MATTER, ROCK_STRIDE, SNOW } from './shaders.ts';
 
 const MIRROR_STEPS = 12;
 /** a texel to every second node outward (the profile is smooth that way), one to each bearing */
@@ -20,7 +20,7 @@ const MIRROR_LAYERS = MIRROR_STEPS / 4 + 1;
 /** `meadow`: the blades' colours (populations.ts MEADOW) */
 export const landSeenProgram = (meadow: string) => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${SNOW}${meadow}
 uniform sampler2D uShade, uMeadow;
 uniform highp sampler2D uWater;
 out vec4 o;
@@ -34,6 +34,9 @@ void main() {
   float level = max(fr_sea.x, texelFetch(uWater, ij, 0).x);
   vec4 sh = texelFetch(uShade, ij, 0);
   float slope = atan(length(sh.xy));
+  // the snow where the ground draws it
+  vec2 g = sh.x * vec2(cos(th), sin(th)) + sh.y * vec2(-sin(th), cos(th));
+  above = snowHeight(g, above, sh.z, vec3(p.x, h, p.y), gridS(u));
   vec3 col = matterAt(slope, above).color;
   float cover = meadowCoverAt(texelFetch(uMeadow, ij, 0).x, slope, above) ;
   float blades = 0.5 * (fr_stand.z + fr_stand.w);   // the meadow's height, metres (0: no meadow)
