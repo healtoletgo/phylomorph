@@ -3,7 +3,7 @@
 // (never the zoom), a blade is seen by its length on screen (whole at 6 pixels, gone at 3) and comes and goes by narrowing to nothing, a rock has no cap (its numbers are in the constants texture).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { HASH, hash3, RESOLVED, STREAM } from './hash.ts';
-import { DIFFUSE_VARIANCE, FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_STRIDE, SHADOW } from './shaders.ts';
+import { DIFFUSE_VARIANCE, FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_SKIN, ROCK_STRIDE, SHADOW } from './shaders.ts';
 import { WIND } from './wind.ts';
 
 // ---- the meadow's response to the one wind (wind.ts), and its colour (meadow.glsl) ----
@@ -477,61 +477,161 @@ export const grassProgram = () => ({
 });
 
 // ---- rocks ----
-const ROCK_VS = /* glsl */ `
-uniform highp sampler2D uWater;
+/**
+ * A rock's shape: a boulder broken along flat planes (its faces, and the ridges where they meet), worn a little round,
+ * with clefts and a rough skin. `stone` is how far its surface lies from its middle toward d, in half widths, d a unit
+ * way; `o` its own offsets, `half_` its half width in metres and `fp` the pixel's footprint there, so the roughness is
+ * of one size on every rock, and none is drawn that a pixel cannot show.
+ */
+const ROCK_SHAPE = /* glsl */ `
+#define ROCK_SALT streamSalt(uint(fr_meadow.x), S_ROCK_SHAPE)
+const int FACES = 13;
+vec4 faces[FACES];   // each plane's way out and how far it lies from the middle
+void cut(vec3 o) {
+  uint salt = ROCK_SALT;
+  ivec3 own = ivec3(o * 4096.0);
+  for (int i = 0; i < FACES; i++) {
+    vec4 r = rand4(salt, own + ivec3(i, 0, 0));
+    // spread evenly over the ball, each then knocked aside; the first is its top, broad and a little tilted
+    float y = 1.0 - 2.0 * (float(i) + 0.5) / float(FACES), a = float(i) * 2.39996 + 6.2832 * fract(o.x);
+    vec3 n = vec3(sqrt(1.0 - y * y) * cos(a), y, sqrt(1.0 - y * y) * sin(a)) + 0.9 * (r.xyz - 0.5);
+    if (i == 0) n = vec3(0.7 * (r.x - 0.5), 1.0, 0.7 * (r.y - 0.5));
+    faces[i] = vec4(normalize(n), i == 0 ? 0.62 + 0.12 * r.w : 0.66 + 0.3 * r.w);
+  }
+}
+// the clefts, 0 to 1: where a slow noise crosses its middle, a line over the rock, open along a part of its way
+float cleft(vec3 d, vec3 o, float wide) {
+  uint salt = ROCK_SALT;
+  float open = smoothstep(0.5, 0.68, vnoise3(d * 1.6 + o * 3.1, salt));
+  if (open <= 0.0) return 0.0;
+  return open * (1.0 - smoothstep(0.0, wide, abs(vnoise3(d * vec3(1.2, 2.6, 1.2) + o * 1.7, salt) - 0.5)));
+}
+float stone(vec3 d, vec3 o, float half_, float fp) {
+  uint salt = ROCK_SALT;
+  // the planes, the nearest two met in a worn edge
+  float near = 1.12, next = 1.2;
+  vec3 q = d * 2.6;
+  vec3 e = d + 0.1 * (vec3(vnoise3(q + o, salt), vnoise3(q + o.yzx, salt), vnoise3(q + o.zxy, salt)) - 0.5);
+  for (int i = 0; i < FACES; i++) {
+    float c = dot(e, faces[i].xyz);
+    if (c < 0.2) continue;
+    float r = faces[i].w / c;
+    if (r < near) { next = near; near = r; } else next = min(next, r);
+  }
+  float wear = max(0.05 - (next - near), 0.0);
+  float r = near - 5.0 * wear * wear;
+  r -= 0.045 * cleft(d, o, 0.035);
+  // the skin, by sizes in metres
+  vec3 m = d * half_;
+  float size = 0.45;
+  for (int k = 0; k < 2; k++) {   // (the finer sizes are the pixels': rockSkin)
+    float share = resolved(size, 2.0 * fp);
+    if (share <= 0.0) break;
+    // broken in ridges where it is coarse, only uneven where it is fine
+    float v = vnoise3(m / size + o * 2.3 + float(k) * 7.0, salt) - 0.5;
+    r += share * size / half_ * (k == 0 ? 0.2 * (abs(2.0 * v) - 0.4) : 0.1 * v);
+    size *= 0.4;
+  }
+  return r;
+}
+`;
+/** a rock's baked form: two texels a corner, this many corners to a row */
+export const ROCKS_WIDE = 1024;
+/**
+ * The rocks' forms, worked out once for the place, as neither they nor the eye move: a corner's place from the eye and
+ * how far over the ground it is (in heights), then which way its surface faces, its stone's slow tone and its cleft.
+ */
+export const rockFormProgram = (ground: Lowered) => ({
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${ground.glsl}${HEIGHT}${HASH}${RESOLVED}${ROCK_SHAPE}
 layout(location = 0) in vec3 aD;
-layout(location = 1) in int aIdx;   // the rock's index, one per instance
-out vec3 vP; out float vY; out vec3 vW; out vec3 vAlb;
+layout(location = 1) in ivec2 aRock;   // its index, its first corner in the table
+uniform highp sampler2D uWater;
+uniform float uRows;
+uniform int uHalf;     // which of the two texels
+uniform float uEdge;   // the mesh's edge, of the unit ball: nothing finer is in the form
+flat out vec4 vOut;
+void main() {
+  int at = aRock.y + gl_VertexID;
+  vec2 texel = vec2(float(2 * (at % ${ROCKS_WIDE}) + uHalf), float(at / ${ROCKS_WIDE})) + 0.5;
+  gl_Position = vec4(texel / vec2(${2 * ROCKS_WIDE}.0, uRows) * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 1.0;
+  int b = int(fr_stand.x) + ${ROCK_STRIDE} * aRock.x;
+  vec4 a = vec4(K(b), K(b + 1), K(b + 2), K(b + 3));   // x, z, height, width
+  vec3 o = vec3(K(b + 4), K(b + 5), K(b + 6)); float turn = K(b + 7);
+  cut(o);
+  // half its extent along each of its axes (the planes cut the ball to about four fifths of its width)
+  float long_ = 0.25 * sin(o.x), half_ = 0.62 * a.w, fp = uEdge * half_;
+  vec3 size = vec3(half_ * (1.0 + long_), 1.3 * a.z, half_ * (1.0 - long_));
+  float c = cos(turn), s = sin(turn), r = stone(aD, o, half_, fp);
+  if (uHalf == 0) {
+    vec2 e = aD.xz * r * size.xz;
+    vec2 w = a.xy + vec2(c * e.x - s * e.y, s * e.x + c * e.y);
+    float gv = groundH(w, 0.3);
+    float y = max(groundH(a.xy, 0.3) + a.z * 0.08 + size.y * max(aD.y * r, -0.3), gv - 0.15 * a.z);
+    vOut = vec4(w.x - fr_eye.x, y - fr_eye.y, w.y - fr_eye.z, (y - gv) / a.z);
+    return;
+  }
+  // which way it faces: from its shape toward two ways close by
+  vec3 t1 = normalize(abs(aD.y) < 0.9 ? vec3(aD.z, 0.0, -aD.x) : vec3(0.0, -aD.z, aD.y)), t2 = cross(aD, t1);
+  float by = 0.5 * uEdge;
+  float r1 = stone(normalize(aD + by * t1), o, half_, fp), r2 = stone(normalize(aD + by * t2), o, half_, fp);
+  vec3 n = (aD - ((r1 - r) * t1 + (r2 - r) * t2) / (by * r)) / size;
+  n = normalize(vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z));
+  float slow = vnoise3(aD * 1.9 + o.zxy, ROCK_SALT);
+  vOut = vec4(n, floor(slow * 255.0) + 0.99 * cleft(aD, o, 0.03 + uEdge));
+}`,
+  fs: `${HEAD}
+flat in vec4 vOut;
+out vec4 o;
+void main() { o = vOut; }`,
+});
+
+const ROCK_VS = /* glsl */ `
+layout(location = 1) in ivec2 aRock;
+uniform highp sampler2D uRockForms;
+out vec3 vP; out float vOver; out vec3 vN; out float vSlow; out float vCleft;
+flat out vec3 vAlb;
 flat out float vVariance;
 out float vPast;
 const float R_EARTH = 6371000.0;
-${HASH}
-float vn(vec3 x) { return vnoise3(x, streamSalt(uint(fr_meadow.x), S_ROCK_SHAPE)); }
 void main() {
-  int b = int(fr_stand.x) + ${ROCK_STRIDE} * aIdx;
-  vec4 a = vec4(K(b), K(b + 1), K(b + 2), K(b + 3));   // x, z, height, width
-  vec3 o = vec3(K(b + 4), K(b + 5), K(b + 6)); float turn = K(b + 7);
-  float r = 1.0 + 0.5 * (vn(aD * 1.5 + o) - 0.5) + 0.28 * (vn(aD * 3.3 + o * 1.7) - 0.5) + 0.1 * (vn(aD * 7.1 + o * 2.3) - 0.5);
-  float c = cos(turn), s = sin(turn);
-  vec2 e = aD.xz * r * 0.5 * a.w * vec2(1.0 + 0.25 * sin(o.x), 1.0 - 0.25 * sin(o.x));
-  vec2 w = a.xy + vec2(c * e.x - s * e.y, s * e.x + c * e.y);
-  float yl = clamp(aD.y * r, -0.3, 1.0);
-  float ground = groundH(a.xy, 0.3);
-  float gv = groundH(w, 0.3);
-  float y = max(ground + a.z * (0.15 + 0.85 * yl), gv - 0.15 * a.z);
-  // a rock under a pixel is not drawn: the ground's roughness carries it (the rock coverage store)
-  vec3 c0 = vec3(a.x, ground + 0.5 * a.z, a.y) - fr_eye.xyz;
-  if (max(a.w, a.z) < fr_view.x * length(c0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vY = yl;
-  vW = vec3(w.x, y, w.y);
+  int b = int(fr_stand.x) + ${ROCK_STRIDE} * aRock.x;
+  int at = aRock.y + gl_VertexID;
+  ivec2 texel = ivec2(2 * (at % ${ROCKS_WIDE}), at / ${ROCKS_WIDE});
+  vec4 place = texelFetch(uRockForms, texel, 0), face = texelFetch(uRockForms, texel + ivec2(1, 0), 0);
+  float tall = K(b + 2);
+  vP = place.xyz; vOver = place.w;
+  vN = face.xyz; vSlow = floor(face.w) / 255.0; vCleft = fract(face.w) / 0.99;
   vAlb = pow(vec3(K(b + 8), K(b + 9), K(b + 10)), vec3(2.2));
   float roughness = K(b + 11);
   vVariance = diffuseVariance(roughness * roughness);
-  vPast = lightPast(shadowAt(vec3(w.x, y, w.y)), y - gv);
-  vec2 q = w - fr_eye.xz;
-  vP = vec3(q.x, y - dot(q, q) / (2.0 * R_EARTH) - fr_eye.y, q.y);
-  gl_Position = fr_viewProj * vec4(w.x, y, w.y, 1.0);
+  vPast = lightPast(shadowAt(vP + fr_eye.xyz), vOver * tall);
+  gl_Position = fr_viewProj * vec4(vP + fr_eye.xyz, 1.0);
+  // a rock under a pixel is not drawn: the ground's roughness carries it (the rock coverage store)
+  if (max(K(b + 3), tall) < fr_view.x * length(vP)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vP.y -= dot(vP.xz, vP.xz) / (2.0 * R_EARTH);
 }`;
 
 const ROCK_FS = /* glsl */ `
-in vec3 vP; in float vY; in vec3 vW; in vec3 vAlb;
+in vec3 vP; in float vOver; in vec3 vN; in float vSlow; in float vCleft;
+flat in vec3 vAlb;
 flat in float vVariance;
 in float vPast;
 out vec4 o;
-${HASH}
+${ROCK_SKIN}
 void main() {
-  vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));   // flat facets
-  if (dot(n, vP) > 0.0) n = -n;
-  float speck = 0.8 + 0.4 * rand01(streamSalt(uint(fr_meadow.x), S_ROCK_SPECK), ivec3(floor(vW * 1.5)));
-  // Faces close to the ground see less of the sky than the crown of the rock.
-  float cavity = mix(-0.6, 0.6, smoothstep(-0.3, 0.5, vY));
-  vec3 col = shade(vAlb * speck, n, normalize(-vP), vVariance, cavity, vPast);
+  vec3 n = normalize(vN), v = normalize(-vP), alb = vAlb;
+  float low = smoothstep(-0.05, 0.35, vOver), open = 1.0 - 0.55 * vCleft;
+  rockSkin(alb, n, vP + fr_eye.xyz, vSlow, open, low, fr_view.x * length(vP));
+  if (dot(n, v) < 0.02) n = normalize(n + v * (0.02 - dot(n, v)));
+  vec3 col = shade(alb, n, v, vVariance, mix(-0.6, 0.6, low) * open, vPast);
   col = weathered(col, vP);
   o = vec4(output_(col, fr_sun.w), 1.0);
 }`;
 
-export const rockProgram = (ground: Lowered) => ({
-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${ground.glsl}${HEIGHT}${SHADOW}${DIFFUSE_VARIANCE}${ROCK_VS}`,
+/** (the ground's field is not in it: the forms hold what the field said) */
+export const rockProgram = () => ({
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${SHADOW}${DIFFUSE_VARIANCE}${ROCK_VS}`,
   fs: `${HEAD}${LAND}${ROCK_FS}`,
 });
 
@@ -564,12 +664,13 @@ export function rockConstants(r: Rock): number[] {
   ];
 }
 /** the finest mesh a rock gets: an icosphere's edge splits */
-export const MAX_DEPTH = 3;
+export const MAX_DEPTH = 5;
 /** the finest angle a pixel may span (the most zoom: 5 degrees over 1000 pixels): a rock's mesh depth is fixed by it, never by the zoom of the moment */
 export const MAX_PX_ANGLE = (2 * Math.tan((5 * Math.PI) / 360)) / 1000;
 export const rockDepth = (r: Rock, eye: readonly [number, number]): number => {
   const f = Math.max(1, Math.hypot(r.x - eye[0], r.z - eye[1])) * MAX_PX_ANGLE;
-  return Math.min(MAX_DEPTH, Math.max(0, Math.ceil(Math.log2((0.53 * r.width) / (2 * f)))));
+  // an edge spans no more than some 25 pixels there: the pixels draw what is finer
+  return Math.min(MAX_DEPTH, Math.max(1, Math.ceil(Math.log2((0.53 * r.width) / (25 * f)))));
 };
 
 /** an icosphere's unit directions and triangles, each edge split `depth` times */

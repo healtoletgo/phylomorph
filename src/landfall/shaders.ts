@@ -231,6 +231,78 @@ vec3 weathered(vec3 col, vec3 vP) {
 
 // the ground's matter, read from the constants texture after the field's:
 // colour, roughness, transmission, the layers by slope or height above the sea
+/**
+ * The skin of bare rock, on a boulder or a cliff: its stone darker and browner in places, pale lichen in patches on
+ * what faces the sky, its grain, and the unevenness of it all, as far as a pixel `fp` metres wide shows them. alb: the
+ * matter's colour; n: the way it faces; m: the place, metres; slow: the stone's tone over the whole of it, 0 to 1;
+ * open: 1, less in a cleft; low: 0 at the ground, where it is damp and dark, to 1.
+ */
+export const ROCK_SKIN = /* glsl */ `${HASH}${RESOLVED}
+void rockSkin(inout vec3 alb, inout vec3 n, vec3 m, float slow, float open, float low, float fp) {
+  uint salt = streamSalt(uint(fr_meadow.x), S_ROCK_SPECK);
+  vec4 none = vec4(0.0, 0.0, 0.0, 0.5), mid = none, fine = none, grain = none;
+  float a = resolved(0.17, fp), b = resolved(0.03, fp), c = resolved(0.008, fp);
+  if (a > 0.0) mid = mix(none, vnoise3Grad(m * 6.0, salt), a);
+  if (b > 0.0) fine = mix(none, vnoise3Grad(m * 34.0, salt), b);
+  if (c > 0.0) grain = mix(none, vnoise3Grad(m * 130.0, salt), c);
+  vec3 stone_ = alb;
+  alb *= mix(vec3(0.72, 0.64, 0.55), vec3(1.18, 1.16, 1.12), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
+  float spots = 0.45 * slow + 0.35 * mid.w + 0.2 * fine.w;
+  float lichen = smoothstep(0.5, 0.58, spots + 0.16 * (n.y - 0.45)) * smoothstep(0.3, 0.9, low);
+  alb = mix(alb, stone_ * vec3(1.55, 1.62, 1.28), 0.75 * lichen);
+  alb *= (0.8 + 0.4 * fine.w) * (0.8 + 0.4 * grain.w) * open * mix(0.6, 1.0, low);
+  vec3 g = 0.22 * mid.xyz + 0.2 * fine.xyz + 0.16 * grain.xyz;
+  n = normalize(n - g + n * dot(g, n));
+}
+`;
+/**
+ * The land's bare rock: broken along planes, crags down to blocks, each of them a cell of space with a face that tilts
+ * its own way and dark joints between it and the next; under the same skin as a boulder's. Each size is drawn as far
+ * as a pixel shows it.
+ */
+const CLIFF = /* glsl */ `
+// the cell q is in: which way its face tilts, and how far q is from the next cell (one number a cell, cut in three)
+vec3 parts3(uint h) { return vec3(uvec3(h >> 2, h >> 12, h >> 22) & 1023u) / 1023.0 - 0.5; }
+vec4 cellAt(vec3 q, uint salt) {
+  ivec3 i = ivec3(floor(q - 0.5));
+  vec3 from = vec3(i) + 0.5 - q;
+  float near = 9.0, next = 9.0;
+  uint own = 0u;
+  uvec3 at = uvec3(i) * uvec3(0x8da6b343u, 0xd8163841u, 0xcb1ab31fu);
+  for (int k = 0; k < 8; k++) {
+    ivec3 c = ivec3(k & 1, (k >> 1) & 1, k >> 2);
+    uvec3 u = at + uvec3(c) * uvec3(0x8da6b343u, 0xd8163841u, 0xcb1ab31fu);
+    uint h = mix32(u.x ^ u.y ^ u.z ^ salt);
+    vec3 d = from + vec3(c) + 0.8 * parts3(h);
+    float dd = dot(d, d);
+    if (dd < near) { next = near; near = dd; own = h; } else next = min(next, dd);
+  }
+  return vec4(parts3(mix32(own)), sqrt(next) - sqrt(near));
+}
+void cliff(inout vec3 alb, inout vec3 n, inout float cavity, vec3 m, float fp) {
+  uint salt = streamSalt(uint(fr_meadow.x), S_ROCK_SHAPE);
+  const mat3 LIE = mat3(0.86, 0.17, -0.48, -0.23, 0.97, -0.07, 0.45, 0.17, 0.87);   // the beds dip a little
+  vec3 q = LIE * m, tilt = vec3(0.0);
+  float size = 60.0, open = 1.0, slow = 0.0, all = 0.0;
+  for (int k = 0; k < 4; k++) {
+    float share = resolved(size, 4.0 * fp);
+    if (share > 0.0) {
+      vec4 c = cellAt(q / (size * vec3(1.3, 0.7, 1.1)) + 17.3 * float(k), salt);
+      tilt += share * (k < 3 ? 0.8 : 0.55) * c.xyz;
+      float joint = 1.0 - smoothstep(0.0, 0.07 + 2.0 * fp / size, c.w);
+      open *= 1.0 - share * (0.5 - 0.09 * float(k)) * joint * smoothstep(0.0, 0.3, c.y);
+      slow += share * (c.x + c.z); all += share;
+    }
+    size *= 0.21;
+    q = q.zxy;
+  }
+  float shown = resolved(4.0, fp), tone = shown > 0.0 ? mix(0.5, vnoise3(m / 4.0, salt), shown) : 0.5;
+  slow = clamp(0.5 + 0.9 * (tone - 0.5) + 0.22 * slow / max(all, 1.0), 0.0, 1.0);
+  n = normalize(n + tilt - n * dot(tilt, n));
+  rockSkin(alb, n, m, slow, open, 1.0, fp);
+  cavity -= 0.5 * (1.0 - open);
+}
+`;
 export const MATTER = /* glsl */ `
 struct Matter { vec3 color; float roughness; float transmission; };
 Matter matterAt(float slope, float above) {
@@ -244,6 +316,16 @@ Matter matterAt(float slope, float above) {
     m.roughness = mix(m.roughness, K(q + 6), w); m.transmission = mix(m.transmission, K(q + 7), w);
   }
   return m;
+}
+// the share of the ground that is bare rock: what the steep layers take, less what lies over it (snow)
+float bareRock(float slope, float above) {
+  int o = int(fr_matter.x); float c = 0.0;
+  for (int j = 0, n = int(K(o + 5)); j < n; j++) {
+    int q = o + 6 + 8 * j; float at = K(q + 1); float soft = K(q + 2);
+    if (K(q) < 0.5) c = mix(c, 1.0, smoothstep(at * (1.0 - soft), at * (1.0 + soft), slope));
+    else c *= 1.0 - smoothstep(at * (1.0 - soft), at, above);
+  }
+  return c;
 }
 // the share of the ground the layers leave to grass: each layer that takes the land over (steep,
 // high) takes that much of the grass
@@ -410,7 +492,7 @@ void main() {
 }`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${HASH}${RESOLVED}${MATTER}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${ROCK_SKIN}${CLIFF}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
     meadow
   }
 uniform highp sampler2D uWater;
@@ -473,6 +555,15 @@ void main() {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
   }
+  float cavity = sh.z, bare = bareRock(slope, above);
+  if (bare > 0.01) {
+    vec3 stone_ = mt.color, face = n;
+    float hollow = cavity;
+    cliff(stone_, face, hollow, vec3(vP.x, vH, vP.y), f);
+    alb = mix(alb, stone_, bare);
+    n = normalize(mix(n, face, bare));
+    cavity = mix(cavity, hollow, bare);
+  }
   float wl = -1e5; vec2 wflow = vec2(0.0);
   if (inStore(up)) {
     vec4 wq = gridRead4(uWater, up, th);
@@ -484,7 +575,7 @@ void main() {
   g1 = vec4(n.x, n.z, gn.x, gn.z);
   g2 = vec4(alb, mc);
   // w: there is ground here; z: how far it is, for the half-size pass
-  g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), sh.z,
+  g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), cavity,
     length(vec3(vP.x, vH, vP.y) - fr_eye.xyz), 1.0);
 }`,
 });

@@ -62,9 +62,11 @@ import {
   PART_FLOATS,
   RINGS,
   type Ring,
+  ROCKS_WIDE,
   type Rock,
   rockConstants,
   rockDepth,
+  rockFormProgram,
   rockProgram,
   subdivisions,
   TABLE_W,
@@ -280,7 +282,14 @@ export class Spine {
   /** the tightest zoom the view allows (radians, vertical): the footprint the blades' ground and cover are read at, so a baked row is right at every zoom */
   finestFov = (5 * Math.PI) / 180;
   private rockProg: Prog | undefined;
-  private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
+  private readonly rockMeshes: {
+    vao: WebGLVertexArrayObject;
+    inst: WebGLBuffer;
+    count: number;
+    corners: number;
+    n: number;
+  }[] = [];
+  private rockCorners = 0; // all the rocks' together: the rows of their baked forms
   /** the blades' cells: one (i, j) a draw instance, listed each frame by grassCells */
   private readonly grassVao: WebGLVertexArrayObject;
   private readonly grassCells: WebGLBuffer;
@@ -493,11 +502,11 @@ export class Spine {
       gpuHold('other', rib, ico.tris.byteLength);
       gl.bindBuffer(gl.ARRAY_BUFFER, inst);
       gl.enableVertexAttribArray(1);
-      gl.vertexAttribIPointer(1, 1, gl.INT, 0, 0);
+      gl.vertexAttribIPointer(1, 2, gl.INT, 0, 0);
       gl.vertexAttribDivisor(1, 1);
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      this.rockMeshes.push({ vao: rv, inst, count: ico.tris.length, n: 0 });
+      this.rockMeshes.push({ vao: rv, inst, count: ico.tris.length, corners: ico.dirs.length / 3, n: 0 });
     }
     this.trees = new Trees(gl);
     this.textures.set('uConstants', constants);
@@ -727,6 +736,7 @@ export class Spine {
     this.bladeBakeProg = this.where ? this.need('blade table') : undefined;
     this.grassProg = this.where ? this.need('grass') : undefined;
     this.rockProg = this.rocks.length ? this.need('rocks') : undefined;
+    if (this.rockProg) this.need('rock forms');
     this.treeProg = this.need('trees');
     this.resetGrass(); // a new program reads a new table
     yield* this.nearStores(l);
@@ -790,7 +800,8 @@ export class Spine {
       { name: 'strips', key: `strips:${l.shape}`, make: () => stripProgram(l) },
       { name: 'strip placement', key: `place:${l.shape}`, make: () => placeProgram(l) },
       { name: 'ground', key: `ground:${l.shape}`, make: () => shaders.ground(l) },
-      this.rocks.length > 0 && { name: 'rocks', key: `rocks:${l.shape}`, make: () => rockProgram(l) },
+      this.rocks.length > 0 && { name: 'rocks', key: 'rocks', make: () => rockProgram() },
+      this.rocks.length > 0 && { name: 'rock forms', key: `rockforms:${l.shape}`, make: () => rockFormProgram(l) },
       { name: 'trees', key: 'trees', make: treeProgram },
       w && { name: 'meadowcover', key: `meadowcover:${l.shape}:${w.shape}`, make: () => meadowCoverProgram(l, w) },
       w && { name: 'blade table', key: `bladebake:${l.shape}:${w.shape}`, make: () => bladeBakeProgram(l, w) },
@@ -1039,6 +1050,10 @@ export class Spine {
       'uRockCover',
       this.bakes.get(`rocks:${this.rockKey}|${eye}`, () => this.bake(cover, 'rock coverage', undefined, true)),
     );
+    if (this.rocks.length) {
+      yield 'more';
+      this.textures.set('uRockForms', this.ensureRockForms(l));
+    }
     // the meadow's cover store: the share of each node's ground that is meadow, per place (it reads the store, the water, the slope and the rocks' mask)
     const where = this.where;
     if (where) {
@@ -1965,13 +1980,17 @@ export class Spine {
     this.rocks.forEach((r, i) => {
       (by[rockDepth(r, this.eye)] as number[]).push(i);
     });
+    let corner = 0;
     this.rockMeshes.forEach((m, d) => {
-      const ids = Int32Array.from(by[d] as number[]);
+      const rocks = by[d] as number[];
+      const ids = Int32Array.from(rocks.flatMap((i, k) => [i, corner + k * m.corners]));
+      corner += rocks.length * m.corners;
       gl.bindBuffer(gl.ARRAY_BUFFER, m.inst);
       gl.bufferData(gl.ARRAY_BUFFER, ids, gl.DYNAMIC_DRAW);
       gpuHold('other', m.inst, ids.byteLength);
-      m.n = ids.length;
+      m.n = rocks.length;
     });
+    this.rockCorners = corner;
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
   /** solid: the wood alone, where it fills its pixels (it hides the ground); else the rest, blended over all that stands behind */
@@ -1989,6 +2008,52 @@ export class Spine {
     this.trees.draw(this.treeProg, this.textures, this.groundWedge(), solid);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+  }
+  /** every rock's shape, at its mesh's corners: worked out once for the place and kept */
+  private ensureRockForms(l: Lowered): WebGLTexture {
+    const gl = this.gl;
+    return this.bakes.get(`rock forms:${l.value}|${this.rockKey}|${this.eye}`, () => {
+      const t0 = performance.now();
+      const p = this.need('rock forms');
+      const tx = gl.createTexture();
+      if (!tx) throw new Error("rocks: could not create their forms' texture (context lost?)");
+      const [wide, rows] = [2 * ROCKS_WIDE, Math.ceil(this.rockCorners / ROCKS_WIDE)];
+      gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, wide, rows);
+      gpuHold('bakes', tx, texBytes('RGBA32F', wide, rows));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      this.last = "working out the rocks' forms";
+      this.writeFrame();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      try {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+        checkFramebuffer(gl, "the rocks' forms");
+        gl.viewport(0, 0, wide, rows);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        this.textures.use(p);
+        gl.uniform1f(this.loc(p, 'uRows'), rows);
+        this.rockMeshes.forEach((m, d) => {
+          if (m.n === 0) return;
+          gl.uniform1f(this.loc(p, 'uEdge'), 1.1 / 2 ** d);
+          gl.bindVertexArray(m.vao);
+          for (const half of [0, 1]) {
+            gl.uniform1i(this.loc(p, 'uHalf'), half);
+            gl.drawArraysInstanced(gl.POINTS, 0, m.corners, m.n);
+          }
+        });
+        gl.bindVertexArray(null);
+        gl.finish();
+        checkError(gl, "the rocks' forms");
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      info(
+        `shaped ${this.rocks.length} rocks at ${this.rockCorners} corners: ${(performance.now() - t0).toFixed(0)} ms`,
+      );
+      return tx;
+    });
   }
   private drawRocks(): void {
     const gl = this.gl;

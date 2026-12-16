@@ -29,7 +29,10 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [x] **Trees shaped like the painted references** (2026-12-15): broad trees a quarter wider than tall, stout forked trunks, separate tufts lit as round things; firs as fuller cones that come to a point.
 - [x] **Trunks, roots and the clear trunk** (2026-12-15): measured on the painted and photographed references: stouter trunks with a waist and roots, an arched canopy, pines' trunks varying, limbs left under their crowns, furrowed bark; the lone pine stands off so the saddle is framed.
 - [x] **Wood in one piece, uneven trunks, more rocks** (2026-12-15): trunks, limbs and roots are continuous strands; few stout pines and many slim; boulders in loose groups through the grass.
-- [ ] **Rocks' look against the photographs:** ours are blue-grey and faceted, theirs warm grey-brown, rougher, with lichen. Shawn's to say. S.
+- [x] **Rocks like the photographs'** (2026-12-16): boulders broken along planes, with clefts, grain and lichen, warm grey-brown; the cliffs and mountains are the same stone, broken from 60 m crags down to half a metre (shaders.ts: `rockSkin`, `cliff`).
+- [x] **Trees bend limb by limb in the wind** (2026-12-16): roots hold still, trunks sway, each limb turns about its base.
+- [ ] **The land's bare rock while turning:** it costs 2 to 3.5 ms more a frame on the Mac at 2270 x 1152 (1 to 2 at the phone's size) where rock fills the view, nothing once the view rests. Not measured on the iPhone. A small repeating volume of the cells would replace most of it. M.
+- [ ] **A cliff's outline is smooth** though its face is broken: the mesh is the land's own. M.
 - [ ] **The pines on the iPhone:** 26 ms a frame (90th percentile 33, worst 87) looking into the grove at zoom 33 on 9bf8a5b, and still frames fall back to 2x. Find what the trees take of it and bring it down without losing detail. M.
 - [ ] **A sliver of land stands in the sea at the river's mouth** (pan 205, tilt -6, fov 30): there without the trees and without the five added hills. S.
 - [ ] **Still unlike V8:** the foothill and valley groves stand hidden behind nearer hills, and the alpine and eastern ones (about 2,400 m here, under 1,400 m in V8) are over the tree line and empty. V8's land climbs steadily from 100 m to 200 m at 2 km; ours lies flat beyond 300 m. Shawn's to decide whether the land follows V8 out there. M.
@@ -66,7 +69,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [x] (7606866, the distance limit; `waterBand`'s loop over every tile is still open) **Water tiles are stepped at any distance** in the view's angle (scene.ts:972). `waterBand` loops over every tile for every water pixel. [W1, W2] S.
 - [ ] **Sky work built every frame and never read:** cloud shadows, the night reflection pass (`stars.draw`), `moonLight`. Remove it, or wire it in under section 5. [W3] S.
 - [ ] **The sky target** is drawn at half scale over the whole canvas every frame, behind a ground that covers most of it. [W17] M.
-- [ ] **Rocks run the whole field twice per vertex every frame.** Mesh heights per place fixes it. [G9, R3] M.
+- [x] **Rocks run the whole field twice per vertex every frame.** Their forms are baked once a place (2026-12-16). [G9, R3] M.
 - [ ] **The `rockCover` bake costs texels × rocks** (about 508k texels) on every place change. Bakes also read back and call `gl.finish()`. [G5, G12] M.
 - [ ] **The handle drag takes 178 ms a move** (100 bakes), and the ground cache is redrawn every drag frame. [H, G15] M.
 - [ ] **A world change blocks in one task** with nothing naming the block while it runs. Yield, or have the watchdog name the step. [E hangs 1] M.

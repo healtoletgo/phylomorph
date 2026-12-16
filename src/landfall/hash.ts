@@ -115,6 +115,19 @@ float vnoise3(vec3 p, uint salt) {
                 mix(rand01(salt, i + ivec3(0, 1, 1)), rand01(salt, i + ivec3(1, 1, 1)), f.x), f.y);
   return mix(a, b, f.z);
 }
+// the same noise (w) and its slope (xyz)
+vec4 vnoise3Grad(vec3 p, uint salt) {
+  vec3 fl = floor(p), f = p - fl, u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+  ivec3 i = ivec3(fl);
+  vec4 a, b;   // the cell's corners, near and far in z
+  for (int k = 0; k < 4; k++) {
+    ivec3 c = i + ivec3(k & 1, k >> 1, 0);
+    a[k] = rand01(salt, c); b[k] = rand01(salt, c + ivec3(0, 0, 1));
+  }
+  vec4 m = mix(a, b, u.z), d = b - a;
+  return vec4(du.x * mix(m.y - m.x, m.w - m.z, u.y), du.y * mix(m.z - m.x, m.w - m.y, u.x),
+    du.z * mix(mix(d.x, d.y, u.x), mix(d.z, d.w, u.x), u.y), mix(mix(m.x, m.y, u.x), mix(m.z, m.w, u.x), u.y));
+}
 #endif
 `;
 
