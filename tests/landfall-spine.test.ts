@@ -6,11 +6,13 @@ import {
   add,
   band,
   cone,
+  curve,
   evalField,
   FieldError,
   hash3,
   lower,
   noise,
+  pin,
   shapeHash,
   valueHash,
 } from '../src/landfall/field.ts';
@@ -85,4 +87,15 @@ test('lowering reads every constant once, in order, through K(i)', () => {
   assert.deepEqual([...l.constants.slice(0, 5)], [1, 5000, 60, 12, 3]);
   assert.match(l.glsl, /float F_store\(vec2 p, float s\)/);
   assert.match(l.glsl, /float F_tail\(vec2 p, float s, float f, inout float rough\)/);
+});
+
+test('a longer sum moves the constants after it, so it is another program; a moved pin is the same one', () => {
+  // (the shape hash is the same for both: keyed by it, the page kept a program that read the wrong numbers)
+  const land = (...h: number[]) => {
+    const pins = h.map((height, i) => ({ x: 500 * i, z: 0, height, radius: 200 }));
+    const held = pin(noise({ scale: 300, amp: 20, octaves: 4, seed: 1 }), pins);
+    return lower(curve(held, { power: 1.1, contrast: 1.1, height: 100 }));
+  };
+  assert.equal(land(10, 20).shape, land(10, 30).shape);
+  assert.notEqual(land(10, 20).shape, land(10, 20, 30).shape);
 });

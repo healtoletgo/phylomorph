@@ -1507,5 +1507,8 @@ float ${name}_tail(vec2 p, float s, float f, inout float rough) { return ${top.t
 float ${name}_water(vec2 p, float s) { return ${waters.length ? waters.reduce((m, w) => `max(${m}, ${w})`) : '-1e5'}; }
 vec2 ${name}_flow(vec2 p, float s) { return ${flows.length ? flows.reduce((m, w) => `${m} + ${w}`) : 'vec2(0.0)'}; }
 `;
-  return { shape: shapeHash(root), value: valueHash(root), constants: Float32Array.from(constants), glsl, passes };
+  // The program's key is its own text. The shape hash does not see how many terms a sum has, but a longer sum moves the
+  // constants after it, and their places are written in the text: a kept program would read the wrong numbers.
+  const shape = cyrb53([glsl, ...passes.map((p) => p.glsl)].join('\n'));
+  return { shape, value: valueHash(root), constants: Float32Array.from(constants), glsl, passes };
 }

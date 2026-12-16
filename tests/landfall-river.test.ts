@@ -117,7 +117,7 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   assert.deepEqual([v?.pan, v?.tilt, v?.fov], [135, -2, 50]);
   assert.ok(w.river, 'the river has a matter');
   assert.deepEqual(w.notDrawn, [], 'no form waits');
-  assert.deepEqual([w.trees.length, w.groves.length], [14, 9]);
+  assert.deepEqual([w.trees.length, w.groves.length], [25, 8]);
   assert.equal(w.rocks.length, 28);
   assert.ok(w.meadow, 'the meadow is drawn');
   // the meadow stands inland of the coast: positive on the land, negative at sea

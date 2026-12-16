@@ -72,6 +72,13 @@ world {
     part east = pin { where = @E/272.422m/68.939m }
     part southeast = pin { where = @ESE.11111111/236.852m/33.646m }
     part northwest = pin { where = @WNW.91111111/97.726m/24.137m }
+    // the rises the groves stand on: each tops out a little behind its grove, so the trees stand on the side toward the
+    // eye, as the V8 world's pictures show them
+    part coastalHill = pin { where = @NW.6/160m/34m; radius = 70m }
+    part headlandHill = pin { where = @WNW.46/340m/40m; radius = 150m }
+    part valleyHill = pin { where = @ESE.45/480m/50m; radius = 110m }
+    part northeastHill = pin { where = @NE/560m/76m; radius = 300m }
+    part foothills = pin { where = @NNE.8788/1900m/235m; radius = 800m }
   }
 
   // The river runs from the hills to the sea. Each place writes its bed's width,
@@ -151,23 +158,44 @@ world {
   // Trees grow in groves and stand alone. The old generation space (no trees within 7 m of the coast, 4 m of the water,
   // 19 m of the eye, above 1386 m, or in three clearings) is not written yet.
   part woodland = woodland {
-    part nearGrove = grove {
-      where = @NNW.41153245/34.928m; across = 11m; along = 18m; spacing = 5.6m; height = 9m..18m }
+    // (the near grove tree by tree: it keeps clear of the saddle's view and the coastal hill's)
+    part nearTree1 = tree {
+      where = @NNW.0412/25.56m; height = 9.335m; crownWidth = 4.343m; crownBase = 2.054m }
+    part nearTree2 = tree {
+      where = @NNW.0518/31.10m; height = 10.436m; crownWidth = 3.921m; crownBase = 2.296m }
+    part nearTree3 = tree {
+      where = @NNW.3506/26.33m; height = 14.893m; crownWidth = 4.63m; crownBase = 3.276m }
+    part nearTree4 = tree {
+      where = @NW.7229/35.44m; height = 10.295m; crownWidth = 3.576m; crownBase = 2.265m }
+    part nearTree5 = tree {
+      where = @NNW.0725/33.49m; height = 12.016m; crownWidth = 3.467m; crownBase = 2.643m }
+    part nearTree6 = tree {
+      where = @NNW.5095/32.62m; height = 12.209m; crownWidth = 3.979m; crownBase = 2.686m }
+    part nearTree7 = tree {
+      where = @NW.8261/42.00m; height = 13.725m; crownWidth = 4.83m; crownBase = 3.02m }
+    part nearTree8 = tree {
+      where = @NNW.2204/38.34m; height = 12.535m; crownWidth = 4.033m; crownBase = 2.758m }
+    part nearTree9 = tree {
+      where = @NNW.3618/39.81m; height = 14.555m; crownWidth = 4.546m; crownBase = 3.202m }
+    part nearTree10 = tree {
+      where = @NNW.1556/45.94m; height = 11.694m; crownWidth = 3.972m; crownBase = 2.573m }
+    part nearTree11 = tree {
+      where = @NNW.5213/46.41m; height = 11.301m; crownWidth = 3.952m; crownBase = 2.486m }
     part coastalGrove = grove {
-      where = @NW.5283848/137.295m; across = 32m; along = 28m; spacing = 10m; height = 6m..12m }
+      where = @NW.5283848/137.295m; across = 64m; along = 56m; spacing = 10m; height = 6m..12m }
     part headlandGrove = grove {
-      where = @WNW.46025431/285.701m; across = 65m; along = 23m; spacing = 18m; height = 4m..9m }
+      where = @WNW.46025431/285.701m; across = 130m; along = 46m; spacing = 18m; height = 4m..9m }
     part hillsideGrove = grove {
-      where = @ESE.04127524/196.173m; across = 35m; along = 22m; spacing = 20m; height = 7m..13m }
+      where = @ESE.04127524/196.173m; across = 70m; along = 44m; spacing = 20m; height = 7m..13m }
     part valleyGrove = grove {
-      where = @ESE.49733633/432.666m; across = 50m; along = 28m; spacing = 18m; height = 8m..15m }
-    part northeastGrove = grove { where = @NE/424.264m; across = 90m; along = 50m; spacing = 18m; height = 9m..18m }
+      where = @ESE.49733633/432.666m; across = 100m; along = 56m; spacing = 18m; height = 8m..15m }
+    part northeastGrove = grove { where = @NE/424.264m; across = 180m; along = 100m; spacing = 18m; height = 9m..18m }
     part foothillGrove = grove {
-      where = @NNE.87883062/1486.607m; across = 350m; along = 250m; spacing = 24m; height = 10m..21m }
+      where = @NNE.87883062/1486.607m; across = 700m; along = 500m; spacing = 24m; height = 10m..21m }
     part alpineGrove = grove {
-      where = @NNE.2534057/7829.432m; across = 550m; along = 850m; spacing = 35m; height = 9m..19m }
+      where = @NNE.2534057/7829.432m; across = 1100m; along = 1700m; spacing = 35m; height = 9m..19m }
     part easternGrove = grove {
-      where = @NNE.66634015/9200.543m; across = 550m; along = 600m; spacing = 40m; height = 9m..19m }
+      where = @NNE.66634015/9200.543m; across = 1100m; along = 1200m; spacing = 40m; height = 9m..19m }
     part groveNearTrunk = tree { where = @NNW.11111111/7.5m; height = 13m; crownWidth = 3.1m; crownBase = 4.1m }
     part groveTree1 = tree { where = @NNW.6/10m; height = 15m; crownWidth = 3.4m; crownBase = 4.5m }
     part groveTree2 = tree { where = @NW.84444444/13m; height = 12m; crownWidth = 3.1m; crownBase = 3.8m }

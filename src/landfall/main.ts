@@ -28,7 +28,10 @@ import { el, row } from './ui/ui.ts';
 import { dayNumber, isoOf } from './ui/when.ts';
 
 const MAX_ZOOM = 5; // degrees: the least the view's height may be
-const WIDEST = 70; // degrees: the most, on the shorter side of a window
+// degrees: the most, on the longer side of a window. A flat picture draws what is off its middle larger, by 1/cos^2
+// of the angle: at 70 the edges were half as large again, and things swelled and slid as the view turned (Shawn,
+// 2026-12-15)
+const WIDEST = 50;
 // the canvas's density while the view moves: a phone's 3x canvas is more pixels than the tail's loops should be asked
 // for then
 const DPR_CAP = 2;
@@ -613,8 +616,11 @@ function boot(): void {
       const d = (q: typeof was) => Math.hypot((q[0]?.[0] ?? 0) - (q[1]?.[0] ?? 0), (q[0]?.[1] ?? 0) - (q[1]?.[1] ?? 0));
       if (d(now) > 0) look({ zoom: (Math.min(view.zoom, widest()) * d(was)) / d(now) });
     } else {
-      const per = fovAt(view.zoom) / canvas.clientHeight;
-      look({ yaw: view.yaw - (e.clientX - a[0]) * per, pitch: view.pitch + (e.clientY - a[1]) * per });
+      // what is grabbed stays under the pointer: the degrees a pixel at the middle spans; looking up or down, a turn
+      // carries the middle less far
+      const per = ((360 / Math.PI) * tanHalf(fovAt(view.zoom))) / canvas.clientHeight;
+      const turn = per / Math.max(0.2, Math.cos((view.pitch * Math.PI) / 180));
+      look({ yaw: view.yaw - (e.clientX - a[0]) * turn, pitch: view.pitch + (e.clientY - a[1]) * per });
     }
   });
   for (const t of ['pointerup', 'pointercancel'] as const)
