@@ -349,3 +349,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-16 | fork (Opus 5.5) | Visual explainer of how Landfall is drawn, where its time goes and what is left (a private page) | 147,710 | 113 calls |
 | 2026-12-16 | orin | Landfall latitude strip: design review before building (three scales, the real sun's colours, the film) | 54,276 | 4 calls |
 | 2026-12-16 | orin | Landfall latitude strip: the built change against its design | 60,512 | 7 calls |
+| 2026-12-16 | orin | Landfall strip's now mark: design review before building | 35,724 | 2 calls |
+| 2026-12-16 | orin | Landfall strip's now mark, north at the left and the places: the built change against its design | not reported here | |

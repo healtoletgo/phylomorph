@@ -2,13 +2,16 @@
 // either way. Three scales, always in one order: the latitude, the date, the hour. One is open; the other two are
 // labels, each on its own side of it, and a tap on one opens it where it stands. The hours run on past midnight into
 // the next day, or back into the one before (the moon and the stars go on from where they were). The hours and the
-// latitudes are coloured by the sky the sun gives them; the date by its season.
+// latitudes are coloured by the sky the sun gives them; the date by its season. A red line on each is now: the viewer's
+// own latitude (about), date and clock.
 
+import { note } from '../log.ts';
 import { sunElevation } from '../sky/when.ts';
 import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, wheelBy } from './instrument.ts';
 import { easeInOut } from './math.ts';
 import { clamp, clock, clockWords, el, needle, sized } from './ui.ts';
-import { isoOf } from './when.ts';
+import { dayNumber, isoOf } from './when.ts';
+import { latitudeOfZone } from './zones.ts';
 
 /**
  * the strip reads and sets the hour, and the day (a day number: days since 1970-01-01),
@@ -28,7 +31,7 @@ type Mode = 'latitude' | 'date' | 'time';
 const MODES: readonly Mode[] = ['latitude', 'date', 'time']; // as they stand, left to right
 const YEAR = 365.2425;
 const MIN_PER = 420; // pixels to one day, at the least: a wider strip shows one day across its width
-const LATITUDES = 60; // degrees of latitude across the strip's width (over 6 pixels each, or the marks' names meet)
+const LATITUDES = 40; // degrees of latitude across the strip's width (over 10 pixels each, or the marks' names meet)
 // the sky's colour by how high the sun stands, degrees: stylized; fixed colours, not the scene's
 const SKY: [number, number, number, number][] = [
   [-18, 10, 20, 52],
@@ -112,14 +115,26 @@ const latWords = (lat: number) => {
   return d === 0 ? 'the equator' : `${Math.abs(d)} degrees ${d > 0 ? 'north' : 'south'}`;
 };
 /** the Earth's own circles, where the sun's year turns, and its poles */
-const MARKS: [number, string][] = [
-  [-90, 'S pole'],
-  [-66.56, 'Antarctic'],
-  [-23.44, 'Capricorn'],
-  [0, 'Equator'],
-  [23.44, 'Cancer'],
-  [66.56, 'Arctic'],
+const CIRCLES: [number, string][] = [
   [90, 'N pole'],
+  [66.56, 'Arctic'],
+  [23.44, 'Cancer'],
+  [0, 'Equator'],
+  [-23.44, 'Capricorn'],
+  [-66.56, 'Antarctic'],
+  [-90, 'S pole'],
+];
+/** a few places people know, from the northernmost one lived in to the southernmost city, none near another mark */
+const PLACES: [number, string][] = [
+  [82.5, 'Alert'],
+  [51.5, 'London'],
+  [40.7, 'New York'],
+  [35.7, 'Tokyo'],
+  [19.1, 'Mumbai'],
+  [6.5, 'Lagos'],
+  [-6.2, 'Jakarta'],
+  [-33.9, 'Sydney'],
+  [-54.8, 'Ushuaia'],
 ];
 
 /** what the strip needs of a scale; every one has all of it */
@@ -131,21 +146,38 @@ type Scale = {
   move: (v: number) => void;
   /** it came to rest: the value settles */
   settle: () => void;
+  /** the viewer's own value, wherever it stands on the ribbon (the hour: in each day shown); none: not known */
+  now: () => number[];
+  /** what that is, in words */
+  nowWords: () => string;
   /** where it ends, if it does */
   range?: [number, number];
-  /** pixels to a unit, on a strip this wide */
+  /** pixels to a unit, on a strip this wide; under 0: it counts up to the left */
   per: (w: number) => number;
   /** what a key moves it, and a key with shift */
   step: [number, number];
-  /** units a pixel of the wheel */
+  /** units a pixel of the wheel, down or to the right */
   wheel: number;
   /** a flick: the least speed that is one (units a ms), how much faster it spins, its fall (ms), where it stops */
   flick: { least: number; spin: number; fall: number; stop: number };
   draw: (c: CanvasRenderingContext2D, w: number, h: number) => void;
 };
 
+/** today, by the viewer's calendar */
+const today = () => {
+  const t = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  return dayNumber(`${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}`) as number;
+};
+/** the viewer's clock, in hours, to the minute */
+const clockNow = () => new Date().getHours() + new Date().getMinutes() / 60;
+const NOW = '#ff3b30'; // as calendars mark it
+
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: backlog 4: split the strip's drawing from its input
 export function createStrip(src: Source) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const here = latitudeOfZone(zone);
+  if (here === null) note(`the time zone ${zone} names no place, so the latitudes do not show where you are`);
   const box = el('div', 'glass');
   box.id = 'strip';
   const cv = sliderCanvas('time of day', 0, 24); // its label and range follow the open scale (paint)
@@ -233,12 +265,14 @@ export function createStrip(src: Source) {
     // (the equator and the poles have their names instead)
     for (const k of [15, 30, 45, 60, 75].flatMap((d) => [-d, d]))
       write(c, [w, h], w / 2 + (k - at) * px, latLabel(k), sky(k));
-    for (const [lat, mark] of MARKS) {
-      const x = w / 2 + (lat - at) * px;
-      for (const y of [0, h - 4]) line(c, x, y, 4); // (a tick above its name and one below)
-      // (a pole's name stands on the Earth's side of it)
-      write(c, [w, h], Math.abs(lat) < 90 ? x : x - 28 * Math.sign(lat), mark, sky(lat), true);
-    }
+    for (const marks of [CIRCLES, PLACES])
+      for (const [lat, mark] of marks) {
+        const x = w / 2 + (lat - at) * px;
+        for (const y of [0, h - 4]) line(c, x, y, 4); // (a tick above its name and one below)
+        // (a pole's name stands on the Earth's side of it)
+        const aside = Math.abs(lat) < 90 ? 0 : -28 * Math.sign(lat * px);
+        write(c, [w, h], x + aside, mark, sky(lat), marks === CIRCLES);
+      }
   };
 
   const scales: Record<Mode, Scale> = {
@@ -248,10 +282,13 @@ export function createStrip(src: Source) {
       value: src.lat,
       move: src.setLat,
       settle: () => src.setLat(Math.round(src.lat())), // it slides under the finger, and rests on a whole degree
+      now: () => (here === null ? [] : [here]),
+      nowWords: () =>
+        here === null ? '' : `the red line is about where you are, ${latLabel(here)}, by your time zone`,
       range: [-90, 90],
-      per: (w) => Math.max(MIN_PER, w) / LATITUDES,
+      per: (w) => -Math.max(MIN_PER, w) / LATITUDES, // north at the left
       step: [1, 15],
-      wheel: 1 / 12,
+      wheel: -1 / 12,
       flick: { least: 4e-3, spin: 1, fall: 320, stop: 1e-3 },
       draw: drawLatitude,
     },
@@ -264,6 +301,8 @@ export function createStrip(src: Source) {
         src.setDay(Math.round(v));
       },
       settle: () => {},
+      now: () => [today()],
+      nowWords: () => 'the red line is today',
       per: (w) => Math.max(MIN_PER, w) / YEAR,
       step: [1, 365],
       wheel: 1 / 4,
@@ -280,6 +319,8 @@ export function createStrip(src: Source) {
         src.set(d, v - 24 * d);
       },
       settle: () => {},
+      now: () => [-1, 0, 1].map((d) => 24 * (src.day() + d) + clockNow()),
+      nowWords: () => `the red line is now, ${clock(clockNow())} by your clock`,
       per: (w) => Math.max(MIN_PER, w) / 24,
       step: [0.25, 1],
       wheel: 1 / 60,
@@ -315,9 +356,24 @@ export function createStrip(src: Source) {
   const SLIDE = 320; // ms
   let slide: { from: HTMLCanvasElement; dir: number; t0: number } | null = null;
   const content = (c: CanvasRenderingContext2D, w: number, h: number) => {
-    scales[mode].draw(c, w, h);
+    const { draw: ribbon, now, value, per } = scales[mode];
+    ribbon(c, w, h);
     c.shadowBlur = 0;
     c.globalAlpha = 1;
+    for (const v of now()) {
+      const x = Math.round(w / 2 + (v - value()) * per(w));
+      // dark round it, or it is lost on a red dusk
+      for (const [colour, more] of [
+        ['rgba(0,0,0,.6)', 1],
+        [NOW, 0],
+      ] as const) {
+        c.fillStyle = colour;
+        c.fillRect(x - 1 - more, 0, 2 + 2 * more, h);
+        c.beginPath();
+        c.arc(x, h - 4, 3.5 + more, 0, 2 * Math.PI);
+        c.fill();
+      }
+    }
   };
   const draw = () => {
     const s = sized(cv);
@@ -344,18 +400,24 @@ export function createStrip(src: Source) {
       buttons[m].setAttribute('aria-label', `${name[m]} ${scales[m].words()}: tap to spin it`);
     }
     cv.setAttribute('aria-label', name[mode]);
-    cv.title = `${name[mode]}: drag, scroll or use the arrows`;
+    const mark = scales[mode].nowWords();
+    cv.title = [`${name[mode]}: drag, scroll or use the arrows`, mark].filter(Boolean).join('; ');
+    cv.setAttribute('aria-description', mark);
     const ends_ = mode === 'time' ? [0, 24] : scales[mode].range;
     for (const [i, side] of (['min', 'max'] as const).entries())
       if (ends_) cv.setAttribute(`aria-value${side}`, String(ends_[i]));
       else cv.removeAttribute(`aria-value${side}`);
-    const now = mode === 'time' ? src.time() : scales[mode].value();
-    cv.setAttribute('aria-valuenow', now.toFixed(mode === 'time' ? 2 : 0));
+    const at = mode === 'time' ? src.time() : scales[mode].value();
+    cv.setAttribute('aria-valuenow', at.toFixed(mode === 'time' ? 2 : 0));
     cv.setAttribute('aria-valuetext', scales[mode].words());
     draw();
   };
   /** the page calls this whenever it may have changed: the strip is made again only if something it shows has */
-  const update = repainted(cv, () => `${mode}|${src.time()}|${day()}|${src.lat()}|${box.clientWidth}`, paint);
+  const update = repainted(
+    cv,
+    () => `${mode}|${src.time()}|${day()}|${src.lat()}|${box.clientWidth}|${scales[mode].now()}`,
+    paint,
+  );
   const swapTo = (target: Mode) => {
     rest();
     // the picture as it was, without the needle, to slide away
@@ -385,7 +447,8 @@ export function createStrip(src: Source) {
   };
   onKeys(cv, (e) => {
     const by = scales[mode].step[e.shiftKey ? 1 : 0];
-    const to = { ArrowLeft: -by, ArrowDown: -by, ArrowRight: by, ArrowUp: by }[e.key];
+    const right = by * Math.sign(pxPer()); // left and right go by the ribbon, up and down by the number
+    const to = { ArrowLeft: -right, ArrowDown: -by, ArrowRight: right, ArrowUp: by }[e.key];
     if (to === undefined) return false;
     rest();
     move(scales[mode].value() + to);
@@ -401,7 +464,7 @@ export function createStrip(src: Source) {
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const now = performance.now();
-    // units a ms; dragging right: the mark reads earlier, or farther south
+    // units a ms; dragging right: the mark reads what lies to its left
     drag.speed = dragSpeed(drag.speed, e.clientX - drag.last, pxPer(), now - drag.at);
     drag.last = e.clientX;
     drag.at = now;
@@ -430,5 +493,6 @@ export function createStrip(src: Source) {
     drag = null;
     rest();
   };
+  setInterval(update, 20_000); // now moves on by itself
   return { update, stop, box };
 }
