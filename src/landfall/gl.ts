@@ -179,10 +179,9 @@ export const FRAME_FIELDS = [
   ['vec4', 'stand'],
   // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off)
   ['vec4', 'meadow'],
-  // the clouds' shadow map, two layers: each its centre (x, z) and its side (metres); w of the near one how much it
-  // counts (0: none), w of the far one the mean share of the light these clouds let through
-  ['vec4', 'cloudsNear'],
-  ['vec4', 'cloudsFar'],
+  // the clouds' shadow map: its centre (x, z), how much it counts (0: none), and the mean share of the light these
+  // clouds let through
+  ['vec4', 'clouds'],
   ['vec4', 'glow'], // rgb: the night's own light from overhead, added to the sky's (linear; 0 by day);
   // w: how far the eye sees by night, 0 to 1
 ] as const;

@@ -6,6 +6,7 @@ import { FRAME_GLSL } from './gl.ts';
 import { CRAG_REACH, CRAG_SPLIT, CRAGS_WIDE, MESH_COLS, STONE_REACH, STRIDE } from './grid.ts';
 import { HASH, RESOLVED } from './hash.ts';
 import { OUTPUT } from './output.ts';
+import { CLOUDS_SIDE } from './sky/math.ts';
 import { WATER, WATER_LIGHT } from './water.ts';
 import { WIND } from './wind.ts';
 
@@ -64,32 +65,22 @@ float diffuseVariance(float variance) { return 0.4 * (1.0 - exp(-variance / 0.4)
  */
 export const SHADOW = /* glsl */ `
 uniform sampler2D uShadow;
-// the light the clouds let through: a near layer, a far one, and the far one over the whole disc of the drawn sun
+// the light the clouds let through: of a point of the sun, and of the whole disc of the drawn sun
 uniform highp sampler2DArray uCloudShadow;
 // land: how far over the ground the light is seen from, and half the soft edge (metres); clouds: their share of the
 // light, against the mean the light's own colour is already dimmed to (so over 1 in a gap)
 // (trees: the share their crowns and trunks leave of the light on the ground under them)
 struct Shadow { vec2 land; float clouds; float trees; };
+const float CLOUDS_SIDE = ${CLOUDS_SIDE.toFixed(1)};   // metres
+// (the sun is drawn many times its true width, and the light comes from the whole of what is drawn: a cloud over a part
+// of it dims the land a little, softly, and only one that hides it all puts the land in its shadow)
 float cloudsAt(vec3 p) {
-  if (fr_cloudsNear.w <= 0.0) return 1.0;
+  if (fr_clouds.z <= 0.0) return 1.0;
   vec2 q = p.xz - fr_sun.xz / max(fr_sun.y, 0.05) * (p.y - fr_eye.y);   // down the light's ray to the map's level
-  vec2 near = (q - fr_cloudsNear.xy) / fr_cloudsNear.z, far = (q - fr_cloudsFar.xy) / fr_cloudsFar.z;
-  float outNear = smoothstep(0.35, 0.5, max(abs(near.x), abs(near.y)));
-  float outFar = smoothstep(0.38, 0.5, max(abs(far.x), abs(far.y)));
-  float mean = fr_cloudsFar.w, t = mean;
-  if (outNear > 0.0) t = mix(textureLod(uCloudShadow, vec3(far + 0.5, 1.0), 0.0).r, mean, outFar);
-  if (outNear < 1.0) t = mix(textureLod(uCloudShadow, vec3(near + 0.5, 0.0), 0.0).r, t, outNear);
-  return mix(1.0, t / mean, fr_cloudsNear.w);
-}
-// the same over the drawn sun's whole disc: what the water shows of it goes as it does in the sky
-float cloudsOnDisc(vec3 p) {
-  if (fr_cloudsNear.w <= 0.0) return 1.0;
-  vec2 q = p.xz - fr_sun.xz / max(fr_sun.y, 0.05) * (p.y - fr_eye.y);
-  vec2 far = (q - fr_cloudsFar.xy) / fr_cloudsFar.z;
-  float mean = fr_cloudsFar.w;
-  float outFar = smoothstep(0.38, 0.5, max(abs(far.x), abs(far.y)));
-  float t = mix(textureLod(uCloudShadow, vec3(far + 0.5, 2.0), 0.0).r, mean, outFar);
-  return mix(1.0, t / mean, fr_cloudsNear.w);
+  vec2 at = (q - fr_clouds.xy) / CLOUDS_SIDE;
+  float mean = fr_clouds.w, past = smoothstep(0.38, 0.5, max(abs(at.x), abs(at.y)));
+  float t = mix(textureLod(uCloudShadow, vec3(at + 0.5, 1.0), 0.0).r, mean, past);
+  return mix(1.0, t / mean, fr_clouds.z);
 }
 // p: the place, at the height its surface stands
 Shadow shadowAt(vec3 p) {
@@ -757,8 +748,9 @@ const WET = /* glsl */ `
     vec3 wcol = pow(mix(fr_river.xyz, fr_sea.yzw, sea), vec3(2.2));
     vec3 at = vec3(xzw.x, lv, xzw.y);
     Shadow sh = shadowAt(at);
-    sh.clouds = 1.0;
-    vec2 past = vec2(lightPast(sh, inRiver ? lv - h0 : 0.0), cloudsOnDisc(at));
+    float clouds = sh.clouds;
+    sh.clouds = 1.0;   // (the sun's image in the water takes them apart from the land's shadow)
+    vec2 past = vec2(lightPast(sh, inRiver ? lv - h0 : 0.0), clouds);
     col = waterShade(rdv, xzw, lv, vec2(-ahead.y, ahead.x) * across, ahead * fpw, fpw, gw.zw,
       wcol, mix(fr_seaFeel.z, fr_seaFeel.y, sea), mix(fr_river.w, fr_seaFeel.x, sea), past);
     // the haze is the surface's, not the ground's under it

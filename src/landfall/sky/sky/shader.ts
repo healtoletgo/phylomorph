@@ -143,7 +143,7 @@ export function fragment(mask: string | null, storm: boolean): string {
 }
 
 /**
- * the clouds' light over the sun as it is drawn, which is many times its true width: the far layer's mean over the part
+ * the clouds' light over the sun as it is drawn, which is many times its true width: the first layer's mean over the part
  * of the clouds that stands before the disc, seen from each place. u_disc: that part's axis toward the sun, as a step
  * in the map, and across it
  */
@@ -161,7 +161,7 @@ void main() {
       vec2 q = vec2(float(i) / 12.0, float(j) / 4.0);
       float w = max(1.0 - dot(q, q), 0.0);
       if (w <= 0.0) continue;
-      sum += w * textureLod(u_light, vec3(uv + q.x * u_disc.xy + q.y * u_disc.zw, 1.0), 0.0).r;
+      sum += w * textureLod(u_light, vec3(uv + q.x * u_disc.xy + q.y * u_disc.zw, 0.0), 0.0).r;
       all += w;
     }
   o = vec4(sum / all);

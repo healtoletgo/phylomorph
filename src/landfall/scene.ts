@@ -258,7 +258,7 @@ export class Spine {
     night: 0,
   };
   /** the clouds' shadow map this frame: each layer's centre and side, and how much it counts (sky.shadow fills it) */
-  private readonly clouds = [0, 0, 1, 0, 0, 0, 1, 0];
+  private readonly clouds = [0, 0, 0];
   private readonly fbo: WebGLFramebuffer;
   private readonly mesh: { vao: WebGLVertexArrayObject; indices: WebGLBuffer };
   private parts: CellParts | undefined; // the mesh's cells, the dry then the wet (parted with the stores)
@@ -1425,9 +1425,9 @@ export class Spine {
     const age = this.fogAge;
     f.set('fog', [this.foggy ? 1 : 0, 1 - Math.exp(-age / 1.2), age, this.foggy ? this.clearing : 0]); // (its texture comes in from the loading's flat colour)
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
-    const [nx, nz, near, share, fx, fz, far] = this.clouds as [number, number, number, number, number, number, number];
-    f.set('cloudsNear', [nx, nz, near, share * this.light.sunVis]); // (under a full overcast no pattern, only its dimming)
-    f.set('cloudsFar', [fx, fz, far, Math.max(1 - 0.75 * this.light.cover, 0.25)]);
+    const [cx, cz, share] = this.clouds as [number, number, number];
+    // (under a full overcast no pattern, only its dimming)
+    f.set('clouds', [cx, cz, share * this.light.sunVis, Math.max(1 - 0.75 * this.light.cover, 0.25)]);
     f.set('wind', windRow(WEATHER.windSpeed, WEATHER.windFrom, WEATHER.windGust));
     // time, in double precision here and exact in the shaders: whole cells and fractions, phases wrapped
     const gust = gustRows(this.time, WEATHER.windSpeed);

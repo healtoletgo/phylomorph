@@ -26,6 +26,8 @@ export const wrapBy = (d: number, period: number) => ((((d + period / 2) % perio
 /** the shorter way round a turn in degrees */
 export const wrapDeg = (d: number) => wrapBy(d, 360);
 
+/** the side of the ground the clouds' shadow map holds, round the eye (metres) */
+export const CLOUDS_SIDE = 60_000;
 /** ease out: fast, then slow (k 0..1) */
 export const easeOutCubic = (k: number) => 1 - (1 - k) ** 3;
 /** ease in and out (t 0..1) */
