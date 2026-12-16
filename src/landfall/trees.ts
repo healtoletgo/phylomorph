@@ -221,7 +221,7 @@ interface Hand {
 function pine(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand): void {
   const H = t.height;
   const R = t.crownWidth / 2;
-  const radius = (y: number): number => Math.max(0.012, stem * (1 - Math.max(0, y) / H) ** 0.85) * flare(y);
+  const radius = (y: number): number => Math.max(0.012, stem * Math.max(0, 1 - Math.max(0, y) / H) ** 0.85) * flare(y);
   trunkTo(H, radius);
   const crown = H - t.crownBase;
   const step = Math.max(0.42, 0.5 * size);
@@ -511,15 +511,24 @@ function grow(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
   return { pieces: out, limbs };
 }
 
-/** every tree's pieces, the farthest tree first and in it the farthest piece first; and their limbs, 4 floats each */
+/**
+ * every tree's pieces, the farthest tree first and in it the farthest piece first; the wood among them again on its
+ * own, for the pass that draws nothing else; their limbs, 4 floats each; and how far each tree comes: out from its
+ * foot to either side, and up
+ */
 export function grove(trees: readonly Standing[]): {
   order: Standing[];
   pieces: Float32Array;
   first: Uint32Array;
+  wood: Float32Array;
+  firstWood: Uint32Array;
   limbs: Float32Array;
+  reach: Float32Array;
 } {
   const order = [...trees].sort((a, b) => Math.hypot(...b.foot) - Math.hypot(...a.foot));
   const first = new Uint32Array(order.length + 1);
+  const firstWood = new Uint32Array(order.length + 1);
+  const reach = new Float32Array(order.length * 2);
   const limbs: number[] = [];
   const all = order.map((t, i) => {
     const far = (p: Piece): number => Math.hypot(...add(p.at, p.way, 0.5));
@@ -532,16 +541,30 @@ export function grove(trees: readonly Standing[]): {
       .map((p) => ({ p: { ...p, limb: p.limb === TRUNK ? TRUNK : base + p.limb }, d: far(p) }))
       .sort((a, b) => b.d - a.d);
     first[i + 1] = (first[i] as number) + pieces.length;
+    firstWood[i + 1] = (firstWood[i] as number) + pieces.filter(({ p }) => p.picture === WOOD).length;
+    let [out, up] = [0, 0];
+    for (const { p } of pieces)
+      for (const end of [p.at, add(p.at, p.way)]) {
+        const wide = Math.max(p.w0, p.w1);
+        out = Math.max(out, Math.hypot(end[0] - t.foot[0], end[2] - t.foot[2]) + wide);
+        up = Math.max(up, end[1] - t.foot[1] + wide);
+      }
+    reach.set([out, up], i * 2);
     return pieces;
   });
   const pieces = new Float32Array((first[order.length] as number) * PIECE);
-  let k = 0;
+  const wood = new Float32Array((firstWood[order.length] as number) * PIECE);
+  let [k, kw] = [0, 0];
   for (const [i, list] of all.entries())
     for (const { p } of list) {
-      pieces.set([...p.at, ...p.way, p.w0, p.w1, p.picture, p.phase, i, p.limb, ...p.on], k);
+      const row = [...p.at, ...p.way, p.w0, p.w1, p.picture, p.phase, i, p.limb, ...p.on];
+      pieces.set(row, k);
       k += PIECE;
+      if (p.picture !== WOOD) continue;
+      wood.set(row, kw);
+      kw += PIECE;
     }
-  return { order, pieces, first, limbs: Float32Array.from(limbs) };
+  return { order, pieces, first, wood, firstWood, limbs: Float32Array.from(limbs), reach };
 }
 
 // ---- the pictures ----
@@ -688,7 +711,6 @@ layout(location = 4) in vec3 aOn;
 // a row a tree: its foot from the eye, height; its crown's middle, radii, habit; its roots
 uniform highp sampler2D uTrees;
 uniform highp sampler2D uLimbs;       // a texel a limb: its base from the eye; 64 x (limbs back to its parent) + length
-uniform bool uSolid;                 // the pass of solid wood alone, before the ground
 out vec3 vUv;                        // foliage: in its picture; wood: across (metres), up the tree, 0
 flat out int vPicture;
 flat out vec3 vTint;
@@ -740,9 +762,8 @@ void carry(inout vec3 a, inout vec3 b, int limb, vec3 foot, float tall, vec2 w, 
 void main() {
   int id = gl_VertexID;
   float tree = aPart.x;
-  vec2 c = vec2((id & 1) == 0 ? -1.0 : 1.0, float(id >> 1));
   bool leaf = aWidth.z >= 0.0;
-  if (uSolid && leaf) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 c = vec2((id & 1) == 0 ? -1.0 : 1.0, float(id >> 1));
   vec4 foot = texelFetch(uTrees, ivec2(0, int(tree)), 0), crown = texelFetch(uTrees, ivec2(1, int(tree)), 0);
   float number = fract(tree * 0.618) * 6.283;
   float lost;
@@ -995,20 +1016,28 @@ export class Trees {
   private table: WebGLTexture | undefined;
   private limbs: WebGLTexture | undefined;
   private pictures: WebGLTexture | undefined;
+  private readonly wood: WebGLBuffer;
   private first: Uint32Array = new Uint32Array(1);
+  private firstWood: Uint32Array = new Uint32Array(1);
+  private reach: Float32Array = new Float32Array(0);
+  /** which trees nearer land hides whole (1), and what that was worked out from */
+  private behind: Uint8Array = new Uint8Array(0);
+  private behindOf: unknown;
   private order: Standing[] = [];
   /** changes when the trees do: what the shadow map is made from */
   key = '';
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
-    const [vao, pieces, boxVao, boxes] = [
+    const [vao, pieces, wood, boxVao, boxes] = [
       gl.createVertexArray(),
+      gl.createBuffer(),
       gl.createBuffer(),
       gl.createVertexArray(),
       gl.createBuffer(),
     ];
-    if (!vao || !pieces || !boxVao || !boxes) throw new Error('trees: could not create GL objects (context lost?)');
-    [this.vao, this.pieces, this.boxVao, this.boxes] = [vao, pieces, boxVao, boxes];
+    if (!vao || !pieces || !wood || !boxVao || !boxes)
+      throw new Error('trees: could not create GL objects (context lost?)');
+    [this.vao, this.pieces, this.wood, this.boxVao, this.boxes] = [vao, pieces, wood, boxVao, boxes];
   }
   get count(): number {
     return this.order.length;
@@ -1023,9 +1052,17 @@ export class Trees {
     const made = grove(trees);
     this.order = made.order;
     this.first = made.first;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pieces);
-    gl.bufferData(gl.ARRAY_BUFFER, made.pieces, gl.STATIC_DRAW);
-    gpuHold('other', this.pieces, made.pieces.byteLength);
+    this.firstWood = made.firstWood;
+    this.reach = made.reach;
+    this.behindOf = undefined;
+    for (const [buffer, data] of [
+      [this.pieces, made.pieces],
+      [this.wood, made.wood],
+    ] as const) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gpuHold('other', buffer, data.byteLength);
+    }
     if (!this.pictures) {
       this.pictures = makePictures(gl);
       textures.set('uFoliage', this.pictures);
@@ -1072,22 +1109,40 @@ export class Trees {
     gpuHold('other', t, data.byteLength);
     return t;
   }
+  /**
+   * Which trees are hidden whole by nearer land, asked once for each `horizon` it can be told from: the eye stays where
+   * it is, so they are hidden from every view. `hidden`: of a round thing at (x, z) from the eye, so far across from
+   * its middle, its top so far over the eye. Says how many, or '' when it knew. (They still
+   * shade the ground: shadeFor has them all.)
+   */
+  hide(horizon: unknown, hidden: (x: number, z: number, reach: number, top: number) => boolean): string {
+    if (this.behindOf === horizon) return '';
+    this.behindOf = horizon;
+    this.behind = Uint8Array.from(this.order, (t, i) => {
+      const sway = 0.02 * t.height;
+      const [out, up] = [this.reach[i * 2] as number, this.reach[i * 2 + 1] as number];
+      return hidden(t.foot[0], t.foot[2], out + sway, t.foot[1] + up + sway) ? 1 : 0;
+    });
+    const n = this.behind.reduce((a, b) => a + b, 0);
+    return `${n} of ${this.order.length} trees stand behind nearer land and are not drawn`;
+  }
   /** Draws what stands in the wedge (bearings from north through east; null: all round), the farthest first. */
   draw(p: Prog, textures: Textures, wedge: [number, number] | null, solid: boolean): void {
     const { gl } = this;
     textures.use(p);
     gl.uniform1i(gl.getUniformLocation(p.program, 'uSolid'), solid ? 1 : 0);
     gl.bindVertexArray(this.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pieces);
+    gl.bindBuffer(gl.ARRAY_BUFFER, solid ? this.wood : this.pieces);
+    const first = solid ? this.firstWood : this.first;
     const run = (tree: number, end: number): void => {
-      const [a, b] = [this.first[tree] as number, this.first[end] as number];
+      const [a, b] = [first[tree] as number, first[end] as number];
       if (b === a) return;
       attributes(gl, [3, 3, 4, 2, 3], PIECE, a * PIECE * 4);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
     };
     let from = -1;
     for (const [i, t] of this.order.entries()) {
-      const seen = wedge === null || this.within(t, wedge);
+      const seen = !this.behind[i] && (wedge === null || this.within(t, wedge));
       if (seen && from < 0) from = i;
       if (!seen && from >= 0) {
         run(from, i);

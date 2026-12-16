@@ -404,6 +404,29 @@ float grassCover(float slope, float above) {
   }
   return c;
 }
+// all three of these at once
+struct Layers { Matter matter; float bare; float grass; float level; };   // level: grassCover on even ground
+Layers layersAt(float slope, float above) {
+  int o = int(fr_matter.x);
+  Layers l = Layers(Matter(pow(vec3(K(o), K(o + 1), K(o + 2)), vec3(2.2)), K(o + 3), K(o + 4)), 0.0, 1.0, 1.0);
+  for (int j = 0, n = int(K(o + 5)); j < n; j++) {
+    int q = o + 6 + 8 * j; float at = K(q + 1), soft = K(q + 2), w;
+    if (K(q) < 0.5) {
+      w = smoothstep(at * (1.0 - soft), at * (1.0 + soft), slope);
+      l.bare = mix(l.bare, 1.0, w);
+    } else {
+      w = smoothstep(at * (1.0 - soft), at, above);
+      l.bare *= 1.0 - w;
+      l.level *= 1.0 - w;
+    }
+    l.grass *= 1.0 - w;
+    if (w <= 0.0) continue;
+    l.matter.color = mix(l.matter.color, pow(vec3(K(q + 3), K(q + 4), K(q + 5)), vec3(2.2)), w);
+    l.matter.roughness = mix(l.matter.roughness, K(q + 6), w);
+    l.matter.transmission = mix(l.matter.transmission, K(q + 7), w);
+  }
+  return l;
+}
 // the meadow's cover at a place in the store's range: the stored cover (the field, the rivers,
 // the small rocks) times the cover the slope leaves, as the matter is drawn
 float meadowCoverAt(float stored, float slope, float above) {
@@ -498,6 +521,11 @@ float tailAt(vec2 p, float f, out float rough) {
   float u = polarOf(p).x;
   if (inStore(u)) return F_tail(p, gridS(u), f, rough);
   return F_tail(p, 1e30, f, rough);
+}
+// the tail at p (u: its place on the grid), f to its east and f to its south
+vec3 tailsAt(vec2 p, float u, float f, out float rough) {
+  rough = 0.0;
+  return F_tail3(p, inStore(u) ? gridS(u) : 1e30, f, rough);
 }
 float storeAt(vec2 p) {
   vec2 q = polarOf(p);
@@ -700,11 +728,11 @@ void main() {
   float f = max(dist * fr_view.x, 0.003);   // the pixel's size on the ground, metres
   // the ground this pixel belongs to: a crag's matter is its own ground's, not what it hangs over
   vec2 own = vP - vPush.xz;
-  float r0, r1, r2;
+  float r0;
   vec2 pq = polarOf(own);
   float up = pq.x, th = pq.y;
-  float t0 = tailAt(own, f, r0), tx = tailAt(own + vec2(f, 0.0), f, r1), tz = tailAt(own + vec2(0.0, f), f, r2);
-  float baseH = storeAt(own), h0 = baseH + t0;
+  vec3 tails = tailsAt(own, up, f, r0);
+  float baseH = inStore(up) ? storeH(up, th) : F_store(own, 1e30), h0 = baseH + tails.x;
   bool haveSlope = up > 0.2 && up < float(NU) * DU - 2.0 * DU;
   vec4 sh = vec4(0.0);
   vec2 g;
@@ -719,7 +747,7 @@ void main() {
     vec2 h = vec2(storeAt(own + vec2(s, 0.0)), storeAt(own + vec2(0.0, s)));
     g = (h - baseH) / s;
   }
-  vec2 detail = (vec2(tx, tz) - t0) / f;
+  vec2 detail = (tails.yz - tails.x) / f;
   vec2 plane = g + detail;
   vec3 gn = normalize(vec3(-plane.x, 1.0, -plane.y));
   // the rocks under a pixel are not drawn: what they would show goes to the roughness too (a class counts once the
@@ -738,22 +766,23 @@ void main() {
   // the layers are read where the snow lies, which is not at one height
   vec3 snowAt = vec3(own.x, baseH, own.y);
   above = snowHeight(g, above, sh.z, snowAt, f * max(1.0, 0.5 * length(g)));
-  Matter mt = matterAt(slope, above);
+  Layers l = layersAt(slope, above);
+  Matter mt = l.matter;
   vec3 alb = mt.color;
   float mc = 0.0;
   // The grass shares the matter's slope and height with the baked blades (the store's cover reaches the eye's feet).
-  if (up < float(NU) * DU - 2.0 * DU) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope, above);
+  if (up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, gridUV(up, th)).x * l.grass / max(l.level, 1e-3);
   // past the store's range the cover is computed directly: grassCover alone. Approximated:
   // the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away,
   // a pixel spans them)
-  else if (above >= 0.0) mc = grassCover(slope, above);
+  else if (above >= 0.0) mc = l.grass;
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(own), mc);   // the earth under the blades: the grass's matter
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
   }
-  float cavity = sh.z, bare = bareRock(slope, above);
+  float cavity = sh.z, bare = l.bare;
   // where the land is grass and the meadow is not, its bare ground shows; the edge between them is ragged
-  float grassy = grassCover(slope, above);
+  float grassy = l.grass;
   // and the same ground lies under the grass at one's feet, darker for the shade there
   float away = length(to.xz), feet = 1.0 - smoothstep(4.0, 11.0, away);
   if (fr_stand.w > 0.0 && grassy > 0.01 && (mc < 0.99 || feet > 0.0)) {

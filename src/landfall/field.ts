@@ -1105,6 +1105,24 @@ float band(vec2 q, uint salt) {
   float b = mix(lat(i.x, i.y + 1, salt), lat(i.x + 1, i.y + 1, salt), w.x);
   return mix(a, b, w.y);
 }
+// band at q, at d to its right and at d below it, d at most 1: the three stand in one cell, or a step into the next, so
+// the corners they share are worked out once
+vec3 band3(vec2 q, float d, uint salt) {
+  vec2 c = floor(q); vec2 f = q - c; ivec2 i = ivec2(c);
+  float a = lat(i.x, i.y, salt), b = lat(i.x + 1, i.y, salt);
+  float e = lat(i.x, i.y + 1, salt), g = lat(i.x + 1, i.y + 1, salt);
+  vec4 t = vec4(f, f + d);
+  bvec2 next = greaterThanEqual(t.zw, vec2(1.0));
+  t.zw -= vec2(next);
+  vec4 w = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  vec3 v;
+  v.x = mix(mix(a, b, w.x), mix(e, g, w.x), w.y);
+  v.y = next.x ? mix(mix(b, lat(i.x + 2, i.y, salt), w.z), mix(g, lat(i.x + 2, i.y + 1, salt), w.z), w.y)
+    : mix(mix(a, b, w.z), mix(e, g, w.z), w.y);
+  v.z = next.y ? mix(mix(e, g, w.x), mix(lat(i.x, i.y + 2, salt), lat(i.x + 1, i.y + 2, salt), w.x), w.w)
+    : mix(mix(a, b, w.x), mix(e, g, w.x), w.w);
+  return v;
+}
 float smooth01(float t) { t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 `;
 
@@ -1466,15 +1484,16 @@ float TW${i}(vec2 p, float s) {
       return { store: `C${i}(p)`, tail: '0.0' };
     }
     if (n.kind !== 'noise') throw new FieldError(`${path}: ${nat.name} has no GLSL`);
-    // noise: banded. mode 0 the store part, 1 the tail, 2 whole (the store's texel, what it drops counted as roughness)
+    // noise: banded. mode 0 the store part, 1 the tail, 2 whole (the store's texel, what it drops counted as
+    // roughness), 3 that roughness alone, 4 the tail at three places (F_tail3)
     defs.push(`
-void N${i}(vec2 p, float s, float f, int mode, inout float rough, inout float sum) {
+void N${i}(vec2 p, float s, float f, int mode, inout float rough, inout vec3 sum) {
   for (int j = 0, nt = int(K(${b})); j < nt; j++) {
   int o = ${b + 1} + 4 * j;
   float scale = K(o); float amp = K(o + 1); int oct = int(K(o + 2)); uint seed = uint(K(o + 3));
-  int lo = 0; int hi = oct - 1;
+  int lo = 0; int hi = oct - 1; bool tail = mode == 1 || mode == 4;
   if (mode == 0) { hi = min(oct - 1, int(floor(max(log2(scale / (2.0 * s)), -1.0)))); }
-  else if (mode == 1) {
+  else if (tail) {
     lo = max(0, int(floor(log2(scale / (3.0 * s)))) + 1);
     hi = min(oct - 1, int(ceil(log2(scale / f))));
     // what is dropped past the finest band kept: the geometric sum of the bands left out,
@@ -1484,19 +1503,23 @@ void N${i}(vec2 p, float s, float f, int mode, inout float rough, inout float su
   for (int k = lo; k <= hi; k++) {
     float lambda = scale * exp2(-float(k)); float a = amp * exp2(-float(k));
     float ws = clamp(lambda / s - 2.0, 0.0, 1.0);
-    float wt = mode == 1 ? (1.0 - ws) * clamp(lambda / f - 1.0, 0.0, 1.0) : ws;
-    if (mode == 1) rough += a * (1.0 - ws) * (1.0 - clamp(lambda / f - 1.0, 0.0, 1.0));
-    if (mode >= 2) rough += a * (1.0 - ws);
-    if (mode != 3 && wt > 0.0) sum += a * wt * band(p / lambda, seed * 64u + uint(k));
+    float wt = tail ? (1.0 - ws) * clamp(lambda / f - 1.0, 0.0, 1.0) : ws;
+    if (tail) rough += a * (1.0 - ws) * (1.0 - clamp(lambda / f - 1.0, 0.0, 1.0));
+    if (mode == 2 || mode == 3) rough += a * (1.0 - ws);
+    if (mode == 3 || wt <= 0.0) continue;
+    uint salt = seed * 64u + uint(k);
+    sum += a * wt * (mode == 4 ? band3(p / lambda, f / lambda, salt) : vec3(band(p / lambda, salt)));
   }
   }
 }
-float N${i}_store(vec2 p, float s) { float sum = 0.0; float r = 0.0; N${i}(p, s, 1.0, 0, r, sum); return sum; }
-float N${i}_whole(vec2 p, float s) { float sum = 0.0; float r = 0.0; N${i}(p, s, 1.0, 2, r, sum); return sum; }
+float N${i}_store(vec2 p, float s) { vec3 sum = vec3(0.0); float r = 0.0; N${i}(p, s, 1.0, 0, r, sum); return sum.x; }
+float N${i}_whole(vec2 p, float s) { vec3 sum = vec3(0.0); float r = 0.0; N${i}(p, s, 1.0, 2, r, sum); return sum.x; }
 float N${i}_rough(float s, inout float rough) {
-  float sum = 0.0; vec2 p = vec2(0.0); N${i}(p, s, 1.0, 3, rough, sum); return 0.0; }
+  vec3 sum = vec3(0.0); vec2 p = vec2(0.0); N${i}(p, s, 1.0, 3, rough, sum); return 0.0; }
 float N${i}_tail(vec2 p, float s, float f, inout float rough) {
-  float sum = 0.0; N${i}(p, s, f, 1, rough, sum); return sum; }`);
+  vec3 sum = vec3(0.0); N${i}(p, s, f, 1, rough, sum); return sum.x; }
+vec3 N${i}_tail3(vec2 p, float s, float f, inout float rough) {
+  vec3 sum = vec3(0.0); N${i}(p, s, f, 4, rough, sum); return sum; }`);
     if (whole) return { store: `N${i}_whole(p, s)`, tail: `N${i}_rough(s, rough)` };
     return { store: `N${i}_store(p, s)`, tail: `N${i}_tail(p, s, f, rough)` };
   };
@@ -1504,6 +1527,9 @@ float N${i}_tail(vec2 p, float s, float f, inout float rough) {
   const glsl = `${defs.join('\n')}
 float ${name}_store(vec2 p, float s) { return ${top.store}; }
 float ${name}_tail(vec2 p, float s, float f, inout float rough) { return ${top.tail}; }
+// the tail at p, at f to the east of it and at f to the south: its slope there, for the price of little more than one
+vec3 ${name}_tail3(vec2 p, float s, float f, inout float rough) {
+  return vec3(0.0) + ${top.tail.replaceAll('_tail(', '_tail3(')}; }
 float ${name}_water(vec2 p, float s) { return ${waters.length ? waters.reduce((m, w) => `max(${m}, ${w})`) : '-1e5'}; }
 vec2 ${name}_flow(vec2 p, float s) { return ${flows.length ? flows.reduce((m, w) => `${m} + ${w}`) : 'vec2(0.0)'}; }
 `;

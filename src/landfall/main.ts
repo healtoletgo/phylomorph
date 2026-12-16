@@ -852,6 +852,17 @@ function boot(): void {
             await pair(`zoom ${fov}°`, off);
           }
         }
+        // the trees again where they are most of the view: a near grove, and a forest far off
+        for (const name of ['Woodland refuge', 'Layered mountains']) {
+          const v = views.find((x) => x.name === name);
+          if (!v) {
+            note(`bench: the scene has no view "${name}", so its trees were not timed`);
+            continue;
+          }
+          say(`${name}, trees on and off`);
+          turnTo(v);
+          await pair(`"${name}"`, 'trees');
+        }
         say('midnight, night on and off');
         look({ yaw: meadowView.pan, pitch: meadowView.tilt, zoom: zoomFor(60) });
         setWhen({ time: 0 });

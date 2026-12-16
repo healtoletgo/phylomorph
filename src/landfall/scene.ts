@@ -2179,6 +2179,13 @@ export class Spine {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
     }
+    if (this.groundStore) {
+      const ey = this.ground + EYE_HEIGHT;
+      const said = this.trees.hide(this.horizonOf(), (x, z, reach, top) =>
+        this.hidden(x, z, Math.hypot(x, z), reach, ey + top),
+      );
+      if (said) info(said);
+    }
     this.trees.draw(this.treeProg, this.textures, this.groundWedge(), solid);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
@@ -2401,7 +2408,7 @@ export class Spine {
         bakeDraws++;
         bakeCalls += 7; // 4 uniform sets, 2 attribute pointers, 1 draw
       }
-      checkError(gl, `baking the blade table (${placed.baked} rows)`);
+      // (no getError here: it waits for the GPU, in every frame of a turn. The frame's own check is within a second)
     }
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';

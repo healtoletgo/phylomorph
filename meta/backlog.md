@@ -40,6 +40,16 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [ ] **The meadow's colour drifts with zoom past its tolerance** (landfall-zoom: 0.117, tolerance 0.08; the same on f65d0f4, before bare ground). M.
 - [ ] **The crags are only in the picture of the land:** the land's shadow and the water's mirror still use the smooth cliff under them. S.
 - [ ] **The pines on the iPhone:** 26 ms a frame (90th percentile 33, worst 87) looking into the grove at zoom 33 on 9bf8a5b, and still frames fall back to 2x. Find what the trees take of it and bring it down without losing detail. M.
+  **Made cheaper, the look kept** (2026-12-16, after the phone's bench of 78914e4: Layered mountains and Woodland refuge
+  32 fps, turning 45 to 50). Desktop at the phone's size: 489 of 605 trees stand behind nearer land and are no longer
+  drawn (the far forest 2.4 to 0.8 ms); the solid wood's pass runs wood alone. **The near grove (refuge) is still 2.1 of
+  4.7 ms**: it pays for the number of its leaves and their area. Tried there, no gain, not kept: leaves cut to their
+  picture's outline (slower: more triangles), a leaf's facing worked out at its corners, leaves buried in their own crown
+  (52 of 47,000; it is other trees that cover them, and those sway apart). The bench now times trees in both views.
+  **Turning, the same day:** what a turn adds is the ground worked out again at every pixel (the desktop's 2.1 of 4.4 ms
+  at 60°). Its bumps, its layers and its place are now each worked out once a pixel: 2.1 to 1.4 ms there, about a third
+  off everywhere. A listing that bakes blades no longer asks the GPU for errors, which waited for it in every such frame.
+  Next, if the phone still falls short: step 2 of the rethink, the ground kept by direction, so a turn reuses it.
 - [ ] **A sliver of land stands in the sea at the river's mouth** (pan 205, tilt -6, fov 30): there without the trees and without the five added hills. S.
 - [ ] **Still unlike V8:** the foothill and valley groves stand hidden behind nearer hills, and the alpine and eastern ones (about 2,400 m here, under 1,400 m in V8) are over the tree line and empty. V8's land climbs steadily from 100 m to 200 m at 2 km; ours lies flat beyond 300 m. Shawn's to decide whether the land follows V8 out there. M.
 - [ ] **Looking around without stretch.** The widest view is 50 degrees on the long side (was 70): edges are 1.2 times as large as the middle, not 1.5. A picture that keeps shapes at any width (stereographic) needs the sky's passes, the land and the interface's handles to agree, and bows the horizon when tilted. Only if 50 is too narrow. M.
