@@ -351,3 +351,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-16 | orin | Landfall latitude strip: the built change against its design | 60,512 | 7 calls |
 | 2026-12-16 | orin | Landfall strip's now mark: design review before building | 35,724 | 2 calls |
 | 2026-12-16 | orin | Landfall strip's now mark, north at the left and the places: the built change against its design | 45,433 | 3 calls |
+| 2026-12-16 | orin | Landfall plants that grow and shrink: design review before building | 59,013 | 6 calls |
+| 2026-12-16 | orin | Landfall plants that grow and shrink: the built change against its design | 85,710 | 10 calls |

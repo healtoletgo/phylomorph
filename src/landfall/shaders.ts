@@ -789,16 +789,20 @@ void main() {
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
   }
   float cavity = sh.z, bare = l.bare;
+  // where the grass is not grown its ground shows, and what stands on it is not marched for
+  float grown = meadowGrown(own), sparse = 1.0 - smoothstep(0.05, 0.75, grown), thick = mc;
+  mc *= smoothstep(0.0, 0.08, grown);
   // where the land is grass and the meadow is not, its bare ground shows; the edge between them is ragged
   float grassy = l.grass;
   // and the same ground lies under the grass at one's feet, darker for the shade there
   float away = length(to.xz), feet = 1.0 - smoothstep(4.0, 11.0, away);
-  if (fr_stand.w > 0.0 && grassy > 0.01 && (mc < 0.99 || feet > 0.0)) {
-    float open = max(1.0 - smoothstep(0.2, 0.9, raggedCover(mc, own, f)), feet);
+  if (fr_stand.w > 0.0 && grassy > 0.01 && (thick < 0.99 || feet > 0.0 || sparse > 0.0)) {
+    float open = max(max(1.0 - smoothstep(0.2, 0.9, raggedCover(thick, own, f)), feet), sparse);
     float drawn = smoothstep(STONE_REACH - 8.0, STONE_REACH, away);   // nearer, the stones are real (stones.ts)
+    drawn = max(drawn, sparse * smoothstep(0.6, 0.8, thick) * smoothstep(7.0, 9.0, away));   // (none lie in the grass)
     vec3 bed = alb;
     bareGround(bed, n, vec3(vP.x, vH, vP.y), drawn, f, grassy * open);
-    alb = mix(alb, bed * mix(1.0, 0.7, mc), grassy * open);
+    alb = mix(alb, bed * mix(1.0, 0.7, thick * (1.0 - sparse)), grassy * open);
   }
   if (bare > 0.01) {
     vec3 stone_ = mt.color, face = n;

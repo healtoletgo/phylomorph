@@ -12,7 +12,7 @@ import { type Handle, type Part, partsOf } from './forms.ts';
 import { loadingPicture } from './loading.ts';
 import { hold, info, messages, note, onMessage, problem, release, report, setReady } from './log.ts';
 import prelude from './prelude.form';
-import { type FramePart, Spine } from './scene.ts';
+import { type FramePart, type Plants, Spine } from './scene.ts';
 import source from './scenes/v8.form';
 import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, placedOf, planeAt } from './select.ts';
 import { startTrail, frame as trailFrame, step as trailStep } from './trail.ts';
@@ -127,6 +127,8 @@ declare global {
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
       holdDensity(dpr: number | null): void;
+      /** how far the plants are grown, 0 to 1: from where they are, over seconds; `now`: at once (for pictures) */
+      grow(to: Partial<Record<Plants, number>>, now?: boolean): void;
       blades(): { slots: number; cells: number; baked: number; takeCost(): unknown };
       /**
        * leave parts of the frame out (the benchmark's FramePart names:
@@ -1262,6 +1264,19 @@ function boot(): void {
         benchBtn.disabled = false;
       });
   };
+  const growButtons = (what: Plants): HTMLButtonElement[] =>
+    (
+      [
+        ['Grow', 1],
+        ['Shrink', 0],
+      ] as const
+    ).map(([name, to]) => {
+      const b = el('button', 'btn', name);
+      b.type = 'button';
+      b.setAttribute('aria-label', `${name.toLowerCase()} the ${what}`);
+      b.onclick = () => spine.grow({ [what]: to });
+      return b;
+    });
   const durationIn = el('input', 'duration');
   durationIn.type = 'text';
   durationIn.autocomplete = 'off';
@@ -1347,6 +1362,9 @@ function boot(): void {
       'Debug',
       row('Report', shell.copyBtn),
       para('Copies the build, the device, the view and the messages to the clipboard.'),
+      row('Trees', ...growButtons('trees')),
+      row('Grass', ...growButtons('grass')),
+      para('Grow from the ground to their full size, or shrink back into it.'),
       row('Benchmark', benchBtn),
       benchLine,
       dragLine,
@@ -1442,6 +1460,7 @@ function boot(): void {
       spine.off.clear();
       for (const o of off) spine.off.add(o);
     },
+    grow: (to, now) => spine.grow(to, now),
     holdDensity(dpr) {
       spine.clearAir();
       densityHeld = dpr;

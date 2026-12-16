@@ -223,7 +223,7 @@ vec4 gpTex(GpCell c, int si, vec2 shiftW, float ap) {
   return mix(m0, m1, wa);
 }
 vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) {
-  float Hm = fr_stand.w;
+  float grown = meadowGrown(P), Hm = fr_stand.w * grown;
   if (Hm <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
   float kept = meadowCount(f, 1.0);
   kept *= meadowThin(max(-dot(rdv, gn), 0.0), f, 195.0 * GRASS_DENSITY * kept);
@@ -233,7 +233,7 @@ vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) 
     streamSalt(MEADOW_NO, S_MEADOW_HEIGHT_B)));
   // the strips hide the ground underfoot; farther off they lean on it: past a crest the gaps between them would
   // show bare earth
-  float ov = stripOverlap(dist, rdv, gn, Hm * hs) * stripTall(Hm * hs, f) * (1.0 - smoothstep(8.0, 20.0, dist));
+  float ov = stripOverlap(dist, rdv, gn, fr_stand.w * hs) * stripTall(Hm * hs, f) * (1.0 - smoothstep(8.0, 20.0, dist));
   if (ov > 0.995) return vec4(0.0, 0.0, 0.0, 1.0);   // the strips cover the ground here
   float sinE = clamp(-dot(rdv, gn), 0.03, 1.0);
   float eDeg = degrees(asin(sinE));
@@ -260,7 +260,8 @@ vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) 
   vec4 m1 = gpTex(c1, s0 + 1, s0 + 1 < 2 ? sh : vec2(0.0), ap);
   vec4 m = mix(m0, m1, ws);
   float A = m.a;
-  float Ae = 1.0 - pow(1.0 - min(A, 0.995), dropped * clamp(dw / ${THIN0.toFixed(2)}, 0.0, 1.4) * hs * (1.0 - ov));
+  float many = dropped * clamp(dw / ${THIN0.toFixed(2)}, 0.0, 1.4) * hs * grown * (1.0 - ov);
+  float Ae = 1.0 - pow(1.0 - min(A, 0.995), many);
   if (Ae < 0.002) return vec4(0.0, 0.0, 0.0, 1.0);
   float zr = clamp(m.r, 0.0, 1.0);
   // the meadow's own variation, all of it the world's: tall and thick stands lighter, thin ones darker, and tufts
@@ -430,6 +431,8 @@ void main() {
   float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
   if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + (uWedge.w +
     w) / cos(uWedge.z))) { gl_Position = OFF; return; }
+  Hm *= meadowGrown(c);
+  if (Hm <= 0.0) { gl_Position = OFF; return; }
   vec4 t1 = texelFetch(uPlace, at + ivec2(1, 0), 0);
   vec4 t2 = texelFetch(uPlace, at + ivec2(2, 0), 0);
   vec4 t3 = texelFetch(uPlace, at + ivec2(3, 0), 0);

@@ -96,6 +96,8 @@ const WOOD = -1;
  */
 type Limb = { base: V3; long: number; from: number };
 const TRUNK = -1;
+/** a seedling's first leaves: on the stem, and only while the tree is young */
+const SEEDLING = -2;
 /** the limbs' table: texels to a row */
 const LIMBS_WIDE = 1024;
 /** a shoot's length, metres, and how long its picture may stand before one of a whole bough takes over */
@@ -443,7 +445,7 @@ function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, limb, woo
   branch(trunk(fork), unit(sub(trunk(fork), trunk(0.8 * fork))), tufts, 1.04 * stem, TRUNK);
 }
 
-function grow(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
+function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
   const out: Piece[] = [];
   const limbs: Limb[] = [];
   const limb = (base: V3, long: number, from: number): number => limbs.push({ base, long, from }) - 1;
@@ -508,6 +510,14 @@ function grow(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
   const hand: Hand = { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage };
   if (t.habit === 'pine') pine(t, hand);
   else broadLeaved(t, hand);
+  // the first leaves, in a turn up the stem (their size is the shader's: a seedling's)
+  const first = draws(t.number, 8);
+  const stemTop = t.habit === 'pine' ? H : 0.85 * t.crownBase;
+  for (let i = 0; i < 7; i++) {
+    const a = 2.39996 * i + 6.28 * first();
+    const up = i > 4 ? 1 : 0.4 + 0.12 * i;
+    foliage(trunk(up * stemTop), [Math.cos(a), 0.5 + 0.5 * first(), Math.sin(a)], 1, first, [0, 0.6, 0], SEEDLING);
+  }
   return { pieces: out, limbs };
 }
 
@@ -532,13 +542,13 @@ export function grove(trees: readonly Standing[]): {
   const limbs: number[] = [];
   const all = order.map((t, i) => {
     const far = (p: Piece): number => Math.hypot(...add(p.at, p.way, 0.5));
-    const grown = grow(t);
+    const built = build(t);
     const base = limbs.length / 4;
     // a limb in four numbers: its base; and how many limbs back what it grows from is (0: the trunk), and its length
-    for (const [k, l] of grown.limbs.entries())
+    for (const [k, l] of built.limbs.entries())
       limbs.push(...l.base, 64 * (l.from === TRUNK ? 0 : k - l.from) + Math.min(63, Math.max(0.1, l.long)));
-    const pieces = grown.pieces
-      .map((p) => ({ p: { ...p, limb: p.limb === TRUNK ? TRUNK : base + p.limb }, d: far(p) }))
+    const pieces = built.pieces
+      .map((p) => ({ p: { ...p, limb: p.limb < 0 ? p.limb : base + p.limb }, d: far(p) }))
       .sort((a, b) => b.d - a.d);
     first[i + 1] = (first[i] as number) + pieces.length;
     firstWood[i + 1] = (firstWood[i] as number) + pieces.filter(({ p }) => p.picture === WOOD).length;
@@ -566,6 +576,14 @@ export function grove(trees: readonly Standing[]): {
     }
   return { order, pieces, first, wood, firstWood, limbs: Float32Array.from(limbs), reach };
 }
+
+/**
+ * How large a tree is at a growth (0: a seed, 1: full grown), as a share of its full size: a seedling for a while, then
+ * up, slowing to its height. The one place this is worked out: the draw and the shade are both given it.
+ */
+export const sizeAt = (growth: number): number => growth ** 2.2 * (1 + 2.2 * (1 - growth));
+/** how far behind the first the last tree starts, as a share of the time one takes */
+const LATE = 0.5;
 
 // ---- the pictures ----
 const SIDE = 512;
@@ -710,6 +728,7 @@ layout(location = 3) in vec2 aPart;  // its tree, its limb (-1: the trunk)
 layout(location = 4) in vec3 aOn;
 // a row a tree: its foot from the eye, height; its crown's middle, radii, habit; its roots
 uniform highp sampler2D uTrees;
+uniform bool uGrowing;               // some tree is not full grown: the third texel of its row says how far
 uniform highp sampler2D uLimbs;       // a texel a limb: its base from the eye; 64 x (limbs back to its parent) + length
 out vec3 vUv;                        // foliage: in its picture; wood: across (metres), up the tree, 0
 flat out int vPicture;
@@ -759,9 +778,44 @@ void carry(inout vec3 a, inout vec3 b, int limb, vec3 foot, float tall, vec2 w, 
   a += by + lean * up.x * up.x;
   b += by + lean * up.y * up.y;
 }
+// The tree at its growth (age: the growth, its size, how far up its crown begins), from the tree full grown. The whole
+// is smaller, about its foot; its crown begins lower; and each limb, in its own turn, comes out of what it grows from,
+// about its own base, and opens its leaves when it is out. x: how large the piece is for its place; y: how open its
+// leaves are
+float turnsOut(float x) { return x * x * (3.0 - 2.0 * x); }
+vec2 young(inout vec3 a, inout vec3 b, int limb, vec3 foot, float tall, vec3 age) {
+  float g = age.x, out_ = 1.0, open = smoothstep(0.02, 0.2, g);
+  bool first = true;
+  vec2 up = vec2(a.y, b.y) - foot.y;
+  for (int i = 0; i < 12 && limb >= 0; i++) {
+    vec4 l = texelFetch(uLimbs, ivec2(limb % ${LIMBS_WIDE}, limb / ${LIMBS_WIDE}), 0);
+    float far = max(length(l.xyz - foot) / tall - age.z, 0.0) / (1.0 - age.z);
+    float turn = 0.5 * clamp(0.35 * far + 0.65 * fract(float(limb) * 0.618034), 0.0, 1.0);
+    float done = clamp((g - turn) / mix(0.2, 0.5, 2.0 * turn), 0.0, 1.0), s = turnsOut(min(done / 0.75, 1.0));
+    if (first) { open = smoothstep(0.4, 1.0, done); first = false; }
+    a = l.xyz + s * (a - l.xyz);
+    b = l.xyz + s * (b - l.xyz);
+    out_ *= s;
+    up = vec2(l.y - foot.y);
+    int back = int(l.w / 64.0);
+    limb = back > 0 ? limb - back : -1;
+  }
+  // the crown begins lower on a young tree: the bare trunk is shorter, and the rest of it longer
+  float k = age.z * tall, low = k * mix(0.3, 1.0, g);
+  vec2 slid = mix(low + (up - k) * (tall - low) / max(tall - k, 1e-3), up * low / max(k, 1e-3), step(up, vec2(k)));
+  slid = mix(slid, up, step(up, vec2(0.0)));
+  a.y += slid.x - up.x;
+  b.y += slid.y - up.y;
+  a = foot + age.y * (a - foot);
+  b = foot + age.y * (b - foot);
+  return vec2(out_ * age.y, open);
+}
 void main() {
   int id = gl_VertexID;
   float tree = aPart.x;
+  int limb = int(aPart.y);
+  // (the first leaves of a tree long grown)
+  if (limb == ${SEEDLING} && !uGrowing) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   bool leaf = aWidth.z >= 0.0;
   vec2 c = vec2((id & 1) == 0 ? -1.0 : 1.0, float(id >> 1));
   vec4 foot = texelFetch(uTrees, ivec2(0, int(tree)), 0), crown = texelFetch(uTrees, ivec2(1, int(tree)), 0);
@@ -769,8 +823,34 @@ void main() {
   float lost;
   vec2 w = wind(foot.xz + fr_eye.xz, 0.5 * foot.w, 2.0, lost);
   vec3 a = aAt, b = aAt + aWay;
-  carry(a, b, int(aPart.y), foot.xyz, foot.w, w, number);
-  float len = length(aWay);
+  carry(a, b, limb, foot.xyz, foot.w, w, number);
+  vec2 half_ = aWidth.xy;
+  float size = 1.0;
+  if (uGrowing) {
+    vec3 age = texelFetch(uTrees, ivec2(2, int(tree)), 0).yzw;
+    if (age.x <= 0.0 || (limb == ${SEEDLING} && age.x >= 1.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (age.x < 1.0) {
+      size = age.y;
+      // (the wind's share is worked out on the grown tree, and made as small as the piece is)
+      vec3 blownA = a - aAt, blownB = b - (aAt + aWay);
+      a = aAt; b = aAt + aWay;
+      vec2 is = young(a, b, limb, foot.xyz, foot.w, age);
+      if (is.x < 1e-5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      if (leaf) {
+        // its leaves are nearer their full size than it is; folded, they hang and close
+        float full = length(aWay), out_ = smoothstep(0.0, 0.3, is.x / size);
+        float long_ = full * pow(size, 0.55) * out_ * mix(0.6, 1.0, is.y);
+        if (limb == ${SEEDLING})
+          long_ = min(0.5 * foot.w * size, 0.3) * smoothstep(0.0, 0.1, age.x) * (1.0 - smoothstep(0.38, 0.6, age.x));
+        if (long_ < 1e-4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        vec3 way = aWay / full;
+        b = a + long_ * normalize(mix(normalize(0.4 * way - vec3(0.0, 1.0, 0.0)), way, is.y));
+        half_ = vec2(0.5 * long_ * mix(0.16, 1.0, is.y));
+      } else half_ *= is.x * mix(0.6, 1.0, age.x);
+      a += blownA * is.x; b += blownB * is.x;
+    }
+  }
+  float len = length(b - a);
   if (leaf) b += 0.011 * length(w) * len * sin(uT * vec3(6.1, 7.3, 5.2) + 40.0 * aWidth.w + vec3(0.0, 2.0, 4.0));
   vec3 mid = 0.5 * (a + b);
   float far = length(mid), px = fr_view.x * far;
@@ -779,12 +859,12 @@ void main() {
   vShare = 1.0;
   if (leaf) {
     // one under two pixels wide is drawn two wide, and thinner by as much
-    float k = max(1.0, px / aWidth.x);
+    float k = max(1.0, px / half_.x);
     vShare = 1.0 / (k * k);
-    p = mid + (mix(a, b, c.y) - mid) * k + side * c.x * aWidth.x * k;
+    p = mid + (mix(a, b, c.y) - mid) * k + side * c.x * half_.x * k;
     vUv = vec3(0.5 + 0.5 * c.x, 1.0 - c.y, aWidth.z);
   } else {
-    float wide = mix(aWidth.x, aWidth.y, c.y), least = max(wide, 0.5 * px);
+    float wide = mix(half_.x, half_.y, c.y), least = max(wide, 0.5 * px);
     vShare = wide / least;
     vHalf = least;
     vUv = vec3(c.x * (least + 0.5 * px), mix(a, b, c.y).y - foot.y, 0.0);
@@ -799,6 +879,7 @@ void main() {
   vSide = side; vToEye = toEye; vUp = cross(toEye, side);
   bool pine = crown.w < 0.5;
   // the light: what the land and the clouds let past, then what the tree's own crown does
+  crown.xyz *= size;
   vec3 radii = vec3(crown.y, crown.z, crown.y), at = leaf ? mid : mix(a, b, c.y);
   vec3 from = at - foot.xyz - vec3(0.0, crown.x, 0.0);
   vec3 e = from / radii;
@@ -822,7 +903,7 @@ void main() {
     // the sunlit meadow lights the wood from all round, most of it low down
     vec3 up = vec3(0.0, 1.0, 0.0);
     vec3 meadow = (lightOn(up, land, 0.0, s) - lightOn(up, 0.0, 0.0, s)) * max(fr_sun.y, 0.0);
-    vSky += meadow * vec3(0.17, 0.18, 0.07) * exp(-max(at.y - foot.y, 0.0) / (0.6 * foot.w));
+    vSky += meadow * vec3(0.17, 0.18, 0.07) * exp(-max(at.y - foot.y, 0.0) / (0.6 * foot.w * size));
   }
   // the air's share and its colour, worked out at the corners (weathered is a multiple of the colour and a sum)
   vAir = weathered(vec3(0.0), p);
@@ -898,16 +979,17 @@ export const treeShadeProgram = () => ({
 layout(location = 0) in vec4 aBox;   // in the map's texels: from, to
 layout(location = 1) in vec4 aFoot;  // place, height over the ground at the eye, the tree's height
 layout(location = 2) in vec4 aCrown; // its middle over the foot, radii, the trunk's radius
-flat out vec4 vFoot; flat out vec4 vCrown;
+layout(location = 3) in float aLeaf; // how much of its leaf is out
+flat out vec4 vFoot; flat out vec4 vCrown; flat out float vLeaf;
 void main() {
-  vFoot = aFoot; vCrown = aCrown;
+  vFoot = aFoot; vCrown = aCrown; vLeaf = aLeaf;
   vec2 c = mix(aBox.xy, aBox.zw, vec2(gl_VertexID & 1, gl_VertexID >> 1));
   gl_Position = vec4(2.0 * c / vec2(float(NU + 1), float(NT)) - 1.0, 0.0, 1.0);
 }`,
   fs: `${HEAD}${HASH}${GRID}${CROWN}
 uniform sampler2D uShade;
 uniform vec3 uToLight;
-flat in vec4 vFoot; flat in vec4 vCrown;
+flat in vec4 vFoot; flat in vec4 vCrown; flat in float vLeaf;
 out vec4 o;
 void main() {
   float u = floor(gl_FragCoord.x) * DU, th = floor(gl_FragCoord.y) * DU, texel = gridS(u);
@@ -923,7 +1005,7 @@ void main() {
     uint salt = streamSalt(uint(abs(vFoot.x * 64.0)), S_TREE_SHADE);
     float gaps = 0.65 * vnoise(q * 1.7, salt) + 0.35 * vnoise(q * 4.3, salt);
     gaps = mix(0.5, gaps, 1.0 - smoothstep(0.2, 0.6, texel));
-    past = exp(-crownTakes(vCrown.yzy) * metres * 2.2 * smoothstep(0.1, 0.9, gaps));
+    past = exp(-crownTakes(vCrown.yzy) * metres * vLeaf * 2.2 * smoothstep(0.1, 0.9, gaps));
   }
   float level = max(length(l.xz), 1e-3);
   vec2 way = l.xz / level;
@@ -943,21 +1025,25 @@ const crownOf = (t: Tree): [number, number, number] => {
     ? [t.crownBase + 0.8 * ry, 0.4 * t.crownWidth, ry]
     : [t.crownBase + ry, 0.5 * t.crownWidth, ry];
 };
-const BOX = 12; // floats
+const BOX = 13; // floats
 /** each tree's box in the shadow map for a light, twice where it crosses the map's seam; `up`: the eye's height */
 export function shadeBoxes(
   trees: readonly Standing[],
   eye: readonly [number, number],
   up: number,
   l: readonly number[],
+  growth: (i: number) => number = () => 1,
 ): Float32Array {
   const [lx = 0, ly = 0, lz = 0] = l;
   if (ly <= 0.01) return new Float32Array(0);
   const level = Math.max(1e-3, Math.hypot(lx, lz));
   const way = [-lx / level, -lz / level] as const;
   const out: number[] = [];
-  for (const t of trees) {
-    const [mid, rx, ry] = crownOf(t);
+  for (const [at, full] of trees.entries()) {
+    const size = sizeAt(growth(at));
+    if (size <= 0) continue;
+    const t = { ...full, height: size * full.height };
+    const [mid, rx, ry] = crownOf(full).map((v) => v * size) as [number, number, number];
     const [x, y, z] = t.foot;
     const wide = rx + 0.5;
     const long = Math.min((t.height * level) / ly, 40 * t.height) * 1.25 + wide; // (more, for ground that falls)
@@ -988,7 +1074,7 @@ export function shadeBoxes(
     let t0 = Math.floor((c0 + a0) / DU) - 2;
     const n = Math.min(NT, Math.ceil((a1 - a0) / DU) + 5);
     t0 = ((t0 % NT) + NT) % NT;
-    const tree = [x + eye[0], z + eye[1], y + up, t.height, mid, rx, ry, trunkOf(t)];
+    const tree = [x + eye[0], z + eye[1], y + up, t.height, mid, rx, ry, size * trunkOf(full), growth(at)];
     out.push(from, t0, to, Math.min(NT, t0 + n), ...tree);
     if (t0 + n > NT) out.push(from, 0, to, t0 + n - NT, ...tree);
   }
@@ -1024,6 +1110,9 @@ export class Trees {
   private behind: Uint8Array = new Uint8Array(0);
   private behindOf: unknown;
   private order: Standing[] = [];
+  /** the table's numbers, and how far all the trees are grown, 0 to 1 (each is a little behind or ahead: growthOf) */
+  private rows: Float32Array = new Float32Array(12);
+  private growth = 1;
   /** changes when the trees do: what the shadow map is made from */
   key = '';
   constructor(gl: WebGL2RenderingContext) {
@@ -1074,14 +1163,15 @@ export class Trees {
         ...crownOf(x),
         HABITS.indexOf(x.habit),
         ROOTS * trunkOf(x),
-        0,
-        0,
-        0,
+        1,
+        1,
+        x.crownBase / x.height,
       ]),
     );
     // (the meadow reads it whether there are trees or not: with none, one row of nothing)
-    const table = trees.length ? rows : new Float32Array(12);
-    this.table = this.tableOf(this.table, table, 3);
+    this.rows = trees.length ? rows : new Float32Array(12);
+    this.fillGrowth();
+    this.table = this.tableOf(this.table, this.rows, 3);
     textures.set('uTrees', this.table);
     const limbs = new Float32Array(Math.max(1, Math.ceil(made.limbs.length / 4 / LIMBS_WIDE)) * LIMBS_WIDE * 4);
     limbs.set(made.limbs);
@@ -1092,6 +1182,29 @@ export class Trees {
     const ms = (performance.now() - t0).toFixed(0);
     const [n, m] = [made.pieces.length / PIECE, made.limbs.length / 4];
     return `${this.order.length} trees in ${n} pieces on ${m} limbs, in ${ms} ms`;
+  }
+  /** a tree's own growth, 0 to 1: they do not all start at once */
+  private growthOf(i: number): number {
+    if (this.growth >= 1) return 1;
+    const late = LATE * draws((this.order[i] as Standing).number, 10)();
+    return Math.min(1, Math.max(0, this.growth * (1 + LATE) - late));
+  }
+  private fillGrowth(): void {
+    for (let i = 0; i < this.order.length; i++) {
+      const g = this.growthOf(i);
+      this.rows[i * 12 + 9] = g;
+      this.rows[i * 12 + 10] = sizeAt(g);
+    }
+  }
+  /** how far all the trees are grown from now on, 0 to 1 */
+  setGrowth(growth: number): void {
+    if (growth === this.growth) return;
+    this.growth = growth;
+    if (!this.table || !this.order.length) return;
+    this.fillGrowth();
+    const { gl } = this;
+    gl.bindTexture(gl.TEXTURE_2D, this.table);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, this.order.length, gl.RGBA, gl.FLOAT, this.rows);
   }
   /** a table of numbers, four to a texel, `wide` texels to a row, in place of the one before */
   private tableOf(old: WebGLTexture | undefined, data: Float32Array, wide: number): WebGLTexture {
@@ -1131,6 +1244,7 @@ export class Trees {
     const { gl } = this;
     textures.use(p);
     gl.uniform1i(gl.getUniformLocation(p.program, 'uSolid'), solid ? 1 : 0);
+    gl.uniform1i(gl.getUniformLocation(p.program, 'uGrowing'), this.growth < 1 ? 1 : 0);
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, solid ? this.wood : this.pieces);
     const first = solid ? this.firstWood : this.first;
@@ -1142,7 +1256,7 @@ export class Trees {
     };
     let from = -1;
     for (const [i, t] of this.order.entries()) {
-      const seen = !this.behind[i] && (wedge === null || this.within(t, wedge));
+      const seen = !this.behind[i] && this.growthOf(i) > 0 && (wedge === null || this.within(t, wedge));
       if (seen && from < 0) from = i;
       if (!seen && from >= 0) {
         run(from, i);
@@ -1167,12 +1281,12 @@ export class Trees {
   /** The boxes of a light, to be drawn over any part of the shadow map: the caller binds its target and program. */
   shadeFor(eye: readonly [number, number], up: number, light: readonly number[]): () => void {
     const { gl } = this;
-    const data = shadeBoxes(this.order, eye, up, light);
+    const data = shadeBoxes(this.order, eye, up, light, (i) => this.growthOf(i));
     gl.bindVertexArray(this.boxVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
     gpuHold('other', this.boxes, data.byteLength);
-    attributes(gl, [4, 4, 4], BOX, 0);
+    attributes(gl, [4, 4, 4, 1], BOX, 0);
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     return () => {

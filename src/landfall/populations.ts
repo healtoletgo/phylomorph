@@ -34,6 +34,15 @@ export const MEADOW = /* glsl */ `${HASH}${RESOLVED}
 #define MEADOW_NO uint(fr_meadow.x)   // the meadow's number: its patches, blades and tufts are streams of it
 // the patches (x lush) and the blades' colours; the reference meadow has no dry patches, so the colour takes none; the blades' height is no patch's (it is the blade's own number)
 float meadowGrain(vec2 xz) { return vnoise(xz * 0.35, streamSalt(MEADOW_NO, S_MEADOW_PATCH)); }
+// how far the grass at a place is grown, 0 (none: bare ground) to 1: the meadow's own growth (fr_meadow.w) comes up a patch
+// at a time. Every way the grass is drawn reads it, and the ground under it
+float meadowGrown(vec2 xz) {
+  float g = fr_meadow.w;
+  if (g <= 0.0 || g >= 1.0) return g;
+  float v = 0.65 * vnoise(xz * 0.07, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_A))
+    + 0.35 * vnoise(xz * 0.5, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_B));
+  return smoothstep(0.0, 1.0, 1.6 * g - 0.6 * smoothstep(0.25, 0.75, v));
+}
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
 const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
@@ -156,7 +165,7 @@ vec4 tileGrad(float layer, vec2 xz, vec2 wobble, float size, float cell, float s
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
 // Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; the clumps (mean one) scales the whole.
 vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow) {
-  float Hm = fr_stand.w;
+  float Hm = fr_stand.w * meadowGrown(P);
   if (Hm <= 0.0 || fr_meadow.y > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);   // fr_meadow.y: the volume switched off (the benchmark's stages, Spine.off)
   // past the blades' end the canopy grows with distance (heights, run and widths alike, by sc): the far meadow is the meadow at the blades' end seen again, its strokes the size they are there.
   // fs is the pixel in that grown canopy. The tile itself is read at Q, sc times the widening kw (a pixel wider than a blade reads fewer, wider blades, as the geometry's survivors widen); Q is
@@ -308,7 +317,7 @@ layout(location = 2) in float aPart;   // which of the subcell's parts is drawn,
 uniform float uParts;
 const int TABLE_W = ${TABLE_W};
 const int TUFT = 3;
-const float GROW = 0.25;
+const float THIN_BAND = 0.25;
 // the draw's slot as the cell's own blade: its tuft is the subcell's, every S*S-th tuft of the cell (so a blade is the same blade at every zoom, its subcell or not)
 // the slot in the subcell's block of the draw's slot: a part's tufts are every uParts-th of the subcell's
 int blockSlot(int slot) { int tl = slot / TUFT; return (int(aPart) + int(uParts) * tl) * TUFT + (slot - tl * TUFT); }
@@ -398,14 +407,29 @@ flat in vec4 vRow;
 out vec4 o;
 void main() { o = vRow; }`;
 
+/** One tuft in so many has a blade that can bear seed; a head's corners to draw, and its length, metres */
+export const HEAD_EVERY = 5;
+export const HEAD_CORNERS = 12;
+export const HEAD_LONG = 0.055;
+/** the tallest stalk that bears seed, as a multiple of the meadow's tallest blade */
+export const SEED_STALK = 1.3;
 /** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl. Its root and the ground under it are its row of the blade table; the tuft's width and the blade's height are drawn by its own number. */
 const GRASS_VS = /* glsl */ `
 uniform highp sampler2D uBlades;
 uniform vec4 uWedge;   // the view's wedge on the ground: its axis (x, z), its half angle (radians; 4: all round), and how far beside it a blade can stand and lean in (metres, bladeReach)
+uniform bool uHeads;   // the seed heads alone, each on the tip of its blade
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vPast;
 void main() {
-  int V = (2 * int(uSegs) - 1) * 3;
-  int drawn = gl_VertexID / V, k = gl_VertexID - drawn * V, slot = blockSlot(drawn);
+  int V = uHeads ? ${HEAD_CORNERS} : (2 * int(uSegs) - 1) * 3;
+  int drawn = gl_VertexID / V, k = gl_VertexID - drawn * V;
+  if (uHeads) {
+    // the first blade of every fifth tuft of the subcell (five shares no factor with a part's 4 or 16, so they fall
+    // evenly among its parts): the first of them in this part
+    int part = int(aPart) % ${HEAD_EVERY}, from = int(uParts) % ${HEAD_EVERY} == 1 ? (${HEAD_EVERY} - part) % ${HEAD_EVERY} : part;
+    drawn = (${HEAD_EVERY} * drawn + from) * TUFT;
+  }
+  int slot = blockSlot(drawn);
+  bool seeds = slot % (${HEAD_EVERY} * TUFT) == 0;
   int blade = bladeOf(slot);
   vec4 r, s;
   bladeNumbers(blade, r, s);
@@ -422,6 +446,12 @@ void main() {
   float rank = (float(blade) + r.w) / uRing.z;
   if (rank >= keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (thinned away: no read of the table)
   float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
+  float grown = meadowGrown(xz);
+  if (grown <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // some, in patches, bear seed once they are grown: the stalk stands higher then, and its head swells
+  float head = seeds ? smoothstep(0.8, 1.0, grown) * smoothstep(0.25, 0.5, vnoise(xz * 0.22, streamSalt(MEADOW_NO, S_MEADOW_PATCH)) + 0.5 * (fract(r.w * 97.3) - 0.5)) : 0.0;
+  if (uHeads && head <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  H = grown * mix(H, fr_stand.w * mix(0.8, ${SEED_STALK}, s.y), head);
   float seen = bladeSeen(H, dist, px);
   if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int at = tableRow(drawn);
@@ -434,12 +464,20 @@ void main() {
   int tri = k / 3, corner = k - tri * 3;
   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
   float row_ = float(v / 2), side = float(v & 1), t = row_ / uSegs;
+  // a head: a spindle over the blade's tip, six corners in a strip
+  const vec2 HEAD_AT[6] = vec2[6](vec2(0.0, 0.0), vec2(0.28, -1.0), vec2(0.34, 1.0), vec2(0.66, -0.8), vec2(0.7, 0.8), vec2(1.0, 0.0));
+  float long_ = ${HEAD_LONG} * (0.75 + 0.5 * s.w) * head;
+  vec2 corner_ = vec2(0.0);
+  if (uHeads) {
+    corner_ = HEAD_AT[tri + corner];
+    t = 1.0 - (1.0 - corner_.x) * min(long_ / H, 0.5);
+  }
   float pxm = px * dist;
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0);
   float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.1 ? mix(foot, 1.0, t / 0.1) : 1.0 - 0.92 * (t - 0.1) / 0.9);
   float W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);   // thin and wiry, as the volume's blades
   W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
-  W *= seen * clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW);
+  W *= seen * clamp((keep - rank) / (THIN_BAND * keep), 0.0, 1.0) / (1.0 - 0.5 * THIN_BAND);
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
   vec2 bend = meadowBend(xz);
@@ -457,6 +495,13 @@ void main() {
   p.xz += across * (side - 0.5) * W * (1.0 + 1.5 * thick) + ldir * (H * lean * (0.45 * t + 0.55 * tt));
   p.y += H * t * (1.0 - 0.25 * lean * lean * tt);
   vec3 n = normalize(vec3(face.x, lean * t * 0.8, face.y));
+  if (uHeads) {
+    // round, so as wide from every side; one under a pixel is drawn a pixel wide while it can be seen at all
+    float wide = max(0.0036 * (0.8 + 0.4 * r.x) * head, 0.5 * pxm) * resolved(long_ / BLADE_PX, pxm)
+      * clamp((keep - rank) / (THIN_BAND * keep), 0.0, 1.0);
+    p.xz = base.xz + ldir * (H * lean * (0.45 * t + 0.55 * tt)) + vec2(-vd.y, vd.x) * corner_.y * wide;
+    n = normalize(vec3(vd.x, 0.5, vd.y) + 0.5 * corner_.y * vec3(-vd.y, 0.0, vd.x));
+  }
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n;
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
@@ -467,6 +512,8 @@ void main() {
   float tm = mix((1.0 + t0 + t0 * t0) / 3.0, t * t, smoothstep(0.0, 1.0, share));
   vCol = meadowBladeCol(tm) * tone;
   vT = t0 + (1.0 - t0) * t;
+  // straw, some of them purple (half, as bladeShade doubles a tip's)
+  if (uHeads) vCol = mix(vec3(0.17, 0.125, 0.052), vec3(0.125, 0.085, 0.062), fract(r.w * 31.1)) * (0.75 + 0.5 * corner_.x);
   vP = q;
   vPast = lightPast(shadowAt(vec3(xz.x, hg, xz.y)), p.y - hg);
   gl_Position = fr_viewProj * vec4(p, 1.0);

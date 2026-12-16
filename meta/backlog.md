@@ -195,8 +195,17 @@ meta/design/world-that-answers.md. New words, kinds or actions go to Orin before
 - [ ] **A touched thing answers in its own light,** whatever kind it is. M.
 - [ ] **Weather as a value of the world,** so that it can be made windier. It is a constant in scene.ts; this is part of
   section 5, item 1. M.
-- [ ] **Plants grow in and shrink away,** at every distance: trees from a seed, grass from bare soil, seed heads on some
-  of the grown grass. Next (Shawn, 2026-12-16). L.
+- [x] **Plants grow in and shrink away,** at every distance (2026-12-16): trees from a seedling, a little after one
+  another, in 12 s; grass from bare soil, a patch at a time, in 7 s; seed heads on some of the grown grass. About →
+  Debug: Trees and Grass, each Grow and Shrink; `__landfall.grow({ trees, grass }, now)`.
+- [ ] **A plant added or removed grows or shrinks by itself.** Today growth is one number for all the trees and one for
+  the grass; a tree written into the scene, or taken out of it, still appears or vanishes at once. M.
+- [ ] **The bare ring round a tree's roots** stays in the grass when the trees have shrunk away (it is baked with the
+  meadow's cover). S.
+- [ ] **Time growth on the warm phone:** the shade is made again every frame while trees grow, the ground while grass
+  does. On the Mac it holds 60 frames a second. S.
+- [ ] **The meadow's colour still shifts with zoom:** landfall-zoom.ts (fovs 9, 25, 60; tilts -6, 2) is over its
+  tolerance of 0.08, and was before plants grew (0.144 at ff404e4c). M.
 - [ ] **A plain description of the world now:** what is in view, what was touched, the hour, the light, the weather. S.
 - [ ] **Touch what is not a written part:** a stone, the water, the sky. M.
 - [ ] **A near foreground:** flowers and other things within arm's reach. L.

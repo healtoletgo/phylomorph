@@ -68,6 +68,9 @@ import {
   type GrassGroup,
   grassCells,
   grassProgram,
+  HEAD_CORNERS,
+  HEAD_EVERY,
+  HEAD_LONG,
   icosphere,
   MAX_DEPTH,
   MEADOW,
@@ -82,6 +85,7 @@ import {
   rockDepth,
   rockFormProgram,
   rockProgram,
+  SEED_STALK,
   subdivisions,
   TABLE_W,
   TILE_PX,
@@ -189,6 +193,10 @@ interface GrassDraw {
 /** the blade table's pool: 4M rows (TABLE_W wide, POOL_ROWS tall) */
 const POOL_ROWS = 1024;
 const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of its block, then which part of its subcell
+/** what grows: each has one growth */
+export type Plants = 'trees' | 'grass';
+/** seconds from nothing to full grown, and back */
+const GROWS: Record<Plants, number> = { trees: 12, grass: 7 };
 /** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart =
   | 'blades'
@@ -387,6 +395,10 @@ export class Spine {
   private fogFrom = [0, 0, 0, 0]; // the loading screen's colour, which the fog begins in
   private loading: (LoadingPicture & { texture: WebGLTexture }) | undefined; // the page's loading words, going
   private fogAge = 0; // seconds it has been seen
+  /** how far the plants are grown, 0 (none above the ground) to 1 (full grown), and where that is going */
+  private readonly growth: Record<Plants, number> = { trees: 1, grass: 1 };
+  private readonly growing: Record<Plants, number> = { trees: 1, grass: 1 };
+  private mirrored = 1; // the grass's growth the water's mirror was made at
   private lifting = 0; // how fast the clearing moves now
   private liftedAt = 0;
   private groundProg: Prog | undefined;
@@ -1198,7 +1210,6 @@ export class Spine {
   /** and what only the water needs, which stands farther off */
   private *farStores(l: Lowered): Generator<'more'> {
     const eye = this.eye.join(',');
-    const where = this.where;
     // the waves each place makes of its own (waters.ts)
     for (const [name, what, of] of [
       ['uSwell', 'the swell', ''],
@@ -1211,8 +1222,21 @@ export class Spine {
       );
       yield 'more';
     }
-    // the land as the water sees it, and the profile each place of the water mirrors (mirror.ts)
-    const seenKey = `${l.value}|${where?.value}|${this.matterKey}|${this.rockKey}|${this.sea}|${this.meadow?.height}|${eye}`;
+    yield* this.mirrorStores();
+  }
+  /** the land as the water sees it, and the profile each place of the water mirrors (mirror.ts) */
+  private *mirrorStores(): Generator<'more'> {
+    this.mirrored = this.growth.grass;
+    const seenKey = [
+      this.lowered?.value,
+      this.where?.value,
+      this.matterKey,
+      this.rockKey,
+      this.sea,
+      this.meadow?.height,
+      this.eye.join(','),
+      this.mirrored,
+    ].join('|');
     const seen = this.need('land seen');
     this.textures.set(
       'uLandSeen',
@@ -1437,6 +1461,7 @@ export class Spine {
       this.meadow?.number ?? 0,
       this.off.has('volume') ? 1 : 0,
       this.drawsPictures && !this.off.has('volume') ? 1 : 0,
+      this.growth.grass,
     ]);
     const w = this.look;
     const base = this.lowered?.constants.length ?? 0;
@@ -1454,12 +1479,35 @@ export class Spine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
+  /** the plants grow toward full grown (1), or shrink into the ground (0), from where they are; `now`: at once */
+  grow(to: Partial<Record<Plants, number>>, now = false): void {
+    for (const k of ['trees', 'grass'] as const) {
+      const at = to[k];
+      if (at === undefined) continue;
+      if (!(at >= 0 && at <= 1)) throw new Error(`the ${k} grow to 0 to 1, not ${at}`);
+      this.growing[k] = at;
+      if (now) this.growth[k] = at;
+    }
+    this.trees.setGrowth(this.growth.trees);
+  }
+  private growOn(dt: number): void {
+    for (const k of ['trees', 'grass'] as const) {
+      const left = this.growing[k] - this.growth[k];
+      this.growth[k] += Math.sign(left) * Math.min(Math.abs(left), dt / GROWS[k]);
+      if (Math.abs(this.growing[k] - this.growth[k]) < 1e-6) this.growth[k] = this.growing[k];
+    }
+    this.trees.setGrowth(this.growth.trees);
+    // the water mirrors the meadow as it was until it has settled: made again once, not every frame
+    if (this.reach === Number.POSITIVE_INFINITY && this.growth.grass === this.growing.grass)
+      if (this.mirrored !== this.growth.grass) for (const _ of this.mirrorStores());
+  }
   /** The fog the world opens in: it clears from the foreground to the sky (shaders.ts clearingAt), no farther than the
    * world is ready, and then is gone. */
   private lift(): void {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.liftedAt) / 1000); // (a slow frame holds the fog, it does not skip it)
     this.liftedAt = now;
+    this.growOn(dt);
     if (!this.foggy || this.reach === 0) return;
     this.fogAge += dt;
     // the clearing moves on at an even pace; while the world past the near ground is still being made it slows to a
@@ -1568,14 +1616,14 @@ export class Spine {
     this.writeFrame();
     this.last = 'making the shadow map';
     this.shadows.update(
-      `${this.lowered?.value}|${this.rockKey}|${this.storesKey}|${this.sea}|${this.eye.join(',')}|${this.off.has('trees')}`,
+      `${this.lowered?.value}|${this.rockKey}|${this.storesKey}|${this.sea}|${this.eye.join(',')}|${this.off.has('trees')}|${this.growth.trees}`,
       this.light.dir,
       this.groundWedge(),
       this.off.has('trees') ? undefined : this.trees,
       this.eye,
       EYE_HEIGHT,
     );
-    if (!this.off.has('blades')) this.listGrass();
+    if (!this.off.has('blades') && this.growth.grass > 0) this.listGrass();
     this.cacheGround();
     const halfVolume = !this.off.has('volume') && this.meadow !== undefined;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1610,7 +1658,7 @@ export class Spine {
     if (!this.off.has('rocks')) this.drawRocks();
     if (!this.off.has('rocks') && this.stonesProg) this.stones.draw(this.stonesProg, this.textures);
     this.last = 'drawing the blades';
-    if (!this.off.has('blades')) this.drawGrass();
+    if (!this.off.has('blades') && this.growth.grass > 0) this.drawGrass();
     this.last = "drawing the trees' wood";
     if (!this.off.has('trees')) this.drawTrees(true);
     this.last = 'the ground: binding its textures and program';
@@ -1623,7 +1671,7 @@ export class Spine {
     this.drawMesh('the water and its banks: drawing their mesh', 'wet');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
-    if (!this.off.has('volume') && this.drawsPictures && this.meadow) this.drawStrips();
+    if (!this.off.has('volume') && this.drawsPictures && this.meadow && this.growth.grass > 0) this.drawStrips();
     this.last = 'drawing the trees';
     if (!this.off.has('trees')) this.drawTrees(false);
     this.drawLoading();
@@ -1689,7 +1737,7 @@ export class Spine {
       this.groundSize = size;
       this.groundKey = '';
     }
-    const key = this.viewKey();
+    const key = `${this.viewKey()} ${this.growth.grass}`;
     if (key === this.groundKey) return;
     this.groundKey = key;
     this.last = 'caching the ground';
@@ -2262,7 +2310,7 @@ export class Spine {
     this.last = 'listing the blades';
     const tStart = performance.now();
     const w = this.groundWedge();
-    const reach = bladeReach(this.meadow.height[1], WEATHER.windSpeed);
+    const reach = bladeReach(SEED_STALK * this.meadow.height[1], WEATHER.windSpeed);
     const order = (i: number, j: number, sub: number): number =>
       hash3(i, j, streamSalt(this.meadow?.number ?? 0, STREAM.TUFT_PLACE) ^ Math.imul(sub, 0x85ebca6b));
     const lists: { k: number; group: GrassGroup }[] = [];
@@ -2465,6 +2513,7 @@ export class Spine {
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
     gl.uniform4f(this.loc(p, 'uWedge'), ...this.grassWedge);
+    gl.uniform1i(this.loc(p, 'uHeads'), 0);
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
     this.grassSlots = 0;
@@ -2474,6 +2523,15 @@ export class Spine {
       this.pointAtCells(d.at);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, d.slots * (2 * ring.segs - 1) * 3, d.n);
       this.grassSlots += d.slots * d.n;
+    }
+    // the seed heads, in the rings near enough to show one
+    gl.uniform1i(this.loc(p, 'uHeads'), 1);
+    for (const d of this.grassDraws) {
+      if ((ringOf(d.k)?.near ?? 0) * this.pxDetail() > (1.25 * HEAD_LONG) / 3) continue;
+      this.grassUniforms(p, d);
+      this.pointAtCells(d.at);
+      const heads = Math.ceil(d.slots / 3 / HEAD_EVERY);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, heads * HEAD_CORNERS, d.n);
     }
     gl.bindVertexArray(null);
   }

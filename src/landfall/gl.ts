@@ -179,7 +179,8 @@ export const FRAME_FIELDS = [
   // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w:
   // the meadow's blade height, lowest and highest
   ['vec4', 'stand'],
-  // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off)
+  // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off);
+  // z: 1 when its undergrowth is pictures (strips.ts); w: how far it is grown, 0 to 1 (populations.ts meadowGrown)
   ['vec4', 'meadow'],
   // the clouds' shadow map: its centre (x, z), how much it counts (0: none), and the mean share of the light these
   // clouds let through

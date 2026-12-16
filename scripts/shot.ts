@@ -124,7 +124,14 @@ try {
   const ws = new WebSocket(url);
   await new Promise((r) => ws.addEventListener('open', r));
   let id = 0;
-  type Reply = { result?: { result?: { value?: unknown }; data?: string }; error?: { message: string } };
+  type Reply = {
+    result?: {
+      result?: { value?: unknown };
+      data?: string;
+      exceptionDetails?: { text?: string; exception?: { description?: string; value?: unknown } };
+    };
+    error?: { message: string };
+  };
   const pend = new Map<number, (v: Reply) => void>();
   ws.addEventListener('message', (m) => {
     const d = JSON.parse(String(m.data));
@@ -157,8 +164,13 @@ try {
       pend.set(i, r);
       ws.send(JSON.stringify({ id: i, method, params }));
     });
-  const evaluate = async (expression: string): Promise<unknown> =>
-    (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
+  const evaluate = async (expression: string): Promise<unknown> => {
+    const { result, error } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    const thrown = result?.exceptionDetails;
+    if (error) fail(`the code could not be run: ${error.message}`);
+    if (thrown) fail(`the code failed: ${thrown.exception?.description ?? thrown.exception?.value ?? thrown.text}`);
+    return result?.result?.value;
+  };
   await send('Page.enable');
   if (pre) await send('Page.addScriptToEvaluateOnNewDocument', { source: pre });
   await send('Runtime.enable');
