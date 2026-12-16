@@ -113,7 +113,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
   now. Desktop frame while time moves: 8.4 ms, as before. Not yet benched on the phone.
 - [ ] **The sky's soft light still lags** by more than a dozen frames when time is dragged (the cube is redrawn a step a
   frame). Fix it with lighting step 4: light has no memory. [design/lighting.md]
-- [x] **Night is lit like a film's midnight** (Shawn, 2026-12-15): a cool light from overhead that never goes out (`NIGHT_GLOW`, 70% of it left under a full overcast; the sky, haze and water show it too), a brighter, cooler moon, and dark places losing their colour by their own brightness (`byNight()`), so a lamp's pool stays colourful. Judge it on the phone.
+- [x] **Night is lit like a film's midnight** (Shawn, 2026-12-15): a cool light from overhead that never goes out (`NIGHT_GLOW`, 70% of it left under a full overcast; the sky, haze and water show a tenth of it since 58eb205, so the sky between the stars is near black), a brighter, cooler moon, and dark places losing their colour by their own brightness (`byNight()`), so a lamp's pool stays colourful. Judge it on the phone.
 - [ ] **Lights on the land** (Shawn: over time, things that produce light): lamps, fires, windows; `byNight()` is ready for them. Needs a design. M.
 - [ ] **Next in lighting:** step 4 (a linear cube, so shaded rock stops being navy blue; SH ambient; AO per place). [design/lighting.md] M.
 - [ ] **One GLSL body per native:** the CPU bodies, `passMemo` (up to 150 MB), `heightMemo` and most of the probe go, and the rare CPU queries become one batched read-back. [R] L.
@@ -153,3 +153,4 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - **Past the store** (beyond 60 km) the cover follows a different rule. [G14]
 - The wake: a body moving through water or grass. [F]
 - [ ] **The opening's last waits** (2026-12-15, a first visit on an M2 Max: controls at 0.4 s, the first picture at about 4.5 s). The sky compiles two full programs (one for thunderstorms, which Landfall does not show) and then this sky's own; starting with its own should save most of a second. The undergrowth's placement waits about 0.5 s for its first draw.
+- [ ] **Film a first visit's fog** (since 1e749bc only warm loads were filmed): the clearing slows at `FOG_WAITS` while the far world is made, so the near meadow may hang half clear on a slow load, most of all on the phone. Tools: `meta/history/2026-12-15-opening-tools/`.

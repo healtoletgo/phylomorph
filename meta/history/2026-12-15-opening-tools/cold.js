@@ -1,0 +1,8 @@
+(()=>{const n=Math.floor(Math.random()*1e6)+7;const P=WebGL2RenderingContext.prototype,o=P.shaderSource;window.__t=[];const T=()=>Math.round(performance.now());
+P.shaderSource=function(s,t){const f=this.getShaderParameter(s,this.SHADER_TYPE)===this.FRAGMENT_SHADER;t=t.replace(/void main\s*\(\s*(void)?\s*\)\s*\{/,m=>m+(f?`if(gl_FragCoord.x==-${n}.0)discard;`:`if(gl_VertexID==-${n}){gl_Position=vec4(0);return;}`));return o.call(this,s,t)};
+const L=P.linkProgram;P.linkProgram=function(p){window.__t.push(T()+' link '+(p.label||''));return L.call(this,p)};
+const G=P.getProgramParameter;P.getProgramParameter=function(p,e){const a=performance.now();const r=G.call(this,p,e);const b=performance.now()-a;if(b>15)window.__t.push(T()+' WAITED '+Math.round(b)+' on '+(p.label||'?')+' '+e.toString(16));if(e===0x91B1&&r&&!p.__d){p.__d=1;window.__t.push(T()+' done '+(p.label||p.__n||'?'))}return r};
+for(const k of ['getError','finish','checkFramebufferStatus','getParameter','readPixels','getExtension','getUniformLocation','getActiveUniform','getUniformBlockIndex','texImage2D','drawArrays','drawElements','drawElementsInstanced','drawArraysInstanced']){const O=P[k];P[k]=function(...x){const a=performance.now();const r=O.apply(this,x);const b=performance.now()-a;if(b>15)window.__t.push(T()+' WAITED '+Math.round(b)+' in '+k);return r}}
+let last=0;let fn=0;setInterval(()=>window.__t.push(T()+' frames '+fn),1000);const f=()=>{fn++;const t=performance.now();if(t-last>60)window.__t.push(Math.round(last)+' gap '+Math.round(t-last));last=t;requestAnimationFrame(f)};requestAnimationFrame(f);
+new PerformanceObserver(l=>{for(const e of l.getEntries())window.__t.push(Math.round(e.startTime)+' long '+Math.round(e.duration))}).observe({type:'longtask',buffered:true});
+})()
