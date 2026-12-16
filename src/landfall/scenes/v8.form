@@ -149,6 +149,62 @@ world {
       part farBankRockC = rock { where = @S.35555556/65m; height = 0.72m; width = 1.4m }
       part farBankRockD = rock { where = @SSE.33333333/63m; height = 0.5m; width = 1.1m }
     }
+    // low broad boulders in loose groups, a large one and a few smaller, as the photographed references have them
+    part inTheGrass = object {
+      part fieldRock1 = rock { where = @N.2222/9.5m; height = 0.80m; width = 1.45m }
+      part fieldRock2 = rock { where = @N.4646/10.6m; height = 0.33m; width = 0.61m }
+      part fieldRock3 = rock { where = @NNW.7155/7.8m; height = 0.49m; width = 1.07m }
+      part fieldRock4 = rock { where = @N.6667/17.0m; height = 1.00m; width = 1.78m }
+      part fieldRock5 = rock { where = @N.5427/19.9m; height = 0.66m; width = 0.96m }
+      part fieldRock6 = rock { where = @N.2805/16.8m; height = 0.37m; width = 0.81m }
+      part fieldRock7 = rock { where = @N.0444/25.0m; height = 0.95m; width = 1.76m }
+      part fieldRock8 = rock { where = @N.2041/22.3m; height = 0.61m; width = 1.02m }
+      part fieldRock9 = rock { where = @N.4889/40.0m; height = 1.40m; width = 2.77m }
+      part fieldRock10 = rock { where = @N.4877/37.5m; height = 0.41m; width = 0.78m }
+      part fieldRock11 = rock { where = @N.6325/42.1m; height = 0.96m; width = 1.99m }
+      part fieldRock12 = rock { where = @NNE.2444/23.0m; height = 0.70m; width = 1.10m }
+      part fieldRock13 = rock { where = @NNE.3389/23.2m; height = 0.31m; width = 0.49m }
+      part fieldRock14 = rock { where = @NNE.4667/54.0m; height = 1.60m; width = 3.06m }
+      part fieldRock15 = rock { where = @NNE.6355/57.4m; height = 0.83m; width = 1.27m }
+      part fieldRock16 = rock { where = @NNE.5618/55.3m; height = 0.42m; width = 0.62m }
+      part fieldRock17 = rock { where = @NNW.3333/21.0m; height = 0.85m; width = 1.63m }
+      part fieldRock18 = rock { where = @NNW.1840/21.9m; height = 0.42m; width = 0.66m }
+      part fieldRock19 = rock { where = @NNW.2086/23.1m; height = 0.34m; width = 0.67m }
+      part fieldRock20 = rock { where = @NW.7111/15.0m; height = 0.55m; width = 0.97m }
+      part fieldRock21 = rock { where = @NW.3111/31.0m; height = 1.05m; width = 1.60m }
+      part fieldRock22 = rock { where = @NW.4034/30.7m; height = 0.35m; width = 0.67m }
+      part fieldRock23 = rock { where = @WNW.3778/25.0m; height = 0.90m; width = 1.49m }
+      part fieldRock24 = rock { where = @WNW.3193/23.6m; height = 0.46m; width = 0.72m }
+      part fieldRock25 = rock { where = @W.8000/50.0m; height = 1.20m; width = 2.17m }
+      part fieldRock26 = rock { where = @W.8887/48.1m; height = 0.47m; width = 0.72m }
+      part fieldRock27 = rock { where = @W.7576/47.6m; height = 0.55m; width = 1.24m }
+      part fieldRock28 = rock { where = @NW.0444/72.0m; height = 1.70m; width = 2.92m }
+      part fieldRock29 = rock { where = @ENE.5111/31.0m; height = 1.25m; width = 2.51m }
+      part fieldRock30 = rock { where = @ENE.8535/29.1m; height = 0.51m; width = 1.12m }
+      part fieldRock31 = rock { where = @ENE.2639/28.4m; height = 0.42m; width = 0.76m }
+      part fieldRock32 = rock { where = @E.1333/12.0m; height = 0.60m; width = 1.30m }
+      part fieldRock33 = rock { where = @E.4889/46.0m; height = 1.50m; width = 2.27m }
+      part fieldRock34 = rock { where = @E.4031/48.5m; height = 0.42m; width = 0.59m }
+      part fieldRock35 = rock { where = @E.3552/46.0m; height = 0.68m; width = 1.41m }
+      part fieldRock36 = rock { where = @E.6661/47.1m; height = 0.47m; width = 0.75m }
+      part fieldRock37 = rock { where = @ESE.2889/27.0m; height = 0.90m; width = 1.93m }
+      part fieldRock38 = rock { where = @ESE.1940/30.1m; height = 0.36m; width = 0.67m }
+      part fieldRock39 = rock { where = @ESE.6444/63.0m; height = 1.40m; width = 2.37m }
+      part fieldRock40 = rock { where = @ESE.5295/64.6m; height = 0.41m; width = 0.76m }
+      part fieldRock41 = rock { where = @SE.1778/18.0m; height = 0.65m; width = 1.36m }
+      part fieldRock42 = rock { where = @SE.4128/16.8m; height = 0.41m; width = 0.68m }
+      part fieldRock43 = rock { where = @NE.1778/72.0m; height = 1.80m; width = 3.21m }
+      part fieldRock44 = rock { where = @NE.1474/76.5m; height = 1.24m; width = 1.86m }
+      part fieldRock45 = rock { where = @ENE.2889/92.0m; height = 2.00m; width = 3.90m }
+      part fieldRock46 = rock { where = @ENE.2025/90.8m; height = 0.69m; width = 0.97m }
+      part fieldRock47 = rock { where = @ENE.3534/85.1m; height = 0.77m; width = 1.73m }
+      part fieldRock48 = rock { where = @SSW.6000/12.0m; height = 0.55m; width = 0.89m }
+      part fieldRock49 = rock { where = @SW.8000/19.0m; height = 0.75m; width = 1.55m }
+      part fieldRock50 = rock { where = @WSW.1943/19.3m; height = 0.51m; width = 0.97m }
+      part fieldRock51 = rock { where = @WSW.7333/30.0m; height = 0.90m; width = 1.52m }
+      part fieldRock52 = rock { where = @WSW.6865/32.0m; height = 0.49m; width = 0.83m }
+      part fieldRock53 = rock { where = @WSW.8067/29.3m; height = 0.31m; width = 0.56m }
+    }
     part inTheWoods = object {
       part woodlandRockA = rock { where = @NNW.33333333/5.6m; height = 0.26m; width = 0.53m }
       part woodlandRockB = rock { where = @NW.8/10.3m; height = 0.35m; width = 0.68m }
