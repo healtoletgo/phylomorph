@@ -243,8 +243,6 @@ export class Spine {
   private readonly textures: Textures;
   private readonly shadows: ShadowMap;
   private readonly sky: ReturnType<typeof createSky>;
-  private exposure: number | null = null;
-  private exposureAt = 0;
   private light = {
     dir: [0, 1, 0],
     sun: [1, 1, 1],
@@ -1411,15 +1409,7 @@ export class Spine {
     f.set('viewProj', mul(proj, lookAlong(eye, fwd, right, up)));
     f.set('eye', [...eye, 0]);
     f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
-    // the eye adapts (a time constant of 1 s, by the wall clock so a held page still settles); the first frame is at its target
-    const now = performance.now();
-    this.exposure =
-      this.exposure === null
-        ? this.light.exposure
-        : this.exposure +
-          (this.light.exposure - this.exposure) * (1 - Math.exp(-Math.min(1, (now - this.exposureAt) / 1000)));
-    this.exposureAt = now;
-    f.set('sun', [...this.light.dir, this.exposure]);
+    f.set('sun', [...this.light.dir, this.light.exposure]);
     f.set('glow', this.off.has('night') ? [0, 0, 0, 0] : [...this.light.glow, this.light.night]);
     f.set('light', [...this.light.sun, this.light.beta]);
     const age = this.fogAge;
@@ -1594,7 +1584,7 @@ export class Spine {
     this.last = 'drawing the sky';
     const deg = 180 / Math.PI;
     this.sky.scale = 0.5;
-    this.sky.exposure = this.exposure ?? 1;
+    this.sky.exposure = this.light.exposure;
     this.sky.glow = this.light.glow;
     this.sky.draw(
       { yaw: this.camera.yaw * deg + 90, pitch: this.camera.pitch * deg, fov: this.fov * deg },
