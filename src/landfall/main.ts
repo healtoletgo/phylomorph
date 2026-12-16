@@ -1364,6 +1364,7 @@ function boot(): void {
       para('Copies the build, the device, the view and the messages to the clipboard.'),
       row('Trees', ...growButtons('trees')),
       row('Grass', ...growButtons('grass')),
+      row('Flowers', ...growButtons('flowers')),
       para('Grow from the ground to their full size, or shrink back into it.'),
       row('Benchmark', benchBtn),
       benchLine,

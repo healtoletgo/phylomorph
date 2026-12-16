@@ -187,6 +187,7 @@ export const FRAME_FIELDS = [
   ['vec4', 'clouds'],
   ['vec4', 'glow'], // rgb: the night's own light from overhead, added to the sky's (linear; 0 by day);
   // w: how far the eye sees by night, 0 to 1
+  ['vec4', 'flowers'], // x: how far the wildflowers are grown, 0 to 1 (populations.ts)
 ] as const;
 export type FrameField = (typeof FRAME_FIELDS)[number][1];
 export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join(

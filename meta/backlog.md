@@ -198,8 +198,14 @@ meta/design/world-that-answers.md. New words, kinds or actions go to Orin before
 - [x] **Plants grow in and shrink away,** at every distance (2026-12-16): trees from their tips (wood lengthens and
   thickens where it stands, low limbs are shed), a little after one another, in 18 s; grass from bare soil, a patch at a time, in 7 s; seed heads on some of the grown grass. About →
   Debug: Trees and Grass, each Grow and Shrink; `__landfall.grow({ trees, grass }, now)`.
-- [ ] **A plant added or removed grows or shrinks by itself.** Today growth is one number for all the trees and one for
-  the grass; a tree written into the scene, or taken out of it, still appears or vanishes at once. M.
+- [x] **Wildflowers through the grass** (2026-12-16): five kinds (poppy, ox-eye daisy, cornflower, buttercup, mallow), a
+  few everywhere and thick in drifts, their own growth (About → Debug: Flowers). Past where one is drawn, the meadow
+  takes their mean colour.
+- [ ] **Make the flowers cheaper:** about 1 ms of a 6 ms phone-sized frame on the Mac, nearly all of it corners of flowers
+  the drifts then leave out. Not timed on the phone. S.
+- [ ] **Flowers in the scene's text:** which kinds, how thick, where. Today they are the same in every meadow. M.
+- [ ] **A plant added or removed grows or shrinks by itself.** Today growth is one number for all the trees, one for
+  the grass and one for the flowers; a tree written into the scene, or taken out of it, still appears or vanishes at once. M.
 - [ ] **The bare ring round a tree's roots** stays in the grass when the trees have shrunk away (it is baked with the
   meadow's cover). S.
 - [ ] **Time growth on the warm phone:** the shade is made again every frame while trees grow, the ground while grass

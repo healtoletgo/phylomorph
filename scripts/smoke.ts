@@ -482,10 +482,10 @@ async function smokePage(name: string): Promise<Result> {
   for (const b of JSON.parse(boxes) as { x: number; y: number; w: number; h: number; id: string }[]) {
     const x = Math.max(0, b.x);
     const y = Math.max(0, b.y);
-    // a canvas may draw late (on screen, or when its data arrives): a blank one is looked at again, twice,
-    // before it fails
+    // a canvas may draw late (on screen, when its data arrives, or out of Landfall's opening fog, one colour for its
+    // first seconds): a blank one is looked at again, seven times over 2.5 s, before it fails
     let blank = true as boolean;
-    for (let look = 0; look < 3 && blank; look++) {
+    for (let look = 0; look < 8 && blank; look++) {
       if (look > 0) await sleep(350);
       const shot = await send('Page.captureScreenshot', {
         format: 'png',

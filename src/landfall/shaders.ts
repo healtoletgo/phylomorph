@@ -791,7 +791,7 @@ void main() {
   float cavity = sh.z, bare = l.bare;
   // where the grass is not grown its ground shows, and what stands on it is not marched for
   float grown = meadowGrown(own), sparse = 1.0 - smoothstep(0.05, 0.75, grown), thick = mc;
-  mc *= smoothstep(0.0, 0.08, grown);
+  mc *= max(smoothstep(0.0, 0.08, grown), step(1e-4, fr_flowers.x));   // (flowers stand without the grass too)
   // where the land is grass and the meadow is not, its bare ground shows; the edge between them is ragged
   float grassy = l.grass;
   // and the same ground lies under the grass at one's feet, darker for the shade there
@@ -934,13 +934,14 @@ ${wet ? WET : '  {\n'}    vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - 
     }
     vec3 vv = normalize(-to);
     float past = lightPast(shadow, 0.0), hollow = g3.y, away = length(to.xz);
-    if (away < STONE_REACH && f < 0.1 && (mc < 0.99 || away < 11.0)) {
+    if (away < STONE_REACH && f < 0.1 && (mc < 0.99 || away < 11.0 || fr_meadow.w < 0.08)) {
       vec2 left = stonesPast(vP, fr_sun.xyz, f);
       past *= left.x; hollow -= 0.9 * (1.0 - left.y);
     }
     col = shade(alb, n, vv, g3.x, hollow, past);
     // a small glow where the sun is behind the grass
-    col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc * past;
+    float glow = 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * smoothstep(0.0, 0.08, fr_meadow.w);
+    col += alb * fr_light.rgb * glow * mc * past;
     // the lit blades over the lit earth beneath them; the haze comes once, below
     col = mix(col, vol.rgb + vol.a * col, mc);
   }
@@ -986,6 +987,13 @@ void main() {
     // the pictures of the meadow lying on the ground (the standing strips are drawn after), or the marched volume
     oC = fr_meadow.z > 0.5 ? groundLayer(vP, rdv, gn, f, dist, sh) : meadowVolume(vP, rdv, gn, f, sh); oD =
       vec4(dist, 0.0, 0.0, 1.0);
+    // the flowers too far to draw, in the light at the top of the grass
+    float facing = max(-dot(rdv, gn), 0.0), flowers = flowerCovers(vP, f, facing);
+    if (flowers > 0.0) {
+      float past = lightPast(sh, 0.4);
+      vec3 lit = bladeShade(0.5 * flowerMean(vP), 1.0, vec3(0.0, 1.0, 0.0), bladeGlow(rdv), past, skyLight());
+      oC = vec4(mix(oC.rgb, lit, flowers), oC.a * (1.0 - flowers));
+    }
   }
 }`,
 });

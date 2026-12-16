@@ -78,6 +78,70 @@ vec3 bladeShade(vec3 alb, float t, vec3 n, float glow, float past, SkyLight sky)
 }
 `;
 
+// ---- the wildflowers ----
+/** one tuft in so many has a flower, where they stand thickest: the first by rank, so they are the last to thin */
+export const FLOWER_SHARE = 0.22;
+const FLOWER_PETALS = 10;
+/**
+ * A flower's corners, by its size on screen: its stem (two lengths), its petals and its middle (4 triangles); a stem and
+ * its petals, a triangle each; and, a few pixels wide, a square of its colour
+ */
+export const FLOWER_CORNERS = [12 + 6 * FLOWER_PETALS + 12, 3 + 3 * FLOWER_PETALS, 6] as const;
+/**
+ * The flowers of the meadow: which stand where, and their mean, for wherever one is smaller than a pixel. What a flower
+ * loses by the size of the pixel (flowerSeen) the meadow's own colour takes up (flowered), so a hill keeps its colour.
+ */
+export const FLOWERS = /* glsl */ `
+const int SPECIES = 5;
+const float FLOWER_SIZE = 0.052;   // metres across, the mean
+// before the light (the petals'): poppy, ox-eye daisy, cornflower, buttercup, mallow
+const vec3 PETAL[SPECIES] = vec3[SPECIES](vec3(0.80, 0.075, 0.02), vec3(0.78, 0.78, 0.72), vec3(0.085, 0.13, 0.80),
+  vec3(0.90, 0.56, 0.02), vec3(0.62, 0.09, 0.50));
+const vec3 MIDDLE[SPECIES] = vec3[SPECIES](vec3(0.02, 0.015, 0.02), vec3(0.75, 0.42, 0.02), vec3(0.09, 0.03, 0.32),
+  vec3(0.60, 0.36, 0.01), vec3(0.75, 0.55, 0.50));
+// how many petals; how wide one is for its length; how far they stand up from flat, radians; the flower's size; the middle's share
+const float PETALS[SPECIES] = float[SPECIES](4.0, 10.0, 8.0, 5.0, 5.0);
+const float WIDE[SPECIES] = float[SPECIES](1.25, 0.34, 0.55, 0.95, 0.85);
+const float CUP[SPECIES] = float[SPECIES](0.55, 0.06, 0.45, 0.50, 0.30);
+const float ACROSS[SPECIES] = float[SPECIES](1.35, 1.05, 0.90, 0.70, 1.0);
+const float INNER[SPECIES] = float[SPECIES](0.17, 0.30, 0.24, 0.24, 0.14);
+// how much of its square a flower covers as it is seen: its disc, tilted, its petals' gaps, and the grass before it
+const float FLOWER_FACE = 0.22;
+// how thick they stand, 0 to 1: a few everywhere, and drifts
+float flowerDrift(vec2 xz) {
+  float v = 0.6 * vnoise(xz * 0.055, streamSalt(MEADOW_NO, S_FLOWER_DRIFT)) + 0.4 * vnoise(xz * 0.23, streamSalt(MEADOW_NO, S_FLOWER_DRIFT));
+  return mix(0.3, 1.0, smoothstep(0.38, 0.66, v));
+}
+// the kind that leads at a place, and how far a flower can stray from it (its own number, 0 to 1)
+const float STRAY = 2.4;
+float flowerLead(vec2 xz) { return 6.0 * vnoise(xz * 0.04, streamSalt(MEADOW_NO, S_FLOWER_KIND)) + 1.5 * vnoise(xz * 0.31, streamSalt(MEADOW_NO, S_FLOWER_KIND)); }
+int flowerKind(vec2 xz, float own) { return int(flowerLead(xz) + STRAY * own) % SPECIES; }
+// the mean colour of the flowers there: each kind by the share of the numbers that choose it
+vec3 flowerMean(vec2 xz) {
+  float from = flowerLead(xz);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float k = floor(from) + float(i), part = max(0.0, min(from + STRAY, k + 1.0) - max(from, k));
+    sum += part * mix(PETAL[int(k) % SPECIES], MIDDLE[int(k) % SPECIES], INNER[int(k) % SPECIES] * INNER[int(k) % SPECIES]);
+  }
+  return sum / STRAY;
+}
+// how much of a flower is drawn as one, at f metres a pixel
+float flowerSeen(float f) { return resolved(FLOWER_SIZE, f); }
+// how far one is grown, with its own number: they do not all start at once
+float flowerGrown(float own) { return clamp(1.5 * fr_flowers.x - 0.5 * own, 0.0, 1.0); }
+// the share of the meadow's colour that is flowers not drawn (too small, or thinned with the blades they stand by): what
+// they cover of the ground there, seen at the sine facing
+float flowerCovers(vec2 xz, float f, float facing) {
+  if (fr_flowers.x <= 0.0 || f < 0.01) return 0.0;
+  float kept = meadowCount(f, 1.0), thick = ${FLOWER_SHARE} * flowerDrift(xz);
+  kept *= meadowThin(facing, f, 195.0 * GRASS_DENSITY * kept);
+  float seen = flowerSeen(f), lost = 1.0 - seen * seen * min(1.0, kept / thick);   // (seen narrows it both ways)
+  float many = ${((195 * 3.2) / 3).toFixed(1)} * thick * smoothstep(0.4, 1.0, fr_flowers.x);
+  return lost * (1.0 - exp(-many * FLOWER_FACE * FLOWER_SIZE * FLOWER_SIZE / clamp(facing, 0.25, 1.0)));
+}
+`;
+
 // ---- the meadow's blade volume: the ground's shader marches through the blades' own tile ----
 // The tile is our blades (tufts of three, their own heights, widths and numbers, as GRASS_VS draws them) seen from above and baked once per meadow into a repeating texture with mips: per texel
 // the blade standing there (its height fraction, its own number, how far from its axis), all multiplied by how much of the texel it covers. Two tiles of incommensurate sizes carry half the blades each;
@@ -511,6 +575,9 @@ void main() {
   float t0 = max(hidden(nAll, H, tanE) - hidden(nAll * share, H, tanE), 0.0);
   float tm = mix((1.0 + t0 + t0 * t0) / 3.0, t * t, smoothstep(0.0, 1.0, share));
   vCol = meadowBladeCol(tm) * tone;
+  // the flowers too far to draw colour the grass they stand in
+  float flowers = flowerCovers(xz, px * dist, aCell.w);
+  if (flowers > 0.0) vCol = mix(vCol, 0.5 * flowerMean(xz), flowers);
   vT = t0 + (1.0 - t0) * t;
   // straw, some of them purple (half, as bladeShade doubles a tip's)
   if (uHeads) vCol = mix(vec3(0.17, 0.125, 0.052), vec3(0.125, 0.085, 0.062), fract(r.w * 31.1)) * (0.75 + 0.5 * corner_.x);
@@ -536,7 +603,112 @@ ${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${MEADOW_EDGE}${stones}${BLADE_COMMON}$
 });
 /** The blades' draw: no field in it; the table holds what the field said. */
 export const grassProgram = () => ({
-  vs: `${HEAD}${GRID}${SHADOW}${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${BLADE_COMMON}${GRASS_VS}`,
+  vs: `${HEAD}${GRID}${SHADOW}${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${FLOWERS}${BLADE_COMMON}${GRASS_VS}`,
+  fs: `${HEAD}${LAND}${BLADE_LIGHT}${GRASS_FS}`,
+});
+
+// ---- the wildflowers' draw ----
+const FLOWER_VS = /* glsl */ `
+uniform highp sampler2D uBlades;
+uniform vec4 uWedge;
+uniform int uLevel;    // which of FLOWER_CORNERS
+out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vPast;
+const vec4 OFF = vec4(2.0, 2.0, 2.0, 1.0);
+void main() {
+  gl_Position = OFF;
+  bool near = uLevel == 0;
+  int V = near ? ${FLOWER_CORNERS[0]} : (uLevel == 1 ? ${FLOWER_CORNERS[1]} : ${FLOWER_CORNERS[2]});
+  int nth = gl_VertexID / V, k = gl_VertexID - nth * V, drawn = nth * TUFT;
+  int blade = bladeOf(blockSlot(drawn));
+  vec4 r, s;
+  bladeNumbers(blade, r, s);
+  vec2 xz = bladeRoot(blade, r), rel = xz - fr_eye.xz;
+  float dist = length(rel), px = fr_view.x, f = dist * px;
+  float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
+  if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + uWedge.w / cos(uWedge.z))) return;
+  // the same test of rank as the blade it stands by; then the flowers' own, over the ring's band alone
+  float share, keep = bladeKeep(dist, px, share), rank = (float(blade) + r.w) / uRing.z;
+  if (rank >= keep) return;
+  float most = min(${FLOWER_SHARE} * flowerDrift(xz) * keep / max(share, 1e-6), keep);
+  if (rank >= most) return;
+  vec4 own = rand4(streamSalt(MEADOW_NO, S_FLOWER_TRAIT), ivec3(ivec2(aCell.xy), blade));
+  float g = flowerGrown(own.x), seen = flowerSeen(f) * clamp((most - rank) / (THIN_BAND * most), 0.0, 1.0);
+  if (g <= 0.0 || seen <= 0.0) return;
+  int at = tableRow(drawn);
+  vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
+  if (row.y < 0.3) return;
+  vec3 base = vec3(xz.x, row.x - 0.05, xz.y);
+  int kind = flowerKind(xz, own.y);
+  // it stands a little over the grass; it rises first, then its petals open
+  float H = fr_stand.w * mix(0.85, 1.3, own.z) * mix(0.7, 1.0, row.y) * smoothstep(0.0, 0.7, g) + 0.03;
+  float open = smoothstep(0.6, 1.0, g), bud = smoothstep(0.15, 0.55, g);
+  float a = 6.2831853 * own.w, lenF = clamp(H / 0.45, 0.3, 1.7);
+  vec2 face = vec2(cos(a), sin(a));
+  vec2 lean = meadowBend(xz) * lenF + face * (0.10 + 0.12 * s.z) * lenF;
+  lean += face.yx * 0.03 * sin(uT * 2.3 + 40.0 * s.x) * (0.3 + fr_weather.z);
+  vec3 top = base + vec3(lean.x * H, H * (1.0 - 0.25 * dot(lean, lean)), lean.y * H);
+  vec2 vd = normalize(-rel + 1e-4);
+  vec3 p, n, col;
+  float t = 1.0;
+  int stem = near ? 12 : (uLevel == 1 ? 3 : 0);
+  if (k < stem) {
+    // the stem: up to the head, narrowing
+    float up = near ? float(k / 6) * 0.5 : 0.0, sideOf = 0.0;
+    int c = k % 6;
+    if (near) { up += c == 2 || c == 3 || c == 5 ? 0.5 : 0.0; sideOf = c == 0 || c == 2 || c == 3 ? -1.0 : 1.0; }
+    else { up = k == 2 ? 1.0 : 0.0; sideOf = k == 0 ? -1.0 : (k == 1 ? 1.0 : 0.0); }
+    float wide = max(0.0016 * (1.2 - 0.5 * up), 0.35 * f) * seen;
+    p = vec3(base.x + lean.x * H * (0.45 * up + 0.55 * up * up), mix(base.y, top.y, up), base.z + lean.y * H * (0.45 * up + 0.55 * up * up));
+    p.xz += vec2(-vd.y, vd.x) * sideOf * wide;
+    n = normalize(vec3(vd.x, 0.3, vd.y));
+    col = meadowBladeCol(0.75);
+    t = up;
+  } else {
+    // the head: it looks up, a little its own way, and toward the light
+    vec3 axis = normalize(vec3(0.0, 1.0, 0.0) + 0.45 * vec3(face.x, 0.0, face.y) * s.y + 0.35 * fr_sun.xyz * step(0.0, fr_sun.y) + vec3(lean.x, 0.0, lean.y));
+    vec3 ax = normalize(cross(axis, vec3(face.y, 0.0, -face.x))), ay = cross(axis, ax);
+    float R = 0.5 * FLOWER_SIZE * ACROSS[kind] * (0.8 + 0.4 * r.x) * seen * mix(0.35, 1.0, open) * bud;
+    float many = PETALS[kind];
+    int each = uLevel == 1 ? 3 : 6, e = (k - stem) / each, c = (k - stem) % each;
+    float tone = 0.85 + 0.3 * r.y;
+    if (uLevel == 2) {
+      vec2 q = vec2(c == 0 || c == 2 || c == 3 ? -1.0 : 1.0, c == 2 || c == 3 || c == 5 ? 1.0 : -1.0);
+      p = top + 0.75 * R * (ax * q.x + ay * q.y);
+      n = axis;
+      col = mix(PETAL[kind] * tone, MIDDLE[kind], INNER[kind] * INNER[kind]);
+    } else if (float(e) < many && e < ${FLOWER_PETALS}) {
+      // a petal: a kite from the middle, folded up together in the bud
+      float q = 6.2831853 * (float(e) + 0.25 * (fract(own.w * float(7 + 3 * e)) - 0.5)) / many;
+      float rise = mix(1.35, CUP[kind], open), wide = WIDE[kind] * mix(0.5, 1.0, open);
+      vec3 out_ = ax * cos(q) + ay * sin(q), lat = -ax * sin(q) + ay * cos(q);
+      vec3 way = out_ * cos(rise) + axis * sin(rise);
+      // corners: the root, the two sides, the end (cut off square: its two sides again, nearer)
+      vec2 k2 = c == 0 ? vec2(0.1, 0.0) : (c == 1 || c == 3 ? vec2(0.68, -0.5) : (c == 2 || c == 4 ? vec2(0.68, 0.5) : vec2(1.0, 0.0)));
+      if (!near && c > 0) k2 = vec2(0.86, c == 1 ? -0.5 : 0.5);
+      p = top + R * (way * k2.x + lat * k2.y * wide);
+      n = normalize(axis * cos(rise) - out_ * sin(rise) + 0.35 * lat * k2.y);
+      col = PETAL[kind] * tone * mix(0.6, 1.05, k2.x);
+      if (!near && c == 0) col = MIDDLE[kind];
+    } else if (near && k >= ${FLOWER_CORNERS[0] - 12}) {
+      // the middle: six corners, a little raised
+      int v = k - ${FLOWER_CORNERS[0] - 12}, tri = v / 3, w = v % 3;
+      float q = 1.0471976 * float(w == 0 ? 0 : tri + w);
+      p = top + R * INNER[kind] * ((ax * cos(q) + ay * sin(q)) * mix(0.5, 1.0, open) + axis * 0.5);
+      n = axis;
+      col = MIDDLE[kind];
+    } else return;
+    col *= 0.5;   // (a tip's is doubled by bladeShade)
+  }
+  vec3 q_ = p - fr_eye.xyz;
+  if (dot(n, q_) > 0.0) n = -n;
+  vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, k < stem ? 0.4 : 0.45));
+  vCol = col; vT = t; vP = q_;
+  vPast = lightPast(shadowAt(vec3(xz.x, row.x, xz.y)), p.y - row.x);
+  gl_Position = fr_viewProj * vec4(p, 1.0);
+}`;
+/** The flowers' draw: from the blades' table, with the blades' own light. */
+export const flowerProgram = () => ({
+  vs: `${HEAD}${GRID}${SHADOW}${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${FLOWERS}${BLADE_COMMON}${FLOWER_VS}`,
   fs: `${HEAD}${LAND}${BLADE_LIGHT}${GRASS_FS}`,
 });
 

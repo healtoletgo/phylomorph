@@ -69,6 +69,9 @@ export const STREAM = {
   TREE_BARK: 44,
   TREE_SHADE: 45, // the gaps in a tree's shadow
   SNOW: 46, // where the snow lies, its flutes and its drifts
+  FLOWER_DRIFT: 47, // where the wildflowers stand thick
+  FLOWER_KIND: 48, // which kind leads at a place
+  FLOWER_TRAIT: 49, // a flower's start, kind, height and turn
   TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
 export type StreamName = keyof typeof STREAM;
