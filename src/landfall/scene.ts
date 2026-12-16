@@ -1340,7 +1340,7 @@ export class Spine {
     this.lifting += (want - this.lifting) * (1 - Math.exp(-dt / 0.6));
     this.seen = Math.min(this.seen * Math.exp(this.lifting * dt), this.reach);
     this.fog = 3.912 / this.seen;
-    if (this.fog < 0.003 * this.light.beta) this.clearAir(); // (by then it hides nothing)
+    if (this.fog < 0.0005 * this.light.beta) this.clearAir(); // (by then it hides nothing)
   }
   /** no fog: for the benchmark, the pictures and the measurements */
   clearAir(): void {

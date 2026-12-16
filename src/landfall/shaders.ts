@@ -179,8 +179,8 @@ float fogNoise(vec3 p) {
   return mix(d.x, d.y, f.y);
 }
 const float FOG_TOP = 1500.0;   // metres: straight up there is this much of it, toward the horizon no end
-/** rgb: the fog's colour toward d (unit), w: the share of what is far metres away that it hides */
-vec4 fogAt(vec3 d, float far) {
+/** rgb: the fog's colour toward d (unit), w: the share it hides of what is seen through so many metres of it */
+vec4 fogAt(vec3 d, float through) {
   vec3 way = vec3(fr_wind.y, 0.0, fr_wind.z) * fr_fog.z;
   vec3 p = d * vec3(1.0, 2.6, 1.0);   // (banks lie flat)
   float n = 0.5 * fogNoise(p * 2.3 - way * 0.10 + 11.0)
@@ -190,7 +190,6 @@ vec4 fogAt(vec3 d, float far) {
   vec3 sky = 0.5 * (texelFetch(uAmb, ivec2(0, 0), 0).rgb + texelFetch(uAmb, ivec2(2, 0), 0).rgb);
   vec3 pale = mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.98, 1.0, 1.03), sky, 0.15) * 1.75;
   // (the power, under 1: banks of uneven fog hide a place more gradually than even fog would)
-  float through = min(far, FOG_TOP / max(d.y, 1e-4));
   float hidden = 1.0 - exp(-pow(fr_fog.x * through * (0.45 + 1.1 * n), 0.75));
   return vec4(pale * (0.9 + 0.2 * n) + glowSeen(fr_glow.rgb), hidden);
 }
@@ -198,7 +197,7 @@ vec3 weathered(vec3 col, vec3 vP) {
   col = mix(byNight(col), airAt(vP) + glowSeen(fr_glow.rgb), 1.0 - exp(-fr_light.w * hazeLength(vP)));
   if (fr_fog.x <= 0.0) return col;
   float far = length(vP);
-  vec4 fog = fogAt(vP / far, far);
+  vec4 fog = fogAt(vP / far, min(far, FOG_TOP / max(vP.y / far, 1e-4)));
   return mix(col, fog.rgb, fog.w);
 }
 `;
@@ -310,7 +309,7 @@ void main() {
  * The store's derived texture: per node the slope in the polar basis (central differences), the height
  * and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius).
  */
-/** the opening's fog over the sky (scene.ts drawFog): the land's own (LAND fogAt), with no end to it */
+/** the opening's fog over the sky (scene.ts drawFog): the land's own (LAND fogAt), more of it */
 export const fog = () => ({
   vs: `${HEAD}${FULL}
 out vec2 v;
@@ -321,7 +320,9 @@ uniform vec3 uFwd, uRight, uUp;
 out vec4 o;
 void main() {
   vec3 d = normalize(uFwd + v.x * uRight + v.y * uUp);
-  vec4 fog = fogAt(d, 30000.0);
+  // the sky lies behind eight times the fog a mountain does, so that it comes last: the peaks stand out against white,
+  // and only then is there blue behind them
+  vec4 fog = fogAt(d, min(60000.0, 8.0 * FOG_TOP / max(d.y, 1e-4)));
   o = vec4(output_(fog.rgb, fr_sun.w), fog.w);
 }`,
 });
