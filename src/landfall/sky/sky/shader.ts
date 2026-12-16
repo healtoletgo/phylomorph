@@ -142,5 +142,30 @@ export function fragment(mask: string | null, storm: boolean): string {
   return `#version 300 es\n${storm ? '#define FEAT_CB\n#define FEAT_CBVOL\n' : ''}${TABLES}${src}`;
 }
 
+/**
+ * the clouds' light over the sun as it is drawn, which is many times its true width: the far layer's mean over the part
+ * of the clouds that stands before the disc, seen from each place. u_disc: that part's axis toward the sun, as a step
+ * in the map, and across it
+ */
+export const DISC_FRAGMENT = `#version 300 es
+precision highp float;
+uniform highp sampler2DArray u_light;
+uniform vec4 u_disc;
+uniform float u_side;   // this picture's, pixels
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_side;
+  float sum = 0.0, all = 0.0;
+  for (int i = -12; i <= 12; i++)
+    for (int j = -4; j <= 4; j++) {
+      vec2 q = vec2(float(i) / 12.0, float(j) / 4.0);
+      float w = max(1.0 - dot(q, q), 0.0);
+      if (w <= 0.0) continue;
+      sum += w * textureLod(u_light, vec3(uv + q.x * u_disc.xy + q.y * u_disc.zw, 1.0), 0.0).r;
+      all += w;
+    }
+  o = vec4(sum / all);
+}`;
+
 /** the shadow map's fragment shader (shadow.glsl): the sky's own cloud functions and nothing of its lighting or passes */
 export const SHADOW_FRAGMENT = `#version 300 es\n${[header, basics, noise, camera, clouds, genera, shadow].join('\n')}`;

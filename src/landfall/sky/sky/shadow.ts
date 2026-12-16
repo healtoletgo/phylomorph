@@ -1,18 +1,25 @@
 // Vendored from Terrain's sky/shadow.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
 // The clouds' shadows: a world-aligned map of the sunlight the sky's own clouds let through (shadow.glsl reads the same cloud functions
 // and the same drift the sky draws with), in two layers round the eye: a near one (the meadow's shadows, sharp) and a far one (the range).
+// A third layer is the far one as the whole disc of the drawn sun sees it, for the sun's image in the water: the disc is drawn some
+// six degrees wide, so a small cloud covers a part of it, where a point of a sun would go out and come back.
 // The land, the water and the blades read it (haze.glsl, cloudSun) and dim only their direct sunlight. Made when the sun has
 // moved at all, or the clouds or the eye enough. A failure is a problem() and the scene draws without shadows.
 import { build, linked, locations, made } from '../gl.ts';
 import { note, problem } from '../problems.ts';
 import type { SkyState } from '../skystate.ts';
-import { SHADOW_FRAGMENT, VERT } from './shader.ts';
+import { sunShape } from './celestial.ts';
+import { DISC_FRAGMENT, SHADOW_FRAGMENT, VERT } from './shader.ts';
 
 /** the texture unit the land, the water and the blades read the map on */
 export const SHADOW_UNIT = 17; // past the land's sixteen and the blades' seventeenth (levels, sky light, cube, material): the device combines 32
 /** the two layers' sides, metres, and their size in texels */
 export const SHADOW_EXTENT = [4000, 60000] as const;
 const SIZE = 256;
+/** the side, in texels, of the light over the drawn sun's disc, before it is spread over its layer */
+const DISC_SIZE = 128;
+/** the clouds' height that the disc is seen through (shadow.glsl: H_CU) */
+const CLOUD_HEIGHT = 1500;
 /** the sun's sine under which the shadows fade out (a low sun's are long and offset; under the horizon there are none) */
 const SUN_FROM = 0.03;
 const SUN_TO = 0.1;
@@ -25,20 +32,81 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** the map's third layer: the far one over the whole disc of the drawn sun */
+function overDisc(gl: WebGL2RenderingContext) {
+  const b = build(gl, VERT, DISC_FRAGMENT, "the clouds over the sun's disc");
+  let u: ReturnType<typeof locations> | null = null;
+  let failed = false;
+  // (a texture cannot be read and drawn into at once, so the light is drawn here and copied into its layer)
+  const tex = made(gl.createTexture(), 'texture');
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, DISC_SIZE, DISC_SIZE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const fbo = made(gl.createFramebuffer(), 'framebuffer');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (s !== gl.FRAMEBUFFER_COMPLETE) {
+    failed = true;
+    problem(`the clouds over the sun's disc: framebuffer incomplete (0x${s.toString(16)}): no cloud shadows`);
+  }
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return {
+    ready(): boolean {
+      if (failed || b.state === 'failed') return false;
+      if (u) return true;
+      const ok = linked(gl, b);
+      if (ok === null) return false;
+      if (!ok) {
+        failed = true; // (the problem is recorded by the build)
+        note("the clouds over the sun's disc: the shader did not link: the land draws without cloud shadows");
+        return false;
+      }
+      u = locations(gl, b.prog);
+      return true;
+    },
+    /** `map`: the shadow map, its far layer made; `into`: its framebuffer */
+    draw(sky: SkyState, map: WebGLTexture, into: WebGLFramebuffer): void {
+      if (!u) return;
+      // an ellipse of the cloud layer, the longer the lower the sun; the disc as wide as the water's own image of it
+      const sin = Math.max(Math.sin(sky.sunElevation), 0.05);
+      const [falloff] = sunShape(sky.sunMagnification) as [number];
+      const wide = (1.5 * Math.sqrt(Math.log(2.2) / falloff) * CLOUD_HEIGHT) / sin / SHADOW_EXTENT[1];
+      const bearing = (sky.sunBearing * Math.PI) / 180;
+      const [east, south] = [Math.sin(bearing) * wide, -Math.cos(bearing) * wide];
+      gl.useProgram(b.prog);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, DISC_SIZE, DISC_SIZE);
+      gl.uniform1i(u('u_light'), 0);
+      gl.uniform1f(u('u_side'), DISC_SIZE);
+      gl.uniform4f(u('u_disc'), east / sin, south / sin, -south, east);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, into);
+      gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, map, 0, 2);
+      gl.blitFramebuffer(0, 0, DISC_SIZE, DISC_SIZE, 0, 0, SIZE, SIZE, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    },
+  };
+}
+
 export function createCloudShadow(gl: WebGL2RenderingContext, noise: WebGLTexture) {
   const b = build(gl, VERT, SHADOW_FRAGMENT, 'cloud shadow');
+  const disc = overDisc(gl);
   let u: ReturnType<typeof locations> | null = null;
   let failed = false;
   const tex = made(gl.createTexture(), 'texture');
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, SIZE, SIZE, 2);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, SIZE, SIZE, 3);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const fbo = made(gl.createFramebuffer(), 'framebuffer');
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < 3; k++) {
     gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, k);
     const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
     if (s !== gl.FRAMEBUFFER_COMPLETE && !failed) {
@@ -118,6 +186,7 @@ export function createCloudShadow(gl: WebGL2RenderingContext, noise: WebGLTextur
           return;
         }
       }
+      if (!disc.ready()) return; // (its program is still compiling, or failed and said so)
       u ??= locations(gl, b.prog);
       // the layers' centres: snapped to their own texels, so a moving eye does not make the shadows swim
       const cs = SHADOW_EXTENT.map((e) => {
@@ -191,6 +260,7 @@ export function createCloudShadow(gl: WebGL2RenderingContext, noise: WebGLTextur
         );
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
+      disc.draw(s, tex, fbo);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.depthMask(true);
       made_++;

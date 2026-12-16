@@ -63,7 +63,8 @@ float diffuseVariance(float variance) { return 0.4 * (1.0 - exp(-variance / 0.4)
  */
 export const SHADOW = /* glsl */ `
 uniform sampler2D uShadow;
-uniform highp sampler2DArray uCloudShadow;   // the light the clouds let through: a near layer and a far one
+// the light the clouds let through: a near layer, a far one, and the far one over the whole disc of the drawn sun
+uniform highp sampler2DArray uCloudShadow;
 // land: how far over the ground the light is seen from, and half the soft edge (metres); clouds: their share of the
 // light, against the mean the light's own colour is already dimmed to (so over 1 in a gap)
 // (trees: the share their crowns and trunks leave of the light on the ground under them)
@@ -77,6 +78,16 @@ float cloudsAt(vec3 p) {
   float mean = fr_cloudsFar.w, t = mean;
   if (outNear > 0.0) t = mix(textureLod(uCloudShadow, vec3(far + 0.5, 1.0), 0.0).r, mean, outFar);
   if (outNear < 1.0) t = mix(textureLod(uCloudShadow, vec3(near + 0.5, 0.0), 0.0).r, t, outNear);
+  return mix(1.0, t / mean, fr_cloudsNear.w);
+}
+// the same over the drawn sun's whole disc: what the water shows of it goes as it does in the sky
+float cloudsOnDisc(vec3 p) {
+  if (fr_cloudsNear.w <= 0.0) return 1.0;
+  vec2 q = p.xz - fr_sun.xz / max(fr_sun.y, 0.05) * (p.y - fr_eye.y);
+  vec2 far = (q - fr_cloudsFar.xy) / fr_cloudsFar.z;
+  float mean = fr_cloudsFar.w;
+  float outFar = smoothstep(0.38, 0.5, max(abs(far.x), abs(far.y)));
+  float t = mix(textureLod(uCloudShadow, vec3(far + 0.5, 2.0), 0.0).r, mean, outFar);
   return mix(1.0, t / mean, fr_cloudsNear.w);
 }
 // p: the place, at the height its surface stands
@@ -495,7 +506,10 @@ const WET = /* glsl */ `
     // a river becomes the sea over the last metre and a half it falls: its colour and its clearness
     float sea = inRiver ? 1.0 - smoothstep(0.0, 1.5, lv - fr_sea.x) : 1.0;
     vec3 wcol = pow(mix(fr_river.xyz, fr_sea.yzw, sea), vec3(2.2));
-    float past = lightPast(shadowAt(vec3(xzw.x, lv, xzw.y)), inRiver ? lv - h0 : 0.0);
+    vec3 at = vec3(xzw.x, lv, xzw.y);
+    Shadow sh = shadowAt(at);
+    sh.clouds = 1.0;
+    vec2 past = vec2(lightPast(sh, inRiver ? lv - h0 : 0.0), cloudsOnDisc(at));
     col = waterShade(rdv, xzw, lv, vec2(-ahead.y, ahead.x) * across, ahead * fpw, fpw, gw.zw,
       wcol, mix(fr_seaFeel.z, fr_seaFeel.y, sea), mix(fr_river.w, fr_seaFeel.x, sea), past);
     // the haze is the surface's, not the ground's under it

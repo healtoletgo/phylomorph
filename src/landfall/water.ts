@@ -84,12 +84,12 @@ float caustics(vec2 p, float t, float depth, float fp) {
  * The water's colour (linear, before the haze). rd: the view's ray (unit, from the eye); xz, level: the place on the
  * surface; fx, fy: the pixel's steps on it; fp: its footprint (metres); flow: the current there; albedo: the water's
  * own colour (linear); clear: its transmission; wrough: its matter's roughness; past: the share of the direct light the
- * land's and the clouds' shadows let reach the surface.
+ * land's shadow lets reach the surface, and the share the clouds do, over the whole disc of the drawn sun.
  * What comes up from it: the bed, where the bent ray meets it, its light filtered by the water both ways, under the
  * water's own scattered light; what it turns back: the sky, the land (mirror.ts), the sun and the moon.
  */
 vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 flow, vec3 albedo,
-  float clear, float wrough, float past) {
+  float clear, float wrough, vec2 past) {
   vec3 v = -rd;
   float t = uT;
   // cat's paws: the ripples rise and fall with the gusts (the one wind)
@@ -112,7 +112,8 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
   float lod = clamp(log2(max(spread / 0.01227, 1.0)), 0.0, 4.0);   // 0.01227: a texel of the sky's cube, radians
   vec3 mir = pow(textureLod(uCube, vec3(r.x, r.y, -r.z), lod).rgb, vec3(2.2)) + glowSeen(fr_glow.rgb);
   // a narrow direct image, never a flash wider than its light: the land's shadow on the water hides it there
-  mir += past * (fr_sunSeen.rgb * bodySeen(r, fr_sunAt.xyz, fr_sunAt.w, rough, v.y)
+  // (the clouds' light is the sun's: by day the moon shines past them all alike)
+  mir += past.x * (past.y * fr_sunSeen.rgb * bodySeen(r, fr_sunAt.xyz, fr_sunAt.w, rough, v.y)
     + fr_moonSeen.rgb * bodySeen(r, fr_moonAt.xyz, fr_moonAt.w, rough, v.y));
   vec4 land = landMirrored(xz, level, r, spread);
   mir = mix(mir, land.rgb, land.a);
@@ -123,7 +124,7 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
   // ---- what comes up from it ----
   SkyLight sky = skyLight();
   const vec3 UP = vec3(0.0, 1.0, 0.0);
-  float sunDown = max(fr_sun.y, 0.0) * past;
+  float sunDown = max(fr_sun.y, 0.0) * past.x * past.y;
   // the water takes its own colour's complement out of the light, a metre at a time; a cloudy one sooner
   vec3 takes = -log(clamp(albedo, 0.02, 0.98)) * (0.2 / max(clear, 1e-3));
   vec3 body = albedo * 0.22 * lightOn(UP, sunDown, 1.0, sky);
