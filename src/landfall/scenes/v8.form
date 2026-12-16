@@ -158,6 +158,9 @@ world {
   // Trees grow in groves and stand alone. The old generation space (no trees within 7 m of the coast, 4 m of the water,
   // 19 m of the eye, above 1386 m, or in three clearings) is not written yet.
   part woodland = woodland {
+    // full cones almost to the ground, as the painted panoramas' tree lines are
+    crownRatio = 0.36..0.54
+    crownBase = 0.09
     // (the near grove tree by tree: it keeps clear of the saddle's view and the coastal hill's)
     part nearTree1 = tree {
       where = @NNW.0412/25.56m; height = 9.335m; crownWidth = 4.343m; crownBase = 2.054m }
@@ -204,19 +207,19 @@ world {
     part northFrameLeft = tree { where = @NNW.46666667/15m; height = 14m; crownWidth = 3.2m; crownBase = 4.4m }
     part northFrameRight = tree { where = @N.4/17m; height = 12m; crownWidth = 2.5m; crownBase = 4.5m }
     part riversideTree = tree {
-      where = @SSW.11111111/19m; height = 7.5m; crownWidth = 5.2m; crownBase = 2.2m; habit = "deciduous" }
+      where = @SSW.11111111/19m; height = 7.5m; crownWidth = 9.4m; crownBase = 2.0m; habit = "deciduous" }
     part hillsideTree1 = tree {
-      where = @E.97777778/75m; height = 10m; crownWidth = 6m; crownBase = 2.5m; habit = "deciduous" }
+      where = @E.97777778/75m; height = 10m; crownWidth = 12.5m; crownBase = 2.7m; habit = "deciduous" }
     part hillsideTree2 = tree {
-      where = @ESE.2/104m; height = 12m; crownWidth = 7m; crownBase = 3m; habit = "deciduous" }
+      where = @ESE.2/104m; height = 12m; crownWidth = 15.0m; crownBase = 3.2m; habit = "deciduous" }
     part hillsideTree3 = tree {
-      where = @ESE.46666667/145m; height = 11m; crownWidth = 6m; crownBase = 3m; habit = "deciduous" }
+      where = @ESE.46666667/145m; height = 11m; crownWidth = 13.8m; crownBase = 3.0m; habit = "deciduous" }
     part coastalTree = tree {
-      where = @WNW.77777778/95m; height = 6.5m; crownWidth = 4.5m; crownBase = 1.7m; habit = "deciduous" }
+      where = @WNW.77777778/95m; height = 6.5m; crownWidth = 8.1m; crownBase = 1.8m; habit = "deciduous" }
     part farBankTreeA = tree {
-      where = @SSE.51111111/86m; height = 6.8m; crownWidth = 4.1m; crownBase = 1.6m; habit = "deciduous" }
+      where = @SSE.51111111/86m; height = 6.8m; crownWidth = 8.5m; crownBase = 1.8m; habit = "deciduous" }
     part farBankTreeB = tree {
-      where = @SSE.86666667/105m; height = 8.1m; crownWidth = 4.8m; crownBase = 2m; habit = "deciduous" }
+      where = @SSE.86666667/105m; height = 8.1m; crownWidth = 10.1m; crownBase = 2.2m; habit = "deciduous" }
   }
 
   // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord
