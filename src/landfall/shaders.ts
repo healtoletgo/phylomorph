@@ -160,8 +160,46 @@ vec3 byNight(vec3 col) {
   float dark = fr_glow.w * (1.0 - smoothstep(0.03, 0.3, lum));
   return mix(col, lum * vec3(0.6, 0.98, 1.8), 0.75 * dark);
 }
+// The fog the world opens in: pale, as fog is, lit by the whole sky, with only a little of the air's own colour. Its
+// banks are a texture of the direction alone (the eye never moves), so land and sky at one edge wear the same one and
+// no outline is cut out of it; three sizes of it drift at their own speeds.
+float fogHash(ivec3 p) {
+  uvec3 q = uvec3(p) * uvec3(1597334673u, 3812015801u, 2798796415u);
+  uint h = (q.x ^ q.y ^ q.z) * 1597334673u;
+  return float((h ^ (h >> 16)) & 0xffffu) / 65535.0;
+}
+float fogNoise(vec3 p) {
+  ivec3 i = ivec3(floor(p));
+  vec3 f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  const ivec2 e = ivec2(0, 1);
+  vec4 a = vec4(fogHash(i), fogHash(i + e.yxx), fogHash(i + e.xyx), fogHash(i + e.yyx));
+  vec4 b = vec4(fogHash(i + e.xxy), fogHash(i + e.yxy), fogHash(i + e.xyy), fogHash(i + e.yyy));
+  vec4 c = mix(a, b, f.z);
+  vec2 d = mix(c.xz, c.yw, f.x);
+  return mix(d.x, d.y, f.y);
+}
+const float FOG_TOP = 1500.0;   // metres: straight up there is this much of it, toward the horizon no end
+/** rgb: the fog's colour toward d (unit), w: the share of what is far metres away that it hides */
+vec4 fogAt(vec3 d, float far) {
+  vec3 way = vec3(fr_wind.y, 0.0, fr_wind.z) * fr_fog.z;
+  vec3 p = d * vec3(1.0, 2.6, 1.0);   // (banks lie flat)
+  float n = 0.5 * fogNoise(p * 2.3 - way * 0.10 + 11.0)
+    + 0.32 * fogNoise(p * 5.1 - way * 0.21 + vec3(0.0, 0.06 * fr_fog.z, 31.0))
+    + 0.18 * fogNoise(p * 11.0 - way * 0.40 + vec3(0.0, 0.11 * fr_fog.z, 57.0));
+  n = mix(0.5, smoothstep(0.2, 0.8, n), fr_fog.y);
+  vec3 sky = 0.5 * (texelFetch(uAmb, ivec2(0, 0), 0).rgb + texelFetch(uAmb, ivec2(2, 0), 0).rgb);
+  vec3 pale = mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.98, 1.0, 1.03), sky, 0.15) * 1.75;
+  // (the power, under 1: banks of uneven fog hide a place more gradually than even fog would)
+  float through = min(far, FOG_TOP / max(d.y, 1e-4));
+  float hidden = 1.0 - exp(-pow(fr_fog.x * through * (0.45 + 1.1 * n), 0.75));
+  return vec4(pale * (0.9 + 0.2 * n) + glowSeen(fr_glow.rgb), hidden);
+}
 vec3 weathered(vec3 col, vec3 vP) {
-  return mix(byNight(col), airAt(vP) + glowSeen(fr_glow.rgb), 1.0 - exp(-fr_light.w * hazeLength(vP)));
+  col = mix(byNight(col), airAt(vP) + glowSeen(fr_glow.rgb), 1.0 - exp(-fr_light.w * hazeLength(vP)));
+  if (fr_fog.x <= 0.0) return col;
+  float far = length(vP);
+  vec4 fog = fogAt(vP / far, far);
+  return mix(col, fog.rgb, fog.w);
 }
 `;
 
@@ -272,7 +310,7 @@ void main() {
  * The store's derived texture: per node the slope in the polar basis (central differences), the height
  * and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius).
  */
-/** the opening's fog over the sky (scene.ts drawFog): the haze's own colour, a layer of it FOG_TOP metres deep */
+/** the opening's fog over the sky (scene.ts drawFog): the land's own (LAND fogAt), with no end to it */
 export const fog = () => ({
   vs: `${HEAD}${FULL}
 out vec2 v;
@@ -280,13 +318,11 @@ void main() { gl_Position = fullscreen(); v = gl_Position.xy; }`,
   fs: `${HEAD}${LAND}
 in vec2 v;
 uniform vec3 uFwd, uRight, uUp;
-uniform float uFog;
 out vec4 o;
 void main() {
-  const float FOG_TOP = 1500.0;
   vec3 d = normalize(uFwd + v.x * uRight + v.y * uUp);
-  vec3 air = airAt(d) + glowSeen(fr_glow.rgb);
-  o = vec4(output_(air, fr_sun.w), 1.0 - exp(-uFog * FOG_TOP / max(d.y, 1e-4)));
+  vec4 fog = fogAt(d, 30000.0);
+  o = vec4(output_(fog.rgb, fr_sun.w), fog.w);
 }`,
 });
 export const shade = () => ({

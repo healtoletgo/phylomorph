@@ -152,6 +152,8 @@ export const FRAME_FIELDS = [
   ['vec4', 'river'], // a river's water: its colour (display-encoded) and roughness
   // the swell (waters.ts): xy the way it goes, zw its two trains' phases (wrapped)
   ['vec4', 'swell'],
+  // the opening's fog: x its extinction (per metre, 0: none), y how much of its texture shows, z its age (s)
+  ['vec4', 'fog'],
   ['vec4', 'sunAt'],
   ['vec4', 'sunSeen'],
   ['vec4', 'moonAt'],

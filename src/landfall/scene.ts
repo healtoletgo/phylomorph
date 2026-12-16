@@ -180,7 +180,7 @@ interface Source {
 const NEAR_READY = 30;
 /** the opening fog: how far one sees at first (m), and how fast that grows (e-folds a second) */
 const FOG_START = 5;
-const FOG_LIFT = 2.6;
+const FOG_LIFT = 1.15;
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
@@ -338,7 +338,9 @@ export class Spine {
   /** how far from the eye the world is ready to be drawn (m): 0 nothing, at first; without end when all of it is */
   reach = 0;
   private seen = FOG_START; // how far one sees in the opening fog (m)
-  private fog = 3.912 / FOG_START; // and what that fog adds to the haze
+  private fog = 3.912 / FOG_START; // and that fog's extinction (per metre)
+  private fogAge = 0; // seconds it has been seen
+  private lifting = 0; // how fast sight grows now (e-folds a second)
   private liftedAt = 0;
   private groundProg: Prog | undefined;
   private waterProg: Prog | undefined; // the ground's, for the cells that hold water
@@ -1284,7 +1286,9 @@ export class Spine {
     this.exposureAt = now;
     f.set('sun', [...this.light.dir, this.exposure]);
     f.set('glow', this.off.has('night') ? [0, 0, 0, 0] : [...this.light.glow, this.light.night]);
-    f.set('light', [...this.light.sun, this.light.beta + this.fog]);
+    f.set('light', [...this.light.sun, this.light.beta]);
+    const age = this.fogAge;
+    f.set('fog', [this.fog, 1 - Math.exp(-age / 1.2), age, 0]); // (its texture comes in from the loading's flat colour)
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     const [nx, nz, near, share, fx, fz, far] = this.clouds as [number, number, number, number, number, number, number];
     f.set('cloudsNear', [nx, nz, near, share * this.light.sunVis]); // (under a full overcast no pattern, only its dimming)
@@ -1329,9 +1333,14 @@ export class Spine {
     const dt = Math.min(0.05, (now - this.liftedAt) / 1000); // (a slow frame holds the fog, it does not skip it)
     this.liftedAt = now;
     if (this.seen === Number.POSITIVE_INFINITY || this.reach === 0) return;
-    this.seen = Math.min(this.seen * Math.exp(FOG_LIFT * dt), this.reach);
+    this.fogAge += dt;
+    // sight grows by a share of itself a second, so every distance, near or far, takes as long to come out. The share
+    // itself is eased: it slows before the edge of what is ready and picks up again, with no stop or start to see
+    const want = FOG_LIFT * Math.max(0, 1 - this.seen / this.reach);
+    this.lifting += (want - this.lifting) * (1 - Math.exp(-dt / 0.6));
+    this.seen = Math.min(this.seen * Math.exp(this.lifting * dt), this.reach);
     this.fog = 3.912 / this.seen;
-    if (this.fog < 0.03 * this.light.beta) this.clearAir();
+    if (this.fog < 0.003 * this.light.beta) this.clearAir(); // (by then it hides nothing)
   }
   /** no fog: for the benchmark, the pictures and the measurements */
   clearAir(): void {
@@ -1354,7 +1363,6 @@ export class Spine {
       this.loc(p, 'uUp'),
       up.map((x) => x * t),
     );
-    gl.uniform1f(this.loc(p, 'uFog'), this.fog);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     gl.enable(gl.BLEND);

@@ -707,6 +707,7 @@ function boot(): void {
    * then the stage's numbers, as a line in the messages
    */
   const stage = async (name: string, ms: number, step: (f: number) => void, repeat = 1): Promise<void> => {
+    spine.clearAir(); // (the opening's fog is not what is timed)
     spine.grassCost = null;
     bench.sample = [];
     bench.repeat = repeat;
