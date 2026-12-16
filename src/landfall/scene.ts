@@ -384,6 +384,7 @@ export class Spine {
   /** how far from the eye the world is ready to be drawn (m): 0 nothing, at first; without end when all of it is */
   reach = 0;
   private clearing = 1.5; // how far the opening fog's clearing has come (s, as clearingAt counts); no end: it is gone
+  private fogFrom = [0, 0, 0, 0]; // the loading screen's colour, which the fog begins in
   private loading: (LoadingPicture & { texture: WebGLTexture }) | undefined; // the page's loading words, going
   private fogAge = 0; // seconds it has been seen
   private lifting = 0; // how fast the clearing moves now
@@ -462,7 +463,7 @@ export class Spine {
       },
       (t) => this.textures.holds(t),
     );
-    // the sky is Terrain's library as it is: the cube, the ambient light and the clouds it draws, for the same day as Landfall's default (Jun 21, 10 am, latitude 49)
+    // the sky is Terrain's library as it is: the cube, the ambient light and the clouds it draws, until the page says what moment it is (setWhen)
     this.sky = createSky(
       gl,
       canvas,
@@ -1413,7 +1414,8 @@ export class Spine {
     f.set('glow', this.off.has('night') ? [0, 0, 0, 0] : [...this.light.glow, this.light.night]);
     f.set('light', [...this.light.sun, this.light.beta]);
     const age = this.fogAge;
-    f.set('fog', [this.foggy ? 1 : 0, 1 - Math.exp(-age / 1.2), age, this.foggy ? this.clearing : 0]); // (its texture comes in from the loading's flat colour)
+    f.set('fog', [this.foggy ? 1 : 0, 1 - Math.exp(-age / 1.2), age, this.foggy ? this.clearing : 0]); // (its texture and its colour come in from the loading's)
+    f.set('fogFrom', this.fogFrom);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     const [cx, cz, share] = this.clouds as [number, number, number];
     // (under a full overcast no pattern, only its dimming)
@@ -1481,6 +1483,7 @@ export class Spine {
     checkError(gl, 'taking the loading words');
     this.textures.set('uLoading', t);
     this.loading = { ...words, texture: t };
+    this.fogFrom = [...words.ground, 1];
   }
   /** the loading words over the frame, as far gone as the fog is old (loading.ts); then they are let go */
   private drawLoading(): void {
@@ -1505,6 +1508,7 @@ export class Spine {
     gl.uniform4f(this.loc(p, 'uBox'), left, bottom, width, height);
     gl.uniform4f(this.loc(p, 'uRing'), ...words.ring, words.box[2]);
     gl.uniform1f(this.loc(p, 'uGone'), gone);
+    gl.uniform3f(this.loc(p, 'uInk'), ...words.ink);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     gl.enable(gl.BLEND);

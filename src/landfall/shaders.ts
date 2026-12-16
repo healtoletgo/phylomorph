@@ -210,7 +210,15 @@ vec4 fogAt(vec3 d, float when) {
   vec3 pale = mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.98, 1.0, 1.03), sky, 0.15) * 1.75;
   // thick banks let go later; each place takes FOG_FADE seconds, so its neighbours near and far are always part-way too
   float hidden = 1.0 - smoothstep(0.0, FOG_FADE, fr_fog.w - when - FOG_BANKS * (n - 0.5));
-  return vec4(pale * (0.9 + 0.2 * n) + glowSeen(fr_glow.rgb), hidden);
+  vec3 own = pale * (0.9 + 0.2 * n) + glowSeen(fr_glow.rgb);
+  if (fr_fogFrom.w > 0.0 && fr_fog.y < 0.999) {
+    // at first it is the loading screen, to the eye: output_ undone (its curve over 0.6, its exposure)
+    vec3 c = fr_fogFrom.rgb;
+    c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+    vec3 over = clamp((c - 0.6) / 0.4, 0.0, 0.99);
+    own = mix((min(c, 0.6) + 0.4 * over / (1.0 - over)) / fr_sun.w, own, fr_fog.y);
+  }
+  return vec4(own, hidden);
 }
 vec3 weathered(vec3 col, vec3 vP) {
   col = mix(byNight(col), airAt(vP) + glowSeen(fr_glow.rgb), 1.0 - exp(-fr_light.w * hazeLength(vP)));

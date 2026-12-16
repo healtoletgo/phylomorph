@@ -14,7 +14,17 @@ export interface LoadingPicture {
   box: [number, number, number, number];
   /** the spinner's middle in the picture, css pixels, and its radius */
   ring: [number, number, number];
+  /** the screen's colour, and its words' (red, green, blue: 0 to 1) */
+  ground: [number, number, number];
+  ink: [number, number, number];
 }
+
+/** a computed colour's numbers ("rgb(192, 198, 210)") */
+const rgbOf = (css: string): [number, number, number] => {
+  const [r, g, b] = (css.match(/[\d.]+/g) ?? []).map(Number);
+  if (r === undefined || g === undefined || b === undefined) throw new Error(`the loading screen's colour is ${css}`);
+  return [r / 255, g / 255, b / 255];
+};
 
 export function loadingPicture(loading: HTMLElement): LoadingPicture {
   const spinner = loading.querySelector('i');
@@ -56,7 +66,13 @@ export function loadingPicture(loading: HTMLElement): LoadingPicture {
   };
   arc(-0.25, 1.25, 0.22);
   arc(-0.75, -0.25, 1);
-  return { picture, box: [left, top, width, height], ring: [cx - left, cy - top, r] };
+  return {
+    picture,
+    box: [left, top, width, height],
+    ring: [cx - left, cy - top, r],
+    ground: rgbOf(style.backgroundColor),
+    ink: rgbOf(style.color),
+  };
 }
 
 export const loadingProgram = () => ({
@@ -66,6 +82,7 @@ uniform sampler2D uLoading;   // a: how much of their ink is here
 uniform vec4 uBox;            // where the picture lies on the canvas: left, bottom, width, height (its pixels)
 uniform vec4 uRing;           // the spinner's middle in the picture (css pixels), its radius; w: the picture's width
 uniform float uGone;          // 0: as they stood, to 1: gone
+uniform vec3 uInk;            // their colour
 out vec4 o;
 float ink(vec2 p, vec2 size, float lod) {
   // the spinner keeps turning while it goes
@@ -105,6 +122,6 @@ void main() {
   a *= smoothstep(0.0, 0.8, n - mix(-0.8, 0.75, g)) * (1.0 + 3.5 * g);
   vec2 edge = min(p, size - p);
   a *= smoothstep(0.0, 24.0, min(edge.x, edge.y));
-  o = vec4(mix(vec3(0.133, 0.188, 0.235), vec3(0.50, 0.54, 0.60), g), min(a, 1.0));
+  o = vec4(mix(uInk, fr_fogFrom.rgb, 0.59 * g), min(a, 1.0));
 }`,
 });

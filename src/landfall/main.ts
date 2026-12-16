@@ -20,6 +20,7 @@ import { createCompass } from './ui/compass.ts';
 import { tween } from './ui/instrument.ts';
 import { easeOutCubic } from './ui/math.ts';
 import { notice } from './ui/notice.ts';
+import { clockNow, dateNow, latitudeHere, MEASURED } from './ui/now.ts';
 import { createPlayer, type PlayerState } from './ui/player.ts';
 import { block, createShell, link, para } from './ui/shell.ts';
 import { createStrip } from './ui/strip.ts';
@@ -294,7 +295,8 @@ function boot(): void {
   const widest = () => fromTanHalf((tanHalf(WIDEST) * ref()) / Math.max(1, canvas.clientWidth, canvas.clientHeight));
   const fovAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
   const zoomFor = (fov: number) => fromTanHalf((tanHalf(fov) * ref()) / Math.max(1, canvas.clientHeight));
-  const when = { time: 10, date: '2026-06-21', lat: 49 };
+  const when = { time: clockNow(), date: dateNow(), lat: latitudeHere() ?? MEASURED.lat }; // it opens at now
+  spine.setWhen(when.time, when.date, when.lat);
   const aim = (): void => {
     spine.camera.yaw = ((view.yaw - 90) * Math.PI) / 180;
     spine.camera.pitch = (view.pitch * Math.PI) / 180;
@@ -809,6 +811,8 @@ function boot(): void {
     const densityWas = densityHeld;
     densityHeld = Math.min(window.devicePixelRatio || 1, DPR_CAP);
     fit();
+    setWhen(MEASURED);
+    for (let i = 0; i < 20; i++) await nextFrame(); // the sky's cube redrawn for the hour, a step a frame
     const heatStart = heat();
     info(
       `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, the ` +
@@ -869,7 +873,7 @@ function boot(): void {
         setWhen({ time: 0 });
         for (let i = 0; i < 20; i++) await nextFrame(); // the sky's cube redrawn for the hour, a step a frame
         await pair('zoom 60° at midnight', 'night');
-        setWhen(keep.when);
+        setWhen(MEASURED);
       }
       say('a turn, wide');
       await stage('a turn, wide', 4000, (f) => look({ yaw: keep.view.yaw + 360 * f, pitch: 3, zoom: widest() }));
@@ -880,7 +884,7 @@ function boot(): void {
       look(keep.view);
       say('a day');
       await stage('a day, midnight to midnight', 4000, (f) => setWhen({ time: 24 * f }));
-      setWhen(keep.when);
+      setWhen(MEASURED);
       const pin = parts.find((p) => p.kind === 'pin' && p.handles.length) ?? parts.find((p) => p.handles.length);
       if (!pin) note('bench: the scene has no part with a handle, so no drag was timed');
       else {

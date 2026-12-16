@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MEASURED } from '../src/landfall/ui/now.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string, fallback: string): string => {
@@ -34,6 +35,7 @@ const REF_H = [120, 70, 47, 30, 20, 12, 8, 5]; // the reference's band heights a
 const tmp = mkdtempSync(join(tmpdir(), 'lf-bands-'));
 const result = join(tmp, 'rows.json');
 const js =
+  `window.__when(${JSON.stringify(MEASURED)}); ` +
   `window.__landfall.cameraTo(window.__world().view.yaw + ${pan}, ${tilt}, ${fov}); ` +
   `${hold ? `window.__landfall.hold(${hold});` : ''} await new Promise(r => setTimeout(r, 1500)); return ` +
   `window.__landfall.groundRows(${Math.floor(W / 2)}, ${JSON.stringify(DIST)});`;

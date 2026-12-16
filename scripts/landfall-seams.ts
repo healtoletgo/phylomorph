@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MEASURED } from '../src/landfall/ui/now.ts';
 import { decodePng } from './png.ts';
 
 const args = process.argv.slice(2);
@@ -106,6 +107,7 @@ for (const fov of fovs) {
   const result = join(tmp, `rows-${fov}.json`);
   const all = dists.flatMap((d) => [d * (1 - w), d, d * (1 + w)]);
   const js =
+    `window.__when(${JSON.stringify(MEASURED)}); ` +
     `window.__landfall.cameraTo(window.__world().view.yaw, ${pitch}, ${fov}); ` +
     `${hold ? `window.__landfall.hold(${hold});` : ''} await new Promise(r => setTimeout(r, 1500)); return ` +
     `window.__landfall.groundRows(${Math.floor(W / 2)}, ${JSON.stringify(all)});`;

@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MEASURED } from '../src/landfall/ui/now.ts';
 import { decodePng } from './png.ts';
 
 const args = process.argv.slice(2);
@@ -70,7 +71,7 @@ function patchMean(png: string, fov: number): [number, number, number] {
 function shoot(tilt: number, fov: number): string {
   const png = join(dir, `t${tilt}-f${fov}.png`);
   const js =
-    `window.__landfall.cameraTo(${yaw}, ${tilt}, ${fov}); ` +
+    `window.__when(${JSON.stringify(MEASURED)}); window.__landfall.cameraTo(${yaw}, ${tilt}, ${fov}); ` +
     `window.__landfall.leaveOut(${JSON.stringify(leave ? leave.split(',') : [])}); window.__landfall.hold(10); await ` +
     'new Promise(r => setTimeout(r, 2500));';
   for (const attempt of [1, 2]) {

@@ -41,7 +41,8 @@
         min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
       }
     }
-    /* until the first frame: the fog the world opens in (scene.ts lift), in its colour at the opening hour */
+    /* until the first frame: the fog the world opens in (scene.ts lift), in its colour by day; the script under it has the
+       night's. The fog begins in whatever colour this is (shaders.ts fogAt) */
     #loading {
       position: fixed;
       inset: 0;
@@ -63,8 +64,8 @@
       width: 30px;
       height: 30px;
       box-sizing: border-box;
-      border: 2.5px solid rgba(34, 48, 60, 0.22);
-      border-top-color: #22303c;
+      border: 2.5px solid color-mix(in srgb, currentColor 22%, transparent);
+      border-top-color: currentColor;
       border-radius: 50%;
       animation: loading 0.9s linear infinite;
     }
@@ -1622,6 +1623,25 @@
     <canvas id="sel" aria-hidden="true"></canvas>
     <div id="loading" role="status"><i></i>Loading</div>
     <script>
+    // the fog's colour for how high the sun is here, about: the place is guessed by which half of the year the clocks
+    // go forward in (the program knows better, and is not here yet)
+    {
+      const t = new Date();
+      const ahead = (month) => -new Date(t.getFullYear(), month, 1).getTimezoneOffset();
+      const lat = ahead(0) === ahead(6) ? 0.4 : ahead(0) > ahead(6) ? -0.65 : 0.75;
+      const day = (t - new Date(t.getFullYear(), 0, 1)) / 86400000;
+      const dec = -0.409 * Math.cos((2 * Math.PI * (day + 10)) / 365);
+      const noon = Math.cos((Math.PI * (t.getHours() + t.getMinutes() / 60 - 12)) / 12);
+      const sun = (Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * noon) * 180) / Math.PI;
+      const light = Math.min(1, Math.max(0, (sun + 9) / 15));
+      const at = document.getElementById('loading').style;
+      at.background = `rgb(${[
+        [52, 194],
+        [55, 201],
+        [60, 211],
+      ].map(([a, b]) => Math.round(a + (b - a) * light))})`;
+      if (light < 0.5) at.color = '#c3ccd8';
+    }
     // the program itself did not arrive (offline, say): nothing else is there to say so
     addEventListener(
       'error',

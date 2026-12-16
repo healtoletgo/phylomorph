@@ -160,6 +160,8 @@ export const FRAME_FIELDS = [
   // the opening's fog: x whether there is any, y how much of its texture shows, z its age (s), w how far its clearing
   // has come (s, shaders.ts clearingAt)
   ['vec4', 'fog'],
+  // the loading screen's colour (sRGB, as the page has it), which the fog's own comes in from; w: 0, there was none
+  ['vec4', 'fogFrom'],
   ['vec4', 'sunAt'],
   ['vec4', 'sunSeen'],
   ['vec4', 'moonAt'],

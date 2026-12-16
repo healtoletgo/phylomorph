@@ -9,9 +9,9 @@ import { note } from '../log.ts';
 import { sunElevation } from '../sky/when.ts';
 import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, wheelBy } from './instrument.ts';
 import { easeInOut } from './math.ts';
+import { clockNow, latitudeHere, today, zone } from './now.ts';
 import { clamp, clock, clockWords, el, needle, sized } from './ui.ts';
-import { dayNumber, isoOf } from './when.ts';
-import { latitudeOfZone } from './zones.ts';
+import { isoOf } from './when.ts';
 
 /**
  * the strip reads and sets the hour, and the day (a day number: days since 1970-01-01),
@@ -163,21 +163,12 @@ type Scale = {
   draw: (c: CanvasRenderingContext2D, w: number, h: number) => void;
 };
 
-/** today, by the viewer's calendar */
-const today = () => {
-  const t = new Date();
-  const two = (n: number) => String(n).padStart(2, '0');
-  return dayNumber(`${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}`) as number;
-};
-/** the viewer's clock, in hours, to the minute */
-const clockNow = () => new Date().getHours() + new Date().getMinutes() / 60;
 const NOW = '#ff3b30'; // as calendars mark it
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: backlog 4: split the strip's drawing from its input
 export function createStrip(src: Source) {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const here = latitudeOfZone(zone);
-  if (here === null) note(`the time zone ${zone} names no place, so the latitudes do not show where you are`);
+  const here = latitudeHere();
+  if (here === null) note(`the time zone ${zone()} names no place, so the latitudes do not show where you are`);
   const box = el('div', 'glass');
   box.id = 'strip';
   const cv = sliderCanvas('time of day', 0, 24); // its label and range follow the open scale (paint)

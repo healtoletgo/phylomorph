@@ -23,6 +23,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MEASURED } from '../src/landfall/ui/now.ts';
 import { launchChrome, portOf } from './browser.ts';
 
 const CHROME = [
@@ -332,6 +333,7 @@ try {
       // the canvas held at the base density (the page goes to the screen's own when still and fast:
       // a faster frame could switch it, and the numbers would not compare)
       const held = Math.min(dpr, 2);
+      await ev(`window.__when(${JSON.stringify(MEASURED)})`);
       await ev(`window.__landfall.holdDensity(${held})`);
       await ev('window.__cost.kind="idle"');
       await run(WARM, false);
