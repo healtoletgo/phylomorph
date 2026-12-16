@@ -29,7 +29,7 @@ const direction = (elevation: number, azimuth: number): [number, number, number]
   return [c * Math.sin(azimuth), Math.sin(elevation), -c * Math.cos(azimuth)];
 };
 
-const DISC = 0.27 * RAD; // the sun's and the moon's angular radius
+const DISC = 0.27 * RAD; // the sun's and the moon's true angular radius
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -49,11 +49,15 @@ export function lightAt(s: SkyState): Light {
     1,
   );
   // the direct light is the body's own visible share: its disc over the horizon (the library's intensity ramp gave
-  // about 0.3 at -1 degree, which lit the land and sea after sunset); weather dims it as the library says
+  // about 0.3 at -1 degree, which lit the land and sea after sunset); weather dims it as the library says. The sun is
+  // drawn many times its true width, so it lights until the last of the drawn disc is down
+  const under = [DISC * s.sunMagnification, DISC];
   const ramp = [smooth(-0.06, 0.06, Math.sin(s.sunElevation)), smooth(-0.03, 0.03, Math.sin(s.moonElevation))];
   const bodies = [ls.sun, ls.moon].map((b, n) => ({
     d: direction(b.elevation, b.azimuth),
-    i: ((b.intensity as number) / Math.max(ramp[n] as number, 1e-6)) * smooth(-DISC, DISC, Math.sin(b.elevation)),
+    i:
+      ((b.intensity as number) / Math.max(ramp[n] as number, 1e-6)) *
+      smooth(-(under[n] as number), DISC, Math.sin(b.elevation)),
     c: (b.color as number[]).map((x, k) => x * (n === 1 ? (MOONLIGHT[k] as number) : 1)),
   }));
   const sum = (f: (b: (typeof bodies)[number]) => number[]): number[] =>

@@ -1,9 +1,9 @@
 // Day and night: one day and the night after it, from sunrise until the sun stands just over the hills again, and
 // where the eye turns through it. Pure: main.ts plays it (About → Day and night).
 //
-// The eye goes once round: from the east by the south, the west and the north to the east. It follows the sun, lets it
-// run ahead to the frame's right edge by sunset, when the moon has come in at the left, follows the moon until it is
-// gone behind the northern peaks, and goes on through the dawn to meet the sun.
+// The eye goes once round: from the east by the south, the west and the north to the east. It turns as steadily as it
+// can (the least jerk, the change of its acceleration) while the sun is in the frame until it sets, the moon from
+// some time after that until it is gone behind the northern peaks, and the sun again as it comes over the hills.
 //
 // The day was found by a search over 2026 and 2027 and the latitudes 56 to 80. A full moon stands opposite the sun, so
 // the eye would have to swing half round at dusk. This moon, a wide crescent, is 55 degrees behind the sun then, near
@@ -21,8 +21,9 @@ const RISE = 8.15;
 const MOON_GONE = 24 + 4.7;
 /** the hour that morning the sun stands just over the south-eastern hill (it comes out at about 8.7) */
 const RISEN = 24 + 8.85;
-/** the hour it sets in the sea */
+/** the hour it sets in the sea: its middle, and the last of its drawn disc */
 const SET = 18.6;
+const SUN_GONE = 19.4;
 const DAY = (() => {
   const n = dayNumber(DATE);
   if (n === null) throw new Error(`day and night: ${DATE} is not an ISO date`);
@@ -40,14 +41,17 @@ export interface Moment {
   when: { time: number; date: string; lat: number };
 }
 
-/** the share of the way gone at a share of the time: an even pace, started and stopped gently */
-const EASE = 0.04;
+/** the share of the way gone at a share of the time: an even pace, its speed rising and falling smoothly at the ends */
+const EASE = 0.08;
 export const paced = (t: number): number => {
   const s = Math.min(1, Math.max(0, t));
-  const v = 1 / (1 - EASE);
-  if (s < EASE) return (v * s * s) / (2 * EASE);
-  if (s > 1 - EASE) return 1 - (v * (1 - s) ** 2) / (2 * EASE);
-  return v * (s - EASE / 2);
+  const ramp = (x: number): number => {
+    const u = x / EASE;
+    return (EASE * (u ** 3 - u ** 4 / 2)) / (1 - EASE); // (the speed is a smoothstep of u)
+  };
+  if (s < EASE) return ramp(s);
+  if (s > 1 - EASE) return 1 - ramp(1 - s);
+  return (s - EASE / 2) / (1 - EASE);
 };
 
 /** the smooth greater of two, rounded over about `r` */
@@ -55,25 +59,83 @@ const greater = (a: number, b: number, r: number): number => (a + b + Math.hypot
 const lesser = (a: number, b: number, r: number): number => -greater(-a, -b, r);
 
 const heavenAt = (hour: number) => heaven(isoOf(DAY + Math.floor(hour / 24)), hour % 24, LAT);
-/** how far the moon is behind the sun, degrees of bearing */
-const gapAt = (hour: number): number => {
-  const h = heavenAt(hour);
-  return wrapDeg(h.sun.bearing - h.moon.bearing);
-};
 
-/** a smooth curve through [hour, value], level at its ends (cubic Hermite, tangents from the neighbours) */
-function through(keys: [number, number][], hour: number): number {
-  const key = (j: number) => keys[Math.min(keys.length - 1, Math.max(0, j))] as [number, number];
-  let i = 0;
-  while (i < keys.length - 2 && key(i + 1)[0] <= hour) i++;
-  const slope = (j: number): number =>
-    j <= 0 || j >= keys.length - 1 ? 0 : (key(j + 1)[1] - key(j - 1)[1]) / (key(j + 1)[0] - key(j - 1)[0]);
-  const [[a, p], [b, q]] = [key(i), key(i + 1)];
-  const w = b - a;
-  const u = (hour - a) / w;
-  const [u2, u3] = [u * u, u ** 3];
+/** the film's path is worked out at this many even steps, and read between them by a cubic B-spline */
+const STEPS = 96;
+/** the weight of the pull to the middle of the range: only enough to settle what the rest leaves open */
+const PULL = 1e-9;
+/** the weight of an even speed beside the jerk's: it evens what is longer than about a sixth of the film */
+const EVEN = 2e-5;
+/**
+ * the values, one a step, with the least jerk (the sum of their squared third differences) and the speed nearest to
+ * `speed` a step, that stay in their ranges [from, to]; a range broken by a hair costs far more than any jerk
+ */
+function steadiest(ranges: readonly (readonly [number, number])[], speed: number): number[] {
+  const n = ranges.length;
+  const D = [-1, 3, -3, 1];
+  let at = ranges.map(([a, b]) => (a + b) / 2);
+  for (let round = 0; round < 60; round++) {
+    // the normal equations, symmetric and seven wide: m[i][k] is row i, column i + k
+    const m = ranges.map(() => [PULL, 0, 0, 0]);
+    const v = ranges.map(([a, b]) => (PULL * (a + b)) / 2);
+    const add = (i: number, k: number, x: number): void => {
+      const row = m[i] as number[];
+      row[k] = (row[k] as number) + x;
+    };
+    for (let i = 0; i + 3 < n; i++)
+      for (let j = 0; j < 4; j++) for (let k = j; k < 4; k++) add(i + j, k - j, (D[j] as number) * (D[k] as number));
+    for (let i = 0; i + 1 < n; i++) {
+      add(i, 0, EVEN);
+      add(i + 1, 0, EVEN);
+      add(i, 1, -EVEN);
+      v[i] = (v[i] as number) - EVEN * speed;
+      v[i + 1] = (v[i + 1] as number) + EVEN * speed;
+    }
+    ranges.forEach(([a, b], i) => {
+      const x = at[i] as number;
+      if (x >= a && x <= b) return;
+      add(i, 0, 1);
+      v[i] = (v[i] as number) + (x < a ? a : b);
+    });
+    for (let i = 0; i < n; i++) {
+      const row = m[i] as number[];
+      for (let j = 1; j < 4 && i + j < n; j++) {
+        const f = (row[j] as number) / (row[0] as number);
+        for (let k = j; k < 4; k++) add(i + j, k - j, -f * (row[k] as number));
+        v[i + j] = (v[i + j] as number) - f * (v[i] as number);
+      }
+    }
+    const next = new Array<number>(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      const row = m[i] as number[];
+      let x = v[i] as number;
+      for (let k = 1; k < 4 && i + k < n; k++) x -= (row[k] as number) * (next[i + k] as number);
+      next[i] = x / (row[0] as number);
+    }
+    const moved = Math.max(...next.map((x, i) => Math.abs(x - (at[i] as number))));
+    at = next.map((x, i) => (round < 20 ? x : (x + (at[i] as number)) / 2)); // (halved, where it would go to and fro)
+    if (moved < 1e-3) break;
+  }
+  return at;
+}
+
+/** the path at a share of the way: its slope and its acceleration have no corner */
+function along(path: readonly number[], share: number): number {
+  const last = path.length - 1;
+  const x = Math.min(1, Math.max(0, share)) * last;
+  const i = Math.min(last - 1, Math.floor(x));
+  const u = x - i;
+  const at = (j: number): number => {
+    if (j < 0) return 2 * (path[0] as number) - (path[1] as number);
+    if (j > last) return 2 * (path[last] as number) - (path[last - 1] as number);
+    return path[j] as number;
+  };
   return (
-    (2 * u3 - 3 * u2 + 1) * p + (u3 - 2 * u2 + u) * slope(i) * w + (3 * u2 - 2 * u3) * q + (u3 - u2) * slope(i + 1) * w
+    ((1 - u) ** 3 * at(i - 1) +
+      (3 * u ** 3 - 6 * u ** 2 + 4) * at(i) +
+      (-3 * u ** 3 + 3 * u ** 2 + 3 * u + 1) * at(i + 1) +
+      u ** 3 * at(i + 2)) /
+    6
   );
 }
 
@@ -99,36 +161,54 @@ const landAt = (pan: number, across: number): number => {
   return sum / weights;
 };
 
-/** the moment at a share (0 to 1) of the way through, for a picture of this size */
-export function dayAndNight(share: number, frame: Frame): Moment {
-  const hour = RISE + (RISEN - RISE) * Math.min(1, Math.max(0, share));
-  const h = heavenAt(hour);
-  // how far the eye is behind the sun: to its rise and set at no more than keeps the sun in the frame, three hours
-  // after sunset at no less than keeps the moon in it, as the moon goes with it left of the middle, and at the end with
-  // the sun a little right of it
-  const edge = 0.4 * frame.across;
-  const dusk = gapAt(SET);
-  const behind = through(
-    [
-      [RISE, Math.min(28, edge)],
-      [(RISE + SET) / 2, 0],
-      [SET, Math.min(0.5 * dusk, edge)],
-      [SET + 3, Math.max(0.65 * dusk, dusk - edge)],
-      [MOON_GONE, gapAt(MOON_GONE) - 0.5 * edge],
-      [RISEN, Math.min(14, 0.5 * edge)],
-    ],
-    hour,
+const hourAt = (share: number): number => RISE + (RISEN - RISE) * Math.min(1, Math.max(0, share));
+
+/** where the eye looks through the whole film, a step at a time, in a picture of this size */
+function pathOf(frame: Frame): { pan: number[]; tilt: number[] } {
+  const edge = 0.38 * frame.across; // how far from the middle the body it follows may stand
+  const steps = Array.from({ length: STEPS + 1 }, (_, i) => hourAt(i / STEPS));
+  // the bearings go on past 360: each is within half a turn of the one before
+  let bearing = 90;
+  const bodies = steps.map((hour) => {
+    const h = heavenAt(hour);
+    bearing += wrapDeg(h.sun.bearing - bearing);
+    const sun = bearing;
+    return { hour, sun, moon: sun - wrapDeg(h.sun.bearing - h.moon.bearing), h };
+  });
+  const pan = steadiest(
+    bodies.map(({ hour, sun, moon }) => {
+      if (hour <= SUN_GONE) return [sun - edge, sun + edge];
+      if (hour >= RISEN - 0.3) return [sun - 0.6 * edge, sun + 0.6 * edge]; // (it ends well inside the picture)
+      if (hour >= SET + 4 && hour <= MOON_GONE - 3) return [moon - edge, moon + edge];
+      return [moon - edge, sun + edge]; // dusk and dawn: anywhere from the one to the other
+    }),
+    (bearing - 90) / STEPS,
   );
-  const pan = h.sun.bearing - behind;
   // the land takes the lowest third of the frame, the eye rising and falling with the skyline; higher only as the
   // body it follows needs, and never so far that the land leaves the frame
-  const land = landAt(pan, Math.max(50, frame.across));
   const third = Math.atan(Math.tan((frame.high * RAD) / 2) / 3) / RAD;
-  const moonly = smooth01(SET - 4, SET, hour) * (1 - smooth01(MOON_GONE, RISEN - 1, hour));
-  const up = (h.sun.elevation * (1 - moonly) + h.moon.elevation * moonly) / RAD;
-  const tilt = lesser(greater(land + third, up - 0.4 * frame.high, 3), land + frame.high / 2 - 5, 2);
+  const tilt = steadiest(
+    bodies.map(({ hour, h }, i) => {
+      const land = landAt(pan[i] as number, Math.max(50, frame.across));
+      const moonly = smooth01(SET - 4, SET, hour) * (1 - smooth01(MOON_GONE, RISEN - 1, hour));
+      const up = (h.sun.elevation * (1 - moonly) + h.moon.elevation * moonly) / RAD;
+      const best = lesser(greater(land + third, up - 0.4 * frame.high, 3), land + frame.high / 2 - 5, 2);
+      return [best - 2, best + 2];
+    }),
+    0,
+  );
+  return { pan, tilt };
+}
+let made: { of: string; path: ReturnType<typeof pathOf> } | null = null; // the last picture size's
+
+/** the moment at a share (0 to 1) of the way through, for a picture of this size */
+export function dayAndNight(share: number, frame: Frame): Moment {
+  const of = `${frame.across} ${frame.high}`;
+  if (made?.of !== of) made = { of, path: pathOf(frame) };
+  const { pan, tilt } = made.path;
+  const hour = hourAt(share);
   return {
-    view: { pan, tilt, fov: frame.high },
+    view: { pan: along(pan, share), tilt: along(tilt, share), fov: frame.high },
     when: { time: hour % 24, date: isoOf(DAY + Math.floor(hour / 24)), lat: LAT },
   };
 }

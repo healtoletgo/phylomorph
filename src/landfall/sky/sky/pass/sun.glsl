@@ -1,27 +1,27 @@
   // ── Sun (an overexposed blowout. The core saturates flat, the edge falls off steeply) ──
-  float sunVis = smoothstep(-0.06, 0.06, sunEl)
-               * clamp(1.0 - u_cover * 0.75 - gloom * 0.95, 0.0, 1.0);
+  // the disc goes down behind the horizon whole: only weather dims it. Its glow in the air goes with the sun's height
+  float sunClear = clamp(1.0 - u_cover * 0.75 - gloom * 0.95, 0.0, 1.0);
+  float sunVis = smoothstep(-0.06, 0.06, sunEl) * sunClear;
   float sunAng = acos(clamp(dot(rd, sunDir), -1.0, 1.0));
-  if (sunVis > 0.0) {
+  if (sunClear > 0.0 && sunEl > -0.2) {
     vec3 sunCol = L(mix(vec3(1.0, 0.98, 0.92), vec3(1.05, 0.6, 0.3), sunsetF));
     // gain the core and clamp → produces a flat, saturated white patch at the
     // center. Its falloff (900 by default) sets how wide it is drawn
     float core = clamp(exp(-sunAng * sunAng * u_sunLook.x) * 2.2, 0.0, 1.0);
     // the cube the water mirrors is redrawn a face a frame: the disc in it would lag, so the water draws its own
     if (u_probe > 0.5) core = 0.0;
-    // At the horizon the disc itself is dimmed and reddened by the air it
-    // comes through — an orange you can look at, not a white you cannot.
-    // The blowout is kept for a sun with any height
+    // Near the horizon the air warms the disc, but it stays far brighter than the sky round it: it goes out by going
+    // down, never by fading
     float low = smoothstep(0.14, -0.02, sunEl);
-    vec3 disc = mix(vec3(SUN_LUM), L(vec3(1.0, 0.42, 0.16)) * SUN_LUM * 0.12, low);
-    sky = mix(sky, disc, core * sunVis);
+    vec3 disc = SUN_LUM * mix(vec3(1.0), L(vec3(1.0, 0.86, 0.62)) * 0.7, low);
+    sky = mix(sky, disc, core * sunClear);
     // keep the surrounding bleed subtle (a scattering halo), as strong as the glare asks
     float halo = exp(-sunAng * 4.0) * u_sunLook.z;
     sky += sunCol * halo * 0.22 * sunVis * HALO_LUM;
     // no sunsetF gate: at midday sunCol is near-white and the widening is
     // self-cancelling, so this only bites once the halo has turned orange.
     // halo carries the same 0.22 as its bleed — see the invariant above
-    wide = max(wide, max(core, halo * 0.22) * sunVis * 0.6);
+    wide = max(wide, max(core * sunClear, halo * 0.22 * sunVis) * 0.6);
   }
 
   // night city lights (a warm glow along the horizon — a Tokyo-like sky)
