@@ -205,21 +205,22 @@ world {
     part groveTree3 = tree { where = @NNW.24444444/18m; height = 17m; crownWidth = 4.3m; crownBase = 5m }
     part groveTree4 = tree { where = @NW.66666667/23m; height = 15m; crownWidth = 3.6m; crownBase = 4m }
     part northFrameLeft = tree { where = @NNW.46666667/15m; height = 14m; crownWidth = 3.2m; crownBase = 4.4m }
-    part northFrameRight = tree { where = @N.4/17m; height = 12m; crownWidth = 2.5m; crownBase = 4.5m }
+    // (it stands off from the grove, so the saddle is seen between them: this land's is at 16 degrees, V8's was at 4)
+    part northFrameRight = tree { where = @N.91111111/28m; height = 12m; crownWidth = 2.5m; crownBase = 4.5m }
     part riversideTree = tree {
-      where = @SSW.11111111/19m; height = 7.5m; crownWidth = 9.4m; crownBase = 2.0m; habit = "deciduous" }
+      where = @SSW.11111111/19m; height = 7.5m; crownWidth = 9.4m; crownBase = 2.4m; habit = "deciduous" }
     part hillsideTree1 = tree {
-      where = @E.97777778/75m; height = 10m; crownWidth = 12.5m; crownBase = 2.7m; habit = "deciduous" }
+      where = @E.97777778/75m; height = 10m; crownWidth = 12.5m; crownBase = 3.1m; habit = "deciduous" }
     part hillsideTree2 = tree {
-      where = @ESE.2/104m; height = 12m; crownWidth = 15.0m; crownBase = 3.2m; habit = "deciduous" }
+      where = @ESE.2/104m; height = 12m; crownWidth = 15.0m; crownBase = 3.6m; habit = "deciduous" }
     part hillsideTree3 = tree {
-      where = @ESE.46666667/145m; height = 11m; crownWidth = 13.8m; crownBase = 3.0m; habit = "deciduous" }
+      where = @ESE.46666667/145m; height = 11m; crownWidth = 13.8m; crownBase = 3.3m; habit = "deciduous" }
     part coastalTree = tree {
-      where = @WNW.77777778/95m; height = 6.5m; crownWidth = 8.1m; crownBase = 1.8m; habit = "deciduous" }
+      where = @WNW.77777778/95m; height = 6.5m; crownWidth = 8.1m; crownBase = 2.1m; habit = "deciduous" }
     part farBankTreeA = tree {
-      where = @SSE.51111111/86m; height = 6.8m; crownWidth = 8.5m; crownBase = 1.8m; habit = "deciduous" }
+      where = @SSE.51111111/86m; height = 6.8m; crownWidth = 8.5m; crownBase = 2.2m; habit = "deciduous" }
     part farBankTreeB = tree {
-      where = @SSE.86666667/105m; height = 8.1m; crownWidth = 10.1m; crownBase = 2.2m; habit = "deciduous" }
+      where = @SSE.86666667/105m; height = 8.1m; crownWidth = 10.1m; crownBase = 2.5m; habit = "deciduous" }
   }
 
   // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord
@@ -228,7 +229,7 @@ world {
 
   // Where the eye turns; these never move it.
   views = [
-    view { name = "Framed saddle"; pan = 0°; tilt = 3°; fov = 40° },
+    view { name = "Framed saddle"; pan = 9°; tilt = 3°; fov = 40° },
     view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° },
     view { name = "Layered mountains"; pan = 42°; tilt = 7°; fov = 32° },
     view { name = "Boulder and mountain"; pan = 65°; tilt = 5°; fov = 40° },

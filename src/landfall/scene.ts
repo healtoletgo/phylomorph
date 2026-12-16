@@ -1046,8 +1046,9 @@ export class Spine {
       const mcover = this.need('meadowcover');
       this.textures.set(
         'uMeadow',
-        this.bakes.get(`meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.sea}|${eye}`, () =>
-          this.bake(mcover, 'meadow cover', undefined, true),
+        this.bakes.get(
+          `meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}|${this.sea}|${eye}`,
+          () => this.bake(mcover, 'meadow cover', undefined, true),
         ),
       );
       yield 'more';
@@ -1096,8 +1097,11 @@ export class Spine {
       return h > level(x, z) + 0.5 && h < this.sea + TREE_LINE && steep < 2 * s; // (45 degrees)
     };
     const up = this.ground + EYE_HEIGHT;
+    const rise = (t: Tree, dx: number, dz: number): number =>
+      this.storeHeight(t.x + dx, t.z + dz) - this.storeHeight(t.x - dx, t.z - dz);
     const standing = (t: Tree): Standing => ({
       ...t,
+      slope: [rise(t, 1, 0) / 2, rise(t, 0, 1) / 2],
       foot: [t.x - this.eye[0], this.storeHeight(t.x, t.z) - up, t.z - this.eye[1]],
     });
     const planted = w.groves.map((g) => plant(g, stands));

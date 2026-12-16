@@ -252,14 +252,26 @@ export const meadowCoverProgram = (ground: Lowered, where: Lowered) => ({
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${where.glsl}${MEADOW_COVER}
 uniform highp sampler2D uWater;
 uniform sampler2D uRockCover;
+uniform highp sampler2D uTrees;   // a row a tree (trees.ts)
 out vec4 o;
+// what the trees leave of the grass: little over their roots
+float underTrees(vec2 p) {
+  float left = 1.0;
+  for (int i = 0, n = textureSize(uTrees, 0).y; i < n; i++) {
+    float reach = texelFetch(uTrees, ivec2(2, i), 0).x;
+    vec2 d = p - texelFetch(uTrees, ivec2(0, i), 0).xz;
+    if (dot(d, d) < 4.0 * reach * reach) left = min(left, mix(0.12, 1.0, smoothstep(0.5, 1.5, length(d) / reach)));
+  }
+  return left;
+}
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 p = placeAt(float(ij.x) * DU, float(ij.y) * DU);
   float h = storeNode(ij.x, ij.y);
   float wl = texelFetch(uWater, ij, 0).x;
   float stones = texelFetch(uRockCover, ij, 0).w;
-  float cover = h >= fr_sea.x && meadowDry(p, h, wl, stones) ? grassCover(0.0, h - fr_sea.x) : 0.0;   // the ground and blades apply the store's slope when drawing
+  float cover = h >= fr_sea.x && meadowDry(p, h, wl, stones) ? grassCover(0.0, h - fr_sea.x) : 0.0;
+  cover *= underTrees(p - fr_origin.xy);   // the ground and blades apply the store's slope when drawing
   o = vec4(cover, 0.0, 0.0, 1.0);
 }`,
 });
