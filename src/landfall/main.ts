@@ -332,7 +332,7 @@ function boot(): void {
   });
   const strip = createTimeStrip({
     time: () => when.time,
-    set: (h) => setWhen({ time: h }),
+    set: (d, h) => setWhen({ date: isoOf(d), time: h }),
     day: () => {
       const d = dayNumber(when.date);
       if (d === null) throw new Error(`the date ${JSON.stringify(when.date)} is not an ISO date (YYYY-MM-DD)`);

@@ -1,6 +1,6 @@
 // The time strip: a ribbon that slides under a fixed mark; drag or scroll either way. Two scales, one at a time:
-// the hours of a day (wraps round midnight,
-// glides on after a flick; under the hours, stylized sky colours: night, sunrise, day,
+// the hours of a day (past midnight it is the next day, or the one before: the moon and the stars go on from where they
+// were; glides on after a flick; under the hours, stylized sky colours: night, sunrise, day,
 // sunset) and the months and years of the date (glides). The scale not showing is a
 // compact label at the left; tap it to swap.
 
@@ -15,7 +15,8 @@ import { isoOf } from './when.ts';
  */
 type Source = {
   time: () => number;
-  set: (hours: number) => void;
+  /** the day and the hour at once */
+  set: (day: number, hours: number) => void;
   day: () => number;
   setDay: (day: number) => void;
   lat: () => number;
@@ -118,7 +119,8 @@ export function createTimeStrip(src: Source) {
   let mode: Mode = 'time';
   let pos = src.day(); // the date's position, in fractional days (the config keeps whole ones)
   const day = () => (Math.round(pos) === src.day() ? pos : src.day());
-  const val = () => (mode === 'time' ? src.time() : day());
+  // the hours are counted from 1970-01-01 too, so a drag over midnight takes the day with it
+  const val = () => (mode === 'time' ? 24 * src.day() + src.time() : day());
   const per = () => Math.max(MIN_PER, cv.clientWidth); // pixels to one day (time) or one year (date)
   const pxPer = () => (mode === 'time' ? per() / 24 : per() / YEAR); // pixels to a unit: an hour, a day
   const left = (): Mode => (mode === 'time' ? 'date' : 'time');
@@ -263,8 +265,10 @@ export function createTimeStrip(src: Source) {
   leftBtn.onclick = () => swapTo(left(), 1); // the left one comes in from the left
 
   const move = (v: number) => {
-    if (mode === 'time') src.set(((v % 24) + 24) % 24);
-    else {
+    if (mode === 'time') {
+      const d = Math.floor(v / 24);
+      src.set(d, v - 24 * d);
+    } else {
       pos = v;
       src.setDay(Math.round(v));
     }
