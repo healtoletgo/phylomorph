@@ -85,11 +85,19 @@ const unit = (a: V3): V3 => {
 const lerp = (a: V3, b: V3, t: number): V3 => add(a, sub(b, a), t);
 
 /** a piece: where it starts (from the eye), the way to its other end, half widths, picture (-1: wood), phase */
-export const PIECE = 14; // floats: 3 + 3 + 2 + 1 + 1, the tree's row, 3
+export const PIECE = 15; // floats: 3 + 3 + 2 + 1 + 1, the tree's row, its limb, 3
 /** `on`: where it sits on its tuft, from the tuft's middle (0) to its outside (1): a tuft is lit as a round thing */
 /** (wood has no tuft and no phase: `on` is the way it runs where it starts, `phase` where it ends, as `packed`) */
-type Piece = { at: V3; way: V3; w0: number; w1: number; picture: number; phase: number; on: V3 };
+type Piece = { at: V3; way: V3; w0: number; w1: number; picture: number; phase: number; on: V3; limb: number };
 const WOOD = -1;
+/**
+ * A limb: what the wind bends as one. It is held at its base, where it leaves what it grows from (`from`: another limb,
+ * or the trunk), and all that grows on it goes with it. The trunk is held by the ground, and its roots are the trunk's.
+ */
+type Limb = { base: V3; long: number; from: number };
+const TRUNK = -1;
+/** the limbs' table: texels to a row */
+const LIMBS_WIDE = 1024;
 /** a shoot's length, metres, and how long its picture may stand before one of a whole bough takes over */
 const SHOOT = 0.55;
 const BOUGH = 1.1;
@@ -131,27 +139,33 @@ function roots(t: Standing, stem: number, strand: Hand['strand']): void {
     };
     const reach = ROOTS * strong;
     const k = strong * stem;
-    strand([
-      [on(0.72, 5 * strong, 0), 0.02 * k],
-      [on(0.78, 3 * strong, 0), 0.2 * k],
-      [on(0.95, 1.7 * strong, 0), 0.36 * k],
-      [on(1.55, 0.7 * strong, 0.2), 0.4 * k],
-      [on(0.36 * reach + 0.9, 0.26, 0.5), 0.3 * k],
-      [on(0.75 * reach + 0.4, 0.08, 0.8), 0.2 * k],
-      [on(reach + 0.4, -0.25, 1), 0.08 * k],
-    ]);
+    strand(
+      [
+        [on(0.72, 5 * strong, 0), 0.02 * k],
+        [on(0.78, 3 * strong, 0), 0.2 * k],
+        [on(0.95, 1.7 * strong, 0), 0.36 * k],
+        [on(1.55, 0.7 * strong, 0.2), 0.4 * k],
+        [on(0.36 * reach + 0.9, 0.26, 0.5), 0.3 * k],
+        [on(0.75 * reach + 0.4, 0.08, 0.8), 0.2 * k],
+        [on(reach + 0.4, -0.25, 1), 0.08 * k],
+      ],
+      TRUNK,
+    );
     // and a short broad toe between it and the next, so the trunk meets the ground in the round
     const b = a + Math.PI / n;
     const toe = (out_: number, over: number): V3 => {
       const [x, z] = [out_ * stem * Math.cos(b), out_ * stem * Math.sin(b)];
       return add(t.foot, [x, over * stem + t.slope[0] * x + t.slope[1] * z, z]);
     };
-    strand([
-      [toe(0.7, 2.6), 0.04 * stem],
-      [toe(0.85, 1.3), 0.34 * stem],
-      [toe(1.2, 0.4), 0.42 * stem],
-      [toe(1.75, -0.25), 0.25 * stem],
-    ]);
+    strand(
+      [
+        [toe(0.7, 2.6), 0.04 * stem],
+        [toe(0.85, 1.3), 0.34 * stem],
+        [toe(1.2, 0.4), 0.42 * stem],
+        [toe(1.75, -0.25), 0.25 * stem],
+      ],
+      TRUNK,
+    );
   }
 }
 
@@ -196,13 +210,15 @@ interface Hand {
   trunk: (y: number) => V3;
   flare: (y: number) => number;
   trunkTo: (top: number, radius: (y: number) => number, beyond?: Knot) => void;
-  wood: (a: V3, b: V3, w0: number, w1: number) => void;
+  /** a new limb, for what is drawn next to be part of: where it is held, its length, and what it grows from */
+  limb: (base: V3, long: number, from: number) => number;
+  wood: (a: V3, b: V3, w0: number, w1: number, limb: number) => void;
   /** one length of wood through these places, bending and narrowing without a joint */
-  strand: (knots: readonly Knot[]) => void;
-  foliage: (at: V3, dir: V3, length: number, next: () => number, on: V3) => void;
+  strand: (knots: readonly Knot[], limb: number) => void;
+  foliage: (at: V3, dir: V3, length: number, next: () => number, on: V3, limb: number) => void;
 }
 
-function pine(t: Standing, { size, stem, trunk, flare, trunkTo, wood, strand, foliage }: Hand): void {
+function pine(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand): void {
   const H = t.height;
   const R = t.crownWidth / 2;
   const radius = (y: number): number => Math.max(0.012, stem * (1 - Math.max(0, y) / H) ** 0.85) * flare(y);
@@ -232,11 +248,15 @@ function pine(t: Standing, { size, stem, trunk, flare, trunkTo, wood, strand, fo
       const p1 = add(p0, out1, 0.6 * long);
       const p2 = add(p1, out2, 0.4 * long);
       const thick = Math.min(0.6 * radius(y), 0.008 + 0.011 * long);
-      strand([
-        [p0, thick],
-        [p1, 0.6 * thick],
-        [p2, 0.003],
-      ]);
+      const own = limb(p0, long, TRUNK);
+      strand(
+        [
+          [p0, thick],
+          [p1, 0.6 * thick],
+          [p2, 0.003],
+        ],
+        own,
+      );
       const shoot = Math.min(size, 0.3 + 0.75 * long); // short toward the tip, so the cone comes to a point
       const count = Math.max(1, Math.round((1.9 * long) / (0.42 * shoot)));
       for (let i = 0; i < count; i++) {
@@ -247,12 +267,12 @@ function pine(t: Standing, { size, stem, trunk, flare, trunkTo, wood, strand, fo
         const high = shoots();
         const on: V3 = [0.6 * Math.cos(a) * f, 1.5 * high - 0.5, 0.6 * Math.sin(a) * f];
         const way: V3 = [Math.cos(b), rise * 0.5 + 0.7 * high - 0.05, Math.sin(b)];
-        foliage(q, way, shoot * (0.8 + 0.4 * shoots()), shoots, on);
+        foliage(q, way, shoot * (0.8 + 0.4 * shoots()), shoots, on, own);
       }
     }
   }
   const tip = Math.min(size, 0.09 * H);
-  foliage(trunk(H - 0.6 * tip), [0, 1, 0], tip, shoots, [0, 1, 0]);
+  foliage(trunk(H - 0.6 * tip), [0, 1, 0], tip, shoots, [0, 1, 0], TRUNK);
   // Limbs left standing on the trunk under the crown, here and there, long and crooked, their shoots toward the end: a
   // slim tree keeps the more of them, and the lower.
   const left = draws(t.number, 7);
@@ -268,6 +288,7 @@ function pine(t: Standing, { size, stem, trunk, flare, trunkTo, wood, strand, fo
     const thick = Math.min(0.28 * stem, 0.012 + 0.012 * long);
     let p = trunk(y);
     const knots: Knot[] = [[p, thick]];
+    const own = limb(p, long, TRUNK);
     const joints = 4;
     for (let k = 0; k < joints; k++) {
       const turn = a + bow * k + 0.35 * (left() - 0.5);
@@ -280,21 +301,25 @@ function pine(t: Standing, { size, stem, trunk, flare, trunkTo, wood, strand, fo
           const b = turn + side * (0.5 + 0.5 * left());
           const twig = unit([Math.cos(b), 0.15 + 0.35 * left(), Math.sin(b)]);
           const end = add(q, twig, 0.16 * long);
-          wood(q, end, 0.35 * thick, 0.004);
+          const tuft = limb(q, 0.3 * long, own);
+          wood(q, end, 0.35 * thick, 0.004, tuft);
           for (let j = 0; j < 3; j++) {
             const high = left();
             const c = b + 1.1 * (j - 1);
             const shoot = Math.min(size, 0.3 + 0.5 * long) * (0.7 + 0.35 * left());
-            foliage(add(q, twig, (0.06 + 0.04 * j) * long), [Math.cos(c), 0.1 + 0.6 * high, Math.sin(c)], shoot, left, [
-              0.6 * Math.cos(c),
-              1.5 * high - 0.5,
-              0.6 * Math.sin(c),
-            ]);
+            foliage(
+              add(q, twig, (0.06 + 0.04 * j) * long),
+              [Math.cos(c), 0.1 + 0.6 * high, Math.sin(c)],
+              shoot,
+              left,
+              [0.6 * Math.cos(c), 1.5 * high - 0.5, 0.6 * Math.sin(c)],
+              tuft,
+            );
           }
         }
       p = q;
     }
-    strand(knots);
+    strand(knots, own);
   }
   // the stubs of limbs long dead, on the bare trunk
   const stubs = draws(t.number, 4);
@@ -307,11 +332,12 @@ function pine(t: Standing, { size, stem, trunk, flare, trunkTo, wood, strand, fo
         add(trunk(y), unit([Math.cos(a), 0.1 - 0.4 * stubs(), Math.sin(a)]), 0.2 + 0.7 * stubs() ** 2),
         0.014,
         0.004,
+        TRUNK,
       );
     }
 }
 
-function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, wood, strand, foliage }: Hand): void {
+function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand): void {
   const H = t.height;
   const R = t.crownWidth / 2;
   // The crown first: tufts of shoots over a wide dome, flat beneath, a few inside it; then the wood that would hold
@@ -357,7 +383,7 @@ function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, wood, str
     set.reduce((best, b) => (gap(b.at, from) > gap(best, from) ? b.at : best), (set[0] as Tuft).at);
   // a limb goes out before it goes up, and bends on the way
   // it starts on its own side of what it grows from (which runs `along`, `w` thick), and leaves it in a curve
-  const winding = (from: V3, along: V3, w: number, to: V3, w0: number, w1: number, forks: boolean): V3 => {
+  const winding = (from: V3, along: V3, w: number, to: V3, w0: number, w1: number, own: number, forks: boolean): V3 => {
     const long = gap(from, to);
     const off = (k: number): number => k * long * (wind() - 0.5);
     const a = add(lerp(from, to, 0.36), [off(0.22), off(0.16) - 0.05 * long, off(0.22)]);
@@ -374,10 +400,11 @@ function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, wood, str
     ];
     const way = unit(sub(to, b));
     if (forks) knots.push([add(to, way, 0.9 * w1), 0.25 * w1]); // (the web between the two that leave it)
-    strand(knots);
+    strand(knots, own);
     return way;
   };
-  const tuft = ({ at: c, ball }: Tuft): void => {
+  const tuft = ({ at: c, ball }: Tuft, from: number): void => {
+    const own = limb(c, 1.3 * ball, from);
     const n = Math.max(6, Math.round((1.5 * 4 * Math.PI * ball * ball) / (size * size)));
     for (let i = 0; i < n; i++) {
       const y = 1 - (1.55 * (i + shoots())) / n; // (fewer beneath)
@@ -386,18 +413,19 @@ function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, wood, str
       const d: V3 = [flat * Math.cos(a), y, flat * Math.sin(a)];
       const k = 0.45 + 0.6 * shoots() ** 0.6;
       const at = add(c, [d[0] * 1.15, d[1] * 0.75, d[2] * 1.15], ball * k);
-      if (i % 4 === 0) wood(c, at, 0.008, 0.003);
+      if (i % 4 === 0) wood(c, at, 0.008, 0.003, own);
       const length = size * (0.8 + 0.45 * shoots());
       // a shoot reaches out and then up
       const way = unit(add(d, [0, 0.45, 0]));
-      foliage(add(at, way, -0.5 * length), way, length, shoots, [d[0] * k, d[1] * k, d[2] * k]);
+      foliage(add(at, way, -0.5 * length), way, length, shoots, [d[0] * k, d[1] * k, d[2] * k], own);
     }
   };
-  const limb = (from: V3, along: V3, set: Tuft[], w: number): void => {
+  const branch = (from: V3, along: V3, set: Tuft[], w: number, parent: number): void => {
     const only = set.length === 1 ? set[0] : undefined;
     if (only) {
-      winding(from, along, w, only.at, Math.min(w, 1.2 * thick(1)), 0.012, false);
-      tuft(only);
+      const own = limb(from, gap(from, only.at), parent);
+      winding(from, along, w, only.at, Math.min(w, 1.2 * thick(1)), 0.012, own, false);
+      tuft(only, own);
       return;
     }
     const a = farthest(mean(set), set);
@@ -407,19 +435,22 @@ function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, wood, str
       if (!half.length) continue;
       const to = lerp(from, mean(half), set.length > 12 ? 0.36 : 0.5);
       const w1 = thick(half.length);
-      const way = winding(from, along, w, to, Math.min(0.86 * w, 1.08 * w1), w1, true);
-      limb(to, way, half, w1);
+      const own = limb(from, gap(from, to), parent);
+      const way = winding(from, along, w, to, Math.min(0.86 * w, 1.08 * w1), w1, own, true);
+      branch(to, way, half, w1, own);
     }
   };
-  limb(trunk(fork), unit(sub(trunk(fork), trunk(0.8 * fork))), tufts, 1.04 * stem);
+  branch(trunk(fork), unit(sub(trunk(fork), trunk(0.8 * fork))), tufts, 1.04 * stem, TRUNK);
 }
 
-function grow(t: Standing): Piece[] {
+function grow(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
   const out: Piece[] = [];
+  const limbs: Limb[] = [];
+  const limb = (base: V3, long: number, from: number): number => limbs.push({ base, long, from }) - 1;
   const far = Math.hypot(...t.foot);
   const size = Math.min(Math.max(SHOOT, LEAST * far), 0.75 * t.crownWidth);
   const H = t.height;
-  const strand = (knots: readonly Knot[]): void => {
+  const strand = (knots: readonly Knot[], own: number): void => {
     const thick = Math.max(...knots.map((k) => k[1]));
     const line = curved(knots, thick > 0.002 * far ? 4 : thick > 0.0005 * far ? 2 : 1);
     const way = line.map((_, i) =>
@@ -430,21 +461,24 @@ function grow(t: Standing): Piece[] {
       const [b, w1] = line[i] as Knot;
       // two that meet share their corners: each end is as wide, and turned as, the other's
       const phase = packed(way[i] as V3);
-      out.push({ at: a, way: sub(b, a), w0, w1, picture: WOOD, phase, on: way[i - 1] as V3 });
+      out.push({ at: a, way: sub(b, a), w0, w1, picture: WOOD, phase, on: way[i - 1] as V3, limb: own });
     }
   };
-  const wood = (a: V3, b: V3, w0: number, w1: number): void =>
-    strand([
-      [a, w0],
-      [b, w1],
-    ]);
-  const foliage = (at: V3, dir: V3, length: number, next: () => number, on: V3): void => {
+  const wood = (a: V3, b: V3, w0: number, w1: number, own: number): void =>
+    strand(
+      [
+        [a, w0],
+        [b, w1],
+      ],
+      own,
+    );
+  const foliage = (at: V3, dir: V3, length: number, next: () => number, on: V3, own: number): void => {
     // one that points at the eye would be seen as a line: it is turned half aside
     const sight = unit(at);
     const d = unit(add(unit(dir), sight, -0.6 * dot(unit(dir), sight)));
     const way: V3 = [d[0] * length, d[1] * length, d[2] * length];
     const picture = pictureOf(t.habit, length, next());
-    out.push({ at, way, w0: length / 2, w1: length / 2, picture, phase: next(), on });
+    out.push({ at, way, w0: length / 2, w1: length / 2, picture, phase: next(), on, limb: own });
   };
   const r = draws(t.number, 1);
   const lean = t.habit === 'pine' ? 0.05 : 0.5;
@@ -468,23 +502,34 @@ function grow(t: Standing): Piece[] {
       ...Array.from({ length: n }, (_, i) => low + ((top - low) * i) / (n - 1)),
     ];
     const knots = ys.map((y): Knot => [trunk(y), radius(y)]);
-    strand(beyond ? [...knots, beyond] : knots);
+    strand(beyond ? [...knots, beyond] : knots, TRUNK);
   };
   if (stem > 0.0007 * far) roots(t, stem, strand);
-  const hand: Hand = { size, stem, trunk, flare, trunkTo, wood, strand, foliage };
+  const hand: Hand = { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage };
   if (t.habit === 'pine') pine(t, hand);
   else broadLeaved(t, hand);
-  return out;
+  return { pieces: out, limbs };
 }
 
-/** every tree's pieces, the farthest tree first and in it the farthest piece first */
-export function grove(trees: readonly Standing[]): { order: Standing[]; pieces: Float32Array; first: Uint32Array } {
+/** every tree's pieces, the farthest tree first and in it the farthest piece first; and their limbs, 4 floats each */
+export function grove(trees: readonly Standing[]): {
+  order: Standing[];
+  pieces: Float32Array;
+  first: Uint32Array;
+  limbs: Float32Array;
+} {
   const order = [...trees].sort((a, b) => Math.hypot(...b.foot) - Math.hypot(...a.foot));
   const first = new Uint32Array(order.length + 1);
+  const limbs: number[] = [];
   const all = order.map((t, i) => {
     const far = (p: Piece): number => Math.hypot(...add(p.at, p.way, 0.5));
-    const pieces = grow(t)
-      .map((p) => ({ p, d: far(p) }))
+    const grown = grow(t);
+    const base = limbs.length / 4;
+    // a limb in four numbers: its base; and how many limbs back what it grows from is (0: the trunk), and its length
+    for (const [k, l] of grown.limbs.entries())
+      limbs.push(...l.base, 64 * (l.from === TRUNK ? 0 : k - l.from) + Math.min(63, Math.max(0.1, l.long)));
+    const pieces = grown.pieces
+      .map((p) => ({ p: { ...p, limb: p.limb === TRUNK ? TRUNK : base + p.limb }, d: far(p) }))
       .sort((a, b) => b.d - a.d);
     first[i + 1] = (first[i] as number) + pieces.length;
     return pieces;
@@ -493,10 +538,10 @@ export function grove(trees: readonly Standing[]): { order: Standing[]; pieces: 
   let k = 0;
   for (const [i, list] of all.entries())
     for (const { p } of list) {
-      pieces.set([...p.at, ...p.way, p.w0, p.w1, p.picture, p.phase, i, ...p.on], k);
+      pieces.set([...p.at, ...p.way, p.w0, p.w1, p.picture, p.phase, i, p.limb, ...p.on], k);
       k += PIECE;
     }
-  return { order, pieces, first };
+  return { order, pieces, first, limbs: Float32Array.from(limbs) };
 }
 
 // ---- the pictures ----
@@ -637,11 +682,12 @@ layout(location = 0) in vec3 aAt;    // where it starts, from the eye
 layout(location = 1) in vec3 aWay;
 // half its width at each end, its picture (-1: wood), its phase (wood: its way at its end)
 layout(location = 2) in vec4 aWidth;
-layout(location = 3) in float aTree;
+layout(location = 3) in vec2 aPart;  // its tree, its limb (-1: the trunk)
 // where it sits on its tuft (middle 0, outside 1); wood: the way it runs at its start
 layout(location = 4) in vec3 aOn;
 // a row a tree: its foot from the eye, height; its crown's middle, radii, habit; its roots
 uniform highp sampler2D uTrees;
+uniform highp sampler2D uLimbs;       // a texel a limb: its base from the eye; 64 x (limbs back to its parent) + length
 uniform bool uSolid;                 // the pass of solid wood alone, before the ground
 out vec3 vUv;                        // foliage: in its picture; wood: across (metres), up the tree, 0
 flat out int vPicture;
@@ -657,27 +703,51 @@ vec3 unpacked(float n) {
   if (d.y < 0.0) d.xz = (1.0 - abs(d.zx)) * vec2(d.x < 0.0 ? -1.0 : 1.0, d.z < 0.0 ? -1.0 : 1.0);
   return normalize(d);
 }
-// how far the wind carries a point of the tree: one field of its place, so limbs and shoots that meet stay together
-vec3 carried(vec3 q, float tall, vec2 w, float number) {
-  float up = clamp(q.y / tall, 0.0, 1.0), speed = length(w), out_ = min(length(q.xz), 4.0);
-  vec3 lean = vec3(w.x, 0.0, w.y) * 0.003 * tall * up * up * (1.0 + 0.4 * sin(uT * 1.5 + number));
-  float beat = uT * 2.4 + dot(q, vec3(1.3, 0.9, 1.1)) + number;
-  return lean + speed * 0.006 * out_ * vec3(0.5 * sin(beat * 0.83), sin(beat), 0.5 * cos(beat * 0.91));
+// How far the wind w carries two points of one limb, a and b. The trunk leans and sways, held by the ground; a limb
+// turns about its base, more the farther out, and goes with what it grows from, down to the trunk. A short limb turns
+// farther and beats faster than a long one.
+vec3 bends(float long_, float phase, vec2 w) {
+  float beat = uT * 5.0 * pow(long_, -0.6) + phase, rise = 0.6 + 0.4 * sin(0.31 * beat + 2.0 * phase);
+  vec3 swing = vec3(sin(beat), 0.8 * sin(beat * 0.77 + 1.0), sin(beat * 0.91 + 2.0));
+  return 0.0065 * pow(long_, -0.7) * (0.6 * vec3(w.y, 0.0, -w.x) + 0.8 * length(w) * rise * swing);
+}
+void carry(inout vec3 a, inout vec3 b, int limb, vec3 foot, float tall, vec2 w, float number) {
+  vec3 p = a, q = b, by = vec3(0.0);
+  bool first = true;
+  for (int i = 0; i < 12 && limb >= 0; i++) {
+    vec4 l = texelFetch(uLimbs, ivec2(limb % ${LIMBS_WIDE}, limb / ${LIMBS_WIDE}), 0);
+    float long_ = mod(l.w, 64.0);
+    int back = int(l.w / 64.0);
+    vec3 turn = bends(long_, fract(float(limb) * 0.618034) * 6.283, w), r = p - l.xyz;
+    vec3 move = cross(turn, r) * min(length(r) / long_, 1.5);
+    if (first) {
+      r = q - l.xyz;
+      b += cross(turn, r) * min(length(r) / long_, 1.5);
+      a += move;
+      first = false;
+    } else by += move;
+    p = q = l.xyz;
+    limb = back > 0 ? limb - back : -1;
+  }
+  vec2 up = clamp((vec2(p.y, q.y) - foot.y) / tall, 0.0, 1.0);
+  vec3 lean = vec3(w.x, 0.0, w.y) * 0.0025 * tall * (1.0 + 0.4 * sin(uT * 1.3 + number));
+  a += by + lean * up.x * up.x;
+  b += by + lean * up.y * up.y;
 }
 void main() {
   int id = gl_VertexID;
+  float tree = aPart.x;
   vec2 c = vec2((id & 1) == 0 ? -1.0 : 1.0, float(id >> 1));
   bool leaf = aWidth.z >= 0.0;
   if (uSolid && leaf) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec4 foot = texelFetch(uTrees, ivec2(0, int(aTree)), 0), crown = texelFetch(uTrees, ivec2(1, int(aTree)), 0);
-  float number = fract(aTree * 0.618) * 6.283;
+  vec4 foot = texelFetch(uTrees, ivec2(0, int(tree)), 0), crown = texelFetch(uTrees, ivec2(1, int(tree)), 0);
+  float number = fract(tree * 0.618) * 6.283;
   float lost;
   vec2 w = wind(foot.xz + fr_eye.xz, 0.5 * foot.w, 2.0, lost);
-  vec3 a = aAt + carried(aAt - foot.xyz, foot.w, w, number);
-  vec3 end = aAt + aWay;
-  vec3 b = end + carried(end - foot.xyz, foot.w, w, number);
+  vec3 a = aAt, b = aAt + aWay;
+  carry(a, b, int(aPart.y), foot.xyz, foot.w, w, number);
   float len = length(aWay);
-  if (leaf) b += 0.008 * length(w) * len * sin(uT * vec3(6.1, 7.3, 5.2) + 40.0 * aWidth.w + vec3(0.0, 2.0, 4.0));
+  if (leaf) b += 0.011 * length(w) * len * sin(uT * vec3(6.1, 7.3, 5.2) + 40.0 * aWidth.w + vec3(0.0, 2.0, 4.0));
   vec3 mid = 0.5 * (a + b);
   float far = length(mid), px = fr_view.x * far;
   vec3 toEye = -mid / far, side = normalize(cross(b - a, toEye) + vec3(1e-6, 0.0, 0.0));
@@ -701,7 +771,7 @@ void main() {
   }
   vPx = px;
   vPicture = int(aWidth.z);
-  vNumber = aTree;
+  vNumber = tree;
   vSide = side; vToEye = toEye; vUp = cross(toEye, side);
   bool pine = crown.w < 0.5;
   // the light: what the land and the clouds let past, then what the tree's own crown does
@@ -733,7 +803,7 @@ void main() {
   // the air's share and its colour, worked out at the corners (weathered is a multiple of the colour and a sum)
   vAir = weathered(vec3(0.0), p);
   vClear = weathered(vec3(1.0), p) - vAir;
-  float own = fract(aTree * 0.754877), shoot = aWidth.w;
+  float own = fract(tree * 0.754877), shoot = aWidth.w;
   if (leaf) {
     vTint = pine ? mix(vec3(0.050, 0.098, 0.030), vec3(0.085, 0.125, 0.030), own)
       : mix(vec3(0.088, 0.200, 0.016), vec3(0.135, 0.225, 0.016), own);
@@ -920,6 +990,7 @@ export class Trees {
   private readonly boxVao: WebGLVertexArrayObject;
   private readonly boxes: WebGLBuffer;
   private table: WebGLTexture | undefined;
+  private limbs: WebGLTexture | undefined;
   private pictures: WebGLTexture | undefined;
   private first: Uint32Array = new Uint32Array(1);
   private order: Standing[] = [];
@@ -956,12 +1027,6 @@ export class Trees {
       this.pictures = makePictures(gl);
       textures.set('uFoliage', this.pictures);
     }
-    if (this.table) {
-      gpuFree(this.table);
-      gl.deleteTexture(this.table);
-    }
-    const t = gl.createTexture();
-    if (!t) throw new Error('trees: could not create their table (context lost?)');
     const rows = Float32Array.from(
       this.order.flatMap((x) => [
         ...x.foot,
@@ -976,17 +1041,33 @@ export class Trees {
     );
     // (the meadow reads it whether there are trees or not: with none, one row of nothing)
     const table = trees.length ? rows : new Float32Array(12);
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 3, table.length / 12, 0, gl.RGBA, gl.FLOAT, table);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gpuHold('other', t, table.byteLength);
-    this.table = t;
-    textures.set('uTrees', t);
+    this.table = this.tableOf(this.table, table, 3);
+    textures.set('uTrees', this.table);
+    const limbs = new Float32Array(Math.max(1, Math.ceil(made.limbs.length / 4 / LIMBS_WIDE)) * LIMBS_WIDE * 4);
+    limbs.set(made.limbs);
+    this.limbs = this.tableOf(this.limbs, limbs, LIMBS_WIDE);
+    textures.set('uLimbs', this.limbs);
     checkError(gl, 'making the trees');
     if (!trees.length) return 'no trees';
     const ms = (performance.now() - t0).toFixed(0);
-    return `${this.order.length} trees in ${made.pieces.length / PIECE} pieces, in ${ms} ms`;
+    const [n, m] = [made.pieces.length / PIECE, made.limbs.length / 4];
+    return `${this.order.length} trees in ${n} pieces on ${m} limbs, in ${ms} ms`;
+  }
+  /** a table of numbers, four to a texel, `wide` texels to a row, in place of the one before */
+  private tableOf(old: WebGLTexture | undefined, data: Float32Array, wide: number): WebGLTexture {
+    const { gl } = this;
+    if (old) {
+      gpuFree(old);
+      gl.deleteTexture(old);
+    }
+    const t = gl.createTexture();
+    if (!t) throw new Error('trees: could not create a table (context lost?)');
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, wide, data.length / 4 / wide, 0, gl.RGBA, gl.FLOAT, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gpuHold('other', t, data.byteLength);
+    return t;
   }
   /** Draws what stands in the wedge (bearings from north through east; null: all round), the farthest first. */
   draw(p: Prog, textures: Textures, wedge: [number, number] | null, solid: boolean): void {
@@ -998,7 +1079,7 @@ export class Trees {
     const run = (tree: number, end: number): void => {
       const [a, b] = [this.first[tree] as number, this.first[end] as number];
       if (b === a) return;
-      attributes(gl, [3, 3, 4, 1, 3], PIECE, a * PIECE * 4);
+      attributes(gl, [3, 3, 4, 2, 3], PIECE, a * PIECE * 4);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
     };
     let from = -1;
