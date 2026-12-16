@@ -196,7 +196,7 @@ const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of it
 /** what grows: each has one growth */
 export type Plants = 'trees' | 'grass';
 /** seconds from nothing to full grown, and back */
-const GROWS: Record<Plants, number> = { trees: 12, grass: 7 };
+const GROWS: Record<Plants, number> = { trees: 18, grass: 7 };
 /** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart =
   | 'blades'

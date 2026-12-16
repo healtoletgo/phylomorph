@@ -195,8 +195,8 @@ meta/design/world-that-answers.md. New words, kinds or actions go to Orin before
 - [ ] **A touched thing answers in its own light,** whatever kind it is. M.
 - [ ] **Weather as a value of the world,** so that it can be made windier. It is a constant in scene.ts; this is part of
   section 5, item 1. M.
-- [x] **Plants grow in and shrink away,** at every distance (2026-12-16): trees from a seedling, a little after one
-  another, in 12 s; grass from bare soil, a patch at a time, in 7 s; seed heads on some of the grown grass. About →
+- [x] **Plants grow in and shrink away,** at every distance (2026-12-16): trees from their tips (wood lengthens and
+  thickens where it stands, low limbs are shed), a little after one another, in 18 s; grass from bare soil, a patch at a time, in 7 s; seed heads on some of the grown grass. About →
   Debug: Trees and Grass, each Grow and Shrink; `__landfall.grow({ trees, grass }, now)`.
 - [ ] **A plant added or removed grows or shrinks by itself.** Today growth is one number for all the trees and one for
   the grass; a tree written into the scene, or taken out of it, still appears or vanishes at once. M.
