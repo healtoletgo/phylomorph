@@ -37,7 +37,21 @@ import {
   Textures,
 } from './gl.ts';
 import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
-import { type CellParts, DU, MESH_COLS, MESH_ROWS, meshColumns, NT, NU, partCells, R0 } from './grid.ts';
+import {
+  type CellParts,
+  CRAG_SPLIT,
+  CRAGS_WIDE,
+  cragCells,
+  cragTriangles,
+  DU,
+  MESH_COLS,
+  MESH_ROWS,
+  meshColumns,
+  NT,
+  NU,
+  partCells,
+  R0,
+} from './grid.ts';
 import { hash3, STREAM, streamSalt } from './hash.ts';
 import { LOADING_GOES, type LoadingPicture, loadingProgram } from './loading.ts';
 import { info, note, problem } from './log.ts';
@@ -78,6 +92,7 @@ import {
 } from './populations.ts';
 import * as shaders from './shaders.ts';
 import { ShadowMap } from './shadow.ts';
+import { made } from './sky/gl.ts';
 import { DEFAULT_MOON_MAGNIFICATION, sunShape } from './sky/sky/celestial.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
@@ -174,7 +189,15 @@ interface GrassDraw {
 const POOL_ROWS = 1024;
 const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of its block, then which part of its subcell
 /** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
-export type FramePart = 'blades' | 'rocks' | 'trees' | 'volume' | 'grass pictures' | 'cloud shadows' | 'night';
+export type FramePart =
+  | 'blades'
+  | 'rocks'
+  | 'crags'
+  | 'trees'
+  | 'volume'
+  | 'grass pictures'
+  | 'cloud shadows'
+  | 'night';
 interface Source {
   name: string;
   key: string;
@@ -289,6 +312,8 @@ export class Spine {
     corners: number;
     n: number;
   }[] = [];
+  private crags: { vao: WebGLVertexArrayObject; start: Uint32Array } | undefined;
+  private cragKey = '';
   private rockCorners = 0; // all the rocks' together: the rows of their baked forms
   /** the blades' cells: one (i, j) a draw instance, listed each frame by grassCells */
   private readonly grassVao: WebGLVertexArrayObject;
@@ -786,7 +811,9 @@ export class Spine {
       { name: 'store', key: `bake:${l.shape}`, make: () => shaders.bake(l) },
       { name: 'water', key: `water:${l.shape}`, make: () => shaders.water(l) },
       { name: 'shade', key: 'shade', make: () => shaders.shade() },
+      { name: 'crags', key: 'crags', make: () => shaders.crags() },
       { name: 'rockcover', key: 'rockcover', make: () => shaders.rockCover() },
+      { name: 'ground depth', key: `grounddepth:${l.shape}`, make: () => shaders.groundDepth(l) },
       {
         name: 'ground cache',
         key: `groundcache:${l.shape}`,
@@ -1043,6 +1070,8 @@ export class Spine {
       'uShade',
       this.bakes.get(`shade:${l.value}|${eye}`, () => this.bake(shade, 'shade', undefined, true)),
     );
+    yield 'more';
+    this.makeCrags(l);
     // the rocks' coverage store: its own bake, keyed by the rocks and the eye, so moving a rock never re-bakes the ground
     yield 'more';
     const cover = this.need('rockcover');
@@ -1552,6 +1581,7 @@ export class Spine {
     this.last = 'the ground: binding its textures and program';
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
+    this.drawCrags(this.groundProg); // before the ground, so the depth test skips what they hide
     this.drawMesh('the dry ground: drawing its mesh', 'dry');
     // (while the water is still being made its bed stands in for it, out of sight in the fog)
     this.textures.use(this.waterProg ?? this.groundProg);
@@ -1637,7 +1667,15 @@ export class Spine {
     gl.clearDepth(1);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // the depth alone first: crags stand before crags and before the ground, and only what is seen is worth shading
+    const depth = this.need('ground depth');
+    this.textures.use(depth);
+    gl.colorMask(false, false, false, false);
+    this.drawCrags(depth);
+    this.drawMesh('the ground cache: drawing its depth');
+    gl.colorMask(true, true, true, true);
     this.textures.use(p);
+    this.drawCrags(p);
     this.drawMesh('the ground cache: drawing its mesh');
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';
@@ -1964,6 +2002,111 @@ export class Spine {
         if (count) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, from * 4);
       }
   }
+  /** The near cliffs' crags, over the ground's own mesh and with its program. */
+  private drawCrags(p: Prog | undefined): void {
+    if (!p || !this.crags || this.off.has('crags')) return;
+    const gl = this.gl;
+    this.last = 'drawing the crags';
+    gl.bindVertexArray(this.crags.vao);
+    for (const [first, n] of meshColumns(this.groundWedge())) {
+      const from = this.crags.start[first] as number;
+      const count = (this.crags.start[first + n] as number) - from;
+      if (!count) continue;
+      gl.uniform1i(this.loc(p, 'uCrag'), 1 + from);
+      gl.drawElementsInstanced(gl.TRIANGLES, 6 * CRAG_SPLIT ** 2, gl.UNSIGNED_SHORT, 0, count);
+    }
+    gl.uniform1i(this.loc(p, 'uCrag'), 0);
+  }
+  /** The crags' cells, found in the ground's store, and their table: made once for the place. */
+  private makeCrags(l: Lowered): void {
+    const gl = this.gl;
+    const ground = this.groundStore;
+    if (!ground) throw new Error('crags: the ground has not been read back');
+    const key = `crags:${l.value}|${this.matterKey}|${this.sea}|${this.eye}|${this.meadow?.number}`;
+    if (key === this.cragKey) return;
+    const t0 = performance.now();
+    this.cragKey = key;
+    if (!this.crags) {
+      const vao = made(gl.createVertexArray(), "the crags' vertex array");
+      const index = cragTriangles();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, made(gl.createBuffer(), "the crags' triangles"));
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      this.crags = { vao, start: new Uint32Array(NT + 1) };
+    }
+    // the least slope any of the ground's steep layers begins at
+    let steep = Number.POSITIVE_INFINITY;
+    for (let at = 6; at < 6 + 8 * (this.matterK[5] as number); at += 8)
+      if ((this.matterK[at] as number) < 0.5)
+        steep = Math.min(steep, (this.matterK[at + 1] as number) * (1 - (this.matterK[at + 2] as number)));
+    const found = cragCells(
+      (row, col) => ground[(col * (NU + 1) + row) * 4] as number,
+      Number.isFinite(steep) ? Math.tan(steep) : Number.POSITIVE_INFINITY,
+      this.sea,
+      this.ground + EYE_HEIGHT,
+    );
+    this.crags.start = found.start;
+    const cells = found.cells.length / 2;
+    const corners = cells * (CRAG_SPLIT + 1) ** 2;
+    this.textures.set(
+      'uCrags',
+      this.bakes.get(key, () =>
+        this.table(
+          this.need('crags'),
+          "the crags' table",
+          CRAGS_WIDE,
+          Math.max(1, Math.ceil(corners / CRAGS_WIDE)),
+          () => {
+            const vao = made(gl.createVertexArray(), "the crags' cells");
+            const list = made(gl.createBuffer(), "the crags' cells");
+            gl.bindVertexArray(vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, list);
+            gl.bufferData(gl.ARRAY_BUFFER, found.cells, gl.STREAM_DRAW);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribIPointer(0, 2, gl.INT, 0, 0);
+            gl.vertexAttribDivisor(0, 1);
+            if (cells) gl.drawArraysInstanced(gl.POINTS, 0, (CRAG_SPLIT + 1) ** 2, cells);
+            gl.bindVertexArray(null);
+            gl.bindBuffer(gl.ARRAY_BUFFER, null);
+            gl.deleteVertexArray(vao);
+            gl.deleteBuffer(list);
+          },
+        ),
+      ),
+    );
+    if (found.left) note(`crags: no room for ${found.left} cells of cliff, the farthest: their outline stays smooth`);
+    info(`raised crags on ${cells} cells of cliff, ${corners} corners: ${(performance.now() - t0).toFixed(0)} ms`);
+  }
+  /** a table of float rows (RGBA32F, read by texel), filled by what `draw` draws with the program */
+  private table(p: Prog, what: string, wide: number, rows: number, draw: () => void): WebGLTexture {
+    const gl = this.gl;
+    const tx = gl.createTexture();
+    if (!tx) throw new Error(`${what}: could not create its texture (context lost?)`);
+    gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, wide, rows);
+    gpuHold('bakes', tx, texBytes('RGBA32F', wide, rows));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.last = `working out ${what}`;
+    this.writeFrame();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    try {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+      checkFramebuffer(gl, what);
+      gl.viewport(0, 0, wide, rows);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      this.textures.use(p);
+      gl.uniform1f(this.loc(p, 'uRows'), rows);
+      draw();
+      gl.finish();
+      checkError(gl, what);
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    return tx;
+  }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {
     let at = this.uniformAt.get(p.program);
     if (!at) {
@@ -2015,25 +2158,8 @@ export class Spine {
     return this.bakes.get(`rock forms:${l.value}|${this.rockKey}|${this.eye}`, () => {
       const t0 = performance.now();
       const p = this.need('rock forms');
-      const tx = gl.createTexture();
-      if (!tx) throw new Error("rocks: could not create their forms' texture (context lost?)");
-      const [wide, rows] = [2 * ROCKS_WIDE, Math.ceil(this.rockCorners / ROCKS_WIDE)];
-      gl.bindTexture(gl.TEXTURE_2D, tx);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, wide, rows);
-      gpuHold('bakes', tx, texBytes('RGBA32F', wide, rows));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      this.last = "working out the rocks' forms";
-      this.writeFrame();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-      try {
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
-        checkFramebuffer(gl, "the rocks' forms");
-        gl.viewport(0, 0, wide, rows);
-        gl.disable(gl.DEPTH_TEST);
-        gl.disable(gl.BLEND);
-        this.textures.use(p);
-        gl.uniform1f(this.loc(p, 'uRows'), rows);
+      const rows = Math.ceil(this.rockCorners / ROCKS_WIDE);
+      const tx = this.table(p, "the rocks' forms", 2 * ROCKS_WIDE, rows, () => {
         this.rockMeshes.forEach((m, d) => {
           if (m.n === 0) return;
           gl.uniform1f(this.loc(p, 'uEdge'), 1.1 / 2 ** d);
@@ -2044,11 +2170,7 @@ export class Spine {
           }
         });
         gl.bindVertexArray(null);
-        gl.finish();
-        checkError(gl, "the rocks' forms");
-      } finally {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      }
+      });
       info(
         `shaped ${this.rocks.length} rocks at ${this.rockCorners} corners: ${(performance.now() - t0).toFixed(0)} ms`,
       );

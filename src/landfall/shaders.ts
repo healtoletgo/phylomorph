@@ -3,7 +3,7 @@
 // program's body. The sky and its colours are a plain gradient this round (the ported sky library comes in round 3).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
-import { MESH_COLS, STRIDE } from './grid.ts';
+import { CRAG_REACH, CRAG_SPLIT, CRAGS_WIDE, MESH_COLS, STRIDE } from './grid.ts';
 import { HASH, RESOLVED } from './hash.ts';
 import { OUTPUT } from './output.ts';
 import { WATER, WATER_LIGHT } from './water.ts';
@@ -279,15 +279,33 @@ vec4 cellAt(vec3 q, uint salt) {
   }
   return vec4(parts3(mix32(own)), sqrt(next) - sqrt(near));
 }
+const mat3 LIE = mat3(0.86, 0.17, -0.48, -0.23, 0.97, -0.07, 0.45, 0.17, 0.87);   // the beds dip a little
+vec4 breakAt(vec3 q, float size, int k, uint salt) {
+  return cellAt(q / (size * vec3(1.3, 0.7, 1.1)) + 17.3 * float(k), salt);
+}
+// how far the blocks stand out of the rock at m, metres (never in), seen no finer than edge
+float standsOut(vec3 m, float edge) {
+  uint salt = streamSalt(uint(fr_meadow.x), S_ROCK_SHAPE);
+  vec3 q = LIE * m;
+  float size = 60.0, out_ = 0.0;
+  for (int k = 0; k < 4; k++) {
+    float share = resolved(size, edge);
+    if (share <= 0.0) break;
+    vec4 c = breakAt(q, size, k, salt);
+    out_ += share * size * (k == 0 ? 0.03 : 0.13) * (0.5 + c.x) * smoothstep(0.0, 0.12, c.w);
+    size *= 0.21;
+    q = q.zxy;
+  }
+  return out_;
+}
 void cliff(inout vec3 alb, inout vec3 n, inout float cavity, vec3 m, float fp) {
   uint salt = streamSalt(uint(fr_meadow.x), S_ROCK_SHAPE);
-  const mat3 LIE = mat3(0.86, 0.17, -0.48, -0.23, 0.97, -0.07, 0.45, 0.17, 0.87);   // the beds dip a little
   vec3 q = LIE * m, tilt = vec3(0.0);
   float size = 60.0, open = 1.0, slow = 0.0, all = 0.0;
   for (int k = 0; k < 4; k++) {
     float share = resolved(size, 4.0 * fp);
     if (share > 0.0) {
-      vec4 c = cellAt(q / (size * vec3(1.3, 0.7, 1.1)) + 17.3 * float(k), salt);
+      vec4 c = breakAt(q, size, k, salt);
       tilt += share * (k < 3 ? 0.8 : 0.55) * c.xyz;
       float joint = 1.0 - smoothstep(0.0, 0.07 + 2.0 * fp / size, c.w);
       open *= 1.0 - share * (0.5 - 0.09 * float(k)) * joint * smoothstep(0.0, 0.3, c.y);
@@ -478,8 +496,21 @@ void main() { o = vec4(F_store(uP[int(gl_FragCoord.x)], 0.001), 0.0, 0.0, 1.0); 
  * so the depth test skips what they hide. */
 const groundVs = (l: Lowered) => `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
 out vec2 vP; out float vH;
+out vec3 vPush;   // how far a crag stands out of its own ground (0: the ground itself)
+uniform highp sampler2D uCrags;
+// the near cliffs' fine mesh, its corners from the crags' table: 1 + this run's first cell; 0: the ground
+uniform int uCrag;
 invariant gl_Position;   // the dry ground and the wet are two programs: their shared edges must meet
 void main() {
+  vPush = vec3(0.0);
+  if (uCrag > 0) {
+    int at = (uCrag - 1 + gl_InstanceID) * ${(CRAG_SPLIT + 1) ** 2} + gl_VertexID;
+    vec4 c = texelFetch(uCrags, ivec2(at % ${CRAGS_WIDE}, at / ${CRAGS_WIDE}), 0);
+    vP = c.xz; vH = c.y;
+    vPush = (mod(floor(c.w / vec3(65536.0, 256.0, 1.0)), 256.0) - 128.0) / 16.0;
+    gl_Position = fr_viewProj * vec4(c.xyz, 1.0);
+    return;
+  }
   int row = gl_VertexID / ${MESH_COLS}; int col = gl_VertexID % ${MESH_COLS};
   float u = float(row * ${STRIDE}) * DU; float th = float(col * ${STRIDE}) * DU;
   vec2 p = placeAt(u, th);
@@ -490,6 +521,43 @@ void main() {
   vP = p; vH = h;
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
 }`;
+/** The crags' table: a texel a corner of the near cliffs' fine mesh: its place, pushed out along the ground's normal by
+ * the blocks that stand there, and that push (three bytes in one float, sixteenths of a metre). A corner that stands
+ * out of nothing lies a little under the ground, so the two never tie. A cell of the grid is an instance, its corners
+ * points. */
+export const crags = () => ({
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ROCK_SKIN}${CLIFF}
+layout(location = 0) in ivec2 aCell;   // its row and its column
+uniform sampler2D uShade;
+uniform float uRows;
+flat out vec4 vAt;
+void main() {
+  const int SIDE = ${CRAG_SPLIT + 1};
+  int at = gl_InstanceID * SIDE * SIDE + gl_VertexID;
+  vec2 texel = vec2(at % ${CRAGS_WIDE}, at / ${CRAGS_WIDE}) + 0.5;
+  gl_Position = vec4(texel / vec2(${CRAGS_WIDE}.0, uRows) * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 1.0;
+  vec2 ij = vec2(aCell) + vec2(gl_VertexID / SIDE, gl_VertexID % SIDE) / ${CRAG_SPLIT}.0;
+  float u = ij.x * DU, th = ij.y * DU, c = cos(th), s = sin(th);
+  vec2 p = placeAt(u, th), sl = textureLod(uShade, gridUV(u, th), 0.0).xy;
+  vec2 g = sl.x * vec2(c, s) + sl.y * vec2(-s, c);
+  float h = storeH(u, th), above = h - fr_sea.x;
+  // none where it is not bare rock, at the water's edge, or too far for its outline to be read
+  float there = smoothstep(0.1, 0.8, bareRock(atan(length(g)), above)) * smoothstep(0.3, 3.0, above)
+    * (1.0 - smoothstep(0.7, 1.0, length(p - fr_eye.xz) / ${CRAG_REACH}.0));
+  vec3 m = vec3(p.x, h, p.y);
+  float out_ = there * standsOut(m, 2.0 * gridS(u) / ${CRAG_SPLIT}.0);
+  vec3 up = normalize(vec3(-g.x, 1.0, -g.y));
+  float under = 0.12 * gridS(u) * (1.0 - smoothstep(0.0, 0.3, out_));
+  vAt = vec4(m + up * (out_ - under), dot(floor(up * out_ * 16.0 + 128.5), vec3(65536.0, 256.0, 1.0)));
+}`,
+  fs: `${HEAD}
+flat in vec4 vAt;
+out vec4 o;
+void main() { o = vAt; }`,
+});
+/** The ground's depth alone, by the same corners as groundCache. */
+export const groundDepth = (l: Lowered) => ({ vs: groundVs(l), fs: `${HEAD}\nvoid main() {}` });
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${ROCK_SKIN}${CLIFF}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
@@ -500,18 +568,20 @@ uniform sampler2D uMeadow;     // the share of the ground that is meadow (the me
 // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m),
 // and a mask where the grass keeps off
 uniform sampler2D uRockCover;
-in vec2 vP; in float vH;
+in vec2 vP; in float vH; in vec3 vPush;
 layout(location = 0) out vec4 g0; layout(location = 1) out vec4 g1; layout(location = 2) out vec4 g2;
   layout(location = 3) out vec4 g3;
 void main() {
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
   float f = max(dist * fr_view.x, 0.003);   // the pixel's size on the ground, metres
+  // the ground this pixel belongs to: a crag's matter is its own ground's, not what it hangs over
+  vec2 own = vP - vPush.xz;
   float r0, r1, r2;
-  vec2 pq = polarOf(vP);
+  vec2 pq = polarOf(own);
   float up = pq.x, th = pq.y;
-  float t0 = tailAt(vP, f, r0), tx = tailAt(vP + vec2(f, 0.0), f, r1), tz = tailAt(vP + vec2(0.0, f), f, r2);
-  float baseH = storeAt(vP), h0 = baseH + t0;
+  float t0 = tailAt(own, f, r0), tx = tailAt(own + vec2(f, 0.0), f, r1), tz = tailAt(own + vec2(0.0, f), f, r2);
+  float baseH = storeAt(own), h0 = baseH + t0;
   bool haveSlope = up > 0.2 && up < float(NU) * DU - 2.0 * DU;
   vec4 sh = vec4(0.0);
   vec2 g;
@@ -523,7 +593,7 @@ void main() {
     g = sh.x * vec2(c, s) + sh.y * vec2(-s, c);      // (dh/dx, dh/dz) of the store
   } else {
     float s = gridS(up);
-    vec2 h = vec2(storeAt(vP + vec2(s, 0.0)), storeAt(vP + vec2(0.0, s)));
+    vec2 h = vec2(storeAt(own + vec2(s, 0.0)), storeAt(own + vec2(0.0, s)));
     g = (h - baseH) / s;
   }
   vec2 detail = (vec2(tx, tz) - t0) / f;
@@ -552,13 +622,21 @@ void main() {
   // a pixel spans them)
   else if (above >= 0.0) mc = grassCover(slope, above);
   if (mc > 0.01) {
-    alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
+    alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(own), mc);   // the earth under the blades: the grass's matter
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
   }
   float cavity = sh.z, bare = bareRock(slope, above);
   if (bare > 0.01) {
     vec3 stone_ = mt.color, face = n;
     float hollow = cavity;
+    // a crag's own faces, where it stands out
+    vec3 crag = cross(dFdy(to), dFdx(to));
+    float out_ = length(vPush);
+    if (out_ > 0.0 && dot(crag, crag) > 0.0) {
+      crag = normalize(crag);
+      if (dot(crag, to) > 0.0) crag = -crag;
+      face = normalize(mix(face, crag, 0.75 * smoothstep(0.0, 0.3, out_)));
+    }
     cliff(stone_, face, hollow, vec3(vP.x, vH, vP.y), f);
     alb = mix(alb, stone_, bare);
     n = normalize(mix(n, face, bare));
@@ -571,7 +649,7 @@ void main() {
   }
   // no water read here: far below (the cache holds heights about the mesh's, in half floats)
   if (wl < -1e4) wl = vH - 3e4;
-  g0 = vec4(h0 - vH, wl - vH, wflow);
+  g0 = vec4(h0 - (vH - vPush.y), wl - vH, wflow);
   g1 = vec4(n.x, n.z, gn.x, gn.z);
   g2 = vec4(alb, mc);
   // w: there is ground here; z: how far it is, for the half-size pass

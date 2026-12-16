@@ -567,7 +567,15 @@ void main() {
     vec2 e = aD.xz * r * size.xz;
     vec2 w = a.xy + vec2(c * e.x - s * e.y, s * e.x + c * e.y);
     float gv = groundH(w, 0.3);
-    float y = max(groundH(a.xy, 0.3) + a.z * 0.08 + size.y * max(aD.y * r, -0.3), gv - 0.15 * a.z);
+    // it leans with the ground it lies on, sunk deeper where that is steep, and its underside reaches into it: ground
+    // that falls away never leaves it hanging
+    vec2 k = vec2(0.4 * a.w, 0.0);
+    vec2 g = vec2(groundH(a.xy + k.xy, 0.3) - groundH(a.xy - k.xy, 0.3),
+      groundH(a.xy + k.yx, 0.3) - groundH(a.xy - k.yx, 0.3)) / (2.0 * k.x);
+    float sunk = a.z * (0.08 - 0.35 * smoothstep(0.35, 1.2, length(g)));
+    float y = groundH(a.xy, 0.3) + dot(g, w - a.xy) + sunk + size.y * max(aD.y * r, -0.3);
+    y = mix(y, min(y, gv - 0.15 * a.z), smoothstep(0.0, -0.3, aD.y));
+    y = max(y, gv - 0.4 * a.z);
     vOut = vec4(w.x - fr_eye.x, y - fr_eye.y, w.y - fr_eye.z, (y - gv) / a.z);
     return;
   }

@@ -32,7 +32,8 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [x] **Rocks like the photographs'** (2026-12-16): boulders broken along planes, with clefts, grain and lichen, warm grey-brown; the cliffs and mountains are the same stone, broken from 60 m crags down to half a metre (shaders.ts: `rockSkin`, `cliff`).
 - [x] **Trees bend limb by limb in the wind** (2026-12-16): roots hold still, trunks sway, each limb turns about its base.
 - [ ] **The land's bare rock while turning:** it costs 2 to 3.5 ms more a frame on the Mac at 2270 x 1152 (1 to 2 at the phone's size) where rock fills the view, nothing once the view rests. Not measured on the iPhone. A small repeating volume of the cells would replace most of it. M.
-- [ ] **A cliff's outline is smooth** though its face is broken: the mesh is the land's own. M.
+- [x] **A cliff's outline is smooth** though its face is broken: near cliffs (to 1 km) now have crags, a finer mesh pushed out by the blocks of their face (2026-12-16).
+- [ ] **The crags are only in the picture of the land:** the land's shadow and the water's mirror still use the smooth cliff under them. S.
 - [ ] **The pines on the iPhone:** 26 ms a frame (90th percentile 33, worst 87) looking into the grove at zoom 33 on 9bf8a5b, and still frames fall back to 2x. Find what the trees take of it and bring it down without losing detail. M.
 - [ ] **A sliver of land stands in the sea at the river's mouth** (pan 205, tilt -6, fov 30): there without the trees and without the five added hills. S.
 - [ ] **Still unlike V8:** the foothill and valley groves stand hidden behind nearer hills, and the alpine and eastern ones (about 2,400 m here, under 1,400 m in V8) are over the tree line and empty. V8's land climbs steadily from 100 m to 200 m at 2 km; ours lies flat beyond 300 m. Shawn's to decide whether the land follows V8 out there. M.

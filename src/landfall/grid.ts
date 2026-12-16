@@ -96,3 +96,67 @@ export function partCells(over: (row: number, col: number) => number, before?: C
   const dry = take(false);
   return { index, dry, wet: take(true), near };
 }
+
+// ---- the crags: a finer mesh over the cliffs near enough for their outline to be read ----
+/** how many parts a cell's side is split into */
+export const CRAG_SPLIT = 10;
+/** metres from the eye the crags reach (they sink into the ground over the last third) */
+export const CRAG_REACH = 1000;
+/** texels to a row of their table */
+export const CRAGS_WIDE = 2048;
+/** the cells there is room for, the nearest kept */
+const CRAGS_MOST = 8000;
+export type Crags = { cells: Int32Array; start: Uint32Array; left: number };
+/** one cell's triangles, the same for every cell */
+export function cragTriangles(): Uint16Array {
+  const side = CRAG_SPLIT + 1;
+  const out: number[] = [];
+  for (let a = 0; a < CRAG_SPLIT; a++)
+    for (let b = 0; b < CRAG_SPLIT; b++) {
+      const v = a * side + b;
+      out.push(v, v + side, v + 1, v + 1, v + side, v + side + 1);
+    }
+  return Uint16Array.from(out);
+}
+/**
+ * The cells steeper than `steep` (a tangent) at a corner, from the store's heights (`at`: row, column), and over the
+ * sea: [row, column] each, column by column, and where each column's cells start; `left`: how many
+ * there was no room for. The eye stays where it is, `eye` metres high, so a cell that nearer ground hides is left out.
+ */
+export function cragCells(at: (row: number, col: number) => number, steep: number, sea: number, eye: number): Crags {
+  const rows = Math.min(NU - 1, Math.floor(Math.log(1 + CRAG_REACH / R0) / DU));
+  const isSteep = new Uint8Array((rows + 2) * NT);
+  for (let i = 1; i <= rows + 1; i++) {
+    const r = R0 * (Math.exp(i * DU) - 1);
+    for (let j = 0; j < NT; j++) {
+      const out = (at(i + 1, j) - at(i - 1, j)) / (2 * DU) / (r + R0);
+      const round = (at(i, (j + 1) % NT) - at(i, (j + NT - 1) % NT)) / (2 * DU) / Math.max(r, 0.2 * R0);
+      if (Math.hypot(out, round) > steep && at(i, j) > sea) isSteep[i * NT + j] = 1;
+    }
+  }
+  // a node is seen where a crag on it, some metres high, would stand over all the ground before it
+  const CRAG = 4;
+  const seen = new Uint8Array((rows + 2) * NT);
+  for (let j = 0; j < NT; j++) {
+    let over = Number.NEGATIVE_INFINITY;
+    for (let i = 1; i <= rows + 1; i++) {
+      const r = R0 * (Math.exp(i * DU) - 1);
+      if ((at(i, j) + CRAG - eye) / r > over) seen[i * NT + j] = 1;
+      over = Math.max(over, (at(i, j) - eye) / r);
+    }
+  }
+  const some = (what: Uint8Array, i: number, j: number, k: number): boolean =>
+    !!(what[i * NT + j] || what[i * NT + k] || what[(i + 1) * NT + j] || what[(i + 1) * NT + k]);
+  let found: [number, number][] = [];
+  for (let i = 1; i <= rows; i++)
+    for (let j = 0; j < NT; j++) {
+      const k = (j + 1) % NT;
+      if (some(isSteep, i, j, k) && some(seen, i, j, k)) found.push([i, j]);
+    }
+  const left = Math.max(0, found.length - CRAGS_MOST);
+  found = found.slice(0, CRAGS_MOST).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  const start = new Uint32Array(NT + 1);
+  for (const [, j] of found) start[j + 1] = (start[j + 1] as number) + 1;
+  for (let j = 0; j < NT; j++) start[j + 1] = (start[j + 1] as number) + (start[j] as number);
+  return { cells: Int32Array.from(found.flat()), start, left };
+}
