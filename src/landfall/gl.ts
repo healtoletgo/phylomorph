@@ -105,6 +105,11 @@ export class Textures {
   set(name: string, t: WebGLTexture): void {
     this.textures.set(name, t);
   }
+  get(name: string): WebGLTexture {
+    const t = this.textures.get(name);
+    if (!t) throw new Error(`no texture is registered as "${name}"`);
+    return t;
+  }
   /** whether a texture is registered under some name (the frame may read it) */
   holds(t: WebGLTexture): boolean {
     for (const v of this.textures.values()) if (v === t) return true;

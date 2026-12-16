@@ -160,3 +160,6 @@ export function cragCells(at: (row: number, col: number) => number, steep: numbe
   for (let j = 0; j < NT; j++) start[j + 1] = (start[j + 1] as number) + (start[j] as number);
   return { cells: Int32Array.from(found.flat()), start, left };
 }
+
+/** metres from the eye to the last of the small stones (stones.ts); they grow smaller over the last 8 */
+export const STONE_REACH = 44;

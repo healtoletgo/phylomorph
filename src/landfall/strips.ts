@@ -387,11 +387,13 @@ void main() {
   vec2 pqc = polarOf(c);
   vec2 g = pqc.x < float(NU) * DU - 2.0 * DU && pqc.x > 0.2 ? texture(uShade, gridUV(pqc.x, pqc.y)).xy : vec2(0.0);
   vec3 gn = normalize(vec3(-g.x, 1.0, -g.y));
+  float cL = coverAt(pL, hgL), cR = coverAt(pR, hgR);
   float hs = 0.75 + 0.5 * (0.6 * vnoise(c * 0.12, streamSalt(MEADOW_NO, S_MEADOW_HEIGHT_A)) + 0.4 * vnoise(c * 0.3,
     streamSalt(MEADOW_NO, S_MEADOW_HEIGHT_B)));
+  hs *= shortened(0.5 * (cL + cR));
   float ov = stripOverlap(dist, rdv, gn, fr_stand.w * hs);
   if (kk == 3) { o = vec4(R.w, ov, h.w, max(-dot(rdv, gn), 0.0)); return; }
-  if (kk == 1) { o = vec4(coverAt(pL, hgL), coverAt(pR, hgR), 0.0, hs); return; }
+  if (kk == 1) { o = vec4(cL, cR, 0.0, hs); return; }
   float dw = 0.5 + 0.7 * (0.6 * vnoise(c * 0.2, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_A)) + 0.4 * vnoise(c * 0.08,
     streamSalt(MEADOW_NO, S_MEADOW_DENSITY_B)));
   o = vec4(dw, floor(4.0 * h.y), h.z, 0.8 + 0.4 * meadowGrain(c));

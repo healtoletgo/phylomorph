@@ -3,7 +3,19 @@
 // (never the zoom), a blade is seen by its length on screen (whole at 6 pixels, gone at 3) and comes and goes by narrowing to nothing, a rock has no cap (its numbers are in the constants texture).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { HASH, hash3, RESOLVED, STREAM } from './hash.ts';
-import { DIFFUSE_VARIANCE, FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_SKIN, ROCK_STRIDE, SHADOW } from './shaders.ts';
+import {
+  DIFFUSE_VARIANCE,
+  FULL,
+  GRID,
+  HEAD,
+  HEIGHT,
+  LAND,
+  MATTER,
+  MEADOW_EDGE,
+  ROCK_SKIN,
+  ROCK_STRIDE,
+  SHADOW,
+} from './shaders.ts';
 import { WIND } from './wind.ts';
 
 // ---- the meadow's response to the one wind (wind.ts), and its colour (meadow.glsl) ----
@@ -243,7 +255,10 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow) {
 // water's surface falls a metre a metre past the bed's edge, so a height is a distance) and of the small rocks (their mask, stones)
 const MEADOW_COVER = /* glsl */ `
 const float RIVER_MARGIN = 0.65;   // metres: grass keeps this far off the water
-bool meadowDry(vec2 p, float h, float wl, float stones) { return W_store(p, 1e30) > 0.0 && h >= wl + RIVER_MARGIN && stones < 0.5; }
+// the share of the ground there that is meadow: it thins over a few metres at its field's edge, toward water and by the rocks
+float meadowStands(vec2 p, float h, float wl, float stones) {
+  return smoothstep(-2.0, 1.0, W_store(p, 1e30)) * smoothstep(0.3 * RIVER_MARGIN, 1.4 * RIVER_MARGIN, h - wl) * (1.0 - stones);
+}
 `;
 
 /** The meadow's cover store: per grid node the share of the ground that is meadow (its field is positive, the matter leaves it grass, dry of the rivers, clear of the small rocks). */
@@ -270,7 +285,7 @@ void main() {
   float h = storeNode(ij.x, ij.y);
   float wl = texelFetch(uWater, ij, 0).x;
   float stones = texelFetch(uRockCover, ij, 0).w;
-  float cover = h >= fr_sea.x && meadowDry(p, h, wl, stones) ? grassCover(0.0, h - fr_sea.x) : 0.0;
+  float cover = h >= fr_sea.x ? meadowStands(p, h, wl, stones) * grassCover(0.0, h - fr_sea.x) : 0.0;
   cover *= underTrees(p - fr_origin.xy);   // the ground and blades apply the store's slope when drawing
   o = vec4(cover, 0.0, 0.0, 1.0);
 }`,
@@ -364,18 +379,19 @@ void main() {
   vec2 pq = polarOf(xz); float up = pq.x, th = pq.y;
   vec2 guv = gridUV(up, th);
   float above = baseH - fr_sea.x;
-  bool gone;
+  float stands;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
     vec4 sh = texture(uShade, guv);
     float slope = atan(length(sh.xy));
-    gone = r.z > 1.1 * meadowCoverAt(texture(uMeadow, guv).x, slope, above);
+    stands = meadowCoverAt(texture(uMeadow, guv).x, slope, above);
   } else if (up <= 0.2) {
     float wl = gridRead(uWater, up, th);
     float stones = texture(uRockCover, guv).w;
-    gone = !meadowDry(xz, hg, wl, stones) || r.z > 1.1 * grassCover(0.0, above);
-  } else gone = r.z > 1.1 * grassCover(0.0, above);
-  if (gone) return;
-  vRow = vec4(hg, 1.0, 0.0, 0.0);
+    stands = meadowStands(xz, hg, wl, stones) * grassCover(0.0, above);
+  } else stands = grassCover(0.0, above);
+  stands = raggedCover(stands, xz, fpx);
+  if (r.z > 1.1 * stands || (dist < STONE_REACH && underStone(xz))) return;
+  vRow = vec4(hg, shortened(stands), 0.0, 0.0);
 }`;
 const BLADE_BAKE_FS = /* glsl */ `
 flat in vec4 vRow;
@@ -412,6 +428,7 @@ void main() {
   vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
   if (row.y == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float hg = row.x;
+  H *= row.y;   // shorter where the meadow thins
   vec3 base = vec3(xz.x, hg - 0.05, xz.y);
   if (dot(base - eye, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // behind the eye
   int tri = k / 3, corner = k - tri * 3;
@@ -465,9 +482,9 @@ void main() {
 }`;
 
 /** The blade table's bake: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in its one shader. */
-export const bladeBakeProgram = (ground: Lowered, where: Lowered) => ({
+export const bladeBakeProgram = (ground: Lowered, where: Lowered, stones: string) => ({
   vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${MEADOW_COVER}
-${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${BLADE_COMMON}${BLADE_BAKE_VS}`,
+${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${MEADOW_EDGE}${stones}${BLADE_COMMON}${BLADE_BAKE_VS}`,
   fs: `${HEAD}${BLADE_BAKE_FS}`,
 });
 /** The blades' draw: no field in it; the table holds what the field said. */
@@ -620,7 +637,7 @@ void main() {
   vP.y -= dot(vP.xz, vP.xz) / (2.0 * R_EARTH);
 }`;
 
-const ROCK_FS = /* glsl */ `
+export const ROCK_FS = /* glsl */ `
 in vec3 vP; in float vOver; in vec3 vN; in float vSlow; in float vCleft;
 flat in vec3 vAlb;
 flat in float vVariance;

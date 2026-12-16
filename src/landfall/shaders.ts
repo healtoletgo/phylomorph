@@ -3,7 +3,7 @@
 // program's body. The sky and its colours are a plain gradient this round (the ported sky library comes in round 3).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
-import { CRAG_REACH, CRAG_SPLIT, CRAGS_WIDE, MESH_COLS, STRIDE } from './grid.ts';
+import { CRAG_REACH, CRAG_SPLIT, CRAGS_WIDE, MESH_COLS, STONE_REACH, STRIDE } from './grid.ts';
 import { HASH, RESOLVED } from './hash.ts';
 import { OUTPUT } from './output.ts';
 import { WATER, WATER_LIGHT } from './water.ts';
@@ -21,6 +21,7 @@ ${FRAME_GLSL}`;
 
 // the grid's own arithmetic and the store reads (needs uStore, and the frame block)
 export const GRID = /* glsl */ `
+const float STONE_REACH = ${STONE_REACH.toFixed(1)};   // metres from the eye that the small stones lie (stones.ts)
 uniform highp sampler2D uStore;
 #define R0 fr_grid.x
 #define DU fr_grid.y
@@ -327,7 +328,8 @@ void cliff(inout vec3 alb, inout vec3 n, inout float cavity, vec3 m, float fp) {
  * pixel shows it, and its mean stands in past that (BARE_MEAN, which the water's mirror reads).
  */
 const BARE = /* glsl */ `
-void bareGround(inout vec3 alb, inout vec3 n, vec3 m, float share, float fp) {
+// drawn: the share of its stones that are drawn here (near the eye they are bodies)
+void bareGround(inout vec3 alb, inout vec3 n, vec3 m, float drawn, float fp, float share) {
   uint salt = streamSalt(uint(fr_meadow.x), S_ROCK_SPECK);
   vec4 none = vec4(0.0, 0.0, 0.0, 0.5);
   float a = resolved(2.5, fp), b = resolved(0.4, fp), c = resolved(0.05, fp);
@@ -337,18 +339,38 @@ void bareGround(inout vec3 alb, inout vec3 n, vec3 m, float share, float fp) {
   float turf = mix(0.5, smoothstep(0.38, 0.62, 0.5 * wide.w + 0.35 * mid.w + 0.15 * fine.w), max(a, b));
   vec3 col = mix(BARE_SOIL, BARE_TURF, turf) * (0.7 + 0.6 * fine.w) * (0.8 + 0.4 * mid.w);
   vec3 g = 0.12 * mid.xyz + 0.18 * fine.xyz;
-  float size = 0.26;
+  // the soil's own grain, and the crumbs that lie loose on it: here and there, of all sizes
   for (int k = 0; k < 2; k++) {
+    float fine_ = k == 0 ? 0.018 : 0.006, seen = resolved(fine_, fp);
+    if (seen <= 0.0) break;
+    vec4 v = vnoise3Grad(m / fine_ + 3.3 * float(k), salt);
+    col *= 1.0 + seen * 0.5 * (v.w - 0.5);
+    g += seen * 0.22 * v.xyz;
+  }
+  float crumb = 0.06;
+  for (int k = 0; k < 2; k++) {
+    float seen = resolved(crumb, 2.0 * fp);
+    if (seen > 0.0) {
+      vec4 s = cellAt(m / crumb + 0.5 * fine.xyz + 5.7 * float(k), salt);
+      float rim = 0.16 + 0.7 * (s.x + 0.5) + 0.3 * turf;   // how much of its cell it leaves bare: most leave all
+      float body = smoothstep(rim, rim + 0.1, s.w), foot = smoothstep(rim - 0.14, rim, s.w) * (1.0 - body);
+      col *= 1.0 + seen * (body * (0.22 + 0.5 * s.y) - 0.13 * foot);
+      g -= seen * body * 0.9 * s.xyz;
+    }
+    crumb *= 0.35;
+  }
+  float size = 0.26;
+  for (int k = 0; k < 2 && drawn > 0.0; k++) {
     float seen = resolved(size, 2.0 * fp);
     vec4 s = seen > 0.0 ? cellAt(m / (size * vec3(1.2, 0.8, 1.0)) + 9.1 * float(k), salt) : vec4(0.0);
-    float lies = mix(0.05, step(0.33, s.x) * smoothstep(0.2, 0.32, s.w), seen);
+    float lies = mix(0.05, step(0.33, s.x) * smoothstep(0.2, 0.32, s.w), seen) * drawn;
     col = mix(col, BARE_STONE * (0.8 + 0.4 * (s.y + 0.5) * seen) * (0.7 + 0.6 * fine.w), lies);
     float edge = smoothstep(0.04, 0.18, s.w) * (1.0 - smoothstep(0.18, 0.26, s.w));   // the shade at its foot
-    col *= 1.0 - 0.35 * seen * step(0.33, s.x) * edge;
+    col *= 1.0 - 0.35 * drawn * seen * step(0.33, s.x) * edge;
     g -= 0.7 * seen * lies * s.xyz;
     size *= 0.24;
   }
-  alb = mix(alb, col, share);
+  alb = col;
   n = normalize(n - share * (g - n * dot(g, n)));
 }
 `;
@@ -395,8 +417,19 @@ float grassCover(float slope, float above) {
 // the small rocks) times the cover the slope leaves, as the matter is drawn
 float meadowCoverAt(float stored, float slope, float above) {
   return stored * grassCover(slope, above) / max(grassCover(0.0, above), 1e-3); }
+// how tall the grass stands where it covers this much: it is shorter where it thins
+float shortened(float cover) { return mix(0.3, 1.0, smoothstep(0.05, 0.9, cover)); }
 `;
 
+/** the meadow's edge as the ground and the blades both read it: ragged, tongues of grass out into the bare ground */
+export const MEADOW_EDGE = /* glsl */ `
+float raggedCover(float cover, vec2 p, float fp) {
+  if (cover <= 0.0 || cover >= 1.0) return cover;
+  uint salt = streamSalt(uint(fr_meadow.x), S_MEADOW_PATCH);
+  float v = 0.6 * vnoise(p * 0.9, salt) + 0.4 * vnoise(p * 3.1, salt) - 0.5;
+  return clamp(cover + 4.5 * cover * (1.0 - cover) * v * resolved(0.8, fp), 0.0, 1.0);
+}
+`;
 export const FULL =
   'vec4 fullscreen() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); return vec4(v * 2.0 - ' +
   '1.0, 0.0, 1.0); }';
@@ -593,7 +626,7 @@ void main() { o = vAt; }`,
 });
 /** The ground's depth alone, by the same corners as groundCache. */
 export const groundDepth = (l: Lowered) => ({ vs: groundVs(l), fs: `${HEAD}\nvoid main() {}` });
-const GROUND_SKINS = `${ROCK_SKIN}${CLIFF}${BARE}`;
+const GROUND_SKINS = `${ROCK_SKIN}${CLIFF}${BARE}${MEADOW_EDGE}`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${GROUND_SKINS}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
@@ -664,11 +697,14 @@ void main() {
   float cavity = sh.z, bare = bareRock(slope, above);
   // where the land is grass and the meadow is not, its bare ground shows; the edge between them is ragged
   float grassy = grassCover(slope, above);
-  if (fr_stand.w > 0.0 && grassy > 0.01 && mc < 0.8) {
-    float seen = resolved(0.8, f);
-    float ragged = seen > 0.0 ? mix(0.5, vnoise3(vec3(own.x, vH, own.y) / 0.8, 7u), seen) : 0.5;
-    float open = 1.0 - smoothstep(0.2, 0.75, mc + 0.3 * (ragged - 0.5));
-    bareGround(alb, n, vec3(vP.x, vH, vP.y), grassy * open, f);
+  // and the same ground lies under the grass at one's feet, darker for the shade there
+  float away = length(to.xz), feet = 1.0 - smoothstep(4.0, 11.0, away);
+  if (fr_stand.w > 0.0 && grassy > 0.01 && (mc < 0.99 || feet > 0.0)) {
+    float open = max(1.0 - smoothstep(0.2, 0.9, raggedCover(mc, own, f)), feet);
+    float drawn = smoothstep(STONE_REACH - 8.0, STONE_REACH, away);   // nearer, the stones are real (stones.ts)
+    vec3 bed = alb;
+    bareGround(bed, n, vec3(vP.x, vH, vP.y), drawn, f, grassy * open);
+    alb = mix(alb, bed * mix(1.0, 0.7, mc), grassy * open);
   }
   if (bare > 0.01) {
     vec3 stone_ = mt.color, face = n;
@@ -734,11 +770,12 @@ const WET = /* glsl */ `
  * that hold water; without it the program is the dry ground's alone, and no pixel of land carries the water's shading
  * (0.5 to 0.9 ms of a frame at 2536 x 1336 on an M2 Max, 2026-12-15)
  */
-export const ground = (l: Lowered, wet?: { waters: string; mirror: string }) => ({
+export const ground = (l: Lowered, stones: string, wet?: { waters: string; mirror: string }) => ({
   vs: groundVs(l),
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${
     wet ? `${WIND}${RESOLVED}${wet.waters}${WATER}${wet.mirror}${WATER_LIGHT}` : ''
   }
+${stones}
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): colour, and the depth it has (0: none)
@@ -788,8 +825,12 @@ ${wet ? WET : '  {\n'}    vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - 
       if (wsum > 0.0) vol = sum / wsum;
     }
     vec3 vv = normalize(-to);
-    float past = lightPast(shadow, 0.0);
-    col = shade(alb, n, vv, g3.x, g3.y, past);
+    float past = lightPast(shadow, 0.0), hollow = g3.y, away = length(to.xz);
+    if (away < STONE_REACH && f < 0.1 && (mc < 0.99 || away < 11.0)) {
+      vec2 left = stonesPast(vP, fr_sun.xyz, f);
+      past *= left.x; hollow -= 0.9 * (1.0 - left.y);
+    }
+    col = shade(alb, n, vv, g3.x, hollow, past);
     // a small glow where the sun is behind the grass
     col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc * past;
     // the lit blades over the lit earth beneath them; the haze comes once, below
@@ -860,7 +901,8 @@ void main() {
     float area = 0.7854 * w * w;
     float t = max(0.0, 1.0 - d / s) * area / (s * s);
     if (w < 0.25) dens.x += t; else if (w < 0.8) dens.y += t; else if (w < 2.5) dens.z += t;
-    if (w < 1.0 && d < 1.5 * w) keep = 1.0;
+    // none inside a rock; by a small one it thins from a width and a half off
+    keep = max(keep, w < 1.0 ? 1.0 - smoothstep(0.5, 1.7, d / w) : 1.0 - smoothstep(0.35, 0.5, d / w));
   }
   o = vec4(dens, keep);
 }`,

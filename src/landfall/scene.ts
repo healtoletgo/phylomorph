@@ -97,6 +97,7 @@ import { DEFAULT_MOON_MAGNIFICATION, sunShape } from './sky/sky/celestial.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
+import { NO_STONES, placeStones, STONES, Stones, stonesProgram } from './stones.ts';
 import {
   GP_ANGLES_DEG,
   GP_LAYERS,
@@ -231,6 +232,7 @@ export class Spine {
         this.bladeBakeProg,
         this.grassProg,
         this.rockProg,
+        this.stonesProg,
         this.treeProg,
         this.stripProg,
         this.placeProg,
@@ -278,6 +280,10 @@ export class Spine {
   private storesKey = '';
   /** the ground store read back once for the world and eye: the look's measuring reads the ground from it (the field's CPU body costs 24 ms a place) */
   private groundStore: Float32Array | undefined;
+  private waterStore: Float32Array | undefined;
+  private readonly stones: Stones;
+  private stonesProg: Prog | undefined;
+  private stonesKey = '';
   private grassProg: Prog | undefined;
   /** the blade table (populations.ts): a pool of blocks of rows, one a listed subcell, baked when a view first lists it and kept while the place lasts */
   private bladeBakeProg: Prog | undefined;
@@ -534,6 +540,7 @@ export class Spine {
       this.rockMeshes.push({ vao: rv, inst, count: ico.tris.length, corners: ico.dirs.length / 3, n: 0 });
     }
     this.trees = new Trees(gl);
+    this.stones = new Stones(gl);
     this.textures.set('uConstants', constants);
     checkError(gl, 'setting up the spine');
   }
@@ -622,7 +629,10 @@ export class Spine {
   }
   /** the ground's height at a place, bilinear over the read-back store nodes (log-polar about the eye, as the shaders read it) */
   private storeHeight(x: number, z: number): number {
-    const s = this.groundStore as Float32Array;
+    return this.storeValue(this.groundStore as Float32Array, x, z);
+  }
+  /** what a read-back store says at a place (its first channel) */
+  private storeValue(s: Float32Array, x: number, z: number): number {
     const dx = x - this.eye[0];
     const dz = z - this.eye[1];
     const u = Math.log(1 + Math.sqrt(dx * dx + dz * dz) / R0);
@@ -763,6 +773,7 @@ export class Spine {
     this.rockProg = this.rocks.length ? this.need('rocks') : undefined;
     if (this.rockProg) this.need('rock forms');
     this.treeProg = this.need('trees');
+    this.stonesProg = this.need('stones');
     this.resetGrass(); // a new program reads a new table
     yield* this.nearStores(l);
     if (inSteps) {
@@ -826,12 +837,13 @@ export class Spine {
       },
       { name: 'strips', key: `strips:${l.shape}`, make: () => stripProgram(l) },
       { name: 'strip placement', key: `place:${l.shape}`, make: () => placeProgram(l) },
-      { name: 'ground', key: `ground:${l.shape}`, make: () => shaders.ground(l) },
+      { name: 'ground', key: `ground:${l.shape}`, make: () => shaders.ground(l, STONES) },
       this.rocks.length > 0 && { name: 'rocks', key: 'rocks', make: () => rockProgram() },
       this.rocks.length > 0 && { name: 'rock forms', key: `rockforms:${l.shape}`, make: () => rockFormProgram(l) },
       { name: 'trees', key: 'trees', make: treeProgram },
+      { name: 'stones', key: 'stones', make: stonesProgram },
       w && { name: 'meadowcover', key: `meadowcover:${l.shape}:${w.shape}`, make: () => meadowCoverProgram(l, w) },
-      w && { name: 'blade table', key: `bladebake:${l.shape}:${w.shape}`, make: () => bladeBakeProgram(l, w) },
+      w && { name: 'blade table', key: `bladebake:${l.shape}:${w.shape}`, make: () => bladeBakeProgram(l, w, STONES) },
       w && { name: 'grass', key: 'grass', make: () => grassProgram() },
       w && { name: 'bladetile', key: 'bladetile', make: () => tileProgram() },
       w && { name: 'pictures', key: 'pictures', make: () => pictureProgram() },
@@ -846,7 +858,7 @@ export class Spine {
         name: 'water and its banks',
         key: `water's ground:${l.shape}`,
         far: true,
-        make: () => shaders.ground(l, { waters: WATERS, mirror: MIRROR }),
+        make: () => shaders.ground(l, NO_STONES, { waters: WATERS, mirror: MIRROR }),
       },
     ].map((x) => x || false);
     return all.filter((x) => x !== false);
@@ -1057,6 +1069,7 @@ export class Spine {
       this.last = 'reading the stores back';
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
       this.groundStore = stores.ground;
+      this.waterStore = stores.water;
       this.partMesh(stores.ground, stores.water);
       this.horizon = undefined; // made again for this store on the next frame with blades
       this.cells.clear(); // and the cells' facts with it
@@ -1119,6 +1132,33 @@ export class Spine {
       this.textures.set('uTiles', this.noTiles());
       this.textures.set('uGP', this.noTiles());
     }
+    this.layStones(l);
+  }
+  /** The small stones on the bare ground near the eye: laid once for the place, after the meadow's cover says where it is bare. */
+  private layStones(l: Lowered): void {
+    const key = `${l.value}|${this.where?.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}|${this.sea}|${this.eye}`;
+    if (key === this.stonesKey) return;
+    this.stonesKey = key;
+    const t0 = performance.now();
+    this.last = 'laying the stones';
+    const water = this.waterStore;
+    const cover = this.where && this.meadow ? this.readBack(this.textures.get('uMeadow')) : undefined;
+    if (!water) throw new Error('stones: the water has not been read back');
+    const laid = placeStones(
+      this.eye,
+      {
+        height: (x, z) => this.storeHeight(x, z),
+        water: (x, z) => this.storeValue(water, x, z),
+        meadow: (x, z) => (cover ? this.storeValue(cover, x, z) : 1),
+      },
+      this.rocks,
+      this.sea,
+      this.meadow?.number ?? 0,
+    );
+    if (!cover) laid.stones.length = 0; // a land without a meadow is drawn by its matter alone, with no bare ground
+    this.stones.lay(laid, this.eye, this.textures);
+    this.resetGrass(); // no blade stands where a stone lies
+    info(`laid ${laid.stones.length} small stones: ${(performance.now() - t0).toFixed(0)} ms`);
   }
   /** The scene's trees, each on the ground as drawn: its own where it writes them, a grove's where the land is dry and not too steep. */
   private plantTrees(water: Float32Array): void {
@@ -1574,6 +1614,7 @@ export class Spine {
     gl.depthFunc(gl.LEQUAL);
     this.last = 'drawing the rocks';
     if (!this.off.has('rocks')) this.drawRocks();
+    if (!this.off.has('rocks') && this.stonesProg) this.stones.draw(this.stonesProg, this.textures);
     this.last = 'drawing the blades';
     if (!this.off.has('blades')) this.drawGrass();
     this.last = "drawing the trees' wood";
