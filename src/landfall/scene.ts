@@ -2566,11 +2566,11 @@ export class Spine {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
     for (const d of this.grassDraws) {
       const ring = ringOf(d.k);
-      const size = 0.08 / ((ring?.near ?? 0) * this.pxDetail() + 1e-9); // pixels across, at the most
-      if (!ring || size < 1) continue;
+      const size = 0.1 / ((ring?.near ?? 0) * this.pxDetail() + 1e-9); // pixels across, at the most
+      if (!ring || size < 2.1) continue; // (flowerSeen: none is drawn)
       this.grassUniforms(p, d);
       this.pointAtCells(d.at);
-      const level = size > 24 ? 0 : size > 10 ? 1 : 2;
+      const level = size > 40 ? 0 : size > 6 ? 1 : 2;
       gl.uniform1i(this.loc(p, 'uLevel'), level);
       const tufts = (D0 * GRASS_DENSITY * ring.cell ** 2) / 3 / subdivisions(ring.cell) ** 2 / d.parts;
       const n = Math.min(Math.ceil(FLOWER_SHARE * tufts) + 1, d.slots / 3);

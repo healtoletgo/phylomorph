@@ -201,8 +201,10 @@ meta/design/world-that-answers.md. New words, kinds or actions go to Orin before
 - [x] **Wildflowers through the grass** (2026-12-16): five kinds (poppy, ox-eye daisy, cornflower, buttercup, mallow), a
   few everywhere and thick in drifts, their own growth (About → Debug: Flowers). Past where one is drawn, the meadow
   takes their mean colour.
-- [ ] **Make the flowers cheaper:** about 1 ms of a 6 ms phone-sized frame on the Mac, nearly all of it corners of flowers
+- [ ] **Make the flowers cheaper:** about 2 ms of a 7 to 9 ms phone-sized frame on the Mac, much of it corners of flowers
   the drifts then leave out. Not timed on the phone. S.
+- [ ] **Far flowers are often too strong:** the colour they add, against the same patch zoomed in until each is drawn, is
+  0.7 to 1.5 times at the widest view, but 2.5 on one far hill (pan 150), and up to 2 at a middling zoom. S.
 - [ ] **Flowers in the scene's text:** which kinds, how thick, where. Today they are the same in every meadow. M.
 - [ ] **A plant added or removed grows or shrinks by itself.** Today growth is one number for all the trees, one for
   the grass and one for the flowers; a tree written into the scene, or taken out of it, still appears or vanishes at once. M.
