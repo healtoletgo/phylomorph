@@ -128,7 +128,7 @@ import {
   stripsSeen,
 } from './strips.ts';
 import { step } from './trail.ts';
-import { plant, type Standing, type Tree, Trees, treeProgram } from './trees.ts';
+import { plant, type Standing, TREES_GROW, type Tree, Trees, treeProgram } from './trees.ts';
 import { standingProgram, swellProgram, swellRow, WATERS } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
@@ -200,7 +200,7 @@ const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of it
 /** what grows: each has one growth */
 export type Plants = 'trees' | 'grass' | 'flowers';
 /** seconds from nothing to full grown, and back */
-const GROWS: Record<Plants, number> = { trees: 21, grass: 7, flowers: 8 };
+const GROWS: Record<Plants, number> = { trees: TREES_GROW, grass: 7, flowers: 8 };
 const PLANTS = Object.keys(GROWS) as Plants[];
 /** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart =
@@ -1499,7 +1499,7 @@ export class Spine {
       this.growing[k] = at;
       if (now) this.growth[k] = at;
     }
-    this.trees.setGrowth(this.growth.trees);
+    if (now) this.trees.setGrowth(this.growth.trees);
   }
   /** what the meadow's growth is, for what is made from it */
   private get meadowGrowth(): string {
@@ -1511,7 +1511,7 @@ export class Spine {
       this.growth[k] += Math.sign(left) * Math.min(Math.abs(left), dt / GROWS[k]);
       if (Math.abs(this.growing[k] - this.growth[k]) < 1e-6) this.growth[k] = this.growing[k];
     }
-    this.trees.setGrowth(this.growth.trees);
+    this.trees.setGrowth(this.growth.trees, dt);
     // the water mirrors the meadow as it was until it has settled: made again once, not every frame
     const settled = this.growth.grass === this.growing.grass && this.growth.flowers === this.growing.flowers;
     if (this.reach === Number.POSITIVE_INFINITY && settled)

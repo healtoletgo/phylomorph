@@ -85,7 +85,7 @@ const unit = (a: V3): V3 => {
 const lerp = (a: V3, b: V3, t: number): V3 => add(a, sub(b, a), t);
 
 /** a piece: where it starts (from the eye), the way to its other end, half widths, picture (-1: wood), phase */
-export const PIECE = 18; // floats: 3 + 3 + 2 + 1 + 1, the tree's row, its limb, 3, 3
+export const PIECE = 19; // floats: 3 + 3 + 2 + 1 + 1, the tree's row, its limb, 3, 4
 /** `on`: where it sits on its tuft, from the tuft's middle (0) to its outside (1): a tuft is lit as a round thing */
 /** (wood has no tuft and no phase: `on` is the way it runs where it starts, `phase` where it ends, as `packed`) */
 type Piece = {
@@ -97,7 +97,7 @@ type Piece = {
   phase: number;
   on: V3;
   limb: number;
-  grows: V3;
+  grows: [number, number, number, number];
 };
 const WOOD = -1;
 /**
@@ -247,6 +247,8 @@ type Clock = (metres: number) => number;
 const LAST = 0.94;
 /** what is never shed */
 const KEPT = 9;
+/** a limb's leaves go before it does: the first of them so many seconds before */
+const BARES = 1.5;
 
 function pine(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand): Clock {
   const H = t.height;
@@ -276,7 +278,8 @@ function pine(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, stra
     const p0 = trunk(y);
     const way = unit([Math.cos(a), 0.25 + 0.25 * low(), Math.sin(a)]);
     const own = limb(p0, long, TRUNK);
-    const when = { born: along(p0, long, shed), shed };
+    // (it stops lengthening a while before it goes)
+    const when = { born: along(p0, long, y + 0.8 * (shed - y)), shed };
     wood(p0, add(p0, way, long), 0.006 + 0.012 * long, 0.003, own, when);
     const shoot = Math.min(size, 0.25 + 0.6 * long);
     const count = Math.max(2, Math.round((2 * long) / (0.5 * shoot)));
@@ -587,7 +590,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
       const phase = packed(way[i] as V3);
       const from = born;
       born = Math.max(born, when.born(b));
-      const grows: V3 = [from, born, when.shed ?? Infinity];
+      const grows: Piece['grows'] = [from, born, when.shed ?? Infinity, 0];
       out.push({ at: a, way: sub(b, a), w0, w1, picture: WOOD, phase, on: way[i - 1] as V3, limb: own, grows });
     }
   };
@@ -607,7 +610,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
     const way: V3 = [d[0] * length, d[1] * length, d[2] * length];
     const picture = pictureOf(t.habit, length, next());
     const born = when.born(at);
-    const grows: V3 = [born, born, when.shed ?? Infinity];
+    const grows: Piece['grows'] = [born, born, when.shed ?? Infinity, 0];
     out.push({ at, way, w0: length / 2, w1: length / 2, picture, phase: next(), on, limb: own, grows });
   };
   const r = draws(t.number, 1);
@@ -641,7 +644,17 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
   const share = (m: number): number => LAST * Math.min(1, Math.max(0, clock(m)));
   for (const p of out) {
     const [from, to, shed] = p.grows;
-    p.grows = [share(from), share(to), shed === Infinity ? KEPT : LAST * clock(shed)];
+    const born = share(from);
+    if (shed === Infinity) {
+      p.grows = [born, share(to), KEPT, KEPT];
+      continue;
+    }
+    let goes = growthAt(Math.min(1, LAST * clock(shed)));
+    if (p.picture !== WOOD) {
+      const early = (BARES / TREE_GROWS) * ((p.phase * 17.3) % 1);
+      goes = Math.min(goes, Math.max(goes - early, growthAt(born) + 0.04));
+    }
+    p.grows = [born, share(to), sizeAt(goes), goes];
   }
   return { pieces: out, limbs };
 }
@@ -708,8 +721,23 @@ export function grove(trees: readonly Standing[]): {
  * up, slowing to its height. The one place this is worked out: the draw and the shade are both given it.
  */
 export const sizeAt = (growth: number): number => growth ** 2.2 * (1 + 2.2 * (1 - growth));
+/** the growth at which a tree is so tall: sizeAt the other way round */
+export function growthAt(size: number): number {
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const mid = (low + high) / 2;
+    if (sizeAt(mid) < size) low = mid;
+    else high = mid;
+  }
+  return high;
+}
 /** how far behind the first the last tree starts, as a share of the time one takes */
 const LATE = 0.8;
+/** seconds for all the trees to grow, and for one */
+export const TREES_GROW = 21;
+const TREE_GROWS = TREES_GROW / (1 + LATE);
+/** seconds by which all that was shed has fallen and gone */
+const FALLEN = 14;
 /**
  * How far behind the first each tree starts: the one with the most wood (its height by its trunk's section) first, the
  * slightest last. Shrinking is growing backwards, so the biggest are also the last to go.
@@ -863,11 +891,15 @@ layout(location = 2) in vec4 aWidth;
 layout(location = 3) in vec2 aPart;  // its tree, its limb (-1: the trunk)
 // where it sits on its tuft (middle 0, outside 1); wood: the way it runs at its start
 layout(location = 4) in vec3 aOn;
-// as shares of its tree's height: when the tip gets to its start, to its end; and when it is shed (or past 1: never)
-layout(location = 5) in vec3 aGrows;
-// a row a tree: its foot from the eye, height; its crown's middle, radii, habit; its roots
+// as shares of its tree's height: when the tip gets to its start, to its end; and when it is shed (or past 1: never);
+// and its tree's growth when it is shed
+layout(location = 5) in vec4 aGrows;
+// a row a tree: its foot from the eye, height; its crown's middle, radii, habit; its roots, growth,
+// size, how far behind
 uniform highp sampler2D uTrees;
-uniform bool uGrowing;               // some tree is not full grown: the third texel of its row says how far
+uniform bool uGrowing;               // some tree is not full grown, or sheds: the third texel of its row says how far
+// the last time the trees grew: from, to (of all their growth); the seconds since; the seconds they have been shrinking
+uniform vec4 uGrew;
 uniform highp sampler2D uLimbs;       // a texel a limb: its base from the eye; 64 x (limbs back to its parent) + length
 out vec3 vUv;                        // foliage: in its picture; wood: across (metres), up the tree, 0
 flat out int vPicture;
@@ -917,14 +949,78 @@ void carry(inout vec3 a, inout vec3 b, int limb, vec3 foot, float tall, vec2 w, 
   a += by + lean * up.x * up.x;
   b += by + lean * up.y * up.y;
 }
-// A tree grows from its tips (age: its growth; its height as a share of the full one). Nothing moves: wood lengthens to
-// where the tip has come, and thickens with the years since; a leaf opens where the tip has just been; and what the
-// grown tree no longer has draws back, faster than it came, when it is shed. False: there is nothing of it
-bool grownTo(inout vec3 a, inout vec3 b, inout vec2 wide, bool leaf, int limb, vec4 foot, vec2 age) {
+// the height of the ground under a place, from the eye
+float groundUnder(vec3 p) {
+  vec2 q = polarOf(p.xz + fr_eye.xz);
+  return storeH(min(q.x, float(NU) * DU - 1e-4), q.y) - fr_eye.y;
+}
+vec4 limbAt(int limb) { return texelFetch(uLimbs, ivec2(limb % ${LIMBS_WIDE}, limb / ${LIMBS_WIDE}), 0); }
+float leafFalls() { return 2.4 + 1.8 * fract(aWidth.w * 7.9); }   // metres a second
+// the middle of a whole limb (they are straight, those that are shed)
+vec3 limbMiddle(vec3 a, vec3 b, vec4 l) { return l.xyz + 0.5 * mod(l.w, 64.0) * normalize(b - a); }
+// when what lets go lands, in seconds, and when it is gone
+vec2 falling(vec3 a, vec3 b, bool leaf, int limb) {
+  vec3 mid = leaf ? 0.5 * (a + b) : limbMiddle(a, b, limbAt(limb));
+  float high = max(mid.y - groundUnder(mid), 0.05);
+  if (leaf) { float lands = high / leafFalls() + 0.4; return vec2(lands, lands + 1.2); }
+  float lands = sqrt(high / 4.9);
+  return vec2(lands, lands + 4.5);
+}
+// Moves what let go 'loose' seconds ago. A leaf rocks down on the wind, turning, and goes into the grass. A limb, bare
+// by then, breaks off at the trunk, drops tip first and levels out, lies there, and sinks into the ground.
+void falls(inout vec3 a, inout vec3 b, inout vec2 wide, bool leaf, int limb, vec2 w, float loose) {
+  vec2 when = falling(a, b, leaf, limb);
+  float s = min(loose, when.x), lain = max(loose - when.x, 0.0);
+  if (leaf) {
+    vec3 mid = 0.5 * (a + b), arm = 0.5 * (b - a);
+    float own = fract(aWidth.w * 17.3) * 6.283, rock = own + s * (2.0 + fract(aWidth.w * 5.7)), free = min(s, 1.0);
+    mid.y -= leafFalls() * (s - 0.4 * (1.0 - exp(-s / 0.4)));
+    mid.xz += 0.35 * free * vec2(sin(rock), cos(1.3 * rock)) + 0.12 * s * w;
+    float turn = 1.1 * free * sin(rock);
+    vec3 across = normalize(cross(arm, vec3(sin(own), 0.3, cos(own))));
+    float size = mix(1.0, 0.5, smoothstep(0.0, 1.5, s)) * (1.0 - smoothstep(0.0, 1.2, lain));
+    arm = (arm * cos(turn) + across * length(arm) * sin(turn)) * size;
+    a = mid - arm; b = mid + arm;
+    wide *= size;
+    return;
+  }
+  vec4 l = limbAt(limb);
+  vec3 way = normalize(b - a), mid = limbMiddle(a, b, l);
+  float q = s / when.x, long_ = mod(l.w, 64.0), dips = 0.9 * min(1.0, 0.4 * (mid.y - groundUnder(mid)));
+  float up = asin(clamp(way.y, -1.0, 1.0)) * (1.0 - q) - dips * sin(3.1416 * q);
+  vec2 level = normalize(way.xz + vec2(1e-5, 0.0));
+  vec3 turned = vec3(level * cos(up), sin(up)).xzy;
+  vec2 along = vec2(dot(a - l.xyz, way), dot(b - l.xyz, way)) - 0.5 * long_;
+  mid += vec3(level * 0.3 * s, -4.9 * s * s).xzy;
+  mid.y -= 0.4 * smoothstep(1.5, 4.5, lain);
+  a = mid + turned * along.x; b = mid + turned * along.y;
+  wide *= 1.0 - smoothstep(2.5, 4.5, lain);
+}
+// A tree grows from its tips (age: its growth; its height as a share of the full one; how far behind the first it is).
+// Nothing moves: wood lengthens to where the tip has come, and thickens with the years since; a leaf opens where the
+// tip has just been. What the grown tree no longer has is shed, and falls ('falls', above); when the tree shrinks, it
+// comes out again as that age had it, and draws in. 'loose': the seconds since it let go (under 0: it holds). False:
+// there is nothing of it
+bool grownTo(inout vec3 a, inout vec3 b, inout vec2 wide, bool leaf, int limb, vec4 foot, vec3 age, out float loose) {
+  loose = -1e3;
   if (age.x <= 0.0) return false;
   bool sheds = aGrows.z < 2.0;
-  if (age.x >= 1.0) return !sheds;
-  float t = sheds && age.y > aGrows.z ? aGrows.z - 4.0 * (age.y - aGrows.z) : age.y;
+  float t = age.y;
+  if (sheds) {
+    vec2 grew = uGrew.xy * ${(1 + LATE).toFixed(3)} - age.z;
+    // (only what let go while the tree grew goes on falling after)
+    bool gone = grew.y >= aGrows.w;
+    float since = ((gone ? grew.y : age.x) - aGrows.w) * ${TREE_GROWS.toFixed(3)} + (gone ? uGrew.z : 0.0);
+    float ends = falling(a, b, leaf, limb).y;
+    if (aGrows.w >= grew.x && since < ends) {
+      loose = since;
+      t = min(t, aGrows.z);
+      if (since > 0.0) t = aGrows.z;
+    } else {
+      if (t > aGrows.z) t = aGrows.z - 4.0 * (t - aGrows.z);
+      if (aGrows.w >= grew.x) t = mix(aGrows.x, t, smoothstep(0.0, 1.0, min(uGrew.w, since - ends)));
+    }
+  } else if (age.x >= 1.0) return true;
   if (limb == ${ROOTED}) {
     // (the roots go out as the trunk thickens)
     float girth = pow(t, 0.9);
@@ -937,7 +1033,7 @@ bool grownTo(inout vec3 a, inout vec3 b, inout vec2 wide, bool leaf, int limb, v
   if (leaf) {
     // folded, it is narrow and hangs; a small tree's leaves are small
     float open = smoothstep(0.0, 0.05, t - aGrows.x), full = length(b - a);
-    float long_ = min(full, 0.04 + 0.45 * age.y * foot.w) * open;
+    float long_ = min(full, 0.04 + 0.45 * t * foot.w) * open;
     vec3 way = (b - a) / full;
     b = a + long_ * normalize(mix(normalize(0.5 * way - vec3(0.0, 1.0, 0.0)), way, smoothstep(0.1, 0.9, open)));
     wide = vec2(0.5 * long_ * mix(0.2, 1.0, open));
@@ -965,11 +1061,19 @@ void main() {
   vec3 a = aAt, b = aAt + aWay;
   carry(a, b, limb, foot.xyz, foot.w, w, number);
   vec2 half_ = aWidth.xy;
-  float size = 1.0;
+  vec3 startWay = aOn, endWay = leaf ? aOn : unpacked(aWidth.w);
+  float size = 1.0, brown = 0.0;
   if (uGrowing) {
-    vec2 age = texelFetch(uTrees, ivec2(2, int(tree)), 0).yz;
+    vec3 age = texelFetch(uTrees, ivec2(2, int(tree)), 0).yzw;
+    float loose;
     size = age.y;
-    if (!grownTo(a, b, half_, leaf, limb, foot, age)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (!grownTo(a, b, half_, leaf, limb, foot, age, loose)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    // (a limb's leaves die on it; the trunk's, at its growing tip, are green until they let go)
+    if (leaf) brown = limb < 0 ? smoothstep(0.0, 1.0, loose) : smoothstep(-0.5, 0.6, loose);
+    if (loose > 0.0) {
+      falls(a, b, half_, leaf, limb, w, loose);
+      startWay = endWay = normalize(b - a);
+    }
   }
   float len = length(b - a);
   if (leaf) b += 0.011 * length(w) * len * sin(uT * vec3(6.1, 7.3, 5.2) + 40.0 * aWidth.w + vec3(0.0, 2.0, 4.0));
@@ -991,7 +1095,7 @@ void main() {
     vUv = vec3(c.x * (least + 0.5 * px), mix(a, b, c.y).y - foot.y, 0.0);
     vec3 q = c.y < 0.5 ? a : b;
     toEye = normalize(-q);
-    side = normalize(cross(c.y < 0.5 ? aOn : unpacked(aWidth.w), toEye) + vec3(1e-6, 0.0, 0.0));
+    side = normalize(cross(c.y < 0.5 ? startWay : endWay, toEye) + vec3(1e-6, 0.0, 0.0));
     p = q + side * vUv.x;
   }
   vPx = px;
@@ -1032,6 +1136,7 @@ void main() {
   if (leaf) {
     vTint = pine ? mix(vec3(0.050, 0.098, 0.030), vec3(0.085, 0.125, 0.030), own)
       : mix(vec3(0.088, 0.200, 0.016), vec3(0.135, 0.225, 0.016), own);
+    vTint = mix(vTint, pine ? vec3(0.17, 0.085, 0.030) : vec3(0.24, 0.17, 0.020), 0.85 * brown);   // (it dies first)
     vTint *= 0.6 + 0.8 * shoot;
     vThrough = pine ? vec3(0.05, 0.07, 0.015) : vec3(0.20, 0.30, 0.010);
     // light that comes through toward the eye, most when the light is behind
@@ -1239,6 +1344,8 @@ export class Trees {
   /** the table's numbers, and how far all the trees are grown, 0 to 1 (each is a little behind or ahead: growthOf) */
   private rows: Float32Array = new Float32Array(12);
   private growth = 1;
+  /** the last time they grew: from, to; the seconds since; and the seconds they have been shrinking */
+  private grew: [number, number, number, number] = [0, 1, FALLEN, 0];
   /** changes when the trees do: what the shadow map is made from */
   key = '';
   constructor(gl: WebGL2RenderingContext) {
@@ -1320,11 +1427,20 @@ export class Trees {
       const g = this.growthOf(i);
       const share = sizeAt(g);
       this.rows.set(crownOf(this.order[i] as Standing, share), i * 12 + 4);
-      this.rows.set([g, share], i * 12 + 9);
+      this.rows.set([g, share, this.starts[i] as number], i * 12 + 9);
     }
   }
-  /** how far all the trees are grown from now on, 0 to 1 */
-  setGrowth(growth: number): void {
+  /** how far all the trees are grown from now on, 0 to 1, `dt` seconds after the last time; without: at once, and
+   * nothing is falling */
+  setGrowth(growth: number, dt?: number): void {
+    const [from, , since, shrinking] = this.grew;
+    if (dt === undefined) {
+      if (growth !== this.growth) this.grew = [growth, growth, FALLEN, 0];
+    } else if (growth > this.growth) this.grew = [since > 0 ? this.growth : from, growth, 0, 0];
+    else {
+      this.grew[2] = Math.min(FALLEN, since + dt);
+      if (growth < this.growth) this.grew[3] = shrinking + dt;
+    }
     if (growth === this.growth) return;
     this.growth = growth;
     if (!this.table || !this.order.length) return;
@@ -1371,14 +1487,15 @@ export class Trees {
     const { gl } = this;
     textures.use(p);
     gl.uniform1i(gl.getUniformLocation(p.program, 'uSolid'), solid ? 1 : 0);
-    gl.uniform1i(gl.getUniformLocation(p.program, 'uGrowing'), this.growth < 1 ? 1 : 0);
+    gl.uniform1i(gl.getUniformLocation(p.program, 'uGrowing'), this.growth < 1 || this.grew[2] < FALLEN ? 1 : 0);
+    gl.uniform4f(gl.getUniformLocation(p.program, 'uGrew'), ...this.grew);
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, solid ? this.wood : this.pieces);
     const first = solid ? this.firstWood : this.first;
     const run = (tree: number, end: number): void => {
       const [a, b] = [first[tree] as number, first[end] as number];
       if (b === a) return;
-      attributes(gl, [3, 3, 4, 2, 3, 3], PIECE, a * PIECE * 4);
+      attributes(gl, [3, 3, 4, 2, 3, 4], PIECE, a * PIECE * 4);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
     };
     let from = -1;
