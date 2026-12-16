@@ -189,3 +189,14 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - The wake: a body moving through water or grass. [F]
 - [ ] **The opening's last waits** (2026-12-15, a first visit on an M2 Max: controls at 0.4 s, the first picture at about 4.5 s). The sky compiles two full programs (one for thunderstorms, which Landfall does not show) and then this sky's own; starting with its own should save most of a second. The undergrowth's placement waits about 0.5 s for its first draw.
 - [ ] **Film a first visit's fog** (since 1e749bc only warm loads were filmed): the clearing slows at `FOG_WAITS` while the far world is made, so the near meadow may hang half clear on a slow load, most of all on the phone. Tools: `meta/history/2026-12-15-opening-tools/`.
+
+## 7. A world that answers (a direction, 2026-12-16; nothing decided)
+meta/design/world-that-answers.md. New words, kinds or actions go to Orin before they are built.
+- [ ] **A touched thing answers in its own light,** whatever kind it is. M.
+- [ ] **Weather as a value of the world,** so that it can be made windier. It is a constant in scene.ts; this is part of
+  section 5, item 1. M.
+- [ ] **Plants grow in and shrink away,** at every distance: trees from a seed, grass from bare soil, seed heads on some
+  of the grown grass. Next (Shawn, 2026-12-16). L.
+- [ ] **A plain description of the world now:** what is in view, what was touched, the hour, the light, the weather. S.
+- [ ] **Touch what is not a written part:** a stone, the water, the sky. M.
+- [ ] **A near foreground:** flowers and other things within arm's reach. L.

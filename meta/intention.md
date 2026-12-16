@@ -101,6 +101,8 @@ asked for. Each new design is judged against this page.
 - How the light of consciousness renders: a floor of light that every manifestation keeps? Manifestations that emit?
 - The first-person body: the left eye, tracking, how much of the body shows, and inner sensations.
 - How a flower that follows a thought, a label, and a word in a meditation are made as things.
+- Whether words in the world have a voice of their own, or are the experiencer's thoughts:
+  [a world that answers](design/world-that-answers.md).
 
 ## Where the code constrains the direction (found 2026-12-07)
 
