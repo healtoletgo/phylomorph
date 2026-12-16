@@ -39,6 +39,7 @@ import {
 import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 import { type CellParts, DU, MESH_COLS, MESH_ROWS, meshColumns, NT, NU, partCells, R0 } from './grid.ts';
 import { hash3, STREAM, streamSalt } from './hash.ts';
+import { LOADING_GOES, type LoadingPicture, loadingProgram } from './loading.ts';
 import { info, note, problem } from './log.ts';
 import { landSeenProgram, MIRROR, makeMirror, mirrorProgram } from './mirror.ts';
 import {
@@ -339,6 +340,7 @@ export class Spine {
   /** how far from the eye the world is ready to be drawn (m): 0 nothing, at first; without end when all of it is */
   reach = 0;
   private clearing = 1.5; // how far the opening fog's clearing has come (s, as clearingAt counts); no end: it is gone
+  private loading: (LoadingPicture & { texture: WebGLTexture }) | undefined; // the page's loading words, going
   private fogAge = 0; // seconds it has been seen
   private lifting = 0; // how fast the clearing moves now
   private liftedAt = 0;
@@ -787,6 +789,7 @@ export class Spine {
       w && { name: 'pictures', key: 'pictures', make: () => pictureProgram() },
       w && { name: 'ground pictures', key: 'groundpictures', make: () => groundPictureProgram() },
       { name: 'the opening fog', key: 'fog', make: () => shaders.fog() },
+      { name: 'loading', key: 'loading', make: loadingProgram },
       { name: 'the swell', key: 'swell', far: true, make: swellProgram },
       { name: 'the standing waves', key: 'standing', far: true, make: standingProgram },
       { name: 'land seen', key: 'land seen', far: true, make: () => landSeenProgram(MEADOW) },
@@ -1342,6 +1345,56 @@ export class Spine {
     this.clearing += this.lifting * dt;
     if (this.clearing > shaders.FOG.sky + shaders.FOG.rise + shaders.FOG.fade + shaders.FOG.banks / 2) this.clearAir(); // (it hides nothing now)
   }
+  /** takes the page's loading words, to draw them as they go into the fog (from the next frame) */
+  dissolve(words: LoadingPicture): void {
+    const gl = this.gl;
+    const t = gl.createTexture();
+    if (!t) throw new Error('could not create the loading words texture (context lost?)');
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, words.picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    checkError(gl, 'taking the loading words');
+    this.textures.set('uLoading', t);
+    this.loading = { ...words, texture: t };
+  }
+  /** the loading words over the frame, as far gone as the fog is old (loading.ts); then they are let go */
+  private drawLoading(): void {
+    const words = this.loading;
+    if (!words) return;
+    const gl = this.gl;
+    const gone = this.foggy ? this.fogAge / LOADING_GOES : 1;
+    if (gone >= 1) {
+      gl.deleteTexture(words.texture);
+      this.loading = undefined;
+      return;
+    }
+    const p = this.need('loading');
+    const on = this.canvas.getBoundingClientRect(); // (the page's controls take some of the window from the picture)
+    const k = this.canvas.width / Math.max(1, on.width);
+    const left = (words.box[0] - on.left) * k;
+    const top = (words.box[1] - on.top) * k;
+    const width = words.box[2] * k;
+    const height = words.box[3] * k;
+    const bottom = this.canvas.height - top - height;
+    this.textures.use(p);
+    gl.uniform4f(this.loc(p, 'uBox'), left, bottom, width, height);
+    gl.uniform4f(this.loc(p, 'uRing'), ...words.ring, words.box[2]);
+    gl.uniform1f(this.loc(p, 'uGone'), gone);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(Math.floor(left), Math.floor(bottom), Math.ceil(width), Math.ceil(height));
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
   private get foggy(): boolean {
     return this.clearing !== Number.POSITIVE_INFINITY;
   }
@@ -1438,6 +1491,7 @@ export class Spine {
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
     if (!this.off.has('volume') && this.drawsPictures && this.meadow) this.drawStrips();
+    this.drawLoading();
     // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
     if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
   }

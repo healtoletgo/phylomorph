@@ -9,6 +9,7 @@ import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
 import { type Handle, type Part, partsOf } from './forms.ts';
+import { loadingPicture } from './loading.ts';
 import { hold, info, messages, note, onMessage, problem, release, report, setReady } from './log.ts';
 import prelude from './prelude.form';
 import { type FramePart, Spine } from './scene.ts';
@@ -1455,6 +1456,7 @@ function boot(): void {
   let held: number | null = null;
   const loop = (t: number): void => {
     if (lost) return;
+    let loading: HTMLElement | null = null;
     trailFrame(
       lastT === null ? null : t - lastT,
       `view yaw ${view.yaw.toFixed(1)}, pitch ${view.pitch.toFixed(1)}, zoom ${view.zoom.toFixed(1)}; canvas ` +
@@ -1521,6 +1523,8 @@ function boot(): void {
         requestAnimationFrame(loop);
         return;
       }
+      loading = document.getElementById('loading');
+      if (loading) spine.dissolve(loadingPicture(loading));
       if (drag?.at) {
         // a handle moved: the world is built from the moved text and drawn, and the frame's cost is the whole of it
         const [x, z] = drag.at;
@@ -1540,7 +1544,7 @@ function boot(): void {
         `a frame took ${took.toFixed(0)} ms (the page was frozen that long)`,
         new Error(`the frame's own work: ${spine.last}`),
       );
-    document.getElementById('loading')?.remove(); // (the first frame is the same fog)
+    loading?.remove(); // (the first frame is the same fog, and has its words)
     if (!ready && spine.reach === Number.POSITIVE_INFINITY) {
       ready = true;
       setReady('ready');
