@@ -5,10 +5,10 @@
 // It draws into an offscreen target at scale k of the canvas (the frame's own camera and clock),
 // and one pass lays that behind the land (linear upsample).
 // One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces,
-// only when the state has moved (its dirty flag); a second cube is drawn of the same sky without its clouds (the air's
-// colour: smooth round the horizon, never a cloud's shape); a float texture (sky, ground, horizon light,
-// the clear horizon's light, then the clear air's colour at AIR_N bearings;
-// linear) is made from their mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
+// in the frame the state moved (its dirty flag), before anything is lit; a second, smaller cube is drawn of the same
+// sky without its clouds (the air's colour: smooth round the horizon, never a cloud's shape); a float texture (sky,
+// ground, horizon light, the clear horizon's light, then the clear air's colour at AIR_N bearings; linear) is made from
+// their mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO,
 // depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction);
@@ -26,17 +26,14 @@ import { createSkyState, type SkyConfig, type SkyState } from './skystate.ts';
 import { createStars } from './stars.ts';
 
 const CUBE_PX = 128;
+/** the cube of the cloudless sky: only the air's smooth colour is read from it, so it can be small */
+const CLEAR_PX = 32;
 /** the mesh is the sea's bed, 60 km out and some hundreds of metres down: its edge is under the horizon by less */
 const FAR_EDGE = 0.02;
 /**
  * the air's colour round the horizon: this many bearings in the ambient texture after its four colours (haze.glsl reads
  * them back and mixes neighbours)
  */
-/**
- * the checks' hook (main.ts): a page begun with window.__pin set draws at a fixed clock; it redraws the cube whole,
- * so its frames repeat exactly
- */
-export const PINNED = typeof (globalThis as Record<string, unknown>)['__pin'] === 'number';
 const AIR_N = 32;
 const AMB_W = 4 + AIR_N;
 
@@ -56,8 +53,8 @@ void main() {
   o = vec4(output_(c + glowSeen(uGlow), uExposure), 1.0);
 }`;
 const BLIT = `#version 300 es
-precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
-void main() { o = vec4(texture(uT, v).rgb, 1.0); }`;
+precision highp float; uniform sampler2D uT; uniform float uPart; in vec2 v; out vec4 o;
+void main() { o = vec4(texelFetch(uT, ivec2(v * uPart * vec2(textureSize(uT, 0))), 0).rgb, 1.0); }`;
 // sky, ground, horizon light (linear) from the cube's coarse mips, as the first terrain page's probe measured them:
 // the sky is the whole upper hemisphere's average (equal-area taps, so the sunset glow counts, not the zenith alone),
 // the ground the lower's, the horizon the band 0 to 15 degrees up
@@ -86,14 +83,14 @@ void main() {
   } else if (i == 3) {
     for (int j = 0; j < 3; j++) for (int k = 0; k < 8; k++) {
       float e = (float(j) + 0.5) * 0.0872665, a = (float(k) + 0.5 * float(j & 1)) * 0.7853982;
-      c += lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 4.0).rgb);
+      c += lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 2.0).rgb);
     }
     o = vec4(c / 24.0, 1.0);
   // the air: the clear sky's colour 2 degrees up round the horizon,
   // AIR_N bearings from the cube's +X turning to +Z (the shader's hazeAt reads it back)
   } else {
     float a = (float(i - 4) + 0.5) * 6.2831853 / float(AIR_N), e = 0.035;
-    o = vec4(lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 2.0).rgb), 1.0);
+    o = vec4(lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 0.0).rgb), 1.0);
   }
 }`.replaceAll('AIR_N', String(AIR_N));
 
@@ -171,21 +168,25 @@ export function createSky(
   // a face is drawn here, then flipped into the cube (the cube's rows run from the top)
   const face = target2d(CUBE_PX, CUBE_PX);
 
-  const makeCube = () => {
+  const makeCube = (px: number) => {
     const t = made(gl.createTexture(), 'texture');
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
-    gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(CUBE_PX) + 1, gl.RGBA8, CUBE_PX, CUBE_PX);
+    gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(px) + 1, gl.RGBA8, px, px);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   };
-  // the cube the land reads, and the same sky without its clouds; a redraw is made in the other pair, a face at a time,
-  // and the pairs swap when it is whole
-  let live = { cube: makeCube(), clear: makeCube() };
-  let back = { cube: makeCube(), clear: makeCube() };
+  // the cube the land and the water read, and the same sky without its clouds
+  const cube = makeCube(CUBE_PX);
+  const clear = makeCube(CLEAR_PX);
   const cubeFbo = made(gl.createFramebuffer(), 'framebuffer');
+  for (const t of [cube, clear]) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X, t, 0);
+    complete(gl, 'sky cube');
+  }
   // AMB_W x 1 (linear): sky, ground, horizon, the clear horizon, then the clear air round the horizon
   const ambient = made(gl.createTexture(), 'texture');
   gl.bindTexture(gl.TEXTURE_2D, ambient);
@@ -200,7 +201,7 @@ export function createSky(
   let glow: [number, number, number] = [0, 0, 0]; // the night's own light (sun.ts), from the frame
   let exposure = 1; // the output transform's, from the frame (the land's own)
   let scale = 1; // the share of the canvas the sky is drawn at, before the night floor; the governor's to set
-  const st = { k: 1, w: 0, h: 0, cubeDraws: 0, cubeMs: 0, cubeAt: [] as number[] };
+  const st = { k: 1, w: 0, h: 0, cubeDraws: 0 };
 
   const flat = () => {
     gl.disable(gl.DEPTH_TEST);
@@ -225,105 +226,61 @@ export function createSky(
     r.render(w, h, at % CLOUD_CLOCK_WRAP, from, cam, drift.wind, drift.evolution, into, probe);
   };
 
-  /**
-   * a redraw of the cube in progress: the sky as it was when it began (so a redraw is the same however it is spread),
-   * and the steps done: a face of the cloudy cube (0 to 5), of the clear one (6 to 11),
-   * then the mips and the ambient light (12)
-   */
-  let job: {
-    from: SkyState;
-    clear: SkyState;
-    at: number;
-    drift: { wind: number; evolution: number };
-    step: number;
-  } | null = null;
-  const stepMs = { worst: 0 };
-
-  const faceInto = (into: WebGLTexture, from: SkyState, i: number, j: NonNullable<typeof job>) => {
+  const faceInto = (into: WebGLTexture, px: number, from: SkyState, i: number) => {
     const cam = CUBE_FACE_CAMERAS[i] as { yaw: number; pitch: number; fov: number };
-    render(cam, CUBE_PX, CUBE_PX, face.fbo, true, from, j.at, j.drift);
+    render(cam, px, px, face.fbo, true, from);
     gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, into, 0);
-    if (i === 0 && !st.cubeDraws) complete(gl, 'sky cube');
-    gl.viewport(0, 0, CUBE_PX, CUBE_PX);
+    gl.viewport(0, 0, px, px);
     gl.useProgram(blit);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, face.tex);
     gl.uniform1i(blitU('uT'), 0);
     gl.uniform1f(blitU('uFlip'), 1);
+    // (the picture's corner: a smaller cube's face is drawn in a part of the one target)
+    gl.uniform1f(blitU('uPart'), px / CUBE_PX);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const finish = () => {
-    for (const t of [back.cube, back.clear]) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
-      gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+  /**
+   * The sky as a light: its cubes and the colours read from them, made whole in the frame the sky moved in, before
+   * anything is lit. (They were once made a face a frame, and the sea's colour trailed the sky's whenever the hour
+   * moved: light does not arrive late.)
+   */
+  let lightAt = 0; // the frame's clock when it was last made
+  const makeLight = (): void => {
+    if (!r.ready) return;
+    // the clouds drift while the hour stands still: their mirror follows, twice a second
+    if (Math.abs(clock - lightAt) > 0.5) state.touch();
+    if (!state.moved()) return;
+    lightAt = clock;
+    flat();
+    const bare = clearOf(state.current);
+    for (let i = 0; i < 6; i++) {
+      faceInto(cube, CUBE_PX, state.current, i);
+      faceInto(clear, CLEAR_PX, bare, i);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
     gl.viewport(0, 0, AMB_W, 1);
     gl.useProgram(amb);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, back.cube);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, back.clear);
-    gl.activeTexture(gl.TEXTURE0);
+    for (const [unit, t] of [clear, cube].entries()) {
+      gl.activeTexture(gl.TEXTURE1 - unit);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
+      gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    }
     gl.uniform1i(ambU('uC'), 0);
     gl.uniform1i(ambU('uK'), 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    [live, back] = [back, live];
-    job = null;
     st.cubeDraws++;
-    st.cubeAt.push(performance.now());
-    if (st.cubeAt.length > 64) st.cubeAt.shift();
-  };
-
-  /**
-   * the cube from the state: when the state has moved a redraw begins, and each call does one step of it (a face),
-   * so no frame pays for all six faces twice; the first redraw, and `whole`, do every step at once.
-   * True if a step was done
-   */
-  const cubeFrom = (whole = false): boolean => {
-    const ready: boolean = r.ready;
-    if (!ready) return false;
-    if (!job) {
-      if (!state.moved()) return false;
-      job = {
-        from: structuredClone(state.current),
-        clear: clearOf(state.current),
-        at: clock,
-        drift: { ...state.drift },
-        step: 0,
-      };
-    }
-    const j = job;
-    flat();
-    const all = whole || !st.cubeDraws;
-    const t0 = performance.now();
-    do {
-      const s = j.step++;
-      if (s < 6) faceInto(back.cube, j.from, s, j);
-      else if (s < 12) faceInto(back.clear, j.clear, s - 6, j);
-      else finish();
-    } while (all && job);
-    if (!all) stepMs.worst = Math.max(stepMs.worst, performance.now() - t0);
-    st.cubeMs = performance.now() - t0; // CPU side; `cubeCost` reads the GPU's
-    return true;
   };
 
   return {
-    get cube() {
-      return live.cube;
-    },
+    cube,
     ambient,
     /** whether every program a frame's sky needs has come (draw it only then) */
     get ready(): boolean {
       const own = [blitBuilt, screenBuilt, ambBuilt, stars.built, moon.built].filter((b) => !arrived(gl, b));
       return r.ready && own.length === 0;
-    },
-    /** a redraw of the cube is part-way: the page keeps drawing until it is whole */
-    get busy(): boolean {
-      return job !== null;
     },
     /** the sky's value-noise lattice (the water's Milky Way reads it) */
     noise: r.noise,
@@ -436,7 +393,7 @@ export function createSky(
       const cw = canvas.width;
       const ch = canvas.height;
       flat();
-      cubeFrom(PINNED); // the checks' pinned page draws each redraw whole, so a picture never catches the cube part-way
+      makeLight();
       // the stars are deep-night light: from the sun's sine under -0.08 (the sky's own starF turns on there)
       const night = Math.sin(state.current.sunElevation) < -0.08;
       const k = Math.min(1, scale);
@@ -487,28 +444,12 @@ export function createSky(
       gl.depthMask(true);
     },
     state() {
-      const t = st.cubeAt;
-      const span = t.length > 1 ? ((t[t.length - 1] as number) - (t[0] as number)) / 1000 : 0;
       return {
         compileMs,
         k: Number(st.k.toFixed(3)),
         size: [st.w, st.h],
         cubeDraws: st.cubeDraws,
-        cubeStepMs: Number(stepMs.worst.toFixed(2)),
-        cubePerSecond: span > 0 ? Number(((t.length - 1) / span).toFixed(2)) : 0,
       };
-    },
-    /** ms to redraw the cube (all six faces, mips, light), the GPU finished */
-    cubeCost(): number {
-      state.touch();
-      const a = performance.now();
-      if (job) cubeFrom(true); // the one in progress, whole, then a fresh one
-      state.touch();
-      cubeFrom(true);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(4));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return Number((performance.now() - a).toFixed(1));
     },
     /** the three ambient colours, linear (a read for checks only) */
     ambientColours(): number[][] {

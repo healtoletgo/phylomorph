@@ -116,8 +116,9 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
     + fr_moonSeen.rgb * bodySeen(r, fr_moonAt.xyz, fr_moonAt.w, rough, v.y));
   vec4 land = landMirrored(xz, level, r, spread);
   mir = mix(mir, land.rgb, land.a);
-  // Schlick's mirror share for water (0.02 looking straight down), less at a grazing look where waves are unseen
-  float fres = 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * sd)) / (1.0 + 22.7 * pow(sd, 1.5));
+  // Schlick's mirror share for water (0.02 looking straight down), less at a grazing look where waves are unseen. A
+  // measured sea loses far more there (22.7, not 4): a chosen look, as a sea that gives back its sky is the one wanted
+  float fres = 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * sd)) / (1.0 + 4.0 * pow(sd, 1.5));
 
   // ---- what comes up from it ----
   SkyLight sky = skyLight();

@@ -42,7 +42,7 @@ export function wavesOf(tile: number, wind: number): Wave[] {
     return {
       along,
       across,
-      slope: rapids ? 0.085 : (0.62 * steep) / (1 + (real / peak) ** 3),
+      slope: rapids ? 0.085 : (0.34 * steep) / (1 + (real / peak) ** 3),
       // a rapid's waves run up the river as fast as it runs down: over the bed they only rise and sink
       omega: Math.sqrt(GRAVITY * k + TENSION * k ** 3) * (rapids ? 0.22 : 1),
       phase: rand(i, 3) * 2 * Math.PI,
