@@ -50,14 +50,19 @@ export function lightAt(s: SkyState): Light {
   );
   // the direct light is the body's own visible share: its disc over the horizon (the library's intensity ramp gave
   // about 0.3 at -1 degree, which lit the land and sea after sunset); weather dims it as the library says. The sun is
-  // drawn many times its true width, so it lights until the last of the drawn disc is down
+  // drawn many times its true width, so it lights until the last of the drawn disc is down. It dims all the way down
+  // from SUN_DIMS, as the air before it thickens, and the moon's light comes as the dusk goes (MOON_COMES): the one
+  // gives way to the other while both are faint, so the light never jumps from the sun's place to the moon's
   const under = [DISC * s.sunMagnification, DISC];
   const ramp = [smooth(-0.06, 0.06, Math.sin(s.sunElevation)), smooth(-0.03, 0.03, Math.sin(s.moonElevation))];
+  const height = Math.sin(s.sunElevation);
+  const share = [smooth(-(under[0] as number), SUN_DIMS, height), smooth(...MOON_COMES, -height)];
   const bodies = [ls.sun, ls.moon].map((b, n) => ({
     d: direction(b.elevation, b.azimuth),
     i:
       ((b.intensity as number) / Math.max(ramp[n] as number, 1e-6)) *
-      smooth(-(under[n] as number), DISC, Math.sin(b.elevation)),
+      (n === 1 ? smooth(-(under[1] as number), MOON_DIMS, Math.sin(b.elevation)) : 1) *
+      (share[n] as number),
     c: (b.color as number[]).map((x, k) => x * (n === 1 ? (MOONLIGHT[k] as number) : 1)),
   }));
   const sum = (f: (b: (typeof bodies)[number]) => number[]): number[] =>
@@ -77,6 +82,12 @@ export function lightAt(s: SkyState): Light {
   return { dir, sun: radiance, exposure: EXPOSURE_NIGHT + (1 - EXPOSURE_NIGHT) * day, glow, night };
 }
 
+/** the sine of the sun's height under which its light on the land dims toward nothing at its setting (7 degrees) */
+const SUN_DIMS = 0.122;
+/** the same of the moon's height, at its rising and its setting (4 degrees) */
+const MOON_DIMS = 0.07;
+/** the sines of the sun's depth under the horizon from which the moon lights the land, and where it does in full */
+const MOON_COMES = [0, 0.14] as const;
 /** the most the eye's adaptation reads the night up by (the day is 1) */
 const EXPOSURE_NIGHT = 1.4;
 // The night is lit as a film lights it (Shawn, 2026-12-15): always visible, cool, the moon clearly brighter than the

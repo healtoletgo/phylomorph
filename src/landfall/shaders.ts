@@ -127,8 +127,10 @@ struct SkyLight { vec3 above; vec3 below; vec3 horizon; vec3 horizonDir; };
 SkyLight skyLight() {
   // the night's glow comes from overhead, half as much from the ground and the horizon: faces keep their form
   vec3 g = fr_glow.rgb;
+  // (away from the sun by day and from the moon by night, turning as the night comes on: never at once)
+  vec2 away = -mix(fr_sunAt.xz, fr_moonAt.xz, fr_glow.w);
   return SkyLight(texelFetch(uAmb, ivec2(0, 0), 0).rgb + g, texelFetch(uAmb, ivec2(1, 0), 0).rgb + 0.5 * g,
-    texelFetch(uAmb, ivec2(2, 0), 0).rgb + 0.5 * g, normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z)));
+    texelFetch(uAmb, ivec2(2, 0), 0).rgb + 0.5 * g, normalize(vec3(away.x, 0.4, away.y)));
 }
 // The light arriving at a surface that faces n: the one sum everything in the land is lit by. sun is the share of the
 // direct light it takes (its angle, its shadow), open the share of the sky it sees.
