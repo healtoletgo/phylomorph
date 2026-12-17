@@ -24,6 +24,19 @@ export interface Tree {
   habit: Habit;
   number: number;
 }
+/** Fronds that rise from one place on the ground and lean out all round: no trunk, no roots, no limbs. */
+export interface Fern {
+  x: number;
+  z: number;
+  height: number;
+  /** across the tips of its fronds */
+  width: number;
+  fronds: number;
+  number: number;
+}
+const isFern = (t: Tree | Fern): t is Fern => 'fronds' in t;
+/** drawn with the feathered shoots, the pine's, and not the broad leaf's */
+const feathered = (t: Tree | Fern): boolean => isFern(t) || t.habit === 'pine';
 export interface Grove {
   /** its path in the scene, to speak of it by */
   name: string;
@@ -38,12 +51,12 @@ export interface Grove {
   crownBase: number;
   number: number;
 }
-/** a tree where it stands: its foot, in metres from the eye */
-export interface Standing extends Tree {
+/** a tree or a fern where it stands: its foot, in metres from the eye */
+export type Standing<T extends Tree | Fern = Tree | Fern> = T & {
   foot: [number, number, number];
   /** how the ground climbs at its foot, metres a metre: to the east, to the south */
   slope: [number, number];
-}
+};
 
 /** draws in [0, 1) from one stream of a thing's number, in turn */
 const draws = (number: number, part: number): (() => number) => {
@@ -117,8 +130,8 @@ const BOUGH = 1.1;
 const LEAST = 0.0035;
 /** the pictures: two of each, shoot then bough, the pine's then the broad leaf's */
 const PICTURES = 8;
-const pictureOf = (habit: Habit, length: number, which: number): number =>
-  (habit === 'pine' ? 0 : 4) + (length > BOUGH ? 2 : 0) + (which < 0.5 ? 0 : 1);
+const pictureOf = (feathery: boolean, length: number, which: number): number =>
+  (feathery ? 0 : 4) + (length > BOUGH ? 2 : 0) + (which < 0.5 ? 0 : 1);
 
 /** a trunk's radius over its flare, as a share of its tree's height */
 const STOUT: Record<Habit, number> = { pine: 0.0135, deciduous: 0.04 };
@@ -127,16 +140,17 @@ const ROOTS = 4.5;
 
 /**
  * A trunk's radius over its flare, metres. Pines of one height differ as a wood's do, unevenly: half are slim, fewer
- * and fewer are stouter, and about one in ten is twice as stout as the slim ones.
+ * and fewer are stouter, and about one in ten is twice as stout as the slim ones. A fern has none.
  */
-export const trunkOf = (t: Tree): number => {
+export const trunkOf = (t: Tree | Fern): number => {
+  if (isFern(t)) return 0;
   // (this sequence of the many: the near grove is few trees, and it puts a stout one by the saddle among slim ones)
   const own = draws(t.number, 314)();
   return STOUT[t.habit] * t.height * (t.habit === 'pine' ? 0.72 / (0.08 + 0.92 * own) ** 0.45 : 0.9 + 0.2 * own);
 };
 
 /** A tree's roots: ridges that stand out of the trunk low down, bend over, run out along the ground and go under it. */
-function roots(t: Standing, stem: number, strand: Hand['strand']): void {
+function roots(t: Standing<Tree>, stem: number, strand: Hand['strand']): void {
   const next = draws(t.number, 5);
   const n = t.habit === 'pine' ? 6 : 7;
   const turn = 6.283 * next();
@@ -250,25 +264,23 @@ const KEPT = 9;
 /** a limb's leaves go before it does: the first of them so many seconds before */
 const BARES = 1.5;
 
-// Low spreading evergreens open in a fan of fronds, using the same feathered shoots.
-function fan(t: Standing, foliage: Hand['foliage']): Clock {
-  const H = t.height;
-  const R = t.crownWidth / 2;
-  const leaf = draws(t.number, 3);
-  for (let i = 0; i < 16; i++) {
-    const a = i * 2.4 + leaf() * 0.3;
-    const rise = 0.2 + i / 12;
-    const way = unit([Math.cos(a), rise, Math.sin(a)]);
-    const span = Math.min(R, H / way[1]) * (0.68 + 0.32 * leaf());
-    foliage(t.foot, way, span, leaf, way, TRUNK, { born: () => H * leaf() * 0.4 });
+/** A fern: its fronds go round as a pine's limbs do, from the lowest to the steepest, their tips on one dome. */
+function fern(t: Standing<Fern>, foliage: Hand['foliage']): Clock {
+  const [H, R] = [t.height, t.width / 2];
+  const next = draws(t.number, 3);
+  for (let i = 0; i < t.fronds; i++) {
+    const a = i * 2.4 + next() * 0.3;
+    const rise = 0.25 + (1.05 * (i + 0.5)) / t.fronds; // up the dome, radians
+    const tip: V3 = [R * Math.cos(rise) * Math.cos(a), H * Math.sin(rise), R * Math.cos(rise) * Math.sin(a)];
+    const long = Math.hypot(...tip) * (0.68 + 0.32 * next());
+    foliage(t.foot, unit(tip), long, next, unit(tip), TRUNK, { born: () => H * next() * 0.4 });
   }
   return (m) => m / H;
 }
 
-function pine(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand): Clock {
+function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand): Clock {
   const H = t.height;
   const R = t.crownWidth / 2;
-  if (R > H) return fan(t, foliage);
   const radius = (y: number): number => Math.max(0.012, stem * Math.max(0, 1 - Math.max(0, y) / H) ** 0.85) * flare(y);
   trunkTo(H, radius);
   const crown = H - t.crownBase;
@@ -440,7 +452,10 @@ function pine(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, stra
   return (m) => m / H;
 }
 
-function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand): Clock {
+function broadLeaved(
+  t: Standing<Tree>,
+  { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage }: Hand,
+): Clock {
   const H = t.height;
   const R = t.crownWidth / 2;
   // Place the tufts first, then grow the limbs that hold them. One side reaches out low and the other rises
@@ -607,13 +622,48 @@ function broadLeaved(t: Standing, { size, stem, trunk, flare, trunkTo, limb, woo
   return (m) => (m < fork ? m / H : atFork + ((1 - atFork) * (m - fork)) / (whole - fork));
 }
 
+/** A tree, drawn with the `pen`: its trunk and roots, then its limbs and leaves as its habit has them. */
+function treeOf(t: Standing<Tree>, far: number, pen: Pick<Hand, 'limb' | 'wood' | 'strand' | 'foliage'>): Clock {
+  const size = Math.min(Math.max(SHOOT, LEAST * far), 0.75 * t.crownWidth);
+  const H = t.height;
+  const r = draws(t.number, 1);
+  const x = r() - 0.5;
+  const z = r() - 0.5;
+  const angle = r() * 6.28;
+  const frequency = 1.5 + 2 * r();
+  const lean = (t.habit === 'pine' ? 0.05 + 0.12 * r() : 0.5) * H;
+  const trunk = (y: number): V3 => {
+    const s = y / H;
+    const k = s * s * (1.5 - s) * 2;
+    const wave = 0.006 * H * Math.sin(frequency * 3 * s + angle) * s;
+    return add(t.foot, [x * lean * k + wave, y, z * lean * k - wave]);
+  };
+  const stem = trunkOf(t);
+  const flare = (y: number): number => 1 + 0.5 * Math.exp(-Math.max(0, y) / (1.8 * stem));
+  const up: Growing = { born: (p) => Math.max(0, p[1] - t.foot[1]) };
+  const trunkTo = (top: number, radius: (y: number) => number, beyond?: Knot): void => {
+    const n = Math.max(3, Math.min(14, Math.ceil(top / Math.max(0.8, 2 * size))));
+    const low = Math.min(6 * stem, 0.55 * top);
+    const ys = [
+      -0.4,
+      0,
+      0.2 * low,
+      0.5 * low,
+      ...Array.from({ length: n }, (_, i) => low + ((top - low) * i) / (n - 1)),
+    ];
+    const knots = ys.map((y): Knot => [trunk(y), radius(y)]);
+    pen.strand(beyond ? [...knots, beyond] : knots, TRUNK, up);
+  };
+  if (stem > 0.0007 * far) roots(t, stem, pen.strand);
+  const hand: Hand = { size, stem, trunk, flare, trunkTo, ...pen };
+  return t.habit === 'pine' ? pine(t, hand) : broadLeaved(t, hand);
+}
+
 function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
   const out: Piece[] = [];
   const limbs: Limb[] = [];
   const limb = (base: V3, long: number, from: number): number => limbs.push({ base, long, from }) - 1;
   const far = Math.hypot(...t.foot);
-  const size = Math.min(Math.max(SHOOT, LEAST * far), 0.75 * t.crownWidth);
-  const H = t.height;
   const strand = (knots: readonly Knot[], own: number, when: Growing): void => {
     const thick = Math.max(...knots.map((k) => k[1]));
     const line = curved(knots, thick > 0.002 * far ? 4 : thick > 0.0005 * far ? 2 : 1);
@@ -646,42 +696,12 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
     const sight = unit(at);
     const d = unit(add(unit(dir), sight, -0.6 * dot(unit(dir), sight)));
     const way: V3 = [d[0] * length, d[1] * length, d[2] * length];
-    const picture = pictureOf(t.habit, length, next());
+    const picture = pictureOf(feathered(t), length, next());
     const born = when.born(at);
     const grows: Piece['grows'] = [born, born, when.shed ?? Infinity, 0];
     out.push({ at, way, w0: length / 2, w1: length / 2, picture, phase: next(), on, limb: own, grows });
   };
-  const r = draws(t.number, 1);
-  const x = r() - 0.5;
-  const z = r() - 0.5;
-  const angle = r() * 6.28;
-  const frequency = 1.5 + 2 * r();
-  const lean = (t.habit === 'pine' ? 0.05 + 0.12 * r() : 0.5) * H;
-  const trunk = (y: number): V3 => {
-    const s = y / H;
-    const k = s * s * (1.5 - s) * 2;
-    const wave = 0.006 * H * Math.sin(frequency * 3 * s + angle) * s;
-    return add(t.foot, [x * lean * k + wave, y, z * lean * k - wave]);
-  };
-  const stem = trunkOf(t);
-  const flare = (y: number): number => 1 + 0.5 * Math.exp(-Math.max(0, y) / (1.8 * stem));
-  const up: Growing = { born: (p) => Math.max(0, p[1] - t.foot[1]) };
-  const trunkTo = (top: number, radius: (y: number) => number, beyond?: Knot): void => {
-    const n = Math.max(3, Math.min(14, Math.ceil(top / Math.max(0.8, 2 * size))));
-    const low = Math.min(6 * stem, 0.55 * top);
-    const ys = [
-      -0.4,
-      0,
-      0.2 * low,
-      0.5 * low,
-      ...Array.from({ length: n }, (_, i) => low + ((top - low) * i) / (n - 1)),
-    ];
-    const knots = ys.map((y): Knot => [trunk(y), radius(y)]);
-    strand(beyond ? [...knots, beyond] : knots, TRUNK, up);
-  };
-  if (stem > 0.0007 * far) roots(t, stem, strand);
-  const hand: Hand = { size, stem, trunk, flare, trunkTo, limb, wood, strand, foliage };
-  const clock = t.habit === 'pine' ? pine(t, hand) : broadLeaved(t, hand);
+  const clock = isFern(t) ? fern(t, foliage) : treeOf(t, far, { limb, wood, strand, foliage });
   const share = (m: number): number => LAST * Math.min(1, Math.max(0, clock(m)));
   for (const p of out) {
     const [from, to, shed] = p.grows;
@@ -783,7 +803,7 @@ const FALLEN = 14;
  * How far behind the first each tree starts: the one with the most wood (its height by its trunk's section) first, the
  * slightest last. Shrinking is growing backwards, so the biggest are also the last to go.
  */
-export function startsOf(trees: readonly Tree[]): Float32Array {
+export function startsOf(trees: readonly (Tree | Fern)[]): Float32Array {
   const wood = trees.map((t) => t.height * trunkOf(t) ** 2);
   const bySize = [...trees.keys()].sort((a, b) => (wood[b] as number) - (wood[a] as number));
   const late = new Float32Array(trees.length);
@@ -1347,8 +1367,9 @@ void main() {
 });
 
 /** its crown's middle over its foot, and its radii, when it has this share of its height */
-const crownOf = (t: Tree, share = 1): [number, number, number] => {
+const crownOf = (t: Tree | Fern, share = 1): [number, number, number] => {
   const top = share * t.height;
+  if (isFern(t)) return [top / 2, Math.max(0.05, 0.5 * share * t.width), Math.max(0.05, top / 2)];
   // what it starts at, low on a young tree; and how far it has spread for its depth
   const base = t.crownBase * (t.habit === 'pine' ? Math.max(0, (share - 0.22) / 0.78) : Math.min(share, 1));
   const ry = Math.max(0.05, (top - base) / 2);
@@ -1505,7 +1526,7 @@ export class Trees {
         ...x.foot,
         x.height,
         ...crownOf(x),
-        HABITS.indexOf(x.habit),
+        feathered(x) ? 0 : 1,
         ROOTS * trunkOf(x),
         1,
         1,
@@ -1525,7 +1546,7 @@ export class Trees {
     if (!trees.length) return 'no trees';
     const ms = (performance.now() - t0).toFixed(0);
     const [n, m] = [made.pieces.length / PIECE, made.limbs.length / 4];
-    return `${this.order.length} trees in ${n} pieces on ${m} limbs, in ${ms} ms`;
+    return `${this.order.length} trees and ferns in ${n} pieces on ${m} limbs, in ${ms} ms`;
   }
   /** a tree's own growth, 0 to 1: the biggest start first (startsOf) */
   private growthOf(i: number): number {
@@ -1669,7 +1690,7 @@ export class Trees {
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform3f(at('uFoot'), ...tree.foot);
         gl.uniform2f(at('uBox'), half, tall);
-        gl.uniform1i(at('uPine'), tree.habit === 'pine' ? 1 : 0);
+        gl.uniform1i(at('uPine'), feathered(tree) ? 1 : 0);
         const [a, b] = [this.first[i] as number, this.first[i + 1] as number];
         attributes(gl, [3, 3, 4, 2, 3, 4], PIECE, a * PIECE * 4);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
@@ -1699,7 +1720,7 @@ export class Trees {
   }
   private within(t: Standing, [a, b]: [number, number]): boolean {
     const [x, , z] = t.foot;
-    const reach = t.crownWidth + 0.1 * t.height; // (a shoot past the crown, and the wind)
+    const reach = (isFern(t) ? t.width : t.crownWidth) + 0.1 * t.height; // (a shoot past the crown, and the wind)
     const d = Math.hypot(x, z);
     if (d <= reach) return true;
     const slack = Math.asin(reach / d);

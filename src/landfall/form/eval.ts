@@ -40,7 +40,7 @@ import {
 } from '../field.ts';
 import { hash3, STREAM } from '../hash.ts';
 import { scatterCones } from '../scatter.ts';
-import { type Grove, HABITS, type Tree } from '../trees.ts';
+import { type Fern, type Grove, HABITS, type Tree } from '../trees.ts';
 import type { WhitewaterStroke } from '../waters.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
@@ -1167,6 +1167,7 @@ export interface World {
   whitewater: WhitewaterStroke[];
   /** the trees the scene writes one by one, and the groves others grow in (trees.ts plants them) */
   trees: Tree[];
+  ferns: Fern[];
   groves: Grove[];
   /**
    * the grass the scene writes (the first stand): a blade's height and a tuft's width are ranges drawn by the blade's
@@ -1210,6 +1211,28 @@ const whitewaterOf = (v: Obj, at: Span): WhitewaterStroke | undefined => {
       'Set from, to, width and cover on the whitewater stroke.',
     );
   return { from: [from.x, from.z], to: [to.x, to.z], width, bend, cover };
+};
+/**
+ * A fern is a form that writes its fronds: from there on, anything it lacks is a mistake and not another kind. `at`:
+ * where its part is written, for a mistake in what it did not write itself.
+ */
+const fernOf = (v: Obj, path: string, at: Span): Fern => {
+  const wrong = (n: string, what: string, write: string): never =>
+    fail('type-mismatch', v.members.get(n)?.span ?? at, `The fern "${path}" needs ${what}.`, `Write ${write}.`);
+  // (an input nobody gave a value is declared and has no expression)
+  const given = (n: string): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
+  const w = given('where');
+  if (w?.t !== 'place' || w.h !== undefined)
+    return wrong('where', 'a place on the ground, with no height of its own', 'where = @N/10m');
+  const metres = (n: string, write: string): number => {
+    const x = given(n);
+    return x?.t === 'num' && x.dim === 'length' && x.v > 0 ? x.v : wrong(n, `a ${n} in metres, over 0`, write);
+  };
+  const [height, width] = [metres('height', 'height = 50cm'), metres('width', 'width = 130cm')];
+  const fronds = given('fronds');
+  if (fronds?.t !== 'num' || fronds.dim !== 'none' || fronds.v < 1 || !Number.isInteger(fronds.v))
+    return wrong('fronds', 'a whole number of fronds, 1 or more', 'fronds = 16');
+  return { x: w.x, z: w.z, height, width, fronds: fronds.v, number: numberOf(v, path, at) };
 };
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
@@ -1271,6 +1294,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       number: numberOf(v, path, at),
     });
   };
+  const ferns: Fern[] = [];
   // a grove's trees take their crowns' shape from the woodland it is a part of
   const groveOf = (v: Obj, woodland: Obj, where: { x: number; z: number }, path: string): void => {
     const height = get(v, 'height', 'range');
@@ -1314,6 +1338,10 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       const stroke = whitewaterOf(v, at);
       if (stroke) {
         whitewater.push(stroke);
+        continue;
+      }
+      if (lookup(v, 'fronds')) {
+        ferns.push(fernOf(v, `${path}${n}`, lookup(o, n)?.span ?? at));
         continue;
       }
       if (rockOf(v, `${path}${n}`)) continue; // drawn: a population
@@ -1366,6 +1394,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     rocks,
     whitewater,
     trees,
+    ferns,
     groves,
     meadow,
     views,

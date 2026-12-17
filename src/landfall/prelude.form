@@ -141,6 +141,13 @@ let tree = object {
   input crownBase: Length
   input habit: Text = "pine"
 }
+// A fern: its fronds rise from one place on the ground and lean out all round, `width` across their tips.
+let fern = object {
+  input where: Place
+  input height: Length
+  input width: Length
+  input fronds: Number = 16
+}
 let grove = object {
   input where: Place
   input across: Length

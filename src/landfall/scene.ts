@@ -128,7 +128,16 @@ import {
   stripsSeen,
 } from './strips.ts';
 import { step } from './trail.ts';
-import { plant, type Standing, TREES_GROW, type Tree, Trees, treePictureProgram, treeProgram } from './trees.ts';
+import {
+  type Fern,
+  plant,
+  type Standing,
+  TREES_GROW,
+  type Tree,
+  Trees,
+  treePictureProgram,
+  treeProgram,
+} from './trees.ts';
 import { standingProgram, strokeConstants, swellProgram, swellRow, WATERS, waterProgram } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
@@ -386,7 +395,7 @@ export class Spine {
   private riverMatter: World['river'];
   private riverAt = -1; // the index of the river's matter in the constants, or -1
   private world:
-    | Pick<World, 'trees' | 'groves' | 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith' | 'whitewater'>
+    | Pick<World, 'trees' | 'ferns' | 'groves' | 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith' | 'whitewater'>
     | undefined;
   /** the sea level: the one value, the scene's ocean level, read everywhere */
   private get sea(): number {
@@ -731,7 +740,7 @@ export class Spine {
     this.riverMatter = w.river;
     this.meadow = w.meadow;
     this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color, roughness: r.matter.roughness }));
-    this.woodKey = cyrb53(JSON.stringify([w.trees, w.groves]));
+    this.woodKey = cyrb53(JSON.stringify([w.trees, w.ferns, w.groves]));
     this.setField(w.height, inSteps);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
@@ -1195,7 +1204,7 @@ export class Spine {
     this.resetGrass(); // no blade stands where a stone lies
     info(`laid ${laid.stones.length} small stones: ${(performance.now() - t0).toFixed(0)} ms`);
   }
-  /** The scene's trees, each on the ground as drawn: its own where it writes them, a grove's where the land is dry and not too steep. */
+  /** The scene's trees and ferns, each on the ground as drawn: its own where it writes them, a grove's where the land is dry and not too steep. */
   private plantTrees(water: Float32Array): void {
     const w = this.world;
     if (!w) throw new Error('trees: no world set');
@@ -1216,15 +1225,15 @@ export class Spine {
       return h > level(x, z) + 0.5 && h < this.sea + TREE_LINE && steep < 2 * s; // (45 degrees)
     };
     const up = this.ground + EYE_HEIGHT;
-    const rise = (t: Tree, dx: number, dz: number): number =>
+    const rise = (t: Tree | Fern, dx: number, dz: number): number =>
       this.storeHeight(t.x + dx, t.z + dz) - this.storeHeight(t.x - dx, t.z - dz);
-    const standing = (t: Tree): Standing => ({
+    const standing = (t: Tree | Fern): Standing => ({
       ...t,
       slope: [rise(t, 1, 0) / 2, rise(t, 0, 1) / 2],
       foot: [t.x - this.eye[0], this.storeHeight(t.x, t.z) - up, t.z - this.eye[1]],
     });
     const planted = w.groves.map((g) => plant(g, stands));
-    const said = this.trees.set([...w.trees, ...planted.flat()].map(standing), this.textures);
+    const said = this.trees.set([...w.trees, ...w.ferns, ...planted.flat()].map(standing), this.textures);
     if (!said) return;
     info(said);
     const bare = w.groves.filter((_, i) => !planted[i]?.length).map((g) => g.name);

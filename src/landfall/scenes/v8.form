@@ -339,9 +339,9 @@ world {
       where = @NW.745/10.8m; height = 0.67m; crownWidth = 0.97m; crownBase = 0.19m; habit = "deciduous" }
     part woodlandShrubB = tree {
       where = @NNW.599/11.8m; height = 0.55m; crownWidth = 0.77m; crownBase = 0.15m; habit = "deciduous" }
-    part fernA = tree { where = @341°/9.65m; height = 0.51m; crownWidth = 1.35m; crownBase = 0.02m }
-    part fernB = tree { where = @344°/9.32m; height = 0.39m; crownWidth = 1.01m; crownBase = 0.02m }
-    part fernC = tree { where = @331°/9.1m; height = 0.54m; crownWidth = 1.45m; crownBase = 0.02m }
+    part fernA = fern { where = @341°/9.65m; height = 0.51m; width = 1.35m }
+    part fernB = fern { where = @344°/9.32m; height = 0.39m; width = 1.01m }
+    part fernC = fern { where = @331°/9.1m; height = 0.54m; width = 1.45m }
     part woodlandSapling = tree {
       where = @NNW.622/13.0m; height = 0.85m; crownWidth = 0.63m; crownBase = 0.13m }
     part northFrameLeft = tree { where = @NNW.46666667/15m; height = 14m; crownWidth = 3.2m; crownBase = 4.4m }
