@@ -4,7 +4,7 @@ import { airOf, whenOfAddress } from './air.ts';
 import init, { Bedrock } from './bedrock.js';
 import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
-import { wireVersion } from './version.ts';
+import { BUILD_TIME, wireVersion } from './version.ts';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const messages = document.getElementById('messages') as HTMLElement;
@@ -41,7 +41,7 @@ type SceneView = { name: string; pan: number; tilt: number; fov: number };
 
 /** V8's views (scripts/bedrock-land.ts writes them from v8.form): `#view=Name` picks one, else the scene's first */
 async function chosenView(): Promise<SceneView | undefined> {
-  const landUrl = new URL('land.json', import.meta.url);
+  const landUrl = new URL(`land.json?v=${BUILD_TIME}`, import.meta.url); // ?v: never a cached older build's
   const landReply = await fetch(landUrl);
   if (!landReply.ok) throw new Error(`could not read ${landUrl}: ${landReply.status} ${landReply.statusText}`);
   const land = (await landReply.json()) as { views: SceneView[] };
@@ -61,7 +61,7 @@ async function start(): Promise<void> {
     throw new Error('This browser has no WebGPU, which Bedrock needs. Try a current Chrome, Edge or Safari.');
   }
   watchGpu(show);
-  await init();
+  await init({ module_or_path: new URL(`bedrock_bg.wasm?v=${BUILD_TIME}`, import.meta.url) });
   const s = size();
   canvas.width = s.w;
   canvas.height = s.h;

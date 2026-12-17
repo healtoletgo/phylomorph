@@ -1,7 +1,7 @@
 // Builds Bedrock (crates/bedrock, src/bedrock) into docs/phylomorph/bedrock: cargo -> wasm-bindgen -> esbuild.
 // Not part of `npm run quick`: the Rust build is slow cold. Usage: npm run bedrock
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
@@ -47,8 +47,15 @@ step('esbuild', join(root, 'node_modules/.bin/esbuild'), [
   '--external:./bedrock.js',
   `--define:BUILD_COMMIT=${JSON.stringify(commit)}`,
   `--define:BUILD_SHA=${JSON.stringify(full.stdout.trim())}`,
-  `--define:BUILD_TIME=${JSON.stringify(builtAt)}`,
+  `--define:BUILD_TIME_=${JSON.stringify(builtAt)}`,
   `--define:BUILD_DIRTY=${dirty}`,
 ]);
-copyFileSync(join(root, 'src/bedrock/index.html'), join(out, 'index.html'));
+// every file carries the build's stamp (?v=), so a page never loads an older build's from the browser's cache
+const v = encodeURIComponent(builtAt);
+const page = readFileSync(join(root, 'src/bedrock/index.html'), 'utf8');
+if (!page.includes('src="main.js"')) throw new Error('bedrock: index.html no longer loads main.js as src="main.js"');
+writeFileSync(join(out, 'index.html'), page.replace('src="main.js"', `src="main.js?v=${v}"`));
+const js = readFileSync(join(out, 'main.js'), 'utf8');
+if (!js.includes('"./bedrock.js"')) throw new Error('bedrock: main.js no longer imports "./bedrock.js"');
+writeFileSync(join(out, 'main.js'), js.replaceAll('"./bedrock.js"', `"./bedrock.js?v=${v}"`));
 writeFileSync(join(out, 'built.txt'), `${builtAt}\n`);

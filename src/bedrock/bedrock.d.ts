@@ -11,4 +11,4 @@ export class Bedrock {
   skipped(): number;
   set_cheap_march(on: boolean): void;
 }
-export default function init(): Promise<unknown>;
+export default function init(options?: { module_or_path?: URL | string }): Promise<unknown>;

@@ -2,7 +2,9 @@
 // footer), and a reload button that lights when a newer build is published: built.txt, a few bytes, is asked
 // every 5 s while the page is visible and at once on coming back to it.
 declare const BUILD_SHA: string;
-declare const BUILD_TIME: string;
+declare const BUILD_TIME_: string;
+/** the build's stamp; every file the page loads carries it (?v=), so a page never mixes builds or gets an old one */
+export const BUILD_TIME: string = BUILD_TIME_;
 declare const BUILD_DIRTY: boolean;
 
 const REPO = 'https://github.com/healtoletgo/phylomorph';
@@ -21,7 +23,11 @@ export function wireVersion(note: (text: string) => void): void {
   built.textContent = `${stamp(BUILD_TIME)} · ${BUILD_SHA.slice(0, 7)}${BUILD_DIRTY ? ' + edits' : ''}`;
   built.href = `${REPO}/commit/${BUILD_SHA}`;
   built.title = `the commit this build is from: ${BUILD_SHA.slice(0, 7)}${BUILD_DIRTY ? ', with edits since' : ''}`;
-  reload.onclick = () => location.reload();
+  let latest = BUILD_TIME;
+  // a new address, so the browser's cached page (GitHub Pages: 10 minutes) is not used
+  reload.onclick = () => {
+    location.href = `${location.pathname}?v=${encodeURIComponent(latest)}${location.hash}`;
+  };
   let failing = false;
   const check = async (): Promise<void> => {
     if (document.hidden) return;
@@ -31,6 +37,7 @@ export function wireVersion(note: (text: string) => void): void {
       const t = (await res.text()).trim();
       if (!/^\d{4}-/.test(t)) throw new Error(`built.txt is not a build stamp: ${t.slice(0, 40)}`);
       failing = false;
+      latest = t;
       const newer = t !== BUILD_TIME;
       reload.classList.toggle('newer', newer);
       reload.title = newer ? 'New version: reload' : 'Reload';
