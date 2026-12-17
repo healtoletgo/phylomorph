@@ -4,8 +4,8 @@
 // changes with the zoom and nothing is handed over: how finely a tree is made is fixed by its distance, for the most
 // zoom.
 // The pictures hold no light: leaf tint, the way each leaf faces, and coverage. Light, air and wind are the frame's.
-import { checkError, type Prog, type Textures } from './gl.ts';
-import { gpuFree, gpuHold } from './gpumem.ts';
+import { checkError, checkFramebuffer, type Prog, type Textures } from './gl.ts';
+import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 import { DU, NT, NU, R0, U_MAX } from './grid.ts';
 import { HASH, hash3, RESOLVED, STREAM } from './hash.ts';
 import { GLOW_SEEN, OUTPUT } from './output.ts';
@@ -1236,6 +1236,68 @@ void main() {
 }`,
 });
 
+/** texels to a tree's row of uTreeStands */
+export const STANDS = 3;
+/** the side of a tree's picture for the water, in pixels */
+const SEEN_SIDE = 128;
+/** a tree is pictured for the water where it stands at least this tall to the eye (height over distance) */
+const SEEN_FROM = 0.04;
+/**
+ * A tree as the water turns it back: its own pieces, still and full grown, seen level from the eye's side. Its colour
+ * before the light (the light is the frame's, mirror.ts), and the share of each pixel it covers.
+ */
+export const treePictureProgram = () => ({
+  vs: `${HEAD}
+layout(location = 0) in vec3 aAt;
+layout(location = 1) in vec3 aWay;
+layout(location = 2) in vec4 aWidth;
+layout(location = 3) in vec2 aPart;
+layout(location = 4) in vec3 aOn;
+layout(location = 5) in vec4 aGrows;
+uniform vec3 uFoot;   // from the eye
+uniform vec2 uBox;    // half as wide, and as tall, as its picture
+uniform bool uPine;
+out vec3 vUv; out float vHalf; out float vShare;
+flat out vec3 vTint; flat out int vPicture;
+void main() {
+  // (what a grown tree has shed)
+  if (aGrows.z < 2.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 c = vec2((gl_VertexID & 1) == 0 ? -1.0 : 1.0, float(gl_VertexID >> 1));
+  vec2 away = normalize(uFoot.xz), across = vec2(-away.y, away.x);
+  vec2 a = vec2(dot(aAt.xz - uFoot.xz, across), aAt.y - uFoot.y), way = vec2(dot(aWay.xz, across), aWay.y);
+  float px = 2.0 * uBox.x / ${SEEN_SIDE}.0;
+  vec2 side = normalize(vec2(way.y, -way.x) + vec2(1e-5, 0.0));
+  vPicture = int(aWidth.z);
+  bool leaf = vPicture >= 0;
+  float wide = leaf ? aWidth.x : mix(aWidth.x, aWidth.y, c.y), least = max(wide, (leaf ? 1.0 : 0.5) * px);
+  vShare = wide / least;
+  vHalf = least;
+  vUv = leaf ? vec3(0.5 + 0.5 * c.x, 1.0 - c.y, aWidth.z) : vec3(c.x, 0.0, 0.0);
+  // a tuft is dark beneath and within
+  vTint = leaf ? (uPine ? vec3(0.068, 0.112, 0.030) : vec3(0.112, 0.212, 0.016)) * (0.6 + 0.8 * aWidth.w)
+      * mix(0.35, 1.0, smoothstep(-0.7, 0.8, aOn.y))
+    : (uPine ? vec3(0.185, 0.135, 0.098) : vec3(0.27, 0.19, 0.125)) * 0.75;
+  vec2 p = a + way * c.y + side * c.x * least;
+  gl_Position = vec4(p.x / uBox.x, 2.0 * p.y / uBox.y - 1.0, 0.0, 1.0);
+}`,
+  fs: `${HEAD}
+uniform highp sampler2DArray uFoliage;
+in vec3 vUv; in float vHalf; in float vShare;
+flat in vec3 vTint; flat in int vPicture;
+out vec4 o;
+void main() {
+  vec3 col = vTint;
+  float share = vShare;
+  if (vPicture >= 0) {
+    vec4 t = texture(uFoliage, vUv);
+    share *= t.a;
+    if (share < 0.004) discard;
+    col *= 0.45 + 0.9 * t.r / t.a;
+  } else col *= 0.55 + 0.45 * sqrt(max(1.0 - vUv.x * vUv.x, 0.0));
+  o = vec4(sqrt(col) * share, share);   // (its root: eight bits hold the dark better)
+}`,
+});
+
 /**
  * What the trees leave of the light on the ground: a factor drawn into the shadow map's third channel, one box of the
  * map to a tree (boxes, below), each the crown's metres along the ray to the light, gaps and all, and the trunk.
@@ -1373,6 +1435,12 @@ export class Trees {
   private table: WebGLTexture | undefined;
   private limbs: WebGLTexture | undefined;
   private pictures: WebGLTexture | undefined;
+  /** what the water turns back of them (picture) */
+  private seen: WebGLTexture | undefined;
+  private seenRows: WebGLTexture | undefined;
+  /** its rows: where each of those stands and how big it is (picture) */
+  stands: Float32Array = new Float32Array(4 * STANDS);
+  private standing: number[] = []; // which tree each is
   private readonly wood: WebGLBuffer;
   private first: Uint32Array = new Uint32Array(1);
   private firstWood: Uint32Array = new Uint32Array(1);
@@ -1414,6 +1482,7 @@ export class Trees {
     this.key = key;
     const made = grove(trees);
     this.order = made.order;
+    this.standing = [];
     this.starts = startsOf(made.order);
     this.first = made.first;
     this.firstWood = made.firstWood;
@@ -1470,6 +1539,7 @@ export class Trees {
       this.rows.set(crownOf(this.order[i] as Standing, share), i * 12 + 4);
       this.rows.set([g, share, this.starts[i] as number], i * 12 + 9);
     }
+    for (const [k, i] of this.standing.entries()) this.stands[k * 4 * STANDS + 8] = sizeAt(this.growthOf(i));
   }
   /** how far all the trees are grown from now on, 0 to 1, `dt` seconds after the last time; without: at once, and
    * nothing is falling */
@@ -1551,6 +1621,81 @@ export class Trees {
     if (from >= 0) run(from, this.order.length);
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  /**
+   * The trees near enough for the water to turn back, the nearest first: a picture of each (uTreeSeen, a layer a tree),
+   * and where it stands and how big it is (uTreeStands: foot from the eye, its picture's half width; its picture's
+   * height, its crown's middle over its foot and radii; how tall it is now, a share). Says what it made.
+   */
+  picture(p: Prog, textures: Textures): string {
+    const { gl } = this;
+    const t0 = performance.now();
+    const near = this.order
+      .map((tree, i) => ({ tree, i, far: Math.hypot(...tree.foot) }))
+      .filter(({ tree, far }) => tree.height > SEEN_FROM * far)
+      .reverse();
+    const most = gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number;
+    const seen = near.slice(0, most);
+    const rows = new Float32Array(Math.max(1, seen.length) * 4 * STANDS);
+    const t = gl.createTexture();
+    const fbo = gl.createFramebuffer();
+    if (!t || !fbo) throw new Error("the water's trees: could not create a texture and a framebuffer (context lost?)");
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    const layers = Math.max(1, seen.length);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(SEEN_SIDE) + 1, gl.RGBA8, SEEN_SIDE, SEEN_SIDE, layers);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gpuHold('bakes', t, texBytes('RGBA8', SEEN_SIDE, SEEN_SIDE, layers, true));
+    const at = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(p.program, name);
+    try {
+      textures.use(p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, SEEN_SIDE, SEEN_SIDE);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(0, 0, 0, 0);
+      gl.bindVertexArray(this.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.pieces);
+      for (const [k, { tree, i }] of seen.entries()) {
+        // (a little room about it, so its edge is never the picture's)
+        const [half, tall] = [1.08 * (this.reach[i * 2] as number), 1.08 * (this.reach[i * 2 + 1] as number)];
+        const [mid, rx, ry] = crownOf(tree);
+        rows.set([...tree.foot, half, tall, mid, rx, ry, sizeAt(this.growthOf(i))], k * 4 * STANDS);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, k);
+        if (k === 0) checkFramebuffer(gl, "the water's trees");
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform3f(at('uFoot'), ...tree.foot);
+        gl.uniform2f(at('uBox'), half, tall);
+        gl.uniform1i(at('uPine'), tree.habit === 'pine' ? 1 : 0);
+        const [a, b] = [this.first[i] as number, this.first[i + 1] as number];
+        attributes(gl, [3, 3, 4, 2, 3, 4], PIECE, a * PIECE * 4);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
+      }
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      checkError(gl, "picturing the water's trees");
+    } finally {
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fbo);
+    }
+    if (this.seen) {
+      gpuFree(this.seen);
+      gl.deleteTexture(this.seen);
+    }
+    this.seen = t;
+    this.stands = rows;
+    this.standing = seen.map(({ i }) => i);
+    this.seenRows = this.tableOf(this.seenRows, rows, STANDS);
+    textures.set('uTreeSeen', t);
+    textures.set('uTreeStands', this.seenRows);
+    const ms = (performance.now() - t0).toFixed(0);
+    return `the ${seen.length} nearest of ${near.length} trees tall enough pictured for the water: ${ms} ms`;
   }
   private within(t: Standing, [a, b]: [number, number]): boolean {
     const [x, , z] = t.foot;

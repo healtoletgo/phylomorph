@@ -55,7 +55,7 @@ import {
 import { hash3, STREAM, streamSalt } from './hash.ts';
 import { LOADING_GOES, type LoadingPicture, loadingProgram } from './loading.ts';
 import { info, note, problem } from './log.ts';
-import { CROWN_STRIDE, crownConstants, landSeenProgram, MIRROR, makeMirror, mirrorProgram } from './mirror.ts';
+import { landSeenProgram, MIRROR, makeMirror, mirrorProgram, mirrorStands } from './mirror.ts';
 import {
   BLADE_LIGHT,
   bladeBakeProgram,
@@ -128,7 +128,7 @@ import {
   stripsSeen,
 } from './strips.ts';
 import { step } from './trail.ts';
-import { plant, type Standing, sizeAt, TREES_GROW, type Tree, Trees, treeProgram } from './trees.ts';
+import { plant, type Standing, TREES_GROW, type Tree, Trees, treePictureProgram, treeProgram } from './trees.ts';
 import { standingProgram, strokeConstants, swellProgram, swellRow, WATERS, waterProgram } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
@@ -280,7 +280,7 @@ export class Spine {
   private where: Lowered | undefined; // the meadow's `where`, lowered as W beside the ground's field
   private meadow: World['meadow'];
   private rocks: Rock[] = [];
-  private populationK: number[] = []; // after the matter: meadow, rocks, whitewater, reflected crowns
+  private populationK: number[] = []; // after the matter: meadow, rocks, whitewater
   private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
   private rockKey = '';
   private whitewaterAt: [number, number] = [0, 0];
@@ -288,7 +288,8 @@ export class Spine {
   private readonly trees: Trees;
   private treeProg: Prog | undefined;
   private woodKey = ''; // the trees and groves as the scene writes them
-  private mirrorCrowns: [number, number] = [0, 0];
+  private mirroredTrees = -1; // the growth of the trees the water last had
+  private picturedKey = ''; // the trees the water has pictures of
   private matterKey = '';
   private noTilesTex: WebGLTexture | undefined;
   private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
@@ -752,9 +753,7 @@ export class Spine {
     const whitewaterK = strokes.flatMap(strokeConstants);
     this.whitewaterAt = [this.standAt[0] + rockK.length, strokes.length];
     this.whitewaterKey = cyrb53(whitewaterK.join(','));
-    const crownK = (this.world?.trees ?? []).filter((tree) => tree.habit === 'deciduous').flatMap(crownConstants);
-    this.mirrorCrowns = [this.whitewaterAt[0] + whitewaterK.length, crownK.length / CROWN_STRIDE];
-    this.populationK = [...whereK, ...rockK, ...whitewaterK, ...crownK];
+    this.populationK = [...whereK, ...rockK, ...whitewaterK];
     this.rockKey = cyrb53(rockK.join(','));
     this.matterKey = cyrb53(this.matterK.join(','));
     this.classifyRocks();
@@ -872,6 +871,7 @@ export class Spine {
       this.rocks.length > 0 && { name: 'rocks', key: 'rocks', make: () => rockProgram() },
       this.rocks.length > 0 && { name: 'rock forms', key: `rockforms:${l.shape}`, make: () => rockFormProgram(l) },
       { name: 'trees', key: 'trees', make: treeProgram },
+      { name: 'tree pictures', key: 'treepictures', make: treePictureProgram },
       { name: 'stones', key: 'stones', make: stonesProgram },
       w && { name: 'meadowcover', key: `meadowcover:${l.shape}:${w.shape}`, make: () => meadowCoverProgram(l, w) },
       w && { name: 'blade table', key: `bladebake:${l.shape}:${w.shape}`, make: () => bladeBakeProgram(l, w, STONES) },
@@ -1235,17 +1235,12 @@ export class Spine {
   private *farStores(l: Lowered): Generator<'more'> {
     const eye = this.eye.join(',');
     // the waves each place makes of its own (waters.ts)
-    for (const [name, what, of] of [
-      ['uSwell', 'the swell', ''],
-      ['uStanding', 'the standing waves', this.rockKey],
-    ] as const) {
-      const key = `${name}:${l.value}|${of}|${this.sea}|${eye}`;
-      this.textures.set(
-        name,
-        this.bakes.get(key, () => this.bake(this.need(what), what, undefined, true)),
-      );
-      yield 'more';
-    }
+    const key = `placed waves:${l.value}|${this.rockKey}|${this.sea}|${eye}`;
+    this.textures.set(
+      'uPlaced',
+      this.bakes.get(key, () => this.layered(['the swell', 'the standing waves'])),
+    );
+    yield 'more';
     yield* this.mirrorStores();
   }
   /** the land as the water sees it, and the profile each place of the water mirrors (mirror.ts) */
@@ -1269,11 +1264,17 @@ export class Spine {
       this.bakes.get(`seen:${seenKey}`, () => this.bake(seen, 'the land as the water sees it', undefined, true)),
     );
     yield 'more';
+    if (this.picturedKey !== this.trees.key || !this.picturedKey) {
+      info(this.trees.picture(this.need('tree pictures'), this.textures));
+      this.picturedKey = this.trees.key;
+      yield 'more';
+    }
     const mirror = this.need('water mirror');
     this.textures.set(
       'uMirror',
-      this.bakes.get(`mirror:${seenKey}`, () => makeMirror(this.gl, this.textures, mirror, this.mirrorCrowns)),
+      this.bakes.get(`mirror:${seenKey}`, () => makeMirror(this.gl, this.textures, mirror, this.trees.stands)),
     );
+    this.mirroredTrees = -1;
   }
   /** The tiles of a world with no meadow: one empty texel (the ground never reads it). */
   private noTiles(): WebGLTexture {
@@ -1383,6 +1384,35 @@ export class Spine {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     return out;
+  }
+  /** stores worked out alike, each by the program of its name, as the layers of one texture (it takes one unit) */
+  private layered(whats: readonly string[]): WebGLTexture {
+    const gl = this.gl;
+    const ones = whats.map((what) => this.bake(this.need(what), what, undefined, true));
+    const t = gl.createTexture();
+    if (!t) throw new Error(`${whats.join(', ')}: could not create their texture`);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, NU + 1, NT, ones.length);
+    gpuHold('bakes', t, texBytes('RGBA16F', NU + 1, NT, ones.length));
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    try {
+      for (const [k, one] of ones.entries()) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, 0);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, 0, 0, NU + 1, NT);
+      }
+      checkError(gl, whats.join(', '));
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    for (const one of ones) {
+      gpuFree(one);
+      gl.deleteTexture(one);
+    }
+    return t;
   }
   /** Bake a program to a texture: the grid's size, or `size` (a course's samples, a row); `derived`: the slope and cavity, half-float, read bilinear. */
   private bake(p: Prog, what: string, size?: [number, number], derived = false, flow = false): WebGLTexture {
@@ -1700,11 +1730,14 @@ export class Spine {
     this.textures.use(this.groundProg);
     this.drawCrags(this.groundProg); // before the ground, so the depth test skips what they hide
     this.drawMesh('the dry ground: drawing its mesh', 'dry');
+    if (this.waterProg && this.mirroredTrees !== this.growth.trees) {
+      this.mirroredTrees = this.growth.trees;
+      mirrorStands(gl, this.textures.get('uMirror'), this.trees.stands);
+    }
     // (while the water is still being made its bed stands in for it, out of sight in the fog)
     this.textures.use(this.waterProg ?? this.groundProg);
     if (this.waterProg) {
-      const crowns = this.mirrorCrowns[1] > 0 && !this.off.has('trees') ? sizeAt(this.growth.trees) : 0;
-      gl.uniform1f(this.loc(this.waterProg, 'uCrownGrowth'), crowns);
+      gl.uniform1i(this.loc(this.waterProg, 'uTreesShown'), this.off.has('trees') ? 0 : 1);
     }
     this.drawMesh('the water and its banks: drawing their mesh', 'wet');
     this.last = 'the ground: after its draw';

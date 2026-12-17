@@ -2,11 +2,12 @@
 // looked at, so nothing here is simulated. After Procedural Riverscapes (Peytavie et al. 2019, meta/papers.md), whose
 // rivers are made of kinds of water laid where the land calls for them; the kinds are found here from the stores' own
 // numbers (the bed, the level, the current, the rocks). Whitewater is painted separately by hand into the water
-// store alongside level and current. Two further stores over the eye grid (grid.ts):
-//  - uSwell: the sea's swell, followed in from the open sea. rg: how it is bent and shortened here against deep water
+// store alongside level and current. Two further stores over the eye grid (grid.ts), the two
+// layers of uPlaced:
+//  - the sea's swell, followed in from the open sea. rg: how it is bent and shortened here against deep water
 //    (the change of its wave vector, radians a metre); b: how far behind deep water's its phase is (radians); a: its
 //    height (metres): none behind a headland, less up a river.
-//  - uStanding: the waves that stay where they are while a river runs through them. rg: their wave vector; b: their
+//  - the waves that stay where they are while a river runs through them. rg: their wave vector; b: their
 //    phase; a: their steepness behind a rock, and, below 0, how much of a rapid the place is.
 // Phases are stored unwrapped, so they are smooth, and a coarse texel carries waves much finer than itself.
 
@@ -192,7 +193,7 @@ void main() {
 
 /** the read (it needs GRID, RESOLVED, and the frame block) */
 export const WATERS = /* glsl */ `
-uniform sampler2D uSwell, uStanding;
+uniform highp sampler2DArray uPlaced;   // the two stores, a layer each: the swell, the standing waves
 float breaker(vec2 p) {
   float phase = dot(p, fr_swell.xy) * ${K0.toFixed(5)};
   return sin(phase - fr_swell.z) + 0.5 * sin(${SECOND.toFixed(2)} * phase - fr_swell.w);
@@ -203,7 +204,7 @@ float train(float steep, float a) { return steep * 1.5 * cos(a) * exp(sin(a) - 1
 // rough. sea: how open the water is to the sea, 0 to 1; rapid: how much of a rapid it is, 0 to 1
 vec2 placedWaves(vec2 p, float fp, out float sea, out float rapid, inout float rough) {
   vec2 q = polarOf(p), at = gridUV(min(q.x, float(NU) * DU), q.y), s = vec2(0.0);
-  vec4 w = textureLod(uSwell, at, 0.0);
+  vec4 w = textureLod(uPlaced, vec3(at, 0.0), 0.0);
   sea = smoothstep(0.02, ${(SWELL.height * 0.6).toFixed(3)}, w.a);
   if (w.a > 0.005) {
     vec2 k = ${K0.toFixed(5)} * fr_swell.xy + w.xy;
@@ -213,7 +214,7 @@ vec2 placedWaves(vec2 p, float fp, out float sea, out float rapid, inout float r
     s += k / n * shown * (train(0.6 * steep, deep - fr_swell.z) + train(0.5 * steep, other));
     dropped(rough, 0.25 * steep * steep, shown);
   }
-  vec4 f = textureLod(uStanding, at, 0.0);
+  vec4 f = textureLod(uPlaced, vec3(at, 1.0), 0.0);
   rapid = max(-f.a, 0.0);
   if (f.a > 0.004) {
     float n = max(length(f.xy), 1e-3), shown = resolved(6.2832 / n, fp);

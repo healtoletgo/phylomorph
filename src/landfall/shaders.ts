@@ -717,6 +717,8 @@ void main() {
   float out_ = there * standsOut(m, 2.0 * gridS(u) / ${CRAG_SPLIT}.0);
   vec3 up = normalize(vec3(-g.x, 1.0, -g.y));
   float under = 0.12 * gridS(u) * (1.0 - smoothstep(0.0, 0.3, out_));
+  // at the sea it goes well under the ground's own coarser mesh, which knows how to be water
+  under += 2.0 * gridS(u) * (1.0 - smoothstep(0.0, 0.3, above));
   vAt = vec4(m + up * (out_ - under), dot(floor(up * out_ * 16.0 + 128.5), vec3(65536.0, 256.0, 1.0)));
 }`,
   fs: `${HEAD}
@@ -882,7 +884,16 @@ const WET = /* glsl */ `
   // R the level, GB the current); the water is drawn where the ground is below it
   float wl = vH + gw.y;
   bool inRiver = riverAt(h0, wl);
-  if (h0 < fr_sea.x || inRiver) {
+  bool inSea = h0 < fr_sea.x;
+  // a steep shore's mesh, coarser than its slope, dips under the sea where the land itself is still over it: the ray
+  // met the sea before it came there, if the sea is what lies where they cross
+  if (!inSea && vH < fr_sea.x && fr_eye.y > fr_sea.x) {
+    vec3 ray = normalize(to);
+    vec2 met = polarOf(fr_eye.xz + ray.xz * surfaceHit(ray, fr_sea.x, dist));
+    inSea = inStore(met.x) && textureLod(uLandSeen, gridUV(met.x, met.y), 0.0).a < fr_sea.x - fr_origin.z;
+    if (inSea) inRiver = false;
+  }
+  if (inSea || inRiver) {
     float lv = inRiver ? wl : fr_sea.x;
     vec3 rdv = normalize(to);
     // where the ray meets the surface (never past the ground it is over)

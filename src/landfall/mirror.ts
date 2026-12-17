@@ -4,30 +4,22 @@
 //  - uLandSeen: the land as a ray sees it: rgb its colour before the light (grass, rock, snow, stones, a bed under
 //    water), a its top (the grass's and the stones' too), metres over the ground at the eye;
 //  - uMirror: from each place, at the water's level there, looking outward: the steepest land ahead (its tangent: a ray
-//    that climbs faster sees the sky), how far the land is at MIRROR_STEPS shares of that tangent, and a separate
-//    band for the nearest broadleaf crown above it.
+//    that climbs faster sees the sky), how far the land is at MIRROR_STEPS shares of that tangent, and the two
+//    nearest trees that way (rows of uTreeStands, from 1; 0: none), whose pictures (trees.ts) stand over it.
 // They hold no light: what the ray meets is lit in the frame that draws it, so a reflection never lags.
 import { FIELD_PRELUDE } from './field.ts';
 import { checkError, checkFramebuffer, type Prog, type Textures } from './gl.ts';
 import { gpuHold, texBytes } from './gpumem.ts';
 import { NT, NU } from './grid.ts';
 import { FULL, GRID, HEAD, MATTER, ROCK_STRIDE, SNOW } from './shaders.ts';
-import type { Tree } from './trees.ts';
+import { STANDS } from './trees.ts';
 
 const MIRROR_STEPS = 12;
 /** a texel to every second node outward (the profile is smooth that way), one to each bearing */
 const MIRROR_W = NU / 2 + 1;
 const MIRROR_LAYERS = MIRROR_STEPS / 4 + 1;
-export const CROWN_STRIDE = 5;
-
-export const crownConstants = ({ x, z, height, crownBase, crownWidth }: Tree): number[] => [
-  x,
-  z,
-  0.5 * crownWidth,
-  0.5 * (height + crownBase),
-  0.5 * (height - crownBase),
-];
-
+/** beside the last layer, three columns: uTreeStands again, a row a tree (the water's shader has no unit to spare) */
+const MIRROR_WIDE = MIRROR_W + STANDS;
 /** `meadow`: the blades' colours (populations.ts MEADOW) */
 export const landSeenProgram = (meadow: string) => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
@@ -75,7 +67,7 @@ export const mirrorProgram = () => ({
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}
 uniform sampler2D uLandSeen;
 uniform highp sampler2D uWater;
-uniform ivec2 uCrownRange; // first constant, number of crowns
+uniform highp sampler2D uTreeStands;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 layout(location = 3) out vec4 o3;
 const int TAPS = 112;
@@ -89,27 +81,23 @@ void main() {
   float level = max(max(fr_sea.x, texelFetch(uWater, ij, 0).x) - fr_origin.z, texelFetch(uLandSeen, ij, 0).a);
   float first = 0.5 * gridS(u), grow = pow(FARTHEST / first, 1.0 / float(TAPS - 1));
   vec2 out_ = vec2(cos(th), sin(th)), across = vec2(-out_.y, out_.x);
-  float crownFar = FARTHEST, crownMid = 0.0, crownHalf = 0.0;
-  for (int i = 0; i < uCrownRange.y; i++) {
-    int k = uCrownRange.x + i * ${CROWN_STRIDE};
-    vec2 t = vec2(K(k), K(k + 1)) - fr_origin.xy;
-    float width = K(k + 2), s = dot(t, out_) - r, side = dot(t, across) / max(width, 1e-4);
-    if (s <= width || s >= crownFar || abs(side) >= 1.0) continue;
-    vec2 tp = polarOf(t + fr_origin.xy);
-    float foot = textureLod(uLandSeen, gridUV(min(tp.x, float(NU) * DU), tp.y), 0.0).a;
-    crownFar = s;
-    crownMid = (foot + K(k + 3) - level) / s;
-    // A few overlapping lobes break up the outline before the ripples scatter it.
-    float lobes = 0.94 + 0.09 * sin(12.0 * side + t.x) + 0.055 * sin(25.0 * side + t.y);
-    crownHalf = K(k + 4) * sqrt(1.0 - side * side) * lobes / s;
+  // the two nearest trees whose picture stands across this bearing (a little wider: a ripple turns the ray)
+  vec2 trees = vec2(0.0), treeFar = vec2(FARTHEST);
+  for (int i = 0, n = textureSize(uTreeStands, 0).y; i < n; i++) {
+    vec4 stand = texelFetch(uTreeStands, ivec2(0, i), 0);
+    if (stand.w <= 0.0) continue;
+    vec2 t = stand.xz + fr_eye.xz - fr_origin.xy;
+    float s = dot(t, out_) - r;
+    if (s <= 0.0 || abs(dot(t, across)) > stand.w + 0.06 * s) continue;
+    if (s < treeFar.x) { treeFar = vec2(s, treeFar.x); trees = vec2(float(i + 1), trees.x); }
+    else if (s < treeFar.y) { treeFar.y = s; trees.y = float(i + 1); }
   }
   float tans[TAPS];
-  float rim = 0.0, bank = 0.0, s = first;
+  float rim = 0.0, s = first;
   for (int k = 0; k < TAPS; k++) {
     float up = min(log(1.0 + (r + s) / R0), float(NU) * DU);
     tans[k] = (textureLod(uLandSeen, gridUV(up, th), 0.0).a - level) / s;
     rim = max(rim, tans[k]);
-    if (crownHalf > 0.0 && s < crownFar) bank = max(bank, tans[k]);
     s *= grow;
   }
   float far[${MIRROR_STEPS}];
@@ -131,9 +119,7 @@ void main() {
   for (; j < ${MIRROR_STEPS}; j++) far[j] = log2(1.0 + FARTHEST);
   o0 = vec4(far[0], far[1], far[2], far[3]); o1 = vec4(far[4], far[5], far[6], far[7]);
   o2 = vec4(far[8], far[9], far[10], far[11]);
-  float top = crownMid + crownHalf, low = max(bank, crownMid - crownHalf);
-  // An inverted empty interval keeps filtering at the sides from dragging the crown down to the bank.
-  o3 = crownHalf > 0.0 && top > low ? vec4(rim, top, low, log2(1.0 + crownFar)) : vec4(rim, 0.0, 1.0, 0.0);
+  o3 = vec4(rim, trees, 1.0);
 }`,
 });
 
@@ -141,9 +127,11 @@ void main() {
 export const MIRROR = /* glsl */ `
 uniform sampler2D uLandSeen;
 uniform highp sampler2DArray uMirror;
-uniform float uCrownGrowth;
+uniform highp sampler2DArray uTreeSeen;
+vec4 treeStands(int i, int k) { return texelFetch(uMirror, ivec3(${MIRROR_W} + k, i, 3), 0); }
+uniform bool uTreesShown;
 vec2 mirrorUV(float up, float th) {
-  return vec2((up / (2.0 * DU) + 0.5) / ${MIRROR_W}.0, (th / DU + 0.5) / float(NT));
+  return vec2((up / (2.0 * DU) + 0.5) / ${MIRROR_WIDE}.0, (th / DU + 0.5) / float(NT));
 }
 float mirrorFar(vec2 uv, float share) {   // how far the land is at a share of the steepest tangent ahead
   float x = clamp(share * ${MIRROR_STEPS}.0 - 0.5, 0.0, ${MIRROR_STEPS - 1}.0);
@@ -152,15 +140,37 @@ float mirrorFar(vec2 uv, float share) {   // how far the land is at a share of t
   vec4 vb = a / 4 == b / 4 ? va : textureLod(uMirror, vec3(uv, float(b / 4)), 0.0);
   return exp2(mix(va[a % 4], vb[b % 4], x - float(a))) - 1.0;
 }
-float crownSeen(vec3 crown, float tanE, float soft) {
-  float height = crown.x - crown.y;
-  if (uCrownGrowth <= 0.0 || height <= 0.0) return 0.0;
-  // As the tree grows, the crown rises and deepens. The gap takes shape with the trunk.
-  float low = crown.y - 0.45 * height * (1.0 - uCrownGrowth);
-  float top = low + height * uCrownGrowth;
-  float edge = max(0.001, min(soft, 0.45 * (top - low)));
-  return smoothstep(0.0, soft, height)
-    * smoothstep(low - edge, low + edge, tanE) * (1.0 - smoothstep(top - edge, top + edge, tanE));
+vec2 mirrorTrees(float up, float th) {
+  ivec2 at = ivec2(up / (2.0 * DU) + 0.5, int(floor(th / DU + 0.5)));
+  return texelFetch(uMirror, ivec3(min(at.x, ${MIRROR_W - 1}), (at.y + 2 * NT) % NT, 3), 0).yz;
+}
+// The tree of a row (from 1; 0: none) as the ray meets it: its lit colour times the share it covers, and that share;
+// s: how far it is.
+vec4 treeMirrored(float row, vec2 p, float level, vec2 way, float tanE, float spread, out float s) {
+  s = 40000.0;
+  if (row < 0.5 || !uTreesShown) return vec4(0.0);
+  int i = int(row + 0.5) - 1;
+  vec4 stand = treeStands(i, 0), crown = treeStands(i, 1);
+  float size = treeStands(i, 2).x;   // how tall it is now, as a share of full grown
+  if (size <= 0.0) return vec4(0.0);
+  vec2 foot = stand.xz + fr_eye.xz, away = normalize(stand.xz), across = vec2(-away.y, away.x);
+  float far = dot(foot - p, away) / max(dot(way, away), 0.2);
+  if (far <= 0.0) return vec4(0.0);
+  vec3 ray = vec3(way.x, tanE, way.y) * far;
+  vec2 at = vec2(dot(p + ray.xz - foot, across), level + ray.y - fr_eye.y - stand.y) / size;
+  vec2 uv = vec2(0.5 + 0.5 * at.x / stand.w, at.y / crown.x);
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(0.0);
+  float texel = min(2.0 * stand.w, crown.x) * size / float(textureSize(uTreeSeen, 0).x);
+  vec4 seen = textureLod(uTreeSeen, vec3(uv, float(i)), log2(max(0.5 * spread * far / texel, 1.0)));
+  if (seen.a < 0.004) return vec4(0.0);
+  s = far;
+  vec3 col = seen.rgb / seen.a;
+  // its crown is round to the light
+  vec2 e = clamp(vec2(at.x, at.y - crown.y) / crown.zw, -1.0, 1.0);
+  float front = sqrt(max(1.0 - dot(e, e), 0.0));
+  vec3 n = normalize(vec3(across.x * e.x - away.x * front, e.y + 0.15, across.y * e.x - away.y * front));
+  float sun = smoothstep(-0.35, 0.8, dot(n, fr_sun.xyz)) * cloudsAt(vec3(p.x, level, p.y) + ray);
+  return vec4(weathered(col * col * lightOn(n, sun, 0.8, skyLight()), ray), 1.0) * seen.a;
 }
 // The land a ray r leaving the water at p (world; level its height) meets: its lit colour, hazed over the ray's way,
 // and in a the share of the ray's spread (radians) that meets land and not sky.
@@ -172,33 +182,26 @@ vec4 landMirrored(vec2 p, float level, vec3 r, float spread) {
   float up = min(log(1.0 + R / R0), float(NU) * DU), th = atan(d.y, d.x);
   // the bearing of what it meets, seen from the eye, not of the water: twice round settles it
   vec2 uv = mirrorUV(up, th + 0.5 * turn);
-  vec4 profile = textureLod(uMirror, vec3(uv, 3.0), 0.0);
-  float rim = profile.x;
+  float rim = textureLod(uMirror, vec3(uv, 3.0), 0.0).x;
   float soft = 2.0 * spread + 0.004;
   bool landAhead = rim > 0.0 && tanE <= 1.5 * rim + soft;
-  bool crownAhead = uCrownGrowth > 0.0 && profile.w > 0.0 && tanE < profile.y + soft;
-  if (!landAhead && !crownAhead) return vec4(0.0);
-  float s = landAhead ? mirrorFar(uv, clamp(tanE / max(rim, 1e-4), 0.0, 1.0)) : 40000.0;
-  if (crownAhead) s = min(s, exp2(profile.w) - 1.0);
-  uv = mirrorUV(up, th + turn * s / (R + s));
-  profile = textureLod(uMirror, vec3(uv, 3.0), 0.0);
-  rim = profile.x;
+  vec2 rows = mirrorTrees(up, th + 0.5 * turn);
+  if (!landAhead && rows.x < 0.5) return vec4(0.0);   // open water, or a ray well over the land
+  float s = 40000.0, beyond = 40000.0;
+  if (rows.x > 0.5) s = length(treeStands(int(rows.x + 0.5) - 1, 0).xz) - R;
+  if (landAhead) s = min(max(s, 0.0), mirrorFar(uv, clamp(tanE / max(rim, 1e-4), 0.0, 1.0)));
+  float bearing = th + turn * s / (R + s);
+  uv = mirrorUV(up, bearing);
+  rim = textureLod(uMirror, vec3(uv, 3.0), 0.0).x;
   float share = clamp((rim - tanE) / soft + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.004, rim);
-  float crown = crownSeen(profile.yzw, tanE, soft);
-  if (share > 0.0) s = mirrorFar(uv, clamp(tanE / max(rim, 1e-4), 0.0, 1.0));
-  vec4 foliage = vec4(0.0);
-  if (crown > 0.0) {
-    float tree = exp2(profile.w) - 1.0;
-    if (share <= 0.0 || tree < s) {
-      vec3 n = normalize(vec3(-way.x, 0.4, -way.y));
-      vec3 ray = vec3(way.x, tanE, way.y) * tree;
-      float sun = max(dot(n, fr_sun.xyz), 0.0) * cloudsAt(vec3(p.x, level, p.y) + ray);
-      vec3 leaves = vec3(0.088, 0.17, 0.026) * lightOn(n, sun, 0.9, skyLight());
-      foliage = vec4(weathered(leaves, ray), crown);
-      if (share <= 0.0 || crown >= 1.0) return foliage;
-    }
-  }
-  if (share <= 0.0) return vec4(0.0);
+  rows = mirrorTrees(up, bearing);
+  float tree;
+  vec4 trees = treeMirrored(rows.x, p, level, way, tanE, spread, tree);
+  if (trees.a < 0.99) trees += (1.0 - trees.a) * treeMirrored(rows.y, p, level, way, tanE, spread, beyond);
+  tree = min(tree, beyond);
+  if (share <= 0.0) return vec4(trees.rgb / max(trees.a, 1e-4), trees.a);
+  s = mirrorFar(uv, clamp(tanE / max(rim, 1e-4), 0.0, 1.0));
+  if (tree < s && trees.a >= 0.99) return vec4(trees.rgb / trees.a, trees.a);
   vec2 q = p + way * s, pq = polarOf(q);
   vec2 at = gridUV(min(pq.x, float(NU) * DU), pq.y);
   vec4 seen = textureLod(uLandSeen, at, 0.0), sh = textureLod(uShade, at, 0.0);
@@ -209,25 +212,34 @@ vec4 landMirrored(vec2 p, float level, vec3 r, float spread) {
     * cloudsAt(vec3(q.x, level + s * tanE, q.y));
   vec3 col = seen.rgb * lightOn(n, max(dot(n, fr_sun.xyz), 0.0) * past, 0.85, skyLight());
   col = weathered(col, vec3(way.x, tanE, way.y) * s);
-  if (foliage.a <= 0.0) return vec4(col, share);
-  float ground = share * (1.0 - foliage.a), covered = ground + foliage.a;
-  return vec4((col * ground + foliage.rgb * foliage.a) / covered, covered);
+  // whichever is nearer stands before the other
+  float ground = tree < s ? share * (1.0 - trees.a) : share;
+  if (tree >= s) trees *= 1.0 - share;
+  float covered = ground + trees.a;
+  return vec4((col * ground + trees.rgb) / max(covered, 1e-4), covered);
 }
 `;
 
+/** the trees' rows (Trees.stands) beside the mirror's store: again whenever they have grown */
+export function mirrorStands(gl: WebGL2RenderingContext, t: WebGLTexture, stands: Float32Array): void {
+  const rows = stands.length / 4 / STANDS;
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+  gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, MIRROR_W, 0, 3, STANDS, rows, 1, gl.RGBA, gl.FLOAT, stands);
+}
 /** the mirror's store, made whole (its four layers at once); `uLandSeen` and `uWater` are read by name */
 export function makeMirror(
   gl: WebGL2RenderingContext,
   textures: Textures,
   prog: Prog,
-  crownRange: readonly [number, number],
+  stands: Float32Array,
 ): WebGLTexture {
   const t = gl.createTexture();
   const fbo = gl.createFramebuffer();
   if (!t || !fbo) throw new Error('the water mirror: could not create a texture and a framebuffer (context lost?)');
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, MIRROR_W, NT, MIRROR_LAYERS);
-  gpuHold('bakes', t, texBytes('RGBA16F', MIRROR_W, NT, MIRROR_LAYERS));
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, MIRROR_WIDE, NT, MIRROR_LAYERS);
+  mirrorStands(gl, t, stands);
+  gpuHold('bakes', t, texBytes('RGBA16F', MIRROR_WIDE, NT, MIRROR_LAYERS));
   for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, f, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
@@ -241,7 +253,6 @@ export function makeMirror(
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     textures.use(prog);
-    gl.uniform2i(gl.getUniformLocation(prog.program, 'uCrownRange'), ...crownRange);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     checkError(gl, 'the water mirror');
   } finally {
