@@ -1,6 +1,7 @@
 // Bedrock's page: the canvas, the drag that turns the head, and the messages. Rust (crates/bedrock) draws.
 
 import init, { Bedrock } from './bedrock.js';
+import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -13,8 +14,9 @@ function show(text: string): void {
   messages.textContent += `${text}\n`;
 }
 
+let densityNow: number | null = null; // the benchmark's own canvas density; null is the device's
 function size(): { w: number; h: number } {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = densityNow ?? (window.devicePixelRatio || 1);
   return {
     w: Math.max(1, Math.round(canvas.clientWidth * dpr)),
     h: Math.max(1, Math.round(canvas.clientHeight * dpr)),
@@ -43,10 +45,12 @@ async function chosenView(): Promise<SceneView | undefined> {
   return land.views[0];
 }
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the page is one closure over the view; splitting it is its own change
 async function start(): Promise<void> {
   if (!('gpu' in navigator)) {
     throw new Error('This browser has no WebGPU, which Bedrock needs. Try a current Chrome, Edge or Safari.');
   }
+  watchGpu(show);
   await init();
   const s = size();
   canvas.width = s.w;
@@ -196,6 +200,30 @@ async function start(): Promise<void> {
   (window as unknown as { bedrockView: () => typeof view }).bedrockView = () => ({ ...view });
 
   let lastT = 0;
+  let turnRate = 0; // degrees a second the benchmark adds to the yaw
+  let onFrame: ((ms: number) => void) | null = null;
+  const bench: Bench = {
+    report: show,
+    onFrame: (cb) => {
+      onFrame = cb;
+    },
+    density: (d) => {
+      densityNow = d;
+    },
+    turn: (r) => {
+      turnRate = r;
+    },
+    view: () =>
+      `zoom ${view.zoom.toFixed(1)} yaw ${view.yaw.toFixed(1)} pitch ${view.pitch.toFixed(1)} fov ${fovAt(view.zoom).toFixed(1)} deg, time ${(performance.now() / 1000).toFixed(1)} s`,
+    restore: (
+      (saved) => () =>
+        look(saved)
+    )({ ...view }),
+    canvas,
+  };
+  // for the picture check, and the Benchmark button
+  (window as unknown as { bedrockBench: () => Promise<string> }).bedrockBench = () => runBench(bench);
+  wireBenchButton(bench, show);
   const frameGaps: number[] = [];
   let shown = 0;
   const draw = (ms: number) => {
@@ -209,6 +237,8 @@ async function start(): Promise<void> {
     if (lastT) gaps.push(ms - lastT);
     if (gaps.length > 240) gaps.shift();
     coast(lastT ? ms - lastT : 16);
+    if (turnRate && lastT) look({ yaw: view.yaw + (turnRate * (ms - lastT)) / 1000 });
+    onFrame?.(ms);
     lastT = ms;
     keepUnder();
     if (lastT) {

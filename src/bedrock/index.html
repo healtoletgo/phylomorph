@@ -53,6 +53,32 @@
       color: #fff;
       text-shadow: 0 0 3px #000;
     }
+    #bench-box {
+      position: fixed;
+      right: 0.5rem;
+      top: 0.4rem;
+      max-width: 70%;
+      text-align: right;
+      font:
+        11px ui-monospace,
+        Menlo,
+        monospace;
+      color: #fff;
+      text-shadow: 0 0 3px #000;
+    }
+    #bench-box button {
+      font: inherit;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 4px;
+      padding: 3px 8px;
+    }
+    #bench-text {
+      width: 80vw;
+      height: 40vh;
+      font-size: 10px;
+    }
     #messages:empty {
       display: none;
     }
@@ -61,6 +87,12 @@
   <body>
     <canvas id="view"></canvas>
     <div id="frame-ms"></div>
+    <div id="bench-box">
+      <button id="bench" type="button">Benchmark</button>
+      <div id="bench-note"></div>
+      <textarea id="bench-text" hidden readonly></textarea>
+      <button id="bench-copy" type="button">Copy</button>
+    </div>
     <pre id="messages"></pre>
     <script type="module" src="main.js"></script>
   </body>

@@ -363,3 +363,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: the first Rust and WebGPU seed | about 1.2M (estimate) | about 30 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: looking about ported from Landfall (follow, drag, pinch, wheel, coast) | about 0.6M (estimate) | about 22 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock step 1: V8's land by ray from Form, through naga | about 0.9M (estimate) | about 36 calls |
+| 2026-12-17 | builder (Sonnet 5.5) | Bedrock: Benchmark button copies phone timings to the clipboard | about 0.3M (estimate) | about 17 calls |

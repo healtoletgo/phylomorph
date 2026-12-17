@@ -8,6 +8,11 @@ const root = join(import.meta.dirname, '..');
 const out = join(root, 'docs/phylomorph/bedrock');
 mkdirSync(out, { recursive: true });
 
+const hash = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' });
+if (hash.status !== 0) throw new Error(`could not read the git commit: ${hash.stderr}`);
+const dirty = spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).stdout.trim() !== '';
+const commit = hash.stdout.trim() + (dirty ? '+edits' : '');
+
 function step(name: string, cmd: string, args: string[]): void {
   const t = Date.now();
   const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit' });
@@ -36,5 +41,6 @@ step('esbuild', join(root, 'node_modules/.bin/esbuild'), [
   '--sourcemap',
   `--outfile=${join(out, 'main.js')}`,
   '--external:./bedrock.js',
+  `--define:BUILD_COMMIT=${JSON.stringify(commit)}`,
 ]);
 copyFileSync(join(root, 'src/bedrock/index.html'), join(out, 'index.html'));
