@@ -158,6 +158,11 @@ world {
       of = shrub { height = 1.25m; width = 1.9m }
       where = low([sum([within(river.course, 3.4m), noise(16m, 3.2m, 2, 8)]), within(@N/0m, 150m)])
       spacing = 2.3m; scale = 0.45..1.5 }
+    // in beds along the edge, with open water between them
+    part reeds = population {
+      of = reed { height = 1.9m; width = 1m }
+      where = low([sum([within(river.course, 1.4m), noise(19m, 3m, 2, 11)]), within(@N/0m, 150m)])
+      spacing = 0.75m; edge = 0.5m; scale = 0.65..1.2 }
   }
 
   part ocean = ocean { level = seaLevel }

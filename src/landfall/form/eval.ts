@@ -42,7 +42,7 @@ import {
 } from '../field.ts';
 import { lay, MOST_CELLS } from '../lay.ts';
 import { scatterCones } from '../scatter.ts';
-import { HABITS, type Plant } from '../trees.ts';
+import { HABITS, PLANTS, type Plant } from '../trees.ts';
 import type { WhitewaterStroke } from '../waters.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
@@ -1159,7 +1159,12 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
     let pre: ReturnType<typeof parse>;
     try {
       pre = parse(prelude);
-      for (const l of pre.lets) env.vars?.set(l.name, evalExpr(l.expr, env));
+      for (const l of pre.lets) {
+        const v = evalExpr(l.expr, env);
+        env.vars?.set(l.name, v);
+        const kind = THINGS.find((k) => k === l.name);
+        if (kind && v.t === 'obj') thingForms.set(v, kind);
+      }
     } catch (e) {
       if (e instanceof DiagError) throw new Error(`prelude.form ${formatDiagnostic(e.diag)}`, { cause: e });
       throw e;
@@ -1265,9 +1270,19 @@ const wrongIn =
     fail('type-mismatch', v.members.get(n)?.span ?? at, `The ${kind} "${path}" needs ${what}.`, `Write ${write}.`);
 /** what a form gives for a member; nothing where an input is declared and nobody gave it a value */
 const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
+/** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
+const THINGS = ['rock', ...PLANTS] as const;
+const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
+const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
+  for (let l: Obj | null = v; l; l = l.base) {
+    const kind = thingForms.get(l);
+    if (kind) return kind;
+  }
+  return undefined;
+};
 /**
- * A form that stands somewhere: a fern writes its fronds, a shrub its stems, a tree its crown, and a rock only how high
- * and wide it is. From the word that says which it is on, anything it lacks is a mistake and not another kind.
+ * A form that stands somewhere, a rock or a plant, by the form it is made from: anything it lacks is a mistake.
+ * Nothing, for a form made from neither.
  * `spot`: where it stands, when a population says so; `at`: where its part is written.
  */
 function thingOf(
@@ -1276,10 +1291,8 @@ function thingOf(
   at: Span,
   spot?: Spot,
 ): { plant: Plant } | { rock: Omit<Rock, 'matter'> } | undefined {
-  const count = lookup(v, 'fronds') ? 'fronds' : lookup(v, 'stems') ? 'stems' : undefined;
-  const tree = !!lookup(v, 'crownWidth');
-  const kind = count === 'fronds' ? 'fern' : count ? 'shrub' : tree ? 'tree' : 'rock';
-  if (kind === 'rock' && !(lookup(v, 'height') && lookup(v, 'width') && lookup(v, 'where'))) return undefined;
+  const kind = kindOf(v);
+  if (!kind) return undefined;
   const wrong = wrongIn(v, kind, path, at);
   const stands = (): Spot => {
     if (spot) return spot;
@@ -1295,12 +1308,13 @@ function thingOf(
   const number = numberOf(v, path, at);
   const { x, z } = stands();
   const height = metres('height', 'height = 1m');
-  if (count) {
+  if (kind === 'fern' || kind === 'shrub' || kind === 'reed') {
+    const count = kind === 'fern' ? 'fronds' : 'stems';
     const n = given(v, count, at);
     if (n?.t !== 'num' || n.dim !== 'none' || n.v < 1 || !Number.isInteger(n.v))
       return wrong(count, `a whole number of ${count}, 1 or more`, `${count} = 5`);
     const body = { x, z, height, width: metres('width', 'width = 1m'), number };
-    return { plant: count === 'fronds' ? { ...body, fronds: n.v } : { ...body, stems: n.v } };
+    return { plant: kind === 'fern' ? { ...body, kind, fronds: n.v } : { ...body, kind, stems: n.v } };
   }
   if (kind === 'rock') return { rock: { x, z, height, width: metres('width', 'width = 1m'), number } };
   const habit = given(v, 'habit', at);
@@ -1308,14 +1322,14 @@ function thingOf(
   if (!known) return wrong('habit', 'a habit something draws', `habit = ${HABITS.map((h) => `"${h}"`).join(' or ')}`);
   const crownWidth = metres('crownWidth', 'crownWidth = 4m');
   return {
-    plant: { x, z, height, crownWidth, crownBase: metres('crownBase', 'crownBase = 1m'), habit: known, number },
+    plant: { kind, x, z, height, crownWidth, crownBase: metres('crownBase', 'crownBase = 1m'), habit: known, number },
   };
 }
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
 function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
   const wrong = wrongIn(v, 'population', path, at);
   const of = given(v, 'of', at);
-  const written = 'something that stands in a place: a rock, a tree, a fern or a shrub';
+  const written = 'something that stands in a place: a rock, a tree, a fern, a shrub or a reed';
   if (of?.t !== 'obj') return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   if (lookup(of, 'of')) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   for (const n of ['where', 'number'])

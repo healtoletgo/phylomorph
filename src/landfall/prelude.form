@@ -153,10 +153,18 @@ let shrub = object {
   input width: Length
   input stems: Number = 5
 }
-// Many of one thing (a rock, a tree, a fern or a shrub, written without a `where` or a `number`): one about every
-// `spacing` wherever `where` is over 0, thinning out over the last `edge` of it, each with its own draw from `scale`
-// times the thing's lengths. `where` must end somewhere, as within(a place or a course, a reach) does, whatever is
-// added to it. Rocks lie anywhere; plants stand where the ground is dry and no steeper than 45 degrees, and trees no
+// A reed: a clump of upright stems from one root, each with long leaves and a plume at its tip.
+let reed = object {
+  input where: Place
+  input height: Length
+  input width: Length
+  input stems: Number = 12
+}
+// Many of one thing (a rock, a tree, a fern, a shrub or a reed, written without a `where` or a `number`): one about
+// every `spacing` wherever `where` is over 0, thinning out over the last `edge` of it, each with its own draw from
+// `scale` times the thing's lengths. `where` must end somewhere, as within(a place or a course, a reach) does, whatever
+// is added to it. Rocks lie anywhere; plants stand where the ground is no steeper than 45 degrees, reeds at the water's
+// edge (in up to half a metre of it, or on ground up to 25 cm over it) and the others where it is dry, and trees no
 // more than 1386 m over the sea.
 let population = object {
   input of: Form

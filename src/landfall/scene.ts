@@ -151,6 +151,10 @@ const SKY = { weather: WEATHER, magnification: { sun: DEFAULT_MOON_MAGNIFICATION
 // the world's number: the wind's and the water's noise are streams of it (hash.ts). One number, here for now; the language backlog's "one world" moves it into the scene text.
 const WORLD_NUMBER = 1;
 const TREE_LINE = 1386; // metres over the sea: no population's tree grows higher (the V8 world's own rule; Form has no word for it)
+/** the deepest water a reed stands in, metres */
+const REED_DEPTH = 0.5;
+/** and how far over the water the ground may be that it stands on */
+const REED_OVER = 0.25;
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
 function basisOf(
   yaw: number,
@@ -1228,26 +1232,36 @@ export class Spine {
         this.storeHeight(x, z + s) - this.storeHeight(x, z - s),
       );
       const h = this.storeHeight(x, z);
-      const [dry, top] = 'habit' in p ? [0.5, this.sea + TREE_LINE] : [0.1, Infinity];
-      return h > level(x, z) + dry && h < top && steep < 2 * s; // (45 degrees)
+      if (steep >= 2 * s) return false; // (45 degrees)
+      const over = h - level(x, z);
+      if (p.kind === 'reed') return over > -REED_DEPTH && over < REED_OVER;
+      return p.kind === 'tree' ? over > 0.5 && h < this.sea + TREE_LINE : over > 0.1;
     };
     const up = this.ground + EYE_HEIGHT;
     const rise = (t: Plant, dx: number, dz: number): number =>
       this.storeHeight(t.x + dx, t.z + dz) - this.storeHeight(t.x - dx, t.z - dz);
+    // (a reed in the water is drawn from its surface up: the water is drawn first, so what is under it would lie over it)
+    const footOf = (t: Plant): number =>
+      t.kind === 'reed' ? Math.max(this.storeHeight(t.x, t.z), level(t.x, t.z) - 0.04) : this.storeHeight(t.x, t.z);
     const standing = (t: Plant): Standing => ({
       ...t,
       slope: [rise(t, 1, 0) / 2, rise(t, 0, 1) / 2],
-      foot: [t.x - this.eye[0], this.storeHeight(t.x, t.z) - up, t.z - this.eye[1]],
+      foot: [t.x - this.eye[0], footOf(t) - up, t.z - this.eye[1]],
     });
     const grown = w.populations.map((p) => p.plants.filter(stands));
+    const sunk = w.plants.filter((t) => t.kind === 'reed' && this.storeHeight(t.x, t.z) < level(t.x, t.z) - REED_DEPTH);
+    if (sunk.length)
+      note(
+        `${sunk.length} reeds written one by one stand in more than ${REED_DEPTH} m of water: drawn from its surface up`,
+      );
     const said = yield* this.trees.set([...w.plants, ...grown.flat()].map(standing), this.textures, this.behindLand);
     if (!said) return;
     info(said);
     const bare = w.populations.filter((_, i) => !grown[i]?.length).map((p) => p.name);
     if (bare.length)
       note(
-        `nothing stands in ${bare.join(', ')}: its "where" is nowhere over 0, or all of it is water, steeper than 45° or ` +
-          `over ${TREE_LINE} m`,
+        `nothing stands in ${bare.join(', ')}: its "where" is nowhere over 0, or all of it is steeper than 45° or too wet, dry or high ` +
+          'for them',
       );
   }
   /** and what only the water needs, which stands farther off */
