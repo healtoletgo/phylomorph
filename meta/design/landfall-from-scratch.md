@@ -1,8 +1,8 @@
 # Landfall, if written today (2026-12-17)
 
 Shawn asked: reviewing the code as it is, what would a rewrite do differently, for radical simplicity, expressiveness and
-speed, with the look and the feel kept or bettered? This page is a review and a proposal. Nothing here is built or
-decided.
+speed, with the look and the feel kept or bettered? This page is a review and a proposal. Nothing here is built; what
+is decided is at the end.
 
 ## Conclusion
 
@@ -202,13 +202,14 @@ quick improvement added a way and left the old one in.
   places on a thing.
 - **Kinds:** `tree`, `shrub`, `fern`, `reed` and flowers stop being kinds the engine knows, and become forms. Each can
   be named, passed, overridden and nested, as now.
-- **Kernel:** it grows by one thing: a place can be on a form, not only on the land. That needs Shawn.
+- **Kernel:** it grows by one thing: a place can be on a form, not only on the land. Shawn: yes.
 - **Second paths closed:** `habit`; grass as its own form beside `population`; colours in code beside `matter`.
 - **Holes:** what `where` means on a thing that is itself growing or swaying is open.
 - **Review:** not yet seen by Orin. It must be before step 3.
 
-## For Shawn
+## Shawn's answers (2026-12-17)
 
-1. WebGPU only, with today's version kept for older devices?
-2. May a place be on a thing, not only on the land?
-3. Run the meadow experiment?
+1. WebGPU only, with today's version kept for older devices? **Not answered.** He asked which iOS his phone has. His
+   pasted reports say iOS 27.2.1, in Chrome 159. Whether WebGPU works there is for the experiment to show.
+2. May a place be on a thing, not only on the land? **Yes.**
+3. Run the meadow experiment? **Yes.** Codex takes it: meta/history/2026-12-17-simplify-handoff.md.
