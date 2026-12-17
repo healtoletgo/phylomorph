@@ -18,7 +18,7 @@ import source from './scenes/v8.form';
 import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, placedOf, planeAt } from './select.ts';
 import { startTrail, frame as trailFrame, step as trailStep } from './trail.ts';
 import { createCompass } from './ui/compass.ts';
-import { tween } from './ui/instrument.ts';
+import { glide, tween } from './ui/instrument.ts';
 import { easeOutCubic } from './ui/math.ts';
 import { notice } from './ui/notice.ts';
 import { clockNow, dateNow, latitudeHere, MEASURED } from './ui/now.ts';
@@ -30,6 +30,7 @@ import { el, row } from './ui/ui.ts';
 import { dayNumber, isoOf } from './ui/when.ts';
 
 const SCROLL_TURNS = 2.5; // how many times as far a scroll turns the view as a drag of as many pixels
+const COAST_MS = 650; // how long flung land takes to slow to a third
 const MAX_ZOOM = 5; // degrees: the least the view's height may be
 // degrees: the most, on the longer side of a window. A flat picture draws what is off its middle larger, by 1/cos^2
 // of the angle: at 70 the edges were half as large again, and things swelled and slid as the view turned (Shawn,
@@ -582,6 +583,38 @@ function boot(): void {
   };
   const touches = new Map<number, [number, number]>();
   let grabbed: Follow | null = null; // the one finger the land is under
+  let coasting: symbol | null = null; // the fling the land is going on by itself from
+  let stopCoast = (): void => {};
+  /**
+   * the land goes on as it was flung (pixels a ms), slower and slower, until it rests or anything else moves the
+   * view
+   */
+  const coast = ([x, y]: readonly [number, number]): void => {
+    const speed = Math.hypot(x, y);
+    if (speed === 0) return;
+    let { yaw, pitch } = view;
+    const own = Symbol('fling');
+    const end = glide(
+      speed,
+      COAST_MS,
+      0.015,
+      (by) => {
+        if (coasting !== own) return;
+        if (view.yaw !== yaw || view.pitch !== pitch) return stopCoast();
+        carry((by * x) / speed, (by * y) / speed);
+        ({ yaw, pitch } = view);
+      },
+      50,
+      () => {
+        if (coasting === own) coasting = null;
+      },
+    );
+    coasting = own;
+    stopCoast = () => {
+      coasting = null;
+      end();
+    };
+  };
   /** carries the land to where the finger will be when the frame now begun is shown: two frames on */
   const keepUnder = (): void => {
     if (!grabbed) return;
@@ -625,7 +658,10 @@ function boot(): void {
         return;
       }
     }
-    tap = touches.size === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
+    // (a finger laid on land that is going stops it, and selects nothing)
+    const caught = coasting !== null;
+    stopCoast();
+    tap = touches.size === 0 && !caught ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, [e.clientX, e.clientY]);
     grabbed = touches.size === 1 ? follow([e.clientX, e.clientY], e.timeStamp) : null;
@@ -655,6 +691,7 @@ function boot(): void {
       const was = tap;
       tap = null;
       touches.delete(e.pointerId);
+      if (t === 'pointerup' && touches.size === 0 && grabbed) coast(grabbed.flung(e.timeStamp));
       const [left] = touches.values(); // (of a pinch's two, the one still down takes hold)
       grabbed = touches.size === 1 && left ? follow(left, e.timeStamp) : null;
       if (t === 'pointerup' && was && was.id === e.pointerId && !was.moved) {
