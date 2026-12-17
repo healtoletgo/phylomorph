@@ -47,8 +47,13 @@ The near meadow, river, coast and 20 viewpoints were to stay where they are, and
 - Bark as a relief (`bark.ts`), one picture for pines and one for broad leaves.
   Shawn on the first one: not realistic enough, compare to the reference photos at mid distance. The second (ridges,
   then plates, then flakes; dark furrows; a broken outline) was set beside 337 and 202; his verdict is to come.
-- A drag never snaps back, and a flick goes on (`flung` in `follow.ts`, `coast` in `main.ts`). Tried with made-up swipes
-  in a phone layout, not yet on the phone.
+- Pines have the reference's proportions (337): about 1.8 to 2 times as tall as wide, trunks near 1/20 of the height;
+  they were 3 to 4.5 times and 1/40. Shawn: too tall and skinny, above all in the foreground.
+- The drag again. Shawn: the easing felt squishy and disconnected, the glide overzealous and choppy. Now what the finger
+  came down on stays exactly under it anywhere on the screen (`turnedTo` in `follow.ts`), with no easing; a quick finger
+  is drawn one frame ahead; it never snaps back. The glide is moved by the frame that draws it and fades in 325 ms, as a
+  Mac's scroll about does. Even frames on the desktop; the choppiness is not measured on the phone.
+- Fireflies have a body that is never too small to see, a glow, and a slower fade, green to gold.
 - Open on the near trees: the fork of a broad-leaved trunk shows a stub; the leaves are still large and even.
 
 ## Also open

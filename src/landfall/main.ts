@@ -5,7 +5,7 @@
 
 import { viewOfAddress } from './address.ts';
 import { dayAndNight, durationOf, paced } from './daynight.ts';
-import { type Follow, follow } from './follow.ts';
+import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
@@ -18,7 +18,7 @@ import source from './scenes/v8.form';
 import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, placedOf, planeAt } from './select.ts';
 import { startTrail, frame as trailFrame, step as trailStep } from './trail.ts';
 import { createCompass } from './ui/compass.ts';
-import { glide, tween } from './ui/instrument.ts';
+import { tween } from './ui/instrument.ts';
 import { easeOutCubic } from './ui/math.ts';
 import { notice } from './ui/notice.ts';
 import { clockNow, dateNow, latitudeHere, MEASURED } from './ui/now.ts';
@@ -30,7 +30,7 @@ import { el, row } from './ui/ui.ts';
 import { dayNumber, isoOf } from './ui/when.ts';
 
 const SCROLL_TURNS = 2.5; // how many times as far a scroll turns the view as a drag of as many pixels
-const COAST_MS = 650; // how long flung land takes to slow to a third
+const COAST_MS = 325; // how long flung land takes to slow to a third: about as a Mac's two-finger scroll does
 const MAX_ZOOM = 5; // degrees: the least the view's height may be
 // degrees: the most, on the longer side of a window. A flat picture draws what is off its middle larger, by 1/cos^2
 // of the angle: at 70 the edges were half as large again, and things swelled and slid as the view turned (Shawn,
@@ -582,45 +582,53 @@ function boot(): void {
     look({ zoom: Math.min(view.zoom, widest()) / times });
   };
   const touches = new Map<number, [number, number]>();
-  let grabbed: Follow | null = null; // the one finger the land is under
-  let coasting: symbol | null = null; // the fling the land is going on by itself from
-  let stopCoast = (): void => {};
-  /**
-   * the land goes on as it was flung (pixels a ms), slower and slower, until it rests or anything else moves the
-   * view
-   */
-  const coast = ([x, y]: readonly [number, number]): void => {
-    const speed = Math.hypot(x, y);
-    if (speed === 0) return;
-    let { yaw, pitch } = view;
-    const own = Symbol('fling');
-    const end = glide(
-      speed,
-      COAST_MS,
-      0.015,
-      (by) => {
-        if (coasting !== own) return;
-        if (view.yaw !== yaw || view.pitch !== pitch) return stopCoast();
-        carry((by * x) / speed, (by * y) / speed);
-        ({ yaw, pitch } = view);
-      },
-      50,
-      () => {
-        if (coasting === own) coasting = null;
-      },
-    );
-    coasting = own;
-    stopCoast = () => {
-      coasting = null;
-      end();
-    };
+  const RAD = Math.PI / 180;
+  const lookNow = (): Look => ({ yaw: view.yaw * RAD, pitch: view.pitch * RAD });
+  const spotOf = ([x, y]: Point): Spot => {
+    const t = (2 * tanHalf(fovAt(view.zoom))) / canvas.clientHeight;
+    return [(x - canvas.clientWidth / 2) * t, (canvas.clientHeight / 2 - y) * t];
   };
-  /** carries the land to where the finger will be when the frame now begun is shown: two frames on */
+  /** the one finger the land is under, and the way to what it holds */
+  let grabbed: { finger: Follow; what: Look } | null = null;
+  const grab = (p: Point, t: number): void => {
+    grabbed = { finger: follow(p, t), what: seenAt(lookNow(), spotOf(p)) };
+  };
+  /** turns the view so that what the finger holds is where the finger is when the frame now begun is shown */
   const keepUnder = (): void => {
     if (!grabbed) return;
     const recent = gaps.slice(-9).sort((a, b) => a - b);
-    const [x, y] = grabbed.step(performance.now(), 2 * (recent[recent.length >> 1] ?? 1000 / 60));
-    if (x !== 0 || y !== 0) carry(x, y);
+    const p = grabbed.finger.at(recent[recent.length >> 1] ?? 1000 / 60);
+    const to = turnedTo(grabbed.what, spotOf(p), lookNow());
+    const [yaw, pitch] = [to.yaw / RAD, to.pitch / RAD];
+    if (Math.abs(yaw - view.yaw) > 1e-6 || Math.abs(pitch - view.pitch) > 1e-6) look({ yaw, pitch });
+  };
+  /** the view turning by itself after a flick, degrees a ms, and where it has turned to */
+  let coasting: { yaw: number; pitch: number; at: typeof view } | null = null;
+  /** let go: the view goes on turning as fast as the finger was turning it */
+  const fling = (now: number): void => {
+    if (!grabbed) return;
+    const v = grabbed.finger.flung(now);
+    if (v[0] === 0 && v[1] === 0) return;
+    const from = lookNow();
+    const [x, y] = grabbed.finger.at(0);
+    const a = turnedTo(grabbed.what, spotOf([x, y]), from);
+    const b = turnedTo(grabbed.what, spotOf([x + 8 * v[0], y + 8 * v[1]]), from);
+    coasting = { yaw: (b.yaw - a.yaw) / RAD / 8, pitch: (b.pitch - a.pitch) / RAD / 8, at: view };
+  };
+  /** a frame of it, slower and slower, until it rests or anything else moves the view */
+  const coast = (ms: number): void => {
+    if (!coasting) return;
+    if (view !== coasting.at) {
+      coasting = null;
+      return;
+    }
+    const dt = Math.min(50, ms);
+    const fall = Math.exp(-dt / COAST_MS);
+    const gone = COAST_MS * (1 - fall);
+    const at = look({ yaw: view.yaw + coasting.yaw * gone, pitch: view.pitch + coasting.pitch * gone });
+    const next = { yaw: coasting.yaw * fall, pitch: coasting.pitch * fall, at };
+    const aPixel = (360 / Math.PI / canvas.clientHeight) * tanHalf(fovAt(view.zoom));
+    coasting = Math.hypot(next.yaw, next.pitch) > 0.006 * aPixel ? next : null;
   };
   let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
   const pointerAt = (e: PointerEvent): [number, number] => {
@@ -660,11 +668,12 @@ function boot(): void {
     }
     // (a finger laid on land that is going stops it, and selects nothing)
     const caught = coasting !== null;
-    stopCoast();
+    coasting = null;
     tap = touches.size === 0 && !caught ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, [e.clientX, e.clientY]);
-    grabbed = touches.size === 1 ? follow([e.clientX, e.clientY], e.timeStamp) : null;
+    if (touches.size === 1) grab(pointerAt(e), e.timeStamp);
+    else grabbed = null;
   });
   canvas.addEventListener('pointermove', (e) => {
     if (drag) {
@@ -680,7 +689,7 @@ function boot(): void {
     if (now.length === 2) {
       const d = (q: typeof was) => Math.hypot((q[0]?.[0] ?? 0) - (q[1]?.[0] ?? 0), (q[0]?.[1] ?? 0) - (q[1]?.[1] ?? 0));
       if (d(now) > 0 && d(was) > 0) magnify(d(now) / d(was));
-    } else grabbed?.move([e.clientX, e.clientY], e.timeStamp); // the frame carries the land there (keepUnder)
+    } else grabbed?.finger.move(pointerAt(e), e.timeStamp); // the frame carries the land there (keepUnder)
   });
   for (const t of ['pointerup', 'pointercancel'] as const)
     canvas.addEventListener(t, (e) => {
@@ -691,9 +700,13 @@ function boot(): void {
       const was = tap;
       tap = null;
       touches.delete(e.pointerId);
-      if (t === 'pointerup' && touches.size === 0 && grabbed) coast(grabbed.flung(e.timeStamp));
+      if (t === 'pointerup' && touches.size === 0) fling(e.timeStamp);
       const [left] = touches.values(); // (of a pinch's two, the one still down takes hold)
-      grabbed = touches.size === 1 && left ? follow(left, e.timeStamp) : null;
+      grabbed = null;
+      if (touches.size === 1 && left) {
+        const box = canvas.getBoundingClientRect();
+        grab([left[0] - box.left, left[1] - box.top], e.timeStamp);
+      }
       if (t === 'pointerup' && was && was.id === e.pointerId && !was.moved) {
         const box = canvas.getBoundingClientRect();
         select(partAt([e.clientX - box.left, e.clientY - box.top], e.pointerType === 'touch' ? 44 : 24));
@@ -1591,6 +1604,7 @@ function boot(): void {
       gaps.push(t - lastT);
       if (gaps.length > 240) gaps.shift();
     }
+    const sinceLast = lastT === null ? 0 : t - lastT;
     lastT = t;
     const t0 = performance.now();
     // adaptive density (DPR_SHARP): still long enough, try the screen's own; judge it on its frames;
@@ -1636,6 +1650,7 @@ function boot(): void {
       }
     }
     try {
+      coast(sinceLast);
       keepUnder(); // first: a moving view is drawn at its own density (fit)
       fit();
       playStep();
