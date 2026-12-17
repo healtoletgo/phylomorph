@@ -17,9 +17,9 @@ that replaces it.
 
 - `main` is pushed and live. The last change to the app is `717b8dc7`, deployed; later commits are notes. The full check
   passed on it.
-- **Decided by Shawn:** a place in Form may be on a thing, not only on the land. Run the meadow experiment.
-- **Not decided:** requiring WebGPU and freezing today's version for older devices. I recommended it and he has not
-  answered. So WebGPU may be used on the experiment's own page, and `/landfall/` stays WebGL 2 until he says.
+- **Decided by Shawn:** a place in Form may be on a thing, not only on the land. Run the meadow experiment. The new
+  Landfall may need WebGPU, with no second renderer; today's version is kept, frozen, for devices without it.
+- `/landfall/` stays as it is until the new one is as good in every view.
 - His phone reports say iOS 27.2.1, in Chrome 159. WebGPU should work there. Nobody has checked.
 
 ## What to do, in order
@@ -49,12 +49,10 @@ the design, and a second review of the built change. What `where` means on a thi
 - **Never:** lower resolution or density for speed, crossfades, stale slices of picture, plants popping in, black nights.
 - **Foreground grass and the water** are loved as they are.
 
-## Waiting on Shawn's eye
+## Shawn's verdict on the phone
 
-Live today, with no verdict from the phone yet:
-- The exact drag, and the shorter glide. He found the earlier glide choppy. It is now moved by the frame that draws it;
-  the desktop's frames are even, the phone's are not measured. If it is still choppy, look for dropped frames in a turn.
-- The pines' new proportions and the fireflies' glow.
+"Phone is beautiful" (2026-12-17), with the exact drag, the shorter glide, the new pines and the fireflies live. So that
+build, `717b8dc7`, is the look and the feel to match.
 
 Still short of the references: trunks are plain posts where the photographs' twist and flare; the broad-leaved tree's fork
 shows a stub; its leaves are large and all alike. Plants in Form is the natural place to mend these.
@@ -93,4 +91,3 @@ Run the last two with `npm run shot -- landfall/index.html --phone --js "$(cat f
 
 - Not ours to commit: `shot.png`, `meta/reviews/landfall-dreams.html`. Leave the stash "Codex round 8 as it left it".
 - Commit messages tell what and why in plain words and end with a sourced Buddhist quote (the global rules).
-- The designer's tokens for this session are not in `meta/tokens.md`: they need Shawn's `/usage`.

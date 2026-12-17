@@ -209,7 +209,7 @@ quick improvement added a way and left the old one in.
 
 ## Shawn's answers (2026-12-17)
 
-1. WebGPU only, with today's version kept for older devices? **Not answered.** He asked which iOS his phone has. His
+1. WebGPU only, with today's version kept for older devices? **Yes** ("fine"). His phone's
    pasted reports say iOS 27.2.1, in Chrome 159. Whether WebGPU works there is for the experiment to show.
 2. May a place be on a thing, not only on the land? **Yes.**
 3. Run the meadow experiment? **Yes.** Codex takes it: meta/history/2026-12-17-simplify-handoff.md.
