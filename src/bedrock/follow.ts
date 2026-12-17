@@ -44,7 +44,12 @@ export function follow(p: Point, t: number): Follow {
   };
   return {
     move(q, at) {
-      path = [...path.filter((s) => at - s.t <= OVER_MS && s.t < at), { p: q, t: at }];
+      // the last OVER_MS of the path, and always the move before (on a phone the moves come once a frame, and a slow
+      // frame is longer than OVER_MS: without it the path is one point and a flick has no speed)
+      const before = path.filter((s) => s.t < at);
+      const recent = before.filter((s) => at - s.t <= OVER_MS);
+      const kept = recent.length ? recent : before.slice(-1);
+      path = [...kept, { p: q, t: at }];
     },
     at(ahead) {
       const last = (path[path.length - 1] as { p: Point }).p;
@@ -68,7 +73,10 @@ export function follow(p: Point, t: number): Follow {
     flung(now) {
       const last = path[path.length - 1] as { t: number };
       const v = speed();
-      return now - last.t > STOPPED_MS || Math.hypot(...v) < FLUNG ? [0, 0] : v;
+      // stopped: no move for STOPPED_MS, or for longer than the moves came apart (a slow frame's moves are far apart)
+      const prev = path[path.length - 2] as { t: number } | undefined;
+      const stopped = Math.max(STOPPED_MS, prev ? 1.5 * (last.t - prev.t) : 0);
+      return now - last.t > stopped || Math.hypot(...v) < FLUNG ? [0, 0] : v;
     },
   };
 }
