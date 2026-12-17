@@ -28,6 +28,7 @@ import { createTilt } from './ui/tilt.ts';
 import { el, row } from './ui/ui.ts';
 import { dayNumber, isoOf } from './ui/when.ts';
 
+const SCROLL_TURNS = 2.5; // how many times as far a scroll turns the view as a drag of as many pixels
 const MAX_ZOOM = 5; // degrees: the least the view's height may be
 // degrees: the most, on the longer side of a window. A flat picture draws what is off its middle larger, by 1/cos^2
 // of the angle: at 70 the edges were half as large again, and things swelled and slid as the view turned (Shawn,
@@ -657,8 +658,8 @@ function boot(): void {
       // a trackpad's pinch comes as a wheel with Ctrl held (a mouse's wheel with Ctrl too: its notch is a big step)
       if (e.ctrlKey) magnify(Math.exp(-0.01 * Math.max(-25, Math.min(25, e.deltaY))));
       else {
-        // two fingers on a trackpad, or a wheel: the land goes with them, as it does under a drag
-        const px = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        // two fingers on a trackpad, or a wheel: the land goes the way they do, and farther
+        const px = SCROLL_TURNS * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
         carry(-e.deltaX * px, -e.deltaY * px);
       }
     },
