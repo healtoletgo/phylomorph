@@ -1335,6 +1335,7 @@ function boot(): void {
           'from the ' +
           'scene.',
       ),
+      para(link('Landfall field notes, visual review and earlier studies', './notes/')),
       para(link('How Landfall works, and the 2026-12-13 review', '../../landfall-review.html')),
     ],
     licence: [

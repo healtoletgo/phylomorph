@@ -28,6 +28,8 @@ const TYPES: Record<string, string> = {
   json: 'application/json',
   map: 'application/json',
   png: 'image/png',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
   ico: 'image/x-icon',
 };
 

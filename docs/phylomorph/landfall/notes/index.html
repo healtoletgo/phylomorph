@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landfall · Field notes</title>
+<meta name="description" content="A study of a dream landscape, twenty views of the coast, and the Phylomorph experiments that led here.">
+<link rel="icon" href="../../img/mark.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f6f1df;--gold:#f7ce83;--rule:#364949;--sea:#101b1d}
+body{margin:0;color:#cad6d2;background:var(--sea);font:17px/1.6 'Avenir Next',system-ui,sans-serif}
+a{color:var(--gold);text-decoration-thickness:1px;text-underline-offset:5px}
+a:hover{color:white}
+.wrap{width:min(90%,1200px);margin:auto}
+nav,footer,.links{display:flex;align-items:center;gap:clamp(16px,3vw,44px);flex-wrap:wrap}
+nav,footer{padding:22px 0;font-size:15px}
+nav a,footer a{text-decoration:none}
+.brand{color:var(--paper);margin-right:auto;display:flex;align-items:center;gap:12px;font:24px Georgia,serif}
+.hero{position:relative;isolation:isolate;min-height:clamp(480px,43vw,700px);display:flex;align-items:end;background:#24393b}
+.hero img,.hero:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:54% 12%;z-index:-2}
+.hero:after{content:"";z-index:-1;background:linear-gradient(0deg,#071517ed,transparent 76%),linear-gradient(90deg,#0b191c91,transparent 65%)}
+.hero .wrap{margin:0 auto;padding:70px 0 5vw}
+small{display:block;letter-spacing:.17em;text-transform:uppercase;font-size:12px;font-weight:600;color:#9ed4bf}
+.hero small{color:#fff1c9}
+h1,h2,h3{color:var(--paper);font:normal 48px/1.06 Georgia,serif;margin:12px 0 22px;text-wrap:balance}
+h1{font-size:clamp(85px,12vw,188px);letter-spacing:-.06em}
+h2{font-size:clamp(42px,5.2vw,80px);letter-spacing:-.045em}
+h3{font-size:32px}
+.hero p{font:clamp(21px,2vw,29px)/1.35 Georgia,serif;max-width:590px;color:#fff}
+.button{display:inline-block;background:var(--gold);color:#152126;padding:12px 21px;text-decoration:none;border-radius:3px;font-weight:600}
+.button:hover{background:white;color:#152126}
+section{padding:clamp(44px,6vw,90px) 0;border-bottom:1px solid var(--rule)}
+.feature{display:grid;grid-template-columns:1fr 1fr;gap:6vw;align-items:center}
+.feature p{max-width:52ch}
+.pictures{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pictures img{width:100%;height:auto;display:block}
+.pictures img:first-child{grid-column:span 2;aspect-ratio:2.35;object-fit:cover;object-position:top}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3vw;margin-top:38px}
+.grid>div{border-top:1px solid var(--rule);padding-top:18px}
+.grid a{display:block;margin:12px 0;width:fit-content}
+.lead{font:24px/1.45 Georgia,serif;max-width:800px}
+footer{justify-content:space-between}
+@media(max-width:760px){.feature,.grid{grid-template-columns:1fr;gap:32px}.brand{font-size:20px}nav{font-size:14px;gap:14px}nav .brand{width:100%}.hero .wrap{padding-bottom:36px}.hero img{object-position:58% center}.hero p{max-width:28ch}.grid{margin-top:24px}.links{font-size:15px}}
+</style>
+</head>
+<body>
+<nav class="wrap" aria-label="Main">
+<a class="brand" href="../../"><img src="../../img/mark.svg" width="32" height="32" alt="">Phylomorph</a>
+<a href="review.html">Visual review</a><a href="#studies">Studies</a><a href="#library">Library</a><a href="../">Open demo ↗</a>
+</nav>
+<header class="hero">
+<img src="cover.webp" alt="Snow peaks above a meadow of wildflowers in Landfall" fetchpriority="high">
+<div class="wrap">
+<small>Field notes &nbsp; / &nbsp; 01</small>
+<h1>Landfall</h1>
+<p>One place to stand. Turn from the mountains to the sea, and watch the light move through a dream.</p>
+<div class="links"><a class="button" href="review.html">Read the visual review →</a><a href="../">Enter Landfall ↗</a></div>
+</div>
+</header>
+<main class="wrap">
+<section class="feature">
+<div>
+<small>Visual review &nbsp; / &nbsp; 16 December 2026</small>
+<h2>The believable dream</h2>
+<p>Why does a path of moonlight draw us out to sea, while a river can disappear in plain sight? Explore all twenty views by day and night, alongside the studies that inspired them.</p>
+<p>The review looks at beauty, immersion and believability. Five camera experiments show how much can change without adding a single tree or blade of grass.</p>
+<div class="links"><a href="review.html#atlas">Browse the 20 views</a><a href="review.html#wins">What to improve first</a></div>
+</div>
+<a class="pictures" href="review.html#tests" aria-label="View the camera experiments">
+<img src="night.webp" alt="Moonlight on the open sea">
+<img src="saddle.webp" alt="A pine frames the saddle"><img src="grove.webp" alt="A tree on the coastal hill">
+</a>
+</section>
+<section class="feature">
+<div>
+<small>Inside Landfall</small>
+<h2>A world seen from one point</h2>
+<p>Turn in a circle and the solitary tree beside the river becomes a landmark on the way to the coast. Look down and the meadow resolves into stems and petals. The same scene supplies all twenty views.</p>
+<p>Open <strong>Views</strong> in the demo to move between them. Try <a href="../#view=Solitary%20tree">Solitary tree</a> and <a href="../#view=River%20mouth">River mouth</a> in sequence. In <strong>About</strong>, choose <strong>Day and night</strong> to follow the sun and moon.</p>
+<a href="../../landfall-review.html">See how the first Landfall worked →</a>
+</div>
+<img src="bloom.webp" width="480" height="285" style="width:100%;height:auto" alt="Blue and white flowers among the blades of grass">
+</section>
+<section id="studies">
+<small>The Phylomorph collection</small>
+<h2>From a leaf to a coast</h2>
+<p class="lead">Phylomorph explores how forms arise, change and dissolve. Long before the whole landscape, there was the question of what happens when light passes through a leaf.</p>
+<div class="grid">
+<div><h3>Vegetation</h3>
+<p>Start with the earliest surviving study. Drag the light, grow a plant, then set the air moving. A later version turned a flower into an interface.</p>
+<a href="vegetation/">Original vegetation demo →</a>
+<a href="/vegetation/study.html#demo">The flowering interface</a>
+<a href="/vegetation/study.html#grow">Six growth workshops</a>
+<a href="../../plant.html">Phylomorph plant study</a>
+<a href="/vegetation/assessment.html">Vegetation assessment</a></div>
+<div><h3>Ink and light</h3>
+<p>Follow the experiments in drawing living forms, from a single mark to a breathing human figure and an evening scene.</p>
+<a href="../../">Original Phylomorph home</a>
+<a href="../../scene.html">Evening, one breath</a>
+<a href="../../ink.html">Ink study</a>
+<a href="../../board.html">Light board</a>
+<a href="../../body.html">Body study</a>
+<a href="/human-form/explorer.html">Human Form Explorer</a>
+<a href="/explorers/ten-breaths.html">Ten breaths</a></div>
+<div><h3>Land and water</h3>
+<p>Compare the earlier terrain and water experiments with the V8 coast. Look for the saddle, the three stream rocks and the wooded ridge.</p>
+<a href="../../land.html">Land study</a>
+<a href="../../mountains.html">Mountains</a>
+<a href="../../terrain/">Terrain</a>
+<a href="../../water/">Water laboratory</a>
+<a href="../../water2/">Second water laboratory</a>
+<a href="../../coastal/">V8 coastal world</a>
+<a href="../../coastal/scene.html">Coastal scene</a></div>
+</div></section>
+<section id="library">
+<small>Reading room</small>
+<h2>Design and documentation</h2>
+<p>These pages describe different generations of the project. The December 13 diagrams cover the first Landfall. The current demo uses a new renderer built around the Form scene description.</p>
+<div class="grid">
+<div><h3>Landfall</h3>
+<a href="review.html">The believable dream</a>
+<a href="review.html#tests">Camera and zoom trials</a>
+<a href="../../landfall-review.html">First Landfall in diagrams</a>
+<a href="../../water.html">Water research</a>
+<a href="/landscape/foreground.html">Scene foregrounds</a></div>
+<div><h3>Phylomorph</h3>
+<a href="../../design.html">The design in full</a>
+<a href="../../kernel.html">One ink, every look</a>
+<a href="/ink/guide.html">The visual language</a>
+<a href="/ink/natural-world.html">The natural world</a>
+<a href="/ink/ink-and-light.html">Ink and light</a>
+<a href="/ink/core.html">The ink core</a></div>
+<div><h3>Form and figure</h3>
+<a href="/ink/world.html">Wholes, parts, lines</a>
+<a href="/ink/human-form.html">The human form</a>
+<a href="/ink/assessment.html">Where Phylomorph stands</a>
+<a href="/ink/bell-and-silence.html">Bell &amp; Silence</a>
+<a href="https://github.com/healtoletgo/phylomorph">Project source ↗</a></div>
+</div></section>
+</main>
+<footer class="wrap"><a href="../">Return to Landfall ↗</a><a href="review.html">Read the visual review →</a></footer>
+</body>
+</html>
