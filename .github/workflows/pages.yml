@@ -26,8 +26,9 @@ jobs:
           cache: npm
       - run: npm ci
       # the light check needs a local Chrome; it runs in npm run check before each push
-      - name: Check (types, lint, build, tests)
-        run: npm run deploy-check # the same check the pre-push hook runs (.githooks/pre-push)
+      # no checks here (Shawn, 2026-12-17): npm run quick runs before each push (.githooks/pre-push); this only builds
+      - name: Build the pages
+        run: npm run build
       - name: Rust and wasm-bindgen (Bedrock)
         run: |
           rustup target add wasm32-unknown-unknown
