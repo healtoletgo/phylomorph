@@ -15,6 +15,28 @@ export interface Population {
   scale: [number, number];
   number: number;
 }
+/** Whether laying these inputs would examine the same cells and make the same draws. */
+export function samePopulation(a: Population, b: Population): boolean {
+  const checked = new Map<Node, Node>();
+  const sameField = (left: Node, right: Node): boolean => {
+    if (left === right || checked.get(left) === right) return true;
+    if (left.kind !== right.kind || left.k.length !== right.k.length || left.kids.length !== right.kids.length)
+      return false;
+    if (!left.k.every((v, i) => Object.is(v, right.k[i]))) return false;
+    if (!left.kids.every((kid, i) => sameField(kid, right.kids[i] as Node))) return false;
+    checked.set(left, right);
+    return true;
+  };
+  return (
+    Object.is(a.spacing, b.spacing) &&
+    Object.is(a.edge, b.edge) &&
+    Object.is(a.scale[0], b.scale[0]) &&
+    Object.is(a.scale[1], b.scale[1]) &&
+    (a.number | 0) === (b.number | 0) &&
+    sameField(a.where, b.where)
+  );
+}
+
 /** where each of it stands, its size as a share of the thing's own, and its number; or why it cannot be laid */
 export function lay(
   p: Population,

@@ -1151,6 +1151,61 @@ export function valueHash(n: Node): string {
 }
 
 /**
+ * The river reads the ground only at the samples of its smoothed course. Hash just what can
+ * contribute there. Keep the entire input to a neighbour pass or another river, since it can
+ * read beyond this course. The land itself always uses the full field.
+ */
+function riverValue(river: Node): string {
+  if (!river.k[0]) return cyrb53(`written[${river.k.join(',')}]`);
+  const bounds = (k: readonly number[], start: number, stride: number): Box => {
+    const box: Box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = start; i < k.length; i += stride) {
+      const x = k[i] as number;
+      const z = k[i + 1] as number;
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], z);
+      box[2] = Math.max(box[2], x);
+      box[3] = Math.max(box[3], z);
+    }
+    return box;
+  };
+  const course = bounds(river.k, TRENCH_HEAD, TRENCH_STRIDE);
+  const misses = (b: Box, radius: number): boolean => {
+    const gap = Math.max(b[0] - course[2], b[1] - course[3], course[0] - b[2], course[1] - b[3]);
+    // Pad by 256 float32 epsilons at this scale for segment projection and the 1e-6 floor in ridge falloff.
+    // For extreme coordinates keep everything (the shader squares distances).
+    const scale = Math.max(1, radius, ...course.map(Math.abs), ...b.map(Math.abs));
+    return scale < 1e12 && gap > radius + scale * 2 ** -15;
+  };
+  const atCourse = (node: Node): Node => {
+    const { kind, k, kids } = node;
+    if (kind === 'bump') {
+      const terms: number[] = [];
+      for (let i = 0; i < k.length; i += 4) {
+        const x = k[i] as number;
+        const z = k[i + 1] as number;
+        if (!misses([x, z, x, z], k[i + 3] as number)) terms.push(...k.slice(i, i + 4));
+      }
+      return terms.length ? { ...node, k: terms } : flat(0);
+    }
+    if (kind === 'ridge') {
+      const [radius, height, falloff] = k as [number, number, number];
+      if (
+        falloff >= 0 &&
+        falloff <= 1 &&
+        height > 0 &&
+        Number.isFinite(Math.fround(height)) &&
+        misses(bounds(k, 3, 2), radius)
+      )
+        return flat(0);
+    }
+    if (!kids.length || natives[kind].pass || kind === 'trench') return node;
+    return { ...node, kids: kids.map(atCourse) };
+  };
+  return valueHash({ ...river, kids: river.kids.map(atCourse) });
+}
+
+/**
  * The field with its balls and gullies left out (each its own input):
  * the probe checks these on a field of their own, since exact they cost the square of the lattice at every place.
  */
@@ -1201,7 +1256,7 @@ export function evalField(n: Node, place: readonly [number, number]): number {
 // ---- lowering to GLSL ----
 export interface Pass {
   readonly id: number;
-  readonly node: Node;
+  readonly value: string;
   /**
    * the GLSL of this pass alone (its child's functions and `float B<id>(vec2 p, float s)`, the blur at a place);
    * the passes it reads come before it
@@ -1216,6 +1271,8 @@ export interface Pass {
 export interface Lowered {
   readonly shape: string;
   readonly value: string;
+  /** The rivers' levels and currents, in the order the water shader combines them. */
+  readonly water: string;
   /** every constant, in the order the GLSL reads them (K(i)): they go to a texture, never a capped array */
   readonly constants: Float32Array;
   /**
@@ -1360,6 +1417,7 @@ export function lower(root: Node, inline = false, own: { name?: string; id0?: nu
   const constants: number[] = [];
   const defs: string[] = [];
   const passes: Pass[] = [];
+  const rivers: string[] = [];
   const waters: string[] = [];
   const flows: string[] = [];
   let id = own.id0 ?? 0;
@@ -1382,7 +1440,7 @@ export function lower(root: Node, inline = false, own: { name?: string; id0?: nu
       else {
         // inside the grid the pass's store; past its edge the store's last row (only the cheap,
         // additive bands may be evaluated directly out there)
-        passes.push({ id: i, node: n, glsl: defs.slice(from).join('\n') });
+        passes.push({ id: i, value: valueHash(n), glsl: defs.slice(from).join('\n') });
         defs.push(`uniform highp sampler2D uPass${i};
 float PL${i}(vec2 p, float s) {
   vec2 d = p - fr_origin.xy; float u = min(log(1.0 + length(d) / R0), float(NU) * DU);
@@ -1516,6 +1574,8 @@ float PL${i}(vec2 p, float s) {
       const count = n.k[1] as number;
       constants.push(...n.k);
       const lowest = n.k[0] === 1;
+      const value = riverValue(n);
+      rivers.push(value);
       const at = (j: string, c: number) => `K(${b + TRENCH_HEAD + c} + ${TRENCH_STRIDE} * ${j})`;
       defs.push(`float Q${i}(vec2 p, float s) { return ${kid.store}; }`);
       if (lowest) {
@@ -1528,7 +1588,7 @@ float PL${i}(vec2 p, float s) {
 }`);
         if (inline) defs.push(`float LV${i}(int j) { return LVX${i}(j); }`);
         else {
-          passes.push({ id: i, node: n, glsl: defs.slice(from).join('\n'), course: count });
+          passes.push({ id: i, value, glsl: defs.slice(from).join('\n'), course: count });
           defs.push(
             `uniform highp sampler2D uLevel${i};\nfloat LV${i}(int j) { return texelFetch(uLevel${i}, ivec2(j, 0), ` +
               '0).r; }',
@@ -1685,5 +1745,12 @@ vec2 ${name}_flow(vec2 p, float s) { return ${flows.length ? flows.reduce((m, w)
   // The program's key is its own text. The shape hash does not see how many terms a sum has, but a longer sum moves the
   // constants after it, and their places are written in the text: a kept program would read the wrong numbers.
   const shape = cyrb53([glsl, ...passes.map((p) => p.glsl)].join('\n'));
-  return { shape, value: valueHash(root), constants: Float32Array.from(constants), glsl, passes };
+  return {
+    shape,
+    value: valueHash(root),
+    water: rivers.join(','),
+    constants: Float32Array.from(constants),
+    glsl,
+    passes,
+  };
 }

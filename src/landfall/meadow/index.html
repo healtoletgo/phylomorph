@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#151f19">
+    <title>Rolling grass hills · Landfall</title>
+    <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #f5f2e8;
+      background: #151f19;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      max-width: min(27rem, calc(100vw - 24px));
+      box-sizing: border-box;
+      padding: 14px 16px;
+      border: 1px solid #f5f2e829;
+      border-radius: 12px;
+      background: #152018e8;
+      box-shadow: 0 8px 32px #10151038;
+    }
+    h1 {
+      margin: 0;
+      font:
+        500 clamp(1.4rem, 4.5vw, 2rem) / 1.1 Georgia,
+        serif;
+    }
+    p {
+      margin: 6px 0 0;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #dadfd1;
+    }
+    #frame {
+      font-size: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+    #frame:empty,
+    #detail:empty,
+    #colour:empty,
+    #benchmark:empty {
+      display: none;
+    }
+    #scene {
+      margin-top: 10px;
+    }
+    button {
+      min-height: 36px;
+      margin-top: 10px;
+      padding: 5px 11px;
+      border: 1px solid #b5ba9e;
+      border-radius: 6px;
+      color: #f5f2e8;
+      background: #353e31;
+      font:
+        600 0.8rem system-ui,
+        sans-serif;
+      cursor: pointer;
+    }
+    button:hover:enabled {
+      background: #4c5843;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    button:focus-visible {
+      outline: 2px solid #f6dca1;
+      outline-offset: 3px;
+    }
+    </style>
+  </head>
+  <body>
+    <canvas id="meadow" aria-label="Rolling grass hills. Drag to look around and pinch or scroll to zoom."> </canvas>
+    <header>
+      <h1 id="webgpu" aria-live="polite">Checking WebGPU</h1>
+      <p id="frame"></p>
+      <p id="detail" aria-live="polite"></p>
+      <p id="scene">Landfall · Rolling grass hills</p>
+      <p id="colour" aria-live="polite"></p>
+      <button id="bench" type="button" disabled>Run warm benchmark</button>
+      <p id="benchmark" aria-live="polite"></p>
+    </header>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

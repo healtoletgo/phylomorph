@@ -311,6 +311,16 @@ export async function buildPhylomorph(): Promise<string[]> {
       __DIRTY__: JSON.stringify(GIT.dirty),
     },
   });
+  const meadow = join(nd, 'meadow');
+  await build({
+    entryPoints: [join(ROOT, 'src/landfall/meadow/main.ts')],
+    bundle: true,
+    loader: { '.bin': 'binary' },
+    outfile: join(meadow, 'main.js'),
+    target: 'es2022',
+  });
+  const study = readFileSync(join(ROOT, 'src/landfall/meadow/index.html'), 'utf8');
+  writeFileSync(join(meadow, 'index.html'), study.replace('main.js', `main.js?v=${encodeURIComponent(BUILT)}`));
   writeFileSync(join(nd, 'built.txt'), BUILT); // the drawer's "a new version is out" check reads it
   const nextHtml = readFileSync(join(ROOT, 'src/landfall/index.html'), 'utf8');
   if (!nextHtml.includes('<script src="main.js"></script>'))

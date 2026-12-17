@@ -18,7 +18,6 @@ import {
   noise,
   round,
   trenchOf,
-  valueHash,
   withoutBalls,
 } from './field.ts';
 import type { Matter, World } from './form/eval.ts';
@@ -290,7 +289,10 @@ export class Spine {
   private matterKey = '';
   private noTilesTex: WebGLTexture | undefined;
   private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
-  private storesKey = '';
+  private groundStoreKey = '';
+  private waterStoreKey = '';
+  private meshKey = '';
+  private standingKey = '';
   /** the ground store read back once for the world and eye: the look's measuring reads the ground from it (the field's CPU body costs 24 ms a place) */
   private groundStore: Float32Array | undefined;
   private waterStore: Float32Array | undefined;
@@ -1087,7 +1089,7 @@ export class Spine {
       const course = p.course;
       this.textures.set(
         course === undefined ? `uPass${p.id}` : `uLevel${p.id}`,
-        this.bakes.get(`pass${p.id}:${valueHash(p.node)}|${eye}`, () =>
+        this.bakes.get(`pass${p.id}:${p.value}|${eye}`, () =>
           this.bake(prog, `pass ${p.id}`, course === undefined ? undefined : [course, 1]),
         ),
       );
@@ -1097,24 +1099,39 @@ export class Spine {
     this.textures.set('uStore', store);
     yield 'more';
     const water = this.need('water');
-    const wat = this.bakes.get(`water:${l.value}|${this.whitewaterKey}|${eye}`, () =>
+    const waterStoreKey = `${l.water}|${eye}`;
+    const wat = this.bakes.get(`water:${waterStoreKey}|${this.whitewaterKey}`, () =>
       this.bake(water, 'water', undefined, false, true),
     );
     this.textures.set('uWater', wat);
     yield 'more';
-    // the two stores, read back once for this world, sea and eye: the page asks them for heights, and they part the mesh
-    const key = `${l.value}|${this.rockKey}|${this.woodKey}|${this.sea}|${eye}`;
-    if (key !== this.storesKey) {
-      this.last = 'reading the stores back';
-      const stores = { water: this.readBack(wat), ground: this.readBack(store) };
-      this.groundStore = stores.ground;
-      this.waterStore = stores.water;
-      this.partMesh(stores.ground, stores.water);
+    // The CPU only reads the height and water level. Painted foam is a separate channel of the water texture.
+    if (waterStoreKey !== this.waterStoreKey) {
+      this.last = 'reading the water level back';
+      this.waterStore = this.readBack(wat);
+      this.waterStoreKey = waterStoreKey;
+    }
+    const groundStoreKey = `${l.value}|${eye}`;
+    if (groundStoreKey !== this.groundStoreKey) {
+      this.last = 'reading the ground heights back';
+      this.groundStore = this.readBack(store);
       this.horizon = undefined; // made again for this store on the next frame with blades
       this.cells.clear(); // and the cells' facts with it
       this.resetGrass(); // and the listed blades and their rows: the ground they stand on has changed
-      yield* this.plantTrees(stores.water);
-      this.storesKey = key;
+      this.groundStoreKey = groundStoreKey;
+    }
+    const ground = this.groundStore;
+    const level = this.waterStore;
+    if (!ground || !level) throw new Error('the ground and water stores have not been read back');
+    const meshKey = `${groundStoreKey}|${waterStoreKey}|${this.sea}`;
+    if (meshKey !== this.meshKey) {
+      this.partMesh(ground, level);
+      this.meshKey = meshKey;
+    }
+    const standingKey = `${meshKey}|${this.woodKey}`;
+    if (standingKey !== this.standingKey) {
+      yield* this.plantTrees(level);
+      this.standingKey = standingKey;
     }
     yield 'more';
     const shade = this.need('shade');
@@ -1142,10 +1159,7 @@ export class Spine {
       const mcover = this.need('meadowcover');
       this.textures.set(
         'uMeadow',
-        this.bakes.get(
-          `meadow:${this.meadow?.number}|${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}|${this.sea}|${eye}`,
-          () => this.bake(mcover, 'meadow cover', undefined, true),
-        ),
+        this.bakes.get(this.meadowCoverKey(), () => this.bake(mcover, 'meadow cover', undefined, true)),
       );
       yield 'more';
       this.ensureBladeTiles();
@@ -1171,14 +1185,15 @@ export class Spine {
       this.textures.set('uTiles', this.noTiles());
       this.textures.set('uGP', this.noTiles());
     }
-    this.layStones(l);
+    this.layStones();
+  }
+  private meadowCoverKey(): string {
+    return `meadow:${this.meadow?.number}|${this.where?.value}|${this.standingKey}|${this.matterKey}|${this.rockKey}`;
   }
   /** The small stones on the bare ground near the eye: laid once for the place, after the meadow's cover says where it is bare. */
-  private layStones(l: Lowered): void {
-    const place = `${l.value}|${this.where?.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}`;
-    const key = `${place}|${this.sea}|${this.eye}|${this.meadow?.number}`;
+  private layStones(): void {
+    const key = this.meadowCoverKey();
     if (key === this.stonesKey) return;
-    this.stonesKey = key;
     const t0 = performance.now();
     this.last = 'laying the stones';
     const water = this.waterStore;
@@ -1197,6 +1212,7 @@ export class Spine {
     );
     if (!cover) laid.stones.length = 0; // a land without a meadow is drawn by its matter alone, with no bare ground
     this.stones.lay(laid, this.eye, this.textures);
+    this.stonesKey = key;
     this.resetGrass(); // no blade stands where a stone lies
     info(`laid ${laid.stones.length} small stones: ${(performance.now() - t0).toFixed(0)} ms`);
   }
@@ -1258,7 +1274,7 @@ export class Spine {
   private *farStores(l: Lowered): Generator<'more'> {
     const eye = this.eye.join(',');
     // the waves each place makes of its own (waters.ts)
-    const key = `placed waves:${l.value}|${this.rockKey}|${this.sea}|${eye}`;
+    const key = `placed waves:${l.value}|${l.water}|${this.rockKey}|${this.sea}|${eye}`;
     this.textures.set(
       'uPlaced',
       this.bakes.get(key, () => this.layered(['the swell', 'the standing waves'])),
@@ -1348,7 +1364,6 @@ export class Spine {
           gl.uniform2f(this.loc(p, 'uHeights'), m.height[0], m.height[1]);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
-        gl.finish();
         checkError(gl, 'blade tiles');
       } finally {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1384,15 +1399,16 @@ export class Spine {
       return (ground[at] as number) - Math.max(this.sea, water[at] as number);
     }, this.parts);
     if (parts === this.parts) return;
-    this.parts = parts;
     gl.bindVertexArray(this.mesh.vao); // (the element buffer is the vertex array's)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.mesh.indices);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.parts.index, gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, parts.index, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    gpuHold('other', this.mesh.indices, this.parts.index.byteLength);
+    checkError(gl, 'uploading the parted mesh');
+    gpuHold('other', this.mesh.indices, parts.index.byteLength);
     const wet = (100 * (1 - (parts.wet[0] as number) / parts.index.length)).toFixed(0);
     info(`parted the mesh: ${wet}% of its cells may show water, in ${(performance.now() - t0).toFixed(0)} ms`);
-    this.parts.index = new Uint32Array(0); // the GPU has it
+    parts.index = new Uint32Array(0); // the GPU has it
+    this.parts = parts;
   }
   private readBack(t: WebGLTexture): Float32Array {
     const gl = this.gl;
@@ -1411,29 +1427,38 @@ export class Spine {
   /** stores worked out alike, each by the program of its name, as the layers of one texture (it takes one unit) */
   private layered(whats: readonly string[]): WebGLTexture {
     const gl = this.gl;
-    const ones = whats.map((what) => this.bake(this.need(what), what, undefined, true));
+    this.writeFrame();
     const t = gl.createTexture();
     if (!t) throw new Error(`${whats.join(', ')}: could not create their texture`);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, NU + 1, NT, ones.length);
-    gpuHold('bakes', t, texBytes('RGBA16F', NU + 1, NT, ones.length));
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, NU + 1, NT, whats.length);
+    gpuHold('bakes', t, texBytes('RGBA16F', NU + 1, NT, whats.length));
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     try {
-      for (const [k, one] of ones.entries()) {
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, 0);
-        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, 0, 0, NU + 1, NT);
+      gl.viewport(0, 0, NU + 1, NT);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      for (const [layer, what] of whats.entries()) {
+        const t0 = performance.now();
+        this.last = `baking ${what}`;
+        const p = this.need(what);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, layer);
+        checkFramebuffer(gl, what);
+        this.textures.use(p);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        checkError(gl, what);
+        info(`submitted ${what} bake: ${(performance.now() - t0).toFixed(0)} ms`);
       }
-      checkError(gl, whats.join(', '));
+    } catch (e) {
+      gpuFree(t);
+      gl.deleteTexture(t);
+      throw e;
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    }
-    for (const one of ones) {
-      gpuFree(one);
-      gl.deleteTexture(one);
     }
     return t;
   }
@@ -1463,10 +1488,9 @@ export class Spine {
       gl.disable(gl.DEPTH_TEST);
       this.textures.use(p);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.finish(); // the time is the bake's own, not the next frame's
       checkError(gl, 'bake');
       const ms = performance.now() - t0;
-      info(`baked ${what}: ${ms.toFixed(0)} ms`);
+      info(`submitted ${what} bake: ${ms.toFixed(0)} ms`);
       if (ms > 1000)
         problem(
           `baking ${what} took ${ms.toFixed(0)} ms (the page was frozen that long)`,
@@ -1702,7 +1726,7 @@ export class Spine {
     this.writeFrame();
     this.last = 'making the shadow map';
     this.shadows.update(
-      `${this.lowered?.value}|${this.rockKey}|${this.storesKey}|${this.sea}|${this.eye.join(',')}|${this.off.has('trees')}|${this.growth.trees}`,
+      `${this.rockKey}|${this.standingKey}|${this.off.has('trees')}|${this.growth.trees}`,
       this.light.dir,
       this.groundWedge(),
       this.off.has('trees') ? undefined : this.trees,
@@ -1928,7 +1952,6 @@ export class Spine {
           gl.uniform1f(this.loc(p, 'uLayer'), layer);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
-        gl.finish();
         checkError(gl, 'undergrowth pictures');
       } finally {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1982,7 +2005,6 @@ export class Spine {
             gl.uniform1f(this.loc(p, 'uElev'), (deg * Math.PI) / 180);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
           }
-        gl.finish();
         checkError(gl, 'ground layer pictures');
       } finally {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2038,54 +2060,50 @@ export class Spine {
     const p = this.placeProg;
     const m = this.meadow;
     if (!p || !m) throw new Error('strips: no field or meadow set');
-    const l = this.lowered;
-    if (!l) throw new Error('strips: no lowered field');
-    return this.bakes.get(
-      `strips:${l.value}|${m.number}|${this.matterKey}|${this.rockKey}|${this.sea}|${this.eye}|${this.finestFov}`,
-      () => {
-        const t0 = performance.now();
-        const all = rings();
-        if (all.length > RING_MAX)
-          throw new Error(`strips: ${all.length} rings, more than the ${RING_MAX} the placement holds`);
-        const total = stripCount();
-        const rows = Math.ceil(total / PLACE_W);
-        const tx = gl.createTexture();
-        if (!tx) throw new Error('strips: could not create the placement texture');
-        gl.bindTexture(gl.TEXTURE_2D, tx);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, PLACE_W * 4, rows);
-        gpuHold('bakes', tx, texBytes('RGBA32F', PLACE_W * 4, rows));
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        this.last = 'placing the undergrowth strips';
-        this.writeFrame();
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-        try {
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
-          checkFramebuffer(gl, 'strip placement');
-          gl.viewport(0, 0, PLACE_W * 4, rows);
-          gl.disable(gl.DEPTH_TEST);
-          gl.disable(gl.BLEND);
-          this.textures.use(p);
-          const flat = new Float32Array(RING_MAX * 4);
-          for (const [i, r] of all.entries()) flat.set([r.r, r.n, r.first, r.s], i * 4);
-          gl.uniform4fv(this.loc(p, 'uRings'), flat);
-          gl.uniform1f(this.loc(p, 'uTotal'), total);
-          gl.uniform1f(this.loc(p, 'uNr'), all.length);
-          gl.uniform1f(this.loc(p, 'uFinePx'), this.finestPx());
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-          gl.finish();
-          checkError(gl, 'strip placement');
-        } finally {
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        }
-        info(`placed ${total} undergrowth strips in ${all.length} rings: ${(performance.now() - t0).toFixed(0)} ms`);
-        return tx;
-      },
-    );
+    const finePx = this.finestPx();
+    return this.bakes.get(`strips:${this.meadowCoverKey()}|${m.height[1]}|${finePx}`, () => {
+      const t0 = performance.now();
+      const all = rings();
+      if (all.length > RING_MAX)
+        throw new Error(`strips: ${all.length} rings, more than the ${RING_MAX} the placement holds`);
+      const total = stripCount();
+      const rows = Math.ceil(total / PLACE_W);
+      const tx = gl.createTexture();
+      if (!tx) throw new Error('strips: could not create the placement texture');
+      gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, PLACE_W * 4, rows);
+      gpuHold('bakes', tx, texBytes('RGBA32F', PLACE_W * 4, rows));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      this.last = 'placing the undergrowth strips';
+      this.writeFrame();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      try {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+        checkFramebuffer(gl, 'strip placement');
+        gl.viewport(0, 0, PLACE_W * 4, rows);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        this.textures.use(p);
+        const flat = new Float32Array(RING_MAX * 4);
+        for (const [i, r] of all.entries()) flat.set([r.r, r.n, r.first, r.s], i * 4);
+        gl.uniform4fv(this.loc(p, 'uRings'), flat);
+        gl.uniform1f(this.loc(p, 'uTotal'), total);
+        gl.uniform1f(this.loc(p, 'uNr'), all.length);
+        gl.uniform1f(this.loc(p, 'uFinePx'), finePx);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        checkError(gl, 'strip placement');
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      }
+      info(`placed ${total} undergrowth strips in ${all.length} rings: ${(performance.now() - t0).toFixed(0)} ms`);
+      return tx;
+    });
   }
   /** the strips this view can hold, listed when the view changes; how many */
   private listStrips(): number {
-    const key = this.viewKey();
+    const key = `${this.viewKey()}|${this.meadow?.height[1]}|${this.grassWedge[3]}`;
     if (key === this.stripKey) return this.stripsListed;
     const gl = this.gl;
     const list = stripsSeen(this.groundWedge(), this.pxDetail(), this.meadow?.height[1] ?? 0, this.grassWedge[3]);
@@ -2278,7 +2296,6 @@ export class Spine {
       this.textures.use(p);
       gl.uniform1f(this.loc(p, 'uRows'), rows);
       draw();
-      gl.finish();
       checkError(gl, what);
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);

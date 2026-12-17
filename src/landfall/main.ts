@@ -223,7 +223,7 @@ function boot(): void {
     const t0 = performance.now();
     try {
       const scene = evaluate(t, {}, prelude);
-      built = { w: worldOf(scene), parts: partsOf(t, scene) };
+      built = { w: worldOf(scene, undefined, lastWorld), parts: partsOf(t, scene) };
     } catch (e) {
       diags = e instanceof DiagError ? [e.diag] : [];
       if (!(e instanceof DiagError)) problem('checking the edited text (the last good world stays)', e);

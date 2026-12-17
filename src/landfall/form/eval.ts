@@ -40,7 +40,7 @@ import {
   trenchOf,
   withinOf,
 } from '../field.ts';
-import { lay, MOST_CELLS } from '../lay.ts';
+import { lay, MOST_CELLS, type Population, samePopulation } from '../lay.ts';
 import { scatterCones } from '../scatter.ts';
 import { HABITS, PLANTS, type Plant } from '../trees.ts';
 import type { WhitewaterStroke } from '../waters.ts';
@@ -1325,8 +1325,26 @@ function thingOf(
     plant: { kind, x, z, height, crownWidth, crownBase: metres('crownBase', 'crownBase = 1m'), habit: known, number },
   };
 }
+interface PopulationMembers {
+  plants: Plant[];
+  rocks: Omit<Rock, 'matter'>[];
+}
+interface PopulationEvaluation {
+  layout: Population;
+  laid: Exclude<ReturnType<typeof lay>, string>;
+  template: string;
+  members: PopulationMembers;
+}
+// A world's reused values live as long as the world. An edit reads only its predecessor.
+const placements = new WeakMap<World, Map<string, PopulationEvaluation>>();
+
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
-function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
+function membersOf(
+  v: Obj,
+  path: string,
+  at: Span,
+  previous: PopulationEvaluation | undefined,
+): { of: Obj; evaluation: PopulationEvaluation } {
   const wrong = wrongIn(v, 'population', path, at);
   const of = given(v, 'of', at);
   const written = 'something that stands in a place: a rock, a tree, a fern, a shrub or a reed';
@@ -1348,17 +1366,21 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Om
   const scale = given(v, 'scale', at);
   if (scale?.t !== 'range' || scale.dim !== 'none' || !(scale.lo > 0))
     return wrong('scale', 'a range of plain numbers over 0 to scale by', 'scale = 0.7..1.3');
-  const laid = lay({
+  const layout: Population = {
     where: where.node,
     spacing: gap.v,
     edge: edge.v,
     scale: [scale.lo, scale.hi],
     number: numberOf(v, path, at),
-  });
+  };
+  const reusable = previous && samePopulation(previous.layout, layout) ? previous : undefined;
+  const laid = reusable?.laid ?? lay(layout);
   if (laid === 'boundless')
     return wrong('where', 'a field that ends somewhere', 'where = within(@N/100m, 30m), or a sum with one in it');
   if (laid === 'too many')
     return wrong('spacing', `fewer than ${MOST_CELLS} places to look in`, 'a wider spacing, or a smaller where');
+  const template = JSON.stringify(thing);
+  if (reusable?.template === template) return { of, evaluation: reusable };
   const grown = <T extends { height: number }>(one: T, l: (typeof laid)[number]): T => {
     const out = { ...one, x: l.x, z: l.z, number: l.number, height: one.height * l.scale } as T &
       Record<string, number>;
@@ -1366,12 +1388,16 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Om
       if (typeof out[n] === 'number') (out as Record<string, number>)[n] = (out[n] as number) * l.scale;
     return out;
   };
-  return 'plant' in thing
-    ? { of, rocks: [], plants: laid.map((l) => grown(thing.plant, l)) }
-    : { of, plants: [], rocks: laid.map((l) => grown(thing.rock, l)) };
+  const members =
+    'plant' in thing
+      ? { rocks: [], plants: laid.map((l) => grown(thing.plant, l)) }
+      : { plants: [], rocks: laid.map((l) => grown(thing.rock, l)) };
+  return { of, evaluation: { layout, laid, template, members } };
 }
-export function worldOf(scene: Obj, sceneSpan?: Span): World {
+export function worldOf(scene: Obj, sceneSpan?: Span, previous?: World | null): World {
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
+  const prior = previous ? placements.get(previous) : undefined;
+  const next = new Map<string, PopulationEvaluation>();
   const part = (o: Obj, name: string): Obj => {
     const v = read(o, name, at);
     return v.t === 'obj'
@@ -1421,10 +1447,16 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       }
       const own = lookup(o, n)?.span ?? at;
       if (lookup(v, 'of')) {
-        const many = membersOf(v, `${path}${n}`, own);
-        rocks.push(...many.rocks.map((r) => ({ ...r, matter: matterOf(many.of) })));
+        const name = `${path}${n}`;
+        const { of, evaluation } = membersOf(v, name, own, prior?.get(name));
+        next.set(name, evaluation);
+        const many = evaluation.members;
+        if (many.rocks.length) {
+          const matter = matterOf(of);
+          for (const rock of many.rocks) rocks.push({ ...rock, matter });
+        }
         // (one that laid no rocks is told of as one whose plants have nowhere to stand is)
-        if (!many.rocks.length) populations.push({ name: `${path}${n}`, plants: many.plants });
+        else populations.push({ name, plants: many.plants });
         continue;
       }
       if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
@@ -1473,7 +1505,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     if (nm?.t !== 'str') fail('unbound-input', vat, 'A view has no name.', 'Write name = "..." in the view.');
     return { name: nm.v, pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
   });
-  return {
+  const world: World = {
     river: first?.t === 'obj' && lookup(first, 'matter') ? (read(first, 'matter', at) as Matter) : undefined,
     notDrawn,
     rocks,
@@ -1490,6 +1522,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     horizon: get(sky, 'horizon', 'color').rgb,
     zenith: get(sky, 'zenith', 'color').rgb,
   };
+  placements.set(world, next);
+  return world;
 }
 
 /** The world's ground: the scene's output `height`, a field. */
