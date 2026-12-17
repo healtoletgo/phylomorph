@@ -158,7 +158,10 @@ float hazeLength(vec3 vP) {
   float bottom = min(a, b), span = max(abs(a - b), 0.001);
   float fraction = clamp((480.0 - bottom) / span, 0.0, 1.0);
   float veil = fraction * clamp(1.0 - (bottom + 0.5 * fraction * span) / 480.0, 0.0, 1.0);
-  d *= 1.0 + 4.5 * veil;
+  // A much lower bank of mist burns away in the first hours after sunrise.
+  float dawn = smoothstep(0.0, 0.32, fr_sunAt.x) * (1.0 - smoothstep(0.04, 0.30, abs(fr_sunAt.y)));
+  float mist = dawn * (1.0 - smoothstep(12.0, 125.0, max(a, b)));
+  d *= 1.0 + 4.5 * veil + 68.0 * mist;
   if (abs(a - b) < 1.0) return d * (a < HAZE_TOP ? 1.0 : exp(-(a - HAZE_TOP) / HAZE_SCALE));
   return d * abs(airBelow(a) - airBelow(b)) / abs(a - b);
 }

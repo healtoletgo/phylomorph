@@ -2,6 +2,7 @@
 // Two caches count their work: programs by the shape hash, bakes by the value hash (plus the eye). Changing a constant is a bake
 // miss and a program hit.
 
+import { AIRBORNE_POINTS, airborneProgram } from './airborne.ts';
 import { BladePool } from './bladepool.ts';
 import { Cache } from './cache.ts';
 import {
@@ -254,6 +255,7 @@ export class Spine {
         this.bladeBakeProg,
         this.grassProg,
         this.flowerProg,
+        this.airborneProg,
         this.rockProg,
         this.stonesProg,
         this.treeProg,
@@ -311,6 +313,7 @@ export class Spine {
   private stonesKey = '';
   private grassProg: Prog | undefined;
   private flowerProg: Prog | undefined;
+  private airborneProg: Prog | undefined;
   /** the blade table (populations.ts): a pool of blocks of rows, one a listed subcell, baked when a view first lists it and kept while the place lasts */
   private bladeBakeProg: Prog | undefined;
   private bladeTable: WebGLTexture | undefined;
@@ -808,6 +811,7 @@ export class Spine {
     this.bladeBakeProg = this.where ? this.need('blade table') : undefined;
     this.grassProg = this.where ? this.need('grass') : undefined;
     this.flowerProg = this.where ? this.need('flowers') : undefined;
+    this.airborneProg = this.where ? this.need('airborne') : undefined;
     this.rockProg = this.rocks.length ? this.need('rocks') : undefined;
     if (this.rockProg) this.need('rock forms');
     this.treeProg = this.need('trees');
@@ -886,6 +890,7 @@ export class Spine {
       w && { name: 'blade table', key: `bladebake:${l.shape}:${w.shape}`, make: () => bladeBakeProgram(l, w, STONES) },
       w && { name: 'grass', key: 'grass', make: () => grassProgram() },
       w && { name: 'flowers', key: 'flowers', make: () => flowerProgram() },
+      w && { name: 'airborne', key: 'airborne', make: airborneProgram },
       w && { name: 'bladetile', key: 'bladetile', make: () => tileProgram() },
       w && { name: 'pictures', key: 'pictures', make: () => pictureProgram() },
       w && { name: 'ground pictures', key: 'groundpictures', make: () => groundPictureProgram() },
@@ -1752,6 +1757,7 @@ export class Spine {
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
     if (!this.off.has('volume') && this.drawsPictures && this.meadow && this.growth.grass > 0) this.drawStrips();
+    if (!this.off.has('blades') && this.growth.grass > 0) this.drawAirborne();
     this.last = 'drawing the trees';
     if (!this.off.has('trees')) this.drawTrees(false);
     this.drawLoading();
@@ -2640,6 +2646,20 @@ export class Spine {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, n * FLOWER_CORNERS[level], d.n);
     }
     gl.bindVertexArray(null);
+  }
+  /** Seeds and dusk fireflies blend over the ground before the tree crowns. */
+  private drawAirborne(): void {
+    const p = this.airborneProg;
+    if (!p) return;
+    const gl = this.gl;
+    this.textures.use(p);
+    gl.uniform1f(this.loc(p, 'uPixelScale'), this.canvas.height / (2 * Math.tan(this.fov / 2)));
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.drawArrays(gl.POINTS, 0, AIRBORNE_POINTS);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
   get meshSize(): string {
     return `${MESH_ROWS} x ${MESH_COLS}`;

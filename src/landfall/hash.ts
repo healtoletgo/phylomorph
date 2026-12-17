@@ -72,6 +72,8 @@ export const STREAM = {
   FLOWER_DRIFT: 47, // where the wildflowers stand thick
   FLOWER_KIND: 48, // which kind leads at a place
   FLOWER_TRAIT: 49, // a flower's start, kind, height and turn
+  AIRBORNE_SEED: 50, // a seed's launch cell and flight
+  FIREFLY: 51, // a firefly's path and flashes
   TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
 export type StreamName = keyof typeof STREAM;

@@ -21,9 +21,9 @@ import { HASH } from './hash.ts';
 /** The gusts' octaves: size along the wind (m), and across it, the lattice offset k, the weight (the GLSL below holds
  * the same numbers). */
 export const GUSTS = [
-  { size: 16, across: 40, k: 0, weight: 0.3 },
-  { size: 6, across: 12, k: 3, weight: 0.4 },
-  { size: 2.2, across: 4.4, k: 5, weight: 0.3 },
+  { size: 21, across: 44, k: 0, weight: 0.48 },
+  { size: 6, across: 12, k: 3, weight: 0.34 },
+  { size: 2.2, across: 4.4, k: 5, weight: 0.18 },
 ] as const;
 /** The frame block's `gustInt` and `gustFrac` rows at time t (s): for each octave and then the veer's drift (0.01 t
  * cells), the whole cells and the fraction of how far it has been carried. */
@@ -64,11 +64,11 @@ vec2 wind(vec2 xz, float above, float footprint, out float unresolved) {
   vec2 wc = vec2(-wd.y, wd.x);
   float a = dot(xz, wd), c = dot(xz, wc);
   unresolved = 0.0;
-  float g = windOctave(a, c, footprint, 16.0, 40.0, int(fr_gustInt.x), fr_gustFrac.x, 0.0, 0.3,
+  float g = windOctave(a, c, footprint, 21.0, 44.0, int(fr_gustInt.x), fr_gustFrac.x, 0.0, 0.48,
                        S_WIND_GUST_A, unresolved)
-          + windOctave(a, c, footprint, 6.0, 12.0, int(fr_gustInt.y), fr_gustFrac.y, 3.0, 0.4,
+          + windOctave(a, c, footprint, 6.0, 12.0, int(fr_gustInt.y), fr_gustFrac.y, 3.0, 0.34,
                        S_WIND_GUST_B, unresolved)
-          + windOctave(a, c, footprint, 2.2, 4.4, int(fr_gustInt.z), fr_gustFrac.z, 5.0, 0.3,
+          + windOctave(a, c, footprint, 2.2, 4.4, int(fr_gustInt.z), fr_gustFrac.z, 5.0, 0.18,
                        S_WIND_GUST_C, unresolved);
   g = clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
   vec2 v = dir * (U * (1.0 - amount + 2.0 * amount * g));
