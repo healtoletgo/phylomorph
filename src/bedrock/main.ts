@@ -181,13 +181,13 @@ async function start(): Promise<void> {
       canvas.width = n.w;
       canvas.height = n.h;
       bedrock.resize(n.w, n.h);
+      look({}); // the widest zoom follows the canvas's shape
     }
     if (lastT) gaps.push(ms - lastT);
     if (gaps.length > 240) gaps.shift();
     coast(lastT ? ms - lastT : 16);
     lastT = ms;
     keepUnder();
-    look({});
     bedrock.frame(ms / 1000, view.yaw * RAD, view.pitch * RAD, fovAt(view.zoom) * RAD);
     requestAnimationFrame(draw);
   };
