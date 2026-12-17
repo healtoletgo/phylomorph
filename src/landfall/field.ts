@@ -610,7 +610,11 @@ export const natives: Record<Kind, Native> = {
     nonlinear: true,
     bands: false,
     packed: false,
-    cpu: (p, k, kid) => kid(0, p) * sectorFactor(p[0], p[1], k),
+    cpu: (p, k, kid) => {
+      // outside the sector the field is never read: a range costs nothing where it has no land
+      const factor = sectorFactor(p[0], p[1], k);
+      return factor === 0 ? 0 : kid(0, p) * factor;
+    },
   },
   ridge: {
     // `height` along a polyline of places, falling to 0 at `radius` from it,

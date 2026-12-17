@@ -116,7 +116,7 @@ test('the prelude and the v8 ground: pins hold their heights, the sea is where t
   assert.ok(Math.abs(evalField(w.height, at(rad(24), 8979.088)) - 2914.743) < 1, 'summit');
   // the east hill pin
   assert.ok(
-    Math.abs(evalField(w.height, at(rad(4 * 22.5 + 0), 100)) - 14.35) < 8,
+    Math.abs(evalField(w.height, at(rad(4 * 22.5 + 0), 100)) - 4) < 8,
     'a control: held to within its neighbours pull',
   );
   // west of the coast anchor at W/55m is sea (below the sea level), east is land

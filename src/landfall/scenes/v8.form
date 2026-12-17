@@ -51,24 +51,58 @@ world {
     level = seaLevel
     shoreline = coast.course
     groundAtEye = groundAtEye
-    masses = alpine.relief
+    masses = high([alpine.relief, hills.relief])
     rivers = [river]
     part alpine = range {
       from = 337.5°
-      to = 90°
+      to = 97°
       level = seaLevel
       saddle = @N/11089.97m/748.245m
       roundRadius = 40m
+      // it comes down to the east over 2.6 km, where nothing stands before its end to hide it
+      edge = 2600m
       part summit = pin { where = @NNE.06666667/8979.088m/2914.743m; radius = 2500m }
       part ridge = pin { where = @NNE.91111111/9790.285m/2372.408m; radius = 2500m }
       part easternSummit = pin { where = @NE.88888889/8361.764m/1977.06m; radius = 2500m }
     }
+    // The hills between the meadow and the mountains: ridges one behind another, with folds and hollows.
+    part hills = range {
+      from = 15°
+      to = 150°
+      level = seaLevel
+      near = 480m
+      far = 2800m
+      // (far off: the crest runs to it at the lowest summit's height, and a near one walls off the view)
+      saddle = @SE.1/1600m/50m
+      saddleRadius = 250m
+      number = 7
+      spacing = 420m
+      evenness = 0.45
+      massRadius = 300m..600m
+      massHeight = 0.25..0.5
+      reachIn = 400m
+      reachOut = 1100m
+      smoothing = 45m
+      gullyScale = 230m
+      gullyDepth = 0.15
+      roundRadius = 14m
+      power = 1.05
+      contrast = 1
+      edge = 300m
+      ridgeRadius = 240m
+      ridgeFalloff = 1
+      part northTop = pin { where = @NNE.75/1800m/235m; radius = 500m }
+      part middleTop = pin { where = @ENE.4/1250m/180m; radius = 380m }
+      part eastTop = pin { where = @E.35/820m/122m; radius = 280m }
+      part valleyTop = pin { where = @ESE.4/1200m/150m; radius = 380m }
+      part nearTop = pin { where = @E.02/520m/52m; radius = 170m }
+      part backTop = pin { where = @E.75/1500m/225m; radius = 420m }
+    }
     part eye = pin { where = @N/0m/-1.65m; radius = 12m }
     part control01 = pin { where = @N/20m/-1.15m }
-    part control02 = pin { where = @NE/100m/7.35m }
+    part control02 = pin { where = @NE/100m/5m }
     part control03 = pin { where = @E/20m/-0.25m }
-    part control04 = pin { where = @E/100m/14.35m }
-    part control05 = pin { where = @E/700m/131.35m }
+    part control04 = pin { where = @E/100m/4m }
     part control06 = pin { where = @ESE/100m/13.35m }
     part control07 = pin { where = @SE/20m/-6.15m }
     part control08 = pin { where = @S/20m/-7.25m }
@@ -76,8 +110,6 @@ world {
     part control10 = pin { where = @W/40m/-10.75m }
     part control11 = pin { where = @NW/20m/-2.15m }
     part control12 = pin { where = @NNW/100m/10.35m }
-    part east = pin { where = @E/272.422m/68.939m }
-    part easternShoulder = pin { where = @98°/173m/36m; radius = 57m }
     part meadowFold = pin { where = @81°/75m/8m; radius = 33m }
     part southeast = pin { where = @ESE.11111111/236.852m/33.646m }
     part northwest = pin { where = @WNW.91111111/97.726m/24.137m }
@@ -85,9 +117,6 @@ world {
     // eye, as the V8 world's pictures show them
     part coastalHill = pin { where = @NW.6/160m/34m; radius = 70m }
     part headlandHill = pin { where = @WNW.46/340m/40m; radius = 150m }
-    part valleyHill = pin { where = @ESE.45/480m/50m; radius = 110m }
-    part northeastHill = pin { where = @NE/560m/76m; radius = 300m }
-    part foothills = pin { where = @NNE.8788/1900m/235m; radius = 800m }
   }
 
   // The river runs from the hills to the sea. Each place writes its bed's width,
