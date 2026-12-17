@@ -126,7 +126,7 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
     assert.ok(Number.isFinite(riverLevelAt(w.height, stroke.from)), 'the painted lip starts in the channel');
     assert.ok(Number.isFinite(riverLevelAt(w.height, stroke.to)), 'the painted tail ends in the channel');
   }
-  assert.deepEqual([atSea, w.whitewater.length - atSea], [7, 15]);
+  assert.deepEqual([atSea, w.whitewater.length - atSea], [7, 24]);
   assert.deepEqual(w.notDrawn, [], 'no form waits');
   assert.deepEqual([w.trees.length, w.groves.length], [31, 9]);
   assert.equal(w.rocks.length, 83);

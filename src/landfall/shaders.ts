@@ -850,6 +850,8 @@ void main() {
   float painted = 0.0;
   float h = h0 + vPush.y;
   bool river = riverAt(h, wl);
+  float damp = 1.0 - smoothstep(0.04, 0.39, h - max(wl, fr_sea.x));
+  alb *= mix(vec3(1.0), vec3(0.55, 0.61, 0.69), damp);
   if (fr_whitewater.y > 0.0 && (river || h < fr_sea.x)) {
     vec3 ray = to / dist;
     float hit = surfaceHit(ray, river ? wl : fr_sea.x, dist);

@@ -135,22 +135,41 @@ world {
     part aSide = whitewater { from = @158.472°/38.51m; to = @161.565°/37.88m;
       width = 0.73m; bend = 0.22m; cover = 0.72 }
     part aTrace = whitewater { from = @163.293°/35.55m; to = @165.471°/35.24m; width = 0.74m; cover = 0.52 }
+    part aSplash = whitewater { from = @156.712°/39.58m; to = @157.313°/39.41m;
+      width = 0.62m; cover = 0.91 }
+    part aFeather = whitewater { from = @159.135°/37.06m; to = @160.974°/36.20m;
+      width = 0.65m; bend = 0.21m; cover = 0.53 }
 
     part bLip = whitewater { from = @160.936°/41.45m; to = @161.877°/41.79m; width = 0.92m; bend = -0.16m }
     part bLipEnd = whitewater { from = @162.196°/41.63m; to = @162.757°/41.19m; width = 0.58m; cover = 0.89 }
     part bRibbon = whitewater { from = @161.480°/40.36m; to = @166.615°/38.19m;
-      width = 1.15m; bend = -0.26m; cover = 0.95 }
+      width = 0.94m; bend = -0.45m; cover = 0.95 }
     part bSide = whitewater { from = @163.124°/40.92m; to = @165.627°/40.04m;
       width = 0.76m; bend = 0.24m; cover = 0.78 }
     part bTrace = whitewater { from = @167.157°/37.97m; to = @169.530°/36.92m; width = 0.79m; cover = 0.60 }
+    part bFan = whitewater { from = @161.193°/40.42m; to = @164.184°/38.89m;
+      width = 1.08m; bend = 0.51m; cover = 0.57 }
+    part bSplash = whitewater { from = @160.965°/41.94m; to = @161.445°/42.20m;
+      width = 0.70m; bend = -0.06m; cover = 0.98 }
 
     part cLip = whitewater { from = @152.396°/42.43m; to = @153.025°/42.55m; width = 0.74m; bend = -0.08m }
     part cLipEnd = whitewater { from = @153.411°/42.54m; to = @153.915°/42.16m; width = 0.50m; cover = 0.80 }
     part cRibbon = whitewater { from = @152.842°/41.47m; to = @156.368°/39.76m;
-      width = 1.00m; bend = -0.36m; cover = 0.89 }
+      width = 0.78m; bend = -0.51m; cover = 0.83 }
     part cSide = whitewater { from = @154.161°/42.01m; to = @156.879°/41.54m;
       width = 0.68m; bend = 0.27m; cover = 0.69 }
     part cTrace = whitewater { from = @156.818°/39.71m; to = @158.459°/39.27m; width = 0.65m; cover = 0.52 }
+    part cFold = whitewater { from = @153.386°/41.54m; to = @155.210°/41.28m;
+      width = 0.65m; bend = 0.30m; cover = 0.76 }
+    part cTail = whitewater { from = @156.552°/40.71m; to = @159.698°/39.60m;
+      width = 0.61m; bend = -0.25m; cover = 0.61 }
+
+    part nearShallow = whitewater { from = @157.053°/34.37m; to = @159.626°/31.31m;
+      width = 0.68m; bend = -0.15m; cover = 0.35 }
+    part farShallow = whitewater { from = @164.273°/43.17m; to = @166.919°/42.19m;
+      width = 0.70m; bend = 0.17m; cover = 0.40 }
+    part upstreamShallow = whitewater { from = @152.597°/41.28m; to = @153.886°/39.76m;
+      width = 0.66m; bend = 0.12m; cover = 0.50 }
   }
 
   // A broken line of breakers around the offshore stack and the foot of the cliff.

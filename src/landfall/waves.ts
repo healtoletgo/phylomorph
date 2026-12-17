@@ -27,14 +27,17 @@ export function wavesOf(tile: number, wind: number): Wave[] {
     ] as const
   )[tile] as readonly [number, number];
   const rapids = tile === 2;
-  const spread = tile === 1 ? 0.75 : 1.5;
+  const open = tile === 1;
+  const spread = open ? 1.05 : 1.5;
   // as Terrain's spectrum: a wave carries a slope up to the longest the wind has had room to raise
   const steep = (0.035 + 0.0045 * wind) * (1 + 0.025 * wind) * Math.min(1, wind / 1.5);
   const peak = 1.6 * (0.09 * wind * wind + 0.4);
   const rand = (i: number, k: number) => hash3(i, k, 71 + tile) / 2 ** 32;
   return Array.from({ length: PER_TILE }, (_, i) => {
     const length = longest * (shortest / longest) ** ((i + rand(i, 0)) / PER_TILE);
-    const way = spread * (rand(i, 1) + rand(i, 2) - 1) * 1.6;
+    // The longer wave tile has two crossing groups. The shorter wind chop spans both.
+    const group = open ? (i % 2 === 0 ? 0.32 : -0.49) * (length / longest) ** 0.45 : 0;
+    const way = group + spread * (rand(i, 1) + rand(i, 2) - 1) * 1.6;
     const along = Math.round((size / length) * Math.cos(way));
     const across = Math.round((size / length) * Math.sin(way));
     const k = (2 * Math.PI * Math.max(1, Math.hypot(along, across))) / size;

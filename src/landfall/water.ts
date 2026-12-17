@@ -133,23 +133,31 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
   float surface_ = level - fr_origin.z;
   // the bed under the surface, then where the bent ray meets it: twice, as the bed slopes
   vec2 bp = xz;
-  float depth = 0.0;
+  float depth = 0.0, bankDepth = 0.0;
   vec4 bed = vec4(0.0);
   for (int k = 0; k < 3; k++) {
     vec2 q = polarOf(bp);
     bed = textureLod(uLandSeen, gridUV(min(q.x, float(NU) * DU), q.y), 0.0);
     depth = clamp(surface_ - bed.a, 0.0, 60.0);
-    if (k == 0 && takes.x * depth > 3.0 && takes.y * depth > 3.0 && takes.z * depth > 3.0) break;   // too deep to see
+    if (k == 0) {
+      bankDepth = depth;
+      if (takes.x * depth > 3.0 && takes.y * depth > 3.0 && takes.z * depth > 3.0) break;
+    }
     if (k < 2) bp = xz + bent.xz / down * min(depth, 12.0);
   }
   vec3 lin = body;
   vec3 left = exp(-takes * depth * (1.0 / down + 1.1));   // down with the light, up along the ray
   if (max(left.r, max(left.g, left.b)) > 0.01) {
-    // stones on it, as far as the pixel shows them
-    float stones = mix(0.5, wvN(bp * 2.3, S_BED_A), resolved(0.5, fp)) * 0.6
-      + mix(0.5, wvN(WR1 * bp * 7.0, S_BED_B), resolved(0.16, fp)) * 0.4;
+    // Wet gravel near the edge. The same coarse and fine bed samples tint and break up its boundary.
+    float patches = mix(0.5, wvN(bp * 2.3, S_BED_A), resolved(0.5, fp));
+    float grains = mix(0.5, wvN(WR1 * bp * 7.0, S_BED_B), resolved(0.16, fp));
+    float stones = mix(patches, grains, 0.4);
+    float gravel = (1.0 - smoothstep(0.04, 0.32, bankDepth + 0.18 * (patches - 0.5)))
+      * smoothstep(0.27, 0.75, patches);
+    vec3 stone = vec3(0.18, 0.15, 0.115) * (0.58 + 0.92 * grains);
+    vec3 bottom = mix(bed.rgb * (0.35 + 1.3 * stones), stone, 0.82 * gravel);
     float web = caustics(bp, t, depth, fp);
-    vec3 lit_ = bed.rgb * (0.35 + 1.3 * stones) * lightOn(UP, sunDown * web, 0.9, sky);
+    vec3 lit_ = bottom * lightOn(UP, sunDown * web, 0.9, sky);
     lin = mix(body, lit_, left);
   }
   lin = mix(lin, mir, fres);
@@ -171,8 +179,15 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
     // At a distance only the coverage is visible. Skip the two fine noise samples there.
     float detail = resolved(0.3, fp);
     if (detail > 0.0) {
-      float lace = wvN(WR1 * (xz * 3.3 - carried), S_FOAM_A) * 0.55
-        + wvN(WR2 * (xz * 12.0 - carried), S_FOAM_B) * 0.45;
+      vec2 ribbon = xz * 3.3 - carried;
+      // Current stretches the larger holes downstream. Fine grains still catch the light across the lips.
+      if (painted > 0.0 && !surfacing) {
+        vec2 way = normalize(flow);
+        ribbon -= 0.45 * dot(ribbon, way) * way;
+      }
+      float holes = wvN(WR1 * ribbon, S_FOAM_A);
+      float grains = wvN(WR2 * (xz * 12.0 - 1.7 * carried), S_FOAM_B);
+      float lace = mix(holes, grains, 0.45);
       float shown = smoothstep(1.0 - c - 0.12, 1.0 - c + 0.12, lace);
       shown *= 1.0 - painted * (1.0 - lace) * 0.65;
       c = mix(c, shown, detail);

@@ -389,7 +389,12 @@ void main() {
   float litter;
   cover *= underTrees(p - fr_origin.xy, litter);
   litter = smoothstep(0.08, 0.93, litter + (lush - 0.5) * 0.26 * litter);
-  o = vec4(cover * (1.0 - 0.89 * litter), litter, 0.0, 1.0);
+  // Rushes in small clumps on the damp margin. Keep the same blade budget.
+  float bank = h - wl;
+  float rush = smoothstep(0.05, 0.24, bank) * (1.0 - smoothstep(0.53, 1.18, bank));
+  rush *= smoothstep(0.44, 0.68, vnoise(p * 0.81, streamSalt(uint(fr_meadow.x), S_MEADOW_DENSITY_B)));
+  cover = max(cover, rush * cover * 2.5);
+  o = vec4(min(cover, 1.0) * (1.0 - 0.89 * litter), litter, rush, 1.0);
 }`,
 });
 
@@ -481,11 +486,13 @@ void main() {
   vec2 pq = polarOf(xz); float up = pq.x, th = pq.y;
   vec2 guv = gridUV(up, th);
   float above = baseH - fr_sea.x;
-  float stands;
+  float stands, rush = 0.0;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
     vec4 sh = texture(uShade, guv);
     float slope = atan(length(sh.xy));
-    stands = meadowCoverAt(texture(uMeadow, guv).x, slope, above);
+    vec3 cover = texture(uMeadow, guv).xyz;
+    stands = meadowCoverAt(cover.x, slope, above);
+    rush = cover.z;
   } else if (up <= 0.2) {
     float wl = gridRead(uWater, up, th);
     float stones = texture(uRockCover, guv).w;
@@ -493,7 +500,7 @@ void main() {
   } else stands = grassCover(0.0, above);
   stands = raggedCover(stands, xz, fpx);
   if (r.z > 1.1 * stands || (dist < STONE_REACH && underStone(xz))) return;
-  vRow = vec4(hg, shortened(stands), 0.0, 0.0);
+  vRow = vec4(hg, shortened(stands) * (1.0 + 0.28 * rush), 0.0, 0.0);
 }`;
 const BLADE_BAKE_FS = /* glsl */ `
 flat in vec4 vRow;
@@ -551,7 +558,8 @@ void main() {
   vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
   if (row.y == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float hg = row.x;
-  H *= row.y;   // shorter where the meadow thins
+  float rush = smoothstep(1.0, 1.28, row.y);
+  H = min(H * row.y, grown * fr_stand.w * ${SEED_STALK});
   vec3 base = vec3(xz.x, hg - 0.05, xz.y);
   if (dot(base - eye, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // behind the eye
   int tri = k / 3, corner = k - tri * 3;
@@ -578,7 +586,7 @@ void main() {
   float own = lenF * (0.12 + 0.5 * s.z) * 0.8;
   vec2 Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * smoothstep(0.0, 0.25, fr_weather.z));
   float flutter = 0.04 * sin(uT * 3.1 + 40.0 * s.x) * (0.3 + fr_weather.z);
-  float lean = length(Lv) + flutter;
+  float lean = (length(Lv) + flutter) * (1.0 - 0.63 * rush);
   vec2 ldir = normalize(Lv + 1e-4);
   vec2 vd = normalize(-rel + 1e-4);
   float vdn = abs(dot(face, vd));
@@ -603,11 +611,11 @@ void main() {
   float tanE = (eye.y - hg) / max(dist, 0.1), nAll = 195.0 * GRASS_DENSITY;
   float t0 = max(hidden(nAll, H, tanE) - hidden(nAll * share, H, tanE), 0.0);
   float tm = mix((1.0 + t0 + t0 * t0) / 3.0, t * t, smoothstep(0.0, 1.0, share));
-  vCol = meadowBladeCol(tm) * tone;
+  vCol = meadowBladeCol(tm) * tone * mix(vec3(1.0), vec3(0.65, 0.9, 1.3), rush);
   vT = t0 + (1.0 - t0) * t;
   // the flowers too far to draw colour the grass they stand in; they stand at its top, so are lit as its tips are,
   // whatever the height on this blade (bladeShade's own terms, taken out)
-  float flowers = flowerCovers(xz, px * dist, aCell.w);
+  float flowers = row.y > 1.05 ? 0.0 : flowerCovers(xz, px * dist, aCell.w);
   if (flowers > 0.0) vCol = mix(vCol, flowerMean(xz) / ((1.0 + vT * vT * vT * vT) * mix(0.5, 1.0, vT)), flowers);
   // straw, some of them purple (half, as bladeShade doubles a tip's)
   if (uHeads) vCol = mix(vec3(0.17, 0.125, 0.052), vec3(0.125, 0.085, 0.062), fract(r.w * 31.1)) * (0.75 + 0.5 * corner_.x);
@@ -668,7 +676,7 @@ void main() {
   if (g <= 0.0 || seen <= 0.0) return;
   int at = tableRow(drawn);
   vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
-  if (row.y < 0.3) return;
+  if (row.y < 0.3 || row.y > 1.05) return;
   vec3 base = vec3(xz.x, row.x - 0.05, xz.y);
   int kind = flowerKind(xz, own.y);
   // it stands a little over the grass; it rises first, then its petals open
