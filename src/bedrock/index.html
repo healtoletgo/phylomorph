@@ -25,6 +25,39 @@
       display: block;
       cursor: grab;
     }
+    #version {
+      position: fixed;
+      left: 0.5rem;
+      bottom: calc(0.4rem + env(safe-area-inset-bottom));
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      font:
+        11px ui-monospace,
+        Menlo,
+        monospace;
+    }
+    #version a {
+      color: rgba(255, 255, 255, 0.85);
+      text-decoration: none;
+      text-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+    }
+    #version button {
+      font: inherit;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+    #version button.newer {
+      background: #2f7de1;
+      border-color: #fff;
+      font-weight: bold;
+    }
+    #version button.newer::after {
+      content: " New version";
+    }
     #messages {
       position: fixed;
       left: 0;
@@ -93,6 +126,10 @@
       <textarea id="bench-text" hidden readonly></textarea>
       <button id="bench-copy" type="button">Copy</button>
     </div>
+    <footer id="version">
+      <a id="built" href="https://github.com/healtoletgo/phylomorph" target="_blank" rel="noopener">build</a
+      ><button id="reload" type="button" title="Reload" aria-label="Reload">↻</button>
+    </footer>
     <pre id="messages"></pre>
     <script type="module" src="main.js"></script>
   </body>

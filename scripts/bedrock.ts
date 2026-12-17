@@ -1,7 +1,7 @@
 // Builds Bedrock (crates/bedrock, src/bedrock) into docs/phylomorph/bedrock: cargo -> wasm-bindgen -> esbuild.
 // Not part of `npm run quick`: the Rust build is slow cold. Usage: npm run bedrock
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
@@ -12,6 +12,9 @@ const hash = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, enc
 if (hash.status !== 0) throw new Error(`could not read the git commit: ${hash.stderr}`);
 const dirty = spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).stdout.trim() !== '';
 const commit = hash.stdout.trim() + (dirty ? '+edits' : '');
+const full = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
+if (full.status !== 0) throw new Error(`could not read the git commit: ${full.stderr}`);
+const builtAt = new Date().toISOString(); // the build's stamp: in the page, and in built.txt for the new-version check
 
 function step(name: string, cmd: string, args: string[]): void {
   const t = Date.now();
@@ -43,5 +46,9 @@ step('esbuild', join(root, 'node_modules/.bin/esbuild'), [
   `--outfile=${join(out, 'main.js')}`,
   '--external:./bedrock.js',
   `--define:BUILD_COMMIT=${JSON.stringify(commit)}`,
+  `--define:BUILD_SHA=${JSON.stringify(full.stdout.trim())}`,
+  `--define:BUILD_TIME=${JSON.stringify(builtAt)}`,
+  `--define:BUILD_DIRTY=${dirty}`,
 ]);
 copyFileSync(join(root, 'src/bedrock/index.html'), join(out, 'index.html'));
+writeFileSync(join(out, 'built.txt'), `${builtAt}\n`);
