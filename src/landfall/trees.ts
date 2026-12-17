@@ -1421,8 +1421,8 @@ void main() {
     // a reed is straw at its foot and green above
     vec3 green = mix(vec3(0.055, 0.125, 0.032), vec3(0.105, 0.165, 0.040), own);
     vTint = vPicture == -2 ? mix(vec3(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, vUv.y / foot.w))
-      : pine ? mix(vec3(0.185, 0.150, 0.118), vec3(0.160, 0.138, 0.118), own)
-      : mix(vec3(0.185, 0.162, 0.128), vec3(0.155, 0.142, 0.118), own);
+      : pine ? mix(vec3(0.178, 0.146, 0.122), vec3(0.160, 0.142, 0.126), own)
+      : mix(vec3(0.200, 0.180, 0.150), vec3(0.175, 0.162, 0.140), own);
     vThrough = vec3(0.0);
   }
   gl_Position = fr_viewProj * vec4(p + fr_eye.xyz, 1.0);
@@ -1453,7 +1453,13 @@ void main() {
     col = own * (vSun * max(0.85 * face + 0.15, 0.0) + vSky * (0.85 + 0.3 * n.y))
       + vThrough * t.r * vSun * (0.6 - 0.4 * face);
   } else {
-    share = clamp((vHalf - abs(vUv.x)) / vPx + 0.5, 0.0, 1.0) * vShare;
+    float rim = vHalf;
+    if (vPicture == -1 && vHalf > 4.0 * vPx) {
+      // its outline is the bark's: in at the furrows, out at the plates
+      vec2 q = vec2(sign(vUv.x) * 1.5708 * vHalf, vUv.y) / vec2(${BARK_M[0]}, ${BARK_M[1]});
+      rim -= min(0.03, 0.14 * vHalf) * (1.0 - textureLod(uBark, vec3(q + vBark.xy, vBark.z), 2.0).z);
+    }
+    share = clamp((rim - abs(vUv.x)) / vPx + 0.5, 0.0, 1.0) * vShare;
     // the solid wood is drawn before the ground and hides it; its edges and its thin twigs are blended after
     if (uSolid != (share > 0.99)) discard;
     if (share < 0.004) discard;
@@ -1465,26 +1471,26 @@ void main() {
       col = vTint * smoothstep(-0.9, 1.3, vUv.y)
         * (vSun * (0.35 + 0.5 * abs(dot(n, fr_sun.xyz))) + vSky * (0.85 + 0.25 * n.y));
     } else {
-    // bark: its plates and the cracks between them, lit by the way they face (bark.ts)
+    // bark: its ridges, plates and cracks, lit by the way they face (bark.ts)
     vec2 q = vec2(asin(x) * vHalf, vUv.y);
     vec3 at = vec3(q / vec2(${BARK_M[0]}, ${BARK_M[1]}) + vBark.xy, vBark.z);
-    vec4 t = texture(uBark, at), closer = texture(uBark, vec3(at.xy * 3.3 + 0.37, at.z));
-    vec2 f = (t.xy - 0.5) * 2.0 + (closer.xy - 0.5) * 0.9;
-    float high = t.z, round_ = sqrt(max(1.0 - x * x, 0.0));
-    vec3 out_ = n, along = normalize(vUp), about = normalize(vSide) * round_ - normalize(vToEye) * x;
-    n = normalize(out_ * 0.9 + about * f.x * 1.3 + along * f.y * 1.3);
-    // grey on the plates, rust where they have flaked, dark in the cracks; lichen on it, and moss low down
+    vec4 t = texture(uBark, at, -0.7), closer = texture(uBark, vec3(at.xy * 3.3 + 0.37, at.z));
+    vec2 f = (t.xy - 0.5) * 2.0 + (closer.xy - 0.5) * 0.7;
+    float high = t.z, round_ = sqrt(max(1.0 - x * x, 0.0)), stout = smoothstep(0.02, 0.12, vHalf);
+    vec3 along = normalize(vUp), about = normalize(vSide) * round_ - normalize(vToEye) * x;
+    n = normalize(n * 0.75 + (about * f.x + along * f.y) * mix(0.6, 1.15, stout));
+    // grey plates, some paler, rust where they have flaked, near black in the furrows; lichen, and moss low down
     uint salt = streamSalt(uint(vNumber), S_TREE_BARK);
     float patch_ = vnoise(q * vec2(5.0, 3.2) + 9.0, salt), tone = t.w + 0.5 * (closer.w - 0.5);
-    vec3 rust = vBark.z < 0.5 ? vec3(0.195, 0.098, 0.058) : vec3(0.150, 0.102, 0.062);
-    col = mix(vTint, rust, 0.75 * smoothstep(0.5, 0.95, tone));
-    col *= 0.72 + 0.56 * closer.z;
-    float lichen = smoothstep(0.56, 0.74, patch_ + 0.25 * (closer.z - 0.5)) * smoothstep(0.35, 0.7, high);
-    col = mix(col, vec3(0.205, 0.215, 0.165), 0.55 * lichen * smoothstep(0.03, 0.12, vHalf));
-    float moss = smoothstep(0.9, 0.0, vHigh + 0.9 * (patch_ - 0.5)) * smoothstep(-0.5, 0.6, n.y + 0.5 * patch_);
-    col = mix(col, vec3(0.070, 0.092, 0.018), 0.6 * moss * smoothstep(0.03, 0.12, vHalf));
-    float deep = mix(0.22, 1.0, smoothstep(0.0, 0.7, high));
-    col *= deep;
+    vec3 rust = vBark.z < 0.5 ? vec3(0.200, 0.112, 0.074) : vec3(0.150, 0.112, 0.076);
+    col = vTint * (0.66 + 0.7 * t.w);
+    col = mix(col, rust, 0.7 * smoothstep(0.52, 0.8, tone) * smoothstep(0.75, 0.45, high));
+    col *= 0.6 + 0.8 * closer.z;
+    float lichen = smoothstep(0.5, 0.72, patch_ + 0.35 * (closer.z - 0.5)) * smoothstep(0.4, 0.7, high);
+    col = mix(col, vec3(0.255, 0.275, 0.240), 0.5 * lichen * stout);
+    float moss = smoothstep(0.75, 0.0, vHigh + 1.1 * (patch_ - 0.5)) * smoothstep(0.1, 0.8, n.y + 0.9 * patch_);
+    col = mix(col, vec3(0.125, 0.140, 0.016) * (0.6 + 0.8 * closer.z), 0.85 * moss * stout);
+    col *= mix(vec3(0.22, 0.170, 0.135), vec3(1.12), smoothstep(0.05, 0.62, high));
     col *= vSun * max(dot(n, fr_sun.xyz), 0.0) + vSky * (0.85 + 0.25 * n.y);
     }
   }

@@ -10,17 +10,21 @@ const SIDE = 512;
 /** a picture's size on the wood, metres: round the limb, along it */
 export const BARK_M = [0.8, 1.6] as const;
 /** how deep the cracks go, metres */
-const DEEP = 0.016;
-/** the pine's, the broad leaf's: plates round and along a picture, how they bend, how wide the cracks; flakes */
+const DEEP = 0.03;
+/**
+ * the pine's, the broad leaf's. ridges: the long ones round and along a picture, how they bend, how wide the furrows
+ * between them; plates: the same for the plates they are broken into; flakes: theirs, and how big their steps are
+ */
 const KINDS = [
-  { plates: [13, 11, 1.1, 0.3], flakes: [34, 40, 0.55], grain: [60, 20] },
-  { plates: [17, 6, 1.2, 0.45], flakes: [40, 34, 0.36], grain: [80, 14] },
+  { ridges: [8, 3, 1.0, 0.2], plates: [18, 19, 1.2, 0.26], flakes: [38, 44, 0.5], grain: [60, 20] },
+  { ridges: [9, 2, 1.3, 0.3], plates: [22, 11, 1.3, 0.34], flakes: [46, 30, 0.42], grain: [90, 16] },
 ] as const;
 
 /** red, green: the way it faces, round the limb and along it; blue: how high; alpha: its colour's number */
 export const barkProgram = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${HASH}
+uniform vec4 uRidges;
 uniform vec4 uPlates;
 uniform vec3 uFlakes;
 uniform vec2 uGrain;
@@ -57,16 +61,21 @@ vec2 plateAt(vec2 uv, vec2 n, int k) {
 vec2 surface(vec2 uv) {
   float rough = noiseAt(uv, vec2(60.0), 0), wide = noiseAt(uv, vec2(5.0), 1);
   vec2 bend = vec2(noiseAt(uv, vec2(14.0, 10.0), 2), noiseAt(uv, vec2(14.0, 10.0), 3)) - 0.5;
-  vec2 by = (uPlates.z * bend + 0.16 * (vec2(rough, noiseAt(uv, vec2(60.0), 4)) - 0.5)) / uPlates.xy;
+  vec2 sway = vec2(noiseAt(uv, vec2(6.0, 8.0), 10), noiseAt(uv, vec2(6.0, 8.0), 11)) - 0.5;
+  vec2 torn = 0.22 * (vec2(rough, noiseAt(uv, vec2(60.0), 4)) - 0.5);
+  vec2 ridge = plateAt(uv + (uRidges.z * sway + 0.3 * bend + torn) / uRidges.xy, uRidges.xy, 12);
+  vec2 by = (uPlates.z * bend + torn) / uPlates.xy;
   vec2 plate = plateAt(uv + by, uPlates.xy, 5), flake = plateAt(uv + 0.6 * by, uFlakes.xy, 6);
-  // a crack is deep here and closes there: a plate runs on into the next
-  float open = 0.25 + 0.75 * smoothstep(0.3, 0.62, noiseAt(uv, vec2(16.0, 14.0), 7));
-  float top = 1.0 - open * (1.0 - smoothstep(0.0, uPlates.w * (0.6 + 0.8 * wide), plate.x));
+  // the furrows between the ridges go deepest; a ridge is rounded
+  float furrow = smoothstep(0.0, uRidges.w * (0.7 + 0.6 * wide), ridge.x);
+  // a crack across a ridge is deep here and closes there: a plate runs on into the next
+  float open = 0.35 + 0.65 * smoothstep(0.3, 0.62, noiseAt(uv, vec2(16.0, 14.0), 7));
+  float top = 1.0 - open * (1.0 - smoothstep(0.0, uPlates.w, plate.x));
   // a plate is a pile of flakes: each ends in a small step
-  float pile = 1.0 - uFlakes.z * (0.75 * flake.y + 0.25 * (1.0 - smoothstep(0.0, 0.2, flake.x)));
-  float h = top * pile * (0.82 + 0.18 * plate.y) + 0.1 * (noiseAt(uv, uGrain, 8) - 0.5)
-    + 0.07 * (noiseAt(uv, vec2(150.0, 120.0), 9) - 0.5);
-  return vec2(clamp(h, 0.0, 1.0), 0.45 * plate.y + 0.3 * flake.y + 0.25 * rough);
+  float pile = 1.0 - uFlakes.z * (0.7 * flake.y + 0.3 * (1.0 - smoothstep(0.0, 0.25, flake.x)));
+  float h = (0.15 + 0.85 * furrow) * (0.42 + 0.58 * top) * pile * (0.75 + 0.25 * plate.y)
+    + 0.10 * (noiseAt(uv, uGrain, 8) - 0.5) + 0.10 * (noiseAt(uv, vec2(150.0, 170.0), 9) - 0.5);
+  return vec2(clamp(h * 1.12, 0.0, 1.0), 0.4 * plate.y + 0.35 * flake.y + 0.25 * rough);
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / ${SIDE}.0;
@@ -99,6 +108,7 @@ export function makeBark(gl: WebGL2RenderingContext, p: Prog, fbo: WebGLFramebuf
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, i);
       checkFramebuffer(gl, 'the bark');
       gl.uniform1f(at('uWhich'), i);
+      gl.uniform4fv(at('uRidges'), k.ridges);
       gl.uniform4fv(at('uPlates'), k.plates);
       gl.uniform3fv(at('uFlakes'), k.flakes);
       gl.uniform2fv(at('uGrain'), k.grain);

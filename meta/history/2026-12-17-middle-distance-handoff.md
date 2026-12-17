@@ -45,6 +45,10 @@ The near meadow, river, coast and 20 viewpoints were to stay where they are, and
   easing: wonderful, but too sensitive to tiny movements. His word on the easing is to come.
 - Reeds along the river (`reed` in the prelude); what a thing is goes by the form it is made from.
 - Bark as a relief (`bark.ts`), one picture for pines and one for broad leaves.
+  Shawn on the first one: not realistic enough, compare to the reference photos at mid distance. The second (ridges,
+  then plates, then flakes; dark furrows; a broken outline) was set beside 337 and 202; his verdict is to come.
+- A drag never snaps back, and a flick goes on (`flung` in `follow.ts`, `coast` in `main.ts`). Tried with made-up swipes
+  in a phone layout, not yet on the phone.
 - Open on the near trees: the fork of a broad-leaved trunk shows a stub; the leaves are still large and even.
 
 ## Also open
