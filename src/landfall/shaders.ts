@@ -1034,10 +1034,11 @@ void main() {
     oC = fr_meadow.z > 0.5 ? groundLayer(vP, rdv, gn, f, dist, sh) : meadowVolume(vP, rdv, gn, f, sh); oD =
       vec4(dist, 0.0, 0.0, 1.0);
     // the flowers too far to draw, in the light at the top of the grass
-    float facing = max(-dot(rdv, gn), 0.0), flowers = flowerCovers(vP, f, facing);
+    vec3 Pg = vec3(vP.x, vH, vP.y);
+    float facing = max(-dot(rdv, gn), 0.0), flowers = flowerCovers(Pg, f, facing);
     if (flowers > 0.0) {
       float past = lightPast(sh, 0.4);
-      vec3 lit = bladeShade(0.5 * flowerMean(vP), 1.0, vec3(0.0, 1.0, 0.0), bladeGlow(rdv), past, skyLight());
+      vec3 lit = bladeShade(0.5 * flowerMean(Pg), 1.0, vec3(0.0, 1.0, 0.0), bladeGlow(rdv), past, skyLight());
       oC = vec4(mix(oC.rgb, lit, flowers), oC.a * (1.0 - flowers));
     }
   }

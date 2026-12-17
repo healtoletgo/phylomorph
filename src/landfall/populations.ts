@@ -119,21 +119,54 @@ vec3 petalMean(int kind, float tone) { return 0.9 * tone * PETAL[kind]; }
 vec3 flowerCol(int kind, float tone) { return mix(petalMean(kind, tone), MIDDLE[kind], middleShare(kind)); }
 // how much of its square a flower covers as it is seen: its disc, tilted, its petals' gaps, and the grass before it
 const float FLOWER_FACE = 0.105;
+// Flowers lie as the land does, but for the meadow the land is laid out round (its origin, where the eye stands), which
+// keeps its own beds. How far a place is out of that meadow, 0 to 1. (g, below: a place on the ground, its height in y.
+// All that draws flowers asks here.)
+float flowerOut(vec3 g) { return smoothstep(75.0, 125.0, length(g.xz)); }
+// Out there: swathes along its contours, a few metres of climb each, broken along their way into drifts, their edges
+// ragged; open grass between
+// In a drift they stand in clumps, a stride across and several, as much as a pixel of f metres can show of them.
+float flowerClumps(vec2 xz, float f) {
+  uint salt = streamSalt(MEADOW_NO, S_FLOWER_DRIFT);
+  float small = (vnoise(xz * 0.9, salt) - 0.5) * resolved(1.1, f), large = (vnoise(xz * 0.27 + 5.0, salt) - 0.5) * resolved(3.7, f);
+  return clamp(0.84 + 1.2 * small + 1.2 * large, 0.05, 1.0);
+}
+float landDrift(vec3 g, float f) {
+  uint salt = streamSalt(MEADOW_NO, S_FLOWER_DRIFT);
+  float climb = g.y / 7.0 + 2.0 * vnoise(g.xz * 0.013 + 31.0, salt);
+  float v = 0.5 * vnoise(vec2(climb, 7.5), salt) + 0.5 * vnoise(g.xz * 0.021 + 57.0, salt);
+  v += 0.16 * (vnoise(g.xz * 0.11, salt) - 0.5) + 0.12 * (vnoise(g.xz * 0.42, salt) - 0.5);
+  return mix(0.012, 1.0, smoothstep(0.51, 0.57, v)) * flowerClumps(g.xz, f);
+}
 // dense stands at the peaks of the drift, with scattered blooms between them
-float flowerDrift(vec2 xz) {
+float meadowDrift(vec2 xz) {
   uint salt = streamSalt(MEADOW_NO, S_FLOWER_DRIFT);
   // Small colonies cross the long drifts at an angle. Leave a few strays in the open grass.
   vec2 across = mat2(0.8, 0.6, -0.6, 0.8) * xz;
   float v = 0.55 * vnoise(xz * 0.047, salt) + 0.45 * vnoise(across * vec2(0.14, 0.24), salt);
   return mix(0.018, 1.0, smoothstep(0.49, 0.67, v));
 }
+float flowerDrift(vec3 g, float f) {
+  float out_ = flowerOut(g);
+  if (out_ <= 0.0) return meadowDrift(g.xz);
+  return out_ >= 1.0 ? landDrift(g, f) : mix(meadowDrift(g.xz), landDrift(g, f), out_);
+}
 // the kind that leads at a place, and how far a flower can stray from it (its own number, 0 to 1)
 const float STRAY = 1.3;
-float flowerLead(vec2 xz) { return 7.0 * vnoise(xz * 0.018, streamSalt(MEADOW_NO, S_FLOWER_KIND)) + 0.8 * vnoise(xz * 0.31, streamSalt(MEADOW_NO, S_FLOWER_KIND)); }
-int flowerKind(vec2 xz, float own) { return int(flowerLead(xz) + STRAY * own) % SPECIES; }
+float flowerLead(vec3 g) {
+  uint salt = streamSalt(MEADOW_NO, S_FLOWER_KIND);
+  float lead = 7.0 * vnoise(g.xz * 0.018, salt), out_ = flowerOut(g);
+  // (a drift out there is of one kind and a few of the next, and changes over a short way)
+  if (out_ > 0.0) {
+    float one = 9.0 * vnoise(g.xz * 0.009 + 11.0, salt);
+    lead = mix(lead, floor(one) + smoothstep(0.85, 1.0, fract(one)) - 0.2, out_);
+  }
+  return max(lead, 0.0) + mix(0.8, 0.6, out_) * vnoise(g.xz * 0.31, salt);
+}
+int flowerKind(vec3 g, float own) { return int(flowerLead(g) + STRAY * own) % SPECIES; }
 // the mean colour of the flowers there: each kind by the share of the numbers that choose it
-vec3 flowerMean(vec2 xz) {
-  float from = flowerLead(xz);
+vec3 flowerMean(vec3 g) {
+  float from = flowerLead(g);
   vec3 sum = vec3(0.0);
   float all_ = 0.0;
   for (int i = 0; i < 4; i++) {
@@ -151,9 +184,9 @@ float flowerSeen(float f) { return resolved(0.7 * FLOWER_SIZE, f); }
 float flowerGrown(float own) { return clamp(1.5 * fr_flowers.x - 0.5 * own, 0.0, 1.0); }
 // the share of the meadow's colour that is flowers not drawn (too small, or thinned with the blades they stand by): what
 // they cover of the ground there, seen at the sine facing
-float flowerCovers(vec2 xz, float f, float facing) {
+float flowerCovers(vec3 g, float f, float facing) {
   if (fr_flowers.x <= 0.0 || f < 0.01) return 0.0;
-  float kept = meadowCount(f, 1.0), thick = ${FLOWER_SHARE} * flowerDrift(xz);
+  float kept = meadowCount(f, 1.0), thick = ${FLOWER_SHARE} * flowerDrift(g, f);
   kept *= meadowThin(facing, f, 195.0 * GRASS_DENSITY * kept);
   float seen = flowerSeen(f), lost = 1.0 - seen * seen * min(1.0, kept / thick);   // (seen narrows it both ways)
   float many = ${((195 * 3.2) / 3).toFixed(1)} * thick * smoothstep(0.4, 1.0, fr_flowers.x);
@@ -615,8 +648,9 @@ void main() {
   vT = t0 + (1.0 - t0) * t;
   // the flowers too far to draw colour the grass they stand in; they stand at its top, so are lit as its tips are,
   // whatever the height on this blade (bladeShade's own terms, taken out)
-  float flowers = row.y > 1.05 ? 0.0 : flowerCovers(xz, px * dist, aCell.w);
-  if (flowers > 0.0) vCol = mix(vCol, flowerMean(xz) / ((1.0 + vT * vT * vT * vT) * mix(0.5, 1.0, vT)), flowers);
+  vec3 root = vec3(xz.x, hg, xz.y);
+  float flowers = row.y > 1.05 ? 0.0 : flowerCovers(root, px * dist, aCell.w);
+  if (flowers > 0.0) vCol = mix(vCol, flowerMean(root) / ((1.0 + vT * vT * vT * vT) * mix(0.5, 1.0, vT)), flowers);
   // straw, some of them purple (half, as bladeShade doubles a tip's)
   if (uHeads) vCol = mix(vec3(0.17, 0.125, 0.052), vec3(0.125, 0.085, 0.062), fract(r.w * 31.1)) * (0.75 + 0.5 * corner_.x);
   vP = q;
@@ -669,16 +703,17 @@ void main() {
   if (rank >= keep) return;
   float ring = keep / max(share, 1e-6);
   if (rank >= ${FLOWER_SHARE} * ring) return;   // (before any noise is worked out)
-  float most = min(${FLOWER_SHARE} * flowerDrift(xz) * ring, keep);
+  int at = tableRow(drawn);
+  vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
+  if (row.y < 0.3 || row.y > 1.05) return;
+  vec3 root = vec3(xz.x, row.x, xz.y);
+  float most = min(${FLOWER_SHARE} * flowerDrift(root, 0.0) * ring, keep);
   if (rank >= most) return;
   vec4 own = rand4(streamSalt(MEADOW_NO, S_FLOWER_TRAIT), ivec3(ivec2(aCell.xy), blade));
   float g = flowerGrown(own.x), seen = flowerSeen(f) * clamp((most - rank) / (THIN_BAND * most), 0.0, 1.0);
   if (g <= 0.0 || seen <= 0.0) return;
-  int at = tableRow(drawn);
-  vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
-  if (row.y < 0.3 || row.y > 1.05) return;
   vec3 base = vec3(xz.x, row.x - 0.05, xz.y);
-  int kind = flowerKind(xz, own.y);
+  int kind = flowerKind(root, own.y);
   // it stands a little over the grass; it rises first, then its petals open
   float H = fr_stand.w * mix(0.9, 1.22, own.z) * mix(0.7, 1.0, row.y) * smoothstep(0.0, 0.7, g) + 0.03;
   float open = smoothstep(0.6, 1.0, g), bud = smoothstep(0.15, 0.55, g);

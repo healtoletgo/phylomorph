@@ -1,7 +1,7 @@
 # Landfall, the middle distance: handoff, 2026-12-17
 
-Read first: CLAUDE.md and the memory index. Brought up to date later the same day: steps 1 to 3
-and the photos are live on `main`; step 4, the far flowers, is next.
+Read first: CLAUDE.md and the memory index. Brought up to date later the same day: all four steps
+and the photos are live on `main`.
 
 ## What Shawn asked for
 
@@ -24,11 +24,18 @@ The near meadow, river, coast and 20 viewpoints were to stay where they are, and
   layout; opening 1.55 s to 1.9 s; its longest freeze 0.7 s to 0.47 s. What the 0.47 s is has not been looked into.
 - **Not run on the iPhone.** A shadow that a far, hidden tree would throw over its ridge at low sun is no longer drawn.
 
-## 4. Far flowers: not started
+## 4. Far flowers: live
 
-They are smudged patches; they should be drifts that follow the land. The code is in `src/landfall/populations.ts`; its
-covers, heads, strips and the water's mirror must agree. Run `scripts/landfall-zoom.ts` on this change: it last gave 0.189
-against its 0.08 limit, before round 8.
+- `flowerDrift` and `flowerLead` in `populations.ts` take a place with its height, and everything that draws flowers asks
+  them. Past the home meadow (75 to 125 m from the origin) drifts run along the contours, broken and ragged, mostly one
+  kind each, in clumps that fade only when smaller than a pixel. The home meadow keeps its beds.
+- **The zoom sweep had been measuring the wrong ground.** Its window cannot show 5° or 60° (it stops at 8.5° and 50°), so
+  those columns, and the 0.189 once noted here, compared different patches. It now fails when the page shows another zoom
+  than asked, and `--all` counts flowers. Measured properly the meadow still drifts, before and after this change alike:
+  up to 1.18 (green) and 1.31 (blue) at 50° against 9° at tilt -6, 1.22 on the far bank. That is open.
+- Tried and left out: flowers on the standing strips (the home meadow's blue went from 1.31 to 1.42), a larger
+  `FLOWER_FACE`, and the simplest flower turned to the eye.
+- Still weak: pale drifts (cornflower, daisy) past about 400 m look a little like mist.
 
 ## Also open
 

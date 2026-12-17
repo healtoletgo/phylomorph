@@ -47,7 +47,7 @@ void main() {
   cover = stands * meadowGrown(p);
   if (blades > 0.0) col = mix(col, BARE_MEAN, grassCover(slope, above) * (1.0 - smoothstep(0.2, 0.75, cover)));
   col = mix(col, meadowBladeCol(0.8), cover);
-  col = mix(col, flowerMean(p), flowerCovers(p, 1.0, 0.2) * stands);
+  col = mix(col, flowerMean(vec3(p.x, h, p.y)), flowerCovers(vec3(p.x, h, p.y), 1.0, 0.2) * stands);
   float top = h + cover * blades;
   col = mix(col, BED, smoothstep(-0.05, 0.15, level - h));
   // the stones, each half an ellipsoid on its ground

@@ -4,8 +4,10 @@
 // directions, so the same ground), and prints its mean linear
 // colour (green pixels only: the meadow) as a share of the narrowest's.
 // A share far from 1 is a representation whose mean changes with the pixel's footprint.
-//   node scripts/landfall-zoom.ts [--yaw -43.16] [--tilts -6,2,6] [--fovs 5,9,15,25,40,60] [--leave blades] [--size
-//   393x671] [--dpr 2] [--tol 0.08]
+//   node scripts/landfall-zoom.ts [--yaw -43.16] [--tilts -6,2,6] [--fovs 9,15,25,40,50] [--leave blades] [--size
+//   393x671] [--dpr 2] [--tol 0.08] [--all]
+// --yaw is a bearing, as a view's pan. --all counts every pixel, for a patch that is all land with flowers in it: the
+// green test leaves out most flowers where they are drawn one by one.
 // Exit 1 when any share is further from 1 than --tol. Build first (npm run build).
 // About 2.5 minutes for the default three patches.
 import { spawnSync } from 'node:child_process';
@@ -26,7 +28,7 @@ const fail = (msg: string): never => {
 };
 const yaw = Number(flag('yaw', '-43.16'));
 const tilts = flag('tilts', '-6,2,6').split(',').map(Number);
-const fovs = flag('fovs', '5,9,15,25,40,60')
+const fovs = flag('fovs', '9,15,25,40,50')
   .split(',')
   .map(Number)
   .sort((a, b) => a - b);
@@ -34,6 +36,7 @@ const leave = flag('leave', '');
 const size = flag('size', '393x671');
 const dpr = flag('dpr', '2');
 const tol = Number(flag('tol', '0.08'));
+const every = args.includes('--all');
 if ([yaw, tol, ...tilts, ...fovs].some((x) => !Number.isFinite(x))) fail('a number flag did not parse');
 const dir = mkdtempSync(join(tmpdir(), 'landfall-zoom-'));
 
@@ -59,7 +62,7 @@ function patchMean(png: string, fov: number): [number, number, number] {
       const r = px[i] as number;
       const g = px[i + 1] as number;
       const b = px[i + 2] as number;
-      if (g <= b + 15) continue; // not meadow (sky, water, snow, rock)
+      if (!every && g <= b + 15) continue; // not meadow (sky, water, snow, rock)
       sr += lin(r);
       sg += lin(g);
       sb += lin(b);
@@ -73,7 +76,12 @@ function shoot(tilt: number, fov: number): string {
   const js =
     `window.__when(${JSON.stringify(MEASURED)}); window.__landfall.cameraTo(${yaw}, ${tilt}, ${fov}); ` +
     `window.__landfall.leaveOut(${JSON.stringify(leave ? leave.split(',') : [])}); window.__landfall.hold(10); await ` +
-    'new Promise(r => setTimeout(r, 2500));';
+    'new Promise(r => setTimeout(r, 2500));' +
+    // (the page has a closest and a widest view for its window: asked for more, it stops there, and the patch cut for
+    // what was asked would be another piece of ground)
+    `const got = document.querySelector('[aria-label^="tilt and zoom"]').getAttribute('aria-valuetext'); ` +
+    `if (Math.abs(Number(/(\\d+) degrees fov/.exec(got)?.[1]) - ${fov}) > 0.51) ` +
+    `throw new Error('asked for ${fov} degrees from top to bottom, the page shows: ' + got);`;
   for (const attempt of [1, 2]) {
     const r = spawnSync(
       'npm',
