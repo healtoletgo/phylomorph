@@ -76,6 +76,8 @@ world {
     part control11 = pin { where = @NW/20m/-2.15m }
     part control12 = pin { where = @NNW/100m/10.35m }
     part east = pin { where = @E/272.422m/68.939m }
+    part easternShoulder = pin { where = @98°/173m/36m; radius = 57m }
+    part meadowFold = pin { where = @81°/75m/8m; radius = 33m }
     part southeast = pin { where = @ESE.11111111/236.852m/33.646m }
     part northwest = pin { where = @WNW.91111111/97.726m/24.137m }
     // the rises the groves stand on: each tops out a little behind its grove, so the trees stand on the side toward the

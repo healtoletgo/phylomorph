@@ -1138,7 +1138,7 @@ export class Spine {
       this.textures.set(
         'uMeadow',
         this.bakes.get(
-          `meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}|${this.sea}|${eye}`,
+          `meadow:${this.meadow?.number}|${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}|${this.sea}|${eye}`,
           () => this.bake(mcover, 'meadow cover', undefined, true),
         ),
       );
@@ -1170,7 +1170,8 @@ export class Spine {
   }
   /** The small stones on the bare ground near the eye: laid once for the place, after the meadow's cover says where it is bare. */
   private layStones(l: Lowered): void {
-    const key = `${l.value}|${this.where?.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}|${this.sea}|${this.eye}`;
+    const place = `${l.value}|${this.where?.value}|${this.matterKey}|${this.rockKey}|${this.woodKey}`;
+    const key = `${place}|${this.sea}|${this.eye}|${this.meadow?.number}`;
     if (key === this.stonesKey) return;
     this.stonesKey = key;
     const t0 = performance.now();
@@ -1258,6 +1259,7 @@ export class Spine {
       this.woodKey,
       this.sea,
       this.meadow?.height,
+      this.meadow?.number,
       this.eye.join(','),
       this.mirrored,
     ].join('|');

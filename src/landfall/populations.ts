@@ -32,8 +32,8 @@ export const PARTED_M = 2;
 
 export const MEADOW = /* glsl */ `${HASH}${RESOLVED}
 #define MEADOW_NO uint(fr_meadow.x)   // the meadow's number: its patches, blades and tufts are streams of it
-// the patches (x lush) and the blades' colours; the reference meadow has no dry patches, so the colour takes none; the blades' height is no patch's (it is the blade's own number)
-float meadowGrain(vec2 xz) { return vnoise(xz * 0.35, streamSalt(MEADOW_NO, S_MEADOW_PATCH)); }
+// Broad patches of warmer seed grass cross the smaller tufts.
+float meadowGrain(vec2 xz) { return vnoise(xz * 0.115, streamSalt(MEADOW_NO, S_MEADOW_PATCH)); }
 // how far the grass at a place is grown, 0 (none: bare ground) to 1: the meadow's own growth (fr_meadow.w) comes up a patch
 // at a time. Every way the grass is drawn reads it, and the ground under it
 float meadowGrown(vec2 xz) {
@@ -46,6 +46,9 @@ float meadowGrown(vec2 xz) {
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
 const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
+vec3 meadowTint(float grain) {
+  return mix(vec3(0.73, 0.86, 1.12), vec3(1.42, 1.1, 0.84), smoothstep(0.12, 0.93, grain));
+}
 vec3 meadowBladeCol(float tm) { return mix(MD_BASE, MD_TIP, tm); }
 const float GRASS_DENSITY = 3.2;   // blades a cell holds, in units of the first density, at every distance: the midground is as dense as what is underfoot
 const float BLADE_PX = 3.0;       // a blade is lost when its length spans this many pixels, whole at twice that
@@ -290,7 +293,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow) {
   // one value for the pixel, out of the steps: the light's inputs, the grain's tone, the lean
   SkyLight sky = skyLight();
   float glow = bladeGlow(rdv);
-  float grainK = 0.8 + 0.4 * meadowGrain(P);
+  vec3 grainK = meadowTint(meadowGrain(P));
   float lean = length(bend) * lenF;
   vec2 wob1 = tileWobble(P / q0), wob2 = tileWobble(P / (2.0 * q0));   // the two octaves'
   for (int i = 0; i < 12; i++) {
@@ -316,7 +319,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow) {
     float cov = c * vis * inside * thin;
     float alpha = (1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / (BLADE_W * Q), 1.0, 12.0))) * dropped;
     float zr = clamp(z / max(H, 1e-3), 0.0, 1.0);
-    float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * grainK;
+    vec3 tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * grainK;
     // the blade as the geometry draws it: its normal faces the view, leaning with the wind more toward the tip, a share of it up (GRASS_VS)
     vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
     bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
@@ -375,6 +378,9 @@ void main() {
   float wl = texelFetch(uWater, ij, 0).x;
   float stones = texelFetch(uRockCover, ij, 0).w;
   float cover = h >= fr_sea.x ? meadowStands(p, h, wl, stones) * grassCover(0.0, h - fr_sea.x) : 0.0;
+  // Short turf in scattered openings, shared by the blade table and the far grass.
+  float lush = vnoise(p * 0.115, streamSalt(uint(fr_meadow.x), S_MEADOW_PATCH));
+  cover *= mix(0.71, 1.0, smoothstep(0.10, 0.43, lush));
   cover *= underTrees(p - fr_origin.xy);   // the ground and blades apply the store's slope when drawing
   o = vec4(cover, 0.0, 0.0, 1.0);
 }`,
@@ -585,7 +591,7 @@ void main() {
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n;
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
-  float tone = (0.8 + 0.4 * fract(r.w * 61.7)) * (0.8 + 0.4 * meadowGrain(xz));
+  vec3 tone = (0.8 + 0.4 * fract(r.w * 61.7)) * meadowTint(meadowGrain(xz));
   // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the mean of that part
   float tanE = (eye.y - hg) / max(dist, 0.1), nAll = 195.0 * GRASS_DENSITY;
   float t0 = max(hidden(nAll, H, tanE) - hidden(nAll * share, H, tanE), 0.0);

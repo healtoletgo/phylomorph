@@ -273,7 +273,7 @@ vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) 
   float stand = LAYER_TONE * max(0.3, 1.0 + 0.5 * (hs - 1.0) + 0.35 * (dw - 0.85) + 0.5 * mott);
   float lod = log2(1.5 * f * ${TILE_PX}.0 / ${TILES[0].size});
   float coarse = smoothstep(0.5, 2.5, lod);
-  float tone = mix(0.8 + 0.4 * fract(m.g * 61.7), 1.0, coarse) * (0.8 + 0.4 * meadowGrain(P));
+  vec3 tone = mix(0.8 + 0.4 * fract(m.g * 61.7), 1.0, coarse) * meadowTint(meadowGrain(P));
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));
   vec3 bn = normalize(vec3(eyeDir.x, length(bend) * lenF * zr * 0.8, eyeDir.z));
   bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
@@ -397,7 +397,7 @@ void main() {
   if (kk == 1) { o = vec4(cL, cR, 0.0, hs); return; }
   float dw = 0.5 + 0.7 * (0.6 * vnoise(c * 0.2, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_A)) + 0.4 * vnoise(c * 0.08,
     streamSalt(MEADOW_NO, S_MEADOW_DENSITY_B)));
-  o = vec4(dw, floor(4.0 * h.y), h.z, 0.8 + 0.4 * meadowGrain(c));
+  o = vec4(dw, floor(4.0 * h.y), h.z, meadowGrain(c));
 }`,
 });
 
@@ -492,7 +492,7 @@ void main() {
   thin *= mix(smoothstep(num - 0.1, num + 0.1, 1.2 * e - 0.1), e, coarse);
   float alpha = (1.0 - pow(1.0 - min(A, 0.995), max(vC.w * vA.x * thin, 0.0))) * clamp(vMc, 0.0, 1.0);
   float z = v * vB.w;
-  float tone = mix(0.8 + 0.4 * fract(num * 61.7), 1.0, coarse) * vA.w;
+  vec3 tone = mix(0.8 + 0.4 * fract(num * 61.7), 1.0, coarse) * meadowTint(vA.w);
   vec3 bn = normalize(vec3(vC.x, vC.z * zr * 0.8, vC.y));
   bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
   Shadow sh = Shadow(vShd.xy, vShd.z, 1.0);
