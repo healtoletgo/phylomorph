@@ -239,31 +239,15 @@ const FOG_PACE = 1.2;
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
-  // a program the scene still holds (to draw with) is never deleted, however old; a deleted one forgets its uniform locations
+  // Keep the whole plan, including programs used only when an edit rebuilds a store.
   readonly programs = new Cache<Prog>(
     'programs',
-    32,
+    64,
     (p) => {
       this.uniformAt.delete(p.program);
       p.gl.deleteProgram(p.program);
     },
-    (p) =>
-      [
-        this.bakeProg,
-        this.groundCacheProg,
-        this.groundProg,
-        this.waterProg,
-        this.volumeProg,
-        this.bladeBakeProg,
-        this.grassProg,
-        this.flowerProg,
-        this.airborneProg,
-        this.rockProg,
-        this.stonesProg,
-        this.treeProg,
-        this.stripProg,
-        this.placeProg,
-      ].includes(p),
+    (p, key) => this.plan.get(p.label)?.key === key,
   );
   readonly bakes: Cache<WebGLTexture>;
   private readonly frame: FrameBlock;
@@ -412,7 +396,6 @@ export class Spine {
     return this.world;
   }
   private root: Node | undefined;
-  private bakeProg: Prog | undefined;
   private plan = new Map<string, Source>(); // the programs of the world now, by name
   private readonly started = new Map<string, Started>(); // those begun and not yet asked for, by their cache key
   private opening: Generator<'more' | 'waiting'> | undefined; // the steps left of a world opened in steps
@@ -793,6 +776,8 @@ export class Spine {
   private *build(l: Lowered, inSteps: boolean): Generator<'more' | 'waiting'> {
     const t0 = performance.now();
     this.plan = new Map(this.sources(l).map((s) => [s.name, s]));
+    if (this.plan.size > this.programs.capacity)
+      note(`Keeping all ${this.plan.size} active programs beyond the cache limit of ${this.programs.capacity}`);
     for (const s of this.plan.values())
       if (!this.programs.has(s.key) && !this.started.has(s.key)) {
         const { vs, fs } = s.make();
@@ -808,7 +793,6 @@ export class Spine {
       yield 'more';
       while (!(come(false) && own.every(programDone) && this.sky.ready)) yield 'waiting';
     }
-    this.bakeProg = this.need('store');
     this.groundCacheProg = this.need('ground cache');
     this.volumeProg = this.need('ground volume');
     this.stripProg = this.need('strips');

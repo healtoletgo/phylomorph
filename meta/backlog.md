@@ -87,9 +87,9 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [ ] **The sky target** is drawn at half scale over the whole canvas every frame, behind a ground that covers most of it. [W17] M.
 - [x] **Rocks run the whole field twice per vertex every frame.** Their forms are baked once a place (2026-12-16). [G9, R3] M.
 - [ ] **The `rockCover` bake costs texels × rocks** (about 508k texels) on every place change. Bakes also read back and call `gl.finish()`. [G5, G12] M.
-- [ ] **The program cache is too small** (found 2026-12-17): it holds 32 and the world needs 41, so every edit drops and
-  compiles 20 programs again, unsaid. With room for all of them: 0 compiles, a summit's drag 542 to 472 ms a move. It
-  should also say when it drops a program of the world now drawn. S.
+- [x] **Keep all programs used by the current world** (2026-12-17, “Keep Landfall’s active shaders through edits”).
+  The scene's plan protects bake and draw programs alike. Twelve summit moves in phone layout on desktop went from
+  240 compiles to zero and from 531 to 468 ms median per move. Still 11 bakes per move.
 - [ ] **An edit lays every population again** (2026-12-17): 237 ms of a summit's 542 ms a move, though nothing they read
   has changed. See meta/design/landfall-from-scratch.md, the graph. M.
 - [ ] **The handle drag takes 178 ms a move** (100 bakes), and the ground cache is redrawn every drag frame. [H, G15] M.
