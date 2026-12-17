@@ -19,7 +19,7 @@ struct U {
   eq0: vec4<f32>,     // the stars' frame (horizon to equatorial), by column
   eq1: vec4<f32>,
   eq2: vec4<f32>,
-  misc: vec4<f32>,    // the clock (seconds), the sun's disc limb
+  misc: vec4<f32>,    // the clock (seconds), the sun's disc limb, the march's step cap (0: the full 1800; the benchmark's cheap phase)
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
@@ -222,7 +222,8 @@ struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
   var t = NEAR;
   var before = NEAR;
   var hit = false;
-  for (var n = 0; n < 1800; n++) {
+  let cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
+  for (var n = 0; n < cap; n++) {
     let p = eye + d * t;
     let gap = p.y - height(p.x, p.z);
     if (gap < 0.0) { hit = true; break; }

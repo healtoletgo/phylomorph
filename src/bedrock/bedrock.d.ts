@@ -3,6 +3,12 @@ export class Bedrock {
   static create(canvas: HTMLCanvasElement, report: (message: string) => void): Promise<Bedrock>;
   resize(w: number, h: number): void;
   set_air(sun: Float32Array, rows: Float32Array): void;
-  frame(timeS: number, yaw: number, pitch: number, fov: number): void;
+  /** false when nothing was drawn because the last frame was still on the GPU */
+  frame(timeS: number, yaw: number, pitch: number, fov: number): boolean;
+  /** [name, ms, name, ms, ...] of each pass's latest resolved GPU time; empty without a GPU timer */
+  gpu_times(): (string | number)[];
+  has_gpu_timer(): boolean;
+  skipped(): number;
+  set_cheap_march(on: boolean): void;
 }
 export default function init(): Promise<unknown>;

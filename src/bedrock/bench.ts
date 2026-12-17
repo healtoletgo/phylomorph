@@ -1,5 +1,5 @@
-// Bedrock's benchmark: what a phone really does, as text to paste. No GPU timer is needed (the iPhone has none):
-// frames are timed by the rAF interval, and the GPU by how long a submitted frame takes to report done.
+// Bedrock's benchmark: what a phone really does, as text to paste. The GPU timer (timestamp-query) is used when the device has it:
+// frames are also timed by the rAF interval, and the GPU by how long a submitted frame takes to report done.
 // All from the page: the WebGPU calls Rust makes are watched here, so the Rust side has no bench code.
 
 declare const BUILD_COMMIT: string;
@@ -51,6 +51,10 @@ export type Bench = {
   /** the view and time, as text, and a way to put the view back */
   view: () => string;
   restore: () => void;
+  /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
+  gpu: () => { timer: boolean; skipped: number; times: [string, number][] };
+  /** the land march capped at 16 steps, or back */
+  cheapMarch: (on: boolean) => void;
   canvas: HTMLCanvasElement;
 };
 
@@ -66,23 +70,50 @@ function stats(frames: number[], done: number[]): string {
   return `frames ${s.length}  rAF ms median ${f(q(0.5))} p90 ${f(q(0.9))} p99 ${f(q(0.99))} max ${f(s[s.length - 1] ?? NaN)}  over 20 ms ${over(20)}  over 34 ms ${over(34)}  submit-to-done median ${f(dm)} ms (${d.length} frames)`;
 }
 
-async function phase(b: Bench, name: string, density: number | null, turn: number): Promise<string> {
+function passLines(times: Map<string, number[]>, timer: boolean): string {
+  if (!timer) return '  no GPU timer';
+  const f = (x: number) => x.toFixed(2);
+  const lines = [...times].map(([n, v]) => {
+    const s = [...v].sort((a, b) => a - b);
+    return `  GPU ${n}: median ${f(s[s.length >> 1] ?? NaN)} ms, p90 ${f(s[Math.min(s.length - 1, Math.floor(0.9 * s.length))] ?? NaN)} ms (${s.length} reads)`;
+  });
+  return lines.length ? lines.join('\n') : '  GPU timer present but nothing read';
+}
+
+async function phase(b: Bench, name: string, density: number | null, turn: number, cheap = false): Promise<string> {
   b.density(density);
   b.turn(turn);
+  b.cheapMarch(cheap);
   await wait(500);
+  const skipped0 = b.gpu().skipped;
+  const times = new Map<string, number[]>();
+  let lastRead: [string, number][] = [];
   const frames: number[] = [];
   let last = 0;
   const done: number[] = [];
   b.onFrame((ms) => {
     if (last) frames.push(ms - last);
     last = ms;
+    const now = b.gpu().times;
+    // a read that has not changed since the last rAF is the same read; count each only once
+    for (const [n, v] of now) {
+      const before = lastRead.find(([m]) => m === n);
+      if (!before || before[1] !== v) {
+        const a = times.get(n) ?? [];
+        a.push(v);
+        times.set(n, a);
+      }
+    }
+    lastRead = now;
   });
   doneMs = done;
   await wait(3000);
   doneMs = null;
   b.onFrame(null);
   await wait(100); // the last reports
-  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}`;
+  b.cheapMarch(false);
+  const g = b.gpu();
+  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (a frame still on the GPU) ${g.skipped - skipped0}\n${passLines(times, g.timer)}`;
 }
 
 function header(b: Bench): string {
@@ -115,10 +146,11 @@ export async function runBench(b: Bench): Promise<string> {
     out.push(await phase(b, '2 turning 20 deg/s', null, 20));
     out.push(await phase(b, '3 still, density 1', 1, 0));
     out.push(await phase(b, '4 still, density 2', 2, 0));
-    out.push('5 shortened ray march: skipped (needs a Rust flag; not added)');
+    out.push(await phase(b, '5 density 3, land march only cheap (16 steps)', 3, 0, true));
   } finally {
     b.turn(0);
     b.density(null);
+    b.cheapMarch(false);
     b.onFrame(null);
     doneMs = null;
     b.restore();

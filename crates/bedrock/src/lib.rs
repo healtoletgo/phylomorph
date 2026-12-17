@@ -6,6 +6,10 @@ mod generated {
     }
 }
 use generated::land;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 
 const SHADER: &str = include_str!("bedrock.wgsl");
@@ -28,6 +32,106 @@ struct Uniforms {
     air: [[f32; 4]; AIR_ROWS],
 }
 
+/// Frame GPU time by timestamp queries: a ring of slots, each a query set, a resolve buffer and a readback buffer, read a few frames late.
+const SLOTS: usize = 4;
+struct Slot {
+    queries: wgpu::QuerySet,
+    resolve: wgpu::Buffer,
+    read: wgpu::Buffer,
+    busy: Rc<Cell<bool>>,
+}
+struct Timer {
+    slots: Vec<Slot>,
+    next: usize,
+    period_ns: f32,
+    /// pass name -> milliseconds of the latest resolved one
+    latest: Rc<RefCell<Vec<(&'static str, f32)>>>,
+}
+
+impl Timer {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Timer {
+        let slots = (0..SLOTS)
+            .map(|_| Slot {
+                queries: device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("timer"), ty: wgpu::QueryType::Timestamp, count: 2 }),
+                resolve: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("timer resolve"),
+                    size: 16,
+                    usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                }),
+                read: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("timer read"),
+                    size: 16,
+                    usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }),
+                busy: Rc::new(Cell::new(false)),
+            })
+            .collect();
+        Timer { slots, next: 0, period_ns: queue.get_timestamp_period(), latest: Rc::new(RefCell::new(Vec::new())) }
+    }
+
+    /// The slot to time the next pass with, or None when every slot still waits to be read (the pass then goes untimed).
+    fn take(&mut self) -> Option<usize> {
+        for k in 0..SLOTS {
+            let i = (self.next + k) % SLOTS;
+            if !self.slots[i].busy.get() {
+                self.next = i + 1;
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    fn writes(&self, i: usize) -> wgpu::RenderPassTimestampWrites<'_> {
+        wgpu::RenderPassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: Some(1) }
+    }
+
+    fn compute_writes(&self, i: usize) -> wgpu::ComputePassTimestampWrites<'_> {
+        wgpu::ComputePassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: Some(1) }
+    }
+
+    /// After the pass, in the same encoder: resolve and copy to the readback buffer.
+    fn resolve(&self, enc: &mut wgpu::CommandEncoder, i: usize) {
+        let s = &self.slots[i];
+        enc.resolve_query_set(&s.queries, 0..2, &s.resolve, 0);
+        enc.copy_buffer_to_buffer(&s.resolve, 0, &s.read, 0, 16);
+    }
+
+    /// After the submit: map the readback buffer; when it arrives (a frame or more later) the pass's time is stored under `name`.
+    fn read(&self, i: usize, name: &'static str, report: &js_sys::Function) {
+        let s = &self.slots[i];
+        s.busy.set(true);
+        let (busy, read, latest, period, r) = (s.busy.clone(), s.read.clone(), self.latest.clone(), self.period_ns, report.clone());
+        s.read.slice(..).map_async(wgpu::MapMode::Read, move |res| {
+            match res {
+                Ok(()) => {
+                    let t: [u64; 2] = {
+                        let view = match read.slice(..).get_mapped_range() {
+                            Ok(v) => v,
+                            Err(e) => {
+                                say(&r, &format!("bedrock: could not read the GPU timer's buffer for {name}: {e:?}"));
+                                busy.set(false);
+                                return;
+                            }
+                        };
+                        [u64::from_le_bytes(view[0..8].try_into().expect("8 bytes")), u64::from_le_bytes(view[8..16].try_into().expect("8 bytes"))]
+                    };
+                    read.unmap();
+                    let ms = t[1].saturating_sub(t[0]) as f32 * period / 1.0e6;
+                    let mut l = latest.borrow_mut();
+                    match l.iter_mut().find(|(n, _)| *n == name) {
+                        Some(e) => e.1 = ms,
+                        None => l.push((name, ms)),
+                    }
+                }
+                Err(e) => say(&r, &format!("bedrock: could not read the GPU timer for {name}: {e:?}")),
+            }
+            busy.set(false);
+        });
+    }
+}
+
 #[wasm_bindgen]
 pub struct Bedrock {
     device: wgpu::Device,
@@ -41,6 +145,12 @@ pub struct Bedrock {
     bind: wgpu::BindGroup,
     depth: wgpu::TextureView,
     report: js_sys::Function,
+    timer: Option<Timer>,
+    /// a frame is submitted and its work not yet done: no second one is queued behind it
+    in_flight: Arc<AtomicBool>,
+    frames: Rc<Cell<u32>>,
+    skipped: u32,
+    cheap: bool,
 }
 
 fn say(report: &js_sys::Function, msg: &str) {
@@ -90,9 +200,11 @@ impl Bedrock {
             })
             .await
             .map_err(|e| JsValue::from_str(&format!("no WebGPU adapter: {e}")))?;
+        let timed = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("bedrock"),
+                required_features: if timed { wgpu::Features::TIMESTAMP_QUERY } else { wgpu::Features::empty() },
                 required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
                 ..Default::default()
             })
@@ -212,7 +324,25 @@ impl Bedrock {
         u.base = v4(land::BASE, 0.0);
         u.rock = v4(land::ROCK, land::ROCK_AT[0]);
         u.snow = v4(land::SNOW, land::SNOW_AT[0]);
-        Ok(Bedrock { device, queue, surface, config, pipeline, uniforms, u, amb_pipeline, bind, depth, report })
+        let timer = if timed { Some(Timer::new(&device, &queue)) } else { None };
+        Ok(Bedrock {
+            device,
+            queue,
+            surface,
+            config,
+            pipeline,
+            uniforms,
+            u,
+            amb_pipeline,
+            bind,
+            depth,
+            report,
+            timer,
+            in_flight: Arc::new(AtomicBool::new(false)),
+            frames: Rc::new(Cell::new(0)),
+            skipped: 0,
+            cheap: false,
+        })
     }
 
     /// Runs each stage of the land's bake in order (the passes, the courses' levels, the store), one submit each.
@@ -293,23 +423,60 @@ impl Bedrock {
         }
         self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
         let mut enc = self.device.create_command_encoder(&Default::default());
+        let slot = self.timer.as_mut().and_then(|t| t.take());
         {
-            let mut pass = enc.begin_compute_pass(&Default::default());
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("air"),
+                timestamp_writes: slot.and_then(|i| self.timer.as_ref().map(|t| t.compute_writes(i))),
+            });
             pass.set_pipeline(&self.amb_pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.dispatch_workgroups(1, 1, 1);
         }
+        if let (Some(i), Some(t)) = (slot, &self.timer) {
+            t.resolve(&mut enc, i);
+        }
         self.queue.submit([enc.finish()]);
+        if let (Some(i), Some(t)) = (slot, &self.timer) {
+            t.read(i, "air/ambient", &self.report);
+        }
         Ok(())
+    }
+
+    /// The GPU time of each pass, as the latest read: [name, ms, name, ms, ...]. Empty when the device has no timestamp-query.
+    pub fn gpu_times(&self) -> Vec<JsValue> {
+        let Some(t) = &self.timer else { return Vec::new() };
+        t.latest.borrow().iter().flat_map(|(n, ms)| [JsValue::from_str(n), JsValue::from_f64(*ms as f64)]).collect()
+    }
+
+    /// Whether the device has a GPU timer (timestamp-query).
+    pub fn has_gpu_timer(&self) -> bool {
+        self.timer.is_some()
+    }
+
+    /// How many frames were skipped because the one before had not finished on the GPU.
+    pub fn skipped(&self) -> u32 {
+        self.skipped
+    }
+
+    /// The benchmark's cheap phase: the land march takes at most 16 steps (so its cost shows against the shading's). Off restores it.
+    pub fn set_cheap_march(&mut self, on: bool) {
+        self.cheap = on;
     }
 
     /// Draws one frame, looking along `yaw` (0 = north, radians, to the right) and `pitch` (up), seen `fov` radians tall.
     /// `sun_bearing` and `sun_elevation` are radians.
-    pub fn frame(&mut self, time_s: f32, yaw: f32, pitch: f32, fov: f32) {
+    /// Returns false when it drew nothing, because the last frame was still on the GPU (it never queues a second).
+    pub fn frame(&mut self, time_s: f32, yaw: f32, pitch: f32, fov: f32) -> bool {
+        if self.in_flight.load(Ordering::Relaxed) {
+            self.skipped += 1;
+            return false;
+        }
         let u = &mut self.u;
         u.look = [yaw, pitch, (fov * 0.5).tan(), self.config.width as f32 / self.config.height as f32];
         u.view = [fov / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
         u.air[AIR_ROWS - 1][0] = time_s;
+        u.air[AIR_ROWS - 1][2] = if self.cheap { 16.0 } else { 0.0 };
         self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
 
         let frame = match self.surface.get_current_texture() {
@@ -317,15 +484,16 @@ impl Bedrock {
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
                 // expected: the canvas is resizing or hidden; the next frame asks again
                 self.surface.configure(&self.device, &self.config);
-                return;
+                return false;
             }
             other => {
                 say(&self.report, &format!("could not get the canvas's texture: {other:?}"));
-                return;
+                return false;
             }
         };
         let view_tex = frame.texture.create_view(&Default::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
+        let slot = self.timer.as_mut().and_then(|t| t.take());
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("frame"),
@@ -340,7 +508,7 @@ impl Bedrock {
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: None,
+                timestamp_writes: slot.and_then(|i| self.timer.as_ref().map(|t| t.writes(i))),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -348,7 +516,27 @@ impl Bedrock {
             pass.set_bind_group(0, &self.bind, &[]);
             pass.draw(0..3, 0..1);
         }
+        if let (Some(i), Some(t)) = (slot, &self.timer) {
+            t.resolve(&mut enc, i);
+        }
         self.queue.submit([enc.finish()]);
         self.queue.present(frame);
+        if let (Some(i), Some(t)) = (slot, &self.timer) {
+            t.read(i, "land (march, sky, shading, tail)", &self.report);
+        }
+        // one frame in flight: the next rAF draws nothing until this one's work is done; one over a second is named
+        self.in_flight.store(true, Ordering::Relaxed);
+        let n = self.frames.get() + 1;
+        self.frames.set(n);
+        let (flag, r) = (self.in_flight.clone(), self.report.clone());
+        let started = js_sys::Date::now();
+        self.queue.on_submitted_work_done(move || {
+            flag.store(false, Ordering::Relaxed);
+            let took = js_sys::Date::now() - started;
+            if took > 1000.0 {
+                say(&r, &format!("bedrock: frame {n} took {took:.0} ms on the GPU (over a second)"));
+            }
+        });
+        true
     }
 }

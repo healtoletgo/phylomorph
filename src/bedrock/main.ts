@@ -9,6 +9,12 @@ const canvas = document.getElementById('view') as HTMLCanvasElement;
 const messages = document.getElementById('messages') as HTMLElement;
 const frameMs = document.getElementById('frame-ms') as HTMLElement;
 
+function pairs(flat: (string | number)[]): [string, number][] {
+  const out: [string, number][] = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) out.push([String(flat[i]), Number(flat[i + 1])]);
+  return out;
+}
+
 function show(text: string): void {
   // biome-ignore lint/suspicious/noConsole: the page shows it too; the console keeps it for the copied report
   console.error(text);
@@ -220,6 +226,12 @@ async function start(): Promise<void> {
     },
     view: () =>
       `zoom ${view.zoom.toFixed(1)} yaw ${view.yaw.toFixed(1)} pitch ${view.pitch.toFixed(1)} fov ${fovAt(view.zoom).toFixed(1)} deg, time ${(performance.now() / 1000).toFixed(1)} s`,
+    gpu: () => ({
+      timer: bedrock.has_gpu_timer(),
+      skipped: bedrock.skipped(),
+      times: pairs(bedrock.gpu_times()),
+    }),
+    cheapMarch: (on) => bedrock.set_cheap_march(on),
     restore: (
       (saved) => () =>
         look(saved)
@@ -230,6 +242,7 @@ async function start(): Promise<void> {
   (window as unknown as { bedrockBench: () => Promise<string> }).bedrockBench = () => runBench(bench);
   wireBenchButton(bench, show);
   const frameGaps: number[] = [];
+  const gpuMs: number[] = []; // the land pass's GPU time, recent frames
   let shown = 0;
   const draw = (ms: number) => {
     const n = size();
@@ -250,9 +263,18 @@ async function start(): Promise<void> {
       frameGaps.push(ms - lastT);
       if (frameGaps.length > 60) frameGaps.shift();
       const sorted = [...frameGaps].sort((a, b) => a - b);
-      if (++shown % 15 === 0) frameMs.textContent = `${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms`;
+      if (++shown % 15 === 0) {
+        const g = [...gpuMs].sort((a, b) => a - b);
+        const gpu = g.length ? `, GPU ${(g[g.length >> 1] ?? 0).toFixed(1)} ms` : '';
+        frameMs.textContent = `${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms${gpu}`;
+      }
     }
     bedrock.frame(ms / 1000, view.yaw * RAD, view.pitch * RAD, fovAt(view.zoom) * RAD);
+    if (bedrock.has_gpu_timer()) {
+      const land = pairs(bedrock.gpu_times()).find(([pass]) => pass.startsWith('land'));
+      if (land) gpuMs.push(land[1]);
+      if (gpuMs.length > 60) gpuMs.shift();
+    }
     requestAnimationFrame(draw);
   };
   requestAnimationFrame(draw);
