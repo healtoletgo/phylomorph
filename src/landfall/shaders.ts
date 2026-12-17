@@ -330,7 +330,7 @@ void cliff(inout vec3 alb, inout vec3 n, inout float cavity, vec3 m, float fp) {
  */
 const BARE = /* glsl */ `
 // drawn: the share of its stones that are drawn here (near the eye they are bodies)
-void bareGround(inout vec3 alb, inout vec3 n, vec3 m, float drawn, float fp, float share) {
+void bareGround(inout vec3 alb, inout vec3 n, vec3 m, float drawn, float fp, float share, float litter) {
   uint salt = streamSalt(uint(fr_meadow.x), S_ROCK_SPECK);
   vec4 none = vec4(0.0, 0.0, 0.0, 0.5);
   float a = resolved(2.5, fp), b = resolved(0.4, fp), c = resolved(0.05, fp);
@@ -339,6 +339,17 @@ void bareGround(inout vec3 alb, inout vec3 n, vec3 m, float drawn, float fp, flo
   vec4 fine = c > 0.0 ? mix(none, vnoise3Grad(m * 20.0, salt), c) : none;
   float turf = mix(0.5, smoothstep(0.38, 0.62, 0.5 * wide.w + 0.35 * mid.w + 0.15 * fine.w), max(a, b));
   vec3 col = mix(BARE_SOIL, BARE_TURF, turf) * (0.7 + 0.6 * fine.w) * (0.8 + 0.4 * mid.w);
+  if (litter > 0.0) {
+    // Moss on the hummocks, ochre needles in between. Two crossed grains catch the light.
+    float moss = smoothstep(0.32, 0.71, 0.7 * mid.w + 0.3 * fine.w);
+    vec3 duff = mix(vec3(0.138, 0.069, 0.026), vec3(0.065, 0.106, 0.019), moss);
+    if (fp < 0.012) {
+      vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * m.xz;
+      float leaf = max(vnoise(q * vec2(14, 210), salt), vnoise(q * vec2(165, 17), salt));
+      duff *= 1.0 + resolved(0.012, fp) * (smoothstep(0.69, 0.89, leaf) - 0.23);
+    }
+    col = mix(col, duff * (0.52 + 0.85 * fine.w), litter);
+  }
   vec3 g = 0.12 * mid.xyz + 0.18 * fine.xyz;
   // the soil's own grain, and the crumbs that lie loose on it: here and there, of all sizes
   for (int k = 0; k < 2; k++) {
@@ -774,7 +785,12 @@ void main() {
   vec3 alb = mt.color;
   float mc = 0.0;
   // The grass shares the matter's slope and height with the baked blades (the store's cover reaches the eye's feet).
-  if (up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, gridUV(up, th)).x * l.grass / max(l.level, 1e-3);
+  float litter = 0.0;
+  if (up < float(NU) * DU - 2.0 * DU) {
+    vec2 floorCover = texture(uMeadow, gridUV(up, th)).xy;
+    mc = floorCover.x * l.grass / max(l.level, 1e-3);
+    litter = floorCover.y;
+  }
   // past the store's range the cover is computed directly: grassCover alone. Approximated:
   // the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away,
   // a pixel spans them)
@@ -796,7 +812,7 @@ void main() {
     float drawn = smoothstep(STONE_REACH - 8.0, STONE_REACH, away);   // nearer, the stones are real (stones.ts)
     drawn = max(drawn, sparse * smoothstep(0.6, 0.8, thick) * smoothstep(7.0, 9.0, away));   // (none lie in the grass)
     vec3 bed = alb;
-    bareGround(bed, n, vec3(vP.x, vH, vP.y), drawn, f, grassy * open);
+    bareGround(bed, n, vec3(vP.x, vH, vP.y), drawn, f, grassy * open, litter);
     alb = mix(alb, bed * mix(1.0, 0.7, thick * (1.0 - sparse)), grassy * open);
   }
   if (bare > 0.01) {

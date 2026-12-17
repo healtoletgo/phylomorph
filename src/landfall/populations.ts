@@ -362,11 +362,16 @@ uniform sampler2D uRockCover;
 uniform highp sampler2D uTrees;   // a row a tree (trees.ts)
 out vec4 o;
 // what the trees leave of the grass: little over their roots
-float underTrees(vec2 p) {
+float underTrees(vec2 p, out float litter) {
+  litter = 0.0;
   float left = 1.0;
   for (int i = 0, n = textureSize(uTrees, 0).y; i < n; i++) {
     float reach = texelFetch(uTrees, ivec2(2, i), 0).x;
     vec2 d = p - texelFetch(uTrees, ivec2(0, i), 0).xz;
+    // A pine sheds needles beyond its roots. Use the mature trunk even while branches unfold.
+    if (reach > 0.0 && dot(d, d) < 64.0 * reach * reach && texelFetch(uTrees, ivec2(1, i), 0).w < 0.5) {
+      litter = max(litter, 1.0 - smoothstep(0.8, 6.0, length(d) / reach));
+    }
     if (dot(d, d) < 4.0 * reach * reach) left = min(left, mix(0.12, 1.0, smoothstep(0.5, 1.5, length(d) / reach)));
   }
   return left;
@@ -381,8 +386,10 @@ void main() {
   // Short turf in scattered openings, shared by the blade table and the far grass.
   float lush = vnoise(p * 0.115, streamSalt(uint(fr_meadow.x), S_MEADOW_PATCH));
   cover *= mix(0.71, 1.0, smoothstep(0.10, 0.43, lush));
-  cover *= underTrees(p - fr_origin.xy);   // the ground and blades apply the store's slope when drawing
-  o = vec4(cover, 0.0, 0.0, 1.0);
+  float litter;
+  cover *= underTrees(p - fr_origin.xy, litter);
+  litter = smoothstep(0.08, 0.93, litter + (lush - 0.5) * 0.26 * litter);
+  o = vec4(cover * (1.0 - 0.89 * litter), litter, 0.0, 1.0);
 }`,
 });
 
