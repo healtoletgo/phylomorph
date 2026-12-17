@@ -129,7 +129,11 @@ SkyLight skyLight() {
   vec3 g = fr_glow.rgb;
   // (away from the sun by day and from the moon by night, turning as the night comes on: never at once)
   vec2 away = -mix(fr_sunAt.xz, fr_moonAt.xz, fr_glow.w);
-  return SkyLight(texelFetch(uAmb, ivec2(0, 0), 0).rgb + g, texelFetch(uAmb, ivec2(1, 0), 0).rgb + 0.5 * g,
+  // Soft violet skylight in the shade while the low sun picks out warm edges.
+  float twilight = 1.0 - smoothstep(0.04, 0.33, abs(fr_sunAt.y));
+  vec3 above = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
+  above *= mix(vec3(1.0), vec3(1.025, 0.925, 1.16), twilight);
+  return SkyLight(above + g, texelFetch(uAmb, ivec2(1, 0), 0).rgb + 0.5 * g,
     texelFetch(uAmb, ivec2(2, 0), 0).rgb + 0.5 * g, normalize(vec3(away.x, 0.4, away.y)));
 }
 // The light arriving at a surface that faces n: the one sum everything in the land is lit by. sun is the share of the
@@ -149,6 +153,12 @@ const float HAZE_TOP = 3000.0, HAZE_SCALE = 1500.0;
 float airBelow(float h) { return h < HAZE_TOP ? h : HAZE_TOP + HAZE_SCALE * (1.0 - exp(-(h - HAZE_TOP) / HAZE_SCALE)); }
 float hazeLength(vec3 vP) {
   float d = length(vP), a = fr_weather.y, b = fr_weather.y + vP.y;
+  // A shallow veil settles into valleys. Integrate the linear falloff over the sight line
+  // with its midpoint rule, clipping the segment above the layer first.
+  float bottom = min(a, b), span = max(abs(a - b), 0.001);
+  float fraction = clamp((480.0 - bottom) / span, 0.0, 1.0);
+  float veil = fraction * clamp(1.0 - (bottom + 0.5 * fraction * span) / 480.0, 0.0, 1.0);
+  d *= 1.0 + 4.5 * veil;
   if (abs(a - b) < 1.0) return d * (a < HAZE_TOP ? 1.0 : exp(-(a - HAZE_TOP) / HAZE_SCALE));
   return d * abs(airBelow(a) - airBelow(b)) / abs(a - b);
 }

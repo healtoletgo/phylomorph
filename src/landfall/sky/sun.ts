@@ -57,13 +57,16 @@ export function lightAt(s: SkyState): Light {
   const ramp = [smooth(-0.06, 0.06, Math.sin(s.sunElevation)), smooth(-0.03, 0.03, Math.sin(s.moonElevation))];
   const height = Math.sin(s.sunElevation);
   const share = [smooth(-(under[0] as number), SUN_DIMS, height), smooth(...MOON_COMES, -height)];
+  // Low sunlight catches the ridges and the seed heads in peach, easing back to daylight by 23 degrees.
+  const amber = 1 - smooth(0.05, 0.39, height);
+  const sunlight = [1 + 0.26 * amber, 1 + 0.035 * amber, 1 - 0.21 * amber];
   const bodies = [ls.sun, ls.moon].map((b, n) => ({
     d: direction(b.elevation, b.azimuth),
     i:
       ((b.intensity as number) / Math.max(ramp[n] as number, 1e-6)) *
       (n === 1 ? smooth(-(under[1] as number), MOON_DIMS, Math.sin(b.elevation)) : 1) *
       (share[n] as number),
-    c: (b.color as number[]).map((x, k) => x * (n === 1 ? (MOONLIGHT[k] as number) : 1)),
+    c: (b.color as number[]).map((x, k) => x * ((n === 1 ? MOONLIGHT : sunlight)[k] as number)),
   }));
   const sum = (f: (b: (typeof bodies)[number]) => number[]): number[] =>
     [0, 1, 2].map((k) => bodies.reduce((a, b) => a + (f(b)[k] as number), 0));
@@ -97,4 +100,4 @@ const NIGHT_GLOW = [0.09, 0.135, 0.22] as const;
 /** the share of it that is left under a full overcast */
 const NIGHT_FLOOR = 0.7;
 /** what the moon's light on the land is multiplied by: brighter than the sky library's, and cool */
-const MOONLIGHT = [1.8, 2.2, 2.9] as const;
+const MOONLIGHT = [2.25, 2.68, 3.21] as const;
