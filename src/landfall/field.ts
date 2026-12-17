@@ -46,13 +46,15 @@ export type Kind =
   | 'trench'
   | 'peak'
   | 'high'
+  | 'low'
   | 'curve'
   | 'sector'
   | 'ridge'
   | 'gullies'
   | 'erode'
   | 'dilate'
-  | 'inland';
+  | 'inland'
+  | 'within';
 export interface Native {
   readonly name: string;
   readonly args: readonly Arg[]; // uniform args are the numbers of `k`, in order; varying args are the kids
@@ -562,6 +564,21 @@ export const natives: Record<Kind, Native> = {
       return best;
     },
   },
+  low: {
+    // the lowest of its fields
+    name: 'low',
+    args: [{ name: 'fields', type: 'Length', role: 'varying' }],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, _k, kid, kids) => {
+      let best = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < kids; i++) best = Math.min(best, kid(i, p));
+      return best;
+    },
+  },
   curve: {
     // Terrain's curve: the land raised to a power and its contrast stretched about the middle of `height`
     name: 'curve',
@@ -692,6 +709,29 @@ export const natives: Record<Kind, Native> = {
     packed: false,
     cpu: (p, k) => -seaside(p, k.slice(INLAND_HEAD), k[1] === 1) - (k[0] as number),
   },
+  within: {
+    // `reach` less the distance from a place, or from the nearer edge of a course (either side of it): positive within
+    name: 'within',
+    args: [arg('reach'), arg('places')],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: ([x, z], k) => {
+      const at = (j: number, c: number): number => k[WITHIN_HEAD + WITHIN_STRIDE * j + c] as number;
+      const n = (k.length - WITHIN_HEAD) / WITHIN_STRIDE;
+      let [best, half] = [Math.hypot(x - at(0, 0), z - at(0, 1)), at(0, 2)];
+      for (let j = 0; j + 1 < n; j++) {
+        const [ax, az, bx, bz] = [at(j, 0), at(j, 1), at(j + 1, 0), at(j + 1, 1)];
+        const [dx, dz] = [bx - ax, bz - az];
+        const f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / Math.max(dx * dx + dz * dz, 1e-9)));
+        const d = Math.hypot(x - ax - f * dx, z - az - f * dz);
+        if (d < best) [best, half] = [d, at(j, 2) + (at(j + 1, 2) - at(j, 2)) * f];
+      }
+      return (k[0] as number) - Math.abs(best - half);
+    },
+  },
   trench: {
     // a course's bed cut into the ground (see `trench` above); with no written levels it reads the ground's running
     // minimum down the course (a pass of its own)
@@ -707,9 +747,12 @@ export const natives: Record<Kind, Native> = {
   },
 };
 export const INLAND_HEAD = 2;
+const WITHIN_HEAD = 1;
+const WITHIN_STRIDE = 3; // x, z, half its width
 const SINGLE_HEAD: Partial<Record<Kind, number>> = {
   blur: 1,
   inland: INLAND_HEAD,
+  within: WITHIN_HEAD,
   shore: SHORE_HEAD,
   trench: TRENCH_HEAD,
   curve: 3,
@@ -735,7 +778,13 @@ function make(kind: Kind, k: number[], kids: Node[]): Node {
             ((kind === 'shore' || kind === 'ridge' || kind === 'inland') &&
               (k.length - head < 4 || (k.length - head) % 2 !== 0)) ||
             (kind === 'trench' && (k.length - head < 2 * TRENCH_STRIDE || (k.length - head) % TRENCH_STRIDE !== 0)) ||
-            (kind !== 'shore' && kind !== 'ridge' && kind !== 'inland' && kind !== 'trench' && k.length !== head))
+            (kind === 'within' && (k.length === head || (k.length - head) % WITHIN_STRIDE !== 0)) ||
+            (kind !== 'within' &&
+              kind !== 'shore' &&
+              kind !== 'ridge' &&
+              kind !== 'inland' &&
+              kind !== 'trench' &&
+              k.length !== head))
   )
     throw new FieldError(
       `${n.name}: expects ${
@@ -777,6 +826,10 @@ export const peak = (cones: readonly { x: number; z: number; height: number; rad
 export const high = (...fields: Node[]): Node => {
   if (fields.length === 0) throw new FieldError('high: needs at least one field');
   return make('high', [], fields);
+};
+export const low = (...fields: Node[]): Node => {
+  if (fields.length === 0) throw new FieldError('low: needs at least one field');
+  return make('low', [], fields);
 };
 export const curve = (field: Node, a: { power: number; contrast: number; height: number }): Node => {
   if (!(a.height > 0)) throw new FieldError(`curve: height must be positive, got ${a.height} m`);
@@ -851,6 +904,82 @@ export const inlandOf = (
   if (c.knots.length < 2) throw new FieldError(`inland: a course needs at least two places, got ${c.knots.length}`);
   return make('inland', [margin, c.closed ? 1 : 0, ...c.knots.flat()], []);
 };
+/**
+ * `reach` less the distance from a place, or from a course's nearer edge, on either side of it. The course is the
+ * smoothed one the trench cuts; `widths`, where its places write them, set its edges, and without them it is a line.
+ */
+export const withinOf = (
+  knots: readonly (readonly [number, number])[],
+  reach: number,
+  widths?: readonly number[],
+  closed = false,
+): Node => {
+  if (!(reach > 0)) throw new FieldError(`within: its reach must be over 0, got ${reach} m`);
+  const back = closed ? 0 : knots.length - 1; // (a closed one comes back to its first place)
+  const loop = closed ? [...knots, knots[0] as readonly [number, number]] : knots;
+  const wide = (i: number): number => widths?.[i < knots.length ? i : back] ?? 0;
+  const line: readonly (readonly [number, number, number, number])[] =
+    loop.length === 1 ? loop.map(([x, z]) => [x, z, 0, 0] as const) : sampleCourse(loop, PIECES);
+  const k = line.flatMap(([x, z, i, f]) => [x, z, (wide(i) + (wide(i + 1) - wide(i)) * f) / 2]);
+  return make('within', [reach, ...k], []);
+};
+/** the most a field can be anywhere, metres; Infinity where that is not known */
+function mostOf(n: Node): number {
+  const k = n.k as readonly number[];
+  if (n.kind === 'flat' || n.kind === 'within') return k[0] as number;
+  if (n.kind === 'cone') return Math.max(0, k[2] as number);
+  if (n.kind === 'noise') {
+    let most = 0; // (octaves of half the last's height: under twice the first's)
+    for (let i = 0; i < k.length; i += 4) most += 2 * Math.abs(k[i + 1] as number);
+    return most;
+  }
+  if (n.kind === 'add') return n.kids.reduce((sum, kid) => sum + mostOf(kid), 0);
+  if (n.kind === 'high') return Math.max(...n.kids.map(mostOf));
+  if (n.kind === 'low') return Math.min(...n.kids.map(mostOf));
+  return Infinity;
+}
+type Box = [number, number, number, number]; // least x and z, most x and z
+/** a box outside which a field is nowhere over -`spare`; nothing where no box is known */
+export function boxOf(n: Node, spare = 0): Box | undefined {
+  const k = n.k as readonly number[];
+  if (n.kind === 'within') {
+    const box: Box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = WITHIN_HEAD; i < k.length; i += WITHIN_STRIDE) {
+      const r = (k[0] as number) + spare + (k[i + 2] as number);
+      const [x, z] = [k[i] as number, k[i + 1] as number];
+      box[0] = Math.min(box[0], x - r);
+      box[1] = Math.min(box[1], z - r);
+      box[2] = Math.max(box[2], x + r);
+      box[3] = Math.max(box[3], z + r);
+    }
+    return box;
+  }
+  // a sum is bounded as any one of its terms is, however much the others can add to it
+  if (n.kind === 'add')
+    for (const [i, kid] of n.kids.entries()) {
+      const others = n.kids.reduce((sum, o, j) => (i === j ? sum : sum + mostOf(o)), 0);
+      const box = Number.isFinite(others) ? boxOf(kid, spare + others) : undefined;
+      if (box) return box;
+    }
+  // the lowest is over -spare only where all of them are: where every box that is known meets
+  if (n.kind === 'low') {
+    const boxes = n.kids.map((kid) => boxOf(kid, spare)).filter((b) => b !== undefined);
+    if (!boxes.length) return undefined;
+    return boxes.reduce((a, b) => [
+      Math.max(a[0], b[0]),
+      Math.max(a[1], b[1]),
+      Math.min(a[2], b[2]),
+      Math.min(a[3], b[3]),
+    ]);
+  }
+  if (n.kind === 'high') {
+    const boxes = n.kids.map((kid) => boxOf(kid, spare));
+    return boxes.reduce((a, b) =>
+      a && b ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : undefined,
+    );
+  }
+  return undefined;
+}
 /**
  * One place of a course the trench follows: where, the bed's width across, the water's depth,
  * the valley's width across, and a written level (or none: the ground's running minimum)
@@ -1258,10 +1387,11 @@ float PL${i}(vec2 p, float s) {
       }
       return { store: `PL${i}(p, s)`, tail: '0.0' };
     }
-    if (n.kind === 'high') {
-      const kids = n.kids.map((c, j) => go(c, `${path}/high[${j}]`, true));
+    if (n.kind === 'high' || n.kind === 'low') {
+      const kids = n.kids.map((c, j) => go(c, `${path}/${n.kind}[${j}]`, true));
+      const pick = n.kind === 'high' ? 'max' : 'min';
       return {
-        store: kids.map((c) => c.store).reduce((hi, e) => `max(${hi}, ${e})`),
+        store: kids.map((c) => c.store).reduce((so, e) => `${pick}(${so}, ${e})`),
         tail: kids.map((c) => c.tail).join(' + '),
       };
     }
@@ -1323,6 +1453,21 @@ float PL${i}(vec2 p, float s) {
   return -side * best - K(${b});
 }`);
       return { store: `I${i}(p)`, tail: '0.0' };
+    }
+    if (n.kind === 'within') {
+      const b = K0 + constants.length;
+      constants.push(...n.k);
+      const at = (j: string, c: number) => `K(${b + WITHIN_HEAD + c} + ${WITHIN_STRIDE} * (${j}))`;
+      defs.push(`float W${i}(vec2 p) {
+  float best = length(p - vec2(${at('0', 0)}, ${at('0', 1)})), across = ${at('0', 2)};
+  for (int j = 0; j + 1 < ${(n.k.length - WITHIN_HEAD) / WITHIN_STRIDE}; j++) {
+    vec2 a = vec2(${at('j', 0)}, ${at('j', 1)}), ab = vec2(${at('j + 1', 0)}, ${at('j + 1', 1)}) - a, ap = p - a;
+    float f = clamp(dot(ap, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0), d = length(ap - f * ab);
+    if (d < best) { best = d; across = mix(${at('j', 2)}, ${at('j + 1', 2)}, f); }
+  }
+  return K(${b}) - abs(best - across);
+}`);
+      return { store: `W${i}(p)`, tail: '0.0' };
     }
     if (n.kind === 'peak') {
       const b = K0 + constants.length;

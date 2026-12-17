@@ -392,7 +392,7 @@ void main() {
   // Rushes in small clumps on the damp margin. Keep the same blade budget.
   float bank = h - wl;
   float rush = smoothstep(0.05, 0.24, bank) * (1.0 - smoothstep(0.53, 1.18, bank));
-  rush *= smoothstep(0.44, 0.68, vnoise(p * 0.81, streamSalt(uint(fr_meadow.x), S_MEADOW_DENSITY_B)));
+  rush *= smoothstep(0.36, 0.58, vnoise(p * 0.81, streamSalt(uint(fr_meadow.x), S_MEADOW_DENSITY_B)));
   cover = max(cover, rush * cover * 2.5);
   o = vec4(min(cover, 1.0) * (1.0 - 0.89 * litter), litter, rush, 1.0);
 }`,
@@ -500,7 +500,7 @@ void main() {
   } else stands = grassCover(0.0, above);
   stands = raggedCover(stands, xz, fpx);
   if (r.z > 1.1 * stands || (dist < STONE_REACH && underStone(xz))) return;
-  vRow = vec4(hg, shortened(stands) * (1.0 + 0.28 * rush), 0.0, 0.0);
+  vRow = vec4(hg, shortened(stands) * (1.0 + 0.8 * rush), 0.0, 0.0);
 }`;
 const BLADE_BAKE_FS = /* glsl */ `
 flat in vec4 vRow;
@@ -558,7 +558,7 @@ void main() {
   vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
   if (row.y == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float hg = row.x;
-  float rush = smoothstep(1.0, 1.28, row.y);
+  float rush = smoothstep(1.0, 1.8, row.y);
   H = min(H * row.y, grown * fr_stand.w * ${SEED_STALK});
   vec3 base = vec3(xz.x, hg - 0.05, xz.y);
   if (dot(base - eye, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // behind the eye

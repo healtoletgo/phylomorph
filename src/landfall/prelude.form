@@ -131,9 +131,7 @@ let grass = object {
   input tuftWidth: Range = 13cm..29cm
   input matter: Matter = grassMatter
 }
-// Trees, and the groves they grow in: a grove's trees are pines, one about every `spacing`, where the land is dry and
-// no steeper than 45 degrees, up to 1386 m over the sea; their crowns are the woodland's shares of their heights.
-// habit: "pine" or "deciduous".
+// A tree. habit: "pine" or "deciduous".
 let tree = object {
   input where: Place
   input height: Length
@@ -148,17 +146,24 @@ let fern = object {
   input width: Length
   input fronds: Number = 16
 }
-let grove = object {
+// A shrub: several stems from one root, leafy almost to the ground.
+let shrub = object {
   input where: Place
-  input across: Length
-  input along: Length
-  input spacing: Length
-  input height: Range
+  input height: Length
+  input width: Length
+  input stems: Number = 5
 }
-let woodland = object {
-  input number: Number = 430
-  input crownRatio: Range = 0.28..0.48
-  input crownBase: Number = 0.22
+// Many of one thing (a rock, a tree, a fern or a shrub, written without a `where` or a `number`): one about every
+// `spacing` wherever `where` is over 0, thinning out over the last `edge` of it, each with its own draw from `scale`
+// times the thing's lengths. `where` must end somewhere, as within(a place or a course, a reach) does, whatever is
+// added to it. Rocks lie anywhere; plants stand where the ground is dry and no steeper than 45 degrees, and trees no
+// more than 1386 m over the sea.
+let population = object {
+  input of: Form
+  input where: Field
+  input spacing: Length
+  input edge: Length = spacing
+  input scale: Range = 0.7..1.3
 }
 
 // A view: where the eye turns (a bearing from north), how far up, how wide. It never moves the eye.

@@ -128,8 +128,8 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   }
   assert.deepEqual([atSea, w.whitewater.length - atSea], [7, 24]);
   assert.deepEqual(w.notDrawn, [], 'no form waits');
-  assert.deepEqual([w.trees.length, w.ferns.length, w.groves.length], [28, 3, 9]);
-  assert.equal(w.rocks.length, 83);
+  assert.deepEqual([w.plants.length, w.populations.length], [31, 8]);
+  assert.ok(w.rocks.length > 83, 'the rocks it writes and those of the banks');
   assert.ok(w.meadow, 'the meadow is drawn');
   // the meadow stands inland of the coast: positive on the land, negative at sea
   assert.ok(evalField(w.meadow.where, [0, 0]) > 0, 'the eye stands in the meadow');

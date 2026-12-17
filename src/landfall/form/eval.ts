@@ -28,6 +28,7 @@ import {
   gullies,
   high,
   inlandOf,
+  low,
   type Node,
   noise,
   peak,
@@ -37,10 +38,11 @@ import {
   sector,
   shoreOf,
   trenchOf,
+  withinOf,
 } from '../field.ts';
-import { hash3, STREAM } from '../hash.ts';
+import { lay, MOST_CELLS } from '../lay.ts';
 import { scatterCones } from '../scatter.ts';
-import { type Fern, type Grove, HABITS, type Tree } from '../trees.ts';
+import { HABITS, type Plant } from '../trees.ts';
 import type { WhitewaterStroke } from '../waters.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
@@ -217,6 +219,7 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Course: (v) => v.t === 'course',
   Matter: (v) => v.t === 'matter',
   Color: (v) => v.t === 'color',
+  Form: (v) => v.t === 'obj',
 };
 function checkType(t: TypeRef, v: Value, at: Span): void {
   const ok = KINDS[t.name];
@@ -792,6 +795,13 @@ const NATIVES: [string, Value][] = [
       fail('bad-call', spans[0] as Span, 'high of an empty list.', 'Give high at least one field.');
     return { t: 'field', node: high(...l.items.map((v) => asField(v, spans[0] as Span))) };
   }),
+  // where all of some fields hold: the lowest of them
+  fn('low', ['list'], 0, (a, spans) => {
+    const l = a[0] as List;
+    if (l.items.length === 0)
+      fail('bad-call', spans[0] as Span, 'low of an empty list.', 'Give low at least one field.');
+    return { t: 'field', node: low(...l.items.map((v) => asField(v, spans[0] as Span))) };
+  }),
   fn('curve', ['field', 'none', 'none', 'length'], 0, (a) => ({
     t: 'field',
     node: curve((a[0] as Field).node, { power: nn(a[1]), contrast: nn(a[2]), height: nn(a[3]) }),
@@ -978,6 +988,30 @@ const NATIVES: [string, Value][] = [
     const c = a[0] as Course;
     return { t: 'field', node: inlandOf({ knots: c.knots, closed: c.closed }, nn(a[1])) };
   }),
+  // `reach` less the distance from a place, or from a course's nearer edge (a line, where no place writes a width)
+  [
+    'within',
+    {
+      t: 'native',
+      name: 'within',
+      call: (a, spans, at) => {
+        const of = a[0]?.t === 'place' ? 'place' : 'course';
+        checkArgs('within', a, spans, at, [of, 'length']);
+        const [c, reach] = [a[0] as Place | Course, nn(a[1])];
+        if (!(reach > 0))
+          fail(
+            'bad-call',
+            spans[1] as Span,
+            `within needs a reach over 0, got ${reach} m.`,
+            'Write a length, like 4m.',
+          );
+        return {
+          t: 'field',
+          node: c.t === 'place' ? withinOf([[c.x, c.z]], reach) : withinOf(c.knots, reach, c.values['width'], c.closed),
+        };
+      },
+    },
+  ],
   fn('gullies', ['field', 'length', 'none', 'none', 'length', 'none', 'none', 'angle', 'none'], 0, (a) => ({
     t: 'field',
     node: gullies((a[0] as Field).node, {
@@ -1083,6 +1117,16 @@ const NATIVES: [string, Value][] = [
   ['object', newObj(null)],
 ];
 
+/** A member's value; an input nobody gave, missed by a default the form came with, is the mistake of who wrote it. */
+function readWritten(o: Obj, n: string, at: Span): Value {
+  try {
+    return read(o, n, at);
+  } catch (e) {
+    if (e instanceof DiagError && e.diag.code === 'unbound-input' && !o.members.has(n))
+      return fail('unbound-input', at, e.diag.message, e.diag.help);
+    throw e;
+  }
+}
 // ---- the document ----
 export interface Overrides {
   [name: string]: { v: number; dim: Dim };
@@ -1097,7 +1141,7 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
   for (const n of memberNames(o)) {
     const m = lookup(o, n) as Member;
     if (m.expr === undefined) continue;
-    const v = read(o, n, at);
+    const v = readWritten(o, n, at);
     if (v.t === 'obj') check(v, m.span, seen);
     else if (v.t === 'list') for (const it of v.items) if (it.t === 'obj') check(it, m.span, seen);
   }
@@ -1165,10 +1209,10 @@ export interface World {
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
   whitewater: WhitewaterStroke[];
-  /** the trees the scene writes one by one, and the groves others grow in (trees.ts plants them) */
-  trees: Tree[];
-  ferns: Fern[];
-  groves: Grove[];
+  /** the plants the scene writes one by one */
+  plants: Plant[];
+  /** the populations of plants, by path: each stands where the ground lets it (scene.ts plantTrees) */
+  populations: { name: string; plants: Plant[] }[];
   /**
    * the grass the scene writes (the first stand): a blade's height and a tuft's width are ranges drawn by the blade's
    * own number; it stands where `where` is positive
@@ -1212,28 +1256,106 @@ const whitewaterOf = (v: Obj, at: Span): WhitewaterStroke | undefined => {
     );
   return { from: [from.x, from.z], to: [to.x, to.z], width, bend, cover };
 };
+type Rock = World['rocks'][number];
+type Spot = { x: number; z: number };
+/** a thing's mistake: shown at the member that made it where the thing wrote one, else where the thing is written */
+const wrongIn =
+  (v: Obj, kind: string, path: string, at: Span) =>
+  (n: string, what: string, write: string): never =>
+    fail('type-mismatch', v.members.get(n)?.span ?? at, `The ${kind} "${path}" needs ${what}.`, `Write ${write}.`);
+/** what a form gives for a member; nothing where an input is declared and nobody gave it a value */
+const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
 /**
- * A fern is a form that writes its fronds: from there on, anything it lacks is a mistake and not another kind. `at`:
- * where its part is written, for a mistake in what it did not write itself.
+ * A form that stands somewhere: a fern writes its fronds, a shrub its stems, a tree its crown, and a rock only how high
+ * and wide it is. From the word that says which it is on, anything it lacks is a mistake and not another kind.
+ * `spot`: where it stands, when a population says so; `at`: where its part is written.
  */
-const fernOf = (v: Obj, path: string, at: Span): Fern => {
-  const wrong = (n: string, what: string, write: string): never =>
-    fail('type-mismatch', v.members.get(n)?.span ?? at, `The fern "${path}" needs ${what}.`, `Write ${write}.`);
-  // (an input nobody gave a value is declared and has no expression)
-  const given = (n: string): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
-  const w = given('where');
-  if (w?.t !== 'place' || w.h !== undefined)
-    return wrong('where', 'a place on the ground, with no height of its own', 'where = @N/10m');
+function thingOf(
+  v: Obj,
+  path: string,
+  at: Span,
+  spot?: Spot,
+): { plant: Plant } | { rock: Omit<Rock, 'matter'> } | undefined {
+  const count = lookup(v, 'fronds') ? 'fronds' : lookup(v, 'stems') ? 'stems' : undefined;
+  const tree = !!lookup(v, 'crownWidth');
+  const kind = count === 'fronds' ? 'fern' : count ? 'shrub' : tree ? 'tree' : 'rock';
+  if (kind === 'rock' && !(lookup(v, 'height') && lookup(v, 'width') && lookup(v, 'where'))) return undefined;
+  const wrong = wrongIn(v, kind, path, at);
+  const stands = (): Spot => {
+    if (spot) return spot;
+    const w = given(v, 'where', at);
+    if (w?.t !== 'place' || w.h !== undefined)
+      return wrong('where', 'a place on the ground, with no height of its own', 'where = @N/10m');
+    return { x: w.x, z: w.z };
+  };
   const metres = (n: string, write: string): number => {
-    const x = given(n);
+    const x = given(v, n, at);
     return x?.t === 'num' && x.dim === 'length' && x.v > 0 ? x.v : wrong(n, `a ${n} in metres, over 0`, write);
   };
-  const [height, width] = [metres('height', 'height = 50cm'), metres('width', 'width = 130cm')];
-  const fronds = given('fronds');
-  if (fronds?.t !== 'num' || fronds.dim !== 'none' || fronds.v < 1 || !Number.isInteger(fronds.v))
-    return wrong('fronds', 'a whole number of fronds, 1 or more', 'fronds = 16');
-  return { x: w.x, z: w.z, height, width, fronds: fronds.v, number: numberOf(v, path, at) };
-};
+  const number = numberOf(v, path, at);
+  const { x, z } = stands();
+  const height = metres('height', 'height = 1m');
+  if (count) {
+    const n = given(v, count, at);
+    if (n?.t !== 'num' || n.dim !== 'none' || n.v < 1 || !Number.isInteger(n.v))
+      return wrong(count, `a whole number of ${count}, 1 or more`, `${count} = 5`);
+    const body = { x, z, height, width: metres('width', 'width = 1m'), number };
+    return { plant: count === 'fronds' ? { ...body, fronds: n.v } : { ...body, stems: n.v } };
+  }
+  if (kind === 'rock') return { rock: { x, z, height, width: metres('width', 'width = 1m'), number } };
+  const habit = given(v, 'habit', at);
+  const known = HABITS.find((h) => habit?.t === 'str' && h === habit.v);
+  if (!known) return wrong('habit', 'a habit something draws', `habit = ${HABITS.map((h) => `"${h}"`).join(' or ')}`);
+  const crownWidth = metres('crownWidth', 'crownWidth = 4m');
+  return {
+    plant: { x, z, height, crownWidth, crownBase: metres('crownBase', 'crownBase = 1m'), habit: known, number },
+  };
+}
+/** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
+function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
+  const wrong = wrongIn(v, 'population', path, at);
+  const of = given(v, 'of', at);
+  const written = 'something that stands in a place: a rock, a tree, a fern or a shrub';
+  if (of?.t !== 'obj') return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
+  if (lookup(of, 'of')) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
+  for (const n of ['where', 'number'])
+    if (lookup(of, n)?.expr)
+      wrong('of', `to give each its own ${n}, so what it is of may not write one`, `no ${n} in it`);
+  const thing = thingOf(of, `${path}.of`, v.members.get('of')?.span ?? at, { x: 0, z: 0 });
+  if (!thing) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
+  const where = given(v, 'where', at);
+  if (where?.t !== 'field') return wrong('where', 'a field to stand in', 'where = within(@N/100m, 30m)');
+  const gap = given(v, 'spacing', at);
+  if (gap?.t !== 'num' || gap.dim !== 'length' || !(gap.v > 0))
+    return wrong('spacing', 'a spacing in metres, over 0', 'spacing = 10m');
+  const edge = given(v, 'edge', at); // (0: it ends at once)
+  if (edge?.t !== 'num' || edge.dim !== 'length' || edge.v < 0)
+    return wrong('edge', 'an edge in metres, 0 or more', 'edge = 10m');
+  const scale = given(v, 'scale', at);
+  if (scale?.t !== 'range' || scale.dim !== 'none' || !(scale.lo > 0))
+    return wrong('scale', 'a range of plain numbers over 0 to scale by', 'scale = 0.7..1.3');
+  const laid = lay({
+    where: where.node,
+    spacing: gap.v,
+    edge: edge.v,
+    scale: [scale.lo, scale.hi],
+    number: numberOf(v, path, at),
+  });
+  if (laid === 'boundless')
+    return wrong('where', 'a field that ends somewhere', 'where = within(@N/100m, 30m), or a sum with one in it');
+  if (laid === 'too many')
+    return wrong('spacing', `fewer than ${MOST_CELLS} places to look in`, 'a wider spacing, or a smaller where');
+  const grown = <T extends { height: number }>(one: T, l: (typeof laid)[number]): T => {
+    const out = { ...one, x: l.x, z: l.z, number: l.number, height: one.height * l.scale } as T &
+      Record<string, number>;
+    for (const n of ['width', 'crownWidth', 'crownBase'] as const)
+      if (typeof out[n] === 'number') (out as Record<string, number>)[n] = (out[n] as number) * l.scale;
+    return out;
+  };
+  return 'plant' in thing
+    ? { of, rocks: [], plants: laid.map((l) => grown(thing.plant, l)) }
+    : { of, plants: [], rocks: laid.map((l) => grown(thing.rock, l)) };
+}
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
@@ -1252,68 +1374,11 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const notDrawn: string[] = [];
   const rocks: World['rocks'] = [];
   const whitewater: World['whitewater'] = [];
-  // a rock is a form that stands somewhere on the ground (a place with no height) and writes a height and a width
-  const rockOf = (v: Obj, path: string): boolean => {
-    if (!(lookup(v, 'where') && lookup(v, 'height') && lookup(v, 'width'))) return false;
-    const w = read(v, 'where', at);
-    if (w.t !== 'place' || w.h !== undefined) return false;
-    const h = read(v, 'height', at);
-    const wd = read(v, 'width', at);
-    if (h.t !== 'num' || wd.t !== 'num') return false;
-    const m = lookup(v, 'matter') ? read(v, 'matter', at) : undefined;
-    rocks.push({
-      x: w.x,
-      z: w.z,
-      height: h.v,
-      width: wd.v,
-      number: numberOf(v, path, at),
-      matter: m?.t === 'matter' ? m : get(ground, 'matter', 'matter'),
-    });
-    return true;
-  };
-  const trees: Tree[] = [];
-  const groves: Grove[] = [];
-  // a tree is a form that stands at a place and writes its crown
-  const treeOf = (v: Obj, where: { x: number; z: number }, path: string): void => {
-    const habit = get(v, 'habit', 'str').v;
-    const known = HABITS.find((h) => h === habit);
-    if (!known)
-      fail(
-        'type-mismatch',
-        at,
-        `The tree "${path}" has the habit "${habit}", which nothing draws.`,
-        `Write habit = ${HABITS.map((h) => `"${h}"`).join(' or ')}.`,
-      );
-    trees.push({
-      x: where.x,
-      z: where.z,
-      height: get(v, 'height', 'num').v,
-      crownWidth: get(v, 'crownWidth', 'num').v,
-      crownBase: get(v, 'crownBase', 'num').v,
-      habit: known,
-      number: numberOf(v, path, at),
-    });
-  };
-  const ferns: Fern[] = [];
-  // a grove's trees take their crowns' shape from the woodland it is a part of
-  const groveOf = (v: Obj, woodland: Obj, where: { x: number; z: number }, path: string): void => {
-    const height = get(v, 'height', 'range');
-    const ratio = get(woodland, 'crownRatio', 'range');
-    const spacing = get(v, 'spacing', 'num').v;
-    if (!(spacing > 0))
-      fail('type-mismatch', at, `The grove "${path}" has a spacing of ${spacing} m.`, 'Write spacing = 10m.');
-    groves.push({
-      name: path,
-      x: where.x,
-      z: where.z,
-      across: get(v, 'across', 'num').v,
-      along: get(v, 'along', 'num').v,
-      spacing,
-      height: [height.lo, height.hi],
-      crownRatio: [ratio.lo, ratio.hi],
-      crownBase: get(woodland, 'crownBase', 'num').v,
-      number: hash3(numberOf(woodland, path, at), STREAM.TREE_PLACE, numberOf(v, path, at)),
-    });
+  const plants: Plant[] = [];
+  const populations: World['populations'] = [];
+  const matterOf = (v: Obj): Matter => {
+    const m = given(v, 'matter', at);
+    return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
   };
   let meadow: World['meadow'];
   const stand = (v: Obj, path: string): void => {
@@ -1336,25 +1401,31 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       const v = read(o, n, at);
       if (v.t !== 'obj' || (path === '' && read1.has(n)) || lookup(v, 'relief')) continue;
       const stroke = whitewaterOf(v, at);
-      if (stroke) {
+      if (stroke !== undefined) {
         whitewater.push(stroke);
         continue;
       }
-      if (lookup(v, 'fronds')) {
-        ferns.push(fernOf(v, `${path}${n}`, lookup(o, n)?.span ?? at));
+      const own = lookup(o, n)?.span ?? at;
+      if (lookup(v, 'of')) {
+        const many = membersOf(v, `${path}${n}`, own);
+        rocks.push(...many.rocks.map((r) => ({ ...r, matter: matterOf(many.of) })));
+        // (one that laid no rocks is told of as one whose plants have nowhere to stand is)
+        if (!many.rocks.length) populations.push({ name: `${path}${n}`, plants: many.plants });
         continue;
       }
-      if (rockOf(v, `${path}${n}`)) continue; // drawn: a population
       if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
         stand(v, `${path}${n}`);
         continue;
       }
+      const thing = thingOf(v, `${path}${n}`, own);
+      if (thing) {
+        if ('plant' in thing) plants.push(thing.plant);
+        else rocks.push({ ...thing.rock, matter: matterOf(v) });
+        continue;
+      }
       const where = lookup(v, 'where') ? read(v, 'where', at) : undefined;
       if (where?.t === 'place' && where.h !== undefined) continue; // a pin: the ground holds to it
-      if (where?.t === 'place' && lookup(v, 'crownWidth')) treeOf(v, where, `${path}${n}`);
-      else if (where?.t === 'place' && lookup(v, 'spacing') && lookup(o, 'crownRatio'))
-        groveOf(v, o, where, `${path}${n}`);
-      else if (where?.t === 'place') notDrawn.push(`${path}${n}`);
+      if (where?.t === 'place') notDrawn.push(`${path}${n}`);
       else if (objParts(v).length === 0) notDrawn.push(`${path}${n}`);
       else unread(v, `${path}${n}.`);
     }
@@ -1393,9 +1464,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     notDrawn,
     rocks,
     whitewater,
-    trees,
-    ferns,
-    groves,
+    plants,
+    populations,
     meadow,
     views,
     height: get(ground, 'height', 'field').node,

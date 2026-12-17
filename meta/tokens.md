@@ -357,3 +357,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-16 | orin | Landfall wildflowers: the built change against its design | 93,867 | 11 calls |
 | 2026-12-17 | orin | Landfall ferns: design review before building | 42,973 | 4 calls |
 | 2026-12-17 | orin | Landfall ferns: the built change against its design | 52,201 | 6 calls |
+| 2026-12-17 | orin | Landfall populations and shrubs: design review before building | 54,954 | 6 calls |
+| 2026-12-17 | orin | Landfall populations and shrubs: the built change against its design | 63,079 | 8 calls |

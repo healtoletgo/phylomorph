@@ -129,16 +129,7 @@ import {
   stripsSeen,
 } from './strips.ts';
 import { step } from './trail.ts';
-import {
-  type Fern,
-  plant,
-  type Standing,
-  TREES_GROW,
-  type Tree,
-  Trees,
-  treePictureProgram,
-  treeProgram,
-} from './trees.ts';
+import { type Plant, type Standing, TREES_GROW, Trees, treePictureProgram, treeProgram } from './trees.ts';
 import { standingProgram, strokeConstants, swellProgram, swellRow, WATERS, waterProgram } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
@@ -159,7 +150,7 @@ const WEATHER = {
 const SKY = { weather: WEATHER, magnification: { sun: DEFAULT_MOON_MAGNIFICATION } };
 // the world's number: the wind's and the water's noise are streams of it (hash.ts). One number, here for now; the language backlog's "one world" moves it into the scene text.
 const WORLD_NUMBER = 1;
-const TREE_LINE = 1386; // metres over the sea: no grove's tree grows higher (the V8 world's own rule; Form has no word for it)
+const TREE_LINE = 1386; // metres over the sea: no population's tree grows higher (the V8 world's own rule; Form has no word for it)
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
 function basisOf(
   yaw: number,
@@ -298,7 +289,7 @@ export class Spine {
   private whitewaterKey = '';
   private readonly trees: Trees;
   private treeProg: Prog | undefined;
-  private woodKey = ''; // the trees and groves as the scene writes them
+  private woodKey = ''; // the plants as the scene writes them
   private mirroredTrees = -1; // the growth of the trees the water last had
   private picturedKey = ''; // the trees the water has pictures of
   private matterKey = '';
@@ -398,7 +389,7 @@ export class Spine {
   private riverMatter: World['river'];
   private riverAt = -1; // the index of the river's matter in the constants, or -1
   private world:
-    | Pick<World, 'trees' | 'ferns' | 'groves' | 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith' | 'whitewater'>
+    | Pick<World, 'plants' | 'populations' | 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith' | 'whitewater'>
     | undefined;
   /** the sea level: the one value, the scene's ocean level, read everywhere */
   private get sea(): number {
@@ -743,7 +734,7 @@ export class Spine {
     this.riverMatter = w.river;
     this.meadow = w.meadow;
     this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color, roughness: r.matter.roughness }));
-    this.woodKey = cyrb53(JSON.stringify([w.trees, w.ferns, w.groves]));
+    this.woodKey = cyrb53(JSON.stringify([w.plants, w.populations]));
     this.setField(w.height, inSteps);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
@@ -1209,7 +1200,7 @@ export class Spine {
     this.resetGrass(); // no blade stands where a stone lies
     info(`laid ${laid.stones.length} small stones: ${(performance.now() - t0).toFixed(0)} ms`);
   }
-  /** The scene's trees and ferns, each on the ground as drawn: its own where it writes them, a grove's where the land is dry and not too steep. */
+  /** The scene's plants, each on the ground as drawn: its own where it writes them, a population's where the land is dry and not too steep. */
   private plantTrees(water: Float32Array): void {
     const w = this.world;
     if (!w) throw new Error('trees: no world set');
@@ -1220,30 +1211,34 @@ export class Spine {
       const j = ((Math.round(Math.atan2(dz, dx) / DU) % NT) + NT) % NT;
       return Math.max(this.sea, water[(j * (NU + 1) + i) * 4] as number);
     };
-    const stands = (x: number, z: number): boolean => {
+    const stands = ({ x, z, ...p }: Plant): boolean => {
       const s = Math.max(1, 0.02 * Math.hypot(x - this.eye[0], z - this.eye[1])); // (a texel of the store or so)
       const steep = Math.hypot(
         this.storeHeight(x + s, z) - this.storeHeight(x - s, z),
         this.storeHeight(x, z + s) - this.storeHeight(x, z - s),
       );
       const h = this.storeHeight(x, z);
-      return h > level(x, z) + 0.5 && h < this.sea + TREE_LINE && steep < 2 * s; // (45 degrees)
+      const [dry, top] = 'habit' in p ? [0.5, this.sea + TREE_LINE] : [0.1, Infinity];
+      return h > level(x, z) + dry && h < top && steep < 2 * s; // (45 degrees)
     };
     const up = this.ground + EYE_HEIGHT;
-    const rise = (t: Tree | Fern, dx: number, dz: number): number =>
+    const rise = (t: Plant, dx: number, dz: number): number =>
       this.storeHeight(t.x + dx, t.z + dz) - this.storeHeight(t.x - dx, t.z - dz);
-    const standing = (t: Tree | Fern): Standing => ({
+    const standing = (t: Plant): Standing => ({
       ...t,
       slope: [rise(t, 1, 0) / 2, rise(t, 0, 1) / 2],
       foot: [t.x - this.eye[0], this.storeHeight(t.x, t.z) - up, t.z - this.eye[1]],
     });
-    const planted = w.groves.map((g) => plant(g, stands));
-    const said = this.trees.set([...w.trees, ...w.ferns, ...planted.flat()].map(standing), this.textures);
+    const grown = w.populations.map((p) => p.plants.filter(stands));
+    const said = this.trees.set([...w.plants, ...grown.flat()].map(standing), this.textures);
     if (!said) return;
     info(said);
-    const bare = w.groves.filter((_, i) => !planted[i]?.length).map((g) => g.name);
+    const bare = w.populations.filter((_, i) => !grown[i]?.length).map((p) => p.name);
     if (bare.length)
-      note(`no tree can stand in ${bare.join(', ')}: all of it is water, steeper than 45° or over ${TREE_LINE} m`);
+      note(
+        `nothing stands in ${bare.join(', ')}: its "where" is nowhere over 0, or all of it is water, steeper than 45° or ` +
+          `over ${TREE_LINE} m`,
+      );
   }
   /** and what only the water needs, which stands farther off */
   private *farStores(l: Lowered): Generator<'more'> {
