@@ -364,3 +364,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: looking about ported from Landfall (follow, drag, pinch, wheel, coast) | about 0.6M (estimate) | about 22 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock step 1: V8's land by ray from Form, through naga | about 0.9M (estimate) | about 36 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: Benchmark button copies phone timings to the clipboard | about 0.3M (estimate) | about 17 calls |
+| 2026-12-17 | builder (Sonnet 5.5) | Bedrock step 2: Landfall's sky and air by naga, the land's tail, #time address | about 1.1M (estimate) | about 50 calls |

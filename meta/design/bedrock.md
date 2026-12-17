@@ -50,7 +50,7 @@ first.
 1. **The land by ray.** V8's land (its Form, lowered), ray-marched per pixel with Landfall's ground matters and sun,
    a plain sky and haze. Views from v8.form in the address (`#view=Rolling grass hills`). A picture beside Landfall's
    at the same view. Frame time on the page.
-2. **Sky and air.** Landfall's sky, sun, moon, stars, haze and night (by naga), day and night.
+2. **Sky and air.** Landfall's sky, sun, moon, stars, haze and night (by naga), day and night. *Done 2026-12-17:* the gradient, magic hour, anti-twilight, sun, grain stars and Milky Way, glow, ambient light and haze, `#time=HH:MM&date=&lat=`, the ground's tail per pixel. *Not yet:* clouds, the catalogue's named stars, aurora, meteors, the moon's face, the opening fog, a GPU timer.
 3. **The meadow as summed pieces** (landfall-from-scratch.md's experiment, its go and stop limits).
 4. **Rocks, water, trees, flowers, stones** as rays and pieces; each one beside Landfall's.
 5. **Form in Rust.** The scene text drives everything; a plant is a form. Orin reviews the words first.

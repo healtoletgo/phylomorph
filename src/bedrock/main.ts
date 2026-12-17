@@ -1,5 +1,6 @@
 // Bedrock's page: the canvas, the drag that turns the head, and the messages. Rust (crates/bedrock) draws.
 
+import { airOf, whenOfAddress } from './air.ts';
 import init, { Bedrock } from './bedrock.js';
 import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
@@ -56,6 +57,10 @@ async function start(): Promise<void> {
   canvas.width = s.w;
   canvas.height = s.h;
   const bedrock = await Bedrock.create(canvas, show);
+  const asked = whenOfAddress(new URLSearchParams(location.hash.slice(1)));
+  for (const m of asked.mistakes) show(m);
+  const air = airOf(asked.when);
+  bedrock.set_air(air.sun, air.rows);
 
   // ---- looking about, ported from Landfall (src/landfall/main.ts, pointer section; follow.ts) ----
   // The view: yaw to the right and pitch up (degrees), zoom the view's height in degrees at a reference window.

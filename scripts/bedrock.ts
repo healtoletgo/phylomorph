@@ -25,6 +25,7 @@ function step(name: string, cmd: string, args: string[]): void {
 }
 
 step('land', 'node', ['scripts/bedrock-land.ts']);
+step('sky', 'node', ['scripts/bedrock-sky.ts']);
 step('cargo', 'cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'bedrock']);
 step('wasm-bindgen', 'wasm-bindgen', [
   '--target',

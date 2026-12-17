@@ -121,6 +121,29 @@ const naga = join(root, 'target/release/glsl2wgsl');
 const built = spawnSync('cargo', ['build', '--release', '-q', '-p', 'glsl2wgsl'], { cwd: root, stdio: 'inherit' });
 if (built.status !== 0) throw new Error(`bedrock-land: cargo build of glsl2wgsl failed (exit ${built.status})`);
 const rows: string[] = [];
+// the ground's tail, the bands finer than a store texel (F_tail3), for the page's shader to call per pixel at its
+// footprint:
+// the same GLSL as the stages, with the constants at binding 3 (the page binds them there) and no entry point
+const tailHead = HEAD.replace('binding = 0) readonly buffer KB', 'binding = 3) readonly buffer KB').replace(
+  'binding = 1) buffer GB',
+  'binding = 4) buffer GB',
+);
+const tailGlsl = `${tailHead}${buffered(l.glsl)}
+vec4 groundTail(vec2 p, float s, float f) { float r = 0.0; vec3 t = F_tail3(p, s, f, r); return vec4(t, r); }
+void main() {}
+`;
+const tailR = spawnSync(naga, [], { input: tailGlsl, encoding: 'utf8', maxBuffer: 1 << 28 });
+if (tailR.status !== 0) throw new Error(`bedrock-land: naga failed on the tail:\n${tailR.stderr}${tailR.error ?? ''}`);
+const tailWgsl = tailR.stdout
+  .replace(/@compute[^\n]*\nfn main\(\) \{[\s\S]*?\n\}\n?/, '')
+  .replace(/^const (R0|DU|NU|NT|GRID): [^\n]*\n/gm, ''); // the page's shader has them
+// WGSL has no overloading and the page's shader has names of its own (vnoise, hash...): the tail's are prefixed
+const tailNames = new Set<string>();
+for (const m of tailWgsl.matchAll(/^(?:fn|const|struct|var<[^>]*>) (\w+)/gm))
+  if (m[1] !== 'groundTail') tailNames.add(m[1] as string);
+const tailPrefixed = tailWgsl.replace(new RegExp(`\\b(${[...tailNames].join('|')})\\b`, 'g'), 'tail_$1');
+if (tailWgsl.includes('@compute')) throw new Error("bedrock-land: the tail's stub entry point was not found");
+writeFileSync(join(gen, 'tail.wgsl'), tailPrefixed);
 for (const s of stages) {
   writeFileSync(join(gen, `${s.name}.glsl`), s.glsl);
   const r = spawnSync(naga, [], { input: s.glsl, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -159,8 +182,6 @@ pub const ROCK: [f32; 3] = ${arr(bySlope.matter.color)};
 pub const ROCK_AT: [f32; 2] = ${arr([bySlope.at, bySlope.softness])};
 pub const SNOW: [f32; 3] = ${arr(byHeight.matter.color)};
 pub const SNOW_AT: [f32; 2] = ${arr([byHeight.at, byHeight.softness])};
-pub const HORIZON: [f32; 3] = ${arr(w.horizon)};
-pub const ZENITH: [f32; 3] = ${arr(w.zenith)};
 `,
 );
 writeFileSync(join(out, 'land.json'), JSON.stringify({ views: w.views, sea: w.sea }));

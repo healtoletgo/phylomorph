@@ -1,19 +1,33 @@
 // The land by ray: each pixel marches from the fixed eye through the baked height store (log-polar about the eye,
-// made from Landfall's Form by scripts/bedrock-land.ts) and is shaded with Landfall's ground matter.
+// made from Landfall's Form by scripts/bedrock-land.ts), is shaded with Landfall's ground matter and light, and sees
+// Landfall's air: the sky (scripts/bedrock-sky.ts, by naga, included below) and the haze it shares with the land.
 //CONSTS
 struct U {
   look: vec4<f32>,    // yaw, pitch, tan(fov / 2), aspect
   view: vec4<f32>,    // radians a pixel spans, sea level, rock softness, snow softness
-  sun: vec4<f32>,     // direction to the sun
+  sun: vec4<f32>,     // direction the land's light comes from (the sun's and the moon's summed, sun.ts)
   base: vec4<f32>,    // the ground's colour (sRGB)
   rock: vec4<f32>,    // rgb, the slope it begins at
   snow: vec4<f32>,    // rgb, the height above the sea it begins at
-  horizon: vec4<f32>,
-  zenith: vec4<f32>,
+  light: vec4<f32>,   // the light's colour (linear), the air's extinction a metre
+  glow: vec4<f32>,    // the night's glow from overhead (linear), how far the night goes (0..1)
+  air: vec4<f32>,     // the output's exposure, cloud cover, gloom, the site's Bortle class
+  sk: vec4<f32>,      // day (0..1), star night (0..1), sunset (0..1), the Milky Way's strength
+  sunsky: vec4<f32>,  // the sun's direction in the sky's axes (x east, y up, z north), the disc's core falloff
+  moon: vec4<f32>,    // the moon's direction in the sky's axes, its angular radius
+  moonseen: vec4<f32>,// the moon's disc colour (linear)
+  eq0: vec4<f32>,     // the stars' frame (horizon to equatorial), by column
+  eq1: vec4<f32>,
+  eq2: vec4<f32>,
+  misc: vec4<f32>,    // the clock (seconds), the sun's disc limb
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
-
+// the sky's light as the land reads it (air.wgsl's amb_main writes it when the sky moves): above, below, the horizon,
+// the clear horizon, then the clear air's colour at 32 bearings from +X turning to +Z (Landfall's uAmb row)
+@group(0) @binding(2) var<storage, read_write> amb: array<vec4<f32>, 36>;
+//SKY
+//TAIL
 const NEAR = 0.3;
 const FAR = 60000.0;
 const EYE_HEIGHT = 1.7;
@@ -41,19 +55,147 @@ fn ground(x: f32, z: f32) -> f32 {
 }
 fn height(x: f32, z: f32) -> f32 { return max(ground(x, z), u.view.y); }
 
-fn sky(d: vec3<f32>) -> vec3<f32> {
-  let t = pow(clamp(d.y, 0.0, 1.0), 0.45);
-  var c = mix(lin(u.horizon.xyz), lin(u.zenith.xyz), t);
-  let s = max(dot(d, u.sun.xyz), 0.0);
-  c += SUN_COLOR * (0.25 * pow(s, 8.0) + 6.0 * pow(s, 800.0));
-  return c;
+const AIR_N = 32;
+const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
+
+fn encode(c: vec3<f32>) -> vec3<f32> {
+  return mix(c * 12.92, 1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, step(vec3<f32>(0.0031308), c));
+}
+// the sun's, the moon's and the stars' light need the sky's own tonemap (light.glsl, headroom 1) before the output's
+fn skyTonemap(c0: vec3<f32>) -> vec3<f32> {
+  let c = max(c0, vec3<f32>(0.0));
+  let hi = max(c - 0.8, vec3<f32>(0.0));
+  return min(c, vec3<f32>(0.8)) + 0.2 * hi / (0.2 + hi);
+}
+fn glowSeen(glow: vec3<f32>) -> vec3<f32> { return 0.014 * glow; }
+
+// Landfall's output transform (output.ts): exposure, the shoulder over 0.6, sRGB, a dither
+fn output_(c0: vec3<f32>, exposure: f32, at: vec2<f32>) -> vec3<f32> {
+  let c1 = max(c0 * exposure, vec3<f32>(0.0));
+  let k = 0.6;
+  let x = max(c1 - vec3<f32>(k), vec3<f32>(0.0));
+  let c = min(c1, vec3<f32>(k)) + (1.0 - k) * x / (x + (1.0 - k));
+  let n = fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715))));
+  return encode(c) + (n - 0.5) / 255.0;
 }
 
-fn output_(c0: vec3<f32>) -> vec3<f32> {
-  let k = 0.6;
-  let x = max(c0 - vec3<f32>(k), vec3<f32>(0.0));
-  let c = min(c0, vec3<f32>(k)) + (1.0 - k) * x / (x + (1.0 - k));
-  return pow(c, vec3<f32>(1.0 / 2.2));
+// the sky in a direction d (land axes), linear light as Landfall's sky screen shows it: the gradient and the weather's wash
+// (gradient.glsl), the sun's disc and halo (pass/sun.glsl), the stars and Milky Way (stars.glsl), the moon's disc, the glow
+fn skyAt(d: vec3<f32>, px: f32) -> vec3<f32> {
+  let rd = vec3<f32>(d.x, d.y, -d.z);
+  let dayF = u.sk.x;
+  let sunsetF = u.sk.z;
+  let cover = u.air.y;
+  let gloom = u.air.z;
+  let sunDir = u.sunsky.xyz;
+  var c = L(airDisp(rd, sunDir, dayF, sunsetF, cover, gloom));
+  let sunEl = sunDir.y;
+  let sunClear = clamp(1.0 - cover * 0.75 - gloom * 0.95, 0.0, 1.0);
+  let sunVis = smoothstep(-0.06, 0.06, sunEl) * sunClear;
+  let sunAng = acos(clamp(dot(rd, sunDir), -1.0, 1.0));
+  if (sunClear > 0.0 && sunEl > -0.2) {
+    let sunCol = L(mix(vec3<f32>(1.0, 0.98, 0.92), vec3<f32>(1.05, 0.6, 0.3), sunsetF));
+    let core = clamp(exp(-sunAng * sunAng * u.sunsky.w) * 2.2, 0.0, 1.0);
+    let low = smoothstep(0.14, -0.02, sunEl);
+    let disc = SUN_LUM * mix(vec3<f32>(1.0), L(vec3<f32>(1.0, 0.86, 0.62)) * 0.7, low);
+    c = mix(c, disc, core * sunClear);
+    c += sunCol * (exp(-sunAng * 4.0) * 0.22 * sunVis * HALO_LUM);
+  }
+  if (u.sk.y > 0.0) {
+    c += starsAt(rd, u.eq0.xyz, u.eq1.xyz, u.eq2.xyz, u.sk.y, cover, gloom, u.air.w, u.sk.w, px, u.misc.x);
+  }
+  // the moon's disc (flat; moon.ts's face and phase are not ported yet), its colour already carrying the phase's light
+  let moonAng = acos(clamp(dot(rd, u.moon.xyz), -1.0, 1.0));
+  c += u.moonseen.rgb * smoothstep(u.moon.w * 1.08, u.moon.w * 0.92, moonAng);
+  c = L(encode(skyTonemap(c)));
+  return c + glowSeen(u.glow.rgb);
+}
+
+// ---- the land's light (shaders.ts LAND: skyLight, lightOn, lit; haze.glsl: hazeLength, airAt; byNight) ----
+struct SkyLight { above: vec3<f32>, below: vec3<f32>, horizon: vec3<f32>, horizonDir: vec3<f32> }
+fn skyLight() -> SkyLight {
+  let g = u.glow.rgb;
+  let sunAt = vec3<f32>(u.sunsky.x, u.sunsky.y, -u.sunsky.z);
+  let moonAt = vec3<f32>(u.moon.x, u.moon.y, -u.moon.z);
+  let away = -mix(sunAt.xz, moonAt.xz, u.glow.w);
+  let twilight = 1.0 - smoothstep(0.04, 0.33, abs(sunAt.y));
+  let above = amb[0].rgb * mix(vec3<f32>(1.0), vec3<f32>(1.025, 0.925, 1.16), twilight);
+  return SkyLight(above + g, amb[1].rgb + 0.5 * g, amb[2].rgb + 0.5 * g, normalize(vec3<f32>(away.x, 0.4, away.y)));
+}
+fn lightOn(n: vec3<f32>, sun: f32, open: f32, s: SkyLight) -> vec3<f32> {
+  return u.light.rgb * 2.4 * sun + mix(s.below, s.above, 0.5 + 0.5 * n.y) * 0.9 * open
+    + s.horizon * 0.45 * max(dot(n, s.horizonDir), 0.0);
+}
+const HAZE_TOP = 3000.0;
+const HAZE_SCALE = 1500.0;
+fn airBelow(h: f32) -> f32 {
+  return select(HAZE_TOP + HAZE_SCALE * (1.0 - exp(-(h - HAZE_TOP) / HAZE_SCALE)), h, h < HAZE_TOP);
+}
+fn hazeLength(vP: vec3<f32>, eyeAbove: f32) -> f32 {
+  var d = length(vP);
+  let a = eyeAbove;
+  let b = eyeAbove + vP.y;
+  let bottom = min(a, b);
+  let span = max(abs(a - b), 0.001);
+  let fraction = clamp((480.0 - bottom) / span, 0.0, 1.0);
+  let veil = fraction * clamp(1.0 - (bottom + 0.5 * fraction * span) / 480.0, 0.0, 1.0);
+  let sunAtX = u.sunsky.x;
+  let sunAtY = u.sunsky.y;
+  let dawn = smoothstep(0.0, 0.32, sunAtX) * (1.0 - smoothstep(0.04, 0.30, abs(sunAtY)));
+  let mist = dawn * (1.0 - smoothstep(12.0, 125.0, max(a, b)));
+  d *= 1.0 + 4.5 * veil + 68.0 * mist;
+  if (abs(a - b) < 1.0) { return d * select(exp(-(a - HAZE_TOP) / HAZE_SCALE), 1.0, a < HAZE_TOP); }
+  return d * abs(airBelow(a) - airBelow(b)) / abs(a - b);
+}
+fn airAt(d: vec3<f32>) -> vec3<f32> {
+  let uu = atan2(-d.z, d.x) / 6.2831853 * f32(AIR_N) - 0.5;
+  let f = fract(uu);
+  let i0 = ((i32(floor(uu)) % AIR_N) + AIR_N) % AIR_N;
+  let i1 = (i0 + 1) % AIR_N;
+  let clear = mix(amb[4 + i0].rgb, amb[4 + i1].rgb, f);
+  let dim = clamp(dot(amb[2].rgb, LUMA) / max(dot(amb[3].rgb, LUMA), 1e-4), 0.0, 1.0);
+  let air = clear * dim;
+  return mix(air, vec3<f32>(dot(air, LUMA)), 0.6 * u.air.y);
+}
+fn byNight(col: vec3<f32>) -> vec3<f32> {
+  if (u.glow.w <= 0.0) { return col; }
+  let lum = dot(col, LUMA);
+  let dark = u.glow.w * (1.0 - smoothstep(0.03, 0.3, lum));
+  return mix(col, lum * vec3<f32>(0.6, 0.98, 1.8), 0.75 * dark);
+}
+fn weathered(col: vec3<f32>, vP: vec3<f32>, eyeAbove: f32) -> vec3<f32> {
+  return mix(byNight(col), airAt(vP) + glowSeen(u.glow.rgb), 1.0 - exp(-u.light.w * hazeLength(vP, eyeAbove)));
+}
+
+// the ambient light of the sky, written when the sky moves: Landfall's AMB shader, over the same gradient (no cube)
+@compute @workgroup_size(36) fn amb_main(@builtin(local_invocation_index) i: u32) {
+  let sunDir = u.sunsky.xyz;
+  var c = vec3<f32>(0.0);
+  let dayF = u.sk.x;
+  let sunsetF = u.sk.z;
+  if (i < 2u) {
+    let sg = select(-1.0, 1.0, i == 0u);
+    for (var j = 0; j < 6; j++) { for (var k = 0; k < 8; k++) {
+      let y = (f32(j) + 0.5) / 6.0;
+      let r = sqrt(1.0 - y * y);
+      let a = (f32(k) + 0.5 * f32(j & 1)) * 0.7853982;
+      c += lin(airDisp(vec3<f32>(r * cos(a), sg * y, r * sin(a)), sunDir, dayF, sunsetF, u.air.y, u.air.z));
+    } }
+    c = c / 48.0;
+  } else if (i < 4u) {
+    // the horizon's band, 2.5 to 12.5 degrees up (the clear horizon is the same: this sky holds no cloud)
+    for (var j = 0; j < 3; j++) { for (var k = 0; k < 8; k++) {
+      let e = (f32(j) + 0.5) * 0.0872665;
+      let a = (f32(k) + 0.5 * f32(j & 1)) * 0.7853982;
+      c += lin(airDisp(vec3<f32>(cos(e) * cos(a), sin(e), cos(e) * sin(a)), sunDir, dayF, sunsetF, u.air.y, u.air.z));
+    } }
+    c = c / 24.0;
+  } else {
+    let a = (f32(i) - 4.0 + 0.5) * 6.2831853 / f32(AIR_N);
+    let e = 0.035;
+    c = lin(airDisp(vec3<f32>(cos(e) * cos(a), sin(e), cos(e) * sin(a)), sunDir, dayF, sunsetF, 0.0, u.air.z));
+  }
+  amb[i] = vec4<f32>(c, 1.0);
 }
 
 struct VOut { @builtin(position) pos: vec4<f32>, @location(0) ndc: vec2<f32> }
@@ -80,24 +222,24 @@ struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
   var t = NEAR;
   var before = NEAR;
   var hit = false;
-  for (var n = 0; n < 1400; n++) {
+  for (var n = 0; n < 1800; n++) {
     let p = eye + d * t;
     let gap = p.y - height(p.x, p.z);
     if (gap < 0.0) { hit = true; break; }
     if (d.y > 0.0 && p.y > 4000.0) { break; }
     before = t;
-    t += max(gap * 0.45, t * 0.003 + 0.02);
+    t += max(gap * 0.4, t * 0.002 + 0.015);
     if (t > FAR) { break; }
   }
   var o: FOut;
   if (!hit) {
-    o.color = vec4<f32>(output_(sky(d)), 1.0);
+    o.color = vec4<f32>(output_(skyAt(d, u.view.x), u.air.x, i.pos.xy), 1.0);
     o.depth = 1.0;
     return o;
   }
   var lo = before;
   var hi = t;
-  for (var n = 0; n < 10; n++) {
+  for (var n = 0; n < 14; n++) {
     let mid = 0.5 * (lo + hi);
     let p = eye + d * mid;
     if (p.y - height(p.x, p.z) < 0.0) { hi = mid; } else { lo = mid; }
@@ -108,29 +250,31 @@ struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
   // the normal over the pixel's own footprint (and at least a store texel), so far land is filtered
   let r = length(p.xz);
   let w = max(t * u.view.x * 1.5, 0.9 * (r + R0) * DU);
-  let n = normalize(vec3<f32>(
-    height(p.x - w, p.z) - height(p.x + w, p.z),
-    2.0 * w,
-    height(p.x, p.z - w) - height(p.x, p.z + w)));
+  // the bands finer than the store's texel, at this pixel's footprint (Form's own tail: its slope bends the normal,
+  // its height moves the snow's edge), so near ground is not smooth and far ground stays filtered
+  let fp = max(t * u.view.x, 0.02);
+  let tail = groundTail(p.xz, (r + R0) * DU, fp);
+  let sx = (height(p.x - w, p.z) - height(p.x + w, p.z)) / (2.0 * w) - (tail.y - tail.x) / fp;
+  let sz = (height(p.x, p.z - w) - height(p.x, p.z + w)) / (2.0 * w) - (tail.z - tail.x) / fp;
+  let n = normalize(vec3<f32>(sx, 1.0, sz));
   let sea = ground(p.x, p.z) <= u.view.y;
   let sunl = u.sun.xyz;
   var color: vec3<f32>;
   if (sea) {
     let refl = vec3<f32>(d.x, abs(d.y) + 0.02, d.z);
     let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(abs(d.y), 0.0, 1.0), 5.0);
-    color = mix(lin(u.zenith.xyz) * 0.35, sky(normalize(refl)), clamp(fresnel + 0.25, 0.0, 1.0));
+    color = mix(amb[0].rgb * 0.35, skyAt(normalize(refl), u.view.x), clamp(fresnel + 0.25, 0.0, 1.0));
   } else {
     let slope = acos(clamp(n.y, -1.0, 1.0));
-    let above = p.y - u.view.y;
+    let above = p.y + tail.x - u.view.y;
     let wr = smoothstep(u.rock.w * (1.0 - u.view.z), u.rock.w * (1.0 + u.view.z), slope);
     let ws = smoothstep(u.snow.w * (1.0 - u.view.w), u.snow.w, above);
     let albedo = lin(mix(mix(u.base.xyz, u.rock.xyz, wr), u.snow.xyz, ws));
-    let ambient = mix(lin(u.horizon.xyz) * 0.45, lin(u.zenith.xyz) * 0.8, 0.5 + 0.5 * n.y);
-    color = albedo * (SUN_COLOR * 2.6 * max(dot(n, sunl), 0.0) + ambient);
+    let sunFace = max(dot(n, sunl), 0.0);
+    color = albedo * lightOn(n, sunFace, 0.925, skyLight()) * 0.975;
   }
-  let haze = 1.0 - exp(-t / 22000.0);
-  color = mix(color, sky(normalize(vec3<f32>(d.x, min(d.y, 0.0) * 0.05, d.z))), haze);
-  o.color = vec4<f32>(output_(color), 1.0);
+  color = weathered(color, p - eye, eye.y - u.view.y);
+  o.color = vec4<f32>(output_(color, u.air.x, i.pos.xy), 1.0);
   let zv = dot(p - eye, fwd);
   o.depth = clamp(FAR * (zv - NEAR) / (zv * (FAR - NEAR)), 0.0, 1.0);
   return o;

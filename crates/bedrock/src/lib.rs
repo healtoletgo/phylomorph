@@ -9,6 +9,12 @@ use generated::land;
 use wasm_bindgen::prelude::*;
 
 const SHADER: &str = include_str!("bedrock.wgsl");
+/// Landfall's sky, translated by scripts/bedrock-sky.ts
+/// the ground's tail (bands finer than a store texel), from the same Form: scripts/bedrock-land.ts
+const TAIL: &str = include_str!("generated/tail.wgsl");
+const SKY: &str = include_str!("generated/sky.wgsl");
+/// the numbers of the air the page sets (src/bedrock/air.ts writes them in this order), four floats a row
+const AIR_ROWS: usize = 11;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -19,8 +25,7 @@ struct Uniforms {
     base: [f32; 4],
     rock: [f32; 4],
     snow: [f32; 4],
-    horizon: [f32; 4],
-    zenith: [f32; 4],
+    air: [[f32; 4]; AIR_ROWS],
 }
 
 #[wasm_bindgen]
@@ -31,6 +36,8 @@ pub struct Bedrock {
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
     uniforms: wgpu::Buffer,
+    u: Uniforms,
+    amb_pipeline: wgpu::ComputePipeline,
     bind: wgpu::BindGroup,
     depth: wgpu::TextureView,
     report: js_sys::Function,
@@ -118,7 +125,7 @@ impl Bedrock {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
-        Self::bake(&device, &queue, &store, &report).await;
+        let constants = Self::bake(&device, &queue, &store, &report).await;
 
         let consts = format!(
             "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = {}u;\n",
@@ -126,7 +133,13 @@ impl Bedrock {
         );
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("bedrock"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.replace("//CONSTS", &consts).into()),
+            source: wgpu::ShaderSource::Wgsl(SHADER.replace("//CONSTS", &consts).replace("//SKY", SKY).replace("//TAIL", TAIL).into()),
+        });
+        let amb = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ambient"),
+            size: 36 * 16,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
         });
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("uniforms"),
@@ -136,7 +149,7 @@ impl Bedrock {
         });
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
+            visibility: wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE,
             ty,
             count: None,
         };
@@ -145,6 +158,8 @@ impl Bedrock {
             entries: &[
                 entry(0, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }),
                 entry(1, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
+                entry(2, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
+                entry(3, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
             ],
         });
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -153,12 +168,22 @@ impl Bedrock {
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: store.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: amb.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: constants.as_entire_binding() },
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
+        });
+        let amb_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("ambient"),
+            layout: Some(&pl),
+            module: &module,
+            entry_point: Some("amb_main"),
+            compilation_options: Default::default(),
+            cache: None,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("land"),
@@ -183,11 +208,15 @@ impl Bedrock {
             cache: None,
         });
         let depth = depth_view(&device, w, h);
-        Ok(Bedrock { device, queue, surface, config, pipeline, uniforms, bind, depth, report })
+        let mut u: Uniforms = bytemuck::Zeroable::zeroed();
+        u.base = v4(land::BASE, 0.0);
+        u.rock = v4(land::ROCK, land::ROCK_AT[0]);
+        u.snow = v4(land::SNOW, land::SNOW_AT[0]);
+        Ok(Bedrock { device, queue, surface, config, pipeline, uniforms, u, amb_pipeline, bind, depth, report })
     }
 
     /// Runs each stage of the land's bake in order (the passes, the courses' levels, the store), one submit each.
-    async fn bake(device: &wgpu::Device, queue: &wgpu::Queue, store: &wgpu::Buffer, report: &js_sys::Function) {
+    async fn bake(device: &wgpu::Device, queue: &wgpu::Queue, store: &wgpu::Buffer, report: &js_sys::Function) -> wgpu::Buffer {
         use wgpu::util::DeviceExt;
         let constants = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("constants"),
@@ -242,6 +271,7 @@ impl Bedrock {
                 say(report, &format!("bedrock: stage {} failed: {e:?}", stage.name));
             }
         }
+        constants
     }
 
     /// The canvas changed size, in device pixels.
@@ -252,21 +282,35 @@ impl Bedrock {
         self.depth = depth_view(&self.device, self.config.width, self.config.height);
     }
 
+    /// The air's numbers (src/bedrock/air.ts): the light's direction first, then `AIR_ROWS` rows of four. Remakes the ambient light.
+    pub fn set_air(&mut self, sun: &[f32], rows: &[f32]) -> Result<(), JsValue> {
+        if sun.len() != 4 || rows.len() != AIR_ROWS * 4 {
+            return Err(JsValue::from_str(&format!("set_air: wanted 4 and {} numbers, got {} and {}", AIR_ROWS * 4, sun.len(), rows.len())));
+        }
+        self.u.sun.copy_from_slice(sun);
+        for (r, row) in rows.chunks_exact(4).enumerate() {
+            self.u.air[r].copy_from_slice(row);
+        }
+        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = enc.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&self.amb_pipeline);
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+        self.queue.submit([enc.finish()]);
+        Ok(())
+    }
+
     /// Draws one frame, looking along `yaw` (0 = north, radians, to the right) and `pitch` (up), seen `fov` radians tall.
     /// `sun_bearing` and `sun_elevation` are radians.
-    pub fn frame(&mut self, _time_s: f32, yaw: f32, pitch: f32, fov: f32) {
-        let (sb, se) = (125f32.to_radians(), 38f32.to_radians());
-        let u = Uniforms {
-            look: [yaw, pitch, (fov * 0.5).tan(), self.config.width as f32 / self.config.height as f32],
-            view: [fov / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]],
-            sun: [sb.sin() * se.cos(), se.sin(), -sb.cos() * se.cos(), 0.0],
-            base: v4(land::BASE, 0.0),
-            rock: v4(land::ROCK, land::ROCK_AT[0]),
-            snow: v4(land::SNOW, land::SNOW_AT[0]),
-            horizon: v4(land::HORIZON, 0.0),
-            zenith: v4(land::ZENITH, 0.0),
-        };
-        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
+    pub fn frame(&mut self, time_s: f32, yaw: f32, pitch: f32, fov: f32) {
+        let u = &mut self.u;
+        u.look = [yaw, pitch, (fov * 0.5).tan(), self.config.width as f32 / self.config.height as f32];
+        u.view = [fov / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
+        u.air[AIR_ROWS - 1][0] = time_s;
+        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
 
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
