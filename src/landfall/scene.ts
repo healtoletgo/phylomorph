@@ -55,7 +55,7 @@ import {
 import { hash3, STREAM, streamSalt } from './hash.ts';
 import { LOADING_GOES, type LoadingPicture, loadingProgram } from './loading.ts';
 import { info, note, problem } from './log.ts';
-import { landSeenProgram, MIRROR, makeMirror, mirrorProgram } from './mirror.ts';
+import { CROWN_STRIDE, crownConstants, landSeenProgram, MIRROR, makeMirror, mirrorProgram } from './mirror.ts';
 import {
   BLADE_LIGHT,
   bladeBakeProgram,
@@ -128,7 +128,7 @@ import {
   stripsSeen,
 } from './strips.ts';
 import { step } from './trail.ts';
-import { plant, type Standing, TREES_GROW, type Tree, Trees, treeProgram } from './trees.ts';
+import { plant, type Standing, sizeAt, TREES_GROW, type Tree, Trees, treeProgram } from './trees.ts';
 import { standingProgram, strokeConstants, swellProgram, swellRow, WATERS, waterProgram } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
@@ -280,7 +280,7 @@ export class Spine {
   private where: Lowered | undefined; // the meadow's `where`, lowered as W beside the ground's field
   private meadow: World['meadow'];
   private rocks: Rock[] = [];
-  private populationK: number[] = []; // after the matter: meadow, rocks, whitewater
+  private populationK: number[] = []; // after the matter: meadow, rocks, whitewater, reflected crowns
   private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
   private rockKey = '';
   private whitewaterAt: [number, number] = [0, 0];
@@ -288,6 +288,7 @@ export class Spine {
   private readonly trees: Trees;
   private treeProg: Prog | undefined;
   private woodKey = ''; // the trees and groves as the scene writes them
+  private mirrorCrowns: [number, number] = [0, 0];
   private matterKey = '';
   private noTilesTex: WebGLTexture | undefined;
   private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
@@ -751,7 +752,9 @@ export class Spine {
     const whitewaterK = strokes.flatMap(strokeConstants);
     this.whitewaterAt = [this.standAt[0] + rockK.length, strokes.length];
     this.whitewaterKey = cyrb53(whitewaterK.join(','));
-    this.populationK = [...whereK, ...rockK, ...whitewaterK];
+    const crownK = (this.world?.trees ?? []).filter((tree) => tree.habit === 'deciduous').flatMap(crownConstants);
+    this.mirrorCrowns = [this.whitewaterAt[0] + whitewaterK.length, crownK.length / CROWN_STRIDE];
+    this.populationK = [...whereK, ...rockK, ...whitewaterK, ...crownK];
     this.rockKey = cyrb53(rockK.join(','));
     this.matterKey = cyrb53(this.matterK.join(','));
     this.classifyRocks();
@@ -1252,6 +1255,7 @@ export class Spine {
       this.where?.value,
       this.matterKey,
       this.rockKey,
+      this.woodKey,
       this.sea,
       this.meadow?.height,
       this.eye.join(','),
@@ -1266,7 +1270,7 @@ export class Spine {
     const mirror = this.need('water mirror');
     this.textures.set(
       'uMirror',
-      this.bakes.get(`mirror:${seenKey}`, () => makeMirror(this.gl, this.textures, mirror)),
+      this.bakes.get(`mirror:${seenKey}`, () => makeMirror(this.gl, this.textures, mirror, this.mirrorCrowns)),
     );
   }
   /** The tiles of a world with no meadow: one empty texel (the ground never reads it). */
@@ -1696,6 +1700,10 @@ export class Spine {
     this.drawMesh('the dry ground: drawing its mesh', 'dry');
     // (while the water is still being made its bed stands in for it, out of sight in the fog)
     this.textures.use(this.waterProg ?? this.groundProg);
+    if (this.waterProg) {
+      const crowns = this.mirrorCrowns[1] > 0 && !this.off.has('trees') ? sizeAt(this.growth.trees) : 0;
+      gl.uniform1f(this.loc(this.waterProg, 'uCrownGrowth'), crowns);
+    }
     this.drawMesh('the water and its banks: drawing their mesh', 'wet');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);

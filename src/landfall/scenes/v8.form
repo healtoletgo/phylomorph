@@ -5,7 +5,7 @@
 // v8.form; the rocks and the grass are drawn (round 5); the trees since 2026-12-15.
 // The masses under the summits are hand-placed cones (the old range scattered them at random):
 // the pins hold the heights.
-let streamMatter = matter(color(0.55, 0.086, 225°, 1), 0.07, 0.39)
+let streamMatter = matter(color(0.55, 0.086, 225°, 1), 0.035, 0.39)
 world {
   seaLevel = -13.65m
   groundAtEye = -1.65m
@@ -105,10 +105,10 @@ world {
       { where = @SE.02572114/350.036m; width = 11m; depth = 1.2m; valleyWidth = 96m }, // section08
       { where = @SE/205.061m; width = 10m; depth = 1.1m; valleyWidth = 76m }, // section09
       { where = @SE.34684883/140.602m; width = 10m; depth = 1m; valleyWidth = 60m }, // section10
-      { where = @SE.25380414/85.276m; width = 8m; depth = 0.8m; valleyWidth = 48m }, // section11
-      { where = @SE.76232986/59.942m; width = 7m; depth = 0.65m; valleyWidth = 38m }, // section12
+      { where = @SE.39/85.276m; width = 13m; depth = 0.8m; valleyWidth = 62m }, // section11
+      { where = @SE.70/59.942m; width = 11m; depth = 0.65m; valleyWidth = 48m }, // section12
       { where = @SSE.10111736/40.497m; width = 10m; depth = 0.55m; valleyWidth = 38m }, // rocky
-      { where = @S/33m; width = 18m; depth = 1.7m; valleyWidth = 44m }, // bend
+      { where = @S/33m; width = 20m; depth = 2.2m; valleyWidth = 44m }, // bend
       { where = @SSW.10111736/42.953m; width = 16m; depth = 1.6m; valleyWidth = 44m }, // section15
       { where = @SSW.60121659/68.007m; width = 12m; depth = 1.35m; valleyWidth = 44m }, // section16
       { where = @SSW.78531467/100.767m; width = 13m; depth = 1.3m; valleyWidth = 46m }, // section17
@@ -167,8 +167,8 @@ world {
       part boulderA = rock { where = @68°/18m; height = 2.1m; width = 3.2m }
       part boulderB = rock { where = @75°/21m; height = 1.3m; width = 2.1m }
       part boulderC = rock { where = @62°/17m; height = 0.94m; width = 1.6m }
-      part meadowRockA = rock { where = @E.26666667/4.8m; height = 0.13m; width = 0.23m }
-      part meadowRockB = rock { where = @E.53333333/5.6m; height = 0.09m; width = 0.17m }
+      part meadowRockA = rock { where = @97°/3.2m; height = 0.38m; width = 0.73m }
+      part meadowRockB = rock { where = @88°/3.1m; height = 0.21m; width = 0.32m }
       part shoreRockA = rock { where = @W.44444444/39m; height = 0.42m; width = 0.92m }
       part shoreRockB = rock { where = @W.53333333/41m; height = 0.23m; width = 0.56m }
     }
@@ -187,9 +187,9 @@ world {
       part streamRockB = rock { where = @SSE.2/41m; height = 1.31m; width = 1.6m }
       part streamRockC = rock { where = @SE.8/42m; height = 0.75m; width = 1.1m }
       part bankRockA = rock { where = @SSE.088/30.8m; height = 0.72m; width = 1.32m }
-      part bankRockB = rock { where = @S.08888889/18.4m; height = 0.26m; width = 0.48m }
+      part bankRockB = rock { where = @175°/42.6m; height = 0.94m; width = 1.9m }
       part bankRockC = rock { where = @SSE.046/32.2m; height = 0.44m; width = 0.82m }
-      part bankRockD = rock { where = @S.44444444/15m; height = 0.25m; width = 0.44m }
+      part bankRockD = rock { where = @177.4°/43.2m; height = 0.54m; width = 1.05m }
       part farBankRockA = rock { where = @SSE.07/53.5m; height = 1m; width = 2.3m }
       part farBankRockB = rock { where = @SSE.143/49.6m; height = 0.65m; width = 1.6m }
       part farBankRockC = rock { where = @SSE.38/43.1m; height = 0.72m; width = 1.4m }
@@ -323,9 +323,9 @@ world {
     part coastalTree = tree {
       where = @WNW.77777778/95m; height = 6.5m; crownWidth = 8.1m; crownBase = 2.1m; habit = "deciduous" }
     part farBankTreeA = tree {
-      where = @SSE.51111111/86m; height = 6.8m; crownWidth = 8.5m; crownBase = 2.2m; habit = "deciduous" }
+      where = @171°/46m; height = 5.1m; crownWidth = 6.3m; crownBase = 1.6m; habit = "deciduous" }
     part farBankTreeB = tree {
-      where = @SSE.86666667/105m; height = 8.1m; crownWidth = 10.1m; crownBase = 2.5m; habit = "deciduous" }
+      where = @182°/58m; height = 6.5m; crownWidth = 7.9m; crownBase = 2.2m; habit = "deciduous" }
   }
 
   // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord
@@ -340,9 +340,9 @@ world {
     view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov = 40° },
     view { name = "Rolling grass hills"; pan = 90°; tilt = 9°; fov = 30° },
     view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° },
-    view { name = "River valley"; pan = 145°; tilt = -4°; fov = 50° },
+    view { name = "River valley"; pan = 146°; tilt = -2°; fov = 27° },
     view { name = "Rocky stream"; pan = 159°; tilt = -8°; fov = 28° },
-    view { name = "Reflective bend"; pan = 174°; tilt = -7°; fov = 46° },
+    view { name = "Reflective bend"; pan = 174°; tilt = -6°; fov = 21° },
     view { name = "Solitary tree"; pan = 195°; tilt = -10°; fov = 42° },
     view { name = "River mouth"; pan = 212°; tilt = -5.5°; fov = 17° },
     view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° },
@@ -350,7 +350,7 @@ world {
     view { name = "Rocky headland"; pan = 285°; tilt = -1°; fov = 37° },
     view { name = "Coastal hill"; pan = 313°; tilt = 10°; fov = 32° },
     view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55° },
-    view { name = "Grass and small stones"; pan = 96°; tilt = -35°; fov = 58° },
+    view { name = "Grass and small stones"; pan = 96°; tilt = -28°; fov = 58° },
     view { name = "Woodland floor"; pan = 339°; tilt = -19°; fov = 32° },
     view { name = "Stream rocks and water"; pan = 157.5°; tilt = -8.7°; fov = 10° },
     view { name = "Headland rock face"; pan = 287°; tilt = -1°; fov = 19° }

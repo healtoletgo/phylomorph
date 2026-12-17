@@ -114,7 +114,7 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   const w = world(file('scenes/v8.form'), prelude, 'v8.form');
   assert.equal(w.views.length, 20);
   const v = w.views.find((x) => x.name === 'River valley');
-  assert.deepEqual([v?.pan, v?.tilt, v?.fov], [145, -4, 50]);
+  assert.deepEqual([v?.pan, v?.tilt, v?.fov], [146, -2, 27]);
   assert.ok(w.river, 'the river has a matter');
   let atSea = 0;
   for (const stroke of w.whitewater) {
