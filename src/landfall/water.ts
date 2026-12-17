@@ -159,11 +159,26 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
   c = mix(c, 0.82, painted);
   if (c > 0.0) {
     vec2 carried = flow * t * 0.5;
-    float lace = wvN(WR1 * (xz * 3.3 - carried), S_FOAM_A) * 0.55
-      + wvN(WR2 * (xz * 12.0 - carried), S_FOAM_B) * 0.45;
-    float shown = smoothstep(1.0 - c - 0.12, 1.0 - c + 0.12, lace);
-    shown *= 1.0 - painted * (1.0 - lace) * 0.65;   // let some river colour through even in the thickest foam
-    lin = mix(lin, 0.8 * lightOn(UP, 0.35 * sunDown, 1.0, sky), mix(c, shown, resolved(0.3, fp)) * 0.8);
+    // At sea the painted edge brightens and recedes with the two incoming swells.
+    bool surfacing = painted > 0.0 && dot(flow, flow) < 0.004;
+    if (surfacing) {
+      float wash = breaker(xz);
+      // From the cliff even a wide breaker is only a few pixels deep. Keep the
+      // changing catches of white on the resolved waves when its fine lace vanishes.
+      c = min(1.0, c * (0.94 + 0.34 * wash + clamp(3.0 * dot(slope, fr_swell.xy), -0.45, 0.45)));
+      carried = fr_swell.xy * (1.5 * wash);
+    }
+    // At a distance only the coverage is visible. Skip the two fine noise samples there.
+    float detail = resolved(0.3, fp);
+    if (detail > 0.0) {
+      float lace = wvN(WR1 * (xz * 3.3 - carried), S_FOAM_A) * 0.55
+        + wvN(WR2 * (xz * 12.0 - carried), S_FOAM_B) * 0.45;
+      float shown = smoothstep(1.0 - c - 0.12, 1.0 - c + 0.12, lace);
+      shown *= 1.0 - painted * (1.0 - lace) * 0.65;
+      c = mix(c, shown, detail);
+    }
+    vec3 foam = lightOn(UP, (surfacing ? 0.72 : 0.35) * sunDown, 1.0, sky);
+    lin = mix(lin, 0.8 * foam, c * 0.8);
   }
   return lin;
 }

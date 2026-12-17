@@ -116,13 +116,19 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   const v = w.views.find((x) => x.name === 'River valley');
   assert.deepEqual([v?.pan, v?.tilt, v?.fov], [145, -4, 50]);
   assert.ok(w.river, 'the river has a matter');
-  assert.equal(w.whitewater.length, 15);
+  let atSea = 0;
   for (const stroke of w.whitewater) {
+    if (evalField(w.height, stroke.from) < w.sea) {
+      atSea++;
+      assert.ok(evalField(w.height, stroke.to) < w.sea, 'the breaker ends at sea');
+      continue;
+    }
     assert.ok(Number.isFinite(riverLevelAt(w.height, stroke.from)), 'the painted lip starts in the channel');
     assert.ok(Number.isFinite(riverLevelAt(w.height, stroke.to)), 'the painted tail ends in the channel');
   }
+  assert.deepEqual([atSea, w.whitewater.length - atSea], [7, 15]);
   assert.deepEqual(w.notDrawn, [], 'no form waits');
-  assert.deepEqual([w.trees.length, w.groves.length], [25, 8]);
+  assert.deepEqual([w.trees.length, w.groves.length], [25, 9]);
   assert.equal(w.rocks.length, 81);
   assert.ok(w.meadow, 'the meadow is drawn');
   // the meadow stands inland of the coast: positive on the land, negative at sea

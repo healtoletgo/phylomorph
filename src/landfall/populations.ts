@@ -781,7 +781,7 @@ float stone(vec3 d, vec3 o, float half_, float fp) {
   r -= 0.045 * cleft(d, o, 0.035);
   // the skin, by sizes in metres
   vec3 m = d * half_;
-  float size = 0.45;
+  float size = max(0.45, half_ * 0.35);
   for (int k = 0; k < 2; k++) {   // (the finer sizes are the pixels': rockSkin)
     float share = resolved(size, 2.0 * fp);
     if (share <= 0.0) break;
@@ -831,6 +831,8 @@ void main() {
     vec2 g = vec2(groundH(a.xy + k.xy, 0.3) - groundH(a.xy - k.xy, 0.3),
       groundH(a.xy + k.yx, 0.3) - groundH(a.xy - k.yx, 0.3)) / (2.0 * k.x);
     float sunk = a.z * (0.08 - 0.35 * smoothstep(0.35, 1.2, length(g)));
+    // A boulder keeps its mass on a cliff. Shearing by the full slope stretches it into a blade.
+    g *= min(1.0, 0.45 / max(length(g), 0.001));
     float y = groundH(a.xy, 0.3) + dot(g, w - a.xy) + sunk + size.y * max(aD.y * r, -0.3);
     y = mix(y, min(y, gv - 0.15 * a.z), smoothstep(0.0, -0.3, aD.y));
     y = max(y, gv - 0.4 * a.z);
@@ -865,6 +867,7 @@ out vec3 vP; out float vOver; out vec3 vN; out float vSlow; out float vCleft;
 flat out vec3 vAlb;
 flat out float vVariance;
 out float vPast, vDry;
+flat out float vGrain;
 const float R_EARTH = 6371000.0;
 void main() {
   int b = int(fr_stand.x) + ${ROCK_STRIDE} * aRock.x;
@@ -873,6 +876,8 @@ void main() {
   vec4 place = texelFetch(uRockForms, texel, 0), face = texelFetch(uRockForms, texel + ivec2(1, 0), 0);
   float tall = K(b + 2);
   vP = place.xyz; vOver = floor(place.w) / 4096.0;
+  // Larger outcrops show broad seams at the same scale as the ridges in their baked shape.
+  vGrain = 1.0 / max(1.0, K(b + 3) * 0.4);
   vDry = (fract(place.w) - 0.5) * 4.0 * tall;
   vN = face.xyz; vSlow = floor(face.w) / 255.0; vCleft = fract(face.w) / 0.99;
   vAlb = pow(vec3(K(b + 8), K(b + 9), K(b + 10)), vec3(2.2));
@@ -892,6 +897,7 @@ flat in float vVariance;
 in float vPast;
 #ifdef BOULDER
 in float vDry;
+flat in float vGrain;
 #endif
 out vec4 o;
 ${ROCK_SKIN}
@@ -899,10 +905,13 @@ void main() {
   vec3 n = normalize(vN), v = normalize(-vP), alb = vAlb;
 #ifdef BOULDER
   if (vDry < 0.0) discard;
+  float scale = vGrain;
   alb *= mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * vSlow, vDry));
+#else
+  float scale = 1.0;
 #endif
   float low = smoothstep(-0.05, 0.35, vOver), open = 1.0 - 0.55 * vCleft;
-  rockSkin(alb, n, vP + fr_eye.xyz, vSlow, open, low, fr_view.x * length(vP));
+  rockSkin(alb, n, (vP + fr_eye.xyz) * scale, vSlow, open, low, fr_view.x * length(vP) * scale);
   if (dot(n, v) < 0.02) n = normalize(n + v * (0.02 - dot(n, v)));
   vec3 col = shade(alb, n, v, vVariance, mix(-0.6, 0.6, low) * open, vPast);
   col = weathered(col, vP);

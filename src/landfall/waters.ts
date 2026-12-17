@@ -193,6 +193,10 @@ void main() {
 /** the read (it needs GRID, RESOLVED, and the frame block) */
 export const WATERS = /* glsl */ `
 uniform sampler2D uSwell, uStanding;
+float breaker(vec2 p) {
+  float phase = dot(p, fr_swell.xy) * ${K0.toFixed(5)};
+  return sin(phase - fr_swell.z) + 0.5 * sin(${SECOND.toFixed(2)} * phase - fr_swell.w);
+}
 // a train of waves, its crests sharper than its troughs: its slope along its own way, for a steepness and a phase
 float train(float steep, float a) { return steep * 1.5 * cos(a) * exp(sin(a) - 1.0); }
 // The slope the swell and the standing waves give the surface at p, what a pixel fp wide cannot see of them going to

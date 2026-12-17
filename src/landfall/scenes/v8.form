@@ -150,26 +150,37 @@ world {
     part cTrace = whitewater { from = @156.818°/39.71m; to = @158.459°/39.27m; width = 0.65m; cover = 0.52 }
   }
 
+  // A broken line of breakers around the offshore stack and the foot of the cliff.
+  part coastalWhitewater = object {
+    part outer = whitewater { from = @277°/305m; to = @281.8°/299m; width = 17m; bend = 6m; cover = 0.93 }
+    part curl = whitewater { from = @281.3°/300m; to = @284.7°/311m; width = 18m; bend = 6m; cover = 0.95 }
+    part wash = whitewater { from = @279°/284m; to = @283.7°/295m; width = 9m; bend = 3m; cover = 0.60 }
+    part ledge = whitewater { from = @284.7°/301m; to = @287°/273m; width = 12m; bend = 3m; cover = 0.87 }
+    part inlet = whitewater { from = @286.6°/266m; to = @290°/239m; width = 12m; bend = 4m; cover = 0.73 }
+    part near = whitewater { from = @290.2°/228m; to = @291.7°/196m; width = 8m; bend = -2m; cover = 0.72 }
+    part fringe = whitewater { from = @290.7°/173m; to = @291.2°/153m; width = 8m; bend = 2m; cover = 0.84 }
+  }
+
   // Rocks stand where they are written, on the ground.
   part rocks = object {
     part onTheHills = object {
-      part boulderA = rock { where = @NE.88888889/12m; height = 1.6m; width = 2.1m }
-      part boulderB = rock { where = @ENE.15555556/15.5m; height = 1.25m; width = 1.8m }
-      part boulderC = rock { where = @NE.75555556/17m; height = 0.9m; width = 1.4m }
+      part boulderA = rock { where = @68°/18m; height = 2.1m; width = 3.2m }
+      part boulderB = rock { where = @75°/21m; height = 1.3m; width = 2.1m }
+      part boulderC = rock { where = @62°/17m; height = 0.94m; width = 1.6m }
       part meadowRockA = rock { where = @E.26666667/4.8m; height = 0.13m; width = 0.23m }
       part meadowRockB = rock { where = @E.53333333/5.6m; height = 0.09m; width = 0.17m }
       part shoreRockA = rock { where = @W.44444444/39m; height = 0.42m; width = 0.92m }
       part shoreRockB = rock { where = @W.53333333/41m; height = 0.23m; width = 0.56m }
     }
     part headland = object {
-      part outcrop1 = rock { where = @W.92057702/342.111m; height = 5m; width = 9m }
-      part outcrop2 = rock { where = @W.89380132/389.725m; height = 7m; width = 12m }
-      part outcrop3 = rock { where = @W.86435325/453.521m; height = 5.5m; width = 9m }
-      part outcrop4 = rock { where = @W.88050884/489.783m; height = 9m; width = 14m }
-      part outcrop5 = rock { where = @W.92868265/507.483m; height = 7m; width = 11m }
-      part outcrop6 = rock { where = @W.99426455/535.994m; height = 5m; width = 8m }
-      part outcrop7 = rock { where = @WNW.07964123/559.086m; height = 6m; width = 12m }
-      part outcrop8 = rock { where = @WNW.1989633/562.135m; height = 5m; width = 9m }
+      part outcrop1 = rock { where = @280.7°/311m; height = 45m; width = 24m }
+      part outcrop2 = rock { where = @282.3°/310m; height = 24m; width = 14m }
+      part outcrop3 = rock { where = @277.3°/302m; height = 32m; width = 15m }
+      part outcrop4 = rock { where = @285.7°/295m; height = 9m; width = 13m }
+      part outcrop5 = rock { where = @287.9°/274m; height = 7m; width = 12m }
+      part outcrop6 = rock { where = @289°/253m; height = 8m; width = 13m }
+      part outcrop7 = rock { where = @290.9°/236m; height = 9m; width = 12m }
+      part outcrop8 = rock { where = @291.2°/167m; height = 5m; width = 7m }
     }
     part byTheRiver = object {
       part streamRockA = rock { where = @SE.97777778/38.5m; height = 0.95m; width = 1.2m }
@@ -254,15 +265,15 @@ world {
     crownBase = 0.09
     // (the near grove tree by tree: it keeps clear of the saddle's view and the coastal hill's)
     part nearTree1 = tree {
-      where = @NNW.0412/25.56m; height = 9.335m; crownWidth = 4.343m; crownBase = 2.054m }
+      where = @NW.54/25.56m; height = 9.335m; crownWidth = 4.343m; crownBase = 2.054m }
     part nearTree2 = tree {
-      where = @NNW.0518/31.10m; height = 10.436m; crownWidth = 3.921m; crownBase = 2.296m }
+      where = @NW.6/31.10m; height = 10.436m; crownWidth = 3.921m; crownBase = 2.296m }
     part nearTree3 = tree {
       where = @NNW.3506/26.33m; height = 14.893m; crownWidth = 4.63m; crownBase = 3.276m }
     part nearTree4 = tree {
       where = @NW.7229/35.44m; height = 10.295m; crownWidth = 3.576m; crownBase = 2.265m }
     part nearTree5 = tree {
-      where = @NNW.0725/33.49m; height = 12.016m; crownWidth = 3.467m; crownBase = 2.643m }
+      where = @NNW.26/33.49m; height = 12.016m; crownWidth = 3.467m; crownBase = 2.643m }
     part nearTree6 = tree {
       where = @NNW.5095/32.62m; height = 12.209m; crownWidth = 3.979m; crownBase = 2.686m }
     part nearTree7 = tree {
@@ -283,7 +294,10 @@ world {
       where = @ESE.04127524/196.173m; across = 70m; along = 44m; spacing = 20m; height = 7m..13m }
     part valleyGrove = grove {
       where = @ESE.49733633/432.666m; across = 100m; along = 56m; spacing = 18m; height = 8m..15m }
-    part northeastGrove = grove { where = @NE/424.264m; across = 180m; along = 100m; spacing = 18m; height = 9m..18m }
+    part northeastGrove = grove {
+      where = @NNE.68888889/425m; across = 90m; along = 100m; spacing = 17m; height = 10m..18m }
+    part northeastGroveEast = grove {
+      where = @NE.28888889/435m; across = 78m; along = 92m; spacing = 17m; height = 8m..16m }
     part foothillGrove = grove {
       where = @NNE.87883062/1486.607m; across = 700m; along = 500m; spacing = 24m; height = 10m..21m }
     part alpineGrove = grove {
@@ -292,20 +306,20 @@ world {
       where = @NNE.66634015/9200.543m; across = 1100m; along = 1200m; spacing = 40m; height = 9m..19m }
     part groveNearTrunk = tree { where = @NNW.11111111/7.5m; height = 13m; crownWidth = 3.1m; crownBase = 4.1m }
     part groveTree1 = tree { where = @NNW.6/10m; height = 15m; crownWidth = 3.4m; crownBase = 4.5m }
-    part groveTree2 = tree { where = @NW.84444444/13m; height = 12m; crownWidth = 3.1m; crownBase = 3.8m }
-    part groveTree3 = tree { where = @NNW.24444444/18m; height = 17m; crownWidth = 4.3m; crownBase = 5m }
-    part groveTree4 = tree { where = @NW.66666667/23m; height = 15m; crownWidth = 3.6m; crownBase = 4m }
+    part groveTree2 = tree { where = @NW.35555556/13m; height = 12m; crownWidth = 3.1m; crownBase = 3.8m }
+    part groveTree3 = tree { where = @NNW.82222222/18m; height = 17m; crownWidth = 4.3m; crownBase = 5m }
+    part groveTree4 = tree { where = @NW.463/23m; height = 15m; crownWidth = 3.6m; crownBase = 4m }
     part northFrameLeft = tree { where = @NNW.46666667/15m; height = 14m; crownWidth = 3.2m; crownBase = 4.4m }
     // (it stands off from the grove, so the saddle is seen between them: this land's is at 16 degrees, V8's was at 4)
     part northFrameRight = tree { where = @N.91111111/28m; height = 12m; crownWidth = 2.5m; crownBase = 4.5m }
     part riversideTree = tree {
       where = @S.52/20m; height = 7.5m; crownWidth = 8.6m; crownBase = 2.4m; habit = "deciduous" }
     part hillsideTree1 = tree {
-      where = @E.97777778/75m; height = 10m; crownWidth = 12.5m; crownBase = 3.1m; habit = "deciduous" }
+      where = @E.84444444/75m; height = 10m; crownWidth = 12.5m; crownBase = 3.1m; habit = "deciduous" }
     part hillsideTree2 = tree {
-      where = @ESE.2/104m; height = 12m; crownWidth = 15.0m; crownBase = 3.6m; habit = "deciduous" }
+      where = @ESE.33333333/104m; height = 13m; crownWidth = 13.5m; crownBase = 4m; habit = "deciduous" }
     part hillsideTree3 = tree {
-      where = @ESE.46666667/145m; height = 11m; crownWidth = 13.8m; crownBase = 3.3m; habit = "deciduous" }
+      where = @ESE.75555556/137m; height = 10.5m; crownWidth = 11.8m; crownBase = 3.3m; habit = "deciduous" }
     part coastalTree = tree {
       where = @WNW.77777778/95m; height = 6.5m; crownWidth = 8.1m; crownBase = 2.1m; habit = "deciduous" }
     part farBankTreeA = tree {
@@ -322,10 +336,10 @@ world {
   views = [
     view { name = "Framed saddle"; pan = 9°; tilt = 8°; fov = 40° },
     view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° },
-    view { name = "Layered mountains"; pan = 42°; tilt = 7°; fov = 32° },
-    view { name = "Boulder and mountain"; pan = 65°; tilt = 5°; fov = 40° },
+    view { name = "Layered mountains"; pan = 42°; tilt = 11°; fov = 32° },
+    view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov = 40° },
     view { name = "Rolling grass hills"; pan = 90°; tilt = 9°; fov = 30° },
-    view { name = "Wooded hillside"; pan = 115°; tilt = 4°; fov = 38° },
+    view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° },
     view { name = "River valley"; pan = 145°; tilt = -4°; fov = 50° },
     view { name = "Rocky stream"; pan = 159°; tilt = -8°; fov = 28° },
     view { name = "Reflective bend"; pan = 174°; tilt = -7°; fov = 46° },
@@ -333,12 +347,12 @@ world {
     view { name = "River mouth"; pan = 212°; tilt = -5.5°; fov = 17° },
     view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° },
     view { name = "Open ocean"; pan = 270°; tilt = -5°; fov = 34° },
-    view { name = "Rocky headland"; pan = 294°; tilt = 0°; fov = 37° },
+    view { name = "Rocky headland"; pan = 285°; tilt = -1°; fov = 37° },
     view { name = "Coastal hill"; pan = 313°; tilt = 10°; fov = 32° },
-    view { name = "Woodland refuge"; pan = 340°; tilt = 6°; fov = 55° },
+    view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55° },
     view { name = "Grass and small stones"; pan = 96°; tilt = -35°; fov = 58° },
     view { name = "Woodland floor"; pan = 339°; tilt = -19°; fov = 32° },
     view { name = "Stream rocks and water"; pan = 157.5°; tilt = -8.7°; fov = 10° },
-    view { name = "Headland rock face"; pan = 292.5°; tilt = 0°; fov = 19° }
+    view { name = "Headland rock face"; pan = 287°; tilt = -1°; fov = 19° }
   ]
 }
