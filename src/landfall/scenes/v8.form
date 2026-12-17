@@ -332,30 +332,30 @@ world {
 
   part woodland = object {
     // a full cone almost to the ground, as the painted panoramas' tree lines are
-    let fir = tree { height = 10m; crownWidth = 4.5m; crownBase = 0.9m }
+    let fir = tree { height = 10m; crownWidth = 5.4m; crownBase = 1.1m }
     // (the near grove tree by tree: it keeps clear of the saddle's view and the coastal hill's)
     part nearTree1 = tree {
-      where = @NW.54/25.56m; height = 9.335m; crownWidth = 4.343m; crownBase = 2.054m }
+      where = @NW.54/25.56m; height = 8.6m; crownWidth = 4.7m; crownBase = 1.5m }
     part nearTree2 = tree {
-      where = @NW.6/31.10m; height = 10.436m; crownWidth = 3.921m; crownBase = 2.296m }
+      where = @NW.6/31.10m; height = 9.2m; crownWidth = 4.8m; crownBase = 1.6m }
     part nearTree3 = tree {
-      where = @NNW.3506/26.33m; height = 14.893m; crownWidth = 4.63m; crownBase = 3.276m }
+      where = @NNW.3506/26.33m; height = 12m; crownWidth = 6.2m; crownBase = 2.0m }
     part nearTree4 = tree {
-      where = @NW.7229/35.44m; height = 10.295m; crownWidth = 3.576m; crownBase = 2.265m }
+      where = @NW.7229/35.44m; height = 9m; crownWidth = 4.7m; crownBase = 1.5m }
     part nearTree5 = tree {
-      where = @NNW.26/33.49m; height = 12.016m; crownWidth = 3.467m; crownBase = 2.643m }
+      where = @NNW.26/33.49m; height = 10.4m; crownWidth = 5.3m; crownBase = 1.8m }
     part nearTree6 = tree {
-      where = @NNW.5095/32.62m; height = 12.209m; crownWidth = 3.979m; crownBase = 2.686m }
+      where = @NNW.5095/32.62m; height = 10.2m; crownWidth = 5.4m; crownBase = 1.7m }
     part nearTree7 = tree {
-      where = @NW.8261/42.00m; height = 13.725m; crownWidth = 4.83m; crownBase = 3.02m }
+      where = @NW.8261/42.00m; height = 11.6m; crownWidth = 6.2m; crownBase = 2.0m }
     part nearTree8 = tree {
-      where = @NNW.2204/38.34m; height = 12.535m; crownWidth = 4.033m; crownBase = 2.758m }
+      where = @NNW.2204/38.34m; height = 10.6m; crownWidth = 5.5m; crownBase = 1.8m }
     part nearTree9 = tree {
-      where = @NNW.3618/39.81m; height = 14.555m; crownWidth = 4.546m; crownBase = 3.202m }
+      where = @NNW.3618/39.81m; height = 12m; crownWidth = 6.3m; crownBase = 2.0m }
     part nearTree10 = tree {
-      where = @NNW.1556/45.94m; height = 11.694m; crownWidth = 3.972m; crownBase = 2.573m }
+      where = @NNW.1556/45.94m; height = 10m; crownWidth = 5.2m; crownBase = 1.7m }
     part nearTree11 = tree {
-      where = @NNW.5213/46.41m; height = 11.301m; crownWidth = 3.952m; crownBase = 2.486m }
+      where = @NNW.5213/46.41m; height = 9.6m; crownWidth = 5.1m; crownBase = 1.6m }
     part coastalGrove = population {
       of = fir; where = within(@NW.5283848/137.295m, 30m); spacing = 10m; scale = 0.6..1.2 }
     part headlandGrove = population {
@@ -381,11 +381,11 @@ world {
     part valleyForest = population {
       of = fir; where = sum([low([within(@SE/950m, 560m), flat(85m)]), noise(240m, 150m, 3, 24)])
       spacing = 15m; edge = 130m; scale = 0.8..1.7 }
-    part groveNearTrunk = tree { where = @NNW.11111111/7.5m; height = 13m; crownWidth = 3.1m; crownBase = 4.1m }
-    part groveTree1 = tree { where = @NNW.6/10m; height = 15m; crownWidth = 3.4m; crownBase = 4.5m }
-    part groveTree2 = tree { where = @NW.35555556/13m; height = 12m; crownWidth = 3.1m; crownBase = 3.8m }
-    part groveTree3 = tree { where = @NNW.82222222/18m; height = 17m; crownWidth = 4.3m; crownBase = 5m }
-    part groveTree4 = tree { where = @NW.463/23m; height = 15m; crownWidth = 3.6m; crownBase = 4m }
+    part groveNearTrunk = tree { where = @NNW.11111111/7.5m; height = 11.5m; crownWidth = 6.2m; crownBase = 3.9m }
+    part groveTree1 = tree { where = @NNW.6/10m; height = 11.5m; crownWidth = 6m; crownBase = 3.4m }
+    part groveTree2 = tree { where = @NW.35555556/13m; height = 9.5m; crownWidth = 5.2m; crownBase = 2.6m }
+    part groveTree3 = tree { where = @NNW.82222222/18m; height = 13m; crownWidth = 6.8m; crownBase = 3.4m }
+    part groveTree4 = tree { where = @NW.463/23m; height = 11.5m; crownWidth = 6.2m; crownBase = 2.6m }
     part woodlandShrubA = shrub {
       where = @NW.745/10.8m; height = 0.67m; width = 0.97m }
     part woodlandShrubB = shrub {
@@ -395,9 +395,9 @@ world {
     part fernC = fern { where = @331°/9.1m; height = 0.54m; width = 1.45m }
     part woodlandSapling = tree {
       where = @NNW.622/13.0m; height = 0.85m; crownWidth = 0.63m; crownBase = 0.13m }
-    part northFrameLeft = tree { where = @NNW.46666667/15m; height = 14m; crownWidth = 3.2m; crownBase = 4.4m }
+    part northFrameLeft = tree { where = @NNW.46666667/15m; height = 11m; crownWidth = 5.6m; crownBase = 3.2m }
     // (it stands off from the grove, so the saddle is seen between them: this land's is at 16 degrees, V8's was at 4)
-    part northFrameRight = tree { where = @N.91111111/28m; height = 12m; crownWidth = 2.5m; crownBase = 4.5m }
+    part northFrameRight = tree { where = @N.91111111/28m; height = 9.5m; crownWidth = 5m; crownBase = 1.9m }
     part riversideTree = tree {
       where = @S.52/20m; height = 7.5m; crownWidth = 8.6m; crownBase = 2.4m; habit = "deciduous" }
     part hillsideTree1 = tree {

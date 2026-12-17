@@ -146,7 +146,7 @@ const pictureOf = (feathery: boolean, length: number, which: number): number =>
   (feathery ? 0 : 4) + (length > BOUGH ? 2 : 0) + (which < 0.5 ? 0 : 1);
 
 /** a trunk's radius over its flare, as a share of its tree's height */
-const STOUT: Record<Habit, number> = { pine: 0.0135, deciduous: 0.04 };
+const STOUT: Record<Habit, number> = { pine: 0.024, deciduous: 0.04 };
 /** how far its roots show over the ground, in trunk radii: the grass is thin as far (populations.ts) */
 const ROOTS = 4.5;
 
@@ -369,7 +369,7 @@ function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood
       const p0 = trunk(y);
       const p1 = add(p0, out1, 0.6 * long);
       const p2 = add(p1, out2, 0.4 * long);
-      const thick = Math.min(0.6 * radius(y), 0.008 + 0.011 * long);
+      const thick = Math.min(0.5 * radius(y), 0.01 + 0.019 * long);
       const own = limb(p0, long, TRUNK);
       const when = { born: along(p0, long, H) };
       strand(
@@ -412,7 +412,7 @@ function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood
     const long = (0.6 + 0.5 * left()) * R * (0.55 + 0.45 * (y / t.crownBase));
     const droop = -0.28 + 0.4 * left();
     const bow = 0.5 * (left() - 0.5);
-    const thick = Math.min(0.28 * stem, 0.012 + 0.012 * long);
+    const thick = Math.min(0.28 * stem, 0.014 + 0.018 * long);
     let p = trunk(y);
     const knots: Knot[] = [[p, thick]];
     const own = limb(p, long, TRUNK);
