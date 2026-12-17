@@ -564,7 +564,20 @@ function boot(): void {
    */
   let writeBack = (_base: string, _span: { start: number; end: number }, _literal: string): void => {};
 
-  // ---- the pointer: drag to look, two fingers or the wheel to zoom, a tap to select ----
+  // ---- the pointer: drag or scroll to look, pinch to zoom, a tap to select ----
+  /**
+   * Turns the eye so that what is in the middle moves so many pixels right and down. Looking up or down, a turn carries
+   * the middle less far, so it turns more.
+   */
+  const carry = (right: number, down: number): void => {
+    const per = ((360 / Math.PI) * tanHalf(fovAt(view.zoom))) / canvas.clientHeight; // the degrees a pixel spans there
+    const turn = per / Math.max(0.2, Math.cos((view.pitch * Math.PI) / 180));
+    look({ yaw: view.yaw - right * turn, pitch: view.pitch + down * per });
+  };
+  /** things look so many times as big as they did */
+  const magnify = (times: number): void => {
+    look({ zoom: Math.min(view.zoom, widest()) / times });
+  };
   const touches = new Map<number, [number, number]>();
   let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
   const pointerAt = (e: PointerEvent): [number, number] => {
@@ -619,14 +632,8 @@ function boot(): void {
     const now = [...touches.values()];
     if (now.length === 2) {
       const d = (q: typeof was) => Math.hypot((q[0]?.[0] ?? 0) - (q[1]?.[0] ?? 0), (q[0]?.[1] ?? 0) - (q[1]?.[1] ?? 0));
-      if (d(now) > 0) look({ zoom: (Math.min(view.zoom, widest()) * d(was)) / d(now) });
-    } else {
-      // what is grabbed stays under the pointer: the degrees a pixel at the middle spans; looking up or down, a turn
-      // carries the middle less far
-      const per = ((360 / Math.PI) * tanHalf(fovAt(view.zoom))) / canvas.clientHeight;
-      const turn = per / Math.max(0.2, Math.cos((view.pitch * Math.PI) / 180));
-      look({ yaw: view.yaw - (e.clientX - a[0]) * turn, pitch: view.pitch + (e.clientY - a[1]) * per });
-    }
+      if (d(now) > 0 && d(was) > 0) magnify(d(now) / d(was));
+    } else carry(e.clientX - a[0], e.clientY - a[1]); // what is grabbed stays under the pointer
   });
   for (const t of ['pointerup', 'pointercancel'] as const)
     canvas.addEventListener(t, (e) => {
@@ -647,10 +654,27 @@ function boot(): void {
     (e) => {
       e.preventDefault();
       if (playing) return;
-      look({ zoom: Math.min(view.zoom, widest()) * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
+      // a trackpad's pinch comes as a wheel with Ctrl held (a mouse's wheel with Ctrl too: its notch is a big step)
+      if (e.ctrlKey) magnify(Math.exp(-0.01 * Math.max(-25, Math.min(25, e.deltaY))));
+      else {
+        // two fingers on a trackpad, or a wheel: the land goes with them, as it does under a drag
+        const px = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        carry(-e.deltaX * px, -e.deltaY * px);
+      }
     },
     { passive: false },
   );
+  // Safari tells of a trackpad's pinch in events of its own (on a touch screen too, where the two touches have it)
+  let pinched = 1;
+  canvas.addEventListener('gesturestart', () => {
+    pinched = 1;
+  });
+  canvas.addEventListener('gesturechange', (e) => {
+    const { scale } = e as Event & { scale: number };
+    if (playing || touches.size > 0 || !(scale > 0)) return;
+    magnify(scale / pinched);
+    pinched = scale;
+  });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && drag) {
       dragEnd(false);
@@ -668,8 +692,8 @@ function boot(): void {
     else if (k === 'ArrowRight') look({ yaw: view.yaw + 3 });
     else if (k === 'ArrowUp') look({ pitch: view.pitch + 3 });
     else if (k === 'ArrowDown') look({ pitch: view.pitch - 3 });
-    else if (k === '+' || k === '=') look({ zoom: Math.min(view.zoom, widest()) / 1.1 });
-    else if (k === '-') look({ zoom: Math.min(view.zoom, widest()) * 1.1 });
+    else if (k === '+' || k === '=') magnify(1.1);
+    else if (k === '-') magnify(1 / 1.1);
   });
   addEventListener('resize', () => look({}));
 
