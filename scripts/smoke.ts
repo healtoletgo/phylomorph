@@ -57,6 +57,7 @@ const TYPES: Record<string, string> = {
   html: 'text/html',
   js: 'text/javascript',
   json: 'application/json',
+  wasm: 'application/wasm',
   map: 'application/json',
   png: 'image/png',
   ico: 'image/x-icon',
@@ -116,6 +117,10 @@ const chrome = launchChrome(
     '--headless=new',
     '--mute-audio',
     '--enable-unsafe-swiftshader',
+    // WebGPU for Bedrock, headless (as scripts/shot.ts)
+    '--enable-unsafe-webgpu',
+    '--enable-features=Vulkan',
+    '--use-angle=metal',
     '--hide-scrollbars',
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
