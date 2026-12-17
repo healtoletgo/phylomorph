@@ -129,7 +129,7 @@ import {
 } from './strips.ts';
 import { step } from './trail.ts';
 import { plant, type Standing, TREES_GROW, type Tree, Trees, treeProgram } from './trees.ts';
-import { standingProgram, swellProgram, swellRow, WATERS } from './waters.ts';
+import { standingProgram, strokeConstants, swellProgram, swellRow, WATERS, waterProgram } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
 
@@ -280,9 +280,11 @@ export class Spine {
   private where: Lowered | undefined; // the meadow's `where`, lowered as W beside the ground's field
   private meadow: World['meadow'];
   private rocks: Rock[] = [];
-  private populationK: number[] = []; // after the matter: the meadow's `where` constants, then the rocks' (twelve each)
+  private populationK: number[] = []; // after the matter: meadow, rocks, whitewater
   private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
   private rockKey = '';
+  private whitewaterAt: [number, number] = [0, 0];
+  private whitewaterKey = '';
   private readonly trees: Trees;
   private treeProg: Prog | undefined;
   private woodKey = ''; // the trees and groves as the scene writes them
@@ -381,7 +383,9 @@ export class Spine {
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
   private riverMatter: World['river'];
   private riverAt = -1; // the index of the river's matter in the constants, or -1
-  private world: Pick<World, 'trees' | 'groves' | 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
+  private world:
+    | Pick<World, 'trees' | 'groves' | 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith' | 'whitewater'>
+    | undefined;
   /** the sea level: the one value, the scene's ocean level, read everywhere */
   private get sea(): number {
     return this.look.sea;
@@ -743,7 +747,11 @@ export class Spine {
     const whereK = this.where ? Array.from(this.where.constants) : [];
     this.standAt = [at + whereK.length, this.rocks.length];
     const rockK = this.rocks.flatMap(rockConstants);
-    this.populationK = [...whereK, ...rockK];
+    const strokes = this.world?.whitewater ?? [];
+    const whitewaterK = strokes.flatMap(strokeConstants);
+    this.whitewaterAt = [this.standAt[0] + rockK.length, strokes.length];
+    this.whitewaterKey = cyrb53(whitewaterK.join(','));
+    this.populationK = [...whereK, ...rockK, ...whitewaterK];
     this.rockKey = cyrb53(rockK.join(','));
     this.matterKey = cyrb53(this.matterK.join(','));
     this.classifyRocks();
@@ -839,7 +847,7 @@ export class Spine {
         make: () => (p.course === undefined ? shaders.pass(p.id, p.glsl) : shaders.levels(p.id, p.glsl)),
       })),
       { name: 'store', key: `bake:${l.shape}`, make: () => shaders.bake(l) },
-      { name: 'water', key: `water:${l.shape}`, make: () => shaders.water(l) },
+      { name: 'water', key: `water:${l.shape}`, make: () => waterProgram(l) },
       { name: 'shade', key: 'shade', make: () => shaders.shade() },
       { name: 'crags', key: 'crags', make: () => shaders.crags() },
       { name: 'rockcover', key: 'rockcover', make: () => shaders.rockCover() },
@@ -1081,7 +1089,9 @@ export class Spine {
     this.textures.set('uStore', store);
     yield 'more';
     const water = this.need('water');
-    const wat = this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water', undefined, false, true));
+    const wat = this.bakes.get(`water:${l.value}|${this.whitewaterKey}|${eye}`, () =>
+      this.bake(water, 'water', undefined, false, true),
+    );
     this.textures.set('uWater', wat);
     yield 'more';
     // the two stores, read back once for this world, sea and eye: the page asks them for heights, and they part the mesh
@@ -1380,7 +1390,7 @@ export class Spine {
     const [w, h] = size ?? [NU + 1, NT];
     gl.texStorage2D(gl.TEXTURE_2D, 1, derived ? gl.RGBA16F : flow ? gl.RGBA32F : gl.R32F, w, h);
     gpuHold(what === 'store' ? 'store' : 'bakes', t, texBytes(derived ? 'RGBA16F' : flow ? 'RGBA32F' : 'R32F', w, h));
-    // `flow`: the water's store, level then current
+    // `flow`: the water's store, level, current and painted foam
     const filter = derived ? gl.LINEAR : gl.NEAREST; // the derived slope and cavity are read bilinear, the angle wrapped
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
@@ -1467,6 +1477,7 @@ export class Spine {
     f.set('camF', [...fwd, 0]);
     this.basis = { fwd, right, up };
     f.set('stand', [this.standAt[0], this.standAt[1], this.meadow?.height[0] ?? 0, this.meadow?.height[1] ?? 0]);
+    f.set('whitewater', this.whitewaterAt);
     f.set('meadow', [
       this.meadow?.number ?? 0,
       this.off.has('volume') ? 1 : 0,
@@ -2262,7 +2273,7 @@ export class Spine {
   /** every rock's shape, at its mesh's corners: worked out once for the place and kept */
   private ensureRockForms(l: Lowered): WebGLTexture {
     const gl = this.gl;
-    return this.bakes.get(`rock forms:${l.value}|${this.rockKey}|${this.eye}`, () => {
+    return this.bakes.get(`rock forms:${l.value}|${this.rockKey}|${this.sea}|${this.eye}`, () => {
       const t0 = performance.now();
       const p = this.need('rock forms');
       const rows = Math.ceil(this.rockCorners / ROCKS_WIDE);

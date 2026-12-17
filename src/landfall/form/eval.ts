@@ -41,6 +41,7 @@ import {
 import { hash3, STREAM } from '../hash.ts';
 import { scatterCones } from '../scatter.ts';
 import { type Grove, HABITS, type Tree } from '../trees.ts';
+import type { WhitewaterStroke } from '../waters.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
 import { parse } from './parse.ts';
@@ -1163,6 +1164,7 @@ export interface World {
   views: { name: string; pan: number; tilt: number; fov: number }[];
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
+  whitewater: WhitewaterStroke[];
   /** the trees the scene writes one by one, and the groves others grow in (trees.ts plants them) */
   trees: Tree[];
   groves: Grove[];
@@ -1186,6 +1188,29 @@ const numberOf = (o: Obj, path: string, at: Span): number => {
   }
   return Number.parseInt(cyrb53(path).slice(-7), 16) % 1_000_003;
 };
+const worldValue = <K extends Value['t']>(o: Obj, name: string, t: K, at: Span): Extract<Value, { t: K }> => {
+  const v = read(o, name, at);
+  return v.t === t
+    ? (v as Extract<Value, { t: K }>)
+    : fail('type-mismatch', at, `"${name}" must be ${t}, found ${describe(v)}.`, `Check ${name}.`);
+};
+const whitewaterOf = (v: Obj, at: Span): WhitewaterStroke | undefined => {
+  if (!(lookup(v, 'from') && lookup(v, 'to') && lookup(v, 'width') && lookup(v, 'bend') && lookup(v, 'cover')))
+    return undefined;
+  const from = worldValue(v, 'from', 'place', at);
+  const to = worldValue(v, 'to', 'place', at);
+  const width = worldValue(v, 'width', 'num', at).v;
+  const bend = worldValue(v, 'bend', 'num', at).v;
+  const cover = worldValue(v, 'cover', 'num', at).v;
+  if (width <= 0 || cover < 0 || cover > 1 || (from.x === to.x && from.z === to.z))
+    fail(
+      'type-mismatch',
+      at,
+      'A whitewater stroke needs a positive width, different endpoints and cover from 0 to 1.',
+      'Set from, to, width and cover on the whitewater stroke.',
+    );
+  return { from: [from.x, from.z], to: [to.x, to.z], width, bend, cover };
+};
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
@@ -1194,12 +1219,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       ? v
       : fail('type-mismatch', at, `"${name}" must be a form, found ${describe(v)}.`, `Write part ${name} = ... .`);
   };
-  const get = <K extends Value['t']>(o: Obj, name: string, t: K): Extract<Value, { t: K }> => {
-    const v = read(o, name, at);
-    return v.t === t
-      ? (v as Extract<Value, { t: K }>)
-      : fail('type-mismatch', at, `"${name}" must be ${t}, found ${describe(v)}.`, `Check ${name}.`);
-  };
+  const get = <K extends Value['t']>(o: Obj, name: string, t: K) => worldValue(o, name, t, at);
   const ground = part(scene, 'ground');
   const ocean = part(scene, 'ocean');
   const sky = part(scene, 'sky');
@@ -1208,6 +1228,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river']);
   const notDrawn: string[] = [];
   const rocks: World['rocks'] = [];
+  const whitewater: World['whitewater'] = [];
   // a rock is a form that stands somewhere on the ground (a place with no height) and writes a height and a width
   const rockOf = (v: Obj, path: string): boolean => {
     if (!(lookup(v, 'where') && lookup(v, 'height') && lookup(v, 'width'))) return false;
@@ -1290,6 +1311,11 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     for (const n of objParts(o)) {
       const v = read(o, n, at);
       if (v.t !== 'obj' || (path === '' && read1.has(n)) || lookup(v, 'relief')) continue;
+      const stroke = whitewaterOf(v, at);
+      if (stroke) {
+        whitewater.push(stroke);
+        continue;
+      }
       if (rockOf(v, `${path}${n}`)) continue; // drawn: a population
       if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
         stand(v, `${path}${n}`);
@@ -1338,6 +1364,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     river: first?.t === 'obj' && lookup(first, 'matter') ? (read(first, 'matter', at) as Matter) : undefined,
     notDrawn,
     rocks,
+    whitewater,
     trees,
     groves,
     meadow,

@@ -1,7 +1,8 @@
 // What kind of water each place holds, worked out once from the land about it: the land never changes while it is
 // looked at, so nothing here is simulated. After Procedural Riverscapes (Peytavie et al. 2019, meta/papers.md), whose
 // rivers are made of kinds of water laid where the land calls for them; the kinds are found here from the stores' own
-// numbers (the bed, the level, the current, the rocks), never placed. Two stores over the eye grid (grid.ts):
+// numbers (the bed, the level, the current, the rocks). Whitewater is painted separately by hand into the water
+// store alongside level and current. Two further stores over the eye grid (grid.ts):
 //  - uSwell: the sea's swell, followed in from the open sea. rg: how it is bent and shortened here against deep water
 //    (the change of its wave vector, radians a metre); b: how far behind deep water's its phase is (radians); a: its
 //    height (metres): none behind a headland, less up a river.
@@ -9,9 +10,65 @@
 //    phase; a: their steepness behind a rock, and, below 0, how much of a rapid the place is.
 // Phases are stored unwrapped, so they are smooth, and a coarse texel carries waves much finer than itself.
 
-import { FIELD_PRELUDE } from './field.ts';
+import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FULL, GRID, HEAD, ROCK_STRIDE } from './shaders.ts';
 import { GRAVITY } from './waves.ts';
+
+export interface WhitewaterStroke {
+  from: [number, number];
+  to: [number, number];
+  width: number;
+  bend: number;
+  cover: number;
+}
+
+const STROKE_STRIDE = 7;
+export const strokeConstants = ({ from, to, width, bend, cover }: WhitewaterStroke): number[] => [
+  ...from,
+  ...to,
+  width,
+  bend,
+  cover,
+];
+
+/** The painted cover, baked into the water's alpha channel once per world and eye. */
+const WHITEWATER = /* glsl */ `
+float paintedWater(vec2 p, float texel) {
+  float cover = 0.0;
+  for (int i = 0, n = int(fr_whitewater.y); i < n; i++) {
+    int b = int(fr_whitewater.x) + ${STROKE_STRIDE} * i;
+    vec2 a = vec2(K(b), K(b + 1)), d = vec2(K(b + 2), K(b + 3)) - a;
+    float width = K(b + 4), bend = K(b + 5);
+    vec2 q = p - a;
+    float span = length(d), reach = span + abs(bend) + width + texel;
+    if (dot(q, q) > reach * reach) continue;
+    vec2 along = d / span, right = vec2(-along.y, along.x);
+    float u = dot(q, along), t = clamp(u / span, 0.0, 1.0);
+    float aside = dot(q, right) - 4.0 * bend * t * (1.0 - t);
+    float dist = length(vec2(u - span * t, aside));
+    float halfWidth = 0.5 * width * mix(1.0, 0.48, t);
+    float soft = max(0.14, 0.56 * texel);
+    float ink = (1.0 - smoothstep(max(halfWidth - soft, 0.0), halfWidth + soft, dist))
+      * min(halfWidth / soft, 1.0) * mix(1.0, 0.66, t);
+    cover = max(cover, K(b + 6) * ink);
+  }
+  return cover;
+}
+`;
+
+/** The water's store: level (far below outside rivers), current in x/z, and painted foam cover. */
+export const waterProgram = (l: Lowered) => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${WHITEWATER}${l.glsl}
+out vec4 o;
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  float u = float(ij.x) * DU; float th = float(ij.y) * DU;
+  vec2 p = placeAt(u, th);
+  float size = gridS(u);
+  o = vec4(F_water(p, size), F_flow(p, size), paintedWater(p, size));
+}`,
+});
 
 /** the swell: metres from crest to crest in deep water, its height there (m), and the way it goes (unit; x, z) */
 const SWELL = { length: 34, height: 0.42, way: [0.94, -0.34] } as const;

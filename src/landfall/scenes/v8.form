@@ -5,6 +5,7 @@
 // v8.form; the rocks and the grass are drawn (round 5); the trees since 2026-12-15.
 // The masses under the summits are hand-placed cones (the old range scattered them at random):
 // the pins hold the heights.
+let streamMatter = matter(color(0.55, 0.086, 225°, 1), 0.07, 0.39)
 world {
   seaLevel = -13.65m
   groundAtEye = -1.65m
@@ -91,6 +92,8 @@ world {
   // stands where the ground is lowest so far down the course (today's Landfall read the sections' heights as written
   // and used the ground's).
   part river = river {
+    // A cooler band of water against the meadow, with a little sky broken into the reflected bank.
+    matter = streamMatter
     course = course([
       { where = @ESE.05553309/5462.6m; width = 3m; depth = 0.4m; valleyWidth = 300m }, // source
       { where = @E.98623506/4103.962m; width = 4m; depth = 0.45m; valleyWidth = 300m }, // section02
@@ -120,6 +123,33 @@ world {
   part ocean = ocean { level = seaLevel }
   part sky = sky
 
+  // Broken lips and tapered ribbons laid on the water beside the stream rocks.
+  part streamWhitewater = object {
+    part aLip = whitewater { from = @156.217°/38.88m; to = @157.035°/39.32m; width = 0.81m; bend = -0.10m }
+    part aLipEnd = whitewater { from = @157.453°/39.25m; to = @158.086°/38.83m; width = 0.54m; cover = 0.85 }
+    part aRibbon = whitewater { from = @157.065°/37.93m; to = @162.733°/35.54m;
+      width = 0.92m; bend = -0.50m; cover = 0.91 }
+    part aSide = whitewater { from = @158.472°/38.51m; to = @161.565°/37.88m;
+      width = 0.73m; bend = 0.22m; cover = 0.72 }
+    part aTrace = whitewater { from = @163.293°/35.55m; to = @165.471°/35.24m; width = 0.74m; cover = 0.52 }
+
+    part bLip = whitewater { from = @160.936°/41.45m; to = @161.877°/41.79m; width = 0.92m; bend = -0.16m }
+    part bLipEnd = whitewater { from = @162.196°/41.63m; to = @162.757°/41.19m; width = 0.58m; cover = 0.89 }
+    part bRibbon = whitewater { from = @161.480°/40.36m; to = @166.615°/38.19m;
+      width = 1.15m; bend = -0.26m; cover = 0.95 }
+    part bSide = whitewater { from = @163.124°/40.92m; to = @165.627°/40.04m;
+      width = 0.76m; bend = 0.24m; cover = 0.78 }
+    part bTrace = whitewater { from = @167.157°/37.97m; to = @169.530°/36.92m; width = 0.79m; cover = 0.60 }
+
+    part cLip = whitewater { from = @152.396°/42.43m; to = @153.025°/42.55m; width = 0.74m; bend = -0.08m }
+    part cLipEnd = whitewater { from = @153.411°/42.54m; to = @153.915°/42.16m; width = 0.50m; cover = 0.80 }
+    part cRibbon = whitewater { from = @152.842°/41.47m; to = @156.368°/39.76m;
+      width = 1.00m; bend = -0.36m; cover = 0.89 }
+    part cSide = whitewater { from = @154.161°/42.01m; to = @156.879°/41.54m;
+      width = 0.68m; bend = 0.27m; cover = 0.69 }
+    part cTrace = whitewater { from = @156.818°/39.71m; to = @158.459°/39.27m; width = 0.65m; cover = 0.52 }
+  }
+
   // Rocks stand where they are written, on the ground.
   part rocks = object {
     part onTheHills = object {
@@ -143,16 +173,16 @@ world {
     }
     part byTheRiver = object {
       part streamRockA = rock { where = @SE.97777778/38.5m; height = 0.95m; width = 1.2m }
-      part streamRockB = rock { where = @SSE.2/41m; height = 1.05m; width = 1.6m }
+      part streamRockB = rock { where = @SSE.2/41m; height = 1.31m; width = 1.6m }
       part streamRockC = rock { where = @SE.8/42m; height = 0.75m; width = 1.1m }
-      part bankRockA = rock { where = @SSE.73333333/17m; height = 0.37m; width = 0.65m }
+      part bankRockA = rock { where = @SSE.088/30.8m; height = 0.72m; width = 1.32m }
       part bankRockB = rock { where = @S.08888889/18.4m; height = 0.26m; width = 0.48m }
-      part bankRockC = rock { where = @SSE.6/19.5m; height = 0.19m; width = 0.38m }
+      part bankRockC = rock { where = @SSE.046/32.2m; height = 0.44m; width = 0.82m }
       part bankRockD = rock { where = @S.44444444/15m; height = 0.25m; width = 0.44m }
-      part farBankRockA = rock { where = @SSE.55555556/60m; height = 1m; width = 2.3m }
-      part farBankRockB = rock { where = @S.17777778/61m; height = 0.65m; width = 1.6m }
-      part farBankRockC = rock { where = @S.35555556/65m; height = 0.72m; width = 1.4m }
-      part farBankRockD = rock { where = @SSE.33333333/63m; height = 0.5m; width = 1.1m }
+      part farBankRockA = rock { where = @SSE.07/53.5m; height = 1m; width = 2.3m }
+      part farBankRockB = rock { where = @SSE.143/49.6m; height = 0.65m; width = 1.6m }
+      part farBankRockC = rock { where = @SSE.38/43.1m; height = 0.72m; width = 1.4m }
+      part farBankRockD = rock { where = @SSE.424/42.4m; height = 0.5m; width = 1.1m }
     }
     // low broad boulders in loose groups, a large one and a few smaller, as the photographed references have them
     part inTheGrass = object {
@@ -269,7 +299,7 @@ world {
     // (it stands off from the grove, so the saddle is seen between them: this land's is at 16 degrees, V8's was at 4)
     part northFrameRight = tree { where = @N.91111111/28m; height = 12m; crownWidth = 2.5m; crownBase = 4.5m }
     part riversideTree = tree {
-      where = @SSW.11111111/19m; height = 7.5m; crownWidth = 9.4m; crownBase = 2.4m; habit = "deciduous" }
+      where = @S.52/20m; height = 7.5m; crownWidth = 8.6m; crownBase = 2.4m; habit = "deciduous" }
     part hillsideTree1 = tree {
       where = @E.97777778/75m; height = 10m; crownWidth = 12.5m; crownBase = 3.1m; habit = "deciduous" }
     part hillsideTree2 = tree {
@@ -290,25 +320,25 @@ world {
 
   // Where the eye turns; these never move it.
   views = [
-    view { name = "Framed saddle"; pan = 9°; tilt = 3°; fov = 40° },
+    view { name = "Framed saddle"; pan = 9°; tilt = 8°; fov = 40° },
     view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° },
     view { name = "Layered mountains"; pan = 42°; tilt = 7°; fov = 32° },
     view { name = "Boulder and mountain"; pan = 65°; tilt = 5°; fov = 40° },
     view { name = "Rolling grass hills"; pan = 90°; tilt = 9°; fov = 30° },
     view { name = "Wooded hillside"; pan = 115°; tilt = 4°; fov = 38° },
-    view { name = "River valley"; pan = 135°; tilt = -2°; fov = 50° },
-    view { name = "Rocky stream"; pan = 159.8°; tilt = -13°; fov = 35° },
-    view { name = "Reflective bend"; pan = 173°; tilt = -5.5°; fov = 46° },
-    view { name = "Solitary tree"; pan = 205°; tilt = -12°; fov = 42° },
-    view { name = "River mouth"; pan = 226°; tilt = -4°; fov = 28° },
+    view { name = "River valley"; pan = 145°; tilt = -4°; fov = 50° },
+    view { name = "Rocky stream"; pan = 159°; tilt = -8°; fov = 28° },
+    view { name = "Reflective bend"; pan = 174°; tilt = -7°; fov = 46° },
+    view { name = "Solitary tree"; pan = 195°; tilt = -10°; fov = 42° },
+    view { name = "River mouth"; pan = 212°; tilt = -5.5°; fov = 17° },
     view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° },
     view { name = "Open ocean"; pan = 270°; tilt = -5°; fov = 34° },
     view { name = "Rocky headland"; pan = 294°; tilt = 0°; fov = 37° },
     view { name = "Coastal hill"; pan = 313°; tilt = 10°; fov = 32° },
     view { name = "Woodland refuge"; pan = 340°; tilt = 6°; fov = 55° },
     view { name = "Grass and small stones"; pan = 96°; tilt = -35°; fov = 58° },
-    view { name = "Woodland floor"; pan = 339°; tilt = -35°; fov = 64° },
-    view { name = "Stream rocks and water"; pan = 159.8°; tilt = -15°; fov = 18° },
+    view { name = "Woodland floor"; pan = 339°; tilt = -19°; fov = 32° },
+    view { name = "Stream rocks and water"; pan = 157.5°; tilt = -8.7°; fov = 10° },
     view { name = "Headland rock face"; pan = 292.5°; tilt = 0°; fov = 19° }
   ]
 }

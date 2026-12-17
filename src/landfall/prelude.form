@@ -113,6 +113,14 @@ let rock = object {
   input width: Length
   input matter: Matter = rockMatter
 }
+// A stroke of foam on the water. Bend is its midpoint's offset to the right of its direction.
+let whitewater = object {
+  input from: Place
+  input to: Place
+  input width: Length
+  input bend: Length = 0m
+  input cover: Number = 1
+}
 // A stand of grass: blades everywhere `where` is positive (a field:
 // how far inland of a coast, less a margin, is one), thinned where the land is steep or high (its matter). A blade's
 // height and a tuft's width are drawn from these ranges by the blade's own number, never by its distance.

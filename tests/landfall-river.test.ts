@@ -114,8 +114,13 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   const w = world(file('scenes/v8.form'), prelude, 'v8.form');
   assert.equal(w.views.length, 20);
   const v = w.views.find((x) => x.name === 'River valley');
-  assert.deepEqual([v?.pan, v?.tilt, v?.fov], [135, -2, 50]);
+  assert.deepEqual([v?.pan, v?.tilt, v?.fov], [145, -4, 50]);
   assert.ok(w.river, 'the river has a matter');
+  assert.equal(w.whitewater.length, 15);
+  for (const stroke of w.whitewater) {
+    assert.ok(Number.isFinite(riverLevelAt(w.height, stroke.from)), 'the painted lip starts in the channel');
+    assert.ok(Number.isFinite(riverLevelAt(w.height, stroke.to)), 'the painted tail ends in the channel');
+  }
   assert.deepEqual(w.notDrawn, [], 'no form waits');
   assert.deepEqual([w.trees.length, w.groves.length], [25, 8]);
   assert.equal(w.rocks.length, 81);
@@ -130,4 +135,23 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
     'the running minimum runs on the GPU as a pass over the course',
   );
   assert.match(low.glsl, /F_water\(vec2 p, float s\) \{ return (?!-1e5)/);
+});
+
+test('whitewater can be painted independently, with a bend and optional cover', () => {
+  const paint = (stroke: string) =>
+    world(
+      `world {
+        seaLevel = 0m
+        groundAtEye = 1m
+        part ground = object { output height: Field = flat(1m); input matter: Matter = plain }
+        part sky = sky
+        part ocean = ocean { level = 0m }
+        part foam = whitewater { from = @N/1m; ${stroke} }
+      }`,
+      prelude,
+    );
+  const w = paint('to = @N/4m; width = 75cm; bend = -20cm');
+  assert.deepEqual(w.whitewater, [{ from: [0, -1], to: [0, -4], width: 0.75, bend: -0.2, cover: 1 }]);
+  assert.throws(() => paint('to = @N/1m; width = 1m'), /different endpoints/);
+  assert.throws(() => paint('to = @N/4m; width = 1m; cover = 2'), /cover from 0 to 1/);
 });

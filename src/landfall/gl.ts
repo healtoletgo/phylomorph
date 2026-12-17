@@ -179,6 +179,7 @@ export const FRAME_FIELDS = [
   // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w:
   // the meadow's blade height, lowest and highest
   ['vec4', 'stand'],
+  ['vec4', 'whitewater'], // x: first stroke constant; y: number of strokes
   // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off);
   // z: 1 when its undergrowth is pictures (strips.ts); w: how far it is grown, 0 to 1 (populations.ts meadowGrown)
   ['vec4', 'meadow'],

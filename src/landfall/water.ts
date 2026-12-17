@@ -89,7 +89,7 @@ float caustics(vec2 p, float t, float depth, float fp) {
  * water's own scattered light; what it turns back: the sky, the land (mirror.ts), the sun and the moon.
  */
 vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 flow, vec3 albedo,
-  float clear, float wrough, vec2 past) {
+  float clear, float wrough, vec2 past, float painted) {
   vec3 v = -rd;
   float t = uT;
   // cat's paws: the ripples rise and fall with the gusts (the one wind)
@@ -156,9 +156,13 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
   // foam: where the flow is fast (the rapids, the plume's root); its cover c is the share of the surface white, the lace a noise cut at that cover, drawn as far as the footprint resolves its 0.3 m;
   // what a pixel cannot resolve is the cover itself, so it never shimmers.
   float c = clamp(0.6 * smoothstep(0.9, 2.2, length(flow)), 0.0, 1.0) * 0.55 * smoothstep(0.0, 0.05, depth);
+  c = mix(c, 0.82, painted);
   if (c > 0.0) {
-    float lace = wvN(WR1 * xz * 3.3 + flow * t * -0.5, S_FOAM_A) * 0.65 + wvN(WR2 * xz * 9.0 + flow * t * -0.5, S_FOAM_B) * 0.35;
+    vec2 carried = flow * t * 0.5;
+    float lace = wvN(WR1 * (xz * 3.3 - carried), S_FOAM_A) * 0.55
+      + wvN(WR2 * (xz * 12.0 - carried), S_FOAM_B) * 0.45;
     float shown = smoothstep(1.0 - c - 0.12, 1.0 - c + 0.12, lace);
+    shown *= 1.0 - painted * (1.0 - lace) * 0.65;   // let some river colour through even in the thickest foam
     lin = mix(lin, 0.8 * lightOn(UP, 0.35 * sunDown, 1.0, sky), mix(c, shown, resolved(0.3, fp)) * 0.8);
   }
   return lin;

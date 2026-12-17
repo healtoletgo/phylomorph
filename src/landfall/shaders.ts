@@ -579,19 +579,6 @@ out vec4 o;
 void main() { o = vec4(LVX${id}(int(gl_FragCoord.x)), 0.0, 0.0, 1.0); }`,
 });
 
-/** The water's store: the rivers' surface at each grid node (the level within a bed, far below elsewhere). */
-export const water = (l: Lowered) => ({
-  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
-out vec4 o;
-void main() {
-  ivec2 ij = ivec2(gl_FragCoord.xy);
-  float u = float(ij.x) * DU; float th = float(ij.y) * DU;
-  // the level, then the flow (world x, z)
-  vec2 p = placeAt(u, th); o = vec4(F_water(p, gridS(u)), F_flow(p, gridS(u)), 1.0);
-}`,
-});
-
 /**
  * The store's derived texture: per node the slope in the polar basis (central differences), the height
  * and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius).
@@ -719,10 +706,16 @@ void main() { o = vAt; }`,
 /** The ground's depth alone, by the same corners as groundCache. */
 export const groundDepth = (l: Lowered) => ({ vs: groundVs(l), fs: `${HEAD}\nvoid main() {}` });
 const GROUND_SKINS = `${ROCK_SKIN}${CLIFF}${BARE}${SNOW}${MEADOW_EDGE}`;
+const WATER_SURFACE = /* glsl */ `
+bool riverAt(float h, float wl) { return h < wl && h >= fr_sea.x && fr_matter.y >= 0.0; }
+float surfaceHit(vec3 ray, float level, float dist) {
+  return ray.y < -1e-4 ? clamp((level - fr_eye.y) / ray.y, 0.0, dist) : dist;
+}
+`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${GROUND_SKINS}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
-    meadow
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${MATTER}${GROUND_SKINS}${DIFFUSE_VARIANCE}${
+    WATER_SURFACE + l.glsl + HEIGHT + meadow
   }
 uniform highp sampler2D uWater;
 uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
@@ -838,12 +831,21 @@ void main() {
   }
   // no water read here: far below (the cache holds heights about the mesh's, in half floats)
   if (wl < -1e4) wl = vH - 3e4;
+  float painted = 0.0;
+  float h = h0 + vPush.y;
+  bool river = riverAt(h, wl);
+  if (fr_whitewater.y > 0.0 && (river || h < fr_sea.x)) {
+    vec3 ray = to / dist;
+    float hit = surfaceHit(ray, river ? wl : fr_sea.x, dist);
+    vec2 waterAt = polarOf(fr_eye.xz + ray.xz * hit);
+    if (inStore(waterAt.x)) painted = gridRead4(uWater, waterAt.x, waterAt.y).w;
+  }
   g0 = vec4(h0 - (vH - vPush.y), wl - vH, wflow);
   g1 = vec4(n.x, n.z, gn.x, gn.z);
   g2 = vec4(alb, mc);
-  // w: there is ground here; z: how far it is, for the half-size pass
+  // w: ground is present (1), plus painted foam at the water surface; z: ground distance for the half-size pass
   g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), cavity,
-    length(vec3(vP.x, vH, vP.y) - fr_eye.xyz), 1.0);
+    dist, 1.0 + painted);
 }`,
 });
 /** a wet cell's pixel: water where the ground is under its surface, else the ground (the branch left open) */
@@ -851,12 +853,12 @@ const WET = /* glsl */ `
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store:
   // R the level, GB the current); the water is drawn where the ground is below it
   float wl = vH + gw.y;
-  bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.y >= 0.0;
+  bool inRiver = riverAt(h0, wl);
   if (h0 < fr_sea.x || inRiver) {
     float lv = inRiver ? wl : fr_sea.x;
     vec3 rdv = normalize(to);
     // where the ray meets the surface (never past the ground it is over)
-    float tHit = rdv.y < -1e-4 ? clamp((lv - fr_eye.y) / rdv.y, 0.0, dist) : dist;
+    float tHit = surfaceHit(rdv, lv, dist);
     vec2 xzw = fr_eye.xz + rdv.xz * tHit;
     // the pixel's steps on the surface, across the view and along it: from the ray itself, so a shore breaks nothing
     float across = max(tHit * fr_view.x, 0.002), fpw = across / max(-rdv.y, 0.004);
@@ -870,7 +872,7 @@ const WET = /* glsl */ `
     sh.clouds = 1.0;   // (the sun's image in the water takes them apart from the land's shadow)
     vec2 past = vec2(lightPast(sh, inRiver ? lv - h0 : 0.0), clouds);
     col = waterShade(rdv, xzw, lv, vec2(-ahead.y, ahead.x) * across, ahead * fpw, fpw, gw.zw,
-      wcol, mix(fr_seaFeel.z, fr_seaFeel.y, sea), mix(fr_river.w, fr_seaFeel.x, sea), past);
+      wcol, mix(fr_seaFeel.z, fr_seaFeel.y, sea), mix(fr_river.w, fr_seaFeel.x, sea), past, max(0.0, g3.w - 1.0));
     // the haze is the surface's, not the ground's under it
     to = rdv * tHit;
   } else {
@@ -883,7 +885,7 @@ const WET = /* glsl */ `
 export const ground = (l: Lowered, stones: string, wet?: { waters: string; mirror: string }) => ({
   vs: groundVs(l),
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${
-    wet ? `${WIND}${RESOLVED}${wet.waters}${WATER}${wet.mirror}${WATER_LIGHT}` : ''
+    wet ? `${WIND}${RESOLVED}${wet.waters}${WATER}${wet.mirror}${WATER_LIGHT}${WATER_SURFACE}` : ''
   }
 ${stones}
 in vec2 vP; in float vH; out vec4 o;
@@ -892,7 +894,7 @@ uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): 
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   // an edge pixel (the ground covers some of its samples, not its centre, where the cache was made):
-  // its nearest neighbour that holds ground (g3.w is 1 where the cache drew)
+  // its nearest neighbour that holds ground (g3.w is at least 1 where the cache drew)
   if (texelFetch(uG3, at, 0).w < 0.5) {
     ivec2 o[8] = ivec2[8](ivec2(0, -1), ivec2(-1, 0), ivec2(1, 0), ivec2(0, 1), ivec2(-1, -1), ivec2(1, -1),
       ivec2(-1, 1), ivec2(1, 1));

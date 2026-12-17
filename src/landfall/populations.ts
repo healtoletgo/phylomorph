@@ -116,10 +116,10 @@ vec3 petalMean(int kind, float tone) { return 0.9 * tone * PETAL[kind]; }
 vec3 flowerCol(int kind, float tone) { return mix(petalMean(kind, tone), MIDDLE[kind], middleShare(kind)); }
 // how much of its square a flower covers as it is seen: its disc, tilted, its petals' gaps, and the grass before it
 const float FLOWER_FACE = 0.125;
-// how thick they stand, 0 to 1: a few everywhere, and drifts
+// dense stands at the peaks of the drift, with scattered blooms between them
 float flowerDrift(vec2 xz) {
   float v = 0.7 * vnoise(xz * 0.04, streamSalt(MEADOW_NO, S_FLOWER_DRIFT)) + 0.3 * vnoise(xz * 0.21, streamSalt(MEADOW_NO, S_FLOWER_DRIFT));
-  return mix(0.11, 1.0, smoothstep(0.4, 0.58, v));
+  return mix(0.05, 1.0, smoothstep(0.48, 0.61, v));
 }
 // the kind that leads at a place, and how far a flower can stray from it (its own number, 0 to 1)
 const float STRAY = 1.3;
@@ -834,7 +834,13 @@ void main() {
     float y = groundH(a.xy, 0.3) + dot(g, w - a.xy) + sunk + size.y * max(aD.y * r, -0.3);
     y = mix(y, min(y, gv - 0.15 * a.z), smoothstep(0.0, -0.3, aD.y));
     y = max(y, gv - 0.4 * a.z);
-    vOut = vec4(w.x - fr_eye.x, y - fr_eye.y, w.y - fr_eye.z, (y - gv) / a.z);
+    // The water is shaded on the bed. Clip the rock at the painted surface so foam can cross its foot.
+    // One float holds both heights: whole steps of 1/4096 rock height for shadow, fraction for the wet edge.
+    vec2 q = polarOf(w);
+    float water = inStore(q.x) ? max(fr_sea.x, gridRead(uWater, q.x, q.y)) : fr_sea.x;
+    float over = floor((y - gv) / a.z * 4096.0);
+    float edge = clamp(0.5 + (y - water) / a.z * 0.25, 0.0, 0.99);
+    vOut = vec4(w.x - fr_eye.x, y - fr_eye.y, w.y - fr_eye.z, over + edge);
     return;
   }
   // which way it faces: from its shape toward two ways close by
@@ -858,7 +864,7 @@ uniform highp sampler2D uRockForms;
 out vec3 vP; out float vOver; out vec3 vN; out float vSlow; out float vCleft;
 flat out vec3 vAlb;
 flat out float vVariance;
-out float vPast;
+out float vPast, vDry;
 const float R_EARTH = 6371000.0;
 void main() {
   int b = int(fr_stand.x) + ${ROCK_STRIDE} * aRock.x;
@@ -866,7 +872,8 @@ void main() {
   ivec2 texel = ivec2(2 * (at % ${ROCKS_WIDE}), at / ${ROCKS_WIDE});
   vec4 place = texelFetch(uRockForms, texel, 0), face = texelFetch(uRockForms, texel + ivec2(1, 0), 0);
   float tall = K(b + 2);
-  vP = place.xyz; vOver = place.w;
+  vP = place.xyz; vOver = floor(place.w) / 4096.0;
+  vDry = (fract(place.w) - 0.5) * 4.0 * tall;
   vN = face.xyz; vSlow = floor(face.w) / 255.0; vCleft = fract(face.w) / 0.99;
   vAlb = pow(vec3(K(b + 8), K(b + 9), K(b + 10)), vec3(2.2));
   float roughness = K(b + 11);
@@ -883,10 +890,17 @@ in vec3 vP; in float vOver; in vec3 vN; in float vSlow; in float vCleft;
 flat in vec3 vAlb;
 flat in float vVariance;
 in float vPast;
+#ifdef BOULDER
+in float vDry;
+#endif
 out vec4 o;
 ${ROCK_SKIN}
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP), alb = vAlb;
+#ifdef BOULDER
+  if (vDry < 0.0) discard;
+  alb *= mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * vSlow, vDry));
+#endif
   float low = smoothstep(-0.05, 0.35, vOver), open = 1.0 - 0.55 * vCleft;
   rockSkin(alb, n, vP + fr_eye.xyz, vSlow, open, low, fr_view.x * length(vP));
   if (dot(n, v) < 0.02) n = normalize(n + v * (0.02 - dot(n, v)));
@@ -898,7 +912,7 @@ void main() {
 /** (the ground's field is not in it: the forms hold what the field said) */
 export const rockProgram = () => ({
   vs: `${HEAD}${FIELD_PRELUDE}${GRID}${SHADOW}${DIFFUSE_VARIANCE}${ROCK_VS}`,
-  fs: `${HEAD}${LAND}${ROCK_FS}`,
+  fs: `${HEAD}${LAND}\n#define BOULDER\n${ROCK_FS}`,
 });
 
 // ---- the CPU's side: what the draw needs of a rock and a ring ----
