@@ -5,6 +5,7 @@
 
 import { viewOfAddress } from './address.ts';
 import { dayAndNight, durationOf, paced } from './daynight.ts';
+import { type Follow, follow } from './follow.ts';
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
@@ -580,6 +581,14 @@ function boot(): void {
     look({ zoom: Math.min(view.zoom, widest()) / times });
   };
   const touches = new Map<number, [number, number]>();
+  let grabbed: Follow | null = null; // the one finger the land is under
+  /** carries the land to where the finger will be when the frame now begun is shown: two frames on */
+  const keepUnder = (): void => {
+    if (!grabbed) return;
+    const recent = gaps.slice(-9).sort((a, b) => a - b);
+    const [x, y] = grabbed.step(performance.now(), 2 * (recent[recent.length >> 1] ?? 1000 / 60));
+    if (x !== 0 || y !== 0) carry(x, y);
+  };
   let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
   const pointerAt = (e: PointerEvent): [number, number] => {
     const box = canvas.getBoundingClientRect();
@@ -619,6 +628,7 @@ function boot(): void {
     tap = touches.size === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, [e.clientX, e.clientY]);
+    grabbed = touches.size === 1 ? follow([e.clientX, e.clientY], e.timeStamp) : null;
   });
   canvas.addEventListener('pointermove', (e) => {
     if (drag) {
@@ -634,7 +644,7 @@ function boot(): void {
     if (now.length === 2) {
       const d = (q: typeof was) => Math.hypot((q[0]?.[0] ?? 0) - (q[1]?.[0] ?? 0), (q[0]?.[1] ?? 0) - (q[1]?.[1] ?? 0));
       if (d(now) > 0 && d(was) > 0) magnify(d(now) / d(was));
-    } else carry(e.clientX - a[0], e.clientY - a[1]); // what is grabbed stays under the pointer
+    } else grabbed?.move([e.clientX, e.clientY], e.timeStamp); // the frame carries the land there (keepUnder)
   });
   for (const t of ['pointerup', 'pointercancel'] as const)
     canvas.addEventListener(t, (e) => {
@@ -645,6 +655,8 @@ function boot(): void {
       const was = tap;
       tap = null;
       touches.delete(e.pointerId);
+      const [left] = touches.values(); // (of a pinch's two, the one still down takes hold)
+      grabbed = touches.size === 1 && left ? follow(left, e.timeStamp) : null;
       if (t === 'pointerup' && was && was.id === e.pointerId && !was.moved) {
         const box = canvas.getBoundingClientRect();
         select(partAt([e.clientX - box.left, e.clientY - box.top], e.pointerType === 'touch' ? 44 : 24));
@@ -1587,6 +1599,7 @@ function boot(): void {
       }
     }
     try {
+      keepUnder(); // first: a moving view is drawn at its own density (fit)
       fit();
       playStep();
       aim(); // the box may have changed: the view's height is the window's
