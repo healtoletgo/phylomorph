@@ -31,3 +31,11 @@ test('a finger that stops has the land come to rest exactly under it', () => {
 test('a finger that has not moved moves nothing', () => {
   assert.deepEqual(follow([5, 5], 0).step(100, 33), [0, 0]);
 });
+test('a trembling finger moves the land much less than it trembles', () => {
+  const land = run((t) => (Math.round(t / FRAME) % 4 < 2 ? 0 : 1.5), 60).slice(20);
+  assert.ok(Math.max(...land) - Math.min(...land) < 0.75);
+});
+test('a finger that turns back has the land pass it by less than it goes in three frames', () => {
+  const x = (t: number) => (t < 300 ? 0.8 * t : 240 - 0.8 * (t - 300));
+  assert.ok(Math.max(...run(x, 40)) < 240 + 0.8 * 3 * FRAME);
+});
