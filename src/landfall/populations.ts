@@ -115,11 +115,14 @@ float middleShare(int kind) { return middleArea(kind) / (petalsArea(kind) + midd
 vec3 petalMean(int kind, float tone) { return 0.9 * tone * PETAL[kind]; }
 vec3 flowerCol(int kind, float tone) { return mix(petalMean(kind, tone), MIDDLE[kind], middleShare(kind)); }
 // how much of its square a flower covers as it is seen: its disc, tilted, its petals' gaps, and the grass before it
-const float FLOWER_FACE = 0.125;
+const float FLOWER_FACE = 0.105;
 // dense stands at the peaks of the drift, with scattered blooms between them
 float flowerDrift(vec2 xz) {
-  float v = 0.7 * vnoise(xz * 0.04, streamSalt(MEADOW_NO, S_FLOWER_DRIFT)) + 0.3 * vnoise(xz * 0.21, streamSalt(MEADOW_NO, S_FLOWER_DRIFT));
-  return mix(0.05, 1.0, smoothstep(0.48, 0.61, v));
+  uint salt = streamSalt(MEADOW_NO, S_FLOWER_DRIFT);
+  // Small colonies cross the long drifts at an angle. Leave a few strays in the open grass.
+  vec2 across = mat2(0.8, 0.6, -0.6, 0.8) * xz;
+  float v = 0.55 * vnoise(xz * 0.047, salt) + 0.45 * vnoise(across * vec2(0.14, 0.24), salt);
+  return mix(0.018, 1.0, smoothstep(0.49, 0.67, v));
 }
 // the kind that leads at a place, and how far a flower can stray from it (its own number, 0 to 1)
 const float STRAY = 1.3;
