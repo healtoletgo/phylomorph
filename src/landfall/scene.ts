@@ -3,6 +3,7 @@
 // miss and a program hit.
 
 import { AIRBORNE_POINTS, airborneProgram } from './airborne.ts';
+import { barkProgram, makeBark } from './bark.ts';
 import { BladePool } from './bladepool.ts';
 import { Cache } from './cache.ts';
 import {
@@ -889,6 +890,7 @@ export class Spine {
       this.rocks.length > 0 && { name: 'rocks', key: 'rocks', make: () => rockProgram() },
       this.rocks.length > 0 && { name: 'rock forms', key: `rockforms:${l.shape}`, make: () => rockFormProgram(l) },
       { name: 'trees', key: 'trees', make: treeProgram },
+      { name: 'bark', key: 'bark', make: barkProgram },
       { name: 'tree pictures', key: 'treepictures', make: treePictureProgram },
       { name: 'stones', key: 'stones', make: stonesProgram },
       w && { name: 'meadowcover', key: `meadowcover:${l.shape}:${w.shape}`, make: () => meadowCoverProgram(l, w) },
@@ -1254,6 +1256,10 @@ export class Spine {
       note(
         `${sunk.length} reeds written one by one stand in more than ${REED_DEPTH} m of water: drawn from its surface up`,
       );
+    this.textures.set(
+      'uBark',
+      this.bakes.get('bark', () => makeBark(this.gl, this.need('bark'), this.fbo)),
+    );
     const said = yield* this.trees.set([...w.plants, ...grown.flat()].map(standing), this.textures, this.behindLand);
     if (!said) return;
     info(said);

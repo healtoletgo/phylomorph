@@ -37,6 +37,16 @@ The near meadow, river, coast and 20 viewpoints were to stay where they are, and
   `FLOWER_FACE`, and the simplest flower turned to the eye.
 - Still weak: pale drifts (cornflower, daisy) past about 400 m look a little like mist.
 
+## Later the same day: live
+
+- The meadow's colour holds better as the view zooms (`standsFor`, `seenSquare` in `populations.ts`): 14 patches within
+  11%, from 25%; a hillside seen looking up is still 14% off, and the tilt -6 patch's blue 21% at 50 degrees.
+- A drag is drawn for where the finger will be, and eases after a slow one (`follow.ts`). Shawn on the phone, before the
+  easing: wonderful, but too sensitive to tiny movements. His word on the easing is to come.
+- Reeds along the river (`reed` in the prelude); what a thing is goes by the form it is made from.
+- Bark as a relief (`bark.ts`), one picture for pines and one for broad leaves.
+- Open on the near trees: the fork of a broad-leaved trunk shows a stub; the leaves are still large and even.
+
 ## Also open
 
 - Uncommitted and not ours to commit: `shot.png`, `meta/reviews/landfall-dreams.html` (37 MB). Leave the stash "Codex round 8

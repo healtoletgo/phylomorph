@@ -4,6 +4,7 @@
 // changes with the zoom and nothing is handed over: how finely a tree is made is fixed by its distance, for the most
 // zoom.
 // The pictures hold no light: leaf tint, the way each leaf faces, and coverage. Light, air and wind are the frame's.
+import { BARK_M } from './bark.ts';
 import { checkError, checkFramebuffer, type Prog, type Textures } from './gl.ts';
 import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 import { DU, NT, NU, R0, U_MAX } from './grid.ts';
@@ -101,7 +102,7 @@ const unit = (a: V3): V3 => {
 const lerp = (a: V3, b: V3, t: number): V3 => add(a, sub(b, a), t);
 
 /** a piece: where it starts (from the eye), the way to its other end, half widths, picture (-1: wood), phase */
-export const PIECE = 19; // floats: 3 + 3 + 2 + 1 + 1, the tree's row, its limb, 3, 4
+export const PIECE = 20; // floats: 3 + 3 + 2 + 1 + 1, the tree's row, its limb, 3, 4, 1
 /** `on`: where it sits on its tuft, from the tuft's middle (0) to its outside (1): a tuft is lit as a round thing */
 /** (wood has no tuft and no phase: `on` is the way it runs where it starts, `phase` where it ends, as `packed`) */
 type Piece = {
@@ -114,6 +115,8 @@ type Piece = {
   on: V3;
   limb: number;
   grows: [number, number, number, number];
+  /** wood: how far up its strand it starts, metres: where its bark goes on from */
+  along: number;
   /** how far its middle is from the eye, to sort it by */
   away: number;
 };
@@ -604,7 +607,17 @@ function broadLeaved(
       const d: V3 = [flat * Math.cos(a), y, flat * Math.sin(a)];
       const k = 0.45 + 0.6 * shoots() ** 0.6;
       const at = add(c, [d[0] * 1.15, d[1] * 0.75, d[2] * 1.15], ball * k);
-      if (i % 4 === 0) wood(c, at, 0.008, 0.003, own, when);
+      // (its twigs bend up and stop inside the leaves, where the shoots hide them)
+      if (i % 9 === 4) {
+        const [side, up] = [0.3 * Math.sin(5 * i), 0.22];
+        const bend = add(c, [d[0] * 0.5 - d[2] * side, d[1] * 0.3 - 0.1, d[2] * 0.5 + d[0] * side], ball * k);
+        const knots: Knot[] = [
+          [c, 0.008],
+          [bend, 0.005],
+          [add(lerp(c, at, 0.55), [0, up * ball * 0.3, 0]), 0.002],
+        ];
+        strand(knots, own, when);
+      }
       const length = size * (0.8 + 0.45 * shoots());
       // a shoot reaches out and then up
       const way = unit(add(d, [0, 0.45, 0]));
@@ -790,6 +803,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
       unit(sub((line[i + 1] ?? (line[i] as Knot))[0], (line[i - 1] ?? (line[i] as Knot))[0])),
     );
     let born = when.born((line[0] as Knot)[0]);
+    let along = 0;
     for (let i = 1; i < line.length; i++) {
       const [a, w0] = line[i - 1] as Knot;
       const [b, w1] = line[i] as Knot;
@@ -808,8 +822,10 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
         on: way[i - 1] as V3,
         limb: own,
         grows,
+        along,
         away: 0,
       });
+      along += Math.hypot(...sub(b, a));
     }
   };
   const wood = (a: V3, b: V3, w0: number, w1: number, own: number, when: Growing): void =>
@@ -829,7 +845,19 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
     const picture = pictureOf(feathered(t), length, next());
     const born = when.born(at);
     const grows: Piece['grows'] = [born, born, when.shed ?? Infinity, 0];
-    out.push({ at, way, w0: length / 2, w1: length / 2, picture, phase: next(), on, limb: own, grows, away: 0 });
+    out.push({
+      at,
+      way,
+      w0: length / 2,
+      w1: length / 2,
+      picture,
+      phase: next(),
+      on,
+      limb: own,
+      grows,
+      along: 0,
+      away: 0,
+    });
   };
   const pen = { limb, wood, strand, foliage };
   const grow = (): Clock => {
@@ -937,6 +965,7 @@ function* making(trees: readonly Standing[], unseen: (t: Standing) => boolean): 
       pieces[k + 11] = p.limb;
       pieces.set(p.on, k + 12);
       pieces.set(p.grows, k + 15);
+      pieces[k + 19] = p.along;
       k += PIECE;
       if (p.picture >= 0) continue;
       wood.set(pieces.subarray(k - PIECE, k), kw);
@@ -1133,6 +1162,7 @@ layout(location = 4) in vec3 aOn;
 // as shares of its tree's height: when the tip gets to its start, to its end; and when it is shed (or past 1: never);
 // and its tree's growth when it is shed
 layout(location = 5) in vec4 aGrows;
+layout(location = 6) in float aAlong; // wood: metres up its strand where it starts
 // a row a tree: its foot from the eye, height; its crown's middle, radii, habit; its roots, growth,
 // size, how far behind
 uniform highp sampler2D uTrees;
@@ -1148,6 +1178,8 @@ out float vHalf; out float vPx; out float vShare;
 out vec3 vSun; out vec3 vSky; out vec3 vAir; out vec3 vClear;
 out vec3 vSide; out vec3 vUp; out vec3 vToEye; out vec3 vRound;
 flat out float vNumber;
+flat out vec3 vBark;                 // wood: where in the bark's picture it starts, which picture
+out float vHigh;                     // metres over the tree's foot
 vec3 unpacked(float n) {
   vec2 e = vec2(floor(n / 4096.0), mod(n, 4096.0)) / 4095.0 * 2.0 - 1.0;
   vec3 d = vec3(e.x, 1.0 - abs(e.x) - abs(e.y), e.y);
@@ -1315,6 +1347,8 @@ void main() {
     }
   }
   float len = length(b - a);
+  vPicture = int(aWidth.z);
+  vHigh = 0.0;
   if (leaf) b += 0.011 * length(w) * len * sin(uT * vec3(6.1, 7.3, 5.2) + 40.0 * aWidth.w + vec3(0.0, 2.0, 4.0));
   vec3 mid = 0.5 * (a + b);
   float far = length(mid), px = fr_view.x * far;
@@ -1331,14 +1365,15 @@ void main() {
     float wide = mix(half_.x, half_.y, c.y), least = max(wide, 0.5 * px);
     vShare = wide / least;
     vHalf = least;
-    vUv = vec3(c.x * (least + 0.5 * px), mix(a, b, c.y).y - foot.y, 0.0);
+    vUv = vec3(c.x * (least + 0.5 * px), vPicture == -2 ? mix(a, b, c.y).y - foot.y : aAlong + c.y * len, 0.0);
+    vHigh = mix(a, b, c.y).y - foot.y;
     vec3 q = c.y < 0.5 ? a : b;
     toEye = normalize(-q);
     side = normalize(cross(c.y < 0.5 ? startWay : endWay, toEye) + vec3(1e-6, 0.0, 0.0));
     p = q + side * vUv.x;
   }
   vPx = px;
-  vPicture = int(aWidth.z);
+  vBark = vec3(fract(vec2(0.618, 0.754877) * (tree + 7.0 * float(limb + 1))), crown.w < 0.5 ? 0.0 : 1.0);
   vNumber = tree;
   vSide = side; vToEye = toEye; vUp = cross(toEye, side);
   bool pine = crown.w < 0.5;
@@ -1386,14 +1421,15 @@ void main() {
     // a reed is straw at its foot and green above
     vec3 green = mix(vec3(0.055, 0.125, 0.032), vec3(0.105, 0.165, 0.040), own);
     vTint = vPicture == -2 ? mix(vec3(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, vUv.y / foot.w))
-      : pine ? mix(vec3(0.20, 0.135, 0.090), vec3(0.17, 0.135, 0.105), own)
-      : vec3(0.27, 0.19, 0.125);
+      : pine ? mix(vec3(0.185, 0.150, 0.118), vec3(0.160, 0.138, 0.118), own)
+      : mix(vec3(0.185, 0.162, 0.128), vec3(0.155, 0.142, 0.118), own);
     vThrough = vec3(0.0);
   }
   gl_Position = fr_viewProj * vec4(p + fr_eye.xyz, 1.0);
 }`,
   fs: `${HEAD}${HASH}${RESOLVED}${LAND}
 uniform highp sampler2DArray uFoliage;
+uniform highp sampler2DArray uBark;
 uniform bool uSolid;
 in vec3 vUv;
 flat in int vPicture;
@@ -1401,7 +1437,7 @@ flat in vec3 vTint; flat in vec3 vThrough;
 in float vHalf; in float vPx; in float vShare;
 in vec3 vSun; in vec3 vSky; in vec3 vAir; in vec3 vClear;
 in vec3 vSide; in vec3 vUp; in vec3 vToEye; in vec3 vRound;
-flat in float vNumber;
+flat in float vNumber; flat in vec3 vBark; in float vHigh;
 out vec4 o;
 void main() {
   vec3 col; float share;
@@ -1429,16 +1465,26 @@ void main() {
       col = vTint * smoothstep(-0.9, 1.3, vUv.y)
         * (vSun * (0.35 + 0.5 * abs(dot(n, fr_sun.xyz))) + vSky * (0.85 + 0.25 * n.y));
     } else {
-    // bark: long ridges and the dark furrows between them, as far as the pixel shows them
-    uint salt = streamSalt(uint(vNumber), S_TREE_BARK);
+    // bark: its plates and the cracks between them, lit by the way they face (bark.ts)
     vec2 q = vec2(asin(x) * vHalf, vUv.y);
-    q.x += 0.05 * (vnoise(q * vec2(5.0, 1.7) + 3.0, salt) - 0.5);
-    float furrow = smoothstep(0.02, 0.36, abs(2.0 * vnoise(q * vec2(17.0, 1.9), salt) - 1.0));
-    furrow = mix(0.66, furrow, resolved(0.05, vPx));
-    float fine = smoothstep(0.0, 0.4, abs(2.0 * vnoise(q * vec2(48.0, 7.0) + 11.0, salt) - 1.0));
-    fine = mix(0.62, fine, resolved(0.02, vPx));
-    float grain = mix(0.5, vnoise(q * vec2(120.0, 30.0) + 7.0, salt), resolved(0.008, vPx));
-    col = vTint * (0.3 + 0.72 * furrow + 0.3 * fine * furrow + 0.35 * (grain - 0.5));
+    vec3 at = vec3(q / vec2(${BARK_M[0]}, ${BARK_M[1]}) + vBark.xy, vBark.z);
+    vec4 t = texture(uBark, at), closer = texture(uBark, vec3(at.xy * 3.3 + 0.37, at.z));
+    vec2 f = (t.xy - 0.5) * 2.0 + (closer.xy - 0.5) * 0.9;
+    float high = t.z, round_ = sqrt(max(1.0 - x * x, 0.0));
+    vec3 out_ = n, along = normalize(vUp), about = normalize(vSide) * round_ - normalize(vToEye) * x;
+    n = normalize(out_ * 0.9 + about * f.x * 1.3 + along * f.y * 1.3);
+    // grey on the plates, rust where they have flaked, dark in the cracks; lichen on it, and moss low down
+    uint salt = streamSalt(uint(vNumber), S_TREE_BARK);
+    float patch_ = vnoise(q * vec2(5.0, 3.2) + 9.0, salt), tone = t.w + 0.5 * (closer.w - 0.5);
+    vec3 rust = vBark.z < 0.5 ? vec3(0.195, 0.098, 0.058) : vec3(0.150, 0.102, 0.062);
+    col = mix(vTint, rust, 0.75 * smoothstep(0.5, 0.95, tone));
+    col *= 0.72 + 0.56 * closer.z;
+    float lichen = smoothstep(0.56, 0.74, patch_ + 0.25 * (closer.z - 0.5)) * smoothstep(0.35, 0.7, high);
+    col = mix(col, vec3(0.205, 0.215, 0.165), 0.55 * lichen * smoothstep(0.03, 0.12, vHalf));
+    float moss = smoothstep(0.9, 0.0, vHigh + 0.9 * (patch_ - 0.5)) * smoothstep(-0.5, 0.6, n.y + 0.5 * patch_);
+    col = mix(col, vec3(0.070, 0.092, 0.018), 0.6 * moss * smoothstep(0.03, 0.12, vHalf));
+    float deep = mix(0.22, 1.0, smoothstep(0.0, 0.7, high));
+    col *= deep;
     col *= vSun * max(dot(n, fr_sun.xyz), 0.0) + vSky * (0.85 + 0.25 * n.y);
     }
   }
@@ -1488,7 +1534,7 @@ void main() {
   // a tuft is dark beneath and within
   vTint = leaf ? (uPine ? vec3(0.068, 0.112, 0.030) : vec3(0.112, 0.212, 0.016)) * (0.6 + 0.8 * aWidth.w)
       * mix(0.35, 1.0, smoothstep(-0.7, 0.8, aOn.y))
-    : (uPine ? vec3(0.185, 0.135, 0.098) : vec3(0.27, 0.19, 0.125)) * 0.75;
+    : (uPine ? vec3(0.172, 0.132, 0.102) : vec3(0.165, 0.140, 0.108)) * 0.6;
   vec2 p = a + way * c.y + side * c.x * least;
   gl_Position = vec4(p.x / uBox.x, 2.0 * p.y / uBox.y - 1.0, 0.0, 1.0);
 }`,
@@ -1824,7 +1870,7 @@ export class Trees {
     const run = (tree: number, end: number): void => {
       const [a, b] = [first[tree] as number, first[end] as number];
       if (b === a) return;
-      attributes(gl, [3, 3, 4, 2, 3, 4], PIECE, a * PIECE * 4);
+      attributes(gl, [3, 3, 4, 2, 3, 4, 1], PIECE, a * PIECE * 4);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
     };
     let from = -1;
@@ -1889,7 +1935,7 @@ export class Trees {
         gl.uniform2f(at('uBox'), half, tall);
         gl.uniform1i(at('uPine'), feathered(tree) ? 1 : 0);
         const [a, b] = [this.first[i] as number, this.first[i + 1] as number];
-        attributes(gl, [3, 3, 4, 2, 3, 4], PIECE, a * PIECE * 4);
+        attributes(gl, [3, 3, 4, 2, 3, 4, 1], PIECE, a * PIECE * 4);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b - a);
       }
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
