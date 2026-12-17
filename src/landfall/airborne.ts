@@ -14,7 +14,8 @@ export const airborneProgram = () => ({
 uniform float uPixelScale;
 uniform sampler2D uMeadow;
 flat out vec3 vTo;
-flat out vec4 vInk; // x opacity, y firefly, zw seed's turning axis in the point
+// x opacity, y firefly, zw a seed's turning axis in the point, or a firefly's body in its glow and how gold it is
+flat out vec4 vInk;
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   gl_PointSize = 1.0;
@@ -33,7 +34,7 @@ void main() {
   vec4 traits = rand4(salt, ivec3(cell, which));
   float clock = uT / (fly ? mix(4.5, 7.0, traits.x) : mix(5.0, 8.0, traits.x)) + traits.y;
   float life = fract(clock);
-  float spark = smoothstep(0.09, 0.22, life) * (1.0 - smoothstep(0.26, 0.46, life));
+  float spark = smoothstep(0.06, 0.18, life) * (1.0 - smoothstep(0.20, 0.66, life)); // lit quickly, and slow to go out;
   float flicker = fly ? spark : smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.65, 1.0, life));
   if (flicker <= 0.0) return;
   vec4 r = rand4(salt, ivec3(cell, ${EACH} * (int(floor(clock)) + 1) + which));
@@ -61,13 +62,17 @@ void main() {
   opacity *= smoothstep(0.65, 1.5, distance_) * (1.0 - smoothstep(14.0, 23.0, distance_));
   vec4 clip = fr_viewProj * vec4(at, 1.0);
   if (opacity <= 0.0 || clip.w <= 0.3) return;
-  float diameter = (fly ? 0.16 : 0.05) * uPixelScale / clip.w;
+  float diameter = (fly ? 0.62 : 0.05) * uPixelScale / clip.w;
   if (diameter < 0.32) return;
   // Retain faint subpixel seeds while keeping the nearest points small.
-  gl_PointSize = clamp(diameter, 1.8, fly ? 22.0 : 16.0);
+  // (a firefly's glow is never too small on the screen to see, whatever the screen's density)
+  if (fly) diameter = clamp(diameter, 0.034 * uPixelScale, 0.16 * uPixelScale);
+  gl_PointSize = fly ? diameter : clamp(diameter, 1.8, 16.0);
   gl_Position = clip;
   vTo = to;
-  vInk = vec4(opacity * min(1.0, diameter / 1.8), float(fly), axis);
+  // its body: 2 cm across, or as small as can still be made out
+  float body = max(0.02 / clip.w, 0.0036) * uPixelScale / diameter;
+  vInk = vec4(opacity * min(1.0, diameter / 1.8), float(fly), fly ? vec2(body, traits.z) : axis);
 }
 `,
   fs: `${HEAD}${LAND}
@@ -81,19 +86,22 @@ void main() {
     vec2 axis = vInk.zw;
     radius = length(vec2(dot(p, axis), 2.1 * dot(p, vec2(-axis.y, axis.x))));
   }
-  // a seed is its down, as wide as a thistle's; a firefly is a small bright body in a soft glow, which adds to what
-  // is behind it
-  float halo = 1.0 - smoothstep(0.15, 1.0, radius);
-  float body = 1.0 - smoothstep(0.10, 0.26, radius);
+  // a seed is its down, as wide as a thistle's; a firefly is a small bright body, the glow close round it, and a faint
+  // wide one as a lens or an eye sees round a light: both add to what is behind them
+  float edge = max(0.0, 1.0 - radius);
+  float body = 1.0 - smoothstep(0.5, 1.15, radius / max(vInk.z, 1e-3));
+  float near = exp(-pow(radius / max(2.2 * vInk.z, 1e-3), 2.0));
+  float halo = 0.5 * near + 0.17 * edge * edge * edge;
   float down = 1.0 - smoothstep(0.35, 1.0, radius);
-  float opacity = vInk.x * mix(down, max(body, 0.55 * halo * halo * halo), vInk.y);
+  float opacity = vInk.x * mix(down, max(body, halo), vInk.y);
   if (fr_fog.x > 0.0) {
     float far = length(vTo);
     vec3 direction = vTo / far;
     opacity *= 1.0 - fogAt(direction, clearingAt(direction, far)).w;
   }
   vec3 seed = vec3(0.92, 0.87, 0.76) * (texelFetch(uAmb, ivec2(0), 0).rgb + 0.32 * fr_light.rgb);
-  vec3 glow = vec3(0.88, 1.24, 0.095);
+  // green to gold, each its own, and nearly white where it is brightest
+  vec3 glow = mix(mix(vec3(0.80, 1.30, 0.12), vec3(1.40, 1.00, 0.14), vInk.w), vec3(1.9, 1.9, 1.0), body);
   vec3 ink = output_(mix(seed, glow, vInk.y), fr_sun.w);
   o = vec4(ink * opacity, opacity * mix(1.0, body, vInk.y));
 }
