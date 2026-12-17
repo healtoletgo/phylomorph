@@ -55,8 +55,23 @@ function ending(t: Trail): string {
     : 'nothing of the page ran in the seconds after it: that step never returned, or the browser closed the tab';
 }
 
+/**
+ * The abandoned Terrain demo kept pictures of its lands here (8 to 9 December 2026) and nothing has read them since.
+ * They fill the site's whole share of storage, and then no trail, theme or width can be kept: they go.
+ */
+function clearOldPictures(): void {
+  try {
+    const old = Object.keys(localStorage).filter((k) => k.startsWith('mtn-tpl'));
+    for (const k of old) localStorage.removeItem(k);
+    if (old.length) note(`removed ${old.length} old Terrain preview pictures that were filling this site's storage`);
+  } catch (e) {
+    note(`the old Terrain preview pictures could not be looked for or removed: ${String(e)}`);
+  }
+}
+
 /** Reads the last visit's trail (and says, loudly, if it ended while open), then starts this visit's. */
 export function startTrail(build: string): void {
+  clearOldPictures();
   let before: Trail | null = null;
   try {
     const s = localStorage.getItem(KEY);
