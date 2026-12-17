@@ -363,8 +363,19 @@ world {
       of = fir; where = within(@NNE.68888889/425m, 48m); spacing = 17m; scale = 1..1.8 }
     part northeastGroveEast = population {
       of = fir; where = within(@NE.28888889/435m, 42m); spacing = 17m; scale = 0.8..1.6 }
-    part foothillGrove = population {
-      of = fir; where = within(@NNE.87883062/1486.607m, 300m); spacing = 24m; scale = 1..2.1 }
+    // The forests on the hills: thick in the middle, single trees at the edges, with clearings between.
+    part northForest = population {
+      of = fir; where = sum([low([within(@NNE.9/1650m, 700m), flat(130m)]), noise(330m, 150m, 3, 21)])
+      spacing = 17m; edge = 130m; scale = 1..2 }
+    part middleForest = population {
+      of = fir; where = sum([low([within(@ENE.35/1250m, 520m), flat(95m)]), noise(260m, 150m, 3, 22)])
+      spacing = 16m; edge = 130m; scale = 0.9..1.8 }
+    part easternForest = population {
+      of = fir; where = sum([low([within(@E.55/1250m, 620m), flat(75m)]), noise(280m, 150m, 3, 23)])
+      spacing = 16m; edge = 130m; scale = 0.9..1.8 }
+    part valleyForest = population {
+      of = fir; where = sum([low([within(@SE/950m, 560m), flat(85m)]), noise(240m, 150m, 3, 24)])
+      spacing = 15m; edge = 130m; scale = 0.8..1.7 }
     part groveNearTrunk = tree { where = @NNW.11111111/7.5m; height = 13m; crownWidth = 3.1m; crownBase = 4.1m }
     part groveTree1 = tree { where = @NNW.6/10m; height = 15m; crownWidth = 3.4m; crownBase = 4.5m }
     part groveTree2 = tree { where = @NW.35555556/13m; height = 12m; crownWidth = 3.1m; crownBase = 3.8m }

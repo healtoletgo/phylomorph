@@ -129,7 +129,7 @@ import {
   stripsSeen,
 } from './strips.ts';
 import { step } from './trail.ts';
-import { type Plant, type Standing, TREES_GROW, Trees, treePictureProgram, treeProgram } from './trees.ts';
+import { type Hidden, type Plant, type Standing, TREES_GROW, Trees, treePictureProgram, treeProgram } from './trees.ts';
 import { standingProgram, strokeConstants, swellProgram, swellRow, WATERS, waterProgram } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
@@ -167,7 +167,13 @@ function basisOf(
   return { fwd, right, up };
 }
 const HORIZON_BINS = 1440; // the grass's horizon: directions round the eye (a quarter degree each)
-const HORIZON_STEP = 2; // metres between its samples outward
+const HORIZON_STEP = 2; // metres between its samples outward, as far as the grass goes
+const HORIZON_FAR = 1.01; // past it, each so many times as far as the one before, out to the hills with trees on them
+const HORIZON_NEAR = Math.ceil(GRASS_REACH / HORIZON_STEP);
+/** how far out each of its samples is taken */
+const HORIZON_AT = Array.from({ length: HORIZON_NEAR + 140 }, (_, k) =>
+  k < HORIZON_NEAR ? (k + 1) * HORIZON_STEP : GRASS_REACH * HORIZON_FAR ** (k + 1 - HORIZON_NEAR),
+);
 const HORIZON_MARGIN = 0.003; // a cell counts as hidden only this far (as a tangent) under the nearer ground: the store is coarser than the ground drawn
 const CONST_W = 256; // the constants texture's width (K(i) reads texel (i mod 256, i div 256))
 
@@ -605,11 +611,11 @@ export class Spine {
     if (!this.root) throw new Error('no field set');
     return evalField(this.root, [x, z]);
   }
-  /** the horizon of nearer ground, per HORIZON_BINS directions and HORIZON_STEP metres: [bin * steps + s] is the greatest tangent (height over the eye's, over distance) of the ground from 3 m out to s steps */
+  /** the horizon of nearer ground, per HORIZON_BINS directions and HORIZON_AT distances: [bin * steps + s] is the greatest tangent (height over the eye's, over distance) of the ground from 3 m out to short of distance s */
   private horizonOf(): Float32Array {
     if (this.horizon) return this.horizon;
     const t0 = performance.now();
-    const steps = Math.ceil(GRASS_REACH / HORIZON_STEP);
+    const steps = HORIZON_AT.length;
     const out = new Float32Array(HORIZON_BINS * steps);
     const ey = this.ground + EYE_HEIGHT;
     for (let b = 0; b < HORIZON_BINS; b++) {
@@ -619,7 +625,7 @@ export class Spine {
       let most = -Infinity;
       for (let k = 0; k < steps; k++) {
         out[b * steps + k] = most;
-        const d = (k + 1) * HORIZON_STEP;
+        const d = HORIZON_AT[k] as number;
         if (d < 3) continue;
         const tan = (this.storeHeight(this.eye[0] + dx * d, this.eye[1] + dz * d) - ey) / d;
         if (tan > most) most = tan;
@@ -627,7 +633,7 @@ export class Spine {
     }
     this.horizon = out;
     info(
-      `the grass's horizon made: ${HORIZON_BINS} directions to ${GRASS_REACH} m, in ${(performance.now() - t0).toFixed(0)} ms`,
+      `the grass's horizon made: ${HORIZON_BINS} directions to ${(HORIZON_AT[steps - 1] as number).toFixed(0)} m, in ${(performance.now() - t0).toFixed(0)} ms`,
     );
     return out;
   }
@@ -637,7 +643,8 @@ export class Spine {
     const h = this.horizonOf();
     const steps = h.length / HORIZON_BINS;
     const near = cd - r;
-    const k = Math.min(steps - 1, Math.floor(near / HORIZON_STEP) - 1);
+    const beyond = Math.floor(Math.log(near / GRASS_REACH) / Math.log(HORIZON_FAR));
+    const k = Math.min(steps - 1, near < GRASS_REACH ? Math.floor(near / HORIZON_STEP) - 1 : HORIZON_NEAR - 1 + beyond);
     if (k < 1) return false;
     const ey = this.ground + EYE_HEIGHT;
     const tan = Math.max((top - ey) / Math.max(near, 1), (top - ey) / (cd + r));
@@ -650,6 +657,9 @@ export class Spine {
     }
     return true;
   }
+  /** of a round thing standing at (x, z) from the eye, its top so far over the eye (trees.ts) */
+  private readonly behindLand: Hidden = (x, z, reach, top) =>
+    this.hidden(x, z, Math.hypot(x, z), reach, this.ground + EYE_HEIGHT + top);
   /** the ground's height under a place, quickly: the store the land is drawn from, or before its first bake the field's own (slow) body */
   groundAt(x: number, z: number): number {
     return this.groundStore ? this.storeHeight(x, z) : this.heightAt(x, z);
@@ -1113,7 +1123,7 @@ export class Spine {
       this.horizon = undefined; // made again for this store on the next frame with blades
       this.cells.clear(); // and the cells' facts with it
       this.resetGrass(); // and the listed blades and their rows: the ground they stand on has changed
-      this.plantTrees(stores.water);
+      yield* this.plantTrees(stores.water);
       this.storesKey = key;
     }
     yield 'more';
@@ -1201,7 +1211,7 @@ export class Spine {
     info(`laid ${laid.stones.length} small stones: ${(performance.now() - t0).toFixed(0)} ms`);
   }
   /** The scene's plants, each on the ground as drawn: its own where it writes them, a population's where the land is dry and not too steep. */
-  private plantTrees(water: Float32Array): void {
+  private *plantTrees(water: Float32Array): Generator<'more'> {
     const w = this.world;
     if (!w) throw new Error('trees: no world set');
     this.last = 'growing the trees';
@@ -1230,7 +1240,7 @@ export class Spine {
       foot: [t.x - this.eye[0], this.storeHeight(t.x, t.z) - up, t.z - this.eye[1]],
     });
     const grown = w.populations.map((p) => p.plants.filter(stands));
-    const said = this.trees.set([...w.plants, ...grown.flat()].map(standing), this.textures);
+    const said = yield* this.trees.set([...w.plants, ...grown.flat()].map(standing), this.textures, this.behindLand);
     if (!said) return;
     info(said);
     const bare = w.populations.filter((_, i) => !grown[i]?.length).map((p) => p.name);
@@ -2313,10 +2323,7 @@ export class Spine {
       gl.depthMask(false);
     }
     if (this.groundStore) {
-      const ey = this.ground + EYE_HEIGHT;
-      const said = this.trees.hide(this.horizonOf(), (x, z, reach, top) =>
-        this.hidden(x, z, Math.hypot(x, z), reach, ey + top),
-      );
+      const said = this.trees.hide(this.horizonOf(), this.behindLand);
       if (said) info(said);
     }
     this.trees.draw(this.treeProg, this.textures, this.groundWedge(), solid);

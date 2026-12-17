@@ -90,6 +90,8 @@ type Piece = {
   on: V3;
   limb: number;
   grows: [number, number, number, number];
+  /** how far its middle is from the eye, to sort it by */
+  away: number;
 };
 const WOOD = -1;
 /**
@@ -107,6 +109,8 @@ const SHOOT = 0.55;
 const BOUGH = 1.1;
 /** a shoot grows no smaller than this share of its distance (0.2 degrees: forty pixels at the most zoom) */
 const LEAST = 0.0035;
+/** a limb's wood is left out where it is thinner than this share of its distance: 2/3 of a pixel at the most zoom */
+const FINEST = 0.00006;
 /** the pictures: two of each, shoot then bough, the pine's then the broad leaf's */
 const PICTURES = 8;
 const pictureOf = (feathery: boolean, length: number, which: number): number =>
@@ -264,6 +268,8 @@ function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood
   trunkTo(H, radius);
   const crown = H - t.crownBase;
   const step = Math.max(0.42, 0.5 * size);
+  // how much longer its shoots are than a near tree's: what a far one is laid so much the more sparsely by
+  const coarse = Math.max(1, size / SHOOT);
   const whorls = Math.ceil(crown / step);
   const limbs = draws(t.number, 2);
   const shoots = draws(t.number, 3);
@@ -302,8 +308,10 @@ function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood
     }
   }
   // the shoots at its tip, wherever the tip is: one up, the others round it, shed as the limbs under the tip spread
-  for (let y = 0.04; y < H - 0.3; y += Math.min(0.28, 0.04 + 0.4 * y)) {
-    const when = { born: () => y, shed: y + 0.1 * H * (0.8 + 0.4 * low()) };
+  for (let y = 0.04, next = 0; y < H - 0.3; y = next) {
+    next = y + coarse * Math.min(0.28, 0.04 + 0.4 * y);
+    // (never before the next have come)
+    const when = { born: () => y, shed: Math.max(y + 0.1 * H * (0.8 + 0.4 * low()), coarse > 1 ? next : 0) };
     const turn = 6.28 * low();
     for (let i = 0; i < 4; i++) {
       const a = turn + 2.094 * i;
@@ -368,7 +376,7 @@ function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood
   const left = draws(t.number, 7);
   const slim = Math.min(1, Math.max(0, 1.5 - stem / (STOUT.pine * H)));
   const lowest = t.crownBase * (0.5 - 0.28 * slim);
-  const kept = Math.round(2 + 3 * left() + 4 * slim);
+  const kept = Math.round((2 + 3 * left() + 4 * slim) / Math.sqrt(coarse));
   for (let i = 0; i < kept; i++) {
     const y = lowest + (t.crownBase - lowest) * ((i + left()) / kept);
     const a = 2.39996 * i + 1.2 * left() + t.number;
@@ -380,7 +388,7 @@ function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood
     const knots: Knot[] = [[p, thick]];
     const own = limb(p, long, TRUNK);
     const when = { born: along(p, long, H) };
-    const joints = 4;
+    const joints = coarse > 2 ? 2 : 4;
     for (let k = 0; k < joints; k++) {
       const turn = a + bow * k + 0.35 * (left() - 0.5);
       const way = unit([Math.cos(turn), droop + 0.14 * k + 0.2 * (left() - 0.5), Math.sin(turn)]);
@@ -394,9 +402,10 @@ function pine(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, wood
           const end = add(q, twig, 0.16 * long);
           const tuft = limb(q, 0.3 * long, own);
           wood(q, end, 0.35 * thick, 0.004, tuft, when);
-          for (let j = 0; j < 3; j++) {
+          const tufted = Math.max(1, Math.round(3 / coarse));
+          for (let j = 0; j < tufted; j++) {
             const high = left();
-            const c = b + 1.1 * (j - 1);
+            const c = b + 1.1 * (j - (tufted - 1) / 2);
             const shoot = Math.min(size, 0.3 + 0.5 * long) * (0.7 + 0.35 * left());
             foliage(
               add(q, twig, (0.06 + 0.04 * j) * long),
@@ -691,6 +700,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
   const far = Math.hypot(...t.foot);
   const strand = (knots: readonly Knot[], own: number, when: Growing): void => {
     const thick = Math.max(...knots.map((k) => k[1]));
+    if (own >= 0 && 2 * thick < FINEST * far) return;
     const line = curved(knots, thick > 0.002 * far ? 4 : thick > 0.0005 * far ? 2 : 1);
     const way = line.map((_, i) =>
       unit(sub((line[i + 1] ?? (line[i] as Knot))[0], (line[i - 1] ?? (line[i] as Knot))[0])),
@@ -704,7 +714,18 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
       const from = born;
       born = Math.max(born, when.born(b));
       const grows: Piece['grows'] = [from, born, when.shed ?? Infinity, 0];
-      out.push({ at: a, way: sub(b, a), w0, w1, picture: WOOD, phase, on: way[i - 1] as V3, limb: own, grows });
+      out.push({
+        at: a,
+        way: sub(b, a),
+        w0,
+        w1,
+        picture: WOOD,
+        phase,
+        on: way[i - 1] as V3,
+        limb: own,
+        grows,
+        away: 0,
+      });
     }
   };
   const wood = (a: V3, b: V3, w0: number, w1: number, own: number, when: Growing): void =>
@@ -724,7 +745,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
     const picture = pictureOf(feathered(t), length, next());
     const born = when.born(at);
     const grows: Piece['grows'] = [born, born, when.shed ?? Infinity, 0];
-    out.push({ at, way, w0: length / 2, w1: length / 2, picture, phase: next(), on, limb: own, grows });
+    out.push({ at, way, w0: length / 2, w1: length / 2, picture, phase: next(), on, limb: own, grows, away: 0 });
   };
   const clock = isFern(t)
     ? fern(t, foliage)
@@ -732,6 +753,8 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
       ? shrub(t, far, { limb, wood, strand, foliage })
       : treeOf(t, far, { limb, wood, strand, foliage });
   const share = (m: number): number => LAST * Math.min(1, Math.max(0, clock(m)));
+  // (a limb's pieces are shed together: worked out once for them all)
+  let [last, lastGoes] = [Number.NaN, 0];
   for (const p of out) {
     const [from, to, shed] = p.grows;
     const born = share(from);
@@ -739,7 +762,8 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
       p.grows = [born, share(to), KEPT, KEPT];
       continue;
     }
-    let goes = growthAt(Math.min(1, LAST * clock(shed)));
+    if (shed !== last) [last, lastGoes] = [shed, growthAt(Math.min(1, LAST * clock(shed)))];
+    let goes = lastGoes;
     if (p.picture !== WOOD) {
       const early = (BARES / TREE_GROWS) * ((p.phase * 17.3) % 1);
       goes = Math.min(goes, Math.max(goes - early, growthAt(born) + 0.04));
@@ -752,9 +776,9 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
 /**
  * every tree's pieces, the farthest tree first and in it the farthest piece first; the wood among them again on its
  * own, for the pass that draws nothing else; their limbs, 4 floats each; and how far each tree comes: out from its
- * foot to either side, and up
+ * foot to either side, and up. One that is `unseen` keeps its place in the order and has no pieces
  */
-export function piecesOf(trees: readonly Standing[]): {
+interface Made {
   order: Standing[];
   pieces: Float32Array;
   first: Uint32Array;
@@ -762,47 +786,79 @@ export function piecesOf(trees: readonly Standing[]): {
   firstWood: Uint32Array;
   limbs: Float32Array;
   reach: Float32Array;
-} {
+}
+/** a forest takes a while: it stops for the page to draw each time it has been at it so many milliseconds */
+const TURN = 6;
+function* making(trees: readonly Standing[], unseen: (t: Standing) => boolean): Generator<'more', Made> {
+  let t0 = performance.now();
   const order = [...trees].sort((a, b) => Math.hypot(...b.foot) - Math.hypot(...a.foot));
   const first = new Uint32Array(order.length + 1);
   const firstWood = new Uint32Array(order.length + 1);
   const reach = new Float32Array(order.length * 2);
   const limbs: number[] = [];
-  const all = order.map((t, i) => {
+  const all: Piece[][] = [];
+  for (const [i, t] of order.entries()) {
+    if (performance.now() - t0 > TURN) {
+      yield 'more';
+      t0 = performance.now();
+    }
     const far = (p: Piece): number => Math.hypot(...add(p.at, p.way, 0.5));
-    const built = build(t);
+    const built = unseen(t) ? { pieces: [], limbs: [] } : build(t);
     const base = limbs.length / 4;
     // a limb in four numbers: its base; and how many limbs back what it grows from is (0: the trunk), and its length
     for (const [k, l] of built.limbs.entries())
       limbs.push(...l.base, 64 * (l.from === TRUNK ? 0 : k - l.from) + Math.min(63, Math.max(0.1, l.long)));
-    const pieces = built.pieces
-      .map((p) => ({ p: { ...p, limb: p.limb < 0 ? p.limb : base + p.limb }, d: far(p) }))
-      .sort((a, b) => b.d - a.d);
+    for (const p of built.pieces) {
+      p.away = far(p);
+      if (p.limb >= 0) p.limb += base;
+    }
+    const pieces = built.pieces.sort((a, b) => b.away - a.away);
     first[i + 1] = (first[i] as number) + pieces.length;
-    firstWood[i + 1] = (firstWood[i] as number) + pieces.filter(({ p }) => p.picture === WOOD).length;
+    firstWood[i + 1] = (firstWood[i] as number) + pieces.filter((p) => p.picture === WOOD).length;
     let [out, up] = [0, 0];
-    for (const { p } of pieces)
-      for (const end of [p.at, add(p.at, p.way)]) {
-        const wide = Math.max(p.w0, p.w1);
-        out = Math.max(out, Math.hypot(end[0] - t.foot[0], end[2] - t.foot[2]) + wide);
-        up = Math.max(up, end[1] - t.foot[1] + wide);
-      }
+    for (const p of pieces) {
+      const wide = Math.max(p.w0, p.w1);
+      const [x, y, z] = [p.at[0] - t.foot[0], p.at[1] - t.foot[1], p.at[2] - t.foot[2]];
+      out = Math.max(out, Math.hypot(x, z) + wide, Math.hypot(x + p.way[0], z + p.way[2]) + wide);
+      up = Math.max(up, y + wide, y + p.way[1] + wide);
+    }
     reach.set([out, up], i * 2);
-    return pieces;
-  });
+    all.push(pieces);
+  }
   const pieces = new Float32Array((first[order.length] as number) * PIECE);
   const wood = new Float32Array((firstWood[order.length] as number) * PIECE);
   let [k, kw] = [0, 0];
-  for (const [i, list] of all.entries())
-    for (const { p } of list) {
-      const row = [...p.at, ...p.way, p.w0, p.w1, p.picture, p.phase, i, p.limb, ...p.on, ...p.grows];
-      pieces.set(row, k);
+  for (const [i, list] of all.entries()) {
+    if (performance.now() - t0 > TURN) {
+      yield 'more';
+      t0 = performance.now();
+    }
+    for (const p of list) {
+      pieces.set(p.at, k);
+      pieces.set(p.way, k + 3);
+      pieces[k + 6] = p.w0;
+      pieces[k + 7] = p.w1;
+      pieces[k + 8] = p.picture;
+      pieces[k + 9] = p.phase;
+      pieces[k + 10] = i;
+      pieces[k + 11] = p.limb;
+      pieces.set(p.on, k + 12);
+      pieces.set(p.grows, k + 15);
       k += PIECE;
       if (p.picture !== WOOD) continue;
-      wood.set(row, kw);
+      wood.set(pieces.subarray(k - PIECE, k), kw);
       kw += PIECE;
     }
+  }
   return { order, pieces, first, wood, firstWood, limbs: Float32Array.from(limbs), reach };
+}
+/** all of it at once */
+export function piecesOf(trees: readonly Standing[], unseen: (t: Standing) => boolean = () => false): Made {
+  const work = making(trees, unseen);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
 }
 
 /**
@@ -1292,6 +1348,7 @@ export const STANDS = 3;
 const SEEN_SIDE = 128;
 /** a tree is pictured for the water where it stands at least this tall to the eye (height over distance) */
 const SEEN_FROM = 0.04;
+const tallEnough = (t: Standing): boolean => t.height > SEEN_FROM * Math.hypot(...t.foot);
 /**
  * A tree as the water turns it back: its own pieces, still and full grown, seen level from the eye's side. Its colour
  * before the light (the light is the frame's, mirror.ts), and the share of each pixel it covers.
@@ -1476,6 +1533,12 @@ function attributes(gl: WebGL2RenderingContext, sizes: readonly number[], stride
   }
 }
 
+/**
+ * whether nearer land hides a round thing at (x, z) from the eye, so far out from its middle, its top so far
+ * over it
+ */
+export type Hidden = (x: number, z: number, reach: number, top: number) => boolean;
+
 /** The trees of a world, on the GPU. */
 export class Trees {
   private readonly gl: WebGL2RenderingContext;
@@ -1524,14 +1587,22 @@ export class Trees {
   get count(): number {
     return this.order.length;
   }
-  /** these trees from now on; says what it made, or '' when they are the ones it has */
-  set(trees: readonly Standing[], textures: Textures): string {
+  /** these trees from now on (of the far ones, those `hidden` whole are not made); says what it made, or '' when they
+   * are the ones it has */
+  *set(trees: readonly Standing[], textures: Textures, hidden: Hidden): Generator<'more', string> {
     const key = JSON.stringify(trees);
     if (key === this.key) return '';
     const t0 = performance.now();
     const { gl } = this;
+    // (the water sees round what hides a tree from the eye, so one it would picture is made all the same)
+    let unseen = 0;
+    const made = yield* making(trees, (t) => {
+      const wide = 0.6 * (isTree(t) ? t.crownWidth : t.width) + 0.15 * t.height;
+      const gone = !tallEnough(t) && hidden(t.foot[0], t.foot[2], wide, t.foot[1] + 1.1 * t.height);
+      if (gone) unseen++;
+      return gone;
+    });
     this.key = key;
-    const made = piecesOf(trees);
     this.order = made.order;
     this.standing = [];
     this.starts = startsOf(made.order);
@@ -1567,7 +1638,7 @@ export class Trees {
     if (!trees.length) return 'no trees';
     const ms = (performance.now() - t0).toFixed(0);
     const [n, m] = [made.pieces.length / PIECE, made.limbs.length / 4];
-    return `${this.order.length} plants in ${n} pieces on ${m} limbs, in ${ms} ms`;
+    return `${this.order.length} plants in ${n} pieces on ${m} limbs, in ${ms} ms (${unseen} hidden, not made)`;
   }
   /** a tree's own growth, 0 to 1: the biggest start first (startsOf) */
   private growthOf(i: number): number {
@@ -1622,9 +1693,9 @@ export class Trees {
    * Which trees are hidden whole by nearer land, asked once for each `horizon` it can be told from: the eye stays where
    * it is, so they are hidden from every view. `hidden`: of a round thing at (x, z) from the eye, so far across from
    * its middle, its top so far over the eye. Says how many, or '' when it knew. (They still
-   * shade the ground: shadeFor has them all.)
+   * shade the ground, but for those too far off to have been made: shadeFor.)
    */
-  hide(horizon: unknown, hidden: (x: number, z: number, reach: number, top: number) => boolean): string {
+  hide(horizon: unknown, hidden: Hidden): string {
     if (this.behindOf === horizon) return '';
     this.behindOf = horizon;
     this.behind = Uint8Array.from(this.order, (t, i) => {
@@ -1673,8 +1744,8 @@ export class Trees {
     const { gl } = this;
     const t0 = performance.now();
     const near = this.order
-      .map((tree, i) => ({ tree, i, far: Math.hypot(...tree.foot) }))
-      .filter(({ tree, far }) => tree.height > SEEN_FROM * far)
+      .map((tree, i) => ({ tree, i }))
+      .filter(({ tree }) => tallEnough(tree))
       .reverse();
     const most = gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number;
     const seen = near.slice(0, most);
@@ -1753,7 +1824,9 @@ export class Trees {
   /** The boxes of a light, to be drawn over any part of the shadow map: the caller binds its target and program. */
   shadeFor(eye: readonly [number, number], up: number, light: readonly number[]): () => void {
     const { gl } = this;
-    const data = shadeBoxes(this.order, eye, up, light, (i) => this.growthOf(i));
+    // (one that was never made is far off and behind nearer land, and so is nearly all the ground it shades)
+    const made = (i: number): boolean => this.first[i] !== this.first[i + 1];
+    const data = shadeBoxes(this.order, eye, up, light, (i) => (made(i) ? this.growthOf(i) : 0));
     gl.bindVertexArray(this.boxVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxes);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
