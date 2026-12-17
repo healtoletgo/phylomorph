@@ -187,9 +187,6 @@ void main() {
 export const GROUND_LAYER = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2DArray uGP;
-// the pictures' mean height read through the blade's light comes out lighter than the blades themselves: brought to
-// the meadow's colour seen close (landfall-zoom.ts)
-const float LAYER_TONE = 0.75;
 const float GP_T0 = ${GP_S0} / ${GP_SIZE}.0;
 struct GpCell { vec2 uv; vec2 gx; vec2 gy; vec2 lat; vec2 dir; float S; };
 GpCell gpCell(int si, vec2 relP, vec2 across, vec2 along) {
@@ -270,14 +267,15 @@ vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) 
   mott += (vnoise(P / 0.5, streamSalt(MEADOW_NO, S_MEADOW_MOTTLE_A)) - 0.5) * smoothstep(0.5, 0.17, run);
   mott += (vnoise(P / 1.7, streamSalt(MEADOW_NO, S_MEADOW_MOTTLE_B)) - 0.5) * smoothstep(1.7, 0.6, run);
   mott += (vnoise(P / 6.0, streamSalt(MEADOW_NO, S_MEADOW_MOTTLE_A)) - 0.5) * smoothstep(6.0, 2.0, run);
-  float stand = LAYER_TONE * max(0.3, 1.0 + 0.5 * (hs - 1.0) + 0.35 * (dw - 0.85) + 0.5 * mott);
+  float stand = max(0.3, 1.0 + 0.5 * (hs - 1.0) + 0.35 * (dw - 0.85) + 0.5 * mott);
   float lod = log2(1.5 * f * ${TILE_PX}.0 / ${TILES[0].size});
   float coarse = smoothstep(0.5, 2.5, lod);
   vec3 tone = mix(0.8 + 0.4 * fract(m.g * 61.7), 1.0, coarse) * meadowTint(meadowGrain(P));
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));
   vec3 bn = normalize(vec3(eyeDir.x, length(bend) * lenF * zr * 0.8, eyeDir.z));
   bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-  vec3 bc = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone * stand, zr, bn, bladeGlow(rdv),
+  float tm = standsFor(m.b, kept, Hm, max(-rdv.y, 0.0) / max(length(rdv.xz), 0.05));
+  vec3 bc = bladeShade(meadowBladeCol(tm) * tone * stand, zr, bn, bladeGlow(rdv),
     lightPast(shadow, zr * 0.6 * Hm * hs), skyLight());
   return vec4(bc * Ae, 1.0 - Ae);
 }
@@ -303,7 +301,7 @@ void main() {
   vec2 wob = tileWobble(x0 + dr * ${(PIC_DEPTH / 2).toFixed(2)});
   const int N = 48;
   float ds = ${PIC_DEPTH.toFixed(2)} / float(N);
-  float T = 1.0, num = 0.0, zr = 0.0;
+  float T = 1.0, num = 0.0, zr = 0.0, zr2 = 0.0;
   for (int i = 0; i < N; i++) {
     vec2 xz = x0 + dr * ((float(i) + 0.5) * ds);
     vec4 ta = tileRead(0.0, xz, wob, TILE_A, 2.0, 0.0, 0.0);
@@ -321,10 +319,12 @@ void main() {
     float cov = c * vis * inside * thin;
     float alpha = 1.0 - pow(1.0 - min(cov, 0.99), ds / BLADE_W);
     num += T * alpha * q.y;
-    zr += T * alpha * clamp(z / max(H, 1e-3), 0.0, 1.0);
+    float up = clamp(z / max(H, 1e-3), 0.0, 1.0);
+    zr += T * alpha * up;
+    zr2 += T * alpha * up * up;
     T *= 1.0 - alpha;
   }
-  o = vec4(num, zr, 0.0, 1.0 - T);
+  o = vec4(num, zr, zr2, 1.0 - T);
 }`,
 });
 
@@ -496,7 +496,8 @@ void main() {
   vec3 bn = normalize(vec3(vC.x, vC.z * zr * 0.8, vC.y));
   bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
   Shadow sh = Shadow(vShd.xy, vShd.z, 1.0);
-  vec3 col = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn,
+  float tm = standsFor(p.b / A, 1.0 - vA.x, vB.w, max(-vRel.y, 0.0) / max(length(vRel.xz), 0.1));
+  vec3 col = bladeShade(meadowBladeCol(tm) * tone, zr, bn,
     bladeGlow(normalize(vRel)), lightPast(sh, z), skyLight());
   col = weathered(col, vRel);
   o = uCount > 0.5 ? vec4(1.0 / 255.0, 0.0, 0.0, 0.0) : vec4(output_(col, fr_sun.w) * alpha, alpha);

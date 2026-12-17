@@ -65,6 +65,16 @@ const float PIXEL_BLADES = 0.5;
 // clear with chance exp(-k (1-t)) with k = n_dropped w H / tan(elevation); the expected hidden share is 1 - (1 - exp(-k)) / k. w: the volume's blade width (0.011) times its taper's mean (a half) and the mean of |sin| of its facing (2/pi)
 const float BLADE_W_SEEN = 0.011 * 0.5 * 0.6366;
 float hidden(float dropped, float H, float tanElev) { float k = dropped * BLADE_W_SEEN * H / max(tanElev, 0.03); return k < 1e-3 ? 0.5 * k : 1.0 - (1.0 - exp(-k)) / k; }
+// the mean of height squared (what a blade's colour goes by) over what is seen of the blades: much of their length from above, little but the tips from low down, where the neighbours hide the rest (k as in
+// hidden). The form is the one blades tapering to a point have; its two numbers are measured: the pair of those tried that held fourteen patches nearest their colour at 9 degrees, out to 50
+float seenSquare(float n, float H, float tanElev) {
+  return 1.0 - 0.70 / (1.0 + 0.02 * n * BLADE_W_SEEN * H / max(tanElev, 0.03));
+}
+// what a piece of grass goes by, its own height squared at (own) where every blade is drawn: as they thin (kept, the share drawn) each piece stands for its neighbours too and takes their mean, the blades and
+// the pictures behind them alike, so no contrast grows between the two
+float standsFor(float own, float kept, float H, float tanElev) {
+  return mix(seenSquare(195.0 * GRASS_DENSITY, H, tanElev), own, smoothstep(0.0, 1.0, kept));
+}
 float meadowThin(float facing, float f, float n) { return min(meadowFacing(facing, f), PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
@@ -356,7 +366,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow) {
     // the blade as the geometry draws it: its normal faces the view, leaning with the wind more toward the tip, a share of it up (GRASS_VS)
     vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
     bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-    vec3 bc = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn, glow, lightPast(shadow, z), sky);
+    vec3 bc = bladeShade(meadowBladeCol(standsFor(zr * zr, kept, Hm, max(-rdv.y, 0.0) / max(length(rdv.xz), 0.05))) * tone, zr, bn, glow, lightPast(shadow, z), sky);
     acc += T * alpha * bc;
     T *= 1.0 - alpha;
   }
@@ -643,7 +653,7 @@ void main() {
   // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the mean of that part
   float tanE = (eye.y - hg) / max(dist, 0.1), nAll = 195.0 * GRASS_DENSITY;
   float t0 = max(hidden(nAll, H, tanE) - hidden(nAll * share, H, tanE), 0.0);
-  float tm = mix((1.0 + t0 + t0 * t0) / 3.0, t * t, smoothstep(0.0, 1.0, share));
+  float tm = standsFor(t * t, share, H, tanE);
   vCol = meadowBladeCol(tm) * tone * mix(vec3(1.0), vec3(0.65, 0.9, 1.3), rush);
   vT = t0 + (1.0 - t0) * t;
   // the flowers too far to draw colour the grass they stand in; they stand at its top, so are lit as its tips are,
