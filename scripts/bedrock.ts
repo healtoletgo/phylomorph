@@ -19,6 +19,7 @@ function step(name: string, cmd: string, args: string[]): void {
   process.stdout.write(`bedrock: ${name} ${((Date.now() - t) / 1000).toFixed(1)} s\n`);
 }
 
+step('land', 'node', ['scripts/bedrock-land.ts']);
 step('cargo', 'cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'bedrock']);
 step('wasm-bindgen', 'wasm-bindgen', [
   '--target',

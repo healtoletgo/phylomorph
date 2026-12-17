@@ -46,3 +46,4 @@ docs/phylomorph/coastal/main.js*
 /.codex-usage.jsonl
 target/
 docs/phylomorph/bedrock/
+crates/bedrock/src/generated/

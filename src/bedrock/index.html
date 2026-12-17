@@ -42,6 +42,17 @@
       background: rgba(120, 20, 20, 0.88);
       white-space: pre-wrap;
     }
+    #frame-ms {
+      position: fixed;
+      left: 0.5rem;
+      top: 0.4rem;
+      font:
+        11px ui-monospace,
+        Menlo,
+        monospace;
+      color: #fff;
+      text-shadow: 0 0 3px #000;
+    }
     #messages:empty {
       display: none;
     }
@@ -49,6 +60,7 @@
   </head>
   <body>
     <canvas id="view"></canvas>
+    <div id="frame-ms"></div>
     <pre id="messages"></pre>
     <script type="module" src="main.js"></script>
   </body>

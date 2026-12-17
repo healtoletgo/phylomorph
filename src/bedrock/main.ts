@@ -5,6 +5,7 @@ import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const messages = document.getElementById('messages') as HTMLElement;
+const frameMs = document.getElementById('frame-ms') as HTMLElement;
 
 function show(text: string): void {
   // biome-ignore lint/suspicious/noConsole: the page shows it too; the console keeps it for the copied report
@@ -24,6 +25,24 @@ for (const g of ['gesturestart', 'gesturechange', 'gestureend'])
   document.addEventListener(g, (e) => e.preventDefault());
 addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false });
 
+type SceneView = { name: string; pan: number; tilt: number; fov: number };
+
+/** V8's views (scripts/bedrock-land.ts writes them from v8.form): `#view=Name` picks one, else the scene's first */
+async function chosenView(): Promise<SceneView | undefined> {
+  const landUrl = new URL('land.json', import.meta.url);
+  const landReply = await fetch(landUrl);
+  if (!landReply.ok) throw new Error(`could not read ${landUrl}: ${landReply.status} ${landReply.statusText}`);
+  const land = (await landReply.json()) as { views: SceneView[] };
+  const wanted = new URLSearchParams(location.hash.slice(1)).get('view');
+  if (wanted === null) return land.views[0];
+  const found = land.views.find((v) => v.name === wanted);
+  if (found) return found;
+  show(
+    `the address says view=${wanted}, which the scene has none of; it has: ${land.views.map((v) => v.name).join(', ')}. The first is used.`,
+  );
+  return land.views[0];
+}
+
 async function start(): Promise<void> {
   if (!('gpu' in navigator)) {
     throw new Error('This browser has no WebGPU, which Bedrock needs. Try a current Chrome, Edge or Safari.');
@@ -42,6 +61,8 @@ async function start(): Promise<void> {
   const WIDEST = 50; // degrees: the most, on the longer side of a window
   const RAD = Math.PI / 180;
   let view = { zoom: 40, yaw: 0, pitch: 7 };
+  const chosen = await chosenView();
+  if (chosen) view = { zoom: chosen.fov, yaw: chosen.pan, pitch: chosen.tilt };
   const tanHalf = (deg: number) => Math.tan((deg * Math.PI) / 360);
   const fromTanHalf = (t: number) => (2 * Math.atan(t) * 180) / Math.PI;
   const ref = () => Math.max(1, Math.min(innerWidth, innerHeight));
@@ -175,6 +196,8 @@ async function start(): Promise<void> {
   (window as unknown as { bedrockView: () => typeof view }).bedrockView = () => ({ ...view });
 
   let lastT = 0;
+  const frameGaps: number[] = [];
+  let shown = 0;
   const draw = (ms: number) => {
     const n = size();
     if (n.w !== canvas.width || n.h !== canvas.height) {
@@ -188,6 +211,12 @@ async function start(): Promise<void> {
     coast(lastT ? ms - lastT : 16);
     lastT = ms;
     keepUnder();
+    if (lastT) {
+      frameGaps.push(ms - lastT);
+      if (frameGaps.length > 60) frameGaps.shift();
+      const sorted = [...frameGaps].sort((a, b) => a - b);
+      if (++shown % 15 === 0) frameMs.textContent = `${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms`;
+    }
     bedrock.frame(ms / 1000, view.yaw * RAD, view.pitch * RAD, fovAt(view.zoom) * RAD);
     requestAnimationFrame(draw);
   };
