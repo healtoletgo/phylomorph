@@ -107,6 +107,13 @@ const float WIDE[SPECIES] = float[SPECIES](1.25, 0.95, 0.34, 0.55, 0.85);
 const float CUP[SPECIES] = float[SPECIES](0.55, 0.50, 0.06, 0.45, 0.30);
 const float ACROSS[SPECIES] = float[SPECIES](1.35, 0.70, 1.05, 0.90, 1.0);
 const float INNER[SPECIES] = float[SPECIES](0.17, 0.24, 0.30, 0.24, 0.14);
+// what it is at any size, so that no change of how it is drawn changes it: its petals' area and its middle's, in squares
+// of its radius; its middle's share; and its mean colour (a petal is darker toward its root)
+float petalsArea(int kind) { return 0.45 * PETALS[kind] * WIDE[kind]; }
+float middleArea(int kind) { return 2.6 * INNER[kind] * INNER[kind]; }
+float middleShare(int kind) { return middleArea(kind) / (petalsArea(kind) + middleArea(kind)); }
+vec3 petalMean(int kind, float tone) { return 0.9 * tone * PETAL[kind]; }
+vec3 flowerCol(int kind, float tone) { return mix(petalMean(kind, tone), MIDDLE[kind], middleShare(kind)); }
 // how much of its square a flower covers as it is seen: its disc, tilted, its petals' gaps, and the grass before it
 const float FLOWER_FACE = 0.125;
 // how thick they stand, 0 to 1: a few everywhere, and drifts
@@ -125,9 +132,10 @@ vec3 flowerMean(vec2 xz) {
   float all_ = 0.0;
   for (int i = 0; i < 4; i++) {
     float k = floor(from) + float(i), part = max(0.0, min(from + STRAY, k + 1.0) - max(from, k));
-    part *= ACROSS[int(k) % SPECIES] * ACROSS[int(k) % SPECIES];   // (a large one shows more)
+    int kind = int(k) % SPECIES;
+    part *= ACROSS[kind] * ACROSS[kind] * (petalsArea(kind) + middleArea(kind));   // (a large one shows more)
     all_ += part;
-    sum += part * mix(PETAL[int(k) % SPECIES], MIDDLE[int(k) % SPECIES], INNER[int(k) % SPECIES] * INNER[int(k) % SPECIES]);
+    sum += part * flowerCol(kind, 1.0);
   }
   return sum / all_;
 }
@@ -672,8 +680,10 @@ void main() {
     col = meadowBladeCol(0.75);
     t = up;
   } else {
-    // the head: it looks up, a little its own way, and toward the light
-    vec3 axis = normalize(vec3(0.0, 1.0, 0.0) + 1.1 * vec3(face.x, 0.0, face.y) * s.y + 0.5 * fr_sun.xyz * step(0.0, fr_sun.y) + vec3(lean.x, 0.0, lean.y));
+    // the head: it looks up, a little its own way, and toward the sun
+    // (the sun's, not the moon's: it lifts its face as the sun goes down)
+    vec3 axis = normalize(vec3(lean.x, 1.0, lean.y) + 1.1 * vec3(face.x, 0.0, face.y) * s.y
+      + 0.5 * fr_sunAt.xyz * smoothstep(0.0, 0.25, fr_sunAt.y));
     vec3 ax = normalize(cross(axis, vec3(face.y, 0.0, -face.x))), ay = cross(axis, ax);
     float R = 0.5 * FLOWER_SIZE * ACROSS[kind] * (0.8 + 0.4 * r.x) * seen * mix(0.35, 1.0, open) * bud;
     // (a blade of grass is never drawn under a pixel wide, and hides more of a small flower than it would)
@@ -683,9 +693,9 @@ void main() {
     float tone = 0.85 + 0.3 * r.y;
     if (uLevel == 2) {
       vec2 q = vec2(c == 0 || c == 2 || c == 3 ? -1.0 : 1.0, c == 2 || c == 3 || c == 5 ? 1.0 : -1.0);
-      p = top + 0.75 * R * (ax * q.x + ay * q.y);
+      p = top + 0.5 * sqrt(petalsArea(kind) + middleArea(kind)) * R * (ax * q.x + ay * q.y);
       n = axis;
-      col = mix(PETAL[kind] * tone, MIDDLE[kind], INNER[kind] * INNER[kind]);
+      col = flowerCol(kind, tone);
     } else if (float(e) < many && e < ${FLOWER_PETALS}) {
       // a petal: a kite from the middle, folded up together in the bud
       float q = 6.2831853 * (float(e) + 0.25 * (fract(own.w * float(7 + 3 * e)) - 0.5)) / many;
@@ -694,11 +704,13 @@ void main() {
       vec3 way = out_ * cos(rise) + axis * sin(rise);
       // corners: the root, the two sides, the end (cut off square: its two sides again, nearer)
       vec2 k2 = c == 0 ? vec2(0.1, 0.0) : (c == 1 || c == 3 ? vec2(0.68, -0.5) : (c == 2 || c == 4 ? vec2(0.68, 0.5) : vec2(1.0, 0.0)));
-      if (!near && c > 0) k2 = vec2(0.86, c == 1 ? -0.5 : 0.5);
+      if (!near && c > 0) k2 = vec2(0.86, c == 1 ? -0.59 : 0.59);   // (as large as the kite)
       p = top + R * (way * k2.x + lat * k2.y * wide);
       n = normalize(axis * cos(rise) - out_ * sin(rise) + 0.35 * lat * k2.y);
       col = PETAL[kind] * tone * mix(0.6, 1.05, k2.x);
-      if (!near && c == 0) col = MIDDLE[kind];
+      // one triangle for the petal and its part of the middle: a corner is a third of its colour
+      if (!near) col = petalMean(kind, tone);
+      if (!near && c == 0) col = mix(col, MIDDLE[kind], min(1.0, 3.0 * middleShare(kind)));
     } else if (near && k >= ${FLOWER_CORNERS[0] - 12}) {
       // the middle: six corners, a little raised
       int v = k - ${FLOWER_CORNERS[0] - 12}, tri = v / 3, w = v % 3;
