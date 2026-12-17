@@ -201,12 +201,12 @@ impl Bedrock {
         (self.color, self.depth) = targets(&self.device, self.config.width, self.config.height, self.config.format);
     }
 
-    /// Draws one frame, looking along `yaw` (0 = toward the hill, radians, to the right) and `pitch` (up).
-    pub fn frame(&mut self, _time_s: f32, yaw: f32, pitch: f32) {
+    /// Draws one frame, looking along `yaw` (0 = toward the hill, radians, to the right) and `pitch` (up), seen `fov` radians tall.
+    pub fn frame(&mut self, _time_s: f32, yaw: f32, pitch: f32, fov: f32) {
         let dir = Vec3::new(yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
         let aspect = self.config.width as f32 / self.config.height as f32;
         let view = Mat4::look_to_rh(self.eye, dir, Vec3::Y);
-        let proj = Mat4::perspective_rh(60f32.to_radians(), aspect, 0.3, 4000.0);
+        let proj = Mat4::perspective_rh(fov, aspect, 0.3, 4000.0);
         let vp = proj * view;
         let sun = Vec3::new(0.55, 0.45, -0.45).normalize();
         let u = Uniforms {

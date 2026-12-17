@@ -86,6 +86,7 @@ const chrome = launchChrome(
     '--headless=new',
     '--mute-audio',
     '--enable-unsafe-swiftshader',
+    ...(page.startsWith('bedrock/') ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=metal'] : []),
     ...(process.env['SHOT_FLAGS'] ?? '').split(' ').filter(Boolean),
     '--hide-scrollbars',
     `--window-size=${W},${H}`,

@@ -361,3 +361,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-17 | orin | Landfall populations and shrubs: the built change against its design | 63,079 | 8 calls |
 | 2026-12-17 | designer (Opus 5.5) | Landfall: far flowers to the handoff to Codex | 41.1M, of it 39.7M cache reads | 264.8k output, 171 requests, $21.79, 2 h 43 min |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: the first Rust and WebGPU seed | about 1.2M (estimate) | about 30 calls |
+| 2026-12-17 | builder (Sonnet 5.5) | Bedrock: looking about ported from Landfall (follow, drag, pinch, wheel, coast) | about 0.6M (estimate) | about 22 calls |

@@ -1,5 +1,7 @@
 // Bedrock's page: the canvas, the drag that turns the head, and the messages. Rust (crates/bedrock) draws.
+
 import init, { Bedrock } from './bedrock.js';
+import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const messages = document.getElementById('messages') as HTMLElement;
@@ -18,6 +20,10 @@ function size(): { w: number; h: number } {
   };
 }
 
+for (const g of ['gesturestart', 'gesturechange', 'gestureend'])
+  document.addEventListener(g, (e) => e.preventDefault());
+addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false });
+
 async function start(): Promise<void> {
   if (!('gpu' in navigator)) {
     throw new Error('This browser has no WebGPU, which Bedrock needs. Try a current Chrome, Edge or Safari.');
@@ -28,29 +34,147 @@ async function start(): Promise<void> {
   canvas.height = s.h;
   const bedrock = await Bedrock.create(canvas, show);
 
-  // The head turns with the drag; the spot held stays under the finger (the view is 60 degrees tall).
-  let yaw = 0;
-  let pitch = 0.12;
-  const fov = (60 * Math.PI) / 180;
-  let held: { id: number; x: number; y: number } | null = null;
+  // ---- looking about, ported from Landfall (src/landfall/main.ts, pointer section; follow.ts) ----
+  // The view: yaw to the right and pitch up (degrees), zoom the view's height in degrees at a reference window.
+  const SCROLL_TURNS = 2.5; // how many times as far a scroll turns the view as a drag of as many pixels
+  const COAST_MS = 325; // how long flung land takes to slow to a third: about as a Mac's two-finger scroll does
+  const MAX_ZOOM = 5; // degrees: the least the view's height may be
+  const WIDEST = 50; // degrees: the most, on the longer side of a window
+  const RAD = Math.PI / 180;
+  let view = { zoom: 40, yaw: 0, pitch: 7 };
+  const tanHalf = (deg: number) => Math.tan((deg * Math.PI) / 360);
+  const fromTanHalf = (t: number) => (2 * Math.atan(t) * 180) / Math.PI;
+  const ref = () => Math.max(1, Math.min(innerWidth, innerHeight));
+  const widest = () => fromTanHalf((tanHalf(WIDEST) * ref()) / Math.max(1, canvas.clientWidth, canvas.clientHeight));
+  const fovAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
+  const look = (v: Partial<typeof view>): typeof view => {
+    view = { ...view, ...v };
+    view.pitch = Math.min(89, Math.max(-89, view.pitch));
+    view.zoom = Math.min(widest(), Math.max(MAX_ZOOM, view.zoom));
+    return view;
+  };
+  const carry = (right: number, down: number): void => {
+    const per = ((360 / Math.PI) * tanHalf(fovAt(view.zoom))) / canvas.clientHeight;
+    const turn = per / Math.max(0.2, Math.cos(view.pitch * RAD));
+    look({ yaw: view.yaw - right * turn, pitch: view.pitch + down * per });
+  };
+  const magnify = (times: number): void => {
+    look({ zoom: Math.min(view.zoom, widest()) / times });
+  };
+  const touches = new Map<number, [number, number]>();
+  const lookNow = (): Look => ({ yaw: view.yaw * RAD, pitch: view.pitch * RAD });
+  const spotOf = ([x, y]: Point): Spot => {
+    const t = (2 * tanHalf(fovAt(view.zoom))) / canvas.clientHeight;
+    return [(x - canvas.clientWidth / 2) * t, (canvas.clientHeight / 2 - y) * t];
+  };
+  const gaps: number[] = []; // recent frame intervals, ms
+  let grabbed: { finger: Follow; what: Look } | null = null;
+  const grab = (p: Point, t: number): void => {
+    grabbed = { finger: follow(p, t), what: seenAt(lookNow(), spotOf(p)) };
+  };
+  const keepUnder = (): void => {
+    if (!grabbed) return;
+    const recent = gaps.slice(-9).sort((a, b) => a - b);
+    const p = grabbed.finger.at(recent[recent.length >> 1] ?? 1000 / 60);
+    const to = turnedTo(grabbed.what, spotOf(p), lookNow());
+    const [yaw, pitch] = [to.yaw / RAD, to.pitch / RAD];
+    if (Math.abs(yaw - view.yaw) > 1e-6 || Math.abs(pitch - view.pitch) > 1e-6) look({ yaw, pitch });
+  };
+  let coasting: { yaw: number; pitch: number; at: typeof view } | null = null;
+  const fling = (now: number): void => {
+    if (!grabbed) return;
+    const v = grabbed.finger.flung(now);
+    if (v[0] === 0 && v[1] === 0) return;
+    const from = lookNow();
+    const [x, y] = grabbed.finger.at(0);
+    const a = turnedTo(grabbed.what, spotOf([x, y]), from);
+    const b = turnedTo(grabbed.what, spotOf([x + 8 * v[0], y + 8 * v[1]]), from);
+    coasting = { yaw: (b.yaw - a.yaw) / RAD / 8, pitch: (b.pitch - a.pitch) / RAD / 8, at: view };
+  };
+  const coast = (ms: number): void => {
+    if (!coasting) return;
+    if (view !== coasting.at) {
+      coasting = null;
+      return;
+    }
+    const dt = Math.min(50, ms);
+    const fall = Math.exp(-dt / COAST_MS);
+    const gone = COAST_MS * (1 - fall);
+    const at = look({ yaw: view.yaw + coasting.yaw * gone, pitch: view.pitch + coasting.pitch * gone });
+    const next = { yaw: coasting.yaw * fall, pitch: coasting.pitch * fall, at };
+    const aPixel = (360 / Math.PI / canvas.clientHeight) * tanHalf(fovAt(view.zoom));
+    coasting = Math.hypot(next.yaw, next.pitch) > 0.006 * aPixel ? next : null;
+  };
+  const pointerAt = (e: PointerEvent): [number, number] => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
   canvas.addEventListener('pointerdown', (e) => {
-    held = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    coasting = null; // (a finger laid on land that is going stops it)
     canvas.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 1) grab(pointerAt(e), e.timeStamp);
+    else grabbed = null;
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!held || e.pointerId !== held.id) return;
-    const perPixel = fov / canvas.clientHeight;
-    yaw -= (e.clientX - held.x) * perPixel;
-    pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - held.y) * perPixel));
-    held.x = e.clientX;
-    held.y = e.clientY;
+    if (!touches.has(e.pointerId)) return;
+    const was = [...touches.values()];
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    const now = [...touches.values()];
+    if (now.length === 2) {
+      const d = (q: typeof was) => Math.hypot((q[0]?.[0] ?? 0) - (q[1]?.[0] ?? 0), (q[0]?.[1] ?? 0) - (q[1]?.[1] ?? 0));
+      if (d(now) > 0 && d(was) > 0) magnify(d(now) / d(was));
+    } else grabbed?.finger.move(pointerAt(e), e.timeStamp); // the frame carries the land there (keepUnder)
   });
-  const release = (e: PointerEvent) => {
-    if (held && e.pointerId === held.id) held = null;
-  };
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
+  for (const t of ['pointerup', 'pointercancel'] as const)
+    canvas.addEventListener(t, (e) => {
+      touches.delete(e.pointerId);
+      if (t === 'pointerup' && touches.size === 0) fling(e.timeStamp);
+      const [left] = touches.values(); // (of a pinch's two, the one still down takes hold)
+      grabbed = null;
+      if (touches.size === 1 && left) {
+        const box = canvas.getBoundingClientRect();
+        grab([left[0] - box.left, left[1] - box.top], e.timeStamp);
+      }
+    });
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      // a trackpad's pinch comes as a wheel with Ctrl held
+      if (e.ctrlKey) magnify(Math.exp(-0.01 * Math.max(-25, Math.min(25, e.deltaY))));
+      else {
+        const px = SCROLL_TURNS * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+        carry(-e.deltaX * px, -e.deltaY * px);
+      }
+    },
+    { passive: false },
+  );
+  // Safari tells of a trackpad's pinch in events of its own
+  let pinched = 1;
+  canvas.addEventListener('gesturestart', () => {
+    pinched = 1;
+  });
+  canvas.addEventListener('gesturechange', (e) => {
+    const { scale } = e as Event & { scale: number };
+    if (touches.size > 0 || !(scale > 0)) return;
+    magnify(scale / pinched);
+    pinched = scale;
+  });
+  addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (k === 'ArrowLeft') look({ yaw: view.yaw - 3 });
+    else if (k === 'ArrowRight') look({ yaw: view.yaw + 3 });
+    else if (k === 'ArrowUp') look({ pitch: view.pitch + 3 });
+    else if (k === 'ArrowDown') look({ pitch: view.pitch - 3 });
+    else if (k === '+' || k === '=') magnify(1.1);
+    else if (k === '-') magnify(1 / 1.1);
+  });
+  addEventListener('resize', () => look({}));
+  // for the picture check (scripts/shot.ts --js)
+  (window as unknown as { bedrockView: () => typeof view }).bedrockView = () => ({ ...view });
 
+  let lastT = 0;
   const draw = (ms: number) => {
     const n = size();
     if (n.w !== canvas.width || n.h !== canvas.height) {
@@ -58,7 +182,13 @@ async function start(): Promise<void> {
       canvas.height = n.h;
       bedrock.resize(n.w, n.h);
     }
-    bedrock.frame(ms / 1000, yaw, pitch);
+    if (lastT) gaps.push(ms - lastT);
+    if (gaps.length > 240) gaps.shift();
+    coast(lastT ? ms - lastT : 16);
+    lastT = ms;
+    keepUnder();
+    look({});
+    bedrock.frame(ms / 1000, view.yaw * RAD, view.pitch * RAD, fovAt(view.zoom) * RAD);
     requestAnimationFrame(draw);
   };
   requestAnimationFrame(draw);
