@@ -26,6 +26,7 @@ const TYPES: Record<string, string> = {
   html: 'text/html',
   js: 'text/javascript',
   json: 'application/json',
+  wasm: 'application/wasm',
   map: 'application/json',
   png: 'image/png',
   svg: 'image/svg+xml',
