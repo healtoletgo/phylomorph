@@ -18,9 +18,39 @@ review of Bedrock. Handoff: [meta/history/2026-12-18-bedrock-sparse.md](../histo
   never an alpha mix of two pictures. Seamless hand-offs still hold: parent and child must agree
   where one hands to the other.
 
----
+## Experiment 1 in Bedrock: the design (designer, 2026-12-18 evening)
 
-```yaml
+Baseline tagged `bedrock-baseline`. Prototype: the least that runs, then the phone's Bench.
+
+1. **One resident level, one fixed coarse period** `COARSE` (16 tiles a turn: 2,048 samples around,
+   ~0.18° a sample, ~4× a phone pixel at fov 50). It holds **responses** (depth, normal, albedo), so
+   it survives every change of light and is shaded per pixel exactly like the fine response path.
+   It covers the whole turn from the lowest elevation up to the top of the land (rows by
+   `above_land`), laid out contiguously after the fine response pool, so it needs no directory:
+   offset = base + (row × COARSE + column) × page size. Built once per bake (≈80 pages, ~11 MB),
+   never evicted. A coarse cell that is sky reads as sky (depth 0), as now.
+2. **Four levels an octave stay.** The fallback is by direction, not by parent key: a pixel whose
+   fine page is missing samples the coarse level at its own direction. Nothing needs to nest, so
+   ×2 levels buy nothing here. (Settles the open question.)
+3. **A frame never waits.** `request()` makes at most a budget of pages a frame (a constant each for
+   responses and colours, first guess 32 and 64), nearest the view's centre first. A page not yet
+   made is marked missing in the directory; the fragment draws it from the coarse level. The window
+   is asked again each frame until nothing is missing (the "same window" shortcut holds only when
+   complete).
+4. **Focus, not snap.** Each page records the frame it arrived; for `FOCUS` frames (~8) after, the
+   fragment samples it with a blur whose width eases (smoothstep) from the coarse sample's size to
+   zero, so detail comes in like a lens pulling focus. A blur, never an alpha mix of coarse and fine.
+5. **Unchanged:** the colour atlas, the response pool sizes (shrinking them is the next step, once
+   this is measured), the analytic sky and sea, the bench's existing phases.
+
+No new word for users; inside, one new kind (the resident level).
+
+**Orin's review, taken:** no new "missing" state: -1 in the field the mode reads (z responses, w colour)
+means "not here, draw the coarse level", which also mends the out-of-window case (drew as sky); -2
+keeps "above land". Over budget, `Pool::get` is not called at all (it hands out a slot on every call,
+so a skipped page would count as made). Order by the existing `distance`; set `last` only when nothing
+is missing. The focus blurs shaded colour, never responses (blurring depth across an edge invents a
+surface), and lands in its own commit after the budget is measured.
 document:
   title: "Phylomorph: Persistent Perceptual Field Architecture"
   date: "2026-12-18"

@@ -385,4 +385,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock Milky Way baked to a galactic texture | 118,583 | a1abde93 |
 | 2026-12-18 | builder (Sonnet) | Bedrock bench pinned to the standard view | 52,131 | 25dec86e |
 | 2026-12-18 | builder (Sonnet) | Bedrock farthest-page eviction + low wide bench phases | 63,503 | 1e011c1e |
-| 2026-12-18 | builder (Sonnet) | Bedrock coarse level, page budget and focus (tokens estimated) | ~150,000 | see log |
+| 2026-12-18 | builder (Sonnet) | Bedrock coarse level, page budget and focus | 116,966 | 828cf7ad, 8a535027 |
+| 2026-12-18 | orin | Review of the resident coarse level design | 37,040 | (design) |

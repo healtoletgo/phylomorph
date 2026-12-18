@@ -62,3 +62,17 @@ Opus designed and judged; Sonnet builders built each change in prototype mode wi
 Every change was published as soon as quick passed, the handoff was updated after each result, and
 each agent's tokens went into meta/tokens.md. Shawn runs one Bench press on his iPhone and pastes the report.
 Phone times are whole milliseconds and its GPU timestamps are useless: read submit-to-done.
+
+## Experiment 1, first revision live (`828cf7ad`, `8a535027`)
+
+Design and orin's review: perceptual-field.md, "Experiment 1 in Bedrock". A resident coarse level
+(responses, 16 tiles a turn, 96 pages, 12.8 MB, built at the first frame), a budget of 32 responses and
+64 colours a frame nearest first, -1 draws the coarse level; then a focus blur on shaded colour over 8
+frames (response mode only: the atlas has no spare word for the arrival frame). Fine response pool cut
+992 → 896 to stay under the 128 MB binding limit.
+
+Headless, phone size, p50 / p99 ms, baseline → now: zoom 4.0/8.0 → 4.8/6.3; low wide repeat 4.5/6.3 →
+4.9/6.1; first frame 4.6 (one frame) → 5.0, then pages over 11 frames (p99 9.2); turn, zoom and moving
+light 3.2/7.1 → 6.9/10.6 (5.1/6.9 without the focus: the blur shades ~5× on arriving pages).
+Open: the phone Bench; Shawn's verdict on the focus; whether the focus's cost is worth it; focus in
+atlas mode; then shrink the fine pools.
