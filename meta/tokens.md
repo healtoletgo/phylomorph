@@ -387,4 +387,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock farthest-page eviction + low wide bench phases | 63,503 | 1e011c1e |
 | 2026-12-18 | builder (Sonnet) | Bedrock coarse level, page budget and focus | 116,966 | 828cf7ad, 8a535027 |
 | 2026-12-18 | orin | Review of the resident coarse level design | 37,040 | (design) |
-| 2026-12-18 | builder (Sonnet) | Bedrock coarse level at bake, tighter budget, focus removed | 60,000 | (this commit) |
+| 2026-12-18 | builder (Sonnet) | Bedrock coarse level at bake, tighter budget, focus removed | 91,169 | 6647ff2c |
