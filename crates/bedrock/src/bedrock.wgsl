@@ -885,3 +885,303 @@ fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
   }
   return vec4<f32>(dither(color, i.pos.xy), 1.0);
 }
+
+// ============================================================================================================
+// The near grass: Landfall's geometry blades (src/landfall/populations.ts GRASS_VS, BLADE_BAKE_VS), ported.
+// Baked once (blade_bake, the eye never moves) into a table of blades; posed every frame (blade_vs) from the one
+// wind, the stand's painted `damping` and `lean`, and drawn after the land (blades.rs).
+// ============================================================================================================
+const GR_MEADOW = 1u;   // the meadow's number (Landfall's `meadow.number`), whose streams the blades draw from
+const GR_WORLD = 1u;    // the world's number, whose streams the wind draws from
+const GR_REACH = 30.0;  // FAR_D0: the geometry blades' end
+const GR_DENSITY = 3.2; // GRASS_DENSITY
+const GR_D0 = 195.0;    // D0
+const GR_CELL0 = 0.16;  // CELL0: ring k's cells are this wide times 2^k
+const GR_PUSH = 0.0329; // Landfall's GRASS_LEAN: how far a blade bends for a metre a second of wind (an internal constant, not a word)
+const GR_FLAT = 1.7;    // the longest a blade's tilt can be: laid flat (lean = 1)
+const GR_SECTORS = 64u;
+const GR_RINGS = array<f32, 5>(3.0, 6.0, 12.0, 24.0, 48.0); // each ring's end, metres
+const PX_REF = 0.00104;
+const FAR_PX_M = 0.02;
+const FACING_REF = 0.25;
+const PIXEL_BLADES = 0.5;
+const BLADE_PX = 3.0;
+const BLADE_W_SEEN = 0.011 * 0.5 * 0.6366;
+
+// ---- Landfall's hash (hash.ts), bit for bit ----
+fn gr_mix32(x: u32) -> u32 {
+  var h = x;
+  h ^= h >> 15u; h *= 0x85ebca6bu; h ^= h >> 13u; h *= 0xc2b2ae35u; h ^= h >> 16u;
+  return h;
+}
+fn gr_hash3(a: u32, b: u32, c: u32) -> u32 { return gr_mix32((a * 0x27d4eb2fu) ^ (b * 0x165667b1u) ^ (c * 0x9e3779b1u)); }
+fn gr_salt(number: u32, stream: u32) -> u32 { return gr_hash3(number, stream, 0x68e31da4u); }
+fn gr_at(salt: u32, c: vec3<i32>) -> u32 { return gr_hash3(u32(c.x), u32(c.y), salt ^ (u32(c.z) * 0x85ebca6bu)); }
+fn gr_unit(h: u32) -> f32 { return f32(h >> 8u) * (1.0 / 16777216.0); }
+fn gr_rand4(h: u32) -> vec4<f32> {
+  return vec4<f32>(gr_unit(h), gr_unit(gr_mix32(h + 0x9e3779b9u)), gr_unit(gr_mix32(h + 0x3c6ef372u)), gr_unit(gr_mix32(h + 0xdaa66d2bu)));
+}
+fn gr_vnoise(p: vec2<f32>, salt: u32, shift: vec2<i32>) -> f32 {
+  let fl = floor(p);
+  var f = p - fl;
+  f = f * f * (3.0 - 2.0 * f);
+  let i = vec2<i32>(fl) + shift;
+  return mix(mix(gr_unit(gr_at(salt, vec3<i32>(i, 0))), gr_unit(gr_at(salt, vec3<i32>(i + vec2<i32>(1, 0), 0))), f.x),
+             mix(gr_unit(gr_at(salt, vec3<i32>(i + vec2<i32>(0, 1), 0))), gr_unit(gr_at(salt, vec3<i32>(i + vec2<i32>(1, 1), 0))), f.x), f.y);
+}
+fn gr_resolved(size: f32, footprint: f32) -> f32 { return 1.0 - smoothstep(0.5, 1.0, footprint / size); }
+
+// ---- the one wind (wind.ts): its row, and the gusts' carry from the CPU in double precision ----
+struct GrassU {
+  wind: vec4<f32>,     // mean speed (m/s), the direction it blows toward (x, z), the gust amount
+  gustInt: vec4<i32>,  // each gust octave's whole cells carried, then the veer's
+  gustFrac: vec4<f32>, // and the fractions
+  misc: vec4<f32>,     // the clock (s), the shortest blade, the tallest, the weather's wind (0..1)
+}
+@group(3) @binding(0) var<uniform> gu: GrassU;
+@group(3) @binding(1) var<storage, read> blades: array<u32>;
+
+fn gr_octave(a: f32, c: f32, fp: f32, size: f32, across: f32, ci: i32, cf: f32, k: f32, weight: f32, stream: u32,
+             lost: ptr<function, f32>) -> f32 {
+  let v = gr_vnoise(vec2<f32>(a / size + k - cf, c / across + k), gr_salt(GR_WORLD, stream), vec2<i32>(-ci, 0));
+  let share = (1.0 - smoothstep(0.5, 1.0, fp / size)) * (1.0 - smoothstep(0.5, 1.0, fp / across));
+  *lost += weight * (1.0 - share);
+  return weight * mix(0.5, v, share);
+}
+// the wind's velocity (m/s) at a place; `unresolved` is the share of the gusts' swing the footprint dropped
+fn gr_wind(xz: vec2<f32>, footprint: f32, unresolved: ptr<function, f32>) -> vec2<f32> {
+  let speed = gu.wind.x;
+  let amount = gu.wind.w;
+  let wd = gu.wind.yz;
+  let veer = 0.8 * (gr_vnoise(xz * 0.008 + gu.gustFrac.w, gr_salt(GR_WORLD, 21u), vec2<i32>(gu.gustInt.w, 0)) - 0.5);
+  let cv = cos(veer);
+  let sv = sin(veer);
+  let dir = vec2<f32>(wd.x * cv - wd.y * sv, wd.x * sv + wd.y * cv);
+  let wc = vec2<f32>(-wd.y, wd.x);
+  let a = dot(xz, wd);
+  let c = dot(xz, wc);
+  *unresolved = 0.0;
+  var g = gr_octave(a, c, footprint, 21.0, 44.0, gu.gustInt.x, gu.gustFrac.x, 0.0, 0.48, 22u, unresolved)
+        + gr_octave(a, c, footprint, 6.0, 12.0, gu.gustInt.y, gu.gustFrac.y, 3.0, 0.34, 23u, unresolved)
+        + gr_octave(a, c, footprint, 2.2, 4.4, gu.gustInt.z, gu.gustFrac.z, 5.0, 0.18, 24u, unresolved);
+  g = clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
+  return dir * (speed * (1.0 - amount + 2.0 * amount * g));
+}
+
+// ---- how many blades are drawn (meadow.glsl's meadowCount, meadowThin; bladeKeep) ----
+fn gr_count(d: f32, px: f32) -> f32 {
+  let f = d * px;
+  return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)) / (1.0 + max(0.0, f - FAR_PX_M) / FAR_PX_M);
+}
+fn gr_facing(facing: f32, f: f32) -> f32 {
+  return mix(1.0, clamp(facing / FACING_REF, 0.1, 1.0), smoothstep(FAR_PX_M, 2.0 * FAR_PX_M, f));
+}
+fn gr_thin(facing: f32, f: f32, n: f32) -> f32 { return min(gr_facing(facing, f), PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9)); }
+// ring k's band: where its blades come in (from, to) and go out (from, to)
+fn gr_band(k: u32) -> vec4<f32> {
+  let before = select(0.0, GR_RINGS[k - 1u], k > 0u);
+  let end = GR_RINGS[k];
+  let out = select(vec2<f32>(0.8 * end, end), vec2<f32>(0.6 * GR_REACH, GR_REACH), end > GR_REACH);
+  return vec4<f32>(0.8 * before, before, out.x, out.y);
+}
+// the share of the ring's blades kept at this distance and pixel: a blade is drawn while its rank is under it
+fn gr_keep(dist: f32, px: f32, facing: f32, band: vec4<f32>, share: ptr<function, f32>) -> f32 {
+  var s = gr_count(dist, px);
+  s *= gr_thin(facing, dist * px, GR_D0 * GR_DENSITY * s);
+  let ring = select(1.0, smoothstep(band.x, band.y, dist), band.y > 0.0) * select(1.0, 1.0 - smoothstep(band.z, band.w, dist), band.w > 0.0);
+  *share = s;
+  return s * ring;
+}
+fn gr_shortened(cover: f32) -> f32 { return mix(0.3, 1.0, smoothstep(0.05, 0.9, cover)); }
+fn gr_ragged(cover: f32, p: vec2<f32>, fp: f32) -> f32 {
+  if (cover <= 0.0 || cover >= 1.0) { return cover; }
+  let salt = gr_salt(GR_MEADOW, 11u);
+  let v = 0.6 * gr_vnoise(p * 0.9, salt, vec2<i32>(0)) + 0.4 * gr_vnoise(p * 3.1, salt, vec2<i32>(0)) - 0.5;
+  return clamp(cover + 4.5 * cover * (1.0 - cover) * v * gr_resolved(0.8, fp), 0.0, 1.0);
+}
+
+// ---- the table's bake: one thread a candidate blade of one ring, either counting the blades kept per (group, sector) or
+// writing them there. A blade's record is 8 words: root x, ground height, root z, its trait and root hashes, the stand's
+// damping and lean (10 bits each) and its ring (at bit 20), its rank, how much the thin cover shortens it. ----
+struct BakeP { ring: u32, n: u32, side: u32, nx: u32, c0: i32, scatter: u32, p0: u32, p1: u32, cell: f32, finePx: f32, p2: f32, p3: f32 }
+@group(3) @binding(4) var<uniform> bp: BakeP;
+@group(3) @binding(5) var<storage, read_write> keys: array<atomic<u32>>;
+@group(3) @binding(6) var<storage, read_write> made: array<u32>;
+
+fn gr_group(ring: u32) -> u32 { return min(ring, 2u); } // segments: 3, 2, then 1
+@compute @workgroup_size(64) fn blade_bake(@builtin(global_invocation_id) id: vec3<u32>) {
+  let idx = id.y * bp.nx + id.x;
+  if (idx >= bp.side * bp.side * bp.n) { return; }
+  let b = i32(idx % bp.n);
+  let c = idx / bp.n;
+  let ci = bp.c0 + i32(c % bp.side);
+  let cj = bp.c0 + i32(c / bp.side);
+  let hRoot = gr_at(gr_salt(GR_MEADOW, 1u), vec3<i32>(ci, cj, b));
+  let r = gr_rand4(hRoot);
+  let tu = gr_rand4(gr_at(gr_salt(GR_MEADOW, 3u), vec3<i32>(ci, cj, b / 3)));
+  let xz = (vec2<f32>(f32(ci), f32(cj)) + tu.xy) * bp.cell + (r.xy - 0.5) * 0.012;
+  let dist = length(xz);
+  let band = gr_band(bp.ring);
+  if (dist > GR_REACH || dist < band.x || (band.w > 0.0 && dist > band.w)) { return; }
+  let hg = ground(xz.x, xz.y);
+  if (hg < u.view.y) { return; }
+  let eyeY = node(0, 0) + EYE_HEIGHT;
+  let dh = max(eyeY - hg, 0.0);
+  let facing = dh / max(length(vec2<f32>(dh, dist)), 1e-4);
+  var share = 0.0;
+  let keep = gr_keep(dist, bp.finePx, facing, band, &share);
+  let rank = (f32(b) + r.w) / f32(bp.n);
+  if (rank >= keep) { return; }
+  // where the meadow stands: the stand's `where` (the first stand: Landfall has one meadow), ragged at its edge
+  let shares = standShares(0u, xz.x, xz.y);
+  let cover = gr_ragged(shares.x, xz, max(0.05, dist * bp.finePx));
+  if (r.z > 1.1 * cover) { return; }
+  let az = atan2(xz.x, -xz.y);
+  let sector = min(u32(floor(fract(az / 6.2831853) * f32(GR_SECTORS))), GR_SECTORS - 1u);
+  let key = gr_group(bp.ring) * GR_SECTORS + sector;
+  let at = atomicAdd(&keys[key], 1u);
+  if (bp.scatter == 0u) { return; }
+  let o = at * 8u;
+  let packed = u32(round(shares.y * 1023.0)) | (u32(round(shares.z * 1023.0)) << 10u) | (bp.ring << 20u);
+  made[o] = bitcast<u32>(xz.x);
+  made[o + 1u] = bitcast<u32>(hg);
+  made[o + 2u] = bitcast<u32>(xz.y);
+  made[o + 3u] = gr_at(gr_salt(GR_MEADOW, 2u), vec3<i32>(ci, cj, b));
+  made[o + 4u] = hRoot;
+  made[o + 5u] = packed;
+  made[o + 6u] = bitcast<u32>(rank);
+  made[o + 7u] = bitcast<u32>(gr_shortened(cover));
+}
+
+// ---- the blades' colour and what hides them (meadow.glsl) ----
+fn gr_tint(grain: f32) -> vec3<f32> { return mix(vec3<f32>(0.73, 0.86, 1.12), vec3<f32>(1.42, 1.1, 0.84), smoothstep(0.12, 0.93, grain)); }
+fn gr_hidden(dropped: f32, H: f32, tanElev: f32) -> f32 {
+  let k = dropped * BLADE_W_SEEN * H / max(tanElev, 0.03);
+  return select(1.0 - (1.0 - exp(-k)) / k, 0.5 * k, k < 1e-3);
+}
+fn gr_seenSquare(n: f32, H: f32, tanElev: f32) -> f32 { return 1.0 - 0.70 / (1.0 + 0.02 * n * BLADE_W_SEEN * H / max(tanElev, 0.03)); }
+fn gr_standsFor(own: f32, kept: f32, H: f32, tanElev: f32) -> f32 {
+  return mix(gr_seenSquare(GR_D0 * GR_DENSITY, H, tanElev), own, smoothstep(0.0, 1.0, kept));
+}
+// is the point seen from the eye over the land? (the land's depth is not in the cached tiles, so the blade asks the store)
+fn gr_seen(eye: vec3<f32>, to: vec3<f32>) -> bool {
+  for (var k = 1; k <= 7; k++) {
+    let p = mix(eye, to, f32(k) / 8.0);
+    if (p.y < ground(p.x, p.z) + 0.02) { return false; }
+  }
+  return true;
+}
+
+struct BOut { @builtin(position) pos: vec4<f32>, @location(0) col: vec3<f32>, @location(1) n: vec3<f32>, @location(2) p: vec3<f32>, @location(3) t: f32 }
+
+@vertex fn blade_vs(@builtin(vertex_index) k: u32, @builtin(instance_index) ii: u32) -> BOut {
+  var o: BOut;
+  o.pos = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+  o.col = vec3<f32>(0.0);
+  o.n = vec3<f32>(0.0, 1.0, 0.0);
+  o.p = vec3<f32>(0.0);
+  o.t = 0.0;
+  let w = ii * 8u;
+  let xz = vec2<f32>(bitcast<f32>(blades[w]), bitcast<f32>(blades[w + 2u]));
+  let hg = bitcast<f32>(blades[w + 1u]);
+  let packed = blades[w + 5u];
+  let damping = f32(packed & 1023u) / 1023.0;
+  let lean = f32((packed >> 10u) & 1023u) / 1023.0;
+  let ring = (packed >> 20u) & 15u;
+  let rank = bitcast<f32>(blades[w + 6u]);
+  let shorten = bitcast<f32>(blades[w + 7u]);
+  let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
+  let dist = length(xz);
+  let px = u.view.x;
+  let dh = max(eye.y - hg, 0.0);
+  let facingSine = dh / max(length(vec2<f32>(dh, dist)), 1e-4);
+  var share = 0.0;
+  let keep = gr_keep(dist, px, facingSine, gr_band(ring), &share);
+  if (rank >= keep) { return o; }   // thinned away: nothing more is read
+  let s = gr_rand4(blades[w + 3u]);
+  let rw = gr_rand4(blades[w + 4u]).w;
+  var H = mix(gu.misc.y, gu.misc.z, s.y);   // its height is its own number, never its rank or its distance
+  let seen = gr_resolved(H / BLADE_PX, dist * px);
+  if (seen <= 0.0) { return o; }
+  H = min(H * shorten, gu.misc.z * 1.3);
+  let base = vec3<f32>(xz.x, hg - 0.05, xz.y);
+  let fwd = vec3<f32>(sin(u.look.x) * cos(u.look.y), sin(u.look.y), -cos(u.look.x) * cos(u.look.y));
+  if (dot(base - eye, fwd) < -3.0) { return o; }
+  let segs = select(select(1.0, 2.0, ring == 1u), 3.0, ring == 0u);
+  let tri = k / 3u;
+  let corner = k - tri * 3u;
+  let v = tri + select(select(3u - corner, 0u, corner == 0u), corner, (tri & 1u) == 0u);
+  let rowN = f32(v / 2u);
+  let side = f32(v & 1u);
+  let t = rowN / segs;
+  let pxm = px * dist;
+  let foot = select(select(1.0, 0.6, segs > 1.5), 0.3, segs > 2.5);
+  var taperW = 1.0 - 0.92 * (t - 0.1) / 0.9;
+  if (t < 0.1) { taperW = mix(foot, 1.0, t / 0.1); }
+  if (v == u32(2.0 * segs)) { taperW = 0.0; }
+  var W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);   // thin and wiry, as the volume's blades
+  W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
+  W *= seen * clamp((keep - rank) / (0.25 * keep), 0.0, 1.0) / (1.0 - 0.5 * 0.25);
+  let a = 6.2831853 * s.x;
+  let face = vec2<f32>(cos(a), sin(a));
+  let across = vec2<f32>(-face.y, face.x);
+  // the pose (meta/design/bedrock-grass.md): rest = mix(own droop, flat, lean) along the facing, plus the wind's push times
+  // (1 - damping), its length capped at flat; the flutter times (1 - damping) too. With lean 0 and damping 0 it is Landfall's.
+  var unres = 0.0;
+  let bend = gr_wind(xz, 0.0, &unres) * GR_PUSH;
+  let windy = 0.8 * smoothstep(0.0, 0.25, gu.misc.w);
+  let lenF = clamp(H / 0.45, 0.6, 1.7);
+  let own = lenF * (0.12 + 0.5 * s.z) * 0.8;
+  let rest = mix(own * (1.0 - 0.75 * windy), GR_FLAT, lean);
+  var Lv = face * rest + windy * lenF * bend * (1.0 - damping);
+  let len = length(Lv);
+  if (len > GR_FLAT) { Lv = Lv * (GR_FLAT / len); }
+  let flutter = 0.04 * sin(gu.misc.x * 3.1 + 40.0 * s.x) * (0.3 + gu.misc.w) * (1.0 - damping);
+  let tilt = length(Lv) + flutter;
+  let ldir = normalize(Lv + vec2<f32>(1e-4));
+  // hidden behind the land: the blade's upper part is asked of the store
+  if (dist > 3.0 && !gr_seen(eye, base + vec3<f32>(0.0, 0.7 * H, 0.0))) { return o; }
+  let vd = normalize(-xz + vec2<f32>(1e-4));
+  let vdn = abs(dot(face, vd));
+  let thick = pow(1.0 - vdn, 4.0) * smoothstep(0.0, 0.2, vdn);
+  let tt = t * t;
+  var p = base;
+  p.x += across.x * (side - 0.5) * W * (1.0 + 1.5 * thick) + ldir.x * (H * tilt * (0.45 * t + 0.55 * tt));
+  p.z += across.y * (side - 0.5) * W * (1.0 + 1.5 * thick) + ldir.y * (H * tilt * (0.45 * t + 0.55 * tt));
+  p.y += H * t * (1.0 - 0.25 * tilt * tilt * tt);
+  var n = normalize(vec3<f32>(face.x, tilt * t * 0.8, face.y));
+  let q = p - eye;
+  if (dot(n, q) > 0.0) { n = -n; }
+  let tone = (0.8 + 0.4 * fract(rw * 61.7)) * gr_tint(gr_vnoise(xz * 0.115, gr_salt(GR_MEADOW, 11u), vec2<i32>(0)));
+  // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the mean of that part
+  let tanE = (eye.y - hg) / max(dist, 0.1);
+  let nAll = GR_D0 * GR_DENSITY;
+  let t0 = max(gr_hidden(nAll, H, tanE) - gr_hidden(nAll * share, H, tanE), 0.0);
+  let tm = gr_standsFor(t * t, share, H, tanE);
+  o.col = mix(vec3<f32>(0.034, 0.064, 0.011), vec3<f32>(0.15, 0.22, 0.038), tm) * tone;
+  o.n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, 0.4));
+  o.t = t0 + (1.0 - t0) * t;
+  o.p = q;
+  // the camera, as viewDirection's: forward, right, up
+  let right = vec3<f32>(cos(u.look.x), 0.0, sin(u.look.x));
+  let up = cross(right, fwd);
+  let z = dot(q, fwd);
+  let tanV = u.look.z;
+  let zn = 0.05;
+  let zf = 200.0;
+  let A = zf / (zf - zn);
+  o.pos = vec4<f32>(dot(q, right) / (tanV * u.look.w), dot(q, up) / tanV, A * (z - zn), z);
+  return o;
+}
+
+@fragment fn blade_fs(i: BOut) -> @location(0) vec4<f32> {
+  let n = normalize(i.n);
+  let rd = normalize(i.p);
+  let glow = 0.5 * pow(max(dot(rd, u.sun.xyz), 0.0), 3.0);
+  let t = i.t;
+  let alb = i.col * (1.0 + t * t * t * t);   // the tips a little brighter
+  let sun = (max(dot(n, u.sun.xyz), 0.0) + glow * t) * mix(0.5, 1.0, t);   // (no shadow map in Bedrock yet: the blade is never shaded)
+  let lit = alb * lightOn(n, sun, mix(0.4, 1.0, t), skyLight()) * 0.975;
+  let eyeAbove = node(0, 0) + EYE_HEIGHT - u.view.y;
+  return vec4<f32>(dither(displayColor(weathered(lit, i.p, eyeAbove)), i.pos.xy), 1.0);
+}

@@ -1,6 +1,8 @@
 //! One fixed eye owns the compiled terrain and its directional visibility.
 //! Retain unlit directions across light changes and resolve them on demand.
+mod blades;
 mod visibility;
+use blades::Blades;
 use visibility::{Visibility, TILE};
 mod generated {
     pub mod land {
@@ -102,8 +104,14 @@ impl Timer {
         wgpu::ComputePassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: None }
     }
 
-    fn writes(&self, i: usize, started: bool) -> wgpu::RenderPassTimestampWrites<'_> {
-        wgpu::RenderPassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: (!started).then_some(0), end_of_pass_write_index: Some(1) }
+    /// The pass's timestamp writes: the start unless an earlier pass of the frame began it; the end when `last`. None when neither.
+    fn writes(&self, i: usize, started: bool, last: bool) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
+        let (begin, end) = (!started, last);
+        (begin || end).then(|| wgpu::RenderPassTimestampWrites {
+            query_set: &self.slots[i].queries,
+            beginning_of_pass_write_index: begin.then_some(0),
+            end_of_pass_write_index: end.then_some(1),
+        })
     }
 
     fn resolve(&self, enc: &mut wgpu::CommandEncoder, i: usize) {
@@ -170,6 +178,11 @@ pub struct Bedrock {
     /// Count submitted frames until the GPU completes them.
     in_flight: Arc<AtomicU32>,
     bind: wgpu::BindGroup,
+    /// the near grass (none when the scene has no grass stand) and its depth buffer, made for the canvas's size
+    blades: Option<Blades>,
+    depth: Option<(u32, u32, wgpu::TextureView)>,
+    /// when the page opened, ms: the wind's clock
+    wind_start: f64,
     resolved_write: wgpu::BindGroup,
     resolved_read: wgpu::BindGroup,
     /// the view and pixels of the last drawn frame, none until one is drawn
@@ -306,7 +319,12 @@ impl Bedrock {
         });
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
-            visibility: wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE,
+            // the blades' vertex stage reads the frame block and the store (bindings 0 and 1)
+            visibility: if binding <= 1 {
+                wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE | wgpu::ShaderStages::VERTEX
+            } else {
+                wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE
+            },
             ty,
             count: None,
         };
@@ -519,6 +537,19 @@ impl Bedrock {
             multiview_mask: None,
             cache: None,
         });
+        // the near grass, baked once with the land (the eye never moves)
+        let blades = if land::STAND_TONES.is_empty() {
+            None
+        } else {
+            if land::STAND_TONES.len() > 1 {
+                say(&report, &format!("bedrock: the scene has {} grass stands; the blades are drawn for the first only", land::STAND_TONES.len()));
+            }
+            // the bake reads the sea's level from the frame block, which no frame has written yet
+            let mut at_bake: Uniforms = bytemuck::Zeroable::zeroed();
+            at_bake.view = [0.0, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
+            queue.write_buffer(&uniforms, 0, bytemuck::bytes_of(&at_bake));
+            Some(Blades::make(&device, &queue, &report, &module, &layout, &uniforms, &store, format).await?)
+        };
         // the horizon table, made once: the land is baked once
         let mx_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("horizon"),
@@ -573,6 +604,9 @@ impl Bedrock {
             u,
             amb_pipeline,
             bind,
+            blades,
+            depth: None,
+            wind_start: js_sys::Date::now(),
             resolved_write,
             resolved_read,
             drawn_view: None,
@@ -836,7 +870,12 @@ impl Bedrock {
 
     /// A skipped view stays pending until submitted.
     pub fn wants_frame(&self) -> bool {
-        self.dirty || self.force || self.drawn_view.is_none()
+        self.dirty || self.force || self.drawn_view.is_none() || self.blades.is_some()
+    }
+
+    /// How many grass blades were baked (0: no grass).
+    pub fn blade_count(&self) -> u32 {
+        self.blades.as_ref().map_or(0, |b| b.total)
     }
 
     /// How many frames were drawn (not skipped, not idle).
@@ -874,7 +913,8 @@ impl Bedrock {
         let view = [yaw, pitch, fov];
         let moved = self.dirty || self.drawn_view != Some(view);
         // nothing changed: draw nothing
-        if !moved && !self.force {
+        // grass moves in the wind: a scene with a stand draws every frame
+        if !moved && !self.force && self.blades.is_none() {
             return false;
         }
         if self.in_flight.load(Ordering::Relaxed) >= IN_FLIGHT {
@@ -948,6 +988,7 @@ impl Bedrock {
                 pass.dispatch_workgroups(groups, groups, colors);
             }
         }
+        let has_blades = self.blades.is_some();
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("frame"),
@@ -959,7 +1000,7 @@ impl Bedrock {
                 }),
                 ],
                 depth_stencil_attachment: None,
-                timestamp_writes: timer.map(|(t, i)| t.writes(i, air || filling)),
+                timestamp_writes: timer.and_then(|(t, i)| t.writes(i, air || filling, !has_blades)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -968,6 +1009,46 @@ impl Bedrock {
             pass.set_bind_group(1, &self.panorama, &[]);
             pass.set_bind_group(2, &self.resolved_read, &[]);
             pass.draw(0..3, 0..1);
+        }
+        if let Some(blades) = &self.blades {
+            let (w, h) = (self.config.width, self.config.height);
+            if !matches!(&self.depth, Some((dw, dh, _)) if *dw == w && *dh == h) {
+                let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("blade depth"),
+                    texture_binding_view_dimension: None,
+                    size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Depth32Float,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                });
+                self.depth = Some((w, h, tex.create_view(&Default::default())));
+            }
+            let Some((_, _, depth)) = &self.depth else {
+                say(&self.report, "bedrock: the blades' depth buffer was not made");
+                return false;
+            };
+            blades.set_time(&self.queue, (js_sys::Date::now() - self.wind_start) / 1000.0);
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("blades"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view_tex,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: depth,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: timer.and_then(|(t, i)| t.writes(i, true, true)),
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            blades.draw(&mut pass, &self.bind, view[0], view[1], view[2], self.u.look[3]);
         }
         if let (Some(i), Some(t)) = (slot, &self.timer) {
             t.resolve(&mut enc, i);

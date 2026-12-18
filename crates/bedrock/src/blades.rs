@@ -1,0 +1,332 @@
+//! The near grass: Landfall's geometry blades, baked once into a table (the eye never moves), posed every frame in the
+//! shader (bedrock.wgsl, "The near grass") and drawn after the land. meta/design/bedrock-grass.md, step 3.
+//! Not yet matched: the hand-off to the pages and the far sheen (the next step).
+use std::rc::Rc;
+use wasm_bindgen::prelude::*;
+use wgpu::util::DeviceExt;
+
+pub const SECTORS: u32 = 64;
+const GROUPS: u32 = 3; // by segments: 3 (ring 0), 2 (ring 1), 1 (the rest)
+const KEYS: u32 = SECTORS * GROUPS;
+/// metres: the geometry blades' end (Landfall's FAR_D0) and each ring's end
+const REACH: f32 = 30.0;
+const RING_END: [f32; 5] = [3.0, 6.0, 12.0, 24.0, 48.0];
+const CELL0: f32 = 0.16;
+const DENSITY: f32 = 195.0 * 3.2; // blades a square metre (D0 times GRASS_DENSITY)
+/// radians a pixel spans at the tightest zoom (5 degrees over 2000 pixels): the footprint the table's thinning is baked at
+const FINE_PX: f32 = 4.3e-5;
+/// Landfall's weather (scene.ts WEATHER): the wind's speed, bearing it comes from, and gust amount; the sky's wind amount
+const WIND_SPEED: f64 = 3.0577; // 33 * 0.3 ** 1.25
+const WIND_FROM_DEG: f64 = 81.5;
+const WIND_GUST: f32 = 0.75;
+const WEATHER_WIND: f32 = 0.3;
+/// the stand's blade heights, metres (prelude.form: 29cm..81cm)
+const HEIGHT: [f32; 2] = [0.29, 0.81];
+const GUST_SIZES: [f64; 3] = [21.0, 6.0, 2.2];
+const RECORD_BYTES: u64 = 32;
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct GrassU {
+    wind: [f32; 4],
+    gust_int: [i32; 4],
+    gust_frac: [f32; 4],
+    misc: [f32; 4],
+}
+
+pub struct Blades {
+    pub total: u32,
+    /// first instance of each (group, sector) key, then the end
+    starts: Vec<u32>,
+    pipeline: wgpu::RenderPipeline,
+    bind: wgpu::BindGroup,
+    uniforms: wgpu::Buffer,
+}
+
+fn say(report: &js_sys::Function, msg: &str) {
+    web_sys::console::error_1(&JsValue::from_str(msg));
+    if let Err(e) = report.call1(&JsValue::NULL, &JsValue::from_str(msg)) {
+        web_sys::console::error_1(&JsValue::from_str(&format!("bedrock: the page's message log refused a message: {e:?}")));
+    }
+}
+
+async fn finished(queue: &wgpu::Queue, report: &js_sys::Function, what: &str) -> Result<(), JsValue> {
+    let r = report.clone();
+    let name = what.to_string();
+    let done = js_sys::Promise::new(&mut |resolve, _| {
+        let (r, name) = (r.clone(), name.clone());
+        queue.on_submitted_work_done(move || {
+            if let Err(e) = resolve.call0(&JsValue::NULL) {
+                say(&r, &format!("bedrock: could not tell that {name} finished: {e:?}"));
+            }
+        });
+    });
+    wasm_bindgen_futures::JsFuture::from(done).await.map(|_| ()).map_err(|e| JsValue::from_str(&format!("bedrock: {what} failed: {e:?}")))
+}
+
+impl Blades {
+    /// Bakes the table (two passes a ring: count the blades kept per sector, then write them there) and makes the draw.
+    pub async fn make(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        report: &js_sys::Function,
+        module: &wgpu::ShaderModule,
+        main_layout: &wgpu::BindGroupLayout,
+        frame_block: &wgpu::Buffer,
+        store: &wgpu::Buffer,
+        format: wgpu::TextureFormat,
+    ) -> Result<Blades, JsValue> {
+        let entry = |binding, ty, visibility| wgpu::BindGroupLayoutEntry { binding, visibility, ty, count: None };
+        let storage = |read_only| wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only }, has_dynamic_offset: false, min_binding_size: None };
+        let uniform = wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None };
+        let bake_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("blade bake"),
+            entries: &[
+                entry(4, uniform, wgpu::ShaderStages::COMPUTE),
+                entry(5, storage(false), wgpu::ShaderStages::COMPUTE),
+                entry(6, storage(false), wgpu::ShaderStages::COMPUTE),
+            ],
+        });
+        // the bake reads the frame block and the store only: the page's own layout already holds the most storage buffers a
+        // compute stage may bind, so it gets a group 0 of two entries
+        let store_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("blade bake: the land"),
+            entries: &[entry(0, uniform, wgpu::ShaderStages::COMPUTE), entry(1, storage(true), wgpu::ShaderStages::COMPUTE)],
+        });
+        let store_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("blade bake: the land"),
+            layout: &store_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: frame_block.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: store.as_entire_binding() },
+            ],
+        });
+        let bake_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("blade bake"),
+            bind_group_layouts: &[Some(&store_layout), None, None, Some(&bake_layout)],
+            immediate_size: 0,
+        });
+        let bake = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("blade bake"),
+            layout: Some(&bake_pl),
+            module,
+            entry_point: Some("blade_bake"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let keys = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("blade keys"),
+            size: u64::from(KEYS) * 4,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let read = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("blade keys readback"),
+            size: keys.size(),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let params = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("blade bake parameters"),
+            size: 48,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let nothing = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("no blades yet"),
+            size: RECORD_BYTES,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        let group = |records: &wgpu::Buffer| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("blade bake"),
+                layout: &bake_layout,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 5, resource: keys.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 6, resource: records.as_entire_binding() },
+                ],
+            })
+        };
+        // one ring's candidates: its cells within the reach, each with its blades
+        let rings = RING_END.iter().enumerate().filter(|(k, _)| 0.8 * if *k == 0 { 0.0 } else { RING_END[*k - 1] } < REACH);
+        let pass = async |bind: &wgpu::BindGroup, scatter: bool| -> Result<(), JsValue> {
+            for (k, end) in rings.clone() {
+                let cell = CELL0 * (1u32 << k) as f32;
+                let far = end.min(REACH);
+                let half = (far / cell).ceil() as i32 + 1;
+                let side = (2 * half) as u32;
+                let n = (DENSITY * cell * cell).round() as u32;
+                let total = u64::from(side) * u64::from(side) * u64::from(n);
+                let groups = total.div_ceil(64);
+                let gx = groups.min(65535) as u32;
+                let gy = groups.div_ceil(u64::from(gx)) as u32;
+                if gy > 65535 {
+                    return Err(JsValue::from_str(&format!("bedrock: ring {k} of the grass has {total} candidate blades, more than one dispatch holds")));
+                }
+                let words: [u32; 12] = [k as u32, n, side, gx * 64, (-half) as u32, u32::from(scatter), 0, 0, cell.to_bits(), FINE_PX.to_bits(), 0, 0];
+                queue.write_buffer(&params, 0, bytemuck::cast_slice(&words));
+                let mut enc = device.create_command_encoder(&Default::default());
+                {
+                    let mut p = enc.begin_compute_pass(&Default::default());
+                    p.set_pipeline(&bake);
+                    p.set_bind_group(0, &store_bind, &[]);
+                    p.set_bind_group(3, bind, &[]);
+                    p.dispatch_workgroups(gx, gy, 1);
+                }
+                queue.submit([enc.finish()]);
+                finished(queue, report, &format!("the blade bake of ring {k}")).await?;
+            }
+            Ok(())
+        };
+        pass(&group(&nothing), false).await?;
+        let mut enc = device.create_command_encoder(&Default::default());
+        enc.copy_buffer_to_buffer(&keys, 0, &read, 0, keys.size());
+        queue.submit([enc.finish()]);
+        let (tx, rx) = futures_channel_once();
+        read.slice(..).map_async(wgpu::MapMode::Read, move |r| tx(r));
+        rx.await.map_err(|e| JsValue::from_str(&format!("bedrock: mapping the blade counts: {e}")))?;
+        let counts: Vec<u32> = {
+            let view = read.slice(..).get_mapped_range().map_err(|e| JsValue::from_str(&format!("bedrock: reading the blade counts: {e}")))?;
+            bytemuck::cast_slice::<u8, u32>(&view).to_vec()
+        };
+        read.unmap();
+        let mut starts = Vec::with_capacity(KEYS as usize + 1);
+        let mut total = 0u32;
+        for c in &counts {
+            starts.push(total);
+            total += c;
+        }
+        starts.push(total);
+        let bytes = u64::from(total.max(1)) * RECORD_BYTES;
+        let limit = u64::from(device.limits().max_storage_buffer_binding_size);
+        if bytes > limit {
+            return Err(JsValue::from_str(&format!("bedrock: the blade table is {bytes} bytes ({total} blades), over the {limit} a storage buffer binds")));
+        }
+        let records = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("blades"),
+            size: bytes,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&keys, 0, bytemuck::cast_slice(&starts[..KEYS as usize]));
+        pass(&group(&records), true).await?;
+
+        let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("blades"),
+            entries: &[entry(0, uniform, wgpu::ShaderStages::VERTEX), entry(1, storage(true), wgpu::ShaderStages::VERTEX)],
+        });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("blades"),
+            bind_group_layouts: &[Some(main_layout), None, None, Some(&draw_layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("blades"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState { module, entry_point: Some("blade_vs"), compilation_options: Default::default(), buffers: &[] },
+            fragment: Some(wgpu::FragmentState { module, entry_point: Some("blade_fs"), compilation_options: Default::default(), targets: &[Some(format.into())] }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let uniforms = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("grass uniforms"),
+            contents: bytemuck::bytes_of(&GrassU::zeroed_row()),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("blades"),
+            layout: &draw_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: records.as_entire_binding() },
+            ],
+        });
+        Ok(Blades { total, starts, pipeline, bind, uniforms })
+    }
+
+    /// The wind's rows at `t` seconds (Landfall's windRow and gustRows, in double precision: a gust's place keeps its bits).
+    pub fn set_time(&self, queue: &wgpu::Queue, t: f64) {
+        let b = WIND_FROM_DEG.to_radians();
+        let carried: [f64; 4] = [WIND_SPEED * t / GUST_SIZES[0], WIND_SPEED * t / GUST_SIZES[1], WIND_SPEED * t / GUST_SIZES[2], 0.01 * t];
+        let whole = carried.map(f64::floor);
+        let g = GrassU {
+            wind: [WIND_SPEED as f32, (-b.sin()) as f32, b.cos() as f32, WIND_GUST],
+            gust_int: whole.map(|w| w as i32),
+            gust_frac: [0, 1, 2, 3].map(|i| (carried[i] - whole[i]) as f32),
+            misc: [(t % 3600.0) as f32, HEIGHT[0], HEIGHT[1], WEATHER_WIND],
+        };
+        queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&g));
+    }
+
+    /// Draws the sectors the view can see. yaw: the bearing looked toward (radians, from north, clockwise); fov: the view's height.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, main_bind: &wgpu::BindGroup, yaw: f32, pitch: f32, fov: f32, aspect: f32) {
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, main_bind, &[]);
+        pass.set_bind_group(3, &self.bind, &[]);
+        let s = &self.starts;
+        // the near rings are drawn whole (the nearest blades lean in from beside the view)
+        pass.draw(0..15, s[0]..s[SECTORS as usize]);
+        pass.draw(0..9, s[SECTORS as usize]..s[2 * SECTORS as usize]);
+        let base = 2 * SECTORS as usize;
+        // the sectors within the frustum's widest bearing on the ground (a pitched corner ray reaches farthest), and three more
+        let tan_h = (fov * 0.5).tan() * aspect;
+        let denom = pitch.cos() - (fov * 0.5).tan() * pitch.abs().sin();
+        let sector = std::f32::consts::TAU / SECTORS as f32;
+        let half = if denom > 0.05 { tan_h.atan2(denom) + 3.0 * sector } else { std::f32::consts::PI };
+        if half >= std::f32::consts::PI - sector {
+            pass.draw(0..3, s[base]..s[base + SECTORS as usize]);
+            return;
+        }
+        let n = (((2.0 * half) / sector).ceil() as usize + 1).min(SECTORS as usize);
+        let first = ((yaw - half) / std::f32::consts::TAU).rem_euclid(1.0) * SECTORS as f32;
+        let first = (first.floor() as usize).min(SECTORS as usize - 1);
+        let end = first + n;
+        if end <= SECTORS as usize {
+            pass.draw(0..3, s[base + first]..s[base + end]);
+        } else {
+            pass.draw(0..3, s[base + first]..s[base + SECTORS as usize]);
+            pass.draw(0..3, s[base]..s[base + end - SECTORS as usize]);
+        }
+    }
+}
+
+impl GrassU {
+    fn zeroed_row() -> GrassU {
+        bytemuck::Zeroable::zeroed()
+    }
+}
+
+/// a one-shot channel for a buffer map's result (the browser's single thread: no locking needed)
+fn futures_channel_once() -> (impl FnOnce(Result<(), wgpu::BufferAsyncError>), impl std::future::Future<Output = Result<(), wgpu::BufferAsyncError>>) {
+    let slot: Rc<std::cell::RefCell<(Option<Result<(), wgpu::BufferAsyncError>>, Option<std::task::Waker>)>> = Rc::new(std::cell::RefCell::new((None, None)));
+    let s2 = slot.clone();
+    let send = move |r: Result<(), wgpu::BufferAsyncError>| {
+        let mut s = s2.borrow_mut();
+        s.0 = Some(r);
+        if let Some(w) = s.1.take() {
+            w.wake();
+        }
+    };
+    let wait = std::future::poll_fn(move |cx| {
+        let mut s = slot.borrow_mut();
+        match s.0.take() {
+            Some(r) => std::task::Poll::Ready(r),
+            None => {
+                s.1 = Some(cx.waker().clone());
+                std::task::Poll::Pending
+            }
+        }
+    });
+    (send, wait)
+}

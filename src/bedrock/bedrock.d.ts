@@ -23,6 +23,8 @@ export class Bedrock {
   clear_cache(): void;
   set_bench(force: boolean, measure: boolean): void;
   drawn(): number;
+  /** How many grass blades were baked within 30 m (0: the scene has no grass). */
+  blade_count(): number;
   /** whether a frame is still owed (the latest change is pending or the benchmark forces drawing) */
   wants_frame(): boolean;
   /** Stage bits are defined in scene.ts. Bits 2 and 4 disable relief and shading. */
