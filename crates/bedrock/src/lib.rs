@@ -556,6 +556,9 @@ impl Bedrock {
         }
         read.unmap();
         let mut u: Uniforms = bytemuck::Zeroable::zeroed();
+        // The land's constants in `view` (sea level, softness) are set before the coarse level is made
+        // from them; a frame sets only the pixel width. With a zero sea level the low ground was sea.
+        u.view = [0.0, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
         u.base = v4(land::BASE, 0.0);
         u.rock = v4(land::ROCK, land::ROCK_AT[0]);
         u.snow = v4(land::SNOW, land::SNOW_AT[0]);
