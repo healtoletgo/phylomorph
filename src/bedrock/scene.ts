@@ -2,6 +2,9 @@ import { airOf, type When } from './air.ts';
 import type { Bedrock } from './bedrock.js';
 
 export const REFERENCE_TERRAIN = 8;
+export const PANORAMA = 32;
+export const DIRECT_TERRAIN = 64;
+export const FALLBACK_TERRAIN = 128;
 
 type View = Readonly<{ yaw: number; pitch: number; fov: number }>;
 export type Footprint = Readonly<{ w: number; h: number }>;

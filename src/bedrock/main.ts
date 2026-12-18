@@ -5,7 +5,7 @@ import init, { Bedrock } from './bedrock.js';
 import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
 import { note } from './notes.ts';
-import { REFERENCE_TERRAIN, sceneEvaluator } from './scene.ts';
+import { DIRECT_TERRAIN, FALLBACK_TERRAIN, REFERENCE_TERRAIN, sceneEvaluator } from './scene.ts';
 import { BUILD_TIME, wireVersion } from './version.ts';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -26,11 +26,10 @@ function show(text: string): void {
 
 wireVersion(note);
 
-let densityNow: number | null = null; // the benchmark's own canvas density; null is the device's
 let sizeChanged = true; // the canvas's size is only read when the window, the canvas or the density may have changed it
 let wake: () => void = () => undefined; // asks for a frame: the loop runs only while something moves (set in start)
 function size(): { w: number; h: number } {
-  const dpr = densityNow ?? (window.devicePixelRatio || 1);
+  const dpr = window.devicePixelRatio || 1;
   return {
     w: Math.max(1, Math.round(canvas.clientWidth * dpr)),
     h: Math.max(1, Math.round(canvas.clientHeight * dpr)),
@@ -80,7 +79,13 @@ async function start(): Promise<void> {
     const words = new URLSearchParams(location.hash.slice(1));
     const asked = whenOfAddress(words, openedAt);
     for (const m of asked.mistakes) show(m);
-    return { when: asked.when, mask: words.has('reference') ? REFERENCE_TERRAIN : 0 };
+    const modes = [
+      ['reference', REFERENCE_TERRAIN],
+      ['direct', DIRECT_TERRAIN],
+      ['fallback', FALLBACK_TERRAIN],
+    ] as const;
+    const mask = modes.find(([name]) => words.has(name))?.[1] ?? 0;
+    return { when: asked.when, mask };
   };
 
   // ---- looking about, ported from Landfall (src/landfall/main.ts, pointer section; follow.ts) ----
@@ -238,22 +243,17 @@ async function start(): Promise<void> {
 
   let lastT = 0;
   let turnRate = 0; // degrees a second the benchmark adds to the yaw
+  let turning: { ms: number; yaw: number } | null = null;
   let onFrame: ((ms: number) => void) | null = null;
   let benchMask: number | null = null;
   const bench: Bench = {
-    report: show,
     onFrame: (cb) => {
       onFrame = cb;
-      wake();
-    },
-    density: (d) => {
-      densityNow = d;
-      sizeChanged = true;
-      wake();
     },
     turn: (r) => {
       turnRate = r;
-      wake();
+      turning = null;
+      if (r) wake();
     },
     cpu: () => {
       const out = { frame: cpuFrame.slice(), draw: cpuDraw.slice() };
@@ -273,11 +273,8 @@ async function start(): Promise<void> {
       drawn: bedrock.drawn(),
       times: pairs(bedrock.gpu_times()),
     }),
-    cheapMarch: (on) => {
-      bedrock.set_cheap_march(on);
-      wake();
-    },
-    march: (force) => {
+    cache: () => ({ frames: bedrock.cached_frames(), tiles: bedrock.cache_tiles(), bytes: bedrock.cache_bytes() }),
+    force: (force) => {
       bedrock.set_bench(force);
       wake();
     },
@@ -328,7 +325,10 @@ async function start(): Promise<void> {
     if (lastT) gaps.push(ms - lastT);
     if (gaps.length > 240) gaps.shift();
     coast(lastT ? ms - lastT : 16);
-    if (turnRate && lastT) look({ yaw: view.yaw + (turnRate * (ms - lastT)) / 1000 });
+    if (turnRate) {
+      turning ??= { ms, yaw: view.yaw };
+      view = { ...view, yaw: turning.yaw + (turnRate * (ms - turning.ms)) / 1000 };
+    }
     onFrame?.(ms);
     if (lastT) frameGaps.push(ms - lastT);
     lastT = ms;

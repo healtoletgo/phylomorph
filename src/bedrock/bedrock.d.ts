@@ -9,12 +9,16 @@ export class Bedrock {
   gpu_times(): (string | number)[];
   has_gpu_timer(): boolean;
   skipped(): number;
-  set_cheap_march(on: boolean): void;
+  /** Cumulative number of 128 × 128 directional cache tiles computed. */
+  cache_tiles(): number;
+  /** Bytes currently allocated for the directional cache. */
+  cache_bytes(): number;
+  cached_frames(): number;
   set_bench(force: boolean): void;
   drawn(): number;
   /** whether a frame is still owed (the latest change is pending or the benchmark forces drawing) */
   wants_frame(): boolean;
-  /** Stage mask: 1 no sky, 2 no fine relief, 4 no shading, 8 reference terrain, 16 solid color, 32 panorama texture. */
+  /** Stage mask: 1 no sky, 2 no fine relief, 4 no shading, 8 reference, 16 solid color, 32 panorama, 64 direct, 128 fallback. */
   set_skip(mask: number): void;
 }
 export default function init(options?: { module_or_path?: URL | string }): Promise<unknown>;

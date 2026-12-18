@@ -1,4 +1,4 @@
-// The land by ray: each pixel finds the first surface in the baked height store (log-polar about the fixed eye,
+// The land by ray: angular tiles cache the first surface in the baked height store (log-polar about the fixed eye,
 // made from Landfall's Form by scripts/bedrock-land.ts), is shaded with Landfall's ground matter and light, and sees
 // Landfall's air: the sky (scripts/bedrock-sky.ts, by naga, included below) and the haze it shares with the land.
 //CONSTS
@@ -19,7 +19,8 @@ struct U {
   eq0: vec4<f32>,     // the stars' frame (horizon to equatorial), by column
   eq1: vec4<f32>,
   eq2: vec4<f32>,
-  misc: vec4<f32>,    // the clock (seconds), the sun's disc limb, the reference march's step cap (0: full), benchmark flags
+  misc: vec4<f32>,    // the clock (seconds), two reserved values, benchmark flags
+  cache: vec4<f32>,   // samples per radian (0: disabled), yaw period in samples
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
@@ -32,6 +33,8 @@ struct U {
 @group(0) @binding(5) var<storage, read_write> mx: array<f32>;
 // First ring in each slope bin or higher, then conservative block maxima (stored as f32 bits).
 @group(0) @binding(6) var<storage, read_write> inverse: array<u32>;
+@group(0) @binding(7) var<storage, read_write> depths: array<f32>;
+@group(0) @binding(8) var<storage, read> pendingTiles: array<vec2<i32>>;
 @group(1) @binding(0) var panorama: texture_2d<f32>;
 //SKY
 //TAIL
@@ -294,8 +297,8 @@ fn blockOffset(j: u32) -> u32 { return u32(NT) * BIN_COUNT + j * BLOCK_COUNT; }
 
 struct Azimuth { j0: u32, j1: u32, weight: f32 }
 
-fn azimuth(d: vec3<f32>) -> Azimuth {
-  let a = atan2(d.z, d.x) / DU;
+fn azimuth(angle: f32) -> Azimuth {
+  let a = angle / DU;
   let j = i32(floor(a));
   let j0 = u32(((j % NT) + NT) % NT);
   return Azimuth(j0, (j0 + 1u) % u32(NT), fract(a));
@@ -366,7 +369,7 @@ fn cellHit(
   return hi;
 }
 
-fn terrainHit(d: vec3<f32>, eyeY: f32) -> f32 {
+fn terrainHit(d: vec3<f32>, eyeY: f32, angle: f32) -> f32 {
   let hl = length(d.xz);
   if (hl == 0.0) { return flatHit(eyeY, d.y, max(node(0, 0), u.view.y), NEAR, FAR); }
   let slope = d.y / hl;
@@ -374,7 +377,7 @@ fn terrainHit(d: vec3<f32>, eyeY: f32) -> f32 {
   let rFar = FAR * hl;
   let water = flatHit(eyeY, slope, u.view.y, rNear, rFar);
   let limit = select(rFar, water, water >= 0.0);
-  let a = azimuth(d);
+  let a = azimuth(angle);
   // Leave room for the rounding of the precomputed bound. Near vertical up rays cannot reach
   // terrain in ring zero because the height there is below the eye.
   let bound = slope - max(abs(slope) * 1.0e-6, 1.0e-8);
@@ -409,15 +412,65 @@ fn terrainHit(d: vec3<f32>, eyeY: f32) -> f32 {
   return select(-1.0, water / hl, water >= 0.0);
 }
 
+const CACHE_MISS = -2.0;
+
+fn cacheCoords(coords: vec2<i32>) -> vec2<u32> {
+  let side = vec2<i32>(i32(CACHE_SIDE));
+  let pos = coords % side;
+  return vec2<u32>(select(pos, pos + side, pos < vec2<i32>(0)));
+}
+
+@compute @workgroup_size(8, 8) fn cache_main(@builtin(global_invocation_id) id: vec3<u32>) {
+  let coords = pendingTiles[id.z] * i32(TILE) + vec2<i32>(id.xy);
+  let angles = vec2<f32>(coords) / u.cache.x;
+  let d = vec3<f32>(sin(angles.x) * cos(angles.y), sin(angles.y), -cos(angles.x) * cos(angles.y));
+  let eyeY = node(0, 0) + EYE_HEIGHT;
+  let t = terrainHit(d, eyeY, atan2(d.z, d.x));
+  var depth = 0.0;
+  if (t >= 0.0) {
+    // Zero is sky. The sign separates sea from land at the shore.
+    let p = d.xz * t;
+    depth = select(1.0 / t, -1.0 / t, ground(p.x, p.y) <= u.view.y);
+  }
+  let pos = cacheCoords(coords);
+  depths[pos.y * CACHE_SIDE + pos.x] = depth;
+}
+
+fn cachedHit(d: vec3<f32>, eyeY: f32, angle: f32) -> f32 {
+  let at = vec2<f32>(angle + 1.5707963268, asin(clamp(d.y, -1.0, 1.0))) * u.cache.x;
+  // A full turn is a multiple of CACHE_SIDE, so wrapping the storage also wraps yaw.
+  let pos = cacheCoords(vec2<i32>(floor(at)));
+  let next = (pos + vec2<u32>(1u)) % vec2<u32>(CACHE_SIDE);
+  let row0 = pos.y * CACHE_SIDE;
+  let row1 = next.y * CACHE_SIDE;
+  let a = depths[row0 + pos.x];
+  let b = depths[row0 + next.x];
+  let c = depths[row1 + pos.x];
+  let e = depths[row1 + next.x];
+  let lo = min(min(a, b), min(c, e));
+  let hi = max(max(a, b), max(c, e));
+  if (lo == 0.0 && hi == 0.0) { return -1.0; }
+  if (hi < 0.0) {
+    if (lo < 1.02 * hi) { return CACHE_MISS; }
+    // Water lies on a plane. Use the exact intersection, even between samples.
+    if (d.y >= 0.0) { return CACHE_MISS; }
+    let t = (u.view.y - eyeY) / d.y;
+    if (t < NEAR || t > FAR) { return CACHE_MISS; }
+    return t;
+  }
+  if (lo <= 0.0 || hi > 1.02 * lo) { return CACHE_MISS; }
+  let f = fract(at);
+  return 1.0 / mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
+}
+
 // The original march remains available for benchmark and picture comparisons.
 fn marchHit(d: vec3<f32>, eye: vec3<f32>) -> f32 {
   let hl = max(length(d.xz), 1.0e-6);
-  let ring = firstRing(azimuth(d).j0, d.y / hl, false);
+  let ring = firstRing(azimuth(atan2(d.z, d.x)).j0, d.y / hl, false);
   if (ring == NU) { return -1.0; }
   var t = max(NEAR, 0.99 * ringR(ring) / hl);
   var before = t;
-  let cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
-  for (var n = 0; n < cap; n++) {
+  for (var n = 0; n < 1800; n++) {
     let p = eye + d * t;
     let gap = p.y - height(p.x, p.z);
     if (gap < 0.0) {
@@ -496,11 +549,18 @@ fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
   if ((flags & 32u) != 0u) { return panoramaAt(d); }
 
   let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
-  var t: f32;
-  if ((flags & 8u) != 0u || u.misc.z > 0.0) {
-    t = marchHit(d, eye);
-  } else {
-    t = terrainHit(d, eye.y);
+  let reference = (flags & 8u) != 0u;
+  var angle = 0.0;
+  var t = CACHE_MISS;
+  if (!reference) {
+    if (dot(d.xz, d.xz) > 0.0) { angle = atan2(d.z, d.x); }
+    if (u.cache.x > 0.0) { t = cachedHit(d, eye.y, angle); }
+  }
+  if ((flags & 128u) != 0u) {
+    return select(vec4<f32>(0.08, 0.08, 0.08, 1.0), vec4<f32>(1.0, 0.15, 0.4, 1.0), t == CACHE_MISS);
+  }
+  if (t == CACHE_MISS) {
+    if (reference) { t = marchHit(d, eye); } else { t = terrainHit(d, eye.y, angle); }
   }
   if (t < 0.0) { return vec4<f32>(output_(skyAt(d, px), u.air.x, i.pos.xy), 1.0); }
   if ((flags & 4u) != 0u) { return vec4<f32>(0.3, 0.3, 0.3, 1.0); }

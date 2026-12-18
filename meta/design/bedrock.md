@@ -6,7 +6,28 @@ TypeScript page. TS Landfall is frozen (tag `landfall-ts-final`); its look at `7
 
 This page builds on `landfall-from-scratch.md` (the review; read its findings) and goes one step further.
 
-## The running prototype after the December 17 review
+## Directional visibility cache
+
+The default renderer retains inverse depth by bearing and elevation. `#direct` evaluates every ray
+with the ring solver described below. `#reference` still selects the older march. `#fallback` highlights
+in pink where the default renderer needs the ring solver in the display pass.
+
+One eye owns a 3072 × 3072 window (36 MiB) of 128 × 128 tiles. A whole turn spans an integer number
+of windows, so the same address works across north. Each physical slot records which angular tile
+occupies it. Newly exposed tiles replace old ones in the same submission before drawing. Zoom picks
+a grid at least as dense as the central pixel. Changing grids replaces the previous level. If the
+requested rectangle cannot fit or crosses a pole the renderer uses direct intersections throughout.
+
+Four matching sky samples give sky. Over water the ray meets a plane. On continuous land the shader
+interpolates inverse distance. Mixed surfaces and distance spreads above 2% go to the ring solver.
+This approximation can miss features narrower than a sample. The light, relief, material and sky
+still use the current scene and pixel footprint. Time changes leave depths valid. New scenes start
+with a fresh window.
+
+Benchmark compares both paths from the same view and reports how many frames used the cache.
+The GPU render pass excludes cache fills. Submit-to-completion includes them and browser overhead.
+
+## The first prototype after the December 17 review
 
 The original proposal follows below. The live experiment keeps Form as the source of V8. Each fixed eye
 owns its terrain, directional index and air. A request consists of view angles, physical canvas dimensions

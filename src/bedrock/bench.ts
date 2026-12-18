@@ -1,9 +1,7 @@
 import { notes } from './notes.ts';
-import { REFERENCE_TERRAIN } from './scene.ts';
+import { DIRECT_TERRAIN, PANORAMA } from './scene.ts';
 
-// Bedrock's benchmark: what a phone really does, as text to paste. The GPU timer (timestamp-query) is used when the device has it:
-// frames are also timed by the rAF interval, and the GPU by how long a submitted frame takes to report done.
-// All from the page: the WebGPU calls Rust makes are watched here, so the Rust side has no bench code.
+// Bedrock's benchmark compares the render pass timer with rAF intervals and time from submit to GPU completion.
 
 declare const BUILD_COMMIT: string;
 
@@ -44,11 +42,8 @@ export function watchGpu(say: (message: string) => void): void {
 
 /** What the page lets the bench do, then put back. */
 export type Bench = {
-  report: (message: string) => void;
   /** frames call this with their rAF timestamp */
   onFrame: (cb: ((ms: number) => void) | null) => void;
-  /** canvas pixels per CSS pixel; null is the device's own */
-  density: (d: number | null) => void;
   /** degrees a second of added yaw; 0 is still */
   turn: (degPerS: number) => void;
   /** the view and time, as text, and a way to put the view back */
@@ -56,14 +51,13 @@ export type Bench = {
   saveView: () => () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
   gpu: () => { timer: boolean; skipped: number; drawn: number; times: [string, number][] };
+  cache: () => { frames: number; tiles: number; bytes: number };
   /** the JS ms of scene evaluation and of the whole animation-frame callback since the last call; clears them */
   cpu: () => { frame: number[]; draw: number[] };
   /** A stage mask, or null to restore the address's terrain mode. */
   skip: (mask: number | null) => void;
-  /** the land march capped at 16 steps, or back */
-  cheapMarch: (on: boolean) => void;
   /** force: draw even when nothing changed */
-  march: (force: boolean) => void;
+  force: (force: boolean) => void;
   canvas: HTMLCanvasElement;
 };
 
@@ -71,12 +65,11 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function stats(frames: number[], done: number[]): string {
   const s = [...frames].sort((a, b) => a - b);
-  const q = (p: number) => (s.length ? (s[Math.min(s.length - 1, Math.floor(p * s.length))] as number) : NaN);
+  const q = (p: number) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
   const d = [...done].sort((a, b) => a - b);
-  const dm = d.length ? (d[d.length >> 1] as number) : NaN;
   const over = (t: number) => s.filter((x) => x > t).length;
-  const f = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : 'n/a');
-  return `frames ${s.length}  rAF ms median ${f(q(0.5))} p90 ${f(q(0.9))} p99 ${f(q(0.99))} max ${f(s[s.length - 1] ?? NaN)}  over 20 ms ${over(20)}  over 34 ms ${over(34)}  submit-to-done median ${f(dm)} ms (${d.length} frames)`;
+  const f = (x: number | undefined) => x?.toFixed(1) ?? 'n/a';
+  return `frames ${s.length}  rAF ms median ${f(q(0.5))} p90 ${f(q(0.9))} p99 ${f(q(0.99))} max ${f(q(1))}  over 20 ms ${over(20)}  over 34 ms ${over(34)}  submit-to-done median ${f(d[d.length >> 1])} p99 ${f(d[Math.floor(d.length * 0.99)])} ms (${d.length} submits, includes cache fills)`;
 }
 
 function cpuLine(c: { frame: number[]; draw: number[] }): string {
@@ -90,60 +83,58 @@ function cpuLine(c: { frame: number[]; draw: number[] }): string {
 
 function passLines(times: Map<string, number[]>, timer: boolean): string {
   if (!timer) return '  no GPU timer';
-  const f = (x: number) => x.toFixed(2);
+  const f = (x: number | undefined) => x?.toFixed(2) ?? 'n/a';
   const lines = [...times].map(([n, v]) => {
     const s = [...v].sort((a, b) => a - b);
-    return `  GPU ${n}: median ${f(s[s.length >> 1] ?? NaN)} ms, p90 ${f(s[Math.min(s.length - 1, Math.floor(0.9 * s.length))] ?? NaN)} ms (${s.length} reads)`;
+    return `  GPU render pass (${n}): median ${f(s[s.length >> 1])} ms, p90 ${f(s[Math.min(s.length - 1, Math.floor(0.9 * s.length))])} ms (${s.length} reads)`;
   });
   return lines.length ? lines.join('\n') : '  GPU timer present but nothing read';
 }
 
-async function phase(
-  b: Bench,
-  name: string,
-  density: number | null,
-  turn: number,
-  cheap = false,
-  force = true,
-): Promise<string> {
-  b.density(density);
-  b.march(force);
-  b.turn(turn);
-  b.cheapMarch(cheap);
+async function phase(b: Bench, name: string, mask: number, turn: number, force: boolean): Promise<string> {
+  const cold = b.cache();
+  b.skip(mask);
+  b.force(force);
   await wait(500);
   b.cpu(); // clears
-  const skipped0 = b.gpu().skipped;
-  const drawn0 = b.gpu().drawn;
+  const g0 = b.gpu();
+  const cache0 = b.cache();
   const times = new Map<string, number[]>();
-  let lastRead = b.gpu().times;
+  let lastRead = g0.times;
   const frames: number[] = [];
   let last = 0;
   const done: number[] = [];
-  b.onFrame((ms) => {
+  const onFrame = (ms: number) => {
     if (last) frames.push(ms - last);
     last = ms;
     const now = b.gpu().times;
     // a read that has not changed since the last rAF is the same read; count each only once
     for (const [n, v] of now) {
       const before = lastRead.find(([m]) => m === n);
-      if (!before || before[1] !== v) {
+      if (Number.isFinite(v) && (!before || before[1] !== v)) {
         const a = times.get(n) ?? [];
         a.push(v);
         times.set(n, a);
       }
     }
     lastRead = now;
-  });
+  };
+  if (force || turn) b.onFrame(onFrame);
   doneMs = done;
-  await wait(3000);
+  b.turn(turn);
+  await wait(3400);
   doneMs = null;
   b.onFrame(null);
-  await wait(100); // the last reports
-  b.cheapMarch(false);
-  b.march(false);
+  b.turn(0);
+  b.force(false);
   const g = b.gpu();
+  const cache = b.cache();
   const cpu = b.cpu();
-  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (two frames on the GPU) ${g.skipped - skipped0}, frames drawn ${g.drawn - drawn0}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
+  await wait(100); // let pending submissions report done
+  const cacheLine = `  cache: ${cache.frames - cache0.frames} frames using cache, ${cache.tiles - cache0.tiles} new 128x128 tiles (+${cache0.tiles - cold.tiles} during warm-up), ${cache.bytes} bytes allocated`;
+  const fallback = mask === 0 && g.drawn > g0.drawn && cache.frames === cache0.frames;
+  const label = fallback ? name.replace('Cached', 'Direct (view exceeds cache)') : name;
+  return `${label}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (two frames on the GPU) ${g.skipped - g0.skipped}, frames drawn ${g.drawn - g0.drawn}\n${cacheLine}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
 }
 
 function header(b: Bench): string {
@@ -174,39 +165,21 @@ export async function runBench(b: Bench): Promise<string> {
   const out = [header(b), ''];
   const restoreView = b.saveView();
   try {
-    for (const [mask, what] of [
-      [0, 'terrain'],
-      [16, 'solid color'],
-      [32, 'panorama texture'],
-      [REFERENCE_TERRAIN, 'horizon lookup and march'],
+    for (const [mask, name, turn, force] of [
+      [0, 'Cached still (forced)', 0, true],
+      [DIRECT_TERRAIN, 'Direct still (forced)', 0, true],
+      [0, 'Cached turning at 10 deg/s', 10, false],
+      [DIRECT_TERRAIN, 'Direct turning at 10 deg/s', 10, false],
+      [0, 'Cached idle', 0, false],
+      [PANORAMA, 'Panorama still (forced)', 0, true],
     ] as const) {
-      b.skip(mask);
       restoreView();
-      out.push(await phase(b, `native density, still, forced: ${what}`, null, 0));
+      out.push(await phase(b, name, mask, turn, force));
     }
-    b.skip(0);
-    out.push(await phase(b, '2 turning 20 deg/s', null, 20, false, false));
-    restoreView();
-    out.push(await phase(b, '2c idle: still, not forced (frames drawn should be about 0)', null, 0, false, false));
-    out.push(await phase(b, '3 still, density 1', 1, 0));
-    out.push(await phase(b, '4 still, density 2', 2, 0));
-    for (const [mask, what] of [
-      [1, 'no sky'],
-      [2, 'no fine relief'],
-      [4, 'no shading'],
-      [5, 'no shading, no sky: terrain visibility alone'],
-    ] as const) {
-      b.skip(mask);
-      out.push(await phase(b, `stage: still, forced, ${what}`, null, 0));
-    }
-    b.skip(REFERENCE_TERRAIN);
-    out.push(await phase(b, '5 density 3, land march only cheap (16 steps)', 3, 0, true));
   } finally {
     b.skip(null);
     b.turn(0);
-    b.density(null);
-    b.cheapMarch(false);
-    b.march(false);
+    b.force(false);
     b.onFrame(null);
     doneMs = null;
     restoreView();
@@ -222,7 +195,7 @@ export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
   button.addEventListener('click', () => {
     button.disabled = true;
     box.hidden = true;
-    note.textContent = 'Benchmark running, about 50 s. Keep this page open and still.';
+    note.textContent = 'Benchmark running, about 25 s. Keep this page open and still.';
     // the clipboard write must start inside the tap; its text arrives when the bench ends
     let result!: Promise<string>;
     const text = new Promise<Blob>((resolve, reject) => {

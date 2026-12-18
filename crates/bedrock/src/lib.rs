@@ -1,5 +1,7 @@
 //! One fixed eye owns the compiled terrain and its directional visibility.
-//! A change of light only invalidates ambient light. A turn only needs composition.
+//! A change of light only invalidates ambient light. A turn fills newly visible tiles.
+mod visibility;
+use visibility::{Visibility, CACHE_SIDE, TILE};
 mod generated {
     pub mod land {
         include!("generated/land.rs");
@@ -32,6 +34,7 @@ struct Uniforms {
     rock: [f32; 4],
     snow: [f32; 4],
     air: [[f32; 4]; AIR_ROWS],
+    cache: [f32; 4],
 }
 
 /// Frame GPU time by timestamp queries: a ring of slots, each a query set, a resolve buffer and a readback buffer, read a few frames late.
@@ -142,6 +145,9 @@ pub struct Bedrock {
     u: Uniforms,
     amb_pipeline: wgpu::ComputePipeline,
     ambient_pending: bool,
+    visibility: Visibility,
+    tile_list: wgpu::Buffer,
+    cache_pipeline: wgpu::ComputePipeline,
     panorama_layout: wgpu::BindGroupLayout,
     panorama: wgpu::BindGroup,
     report: js_sys::Function,
@@ -151,13 +157,13 @@ pub struct Bedrock {
     bind: wgpu::BindGroup,
     /// the view and pixels of the last drawn frame, none until one is drawn
     drawn_view: Option<[f32; 3]>,
-    /// something the frame reads (the air, the size, the march's cap) changed since the last drawn frame
+    /// something the frame reads (the air, the size, the benchmark mode) changed since the last drawn frame
     dirty: bool,
     force: bool,
     drawn: u32,
     frames: Rc<Cell<u32>>,
     skipped: u32,
-    cheap: bool,
+    cached_frames: u32,
     /// the benchmark's stage skip (bit 1: no sky, 2: no fine relief, 4: no shading); 0 draws everything
     skip: u32,
 }
@@ -254,7 +260,7 @@ impl Bedrock {
         let (constants, store) = Self::bake(&device, &queue, &report).await;
 
         let consts = format!(
-            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = 0u;\nconst BIN_COUNT: u32 = {BIN_COUNT}u;\nconst BLOCK_RINGS: u32 = {BLOCK_RINGS}u;\nconst SEA: f32 = {:?};\n",
+            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = 0u;\nconst TILE: u32 = {TILE}u;\nconst CACHE_SIDE: u32 = {CACHE_SIDE}u;\nconst BIN_COUNT: u32 = {BIN_COUNT}u;\nconst BLOCK_RINGS: u32 = {BLOCK_RINGS}u;\nconst SEA: f32 = {:?};\n",
             land::R0, land::DU, land::NU, land::NT, land::SEA
         );
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -288,6 +294,8 @@ impl Bedrock {
                 entry(3, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(5, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(6, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
+                entry(7, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
+                entry(8, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
             ],
         });
         // the horizon table (see mx_main): a float a ring a column
@@ -303,6 +311,18 @@ impl Bedrock {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
+        let depths = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("directional inverse depths"),
+            size: u64::from(visibility::BYTES),
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        let tile_list = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("new angular tiles"),
+            size: (visibility::SLOTS * 8) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &layout,
@@ -313,6 +333,8 @@ impl Bedrock {
                 wgpu::BindGroupEntry { binding: 3, resource: constants.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 5, resource: mx.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 6, resource: inverse.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 7, resource: depths.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 8, resource: tile_list.as_entire_binding() },
             ],
         });
         let panorama_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -339,6 +361,14 @@ impl Bedrock {
             layout: Some(&pl),
             module: &module,
             entry_point: Some("amb_main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let cache_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("cache visibility"),
+            layout: Some(&pl),
+            module: &module,
+            entry_point: Some("cache_main"),
             compilation_options: Default::default(),
             cache: None,
         });
@@ -402,6 +432,9 @@ impl Bedrock {
             force: false,
             drawn: 0,
             ambient_pending: true,
+            visibility: Visibility::new(),
+            tile_list,
+            cache_pipeline,
             panorama_layout,
             panorama,
             report,
@@ -409,7 +442,7 @@ impl Bedrock {
             in_flight: Arc::new(AtomicU32::new(0)),
             frames: Rc::new(Cell::new(0)),
             skipped: 0,
-            cheap: false,
+            cached_frames: 0,
             skip: 0,
         })
     }
@@ -525,16 +558,18 @@ impl Bedrock {
         self.timer.is_some()
     }
 
+    /// Number of newly evaluated tiles across submitted frames.
+    pub fn cache_tiles(&self) -> u32 { self.visibility.filled }
+
+    pub fn cache_bytes(&self) -> u32 { visibility::BYTES }
+
     /// How many frames were skipped because the one before had not finished on the GPU.
     pub fn skipped(&self) -> u32 {
         self.skipped
     }
 
-    /// The benchmark's cheap phase: the land march takes at most 16 steps (so its cost shows against the shading's). Off restores it.
-    pub fn set_cheap_march(&mut self, on: bool) {
-        self.cheap = on;
-        self.dirty = true;
-    }
+    /// Submitted frames whose projection fits the directional window.
+    pub fn cached_frames(&self) -> u32 { self.cached_frames }
 
     /// The benchmark's stage skip, to time the stages: bit 1 draws no sky, 2 no fine relief, 4 no shading. 0 is the picture.
     pub fn set_skip(&mut self, mask: u32) {
@@ -578,9 +613,7 @@ impl Bedrock {
         u.look = [yaw, pitch, (fov * 0.5).tan(), self.config.width as f32 / self.config.height as f32];
         u.view = [2.0 * u.look[2] / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
         u.air[AIR_ROWS - 1][0] = time_s;
-        u.air[AIR_ROWS - 1][2] = if self.cheap { 16.0 } else { 0.0 };
         u.air[AIR_ROWS - 1][3] = self.skip as f32;
-        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
 
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -595,8 +628,22 @@ impl Bedrock {
                 return false;
             }
         };
+        let use_cache = self.skip & (8 | 16 | 32 | 64) == 0;
+        u.cache = self.visibility.request(u.look, u.view[0], use_cache);
+        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(u));
         let view_tex = frame.texture.create_view(&Default::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
+        if !self.visibility.pending.is_empty() {
+            let tiles = &self.visibility.pending;
+            self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(tiles));
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("fill new angular tiles"),
+                timestamp_writes: None,
+            });
+            pass.set_pipeline(&self.cache_pipeline);
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.dispatch_workgroups(TILE / 8, TILE / 8, tiles.len() as u32);
+        }
         if self.ambient_pending {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("air"),
@@ -642,6 +689,7 @@ impl Bedrock {
         self.in_flight.fetch_add(1, Ordering::Relaxed);
         self.drawn_view = Some(view);
         self.dirty = false;
+        if self.u.cache[0] > 0.0 { self.cached_frames += 1; }
         self.drawn += 1;
         let n = self.frames.get() + 1;
         self.frames.set(n);
