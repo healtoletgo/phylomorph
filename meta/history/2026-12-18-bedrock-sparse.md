@@ -141,3 +141,25 @@ What the phone says:
 Decision for Shawn (not yet made): one path. (a) the atlas as the one path, given memory to hold a
 turn; (b) response-only, with lighting made cheaper; or (c) more measurement first.
 Separately: bake the Milky Way into the panorama sky (it doesn't change with the eye's position).
+
+## The atlas is the one path (`0a67d15c`, Shawn's decision after the phone run)
+
+Always on, `?atlas` is gone, and the benchmark is one page load again (no reload). The atlas is
+32 × 60 pages = 1,920 colours, a 4128 × 7740 RGBA8 texture, 128 MB; responses stay at 992 (132 MB);
+**260 MB of cache in all**. Watch for memory pressure on the phone.
+
+Headless, phone size, submit-to-done / GPU (median / p99 ms):
+
+| Case | submit-to-done | GPU | generated |
+|---|---|---|---|
+| Atlas still | 4.6 / 5.9 | 0.61 / 0.66 | 176 colours |
+| Atlas 360° | 4.6 / 6.0 | 0.62 / 2.62 | 1,552 colours, 800 responses, 0 evictions |
+| **Atlas repeat 360°** | 4.4 / 6.0 | 0.61 / 0.64 | **0 / 0** |
+| Response 360° (comparison) | 5.4 / 6.6 | 1.15 / 3.24 | 800 responses |
+| Atlas zoom in and out | 2.9 / 7.8 | 0.61 / 5.05 | 1,621 colours, 1,444 responses, evictions |
+
+Known wart: the atlas's column count is written twice (bedrock.wgsl, with a comment pointing to
+visibility.rs). Pass it in a uniform the next time either file is touched.
+
+**Next:** Shawn's Bench press on the phone. Then, one change at a time: bake the Milky Way into the
+sky picture; find the 1.7 s freeze on the first midnight turn; zoom churn.
