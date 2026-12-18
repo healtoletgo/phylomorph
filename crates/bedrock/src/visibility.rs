@@ -16,12 +16,8 @@ pub const COARSE_Y0: i32 = -4;
 const COARSE_ROWS: i32 = 6;
 const COARSE_PAGES: u32 = (COARSE * COARSE_ROWS) as u32;
 /// A frame makes at most this many pages, nearest the view's centre first; the rest draw from the coarse level.
-const RESPONSE_BUDGET: u32 = 32;
-const COLOR_BUDGET: u32 = 64;
-/// A page just made is drawn with a blur that eases to nothing over this many frames (bedrock.wgsl FOCUS).
-const FOCUS: u32 = 8;
-/// Frame numbers wrap here, as the shader's do.
-pub const FRAME_MASK: u32 = 0xFF_FFFF;
+const RESPONSE_BUDGET: u32 = 8;
+const COLOR_BUDGET: u32 = 16;
 // The colour atlas holds a whole steady turn at phone size (1179 x 2013: about 1,730 pages).
 pub const ATLAS_COLUMNS: u32 = 32;
 pub const ATLAS_ROWS: u32 = 60;
@@ -57,9 +53,6 @@ fn distance([period, x, y]: Key, view: View) -> (bool, i32, i64, i32) {
 struct Pool {
     slots: HashMap<Key, usize>,
     ages: Vec<(Key, u64)>,
-    /// the frame each slot's page was made, and the frame being drawn
-    born: Vec<u32>,
-    now: u32,
     hits: u32,
     evictions: u32,
 }
@@ -68,7 +61,6 @@ impl Pool {
     fn clear(&mut self) {
         self.slots.clear();
         self.ages.clear();
-        self.born.clear();
     }
 
     // Touch all visible residents before allocating misses so scrolling in
@@ -90,7 +82,6 @@ impl Pool {
         }
         let i = if self.ages.len() < capacity as usize {
             self.ages.push((key, tick));
-            self.born.push(self.now);
             self.ages.len() - 1
         } else {
             let (i, &(old, age)) = self
@@ -104,7 +95,6 @@ impl Pool {
             self.slots.remove(&old);
             self.evictions += 1;
             self.ages[i] = (key, tick);
-            self.born[i] = self.now;
             i
         };
         self.slots.insert(key, i);
@@ -167,10 +157,8 @@ pub struct Visibility {
     pub coarse_wanted: i32,
     /// pages left undrawn at full detail by the last request: the frame must be asked again
     pub incomplete: bool,
-    /// the frame being drawn, and the frame after which no page is still coming into focus
-    pub frame: u32,
-    focus_until: u32,
-    pub settling: bool,
+    /// frames whose budget was spent with pages still wanted (the bench reports it)
+    budget_hits: u32,
     pub list: Vec<Page>,
     pub jobs: [u32; 4],
     pub pages: [i32; 4],
@@ -246,6 +234,7 @@ impl Visibility {
             self.frames[1],
             self.frames[2],
             self.analytic,
+            self.budget_hits,
         ]
     }
 
@@ -255,9 +244,6 @@ impl Visibility {
         self.list.clear();
         self.jobs = [0; 4];
         self.incomplete = false;
-        self.frame = (self.frame + 1) & FRAME_MASK;
-        self.response.now = self.frame;
-        self.settling = self.frame.wrapping_sub(self.focus_until) & FRAME_MASK > FRAME_MASK / 2;
         if flags & (4 | 8 | 16 | 32 | 64) != 0 {
             return [0.0; 4];
         }
@@ -349,19 +335,14 @@ impl Visibility {
             }
             let (slot, fresh) = self.response.get(key, self.tick, RESPONSES, view);
             page[2] = (slot * 2 * AREA) as i32;
-            if !resolved {
-                // the frame this page was made, for the shader's focus
-                page[3] = self.response.born[slot as usize] as i32;
-            }
             self.list[i] = page;
             if fresh {
                 made_responses += 1;
-                self.focus_until = (self.frame + FOCUS) & FRAME_MASK;
                 self.list.push(page);
             }
         }
         self.incomplete = missing > 0;
-        self.settling = self.frame.wrapping_sub(self.focus_until) & FRAME_MASK > FRAME_MASK / 2;
+        self.budget_hits += self.incomplete as u32;
         if missing == 0 {
             self.last = Some(window);
         }

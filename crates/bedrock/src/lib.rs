@@ -160,7 +160,6 @@ pub struct Bedrock {
     amb_pipeline: wgpu::ComputePipeline,
     ambient_pending: bool,
     visibility: Visibility,
-    coarse_built: bool,
     tile_list: wgpu::Buffer,
     cache_pipeline: wgpu::ComputePipeline,
     surface_pipeline: wgpu::ComputePipeline,
@@ -561,7 +560,7 @@ impl Bedrock {
         u.rock = v4(land::ROCK, land::ROCK_AT[0]);
         u.snow = v4(land::SNOW, land::SNOW_AT[0]);
         let timer = if timed { Some(Timer::new(&device, &queue)) } else { None };
-        Ok(Bedrock {
+        let mut bedrock = Bedrock {
             device,
             queue,
             surface,
@@ -580,7 +579,6 @@ impl Bedrock {
             drawn: 0,
             ambient_pending: true,
             visibility,
-            coarse_built: false,
             tile_list,
             cache_pipeline,
             surface_pipeline,
@@ -592,7 +590,10 @@ impl Bedrock {
             frames: Rc::new(Cell::new(0)),
             skipped: 0,
             skip: 0,
-        })
+        };
+        // the coarse level depends only on the land: made here, while loading, and kept until a new bake
+        bedrock.build_coarse();
+        Ok(bedrock)
     }
 
     /// Runs each stage of the land's bake in order (the passes, the courses' levels, the store), one submit each.
@@ -850,7 +851,6 @@ impl Bedrock {
             pass.dispatch_workgroups(groups, groups, list.len() as u32);
         }
         self.queue.submit([enc.finish()]);
-        self.coarse_built = true;
     }
 
     /// Draws one frame, looking along `yaw` (0 = north, radians, to the right) and `pitch` (up), seen `fov` radians tall.
@@ -886,16 +886,12 @@ impl Bedrock {
                 return false;
             }
         };
-        if !self.coarse_built {
-            self.build_coarse();
-        }
         let u = &mut self.u;
         let changing = self.ambient_pending && self.drawn_view.is_some();
         u.cache = self.visibility.request(u.look, u.view[0], self.skip, changing);
         u.pages = self.visibility.pages;
         u.jobs = self.visibility.jobs;
         u.coarse = self.visibility.coarse();
-        u.coarse[3] = self.visibility.frame as i32;
         if !self.visibility.list.is_empty() {
             self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&self.visibility.list));
         }
@@ -970,7 +966,7 @@ impl Bedrock {
         self.in_flight.fetch_add(1, Ordering::Relaxed);
         self.drawn_view = Some(view);
         // pages past the budget were drawn from the coarse level: ask again next frame
-        self.dirty = self.visibility.incomplete || self.visibility.settling;
+        self.dirty = self.visibility.incomplete;
         self.drawn += 1;
         let n = self.frames.get() + 1;
         self.frames.set(n);

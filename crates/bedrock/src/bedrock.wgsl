@@ -23,7 +23,7 @@ struct U {
   cache: vec4<f32>,   // samples per radian, samples per revolution, cache mode, reserved
   pages: vec4<i32>,   // unwrapped tile origin and directory size
   jobs: vec4<u32>,    // response and resolve jobs' offsets in pendingTiles
-  coarse: vec4<i32>,  // the resident coarse level: its first word in samples, its rows, its lowest row; the frame number
+  coarse: vec4<i32>,  // the resident coarse level: its first word in samples, its rows, its lowest row
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
@@ -751,40 +751,13 @@ fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f
   return displayColor(weathered(illuminate(oct, albedo), d * t, eyeAbove));
 }
 
-fn plainColor(mode: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> vec3<f32> {
+fn directionalColor(mode: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> vec3<f32> {
   var foot = directionalFootprint(d);
   let coarse = select(foot.tile.z == -1, foot.tile.w < 0, mode == 1u);
   if (coarse) { foot = coarseFootprint(d); }
   let tap = select(0u, 1u, foot.frac.x >= 0.5) + select(0u, 2u, foot.frac.y >= 0.5);
   if (mode == 1u && !coarse) { return resolvedColor(foot, tap, showMixed); }
   return responseColor(foot, tap, d, eyeAbove, showMixed);
-}
-
-// A page made within the last FOCUS frames (visibility.rs FOCUS) is drawn out of focus, the blur easing to nothing
-// like a lens pulling focus. It blurs the shaded colour, never the responses (that would invent a surface across an
-// edge), and never mixes with the coarse level. The directory's w holds the frame the page was made.
-const FOCUS = 8;
-
-fn directionalColor(mode: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> vec3<f32> {
-  let centre = plainColor(mode, d, eyeAbove, showMixed);
-  if (mode != 2u || showMixed || any(centre < vec3<f32>(0.0))) { return centre; }
-  let born = directionalFootprint(d).tile.w;
-  let age = select(FOCUS, (u.coarse.w - born) & 0xFFFFFF, born >= 0);
-  if (age >= FOCUS) { return centre; }
-  // from the coarse level's sample size to nothing
-  let ease = smoothstep(0.0, 1.0, f32(age) / f32(FOCUS));
-  let radius = 0.5 * (1.0 - ease) * 6.2831853 / f32(COARSE * i32(TILE));
-  let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), d));
-  let up = cross(d, right);
-  var sum = centre;
-  var n = 1.0;
-  for (var i = 0; i < 4; i++) {
-    let a = 0.7853982 + 1.5707963 * f32(i);
-    let c = plainColor(mode, normalize(d + radius * (cos(a) * right + sin(a) * up)), eyeAbove, false);
-    // a silhouette stays sharp: sky and sea are not blurred into land
-    if (all(c >= vec3<f32>(0.0))) { sum += c; n += 1.0; }
-  }
-  return sum / n;
 }
 
 fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
