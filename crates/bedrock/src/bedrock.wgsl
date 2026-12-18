@@ -108,9 +108,32 @@ fn skyAt(d: vec3<f32>, px: f32) -> vec3<f32> {
   if (u.sk.y > 0.0) {
     c += starsAt(rd, u.eq0.xyz, u.eq1.xyz, u.eq2.xyz, u.sk.y, cover, gloom, u.air.w, u.sk.w, px, u.misc.x);
   }
-  // the moon's disc (flat; moon.ts's face and phase are not ported yet), its colour already carrying the phase's light
+  // the moon's disc: moon.ts's, a sphere seen from here, lit by the sun's light (Lommel-Seeliger, the regolith's law: flat at
+  // full, a soft terminator), earthshine on the dark side; no face map yet, so its albedo is flat. moonseen.x: how much of
+  // the disc the horizon, the eclipse and the cloud let through (air.ts)
   let moonAng = acos(clamp(dot(rd, u.moon.xyz), -1.0, 1.0));
-  c += u.moonseen.rgb * smoothstep(u.moon.w * 1.08, u.moon.w * 0.92, moonAng);
+  let mR = u.moon.w;
+  let moonKeep = u.moonseen.x * clamp(1.0 - cover * 0.9 - gloom, 0.0, 1.0);
+  if (moonKeep > 0.0 && moonAng < mR * 1.6) {
+    let md = u.moon.xyz;
+    let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), md) + vec3<f32>(1e-6, 0.0, 0.0));
+    let up = cross(md, right);
+    let muv = vec2<f32>(dot(rd, right), dot(rd, up)) / mR;
+    let r = length(muv);
+    let cov = clamp((1.0 - r) * mR / max(px, 1e-5) + 0.5, 0.0, 1.0); // px: a pixel's angle
+    let rc = min(r, 1.0);
+    let mu = sqrt(max(1.0 - rc * rc, 0.0));
+    let m = muv * (rc / max(r, 1e-4));
+    let nrm = right * m.x + up * m.y - md * mu;
+    let mu0 = dot(nrm, sunDir);
+    let phase = (1.0 - dot(sunDir, md)) * 0.5;
+    let nightF = 1.0 - dayF;
+    var ls = max(mu0, 0.0) * 2.0 / max(mu0 + mu, 1e-3);
+    ls *= 1.0 + 0.5 * smoothstep(0.7, 1.0, phase);
+    let shine = L(vec3<f32>(0.62, 0.68, 0.78)) * 0.012 * (1.4 - phase) * 2.6 * nightF;
+    let faceCol = L(vec3<f32>(1.0, 0.97, 0.90)) * ls * 2.6 * 0.34 * mix(0.55, 1.0, nightF);
+    c = mix(c, c + shine + faceCol, cov * moonKeep);
+  }
   c = L(encode(skyTonemap(c)));
   return c + glowSeen(u.glow.rgb);
 }

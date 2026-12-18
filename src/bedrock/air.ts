@@ -75,9 +75,8 @@ export function airOf(when: When): { sun: Float32Array; rows: Float32Array } {
   const [core] = sunShape(TRUE_SUN_DISC * s.sunMagnification) as [number, number, number];
   const sun = skyAxes(s.sunElevation, s.sunBearing);
   const moon = skyAxes(s.moonElevation, s.moonBearing);
-  // the moon's light on the sky: its phase's share, up over the horizon, less the eclipse (scene.ts, the sky's moonSeen)
-  const lit = (1 - (moon[0] * sun[0] + moon[1] * sun[1] + moon[2] * sun[2])) / 2;
-  const shown = 2.6 * lit * smooth(-0.02, 0.02, moon[1]) * (1 - Math.min(1, Math.max(0, s.moonEclipse)));
+  // how much of the moon's disc shows: up over the horizon, less the eclipse (its phase is drawn by the shader, as moon.ts)
+  const shown = smooth(-0.02, 0.02, moon[1]) * (1 - Math.min(1, Math.max(0, s.moonEclipse)));
   const H = s.horizon;
   const eq = (i: number): number[] => [H[3 * i] ?? 0, H[3 * i + 1] ?? 0, H[3 * i + 2] ?? 0, 0];
   const rows = [
@@ -87,7 +86,7 @@ export function airOf(when: When): { sun: Float32Array; rows: Float32Array } {
     [dayF, starF, sunsetF, s.celestial.milkyWay],
     [...sun, core],
     [...moon, s.moonRadius],
-    [shown, 0.97 * shown, 0.9 * shown, 0],
+    [shown, 0, 0, 0],
     eq(0),
     eq(1),
     eq(2),
