@@ -383,3 +383,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock one-run benchmark (reload for atlas, ?sky removed) | 62,484 | 2b14b83b, 48550f5f |
 | 2026-12-18 | builder (Sonnet) | Bedrock colour atlas as the one path, sized for a turn | 83,923 | 0a67d15c |
 | 2026-12-18 | builder (Sonnet) | Bedrock Milky Way baked to a galactic texture | 118,583 | a1abde93 |
+| 2026-12-18 | builder (Sonnet) | Bedrock bench pinned to the standard view | 52,131 | 25dec86e |
