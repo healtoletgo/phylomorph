@@ -395,5 +395,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock page budget made predictive (learned base and cost per page) | 62,594 | 4a392577 |
 | 2026-12-18 | Explore (Haiku) | Map of Landfall grass and Bedrock hooks | 63,592 | (design) |
 | 2026-12-18 | orin | Review of the Bedrock grass design | 45,488 | (design) |
-| 2026-12-18 | builder (Sonnet) | Grass shares (Number fields, disc/smoothstep/distance, damping, lean) baked per stand; meadow tone in Bedrock | (not measured) | (this commit) |
-| 2026-12-18 | builder (Sonnet) | Bedrock near grass: blade table baked on the GPU, wind and pose per frame, instanced blade pass | (not measured) | (this commit) |
+| 2026-12-18 | builder (Sonnet) | Grass shares (Number fields, disc/smoothstep/distance, damping, lean) baked per stand; meadow tone in Bedrock | 123,415 | (this commit) |
+| 2026-12-18 | builder (Sonnet) | Bedrock near grass: blade table baked on the GPU, wind and pose per frame, instanced blade pass | 210,481 | (this commit) |
