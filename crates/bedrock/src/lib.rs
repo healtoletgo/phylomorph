@@ -30,8 +30,6 @@ struct Uniforms {
     rock: [f32; 4],
     snow: [f32; 4],
     air: [[f32; 4]; AIR_ROWS],
-    prev: [f32; 4],
-    prevk: [f32; 4],
 }
 
 /// Frame GPU time by timestamp queries: a ring of slots, each a query set, a resolve buffer and a readback buffer, read a few frames late.
@@ -151,23 +149,12 @@ pub struct Bedrock {
     timer: Option<Timer>,
     /// a frame is submitted and its work not yet done: no second one is queued behind it
     in_flight: Arc<AtomicU32>,
-    /// the land's hit distance a pixel, two textures taken in turns: a frame reads `hits[last]` and writes the other
-    hits: [wgpu::TextureView; 2],
-    binds: [wgpu::BindGroup; 2],
-    layout: wgpu::BindGroupLayout,
-    store: wgpu::Buffer,
-    amb: wgpu::Buffer,
-    constants: wgpu::Buffer,
-    last: usize,
-    hits_valid: bool,
+    bind: wgpu::BindGroup,
     /// the view and pixels of the last drawn frame, none until one is drawn
     drawn_view: Option<[f32; 3]>,
     /// something the frame reads (the air, the size, the march's cap) changed since the last drawn frame
     dirty: bool,
-    /// the last drawn frame was a full march (or nothing has moved since one)
-    settled: bool,
     force: bool,
-    full: bool,
     drawn: u32,
     frames: Rc<Cell<u32>>,
     skipped: u32,
@@ -193,22 +180,6 @@ fn depth_view(device: &wgpu::Device, w: u32, h: u32) -> wgpu::TextureView {
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Depth32Float,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-        .create_view(&Default::default())
-}
-
-fn hits_view(device: &wgpu::Device, w: u32, h: u32) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("hits"),
-            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::R32Float,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
             texture_binding_view_dimension: None,
         })
@@ -279,8 +250,8 @@ impl Bedrock {
         let constants = Self::bake(&device, &queue, &store, &report).await;
 
         let consts = format!(
-            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = {}u;\n",
-            land::R0, land::DU, land::NU, land::NT, land::STORE_OFFSET
+            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = {}u;\nconst SEA: f32 = {:?};\n",
+            land::R0, land::DU, land::NU, land::NT, land::STORE_OFFSET, land::SEA
         );
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("bedrock"),
@@ -311,11 +282,27 @@ impl Bedrock {
                 entry(1, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(2, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(3, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(4, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }),
+                entry(5, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
             ],
         });
-        let hits = [hits_view(&device, w, h), hits_view(&device, w, h)];
-        let binds = Self::binds(&device, &layout, &uniforms, &store, &amb, &constants, &hits);
+        // the horizon table (see mx_main): a float a ring a column
+        let mx = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("horizon"),
+            size: land::NT as u64 * land::NU as u64 * 4,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: store.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: amb.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: constants.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 5, resource: mx.as_entire_binding() },
+            ],
+        });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
             bind_group_layouts: &[Some(&layout)],
@@ -337,7 +324,7 @@ impl Bedrock {
                 module: &module,
                 entry_point: Some("fs"),
                 compilation_options: Default::default(),
-                targets: &[Some(format.into()), Some(wgpu::TextureFormat::R32Float.into())],
+                targets: &[Some(format.into())],
             }),
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
@@ -351,6 +338,25 @@ impl Bedrock {
             multiview_mask: None,
             cache: None,
         });
+        // the horizon table, made once: the land is baked once
+        let mx_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("horizon"),
+            layout: Some(&pl),
+            module: &module,
+            entry_point: Some("mx_main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        {
+            let mut enc = device.create_command_encoder(&Default::default());
+            {
+                let mut pass = enc.begin_compute_pass(&Default::default());
+                pass.set_pipeline(&mx_pipeline);
+                pass.set_bind_group(0, &bind, &[]);
+                pass.dispatch_workgroups(land::NT.div_ceil(64), 1, 1);
+            }
+            queue.submit([enc.finish()]);
+        }
         let depth = depth_view(&device, w, h);
         let mut u: Uniforms = bytemuck::Zeroable::zeroed();
         u.base = v4(land::BASE, 0.0);
@@ -366,19 +372,10 @@ impl Bedrock {
             uniforms,
             u,
             amb_pipeline,
-            binds,
-            hits,
-            layout,
-            store,
-            amb,
-            constants,
-            last: 0,
-            hits_valid: false,
+            bind,
             drawn_view: None,
             dirty: true,
-            settled: false,
             force: false,
-            full: false,
             drawn: 0,
             depth,
             report,
@@ -389,32 +386,6 @@ impl Bedrock {
             cheap: false,
             skip: 0,
         })
-    }
-
-    /// The two bind groups: k reads hits[k] (the last frame's), and the frame writes hits[1 - k].
-    fn binds(
-        device: &wgpu::Device,
-        layout: &wgpu::BindGroupLayout,
-        uniforms: &wgpu::Buffer,
-        store: &wgpu::Buffer,
-        amb: &wgpu::Buffer,
-        constants: &wgpu::Buffer,
-        hits: &[wgpu::TextureView; 2],
-    ) -> [wgpu::BindGroup; 2] {
-        let make = |k: usize| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: None,
-                layout,
-                entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 1, resource: store.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 2, resource: amb.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 3, resource: constants.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&hits[k]) },
-                ],
-            })
-        };
-        [make(0), make(1)]
     }
 
     /// Runs each stage of the land's bake in order (the passes, the courses' levels, the store), one submit each.
@@ -482,9 +453,6 @@ impl Bedrock {
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
         self.depth = depth_view(&self.device, self.config.width, self.config.height);
-        self.hits = [hits_view(&self.device, self.config.width, self.config.height), hits_view(&self.device, self.config.width, self.config.height)];
-        self.binds = Self::binds(&self.device, &self.layout, &self.uniforms, &self.store, &self.amb, &self.constants, &self.hits);
-        self.hits_valid = false;
         self.dirty = true;
     }
 
@@ -507,7 +475,7 @@ impl Bedrock {
                 timestamp_writes: slot.and_then(|i| self.timer.as_ref().map(|t| t.compute_writes(i))),
             });
             pass.set_pipeline(&self.amb_pipeline);
-            pass.set_bind_group(0, &self.binds[0], &[]);
+            pass.set_bind_group(0, &self.bind, &[]);
             pass.dispatch_workgroups(1, 1, 1);
         }
         if let (Some(i), Some(t)) = (slot, &self.timer) {
@@ -539,28 +507,24 @@ impl Bedrock {
     /// The benchmark's cheap phase: the land march takes at most 16 steps (so its cost shows against the shading's). Off restores it.
     pub fn set_cheap_march(&mut self, on: bool) {
         self.cheap = on;
-        self.hits_valid = false; // a capped march's hits are not the land's
         self.dirty = true;
     }
 
     /// The benchmark's stage skip, to time the stages: bit 1 draws no sky, 2 no fine relief, 4 no shading. 0 is the picture.
     pub fn set_skip(&mut self, mask: u32) {
         self.skip = mask;
-        self.hits_valid = false;
         self.dirty = true;
     }
 
-    /// The benchmark's: `force` draws even when nothing changed (so a still phase measures the cost); `full` marches every pixel
-    /// from the eye, not seeded by the last frame.
-    pub fn set_bench(&mut self, force: bool, full: bool) {
+    /// The benchmark's: `force` draws even when nothing changed (so a still phase measures the cost).
+    pub fn set_bench(&mut self, force: bool) {
         self.force = force;
-        self.full = full;
     }
 
     /// Whether a frame is still owed: something the frame reads changed, the last one was seeded and a settling full march is due,
     /// or it was forced. When false and the view is the same, the page asks for no more animation frames.
     pub fn wants_frame(&self) -> bool {
-        self.dirty || !self.settled || self.force || self.drawn_view.is_none() || self.in_flight.load(Ordering::Relaxed) >= IN_FLIGHT
+        self.dirty || self.force || self.drawn_view.is_none() || self.in_flight.load(Ordering::Relaxed) >= IN_FLIGHT
     }
 
     /// How many frames were drawn (not skipped, not idle).
@@ -574,19 +538,15 @@ impl Bedrock {
     pub fn frame(&mut self, time_s: f32, yaw: f32, pitch: f32, fov: f32) -> bool {
         let view = [yaw, pitch, fov];
         let moved = self.dirty || self.drawn_view != Some(view);
-        // nothing changed: draw nothing (after one full march that settles what a seeded one drew)
-        if !moved && self.settled && !self.force {
+        // nothing changed: draw nothing
+        if !moved && !self.force {
             return false;
         }
         if self.in_flight.load(Ordering::Relaxed) >= IN_FLIGHT {
             self.skipped += 1;
             return false;
         }
-        let seeded = self.hits_valid && !self.full && (moved || self.force || self.settled);
-        let (pv, size) = (self.drawn_view.unwrap_or(view), [self.config.width as f32, self.config.height as f32]);
         let u = &mut self.u;
-        u.prev = [pv[0], pv[1], (pv[2] * 0.5).tan(), size[0] / size[1]];
-        u.prevk = [if seeded { 1.0 } else { 0.0 }, size[0], size[1], 0.0];
         u.look = [yaw, pitch, (fov * 0.5).tan(), self.config.width as f32 / self.config.height as f32];
         u.view = [fov / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
         u.air[AIR_ROWS - 1][0] = time_s;
@@ -621,12 +581,7 @@ impl Bedrock {
                     resolve_target: None,
                     ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
                 }),
-                Some(wgpu::RenderPassColorAttachment {
-                    view: &self.hits[1 - self.last],
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color { r: 1.0e9, g: 0.0, b: 0.0, a: 0.0 }), store: wgpu::StoreOp::Store },
-                })],
+                ],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth,
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
@@ -637,7 +592,7 @@ impl Bedrock {
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.binds[self.last], &[]);
+            pass.set_bind_group(0, &self.bind, &[]);
             pass.draw(0..3, 0..1);
         }
         if let (Some(i), Some(t)) = (slot, &self.timer) {
@@ -650,11 +605,8 @@ impl Bedrock {
         }
         // one frame in flight: the next rAF draws nothing until this one's work is done; one over a second is named
         self.in_flight.fetch_add(1, Ordering::Relaxed);
-        self.last = 1 - self.last;
-        self.hits_valid = true;
         self.drawn_view = Some(view);
         self.dirty = false;
-        self.settled = !seeded;
         self.drawn += 1;
         let n = self.frames.get() + 1;
         self.frames.set(n);

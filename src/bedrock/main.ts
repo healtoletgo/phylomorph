@@ -262,8 +262,8 @@ async function start(): Promise<void> {
       bedrock.set_cheap_march(on);
       wake();
     },
-    march: (force, full) => {
-      bedrock.set_bench(force, full);
+    march: (force) => {
+      bedrock.set_bench(force);
       wake();
     },
     restore: (
@@ -274,13 +274,14 @@ async function start(): Promise<void> {
   };
   // for the picture check, and the Benchmark button
   (window as unknown as { bedrockBench: () => Promise<string> }).bedrockBench = () => runBench(bench);
-  // for the picture check: turns the view a fixed step a frame, `frames` frames, drawing every frame (seeded or full); resolves when done
-  (
-    window as unknown as { bedrockTurnTest: (full: boolean, frames: number, stepDeg: number) => Promise<void> }
-  ).bedrockTurnTest = (full, frames, stepDeg) =>
+  // for the picture check: turns the view a fixed step a frame, `frames` frames, drawing every frame; resolves when done
+  (window as unknown as { bedrockTurnTest: (frames: number, stepDeg: number) => Promise<void> }).bedrockTurnTest = (
+    frames,
+    stepDeg,
+  ) =>
     new Promise((resolve) => {
       let n = 0;
-      bedrock.set_bench(true, full);
+      bedrock.set_bench(true);
       wake();
       onFrame = () => {
         if (n++ >= frames) {

@@ -61,8 +61,8 @@ export type Bench = {
   skip: (mask: number) => void;
   /** the land march capped at 16 steps, or back */
   cheapMarch: (on: boolean) => void;
-  /** force: draw even when nothing changed; full: march every pixel from the eye, not seeded by the last frame */
-  march: (force: boolean, full: boolean) => void;
+  /** force: draw even when nothing changed */
+  march: (force: boolean) => void;
   canvas: HTMLCanvasElement;
 };
 
@@ -104,10 +104,9 @@ async function phase(
   turn: number,
   cheap = false,
   force = true,
-  full = true,
 ): Promise<string> {
   b.density(density);
-  b.march(force, full);
+  b.march(force);
   b.turn(turn);
   b.cheapMarch(cheap);
   await wait(500);
@@ -140,7 +139,7 @@ async function phase(
   b.onFrame(null);
   await wait(100); // the last reports
   b.cheapMarch(false);
-  b.march(false, false);
+  b.march(false);
   const g = b.gpu();
   const cpu = b.cpu();
   return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (two frames on the GPU) ${g.skipped - skipped0}, frames drawn ${g.drawn - drawn0}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
@@ -173,12 +172,9 @@ function header(b: Bench): string {
 export async function runBench(b: Bench): Promise<string> {
   const out = [header(b), ''];
   try {
-    out.push(await phase(b, '1 still, forced, full march', null, 0));
-    out.push(await phase(b, '2 turning 20 deg/s, seeded', null, 20, false, false, false));
-    out.push(await phase(b, '2b turning 20 deg/s, full march', null, 20, false, false, true));
-    out.push(
-      await phase(b, '2c idle: still, not forced (frames drawn should be about 0)', null, 0, false, false, false),
-    );
+    out.push(await phase(b, '1 still, forced', null, 0));
+    out.push(await phase(b, '2 turning 20 deg/s', null, 20, false, false));
+    out.push(await phase(b, '2c idle: still, not forced (frames drawn should be about 0)', null, 0, false, false));
     out.push(await phase(b, '3 still, density 1', 1, 0));
     out.push(await phase(b, '4 still, density 2', 2, 0));
     for (const [mask, what] of [
@@ -188,7 +184,7 @@ export async function runBench(b: Bench): Promise<string> {
       [5, 'no shading, no sky: the march alone'],
     ] as const) {
       b.skip(mask);
-      out.push(await phase(b, `stage: still, forced, full march, ${what}`, null, 0));
+      out.push(await phase(b, `stage: still, forced, ${what}`, null, 0));
     }
     b.skip(0);
     out.push(await phase(b, '5 density 3, land march only cheap (16 steps)', 3, 0, true));
@@ -197,7 +193,7 @@ export async function runBench(b: Bench): Promise<string> {
     b.turn(0);
     b.density(null);
     b.cheapMarch(false);
-    b.march(false, false);
+    b.march(false);
     b.onFrame(null);
     doneMs = null;
     b.restore();

@@ -20,16 +20,16 @@ struct U {
   eq1: vec4<f32>,
   eq2: vec4<f32>,
   misc: vec4<f32>,    // the clock (seconds), the sun's disc limb, the march's step cap (0: the full 1800; the benchmark's cheap phase)
-  prev: vec4<f32>,    // the last drawn frame's view: yaw, pitch, tan(fov / 2), aspect
-  prevk: vec4<f32>,   // 1 when this frame's march is seeded by the last frame's hits, then that picture's width and height
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
 // the sky's light as the land reads it (air.wgsl's amb_main writes it when the sky moves): above, below, the horizon,
 // the clear horizon, then the clear air's colour at 32 bearings from +X turning to +Z (Landfall's uAmb row)
 @group(0) @binding(2) var<storage, read_write> amb: array<vec4<f32>, 36>;
-// the last drawn frame's land hit distance a pixel (1e9: sky); this frame's own is written to the next texture
-@group(0) @binding(4) var hits: texture_2d<f32>;
+// the land's horizon table, made once by mx_main: a column of the store (an azimuth) holds, for each ring going out, the
+// steepest rise (height over the eye, over the distance) the land reaches by that ring's far edge, never less than a ring's
+// before it. A ray's first hit is the first ring whose entry reaches the ray's own slope: a binary search.
+@group(0) @binding(5) var<storage, read_write> mx: array<f32>;
 //SKY
 //TAIL
 const NEAR = 0.3;
@@ -240,28 +240,25 @@ struct VOut { @builtin(position) pos: vec4<f32>, @location(0) ndc: vec2<f32> }
   return o;
 }
 
-struct FOut { @location(0) color: vec4<f32>, @location(1) hit: f32, @builtin(frag_depth) depth: f32 }
+struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
 
-// Where the march may start: 0.9 of the least hit distance in the 3x3 texels where this direction fell in the last frame
-// (the eye is fixed, so a turn or zoom moves directions exactly). 0: from the eye (no last frame, or off its picture);
-// also 0 when all of it was sky (a thin spike must never drop out).
-fn seedFor(d: vec3<f32>) -> f32 {
-  if (u.prevk.x < 0.5) { return 0.0; }
-  let pf = vec3<f32>(sin(u.prev.x) * cos(u.prev.y), sin(u.prev.y), -cos(u.prev.x) * cos(u.prev.y));
-  let pr = vec3<f32>(cos(u.prev.x), 0.0, sin(u.prev.x));
-  let pu = cross(pr, pf);
-  let cz = dot(d, pf);
-  if (cz <= 0.01) { return 0.0; }
-  let x = dot(d, pr) / (cz * u.prev.z * u.prev.w);
-  let y = dot(d, pu) / (cz * u.prev.z);
-  if (abs(x) >= 1.0 || abs(y) >= 1.0) { return 0.0; }
-  let c = vec2<i32>(floor(vec2<f32>(x * 0.5 + 0.5, 0.5 - 0.5 * y) * u.prevk.yz));
-  let hi = vec2<i32>(u.prevk.yz) - vec2<i32>(1);
-  var m = 1.0e9;
-  for (var dy = -1; dy <= 1; dy++) { for (var dx = -1; dx <= 1; dx++) {
-    m = min(m, textureLoad(hits, clamp(c + vec2<i32>(dx, dy), vec2<i32>(0), hi), 0).x);
-  } }
-  return select(0.9 * m, 0.0, m >= 1.0e8);
+// the table's reach: a ring's inner and outer radius
+fn ringR(i: i32) -> f32 { return R0 * (exp(f32(i) * DU) - 1.0); }
+
+// One thread a column: the rise of each store cell (its four corners' greatest height, over its nearest radius if above the
+// eye, its farthest if below, so no ray into the cell is missed), then the running greatest going outward.
+@compute @workgroup_size(64) fn mx_main(@builtin(global_invocation_id) id: vec3<u32>) {
+  let j = i32(id.x);
+  if (j >= NT) { return; }
+  let j1 = select(j + 1, 0, j + 1 == NT);
+  let eyeY = node(0, 0) + EYE_HEIGHT;
+  var m = -1.0e30;
+  for (var i = 0; i < NU; i++) {
+    let hmax = max(max(max(node(i, j), node(i, j1)), max(node(i + 1, j), node(i + 1, j1))), SEA);
+    let e = hmax - eyeY;
+    m = max(m, max(e / max(ringR(i), 1.0e-3), e / ringR(i + 1)));
+    mx[u32(j) * u32(NU) + u32(i)] = m;
+  }
 }
 
 @fragment fn fs(i: VOut) -> FOut {
@@ -273,9 +270,24 @@ fn seedFor(d: vec3<f32>) -> f32 {
   let d = normalize(fwd + i.ndc.x * u.look.z * u.look.w * right + i.ndc.y * u.look.z * up);
   let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
 
-  // march: step by the height over the ground, never less than a fraction of the distance
-  let seed = seedFor(d);
-  var t = max(NEAR, seed);
+  // the first ring of this azimuth whose horizon reaches the ray's slope: the march starts there (nothing nearer can be hit)
+  let hl = max(length(d.xz), 1.0e-6);
+  let slope = d.y / hl;
+  let col = u32(((i32(floor(atan2(d.z, d.x) / DU)) % NT) + NT) % NT) * u32(NU);
+  var o: FOut;
+  if (mx[col + u32(NU - 1)] < slope) {
+    o.color = vec4<f32>(output_(skyAt(d, u.view.x), u.air.x, i.pos.xy), 1.0);
+    o.depth = 1.0;
+    return o;
+  }
+  var lo_ring = 0;
+  var hi_ring = NU - 1;
+  while (lo_ring < hi_ring) {
+    let mid = (lo_ring + hi_ring) / 2;
+    if (mx[col + u32(mid)] >= slope) { hi_ring = mid; } else { lo_ring = mid + 1; }
+  }
+  // then step by the height over the ground, never less than a fraction of the distance
+  var t = max(NEAR, 0.99 * ringR(lo_ring) / hl);
   var before = t;
   var hit = false;
   let cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
@@ -288,11 +300,9 @@ fn seedFor(d: vec3<f32>) -> f32 {
     t += max(gap * 0.4, t * 0.002 + 0.015);
     if (t > FAR) { break; }
   }
-  var o: FOut;
   if (!hit) {
     o.color = vec4<f32>(output_(skyAt(d, u.view.x), u.air.x, i.pos.xy), 1.0);
     o.depth = 1.0;
-    o.hit = 1.0e9;
     return o;
   }
   var lo = before;
@@ -307,7 +317,6 @@ fn seedFor(d: vec3<f32>) -> f32 {
 
   if ((u32(u.misc.w) & 4u) != 0u) { // the benchmark's stage skip: no shading, the march's hit alone
     o.color = vec4<f32>(0.3, 0.3, 0.3, 1.0);
-    o.hit = t;
     o.depth = 0.5;
     return o;
   }
@@ -340,7 +349,6 @@ fn seedFor(d: vec3<f32>) -> f32 {
   }
   color = weathered(color, p - eye, eye.y - u.view.y);
   o.color = vec4<f32>(output_(color, u.air.x, i.pos.xy), 1.0);
-  o.hit = t;
   let zv = dot(p - eye, fwd);
   o.depth = clamp(FAR * (zv - NEAR) / (zv * (FAR - NEAR)), 0.0, 1.0);
   return o;
