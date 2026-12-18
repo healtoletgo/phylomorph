@@ -1,7 +1,7 @@
 import { notes } from './notes.ts';
-import { DIRECT_TERRAIN, PANORAMA } from './scene.ts';
+import { DIRECT_TERRAIN, LIT_TERRAIN, PANORAMA, SURFACE_TERRAIN } from './scene.ts';
 
-// Bedrock's benchmark compares the render pass timer with rAF intervals and time from submit to GPU completion.
+// Bedrock's benchmark compares the whole GPU frame timer with rAF intervals and time from submit to GPU completion.
 
 declare const BUILD_COMMIT: string;
 
@@ -46,12 +46,14 @@ export type Bench = {
   onFrame: (cb: ((ms: number) => void) | null) => void;
   /** degrees a second of added yaw; 0 is still */
   turn: (degPerS: number) => void;
+  /** null restores address time, 0 holds 06:00, positive milliseconds sweep 06:00 to 18:00 */
+  sun: (durationMs: number | null) => void;
   /** the view and time, as text, and a way to put the view back */
   view: () => string;
   saveView: () => () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
-  gpu: () => { timer: boolean; skipped: number; drawn: number; times: [string, number][] };
-  cache: () => { frames: number; tiles: number; bytes: number };
+  gpu: () => { timer: boolean; skipped: number; drawn: number; sample: number; times: [string, number][] };
+  cache: () => { frames: number; tiles: number; surfaces: number; bytes: number };
   /** the JS ms of scene evaluation and of the whole animation-frame callback since the last call; clears them */
   cpu: () => { frame: number[]; draw: number[] };
   /** A stage mask, or null to restore the address's terrain mode. */
@@ -62,6 +64,9 @@ export type Bench = {
 };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const gpuDone = async () => seen.device?.queue.onSubmittedWorkDone();
+const PHASE_MS = 2000;
 
 function stats(frames: number[], done: number[]): string {
   const s = [...frames].sort((a, b) => a - b);
@@ -69,7 +74,7 @@ function stats(frames: number[], done: number[]): string {
   const d = [...done].sort((a, b) => a - b);
   const over = (t: number) => s.filter((x) => x > t).length;
   const f = (x: number | undefined) => x?.toFixed(1) ?? 'n/a';
-  return `frames ${s.length}  rAF ms median ${f(q(0.5))} p90 ${f(q(0.9))} p99 ${f(q(0.99))} max ${f(q(1))}  over 20 ms ${over(20)}  over 34 ms ${over(34)}  submit-to-done median ${f(d[d.length >> 1])} p99 ${f(d[Math.floor(d.length * 0.99)])} ms (${d.length} submits, includes cache fills)`;
+  return `rAF gaps in ms p50 ${f(q(0.5))} p90 ${f(q(0.9))} p99 ${f(q(0.99))} max ${f(q(1))}  over 20 ms ${over(20)}  over 34 ms ${over(34)} (${s.length} gaps)\n  submit-to-done p50 ${f(d[d.length >> 1])} p99 ${f(d[Math.floor(d.length * 0.99)])} ms (${d.length} submits, includes cache fills)`;
 }
 
 function cpuLine(c: { frame: number[]; draw: number[] }): string {
@@ -86,43 +91,54 @@ function passLines(times: Map<string, number[]>, timer: boolean): string {
   const f = (x: number | undefined) => x?.toFixed(2) ?? 'n/a';
   const lines = [...times].map(([n, v]) => {
     const s = [...v].sort((a, b) => a - b);
-    return `  GPU render pass (${n}): median ${f(s[s.length >> 1])} ms, p90 ${f(s[Math.min(s.length - 1, Math.floor(0.9 * s.length))])} ms (${s.length} reads)`;
+    return `  GPU frame including fills (${n}): p50 ${f(s[s.length >> 1])} ms, p99 ${f(s[Math.floor(0.99 * s.length)])} ms (${s.length} reads)`;
   });
   return lines.length ? lines.join('\n') : '  GPU timer present but nothing read';
 }
 
-async function phase(b: Bench, name: string, mask: number, turn: number, force: boolean): Promise<string> {
+async function phase(b: Bench, name: string, mask: number, turn: number, force: boolean, sun = false): Promise<string> {
   const cold = b.cache();
   b.skip(mask);
+  b.sun(sun ? 0 : null);
   b.force(force);
-  await wait(500);
+  await wait(300);
+  b.force(false);
+  await nextFrame();
+  await gpuDone();
+  await nextFrame(); // allow timestamp readbacks from warm-up to reach the timer
   b.cpu(); // clears
   const g0 = b.gpu();
   const cache0 = b.cache();
   const times = new Map<string, number[]>();
-  let lastRead = g0.times;
+  let lastSample = g0.sample;
   const frames: number[] = [];
   let last = 0;
   const done: number[] = [];
-  const onFrame = (ms: number) => {
-    if (last) frames.push(ms - last);
-    last = ms;
-    const now = b.gpu().times;
-    // a read that has not changed since the last rAF is the same read; count each only once
-    for (const [n, v] of now) {
-      const before = lastRead.find(([m]) => m === n);
-      if (Number.isFinite(v) && (!before || before[1] !== v)) {
-        const a = times.get(n) ?? [];
-        a.push(v);
-        times.set(n, a);
-      }
+  const recordTimes = ({ sample, times: latest }: ReturnType<Bench['gpu']>) => {
+    if (sample === lastSample) return;
+    lastSample = sample;
+    for (const [n, v] of latest) {
+      if (!Number.isFinite(v)) continue;
+      const a = times.get(n) ?? [];
+      a.push(v);
+      times.set(n, a);
     }
-    lastRead = now;
   };
-  if (force || turn) b.onFrame(onFrame);
+  if (force || turn || sun) {
+    b.onFrame((ms) => {
+      if (last) frames.push(ms - last);
+      last = ms;
+      recordTimes(b.gpu());
+    });
+  }
   doneMs = done;
+  const started = performance.now();
+  b.force(force);
   b.turn(turn);
-  await wait(3400);
+  if (sun) b.sun(PHASE_MS);
+  await wait(PHASE_MS);
+  if (sun) await nextFrame(); // include the end of the sweep
+  const seconds = (performance.now() - started) / 1000;
   doneMs = null;
   b.onFrame(null);
   b.turn(0);
@@ -130,11 +146,16 @@ async function phase(b: Bench, name: string, mask: number, turn: number, force: 
   const g = b.gpu();
   const cache = b.cache();
   const cpu = b.cpu();
-  await wait(100); // let pending submissions report done
-  const cacheLine = `  cache: ${cache.frames - cache0.frames} frames using cache, ${cache.tiles - cache0.tiles} new 128x128 tiles (+${cache0.tiles - cold.tiles} during warm-up), ${cache.bytes} bytes allocated`;
-  const fallback = mask === 0 && g.drawn > g0.drawn && cache.frames === cache0.frames;
-  const label = fallback ? name.replace('Cached', 'Direct (view exceeds cache)') : name;
-  return `${label}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (two frames on the GPU) ${g.skipped - g0.skipped}, frames drawn ${g.drawn - g0.drawn}\n${cacheLine}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
+  await gpuDone();
+  if (g.drawn > g0.drawn) recordTimes(b.gpu());
+  const submitted = g.drawn - g0.drawn;
+  const tiles = cache.tiles - cache0.tiles;
+  const surfaces = cache.surfaces - cache0.surfaces;
+  const cacheLine = `  cache: ${cache.frames - cache0.frames} cached frames, ${tiles} directional tiles of 128x128, ${surfaces} screen surface builds (warm-up ${cache0.tiles - cold.tiles} tiles and ${cache0.surfaces - cold.surfaces} surfaces), ${cache.bytes} bytes allocated`;
+  const forcedCache = mask === LIT_TERRAIN || mask === SURFACE_TERRAIN;
+  const fallback = forcedCache && submitted > 0 && cache.frames === cache0.frames;
+  const label = fallback ? `${name} (direct fallback, view exceeds cache)` : name;
+  return `${label}: ${b.canvas.width}x${b.canvas.height} px\n  ${submitted} frames submitted in ${seconds.toFixed(2)} s (${(submitted / seconds).toFixed(1)} fps), ${g.skipped - g0.skipped} callbacks skipped when GPU occupied\n  ${stats(frames, done)}\n${cacheLine}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
 }
 
 function header(b: Bench): string {
@@ -156,32 +177,44 @@ function header(b: Bench): string {
     `features ${a ? [...a.features].sort().join(', ') || 'none' : 'unknown'}; timestamp-query ${a?.features.has('timestamp-query') ? 'yes' : 'no'}`,
     `limits ${lim ? keys.map((k) => `${k} ${lim[k]}`).join(', ') : 'unknown'}`,
     `view ${b.view()}`,
+    'Moving sun phases sweep 06:00 to 18:00 solar time at latitude 40° on 2026-06-21.',
     `notes ${notes.length ? `\n  ${notes.join('\n  ')}` : 'none'}`,
   ].join('\n');
 }
 
+let running = false;
 /** Runs the phases and puts everything back. Resolves with the text to paste. */
 export async function runBench(b: Bench): Promise<string> {
+  if (running) throw new Error('The benchmark is already running.');
   const out = [header(b), ''];
   const restoreView = b.saveView();
+  running = true;
   try {
-    for (const [mask, name, turn, force] of [
-      [0, 'Cached still (forced)', 0, true],
+    for (const [mask, name, turn, force, sun] of [
+      [LIT_TERRAIN, 'Lit tiles still (forced)', 0, true],
       [DIRECT_TERRAIN, 'Direct still (forced)', 0, true],
-      [0, 'Cached turning at 10 deg/s', 10, false],
+      [LIT_TERRAIN, 'Lit tiles turning at 10 deg/s', 10, false],
       [DIRECT_TERRAIN, 'Direct turning at 10 deg/s', 10, false],
-      [0, 'Cached idle', 0, false],
+      [DIRECT_TERRAIN, 'Direct with moving sun', 0, false, true],
+      [LIT_TERRAIN, 'Lit tiles with moving sun', 0, false, true],
+      [SURFACE_TERRAIN, 'Screen surface with moving sun', 0, false, true],
+      [0, 'Automatic with moving sun', 0, false, true],
+      [DIRECT_TERRAIN, 'Direct turning at 10 deg/s with moving sun', 10, false, true],
+      [0, 'Automatic turning at 10 deg/s with moving sun', 10, false, true],
+      [0, 'Automatic idle', 0, false],
       [PANORAMA, 'Panorama still (forced)', 0, true],
     ] as const) {
       restoreView();
-      out.push(await phase(b, name, mask, turn, force));
+      out.push(await phase(b, name, mask, turn, force, sun));
     }
   } finally {
     b.skip(null);
     b.turn(0);
+    b.sun(null);
     b.force(false);
     b.onFrame(null);
     doneMs = null;
+    running = false;
     restoreView();
   }
   return out.join('\n');
@@ -195,7 +228,7 @@ export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
   button.addEventListener('click', () => {
     button.disabled = true;
     box.hidden = true;
-    note.textContent = 'Benchmark running, about 25 s. Keep this page open and still.';
+    note.textContent = 'Benchmark running, about 29 s. Keep this page open and still.';
     // the clipboard write must start inside the tap; its text arrives when the bench ends
     let result!: Promise<string>;
     const text = new Promise<Blob>((resolve, reject) => {

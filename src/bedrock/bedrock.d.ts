@@ -7,18 +7,22 @@ export class Bedrock {
   frame(timeS: number, yaw: number, pitch: number, fov: number): boolean;
   /** [name, ms, name, ms, ...] of each pass's latest resolved GPU time; empty without a GPU timer */
   gpu_times(): (string | number)[];
+  /** Increments when a GPU timing sample becomes available. */
+  gpu_sample(): number;
   has_gpu_timer(): boolean;
   skipped(): number;
   /** Cumulative number of 128 × 128 directional cache tiles computed. */
   cache_tiles(): number;
-  /** Bytes currently allocated for the directional cache. */
+  /** Cumulative number of screen-space surface builds. */
+  surface_builds(): number;
+  /** Bytes currently allocated for the shared cache. */
   cache_bytes(): number;
   cached_frames(): number;
-  set_bench(force: boolean): void;
+  set_bench(force: boolean, measure: boolean): void;
   drawn(): number;
   /** whether a frame is still owed (the latest change is pending or the benchmark forces drawing) */
   wants_frame(): boolean;
-  /** Stage mask: 1 no sky, 2 no fine relief, 4 no shading, 8 reference, 16 solid color, 32 panorama, 64 direct, 128 fallback. */
+  /** Stage mask: 1 no sky, 2 no relief, 4 no shading, 8 reference, 16 solid, 32 panorama, 64 direct, 128 fallback, 256 lit, 512 surface. */
   set_skip(mask: number): void;
 }
 export default function init(options?: { module_or_path?: URL | string }): Promise<unknown>;

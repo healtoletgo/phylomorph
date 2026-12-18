@@ -6,26 +6,38 @@ TypeScript page. TS Landfall is frozen (tag `landfall-ts-final`); its look at `7
 
 This page builds on `landfall-from-scratch.md` (the review; read its findings) and goes one step further.
 
-## Directional visibility cache
+## Current experiment — cache the part that stays fixed
 
-The default renderer retains inverse depth by bearing and elevation. `#direct` evaluates every ray
-with the ring solver described below. `#reference` still selects the older march. `#fallback` highlights
-in pink where the default renderer needs the ring solver in the display pass.
+An eye owns one 36 MiB GPU buffer. Its two uses are mutually exclusive. No entry survives a change
+of scene. The renderer asks what changed since the last submitted frame.
 
-One eye owns a 3072 × 3072 window (36 MiB) of 128 × 128 tiles. A whole turn spans an integer number
-of windows, so the same address works across north. Each physical slot records which angular tile
-occupies it. Newly exposed tiles replace old ones in the same submission before drawing. Zoom picks
-a grid at least as dense as the central pixel. Changing grids replaces the previous level. If the
-requested rectangle cannot fit or crosses a pole the renderer uses direct intersections throughout.
+| Interaction | What the buffer holds | What changes |
+|---|---|---|
+| Turning at one magnification with steady light | Finished angular samples | Fill the tiles entering view |
+| Moving light at one view | Unlit surfaces at exact screen pixels | Recompute ambient, direct light, haze, sky and reflections |
+| Zooming, or changing view and light together | Bypass the buffer | Solve the current rays directly |
+| No change | Keep the last useful result | Nothing runs |
 
-Four matching sky samples give sky. Over water the ray meets a plane. On continuous land the shader
-interpolates inverse distance. Mixed surfaces and distance spreads above 2% go to the ring solver.
-This approximation can miss features narrower than a sample. The light, relief, material and sky
-still use the current scene and pixel footprint. Time changes leave depths valid. New scenes start
-with a fresh window.
+The lit window has 24 × 24 slots of 128 × 128 samples. Slots wrap in both directions. A full
+revolution is an integer number of windows. Turning reuses the overlapping tiles. Each sample holds
+10 bits per display colour channel and two bits for sky, sea or land. Dither is applied at the final
+screen pixel. Resolve mixed surfaces and spreads above 4% in any colour channel directly. In daylight
+cache the sky and sea too. When stars are visible, evaluate sky and reflections at the actual pixel
+footprint. Light edits and changes of central pixel width invalidate the whole lit window. The centre
+width approximates the relief footprint away from the centre. A window crossing a pole or too wide
+for the slots uses direct rays.
 
-Benchmark compares both paths from the same view and reports how many frames used the cache.
-The GPU render pass excludes cache fills. Submit-to-completion includes them and browser overhead.
+The surface representation needs eight bytes per pixel for signed distance, upper hemisphere normal
+and rock and snow weights. Its key is the exact projection and dimensions. A new light leaves it
+intact. Either representation can evict the other. A surface larger than the buffer falls back to
+direct rays. The benchmark reports which frames used the cache and how many tiles and surfaces were
+built. GPU timestamps now cover the first compute pass through the display pass. On the phone compare
+submission-to-completion and frame cadence since timestamps have been inconsistent.
+
+Use `#sun` to cycle through 06:00–18:00 on June 21 at 40° latitude. Use `#lit`, `#surface` or
+`#direct` to force a path, for example `#sun&lit`. The older march remains at `#reference`.
+`#fallback` marks direct corrections to the lit tiles in pink. The 12-phase Benchmark button sweeps
+the same sun at each setting and restores the view afterwards.
 
 ## The first prototype after the December 17 review
 

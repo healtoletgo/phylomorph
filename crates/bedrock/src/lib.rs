@@ -1,7 +1,7 @@
 //! One fixed eye owns the compiled terrain and its directional visibility.
-//! A change of light only invalidates ambient light. A turn fills newly visible tiles.
+//! Cache the finished land for turns, or its unlit surface for a moving sun.
 mod visibility;
-use visibility::{Visibility, CACHE_SIDE, TILE};
+use visibility::{Mode, Visibility, CACHE_SIDE, TILE};
 mod generated {
     pub mod land {
         include!("generated/land.rs");
@@ -51,6 +51,7 @@ struct Timer {
     slots: Vec<Slot>,
     next: usize,
     period_ns: f32,
+    sample: Rc<Cell<u32>>,
     /// pass name -> milliseconds of the latest resolved one
     latest: Rc<RefCell<Vec<(&'static str, f32)>>>,
 }
@@ -75,7 +76,7 @@ impl Timer {
                 busy: Rc::new(Cell::new(false)),
             })
             .collect();
-        Timer { slots, next: 0, period_ns: queue.get_timestamp_period(), latest: Rc::new(RefCell::new(Vec::new())) }
+        Timer { slots, next: 0, sample: Rc::new(Cell::new(0)), period_ns: queue.get_timestamp_period(), latest: Rc::new(RefCell::new(Vec::new())) }
     }
 
     /// The slot to time the next pass with, or None when every slot still waits to be read (the pass then goes untimed).
@@ -90,8 +91,12 @@ impl Timer {
         None
     }
 
-    fn writes(&self, i: usize) -> wgpu::RenderPassTimestampWrites<'_> {
-        wgpu::RenderPassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: Some(1) }
+    fn begin(&self, i: usize) -> wgpu::ComputePassTimestampWrites<'_> {
+        wgpu::ComputePassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: None }
+    }
+
+    fn writes(&self, i: usize, started: bool) -> wgpu::RenderPassTimestampWrites<'_> {
+        wgpu::RenderPassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: (!started).then_some(0), end_of_pass_write_index: Some(1) }
     }
 
     fn resolve(&self, enc: &mut wgpu::CommandEncoder, i: usize) {
@@ -104,6 +109,7 @@ impl Timer {
     fn read(&self, i: usize, name: &'static str, report: &js_sys::Function) {
         let s = &self.slots[i];
         s.busy.set(true);
+        let sample = self.sample.clone();
         let (busy, read, latest, period, r) = (s.busy.clone(), s.read.clone(), self.latest.clone(), self.period_ns, report.clone());
         s.read.slice(..).map_async(wgpu::MapMode::Read, move |res| {
             match res {
@@ -121,6 +127,7 @@ impl Timer {
                     };
                     read.unmap();
                     let ms = t[1].saturating_sub(t[0]) as f32 * period / 1.0e6;
+                    sample.set(sample.get().wrapping_add(1));
                     let mut l = latest.borrow_mut();
                     match l.iter_mut().find(|(n, _)| *n == name) {
                         Some(e) => e.1 = ms,
@@ -148,6 +155,7 @@ pub struct Bedrock {
     visibility: Visibility,
     tile_list: wgpu::Buffer,
     cache_pipeline: wgpu::ComputePipeline,
+    surface_pipeline: wgpu::ComputePipeline,
     panorama_layout: wgpu::BindGroupLayout,
     panorama: wgpu::BindGroup,
     report: js_sys::Function,
@@ -160,11 +168,12 @@ pub struct Bedrock {
     /// something the frame reads (the air, the size, the benchmark mode) changed since the last drawn frame
     dirty: bool,
     force: bool,
+    measure: bool,
     drawn: u32,
     frames: Rc<Cell<u32>>,
     skipped: u32,
     cached_frames: u32,
-    /// the benchmark's stage skip (bit 1: no sky, 2: no fine relief, 4: no shading); 0 draws everything
+    /// Diagnostic flags and forced cache modes from scene.ts. Zero selects automatically.
     skip: u32,
 }
 
@@ -311,8 +320,8 @@ impl Bedrock {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
-        let depths = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("directional inverse depths"),
+        let appearance = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("lit tiles or unlit pixels"),
             size: u64::from(visibility::BYTES),
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
@@ -333,7 +342,7 @@ impl Bedrock {
                 wgpu::BindGroupEntry { binding: 3, resource: constants.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 5, resource: mx.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 6, resource: inverse.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 7, resource: depths.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 7, resource: appearance.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 8, resource: tile_list.as_entire_binding() },
             ],
         });
@@ -365,10 +374,18 @@ impl Bedrock {
             cache: None,
         });
         let cache_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("cache visibility"),
+            label: Some("cache lit terrain"),
             layout: Some(&pl),
             module: &module,
             entry_point: Some("cache_main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let surface_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("cache unlit surfaces"),
+            layout: Some(&pl),
+            module: &module,
+            entry_point: Some("surface_main"),
             compilation_options: Default::default(),
             cache: None,
         });
@@ -430,11 +447,13 @@ impl Bedrock {
             drawn_view: None,
             dirty: true,
             force: false,
+            measure: false,
             drawn: 0,
             ambient_pending: true,
             visibility: Visibility::new(),
             tile_list,
             cache_pipeline,
+            surface_pipeline,
             panorama_layout,
             panorama,
             report,
@@ -523,6 +542,7 @@ impl Bedrock {
 
     /// The canvas changed size, in device pixels.
     pub fn resize(&mut self, w: u32, h: u32) {
+        self.visibility.resize();
         self.config.width = w.max(1);
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
@@ -541,6 +561,7 @@ impl Bedrock {
             for (dst, src) in self.u.air[..AIR_ROWS - 1].iter_mut().zip(rows.chunks_exact(4)) {
                 dst.copy_from_slice(src);
             }
+            self.visibility.relight();
             self.ambient_pending = true;
             self.dirty = true;
         }
@@ -561,6 +582,10 @@ impl Bedrock {
     /// Number of newly evaluated tiles across submitted frames.
     pub fn cache_tiles(&self) -> u32 { self.visibility.filled }
 
+    pub fn surface_builds(&self) -> u32 { self.visibility.builds }
+
+    pub fn gpu_sample(&self) -> u32 { self.timer.as_ref().map_or(0, |t| t.sample.get()) }
+
     pub fn cache_bytes(&self) -> u32 { visibility::BYTES }
 
     /// How many frames were skipped because the one before had not finished on the GPU.
@@ -576,12 +601,14 @@ impl Bedrock {
         if (self.skip ^ mask) & 32 != 0 {
             self.panorama = panorama(&self.device, &self.queue, &self.panorama_layout, mask & 32 != 0);
         }
+        if (self.skip ^ mask) & 7 != 0 { self.visibility.resize(); }
         self.skip = mask;
         self.dirty = true;
     }
 
     /// The benchmark's: `force` draws even when nothing changed (so a still phase measures the cost).
-    pub fn set_bench(&mut self, force: bool) {
+    pub fn set_bench(&mut self, force: bool, measure: bool) {
+        self.measure = measure;
         self.force = force;
     }
 
@@ -628,35 +655,46 @@ impl Bedrock {
                 return false;
             }
         };
-        let use_cache = self.skip & (8 | 16 | 32 | 64) == 0;
-        u.cache = self.visibility.request(u.look, u.view[0], use_cache);
+        let mode = Mode::choose(self.skip, self.drawn_view, view, self.ambient_pending);
+        let size = [self.config.width, self.config.height];
+        let builds = self.visibility.builds;
+        u.cache = self.visibility.request(u.look, u.view[0], size, mode);
+        let build_surface = builds != self.visibility.builds;
         self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(u));
         let view_tex = frame.texture.create_view(&Default::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
-        if !self.visibility.pending.is_empty() {
-            let tiles = &self.visibility.pending;
-            self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(tiles));
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("fill new angular tiles"),
-                timestamp_writes: None,
-            });
-            pass.set_pipeline(&self.cache_pipeline);
-            pass.set_bind_group(0, &self.bind, &[]);
-            pass.dispatch_workgroups(TILE / 8, TILE / 8, tiles.len() as u32);
-        }
-        if self.ambient_pending {
+
+        // Start the clock at the first pass, including light invalidation and cache fills.
+        let timed = self.measure || self.drawn % 4 == 0;
+        let slot = self.timer.as_mut().filter(|_| timed).and_then(|t| t.take());
+        let timer = slot.and_then(|i| self.timer.as_ref().map(|t| (t, i)));
+        let air = self.ambient_pending;
+        let tiles = &self.visibility.pending;
+        if air {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("air"),
-                timestamp_writes: None,
+                timestamp_writes: timer.map(|(t, i)| t.begin(i)),
             });
             pass.set_pipeline(&self.amb_pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.dispatch_workgroups(1, 1, 1);
             self.ambient_pending = false;
         }
-        // the GPU timer's readback costs the CPU too: one frame in four is timed (every one when forced, as the benchmark does)
-        let timed = self.force || self.drawn % 4 == 0;
-        let slot = self.timer.as_mut().filter(|_| timed).and_then(|t| t.take());
+        if build_surface || !tiles.is_empty() {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("evaluate appearance"),
+                timestamp_writes: timer.filter(|_| !air).map(|(t, i)| t.begin(i)),
+            });
+            pass.set_bind_group(0, &self.bind, &[]);
+            if build_surface {
+                pass.set_pipeline(&self.surface_pipeline);
+                pass.dispatch_workgroups(size[0].div_ceil(8), size[1].div_ceil(8), 1);
+            } else {
+                self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(tiles));
+                pass.set_pipeline(&self.cache_pipeline);
+                pass.dispatch_workgroups(TILE / 8, TILE / 8, tiles.len() as u32);
+            }
+        }
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("frame"),
@@ -668,7 +706,7 @@ impl Bedrock {
                 }),
                 ],
                 depth_stencil_attachment: None,
-                timestamp_writes: slot.and_then(|i| self.timer.as_ref().map(|t| t.writes(i))),
+                timestamp_writes: timer.map(|(t, i)| t.writes(i, air || build_surface || !tiles.is_empty())),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -683,13 +721,13 @@ impl Bedrock {
         self.queue.submit([enc.finish()]);
         self.queue.present(frame);
         if let (Some(i), Some(t)) = (slot, &self.timer) {
-            t.read(i, "land / directional composition", &self.report);
+            t.read(i, "land and sky", &self.report);
         }
         // Completion releases one of the two frame slots.
         self.in_flight.fetch_add(1, Ordering::Relaxed);
         self.drawn_view = Some(view);
         self.dirty = false;
-        if self.u.cache[0] > 0.0 { self.cached_frames += 1; }
+        if self.u.cache[2] > 0.0 { self.cached_frames += 1; }
         self.drawn += 1;
         let n = self.frames.get() + 1;
         self.frames.set(n);

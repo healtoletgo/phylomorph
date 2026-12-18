@@ -5,6 +5,11 @@ export const REFERENCE_TERRAIN = 8;
 export const PANORAMA = 32;
 export const DIRECT_TERRAIN = 64;
 export const FALLBACK_TERRAIN = 128;
+export const LIT_TERRAIN = 256;
+export const SURFACE_TERRAIN = 512;
+
+/** Local mean solar time for the moving-light comparisons. */
+export const summerLight = (time: number): When => ({ time, date: '2026-06-21', lat: 40 });
 
 type View = Readonly<{ yaw: number; pitch: number; fov: number }>;
 export type Footprint = Readonly<{ w: number; h: number }>;

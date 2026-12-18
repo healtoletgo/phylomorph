@@ -1,5 +1,5 @@
-// The land by ray: angular tiles cache the first surface in the baked height store (log-polar about the fixed eye,
-// made from Landfall's Form by scripts/bedrock-land.ts), is shaded with Landfall's ground matter and light, and sees
+// The land by ray: the first surface in the baked height store (log-polar about the fixed eye, made from
+// Landfall's Form by scripts/bedrock-land.ts) is shaded with Landfall's ground matter and light, and sees
 // Landfall's air: the sky (scripts/bedrock-sky.ts, by naga, included below) and the haze it shares with the land.
 //CONSTS
 struct U {
@@ -20,7 +20,7 @@ struct U {
   eq1: vec4<f32>,
   eq2: vec4<f32>,
   misc: vec4<f32>,    // the clock (seconds), two reserved values, benchmark flags
-  cache: vec4<f32>,   // samples per radian (0: disabled), yaw period in samples
+  cache: vec4<f32>,   // samples per radian, yaw period or screen height, cache mode, screen width
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
@@ -33,7 +33,7 @@ struct U {
 @group(0) @binding(5) var<storage, read_write> mx: array<f32>;
 // First ring in each slope bin or higher, then conservative block maxima (stored as f32 bits).
 @group(0) @binding(6) var<storage, read_write> inverse: array<u32>;
-@group(0) @binding(7) var<storage, read_write> depths: array<f32>;
+@group(0) @binding(7) var<storage, read_write> samples: array<u32>;
 @group(0) @binding(8) var<storage, read> pendingTiles: array<vec2<i32>>;
 @group(1) @binding(0) var panorama: texture_2d<f32>;
 //SKY
@@ -85,13 +85,16 @@ fn skyTonemap(c0: vec3<f32>) -> vec3<f32> {
 fn glowSeen(glow: vec3<f32>) -> vec3<f32> { return 0.014 * glow; }
 
 // Landfall's output transform (output.ts): exposure, the shoulder over 0.6, sRGB, a dither
-fn output_(c0: vec3<f32>, exposure: f32, at: vec2<f32>) -> vec3<f32> {
-  let c1 = max(c0 * exposure, vec3<f32>(0.0));
+fn displayColor(c0: vec3<f32>) -> vec3<f32> {
+  let c1 = max(c0 * u.air.x, vec3<f32>(0.0));
   let k = 0.6;
   let x = max(c1 - vec3<f32>(k), vec3<f32>(0.0));
   let c = min(c1, vec3<f32>(k)) + (1.0 - k) * x / (x + (1.0 - k));
+  return encode(c);
+}
+fn dither(c: vec3<f32>, at: vec2<f32>) -> vec3<f32> {
   let n = fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715))));
-  return encode(c) + (n - 0.5) / 255.0;
+  return c + (n - 0.5) / 255.0;
 }
 
 // the sky in a direction d (land axes), linear light as Landfall's sky screen shows it: the gradient and the weather's wash
@@ -420,47 +423,85 @@ fn cacheCoords(coords: vec2<i32>) -> vec2<u32> {
   return vec2<u32>(select(pos, pos + side, pos < vec2<i32>(0)));
 }
 
+fn isSea(p: vec2<f32>) -> bool { return ground(p.x, p.y) <= u.view.y; }
+
+fn rayAngle(d: vec3<f32>) -> f32 {
+  if (dot(d.xz, d.xz) > 0.0) { return atan2(d.z, d.x); }
+  return 0.0;
+}
+
+fn packColor(color: vec3<f32>) -> u32 {
+  let c = vec3<u32>(round(clamp(color, vec3<f32>(0.0), vec3<f32>(1.0)) * 1023.0));
+  return c.x | (c.y << 10u) | (c.z << 20u);
+}
+
+fn unpackColor(bits: u32) -> vec3<f32> {
+  return vec3<f32>(vec3<u32>(bits, bits >> 10u, bits >> 20u) & vec3<u32>(1023u)) / 1023.0;
+}
+
 @compute @workgroup_size(8, 8) fn cache_main(@builtin(global_invocation_id) id: vec3<u32>) {
   let coords = pendingTiles[id.z] * i32(TILE) + vec2<i32>(id.xy);
   let angles = vec2<f32>(coords) / u.cache.x;
   let d = vec3<f32>(sin(angles.x) * cos(angles.y), sin(angles.y), -cos(angles.x) * cos(angles.y));
   let eyeY = node(0, 0) + EYE_HEIGHT;
-  let t = terrainHit(d, eyeY, atan2(d.z, d.x));
-  var depth = 0.0;
+  let t = terrainHit(d, eyeY, rayAngle(d));
+  // Keep the night sky and its reflection analytic. Stars need the actual
+  // projected footprint. In daylight store the whole signal in RGB10.
+  let daylight = u.sk.y == 0.0;
+  var color = 0u;
   if (t >= 0.0) {
-    // Zero is sky. The sign separates sea from land at the shore.
-    let p = d.xz * t;
-    depth = select(1.0 / t, -1.0 / t, ground(p.x, p.y) <= u.view.y);
+    let v = d * t;
+    if (isSea(v.xz)) {
+      color = 1u << 30u;
+      if (daylight) {
+        color |= packColor(displayColor(weathered(shadeSea(d, u.view.x), v, eyeY - u.view.y)));
+      }
+    } else {
+      let surface = landSurface(v + vec3<f32>(0.0, eyeY, 0.0), t, u.view.x);
+      color = (2u << 30u) | packColor(displayColor(weathered(shadeLand(surface), v, eyeY - u.view.y)));
+    }
+  } else if (daylight) {
+    color = packColor(displayColor(skyAt(d, u.view.x)));
   }
   let pos = cacheCoords(coords);
-  depths[pos.y * CACHE_SIDE + pos.x] = depth;
+  samples[pos.y * CACHE_SIDE + pos.x] = color;
 }
 
-fn cachedHit(d: vec3<f32>, eyeY: f32, angle: f32) -> f32 {
+struct LitSample { t: f32, color: vec3<f32> }
+
+fn cachedLight(d: vec3<f32>, eyeY: f32, angle: f32) -> LitSample {
   let at = vec2<f32>(angle + 1.5707963268, asin(clamp(d.y, -1.0, 1.0))) * u.cache.x;
   // A full turn is a multiple of CACHE_SIDE, so wrapping the storage also wraps yaw.
   let pos = cacheCoords(vec2<i32>(floor(at)));
   let next = (pos + vec2<u32>(1u)) % vec2<u32>(CACHE_SIDE);
   let row0 = pos.y * CACHE_SIDE;
   let row1 = next.y * CACHE_SIDE;
-  let a = depths[row0 + pos.x];
-  let b = depths[row0 + next.x];
-  let c = depths[row1 + pos.x];
-  let e = depths[row1 + next.x];
-  let lo = min(min(a, b), min(c, e));
-  let hi = max(max(a, b), max(c, e));
-  if (lo == 0.0 && hi == 0.0) { return -1.0; }
-  if (hi < 0.0) {
-    if (lo < 1.02 * hi) { return CACHE_MISS; }
-    // Water lies on a plane. Use the exact intersection, even between samples.
-    if (d.y >= 0.0) { return CACHE_MISS; }
-    let t = (u.view.y - eyeY) / d.y;
-    if (t < NEAR || t > FAR) { return CACHE_MISS; }
-    return t;
+  let a = samples[row0 + pos.x];
+  let b = samples[row0 + next.x];
+  let c = samples[row1 + pos.x];
+  let e = samples[row1 + next.x];
+  let kind = a >> 30u;
+  let empty = vec3<f32>(0.0);
+  if (any((vec3<u32>(b, c, e) >> vec3<u32>(30u)) != vec3<u32>(kind))) {
+    return LitSample(CACHE_MISS, empty);
   }
-  if (lo <= 0.0 || hi > 1.02 * lo) { return CACHE_MISS; }
+  if (u.sk.y > 0.0 && kind == 0u) { return LitSample(-1.0, empty); }
+  if (u.sk.y > 0.0 && kind == 1u) {
+    if (d.y >= 0.0) { return LitSample(CACHE_MISS, empty); }
+    let t = (u.view.y - eyeY) / d.y;
+    if (t < NEAR || t > FAR) { return LitSample(CACHE_MISS, empty); }
+    return LitSample(t, empty);
+  }
+  let ca = unpackColor(a);
+  let cb = unpackColor(b);
+  let cc = unpackColor(c);
+  let ce = unpackColor(e);
+  // Resolve high-contrast edges directly, regardless of their depth.
+  let spread = max(max(ca, cb), max(cc, ce)) - min(min(ca, cb), min(cc, ce));
+  if (any(spread > vec3<f32>(0.04))) { return LitSample(CACHE_MISS, empty); }
   let f = fract(at);
-  return 1.0 / mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
+  let color = mix(mix(ca, cb, f.x), mix(cc, ce, f.x), f.y);
+  return LitSample(0.0, color);
 }
 
 // The original march remains available for benchmark and picture comparisons.
@@ -491,7 +532,9 @@ fn marchHit(d: vec3<f32>, eye: vec3<f32>) -> f32 {
   return -1.0;
 }
 
-fn shadeSurface(p: vec3<f32>, d: vec3<f32>, t: f32, px: f32) -> vec3<f32> {
+struct LandSurface { n: vec3<f32>, rock: f32, snow: f32 }
+
+fn landSurface(p: vec3<f32>, t: f32, px: f32) -> LandSurface {
   // the normal over the pixel's own footprint (and at least a store texel), so far land is filtered
   let r = length(p.xz);
   let w = max(t * px * 1.5, 0.9 * (r + R0) * DU);
@@ -503,23 +546,38 @@ fn shadeSurface(p: vec3<f32>, d: vec3<f32>, t: f32, px: f32) -> vec3<f32> {
   let sx = (height(p.x - w, p.z) - height(p.x + w, p.z)) / (2.0 * w) - (tail.y - tail.x) / fp;
   let sz = (height(p.x, p.z - w) - height(p.x, p.z + w)) / (2.0 * w) - (tail.z - tail.x) / fp;
   let n = normalize(vec3<f32>(sx, 1.0, sz));
-  let sea = ground(p.x, p.z) <= u.view.y;
-  let sunl = u.sun.xyz;
-  var color: vec3<f32>;
-  if (sea) {
-    let refl = vec3<f32>(d.x, abs(d.y) + 0.02, d.z);
-    let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(abs(d.y), 0.0, 1.0), 5.0);
-    color = mix(amb[0].rgb * 0.35, skyAt(normalize(refl), px), clamp(fresnel + 0.25, 0.0, 1.0));
-  } else {
-    let slope = acos(clamp(n.y, -1.0, 1.0));
-    let above = p.y + tail.x - u.view.y;
-    let wr = smoothstep(u.rock.w * (1.0 - u.view.z), u.rock.w * (1.0 + u.view.z), slope);
-    let ws = smoothstep(u.snow.w * (1.0 - u.view.w), u.snow.w, above);
-    let albedo = lin(mix(mix(u.base.xyz, u.rock.xyz, wr), u.snow.xyz, ws));
-    let sunFace = max(dot(n, sunl), 0.0);
-    color = albedo * lightOn(n, sunFace, 0.925, skyLight()) * 0.975;
-  }
-  return color;
+  let slope = acos(clamp(n.y, -1.0, 1.0));
+  let above = p.y + tail.x - u.view.y;
+  let wr = smoothstep(u.rock.w * (1.0 - u.view.z), u.rock.w * (1.0 + u.view.z), slope);
+  let ws = smoothstep(u.snow.w * (1.0 - u.view.w), u.snow.w, above);
+  return LandSurface(n, wr, ws);
+}
+
+fn shadeLand(s: LandSurface) -> vec3<f32> {
+  let albedo = lin(mix(mix(u.base.xyz, u.rock.xyz, s.rock), u.snow.xyz, s.snow));
+  let sunFace = max(dot(s.n, u.sun.xyz), 0.0);
+  return albedo * lightOn(s.n, sunFace, 0.925, skyLight()) * 0.975;
+}
+
+fn shadeSea(d: vec3<f32>, px: f32) -> vec3<f32> {
+  let refl = vec3<f32>(d.x, abs(d.y) + 0.02, d.z);
+  let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(abs(d.y), 0.0, 1.0), 5.0);
+  return mix(amb[0].rgb * 0.35, skyAt(normalize(refl), px), clamp(fresnel + 0.25, 0.0, 1.0));
+}
+
+fn packSurface(s: LandSurface) -> u32 {
+  // Upper hemisphere octahedral normal (9 bits per axis), then the material weights (7 each).
+  let oct = s.n.xz / dot(abs(s.n), vec3<f32>(1.0));
+  let n = vec2<u32>(round(oct * 255.0 + 255.0));
+  let matter = vec2<u32>(round(vec2<f32>(s.rock, s.snow) * 127.0));
+  return n.x | (n.y << 9u) | (matter.x << 18u) | (matter.y << 25u);
+}
+
+fn unpackSurface(bits: u32) -> LandSurface {
+  let oct = vec2<f32>(vec2<u32>(bits, bits >> 9u) & vec2<u32>(511u)) / 255.0 - 1.0;
+  let n = normalize(vec3<f32>(oct.x, max(0.0, 1.0 - abs(oct.x) - abs(oct.y)), oct.y));
+  let matter = vec2<f32>(vec2<u32>(bits >> 18u, bits >> 25u) & vec2<u32>(127u)) / 127.0;
+  return LandSurface(n, matter.x, matter.y);
 }
 
 fn viewDirection(ndc: vec2<f32>) -> vec3<f32> {
@@ -531,6 +589,35 @@ fn viewDirection(ndc: vec2<f32>) -> vec3<f32> {
   return normalize(fwd + ndc.x * u.look.z * u.look.w * right + ndc.y * u.look.z * up);
 }
 
+fn pixelWidth(ndc: vec2<f32>) -> f32 {
+  // A square pixel subtends less sky towards the corners. Its solid angle is
+  // centre width squared times cos(theta)^3. Filter all signals at this width.
+  let plane = ndc * vec2<f32>(u.look.w, 1.0) * u.look.z;
+  let cosine = inverseSqrt(1.0 + dot(plane, plane));
+  return u.view.x * cosine * sqrt(cosine);
+}
+
+@compute @workgroup_size(8, 8) fn surface_main(@builtin(global_invocation_id) id: vec3<u32>) {
+  let size = vec2<f32>(u.cache.w, u.cache.y);
+  if (any(id.xy >= vec2<u32>(size))) { return; }
+  let ndc = ((vec2<f32>(id.xy) + 0.5) * 2.0 / size - 1.0) * vec2<f32>(1.0, -1.0);
+  let d = viewDirection(ndc);
+  let eyeY = node(0, 0) + EYE_HEIGHT;
+  let t = terrainHit(d, eyeY, rayAngle(d));
+  var sample = vec2<u32>(0u);
+  if (t >= 0.0) {
+    let v = d * t;
+    if (isSea(v.xz)) {
+      sample.x = bitcast<u32>(-t);
+    } else {
+      sample = vec2<u32>(bitcast<u32>(t), packSurface(landSurface(v + vec3<f32>(0.0, eyeY, 0.0), t, pixelWidth(ndc))));
+    }
+  }
+  let index = 2u * (id.y * u32(size.x) + id.x);
+  samples[index] = sample.x;
+  samples[index + 1u] = sample.y;
+}
+
 fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
   let uv = vec2<f32>(fract(0.5 + atan2(d.x, -d.z) / 6.2831853), 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265);
   let size = vec2<i32>(textureDimensions(panorama));
@@ -539,32 +626,51 @@ fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
 
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
   let flags = u32(u.misc.w);
-  if ((flags & 16u) != 0u) { return vec4<f32>(0.3, 0.3, 0.3, 1.0); }
+  let gray = vec4<f32>(0.3, 0.3, 0.3, 1.0);
+  if ((flags & 16u) != 0u) { return gray; }
   let d = viewDirection(i.ndc);
-  // A square pixel subtends less sky towards the corners. Its solid angle is
-  // centre width squared times cos(theta)^3. Filter all signals at this width.
-  let plane = i.ndc * vec2<f32>(u.look.w, 1.0) * u.look.z;
-  let cosine = inverseSqrt(1.0 + dot(plane, plane));
-  let px = u.view.x * cosine * sqrt(cosine);
+  let px = pixelWidth(i.ndc);
   if ((flags & 32u) != 0u) { return panoramaAt(d); }
 
   let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
   let reference = (flags & 8u) != 0u;
-  var angle = 0.0;
+  let mode = select(u32(u.cache.z), 0u, reference);
   var t = CACHE_MISS;
-  if (!reference) {
-    if (dot(d.xz, d.xz) > 0.0) { angle = atan2(d.z, d.x); }
-    if (u.cache.x > 0.0) { t = cachedHit(d, eye.y, angle); }
+  var baked = vec3<f32>(0.0);
+  var surfaceBits = 0u;
+  var sea = false;
+  if (mode == 1u) {
+    let hit = cachedLight(d, eye.y, rayAngle(d));
+    t = hit.t;
+    baked = hit.color;
+    sea = t > 0.0;
+  } else if (mode == 2u) {
+    let index = 2u * (u32(i.pos.y) * u32(u.cache.w) + u32(i.pos.x));
+    let sample = vec2<u32>(samples[index], samples[index + 1u]);
+    let depth = bitcast<f32>(sample.x);
+    t = select(abs(depth), -1.0, depth == 0.0);
+    surfaceBits = sample.y;
+    sea = depth < 0.0;
   }
   if ((flags & 128u) != 0u) {
     return select(vec4<f32>(0.08, 0.08, 0.08, 1.0), vec4<f32>(1.0, 0.15, 0.4, 1.0), t == CACHE_MISS);
   }
   if (t == CACHE_MISS) {
-    if (reference) { t = marchHit(d, eye); } else { t = terrainHit(d, eye.y, angle); }
+    if (reference) { t = marchHit(d, eye); } else { t = terrainHit(d, eye.y, rayAngle(d)); }
+    if (t >= 0.0) { sea = isSea(d.xz * t); }
   }
-  if (t < 0.0) { return vec4<f32>(output_(skyAt(d, px), u.air.x, i.pos.xy), 1.0); }
-  if ((flags & 4u) != 0u) { return vec4<f32>(0.3, 0.3, 0.3, 1.0); }
+  if (t < 0.0) { return vec4<f32>(dither(displayColor(skyAt(d, px)), i.pos.xy), 1.0); }
+  if ((flags & 4u) != 0u) { return gray; }
+  if (mode == 1u && t == 0.0) { return vec4<f32>(dither(baked, i.pos.xy), 1.0); }
+
   let v = d * t;
-  let color = weathered(shadeSurface(eye + v, d, t, px), v, eye.y - u.view.y);
-  return vec4<f32>(output_(color, u.air.x, i.pos.xy), 1.0);
+  var color: vec3<f32>;
+  if (sea) {
+    color = shadeSea(d, px);
+  } else if (mode == 2u) {
+    color = shadeLand(unpackSurface(surfaceBits));
+  } else {
+    color = shadeLand(landSurface(eye + v, t, px));
+  }
+  return vec4<f32>(dither(displayColor(weathered(color, v, eye.y - u.view.y)), i.pos.xy), 1.0);
 }
