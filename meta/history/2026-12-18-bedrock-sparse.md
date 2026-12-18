@@ -50,13 +50,52 @@ Reading:
 
 ## Atlas and sky-only runs
 
-(filled in below once measured)
+Run by a runner after the commit, same machine and size. Each run is a separate page load, so
+compare rows within a run, not across runs. Median / p99 ms.
+
+**`?atlas` (768 response slots + colour atlas):**
+
+| Case | submit-to-done | GPU | generated |
+|---|---|---|---|
+| Atlas still (cold 12.8) | 3.2 / 5.8 | 0.59 / 0.65 | 137 resp, 176 colour |
+| Atlas 360° | 4.6 / 6.3 | 0.62 / 2.68 | 937 resp, **1,728 colour** |
+| Atlas zoom in and out | 4.5 / 8.1 | 0.59 / 5.51 | 2,257 resp, 2,970 colour |
+| Response still (atlas allocated) | 5.4 / 7.2 | 1.15 / 1.60 | 137 |
+| Response 360° | 2.6 / 6.1 | 1.15 / 2.81 | 937 |
+| Response zoom in and out | 2.9 / 7.1 | 1.17 / 4.89 | 2,257 |
+| Direct still / 360° | 6.6 / 6.3 | 2.43 / 2.15 | |
+| Panorama still (the floor) | 3.3 / 5.5 | 0.22 / 0.26 | |
+
+- The atlas halves GPU time (0.6 vs 1.15 ms), but its 448 colour pages can't hold a whole turn, so
+  every turn regenerates 1,728 colours. Its completion times are no better than response-only,
+  and worse on the turn here (4.6 vs 2.6).
+- With the atlas allocated, response-only has 768 slots and regenerates 937 per turn. The default's
+  992 slots hold the whole turn (0 regenerated, above). So the atlas costs the very thing experiment 3 won.
+- Lean: **response-only as the one path**, unless the phone shows GPU time, not completion, is what limits it.
+
+**`?sky` (sky isolation, response-only):**
+
+| Case | submit-to-done | GPU |
+|---|---|---|
+| Midnight 360° | 6.8 / 10.0 | 2.50 / 6.28 |
+| … stars off | 6.8 / 9.2 | 2.44 / 5.56 |
+| Twilight 19–22 h, yaw 78° (0 generated) | 5.8 / 8.4 | 3.54 / 4.79 |
+| … stars off | 5.2 / 7.8 | 3.17 / 4.55 |
+| … moon off | 7.0 / 8.8 | 4.02 / 5.58 |
+| … Milky Way off | 4.3 / 6.7 | 2.06 / 3.67 |
+| … sky off | 5.1 / 6.2 | 2.33 / 3.30 |
+
+- **The Milky Way is the expensive sky part.** In both runs, turning it off saves the most at
+  twilight (about 1.5 ms GPU here, 0.5 in the full suite), down to the "sky off" level.
+- **"Moon off" is slower in both runs.** That is suspicious: possibly a branch that does more work
+  when the moon is absent, or a bit that relights the cache. Read the moon path in bedrock.wgsl first.
+- Stars cost little.
 
 ## Next
 
 1. Shawn: the phone benchmark on the live page, default and `?atlas`, to compare with the
    06:15 numbers in the previous handoff (9/10 ms turns, 3 ms panorama).
 2. Decide atlas vs response-only from the phone numbers; delete the loser (one path, not two).
-3. Night sky cost: find what in stars/moon dominates on the phone.
+3. Night sky cost: the Milky Way (make it a baked panorama layer?), and why moon-off is slower.
 4. Zoom churn: levels evict each other; consider keeping a coarse level resident.
 5. Then back to looks (the meadow and the rest of Landfall's richness that Bedrock lacks).
