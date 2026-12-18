@@ -130,3 +130,9 @@ frames (rAF gaps over 20 ms: 0, except one 27 ms gap in the cold low wide turn a
 before); the high submit-to-done is latency. Learned page cost is noisy (0.005-0.22 ms): one base for
 both modes (resolved ~4-5 ms, response ~7 ms, night ~8-9) blames the mode's difference on the pages.
 Zoom is now the one case where the coarse level shows: next, draw a zoom from the neighbouring level.
+
+**Shawn's verdict, 20:40: "I can't see coarse layers at all, either with turn or zoom."** The
+neighbouring-level fallback for zoom is not needed now; not built. Experiment 1 stands: coarse level
+resident (13 MB), predictive page budget, pools 106 MB. Open: the noisy page-cost estimate (one base
+for both modes); zoom's p99 latency (20 ms, no dropped frames). Next by the plan: experiment 2 (near
+field: grass, water).
