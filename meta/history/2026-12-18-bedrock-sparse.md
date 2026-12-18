@@ -104,3 +104,40 @@ compare rows within a run, not across runs. Median / p99 ms.
 3. Night sky cost: the Milky Way (make it a baked panorama layer?), and why moon-off is slower.
 4. Zoom churn: levels evict each other; consider keeping a coarse level resident.
 5. Then back to looks (the meadow and the rest of Landfall's richness that Bedrock lacks).
+
+## Phone, 13:44 (Shawn's iPhone, Chrome, 1179 × 2013, one Bench press, commit db41e55)
+
+The phone's GPU timestamps are implausible again (p50 0.02 ms), so these are **submit-to-done**
+ms (median / p99). The phone reports whole milliseconds, so ±1 ms is noise.
+
+| Case | Phone | 06:15 phone (6b9ec76) |
+|---|---|---|
+| Response still | 7 / 9 | |
+| Response 360° (800 generated) / repeat (**0 generated**) | 7 / 9 · 7 / 9 | 9 lit, 10 direct |
+| **Atlas 360°** (regenerates 1,728 colours) | **5 / 7** (p90 per 30°: 6) | |
+| Atlas still | 5 / 8 | |
+| Direct still / 360° | 8 / 10 · 9 / 11 | |
+| Automatic 360° day / night | 7 / 9 · 8 / **19** | 10 / 13 |
+| Midnight 360°, cold / stars off | 9 / 13 · 9 / 11 | |
+| Twilight 19–22 h | 9 / **19** | |
+| … stars off / moon off / **Milky Way off** / sky off | 11/18 · 10/18 · **7 / 9** · 6/12 | |
+| Zoom in and out: response / atlas | 7 / 23 · 4 / 23 | |
+| Turn + zoom + moving light | 6 / 20 | |
+| Panorama / solid (the floor) | 3 / 4 · 3 / 4 | 3 |
+
+What the phone says:
+- **Sparse directions work on the phone:** the repeat turn generates nothing, 7 ms.
+- **The phone reverses the desktop verdict on the atlas.** Even while regenerating every colour
+  each turn, the atlas turn is 5 ms against 7 ms for response-only. Per-pixel lighting at
+  1179 × 2013 is what the phone pays for, not the fills. An atlas big enough to hold a whole turn
+  would likely do better still, but it costs memory (response 125 MB + colours ~115 MB).
+- **The Milky Way is the night cost**, confirmed: twilight p99 drops from 19 to 9 ms without it.
+  Moon off shows nothing on the phone (the desktop's "slower" is noise), and stars off shows nothing.
+- **A cold hitch:** midnight's cold-cache turn had one 1,673 ms frame gap (46.7 fps for the phase).
+  Possibly a night-path shader compiling on first use. Find it.
+- Zoom still spikes to 23 ms p99 (level churn), with or without the atlas.
+- The 60× clock submits at 22 fps by design (light steps by half a pixel), not a stall.
+
+Decision for Shawn (not yet made): one path. (a) the atlas as the one path, given memory to hold a
+turn; (b) response-only, with lighting made cheaper; or (c) more measurement first.
+Separately: bake the Milky Way into the panorama sky (it doesn't change with the eye's position).
