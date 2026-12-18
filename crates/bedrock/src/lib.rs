@@ -21,6 +21,10 @@ const SHADER: &str = include_str!("bedrock.wgsl");
 /// the ground's tail (bands finer than a store texel), from the same Form: scripts/bedrock-land.ts
 const TAIL: &str = include_str!("generated/tail.wgsl");
 const SKY: &str = include_str!("generated/sky.wgsl");
+const MW_BAKE: &str = include_str!("mwbake.wgsl");
+/// The Milky Way's baked noise: galactic longitude by latitude (rg16float: 72 MiB), finer than the noise's finest cell (about 0.24 degrees) at three texels
+const MW_W: u32 = 8192;
+const MW_H: u32 = 2304;
 /// the numbers of the air the page sets (src/bedrock/air.ts writes them in this order), four floats a row
 const AIR_ROWS: usize = 11;
 
@@ -279,6 +283,14 @@ impl Bedrock {
             label: Some("bedrock"),
             source: wgpu::ShaderSource::Wgsl(SHADER.replace("//CONSTS", &consts).replace("//SKY", SKY).replace("//TAIL", TAIL).into()),
         });
+        let mw_view = Self::bake_milky_way(&device, &queue, &report).await.create_view(&Default::default());
+        let mw_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("milky way"),
+            address_mode_u: wgpu::AddressMode::Repeat, // longitude wraps
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         let amb = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ambient"),
             size: 36 * 16,
@@ -309,6 +321,8 @@ impl Bedrock {
                 entry(7, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(9, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(8, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
+                entry(10, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }),
+                entry(11, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
             ],
         });
         // the horizon table (see mx_main): a float a ring a column
@@ -363,6 +377,8 @@ impl Bedrock {
                 wgpu::BindGroupEntry { binding: 7, resource: appearance.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 9, resource: crest.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 8, resource: tile_list.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 10, resource: wgpu::BindingResource::TextureView(&mw_view) },
+                wgpu::BindGroupEntry { binding: 11, resource: wgpu::BindingResource::Sampler(&mw_sampler) },
             ],
         });
         let atlas = device.create_texture(&wgpu::TextureDescriptor {
@@ -577,6 +593,75 @@ impl Bedrock {
     }
 
     /// Runs each stage of the land's bake in order (the passes, the courses' levels, the store), one submit each.
+    /// Draws the Milky Way's noise once into its texture and waits for it, so a failure names itself here.
+    async fn bake_milky_way(device: &wgpu::Device, queue: &wgpu::Queue, report: &js_sys::Function) -> wgpu::Texture {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("milky way"),
+            texture_binding_view_dimension: None,
+            size: wgpu::Extent3d { width: MW_W, height: MW_H, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rg16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let dims = format!("const MW_W: u32 = {MW_W}u;\nconst MW_H: u32 = {MW_H}u;\n");
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("milky way bake"),
+            source: wgpu::ShaderSource::Wgsl(MW_BAKE.replace("//SKY", SKY).replace("//DIMS", &dims).into()),
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("milky way bake"),
+            layout: None,
+            vertex: wgpu::VertexState { module: &module, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::TextureFormat::Rg16Float.into())],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let view = texture.create_view(&Default::default());
+        let mut enc = device.create_command_encoder(&Default::default());
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("milky way bake"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&pipeline);
+            pass.draw(0..3, 0..1);
+        }
+        queue.submit([enc.finish()]);
+        let r = report.clone();
+        let done = js_sys::Promise::new(&mut |resolve, _| {
+            let r = r.clone();
+            queue.on_submitted_work_done(move || {
+                if let Err(e) = resolve.call0(&JsValue::NULL) {
+                    say(&r, &format!("bedrock: could not tell that the Milky Way's bake finished: {e:?}"));
+                }
+            });
+        });
+        if let Err(e) = wasm_bindgen_futures::JsFuture::from(done).await {
+            say(report, &format!("bedrock: the Milky Way's bake failed: {e:?}"));
+        }
+        texture
+    }
+
     async fn bake(device: &wgpu::Device, queue: &wgpu::Queue, report: &js_sys::Function) -> (wgpu::Buffer, wgpu::Buffer) {
         let store = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Form intermediate fields"),

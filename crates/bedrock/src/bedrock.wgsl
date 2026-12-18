@@ -38,6 +38,8 @@ struct U {
 @group(0) @binding(7) var<storage, read_write> samples: array<u32>;
 @group(0) @binding(8) var<storage, read> pendingTiles: array<vec4<i32>>;
 @group(0) @binding(9) var<storage, read_write> crest: array<f32>;
+@group(0) @binding(10) var mwTex: texture_2d<f32>; // the Milky Way's baked noise (mwbake.wgsl)
+@group(0) @binding(11) var mwSampler: sampler;
 @group(1) @binding(0) var panorama: texture_2d<f32>;
 @group(1) @binding(1) var resolvedOut: texture_storage_2d<rgba8unorm, write>;
 @group(2) @binding(0) var resolvedIn: texture_2d<f32>;
@@ -130,7 +132,11 @@ fn skyAt(d: vec3<f32>, px: f32) -> vec3<f32> {
   let grain = (flags & 1024u) == 0u;
   let milkyWay = select(u.sk.w, 0.0, (flags & 4096u) != 0u);
   if (u.sk.y > 0.0 && (grain || milkyWay >= 0.001)) {
-    c += starsAt(rd, u.eq0.xyz, u.eq1.xyz, u.eq2.xyz, u.sk.y, cover, gloom, u.air.w, milkyWay, px, u.misc.x, grain);
+    var baked = vec2<f32>(1.0, 0.0);
+    if (milkyWay >= 0.001) {
+      baked = textureSampleLevel(mwTex, mwSampler, mwUv(rd, u.eq0.xyz, u.eq1.xyz, u.eq2.xyz), 0.0).rg;
+    }
+    c += starsAt(rd, u.eq0.xyz, u.eq1.xyz, u.eq2.xyz, u.sk.y, cover, gloom, u.air.w, milkyWay, px, u.misc.x, grain, baked);
   }
   // the moon's disc: moon.ts's, a sphere seen from here, lit by the sun's light (Lommel-Seeliger, the regolith's law: flat at
   // full, a soft terminator), earthshine on the dark side; no face map yet, so its albedo is flat. moonseen.x: how much of
