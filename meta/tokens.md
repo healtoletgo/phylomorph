@@ -380,3 +380,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | Sol texture | Bedrock texture trial | 484,363 | temporary atlas variant |
 | 2026-12-18 | Astra gate | Bedrock readiness | 188,484 | read-only review passed |
 | 2026-12-18 | runner (Haiku) | Bedrock atlas and sky-only benchmarks | 56,142 | both runs, numbers in 2026-12-18-bedrock-sparse.md |
+| 2026-12-18 | builder (Sonnet) | Bedrock one-run benchmark (reload for atlas, ?sky removed) | 62,484 | 2b14b83b, 48550f5f |

@@ -93,8 +93,13 @@ compare rows within a run, not across runs. Median / p99 ms.
 
 ## Next
 
-1. Shawn: the phone benchmark on the live page, default and `?atlas`, to compare with the
-   06:15 numbers in the previous handoff (9/10 ms turns, 3 ms panorama).
+1. Shawn: **one** phone benchmark: press Bench on the live page. Since `48550f5f` one run
+   covers everything: the full response suite (with the sky parts switched off one at a time),
+   then the page reloads itself with `?atlas`, runs the three atlas phases and shows one combined
+   report (~1.5 min headless). `?sky` is gone. Headless:
+   `--js 'return await (window.bedrockBenchResult ?? window.bedrockBench())'` (shot.ts reruns
+   --js after the reload, up to 5 times, logging each). Compare with the 06:15 numbers in the
+   previous handoff (9/10 ms turns, 3 ms panorama).
 2. Decide atlas vs response-only from the phone numbers; delete the loser (one path, not two).
 3. Night sky cost: the Milky Way (make it a baked panorama layer?), and why moon-off is slower.
 4. Zoom churn: levels evict each other; consider keeping a coarse level resident.
