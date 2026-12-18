@@ -753,10 +753,12 @@ fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f
 
 fn directionalColor(mode: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> vec3<f32> {
   var foot = directionalFootprint(d);
-  let coarse = select(foot.tile.z == -1, foot.tile.w < 0, mode == 1u);
+  // Colour first (mode 1), then the fine response, then the coarse level.
+  let colored = mode == 1u && foot.tile.w >= 0;
+  let coarse = !colored && foot.tile.z == -1;
   if (coarse) { foot = coarseFootprint(d); }
   let tap = select(0u, 1u, foot.frac.x >= 0.5) + select(0u, 2u, foot.frac.y >= 0.5);
-  if (mode == 1u && !coarse) { return resolvedColor(foot, tap, showMixed); }
+  if (colored) { return resolvedColor(foot, tap, showMixed); }
   return responseColor(foot, tap, d, eyeAbove, showMixed);
 }
 

@@ -315,6 +315,15 @@ impl Visibility {
                 }
                 let needs_response = land && !self.response.slots.contains_key(&key);
                 if made_colors >= COLOR_BUDGET || (needs_response && made_responses >= RESPONSE_BUDGET) {
+                    // A colour not made yet draws from what is here at full detail: its
+                    // fine response (shaded per pixel), or the analytic sky and sea, and only
+                    // otherwise the coarse level. Then both modes show the same detail, and
+                    // a frame that switches modes (the light moving) cannot flicker.
+                    if !land {
+                        page[2] = -2;
+                    } else if let Some(&slot) = self.response.slots.get(&key) {
+                        page[2] = (slot as u32 * 2 * AREA) as i32;
+                    }
                     missing += 1;
                     self.list[i] = page;
                     continue;
@@ -351,7 +360,8 @@ impl Visibility {
         if resolved {
             for i in 0..count as usize {
                 let page = self.list[i];
-                if page[2] != -1 {
+                // a colour to make: a new slot (a hit keeps -1 as its source)
+                if page[2] != -1 && page[3] >= 0 {
                     self.list.push(page);
                 }
             }
