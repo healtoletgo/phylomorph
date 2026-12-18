@@ -56,7 +56,6 @@ export function watchGpu(say: (message: string) => void): void {
 /** What the page lets the bench do, then put back. */
 export type Bench = {
   atlas: boolean;
-  skyOnly: boolean;
   /** frames call this with their rAF timestamp */
   onFrame: (cb: ((ms: number) => void) | null, drive?: boolean) => void;
   yaw: () => number;
@@ -276,7 +275,7 @@ function header(b: Bench): string {
   ] as const;
   return [
     `Bedrock benchmark, commit ${BUILD_COMMIT}, ${new Date().toISOString()}`,
-    `configuration ${b.atlas ? 'response cache + hardware-filtered color atlas' : 'response cache only'}, suite ${b.skyOnly ? 'sky isolation' : b.atlas ? 'atlas comparison' : 'full response'}`,
+    `configuration ${b.atlas ? 'response cache + hardware-filtered color atlas' : 'response cache only'}, suite ${b.atlas ? 'atlas comparison' : 'full response'}`,
     `UA ${navigator.userAgent}`,
     `devicePixelRatio ${window.devicePixelRatio}, canvas ${b.canvas.width}x${b.canvas.height} px, window ${innerWidth}x${innerHeight}, screen ${screen.width}x${screen.height}`,
     `adapter vendor "${info?.vendor}" architecture "${info?.architecture}" device "${info?.device}" description "${info?.description}"`,
@@ -301,26 +300,10 @@ const zoom = {
 const twilight = { yaw: 78, hour: 19, steps: 90, move: sweep(19, 3) };
 const midnight = { ...turn, hour: 0, clear: true };
 
-const skyPhases: Phase[] = [
-  { ...midnight, mask: RESPONSE_TERRAIN, name: 'Response 360° · midnight' },
-  { ...midnight, mask: RESPONSE_TERRAIN | NO_STARS, name: 'Response 360° · midnight, stars off' },
-  { ...twilight, mask: RESPONSE_TERRAIN, name: 'Response twilight 19–22 h · yaw 78°' },
-  { ...twilight, mask: RESPONSE_TERRAIN | NO_STARS, name: 'Response twilight · stars off' },
-  { ...twilight, mask: RESPONSE_TERRAIN | NO_MOON, name: 'Response twilight · moon off' },
-  { ...twilight, mask: RESPONSE_TERRAIN | NO_MILKY_WAY, name: 'Response twilight · Milky Way off' },
-  { ...twilight, mask: RESPONSE_TERRAIN | NO_SKY, name: 'Response twilight · sky off' },
-];
-
 const atlasPhases: Phase[] = [
   { mask: RESOLVED_TERRAIN, name: 'Color atlas still', clear: true, force: true },
   { ...turn, mask: RESOLVED_TERRAIN, name: 'Color atlas 360°' },
   { ...zoom, mask: RESOLVED_TERRAIN, name: 'Color atlas zoom in and out' },
-  { mask: RESPONSE_TERRAIN, name: 'Response still (atlas allocated)', clear: true, force: true },
-  { ...turn, mask: RESPONSE_TERRAIN, name: 'Response 360° (atlas allocated)' },
-  { ...zoom, mask: RESPONSE_TERRAIN, name: 'Response zoom in and out (atlas allocated)' },
-  { mask: DIRECT_TERRAIN, name: 'Direct still', force: true },
-  { ...turn, mask: DIRECT_TERRAIN, name: 'Direct 360°' },
-  { mask: PANORAMA, name: 'Panorama still', force: true },
 ];
 
 const responsePhases: Phase[] = [
@@ -330,7 +313,13 @@ const responsePhases: Phase[] = [
   { name: 'Recent bearings', steps: 32, move: (step) => ({ turn: -Math.min(step, 32 - step) }) },
   { ...turn, name: 'Automatic 360° · day', hour: 6, move: sweep(6, 12, true) },
   { ...turn, name: 'Automatic 360° · night', hour: 18, move: sweep(18, 12, true) },
-  ...skyPhases,
+  { ...midnight, mask: RESPONSE_TERRAIN, name: 'Response 360° · midnight' },
+  { ...midnight, mask: RESPONSE_TERRAIN | NO_STARS, name: 'Response 360° · midnight, stars off' },
+  { ...twilight, mask: RESPONSE_TERRAIN, name: 'Response twilight 19–22 h · yaw 78°' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_STARS, name: 'Response twilight · stars off' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_MOON, name: 'Response twilight · moon off' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_MILKY_WAY, name: 'Response twilight · Milky Way off' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_SKY, name: 'Response twilight · sky off' },
   { mask: DIRECT_TERRAIN, name: 'Direct still', force: true },
   { ...turn, mask: DIRECT_TERRAIN, name: 'Direct 360°' },
   { ...turn, mask: DIRECT_TERRAIN, name: 'Direct 360° · day', hour: 6, move: sweep(6, 12, true) },
@@ -360,15 +349,69 @@ const responsePhases: Phase[] = [
 ];
 
 let running = false;
-/** Runs the phases and puts everything back. Resolves with the text to paste. */
-export async function runBench(b: Bench, progress?: (line: string) => void): Promise<string> {
-  if (running) throw new Error('The benchmark is already running.');
+const STAGE_KEY = 'bedrock-bench-stage-1';
+const STAGE_MAX_AGE_MS = 5 * 60_000;
+type Stage = { commit: string; at: number; text: string };
+
+/** The first stage's report, kept across the reload; a stale or foreign one is discarded and said so. */
+function takeStage(show: (m: string) => void): Stage | null {
+  let raw: string | null;
+  try {
+    raw = sessionStorage.getItem(STAGE_KEY);
+  } catch (e) {
+    show(`bench: sessionStorage refused a read: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+  if (raw === null) return null;
+  try {
+    sessionStorage.removeItem(STAGE_KEY);
+  } catch (e) {
+    show(
+      `bench: sessionStorage would not remove the saved first report: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+  try {
+    const st = JSON.parse(raw) as Stage;
+    const age = Date.now() - st.at;
+    if (st.commit !== BUILD_COMMIT) {
+      show(`bench: discarded the saved first report: it is from commit ${st.commit}, this page is ${BUILD_COMMIT}.`);
+      return null;
+    }
+    if (!(age >= 0 && age <= STAGE_MAX_AGE_MS)) {
+      show(
+        `bench: discarded the saved first report: it is ${Math.round(age / 1000)} s old (the limit is ${STAGE_MAX_AGE_MS / 1000} s).`,
+      );
+      return null;
+    }
+    return st;
+  } catch (e) {
+    show(
+      `bench: discarded the saved first report, which would not parse: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    return null;
+  }
+}
+
+/** True when this page was reloaded with ?atlas by a bench that is waiting to finish. */
+export function stagePending(): boolean {
+  try {
+    return sessionStorage.getItem(STAGE_KEY) !== null;
+  } catch {
+    return false; // runBench reads the same key through takeStage and reports a refusal there
+  }
+}
+
+async function runPhases(
+  b: Bench,
+  phases: Phase[],
+  deadlineMs: number,
+  progress?: (line: string) => void,
+): Promise<string> {
   const out = [header(b), ''];
   const restoreView = b.saveView();
   running = true;
   try {
-    const phases = b.skyOnly ? skyPhases : b.atlas ? atlasPhases : responsePhases;
-    const deadline = performance.now() + (b.skyOnly || b.atlas ? 45_000 : 89_000);
+    const deadline = performance.now() + deadlineMs;
     for (const [i, spec] of phases.entries()) {
       if (performance.now() >= deadline) {
         out.push(`Time limit reached before ${spec.name}.`);
@@ -392,6 +435,45 @@ export async function runBench(b: Bench, progress?: (line: string) => void): Pro
   return out.join('\n');
 }
 
+/**
+ * One benchmark, one report. On a page without the atlas it runs the full response suite, saves the text, and reloads
+ * the same address with ?atlas (the atlas changes slot counts at create time); that page calls runBench again, runs the
+ * three atlas phases and resolves with both reports. The first page's promise never resolves: the page is leaving.
+ * Headless: `--js 'return await (window.bedrockBenchResult ?? window.bedrockBench())'` (shot.ts re-runs it after the reload).
+ */
+export async function runBench(
+  b: Bench,
+  progress?: (line: string) => void,
+  show: (m: string) => void,
+): Promise<string> {
+  if (running) throw new Error('The benchmark is already running.');
+  if (!b.atlas) {
+    const first = await runPhases(b, responsePhases, 89_000, progress);
+    const url = new URL(location.href);
+    url.searchParams.set('atlas', '');
+    try {
+      sessionStorage.setItem(
+        STAGE_KEY,
+        JSON.stringify({ commit: BUILD_COMMIT, at: Date.now(), text: first } satisfies Stage),
+      );
+    } catch (e) {
+      show(
+        `bench: sessionStorage refused the first report (${e instanceof Error ? e.message : String(e)}); the color atlas phases are skipped, this is the report without them.`,
+      );
+      return first;
+    }
+    progress?.('reloading with the color atlas');
+    location.replace(url.href);
+    return new Promise<string>(() => {});
+  }
+  const stage = takeStage(show);
+  const atlas = await runPhases(b, atlasPhases, 45_000, progress);
+  const url = new URL(location.href);
+  url.searchParams.delete('atlas');
+  history.replaceState(null, '', url.href);
+  return stage ? `${stage.text}\n\n===== Color atlas (page reloaded with ?atlas) =====\n${atlas}` : atlas;
+}
+
 /** The Benchmark button: the clipboard write starts inside the tap, and its text arrives when the bench ends. */
 export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
   const button = document.getElementById('bench') as HTMLButtonElement;
@@ -400,16 +482,17 @@ export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
   button.addEventListener('click', () => {
     button.disabled = true;
     box.hidden = true;
-    note.textContent =
-      bench.skyOnly || bench.atlas
-        ? 'Benchmark running, up to 45 seconds. Keep this page open and still.'
-        : 'Benchmark running, up to 90 seconds. Keep this page open and still.';
+    note.textContent = 'Benchmark running, about 2 minutes, with one page reload. Keep this page open and still.';
     // the clipboard write must start inside the tap; its text arrives when the bench ends
     let result!: Promise<string>;
     const text = new Promise<Blob>((resolve, reject) => {
-      result = runBench(bench, (line) => {
-        note.textContent = line;
-      });
+      result = runBench(
+        bench,
+        (line) => {
+          note.textContent = line;
+        },
+        show,
+      );
       result.then((t) => resolve(new Blob([t], { type: 'text/plain' })), reject);
     });
     const copied = navigator.clipboard
@@ -445,4 +528,30 @@ export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
       },
     );
   });
+}
+
+/** On the page reloaded with ?atlas by a running bench: finish it by itself and show the one report. */
+export function resumeBench(bench: Bench, show: (m: string) => void): Promise<string> | null {
+  if (!bench.atlas || !stagePending()) return null;
+  const note = document.getElementById('bench-note') as HTMLElement;
+  const box = document.getElementById('bench-text') as HTMLTextAreaElement;
+  const result = runBench(
+    bench,
+    (line) => {
+      note.textContent = line;
+    },
+    show,
+  );
+  result.then(
+    (t) => {
+      box.value = t;
+      box.hidden = false;
+      note.textContent = 'Benchmark done. Tap Copy below, then paste the results into the chat.';
+    },
+    (e: unknown) => {
+      show(`bench: the resumed benchmark failed: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)}`);
+      note.textContent = 'The benchmark failed (see the messages).';
+    },
+  );
+  return result;
 }

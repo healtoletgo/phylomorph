@@ -190,7 +190,29 @@ try {
   await sleep(Math.min(wait, 1500));
   if (cpu > 1) await send('Emulation.setCPUThrottlingRate', { rate: cpu });
   if (js) {
-    const r = await evaluate(`(async()=>{${js}\n})()`);
+    // a --js that reloads the page (the Bedrock bench does) loses its context: run it again on the new page
+    let r: unknown;
+    for (let attempt = 0; ; attempt++) {
+      const { result, error } = await send('Runtime.evaluate', {
+        expression: `(async()=>{${js}\n})()`,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      const ex = result?.exceptionDetails;
+      const lost = `${error?.message ?? ''} ${ex?.exception?.description ?? ''} ${ex?.text ?? ''}`;
+      if (/context was destroyed|navigated|Cannot find context/i.test(lost) && attempt < 5) {
+        process.stderr.write(
+          `shot: the page reloaded during --js; running it again on the new page (${attempt + 1})\n`,
+        );
+        await sleep(1500);
+        continue;
+      }
+      if (error) fail(`the code could not be run: ${error.message}`);
+      const thrown = result?.exceptionDetails;
+      if (thrown) fail(`the code failed: ${thrown.exception?.description ?? thrown.exception?.value ?? thrown.text}`);
+      r = result?.result?.value;
+      break;
+    }
     if (resultFile) writeFileSync(resultFile, JSON.stringify(r ?? null));
   }
   await sleep(Math.max(wait - 1500, 500));
