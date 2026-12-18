@@ -8,7 +8,9 @@ declare const BUILD_COMMIT: string;
 type Gpu = { adapter?: GPUAdapter; device?: GPUDevice };
 const seen: Gpu = {};
 let report: (m: string) => void = () => undefined; // set by watchGpu
-let doneMs: number[] | null = null; // submit-to-done latencies, while a phase records
+// Capture the bearing at submission. The view may have moved when completion arrives.
+type Completion = { ms: number; yaw: number; hour: number | null };
+let recording: { done: Completion[]; yaw: number; hour: number | null } | null = null;
 
 /** Call before Bedrock starts: remembers the adapter and device, and times each submit while a phase is recording. */
 export function watchGpu(say: (message: string) => void): void {
@@ -24,11 +26,12 @@ export function watchGpu(say: (message: string) => void): void {
   const submit = GPUQueue.prototype.submit;
   GPUQueue.prototype.submit = function (this: GPUQueue, buffers: Iterable<GPUCommandBuffer>) {
     submit.call(this, buffers);
-    const into = doneMs;
+    const into = recording;
     if (!into) return;
+    const { done, yaw, hour } = into;
     const t = performance.now();
     this.onSubmittedWorkDone().then(
-      () => into.push(performance.now() - t),
+      () => done.push({ ms: performance.now() - t, yaw, hour }),
       (e: unknown) => report(`bench: onSubmittedWorkDone failed: ${e}`),
     );
   };
@@ -44,10 +47,8 @@ export function watchGpu(say: (message: string) => void): void {
 export type Bench = {
   /** frames call this with their rAF timestamp */
   onFrame: (cb: ((ms: number) => void) | null) => void;
-  /** degrees a second of added yaw; 0 is still */
-  turn: (degPerS: number) => void;
-  /** null restores address time, 0 holds 06:00, positive milliseconds sweep 06:00 to 18:00 */
-  sun: (durationMs: number | null) => void;
+  yaw: () => number;
+  aim: (yaw: number, solarHour: number | null) => void;
   /** the view and time, as text, and a way to put the view back */
   view: () => string;
   saveView: () => () => void;
@@ -96,10 +97,35 @@ function passLines(times: Map<string, number[]>, timer: boolean): string {
   return lines.length ? lines.join('\n') : '  GPU timer present but nothing read';
 }
 
-async function phase(b: Bench, name: string, mask: number, turn: number, force: boolean, sun = false): Promise<string> {
+function bearings(done: Completion[]): string {
+  const sectors: Completion[][] = Array.from({ length: 12 }, () => []);
+  for (const sample of done) {
+    const yaw = ((sample.yaw % 360) + 360) % 360;
+    sectors[Math.floor(yaw / 30)]?.push(sample);
+  }
+  const worst = done.reduce<Completion | undefined>((a, b) => (!a || b.ms > a.ms ? b : a), undefined);
+  if (!worst) return 'No completion samples';
+  const yaw = ((worst.yaw % 360) + 360) % 360;
+  const hour = worst.hour === null ? '' : ` at ${(worst.hour % 24).toFixed(2)} solar hours`;
+  const p90 = sectors.map((list) => {
+    list.sort((a, b) => a.ms - b.ms);
+    return list[Math.floor(list.length * 0.9)]?.ms.toFixed(1) ?? 'n/a';
+  });
+  return `  pan: ${done.length}/360 samples, p90 completion ms per 30° from north: ${p90.join(' ')}. Peak ${worst.ms.toFixed(1)} ms at ${yaw.toFixed(1)}°${hour}\n`;
+}
+
+async function phase(
+  b: Bench,
+  name: string,
+  mask: number,
+  pan: boolean,
+  force: boolean,
+  startHour: number | null,
+): Promise<string> {
   const cold = b.cache();
   b.skip(mask);
-  b.sun(sun ? 0 : null);
+  const yaw = b.yaw();
+  b.aim(yaw, startHour);
   b.force(force);
   await wait(300);
   b.force(false);
@@ -113,7 +139,7 @@ async function phase(b: Bench, name: string, mask: number, turn: number, force: 
   let lastSample = g0.sample;
   const frames: number[] = [];
   let last = 0;
-  const done: number[] = [];
+  const done: Completion[] = [];
   const recordTimes = ({ sample, times: latest }: ReturnType<Bench['gpu']>) => {
     if (sample === lastSample) return;
     lastSample = sample;
@@ -124,24 +150,46 @@ async function phase(b: Bench, name: string, mask: number, turn: number, force: 
       times.set(n, a);
     }
   };
-  if (force || turn || sun) {
-    b.onFrame((ms) => {
-      if (last) frames.push(ms - last);
-      last = ms;
-      recordTimes(b.gpu());
-    });
-  }
-  doneMs = done;
+  const capture = { done, yaw, hour: startHour };
+  recording = capture;
   const started = performance.now();
   b.force(force);
-  b.turn(turn);
-  if (sun) b.sun(PHASE_MS);
-  await wait(PHASE_MS);
-  if (sun) await nextFrame(); // include the end of the sweep
+  if (pan || startHour !== null) {
+    // Advancing on accepted frames makes every run visit the very same rays
+    // even if a slow device has to skip a callback. The last sample closes the circle.
+    const steps = pan ? 360 : 120;
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error(`${name} did not finish within 60 seconds`)), 60_000);
+      b.onFrame((ms) => {
+        const gpu = b.gpu();
+        recordTimes(gpu);
+        if (last) frames.push(ms - last);
+        last = ms;
+        const step = gpu.drawn - g0.drawn + 1;
+        if (step > steps) {
+          clearTimeout(timeout);
+          resolve();
+          return;
+        }
+        capture.yaw = yaw + (pan ? step : 0);
+        capture.hour = startHour === null ? null : startHour + (12 * step) / steps;
+        b.aim(capture.yaw, capture.hour);
+      });
+      b.aim(yaw, startHour);
+    });
+  } else {
+    if (force) {
+      b.onFrame((ms) => {
+        if (last) frames.push(ms - last);
+        last = ms;
+        recordTimes(b.gpu());
+      });
+    }
+    await wait(PHASE_MS);
+  }
   const seconds = (performance.now() - started) / 1000;
-  doneMs = null;
+  recording = null;
   b.onFrame(null);
-  b.turn(0);
   b.force(false);
   const g = b.gpu();
   const cache = b.cache();
@@ -155,7 +203,10 @@ async function phase(b: Bench, name: string, mask: number, turn: number, force: 
   const forcedCache = mask === LIT_TERRAIN || mask === SURFACE_TERRAIN;
   const fallback = forcedCache && submitted > 0 && cache.frames === cache0.frames;
   const label = fallback ? `${name} (direct fallback, view exceeds cache)` : name;
-  return `${label}: ${b.canvas.width}x${b.canvas.height} px\n  ${submitted} frames submitted in ${seconds.toFixed(2)} s (${(submitted / seconds).toFixed(1)} fps), ${g.skipped - g0.skipped} callbacks skipped when GPU occupied\n  ${stats(frames, done)}\n${cacheLine}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
+  return `${label}: ${b.canvas.width}x${b.canvas.height} px\n  ${submitted} frames submitted in ${seconds.toFixed(2)} s (${(submitted / seconds).toFixed(1)} fps), ${g.skipped - g0.skipped} callbacks skipped when GPU occupied\n  ${stats(
+    frames,
+    done.map((x) => x.ms),
+  )}\n${pan ? bearings(done) : ''}${cacheLine}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
 }
 
 function header(b: Bench): string {
@@ -177,43 +228,46 @@ function header(b: Bench): string {
     `features ${a ? [...a.features].sort().join(', ') || 'none' : 'unknown'}; timestamp-query ${a?.features.has('timestamp-query') ? 'yes' : 'no'}`,
     `limits ${lim ? keys.map((k) => `${k} ${lim[k]}`).join(', ') : 'unknown'}`,
     `view ${b.view()}`,
-    'Moving sun phases sweep 06:00 to 18:00 solar time at latitude 40° on 2026-06-21.',
+    'Pans advance 1° per submitted frame. Solar sweeps at 40° latitude run 06–18 h and 18–06 h on June 21–22, 2026.',
     `notes ${notes.length ? `\n  ${notes.join('\n  ')}` : 'none'}`,
   ].join('\n');
 }
 
 let running = false;
 /** Runs the phases and puts everything back. Resolves with the text to paste. */
-export async function runBench(b: Bench): Promise<string> {
+export async function runBench(b: Bench, progress?: (line: string) => void): Promise<string> {
   if (running) throw new Error('The benchmark is already running.');
   const out = [header(b), ''];
   const restoreView = b.saveView();
   running = true;
   try {
-    for (const [mask, name, turn, force, sun] of [
-      [LIT_TERRAIN, 'Lit tiles still (forced)', 0, true],
-      [DIRECT_TERRAIN, 'Direct still (forced)', 0, true],
-      [LIT_TERRAIN, 'Lit tiles turning at 10 deg/s', 10, false],
-      [DIRECT_TERRAIN, 'Direct turning at 10 deg/s', 10, false],
-      [DIRECT_TERRAIN, 'Direct with moving sun', 0, false, true],
-      [LIT_TERRAIN, 'Lit tiles with moving sun', 0, false, true],
-      [SURFACE_TERRAIN, 'Screen surface with moving sun', 0, false, true],
-      [0, 'Automatic with moving sun', 0, false, true],
-      [DIRECT_TERRAIN, 'Direct turning at 10 deg/s with moving sun', 10, false, true],
-      [0, 'Automatic turning at 10 deg/s with moving sun', 10, false, true],
-      [0, 'Automatic idle', 0, false],
-      [PANORAMA, 'Panorama still (forced)', 0, true],
-    ] as const) {
+    const phases = [
+      [LIT_TERRAIN, 'Lit tiles still (forced)', false, true, null],
+      [DIRECT_TERRAIN, 'Direct still (forced)', false, true, null],
+      [LIT_TERRAIN, 'Lit tiles 360°', true, false, null],
+      [DIRECT_TERRAIN, 'Direct 360°', true, false, null],
+      [DIRECT_TERRAIN, 'Direct with moving sun', false, false, 6],
+      [LIT_TERRAIN, 'Lit tiles with moving sun', false, false, 6],
+      [SURFACE_TERRAIN, 'Screen surface with moving sun', false, false, 6],
+      [0, 'Automatic with moving sun', false, false, 6],
+      [DIRECT_TERRAIN, 'Direct 360° · day', true, false, 6],
+      [DIRECT_TERRAIN, 'Direct 360° · night', true, false, 18],
+      [0, 'Automatic 360° · day', true, false, 6],
+      [0, 'Automatic 360° · night', true, false, 18],
+      [0, 'Automatic idle', false, false, null],
+      [PANORAMA, 'Panorama still (forced)', false, true, null],
+    ] as const;
+    for (const [i, [mask, name, pan, force, startHour]] of phases.entries()) {
+      progress?.(`${i + 1}/${phases.length} · ${name}`);
       restoreView();
-      out.push(await phase(b, name, mask, turn, force, sun));
+      out.push(await phase(b, name, mask, pan, force, startHour));
     }
   } finally {
     b.skip(null);
-    b.turn(0);
-    b.sun(null);
+    b.aim(b.yaw(), null);
     b.force(false);
     b.onFrame(null);
-    doneMs = null;
+    recording = null;
     running = false;
     restoreView();
   }
@@ -228,11 +282,13 @@ export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
   button.addEventListener('click', () => {
     button.disabled = true;
     box.hidden = true;
-    note.textContent = 'Benchmark running, about 29 s. Keep this page open and still.';
+    note.textContent = 'Benchmark running, about one minute. Keep this page open and still.';
     // the clipboard write must start inside the tap; its text arrives when the bench ends
     let result!: Promise<string>;
     const text = new Promise<Blob>((resolve, reject) => {
-      result = runBench(bench);
+      result = runBench(bench, (line) => {
+        note.textContent = line;
+      });
       result.then((t) => resolve(new Blob([t], { type: 'text/plain' })), reject);
     });
     const copied = navigator.clipboard

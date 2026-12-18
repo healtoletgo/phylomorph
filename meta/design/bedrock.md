@@ -36,8 +36,11 @@ submission-to-completion and frame cadence since timestamps have been inconsiste
 
 Use `#sun` to cycle through 06:00–18:00 on June 21 at 40° latitude. Use `#lit`, `#surface` or
 `#direct` to force a path, for example `#sun&lit`. The older march remains at `#reference`.
-`#fallback` marks direct corrections to the lit tiles in pink. The 12-phase Benchmark button sweeps
-the same sun at each setting and restores the view afterwards.
+`#fallback` marks direct corrections to the lit tiles in pink. The 14-phase Benchmark takes about a minute at 60 fps.
+It holds the chosen tilt and magnification for six complete turns, one degree per submitted frame.
+The steady-light pair compares lit tiles to direct rays. Direct and automatic each make another two
+turns, 06–18 h and 18–06 h on June 21–22. Each report gives the p90 completion time for each
+30° sector clockwise from north and the peak bearing. The original view returns afterwards.
 
 ## The first prototype after the December 17 review
 

@@ -50,3 +50,13 @@ Compared lit and surface to direct by day, night and 5° zoom. At 5° and 07 h n
 above 4% grayscale difference in this view. After a sun animation, turn, time edit and return turn,
 the central 1179 × 1750 region matched a fresh daylight lit capture exactly. The UI differed.
 The colour threshold and packed attributes are approximations. Check continuous motion on device.
+
+## December 18 — full turns
+
+The benchmark now makes six complete 360° turns. On the Mac at 1179 × 2013, Framed saddle at
+10 h June 21, every turn recorded 360/360 completion samples at 59.8 submitted fps. With steady
+light the lit/direct GPU medians were 0.80/2.00 ms, p99 2.99/2.69 ms. With both sky and view
+moving, automatic GPU time rose from 3.48 ms by day to 5.03 ms at night. Both night runs had the
+slowest p90 completion sector at 150°–180°. Peaks were 10.5 ms at 161° direct and 11.4 ms at
+171° automatic. Time and bearing are coupled in these sweeps. Repeat from another initial yaw to
+separate them. Automatic and direct use the same ray solver when both sky and view move.

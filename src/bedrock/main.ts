@@ -260,21 +260,16 @@ async function start(): Promise<void> {
   (window as unknown as { bedrockView: () => typeof view }).bedrockView = () => ({ ...view });
 
   let lastT = 0;
-  let turnRate = 0; // degrees a second the benchmark adds to the yaw
-  let turning: { ms: number; yaw: number } | null = null;
   let onFrame: ((ms: number) => void) | null = null;
-  let benchSun: { started: number; duration: number } | null = null;
+  let benchHour: number | null = null;
   const bench: Bench = {
     onFrame: (cb) => {
       onFrame = cb;
     },
-    turn: (r) => {
-      turnRate = r;
-      turning = null;
-      if (r) wake();
-    },
-    sun: (duration) => {
-      benchSun = duration === null ? null : { started: performance.now(), duration };
+    yaw: () => view.yaw,
+    aim: (yaw, hour) => {
+      view = { ...view, yaw };
+      benchHour = hour;
       wake();
     },
     cpu: () => {
@@ -363,10 +358,6 @@ async function start(): Promise<void> {
     if (lastT) gaps.push(ms - lastT);
     if (gaps.length > 240) gaps.shift();
     coast(lastT ? ms - lastT : 16);
-    if (turnRate) {
-      turning ??= { ms, yaw: view.yaw };
-      view = { ...view, yaw: turning.yaw + (turnRate * (ms - turning.ms)) / 1000 };
-    }
     onFrame?.(ms);
     if (lastT) frameGaps.push(ms - lastT);
     lastT = ms;
@@ -389,10 +380,9 @@ async function start(): Promise<void> {
     const t1 = performance.now();
     const loopSun = address.sun && benchMask === null;
     let when = address.when;
-    if (benchSun) {
-      const { started, duration } = benchSun;
-      const progress = duration ? Math.min(1, Math.max(0, (ms - started) / duration)) : 0;
-      when = summerLight(6 + 12 * progress);
+    if (benchHour !== null) {
+      when = summerLight(benchHour % 24);
+      if (benchHour >= 24) when.date = '2026-06-22';
     } else if (loopSun) {
       sunStarted ??= ms;
       // A 24-second round trip, slowing continuously at 06:00 and 18:00.
@@ -408,7 +398,7 @@ async function start(): Promise<void> {
     cpuDraw.push(performance.now() - t0);
     if (cpuDraw.length > 600) cpuDraw.shift();
     queued = false;
-    if (coasting || grabbed || touches.size > 0 || turnRate || onFrame || loopSun || pending) schedule();
+    if (coasting || grabbed || touches.size > 0 || onFrame || loopSun || pending) schedule();
     else {
       lastT = 0; // the next frame after a rest has no interval to speak of
       gaps.length = 0;
