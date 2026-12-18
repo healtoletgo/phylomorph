@@ -20,6 +20,23 @@ pub const LIST_BYTES: u64 = (2 * RESPONSES + COLORS) as u64 * 16;
 type Key = [i32; 3]; // tiles per revolution, wrapped azimuth, signed elevation
 type Page = [i32; 4]; // azimuth, elevation, response word offset and atlas slot
 
+/// Where the eye looks: the window's tiles per revolution and centre page.
+#[derive(Clone, Copy)]
+struct View {
+    period: i32,
+    x: i32,
+    y: i32,
+}
+
+/// Larger is farther: other detail levels first (farthest level first), then
+/// wrapped azimuth as a share of the turn, then elevation.
+fn distance([period, x, y]: Key, view: View) -> (bool, i32, i64, i32) {
+    let level = (period - view.period).abs();
+    let d = (x - view.x).rem_euclid(period);
+    let az = d.min(period - d) as i64 * 1_000_000 / period as i64;
+    (level != 0, level, az, (y - view.y).abs())
+}
+
 #[derive(Default)]
 struct Pool {
     slots: HashMap<Key, usize>,
@@ -42,7 +59,11 @@ impl Pool {
         }
     }
 
-    fn get(&mut self, key: Key, tick: u64, capacity: u32) -> (u32, bool) {
+    // When full, evicts the resident not used this frame that is farthest
+    // from where the eye looks (see `distance`), never the least recent: a
+    // turn larger than the pool would then evict every page just before it
+    // comes round again.
+    fn get(&mut self, key: Key, tick: u64, capacity: u32, view: View) -> (u32, bool) {
         if let Some(&i) = self.slots.get(&key) {
             self.hits += 1;
             return (i as u32, false);
@@ -55,8 +76,9 @@ impl Pool {
                 .ages
                 .iter()
                 .enumerate()
-                .min_by_key(|(_, p)| p.1)
-                .unwrap();
+                .filter(|(_, p)| p.1 < tick)
+                .max_by_key(|(_, p)| distance(p.0, view))
+                .expect("a pool holds at least one page the frame does not need");
             debug_assert!(age < tick);
             self.slots.remove(&old);
             self.evictions += 1;
@@ -218,6 +240,11 @@ impl Visibility {
         self.last = Some(window);
         self.pages = pages;
         self.tick += 1;
+        let view = View {
+            period,
+            x: x0 + w / 2,
+            y: y0 + h / 2,
+        };
         let keys =
             (y0..y0 + h).flat_map(|y| (x0..x0 + w).map(move |x| [period, x.rem_euclid(period), y]));
         for key in keys.clone() {
@@ -233,7 +260,7 @@ impl Visibility {
             let [_, x, y] = key;
             let mut page = [x, y, -1, -1];
             if resolved {
-                let (slot, missing) = self.color.get(key, self.tick, COLORS);
+                let (slot, missing) = self.color.get(key, self.tick, COLORS, view);
                 page[3] = slot as i32;
                 if !missing {
                     self.list[i] = page;
@@ -246,7 +273,7 @@ impl Visibility {
                 self.skipped += 1;
                 continue;
             }
-            let (slot, missing) = self.response.get(key, self.tick, RESPONSES);
+            let (slot, missing) = self.response.get(key, self.tick, RESPONSES, view);
             page[2] = (slot * 2 * AREA) as i32;
             self.list[i] = page;
             if missing {

@@ -67,6 +67,8 @@ export type Bench = {
   saveView: () => () => void;
   /** the standard view every run starts from, so runs compare: zoom 40, yaw 9, pitch 8 */
   standardView: () => void;
+  /** the lower, wider view whose turn needs more pages than the caches hold: zoom 29.2, pitch 1.2 */
+  lowView: () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
   gpu: () => { timer: boolean; skipped: number; drawn: number; sample: number; times: [string, number][] };
   cache: () => { response: number; resolved: number; allocated: number; stats: Uint32Array };
@@ -142,6 +144,8 @@ type Phase = {
   clear?: boolean;
   rate?: number;
   ms?: number;
+  /** start from the low wide view instead of the standard one */
+  low?: boolean;
 };
 
 function cacheLine(
@@ -306,6 +310,8 @@ const phases: Phase[] = [
   { ...turn, mask: RESOLVED_TERRAIN, name: 'Color atlas 360°' },
   { ...turn, mask: RESOLVED_TERRAIN, name: 'Color atlas 360° repeat' },
   { ...zoom, mask: RESOLVED_TERRAIN, name: 'Color atlas zoom in and out' },
+  { ...turn, mask: RESOLVED_TERRAIN, low: true, clear: true, name: 'Low wide 360°' },
+  { ...turn, mask: RESOLVED_TERRAIN, low: true, name: 'Low wide 360° repeat' },
   { mask: RESPONSE_TERRAIN, name: 'Response still', clear: true, force: true },
   { ...turn, mask: RESPONSE_TERRAIN, name: 'Response 360°' },
   { ...turn, mask: RESPONSE_TERRAIN, name: 'Response 360° repeat' },
@@ -365,6 +371,7 @@ async function runPhases(b: Bench, deadlineMs: number, progress?: (line: string)
       progress?.(`${i + 1}/${phases.length} · ${spec.name}`);
       b.clock(0);
       restoreView();
+      if (spec.low) b.lowView();
       out.push(await phase(b, spec, deadline));
     }
   } finally {

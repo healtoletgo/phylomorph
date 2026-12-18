@@ -335,6 +335,9 @@ async function start(): Promise<void> {
     standardView: () => {
       look({ zoom: 40, yaw: 9, pitch: 8 });
     },
+    lowView: () => {
+      look({ zoom: 29.2, yaw: 9, pitch: 1.2 });
+    },
     saveView: () => {
       const saved = view;
       return () => look(saved);
