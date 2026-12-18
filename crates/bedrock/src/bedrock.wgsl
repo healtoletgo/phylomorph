@@ -720,7 +720,19 @@ fn resolvedColor(foot: DirectionalFootprint, tap: u32, showMixed: bool) -> vec3<
   return textureSampleLevel(resolvedIn, resolvedSampler, uv, 0.0).rgb;
 }
 
-fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> vec3<f32> {
+// Background share of a mixed coarse cell (bilinear weights of its sky and sea taps); fs shades them analytically.
+var<private> bgSky: f32 = 0.0;
+var<private> bgSea: f32 = 0.0;
+
+// One land group of a coarse cell: its taps' weights (summing to 1) blend normal, albedo and depth, shaded once.
+fn shadeGroup(w: vec4<f32>, lo: vec4<u32>, hi: vec4<u32>, depth: vec4<f32>, d: vec3<f32>, eyeAbove: f32) -> vec3<f32> {
+  let t = dot(w, depth);
+  let oct = w.x * normalOf(lo.x, hi.x) + w.y * normalOf(lo.y, hi.y) + w.z * normalOf(lo.z, hi.z) + w.w * normalOf(lo.w, hi.w);
+  let albedo = w.x * unpackColor(hi.x) + w.y * unpackColor(hi.y) + w.z * unpackColor(hi.z) + w.w * unpackColor(hi.w);
+  return displayColor(weathered(illuminate(oct, albedo), d * t, eyeAbove));
+}
+
+fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool, soft: bool) -> vec3<f32> {
   if (foot.tile.z < 0) {
     if (foot.tile.z == -2) {
       if (showMixed) { return mixedColor(false); }
@@ -739,10 +751,31 @@ fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f
   // occlusion edge. Interpolating those depths would invent a surface.
   let mixed = (low <= 0.0 && high >= 0.0 && low != high) || (low > 0.0 && high > low * 1.1);
   if (showMixed) { return mixedColor(mixed); }
+  let hi = vec4<u32>(samples[ix.x + 1u], samples[ix.y + 1u], samples[ix.z + 1u], samples[ix.w + 1u]);
+  if (mixed && soft) {
+    // The coarse level is magnified: blend by bilinear weights in groups (land near, land far, background)
+    // rather than step between taps. At most two land shadings.
+    let f = foot.frac;
+    let w = vec4<f32>((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    let land = depth > vec4<f32>(0.0);
+    let nearest = min(
+      min(select(1e30, depth.x, land.x), select(1e30, depth.y, land.y)),
+      min(select(1e30, depth.z, land.z), select(1e30, depth.w, land.w)));
+    let isNear = vec4<f32>(depth <= vec4<f32>(nearest * 1.1));
+    let wn = w * vec4<f32>(land) * isNear;
+    let wf = w * vec4<f32>(land) * (vec4<f32>(1.0) - isNear);
+    let sn = wn.x + wn.y + wn.z + wn.w;
+    let sf = wf.x + wf.y + wf.z + wf.w;
+    bgSky = dot(select(vec4<f32>(0.0), w, depth == vec4<f32>(0.0)), vec4<f32>(1.0));
+    bgSea = dot(select(vec4<f32>(0.0), w, depth < vec4<f32>(0.0)), vec4<f32>(1.0));
+    var c = vec3<f32>(0.0);
+    if (sn > 0.0) { c += sn * shadeGroup(wn / sn, lo, hi, depth, d, eyeAbove); }
+    if (sf > 0.0) { c += sf * shadeGroup(wf / sf, lo, hi, depth, d, eyeAbove); }
+    return c;
+  }
   if (depth[tap] == 0.0) { return SKY; }
   if (depth[tap] < 0.0) { return WATER; }
   let t = select(footprintMix(foot.frac, depth), depth[tap], mixed);
-  let hi = vec4<u32>(samples[ix.x + 1u], samples[ix.y + 1u], samples[ix.z + 1u], samples[ix.w + 1u]);
   let f = select(foot.frac, vec2<f32>(f32(tap & 1u), f32(tap >> 1u)), mixed);
   let oct = mix(mix(normalOf(lo.x, hi.x), normalOf(lo.y, hi.y), f.x),
                 mix(normalOf(lo.z, hi.z), normalOf(lo.w, hi.w), f.x), f.y);
@@ -759,7 +792,7 @@ fn directionalColor(mode: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> 
   if (coarse) { foot = coarseFootprint(d); }
   let tap = select(0u, 1u, foot.frac.x >= 0.5) + select(0u, 2u, foot.frac.y >= 0.5);
   if (colored) { return resolvedColor(foot, tap, showMixed); }
-  return responseColor(foot, tap, d, eyeAbove, showMixed);
+  return responseColor(foot, tap, d, eyeAbove, showMixed, coarse);
 }
 
 fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
@@ -800,7 +833,18 @@ fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
       }
     }
   }
-  if (color.x < 0.0) {
+  if (bgSky + bgSea > 0.0) {
+    // a mixed coarse cell: its land is already in color, weighted; add the sky and sea shares
+    if (bgSky > 0.0) { color += bgSky * displayColor(skyAt(d, px)); }
+    if (bgSea > 0.0) {
+      if (d.y < 0.0) {
+        let plane = -eyeAbove / d.y;
+        color += bgSea * displayColor(weathered(shadeSea(d, px), d * plane, eyeAbove));
+      } else {
+        color += bgSea * displayColor(skyAt(d, px));
+      }
+    }
+  } else if (color.x < 0.0) {
     if (t >= 0.0) { color = displayColor(weathered(shadeSea(d, px), d * t, eyeAbove)); }
     else { color = displayColor(skyAt(d, px)); }
   }
