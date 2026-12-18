@@ -111,3 +111,14 @@ colour atlas 360° repeat now remakes 1,728 colours and 929 responses (all of a 
 at 4.3 / 6.6 ms, with 60 of 360 frames held by the budget (coarse until the page comes). Zoom in and
 out 5.5 / 6.8, turn-zoom-light 5.0 / 6.4. The trade: memory for repeat work, bounded per frame. The
 phone decides.
+
+## Page budget by time (`c5c07c90`, then predictive `4a392577`)
+
+Measured (desktop GPU): a response page ~0.025 ms, a colour page ~0.008 ms, ray march ~70% of a
+response page, 7% of window pages off screen; the fixed 8/16 budget used ~0.3 ms. Shawn asked for less
+time on the coarse level. First an adaptive budget (+25% under 11 ms, halve over). Phone (ead3823):
+turns perfect (256 a frame, never bound, 5/8 ms); first frame whole view in one 17-25 ms frame; but
+zoom 10/23 (overshoot from late feedback) and twilight frames with no pages halved it to the floor of 4.
+Now predictive: learns base (frames without pages) and cost per page; pages = (11 - base) / cost,
+clamped 4..256, colours 2x; base never shrinks the page cost. Headless: zoom 4.5/9.7, turn-zoom-light
+5.3/9.4. The phone decides. Its first frame starts from a guess of 0.08 ms a page.
