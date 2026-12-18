@@ -6,41 +6,64 @@ TypeScript page. TS Landfall is frozen (tag `landfall-ts-final`); its look at `7
 
 This page builds on `landfall-from-scratch.md` (the review; read its findings) and goes one step further.
 
-## Current experiment — cache the part that stays fixed
+## Directional response and display colour, December 18
 
-An eye owns one 36 MiB GPU buffer. Its two uses are mutually exclusive. No entry survives a change
-of scene. The renderer asks what changed since the last submitted frame.
+The baked V8 scene and fixed eye own two independent pools. The eye sits at the
+polar origin, 1.7 m above node (0,0). Changing either scene or origin requires a
+new bake and new pools. A tile key within that namespace is the number of tiles
+per turn, wrapped azimuth index and signed elevation index. The shader and
+material definitions are fixed for the lifetime of this instance. A diagnostic
+change to relief or shading clears both layers.
 
-| Interaction | What the buffer holds | What changes |
+| Product | Additional dependencies | Contents |
 |---|---|---|
-| Turning at one magnification with steady light | Finished angular samples | Fill the tiles entering view |
-| Moving light at one view | Unlit surfaces at exact screen pixels | Recompute ambient, direct light, haze, sky and reflections |
-| Zooming, or changing view and light together | Bypass the buffer | Solve the current rays directly |
-| No change | Keep the last useful result | Nothing runs |
+| Response | Level and direction | Signed half distance, two 9-bit octahedral normal coordinates and RGB10 linear diffuse reflectance |
+| Resolved colour | Light and atmosphere | RGB10 after the display transform plus two bits identifying sky, sea or land |
+| Screen | View and physical pixel footprint | Filtered colour, analytic night sky and reflections, final dither |
 
-The lit window has 24 × 24 slots of 128 × 128 samples. Slots wrap in both directions. A full
-revolution is an integer number of windows. Turning reuses the overlapping tiles. Each sample holds
-10 bits per display colour channel and two bits for sky, sea or land. Dither is applied at the final
-screen pixel. Resolve mixed surfaces and spreads above 4% in any colour channel directly. In daylight
-cache the sky and sea too. When stars are visible, evaluate sky and reflections at the actual pixel
-footprint. Light edits and changes of central pixel width invalidate the whole lit window. The centre
-width approximates the relief footprint away from the centre. A window crossing a pole or too wide
-for the slots uses direct rays.
+The ring solver generates responses. Positive distance means land, negative means
+sea and zero means sky. The 60 km far limit fits half precision. The material
+mix, relief and conversion to linear reflectance happen once per generated land
+sample. The remaining light includes direct, ambient and horizon terms, night
+adaptation and haze. Ambient samples update once per changed light in the same
+submission. Both types of page can outlive the other. Resolved daylight includes
+sky and water. At night the star field and its reflection use screen footprints.
 
-The surface representation needs eight bytes per pixel for signed distance, upper hemisphere normal
-and rock and snow weights. Its key is the exact projection and dimensions. A new light leaves it
-intact. Either representation can evict the other. A surface larger than the buffer falls back to
-direct rays. The benchmark reports which frames used the cache and how many tiles and surfaces were
-built. GPU timestamps now cover the first compute pass through the display pass. On the phone compare
-submission-to-completion and frame cadence since timestamps have been inconsistent.
+The lattice has four levels per octave, rounded up to whole tiles at least as
+dense as the centre pixel. Each tile has 128 × 128 intervals with one extra row
+and column so a four-tap filter stays within the page. Neighbours evaluate
+identical edge directions including across north. Relief uses level spacing,
+an approximation to the varying screen footprint. Response filtering selects the
+nearest tap at a change of kind or land depth jump above 10%. Resolved filtering
+does so at a change of kind or land colour spread above 4%. There is no terrain
+query at these edges. This preserves sharpness at the cost of subpixel edge error.
+Levels are sampled independently. They are not a filtered pyramid of fine images.
 
-Use `#sun` to cycle through 06:00–18:00 on June 21 at 40° latitude. Use `#lit`, `#surface` or
-`#direct` to force a path, for example `#sun&lit`. The older march remains at `#reference`.
-`#fallback` marks direct corrections to the lit tiles in pink. The 14-phase Benchmark takes about a minute at 60 fps.
-It holds the chosen tilt and magnification for six complete turns, one degree per submitted frame.
-The steady-light pair compares lit tiles to direct rays. Direct and automatic each make another two
-turns, 06–18 h and 18–06 h on June 21–22. Each report gives the p90 completion time for each
-30° sector clockwise from north and the peak bearing. The original view returns afterwards.
+One 132,062,976-byte buffer reserves 768 response and 448 colour pages, with
+31,744 more bytes for the directory and job lists. Each pool evicts its least
+recently used pages after pinning visible residents. On a change of rectangle
+or representation, Rust uploads the visible directory and two compact lists of
+missing pages. A colour hit skips its source lookup. A light change clears only
+colour. The next frame uses responses directly. Steady light favours resolved
+pages. Oversize colour requests use responses. A view crossing a pole or
+exceeding the response pool uses direct rays and leaves the pools intact.
+The benchmark counts those bypasses. Idle draws nothing, with at most two
+submitted frames outstanding during motion.
+
+Use `#resolved` and `#response` to compare with `#direct` or the old march
+`#reference`. Old `#lit` and `#surface` links select their directional successors.
+`#fallback` shows nearest-tap cells in pink and an all-pink view for bypass.
+`#sun` cycles through daylight. `#rate=1` and `#rate=60` advance from the
+selected date and time. The next wake estimates half a physical pixel of daily
+rotation at the corner, using the projection and clock speed. This is an
+empirical angular tolerance, with no guarantee about brightness or specular
+change. Explicit edits take effect immediately.
+
+Benchmark compares fixed, turning, changing light, zoom and combined workloads,
+then clocks, idle and the display floor. The two moving turns follow 06–18 h
+and 18–06 h at 40° latitude on June 21–22. Each turn advances one degree per
+submitted frame. Use the path and generation counts alongside the times.
+[Measurements and limitations](../history/2026-12-18-bedrock-response.md).
 
 ## The first prototype after the December 17 review
 

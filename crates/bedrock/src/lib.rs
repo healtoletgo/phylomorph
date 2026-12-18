@@ -1,7 +1,7 @@
 //! One fixed eye owns the compiled terrain and its directional visibility.
-//! Cache the finished land for turns, or its unlit surface for a moving sun.
+//! Retain unlit directions across light changes and resolve them on demand.
 mod visibility;
-use visibility::{Mode, Visibility, CACHE_SIDE, TILE};
+use visibility::{Visibility, TILE};
 mod generated {
     pub mod land {
         include!("generated/land.rs");
@@ -35,6 +35,8 @@ struct Uniforms {
     snow: [f32; 4],
     air: [[f32; 4]; AIR_ROWS],
     cache: [f32; 4],
+    pages: [i32; 4],
+    jobs: [u32; 4],
 }
 
 /// Frame GPU time by timestamp queries: a ring of slots, each a query set, a resolve buffer and a readback buffer, read a few frames late.
@@ -172,7 +174,6 @@ pub struct Bedrock {
     drawn: u32,
     frames: Rc<Cell<u32>>,
     skipped: u32,
-    cached_frames: u32,
     /// Diagnostic flags and forced cache modes from scene.ts. Zero selects automatically.
     skip: u32,
 }
@@ -269,7 +270,7 @@ impl Bedrock {
         let (constants, store) = Self::bake(&device, &queue, &report).await;
 
         let consts = format!(
-            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = 0u;\nconst TILE: u32 = {TILE}u;\nconst CACHE_SIDE: u32 = {CACHE_SIDE}u;\nconst BIN_COUNT: u32 = {BIN_COUNT}u;\nconst BLOCK_RINGS: u32 = {BLOCK_RINGS}u;\nconst SEA: f32 = {:?};\n",
+            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = 0u;\nconst TILE: u32 = {TILE}u;\nconst BIN_COUNT: u32 = {BIN_COUNT}u;\nconst BLOCK_RINGS: u32 = {BLOCK_RINGS}u;\nconst SEA: f32 = {:?};\n",
             land::R0, land::DU, land::NU, land::NT, land::SEA
         );
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -321,14 +322,14 @@ impl Bedrock {
             mapped_at_creation: false,
         });
         let appearance = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("lit tiles or unlit pixels"),
+            label: Some("directional responses and resolved colours"),
             size: u64::from(visibility::BYTES),
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
         let tile_list = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("new angular tiles"),
-            size: (visibility::SLOTS * 8) as u64,
+            label: Some("visible directory and missing tiles"),
+            size: visibility::LIST_BYTES,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -450,7 +451,7 @@ impl Bedrock {
             measure: false,
             drawn: 0,
             ambient_pending: true,
-            visibility: Visibility::new(),
+            visibility: Visibility::default(),
             tile_list,
             cache_pipeline,
             surface_pipeline,
@@ -461,7 +462,6 @@ impl Bedrock {
             in_flight: Arc::new(AtomicU32::new(0)),
             frames: Rc::new(Cell::new(0)),
             skipped: 0,
-            cached_frames: 0,
             skip: 0,
         })
     }
@@ -542,7 +542,6 @@ impl Bedrock {
 
     /// The canvas changed size, in device pixels.
     pub fn resize(&mut self, w: u32, h: u32) {
-        self.visibility.resize();
         self.config.width = w.max(1);
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
@@ -580,9 +579,16 @@ impl Bedrock {
     }
 
     /// Number of newly evaluated tiles across submitted frames.
-    pub fn cache_tiles(&self) -> u32 { self.visibility.filled }
+    pub fn response_tiles(&self) -> u32 { self.visibility.filled }
 
-    pub fn surface_builds(&self) -> u32 { self.visibility.builds }
+    pub fn resolved_tiles(&self) -> u32 { self.visibility.builds }
+
+    pub fn cache_stats(&self) -> Vec<u32> { self.visibility.stats() }
+
+    pub fn clear_cache(&mut self) {
+        self.visibility.clear();
+        self.dirty = true;
+    }
 
     pub fn gpu_sample(&self) -> u32 { self.timer.as_ref().map_or(0, |t| t.sample.get()) }
 
@@ -593,15 +599,12 @@ impl Bedrock {
         self.skipped
     }
 
-    /// Submitted frames whose projection fits the directional window.
-    pub fn cached_frames(&self) -> u32 { self.cached_frames }
-
     /// The benchmark's stage skip, to time the stages: bit 1 draws no sky, 2 no fine relief, 4 no shading. 0 is the picture.
     pub fn set_skip(&mut self, mask: u32) {
         if (self.skip ^ mask) & 32 != 0 {
             self.panorama = panorama(&self.device, &self.queue, &self.panorama_layout, mask & 32 != 0);
         }
-        if (self.skip ^ mask) & 7 != 0 { self.visibility.resize(); }
+        if (self.skip ^ mask) & 7 != 0 { self.visibility.clear(); }
         self.skip = mask;
         self.dirty = true;
     }
@@ -655,11 +658,13 @@ impl Bedrock {
                 return false;
             }
         };
-        let mode = Mode::choose(self.skip, self.drawn_view, view, self.ambient_pending);
-        let size = [self.config.width, self.config.height];
-        let builds = self.visibility.builds;
-        u.cache = self.visibility.request(u.look, u.view[0], size, mode);
-        let build_surface = builds != self.visibility.builds;
+        let changing = self.ambient_pending && self.drawn_view.is_some();
+        u.cache = self.visibility.request(u.look, u.view[0], self.skip, changing);
+        u.pages = self.visibility.pages;
+        u.jobs = self.visibility.jobs;
+        if !self.visibility.list.is_empty() {
+            self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&self.visibility.list));
+        }
         self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(u));
         let view_tex = frame.texture.create_view(&Default::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
@@ -669,7 +674,8 @@ impl Bedrock {
         let slot = self.timer.as_mut().filter(|_| timed).and_then(|t| t.take());
         let timer = slot.and_then(|i| self.timer.as_ref().map(|t| (t, i)));
         let air = self.ambient_pending;
-        let tiles = &self.visibility.pending;
+        let [_, _, responses, colors] = u.jobs;
+        let filling = responses + colors > 0;
         if air {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("air"),
@@ -680,19 +686,20 @@ impl Bedrock {
             pass.dispatch_workgroups(1, 1, 1);
             self.ambient_pending = false;
         }
-        if build_surface || !tiles.is_empty() {
+        if filling {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("evaluate appearance"),
                 timestamp_writes: timer.filter(|_| !air).map(|(t, i)| t.begin(i)),
             });
             pass.set_bind_group(0, &self.bind, &[]);
-            if build_surface {
+            let groups = (TILE + 1).div_ceil(8);
+            if responses > 0 {
                 pass.set_pipeline(&self.surface_pipeline);
-                pass.dispatch_workgroups(size[0].div_ceil(8), size[1].div_ceil(8), 1);
-            } else {
-                self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(tiles));
+                pass.dispatch_workgroups(groups, groups, responses);
+            }
+            if colors > 0 {
                 pass.set_pipeline(&self.cache_pipeline);
-                pass.dispatch_workgroups(TILE / 8, TILE / 8, tiles.len() as u32);
+                pass.dispatch_workgroups(groups, groups, colors);
             }
         }
         {
@@ -706,7 +713,7 @@ impl Bedrock {
                 }),
                 ],
                 depth_stencil_attachment: None,
-                timestamp_writes: timer.map(|(t, i)| t.writes(i, air || build_surface || !tiles.is_empty())),
+                timestamp_writes: timer.map(|(t, i)| t.writes(i, air || filling)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -727,7 +734,6 @@ impl Bedrock {
         self.in_flight.fetch_add(1, Ordering::Relaxed);
         self.drawn_view = Some(view);
         self.dirty = false;
-        if self.u.cache[2] > 0.0 { self.cached_frames += 1; }
         self.drawn += 1;
         let n = self.frames.get() + 1;
         self.frames.set(n);
@@ -737,7 +743,7 @@ impl Bedrock {
             flag.fetch_sub(1, Ordering::Relaxed);
             let took = js_sys::Date::now() - started;
             if took > 1000.0 {
-                say(&r, &format!("bedrock: frame {n} took {took:.0} ms on the GPU (over a second)"));
+                say(&r, &format!("bedrock: frame {n} took {took:.0} ms from submission to completion (over a second)"));
             }
         });
         true

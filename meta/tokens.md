@@ -374,3 +374,8 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-17 | Codex lead, two Sol builders and Astra reviewer | Bedrock directional depth cache, comparison and readiness gate | usage hook unavailable | integrated full-density checks |
 | 2026-12-17 | Codex lead, two Sol builders and Astra reviewer | Bedrock lit tiles, relightable surfaces and accelerated sun | usage hook unavailable | three desktop iterations and final two-size benchmark |
 | 2026-12-18 | Codex lead and Astra reviewer | Bedrock 360° benchmark with moving sun and stars | usage hook unavailable | six complete turns and sector timing |
+| 2026-12-18 | Codex lead | Bedrock response prototype, integration, Mac comparisons and handoff | 34,985,679 | cumulative thread snapshot including earlier sessions |
+| 2026-12-18 | Sol directional | Bedrock shader | 733,182 | response and independent resolved paths |
+| 2026-12-18 | Sol regimes | Bedrock clocks and benchmark | 791,444 | wake policy and phase accounting |
+| 2026-12-18 | Sol texture | Bedrock texture trial | 484,363 | temporary atlas variant |
+| 2026-12-18 | Astra gate | Bedrock readiness | 188,484 | read-only review passed |

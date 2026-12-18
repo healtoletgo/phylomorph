@@ -1,115 +1,230 @@
-//! A moving window on a fixed angular lattice. Slots are addressed modulo the
-//! window width, so panning replaces only the strips that come into view.
-use std::f32::consts::{FRAC_PI_2, TAU};
+//! One directory per baked scene and fixed eye. The eye is at the origin of
+//! the polar store, EYE_HEIGHT above node(0,0). A new bake owns fresh pools.
+use std::{
+    collections::HashMap,
+    f32::consts::{FRAC_PI_2, TAU},
+};
 
 pub const TILE: u32 = 128;
-const SIDE: i32 = 24;
-pub const CACHE_SIDE: u32 = TILE * SIDE as u32;
-pub const BYTES: u32 = CACHE_SIDE * CACHE_SIDE * 4;
-pub const SLOTS: usize = (SIDE * SIDE) as usize;
+const AREA: u32 = (TILE + 1) * (TILE + 1); // shared edge with right and upper neighbours
+const RESPONSES: u32 = 768;
+const COLORS: u32 = 448;
+pub const BYTES: u32 = (2 * RESPONSES + COLORS) * AREA * 4;
+pub const LIST_BYTES: u64 = (2 * RESPONSES + COLORS) as u64 * 16;
 
-#[derive(PartialEq)]
-pub enum Mode { Direct, Lit, Surface }
+type Key = [i32; 3]; // tiles per revolution, wrapped azimuth, signed elevation
+type Page = [i32; 4]; // azimuth, elevation, response and colour word offsets
 
-impl Mode {
-    pub fn choose(flags: u32, last: Option<[f32; 3]>, view: [f32; 3], light_changed: bool) -> Self {
-        if flags & (4 | 8 | 16 | 32 | 64) != 0 { return Self::Direct; }
-        if flags & 512 != 0 { return Self::Surface; }
-        if flags & (128 | 256) != 0 { return Self::Lit; }
+#[derive(Default)]
+struct Pool {
+    slots: HashMap<Key, usize>,
+    ages: Vec<(Key, u64)>,
+    hits: u32,
+    evictions: u32,
+}
 
-        // Cache whatever will survive another frame of the current interaction.
-        // Rebuilding either representation on every pinch or simultaneous
-        // light and view change costs more than answering the rays directly.
-        match last {
-            Some(v) if light_changed && v == view => Self::Surface,
-            Some(v) if light_changed || v[2] != view[2] => Self::Direct,
-            _ => Self::Lit,
+impl Pool {
+    fn clear(&mut self) {
+        self.slots.clear();
+        self.ages.clear();
+    }
+
+    // Touch all visible residents before allocating misses so scrolling in
+    // either direction cannot displace a page used later in the same draw.
+    fn touch(&mut self, key: Key, tick: u64) {
+        if let Some(&i) = self.slots.get(&key) {
+            self.ages[i].1 = tick;
         }
+    }
+
+    fn get(&mut self, key: Key, tick: u64, capacity: u32) -> (u32, bool) {
+        if let Some(&i) = self.slots.get(&key) {
+            self.hits += 1;
+            return (i as u32, false);
+        }
+        let i = if self.ages.len() < capacity as usize {
+            self.ages.push((key, tick));
+            self.ages.len() - 1
+        } else {
+            let (i, &(old, age)) = self
+                .ages
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, p)| p.1)
+                .unwrap();
+            debug_assert!(age < tick);
+            self.slots.remove(&old);
+            self.evictions += 1;
+            self.ages[i] = (key, tick);
+            i
+        };
+        self.slots.insert(key, i);
+        (i as u32, true)
     }
 }
 
-pub struct Visibility {
-    footprint: f32,
-    surface: Option<[f32; 4]>,
-    pub builds: u32,
-    resident: [Option<[i32; 2]>; SLOTS],
-    pub pending: Vec<[i32; 2]>,
-    pub filled: u32,
+#[derive(Clone, Copy, PartialEq)]
+struct Window {
+    period: i32,
+    pages: [i32; 4],
+    resolved: bool,
 }
 
-impl Visibility {
-    pub fn new() -> Self {
-        Self { footprint: 0.0, surface: None, builds: 0, resident: [None; SLOTS], pending: Vec::with_capacity(SLOTS), filled: 0 }
-    }
-
-    // Both representations occupy the same bytes. A surface is tied to
-    // the exact projection. A lit tile survives turns, but not a light edit.
-    pub fn relight(&mut self) { self.footprint = 0.0; }
-
-    pub fn resize(&mut self) {
-        self.surface = None;
-        self.relight();
-    }
-
-    // Called only after acquiring a frame. Every pending tile will be written
-    // before any fragment reads it, in the same command buffer.
-    pub fn request(&mut self, look: [f32; 4], pixel: f32, size: [u32; 2], mode: Mode) -> [f32; 4] {
-        self.pending.clear();
-        if mode == Mode::Direct { return [0.0; 4]; }
-        if mode == Mode::Surface {
-            let [w, h] = size;
-            if w * h > BYTES / 8 { return [0.0; 4]; }
-            if self.surface != Some(look) {
-                self.surface = Some(look);
-                self.footprint = 0.0;
-                self.builds += 1;
-            }
-            return [0.0, h as f32, 2.0, w as f32];
-        }
+impl Window {
+    fn new(look: [f32; 4], pixel: f32, resolve: bool) -> Option<Self> {
         let [yaw, pitch, half_height, aspect] = look;
         let half_fov = half_height.atan();
         if pitch.abs() + half_fov >= FRAC_PI_2 {
-            return [0.0; 4];
+            return None;
         }
-        // Whole revolutions must wrap to the same physical slot. Keep samples
-        // at least as dense as the centre pixel, with no per-frame rescaling.
-        let periods = (TAU / (pixel * CACHE_SIDE as f32)).ceil() as i32;
-        let columns = periods * CACHE_SIDE as i32;
-        let scale = columns as f32 / TAU;
+        // Four levels per octave. Round up so even the coarsest request
+        // within a level has at least one sample per centre pixel.
+        let demand = TAU / (pixel * TILE as f32);
+        let period = ((demand.log2() * 4.0).ceil() * 0.25).exp2().ceil() as i32;
+        let scale = (period * TILE as i32) as f32 / TAU;
         let width = half_height * aspect;
         let span = width.atan2(pitch.cos() - pitch.sin().abs() * half_height);
-        // The upper and lower edges reach their extreme latitude either at
-        // the centre or at a corner, where elevation bends towards the equator.
         let corner = |e: f32| (e.sin() / (1.0 + (width * half_fov.cos()).powi(2)).sqrt()).asin();
         let top = pitch + half_fov;
         let bottom = pitch - half_fov;
         let yaw = yaw.rem_euclid(TAU);
         let tile = |angle: f32, guard: f32| ((angle * scale + guard) / TILE as f32).floor() as i32;
         let x0 = tile(yaw - span, -2.0);
-        let x1 = tile(yaw + span, 2.0);
         let y0 = tile(bottom.min(corner(bottom)), -2.0);
-        let y1 = tile(top.max(corner(top)), 2.0);
-        // A larger request would alias two visible tiles. Use the direct
-        // solver instead, preserving the last useful window for the return.
-        if x1 - x0 >= SIDE || y1 - y0 >= SIDE {
+        let w = tile(yaw + span, 2.0) - x0 + 1;
+        let h = tile(top.max(corner(top)), 2.0) - y0 + 1;
+        if w > period || w * h > RESPONSES as i32 {
+            return None;
+        }
+        Some(Self {
+            period,
+            pages: [x0, y0, w, h],
+            resolved: resolve && w * h <= COLORS as i32,
+        })
+    }
+}
+
+#[derive(Default)]
+pub struct Visibility {
+    response: Pool,
+    color: Pool,
+    tick: u64,
+    last: Option<Window>,
+    pub list: Vec<Page>,
+    pub jobs: [u32; 4],
+    pub pages: [i32; 4],
+    pub filled: u32,
+    pub builds: u32,
+    invalidated: u32,
+    frames: [u32; 3],
+}
+
+impl Visibility {
+    pub fn clear(&mut self) {
+        self.relight();
+        self.response.clear();
+        self.last = None;
+    }
+
+    pub fn relight(&mut self) {
+        self.invalidated += self.color.slots.len() as u32;
+        self.color.clear();
+        if self.last.is_some_and(|w| w.resolved) {
+            self.last = None;
+        }
+    }
+
+    pub fn stats(&self) -> Vec<u32> {
+        let used = 2 * self.response.slots.len() + self.color.slots.len();
+        vec![
+            self.response.hits,
+            self.color.hits,
+            self.response.evictions,
+            self.color.evictions,
+            self.invalidated,
+            used as u32 * AREA * 4,
+            self.frames[0],
+            self.frames[1],
+            self.frames[2],
+        ]
+    }
+
+    // Only after acquiring a frame. A directory upload is needed only when
+    // the visible rectangle or its representation changes.
+    pub fn request(&mut self, look: [f32; 4], pixel: f32, flags: u32, changing: bool) -> [f32; 4] {
+        self.list.clear();
+        self.jobs = [0; 4];
+        if flags & (4 | 8 | 16 | 32 | 64) != 0 {
             return [0.0; 4];
         }
-        if self.footprint != pixel {
-            self.surface = None;
-            self.footprint = pixel;
-            self.resident.fill(None);
+        let resolve = flags & 512 == 0 && (flags & 256 != 0 || !changing);
+        let Some(window) = Window::new(look, pixel, resolve) else {
+            self.frames[2] += 1;
+            return [0.0; 4];
+        };
+        let Window {
+            period,
+            pages,
+            resolved,
+        } = window;
+        let [x0, y0, w, h] = pages;
+        let count = (w * h) as u32;
+        let columns = (period * TILE as i32) as f32;
+        let mode = if resolved { 1 } else { 2 };
+        self.frames[mode - 1] += 1;
+        let cache = [columns / TAU, columns, mode as f32, 0.0];
+        if self.last == Some(window) {
+            if resolved {
+                self.color.hits += count;
+            } else {
+                self.response.hits += count;
+            }
+            return cache;
         }
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let key = [x.rem_euclid(columns / TILE as i32), y];
-                let slot = (y.rem_euclid(SIDE) * SIDE + x.rem_euclid(SIDE)) as usize;
-                if self.resident[slot] != Some(key) {
-                    self.resident[slot] = Some(key);
-                    self.pending.push(key);
+        self.last = Some(window);
+        self.pages = pages;
+        self.tick += 1;
+        let keys =
+            (y0..y0 + h).flat_map(|y| (x0..x0 + w).map(move |x| [period, x.rem_euclid(period), y]));
+        for key in keys.clone() {
+            if resolved {
+                self.color.touch(key, self.tick);
+            }
+            self.response.touch(key, self.tick);
+        }
+        // Directory first, then the two compact dispatch lists. A colour
+        // hit can outlive its source and never needs that source rebuilt.
+        self.list.resize(count as usize, [0; 4]);
+        for (i, key) in keys.enumerate() {
+            let [_, x, y] = key;
+            let mut page = [x, y, -1, -1];
+            if resolved {
+                let (slot, missing) = self.color.get(key, self.tick, COLORS);
+                page[3] = ((2 * RESPONSES + slot) * AREA) as i32;
+                if !missing {
+                    self.list[i] = page;
+                    continue;
+                }
+            }
+            let (slot, missing) = self.response.get(key, self.tick, RESPONSES);
+            page[2] = (slot * 2 * AREA) as i32;
+            self.list[i] = page;
+            if missing {
+                self.list.push(page);
+            }
+        }
+        let start = self.list.len() as u32;
+        if resolved {
+            for i in 0..count as usize {
+                let page = self.list[i];
+                if page[2] >= 0 {
+                    self.list.push(page);
                 }
             }
         }
-        self.filled += self.pending.len() as u32;
-        [scale, columns as f32, 1.0, 0.0]
+        self.jobs = [count, start, start - count, self.list.len() as u32 - start];
+        self.filled += self.jobs[2];
+        self.builds += self.jobs[3];
+        cache
     }
 }

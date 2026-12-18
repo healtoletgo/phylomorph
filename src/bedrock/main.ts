@@ -6,12 +6,14 @@ import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
 import { note } from './notes.ts';
 import {
+  clockLight,
   DIRECT_TERRAIN,
   FALLBACK_TERRAIN,
-  LIT_TERRAIN,
   PANORAMA,
   REFERENCE_TERRAIN,
-  SURFACE_TERRAIN,
+  RESOLVED_TERRAIN,
+  RESPONSE_TERRAIN,
+  SOLID,
   sceneEvaluator,
   summerLight,
 } from './scene.ts';
@@ -92,12 +94,17 @@ async function start(): Promise<void> {
       ['reference', REFERENCE_TERRAIN],
       ['direct', DIRECT_TERRAIN],
       ['fallback', FALLBACK_TERRAIN],
-      ['lit', LIT_TERRAIN],
-      ['surface', SURFACE_TERRAIN],
+      ['resolved', RESOLVED_TERRAIN],
+      ['lit', RESOLVED_TERRAIN],
+      ['response', RESPONSE_TERRAIN],
+      ['surface', RESPONSE_TERRAIN],
+      ['solid', SOLID],
       ['panorama', PANORAMA],
     ] as const;
     const mask = modes.find(([name]) => words.has(name))?.[1] ?? 0;
-    return { when: asked.when, mask, sun: words.has('sun') };
+    const rate = Number(words.get('rate'));
+    if (words.has('rate') && rate !== 1 && rate !== 60) show('rate must be 1 or 60');
+    return { when: asked.when, mask, sun: words.has('sun'), rate: rate === 1 || rate === 60 ? rate : 0 };
   };
 
   // ---- looking about, ported from Landfall (src/landfall/main.ts, pointer section; follow.ts) ----
@@ -261,17 +268,32 @@ async function start(): Promise<void> {
 
   let lastT = 0;
   let onFrame: ((ms: number) => void) | null = null;
+  let driveFrames = true;
   let benchHour: number | null = null;
+  let benchRate = 0;
+  let benchStarted: number | undefined;
+  let sampledMs = 0;
+  let benchSampledMs = 0;
+  let clockTimer: number | undefined;
   const bench: Bench = {
-    onFrame: (cb) => {
+    onFrame: (cb, drive = true) => {
       onFrame = cb;
+      driveFrames = drive;
+      if (cb && drive) wake();
     },
     yaw: () => view.yaw,
-    aim: (yaw, hour) => {
-      view = { ...view, yaw };
+    zoom: () => view.zoom,
+    aim: (yaw, hour, zoom) => {
+      look({ yaw, zoom: zoom ?? view.zoom });
       benchHour = hour;
+    },
+    clock: (rate) => {
+      benchRate = rate;
+      benchStarted = undefined;
+      benchSampledMs = 0;
       wake();
     },
+    clearCache: () => bedrock.clear_cache(),
     cpu: () => {
       const out = { frame: cpuFrame.slice(), draw: cpuDraw.slice() };
       cpuFrame.length = 0;
@@ -301,10 +323,10 @@ async function start(): Promise<void> {
       times: pairs(bedrock.gpu_times()),
     }),
     cache: () => ({
-      frames: bedrock.cached_frames(),
-      tiles: bedrock.cache_tiles(),
-      surfaces: bedrock.surface_builds(),
-      bytes: bedrock.cache_bytes(),
+      response: bedrock.response_tiles(),
+      resolved: bedrock.resolved_tiles(),
+      allocated: bedrock.cache_bytes(),
+      stats: bedrock.cache_stats(),
     }),
     force: (force) => {
       bedrock.set_bench(force, benchMask !== null);
@@ -327,6 +349,7 @@ async function start(): Promise<void> {
       let n = 0;
       bedrock.set_bench(true, true);
       wake();
+      driveFrames = true;
       onFrame = () => {
         if (n++ >= frames) {
           onFrame = null;
@@ -349,6 +372,7 @@ async function start(): Promise<void> {
       addressChanged = false;
       address = readAddress();
       sunStarted = undefined;
+      sampledMs = 0;
     }
     if (sizeChanged) {
       sizeChanged = false;
@@ -380,6 +404,11 @@ async function start(): Promise<void> {
     const t1 = performance.now();
     const loopSun = address.sun && benchMask === null;
     let when = address.when;
+    const rate = benchMask === null ? address.rate : benchRate;
+    if (clockTimer !== undefined) {
+      clearTimeout(clockTimer);
+      clockTimer = undefined;
+    }
     if (benchHour !== null) {
       when = summerLight(benchHour % 24);
       if (benchHour >= 24) when.date = '2026-06-22';
@@ -388,17 +417,29 @@ async function start(): Promise<void> {
       // A 24-second round trip, slowing continuously at 06:00 and 18:00.
       when = summerLight(12 - 6 * Math.cos(((ms - sunStarted) * Math.PI) / 12000));
     }
-    const pending = evaluate(
-      { view: { ...lookNow(), fov: fovAt(view.zoom) * RAD }, footprint, when },
-      benchMask ?? address.mask,
-    );
+    const fov = fovAt(view.zoom) * RAD;
+    if (rate && !loopSun) {
+      const atPage = benchMask === null;
+      const started = (atPage ? sunStarted : benchStarted) ?? ms;
+      const clock = clockLight(when, ms - started, atPage ? sampledMs : benchSampledMs, rate, fov, footprint);
+      if (atPage) {
+        sunStarted = started;
+        sampledMs = clock.sampledMs;
+      } else {
+        benchStarted = started;
+        benchSampledMs = clock.sampledMs;
+      }
+      when = clock.when;
+      clockTimer = window.setTimeout(schedule, Math.max(1, started + clock.nextMs - performance.now()));
+    }
+    const pending = evaluate({ view: { ...lookNow(), fov }, footprint, when }, benchMask ?? address.mask);
     const t2 = performance.now();
     cpuFrame.push(t2 - t1);
     if (cpuFrame.length > 600) cpuFrame.shift();
     cpuDraw.push(performance.now() - t0);
     if (cpuDraw.length > 600) cpuDraw.shift();
     queued = false;
-    if (coasting || grabbed || touches.size > 0 || onFrame || loopSun || pending) schedule();
+    if (coasting || grabbed || touches.size > 0 || (onFrame && driveFrames) || loopSun || pending) schedule();
     else {
       lastT = 0; // the next frame after a rest has no interval to speak of
       gaps.length = 0;

@@ -1,5 +1,5 @@
 import { notes } from './notes.ts';
-import { DIRECT_TERRAIN, LIT_TERRAIN, PANORAMA, SURFACE_TERRAIN } from './scene.ts';
+import { DIRECT_TERRAIN, PANORAMA, RESOLVED_TERRAIN, RESPONSE_TERRAIN, SOLID } from './scene.ts';
 
 // Bedrock's benchmark compares the whole GPU frame timer with rAF intervals and time from submit to GPU completion.
 
@@ -46,15 +46,18 @@ export function watchGpu(say: (message: string) => void): void {
 /** What the page lets the bench do, then put back. */
 export type Bench = {
   /** frames call this with their rAF timestamp */
-  onFrame: (cb: ((ms: number) => void) | null) => void;
+  onFrame: (cb: ((ms: number) => void) | null, drive?: boolean) => void;
   yaw: () => number;
-  aim: (yaw: number, solarHour: number | null) => void;
+  zoom: () => number;
+  aim: (yaw: number, solarHour: number | null, zoom?: number) => void;
+  clock: (rate: number) => void;
+  clearCache: () => void;
   /** the view and time, as text, and a way to put the view back */
   view: () => string;
   saveView: () => () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
   gpu: () => { timer: boolean; skipped: number; drawn: number; sample: number; times: [string, number][] };
-  cache: () => { frames: number; tiles: number; surfaces: number; bytes: number };
+  cache: () => { response: number; resolved: number; allocated: number; stats: Uint32Array };
   /** the JS ms of scene evaluation and of the whole animation-frame callback since the last call; clears them */
   cpu: () => { frame: number[]; draw: number[] };
   /** A stage mask, or null to restore the address's terrain mode. */
@@ -67,7 +70,7 @@ export type Bench = {
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const gpuDone = async () => seen.device?.queue.onSubmittedWorkDone();
-const PHASE_MS = 2000;
+const PHASE_MS = 650;
 
 function stats(frames: number[], done: number[]): string {
   const s = [...frames].sort((a, b) => a - b);
@@ -104,7 +107,7 @@ function bearings(done: Completion[]): string {
     sectors[Math.floor(yaw / 30)]?.push(sample);
   }
   const worst = done.reduce<Completion | undefined>((a, b) => (!a || b.ms > a.ms ? b : a), undefined);
-  if (!worst) return 'No completion samples';
+  if (!worst) return '  No completion samples\n';
   const yaw = ((worst.yaw % 360) + 360) % 360;
   const hour = worst.hour === null ? '' : ` at ${(worst.hour % 24).toFixed(2)} solar hours`;
   const p90 = sectors.map((list) => {
@@ -114,27 +117,66 @@ function bearings(done: Completion[]): string {
   return `  pan: ${done.length}/360 samples, p90 completion ms per 30° from north: ${p90.join(' ')}. Peak ${worst.ms.toFixed(1)} ms at ${yaw.toFixed(1)}°${hour}\n`;
 }
 
-async function phase(
-  b: Bench,
-  name: string,
+type Path = (step: number, steps: number) => { turn?: number; hour?: number; scale?: number };
+type Phase = {
+  name: string;
+  mask?: number;
+  hour?: number;
+  steps?: number;
+  move?: Path;
+  force?: boolean;
+  pan?: boolean;
+  clear?: boolean;
+  rate?: number;
+  ms?: number;
+};
+
+function cacheLine(
+  before: ReturnType<Bench['cache']>,
+  after: ReturnType<Bench['cache']>,
+  draws: number,
   mask: number,
-  pan: boolean,
-  force: boolean,
-  startHour: number | null,
-): Promise<string> {
-  const cold = b.cache();
-  b.skip(mask);
+): string {
+  const counts = Array.from(after.stats, (n, i) => n - (before.stats[i] ?? 0));
+  const [
+    responseHits,
+    resolvedHits,
+    responseEvictions,
+    resolvedEvictions,
+    invalidations,
+    ,
+    resolved,
+    response,
+    bypass,
+  ] = counts;
+  const other = draws - (resolved ?? 0) - (response ?? 0);
+  const path = mask === SOLID ? 'solid' : mask === PANORAMA ? 'panorama' : 'direct';
+  return [
+    `  paths: ${resolved} resolved, ${response} response, ${other} ${path} (${bypass} capacity bypasses)`,
+    `  response tiles: ${after.response - before.response} generated, ${responseHits} hits, ${responseEvictions} evictions`,
+    `  resolved tiles: ${after.resolved - before.resolved} generated, ${resolvedHits} hits, ${resolvedEvictions} evictions, ${invalidations} invalidations`,
+    `  cache bytes: ${after.stats[5]} occupied of ${after.allocated} allocated`,
+  ].join('\n');
+}
+
+async function phase(b: Bench, spec: Phase, deadline: number): Promise<string> {
+  const { name, mask = 0, hour = null, steps = 0, move, force = false, pan = false, clear, rate = 0 } = spec;
   const yaw = b.yaw();
-  b.aim(yaw, startHour);
-  b.force(force);
-  await wait(300);
+  const zoom = b.zoom();
+  const setup = { done: [] as Completion[], yaw, hour };
+  const before = b.cache();
+  const drawn0 = b.gpu().drawn;
+  recording = setup;
+  if (clear) b.clearCache();
+  b.skip(mask);
   b.force(false);
+  b.aim(yaw, hour);
   await nextFrame();
   await gpuDone();
-  await nextFrame(); // allow timestamp readbacks from warm-up to reach the timer
-  b.cpu(); // clears
+  await nextFrame(); // deliver timestamps and pending surface changes before measuring the workload
   const g0 = b.gpu();
   const cache0 = b.cache();
+  b.cpu();
   const times = new Map<string, number[]>();
   let lastSample = g0.sample;
   const frames: number[] = [];
@@ -150,16 +192,15 @@ async function phase(
       times.set(n, a);
     }
   };
-  const capture = { done, yaw, hour: startHour };
+  const capture = { done, yaw, hour };
   recording = capture;
   const started = performance.now();
+  if (rate) b.clock(rate);
   b.force(force);
-  if (pan || startHour !== null) {
-    // Advancing on accepted frames makes every run visit the very same rays
-    // even if a slow device has to skip a callback. The last sample closes the circle.
-    const steps = pan ? 360 : 120;
-    await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error(`${name} did not finish within 60 seconds`)), 60_000);
+  if (move) {
+    // Advance on accepted frames to pass through the same rays even when the GPU skips a callback.
+    await new Promise<void>((resolve) => {
+      const timeout = setTimeout(resolve, Math.max(0, deadline - started));
       b.onFrame((ms) => {
         const gpu = b.gpu();
         recordTimes(gpu);
@@ -168,24 +209,26 @@ async function phase(
         const step = gpu.drawn - g0.drawn + 1;
         if (step > steps) {
           clearTimeout(timeout);
+          b.force(false);
+          b.onFrame(null);
           resolve();
           return;
         }
-        capture.yaw = yaw + (pan ? step : 0);
-        capture.hour = startHour === null ? null : startHour + (12 * step) / steps;
-        b.aim(capture.yaw, capture.hour);
+        const pose = move(step, steps);
+        capture.yaw = yaw + (pose.turn ?? 0);
+        capture.hour = pose.hour ?? hour;
+        b.aim(capture.yaw, capture.hour, zoom * (pose.scale ?? 1));
       });
-      b.aim(yaw, startHour);
     });
   } else {
-    if (force) {
+    if (force || rate) {
       b.onFrame((ms) => {
         if (last) frames.push(ms - last);
         last = ms;
         recordTimes(b.gpu());
-      });
+      }, force);
     }
-    await wait(PHASE_MS);
+    await wait(Math.max(0, Math.min(deadline - started, spec.ms ?? PHASE_MS)));
   }
   const seconds = (performance.now() - started) / 1000;
   recording = null;
@@ -197,16 +240,12 @@ async function phase(
   await gpuDone();
   if (g.drawn > g0.drawn) recordTimes(b.gpu());
   const submitted = g.drawn - g0.drawn;
-  const tiles = cache.tiles - cache0.tiles;
-  const surfaces = cache.surfaces - cache0.surfaces;
-  const cacheLine = `  cache: ${cache.frames - cache0.frames} cached frames, ${tiles} directional tiles of 128x128, ${surfaces} screen surface builds (warm-up ${cache0.tiles - cold.tiles} tiles and ${cache0.surfaces - cold.surfaces} surfaces), ${cache.bytes} bytes allocated`;
-  const forcedCache = mask === LIT_TERRAIN || mask === SURFACE_TERRAIN;
-  const fallback = forcedCache && submitted > 0 && cache.frames === cache0.frames;
-  const label = fallback ? `${name} (direct fallback, view exceeds cache)` : name;
-  return `${label}: ${b.canvas.width}x${b.canvas.height} px\n  ${submitted} frames submitted in ${seconds.toFixed(2)} s (${(submitted / seconds).toFixed(1)} fps), ${g.skipped - g0.skipped} callbacks skipped when GPU occupied\n  ${stats(
+  const setupMs = setup.done.map((frame) => frame.ms.toFixed(1)).join(', ') || 'none';
+  const setupLine = `  ${clear ? 'cold tile cache' : 'entry with cache retained'} (submit-to-done ms ${setupMs}):\n${cacheLine(before, cache0, g0.drawn - drawn0, mask)}`;
+  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n${setupLine}\n  workload: ${submitted}${steps ? `/${steps}` : ''} frames submitted in ${seconds.toFixed(2)} s (${(submitted / seconds).toFixed(1)} fps), ${g.skipped - g0.skipped} callbacks skipped when GPU occupied\n  ${stats(
     frames,
     done.map((x) => x.ms),
-  )}\n${pan ? bearings(done) : ''}${cacheLine}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
+  )}\n${pan ? bearings(done) : ''}${cacheLine(cache0, cache, submitted, mask)}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
 }
 
 function header(b: Bench): string {
@@ -228,7 +267,7 @@ function header(b: Bench): string {
     `features ${a ? [...a.features].sort().join(', ') || 'none' : 'unknown'}; timestamp-query ${a?.features.has('timestamp-query') ? 'yes' : 'no'}`,
     `limits ${lim ? keys.map((k) => `${k} ${lim[k]}`).join(', ') : 'unknown'}`,
     `view ${b.view()}`,
-    'Pans advance 1° per submitted frame. Solar sweeps at 40° latitude run 06–18 h and 18–06 h on June 21–22, 2026.',
+    'Full turns advance 1° per submitted frame. Solar sweeps at 40° latitude run 06–18 h and 18–06 h on June 21–22, 2026. Clocks use the page’s half-device-pixel light steps.',
     `notes ${notes.length ? `\n  ${notes.join('\n  ')}` : 'none'}`,
   ].join('\n');
 }
@@ -241,28 +280,62 @@ export async function runBench(b: Bench, progress?: (line: string) => void): Pro
   const restoreView = b.saveView();
   running = true;
   try {
-    const phases = [
-      [LIT_TERRAIN, 'Lit tiles still (forced)', false, true, null],
-      [DIRECT_TERRAIN, 'Direct still (forced)', false, true, null],
-      [LIT_TERRAIN, 'Lit tiles 360°', true, false, null],
-      [DIRECT_TERRAIN, 'Direct 360°', true, false, null],
-      [DIRECT_TERRAIN, 'Direct with moving sun', false, false, 6],
-      [LIT_TERRAIN, 'Lit tiles with moving sun', false, false, 6],
-      [SURFACE_TERRAIN, 'Screen surface with moving sun', false, false, 6],
-      [0, 'Automatic with moving sun', false, false, 6],
-      [DIRECT_TERRAIN, 'Direct 360° · day', true, false, 6],
-      [DIRECT_TERRAIN, 'Direct 360° · night', true, false, 18],
-      [0, 'Automatic 360° · day', true, false, 6],
-      [0, 'Automatic 360° · night', true, false, 18],
-      [0, 'Automatic idle', false, false, null],
-      [PANORAMA, 'Panorama still (forced)', false, true, null],
-    ] as const;
-    for (const [i, [mask, name, pan, force, startHour]] of phases.entries()) {
-      progress?.(`${i + 1}/${phases.length} · ${name}`);
+    const turn: Path = (step) => ({ turn: step });
+    const sweep =
+      (start: number, pan = false): Path =>
+      (step, steps) => ({ turn: pan ? step : 0, hour: start + (12 * step) / steps });
+    const phases: Phase[] = [
+      { mask: RESOLVED_TERRAIN, name: 'Resolved still', clear: true, force: true },
+      { mask: DIRECT_TERRAIN, name: 'Direct still', force: true },
+      { mask: RESOLVED_TERRAIN, name: 'Resolved 360°', steps: 360, move: turn, pan: true },
+      { mask: RESOLVED_TERRAIN, name: 'Resolved 360° repeat', steps: 360, move: turn, pan: true },
+      { mask: DIRECT_TERRAIN, name: 'Direct 360°', steps: 360, move: turn, pan: true },
+      { name: 'Recent bearings', steps: 32, move: (step) => ({ turn: -Math.min(step, 32 - step) }) },
+      { name: 'Automatic 360° · day', hour: 6, steps: 360, move: sweep(6, true), pan: true },
+      { name: 'Automatic 360° · night', hour: 18, steps: 360, move: sweep(18, true), pan: true },
+      { mask: DIRECT_TERRAIN, name: 'Direct 360° · day', hour: 6, steps: 360, move: sweep(6, true), pan: true },
+      { mask: DIRECT_TERRAIN, name: 'Direct 360° · night', hour: 18, steps: 360, move: sweep(18, true), pan: true },
+      { mask: RESPONSE_TERRAIN, name: 'Response with moving sun, fixed view', hour: 6, steps: 120, move: sweep(6) },
+      { name: 'Zoom to 2×', steps: 1, force: true, move: () => ({ scale: 0.5 }) },
+      { name: 'Return and repeat zoom', steps: 4, force: true, move: (step) => ({ scale: step % 2 ? 0.5 : 1 }) },
+      {
+        name: 'Zoom in and out',
+        steps: 60,
+        force: true,
+        move: (step) => ({ scale: 1 - 0.7 * Math.sin((Math.PI * step) / 60) }),
+      },
+      {
+        name: 'Turn, zoom and moving light',
+        hour: 6,
+        steps: 60,
+        move: (step) => ({ ...sweep(6, true)(step, 60), scale: 1 - 0.7 * Math.sin((Math.PI * step) / 60) }),
+      },
+      {
+        name: 'Interactive time edits and held light',
+        hour: 6,
+        steps: 30,
+        force: true,
+        move: (step) => ({ turn: step, hour: 6 + 4 * Math.floor(step / 10) }),
+      },
+      { name: 'Real-time clock', hour: 7, rate: 1, ms: 6300 },
+      { name: '60× clock', hour: 7, rate: 60, ms: 1000 },
+      { name: 'Automatic idle' },
+      { mask: PANORAMA, name: 'Panorama still', force: true },
+      { mask: SOLID, name: 'Solid still', force: true },
+    ];
+    const deadline = performance.now() + 95_000;
+    for (const [i, spec] of phases.entries()) {
+      if (performance.now() >= deadline) {
+        out.push(`Time limit reached before ${spec.name}.`);
+        break;
+      }
+      progress?.(`${i + 1}/${phases.length} · ${spec.name}`);
+      b.clock(0);
       restoreView();
-      out.push(await phase(b, name, mask, pan, force, startHour));
+      out.push(await phase(b, spec, deadline));
     }
   } finally {
+    b.clock(0);
     b.skip(null);
     b.aim(b.yaw(), null);
     b.force(false);

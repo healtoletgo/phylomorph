@@ -2,17 +2,39 @@ import { airOf, type When } from './air.ts';
 import type { Bedrock } from './bedrock.js';
 
 export const REFERENCE_TERRAIN = 8;
+export const SOLID = 16;
 export const PANORAMA = 32;
 export const DIRECT_TERRAIN = 64;
 export const FALLBACK_TERRAIN = 128;
-export const LIT_TERRAIN = 256;
-export const SURFACE_TERRAIN = 512;
+export const RESOLVED_TERRAIN = 256;
+export const RESPONSE_TERRAIN = 512;
 
 /** Local mean solar time for the moving-light comparisons. */
 export const summerLight = (time: number): When => ({ time, date: '2026-06-21', lat: 40 });
 
 type View = Readonly<{ yaw: number; pitch: number; fov: number }>;
 export type Footprint = Readonly<{ w: number; h: number }>;
+
+/** Update when daily rotation would move the light by half a device pixel at the edge of the view. */
+export function clockLight(
+  start: When,
+  elapsedMs: number,
+  previousMs: number,
+  rate: number,
+  fov: number,
+  { w, h }: Footprint,
+): { when: When; sampledMs: number; nextMs: number } {
+  const vertical = Math.tan(fov / 2);
+  const horizontal = (vertical * w) / h;
+  const radians = vertical / (h * (1 + vertical ** 2 + horizontal ** 2));
+  const stepMs = (radians * 86_400_000) / (2 * Math.PI * rate);
+  const sampledMs = elapsedMs >= previousMs + stepMs ? elapsedMs : previousMs;
+  const hours = start.time + (sampledMs * rate) / 3_600_000;
+  const days = Math.floor(hours / 24);
+  const date =
+    days === 0 ? start.date : new Date(Date.parse(start.date) + days * 86_400_000).toISOString().slice(0, 10);
+  return { when: { ...start, time: hours % 24, date }, sampledMs, nextMs: sampledMs + stepMs };
+}
 
 /** The scene seen from the fixed eye, with angles in radians and a footprint in device pixels. */
 export type SceneRequest = Readonly<{ view: View; footprint: Footprint; when: Readonly<When> }>;
