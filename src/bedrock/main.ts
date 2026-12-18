@@ -343,7 +343,10 @@ async function start(): Promise<void> {
     canvas,
   };
   // for the picture check, and the Benchmark button
-  const w = window as unknown as { bedrockBench: () => Promise<string>; bedrockBenchResult?: Promise<string> };
+  const w = window as unknown as {
+    bedrockBench: () => Promise<string>;
+    bedrockBenchResult: Promise<string> | undefined;
+  };
   w.bedrockBench = () => w.bedrockBenchResult ?? runBench(bench, undefined, show);
   // for the picture check: turns the view a fixed step a frame, `frames` frames, drawing every frame; resolves when done
   (window as unknown as { bedrockTurnTest: (frames: number, stepDeg: number) => Promise<void> }).bedrockTurnTest = (

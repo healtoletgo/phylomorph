@@ -443,7 +443,7 @@ async function runPhases(
  */
 export async function runBench(
   b: Bench,
-  progress?: (line: string) => void,
+  progress: ((line: string) => void) | undefined,
   show: (m: string) => void,
 ): Promise<string> {
   if (running) throw new Error('The benchmark is already running.');
