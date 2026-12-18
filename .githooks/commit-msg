@@ -1,0 +1,4 @@
+#!/bin/sh
+# The closing quote must be copied verbatim from ~/.claude/quotes.md (each entry checked against a source page);
+# this repository has its own hooks path, so the global hook (~/.claude/git-hooks) is called from here.
+exec "$HOME/.claude/git-hooks/check-quote" "$1"
