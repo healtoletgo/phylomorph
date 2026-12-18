@@ -392,3 +392,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock page pools shrunk to 384 responses and 640 colours | 56,115 | e8bab2ec |
 | 2026-12-18 | builder (Sonnet) | Bedrock page budget adapts to submit-to-done time | 54,908 | c5c07c90 |
 | 2026-12-18 | builder (Sonnet) | Bedrock page cost measurement (no commit) | 73,220 | (measurement) |
+| 2026-12-18 | builder (Sonnet) | Bedrock page budget made predictive (learned base and cost per page) | ~60,000 (estimate) | (this commit) |

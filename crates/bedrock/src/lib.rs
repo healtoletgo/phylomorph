@@ -975,11 +975,11 @@ impl Bedrock {
         self.frames.set(n);
         let (flag, r) = (self.in_flight.clone(), self.report.clone());
         let started = js_sys::Date::now();
-        let (budget, made) = (self.visibility.budget.clone(), self.visibility.made > 0);
+        let (budget, units) = (self.visibility.budget.clone(), self.visibility.units);
         self.queue.on_submitted_work_done(move || {
             flag.fetch_sub(1, Ordering::Relaxed);
             let took = js_sys::Date::now() - started;
-            budget.feedback(took, made);
+            budget.feedback(took, units);
             if took > 1000.0 {
                 say(&r, &format!("bedrock: frame {n} took {took:.0} ms from submission to completion (over a second)"));
             }

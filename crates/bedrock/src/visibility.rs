@@ -16,15 +16,21 @@ pub const COARSE_Y0: i32 = -4;
 const COARSE_ROWS: i32 = 6;
 const COARSE_PAGES: u32 = (COARSE * COARSE_ROWS) as u32;
 /// A frame makes at most this many pages, nearest the view's centre first; the rest draw from the coarse level.
-/// The pages a frame may make adapt to the GPU: `Budget` (below) rises while frames finish under
-/// TARGET_MS from submission to completion and halves when one is over. Colours are twice responses.
+/// The pages a frame may make are predicted from what the GPU has taken: `Budget` (below) learns
+/// the submit-to-done time of a frame with no pages (base) and the cost of one response page (a
+/// colour page counts a third), and allows (TARGET_MS - base) / cost responses; colours are twice that.
 pub const TARGET_MS: f64 = 11.0;
-const BUDGET_MIN: u32 = 400;
-const BUDGET_MAX: u32 = 25600;
+const BUDGET_MIN: f64 = 4.0;
+const BUDGET_MAX: f64 = 256.0;
+/// Starting guesses for a phone, so the first frame is bounded.
+const BASE_GUESS_MS: f64 = 3.0;
+const COST_GUESS_MS: f64 = 0.08;
+const COST_FLOOR_MS: f64 = 0.005;
+const SMOOTH: f64 = 0.25;
 
-/// The response pages a frame may make, in hundredths, shared with the completion callbacks.
+/// The learned base and cost per page, in microseconds and 0.01 microseconds, shared with the completion callbacks.
 #[derive(Clone)]
-pub struct Budget(pub std::sync::Arc<std::sync::atomic::AtomicU32>);
+pub struct Budget(pub std::sync::Arc<[std::sync::atomic::AtomicU32; 2]>);
 
 impl Default for Budget {
     fn default() -> Self {
@@ -34,23 +40,37 @@ impl Default for Budget {
 
 impl Budget {
     pub fn new() -> Self {
-        Budget(std::sync::Arc::new(std::sync::atomic::AtomicU32::new(800)))
+        use std::sync::atomic::AtomicU32;
+        Budget(std::sync::Arc::new([
+            AtomicU32::new((BASE_GUESS_MS * 1000.0) as u32),
+            AtomicU32::new((COST_GUESS_MS * 100_000.0) as u32),
+        ]))
+    }
+    /// (base ms, cost ms per response page)
+    pub fn learned(&self) -> (f64, f64) {
+        use std::sync::atomic::Ordering::Relaxed;
+        (self.0[0].load(Relaxed) as f64 / 1000.0, self.0[1].load(Relaxed) as f64 / 100_000.0)
+    }
+    /// The same two, as stored (base us, cost 0.01 us), for the bench's sums.
+    pub fn raw(&self) -> (u32, u32) {
+        use std::sync::atomic::Ordering::Relaxed;
+        (self.0[0].load(Relaxed), self.0[1].load(Relaxed))
     }
     pub fn pages(&self) -> u32 {
-        self.0.load(std::sync::atomic::Ordering::Relaxed) / 100
+        let (base, cost) = self.learned();
+        ((TARGET_MS - base) / cost).clamp(BUDGET_MIN, BUDGET_MAX) as u32
     }
-    /// One completed frame: `took` ms from submit to done; `made` whether it made pages.
-    pub fn feedback(&self, took: f64, made: bool) {
+    /// One completed frame: `took` ms from submit to done; `units` the pages it made, responses
+    /// plus a third of the colours (0 when none).
+    pub fn feedback(&self, took: f64, units: f64) {
         use std::sync::atomic::Ordering::Relaxed;
-        let b = self.0.load(Relaxed);
-        let next = if took > TARGET_MS {
-            b / 2
-        } else if made {
-            (b + b / 4).max(b + 100)
+        let (base, cost) = self.learned();
+        if units <= 0.0 {
+            self.0[0].store(((base + SMOOTH * (took - base)) * 1000.0) as u32, Relaxed);
         } else {
-            b
-        };
-        self.0.store(next.clamp(BUDGET_MIN, BUDGET_MAX), Relaxed);
+            let seen = ((took - base) / units).max(COST_FLOOR_MS);
+            self.0[1].store(((cost + SMOOTH * (seen - cost)) * 100_000.0) as u32, Relaxed);
+        }
     }
 }
 // The colour atlas holds a whole steady turn at phone size (1179 x 2013: about 1,730 pages).
@@ -197,8 +217,12 @@ pub struct Visibility {
     pub budget: Budget,
     budget_sum: u32,
     budget_n: u32,
+    base_sum: u32,
+    cost_sum: u32,
     /// pages made by the last request
     pub made: u32,
+    /// responses plus a third of the colours made by the last request
+    pub units: f64,
     pub list: Vec<Page>,
     pub jobs: [u32; 4],
     pub pages: [i32; 4],
@@ -277,6 +301,8 @@ impl Visibility {
             self.budget_hits,
             self.budget_sum,
             self.budget_n,
+            self.base_sum,
+            self.cost_sum,
         ]
     }
 
@@ -347,6 +373,9 @@ impl Visibility {
         let color_budget = 2 * response_budget;
         self.budget_sum += response_budget;
         self.budget_n += 1;
+        let (base_us, cost_cu) = self.budget.raw();
+        self.base_sum += base_us;
+        self.cost_sum += cost_cu;
         let (mut made_responses, mut made_colors, mut missing) = (0, 0, 0);
         for i in order {
             let key = keys[i];
@@ -398,6 +427,7 @@ impl Visibility {
         }
         self.incomplete = missing > 0;
         self.made = made_responses + made_colors;
+        self.units = made_responses as f64 + made_colors as f64 / 3.0;
         self.budget_hits += self.incomplete as u32;
         if missing == 0 {
             self.last = Some(window);
