@@ -895,6 +895,7 @@ impl Bedrock {
         u.pages = self.visibility.pages;
         u.jobs = self.visibility.jobs;
         u.coarse = self.visibility.coarse();
+        u.coarse[3] = self.visibility.frame as i32;
         if !self.visibility.list.is_empty() {
             self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&self.visibility.list));
         }
@@ -969,7 +970,7 @@ impl Bedrock {
         self.in_flight.fetch_add(1, Ordering::Relaxed);
         self.drawn_view = Some(view);
         // pages past the budget were drawn from the coarse level: ask again next frame
-        self.dirty = self.visibility.incomplete;
+        self.dirty = self.visibility.incomplete || self.visibility.settling;
         self.drawn += 1;
         let n = self.frames.get() + 1;
         self.frames.set(n);
