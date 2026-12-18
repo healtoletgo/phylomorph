@@ -163,3 +163,25 @@ visibility.rs). Pass it in a uniform the next time either file is touched.
 
 **Next:** Shawn's Bench press on the phone. Then, one change at a time: bake the Milky Way into the
 sky picture; find the 1.7 s freeze on the first midnight turn; zoom churn.
+
+## Phone, 14:00: the one-path atlas (commit 168bcf5)
+
+Submit-to-done ms, median / p99 (whole ms on the phone):
+
+| Case | Phone | 13:44 |
+|---|---|---|
+| Atlas still | 4 / 6 | 5 / 8 |
+| Atlas 360° (1,552 colours, 0 evictions, 240 MB occupied) | 5 / 7 | 5 / 7 (regenerating) |
+| **Atlas repeat 360°: 0 generated, p90 5 ms in every 30° sector** | **4 / 6** | |
+| Response 360° (comparison) / direct 360° | 7 / 9 · 8 / 10 | 7 / 9 · 9 / 11 |
+| Automatic 360° night (runs on responses: the light moves) | 10 / 18 | 8 / 19 |
+| Midnight 360° cold | 9 / 14, **no freeze** (max frame gap 18 ms) | 9 / 13, one 1,673 ms gap |
+| Twilight / Milky Way off / sky off | 9 / 17 · 7 / 9 · 6 / 7 | 9 / 19 · 7 / 9 · 6 / 12 |
+| Zoom in and out / turn + zoom + light | 4 / 24 · 6 / 23 | 7 / 23 · 6 / 20 |
+| Panorama / solid (the floor) | 3 / 4 · 2 / 4 | 3 / 4 |
+
+- **260 MB held:** no reload, no stutter. A steady turn is now ~1 ms above the floor.
+- The midnight freeze didn't recur; it was probably a one-off shader compile. Watch for it, but don't chase it yet.
+- **What's left is moving light:** the atlas only helps while the light is held. Night and twilight run on
+  responses and the Milky Way, at 9–10 ms with p99 17–18. Baking the Milky Way is the next step (asked of Shawn).
+- Zoom p99 ~24 ms remains (level churn).
