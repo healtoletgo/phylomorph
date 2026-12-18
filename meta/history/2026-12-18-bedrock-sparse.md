@@ -234,3 +234,26 @@ What it shows anyway:
   clamps on a portrait canvas), but tile counts match the earlier standard runs (137 / 176).
 - Shawn approved evicting the page farthest from the view instead of the least recently used.
   A builder is on it, with "Low wide 360°" bench phases (zoom 29.2, pitch 1.2) to show the overflow.
+
+## Farthest-page eviction (`1e011c1e`)
+
+When a pool is full, other detail levels go first, then the page farthest from the view's centre
+(wrapped azimuth, then elevation). The same function serves both pools. Headless, phone size, the
+new "Low wide 360°" phases (zoom 29.2, pitch 1.2):
+
+| | colours gen / evicted | responses gen / evicted | submit-to-done | 
+|---|---|---|---|
+| Low wide 360° (cold) | 2,088 / 384 | 1,335 / 543 | 4.2 / 6.1 |
+| **Low wide repeat** | **768 / 768** (LRU: 2,304) | 484 / 484 (LRU: 1,535) | 4.3 / 5.9 |
+| Atlas repeat, standard view | 0 / 0 | 0 / 0 | |
+
+The repeat redoes ~2× the overflow, not 1×. Each new page ahead evicts one on the opposite side,
+and that one is needed half a turn later. The theoretical best for a steady one-way turn is 1×:
+evict what's just behind the motion. But that needs the turn's direction, and for ordinary looking
+back and forth, farthest-from-view is the right rule. One third of the work instead of all of it;
+left as is. Scene evaluation 0.53–0.61 ms on the low runs (0.36 on the standard repeat), no
+before-number.
+
+**Idea for later (from Shawn's question on why the Milky Way still costs):** the sky isn't cached;
+it's drawn per pixel each frame because it changes with time. While time is held, sky directions
+could go into the colour atlas like land, at the cost of memory. Measure before deciding.
