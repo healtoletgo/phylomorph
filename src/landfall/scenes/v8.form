@@ -416,7 +416,13 @@ world {
 
   // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord
   // (the water's own surface says where that is).
-  part meadow = grass { where = inland(coast.course, 2m) }
+  // Two dreamed patches (the language's proof; the wind that shows them is not in Bedrock yet): the grass round
+  // @85°/25m takes none of the wind's push, and round @100°/30m it lies nearly flat.
+  part meadow = grass {
+    where = smoothstep(0m, 50cm, inland(coast.course, 2m))
+    damping = disc(@85°/25m, 5m)
+    lean = 0.9 * disc(@100°/30m, 5m)
+  }
 
   // Where the eye turns; these never move it.
   views = [

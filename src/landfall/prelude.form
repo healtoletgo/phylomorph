@@ -121,15 +121,20 @@ let whitewater = object {
   input bend: Length = 0m
   input cover: Number = 1
 }
-// A stand of grass: blades everywhere `where` is positive (a field:
-// how far inland of a coast, less a margin, is one), thinned where the land is steep or high (its matter). A blade's
-// height and a tuft's width are drawn from these ranges by the blade's own number, never by its distance.
+// A stand of grass: blades everywhere `where` is positive (a share, 0 to 1:
+// smoothstep(0m, 50cm, inland(coast.course, 2m)) is one), thinned where the land is
+// steep or high (its matter). A blade's height and a tuft's width are drawn
+// from these ranges by the blade's own number, never by its distance.
 // The blades the eye cannot tell apart are not drawn, and the land's matter stands in.
 let grass = object {
-  input where: Field = flat(1m)
+  input where: Field = 1
   input height: Range = 29cm..81cm
   input tuftWidth: Range = 13cm..29cm
   input matter: Matter = grassMatter
+  // The share of the wind's push this grass does not take (0: it blows; 1: nothing moves), and how far it lies at rest
+  // (0 upright, 1 flat): shares 0 to 1, each a number or a field painted over the ground.
+  input damping: Field = 0
+  input lean: Field = 0
 }
 // A tree. habit: "pine" or "deciduous".
 let tree = object {

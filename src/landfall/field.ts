@@ -54,7 +54,11 @@ export type Kind =
   | 'erode'
   | 'dilate'
   | 'inland'
-  | 'within';
+  | 'within'
+  | 'calc'
+  | 'distance'
+  | 'smoothstep'
+  | 'disc';
 export interface Native {
   readonly name: string;
   readonly args: readonly Arg[]; // uniform args are the numbers of `k`, in order; varying args are the kids
@@ -736,6 +740,56 @@ export const natives: Record<Kind, Native> = {
       return (k[0] as number) - Math.abs(best - half);
     },
   },
+  // The pointwise natives of the shares (a grass stand's `where`, `damping` and `lean`): computed on the CPU and
+  // baked beside the land (scripts/bedrock-land.ts); never lowered to GLSL (lower says so). Their dimension, a Length
+  // or a Number, is the Form value's (form/eval.ts), not the node's.
+  calc: {
+    // a + b, a - b or a * b of two fields at each place (k[0]: 0, 1 or 2)
+    name: 'calc',
+    args: [arg('op'), { name: 'a', type: 'Length', role: 'varying' }, { name: 'b', type: 'Length', role: 'varying' }],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k, kid) => {
+      const [a, b] = [kid(0, p), kid(1, p)];
+      return k[0] === 0 ? a + b : k[0] === 1 ? a - b : a * b;
+    },
+  },
+  distance: {
+    // the distance from a place, in metres
+    name: 'distance',
+    args: [arg('x'), arg('z')],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: ([x, z], k) => Math.hypot(x - (k[0] as number), z - (k[1] as number)),
+  },
+  smoothstep: {
+    // 0 below lo, 1 above hi, smooth between, of a field
+    name: 'smoothstep',
+    args: [arg('lo'), arg('hi'), { name: 'field', type: 'Length', role: 'varying' }],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k, kid) => smooth(clamp01((kid(0, p) - (k[0] as number)) / ((k[1] as number) - (k[0] as number)))),
+  },
+  disc: {
+    // 1 within `radius` of a place, 0 outside
+    name: 'disc',
+    args: [arg('x'), arg('z'), arg('radius')],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: ([x, z], k) => (Math.hypot(x - (k[0] as number), z - (k[1] as number)) <= (k[2] as number) ? 1 : 0),
+  },
   trench: {
     // a course's bed cut into the ground (see `trench` above); with no written levels it reads the ground's running
     // minimum down the course (a pass of its own)
@@ -763,6 +817,10 @@ const SINGLE_HEAD: Partial<Record<Kind, number>> = {
   sector: 5,
   ridge: 3,
   gullies: 8,
+  calc: 1,
+  distance: 2,
+  smoothstep: 2,
+  disc: 3,
   erode: 1,
   dilate: 1,
 };
@@ -818,6 +876,23 @@ export const cone = (a: { x: number; z: number; height: number; radius: number }
   return make('cone', [a.x, a.z, a.height, a.radius], []);
 };
 export const flat = (height: number): Node => make('flat', [height], []);
+export const OPS = { '+': 0, '-': 1, '*': 2 } as const;
+export const calc = (op: keyof typeof OPS, a: Node, b: Node): Node => make('calc', [OPS[op]], [a, b]);
+export const distanceOf = (x: number, z: number): Node => make('distance', [x, z], []);
+export const smoothstepOf = (lo: number, hi: number, field: Node): Node => {
+  if (!(hi > lo)) throw new FieldError(`smoothstep: hi must be over lo, got ${lo} and ${hi}`);
+  return make('smoothstep', [lo, hi], [field]);
+};
+export const discOf = (x: number, z: number, radius: number): Node => {
+  if (!(radius > 0)) throw new FieldError(`disc: radius must be over 0, got ${radius} m`);
+  return make('disc', [x, z, radius], []);
+};
+/** the kinds that read time: none yet (a wind field will be the first); a grass stand's shares must read none */
+const TIME_KINDS: ReadonlySet<Kind> = new Set();
+export const readsTime = (n: Node): boolean => TIME_KINDS.has(n.kind) || n.kids.some(readsTime);
+const CPU_ONLY: ReadonlySet<Kind> = new Set<Kind>(['calc', 'distance', 'smoothstep', 'disc']);
+const firstCpuOnly = (n: Node): Kind | undefined =>
+  CPU_ONLY.has(n.kind) ? n.kind : n.kids.map(firstCpuOnly).find((k) => k !== undefined);
 export const peak = (cones: readonly { x: number; z: number; height: number; radius: number }[]): Node => {
   if (cones.length === 0) throw new FieldError('peak: needs at least one cone');
   for (const c of cones) if (!(c.radius > 0)) throw new FieldError(`peak: radius must be positive, got ${c.radius}`);
@@ -1355,6 +1430,8 @@ function ball_glsl(i: number, b: number, up: boolean): string {
  */
 export function lower(root: Node, inline = false, own: { name?: string; id0?: number; k0?: number } = {}): Lowered {
   const name = own.name ?? 'F';
+  const cpuOnly = firstCpuOnly(root);
+  if (cpuOnly) throw new FieldError(`${cpuOnly} computes a share on the CPU and cannot be part of the ground's height`);
   // where this field's constants begin in the one constants texture (another field's come before)
   const K0 = own.k0 ?? 0;
   const constants: number[] = [];

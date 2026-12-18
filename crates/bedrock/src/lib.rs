@@ -279,7 +279,7 @@ impl Bedrock {
         let consts = format!(
             "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = 0u;\nconst TILE: u32 = {TILE}u;\nconst BIN_COUNT: u32 = {BIN_COUNT}u;\nconst BLOCK_RINGS: u32 = {BLOCK_RINGS}u;\nconst SEA: f32 = {:?};\n",
             land::R0, land::DU, land::NU, land::NT, land::SEA
-        );
+        ) + &Self::stand_consts();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("bedrock"),
             source: wgpu::ShaderSource::Wgsl(SHADER.replace("//CONSTS", &consts).replace("//SKY", SKY).replace("//TAIL", TAIL).into()),
@@ -669,6 +669,13 @@ impl Bedrock {
         texture
     }
 
+    /// The grass stands' tones as WGSL constants (a dummy one when the scene has none, as an array cannot be empty).
+    fn stand_consts() -> String {
+        let tones: Vec<String> = land::STAND_TONES.iter().map(|c| format!("vec3<f32>({:?}, {:?}, {:?})", c[0], c[1], c[2])).collect();
+        let list = if tones.is_empty() { "vec3<f32>(0.0)".to_string() } else { tones.join(", ") };
+        format!("const STANDS: u32 = {}u;\nconst STAND_TONES = array<vec3<f32>, {}>({list});\n", tones.len(), tones.len().max(1))
+    }
+
     async fn bake(device: &wgpu::Device, queue: &wgpu::Queue, report: &js_sys::Function) -> (wgpu::Buffer, wgpu::Buffer) {
         let store = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Form intermediate fields"),
@@ -678,10 +685,15 @@ impl Bedrock {
         });
         let grid = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("terrain"),
-            size: u64::from(land::NT) * u64::from(land::NU + 1) * 4,
+            // the height grid, then one block of packed shares per grass stand (stands.bin, scripts/bedrock-land.ts)
+            size: u64::from(land::NT) * u64::from(land::NU + 1) * 4 + land::STAND_SHARES.len() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let block = u64::from(land::NT) * u64::from(land::NU + 1) * 4;
+        if !land::STAND_SHARES.is_empty() {
+            queue.write_buffer(&grid, block, land::STAND_SHARES);
+        }
         use wgpu::util::DeviceExt;
         let constants = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("constants"),
@@ -722,7 +734,7 @@ impl Bedrock {
                 pass.dispatch_workgroups(stage.threads.div_ceil(64), 1, 1);
             }
             if index + 1 == land::STAGES.len() {
-                enc.copy_buffer_to_buffer(&store, u64::from(land::STORE_OFFSET) * 4, &grid, 0, grid.size());
+                enc.copy_buffer_to_buffer(&store, u64::from(land::STORE_OFFSET) * 4, &grid, 0, block);
             }
             queue.submit([enc.finish()]);
             // wait for the stage, so the browser's watchdog sees short jobs, and a failure names its stage

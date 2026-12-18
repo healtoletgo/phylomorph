@@ -79,6 +79,28 @@ fn ground(x: f32, z: f32) -> f32 {
 }
 fn height(x: f32, z: f32) -> f32 { return max(ground(x, z), u.view.y); }
 
+// A grass stand's shares at a place (where, damping, lean; each 0..1): block 1 + s of the grid buffer, three 10-bit
+// shares to a word (scripts/bedrock-land.ts), bilinear like the height.
+fn shareWord(base: u32, i: i32, j: i32) -> vec3<f32> {
+  let w = bitcast<u32>(g[base + u32(i) * u32(NT) + u32(j)]);
+  return vec3<f32>(vec3<u32>(w & 1023u, (w >> 10u) & 1023u, (w >> 20u) & 1023u)) / 1023.0;
+}
+fn standShares(s: u32, x: f32, z: f32) -> vec3<f32> {
+  let uu = min(log(1.0 + length(vec2<f32>(x, z)) / R0), f32(NU) * DU);
+  let a = uu / DU;
+  let b = atan2(z, x) / DU;
+  let fa = floor(a);
+  let fb = floor(b);
+  let tx = a - fa;
+  let ty = b - fb;
+  let i = i32(fa);
+  let i1 = min(i + 1, NU);
+  let j0 = ((i32(fb) % NT) + NT) % NT;
+  let j1 = select(j0 + 1, 0, j0 + 1 == NT);
+  let base = STORE + (1u + s) * u32(NT) * u32(NU + 1);
+  return mix(mix(shareWord(base, i, j0), shareWord(base, i1, j0), tx), mix(shareWord(base, i, j1), shareWord(base, i1, j1), tx), ty);
+}
+
 const AIR_N = 32;
 const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
 
@@ -493,7 +515,8 @@ fn marchHit(d: vec3<f32>, eye: vec3<f32>) -> f32 {
   return -1.0;
 }
 
-struct LandSurface { n: vec3<f32>, rock: f32, snow: f32 }
+// `tone` and `cover`: the grass stands' colour and how much of the ground they hold, over the base, rock and snow
+struct LandSurface { n: vec3<f32>, rock: f32, snow: f32, tone: vec3<f32>, cover: f32 }
 
 fn landSurface(p: vec3<f32>, t: f32, px: f32) -> LandSurface {
   // the normal over the pixel's own footprint (and at least a store texel), so far land is filtered
@@ -511,11 +534,26 @@ fn landSurface(p: vec3<f32>, t: f32, px: f32) -> LandSurface {
   let above = p.y + tail.x - u.view.y;
   let wr = smoothstep(u.rock.w * (1.0 - u.view.z), u.rock.w * (1.0 + u.view.z), slope);
   let ws = smoothstep(u.snow.w * (1.0 - u.view.w), u.snow.w, above);
-  return LandSurface(n, wr, ws);
+  // each stand lies over those before it by its `where`
+  var tone = vec3<f32>(0.0);
+  var cover = 0.0;
+  for (var k = 0u; k < STANDS; k++) {
+    let share = standShares(k, p.x, p.z).x;
+    tone = mix(tone, STAND_TONES[k], share);
+    cover = cover + share * (1.0 - cover);
+  }
+  return LandSurface(n, wr, ws, tone, cover);
+}
+
+// the ground's colour, display-encoded then linear: base, rock by slope, snow by height, grass where the stands are
+// (not on rock or snow)
+fn albedoOf(s: LandSurface) -> vec3<f32> {
+  let ground = mix(mix(u.base.xyz, u.rock.xyz, s.rock), u.snow.xyz, s.snow);
+  return lin(mix(ground, s.tone, s.cover * (1.0 - s.rock) * (1.0 - s.snow)));
 }
 
 fn shadeLand(s: LandSurface) -> vec3<f32> {
-  let albedo = lin(mix(mix(u.base.xyz, u.rock.xyz, s.rock), u.snow.xyz, s.snow));
+  let albedo = albedoOf(s);
   let sunFace = max(dot(s.n, u.sun.xyz), 0.0);
   return albedo * lightOn(s.n, sunFace, 0.925, skyLight()) * 0.975;
 }
@@ -531,7 +569,7 @@ fn shadeSea(d: vec3<f32>, px: f32) -> vec3<f32> {
 fn packResponse(s: LandSurface, t: f32) -> vec2<u32> {
   let oct = s.n.xz / dot(abs(s.n), vec3<f32>(1.0));
   let n = vec2<u32>(round(oct * 255.0 + 255.0));
-  let albedo = lin(mix(mix(u.base.xyz, u.rock.xyz, s.rock), u.snow.xyz, s.snow));
+  let albedo = albedoOf(s);
   let normal = n.x | (n.y << 9u);
   return vec2<u32>(pack2x16float(vec2<f32>(t, 0.0)) | (normal << 16u),
                    packColor(albedo) | ((normal >> 16u) << 30u));

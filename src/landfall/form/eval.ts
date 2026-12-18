@@ -20,9 +20,12 @@
 import {
   add,
   blur,
+  calc,
   cone,
   curve,
   cyrb53,
+  discOf,
+  distanceOf,
   FieldError,
   flat,
   gullies,
@@ -33,10 +36,12 @@ import {
   noise,
   peak,
   pin,
+  readsTime,
   ridge,
   round,
   sector,
   shoreOf,
+  smoothstepOf,
   trenchOf,
   withinOf,
 } from '../field.ts';
@@ -127,6 +132,8 @@ export interface Color {
 export interface Field {
   t: 'field';
   node: Node;
+  /** a Length (metres) or a Number (a share): what the field's values are */
+  dim: 'length' | 'none';
 }
 export interface Member {
   kind: 'input' | 'output' | 'part' | 'let';
@@ -212,7 +219,7 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Angle: (v) => v.t === 'num' && v.dim === 'angle',
   Text: (v) => v.t === 'str',
   Bool: (v) => v.t === 'bool',
-  Field: (v) => v.t === 'field',
+  Field: (v) => v.t === 'field' || (v.t === 'num' && v.dim === 'none'),
   List: (v) => v.t === 'list',
   Place: (v) => v.t === 'place',
   Range: (v) => v.t === 'range',
@@ -306,14 +313,44 @@ export function read(o: Obj, name: string, at: Span): Value {
 
 const sameDim = (a: Num, b: Num): boolean => a.dim === b.dim;
 function arith(op: string, l: Value, r: Value, span: Span): Value {
-  if (l.t === 'field' && r.t === 'field' && op === '+') return { t: 'field', node: add(l.node, r.node) };
-  if (l.t === 'field' || r.t === 'field')
-    fail(
-      'not-lowerable',
-      span,
-      `"${op}" of ${describe(l)} and ${describe(r)} cannot be computed on the GPU.`,
-      'Fields can be added: a + b, or sum([a, b, ...]).',
-    );
+  if (l.t === 'field' && r.t === 'field' && op === '+' && l.dim === 'length' && r.dim === 'length')
+    return { t: 'field', dim: 'length', node: add(l.node, r.node) };
+  if (l.t === 'field' || r.t === 'field') {
+    if (op !== '+' && op !== '-' && op !== '*')
+      fail(
+        'not-lowerable',
+        span,
+        `"${op}" of ${describe(l)} and ${describe(r)} is not a field operation.`,
+        'Fields take + - and *.',
+      );
+    // a plain number or a length lifts to the flat field of its value
+    const lift = (v: Value, other: Value): Field => {
+      if (v.t === 'field') return v;
+      if (v.t === 'num' && (v.dim === 'none' || v.dim === 'length')) return { t: 'field', dim: v.dim, node: flat(v.v) };
+      return fail(
+        'type-mismatch',
+        span,
+        `"${op}" needs a field and a number, found ${describe(v)} beside ${describe(other)}.`,
+        'Write a plain number or a length.',
+      );
+    };
+    const [a, b] = [lift(l, r), lift(r, l)];
+    if (op === '*' && a.dim !== 'none' && b.dim !== 'none')
+      fail(
+        'dimension-mismatch',
+        span,
+        `Cannot multiply ${describe(l)} by ${describe(r)}.`,
+        'One side of a product must be a plain number.',
+      );
+    if (op !== '*' && a.dim !== b.dim)
+      fail(
+        'dimension-mismatch',
+        span,
+        `Cannot ${op === '+' ? 'add' : 'subtract'} ${describe(l)} and ${describe(r)}.`,
+        'Give both sides the same unit.',
+      );
+    return { t: 'field', dim: op === '*' && a.dim === 'none' ? b.dim : a.dim, node: calc(op, a.node, b.node) };
+  }
   if (l.t === 'bool' && r.t === 'bool' && op === '&&') return { t: 'bool', v: l.v && r.v };
   if (l.t !== 'num' || r.t !== 'num')
     return fail(
@@ -618,7 +655,7 @@ function native(name: string, sig: Sig, build: (a: number[]) => Node): Native {
           );
         return a.v;
       });
-      return { t: 'field', node: build(vs) };
+      return { t: 'field', dim: 'length', node: build(vs) };
     },
   };
 }
@@ -630,7 +667,7 @@ const sum: Native = {
     if (args.length !== 1 || l?.t !== 'list')
       return fail('bad-call', at, 'sum takes one list of fields.', 'Write sum([a, b, ...]).');
     if (l.items.length === 0) return fail('bad-call', at, 'sum of an empty list.', 'Give sum at least one field.');
-    return { t: 'field', node: add(...l.items.map((v) => asField(v, spans[0] as Span))) };
+    return { t: 'field', dim: 'length', node: add(...l.items.map((v) => asField(v, spans[0] as Span))) };
   },
 };
 // ---- the natives of the rest: each argument is checked for its kind, with the span of what was written ----
@@ -662,7 +699,7 @@ function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[]
       w === 'length' || w === 'none' || w === 'angle'
         ? v.t === 'num' && v.dim === w
         : w === 'field'
-          ? v.t === 'field'
+          ? v.t === 'field' && v.dim === 'length'
           : w === 'bool'
             ? v.t === 'bool'
             : w === 'range'
@@ -679,7 +716,14 @@ function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[]
                         ? v.t === 'list'
                         : v.t === 'obj';
     if (!ok) {
-      if (w === 'field') notLowerable(v, spans[i] as Span);
+      if (w === 'field' && v.t !== 'field') notLowerable(v, spans[i] as Span);
+      if (w === 'field')
+        fail(
+          'dimension-mismatch',
+          spans[i] as Span,
+          `Argument ${i + 1} of ${name} must be a field of lengths, found ${describe(v)}.`,
+          'Give a field of lengths here.',
+        );
       fail(
         'type-mismatch',
         spans[i] as Span,
@@ -793,22 +837,24 @@ const NATIVES: [string, Value][] = [
     const l = a[0] as List;
     if (l.items.length === 0)
       fail('bad-call', spans[0] as Span, 'high of an empty list.', 'Give high at least one field.');
-    return { t: 'field', node: high(...l.items.map((v) => asField(v, spans[0] as Span))) };
+    return { t: 'field', dim: 'length', node: high(...l.items.map((v) => asField(v, spans[0] as Span))) };
   }),
   // where all of some fields hold: the lowest of them
   fn('low', ['list'], 0, (a, spans) => {
     const l = a[0] as List;
     if (l.items.length === 0)
       fail('bad-call', spans[0] as Span, 'low of an empty list.', 'Give low at least one field.');
-    return { t: 'field', node: low(...l.items.map((v) => asField(v, spans[0] as Span))) };
+    return { t: 'field', dim: 'length', node: low(...l.items.map((v) => asField(v, spans[0] as Span))) };
   }),
   fn('curve', ['field', 'none', 'none', 'length'], 0, (a) => ({
     t: 'field',
+    dim: 'length',
     node: curve((a[0] as Field).node, { power: nn(a[1]), contrast: nn(a[2]), height: nn(a[3]) }),
   })),
   // a field times a compass sector: bearings in degrees clockwise from north, the ring near..far, rising over `edge`
   fn('sector', ['field', 'angle', 'angle', 'length', 'length', 'length'], 0, (a) => ({
     t: 'field',
+    dim: 'length',
     node: sector((a[0] as Field).node, { from: nn(a[1]), to: nn(a[2]), near: nn(a[3]), far: nn(a[4]), edge: nn(a[5]) }),
   })),
   // the masses of a range: Terrain's scatter of cones over the sector,
@@ -890,7 +936,7 @@ const NATIVES: [string, Value][] = [
           'Widen its sector or its distances.',
         );
       // the masses are heights above the sea (Terrain's), the highest of flat land at the sea and every cone
-      return { t: 'field', node: high(flat(0), peak(cones)) };
+      return { t: 'field', dim: 'length', node: high(flat(0), peak(cones)) };
     },
   ),
   // the crest from the summits (east to west by Terrain's angle) to the saddle, at the lowest summit's height
@@ -914,9 +960,13 @@ const NATIVES: [string, Value][] = [
       height: Math.min(...summits.map((p) => (p.h as number) - level)),
       knots,
     });
-    return { t: 'field', node: base };
+    return { t: 'field', dim: 'length', node: base };
   }),
-  fn('blur', ['field', 'length'], 0, (a) => ({ t: 'field', node: blur((a[0] as Field).node, nn(a[1])) })),
+  fn('blur', ['field', 'length'], 0, (a) => ({
+    t: 'field',
+    dim: 'length',
+    node: blur((a[0] as Field).node, nn(a[1])),
+  })),
   // a course: its places, each a place or a form that writes its `where` and, beside it,
   // the lengths the course carries at that knot
   fn('course', ['list', 'bool'], 1, (a, spans) => {
@@ -973,6 +1023,7 @@ const NATIVES: [string, Value][] = [
     const c = a[1] as Course;
     return {
       t: 'field',
+      dim: 'length',
       node: shoreOf((a[0] as Field).node, {
         knots: c.knots,
         closed: c.closed,
@@ -986,9 +1037,52 @@ const NATIVES: [string, Value][] = [
   }),
   fn('inland', ['course', 'length'], 0, (a) => {
     const c = a[0] as Course;
-    return { t: 'field', node: inlandOf({ knots: c.knots, closed: c.closed }, nn(a[1])) };
+    return { t: 'field', dim: 'length', node: inlandOf({ knots: c.knots, closed: c.closed }, nn(a[1])) };
   }),
   // `reach` less the distance from a place, or from a course's nearer edge (a line, where no place writes a width)
+  fn('distance', ['place'], 0, (a) => ({
+    t: 'field',
+    dim: 'length',
+    node: distanceOf((a[0] as Place).x, (a[0] as Place).z),
+  })),
+  fn('disc', ['place', 'length'], 0, (a, spans) => {
+    const [c, r] = [a[0] as Place, nn(a[1])];
+    if (!(r > 0))
+      fail('bad-call', spans[1] as Span, `disc needs a radius over 0, got ${r} m.`, 'Write a length, like 5m.');
+    return { t: 'field', dim: 'none', node: discOf(c.x, c.z, r) };
+  }),
+  [
+    'smoothstep',
+    {
+      t: 'native',
+      name: 'smoothstep',
+      call: (a, spans, at) => {
+        const f = a[2];
+        if (a.length !== 3 || f?.t !== 'field')
+          return fail('bad-call', at, 'smoothstep takes lo, hi and a field.', 'Write smoothstep(0m, 50cm, field).');
+        for (const k of [0, 1] as const) {
+          const v = a[k] as Value;
+          if (v.t !== 'num' || v.dim !== f.dim)
+            fail(
+              'dimension-mismatch',
+              spans[k] as Span,
+              `Argument ${k + 1} of smoothstep must be ${f.dim === 'none' ? 'a plain number' : 'a length'} ` +
+                `like its field, found ${describe(v)}.`,
+              f.dim === 'none' ? 'Write a plain number.' : 'Write a length, like 50cm.',
+            );
+        }
+        const [lo, hi] = [nn(a[0]), nn(a[1])];
+        if (!(hi > lo))
+          fail(
+            'bad-call',
+            spans[1] as Span,
+            `smoothstep needs hi over lo, got ${lo} and ${hi}.`,
+            'Write the low end first.',
+          );
+        return { t: 'field', dim: 'none', node: smoothstepOf(lo, hi, f.node) };
+      },
+    },
+  ],
   [
     'within',
     {
@@ -1007,6 +1101,7 @@ const NATIVES: [string, Value][] = [
           );
         return {
           t: 'field',
+          dim: 'length',
           node: c.t === 'place' ? withinOf([[c.x, c.z]], reach) : withinOf(c.knots, reach, c.values['width'], c.closed),
         };
       },
@@ -1014,6 +1109,7 @@ const NATIVES: [string, Value][] = [
   ],
   fn('gullies', ['field', 'length', 'none', 'none', 'length', 'none', 'none', 'angle', 'none'], 0, (a) => ({
     t: 'field',
+    dim: 'length',
     node: gullies((a[0] as Field).node, {
       scale: nn(a[1]),
       octaves: nn(a[2]),
@@ -1025,7 +1121,11 @@ const NATIVES: [string, Value][] = [
       seed: nn(a[8]),
     }),
   })),
-  fn('round', ['field', 'length'], 0, (a) => ({ t: 'field', node: round((a[0] as Field).node, nn(a[1])) })),
+  fn('round', ['field', 'length'], 0, (a) => ({
+    t: 'field',
+    dim: 'length',
+    node: round((a[0] as Field).node, nn(a[1])),
+  })),
   fn('matter', ['color', 'none', 'none'], 0, (a) => ({
     t: 'matter',
     color: (a[0] as Color).rgb,
@@ -1066,7 +1166,7 @@ const NATIVES: [string, Value][] = [
       pins.push({ x: w.x, z: w.z, height: w.h, radius: r.v });
     };
     for (const it of (a[1] as List).items) visit(it);
-    return { t: 'field', node: pin((a[0] as Field).node, pins) };
+    return { t: 'field', dim: 'length', node: pin((a[0] as Field).node, pins) };
   }),
   // cut the bed of each listed form's `course` into the ground: its width, depth and valleyWidth at each place,
   // and its level (written at every place, or none: the ground's running minimum down it)
@@ -1112,7 +1212,7 @@ const NATIVES: [string, Value][] = [
         throw e;
       }
     }
-    return { t: 'field', node };
+    return { t: 'field', dim: 'length', node };
   }),
   ['object', newObj(null)],
 ];
@@ -1222,9 +1322,20 @@ export interface World {
    * the grass the scene writes (the first stand): a blade's height and a tuft's width are ranges drawn by the blade's
    * own number; it stands where `where` is positive
    */
-  meadow?:
-    | { height: [number, number]; tuftWidth: [number, number]; number: number; matter: Matter; where: Node }
-    | undefined;
+  meadow?: Stand | undefined;
+  /** every grass stand the scene writes, in the scene's order (`meadow` is the first) */
+  stands: Stand[];
+}
+/** one grass stand: `where`, `damping` and `lean` are shares (0..1) painted over the ground, none reading time */
+export interface Stand {
+  path: string;
+  height: [number, number];
+  tuftWidth: [number, number];
+  number: number;
+  matter: Matter;
+  where: Node;
+  damping: Node;
+  lean: Node;
 }
 /**
  * One number per thing (decided: round 6 item 32): a written `number` is used;
@@ -1394,7 +1505,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     const m = given(v, 'matter', at);
     return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
   };
-  let meadow: World['meadow'];
+  const stands: Stand[] = [];
   const stand = (v: Obj, path: string): void => {
     const rg = (n: string): [number, number] => {
       const r = read(v, n, at);
@@ -1402,13 +1513,42 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         ? [r.lo, r.hi]
         : fail('type-mismatch', at, `"${n}" must be a range, found ${describe(r)}.`, `Write ${n} = 10cm..36cm.`);
     };
-    meadow ??= {
+    // a share: a field of plain numbers, or a plain number (every place)
+    const share = (n: string): Node => {
+      const r = read(v, n, lookup(v, n)?.span ?? at);
+      const sp = lookup(v, n)?.span ?? at;
+      const node =
+        r.t === 'num' && r.dim === 'none'
+          ? flat(r.v)
+          : r.t === 'field' && r.dim === 'none'
+            ? r.node
+            : fail(
+                'dimension-mismatch',
+                sp,
+                `${path}.${n} must be a share (a plain number or a field of plain numbers), found ${describe(r)}.`,
+                n === 'where'
+                  ? 'Write smoothstep(0m, 50cm, <a field of lengths>) to make a share of a length.'
+                  : 'Write a number from 0 to 1, or a field of them.',
+              );
+      if (readsTime(node))
+        fail(
+          'bad-call',
+          sp,
+          `${path}.${n} reads time, but a grass stand's shares are baked once per place.`,
+          'Use a field that does not change with time.',
+        );
+      return node;
+    };
+    stands.push({
+      path,
       height: rg('height'),
       tuftWidth: rg('tuftWidth'),
       number: numberOf(v, path, at),
       matter: get(v, 'matter', 'matter'),
-      where: get(v, 'where', 'field').node,
-    };
+      where: share('where'),
+      damping: share('damping'),
+      lean: share('lean'),
+    });
   };
   const unread = (o: Obj, path: string): void => {
     for (const n of objParts(o)) {
@@ -1480,7 +1620,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     whitewater,
     plants,
     populations,
-    meadow,
+    meadow: stands[0],
+    stands,
     views,
     height: get(ground, 'height', 'field').node,
     matter: get(ground, 'matter', 'matter'),
