@@ -393,3 +393,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock page budget adapts to submit-to-done time | 54,908 | c5c07c90 |
 | 2026-12-18 | builder (Sonnet) | Bedrock page cost measurement (no commit) | 73,220 | (measurement) |
 | 2026-12-18 | builder (Sonnet) | Bedrock page budget made predictive (learned base and cost per page) | 62,594 | 4a392577 |
+| 2026-12-18 | Explore (Haiku) | Map of Landfall grass and Bedrock hooks | 63,592 | (design) |
+| 2026-12-18 | orin | Review of the Bedrock grass design | 45,488 | (design) |
