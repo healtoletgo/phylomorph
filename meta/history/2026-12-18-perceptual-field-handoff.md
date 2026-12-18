@@ -122,3 +122,11 @@ zoom 10/23 (overshoot from late feedback) and twilight frames with no pages halv
 Now predictive: learns base (frames without pages) and cost per page; pages = (11 - base) / cost,
 clamped 4..256, colours 2x; base never shrinks the page cost. Headless: zoom 4.5/9.7, turn-zoom-light
 5.3/9.4. The phone decides. Its first frame starts from a guess of 0.08 ms a page.
+
+Phone, predictive budget (cce6ff2, 20:27): turns never bind (0 of 360; budget 120-170 a frame, learned
+~0.04-0.06 ms a page), 5/8-9 ms. Zoom in and out 11/20, colour atlas zoom 5/23, with the budget binding
+on 39 of 61 zoom frames (mean 51 a frame, ~6x the old fixed 8). Turn-zoom-light 11/13. No phase drops
+frames (rAF gaps over 20 ms: 0, except one 27 ms gap in the cold low wide turn and the 60x clock as
+before); the high submit-to-done is latency. Learned page cost is noisy (0.005-0.22 ms): one base for
+both modes (resolved ~4-5 ms, response ~7 ms, night ~8-9) blames the mode's difference on the pages.
+Zoom is now the one case where the coarse level shows: next, draw a zoom from the neighbouring level.
