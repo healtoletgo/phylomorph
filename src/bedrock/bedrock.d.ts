@@ -10,5 +10,7 @@ export class Bedrock {
   has_gpu_timer(): boolean;
   skipped(): number;
   set_cheap_march(on: boolean): void;
+  set_bench(force: boolean, full: boolean): void;
+  drawn(): number;
 }
 export default function init(options?: { module_or_path?: URL | string }): Promise<unknown>;

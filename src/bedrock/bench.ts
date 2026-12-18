@@ -52,9 +52,11 @@ export type Bench = {
   view: () => string;
   restore: () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
-  gpu: () => { timer: boolean; skipped: number; times: [string, number][] };
+  gpu: () => { timer: boolean; skipped: number; drawn: number; times: [string, number][] };
   /** the land march capped at 16 steps, or back */
   cheapMarch: (on: boolean) => void;
+  /** force: draw even when nothing changed; full: march every pixel from the eye, not seeded by the last frame */
+  march: (force: boolean, full: boolean) => void;
   canvas: HTMLCanvasElement;
 };
 
@@ -80,12 +82,22 @@ function passLines(times: Map<string, number[]>, timer: boolean): string {
   return lines.length ? lines.join('\n') : '  GPU timer present but nothing read';
 }
 
-async function phase(b: Bench, name: string, density: number | null, turn: number, cheap = false): Promise<string> {
+async function phase(
+  b: Bench,
+  name: string,
+  density: number | null,
+  turn: number,
+  cheap = false,
+  force = true,
+  full = true,
+): Promise<string> {
   b.density(density);
+  b.march(force, full);
   b.turn(turn);
   b.cheapMarch(cheap);
   await wait(500);
   const skipped0 = b.gpu().skipped;
+  const drawn0 = b.gpu().drawn;
   const times = new Map<string, number[]>();
   let lastRead: [string, number][] = [];
   const frames: number[] = [];
@@ -112,8 +124,9 @@ async function phase(b: Bench, name: string, density: number | null, turn: numbe
   b.onFrame(null);
   await wait(100); // the last reports
   b.cheapMarch(false);
+  b.march(false, false);
   const g = b.gpu();
-  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (a frame still on the GPU) ${g.skipped - skipped0}\n${passLines(times, g.timer)}`;
+  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (two frames on the GPU) ${g.skipped - skipped0}, frames drawn ${g.drawn - drawn0}\n${passLines(times, g.timer)}`;
 }
 
 function header(b: Bench): string {
@@ -142,8 +155,12 @@ function header(b: Bench): string {
 export async function runBench(b: Bench): Promise<string> {
   const out = [header(b), ''];
   try {
-    out.push(await phase(b, '1 still, as drawn', null, 0));
-    out.push(await phase(b, '2 turning 20 deg/s', null, 20));
+    out.push(await phase(b, '1 still, forced, full march', null, 0));
+    out.push(await phase(b, '2 turning 20 deg/s, seeded', null, 20, false, false, false));
+    out.push(await phase(b, '2b turning 20 deg/s, full march', null, 20, false, false, true));
+    out.push(
+      await phase(b, '2c idle: still, not forced (frames drawn should be about 0)', null, 0, false, false, false),
+    );
     out.push(await phase(b, '3 still, density 1', 1, 0));
     out.push(await phase(b, '4 still, density 2', 2, 0));
     out.push(await phase(b, '5 density 3, land march only cheap (16 steps)', 3, 0, true));
@@ -151,6 +168,7 @@ export async function runBench(b: Bench): Promise<string> {
     b.turn(0);
     b.density(null);
     b.cheapMarch(false);
+    b.march(false, false);
     b.onFrame(null);
     doneMs = null;
     b.restore();

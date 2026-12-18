@@ -232,9 +232,11 @@ async function start(): Promise<void> {
     gpu: () => ({
       timer: bedrock.has_gpu_timer(),
       skipped: bedrock.skipped(),
+      drawn: bedrock.drawn(),
       times: pairs(bedrock.gpu_times()),
     }),
     cheapMarch: (on) => bedrock.set_cheap_march(on),
+    march: (force, full) => bedrock.set_bench(force, full),
     restore: (
       (saved) => () =>
         look(saved)
@@ -243,6 +245,20 @@ async function start(): Promise<void> {
   };
   // for the picture check, and the Benchmark button
   (window as unknown as { bedrockBench: () => Promise<string> }).bedrockBench = () => runBench(bench);
+  // for the picture check: turns the view a fixed step a frame, `frames` frames, drawing every frame (seeded or full); resolves when done
+  (
+    window as unknown as { bedrockTurnTest: (full: boolean, frames: number, stepDeg: number) => Promise<void> }
+  ).bedrockTurnTest = (full, frames, stepDeg) =>
+    new Promise((resolve) => {
+      let n = 0;
+      bedrock.set_bench(true, full);
+      onFrame = () => {
+        if (n++ >= frames) {
+          onFrame = null;
+          resolve();
+        } else look({ yaw: view.yaw + stepDeg });
+      };
+    });
   wireBenchButton(bench, show);
   const frameGaps: number[] = [];
   const gpuMs: number[] = []; // the land pass's GPU time, recent frames

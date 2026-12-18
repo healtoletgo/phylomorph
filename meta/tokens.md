@@ -366,3 +366,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: Benchmark button copies phone timings to the clipboard | about 0.3M (estimate) | about 17 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock step 2: Landfall's sky and air by naga, the land's tail, #time address | about 1.1M (estimate) | about 50 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: one frame in flight, GPU timer per pass, bench per-pass lines and cheap-march phase | about 0.4M (estimate) | about 22 calls |
+| 2026-12-17 | builder (Sonnet 5.5) | Bedrock: two frames in flight, idle draws nothing, march seeded by last frame's hits | about 0.5M (estimate) | about 30 calls |

@@ -20,12 +20,16 @@ struct U {
   eq1: vec4<f32>,
   eq2: vec4<f32>,
   misc: vec4<f32>,    // the clock (seconds), the sun's disc limb, the march's step cap (0: the full 1800; the benchmark's cheap phase)
+  prev: vec4<f32>,    // the last drawn frame's view: yaw, pitch, tan(fov / 2), aspect
+  prevk: vec4<f32>,   // 1 when this frame's march is seeded by the last frame's hits, then that picture's width and height
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
 // the sky's light as the land reads it (air.wgsl's amb_main writes it when the sky moves): above, below, the horizon,
 // the clear horizon, then the clear air's colour at 32 bearings from +X turning to +Z (Landfall's uAmb row)
 @group(0) @binding(2) var<storage, read_write> amb: array<vec4<f32>, 36>;
+// the last drawn frame's land hit distance a pixel (1e9: sky); this frame's own is written to the next texture
+@group(0) @binding(4) var hits: texture_2d<f32>;
 //SKY
 //TAIL
 const NEAR = 0.3;
@@ -207,7 +211,29 @@ struct VOut { @builtin(position) pos: vec4<f32>, @location(0) ndc: vec2<f32> }
   return o;
 }
 
-struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
+struct FOut { @location(0) color: vec4<f32>, @location(1) hit: f32, @builtin(frag_depth) depth: f32 }
+
+// Where the march may start: 0.9 of the least hit distance in the 3x3 texels where this direction fell in the last frame
+// (the eye is fixed, so a turn or zoom moves directions exactly). 0: from the eye (no last frame, or off its picture);
+// 1e9: all sky there.
+fn seedFor(d: vec3<f32>) -> f32 {
+  if (u.prevk.x < 0.5) { return 0.0; }
+  let pf = vec3<f32>(sin(u.prev.x) * cos(u.prev.y), sin(u.prev.y), -cos(u.prev.x) * cos(u.prev.y));
+  let pr = vec3<f32>(cos(u.prev.x), 0.0, sin(u.prev.x));
+  let pu = cross(pr, pf);
+  let cz = dot(d, pf);
+  if (cz <= 0.01) { return 0.0; }
+  let x = dot(d, pr) / (cz * u.prev.z * u.prev.w);
+  let y = dot(d, pu) / (cz * u.prev.z);
+  if (abs(x) >= 1.0 || abs(y) >= 1.0) { return 0.0; }
+  let c = vec2<i32>(floor(vec2<f32>(x * 0.5 + 0.5, 0.5 - 0.5 * y) * u.prevk.yz));
+  let hi = vec2<i32>(u.prevk.yz) - vec2<i32>(1);
+  var m = 1.0e9;
+  for (var dy = -1; dy <= 1; dy++) { for (var dx = -1; dx <= 1; dx++) {
+    m = min(m, textureLoad(hits, clamp(c + vec2<i32>(dx, dy), vec2<i32>(0), hi), 0).x);
+  } }
+  return select(0.9 * m, 1.0e9, m >= 1.0e8);
+}
 
 @fragment fn fs(i: VOut) -> FOut {
   let yaw = u.look.x;
@@ -219,10 +245,12 @@ struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
   let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
 
   // march: step by the height over the ground, never less than a fraction of the distance
-  var t = NEAR;
-  var before = NEAR;
+  let seed = seedFor(d);
+  var t = max(NEAR, seed);
+  var before = t;
   var hit = false;
-  let cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
+  var cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
+  if (seed > FAR) { cap = 0; }
   for (var n = 0; n < cap; n++) {
     let p = eye + d * t;
     let gap = p.y - height(p.x, p.z);
@@ -236,6 +264,7 @@ struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
   if (!hit) {
     o.color = vec4<f32>(output_(skyAt(d, u.view.x), u.air.x, i.pos.xy), 1.0);
     o.depth = 1.0;
+    o.hit = 1.0e9;
     return o;
   }
   var lo = before;
@@ -276,6 +305,7 @@ struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
   }
   color = weathered(color, p - eye, eye.y - u.view.y);
   o.color = vec4<f32>(output_(color, u.air.x, i.pos.xy), 1.0);
+  o.hit = t;
   let zv = dot(p - eye, fwd);
   o.depth = clamp(FAR * (zv - NEAR) / (zv * (FAR - NEAR)), 0.0, 1.0);
   return o;
