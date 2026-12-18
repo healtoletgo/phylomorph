@@ -1,6 +1,7 @@
 import { airOf, type When } from './air.ts';
 import type { Bedrock } from './bedrock.js';
 
+export const NO_SKY = 1;
 export const REFERENCE_TERRAIN = 8;
 export const SOLID = 16;
 export const PANORAMA = 32;
@@ -8,6 +9,9 @@ export const DIRECT_TERRAIN = 64;
 export const FALLBACK_TERRAIN = 128;
 export const RESOLVED_TERRAIN = 256;
 export const RESPONSE_TERRAIN = 512;
+export const NO_STARS = 1024;
+export const NO_MOON = 2048;
+export const NO_MILKY_WAY = 4096;
 
 /** Local mean solar time for the moving-light comparisons. */
 export const summerLight = (time: number): When => ({ time, date: '2026-06-21', lat: 40 });

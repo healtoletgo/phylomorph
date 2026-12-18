@@ -165,6 +165,8 @@ pub struct Bedrock {
     /// Count submitted frames until the GPU completes them.
     in_flight: Arc<AtomicU32>,
     bind: wgpu::BindGroup,
+    resolved_write: wgpu::BindGroup,
+    resolved_read: wgpu::BindGroup,
     /// the view and pixels of the last drawn frame, none until one is drawn
     drawn_view: Option<[f32; 3]>,
     /// something the frame reads (the air, the size, the benchmark mode) changed since the last drawn frame
@@ -219,7 +221,7 @@ fn v4(c: [f32; 3], w: f32) -> [f32; 4] {
 #[wasm_bindgen]
 impl Bedrock {
     /// Starts WebGPU on the canvas and bakes the land. `report` is called with every message that should be shown on the page.
-    pub async fn create(canvas: web_sys::HtmlCanvasElement, report: js_sys::Function) -> Result<Bedrock, JsValue> {
+    pub async fn create(canvas: web_sys::HtmlCanvasElement, report: js_sys::Function, use_atlas: bool) -> Result<Bedrock, JsValue> {
         let (w, h) = (canvas.width().max(1), canvas.height().max(1));
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::BROWSER_WEBGPU,
@@ -305,6 +307,7 @@ impl Bedrock {
                 entry(5, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(6, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(7, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
+                entry(9, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(8, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
             ],
         });
@@ -321,9 +324,23 @@ impl Bedrock {
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
+        // Read back one conservative land elevation per polar column at bake time.
+        let crest = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("land horizon"),
+            size: u64::from(land::NT) * 4,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let read = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("land horizon readback"),
+            size: crest.size(),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut visibility = Visibility::new(use_atlas);
         let appearance = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("directional responses and resolved colours"),
-            size: u64::from(visibility::BYTES),
+            label: Some("directional responses"),
+            size: u64::from(visibility.response_bytes()),
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
@@ -344,7 +361,76 @@ impl Bedrock {
                 wgpu::BindGroupEntry { binding: 5, resource: mx.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 6, resource: inverse.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 7, resource: appearance.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 9, resource: crest.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 8, resource: tile_list.as_entire_binding() },
+            ],
+        });
+        let atlas = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("resolved color atlas"),
+            texture_binding_view_dimension: None,
+            size: wgpu::Extent3d {
+                width: if use_atlas { 16 * (TILE + 1) } else { 1 },
+                height: if use_atlas { 28 * (TILE + 1) } else { 1 },
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+            view_formats: &[],
+        });
+        let atlas_view = atlas.create_view(&Default::default());
+        let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let write_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("write resolved color"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::StorageTexture {
+                    access: wgpu::StorageTextureAccess::WriteOnly,
+                    format: wgpu::TextureFormat::Rgba8Unorm,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                },
+                count: None,
+            }],
+        });
+        let resolved_write = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("write resolved color"),
+            layout: &write_layout,
+            entries: &[wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas_view) }],
+        });
+        let read_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("read resolved color"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let resolved_read = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("read resolved color"),
+            layout: &read_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&atlas_view) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&atlas_sampler) },
             ],
         });
         let panorama_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -374,9 +460,14 @@ impl Bedrock {
             compilation_options: Default::default(),
             cache: None,
         });
+        let cache_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("cache lit terrain"),
+            bind_group_layouts: &[Some(&layout), Some(&write_layout)],
+            immediate_size: 0,
+        });
         let cache_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("cache lit terrain"),
-            layout: Some(&pl),
+            layout: Some(&cache_layout),
             module: &module,
             entry_point: Some("cache_main"),
             compilation_options: Default::default(),
@@ -392,7 +483,7 @@ impl Bedrock {
         });
         let composition = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("directional composition"),
-            bind_group_layouts: &[Some(&layout), Some(&panorama_layout)],
+            bind_group_layouts: &[Some(&layout), Some(&panorama_layout), Some(&read_layout)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -428,8 +519,25 @@ impl Bedrock {
                 pass.set_bind_group(0, &bind, &[]);
                 pass.dispatch_workgroups(land::NT.div_ceil(64), 1, 1);
             }
+            enc.copy_buffer_to_buffer(&crest, 0, &read, 0, crest.size());
             queue.submit([enc.finish()]);
         }
+        let done = js_sys::Promise::new(&mut |resolve, reject| {
+            let r = report.clone();
+            read.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+                let sent = match result {
+                    Ok(()) => resolve.call0(&JsValue::NULL),
+                    Err(e) => reject.call1(&JsValue::NULL, &JsValue::from_str(&format!("mapping land horizon: {e}"))),
+                };
+                if let Err(e) = sent { say(&r, &format!("delivering land horizon: {e:?}")); }
+            });
+        });
+        wasm_bindgen_futures::JsFuture::from(done).await?;
+        {
+            let data = read.slice(..).get_mapped_range().map_err(|e| JsValue::from_str(&format!("reading land horizon: {e}")))?;
+            visibility.set_horizon(bytemuck::cast_slice(&data));
+        }
+        read.unmap();
         let mut u: Uniforms = bytemuck::Zeroable::zeroed();
         u.base = v4(land::BASE, 0.0);
         u.rock = v4(land::ROCK, land::ROCK_AT[0]);
@@ -445,13 +553,15 @@ impl Bedrock {
             u,
             amb_pipeline,
             bind,
+            resolved_write,
+            resolved_read,
             drawn_view: None,
             dirty: true,
             force: false,
             measure: false,
             drawn: 0,
             ambient_pending: true,
-            visibility: Visibility::default(),
+            visibility,
             tile_list,
             cache_pipeline,
             surface_pipeline,
@@ -604,7 +714,12 @@ impl Bedrock {
         if (self.skip ^ mask) & 32 != 0 {
             self.panorama = panorama(&self.device, &self.queue, &self.panorama_layout, mask & 32 != 0);
         }
-        if (self.skip ^ mask) & 7 != 0 { self.visibility.clear(); }
+        let changed = self.skip ^ mask;
+        if changed & 2 != 0 {
+            self.visibility.clear();
+        } else if changed & (1 | 1024 | 2048 | 4096) != 0 {
+            self.visibility.relight();
+        }
         self.skip = mask;
         self.dirty = true;
     }
@@ -699,6 +814,7 @@ impl Bedrock {
             }
             if colors > 0 {
                 pass.set_pipeline(&self.cache_pipeline);
+                pass.set_bind_group(1, &self.resolved_write, &[]);
                 pass.dispatch_workgroups(groups, groups, colors);
             }
         }
@@ -720,6 +836,7 @@ impl Bedrock {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_bind_group(1, &self.panorama, &[]);
+            pass.set_bind_group(2, &self.resolved_read, &[]);
             pass.draw(0..3, 0..1);
         }
         if let (Some(i), Some(t)) = (slot, &self.timer) {

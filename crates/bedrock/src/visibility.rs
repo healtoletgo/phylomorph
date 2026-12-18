@@ -7,13 +7,13 @@ use std::{
 
 pub const TILE: u32 = 128;
 const AREA: u32 = (TILE + 1) * (TILE + 1); // shared edge with right and upper neighbours
-const RESPONSES: u32 = 768;
+const RESPONSES: u32 = 992;
 const COLORS: u32 = 448;
-pub const BYTES: u32 = (2 * RESPONSES + COLORS) * AREA * 4;
+pub const BYTES: u32 = 2 * RESPONSES * AREA * 4;
 pub const LIST_BYTES: u64 = (2 * RESPONSES + COLORS) as u64 * 16;
 
 type Key = [i32; 3]; // tiles per revolution, wrapped azimuth, signed elevation
-type Page = [i32; 4]; // azimuth, elevation, response and colour word offsets
+type Page = [i32; 4]; // azimuth, elevation, response word offset and atlas slot
 
 #[derive(Default)]
 struct Pool {
@@ -106,6 +106,10 @@ impl Window {
 
 #[derive(Default)]
 pub struct Visibility {
+    atlas: bool,
+    horizon: Vec<f32>,
+    analytic: u32,
+    skipped: u32,
     response: Pool,
     color: Pool,
     tick: u64,
@@ -120,6 +124,39 @@ pub struct Visibility {
 }
 
 impl Visibility {
+    pub fn new(atlas: bool) -> Self {
+        Self {
+            atlas,
+            ..Self::default()
+        }
+    }
+
+    fn capacity(&self) -> u32 {
+        if self.atlas {
+            RESPONSES - COLORS / 2
+        } else {
+            RESPONSES
+        }
+    }
+    pub fn response_bytes(&self) -> u32 {
+        self.capacity() * 2 * AREA * 4
+    }
+
+    pub fn set_horizon(&mut self, slopes: &[f32]) {
+        self.horizon = slopes.iter().map(|s| s.atan() / TAU).collect();
+    }
+
+    // Polar store angles start at east. The camera starts at north.
+    // Include the right gutter and guard rounding at both azimuth endpoints.
+    fn above_land(&self, [period, x, y]: Key) -> bool {
+        let n = self.horizon.len() as i32;
+        let column = |i: i32| (i as f32 / period as f32 - 0.25) * n as f32;
+        let lo = (column(x) - 0.001).floor() as i32;
+        let hi = (column(x + 1) + 0.001).floor() as i32;
+        let bottom = y as f32 / period as f32;
+        (lo..=hi).all(|j| self.horizon[j.rem_euclid(n) as usize] + 0.00001 < bottom)
+    }
+
     pub fn clear(&mut self) {
         self.relight();
         self.response.clear();
@@ -146,6 +183,7 @@ impl Visibility {
             self.frames[0],
             self.frames[1],
             self.frames[2],
+            self.analytic,
         ]
     }
 
@@ -157,7 +195,7 @@ impl Visibility {
         if flags & (4 | 8 | 16 | 32 | 64) != 0 {
             return [0.0; 4];
         }
-        let resolve = flags & 512 == 0 && (flags & 256 != 0 || !changing);
+        let resolve = self.atlas && flags & 512 == 0 && (flags & 256 != 0 || !changing);
         let Some(window) = Window::new(look, pixel, resolve) else {
             self.frames[2] += 1;
             return [0.0; 4];
@@ -169,6 +207,10 @@ impl Visibility {
         } = window;
         let [x0, y0, w, h] = pages;
         let count = (w * h) as u32;
+        if count > self.capacity() {
+            self.frames[2] += 1;
+            return [0.0; 4];
+        }
         let columns = (period * TILE as i32) as f32;
         let mode = if resolved { 1 } else { 2 };
         self.frames[mode - 1] += 1;
@@ -177,10 +219,12 @@ impl Visibility {
             if resolved {
                 self.color.hits += count;
             } else {
-                self.response.hits += count;
+                self.analytic += self.skipped;
+                self.response.hits += count - self.skipped;
             }
             return cache;
         }
+        self.skipped = 0;
         self.last = Some(window);
         self.pages = pages;
         self.tick += 1;
@@ -200,24 +244,31 @@ impl Visibility {
             let mut page = [x, y, -1, -1];
             if resolved {
                 let (slot, missing) = self.color.get(key, self.tick, COLORS);
-                page[3] = ((2 * RESPONSES + slot) * AREA) as i32;
+                page[3] = slot as i32;
                 if !missing {
                     self.list[i] = page;
                     continue;
                 }
             }
-            let (slot, missing) = self.response.get(key, self.tick, RESPONSES);
+            if self.above_land(key) {
+                page[2] = -2;
+                self.list[i] = page;
+                self.skipped += 1;
+                continue;
+            }
+            let (slot, missing) = self.response.get(key, self.tick, self.capacity());
             page[2] = (slot * 2 * AREA) as i32;
             self.list[i] = page;
             if missing {
                 self.list.push(page);
             }
         }
+        self.analytic += self.skipped;
         let start = self.list.len() as u32;
         if resolved {
             for i in 0..count as usize {
                 let page = self.list[i];
-                if page[2] >= 0 {
+                if page[2] != -1 {
                     self.list.push(page);
                 }
             }

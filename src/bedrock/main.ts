@@ -83,7 +83,10 @@ async function start(): Promise<void> {
   }).observe(canvas);
   canvas.width = footprint.w;
   canvas.height = footprint.h;
-  const bedrock = await Bedrock.create(canvas, show);
+  const query = new URLSearchParams(location.search);
+  const startHash = new URLSearchParams(location.hash.slice(1));
+  const atlas = query.has('atlas') || startHash.has('resolved') || startHash.has('lit');
+  const bedrock = await Bedrock.create(canvas, show, atlas);
   const evaluate = sceneEvaluator(bedrock, canvas);
   const openedAt = new Date();
   const readAddress = () => {
@@ -276,6 +279,8 @@ async function start(): Promise<void> {
   let benchSampledMs = 0;
   let clockTimer: number | undefined;
   const bench: Bench = {
+    atlas,
+    skyOnly: query.has('sky'),
     onFrame: (cb, drive = true) => {
       onFrame = cb;
       driveFrames = drive;

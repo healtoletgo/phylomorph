@@ -37,7 +37,11 @@ struct U {
 @group(0) @binding(6) var<storage, read_write> inverse: array<u32>;
 @group(0) @binding(7) var<storage, read_write> samples: array<u32>;
 @group(0) @binding(8) var<storage, read> pendingTiles: array<vec4<i32>>;
+@group(0) @binding(9) var<storage, read_write> crest: array<f32>;
 @group(1) @binding(0) var panorama: texture_2d<f32>;
+@group(1) @binding(1) var resolvedOut: texture_storage_2d<rgba8unorm, write>;
+@group(2) @binding(0) var resolvedIn: texture_2d<f32>;
+@group(2) @binding(1) var resolvedSampler: sampler;
 //SKY
 //TAIL
 const NEAR = 0.3;
@@ -102,7 +106,8 @@ fn dither(c: vec3<f32>, at: vec2<f32>) -> vec3<f32> {
 // the sky in a direction d (land axes), linear light as Landfall's sky screen shows it: the gradient and the weather's wash
 // (gradient.glsl), the sun's disc and halo (pass/sun.glsl), the stars and Milky Way (stars.glsl), the moon's disc, the glow
 fn skyAt(d: vec3<f32>, px: f32) -> vec3<f32> {
-  if ((u32(u.misc.w) & 1u) != 0u) { return vec3<f32>(0.2); } // the benchmark's stage skip: no sky
+  let flags = u32(u.misc.w);
+  if ((flags & 1u) != 0u) { return vec3<f32>(0.2); } // the benchmark's stage skip: no sky
   let rd = vec3<f32>(d.x, d.y, -d.z);
   let dayF = u.sk.x;
   let sunsetF = u.sk.z;
@@ -122,8 +127,10 @@ fn skyAt(d: vec3<f32>, px: f32) -> vec3<f32> {
     c = mix(c, disc, core * sunClear);
     c += sunCol * (exp(-sunAng * 4.0) * 0.22 * sunVis * HALO_LUM);
   }
-  if (u.sk.y > 0.0) {
-    c += starsAt(rd, u.eq0.xyz, u.eq1.xyz, u.eq2.xyz, u.sk.y, cover, gloom, u.air.w, u.sk.w, px, u.misc.x);
+  let grain = (flags & 1024u) == 0u;
+  let milkyWay = select(u.sk.w, 0.0, (flags & 4096u) != 0u);
+  if (u.sk.y > 0.0 && (grain || milkyWay >= 0.001)) {
+    c += starsAt(rd, u.eq0.xyz, u.eq1.xyz, u.eq2.xyz, u.sk.y, cover, gloom, u.air.w, milkyWay, px, u.misc.x, grain);
   }
   // the moon's disc: moon.ts's, a sphere seen from here, lit by the sun's light (Lommel-Seeliger, the regolith's law: flat at
   // full, a soft terminator), earthshine on the dark side; no face map yet, so its albedo is flat. moonseen.x: how much of
@@ -131,7 +138,7 @@ fn skyAt(d: vec3<f32>, px: f32) -> vec3<f32> {
   let moonAng = acos(clamp(dot(rd, u.moon.xyz), -1.0, 1.0));
   let mR = u.moon.w;
   let moonKeep = u.moonseen.x * clamp(1.0 - cover * 0.9 - gloom, 0.0, 1.0);
-  if (moonKeep > 0.0 && moonAng < mR * 1.6) {
+  if ((flags & 2048u) == 0u && moonKeep > 0.0 && moonAng < mR * 1.6) {
     let md = u.moon.xyz;
     let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), md) + vec3<f32>(1e-6, 0.0, 0.0));
     let up = cross(md, right);
@@ -270,6 +277,7 @@ fn blockOffset(j: u32) -> u32 { return u32(NT) * BIN_COUNT + j * BLOCK_COUNT; }
   let eyeY = node(0, 0) + EYE_HEIGHT;
   var m = -1.0e30;
   var blockMax = m;
+  var landMax = m;
   var bin = 0u;
   var r0 = 0.0;
   var h0 = max(node(0, j), node(0, j1));
@@ -277,8 +285,10 @@ fn blockOffset(j: u32) -> u32 { return u32(NT) * BIN_COUNT + j * BLOCK_COUNT; }
     let h1 = max(node(i + 1, j), node(i + 1, j1));
     let r1 = ringR(i + 1);
     // The surface cannot exceed its highest corner (or sea level). Use whichever radius gives the larger slope.
-    let e = max(max(h0, h1), SEA) - eyeY;
+    let height = max(h0, h1);
+    let e = max(height, SEA) - eyeY;
     let rise = max(e / max(r0, 1.0e-3), e / r1);
+    if (height > SEA) { landMax = max(landMax, rise); }
     m = max(m, rise);
     mx[id.x * u32(NU) + u32(i)] = m;
     blockMax = max(blockMax, rise);
@@ -294,6 +304,13 @@ fn blockOffset(j: u32) -> u32 { return u32(NT) * BIN_COUNT + j * BLOCK_COUNT; }
     h0 = h1;
     r0 = r1;
   }
+  // The height remains constant beyond the last node. Below-eye land has its
+  // highest slope at the far clip because its slope approaches zero with distance.
+  if (h0 > SEA && r0 <= FAR) {
+    let e = h0 - eyeY;
+    landMax = max(landMax, max(e / r0, e / FAR));
+  }
+  crest[id.x] = landMax;
   while (bin < BIN_COUNT) {
     inverse[id.x * BIN_COUNT + bin] = u32(NU);
     bin++;
@@ -418,6 +435,11 @@ fn terrainHit(d: vec3<f32>, eyeY: f32, angle: f32) -> f32 {
 }
 
 const TILE_STRIDE = TILE + 1u; // The right and upper gutters keep four taps in one tile.
+
+fn atlasOrigin(slot: i32) -> vec2<u32> {
+  let index = u32(slot);
+  return vec2<u32>(index % 16u, index / 16u) * TILE_STRIDE;
+}
 
 fn isSea(p: vec2<f32>) -> bool { return ground(p.x, p.y) <= u.view.y; }
 
@@ -569,27 +591,39 @@ fn tileDirection(tile: vec2<i32>, local: vec2<u32>) -> vec3<f32> {
   let tile = pendingTiles[u.jobs.y + id.z];
   let local = id.y * TILE_STRIDE + id.x;
   let index = u32(tile.z) + 2u * local;
-  let t = unpack2x16float(samples[index]).x;
+  // The atlas can resolve daylight sky or sea without a terrain page.
+  var t = 0.0;
+  if (tile.z == -2) {
+    let d = tileDirection(tile.xy, id.xy);
+    if (d.y < 0.0) {
+      let plane = (u.view.y - node(0, 0) - EYE_HEIGHT) / d.y;
+      if (plane >= NEAR && plane <= FAR) { t = -plane; }
+    }
+  } else {
+    t = unpack2x16float(samples[index]).x;
+  }
   let daylight = u.sk.y == 0.0;
-  var color = 0u;
+  var color = vec3<f32>(0.0);
+  var kind = 0.0;
   if (t > 0.0) {
+    kind = 1.0;
     let d = tileDirection(tile.xy, id.xy);
     let eyeAbove = node(0, 0) + EYE_HEIGHT - u.view.y;
     let hi = samples[index + 1u];
     let land = illuminate(normalOf(samples[index], hi), unpackColor(hi));
-    color = (2u << 30u) | packColor(displayColor(weathered(land, d * t, eyeAbove)));
+    color = displayColor(weathered(land, d * t, eyeAbove));
   } else if (t < 0.0) {
-    color = 1u << 30u;
+    kind = 0.5;
     if (daylight) {
       let d = tileDirection(tile.xy, id.xy);
       let eyeAbove = node(0, 0) + EYE_HEIGHT - u.view.y;
-      color |= packColor(displayColor(weathered(shadeSea(d, 1.0 / u.cache.x), d * -t, eyeAbove)));
+      color = displayColor(weathered(shadeSea(d, 1.0 / u.cache.x), d * -t, eyeAbove));
     }
   } else if (daylight) {
     let d = tileDirection(tile.xy, id.xy);
-    color = packColor(displayColor(skyAt(d, 1.0 / u.cache.x)));
+    color = displayColor(skyAt(d, 1.0 / u.cache.x));
   }
-  samples[u32(tile.w) + local] = color;
+  textureStore(resolvedOut, vec2<i32>(atlasOrigin(tile.w) + id.xy), vec4<f32>(color, kind));
 }
 
 fn footprintMix(f: vec2<f32>, tap: vec4<f32>) -> f32 {
@@ -635,30 +669,32 @@ fn resolvedColor(foot: DirectionalFootprint, tap: u32, showMixed: bool) -> vec3<
     if (showMixed) { return mixedColor(true); }
     return SKY;
   }
-  let ix = u32(foot.tile.w) + foot.local;
-  let bits = vec4<u32>(samples[ix.x], samples[ix.y], samples[ix.z], samples[ix.w]);
-  let kinds = bits >> vec4<u32>(30u);
-  var mixed = any(kinds != vec4<u32>(kinds[tap]));
-  if (u.sk.y > 0.0 && kinds[tap] < 2u) {
-    if (showMixed) { return mixedColor(mixed); }
-    if (kinds[tap] == 1u) { return WATER; }
-    return SKY;
-  }
-  let a = unpackColor(bits.x);
-  let b = unpackColor(bits.y);
-  let c = unpackColor(bits.z);
-  let e = unpackColor(bits.w);
-  // Resolved pages stand on their own. Use radiance contrast to detect edges
-  // between land surfaces when their response page has been evicted.
-  let spread = max(max(a, b), max(c, e)) - min(min(a, b), min(c, e));
-  mixed = mixed || (kinds[tap] == 2u && any(spread > vec3<f32>(0.04)));
+  let first = foot.local.x;
+  let at = atlasOrigin(foot.tile.w) + vec2<u32>(first % TILE_STRIDE, first / TILE_STRIDE);
+  let size = vec2<f32>(textureDimensions(resolvedIn));
+  // Gather at the center of the four texels so the footprint stays inside the tile and its gutter.
+  let cellCenter = (vec2<f32>(at) + 1.0) / size;
+  let kinds = textureGather(3, resolvedIn, resolvedSampler, cellCenter).wzxy;
+  let kind = kinds[tap];
+  let mixed = any(kinds != vec4<f32>(kind));
   if (showMixed) { return mixedColor(mixed); }
-  if (mixed) { return unpackColor(bits[tap]); }
-  return mix(mix(a, b, foot.frac.x), mix(c, e, foot.frac.x), foot.frac.y);
+  if (u.sk.y > 0.0 && kind < 0.75) {
+    return select(SKY, WATER, kind > 0.25);
+  }
+  if (mixed) {
+    let nearest = at + vec2<u32>(tap & 1u, tap >> 1u);
+    return textureLoad(resolvedIn, vec2<i32>(nearest), 0).rgb;
+  }
+  let uv = (vec2<f32>(at) + 0.5 + foot.frac) / size;
+  return textureSampleLevel(resolvedIn, resolvedSampler, uv, 0.0).rgb;
 }
 
 fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> vec3<f32> {
   if (foot.tile.z < 0) {
+    if (foot.tile.z == -2) {
+      if (showMixed) { return mixedColor(false); }
+      return select(SKY, WATER, d.y < 0.0);
+    }
     if (showMixed) { return mixedColor(true); }
     return SKY;
   }

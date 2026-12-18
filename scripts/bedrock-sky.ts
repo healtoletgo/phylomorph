@@ -55,14 +55,14 @@ vec3 airDisp(vec3 rd, vec3 sunDir, float dayF, float sunsetF, float cover, float
 }
 // the night's stars and Milky Way, linear (pass/stars.glsl's call), for the sky's frame toEq and these numbers
 vec3 starsAt(vec3 rd, vec3 e0, vec3 e1, vec3 e2, float starF, float cover, float gloom, float bortle, float milkyWay,
-             float px, float time) {
+             float px, float time, bool grain) {
   u_toEq = mat3(e0, e1, e2);
   float h = clamp(asin(clamp(rd.y, -1.0, 1.0)) / (PI * 0.5), 0.0, 1.0);
   float gate = starF * clamp(1.0 - cover * 1.4, 0.0, 1.0) * (1.0 - gloom);
   if (gate <= 0.0) return vec3(0.0);
   float wide;
   float mwGate;
-  return starLight(rd, vec3(0.0), h, gate, bortle, milkyWay, time, px, true, wide, mwGate);
+  return starLight(rd, vec3(0.0), h, gate, bortle, milkyWay, time, px, grain, wide, mwGate);
 }
 vec3 decode(vec3 c) { return L(c); }
 void main() {}

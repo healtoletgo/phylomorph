@@ -1,5 +1,15 @@
 import { notes } from './notes.ts';
-import { DIRECT_TERRAIN, PANORAMA, RESOLVED_TERRAIN, RESPONSE_TERRAIN, SOLID } from './scene.ts';
+import {
+  DIRECT_TERRAIN,
+  NO_MILKY_WAY,
+  NO_MOON,
+  NO_SKY,
+  NO_STARS,
+  PANORAMA,
+  RESOLVED_TERRAIN,
+  RESPONSE_TERRAIN,
+  SOLID,
+} from './scene.ts';
 
 // Bedrock's benchmark compares the whole GPU frame timer with rAF intervals and time from submit to GPU completion.
 
@@ -45,6 +55,8 @@ export function watchGpu(say: (message: string) => void): void {
 
 /** What the page lets the bench do, then put back. */
 export type Bench = {
+  atlas: boolean;
+  skyOnly: boolean;
   /** frames call this with their rAF timestamp */
   onFrame: (cb: ((ms: number) => void) | null, drive?: boolean) => void;
   yaw: () => number;
@@ -121,6 +133,7 @@ type Path = (step: number, steps: number) => { turn?: number; hour?: number; sca
 type Phase = {
   name: string;
   mask?: number;
+  yaw?: number;
   hour?: number;
   steps?: number;
   move?: Path;
@@ -148,6 +161,7 @@ function cacheLine(
     resolved,
     response,
     bypass,
+    analytic,
   ] = counts;
   const other = draws - (resolved ?? 0) - (response ?? 0);
   const path = mask === SOLID ? 'solid' : mask === PANORAMA ? 'panorama' : 'direct';
@@ -155,13 +169,14 @@ function cacheLine(
     `  paths: ${resolved} resolved, ${response} response, ${other} ${path} (${bypass} capacity bypasses)`,
     `  response tiles: ${after.response - before.response} generated, ${responseHits} hits, ${responseEvictions} evictions`,
     `  resolved tiles: ${after.resolved - before.resolved} generated, ${resolvedHits} hits, ${resolvedEvictions} evictions, ${invalidations} invalidations`,
+    `  analytic sky/sea page requests: ${analytic}`,
     `  cache bytes: ${after.stats[5]} occupied of ${after.allocated} allocated`,
   ].join('\n');
 }
 
 async function phase(b: Bench, spec: Phase, deadline: number): Promise<string> {
-  const { name, mask = 0, hour = null, steps = 0, move, force = false, pan = false, clear, rate = 0 } = spec;
-  const yaw = b.yaw();
+  const { name, mask = 0, hour = 10, steps = 0, move, force = false, pan = false, clear, rate = 0 } = spec;
+  const yaw = spec.yaw ?? b.yaw();
   const zoom = b.zoom();
   const setup = { done: [] as Completion[], yaw, hour };
   const before = b.cache();
@@ -242,7 +257,7 @@ async function phase(b: Bench, spec: Phase, deadline: number): Promise<string> {
   const submitted = g.drawn - g0.drawn;
   const setupMs = setup.done.map((frame) => frame.ms.toFixed(1)).join(', ') || 'none';
   const setupLine = `  ${clear ? 'cold tile cache' : 'entry with cache retained'} (submit-to-done ms ${setupMs}):\n${cacheLine(before, cache0, g0.drawn - drawn0, mask)}`;
-  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n${setupLine}\n  workload: ${submitted}${steps ? `/${steps}` : ''} frames submitted in ${seconds.toFixed(2)} s (${(submitted / seconds).toFixed(1)} fps), ${g.skipped - g0.skipped} callbacks skipped when GPU occupied\n  ${stats(
+  return `${name}: ${b.canvas.width}x${b.canvas.height} px, start yaw ${yaw.toFixed(1)}°, ${hour} h solar\n${setupLine}\n  workload: ${submitted}${steps ? `/${steps}` : ''} frames submitted in ${seconds.toFixed(2)} s (${(submitted / seconds).toFixed(1)} fps), ${g.skipped - g0.skipped} callbacks skipped when GPU occupied\n  ${stats(
     frames,
     done.map((x) => x.ms),
   )}\n${pan ? bearings(done) : ''}${cacheLine(cache0, cache, submitted, mask)}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
@@ -261,16 +276,88 @@ function header(b: Bench): string {
   ] as const;
   return [
     `Bedrock benchmark, commit ${BUILD_COMMIT}, ${new Date().toISOString()}`,
+    `configuration ${b.atlas ? 'response cache + hardware-filtered color atlas' : 'response cache only'}, suite ${b.skyOnly ? 'sky isolation' : b.atlas ? 'atlas comparison' : 'full response'}`,
     `UA ${navigator.userAgent}`,
     `devicePixelRatio ${window.devicePixelRatio}, canvas ${b.canvas.width}x${b.canvas.height} px, window ${innerWidth}x${innerHeight}, screen ${screen.width}x${screen.height}`,
     `adapter vendor "${info?.vendor}" architecture "${info?.architecture}" device "${info?.device}" description "${info?.description}"`,
     `features ${a ? [...a.features].sort().join(', ') || 'none' : 'unknown'}; timestamp-query ${a?.features.has('timestamp-query') ? 'yes' : 'no'}`,
     `limits ${lim ? keys.map((k) => `${k} ${lim[k]}`).join(', ') : 'unknown'}`,
     `view ${b.view()}`,
-    'Full turns advance 1° per submitted frame. Solar sweeps at 40° latitude run 06–18 h and 18–06 h on June 21–22, 2026. Clocks use the page’s half-device-pixel light steps.',
+    'Full turns advance 1° per submitted frame. Comparisons use 40° latitude on June 21–22, 2026. Steady daylight is 10 h. Clocks use the page’s half-device-pixel light steps.',
     `notes ${notes.length ? `\n  ${notes.join('\n  ')}` : 'none'}`,
   ].join('\n');
 }
+
+const turn = { steps: 360, move: (step: number) => ({ turn: step }), pan: true };
+const sweep =
+  (start: number, hours: number, pan = false): Path =>
+  (step, steps) => ({ turn: pan ? step : 0, hour: start + (hours * step) / steps });
+const zoom = {
+  steps: 60,
+  force: true,
+  move: (step: number, steps: number) => ({ scale: 1 - 0.7 * Math.sin((Math.PI * step) / steps) }),
+};
+
+const twilight = { yaw: 78, hour: 19, steps: 90, move: sweep(19, 3) };
+const midnight = { ...turn, hour: 0, clear: true };
+
+const skyPhases: Phase[] = [
+  { ...midnight, mask: RESPONSE_TERRAIN, name: 'Response 360° · midnight' },
+  { ...midnight, mask: RESPONSE_TERRAIN | NO_STARS, name: 'Response 360° · midnight, stars off' },
+  { ...twilight, mask: RESPONSE_TERRAIN, name: 'Response twilight 19–22 h · yaw 78°' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_STARS, name: 'Response twilight · stars off' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_MOON, name: 'Response twilight · moon off' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_MILKY_WAY, name: 'Response twilight · Milky Way off' },
+  { ...twilight, mask: RESPONSE_TERRAIN | NO_SKY, name: 'Response twilight · sky off' },
+];
+
+const atlasPhases: Phase[] = [
+  { mask: RESOLVED_TERRAIN, name: 'Color atlas still', clear: true, force: true },
+  { ...turn, mask: RESOLVED_TERRAIN, name: 'Color atlas 360°' },
+  { ...zoom, mask: RESOLVED_TERRAIN, name: 'Color atlas zoom in and out' },
+  { mask: RESPONSE_TERRAIN, name: 'Response still (atlas allocated)', clear: true, force: true },
+  { ...turn, mask: RESPONSE_TERRAIN, name: 'Response 360° (atlas allocated)' },
+  { ...zoom, mask: RESPONSE_TERRAIN, name: 'Response zoom in and out (atlas allocated)' },
+  { mask: DIRECT_TERRAIN, name: 'Direct still', force: true },
+  { ...turn, mask: DIRECT_TERRAIN, name: 'Direct 360°' },
+  { mask: PANORAMA, name: 'Panorama still', force: true },
+];
+
+const responsePhases: Phase[] = [
+  { name: 'Response still', clear: true, force: true },
+  { ...turn, name: 'Response 360°' },
+  { ...turn, name: 'Response 360° repeat' },
+  { name: 'Recent bearings', steps: 32, move: (step) => ({ turn: -Math.min(step, 32 - step) }) },
+  { ...turn, name: 'Automatic 360° · day', hour: 6, move: sweep(6, 12, true) },
+  { ...turn, name: 'Automatic 360° · night', hour: 18, move: sweep(18, 12, true) },
+  ...skyPhases,
+  { mask: DIRECT_TERRAIN, name: 'Direct still', force: true },
+  { ...turn, mask: DIRECT_TERRAIN, name: 'Direct 360°' },
+  { ...turn, mask: DIRECT_TERRAIN, name: 'Direct 360° · day', hour: 6, move: sweep(6, 12, true) },
+  { ...turn, mask: DIRECT_TERRAIN, name: 'Direct 360° · night', hour: 18, move: sweep(18, 12, true) },
+  { mask: RESPONSE_TERRAIN, name: 'Response with moving sun, fixed view', hour: 6, steps: 120, move: sweep(6, 12) },
+  { name: 'Zoom to 2×', steps: 1, force: true, move: () => ({ scale: 0.5 }) },
+  { name: 'Return and repeat zoom', steps: 4, force: true, move: (step) => ({ scale: step % 2 ? 0.5 : 1 }) },
+  { ...zoom, name: 'Zoom in and out' },
+  {
+    name: 'Turn, zoom and moving light',
+    hour: 6,
+    steps: 60,
+    move: (step, steps) => ({ ...sweep(6, 12, true)(step, steps), ...zoom.move(step, steps) }),
+  },
+  {
+    name: 'Interactive time edits and held light',
+    hour: 6,
+    steps: 30,
+    force: true,
+    move: (step) => ({ turn: step, hour: 6 + 4 * Math.floor(step / 10) }),
+  },
+  { name: 'Real-time clock', hour: 7, rate: 1, ms: 6300 },
+  { name: '60× clock', hour: 7, rate: 60, ms: 1000 },
+  { name: 'Automatic idle' },
+  { mask: PANORAMA, name: 'Panorama still', force: true },
+  { mask: SOLID, name: 'Solid still', force: true },
+];
 
 let running = false;
 /** Runs the phases and puts everything back. Resolves with the text to paste. */
@@ -280,50 +367,8 @@ export async function runBench(b: Bench, progress?: (line: string) => void): Pro
   const restoreView = b.saveView();
   running = true;
   try {
-    const turn: Path = (step) => ({ turn: step });
-    const sweep =
-      (start: number, pan = false): Path =>
-      (step, steps) => ({ turn: pan ? step : 0, hour: start + (12 * step) / steps });
-    const phases: Phase[] = [
-      { mask: RESOLVED_TERRAIN, name: 'Resolved still', clear: true, force: true },
-      { mask: DIRECT_TERRAIN, name: 'Direct still', force: true },
-      { mask: RESOLVED_TERRAIN, name: 'Resolved 360°', steps: 360, move: turn, pan: true },
-      { mask: RESOLVED_TERRAIN, name: 'Resolved 360° repeat', steps: 360, move: turn, pan: true },
-      { mask: DIRECT_TERRAIN, name: 'Direct 360°', steps: 360, move: turn, pan: true },
-      { name: 'Recent bearings', steps: 32, move: (step) => ({ turn: -Math.min(step, 32 - step) }) },
-      { name: 'Automatic 360° · day', hour: 6, steps: 360, move: sweep(6, true), pan: true },
-      { name: 'Automatic 360° · night', hour: 18, steps: 360, move: sweep(18, true), pan: true },
-      { mask: DIRECT_TERRAIN, name: 'Direct 360° · day', hour: 6, steps: 360, move: sweep(6, true), pan: true },
-      { mask: DIRECT_TERRAIN, name: 'Direct 360° · night', hour: 18, steps: 360, move: sweep(18, true), pan: true },
-      { mask: RESPONSE_TERRAIN, name: 'Response with moving sun, fixed view', hour: 6, steps: 120, move: sweep(6) },
-      { name: 'Zoom to 2×', steps: 1, force: true, move: () => ({ scale: 0.5 }) },
-      { name: 'Return and repeat zoom', steps: 4, force: true, move: (step) => ({ scale: step % 2 ? 0.5 : 1 }) },
-      {
-        name: 'Zoom in and out',
-        steps: 60,
-        force: true,
-        move: (step) => ({ scale: 1 - 0.7 * Math.sin((Math.PI * step) / 60) }),
-      },
-      {
-        name: 'Turn, zoom and moving light',
-        hour: 6,
-        steps: 60,
-        move: (step) => ({ ...sweep(6, true)(step, 60), scale: 1 - 0.7 * Math.sin((Math.PI * step) / 60) }),
-      },
-      {
-        name: 'Interactive time edits and held light',
-        hour: 6,
-        steps: 30,
-        force: true,
-        move: (step) => ({ turn: step, hour: 6 + 4 * Math.floor(step / 10) }),
-      },
-      { name: 'Real-time clock', hour: 7, rate: 1, ms: 6300 },
-      { name: '60× clock', hour: 7, rate: 60, ms: 1000 },
-      { name: 'Automatic idle' },
-      { mask: PANORAMA, name: 'Panorama still', force: true },
-      { mask: SOLID, name: 'Solid still', force: true },
-    ];
-    const deadline = performance.now() + 95_000;
+    const phases = b.skyOnly ? skyPhases : b.atlas ? atlasPhases : responsePhases;
+    const deadline = performance.now() + (b.skyOnly || b.atlas ? 45_000 : 89_000);
     for (const [i, spec] of phases.entries()) {
       if (performance.now() >= deadline) {
         out.push(`Time limit reached before ${spec.name}.`);
@@ -355,7 +400,10 @@ export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
   button.addEventListener('click', () => {
     button.disabled = true;
     box.hidden = true;
-    note.textContent = 'Benchmark running, about one minute. Keep this page open and still.';
+    note.textContent =
+      bench.skyOnly || bench.atlas
+        ? 'Benchmark running, up to 45 seconds. Keep this page open and still.'
+        : 'Benchmark running, up to 90 seconds. Keep this page open and still.';
     // the clipboard write must start inside the tap; its text arrives when the bench ends
     let result!: Promise<string>;
     const text = new Promise<Blob>((resolve, reject) => {
