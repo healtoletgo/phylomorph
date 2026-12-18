@@ -6,6 +6,29 @@ TypeScript page. TS Landfall is frozen (tag `landfall-ts-final`); its look at `7
 
 This page builds on `landfall-from-scratch.md` (the review; read its findings) and goes one step further.
 
+## The running prototype after the December 17 review
+
+The original proposal follows below. The live experiment keeps Form as the source of V8. Each fixed eye
+owns its terrain, directional index and air. A request consists of view angles, physical canvas dimensions
+and solar time, date and latitude. The same scene time also drives the stars. Try changing `#time=10` to
+`#time=22` in place. The land stays resident. Air updates join the next accepted frame, and the eye sleeps
+after presenting the last change.
+
+- The compiler lowers Form with the frozen compiler. Each generated shader reuses its last translation
+  when the exact GLSL and translator executable match and the output checksum verifies. Deleting
+  `target/bedrock-shaders` only costs a rebuild. Each page load still evaluates the terrain on the GPU.
+- The final grid survives the bake. Scratch fields can be released. Each compass column stores a running
+  upper bound on elevation slope, its inverse at 256 bins, and independent maxima for blocks of 16 rings.
+  The inverse narrows a binary search. A candidate ring may still be hidden.
+- Along one direction the bearing is constant. Between two rings the surface height is linear in
+  log radius. The gap from the ray has at most one interior minimum. Check that minimum when endpoints
+  alone cannot rule out a crossing, then bisect the first bracket. Check the sea separately.
+- The compositor uses the square root of pixel solid angle for relief, normals and sky. The projected
+  area shrinks by the cube of the off-axis cosine. The stored terrain stays fixed as detail changes.
+- Benchmark compares the new solver, solid colour, a synthetic 2048 × 1024 texture and the previous
+  march at the same view. `#reference` selects that march with the current shading. The panorama is a
+  cost measurement only. Directional colour caching and a general dependency graph remain open questions.
+
 ## The idea: the eye is fixed, so the picture is a function of direction
 
 Landfall is a terrain engine with a fixed eye put in it. Bedrock starts from the eye. Everything is one of:

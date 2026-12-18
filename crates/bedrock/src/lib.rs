@@ -1,5 +1,5 @@
-//! Bedrock: the land by ray. V8's land, made from Landfall's Form by scripts/bedrock-land.ts, is baked once on the GPU
-//! into a height store about the fixed eye, and each pixel marches through it. wgpu on WebGPU only.
+//! One fixed eye owns the compiled terrain and its directional visibility.
+//! A change of light only invalidates ambient light. A turn only needs composition.
 mod generated {
     pub mod land {
         include!("generated/land.rs");
@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 
+const BIN_COUNT: u32 = 256;
+const BLOCK_RINGS: u32 = 16;
 const SHADER: &str = include_str!("bedrock.wgsl");
 /// Landfall's sky, translated by scripts/bedrock-sky.ts
 /// the ground's tail (bands finer than a store texel), from the same Form: scripts/bedrock-land.ts
@@ -89,11 +91,6 @@ impl Timer {
         wgpu::RenderPassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: Some(1) }
     }
 
-    fn compute_writes(&self, i: usize) -> wgpu::ComputePassTimestampWrites<'_> {
-        wgpu::ComputePassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: Some(1) }
-    }
-
-    /// After the pass, in the same encoder: resolve and copy to the readback buffer.
     fn resolve(&self, enc: &mut wgpu::CommandEncoder, i: usize) {
         let s = &self.slots[i];
         enc.resolve_query_set(&s.queries, 0..2, &s.resolve, 0);
@@ -144,10 +141,12 @@ pub struct Bedrock {
     uniforms: wgpu::Buffer,
     u: Uniforms,
     amb_pipeline: wgpu::ComputePipeline,
-    depth: wgpu::TextureView,
+    ambient_pending: bool,
+    panorama_layout: wgpu::BindGroupLayout,
+    panorama: wgpu::BindGroup,
     report: js_sys::Function,
     timer: Option<Timer>,
-    /// a frame is submitted and its work not yet done: no second one is queued behind it
+    /// Count submitted frames until the GPU completes them.
     in_flight: Arc<AtomicU32>,
     bind: wgpu::BindGroup,
     /// the view and pixels of the last drawn frame, none until one is drawn
@@ -170,20 +169,31 @@ fn say(report: &js_sys::Function, msg: &str) {
     }
 }
 
-fn depth_view(device: &wgpu::Device, w: u32, h: u32) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("depth"),
-            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Depth32Float,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-        .create_view(&Default::default())
+// Keep just a placeholder during ordinary use. Only the panorama benchmark pays
+// for an equirectangular test pattern with distinct texels across both axes.
+fn panorama(device: &wgpu::Device, queue: &wgpu::Queue, layout: &wgpu::BindGroupLayout, benchmark: bool) -> wgpu::BindGroup {
+    use wgpu::util::DeviceExt;
+    let (width, height) = if benchmark { (2048, 1024) } else { (1, 1) };
+    let data: Vec<u8> = (0..height).flat_map(|y| {
+        (0..width).flat_map(move |x| [(x >> 3) as u8, (y >> 2) as u8, (x ^ y) as u8, 255])
+    }).collect();
+    let texture = device.create_texture_with_data(queue, &wgpu::TextureDescriptor {
+        label: Some("panorama benchmark"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    }, wgpu::util::TextureDataOrder::LayerMajor, &data);
+    let view = texture.create_view(&Default::default());
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("panorama"),
+        layout,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
+    })
 }
 
 fn v4(c: [f32; 3], w: f32) -> [f32; 4] {
@@ -240,18 +250,12 @@ impl Bedrock {
         };
         surface.configure(&device, &config);
 
-        // one buffer holds every stage's grid, the final store and the courses' levels
-        let store = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("store"),
-            size: land::BUFFER_FLOATS * 4,
-            usage: wgpu::BufferUsages::STORAGE,
-            mapped_at_creation: false,
-        });
-        let constants = Self::bake(&device, &queue, &store, &report).await;
+        // Keep only the last grid. Intermediate Form fields die with the bake.
+        let (constants, store) = Self::bake(&device, &queue, &report).await;
 
         let consts = format!(
-            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = {}u;\nconst SEA: f32 = {:?};\n",
-            land::R0, land::DU, land::NU, land::NT, land::STORE_OFFSET, land::SEA
+            "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = 0u;\nconst BIN_COUNT: u32 = {BIN_COUNT}u;\nconst BLOCK_RINGS: u32 = {BLOCK_RINGS}u;\nconst SEA: f32 = {:?};\n",
+            land::R0, land::DU, land::NU, land::NT, land::SEA
         );
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("bedrock"),
@@ -283,12 +287,19 @@ impl Bedrock {
                 entry(2, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(3, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
                 entry(5, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
+                entry(6, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
             ],
         });
         // the horizon table (see mx_main): a float a ring a column
         let mx = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("horizon"),
             size: land::NT as u64 * land::NU as u64 * 4,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        let inverse = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("inverse horizon and block bounds"),
+            size: u64::from(land::NT) * u64::from(BIN_COUNT + land::NU.div_ceil(BLOCK_RINGS)) * 4,
             usage: wgpu::BufferUsages::STORAGE,
             mapped_at_creation: false,
         });
@@ -301,8 +312,23 @@ impl Bedrock {
                 wgpu::BindGroupEntry { binding: 2, resource: amb.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 3, resource: constants.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 5, resource: mx.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 6, resource: inverse.as_entire_binding() },
             ],
         });
+        let panorama_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("panorama benchmark"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        });
+        let panorama = panorama(&device, &queue, &panorama_layout, false);
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
             bind_group_layouts: &[Some(&layout)],
@@ -316,9 +342,14 @@ impl Bedrock {
             compilation_options: Default::default(),
             cache: None,
         });
+        let composition = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("directional composition"),
+            bind_group_layouts: &[Some(&layout), Some(&panorama_layout)],
+            immediate_size: 0,
+        });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("land"),
-            layout: Some(&pl),
+            layout: Some(&composition),
             vertex: wgpu::VertexState { module: &module, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
@@ -327,13 +358,7 @@ impl Bedrock {
                 targets: &[Some(format.into())],
             }),
             primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
+            depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
@@ -357,7 +382,6 @@ impl Bedrock {
             }
             queue.submit([enc.finish()]);
         }
-        let depth = depth_view(&device, w, h);
         let mut u: Uniforms = bytemuck::Zeroable::zeroed();
         u.base = v4(land::BASE, 0.0);
         u.rock = v4(land::ROCK, land::ROCK_AT[0]);
@@ -377,7 +401,9 @@ impl Bedrock {
             dirty: true,
             force: false,
             drawn: 0,
-            depth,
+            ambient_pending: true,
+            panorama_layout,
+            panorama,
             report,
             timer,
             in_flight: Arc::new(AtomicU32::new(0)),
@@ -389,7 +415,19 @@ impl Bedrock {
     }
 
     /// Runs each stage of the land's bake in order (the passes, the courses' levels, the store), one submit each.
-    async fn bake(device: &wgpu::Device, queue: &wgpu::Queue, store: &wgpu::Buffer, report: &js_sys::Function) -> wgpu::Buffer {
+    async fn bake(device: &wgpu::Device, queue: &wgpu::Queue, report: &js_sys::Function) -> (wgpu::Buffer, wgpu::Buffer) {
+        let store = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Form intermediate fields"),
+            size: land::BUFFER_FLOATS * 4,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let grid = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("terrain"),
+            size: u64::from(land::NT) * u64::from(land::NU + 1) * 4,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         use wgpu::util::DeviceExt;
         let constants = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("constants"),
@@ -412,7 +450,7 @@ impl Bedrock {
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
-        for stage in land::STAGES {
+        for (index, stage) in land::STAGES.iter().enumerate() {
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(stage.name), source: wgpu::ShaderSource::Wgsl(stage.wgsl.into()) });
             let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(stage.name),
@@ -429,6 +467,9 @@ impl Bedrock {
                 pass.set_bind_group(0, &bind, &[]);
                 pass.dispatch_workgroups(stage.threads.div_ceil(64), 1, 1);
             }
+            if index + 1 == land::STAGES.len() {
+                enc.copy_buffer_to_buffer(&store, u64::from(land::STORE_OFFSET) * 4, &grid, 0, grid.size());
+            }
             queue.submit([enc.finish()]);
             // wait for the stage, so the browser's watchdog sees short jobs, and a failure names its stage
             let r = report.clone();
@@ -444,7 +485,7 @@ impl Bedrock {
                 say(report, &format!("bedrock: stage {} failed: {e:?}", stage.name));
             }
         }
-        constants
+        (constants, grid)
     }
 
     /// The canvas changed size, in device pixels.
@@ -452,7 +493,6 @@ impl Bedrock {
         self.config.width = w.max(1);
         self.config.height = h.max(1);
         self.surface.configure(&self.device, &self.config);
-        self.depth = depth_view(&self.device, self.config.width, self.config.height);
         self.dirty = true;
     }
 
@@ -461,29 +501,15 @@ impl Bedrock {
         if sun.len() != 4 || rows.len() != AIR_ROWS * 4 {
             return Err(JsValue::from_str(&format!("set_air: wanted 4 and {} numbers, got {} and {}", AIR_ROWS * 4, sun.len(), rows.len())));
         }
-        self.u.sun.copy_from_slice(sun);
-        for (r, row) in rows.chunks_exact(4).enumerate() {
-            self.u.air[r].copy_from_slice(row);
-        }
-        self.dirty = true;
-        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
-        let mut enc = self.device.create_command_encoder(&Default::default());
-        let slot = self.timer.as_mut().and_then(|t| t.take());
-        {
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("air"),
-                timestamp_writes: slot.and_then(|i| self.timer.as_ref().map(|t| t.compute_writes(i))),
-            });
-            pass.set_pipeline(&self.amb_pipeline);
-            pass.set_bind_group(0, &self.bind, &[]);
-            pass.dispatch_workgroups(1, 1, 1);
-        }
-        if let (Some(i), Some(t)) = (slot, &self.timer) {
-            t.resolve(&mut enc, i);
-        }
-        self.queue.submit([enc.finish()]);
-        if let (Some(i), Some(t)) = (slot, &self.timer) {
-            t.read(i, "air/ambient", &self.report);
+        // The final row is frame state. Multiple edits before a frame collapse
+        // into one ambient evaluation, inside the same in-flight limit as drawing.
+        if self.u.sun != sun || self.u.air[..AIR_ROWS - 1].as_flattened() != &rows[..(AIR_ROWS - 1) * 4] {
+            self.u.sun.copy_from_slice(sun);
+            for (dst, src) in self.u.air[..AIR_ROWS - 1].iter_mut().zip(rows.chunks_exact(4)) {
+                dst.copy_from_slice(src);
+            }
+            self.ambient_pending = true;
+            self.dirty = true;
         }
         Ok(())
     }
@@ -512,6 +538,9 @@ impl Bedrock {
 
     /// The benchmark's stage skip, to time the stages: bit 1 draws no sky, 2 no fine relief, 4 no shading. 0 is the picture.
     pub fn set_skip(&mut self, mask: u32) {
+        if (self.skip ^ mask) & 32 != 0 {
+            self.panorama = panorama(&self.device, &self.queue, &self.panorama_layout, mask & 32 != 0);
+        }
         self.skip = mask;
         self.dirty = true;
     }
@@ -521,10 +550,9 @@ impl Bedrock {
         self.force = force;
     }
 
-    /// Whether a frame is still owed: something the frame reads changed, the last one was seeded and a settling full march is due,
-    /// or it was forced. When false and the view is the same, the page asks for no more animation frames.
+    /// A skipped view stays pending until submitted.
     pub fn wants_frame(&self) -> bool {
-        self.dirty || self.force || self.drawn_view.is_none() || self.in_flight.load(Ordering::Relaxed) >= IN_FLIGHT
+        self.dirty || self.force || self.drawn_view.is_none()
     }
 
     /// How many frames were drawn (not skipped, not idle).
@@ -533,7 +561,6 @@ impl Bedrock {
     }
 
     /// Draws one frame, looking along `yaw` (0 = north, radians, to the right) and `pitch` (up), seen `fov` radians tall.
-    /// `sun_bearing` and `sun_elevation` are radians.
     /// Returns false when it drew nothing: nothing had changed, or two frames were still on the GPU (it never queues a third).
     pub fn frame(&mut self, time_s: f32, yaw: f32, pitch: f32, fov: f32) -> bool {
         let view = [yaw, pitch, fov];
@@ -543,12 +570,13 @@ impl Bedrock {
             return false;
         }
         if self.in_flight.load(Ordering::Relaxed) >= IN_FLIGHT {
+            self.dirty = true;
             self.skipped += 1;
             return false;
         }
         let u = &mut self.u;
         u.look = [yaw, pitch, (fov * 0.5).tan(), self.config.width as f32 / self.config.height as f32];
-        u.view = [fov / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
+        u.view = [2.0 * u.look[2] / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
         u.air[AIR_ROWS - 1][0] = time_s;
         u.air[AIR_ROWS - 1][2] = if self.cheap { 16.0 } else { 0.0 };
         u.air[AIR_ROWS - 1][3] = self.skip as f32;
@@ -569,6 +597,16 @@ impl Bedrock {
         };
         let view_tex = frame.texture.create_view(&Default::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
+        if self.ambient_pending {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("air"),
+                timestamp_writes: None,
+            });
+            pass.set_pipeline(&self.amb_pipeline);
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.dispatch_workgroups(1, 1, 1);
+            self.ambient_pending = false;
+        }
         // the GPU timer's readback costs the CPU too: one frame in four is timed (every one when forced, as the benchmark does)
         let timed = self.force || self.drawn % 4 == 0;
         let slot = self.timer.as_mut().filter(|_| timed).and_then(|t| t.take());
@@ -582,17 +620,14 @@ impl Bedrock {
                     ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
                 }),
                 ],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
-                    stencil_ops: None,
-                }),
+                depth_stencil_attachment: None,
                 timestamp_writes: slot.and_then(|i| self.timer.as_ref().map(|t| t.writes(i))),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
+            pass.set_bind_group(1, &self.panorama, &[]);
             pass.draw(0..3, 0..1);
         }
         if let (Some(i), Some(t)) = (slot, &self.timer) {
@@ -601,9 +636,9 @@ impl Bedrock {
         self.queue.submit([enc.finish()]);
         self.queue.present(frame);
         if let (Some(i), Some(t)) = (slot, &self.timer) {
-            t.read(i, "land (march, sky, shading, tail)", &self.report);
+            t.read(i, "land / directional composition", &self.report);
         }
-        // one frame in flight: the next rAF draws nothing until this one's work is done; one over a second is named
+        // Completion releases one of the two frame slots.
         self.in_flight.fetch_add(1, Ordering::Relaxed);
         self.drawn_view = Some(view);
         self.dirty = false;

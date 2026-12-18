@@ -1,10 +1,10 @@
-// The land by ray: each pixel marches from the fixed eye through the baked height store (log-polar about the eye,
+// The land by ray: each pixel finds the first surface in the baked height store (log-polar about the fixed eye,
 // made from Landfall's Form by scripts/bedrock-land.ts), is shaded with Landfall's ground matter and light, and sees
 // Landfall's air: the sky (scripts/bedrock-sky.ts, by naga, included below) and the haze it shares with the land.
 //CONSTS
 struct U {
   look: vec4<f32>,    // yaw, pitch, tan(fov / 2), aspect
-  view: vec4<f32>,    // radians a pixel spans, sea level, rock softness, snow softness
+  view: vec4<f32>,    // centre pixel width on the projection plane, sea level, rock softness, snow softness
   sun: vec4<f32>,     // direction the land's light comes from (the sun's and the moon's summed, sun.ts)
   base: vec4<f32>,    // the ground's colour (sRGB)
   rock: vec4<f32>,    // rgb, the slope it begins at
@@ -19,7 +19,7 @@ struct U {
   eq0: vec4<f32>,     // the stars' frame (horizon to equatorial), by column
   eq1: vec4<f32>,
   eq2: vec4<f32>,
-  misc: vec4<f32>,    // the clock (seconds), the sun's disc limb, the march's step cap (0: the full 1800; the benchmark's cheap phase)
+  misc: vec4<f32>,    // the clock (seconds), the sun's disc limb, the reference march's step cap (0: full), benchmark flags
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
@@ -28,8 +28,11 @@ struct U {
 @group(0) @binding(2) var<storage, read_write> amb: array<vec4<f32>, 36>;
 // the land's horizon table, made once by mx_main: a column of the store (an azimuth) holds, for each ring going out, the
 // steepest rise (height over the eye, over the distance) the land reaches by that ring's far edge, never less than a ring's
-// before it. A ray's first hit is the first ring whose entry reaches the ray's own slope: a binary search.
+// before it. The first ring whose entry reaches the ray's slope is a lower bound for the first possible hit.
 @group(0) @binding(5) var<storage, read_write> mx: array<f32>;
+// First ring in each slope bin or higher, then conservative block maxima (stored as f32 bits).
+@group(0) @binding(6) var<storage, read_write> inverse: array<u32>;
+@group(1) @binding(0) var panorama: texture_2d<f32>;
 //SKY
 //TAIL
 const NEAR = 0.3;
@@ -240,92 +243,208 @@ struct VOut { @builtin(position) pos: vec4<f32>, @location(0) ndc: vec2<f32> }
   return o;
 }
 
-struct FOut { @location(0) color: vec4<f32>, @builtin(frag_depth) depth: f32 }
-
-// the table's reach: a ring's inner and outer radius
+// The table's reach: a ring's inner and outer radius.
 fn ringR(i: i32) -> f32 { return R0 * (exp(f32(i) * DU) - 1.0); }
 
-// One thread a column: the rise of each store cell (its four corners' greatest height, over its nearest radius if above the
-// eye, its farthest if below, so no ray into the cell is missed), then the running greatest going outward.
+const BLOCK_COUNT = (u32(NU) + BLOCK_RINGS - 1u) / BLOCK_RINGS;
+
+fn slopeBin(slope: f32) -> u32 {
+  let x = slope / (1.0 + abs(slope));
+  return min(u32((0.5 + 0.5 * x) * f32(BIN_COUNT)), BIN_COUNT - 1u);
+}
+
+fn blockOffset(j: u32) -> u32 { return u32(NT) * BIN_COUNT + j * BLOCK_COUNT; }
+
 @compute @workgroup_size(64) fn mx_main(@builtin(global_invocation_id) id: vec3<u32>) {
   let j = i32(id.x);
   if (j >= NT) { return; }
   let j1 = select(j + 1, 0, j + 1 == NT);
   let eyeY = node(0, 0) + EYE_HEIGHT;
   var m = -1.0e30;
+  var blockMax = m;
+  var bin = 0u;
+  var r0 = 0.0;
+  var h0 = max(node(0, j), node(0, j1));
   for (var i = 0; i < NU; i++) {
-    let hmax = max(max(max(node(i, j), node(i, j1)), max(node(i + 1, j), node(i + 1, j1))), SEA);
-    let e = hmax - eyeY;
-    m = max(m, max(e / max(ringR(i), 1.0e-3), e / ringR(i + 1)));
-    mx[u32(j) * u32(NU) + u32(i)] = m;
+    let h1 = max(node(i + 1, j), node(i + 1, j1));
+    let r1 = ringR(i + 1);
+    // The surface cannot exceed its highest corner (or sea level). Use whichever radius gives the larger slope.
+    let e = max(max(h0, h1), SEA) - eyeY;
+    let rise = max(e / max(r0, 1.0e-3), e / r1);
+    m = max(m, rise);
+    mx[id.x * u32(NU) + u32(i)] = m;
+    blockMax = max(blockMax, rise);
+    if ((u32(i) + 1u) % BLOCK_RINGS == 0u || i + 1 == NU) {
+      inverse[blockOffset(id.x) + u32(i) / BLOCK_RINGS] = bitcast<u32>(blockMax);
+      blockMax = -1.0e30;
+    }
+    let reached = slopeBin(m);
+    while (bin <= reached) {
+      inverse[id.x * BIN_COUNT + bin] = u32(i);
+      bin++;
+    }
+    h0 = h1;
+    r0 = r1;
+  }
+  while (bin < BIN_COUNT) {
+    inverse[id.x * BIN_COUNT + bin] = u32(NU);
+    bin++;
   }
 }
 
-@fragment fn fs(i: VOut) -> FOut {
-  let yaw = u.look.x;
-  let pitch = u.look.y;
-  let fwd = vec3<f32>(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch));
-  let right = vec3<f32>(cos(yaw), 0.0, sin(yaw));
-  let up = cross(right, fwd);
-  let d = normalize(fwd + i.ndc.x * u.look.z * u.look.w * right + i.ndc.y * u.look.z * up);
-  let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
+struct Azimuth { j0: u32, j1: u32, weight: f32 }
 
-  // the first ring of this azimuth whose horizon reaches the ray's slope: the march starts there (nothing nearer can be hit)
-  let hl = max(length(d.xz), 1.0e-6);
+fn azimuth(d: vec3<f32>) -> Azimuth {
+  let a = atan2(d.z, d.x) / DU;
+  let j = i32(floor(a));
+  let j0 = u32(((j % NT) + NT) % NT);
+  return Azimuth(j0, (j0 + 1u) % u32(NT), fract(a));
+}
+
+fn ringHeight(i: i32, a: Azimuth) -> f32 {
+  let row = STORE + u32(i) * u32(NT);
+  return mix(g[row + a.j0], g[row + a.j1], a.weight);
+}
+
+fn firstRing(j: u32, slope: f32, seeded: bool) -> i32 {
+  let col = j * u32(NU);
+  if (mx[col + u32(NU - 1)] < slope) { return NU; }
+  var lo = 0u;
+  var hi = u32(NU) - 1u;
+  if (seeded) {
+    let bin = slopeBin(slope);
+    let base = j * BIN_COUNT;
+    lo = inverse[base + bin];
+    if (bin + 1u < BIN_COUNT) {
+      hi = min(hi, inverse[base + bin + 1u]);
+    }
+  }
+  while (lo < hi) {
+    let mid = (lo + hi) / 2u;
+    if (mx[col + mid] >= slope) { hi = mid; } else { lo = mid + 1u; }
+  }
+  return i32(lo);
+}
+
+fn flatHit(eyeY: f32, slope: f32, y: f32, lo: f32, hi: f32) -> f32 {
+  if (fma(slope, lo, eyeY - y) <= 0.0) { return lo; }
+  if (slope < 0.0) {
+    let r = (y - eyeY) / slope;
+    if (r <= hi) { return max(lo, r); }
+  }
+  return -1.0;
+}
+
+fn ringGap(eyeY: f32, slope: f32, r: f32, r0: f32, h0: f32, dh: f32) -> f32 {
+  let u01 = clamp(log((r + R0) / (r0 + R0)) / DU, 0.0, 1.0);
+  return fma(slope, r, fma(-dh, u01, eyeY - h0));
+}
+
+// The fixed azimuth makes terrain linear in log radius in each ring. The ray is linear in radius.
+// Their gap has at most one interior minimum, where slope = (h1 - h0) / (DU * (r + R0)).
+fn cellHit(
+  eyeY: f32, slope: f32, r0: f32, r1: f32, h0: f32, h1: f32, lo0: f32, hi0: f32,
+) -> f32 {
+  let dh = h1 - h0;
+  var lo = lo0;
+  var hi = hi0;
+  var gapLo = fma(slope, lo, eyeY - h0);
+  if (lo > r0) { gapLo = ringGap(eyeY, slope, lo, r0, h0, dh); }
+  if (gapLo <= 0.0) { return lo; }
+  var gapHi = fma(slope, hi, eyeY - h1);
+  if (hi < r1) { gapHi = ringGap(eyeY, slope, hi, r0, h0, dh); }
+  if (gapHi > 0.0) {
+    if (dh <= 0.0 || slope <= 0.0) { return -1.0; }
+    let bottom = dh / (DU * slope) - R0;
+    if (bottom <= lo || bottom >= hi || ringGap(eyeY, slope, bottom, r0, h0, dh) > 0.0) { return -1.0; }
+    hi = bottom;
+  }
+  for (var n = 0; n < 16; n++) {
+    let mid = 0.5 * (lo + hi);
+    if (ringGap(eyeY, slope, mid, r0, h0, dh) <= 0.0) { hi = mid; } else { lo = mid; }
+  }
+  return hi;
+}
+
+fn terrainHit(d: vec3<f32>, eyeY: f32) -> f32 {
+  let hl = length(d.xz);
+  if (hl == 0.0) { return flatHit(eyeY, d.y, max(node(0, 0), u.view.y), NEAR, FAR); }
   let slope = d.y / hl;
-  let col = u32(((i32(floor(atan2(d.z, d.x) / DU)) % NT) + NT) % NT) * u32(NU);
-  var o: FOut;
-  if (mx[col + u32(NU - 1)] < slope) {
-    o.color = vec4<f32>(output_(skyAt(d, u.view.x), u.air.x, i.pos.xy), 1.0);
-    o.depth = 1.0;
-    return o;
+  let rNear = NEAR * hl;
+  let rFar = FAR * hl;
+  let water = flatHit(eyeY, slope, u.view.y, rNear, rFar);
+  let limit = select(rFar, water, water >= 0.0);
+  let a = azimuth(d);
+  // Leave room for the rounding of the precomputed bound. Near vertical up rays cannot reach
+  // terrain in ring zero because the height there is below the eye.
+  let bound = slope - max(abs(slope) * 1.0e-6, 1.0e-8);
+  var base = max(firstRing(a.j0, bound, true), i32(floor(log(1.0 + rNear / R0) / DU)));
+  while (base < NU) {
+    let block = u32(base) / BLOCK_RINGS;
+    let end = min(i32((block + 1u) * BLOCK_RINGS), NU);
+    var r0 = ringR(base);
+    if (r0 > limit) { break; }
+    if (bitcast<f32>(inverse[blockOffset(a.j0) + block]) >= bound) {
+      var h0 = ringHeight(base, a);
+      for (var i = base; i < end; i++) {
+        let r1 = ringR(i + 1);
+        let h1 = ringHeight(i + 1, a);
+        if (r1 >= rNear) {
+          let r = cellHit(eyeY, slope, r0, r1, h0, h1, max(rNear, r0), min(limit, r1));
+          if (r >= 0.0) { return r / hl; }
+        }
+        if (r1 >= limit) { return select(-1.0, water / hl, water >= 0.0); }
+        r0 = r1;
+        h0 = h1;
+      }
+    }
+    base = end;
   }
-  var lo_ring = 0;
-  var hi_ring = NU - 1;
-  while (lo_ring < hi_ring) {
-    let mid = (lo_ring + hi_ring) / 2;
-    if (mx[col + u32(mid)] >= slope) { hi_ring = mid; } else { lo_ring = mid + 1; }
+  // The height sampler holds the outer node constant over the final part of the far clip.
+  let edge = ringR(NU);
+  if (edge <= limit) {
+    let r = flatHit(eyeY, slope, ringHeight(NU, a), max(rNear, edge), limit);
+    if (r >= 0.0) { return r / hl; }
   }
-  // then step by the height over the ground, never less than a fraction of the distance
-  var t = max(NEAR, 0.99 * ringR(lo_ring) / hl);
+  return select(-1.0, water / hl, water >= 0.0);
+}
+
+// The original march remains available for benchmark and picture comparisons.
+fn marchHit(d: vec3<f32>, eye: vec3<f32>) -> f32 {
+  let hl = max(length(d.xz), 1.0e-6);
+  let ring = firstRing(azimuth(d).j0, d.y / hl, false);
+  if (ring == NU) { return -1.0; }
+  var t = max(NEAR, 0.99 * ringR(ring) / hl);
   var before = t;
-  var hit = false;
   let cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
   for (var n = 0; n < cap; n++) {
     let p = eye + d * t;
     let gap = p.y - height(p.x, p.z);
-    if (gap < 0.0) { hit = true; break; }
+    if (gap < 0.0) {
+      var lo = before;
+      var hi = t;
+      for (var step = 0; step < 14; step++) {
+        let mid = 0.5 * (lo + hi);
+        let q = eye + d * mid;
+        if (q.y - height(q.x, q.z) < 0.0) { hi = mid; } else { lo = mid; }
+      }
+      return 0.5 * (lo + hi);
+    }
     if (d.y > 0.0 && p.y > 4000.0) { break; }
     before = t;
     t += max(gap * 0.4, t * 0.002 + 0.015);
     if (t > FAR) { break; }
   }
-  if (!hit) {
-    o.color = vec4<f32>(output_(skyAt(d, u.view.x), u.air.x, i.pos.xy), 1.0);
-    o.depth = 1.0;
-    return o;
-  }
-  var lo = before;
-  var hi = t;
-  for (var n = 0; n < 14; n++) {
-    let mid = 0.5 * (lo + hi);
-    let p = eye + d * mid;
-    if (p.y - height(p.x, p.z) < 0.0) { hi = mid; } else { lo = mid; }
-  }
-  t = 0.5 * (lo + hi);
-  let p = eye + d * t;
+  return -1.0;
+}
 
-  if ((u32(u.misc.w) & 4u) != 0u) { // the benchmark's stage skip: no shading, the march's hit alone
-    o.color = vec4<f32>(0.3, 0.3, 0.3, 1.0);
-    o.depth = 0.5;
-    return o;
-  }
+fn shadeSurface(p: vec3<f32>, d: vec3<f32>, t: f32, px: f32) -> vec3<f32> {
   // the normal over the pixel's own footprint (and at least a store texel), so far land is filtered
   let r = length(p.xz);
-  let w = max(t * u.view.x * 1.5, 0.9 * (r + R0) * DU);
+  let w = max(t * px * 1.5, 0.9 * (r + R0) * DU);
   // the bands finer than the store's texel, at this pixel's footprint (Form's own tail: its slope bends the normal,
   // its height moves the snow's edge), so near ground is not smooth and far ground stays filtered
-  let fp = max(t * u.view.x, 0.02);
+  let fp = max(t * px, 0.02);
   var tail = vec4<f32>(0.0);
   if ((u32(u.misc.w) & 2u) == 0u) { tail = groundTail(p.xz, (r + R0) * DU, fp); } // (bit 2: the benchmark's skip of the fine relief)
   let sx = (height(p.x - w, p.z) - height(p.x + w, p.z)) / (2.0 * w) - (tail.y - tail.x) / fp;
@@ -337,7 +456,7 @@ fn ringR(i: i32) -> f32 { return R0 * (exp(f32(i) * DU) - 1.0); }
   if (sea) {
     let refl = vec3<f32>(d.x, abs(d.y) + 0.02, d.z);
     let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(abs(d.y), 0.0, 1.0), 5.0);
-    color = mix(amb[0].rgb * 0.35, skyAt(normalize(refl), u.view.x), clamp(fresnel + 0.25, 0.0, 1.0));
+    color = mix(amb[0].rgb * 0.35, skyAt(normalize(refl), px), clamp(fresnel + 0.25, 0.0, 1.0));
   } else {
     let slope = acos(clamp(n.y, -1.0, 1.0));
     let above = p.y + tail.x - u.view.y;
@@ -347,9 +466,45 @@ fn ringR(i: i32) -> f32 { return R0 * (exp(f32(i) * DU) - 1.0); }
     let sunFace = max(dot(n, sunl), 0.0);
     color = albedo * lightOn(n, sunFace, 0.925, skyLight()) * 0.975;
   }
-  color = weathered(color, p - eye, eye.y - u.view.y);
-  o.color = vec4<f32>(output_(color, u.air.x, i.pos.xy), 1.0);
-  let zv = dot(p - eye, fwd);
-  o.depth = clamp(FAR * (zv - NEAR) / (zv * (FAR - NEAR)), 0.0, 1.0);
-  return o;
+  return color;
+}
+
+fn viewDirection(ndc: vec2<f32>) -> vec3<f32> {
+  let yaw = u.look.x;
+  let pitch = u.look.y;
+  let fwd = vec3<f32>(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch));
+  let right = vec3<f32>(cos(yaw), 0.0, sin(yaw));
+  let up = cross(right, fwd);
+  return normalize(fwd + ndc.x * u.look.z * u.look.w * right + ndc.y * u.look.z * up);
+}
+
+fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
+  let uv = vec2<f32>(fract(0.5 + atan2(d.x, -d.z) / 6.2831853), 0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+  let size = vec2<i32>(textureDimensions(panorama));
+  return textureLoad(panorama, clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - 1), 0);
+}
+
+@fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
+  let flags = u32(u.misc.w);
+  if ((flags & 16u) != 0u) { return vec4<f32>(0.3, 0.3, 0.3, 1.0); }
+  let d = viewDirection(i.ndc);
+  // A square pixel subtends less sky towards the corners. Its solid angle is
+  // centre width squared times cos(theta)^3. Filter all signals at this width.
+  let plane = i.ndc * vec2<f32>(u.look.w, 1.0) * u.look.z;
+  let cosine = inverseSqrt(1.0 + dot(plane, plane));
+  let px = u.view.x * cosine * sqrt(cosine);
+  if ((flags & 32u) != 0u) { return panoramaAt(d); }
+
+  let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
+  var t: f32;
+  if ((flags & 8u) != 0u || u.misc.z > 0.0) {
+    t = marchHit(d, eye);
+  } else {
+    t = terrainHit(d, eye.y);
+  }
+  if (t < 0.0) { return vec4<f32>(output_(skyAt(d, px), u.air.x, i.pos.xy), 1.0); }
+  if ((flags & 4u) != 0u) { return vec4<f32>(0.3, 0.3, 0.3, 1.0); }
+  let v = d * t;
+  let color = weathered(shadeSurface(eye + v, d, t, px), v, eye.y - u.view.y);
+  return vec4<f32>(output_(color, u.air.x, i.pos.xy), 1.0);
 }

@@ -1,10 +1,11 @@
 // Bedrock's page: the canvas, the drag that turns the head, and the messages. Rust (crates/bedrock) draws.
 
-import { airOf, whenOfAddress } from './air.ts';
+import { whenOfAddress } from './air.ts';
 import init, { Bedrock } from './bedrock.js';
 import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
 import { note } from './notes.ts';
+import { REFERENCE_TERRAIN, sceneEvaluator } from './scene.ts';
 import { BUILD_TIME, wireVersion } from './version.ts';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -65,18 +66,22 @@ async function start(): Promise<void> {
   }
   watchGpu(show);
   await init({ module_or_path: new URL(`bedrock_bg.wasm?v=${BUILD_TIME}`, import.meta.url) });
-  const s = size();
+  let footprint = size();
   new ResizeObserver(() => {
     sizeChanged = true;
     wake();
   }).observe(canvas);
-  canvas.width = s.w;
-  canvas.height = s.h;
+  canvas.width = footprint.w;
+  canvas.height = footprint.h;
   const bedrock = await Bedrock.create(canvas, show);
-  const asked = whenOfAddress(new URLSearchParams(location.hash.slice(1)));
-  for (const m of asked.mistakes) show(m);
-  const air = airOf(asked.when);
-  bedrock.set_air(air.sun, air.rows);
+  const evaluate = sceneEvaluator(bedrock, canvas);
+  const openedAt = new Date();
+  const readAddress = () => {
+    const words = new URLSearchParams(location.hash.slice(1));
+    const asked = whenOfAddress(words, openedAt);
+    for (const m of asked.mistakes) show(m);
+    return { when: asked.when, mask: words.has('reference') ? REFERENCE_TERRAIN : 0 };
+  };
 
   // ---- looking about, ported from Landfall (src/landfall/main.ts, pointer section; follow.ts) ----
   // The view: yaw to the right and pitch up (degrees), zoom the view's height in degrees at a reference window.
@@ -88,6 +93,12 @@ async function start(): Promise<void> {
   let view = { zoom: 40, yaw: 0, pitch: 7 };
   const chosen = await chosenView();
   if (chosen) view = { zoom: chosen.fov, yaw: chosen.pan, pitch: chosen.tilt };
+  let address = readAddress();
+  let addressChanged = false;
+  addEventListener('hashchange', () => {
+    addressChanged = true;
+    wake();
+  });
   const tanHalf = (deg: number) => Math.tan((deg * Math.PI) / 360);
   const fromTanHalf = (t: number) => (2 * Math.atan(t) * 180) / Math.PI;
   const ref = () => Math.max(1, Math.min(innerWidth, innerHeight));
@@ -228,6 +239,7 @@ async function start(): Promise<void> {
   let lastT = 0;
   let turnRate = 0; // degrees a second the benchmark adds to the yaw
   let onFrame: ((ms: number) => void) | null = null;
+  let benchMask: number | null = null;
   const bench: Bench = {
     report: show,
     onFrame: (cb) => {
@@ -249,9 +261,12 @@ async function start(): Promise<void> {
       cpuDraw.length = 0;
       return out;
     },
-    skip: (mask) => bedrock.set_skip(mask),
+    skip: (mask) => {
+      benchMask = mask;
+      wake();
+    },
     view: () =>
-      `zoom ${view.zoom.toFixed(1)} yaw ${view.yaw.toFixed(1)} pitch ${view.pitch.toFixed(1)} fov ${fovAt(view.zoom).toFixed(1)} deg, time ${(performance.now() / 1000).toFixed(1)} s`,
+      `zoom ${view.zoom.toFixed(1)} yaw ${view.yaw.toFixed(1)} pitch ${view.pitch.toFixed(1)} fov ${fovAt(view.zoom).toFixed(1)} deg, ${address.when.date} at ${address.when.time.toFixed(2)} h, latitude ${address.when.lat} deg`,
     gpu: () => ({
       timer: bedrock.has_gpu_timer(),
       skipped: bedrock.skipped(),
@@ -266,10 +281,10 @@ async function start(): Promise<void> {
       bedrock.set_bench(force);
       wake();
     },
-    restore: (
-      (saved) => () =>
-        look(saved)
-    )({ ...view }),
+    saveView: () => {
+      const saved = view;
+      return () => look(saved);
+    },
     canvas,
   };
   // for the picture check, and the Benchmark button
@@ -286,6 +301,7 @@ async function start(): Promise<void> {
       onFrame = () => {
         if (n++ >= frames) {
           onFrame = null;
+          bedrock.set_bench(false);
           resolve();
         } else look({ yaw: view.yaw + stepDeg });
       };
@@ -297,19 +313,17 @@ async function start(): Promise<void> {
   const cpuDraw: number[] = []; // ms of JS the whole animation-frame callback took
   let shown = 0;
   let queued = false;
-  /** The frames come only while something moves: a finger, a coast, the benchmark, or a frame Rust still owes (see `wants_frame`). */
+  /** Coalesce input before evaluating the latest view, footprint and light. */
   const draw = (ms: number) => {
-    queued = false;
     const t0 = performance.now();
+    if (addressChanged) {
+      addressChanged = false;
+      address = readAddress();
+    }
     if (sizeChanged) {
       sizeChanged = false;
-      const n = size();
-      if (n.w !== canvas.width || n.h !== canvas.height) {
-        canvas.width = n.w;
-        canvas.height = n.h;
-        bedrock.resize(n.w, n.h);
-        look({}); // the widest zoom follows the canvas's shape
-      }
+      footprint = size();
+      if (footprint.w !== canvas.width || footprint.h !== canvas.height) look({});
     }
     if (lastT) gaps.push(ms - lastT);
     if (gaps.length > 240) gaps.shift();
@@ -335,13 +349,17 @@ async function start(): Promise<void> {
       }
     }
     const t1 = performance.now();
-    bedrock.frame(ms / 1000, view.yaw * RAD, view.pitch * RAD, fovAt(view.zoom) * RAD);
+    const pending = evaluate(
+      { view: { ...lookNow(), fov: fovAt(view.zoom) * RAD }, footprint, when: address.when },
+      benchMask ?? address.mask,
+    );
     const t2 = performance.now();
     cpuFrame.push(t2 - t1);
     if (cpuFrame.length > 600) cpuFrame.shift();
     cpuDraw.push(performance.now() - t0);
     if (cpuDraw.length > 600) cpuDraw.shift();
-    if (coasting || grabbed || touches.size > 0 || turnRate || onFrame || bedrock.wants_frame()) schedule();
+    queued = false;
+    if (coasting || grabbed || touches.size > 0 || turnRate || onFrame || pending) schedule();
     else {
       lastT = 0; // the next frame after a rest has no interval to speak of
       gaps.length = 0;

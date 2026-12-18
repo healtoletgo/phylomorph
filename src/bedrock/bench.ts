@@ -1,4 +1,5 @@
 import { notes } from './notes.ts';
+import { REFERENCE_TERRAIN } from './scene.ts';
 
 // Bedrock's benchmark: what a phone really does, as text to paste. The GPU timer (timestamp-query) is used when the device has it:
 // frames are also timed by the rAF interval, and the GPU by how long a submitted frame takes to report done.
@@ -52,13 +53,13 @@ export type Bench = {
   turn: (degPerS: number) => void;
   /** the view and time, as text, and a way to put the view back */
   view: () => string;
-  restore: () => void;
+  saveView: () => () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
   gpu: () => { timer: boolean; skipped: number; drawn: number; times: [string, number][] };
-  /** the JS ms of the wasm frame() call and of the whole animation-frame callback since the last call; clears them */
+  /** the JS ms of scene evaluation and of the whole animation-frame callback since the last call; clears them */
   cpu: () => { frame: number[]; draw: number[] };
-  /** the stage skip, to time the stages: bit 1 no sky, 2 no fine relief, 4 no shading; 0 is the picture */
-  skip: (mask: number) => void;
+  /** A stage mask, or null to restore the address's terrain mode. */
+  skip: (mask: number | null) => void;
   /** the land march capped at 16 steps, or back */
   cheapMarch: (on: boolean) => void;
   /** force: draw even when nothing changed */
@@ -74,7 +75,7 @@ function stats(frames: number[], done: number[]): string {
   const d = [...done].sort((a, b) => a - b);
   const dm = d.length ? (d[d.length >> 1] as number) : NaN;
   const over = (t: number) => s.filter((x) => x > t).length;
-  const f = (x: number) => x.toFixed(1);
+  const f = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : 'n/a');
   return `frames ${s.length}  rAF ms median ${f(q(0.5))} p90 ${f(q(0.9))} p99 ${f(q(0.99))} max ${f(s[s.length - 1] ?? NaN)}  over 20 ms ${over(20)}  over 34 ms ${over(34)}  submit-to-done median ${f(dm)} ms (${d.length} frames)`;
 }
 
@@ -84,7 +85,7 @@ function cpuLine(c: { frame: number[]; draw: number[] }): string {
     return s.length ? (s[Math.min(s.length - 1, Math.floor(p * s.length))] as number).toFixed(2) : 'n/a';
   };
   const mean = (v: number[]) => (v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(3) : 'n/a');
-  return `  CPU ms a frame (JS only): wasm frame() mean ${mean(c.frame)} median ${q(c.frame, 0.5)} p90 ${q(c.frame, 0.9)}, whole rAF callback mean ${mean(c.draw)} median ${q(c.draw, 0.5)} p90 ${q(c.draw, 0.9)} (${c.draw.length} callbacks)`;
+  return `  CPU ms a frame (JS only): scene evaluation mean ${mean(c.frame)} median ${q(c.frame, 0.5)} p90 ${q(c.frame, 0.9)}, whole rAF callback mean ${mean(c.draw)} median ${q(c.draw, 0.5)} p90 ${q(c.draw, 0.9)} (${c.draw.length} callbacks)`;
 }
 
 function passLines(times: Map<string, number[]>, timer: boolean): string {
@@ -114,7 +115,7 @@ async function phase(
   const skipped0 = b.gpu().skipped;
   const drawn0 = b.gpu().drawn;
   const times = new Map<string, number[]>();
-  let lastRead: [string, number][] = [];
+  let lastRead = b.gpu().times;
   const frames: number[] = [];
   let last = 0;
   const done: number[] = [];
@@ -168,12 +169,24 @@ function header(b: Bench): string {
   ].join('\n');
 }
 
-/** Runs the phases (about 15 s) and puts everything back. Resolves with the text to paste. */
+/** Runs the phases and puts everything back. Resolves with the text to paste. */
 export async function runBench(b: Bench): Promise<string> {
   const out = [header(b), ''];
+  const restoreView = b.saveView();
   try {
-    out.push(await phase(b, '1 still, forced', null, 0));
+    for (const [mask, what] of [
+      [0, 'terrain'],
+      [16, 'solid color'],
+      [32, 'panorama texture'],
+      [REFERENCE_TERRAIN, 'horizon lookup and march'],
+    ] as const) {
+      b.skip(mask);
+      restoreView();
+      out.push(await phase(b, `native density, still, forced: ${what}`, null, 0));
+    }
+    b.skip(0);
     out.push(await phase(b, '2 turning 20 deg/s', null, 20, false, false));
+    restoreView();
     out.push(await phase(b, '2c idle: still, not forced (frames drawn should be about 0)', null, 0, false, false));
     out.push(await phase(b, '3 still, density 1', 1, 0));
     out.push(await phase(b, '4 still, density 2', 2, 0));
@@ -181,22 +194,22 @@ export async function runBench(b: Bench): Promise<string> {
       [1, 'no sky'],
       [2, 'no fine relief'],
       [4, 'no shading'],
-      [5, 'no shading, no sky: the march alone'],
+      [5, 'no shading, no sky: terrain visibility alone'],
     ] as const) {
       b.skip(mask);
       out.push(await phase(b, `stage: still, forced, ${what}`, null, 0));
     }
-    b.skip(0);
+    b.skip(REFERENCE_TERRAIN);
     out.push(await phase(b, '5 density 3, land march only cheap (16 steps)', 3, 0, true));
   } finally {
-    b.skip(0);
+    b.skip(null);
     b.turn(0);
     b.density(null);
     b.cheapMarch(false);
     b.march(false);
     b.onFrame(null);
     doneMs = null;
-    b.restore();
+    restoreView();
   }
   return out.join('\n');
 }
@@ -209,7 +222,7 @@ export function wireBenchButton(bench: Bench, show: (m: string) => void): void {
   button.addEventListener('click', () => {
     button.disabled = true;
     box.hidden = true;
-    note.textContent = 'Benchmark running, about 15 s. Keep this page open and still.';
+    note.textContent = 'Benchmark running, about 50 s. Keep this page open and still.';
     // the clipboard write must start inside the tap; its text arrives when the bench ends
     let result!: Promise<string>;
     const text = new Promise<Blob>((resolve, reject) => {

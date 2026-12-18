@@ -370,3 +370,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock night: the moon's disc with its phase (Lommel-Seeliger), as moon.ts | about 0.3M (estimate) | about 30 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: no frame loop when still, CPU and stage-skip lines in the bench, cheaper ground lookup | about 0.4M (estimate) | about 28 calls |
 | 2026-12-17 | builder (Sonnet 5.5) | Bedrock: the march replaced by a horizon-table binary search (fixed eye), seeding deleted | about 0.4M (estimate) | about 35 calls |
+| 2026-12-17 | Codex lead, three Sol builders and Astra reviewer | Bedrock prototype, directional terrain, lazy lighting, shader reuse, benchmark and readiness review | usage hook unavailable | integrated desktop and phone-width checks |

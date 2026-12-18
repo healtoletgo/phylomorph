@@ -3,9 +3,9 @@
 // of a direction and the sky's numbers. Writes crates/bedrock/src/generated/sky.wgsl (no entry point; the page's shader
 // and the air's compute stage both include it). Run by scripts/bedrock.ts.
 // Not here yet: clouds, aurora, meteors, the catalogue's named stars (`real`), the moon's disc face.
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { shaderTranslator, writeIfChanged } from './bedrock-shaders.ts';
 
 const root = join(import.meta.dirname, '..');
 const gen = join(root, 'crates/bedrock/src/generated');
@@ -67,13 +67,10 @@ vec3 starsAt(vec3 rd, vec3 e0, vec3 e1, vec3 e2, float starF, float cover, float
 vec3 decode(vec3 c) { return L(c); }
 void main() {}
 `;
-writeFileSync(join(gen, 'sky.glsl'), glsl);
-const built = spawnSync('cargo', ['build', '--release', '-q', '-p', 'glsl2wgsl'], { cwd: root, stdio: 'inherit' });
-if (built.status !== 0) throw new Error(`bedrock-sky: cargo build of glsl2wgsl failed (exit ${built.status})`);
-const r = spawnSync(join(root, 'target/release/glsl2wgsl'), [], { input: glsl, encoding: 'utf8', maxBuffer: 1 << 28 });
-if (r.status !== 0) throw new Error(`bedrock-sky: naga failed:\n${r.stderr}${r.error ?? ''}`);
+writeIfChanged(join(gen, 'sky.glsl'), glsl);
+const shaders = shaderTranslator(root, 'bedrock-sky');
 // naga writes the empty main as a compute entry point; the sky is a library to the stages that include it
-const wgsl = r.stdout.replace(/@compute[^\n]*\nfn main\(\) \{[\s\S]*?\n\}\n?/, '');
+const wgsl = shaders.translate('sky', glsl).replace(/@compute[^\n]*\nfn main\(\) \{[\s\S]*?\n\}\n?/, '');
 if (wgsl.includes('@compute')) throw new Error('bedrock-sky: the stub entry point was not found in the output');
-writeFileSync(join(gen, 'sky.wgsl'), wgsl);
-process.stdout.write(`bedrock-sky: ${wgsl.split('\n').length} lines of WGSL\n`);
+writeIfChanged(join(gen, 'sky.wgsl'), wgsl);
+process.stdout.write(`bedrock-sky: ${wgsl.split('\n').length} lines of WGSL, ${shaders.summary()}\n`);
