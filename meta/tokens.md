@@ -389,4 +389,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | orin | Review of the resident coarse level design | 37,040 | (design) |
 | 2026-12-18 | builder (Sonnet) | Bedrock coarse level at bake, tighter budget, focus removed | 91,169 | 6647ff2c |
 | 2026-12-18 | builder (Sonnet) | Bedrock coarse level blends mixed cells by bilinear weights | 76,617 | efb26036 |
-| 2026-12-18 | builder (Sonnet) | Bedrock page pools shrunk to 384 responses and 640 colours | 60,000 (est.) | this commit |
+| 2026-12-18 | builder (Sonnet) | Bedrock page pools shrunk to 384 responses and 640 colours | 56,115 | e8bab2ec |
