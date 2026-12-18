@@ -9,7 +9,7 @@ pub const TILE: u32 = 128;
 const AREA: u32 = (TILE + 1) * (TILE + 1); // shared edge with right and upper neighbours
 /// Pages the fine response pool holds; the resident coarse level takes the rest of the old 992 so the
 /// response buffer stays under the 128 MB binding limit a phone reports.
-const RESPONSES: u32 = 992 - COARSE_PAGES;
+const RESPONSES: u32 = 384;
 /// The resident coarse level: this many tiles a turn (2,048 samples around), rows from COARSE_Y0 up, never evicted.
 pub const COARSE: i32 = 16; // bedrock.wgsl COARSE
 pub const COARSE_Y0: i32 = -4;
@@ -20,7 +20,7 @@ const RESPONSE_BUDGET: u32 = 8;
 const COLOR_BUDGET: u32 = 16;
 // The colour atlas holds a whole steady turn at phone size (1179 x 2013: about 1,730 pages).
 pub const ATLAS_COLUMNS: u32 = 32;
-pub const ATLAS_ROWS: u32 = 60;
+pub const ATLAS_ROWS: u32 = 20;
 const COLORS: u32 = ATLAS_COLUMNS * ATLAS_ROWS;
 const RESPONSE_BYTES: u32 = 2 * (RESPONSES + COARSE_PAGES) * AREA * 4;
 /// Word offset of the coarse level: contiguous after the fine pool.
