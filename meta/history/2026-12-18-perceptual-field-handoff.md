@@ -76,3 +76,12 @@ Headless, phone size, p50 / p99 ms, baseline → now: zoom 4.0/8.0 → 4.8/6.3; 
 light 3.2/7.1 → 6.9/10.6 (5.1/6.9 without the focus: the blur shades ~5× on arriving pages).
 Open: the phone Bench; Shawn's verdict on the focus; whether the focus's cost is worth it; focus in
 atlas mode; then shrink the fine pools.
+
+## Phone, 18:41 (8bd32ec6), and the fix (`6647ff2c`)
+
+Phone p50/p99 old → new: turn, zoom and moving light 10/19 → 19/39 (the focus blur); zoom 6/13 → 9/15
+(the 32/64 budget never bound); first frames 19, 12, 12 (coarse built on the first frame, and again
+after each cache clear); low wide repeat 5/7 both. Shawn: "turn off the focus pull, let's just snap."
+`6647ff2c`: focus deleted; coarse built at bake, never cleared; budget 8 responses / 16 colours, the
+report says how many frames hit it (headless: nearly every moving frame). Headless turn-zoom-light
+4.9/10.6, zoom 5.0/6.6, first frame 5.8/6.9 over 16 submits. Next: the phone Bench.

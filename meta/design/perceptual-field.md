@@ -37,9 +37,9 @@ Baseline tagged `bedrock-baseline`. Prototype: the least that runs, then the pho
    made is marked missing in the directory; the fragment draws it from the coarse level. The window
    is asked again each frame until nothing is missing (the "same window" shortcut holds only when
    complete).
-4. **Focus, not snap.** Each page records the frame it arrived; for `FOCUS` frames (~8) after, the
-   fragment samples it with a blur whose width eases (smoothstep) from the coarse sample's size to
-   zero, so detail comes in like a lens pulling focus. A blur, never an alpha mix of coarse and fine.
+4. **Snap (Shawn, 2026-12-18 evening).** A page that arrives replaces the coarse level at once. The
+   focus pull (a blur easing over 8 frames) was built and deleted: on the phone it doubled the frame
+   time while the light moved (p99 19 → 39 ms).
 5. **Unchanged:** the colour atlas, the response pool sizes (shrinking them is the next step, once
    this is measured), the analytic sky and sea, the bench's existing phases.
 
