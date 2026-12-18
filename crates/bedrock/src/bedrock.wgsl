@@ -215,7 +215,7 @@ struct FOut { @location(0) color: vec4<f32>, @location(1) hit: f32, @builtin(fra
 
 // Where the march may start: 0.9 of the least hit distance in the 3x3 texels where this direction fell in the last frame
 // (the eye is fixed, so a turn or zoom moves directions exactly). 0: from the eye (no last frame, or off its picture);
-// 1e9: all sky there.
+// also 0 when all of it was sky (a thin spike must never drop out).
 fn seedFor(d: vec3<f32>) -> f32 {
   if (u.prevk.x < 0.5) { return 0.0; }
   let pf = vec3<f32>(sin(u.prev.x) * cos(u.prev.y), sin(u.prev.y), -cos(u.prev.x) * cos(u.prev.y));
@@ -232,7 +232,7 @@ fn seedFor(d: vec3<f32>) -> f32 {
   for (var dy = -1; dy <= 1; dy++) { for (var dx = -1; dx <= 1; dx++) {
     m = min(m, textureLoad(hits, clamp(c + vec2<i32>(dx, dy), vec2<i32>(0), hi), 0).x);
   } }
-  return select(0.9 * m, 1.0e9, m >= 1.0e8);
+  return select(0.9 * m, 0.0, m >= 1.0e8);
 }
 
 @fragment fn fs(i: VOut) -> FOut {
@@ -249,8 +249,7 @@ fn seedFor(d: vec3<f32>) -> f32 {
   var t = max(NEAR, seed);
   var before = t;
   var hit = false;
-  var cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
-  if (seed > FAR) { cap = 0; }
+  let cap = select(1800, i32(u.misc.z), u.misc.z > 0.0);
   for (var n = 0; n < cap; n++) {
     let p = eye + d * t;
     let gap = p.y - height(p.x, p.z);
