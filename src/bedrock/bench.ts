@@ -312,6 +312,7 @@ const phases: Phase[] = [
   { ...zoom, mask: RESOLVED_TERRAIN, name: 'Color atlas zoom in and out' },
   { ...turn, mask: RESOLVED_TERRAIN, low: true, clear: true, name: 'Low wide 360°' },
   { ...turn, mask: RESOLVED_TERRAIN, low: true, name: 'Low wide 360° repeat' },
+  { mask: RESPONSE_TERRAIN, name: 'First frame', clear: true },
   { mask: RESPONSE_TERRAIN, name: 'Response still', clear: true, force: true },
   { ...turn, mask: RESPONSE_TERRAIN, name: 'Response 360°' },
   { ...turn, mask: RESPONSE_TERRAIN, name: 'Response 360° repeat' },

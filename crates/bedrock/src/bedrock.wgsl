@@ -23,6 +23,7 @@ struct U {
   cache: vec4<f32>,   // samples per radian, samples per revolution, cache mode, reserved
   pages: vec4<i32>,   // unwrapped tile origin and directory size
   jobs: vec4<u32>,    // response and resolve jobs' offsets in pendingTiles
+  coarse: vec4<i32>,  // the resident coarse level: its first word in samples, its rows, its lowest row
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> g: array<f32>;
@@ -662,6 +663,29 @@ fn directionalFootprint(d: vec3<f32>) -> DirectionalFootprint {
   return DirectionalFootprint(taps, tile, f);
 }
 
+// The resident coarse level (visibility.rs COARSE tiles a turn): responses, never evicted, drawn wherever a page is
+// not here (-1 in the directory, or the direction is outside the window).
+const COARSE = 16;
+
+fn coarseFootprint(d: vec3<f32>) -> DirectionalFootprint {
+  let samples = f32(COARSE * i32(TILE));
+  let at = vec2<f32>(atan2(d.x, -d.z), asin(clamp(d.y, -1.0, 1.0))) * (samples / 6.2831853);
+  let base = vec2<i32>(floor(at));
+  let tileAt = vec2<i32>(floor(vec2<f32>(base) / f32(TILE)));
+  let local = vec2<u32>(base - tileAt * i32(TILE));
+  let f = fract(at);
+  let row = tileAt.y - u.coarse.z;
+  if (row < 0 || row >= u.coarse.y) {
+    // above the land: sky, or the sea below it (-2)
+    return DirectionalFootprint(vec4<u32>(0u), vec4<i32>(0, 0, -2, -1), f);
+  }
+  let column = ((tileAt.x % COARSE) + COARSE) % COARSE;
+  let word = u.coarse.x + (row * COARSE + column) * 2 * i32(TILE_STRIDE * TILE_STRIDE);
+  let first = local.y * TILE_STRIDE + local.x;
+  let taps = first + vec4<u32>(0u, 1u, TILE_STRIDE, TILE_STRIDE + 1u);
+  return DirectionalFootprint(taps, vec4<i32>(0, 0, word, -1), f);
+}
+
 fn mixedColor(mixed: bool) -> vec3<f32> {
   return select(vec3<f32>(0.08), vec3<f32>(1.0, 0.15, 0.4), mixed);
 }
@@ -728,9 +752,11 @@ fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f
 }
 
 fn directionalColor(mode: u32, d: vec3<f32>, eyeAbove: f32, showMixed: bool) -> vec3<f32> {
-  let foot = directionalFootprint(d);
+  var foot = directionalFootprint(d);
+  let coarse = select(foot.tile.z == -1, foot.tile.w < 0, mode == 1u);
+  if (coarse) { foot = coarseFootprint(d); }
   let tap = select(0u, 1u, foot.frac.x >= 0.5) + select(0u, 2u, foot.frac.y >= 0.5);
-  if (mode == 1u) { return resolvedColor(foot, tap, showMixed); }
+  if (mode == 1u && !coarse) { return resolvedColor(foot, tap, showMixed); }
   return responseColor(foot, tap, d, eyeAbove, showMixed);
 }
 

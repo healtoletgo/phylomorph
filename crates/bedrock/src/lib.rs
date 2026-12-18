@@ -41,6 +41,7 @@ struct Uniforms {
     cache: [f32; 4],
     pages: [i32; 4],
     jobs: [u32; 4],
+    coarse: [i32; 4],
 }
 
 /// Frame GPU time by timestamp queries: a ring of slots, each a query set, a resolve buffer and a readback buffer, read a few frames late.
@@ -159,6 +160,7 @@ pub struct Bedrock {
     amb_pipeline: wgpu::ComputePipeline,
     ambient_pending: bool,
     visibility: Visibility,
+    coarse_built: bool,
     tile_list: wgpu::Buffer,
     cache_pipeline: wgpu::ComputePipeline,
     surface_pipeline: wgpu::ComputePipeline,
@@ -578,6 +580,7 @@ impl Bedrock {
             drawn: 0,
             ambient_pending: true,
             visibility,
+            coarse_built: false,
             tile_list,
             cache_pipeline,
             surface_pipeline,
@@ -825,6 +828,31 @@ impl Bedrock {
         self.drawn
     }
 
+    /// Makes the resident coarse level, once: the whole turn at COARSE tiles, from the lowest row to the top of the land.
+    /// It holds responses, so it outlives every change of light and of view.
+    fn build_coarse(&mut self) {
+        let list = self.visibility.coarse_list();
+        let wanted = self.visibility.coarse_wanted;
+        if wanted as usize * visibility::COARSE as usize > list.len() {
+            say(&self.report, &format!("bedrock: the land reaches {wanted} coarse rows but only {} are kept; higher ground draws as sky at a distance", list.len() / visibility::COARSE as usize));
+        }
+        let samples = (visibility::COARSE as u32 * TILE) as f32;
+        self.u.cache = [samples / std::f32::consts::TAU, samples, 2.0, 0.0];
+        self.u.jobs = [0; 4];
+        self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&list));
+        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("coarse level"), timestamp_writes: None });
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.set_pipeline(&self.surface_pipeline);
+            let groups = (TILE + 1).div_ceil(8);
+            pass.dispatch_workgroups(groups, groups, list.len() as u32);
+        }
+        self.queue.submit([enc.finish()]);
+        self.coarse_built = true;
+    }
+
     /// Draws one frame, looking along `yaw` (0 = north, radians, to the right) and `pitch` (up), seen `fov` radians tall.
     /// Returns false when it drew nothing: nothing had changed, or two frames were still on the GPU (it never queues a third).
     pub fn frame(&mut self, time_s: f32, yaw: f32, pitch: f32, fov: f32) -> bool {
@@ -858,10 +886,15 @@ impl Bedrock {
                 return false;
             }
         };
+        if !self.coarse_built {
+            self.build_coarse();
+        }
+        let u = &mut self.u;
         let changing = self.ambient_pending && self.drawn_view.is_some();
         u.cache = self.visibility.request(u.look, u.view[0], self.skip, changing);
         u.pages = self.visibility.pages;
         u.jobs = self.visibility.jobs;
+        u.coarse = self.visibility.coarse();
         if !self.visibility.list.is_empty() {
             self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&self.visibility.list));
         }
@@ -935,7 +968,8 @@ impl Bedrock {
         // Completion releases one of the two frame slots.
         self.in_flight.fetch_add(1, Ordering::Relaxed);
         self.drawn_view = Some(view);
-        self.dirty = false;
+        // pages past the budget were drawn from the coarse level: ask again next frame
+        self.dirty = self.visibility.incomplete;
         self.drawn += 1;
         let n = self.frames.get() + 1;
         self.frames.set(n);

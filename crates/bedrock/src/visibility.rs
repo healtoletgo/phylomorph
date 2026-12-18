@@ -7,12 +7,24 @@ use std::{
 
 pub const TILE: u32 = 128;
 const AREA: u32 = (TILE + 1) * (TILE + 1); // shared edge with right and upper neighbours
-const RESPONSES: u32 = 992;
+/// Pages the fine response pool holds; the resident coarse level takes the rest of the old 992 so the
+/// response buffer stays under the 128 MB binding limit a phone reports.
+const RESPONSES: u32 = 992 - COARSE_PAGES;
+/// The resident coarse level: this many tiles a turn (2,048 samples around), rows from COARSE_Y0 up, never evicted.
+pub const COARSE: i32 = 16; // bedrock.wgsl COARSE
+pub const COARSE_Y0: i32 = -4;
+const COARSE_ROWS: i32 = 6;
+const COARSE_PAGES: u32 = (COARSE * COARSE_ROWS) as u32;
+/// A frame makes at most this many pages, nearest the view's centre first; the rest draw from the coarse level.
+const RESPONSE_BUDGET: u32 = 32;
+const COLOR_BUDGET: u32 = 64;
 // The colour atlas holds a whole steady turn at phone size (1179 x 2013: about 1,730 pages).
 pub const ATLAS_COLUMNS: u32 = 32;
 pub const ATLAS_ROWS: u32 = 60;
 const COLORS: u32 = ATLAS_COLUMNS * ATLAS_ROWS;
-const RESPONSE_BYTES: u32 = 2 * RESPONSES * AREA * 4;
+const RESPONSE_BYTES: u32 = 2 * (RESPONSES + COARSE_PAGES) * AREA * 4;
+/// Word offset of the coarse level: contiguous after the fine pool.
+const COARSE_BASE: u32 = 2 * RESPONSES * AREA;
 /// Responses plus colour atlas.
 pub const BYTES: u32 = RESPONSE_BYTES + COLORS * AREA * 4;
 pub const LIST_BYTES: u64 = (2 * RESPONSES + COLORS) as u64 * 16;
@@ -140,6 +152,11 @@ pub struct Visibility {
     color: Pool,
     tick: u64,
     last: Option<Window>,
+    /// rows of the coarse level that hold land (the rest is sky), and how many the land reaches in all
+    coarse_rows: i32,
+    pub coarse_wanted: i32,
+    /// pages left undrawn at full detail by the last request: the frame must be asked again
+    pub incomplete: bool,
     pub list: Vec<Page>,
     pub jobs: [u32; 4],
     pub pages: [i32; 4],
@@ -156,6 +173,25 @@ impl Visibility {
 
     pub fn set_horizon(&mut self, slopes: &[f32]) {
         self.horizon = slopes.iter().map(|s| s.atan() / TAU).collect();
+        // rows up to the highest one with a cell not wholly above the land
+        let top = (COARSE_Y0..COARSE_Y0 + 2 * COARSE)
+            .rev()
+            .find(|&y| (0..COARSE).any(|x| !self.above_land([COARSE, x, y])))
+            .unwrap_or(COARSE_Y0);
+        self.coarse_wanted = top - COARSE_Y0 + 1;
+        self.coarse_rows = self.coarse_wanted.min(COARSE_ROWS);
+    }
+
+    /// The coarse level's pages to build once, as directory entries: azimuth, elevation, word offset.
+    pub fn coarse_list(&self) -> Vec<Page> {
+        (0..self.coarse_rows * COARSE)
+            .map(|i| [i % COARSE, COARSE_Y0 + i / COARSE, (COARSE_BASE + i as u32 * 2 * AREA) as i32, -1])
+            .collect()
+    }
+
+    /// For the shader: where the coarse level starts (words), its rows, its lowest row.
+    pub fn coarse(&self) -> [i32; 4] {
+        [COARSE_BASE as i32, self.coarse_rows, COARSE_Y0, 0]
     }
 
     // Polar store angles start at east. The camera starts at north.
@@ -204,6 +240,7 @@ impl Visibility {
     pub fn request(&mut self, look: [f32; 4], pixel: f32, flags: u32, changing: bool) -> [f32; 4] {
         self.list.clear();
         self.jobs = [0; 4];
+        self.incomplete = false;
         if flags & (4 | 8 | 16 | 32 | 64) != 0 {
             return [0.0; 4];
         }
@@ -237,7 +274,7 @@ impl Visibility {
             return cache;
         }
         self.skipped = 0;
-        self.last = Some(window);
+        self.last = None;
         self.pages = pages;
         self.tick += 1;
         let view = View {
@@ -245,9 +282,10 @@ impl Visibility {
             x: x0 + w / 2,
             y: y0 + h / 2,
         };
-        let keys =
-            (y0..y0 + h).flat_map(|y| (x0..x0 + w).map(move |x| [period, x.rem_euclid(period), y]));
-        for key in keys.clone() {
+        let keys: Vec<Key> = (y0..y0 + h)
+            .flat_map(|y| (x0..x0 + w).map(move |x| [period, x.rem_euclid(period), y]))
+            .collect();
+        for &key in &keys {
             if resolved {
                 self.color.touch(key, self.tick);
             }
@@ -255,30 +293,54 @@ impl Visibility {
         }
         // Directory first, then the two compact dispatch lists. A colour
         // hit can outlive its source and never needs that source rebuilt.
+        // Nearest the view's centre first; a page past the frame's budget is
+        // marked -1 and drawn from the coarse level, and the window is asked again.
+        let mut order: Vec<usize> = (0..keys.len()).collect();
+        order.sort_by_key(|&i| distance(keys[i], view));
         self.list.resize(count as usize, [0; 4]);
-        for (i, key) in keys.enumerate() {
+        let (mut made_responses, mut made_colors, mut missing) = (0, 0, 0);
+        for i in order {
+            let key = keys[i];
             let [_, x, y] = key;
             let mut page = [x, y, -1, -1];
+            let land = !self.above_land(key);
             if resolved {
-                let (slot, missing) = self.color.get(key, self.tick, COLORS, view);
-                page[3] = slot as i32;
-                if !missing {
+                if self.color.slots.contains_key(&key) {
+                    page[3] = self.color.get(key, self.tick, COLORS, view).0 as i32;
                     self.list[i] = page;
                     continue;
                 }
+                let needs_response = land && !self.response.slots.contains_key(&key);
+                if made_colors >= COLOR_BUDGET || (needs_response && made_responses >= RESPONSE_BUDGET) {
+                    missing += 1;
+                    self.list[i] = page;
+                    continue;
+                }
+                page[3] = self.color.get(key, self.tick, COLORS, view).0 as i32;
+                made_colors += 1;
             }
-            if self.above_land(key) {
+            if !land {
                 page[2] = -2;
                 self.list[i] = page;
                 self.skipped += 1;
                 continue;
             }
-            let (slot, missing) = self.response.get(key, self.tick, RESPONSES, view);
+            if !resolved && !self.response.slots.contains_key(&key) && made_responses >= RESPONSE_BUDGET {
+                missing += 1;
+                self.list[i] = page;
+                continue;
+            }
+            let (slot, fresh) = self.response.get(key, self.tick, RESPONSES, view);
             page[2] = (slot * 2 * AREA) as i32;
             self.list[i] = page;
-            if missing {
+            if fresh {
+                made_responses += 1;
                 self.list.push(page);
             }
+        }
+        self.incomplete = missing > 0;
+        if missing == 0 {
+            self.last = Some(window);
         }
         self.analytic += self.skipped;
         let start = self.list.len() as u32;
