@@ -724,7 +724,7 @@ fn resolvedColor(foot: DirectionalFootprint, tap: u32, showMixed: bool) -> vec3<
 var<private> bgSky: f32 = 0.0;
 var<private> bgSea: f32 = 0.0;
 
-// One land group of a coarse cell: its taps' weights (summing to 1) blend normal, albedo and depth, shaded once.
+// Shades taps of a cell blended by weights summing to 1 (the coarse blend passes one tap at a time).
 fn shadeGroup(w: vec4<f32>, lo: vec4<u32>, hi: vec4<u32>, depth: vec4<f32>, d: vec3<f32>, eyeAbove: f32) -> vec3<f32> {
   let t = dot(w, depth);
   let oct = w.x * normalOf(lo.x, hi.x) + w.y * normalOf(lo.y, hi.y) + w.z * normalOf(lo.z, hi.z) + w.w * normalOf(lo.w, hi.w);
@@ -753,24 +753,21 @@ fn responseColor(foot: DirectionalFootprint, tap: u32, d: vec3<f32>, eyeAbove: f
   if (showMixed) { return mixedColor(mixed); }
   let hi = vec4<u32>(samples[ix.x + 1u], samples[ix.y + 1u], samples[ix.z + 1u], samples[ix.w + 1u]);
   if (mixed && soft) {
-    // The coarse level is magnified: blend by bilinear weights in groups (land near, land far, background)
-    // rather than step between taps. At most two land shadings.
+    // The coarse level is magnified: blend the four taps' own colours by bilinear weights rather than
+    // step to the nearest. Each tap is shaded alone, so a tap looks the same from every cell that shares
+    // it and the blend is continuous across cell edges. Up to four shadings, on mixed coarse pixels only.
     let f = foot.frac;
     let w = vec4<f32>((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-    let land = depth > vec4<f32>(0.0);
-    let nearest = min(
-      min(select(1e30, depth.x, land.x), select(1e30, depth.y, land.y)),
-      min(select(1e30, depth.z, land.z), select(1e30, depth.w, land.w)));
-    let isNear = vec4<f32>(depth <= vec4<f32>(nearest * 1.1));
-    let wn = w * vec4<f32>(land) * isNear;
-    let wf = w * vec4<f32>(land) * (vec4<f32>(1.0) - isNear);
-    let sn = wn.x + wn.y + wn.z + wn.w;
-    let sf = wf.x + wf.y + wf.z + wf.w;
     bgSky = dot(select(vec4<f32>(0.0), w, depth == vec4<f32>(0.0)), vec4<f32>(1.0));
     bgSea = dot(select(vec4<f32>(0.0), w, depth < vec4<f32>(0.0)), vec4<f32>(1.0));
     var c = vec3<f32>(0.0);
-    if (sn > 0.0) { c += sn * shadeGroup(wn / sn, lo, hi, depth, d, eyeAbove); }
-    if (sf > 0.0) { c += sf * shadeGroup(wf / sf, lo, hi, depth, d, eyeAbove); }
+    for (var k = 0u; k < 4u; k++) {
+      if (depth[k] > 0.0) {
+        var one = vec4<f32>(0.0);
+        one[k] = 1.0;
+        c += w[k] * shadeGroup(one, lo, hi, depth, d, eyeAbove);
+      }
+    }
     return c;
   }
   if (depth[tap] == 0.0) { return SKY; }

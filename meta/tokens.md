@@ -388,4 +388,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock coarse level, page budget and focus | 116,966 | 828cf7ad, 8a535027 |
 | 2026-12-18 | orin | Review of the resident coarse level design | 37,040 | (design) |
 | 2026-12-18 | builder (Sonnet) | Bedrock coarse level at bake, tighter budget, focus removed | 91,169 | 6647ff2c |
-| 2026-12-18 | builder (Sonnet) | Bedrock coarse level blends mixed cells by bilinear weights | n/a | (this commit) |
+| 2026-12-18 | builder (Sonnet) | Bedrock coarse level blends mixed cells by bilinear weights | 76,617 | efb26036 |
