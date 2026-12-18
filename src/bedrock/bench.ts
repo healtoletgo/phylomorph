@@ -65,6 +65,8 @@ export type Bench = {
   /** the view and time, as text, and a way to put the view back */
   view: () => string;
   saveView: () => () => void;
+  /** the standard view every run starts from, so runs compare: zoom 40, yaw 9, pitch 8 */
+  standardView: () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
   gpu: () => { timer: boolean; skipped: number; drawn: number; sample: number; times: [string, number][] };
   cache: () => { response: number; resolved: number; allocated: number; stats: Uint32Array };
@@ -348,8 +350,10 @@ const phases: Phase[] = [
 let running = false;
 
 async function runPhases(b: Bench, deadlineMs: number, progress?: (line: string) => void): Promise<string> {
-  const out = [header(b), ''];
+  const restorePage = b.saveView();
+  b.standardView();
   const restoreView = b.saveView();
+  const out = [header(b), ''];
   running = true;
   try {
     const deadline = performance.now() + deadlineMs;
@@ -371,7 +375,7 @@ async function runPhases(b: Bench, deadlineMs: number, progress?: (line: string)
     b.onFrame(null);
     recording = null;
     running = false;
-    restoreView();
+    restorePage();
   }
   return out.join('\n');
 }

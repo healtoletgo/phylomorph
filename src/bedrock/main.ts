@@ -332,6 +332,9 @@ async function start(): Promise<void> {
       bedrock.set_bench(force, benchMask !== null);
       if (force) wake();
     },
+    standardView: () => {
+      look({ zoom: 40, yaw: 9, pitch: 8 });
+    },
     saveView: () => {
       const saved = view;
       return () => look(saved);
