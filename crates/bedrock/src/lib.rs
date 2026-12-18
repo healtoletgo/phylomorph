@@ -1031,6 +1031,7 @@ impl Bedrock {
                 return false;
             };
             blades.set_time(&self.queue, (js_sys::Date::now() - self.wind_start) / 1000.0);
+            blades.prepare(&mut enc, self.u.view[0]);
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("blades"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {

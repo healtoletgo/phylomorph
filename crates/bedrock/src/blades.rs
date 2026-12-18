@@ -34,13 +34,28 @@ struct GrassU {
     misc: [f32; 4],
 }
 
+/// words a listed blade takes (blade_cull in bedrock.wgsl), and the spacing of the draws' dynamic offsets (a device minimum)
+const LIST_WORDS: u64 = 16;
+const SLOT_STRIDE: u64 = 256;
+
 pub struct Blades {
     pub total: u32,
-    /// first instance of each (group, sector) key, then the end
-    starts: Vec<u32>,
     pipeline: wgpu::RenderPipeline,
     bind: wgpu::BindGroup,
     uniforms: wgpu::Buffer,
+    // the list of blades that are seen, kept until the zoom changes, and the pose of each, made every frame
+    cull: wgpu::ComputePipeline,
+    cull_args: wgpu::ComputePipeline,
+    pose: wgpu::ComputePipeline,
+    store_bind: wgpu::BindGroup,
+    cull_bind: wgpu::BindGroup,
+    pose_bind: wgpu::BindGroup,
+    counts: wgpu::Buffer,
+    list: wgpu::Buffer,
+    args: wgpu::Buffer,
+    groups: [u32; 2],
+    /// the footprint (radians a pixel spans) the list was made at
+    listed_at: std::cell::Cell<f32>,
 }
 
 fn say(report: &js_sys::Function, msg: &str) {
@@ -213,9 +228,111 @@ impl Blades {
         queue.write_buffer(&keys, 0, bytemuck::cast_slice(&starts[..KEYS as usize]));
         pass(&group(&records), true).await?;
 
+        // ---- the list and the pose (blade_cull, blade_args, blade_pose) ----
+        let list_bytes = u64::from(total.max(1)) * LIST_WORDS * 4;
+        if list_bytes > limit {
+            return Err(JsValue::from_str(&format!("bedrock: the list of seen blades may be {list_bytes} bytes ({total} blades), over the {limit} a storage buffer binds")));
+        }
+        let pose_bytes = u64::from(total.max(1)) * 16;
+        let storage_buf = |label: &str, size: u64, extra: wgpu::BufferUsages| {
+            device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: wgpu::BufferUsages::STORAGE | extra, mapped_at_creation: false })
+        };
+        let list = storage_buf("seen blades", list_bytes, wgpu::BufferUsages::COPY_DST);
+        let pose_buf = storage_buf("blade poses", pose_bytes, wgpu::BufferUsages::empty());
+        let counts = storage_buf("seen blades a key", u64::from(KEYS) * 4, wgpu::BufferUsages::COPY_DST);
+        let args = storage_buf("blade draws", u64::from(KEYS) * 16, wgpu::BufferUsages::INDIRECT);
+        let starts_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("blade starts"),
+            contents: bytemuck::cast_slice(&starts[..KEYS as usize]),
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        // one dispatch's threads: a thread a table slot (the page's words, as the bake's: the count, then the row length)
+        let all = u64::from(total.max(1)).div_ceil(64);
+        let gx = all.min(65535) as u32;
+        let gy = all.div_ceil(u64::from(gx)) as u32;
+        if gy > 65535 {
+            return Err(JsValue::from_str(&format!("bedrock: {total} blades are more than one dispatch holds")));
+        }
+        let words: [u32; 12] = [0, total, 0, gx * 64, 0, 0, 0, 0, 0, 0, 0, 0];
+        queue.write_buffer(&params, 0, bytemuck::cast_slice(&words));
+        // the bake's table is read by the list's pass only
+        let cull_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("blade list"),
+            entries: &[
+                entry(0, uniform, wgpu::ShaderStages::COMPUTE),
+                entry(1, storage(true), wgpu::ShaderStages::COMPUTE),
+                entry(4, uniform, wgpu::ShaderStages::COMPUTE),
+                entry(7, storage(false), wgpu::ShaderStages::COMPUTE),
+                entry(8, storage(false), wgpu::ShaderStages::COMPUTE),
+                entry(12, storage(true), wgpu::ShaderStages::COMPUTE),
+                entry(13, storage(false), wgpu::ShaderStages::COMPUTE),
+            ],
+        });
+        let grass_u = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("grass uniforms"),
+            contents: bytemuck::bytes_of(&GrassU::zeroed_row()),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let uniforms = grass_u;
+        let cull_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("blade list"),
+            layout: &cull_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: records.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 7, resource: counts.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 8, resource: list.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 12, resource: starts_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 13, resource: args.as_entire_binding() },
+            ],
+        });
+        let pose_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("blade pose"),
+            entries: &[
+                entry(0, uniform, wgpu::ShaderStages::COMPUTE),
+                entry(4, uniform, wgpu::ShaderStages::COMPUTE),
+                entry(9, storage(true), wgpu::ShaderStages::COMPUTE),
+                entry(10, storage(false), wgpu::ShaderStages::COMPUTE),
+            ],
+        });
+        let pose_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("blade pose"),
+            layout: &pose_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 9, resource: list.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 10, resource: pose_buf.as_entire_binding() },
+            ],
+        });
+        let compute = |label: &str, layouts: [Option<&wgpu::BindGroupLayout>; 4], entry_point: &str| {
+            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some(label), bind_group_layouts: &layouts, immediate_size: 0 });
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pl),
+                module,
+                entry_point: Some(entry_point),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        };
+        let cull = compute("blade list", [Some(&store_layout), None, None, Some(&cull_layout)], "blade_cull");
+        let cull_args = compute("blade draws", [None, None, None, Some(&cull_layout)], "blade_args");
+        let pose = compute("blade pose", [None, None, None, Some(&pose_layout)], "blade_pose");
+
+        // ---- the draw: the list and the poses, a key's first slot by a dynamic offset ----
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("blades"),
-            entries: &[entry(0, uniform, wgpu::ShaderStages::VERTEX), entry(1, storage(true), wgpu::ShaderStages::VERTEX)],
+            entries: &[
+                entry(9, storage(true), wgpu::ShaderStages::VERTEX),
+                entry(11, storage(true), wgpu::ShaderStages::VERTEX),
+                entry(
+                    14,
+                    wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(16) },
+                    wgpu::ShaderStages::VERTEX,
+                ),
+            ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("blades"),
@@ -239,20 +356,66 @@ impl Blades {
             multiview_mask: None,
             cache: None,
         });
-        let uniforms = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("grass uniforms"),
-            contents: bytemuck::bytes_of(&GrassU::zeroed_row()),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        let mut slots = vec![0u32; (u64::from(KEYS) * SLOT_STRIDE / 4) as usize];
+        for k in 0..KEYS as usize {
+            slots[k * (SLOT_STRIDE / 4) as usize] = starts[k];
+        }
+        let slot_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("blade key starts"),
+            contents: bytemuck::cast_slice(&slots),
+            usage: wgpu::BufferUsages::UNIFORM,
         });
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("blades"),
             layout: &draw_layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: records.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 9, resource: list.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 11, resource: pose_buf.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 14,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &slot_buf, offset: 0, size: wgpu::BufferSize::new(16) }),
+                },
             ],
         });
-        Ok(Blades { total, starts, pipeline, bind, uniforms })
+        Ok(Blades {
+            total,
+            pipeline,
+            bind,
+            uniforms,
+            cull,
+            cull_args,
+            pose,
+            store_bind,
+            cull_bind,
+            pose_bind,
+            counts,
+            list,
+            args,
+            groups: [gx, gy],
+            listed_at: std::cell::Cell::new(f32::NAN),
+        })
+    }
+
+    /// Before the frame's draw: lists the blades that are seen when the zoom has changed (the eye never moves, so nothing
+    /// else changes them), then poses each listed blade once, in the wind of the time last set.
+    pub fn prepare(&self, enc: &mut wgpu::CommandEncoder, footprint: f32) {
+        let [gx, gy] = self.groups;
+        if self.listed_at.get() != footprint {
+            self.listed_at.set(footprint);
+            enc.clear_buffer(&self.counts, 0, None);
+            enc.clear_buffer(&self.list, 0, None);
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("blades: list"), timestamp_writes: None });
+            pass.set_pipeline(&self.cull);
+            pass.set_bind_group(0, &self.store_bind, &[]);
+            pass.set_bind_group(3, &self.cull_bind, &[]);
+            pass.dispatch_workgroups(gx, gy, 1);
+            pass.set_pipeline(&self.cull_args);
+            pass.dispatch_workgroups(KEYS.div_ceil(64), 1, 1);
+        }
+        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("blades: pose"), timestamp_writes: None });
+        pass.set_pipeline(&self.pose);
+        pass.set_bind_group(3, &self.pose_bind, &[]);
+        pass.dispatch_workgroups(gx, gy, 1);
     }
 
     /// The wind's rows at `t` seconds (Landfall's windRow and gustRows, in double precision: a gust's place keeps its bits).
@@ -273,30 +436,32 @@ impl Blades {
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, main_bind: &wgpu::BindGroup, yaw: f32, pitch: f32, fov: f32, aspect: f32) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, main_bind, &[]);
-        pass.set_bind_group(3, &self.bind, &[]);
-        let s = &self.starts;
+        let one = |pass: &mut wgpu::RenderPass<'_>, key: usize| {
+            pass.set_bind_group(3, &self.bind, &[key as u32 * SLOT_STRIDE as u32]);
+            pass.draw_indirect(&self.args, key as u64 * 16);
+        };
+        let n = SECTORS as usize;
         // the near rings are drawn whole (the nearest blades lean in from beside the view)
-        pass.draw(0..15, s[0]..s[SECTORS as usize]);
-        pass.draw(0..9, s[SECTORS as usize]..s[2 * SECTORS as usize]);
-        let base = 2 * SECTORS as usize;
+        for key in 0..2 * n {
+            one(pass, key);
+        }
+        let base = 2 * n;
         // the sectors within the frustum's widest bearing on the ground (a pitched corner ray reaches farthest), and three more
         let tan_h = (fov * 0.5).tan() * aspect;
         let denom = pitch.cos() - (fov * 0.5).tan() * pitch.abs().sin();
         let sector = std::f32::consts::TAU / SECTORS as f32;
         let half = if denom > 0.05 { tan_h.atan2(denom) + 3.0 * sector } else { std::f32::consts::PI };
         if half >= std::f32::consts::PI - sector {
-            pass.draw(0..3, s[base]..s[base + SECTORS as usize]);
+            for key in base..base + n {
+                one(pass, key);
+            }
             return;
         }
-        let n = (((2.0 * half) / sector).ceil() as usize + 1).min(SECTORS as usize);
+        let count = (((2.0 * half) / sector).ceil() as usize + 1).min(n);
         let first = ((yaw - half) / std::f32::consts::TAU).rem_euclid(1.0) * SECTORS as f32;
-        let first = (first.floor() as usize).min(SECTORS as usize - 1);
-        let end = first + n;
-        if end <= SECTORS as usize {
-            pass.draw(0..3, s[base + first]..s[base + end]);
-        } else {
-            pass.draw(0..3, s[base + first]..s[base + SECTORS as usize]);
-            pass.draw(0..3, s[base]..s[base + end - SECTORS as usize]);
+        let first = (first.floor() as usize).min(n - 1);
+        for j in first..first + count {
+            one(pass, base + j % n);
         }
     }
 }

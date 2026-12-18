@@ -1002,7 +1002,7 @@ fn gr_ragged(cover: f32, p: vec2<f32>, fp: f32) -> f32 {
 
 // ---- the table's bake: one thread a candidate blade of one ring, either counting the blades kept per (group, sector) or
 // writing them there. A blade's record is 8 words: root x, ground height, root z, its trait and root hashes, the stand's
-// damping and lean (10 bits each) and its ring (at bit 20), its rank, how much the thin cover shortens it. ----
+// damping and lean (10 bits each), its ring (at bit 20) and its key (at bit 24), its rank, how much the thin cover shortens it. ----
 struct BakeP { ring: u32, n: u32, side: u32, nx: u32, c0: i32, scatter: u32, p0: u32, p1: u32, cell: f32, finePx: f32, p2: f32, p3: f32 }
 @group(3) @binding(4) var<uniform> bp: BakeP;
 @group(3) @binding(5) var<storage, read_write> keys: array<atomic<u32>>;
@@ -1042,7 +1042,7 @@ fn gr_group(ring: u32) -> u32 { return min(ring, 2u); } // segments: 3, 2, then 
   let at = atomicAdd(&keys[key], 1u);
   if (bp.scatter == 0u) { return; }
   let o = at * 8u;
-  let packed = u32(round(shares.y * 1023.0)) | (u32(round(shares.z * 1023.0)) << 10u) | (bp.ring << 20u);
+  let packed = u32(round(shares.y * 1023.0)) | (u32(round(shares.z * 1023.0)) << 10u) | (bp.ring << 20u) | (key << 24u);
   made[o] = bitcast<u32>(xz.x);
   made[o + 1u] = bitcast<u32>(hg);
   made[o + 2u] = bitcast<u32>(xz.y);
@@ -1074,20 +1074,30 @@ fn gr_seen(eye: vec3<f32>, to: vec3<f32>) -> bool {
 
 struct BOut { @builtin(position) pos: vec4<f32>, @location(0) col: vec3<f32>, @location(1) n: vec3<f32>, @location(2) p: vec3<f32>, @location(3) t: f32 }
 
-@vertex fn blade_vs(@builtin(vertex_index) k: u32, @builtin(instance_index) ii: u32) -> BOut {
-  var o: BOut;
-  o.pos = vec4<f32>(2.0, 2.0, 2.0, 1.0);
-  o.col = vec3<f32>(0.0);
-  o.n = vec3<f32>(0.0, 1.0, 0.0);
-  o.p = vec3<f32>(0.0);
-  o.t = 0.0;
+// ---- the list of blades that are seen: worked out when the zoom changes (blade_cull), never per frame ----
+// A listed blade is 16 words (bitcast f32 but the third-last): its place relative to the eye (x, z, y, height), the
+// width at its widest, its facing (x, z) and the thinning's share smoothed, its height-trait and flutter numbers, its
+// stand's damping, lean and ring (as the table's word 5), the share of its colour a standing blade would have, its tone
+// (r, g, b) and the part of it the neighbours hide. A slot not listed has height 0.
+@group(3) @binding(7) var<storage, read_write> cl_cnt: array<atomic<u32>>;
+@group(3) @binding(8) var<storage, read_write> cl_out: array<u32>;
+@group(3) @binding(9) var<storage, read> cl_in: array<u32>;
+@group(3) @binding(10) var<storage, read_write> pose_w: array<vec4<f32>>;
+@group(3) @binding(11) var<storage, read> pose_r: array<vec4<f32>>;
+@group(3) @binding(12) var<storage, read> cl_starts: array<u32>;
+@group(3) @binding(13) var<storage, read_write> cl_args: array<u32>;
+struct Slot { start: u32, a: u32, b: u32, c: u32 }
+@group(3) @binding(14) var<uniform> slot: Slot;
+
+@compute @workgroup_size(64) fn blade_cull(@builtin(global_invocation_id) id: vec3<u32>) {
+  let ii = id.y * bp.nx + id.x;
+  if (ii >= bp.n) { return; }
   let w = ii * 8u;
   let xz = vec2<f32>(bitcast<f32>(blades[w]), bitcast<f32>(blades[w + 2u]));
   let hg = bitcast<f32>(blades[w + 1u]);
   let packed = blades[w + 5u];
-  let damping = f32(packed & 1023u) / 1023.0;
-  let lean = f32((packed >> 10u) & 1023u) / 1023.0;
   let ring = (packed >> 20u) & 15u;
+  let key = packed >> 24u;
   let rank = bitcast<f32>(blades[w + 6u]);
   let shorten = bitcast<f32>(blades[w + 7u]);
   let eye = vec3<f32>(0.0, node(0, 0) + EYE_HEIGHT, 0.0);
@@ -1097,16 +1107,107 @@ struct BOut { @builtin(position) pos: vec4<f32>, @location(0) col: vec3<f32>, @l
   let facingSine = dh / max(length(vec2<f32>(dh, dist)), 1e-4);
   var share = 0.0;
   let keep = gr_keep(dist, px, facingSine, gr_band(ring), &share);
-  if (rank >= keep) { return o; }   // thinned away: nothing more is read
+  if (rank >= keep) { return; }   // thinned away: nothing more is read
   let s = gr_rand4(blades[w + 3u]);
   let rw = gr_rand4(blades[w + 4u]).w;
   var H = mix(gu.misc.y, gu.misc.z, s.y);   // its height is its own number, never its rank or its distance
   let seen = gr_resolved(H / BLADE_PX, dist * px);
-  if (seen <= 0.0) { return o; }
+  if (seen <= 0.0) { return; }
   H = min(H * shorten, gu.misc.z * 1.3);
   let base = vec3<f32>(xz.x, hg - 0.05, xz.y);
+  // hidden behind the land: the blade's upper part is asked of the store
+  if (dist > 3.0 && !gr_seen(eye, base + vec3<f32>(0.0, 0.7 * H, 0.0))) { return; }
+  var W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);   // thin and wiry, as the volume's blades
+  W = min(max(W, px * dist), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist)));
+  W *= seen * clamp((keep - rank) / (0.25 * keep), 0.0, 1.0) / (1.0 - 0.5 * 0.25);
+  let a = 6.2831853 * s.x;
+  let tone = (0.8 + 0.4 * fract(rw * 61.7)) * gr_tint(gr_vnoise(xz * 0.115, gr_salt(GR_MEADOW, 11u), vec2<i32>(0)));
+  // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the mean of that part
+  let tanE = (eye.y - hg) / max(dist, 0.1);
+  let nAll = GR_D0 * GR_DENSITY;
+  let t0 = max(gr_hidden(nAll, H, tanE) - gr_hidden(nAll * share, H, tanE), 0.0);
+  let o = (cl_starts[key] + atomicAdd(&cl_cnt[key], 1u)) * 16u;
+  cl_out[o] = bitcast<u32>(xz.x);
+  cl_out[o + 1u] = bitcast<u32>(xz.y);
+  cl_out[o + 2u] = bitcast<u32>(base.y - eye.y);
+  cl_out[o + 3u] = bitcast<u32>(H);
+  cl_out[o + 4u] = bitcast<u32>(W);
+  cl_out[o + 5u] = bitcast<u32>(cos(a));
+  cl_out[o + 6u] = bitcast<u32>(sin(a));
+  cl_out[o + 7u] = bitcast<u32>(smoothstep(0.0, 1.0, share));
+  cl_out[o + 8u] = bitcast<u32>(s.z);
+  cl_out[o + 9u] = bitcast<u32>(s.x);
+  cl_out[o + 10u] = packed;
+  cl_out[o + 11u] = bitcast<u32>(gr_seenSquare(nAll, H, tanE));
+  cl_out[o + 12u] = bitcast<u32>(tone.x);
+  cl_out[o + 13u] = bitcast<u32>(tone.y);
+  cl_out[o + 14u] = bitcast<u32>(tone.z);
+  cl_out[o + 15u] = bitcast<u32>(t0);
+}
+
+// the indirect draws: one a key, its blades counted
+@compute @workgroup_size(64) fn blade_args(@builtin(global_invocation_id) id: vec3<u32>) {
+  let k = id.x;
+  if (k >= 192u) { return; }
+  cl_args[k * 4u] = select(select(3u, 9u, k < 128u), 15u, k < 64u);
+  cl_args[k * 4u + 1u] = atomicLoad(&cl_cnt[k]);
+  cl_args[k * 4u + 2u] = 0u;
+  cl_args[k * 4u + 3u] = 0u;
+}
+
+// ---- the pose, once a blade a frame (meta/design/bedrock-grass.md): rest = mix(own droop, flat, lean) along the facing,
+// plus the wind's push times (1 - damping), its length capped at flat; the flutter times (1 - damping) too. With lean 0
+// and damping 0 it is Landfall's. Out: the bend's direction, the tilt, and how edge-on it stands. ----
+@compute @workgroup_size(64) fn blade_pose(@builtin(global_invocation_id) id: vec3<u32>) {
+  let ii = id.y * bp.nx + id.x;
+  if (ii >= bp.n) { return; }
+  let o = ii * 16u;
+  let H = bitcast<f32>(cl_in[o + 3u]);
+  if (H <= 0.0) { return; }
+  let xz = vec2<f32>(bitcast<f32>(cl_in[o]), bitcast<f32>(cl_in[o + 1u]));
+  let face = vec2<f32>(bitcast<f32>(cl_in[o + 5u]), bitcast<f32>(cl_in[o + 6u]));
+  let sz = bitcast<f32>(cl_in[o + 8u]);
+  let sx = bitcast<f32>(cl_in[o + 9u]);
+  let packed = cl_in[o + 10u];
+  let damping = f32(packed & 1023u) / 1023.0;
+  let lean = f32((packed >> 10u) & 1023u) / 1023.0;
+  var unres = 0.0;
+  let bend = gr_wind(xz, 0.0, &unres) * GR_PUSH;
+  let windy = 0.8 * smoothstep(0.0, 0.25, gu.misc.w);
+  let lenF = clamp(H / 0.45, 0.6, 1.7);
+  let own = lenF * (0.12 + 0.5 * sz) * 0.8;
+  let rest = mix(own * (1.0 - 0.75 * windy), GR_FLAT, lean);
+  var Lv = face * rest + windy * lenF * bend * (1.0 - damping);
+  let len = length(Lv);
+  if (len > GR_FLAT) { Lv = Lv * (GR_FLAT / len); }
+  let flutter = 0.04 * sin(gu.misc.x * 3.1 + 40.0 * sx) * (0.3 + gu.misc.w) * (1.0 - damping);
+  let tilt = length(Lv) + flutter;
+  let ldir = normalize(Lv + vec2<f32>(1e-4));
+  let vd = normalize(-xz + vec2<f32>(1e-4));
+  let vdn = abs(dot(face, vd));
+  let thick = pow(1.0 - vdn, 4.0) * smoothstep(0.0, 0.2, vdn);
+  pose_w[ii] = vec4<f32>(ldir, tilt, thick);
+}
+
+@vertex fn blade_vs(@builtin(vertex_index) k: u32, @builtin(instance_index) ii: u32) -> BOut {
+  var o: BOut;
+  o.pos = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+  o.col = vec3<f32>(0.0);
+  o.n = vec3<f32>(0.0, 1.0, 0.0);
+  o.p = vec3<f32>(0.0);
+  o.t = 0.0;
+  let at = slot.start + ii;
+  let w = at * 16u;
+  let ps = pose_r[at];
+  let xz = vec2<f32>(bitcast<f32>(cl_in[w]), bitcast<f32>(cl_in[w + 1u]));
+  let H = bitcast<f32>(cl_in[w + 3u]);
+  let Wq = bitcast<f32>(cl_in[w + 4u]);
+  let face = vec2<f32>(bitcast<f32>(cl_in[w + 5u]), bitcast<f32>(cl_in[w + 6u]));
+  let ring = (cl_in[w + 10u] >> 20u) & 15u;
+  // the list's places are relative to the eye
+  let base = vec3<f32>(xz.x, bitcast<f32>(cl_in[w + 2u]), xz.y);
   let fwd = vec3<f32>(sin(u.look.x) * cos(u.look.y), sin(u.look.y), -cos(u.look.x) * cos(u.look.y));
-  if (dot(base - eye, fwd) < -3.0) { return o; }
+  if (dot(base, fwd) < -3.0) { return o; }
   let segs = select(select(1.0, 2.0, ring == 1u), 3.0, ring == 0u);
   let tri = k / 3u;
   let corner = k - tri * 3u;
@@ -1114,50 +1215,25 @@ struct BOut { @builtin(position) pos: vec4<f32>, @location(0) col: vec3<f32>, @l
   let rowN = f32(v / 2u);
   let side = f32(v & 1u);
   let t = rowN / segs;
-  let pxm = px * dist;
   let foot = select(select(1.0, 0.6, segs > 1.5), 0.3, segs > 2.5);
   var taperW = 1.0 - 0.92 * (t - 0.1) / 0.9;
   if (t < 0.1) { taperW = mix(foot, 1.0, t / 0.1); }
   if (v == u32(2.0 * segs)) { taperW = 0.0; }
-  var W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);   // thin and wiry, as the volume's blades
-  W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
-  W *= seen * clamp((keep - rank) / (0.25 * keep), 0.0, 1.0) / (1.0 - 0.5 * 0.25);
-  let a = 6.2831853 * s.x;
-  let face = vec2<f32>(cos(a), sin(a));
+  let W = Wq * taperW;
   let across = vec2<f32>(-face.y, face.x);
-  // the pose (meta/design/bedrock-grass.md): rest = mix(own droop, flat, lean) along the facing, plus the wind's push times
-  // (1 - damping), its length capped at flat; the flutter times (1 - damping) too. With lean 0 and damping 0 it is Landfall's.
-  var unres = 0.0;
-  let bend = gr_wind(xz, 0.0, &unres) * GR_PUSH;
-  let windy = 0.8 * smoothstep(0.0, 0.25, gu.misc.w);
-  let lenF = clamp(H / 0.45, 0.6, 1.7);
-  let own = lenF * (0.12 + 0.5 * s.z) * 0.8;
-  let rest = mix(own * (1.0 - 0.75 * windy), GR_FLAT, lean);
-  var Lv = face * rest + windy * lenF * bend * (1.0 - damping);
-  let len = length(Lv);
-  if (len > GR_FLAT) { Lv = Lv * (GR_FLAT / len); }
-  let flutter = 0.04 * sin(gu.misc.x * 3.1 + 40.0 * s.x) * (0.3 + gu.misc.w) * (1.0 - damping);
-  let tilt = length(Lv) + flutter;
-  let ldir = normalize(Lv + vec2<f32>(1e-4));
-  // hidden behind the land: the blade's upper part is asked of the store
-  if (dist > 3.0 && !gr_seen(eye, base + vec3<f32>(0.0, 0.7 * H, 0.0))) { return o; }
-  let vd = normalize(-xz + vec2<f32>(1e-4));
-  let vdn = abs(dot(face, vd));
-  let thick = pow(1.0 - vdn, 4.0) * smoothstep(0.0, 0.2, vdn);
+  let ldir = ps.xy;
+  let tilt = ps.z;
   let tt = t * t;
   var p = base;
-  p.x += across.x * (side - 0.5) * W * (1.0 + 1.5 * thick) + ldir.x * (H * tilt * (0.45 * t + 0.55 * tt));
-  p.z += across.y * (side - 0.5) * W * (1.0 + 1.5 * thick) + ldir.y * (H * tilt * (0.45 * t + 0.55 * tt));
+  p.x += across.x * (side - 0.5) * W * (1.0 + 1.5 * ps.w) + ldir.x * (H * tilt * (0.45 * t + 0.55 * tt));
+  p.z += across.y * (side - 0.5) * W * (1.0 + 1.5 * ps.w) + ldir.y * (H * tilt * (0.45 * t + 0.55 * tt));
   p.y += H * t * (1.0 - 0.25 * tilt * tilt * tt);
   var n = normalize(vec3<f32>(face.x, tilt * t * 0.8, face.y));
-  let q = p - eye;
+  let q = p;
   if (dot(n, q) > 0.0) { n = -n; }
-  let tone = (0.8 + 0.4 * fract(rw * 61.7)) * gr_tint(gr_vnoise(xz * 0.115, gr_salt(GR_MEADOW, 11u), vec2<i32>(0)));
-  // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the mean of that part
-  let tanE = (eye.y - hg) / max(dist, 0.1);
-  let nAll = GR_D0 * GR_DENSITY;
-  let t0 = max(gr_hidden(nAll, H, tanE) - gr_hidden(nAll * share, H, tanE), 0.0);
-  let tm = gr_standsFor(t * t, share, H, tanE);
+  let t0 = bitcast<f32>(cl_in[w + 15u]);
+  let tone = vec3<f32>(bitcast<f32>(cl_in[w + 12u]), bitcast<f32>(cl_in[w + 13u]), bitcast<f32>(cl_in[w + 14u]));
+  let tm = mix(bitcast<f32>(cl_in[w + 11u]), tt, bitcast<f32>(cl_in[w + 7u]));
   o.col = mix(vec3<f32>(0.034, 0.064, 0.011), vec3<f32>(0.15, 0.22, 0.038), tm) * tone;
   o.n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, 0.4));
   o.t = t0 + (1.0 - t0) * t;
