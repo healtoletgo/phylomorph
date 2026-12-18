@@ -16,8 +16,43 @@ pub const COARSE_Y0: i32 = -4;
 const COARSE_ROWS: i32 = 6;
 const COARSE_PAGES: u32 = (COARSE * COARSE_ROWS) as u32;
 /// A frame makes at most this many pages, nearest the view's centre first; the rest draw from the coarse level.
-const RESPONSE_BUDGET: u32 = 8;
-const COLOR_BUDGET: u32 = 16;
+/// The pages a frame may make adapt to the GPU: `Budget` (below) rises while frames finish under
+/// TARGET_MS from submission to completion and halves when one is over. Colours are twice responses.
+pub const TARGET_MS: f64 = 11.0;
+const BUDGET_MIN: u32 = 400;
+const BUDGET_MAX: u32 = 25600;
+
+/// The response pages a frame may make, in hundredths, shared with the completion callbacks.
+#[derive(Clone)]
+pub struct Budget(pub std::sync::Arc<std::sync::atomic::AtomicU32>);
+
+impl Default for Budget {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Budget {
+    pub fn new() -> Self {
+        Budget(std::sync::Arc::new(std::sync::atomic::AtomicU32::new(800)))
+    }
+    pub fn pages(&self) -> u32 {
+        self.0.load(std::sync::atomic::Ordering::Relaxed) / 100
+    }
+    /// One completed frame: `took` ms from submit to done; `made` whether it made pages.
+    pub fn feedback(&self, took: f64, made: bool) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let b = self.0.load(Relaxed);
+        let next = if took > TARGET_MS {
+            b / 2
+        } else if made {
+            (b + b / 4).max(b + 100)
+        } else {
+            b
+        };
+        self.0.store(next.clamp(BUDGET_MIN, BUDGET_MAX), Relaxed);
+    }
+}
 // The colour atlas holds a whole steady turn at phone size (1179 x 2013: about 1,730 pages).
 pub const ATLAS_COLUMNS: u32 = 32;
 pub const ATLAS_ROWS: u32 = 20;
@@ -159,6 +194,11 @@ pub struct Visibility {
     pub incomplete: bool,
     /// frames whose budget was spent with pages still wanted (the bench reports it)
     budget_hits: u32,
+    pub budget: Budget,
+    budget_sum: u32,
+    budget_n: u32,
+    /// pages made by the last request
+    pub made: u32,
     pub list: Vec<Page>,
     pub jobs: [u32; 4],
     pub pages: [i32; 4],
@@ -235,6 +275,8 @@ impl Visibility {
             self.frames[2],
             self.analytic,
             self.budget_hits,
+            self.budget_sum,
+            self.budget_n,
         ]
     }
 
@@ -301,6 +343,10 @@ impl Visibility {
         let mut order: Vec<usize> = (0..keys.len()).collect();
         order.sort_by_key(|&i| distance(keys[i], view));
         self.list.resize(count as usize, [0; 4]);
+        let response_budget = self.budget.pages();
+        let color_budget = 2 * response_budget;
+        self.budget_sum += response_budget;
+        self.budget_n += 1;
         let (mut made_responses, mut made_colors, mut missing) = (0, 0, 0);
         for i in order {
             let key = keys[i];
@@ -314,7 +360,7 @@ impl Visibility {
                     continue;
                 }
                 let needs_response = land && !self.response.slots.contains_key(&key);
-                if made_colors >= COLOR_BUDGET || (needs_response && made_responses >= RESPONSE_BUDGET) {
+                if made_colors >= color_budget || (needs_response && made_responses >= response_budget) {
                     // A colour not made yet draws from what is here at full detail: its
                     // fine response (shaded per pixel), or the analytic sky and sea, and only
                     // otherwise the coarse level. Then both modes show the same detail, and
@@ -337,7 +383,7 @@ impl Visibility {
                 self.skipped += 1;
                 continue;
             }
-            if !resolved && !self.response.slots.contains_key(&key) && made_responses >= RESPONSE_BUDGET {
+            if !resolved && !self.response.slots.contains_key(&key) && made_responses >= response_budget {
                 missing += 1;
                 self.list[i] = page;
                 continue;
@@ -351,6 +397,7 @@ impl Visibility {
             }
         }
         self.incomplete = missing > 0;
+        self.made = made_responses + made_colors;
         self.budget_hits += self.incomplete as u32;
         if missing == 0 {
             self.last = Some(window);

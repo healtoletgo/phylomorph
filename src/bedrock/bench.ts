@@ -167,6 +167,8 @@ function cacheLine(
     bypass,
     analytic,
     budgetHits,
+    budgetSum,
+    budgetN,
   ] = counts;
   const other = draws - (resolved ?? 0) - (response ?? 0);
   const path = mask === SOLID ? 'solid' : mask === PANORAMA ? 'panorama' : 'direct';
@@ -175,6 +177,7 @@ function cacheLine(
     `  response tiles: ${after.response - before.response} generated, ${responseHits} hits, ${responseEvictions} evictions`,
     `  resolved tiles: ${after.resolved - before.resolved} generated, ${resolvedHits} hits, ${resolvedEvictions} evictions, ${invalidations} invalidations`,
     `  frames that hit the page budget: ${budgetHits} of ${draws}`,
+    `  response page budget: mean ${((budgetSum ?? 0) / Math.max(1, budgetN ?? 0)).toFixed(1)} a frame (colours twice that)`,
     `  analytic sky/sea page requests: ${analytic}`,
     `  cache bytes: ${after.stats[5]} occupied of ${after.allocated} allocated`,
   ].join('\n');
