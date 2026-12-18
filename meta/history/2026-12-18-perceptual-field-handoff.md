@@ -85,3 +85,20 @@ after each cache clear); low wide repeat 5/7 both. Shawn: "turn off the focus pu
 `6647ff2c`: focus deleted; coarse built at bake, never cleared; budget 8 responses / 16 colours, the
 report says how many frames hit it (headless: nearly every moving frame). Headless turn-zoom-light
 4.9/10.6, zoom 5.0/6.6, first frame 5.8/6.9 over 16 submits. Next: the phone Bench.
+
+## Fixes after Shawn's looks (`4918affe`, `e267674c`, `19cbdabe`) and the phone, 19:31
+
+- Flicker on load and drag: a light step clears the colour atlas; the frame then switched modes and
+  missing colours fell to the coarse level while the response mode drew them sharp. A missing colour
+  now draws from its fine response first (`4918affe`).
+- Blue sky where grass should be while pages arrive: the coarse level was made before the uniforms
+  held the sea level (0, so low ground was sea). Set at construction (`e267674c`).
+- Coarse edges blocky when zoomed: mixed coarse cells now blend the four taps' own shaded colours by
+  bilinear weights (sky and sea by share). Per-cell grouping (builder's `efb26036`) still stepped.
+
+Phone p50/p99 ms, old build (18:36) → now: turn, zoom and moving light 10/19 → 7/10; zoom in and out
+6/13 → 6/9; colour atlas zoom 6/12 → 6/11; first frame 11 then 6/10 over 16 frames (no frame waits);
+cold midnight 15, 11 → 10, 7; low wide repeat 5/7 both. Direct still also fell 14/16 → 8/9, a path
+these changes don't touch: the phone may have run cooler, so read the gains with that in mind.
+Memory unchanged: 260 MB allocated. Next: shrink the fine pools (the coarse level makes a whole turn
+in the pools unnecessary).
