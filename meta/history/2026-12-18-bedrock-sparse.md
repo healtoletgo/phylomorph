@@ -226,3 +226,11 @@ What it shows anyway:
   Proposed fix (asked of Shawn): evict the page farthest from where the eye is looking, not the
   least recently used. Then an overflow of 17% costs 17% of the work, not 100%.
 - Direct path at this low view: 14 / 19 ms, so the caches matter more the more land is in view.
+
+## Verdicts, 14:30
+
+- **Shawn: the baked Milky Way looks the same** on the phone, zoomed in. The softness doubt is closed.
+- The bench now starts from the standard view (`25dec86e`); its header reads zoom 30.6 (the label
+  clamps on a portrait canvas), but tile counts match the earlier standard runs (137 / 176).
+- Shawn approved evicting the page farthest from the view instead of the least recently used.
+  A builder is on it, with "Low wide 360°" bench phases (zoom 29.2, pitch 1.2) to show the overflow.
