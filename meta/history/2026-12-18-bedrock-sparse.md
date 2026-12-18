@@ -206,3 +206,23 @@ Open doubts, to settle on the phone:
   will be softer. Fine if the band's detail is broad; otherwise bake only the coarse part and keep
   the finest octave per pixel.
 - **Memory:** +72 MiB on the phone. rg16float could be halved (r8/rg8 with a scale) if needed.
+
+## Phone, 14:14: the baked Milky Way, and a lesson about views (commit 27722d0)
+
+**This run isn't comparable with the earlier ones:** the bench started from Shawn's current view
+(zoom 29.2, pitch 1.2, fov 48, looking around) instead of the standard one (zoom 40, pitch 8, fov 50).
+A builder is pinning the bench to the standard view.
+
+What it shows anyway:
+- **~330 MB held on the phone:** no reload.
+- Twilight (fixed start yaw 78°): 9 / 13 ms (was 9 / 17); Milky Way off 8 / 8; sky off 7 / 8. The
+  Milky Way's p99 cost fell from ~8 ms to ~5. Night automatic turn 7 / 10, midnight 8 / 10 (were
+  10 / 18 and 9 / 14, but at a different view).
+- **The caches can thrash.** Lower and wider, a turn needs 2,304 colours (atlas holds 1,920) and
+  1,535 responses (992 slots). Least-recently-used eviction on a full turn is the worst case: each
+  page is evicted just before it comes round again, so the repeat turn regenerated **all** 2,304
+  colours and 1,535 responses. Times held (atlas repeat 5 / 7 ms), but the turn does every bit of
+  the work again. Sizing for one view is fragile.
+  Proposed fix (asked of Shawn): evict the page farthest from where the eye is looking, not the
+  least recently used. Then an overflow of 17% costs 17% of the work, not 100%.
+- Direct path at this low view: 14 / 19 ms, so the caches matter more the more land is in view.
