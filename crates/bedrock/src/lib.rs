@@ -172,6 +172,8 @@ pub struct Bedrock {
     frames: Rc<Cell<u32>>,
     skipped: u32,
     cheap: bool,
+    /// the benchmark's stage skip (bit 1: no sky, 2: no fine relief, 4: no shading); 0 draws everything
+    skip: u32,
 }
 
 fn say(report: &js_sys::Function, msg: &str) {
@@ -385,6 +387,7 @@ impl Bedrock {
             frames: Rc::new(Cell::new(0)),
             skipped: 0,
             cheap: false,
+            skip: 0,
         })
     }
 
@@ -540,11 +543,24 @@ impl Bedrock {
         self.dirty = true;
     }
 
+    /// The benchmark's stage skip, to time the stages: bit 1 draws no sky, 2 no fine relief, 4 no shading. 0 is the picture.
+    pub fn set_skip(&mut self, mask: u32) {
+        self.skip = mask;
+        self.hits_valid = false;
+        self.dirty = true;
+    }
+
     /// The benchmark's: `force` draws even when nothing changed (so a still phase measures the cost); `full` marches every pixel
     /// from the eye, not seeded by the last frame.
     pub fn set_bench(&mut self, force: bool, full: bool) {
         self.force = force;
         self.full = full;
+    }
+
+    /// Whether a frame is still owed: something the frame reads changed, the last one was seeded and a settling full march is due,
+    /// or it was forced. When false and the view is the same, the page asks for no more animation frames.
+    pub fn wants_frame(&self) -> bool {
+        self.dirty || !self.settled || self.force || self.drawn_view.is_none() || self.in_flight.load(Ordering::Relaxed) >= IN_FLIGHT
     }
 
     /// How many frames were drawn (not skipped, not idle).
@@ -575,6 +591,7 @@ impl Bedrock {
         u.view = [fov / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
         u.air[AIR_ROWS - 1][0] = time_s;
         u.air[AIR_ROWS - 1][2] = if self.cheap { 16.0 } else { 0.0 };
+        u.air[AIR_ROWS - 1][3] = self.skip as f32;
         self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
 
         let frame = match self.surface.get_current_texture() {
@@ -582,6 +599,7 @@ impl Bedrock {
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
                 // expected: the canvas is resizing or hidden; the next frame asks again
                 self.surface.configure(&self.device, &self.config);
+                self.dirty = true;
                 return false;
             }
             other => {
@@ -591,7 +609,9 @@ impl Bedrock {
         };
         let view_tex = frame.texture.create_view(&Default::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
-        let slot = self.timer.as_mut().and_then(|t| t.take());
+        // the GPU timer's readback costs the CPU too: one frame in four is timed (every one when forced, as the benchmark does)
+        let timed = self.force || self.drawn % 4 == 0;
+        let slot = self.timer.as_mut().filter(|_| timed).and_then(|t| t.take());
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("frame"),

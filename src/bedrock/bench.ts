@@ -55,6 +55,10 @@ export type Bench = {
   restore: () => void;
   /** the GPU timer's latest per-pass ms, and the frames skipped so far (a frame is never queued behind another) */
   gpu: () => { timer: boolean; skipped: number; drawn: number; times: [string, number][] };
+  /** the JS ms of the wasm frame() call and of the whole animation-frame callback since the last call; clears them */
+  cpu: () => { frame: number[]; draw: number[] };
+  /** the stage skip, to time the stages: bit 1 no sky, 2 no fine relief, 4 no shading; 0 is the picture */
+  skip: (mask: number) => void;
   /** the land march capped at 16 steps, or back */
   cheapMarch: (on: boolean) => void;
   /** force: draw even when nothing changed; full: march every pixel from the eye, not seeded by the last frame */
@@ -72,6 +76,15 @@ function stats(frames: number[], done: number[]): string {
   const over = (t: number) => s.filter((x) => x > t).length;
   const f = (x: number) => x.toFixed(1);
   return `frames ${s.length}  rAF ms median ${f(q(0.5))} p90 ${f(q(0.9))} p99 ${f(q(0.99))} max ${f(s[s.length - 1] ?? NaN)}  over 20 ms ${over(20)}  over 34 ms ${over(34)}  submit-to-done median ${f(dm)} ms (${d.length} frames)`;
+}
+
+function cpuLine(c: { frame: number[]; draw: number[] }): string {
+  const q = (v: number[], p: number) => {
+    const s = [...v].sort((a, b) => a - b);
+    return s.length ? (s[Math.min(s.length - 1, Math.floor(p * s.length))] as number).toFixed(2) : 'n/a';
+  };
+  const mean = (v: number[]) => (v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(3) : 'n/a');
+  return `  CPU ms a frame (JS only): wasm frame() mean ${mean(c.frame)} median ${q(c.frame, 0.5)} p90 ${q(c.frame, 0.9)}, whole rAF callback mean ${mean(c.draw)} median ${q(c.draw, 0.5)} p90 ${q(c.draw, 0.9)} (${c.draw.length} callbacks)`;
 }
 
 function passLines(times: Map<string, number[]>, timer: boolean): string {
@@ -98,6 +111,7 @@ async function phase(
   b.turn(turn);
   b.cheapMarch(cheap);
   await wait(500);
+  b.cpu(); // clears
   const skipped0 = b.gpu().skipped;
   const drawn0 = b.gpu().drawn;
   const times = new Map<string, number[]>();
@@ -128,7 +142,8 @@ async function phase(
   b.cheapMarch(false);
   b.march(false, false);
   const g = b.gpu();
-  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (two frames on the GPU) ${g.skipped - skipped0}, frames drawn ${g.drawn - drawn0}\n${passLines(times, g.timer)}`;
+  const cpu = b.cpu();
+  return `${name}: ${b.canvas.width}x${b.canvas.height} px\n  ${stats(frames, done)}\n  skipped rAFs (two frames on the GPU) ${g.skipped - skipped0}, frames drawn ${g.drawn - drawn0}\n${cpuLine(cpu)}\n${passLines(times, g.timer)}`;
 }
 
 function header(b: Bench): string {
@@ -166,8 +181,19 @@ export async function runBench(b: Bench): Promise<string> {
     );
     out.push(await phase(b, '3 still, density 1', 1, 0));
     out.push(await phase(b, '4 still, density 2', 2, 0));
+    for (const [mask, what] of [
+      [1, 'no sky'],
+      [2, 'no fine relief'],
+      [4, 'no shading'],
+      [5, 'no shading, no sky: the march alone'],
+    ] as const) {
+      b.skip(mask);
+      out.push(await phase(b, `stage: still, forced, full march, ${what}`, null, 0));
+    }
+    b.skip(0);
     out.push(await phase(b, '5 density 3, land march only cheap (16 steps)', 3, 0, true));
   } finally {
+    b.skip(0);
     b.turn(0);
     b.density(null);
     b.cheapMarch(false);

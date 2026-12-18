@@ -55,7 +55,12 @@ fn ground(x: f32, z: f32) -> f32 {
   let i = i32(fa);
   let j = i32(fb);
   let i1 = min(i + 1, NU);
-  return mix(mix(node(i, j), node(i1, j), tx), mix(node(i, j + 1), node(i1, j + 1), tx), ty);
+  // the angle's two nodes wrapped once (not a modulo each): j0 in 0..NT, j1 the next, back to 0 after the last
+  let j0 = ((j % NT) + NT) % NT;
+  let j1 = select(j0 + 1, 0, j0 + 1 == NT);
+  let r0 = STORE + u32(i) * u32(NT);
+  let r1 = STORE + u32(i1) * u32(NT);
+  return mix(mix(g[r0 + u32(j0)], g[r1 + u32(j0)], tx), mix(g[r0 + u32(j1)], g[r1 + u32(j1)], tx), ty);
 }
 fn height(x: f32, z: f32) -> f32 { return max(ground(x, z), u.view.y); }
 
@@ -86,6 +91,7 @@ fn output_(c0: vec3<f32>, exposure: f32, at: vec2<f32>) -> vec3<f32> {
 // the sky in a direction d (land axes), linear light as Landfall's sky screen shows it: the gradient and the weather's wash
 // (gradient.glsl), the sun's disc and halo (pass/sun.glsl), the stars and Milky Way (stars.glsl), the moon's disc, the glow
 fn skyAt(d: vec3<f32>, px: f32) -> vec3<f32> {
+  if ((u32(u.misc.w) & 1u) != 0u) { return vec3<f32>(0.2); } // the benchmark's stage skip: no sky
   let rd = vec3<f32>(d.x, d.y, -d.z);
   let dayF = u.sk.x;
   let sunsetF = u.sk.z;
@@ -299,13 +305,20 @@ fn seedFor(d: vec3<f32>) -> f32 {
   t = 0.5 * (lo + hi);
   let p = eye + d * t;
 
+  if ((u32(u.misc.w) & 4u) != 0u) { // the benchmark's stage skip: no shading, the march's hit alone
+    o.color = vec4<f32>(0.3, 0.3, 0.3, 1.0);
+    o.hit = t;
+    o.depth = 0.5;
+    return o;
+  }
   // the normal over the pixel's own footprint (and at least a store texel), so far land is filtered
   let r = length(p.xz);
   let w = max(t * u.view.x * 1.5, 0.9 * (r + R0) * DU);
   // the bands finer than the store's texel, at this pixel's footprint (Form's own tail: its slope bends the normal,
   // its height moves the snow's edge), so near ground is not smooth and far ground stays filtered
   let fp = max(t * u.view.x, 0.02);
-  let tail = groundTail(p.xz, (r + R0) * DU, fp);
+  var tail = vec4<f32>(0.0);
+  if ((u32(u.misc.w) & 2u) == 0u) { tail = groundTail(p.xz, (r + R0) * DU, fp); } // (bit 2: the benchmark's skip of the fine relief)
   let sx = (height(p.x - w, p.z) - height(p.x + w, p.z)) / (2.0 * w) - (tail.y - tail.x) / fp;
   let sz = (height(p.x, p.z - w) - height(p.x, p.z + w)) / (2.0 * w) - (tail.z - tail.x) / fp;
   let n = normalize(vec3<f32>(sx, 1.0, sz));

@@ -26,6 +26,8 @@ function show(text: string): void {
 wireVersion(note);
 
 let densityNow: number | null = null; // the benchmark's own canvas density; null is the device's
+let sizeChanged = true; // the canvas's size is only read when the window, the canvas or the density may have changed it
+let wake: () => void = () => undefined; // asks for a frame: the loop runs only while something moves (set in start)
 function size(): { w: number; h: number } {
   const dpr = densityNow ?? (window.devicePixelRatio || 1);
   return {
@@ -64,6 +66,10 @@ async function start(): Promise<void> {
   watchGpu(show);
   await init({ module_or_path: new URL(`bedrock_bg.wasm?v=${BUILD_TIME}`, import.meta.url) });
   const s = size();
+  new ResizeObserver(() => {
+    sizeChanged = true;
+    wake();
+  }).observe(canvas);
   canvas.width = s.w;
   canvas.height = s.h;
   const bedrock = await Bedrock.create(canvas, show);
@@ -89,6 +95,7 @@ async function start(): Promise<void> {
   const fovAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
   const look = (v: Partial<typeof view>): typeof view => {
     view = { ...view, ...v };
+    wake();
     view.pitch = Math.min(89, Math.max(-89, view.pitch));
     view.zoom = Math.min(widest(), Math.max(MAX_ZOOM, view.zoom));
     return view;
@@ -152,6 +159,7 @@ async function start(): Promise<void> {
   canvas.addEventListener('pointerdown', (e) => {
     coasting = null; // (a finger laid on land that is going stops it)
     canvas.setPointerCapture(e.pointerId);
+    wake();
     touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (touches.size === 1) grab(pointerAt(e), e.timeStamp);
     else grabbed = null;
@@ -210,7 +218,10 @@ async function start(): Promise<void> {
     else if (k === '+' || k === '=') magnify(1.1);
     else if (k === '-') magnify(1 / 1.1);
   });
-  addEventListener('resize', () => look({}));
+  addEventListener('resize', () => {
+    sizeChanged = true; // (the device's pixel ratio may have changed with it)
+    look({});
+  });
   // for the picture check (scripts/shot.ts --js)
   (window as unknown as { bedrockView: () => typeof view }).bedrockView = () => ({ ...view });
 
@@ -221,13 +232,24 @@ async function start(): Promise<void> {
     report: show,
     onFrame: (cb) => {
       onFrame = cb;
+      wake();
     },
     density: (d) => {
       densityNow = d;
+      sizeChanged = true;
+      wake();
     },
     turn: (r) => {
       turnRate = r;
+      wake();
     },
+    cpu: () => {
+      const out = { frame: cpuFrame.slice(), draw: cpuDraw.slice() };
+      cpuFrame.length = 0;
+      cpuDraw.length = 0;
+      return out;
+    },
+    skip: (mask) => bedrock.set_skip(mask),
     view: () =>
       `zoom ${view.zoom.toFixed(1)} yaw ${view.yaw.toFixed(1)} pitch ${view.pitch.toFixed(1)} fov ${fovAt(view.zoom).toFixed(1)} deg, time ${(performance.now() / 1000).toFixed(1)} s`,
     gpu: () => ({
@@ -236,8 +258,14 @@ async function start(): Promise<void> {
       drawn: bedrock.drawn(),
       times: pairs(bedrock.gpu_times()),
     }),
-    cheapMarch: (on) => bedrock.set_cheap_march(on),
-    march: (force, full) => bedrock.set_bench(force, full),
+    cheapMarch: (on) => {
+      bedrock.set_cheap_march(on);
+      wake();
+    },
+    march: (force, full) => {
+      bedrock.set_bench(force, full);
+      wake();
+    },
     restore: (
       (saved) => () =>
         look(saved)
@@ -253,6 +281,7 @@ async function start(): Promise<void> {
     new Promise((resolve) => {
       let n = 0;
       bedrock.set_bench(true, full);
+      wake();
       onFrame = () => {
         if (n++ >= frames) {
           onFrame = null;
@@ -263,41 +292,69 @@ async function start(): Promise<void> {
   wireBenchButton(bench, show);
   const frameGaps: number[] = [];
   const gpuMs: number[] = []; // the land pass's GPU time, recent frames
+  const cpuFrame: number[] = []; // ms of JS the wasm frame() call took, recent frames (the benchmark reads and clears them)
+  const cpuDraw: number[] = []; // ms of JS the whole animation-frame callback took
   let shown = 0;
+  let queued = false;
+  /** The frames come only while something moves: a finger, a coast, the benchmark, or a frame Rust still owes (see `wants_frame`). */
   const draw = (ms: number) => {
-    const n = size();
-    if (n.w !== canvas.width || n.h !== canvas.height) {
-      canvas.width = n.w;
-      canvas.height = n.h;
-      bedrock.resize(n.w, n.h);
-      look({}); // the widest zoom follows the canvas's shape
+    queued = false;
+    const t0 = performance.now();
+    if (sizeChanged) {
+      sizeChanged = false;
+      const n = size();
+      if (n.w !== canvas.width || n.h !== canvas.height) {
+        canvas.width = n.w;
+        canvas.height = n.h;
+        bedrock.resize(n.w, n.h);
+        look({}); // the widest zoom follows the canvas's shape
+      }
     }
     if (lastT) gaps.push(ms - lastT);
     if (gaps.length > 240) gaps.shift();
     coast(lastT ? ms - lastT : 16);
     if (turnRate && lastT) look({ yaw: view.yaw + (turnRate * (ms - lastT)) / 1000 });
     onFrame?.(ms);
+    if (lastT) frameGaps.push(ms - lastT);
     lastT = ms;
     keepUnder();
-    if (lastT) {
-      frameGaps.push(ms - lastT);
-      if (frameGaps.length > 60) frameGaps.shift();
-      const sorted = [...frameGaps].sort((a, b) => a - b);
-      if (++shown % 15 === 0) {
+    if (frameGaps.length > 60) frameGaps.shift();
+    if (++shown % 15 === 0) {
+      // (the footer's numbers: read every 15th frame, as the timer's names and numbers are strings made on each read)
+      if (bedrock.has_gpu_timer()) {
+        const land = pairs(bedrock.gpu_times()).find(([pass]) => pass.startsWith('land'));
+        if (land) gpuMs.push(land[1]);
+        if (gpuMs.length > 8) gpuMs.shift();
+      }
+      if (frameGaps.length) {
+        const sorted = [...frameGaps].sort((a, b) => a - b);
         const g = [...gpuMs].sort((a, b) => a - b);
         const gpu = g.length ? `, GPU ${(g[g.length >> 1] ?? 0).toFixed(1)} ms` : '';
         frameMs.textContent = `${(sorted[sorted.length >> 1] ?? 0).toFixed(1)} ms${gpu}`;
       }
     }
+    const t1 = performance.now();
     bedrock.frame(ms / 1000, view.yaw * RAD, view.pitch * RAD, fovAt(view.zoom) * RAD);
-    if (bedrock.has_gpu_timer()) {
-      const land = pairs(bedrock.gpu_times()).find(([pass]) => pass.startsWith('land'));
-      if (land) gpuMs.push(land[1]);
-      if (gpuMs.length > 60) gpuMs.shift();
+    const t2 = performance.now();
+    cpuFrame.push(t2 - t1);
+    if (cpuFrame.length > 600) cpuFrame.shift();
+    cpuDraw.push(performance.now() - t0);
+    if (cpuDraw.length > 600) cpuDraw.shift();
+    if (coasting || grabbed || touches.size > 0 || turnRate || onFrame || bedrock.wants_frame()) schedule();
+    else {
+      lastT = 0; // the next frame after a rest has no interval to speak of
+      gaps.length = 0;
+      frameGaps.length = 0;
     }
+  };
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
     requestAnimationFrame(draw);
   };
-  requestAnimationFrame(draw);
+  wake = schedule;
+  document.addEventListener('visibilitychange', schedule);
+  schedule();
 }
 
 start().catch((e: unknown) => {
