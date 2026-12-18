@@ -1,6 +1,6 @@
 // The shape of what wasm-bindgen writes for crates/bedrock (docs/phylomorph/bedrock/bedrock.js, built by npm run bedrock).
 export class Bedrock {
-  static create(canvas: HTMLCanvasElement, report: (message: string) => void, atlas: boolean): Promise<Bedrock>;
+  static create(canvas: HTMLCanvasElement, report: (message: string) => void): Promise<Bedrock>;
   resize(w: number, h: number): void;
   set_air(sun: Float32Array, rows: Float32Array): void;
   /** False when the view was already drawn or the GPU or surface could not accept a frame. */
@@ -15,7 +15,7 @@ export class Bedrock {
   response_tiles(): number;
   /** Cumulative number of resolved radiance tiles computed. */
   resolved_tiles(): number;
-  /** Bytes currently allocated for the cache, including the color atlas when enabled. */
+  /** Bytes currently allocated for the cache, including the color atlas. */
   cache_bytes(): number;
   /** Response hits, radiance hits, response evictions, radiance evictions, radiance invalidations,
    * bytes occupied, resolved frames, response frames, capacity bypass frames, analytic sky/sea page requests. */

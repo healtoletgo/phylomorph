@@ -221,7 +221,7 @@ fn v4(c: [f32; 3], w: f32) -> [f32; 4] {
 #[wasm_bindgen]
 impl Bedrock {
     /// Starts WebGPU on the canvas and bakes the land. `report` is called with every message that should be shown on the page.
-    pub async fn create(canvas: web_sys::HtmlCanvasElement, report: js_sys::Function, use_atlas: bool) -> Result<Bedrock, JsValue> {
+    pub async fn create(canvas: web_sys::HtmlCanvasElement, report: js_sys::Function) -> Result<Bedrock, JsValue> {
         let (w, h) = (canvas.width().max(1), canvas.height().max(1));
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::BROWSER_WEBGPU,
@@ -337,7 +337,7 @@ impl Bedrock {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut visibility = Visibility::new(use_atlas);
+        let mut visibility = Visibility::default();
         let appearance = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("directional responses"),
             size: u64::from(visibility.response_bytes()),
@@ -369,8 +369,8 @@ impl Bedrock {
             label: Some("resolved color atlas"),
             texture_binding_view_dimension: None,
             size: wgpu::Extent3d {
-                width: if use_atlas { 16 * (TILE + 1) } else { 1 },
-                height: if use_atlas { 28 * (TILE + 1) } else { 1 },
+                width: visibility::ATLAS_COLUMNS * (TILE + 1),
+                height: visibility::ATLAS_ROWS * (TILE + 1),
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,

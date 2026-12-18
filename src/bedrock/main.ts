@@ -2,7 +2,7 @@
 
 import { whenOfAddress } from './air.ts';
 import init, { Bedrock } from './bedrock.js';
-import { type Bench, resumeBench, runBench, watchGpu, wireBenchButton } from './bench.ts';
+import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
 import { note } from './notes.ts';
 import {
@@ -83,10 +83,7 @@ async function start(): Promise<void> {
   }).observe(canvas);
   canvas.width = footprint.w;
   canvas.height = footprint.h;
-  const query = new URLSearchParams(location.search);
-  const startHash = new URLSearchParams(location.hash.slice(1));
-  const atlas = query.has('atlas') || startHash.has('resolved') || startHash.has('lit');
-  const bedrock = await Bedrock.create(canvas, show, atlas);
+  const bedrock = await Bedrock.create(canvas, show);
   const evaluate = sceneEvaluator(bedrock, canvas);
   const openedAt = new Date();
   const readAddress = () => {
@@ -279,7 +276,6 @@ async function start(): Promise<void> {
   let benchSampledMs = 0;
   let clockTimer: number | undefined;
   const bench: Bench = {
-    atlas,
     onFrame: (cb, drive = true) => {
       onFrame = cb;
       driveFrames = drive;
@@ -343,11 +339,7 @@ async function start(): Promise<void> {
     canvas,
   };
   // for the picture check, and the Benchmark button
-  const w = window as unknown as {
-    bedrockBench: () => Promise<string>;
-    bedrockBenchResult: Promise<string> | undefined;
-  };
-  w.bedrockBench = () => w.bedrockBenchResult ?? runBench(bench, undefined, show);
+  (window as unknown as { bedrockBench: () => Promise<string> }).bedrockBench = () => runBench(bench, undefined);
   // for the picture check: turns the view a fixed step a frame, `frames` frames, drawing every frame; resolves when done
   (window as unknown as { bedrockTurnTest: (frames: number, stepDeg: number) => Promise<void> }).bedrockTurnTest = (
     frames,
@@ -367,7 +359,6 @@ async function start(): Promise<void> {
       };
     });
   wireBenchButton(bench, show);
-  w.bedrockBenchResult = resumeBench(bench, show) ?? undefined;
   const frameGaps: number[] = [];
   const gpuMs: number[] = []; // the land pass's GPU time, recent frames
   const cpuFrame: number[] = []; // ms of JS the wasm frame() call took, recent frames (the benchmark reads and clears them)

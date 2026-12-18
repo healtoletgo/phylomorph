@@ -8,8 +8,13 @@ use std::{
 pub const TILE: u32 = 128;
 const AREA: u32 = (TILE + 1) * (TILE + 1); // shared edge with right and upper neighbours
 const RESPONSES: u32 = 992;
-const COLORS: u32 = 448;
-pub const BYTES: u32 = 2 * RESPONSES * AREA * 4;
+// The colour atlas holds a whole steady turn at phone size (1179 x 2013: about 1,730 pages).
+pub const ATLAS_COLUMNS: u32 = 32;
+pub const ATLAS_ROWS: u32 = 60;
+const COLORS: u32 = ATLAS_COLUMNS * ATLAS_ROWS;
+const RESPONSE_BYTES: u32 = 2 * RESPONSES * AREA * 4;
+/// Responses plus colour atlas.
+pub const BYTES: u32 = RESPONSE_BYTES + COLORS * AREA * 4;
 pub const LIST_BYTES: u64 = (2 * RESPONSES + COLORS) as u64 * 16;
 
 type Key = [i32; 3]; // tiles per revolution, wrapped azimuth, signed elevation
@@ -106,7 +111,6 @@ impl Window {
 
 #[derive(Default)]
 pub struct Visibility {
-    atlas: bool,
     horizon: Vec<f32>,
     analytic: u32,
     skipped: u32,
@@ -124,22 +128,8 @@ pub struct Visibility {
 }
 
 impl Visibility {
-    pub fn new(atlas: bool) -> Self {
-        Self {
-            atlas,
-            ..Self::default()
-        }
-    }
-
-    fn capacity(&self) -> u32 {
-        if self.atlas {
-            RESPONSES - COLORS / 2
-        } else {
-            RESPONSES
-        }
-    }
     pub fn response_bytes(&self) -> u32 {
-        self.capacity() * 2 * AREA * 4
+        RESPONSE_BYTES
     }
 
     pub fn set_horizon(&mut self, slopes: &[f32]) {
@@ -195,7 +185,7 @@ impl Visibility {
         if flags & (4 | 8 | 16 | 32 | 64) != 0 {
             return [0.0; 4];
         }
-        let resolve = self.atlas && flags & 512 == 0 && (flags & 256 != 0 || !changing);
+        let resolve = flags & 512 == 0 && (flags & 256 != 0 || !changing);
         let Some(window) = Window::new(look, pixel, resolve) else {
             self.frames[2] += 1;
             return [0.0; 4];
@@ -207,7 +197,7 @@ impl Visibility {
         } = window;
         let [x0, y0, w, h] = pages;
         let count = (w * h) as u32;
-        if count > self.capacity() {
+        if count > RESPONSES {
             self.frames[2] += 1;
             return [0.0; 4];
         }
@@ -256,7 +246,7 @@ impl Visibility {
                 self.skipped += 1;
                 continue;
             }
-            let (slot, missing) = self.response.get(key, self.tick, self.capacity());
+            let (slot, missing) = self.response.get(key, self.tick, RESPONSES);
             page[2] = (slot * 2 * AREA) as i32;
             self.list[i] = page;
             if missing {

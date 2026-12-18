@@ -434,11 +434,12 @@ fn terrainHit(d: vec3<f32>, eyeY: f32, angle: f32) -> f32 {
   return select(-1.0, water / hl, water >= 0.0);
 }
 
+const ATLAS_COLUMNS = 32u; // visibility.rs ATLAS_COLUMNS
 const TILE_STRIDE = TILE + 1u; // The right and upper gutters keep four taps in one tile.
 
 fn atlasOrigin(slot: i32) -> vec2<u32> {
   let index = u32(slot);
-  return vec2<u32>(index % 16u, index / 16u) * TILE_STRIDE;
+  return vec2<u32>(index % ATLAS_COLUMNS, index / ATLAS_COLUMNS) * TILE_STRIDE;
 }
 
 fn isSea(p: vec2<f32>) -> bool { return ground(p.x, p.y) <= u.view.y; }
