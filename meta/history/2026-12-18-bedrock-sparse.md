@@ -185,3 +185,24 @@ Submit-to-done ms, median / p99 (whole ms on the phone):
 - **What's left is moving light:** the atlas only helps while the light is held. Night and twilight run on
   responses and the Milky Way, at 9–10 ms with p99 17–18. Baking the Milky Way is the next step (asked of Shawn).
 - Zoom p99 ~24 ms remains (level churn).
+
+## The Milky Way baked (`a1abde93`)
+
+At load, one render pass writes the Milky Way's structure and dust (Great Rift included) into a
+galactic longitude × latitude texture (±1.25 rad, band along the middle, so no seam or pole pinch):
+8192 × 2304 rg16float, **72 MiB**, bringing the cache plus this texture to ~332 MB. Its smooth
+profile, bulge and gates (cover, gloom, light pollution, horizon) stay per pixel.
+
+Headless, phone size (desktop GPU; compare within a run): twilight 6.2 / 7.1 ms submit-to-done,
+GPU 3.10 / 3.78; Milky Way off 5.9 / 7.8, GPU 2.73 / 3.70, so the Milky Way now costs ~0.4 ms
+GPU. Automatic night 360° 6.3 / 7.4; midnight 360° 6.1 / 7.6; atlas repeat 360° 4.6 / 6.3.
+
+Open doubts, to settle on the phone:
+- **The look is not yet judged.** Before/after pictures differ by 0.0004–0.0016 of 255 (≤ 1 pixel
+  over 4%), but the band was too faint in those frames to see by eye. A near-zero difference where
+  the band is faint proves little. Judge it at night on the phone, zoomed in on the band.
+- **Sharpness at full zoom:** 8192 texels around 360° is ~0.044° a texel; at the 5° minimum fov a
+  phone pixel is ~0.004°. If the procedural structure has detail finer than a texel, zoomed views
+  will be softer. Fine if the band's detail is broad; otherwise bake only the coarse part and keep
+  the finest octave per pixel.
+- **Memory:** +72 MiB on the phone. rg16float could be halved (r8/rg8 with a scale) if needed.
