@@ -102,3 +102,12 @@ cold midnight 15, 11 → 10, 7; low wide repeat 5/7 both. Direct still also fell
 these changes don't touch: the phone may have run cooler, so read the gains with that in mind.
 Memory unchanged: 260 MB allocated. Next: shrink the fine pools (the coarse level makes a whole turn
 in the pools unnecessary).
+
+## Smaller pools (`e8bab2ec`): 260 MB → 106 MB allocated
+
+RESPONSES 384 (+ the coarse 96), atlas 32 × 20 = 640 colour pages. The builder reported "repeat turns
+did not regenerate"; that read the phase's entry frame. The designer's run, headless, phone size:
+colour atlas 360° repeat now remakes 1,728 colours and 929 responses (all of a turn; before: none),
+at 4.3 / 6.6 ms, with 60 of 360 frames held by the budget (coarse until the page comes). Zoom in and
+out 5.5 / 6.8, turn-zoom-light 5.0 / 6.4. The trade: memory for repeat work, bounded per frame. The
+phone decides.
