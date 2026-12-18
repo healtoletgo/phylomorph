@@ -4,6 +4,7 @@ import { airOf, whenOfAddress } from './air.ts';
 import init, { Bedrock } from './bedrock.js';
 import { type Bench, runBench, watchGpu, wireBenchButton } from './bench.ts';
 import { type Follow, follow, type Look, type Point, type Spot, seenAt, turnedTo } from './follow.ts';
+import { note } from './notes.ts';
 import { BUILD_TIME, wireVersion } from './version.ts';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -22,7 +23,7 @@ function show(text: string): void {
   messages.textContent += `${text}\n`;
 }
 
-wireVersion(show);
+wireVersion(note);
 
 let densityNow: number | null = null; // the benchmark's own canvas density; null is the device's
 function size(): { w: number; h: number } {

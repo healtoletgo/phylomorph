@@ -25,6 +25,22 @@
       display: block;
       cursor: grab;
     }
+    #note {
+      position: fixed;
+      left: 0.5rem;
+      right: 0.5rem;
+      bottom: calc(1.9rem + env(safe-area-inset-bottom));
+      font:
+        10px ui-monospace,
+        Menlo,
+        monospace;
+      color: rgba(255, 255, 255, 0.6);
+      text-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
     #version {
       position: fixed;
       left: 0.5rem;
@@ -126,6 +142,7 @@
       <textarea id="bench-text" hidden readonly></textarea>
       <button id="bench-copy" type="button">Copy</button>
     </div>
+    <div id="note"></div>
     <footer id="version">
       <a id="built" href="https://github.com/healtoletgo/phylomorph" target="_blank" rel="noopener">build</a
       ><button id="reload" type="button" title="Reload" aria-label="Reload">↻</button>

@@ -1,3 +1,5 @@
+import { notes } from './notes.ts';
+
 // Bedrock's benchmark: what a phone really does, as text to paste. The GPU timer (timestamp-query) is used when the device has it:
 // frames are also timed by the rAF interval, and the GPU by how long a submitted frame takes to report done.
 // All from the page: the WebGPU calls Rust makes are watched here, so the Rust side has no bench code.
@@ -148,6 +150,7 @@ function header(b: Bench): string {
     `features ${a ? [...a.features].sort().join(', ') || 'none' : 'unknown'}; timestamp-query ${a?.features.has('timestamp-query') ? 'yes' : 'no'}`,
     `limits ${lim ? keys.map((k) => `${k} ${lim[k]}`).join(', ') : 'unknown'}`,
     `view ${b.view()}`,
+    `notes ${notes.length ? `\n  ${notes.join('\n  ')}` : 'none'}`,
   ].join('\n');
 }
 

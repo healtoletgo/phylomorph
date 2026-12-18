@@ -43,7 +43,7 @@ export function wireVersion(note: (text: string) => void): void {
       reload.title = newer ? 'New version: reload' : 'Reload';
       reload.setAttribute('aria-label', reload.title);
     } catch (e) {
-      if (!failing) note(`note: whether a new version is out could not be checked: ${e}`);
+      if (!failing) note(`whether a new version is out could not be checked: ${e}`);
       failing = true;
     }
   };
