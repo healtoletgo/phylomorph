@@ -409,3 +409,7 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | forms (GPT-6.2 Sol) | Two moons scene transactions and tests | 452,747 | arising-two-moons |
 | 2026-12-19 | moons (GPT-6.2 Sol) | Moon expression, conditional evaluation and bindings | 1,005,512 | arising-two-moons |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Two moons initial readiness review | 179,631 | arising-two-moons |
+| 2026-12-19 | orbit (GPT-6.2 Sol) | Day and night ephemeris and reference fixtures | 645,621 | arising-day |
+| 2026-12-19 | field (GPT-6.2 Sol) | Retained fields and GPU comparisons | 473,109 | arising-day |
+| 2026-12-19 | skyday (GPT-6.2 Sol) | Daylight and lunar expressions | 1,620,734 | arising-day |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Day and night readiness and checkpoint review | 390,550 | arising-day |

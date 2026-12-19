@@ -1,0 +1,215 @@
+body.day header {
+  text-shadow: 0 1px 5px #08122e99;
+}
+body.day #angle {
+  font-size: 12px;
+  white-space: nowrap;
+}
+body.day #reset {
+  background: #0b1b323d;
+}
+body.day #status {
+  z-index: 5;
+}
+#clock {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(476px, calc(100% - 28px));
+  padding: 10px 18px 8px;
+  color: #fff8ee;
+  background: linear-gradient(160deg, #0c162de6, #111a2df5);
+  border-radius: 23px;
+  border: 1px solid #dbe5ff30;
+  box-shadow: 0 5px 30px #080d211e;
+  font-size: 14px;
+}
+body:has(#probe:not([hidden])) #clock {
+  display: none;
+}
+#clock .row,
+#clock label,
+#ticks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#clock button {
+  justify-content: center;
+  padding: 0 11px;
+  background: transparent;
+  border: 0;
+  min-width: 44px;
+}
+#clock button:hover {
+  background: #ffffff19;
+}
+#clock button:active {
+  background: #ffffff28;
+}
+#clock svg {
+  width: 21px;
+  height: 21px;
+  color: #ffdcab;
+}
+#clock #play {
+  background: #ffdfae;
+  color: #111a2d;
+}
+#play svg {
+  fill: #111a2d;
+  stroke: none;
+}
+#clock #settings {
+  border: 1px solid #fff4;
+}
+#timeFace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+#time {
+  font:
+    normal 28px / 1 Georgia,
+    serif;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+#stamp,
+#ticks {
+  color: #cad5eb;
+  font: 12px system-ui;
+}
+#ticks {
+  padding: 0 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  margin-top: -6px;
+  pointer-events: none;
+}
+#clock input {
+  accent-color: #ffddaa;
+  min-width: 0;
+}
+#hour {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 36px;
+  margin: 1px 0 0;
+  cursor: pointer;
+  background:
+    linear-gradient(
+      90deg,
+      #525198,
+      #c797a4 18%,
+      #ffd299 23%,
+      #9ecdf7 34%,
+      #84bcf4 66%,
+      #ffbb78 79%,
+      #b6839a 84%,
+      #525198
+    )
+    center / 100% 5px no-repeat;
+}
+#hour::-webkit-slider-thumb {
+  appearance: none;
+  background: #fff7de;
+  box-shadow: 0 0 0 3px #10192d80;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+#aim {
+  margin: 4px -7px -4px;
+}
+#aim button {
+  font-size: 13px;
+}
+#options {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  background: #0d1930fa;
+  left: 0;
+  width: 100%;
+  border-radius: 20px;
+  padding: 10px 18px 14px;
+  max-height: calc(100dvh - 290px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overflow: auto;
+  border: 1px solid #ffffff30;
+}
+#options label {
+  min-height: 44px;
+}
+#options input[type="range"] {
+  flex: 1;
+  max-width: 52%;
+  margin-left: auto;
+}
+#options output {
+  min-width: 42px;
+  text-align: right;
+}
+#options select,
+#options input[type="date"] {
+  color-scheme: dark;
+  font: 16px system-ui;
+  background: #21324a;
+  border: 1px solid #ffffff29;
+  color: inherit;
+  border-radius: 10px;
+  padding: 5px;
+}
+#options a,
+#clock #doneDay {
+  color: #ffdcab;
+}
+#options a {
+  display: block;
+  text-align: center;
+  padding: 12px 0 5px;
+  text-decoration: none;
+}
+@media (max-width: 420px) {
+  body.day #mark {
+    display: none;
+  }
+  #clock #aim button {
+    padding: 0 7px;
+  }
+  #clock #aim {
+    gap: 0;
+  }
+}
+@media (max-width: 355px) {
+  body.day #angle {
+    font-size: 10px;
+  }
+  body.day h1 {
+    font-size: 17px;
+  }
+  body.day #reset {
+    padding: 0 9px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #clock {
+    width: min(46vw, 400px);
+    right: max(12px, env(safe-area-inset-right));
+    left: auto;
+    transform: none;
+    bottom: 8px;
+    padding: 6px 14px;
+  }
+  #clock #aim button {
+    padding: 0 6px;
+  }
+  #options {
+    bottom: 0;
+    left: calc(-100% - 8px);
+    max-height: calc(100dvh - 80px);
+  }
+}

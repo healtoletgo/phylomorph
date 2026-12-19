@@ -1,4 +1,12 @@
-export async function createDraw(canvas, code, uniforms, fail = (message) => reportError(new Error(message))) {
+import { createField } from './field.js';
+
+export async function createDraw(
+  canvas,
+  code,
+  uniforms,
+  fail = (message) => reportError(new Error(message)),
+  fieldSpec = null,
+) {
   if (!navigator.gpu) throw new Error('Sky draw requires WebGPU.');
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Sky draw could not find a WebGPU adapter.');
@@ -11,10 +19,10 @@ export async function createDraw(canvas, code, uniforms, fail = (message) => rep
     if (reason !== 'destroyed') fail(`Sky GPU device lost: ${message}`);
   });
   try {
-    const renderer = await setup(device, info, canvas, code, uniforms);
+    const renderer = await setup(device, info, canvas, code, uniforms, fieldSpec);
     return {
       ...renderer,
-      offscreen: (source, values) => setup(device, info, null, source, values),
+      offscreen: (source, values, spec = null) => setup(device, info, null, source, values, spec),
       destroy() {
         renderer.destroy();
         device.destroy();
@@ -26,8 +34,7 @@ export async function createDraw(canvas, code, uniforms, fail = (message) => rep
   }
 }
 
-async function setup(device, info, canvas, code, uniforms) {
-  const timestamp = device.features.has('timestamp-query');
+async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   const stats = {
     adapter: info,
     uploadedBytes: 0,
@@ -41,6 +48,23 @@ async function setup(device, info, canvas, code, uniforms) {
   const format = context ? navigator.gpu.getPreferredCanvasFormat() : 'rgba8unorm';
   const pipelines = new Map();
   let uniformBuffer;
+  let lastWidth = 0;
+  let lastHeight = 0;
+  const field = fieldSpec ? createField(device, updateBindings) : null;
+  stats.field = field?.stats ?? null;
+
+  function updateBindings(view, sampler) {
+    for (const entry of pipelines.values()) {
+      const resources = [{ binding: 0, resource: { buffer: uniformBuffer } }];
+      if (view) resources.push({ binding: 1, resource: view }, { binding: 2, resource: sampler });
+      entry.bindings =
+        field && !view
+          ? null
+          : device.createBindGroup({ layout: entry.pipeline.getBindGroupLayout(0), entries: resources });
+    }
+    // The same observation must redraw once after its retained values change.
+    lastWidth = 0;
+  }
 
   try {
     if (canvas && !context) throw new Error('Sky canvas could not open a WebGPU context.');
@@ -66,23 +90,24 @@ async function setup(device, info, canvas, code, uniforms) {
         vertex: { module, entryPoint: 'vs' },
         fragment: { module, entryPoint: 'fs', targets: [{ format: targetFormat }] },
       });
-      const bindings = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
-      });
-      pipelines.set(targetFormat, { pipeline, bindings });
+      pipelines.set(targetFormat, { pipeline, bindings: null });
       stats.pipelineBuilds++;
     }
 
     await compile('rgba8unorm');
     if (format !== 'rgba8unorm') await compile(format);
+    if (field) await field.prepare(fieldSpec);
+    else updateBindings(null, null);
     context?.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
+    field?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
 
   function encode(values, view, targetFormat, timestampWrites) {
+    const { pipeline, bindings } = pipelines.get(targetFormat);
+    if (!bindings) throw new Error('Retained field is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
     const encoder = device.createCommandEncoder();
@@ -90,7 +115,6 @@ async function setup(device, info, canvas, code, uniforms) {
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
       timestampWrites,
     });
-    const { pipeline, bindings } = pipelines.get(targetFormat);
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
     pass.draw(3);
@@ -104,36 +128,28 @@ async function setup(device, info, canvas, code, uniforms) {
   }
 
   const last = new Float32Array(uniforms.length);
-  let lastWidth = 0;
-  let lastHeight = 0;
   let target;
+  let targetWidth = 0;
+  let targetHeight = 0;
   let targetView;
-  let timing;
+  const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
   function draw(values, width = canvas?.width, height = canvas?.height) {
+    if (field && !field.stats.handle) return false;
     const resized = width !== lastWidth || height !== lastHeight;
     if (!resized && values.every((value, index) => value === last[index])) return false;
-    if (!context && resized) {
+    if (!context && (width !== targetWidth || height !== targetHeight)) {
       if (target) target.destroy();
       else stats.liveAllocations++;
       target = device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
       targetView = target.createView();
+      targetWidth = width;
+      targetHeight = height;
     }
 
-    let timestampWrites;
-    if (timing) {
-      const index = timing.count * 2;
-      if (index >= timing.queries.count) throw new Error('Sky timing sample count exceeded.');
-      timestampWrites = {
-        querySet: timing.queries,
-        beginningOfPassWriteIndex: index,
-        endOfPassWriteIndex: index + 1,
-      };
-      timing.count++;
-    }
     const view = context ? context.getCurrentTexture().createView() : targetView;
-    submit(encode(values, view, format, timestampWrites));
+    submit(encode(values, view, format, timing.writes()));
     last.set(values);
     lastWidth = width;
     lastHeight = height;
@@ -170,6 +186,34 @@ async function setup(device, info, canvas, code, uniforms) {
     }
   }
 
+  function destroy() {
+    field?.destroy();
+    context?.unconfigure();
+    timing.destroy();
+    target?.destroy();
+    uniformBuffer.destroy();
+    pipelines.clear();
+    stats.liveAllocations = 0;
+  }
+
+  return {
+    draw,
+    compare,
+    stats,
+    idle,
+    timestamp: timing.timestamp,
+    startTiming: timing.startTiming,
+    finishTiming: timing.finishTiming,
+    destroy,
+    prepare: field?.prepare,
+    evict: field?.evict,
+  };
+}
+
+function createTiming(device, stats, submit) {
+  const timestamp = device.features.has('timestamp-query');
+  let timing;
+
   function startTiming(count) {
     if (!timestamp) return false;
     if (timing) throw new Error('Sky timing is already active.');
@@ -202,14 +246,20 @@ async function setup(device, info, canvas, code, uniforms) {
     }
   }
 
-  function destroy() {
-    context?.unconfigure();
-    timing?.queries.destroy();
-    target?.destroy();
-    uniformBuffer.destroy();
-    pipelines.clear();
-    stats.liveAllocations = 0;
+  function writes() {
+    let timestampWrites;
+    if (timing) {
+      const index = timing.count * 2;
+      if (index >= timing.queries.count) throw new Error('Sky timing sample count exceeded.');
+      timestampWrites = {
+        querySet: timing.queries,
+        beginningOfPassWriteIndex: index,
+        endOfPassWriteIndex: index + 1,
+      };
+      timing.count++;
+    }
+    return timestampWrites;
   }
 
-  return { draw, compare, stats, idle, timestamp, startTiming, finishTiming, destroy };
+  return { timestamp, startTiming, finishTiming, writes, destroy: () => timing?.queries.destroy() };
 }

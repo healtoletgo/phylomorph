@@ -31,21 +31,43 @@ impl Plan {
         let node = &self.nodes[id];
         match node.op {
             Op::Literal(value) => literal(value),
-            Op::Pixel => "vec3f(p.xy, 0.0)".to_owned(),
+            Op::Pixel => "sample_point".to_owned(),
             _ => format!("n{}", self.original_ids[id]),
         }
     }
 
     pub fn wgsl(&self) -> String {
+        self.emit(false)
+    }
+    pub(crate) fn field(&self) -> String {
+        assert!(self.slots.iter().all(Option::is_none));
+        self.emit(true)
+    }
+    fn emit(&self, field: bool) -> String {
         let mut code = String::new();
-        writeln!(
-            code,
-            "@group(0) @binding(0) var<uniform> bindings: array<vec4f, {}>;",
-            self.uniforms.len() / 4
-        )
-        .unwrap();
+        if !field {
+            writeln!(
+                code,
+                "@group(0) @binding(0) var<uniform> bindings: array<vec4f, {}>;",
+                self.uniforms.len() / 4
+            )
+            .unwrap();
+        }
         let needs =
             |check: fn(Op) -> bool| self.nodes.iter().any(|node| node.sample && check(node.op));
+        if needs(|op| matches!(op, Op::Hash)) {
+            code.push_str(
+                "fn lattice_hash(x:f32,y:f32)->f32 {
+ var h=(bitcast<u32>(i32(x))*0x9e3779b1u) ^ (bitcast<u32>(i32(y))*0x85ebca77u);
+ h=(h^(h>>16u))*0x7feb352du;
+ h=(h^(h>>15u))*0x846ca68bu;
+ return f32((h^(h>>16u))>>8u)/16777216.0;
+}\n",
+            );
+        }
+        if needs(|op| matches!(op, Op::Lookup(_))) {
+            code.push_str("@group(0) @binding(1) var image_field: texture_2d<f32>;\n@group(0) @binding(2) var field_filter:sampler;\n");
+        }
         if needs(|op| matches!(op, Op::Div)) {
             writeln!(
                 code,
@@ -78,7 +100,13 @@ impl Plan {
 }\n",
             );
         }
-        code.push_str("@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {\n");
+        if field {
+            code.push_str(
+                "fn field(uv:vec2f, seed:f32)->vec4f {\n let sample_point=vec3f(uv,seed);\n",
+            );
+        } else {
+            code.push_str("@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {\n let sample_point=vec3f(p.xy,0.0);\n");
+        }
         let scoped = self.nodes.iter().any(|node| node.guard.is_some());
         let hoisted = |id: usize| scoped && self.slots[id].is_some();
         let nodes = self.nodes.iter().enumerate();
@@ -129,6 +157,17 @@ impl Plan {
                     Op::Mix => format!("mix({}, {}, {})", arg(0), arg(1), arg(2)),
                     Op::Abs => format!("abs({})", arg(0)),
                     Op::Exp => format!("exp({})", arg(0)),
+                    Op::Asin => format!("asin(clamp({},-1.0,1.0))", arg(0)),
+                    Op::Acos => format!("acos(clamp({},-1.0,1.0))", arg(0)),
+                    Op::Sin => format!("sin({})", arg(0)),
+                    Op::Pow => format!("pow(max(0.0,{}),{})", arg(0), arg(1)),
+                    Op::Atan2 => format!("atan2({},{})", arg(0), arg(1)),
+                    Op::Floor => format!("floor({})", arg(0)),
+                    Op::Hash => format!("lattice_hash({},{})", arg(0), arg(1)),
+                    Op::Lookup(_) => format!(
+                        "textureSampleLevel(image_field,field_filter,{}.xy,0.0).xyz",
+                        arg(0)
+                    ),
                     Op::Sqrt => format!("sqrt(max(0.0, {}))", arg(0)),
                     Op::Less => format!("{} < {}", arg(0), arg(1)),
                     Op::Select | Op::When => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),
@@ -144,12 +183,13 @@ impl Plan {
             )
             .unwrap();
         }
-        writeln!(
-            code,
-            "  return vec4f(display({}), 1.0);\n}}",
-            self.symbol(self.root)
-        )
-        .unwrap();
+        let output = self.symbol(self.root);
+        let result = if field {
+            output
+        } else {
+            format!("display({output})")
+        };
+        writeln!(code, "  return vec4f({result}, 1.0);\n}}").unwrap();
         code
     }
 

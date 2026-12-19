@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101d38">
-    <title>Two moons · Arising</title>
+    <title>Day &amp; night · Arising</title>
     <style>
     * {
       box-sizing: border-box;
@@ -194,6 +194,7 @@
     }
     </style>
     <link rel="stylesheet" href="studio.css?v=BUILD_ID">
+    <link rel="stylesheet" href="clock.css?v=BUILD_ID">
   </head>
   <body>
     <canvas
@@ -203,7 +204,7 @@
       <svg id="mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
         <path d="M3 25h34M10 30h20M16 35h8M9 21a11 11 0 0 1 22 0M20 3v3M5 10l3 3m27-3-3 3" />
       </svg>
-      <h1><small>Arising</small><a id="study" href="#studies" aria-expanded="false">Two moons</a></h1>
+      <h1><small>Arising</small><a id="study" href="#studies" aria-expanded="false">Day &amp; night</a></h1>
       <span id="angle" title="Sun elevation"></span>
       <button type="button" id="reset">
         <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M4 7a7 7 0 1 1 0 7M4 2v5h5" /></svg
@@ -212,8 +213,67 @@
     </header>
     <nav id="studies" aria-label="Studies" hidden>
       <a href="?first">First light</a>
-      <a href="./">Two moons</a>
+      <a href="?moons">Two moons</a>
+      <a href="./">Day &amp; night</a>
     </nav>
+    <section id="clock" hidden aria-label="Sky controls">
+      <div id="options" hidden>
+        <div class="row"><strong>Observation</strong><button type="button" id="doneDay">Done</button></div>
+        <label>Date<input type="date" id="date" min="1000-01-01" max="9999-12-31"></label>
+        <label>Latitude<input type="range" id="lat" min="-90" max="90" step="1"><output id="latitude"></output></label>
+        <label
+          >Zoom<input type="range" id="zoom" min="1" max="10" step="0.1"><output id="magnification"></output></label
+        >
+        <label
+          >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output id="glow"></output></label
+        >
+        <label
+          >Playback<select id="rate">
+            <option value="cycle">Day in 1 minute</option>
+            <option value="sweep">Sun sweep · 24 s</option>
+            <option value="60">60×</option>
+            <option value="1">Real time · 1×</option>
+          </select></label
+        >
+        <a id="pair" href="?pair">Try a second moon at sunset ↗</a>
+      </div>
+      <div class="row" id="readout">
+        <button id="play" type="button" aria-label="Play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
+        </button>
+        <div id="timeFace"><output id="time"></output><span id="stamp"></span></div>
+        <button id="settings" type="button" aria-label="Observation settings" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11" />
+            <circle cx="10" cy="6" r="2" />
+            <circle cx="16" cy="12" r="2" />
+            <circle cx="8" cy="18" r="2" />
+          </svg>
+        </button>
+      </div>
+      <input id="hour" type="range" min="0" max="1439" step="1" aria-label="Local mean solar time">
+      <div id="ticks" aria-hidden="true">
+        <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+      </div>
+      <div class="row" id="aim">
+        <button type="button" id="sunAim">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" />
+          </svg
+          >Sun
+        </button>
+        <button type="button" id="moonAim">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3a9 9 0 1 0 10 10A8 8 0 0 1 11 3Z" /></svg>Moon
+        </button>
+        <button type="button" id="starsAim">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 4Q10 12 3 13Q10 14 10 22Q11 14 18 13Q11 12 10 4ZM18 2v6m-3-3h6" />
+          </svg
+          >Midnight
+        </button>
+      </div>
+    </section>
     <div id="chosen" hidden aria-hidden="true"></div>
     <section id="studio" hidden aria-label="Moon controls">
       <div id="edit" hidden>

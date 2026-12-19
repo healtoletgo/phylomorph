@@ -65,6 +65,17 @@ impl View {
             sun,
         }
     }
+    pub fn lens(&mut self, fov: f32) {
+        self.focal = self.size[1] * 0.5 / (fov.to_radians() * 0.5).tan();
+    }
+    pub fn camera(&self) -> [[f32; 4]; 4] {
+        [
+            self.forward.extend(0.).to_array(),
+            (self.right / self.focal).extend(0.).to_array(),
+            (self.up / self.focal).extend(0.).to_array(),
+            [self.size[0] * 0.5, self.size[1] * 0.5, 0., 0.],
+        ]
+    }
     pub fn turn(&self, dx: f32) -> f32 {
         (dx / self.focal).to_degrees()
     }
@@ -172,13 +183,7 @@ pub struct Study {
     pub fixture: V,
 }
 pub fn study(a: &Arena) -> Study {
-    let p = a.pixel();
-    let centre = a.input3(3, "centre");
-    let offset = a.minus(p, centre);
-    let east = a.scale(a.input3(1, "right per pixel"), a.x(offset));
-    let north = a.input3(0, "forward");
-    let up = a.scale(a.input3(2, "up per pixel"), a.y(offset));
-    let ray = a.norm(a.minus(a.plus(north, east), up));
+    let ray = ray_at(a);
     let alt = a.y(ray);
     let sun = a.input3(4, "sun direction");
     let chord = disc_distance(a, ray, sun);
@@ -210,4 +215,14 @@ pub fn study(a: &Arena) -> Study {
         #[cfg(test)]
         fixture: a.vec(chord, core, glow),
     }
+}
+
+pub fn ray_at(a: &Arena) -> V {
+    let p = a.pixel();
+    let centre = a.input3(3, "centre");
+    let offset = a.minus(p, centre);
+    let east = a.scale(a.input3(1, "right per pixel"), a.x(offset));
+    let north = a.input3(0, "forward");
+    let up = a.scale(a.input3(2, "up per pixel"), a.y(offset));
+    a.norm(a.minus(a.plus(north, east), up))
 }

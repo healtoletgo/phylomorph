@@ -1,6 +1,11 @@
+mod checkpoint;
+mod day;
 mod expr;
 mod lower;
 mod moon;
+mod night;
+mod observation;
+mod orbit;
 mod scalar;
 mod sky;
 pub use expr::*;
@@ -8,11 +13,13 @@ use glam::Vec3;
 use sky::*;
 use wasm_bindgen::prelude::*;
 
-const SCREEN: &str = r#"
+const VERTEX: &str = r#"
 @vertex fn vs(@builtin(vertex_index) i:u32) -> @builtin(position) vec4f {
     let xy = array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));
     return vec4f(xy[i],0,1);
 }
+"#;
+const SCREEN: &str = r#"
 fn display(rgb:vec3f)->vec3f {
     return sqrt(max(vec3f(0),vec3f(1)-exp(-rgb)));
 }
@@ -93,7 +100,7 @@ impl Sky {
         self.plan.uniforms().to_vec()
     }
     pub fn code(&self) -> String {
-        format!("{SCREEN}{}", self.plan.wgsl())
+        format!("{VERTEX}{SCREEN}{}", self.plan.wgsl())
     }
     pub fn dump(&self) -> String {
         self.plan.dump()

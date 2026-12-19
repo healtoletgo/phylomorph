@@ -76,6 +76,20 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
         }
         Op::Abs => Value::F(f(0).abs()),
         Op::Exp => Value::F(f(0).exp()),
+        Op::Asin => Value::F(f(0).clamp(-1., 1.).asin()),
+        Op::Acos => Value::F(f(0).clamp(-1., 1.).acos()),
+        Op::Atan2 => Value::F(f(0).atan2(f(1))),
+        Op::Pow => Value::F(f(0).max(0.).powf(f(1))),
+        Op::Sin => Value::F(f(0).sin()),
+        Op::Floor => Value::F(f(0).floor()),
+        Op::Lookup(read) => Value::V(read(v(0))),
+        Op::Hash => {
+            let mut n = (f(0) as i32 as u32).wrapping_mul(0x9e3779b1)
+                ^ (f(1) as i32 as u32).wrapping_mul(0x85ebca77);
+            n = (n ^ (n >> 16)).wrapping_mul(0x7feb352d);
+            n = (n ^ (n >> 15)).wrapping_mul(0x846ca68b);
+            Value::F(((n ^ (n >> 16)) >> 8) as f32 / 16777216.)
+        }
         Op::Sqrt => Value::F(f(0).max(0.).sqrt()),
         Op::Less => Value::B(f(0) < f(1)),
         Op::Select | Op::When => match arg(0) {
@@ -135,7 +149,10 @@ impl Plan {
 
     /// Evaluate at a physical raster pixel centre.
     pub fn sample(&self, pixel: [f32; 3]) -> [f32; 3] {
-        self.evaluate(pixel, None)
+        self.evaluate([pixel[0], pixel[1], 0.], None)
+    }
+    pub(crate) fn texel(&self, uv_seed: [f32; 3]) -> [f32; 3] {
+        self.evaluate(uv_seed, None)
     }
 
     /// Substitute a world direction for an expression such as the projected sample ray.
@@ -169,7 +186,7 @@ impl Plan {
                     }
                 }
                 values[id] = match node.op {
-                    Op::Pixel => Value::V([pixel[0], pixel[1], 0.]),
+                    Op::Pixel => Value::V(pixel),
                     op => eval(op, |i| values[node.args[i]]),
                 };
             }

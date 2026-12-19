@@ -52,6 +52,14 @@ pub(crate) enum Op {
     Abs,
     Exp,
     Sqrt,
+    Asin,
+    Acos,
+    Atan2,
+    Sin,
+    Pow,
+    Floor,
+    Hash,
+    Lookup(fn([f32; 3]) -> [f32; 3]),
     Less,
     Select,
     When,
@@ -68,6 +76,7 @@ impl Op {
             | Self::Scale
             | Self::Norm
             | Self::Mix
+            | Self::Lookup(_)
             | Self::When => Value::V([0.; 3]),
             Self::Less => Value::B(false),
             _ => Value::F(0.),
@@ -222,9 +231,21 @@ impl Arena {
         mix(a: V, b: V, t: F) -> V = Op::Mix;
         abs(a: F) -> F = Op::Abs;
         exp(a: F) -> F = Op::Exp;
+        asin(a: F) -> F = Op::Asin;
+        acos(a: F) -> F = Op::Acos;
+        sin(a: F) -> F = Op::Sin;
+        pow(a:F,b:F) -> F = Op::Pow;
+        atan2(y:F,x:F) -> F = Op::Atan2;
+        floor(a:F) -> F = Op::Floor;
+        hash(x:F,y:F) -> F = Op::Hash;
         sqrt(a: F) -> F = Op::Sqrt;
         less(a: F, b: F) -> B = Op::Less;
         select(test: B, yes: F, no: F) -> F = Op::Select;
+    }
+
+    pub(crate) fn lookup(&self, uv: V, read: fn([f32; 3]) -> [f32; 3]) -> V {
+        self.check(uv.1);
+        V(self.push(Op::Lookup(read), &[uv.0]), self.id)
     }
 
     /// Evaluate a sample expression only where its support test passes.

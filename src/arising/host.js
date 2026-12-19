@@ -11,20 +11,23 @@ window.addEventListener('unhandledrejection', (event) => fail(event.reason));
 window.addEventListener('error', (event) => fail(event.message));
 const query = new URLSearchParams(location.search);
 const first = query.has('first') || query.has('bench');
+const day = !first && !query.has('moons') && !query.has('replay');
 const opening = { yaw: 0, pitch: 10, elevation: first ? 1.8 : -6 };
 function studies() {
   const title = el('study'),
     menu = el('studies');
-  const name = first ? 'First light' : 'Two moons';
+  const name = day ? 'Day & night' : first ? 'First light' : 'Two moons';
   title.textContent = name;
   document.title = `${name} · Arising`;
   canvas.setAttribute(
     'aria-label',
-    first
-      ? canvas.getAttribute('aria-label')
-      : 'Two moons. Drag a moon to move it, tap to edit, or swipe the sky to turn.',
+    day
+      ? 'Drag to look around. Pinch or scroll to zoom. Tap to sample light.'
+      : first
+        ? canvas.getAttribute('aria-label')
+        : 'Two moons. Drag a moon to move it, tap to edit, or swipe the sky to turn.',
   );
-  menu.children[first ? 0 : 1].setAttribute('aria-current', 'page');
+  menu.children[day ? 2 : first ? 0 : 1].setAttribute('aria-current', 'page');
   function toggle(open) {
     menu.hidden = !open;
     title.setAttribute('aria-expanded', String(open));
@@ -183,6 +186,11 @@ function gestures(sky, editor, probe, locked, current, setObservation) {
 async function start() {
   await init();
   studies();
+  if (day) {
+    const { startDay } = await import('./clock.js');
+    await startDay(canvas, makeProbe, fail);
+    return;
+  }
   const sky = first ? new Sky() : Sky.moons();
   let view = opening;
   let uniforms = sky.observe(1, 1, 0, 0, 0);
