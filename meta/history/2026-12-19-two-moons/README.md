@@ -1,6 +1,6 @@
 # Two moons · Arising study 2
 
-Source `0c564074`, scene `two-moons`. Open [Two moons](https://phylomorph.healtoletgo.com/arising/) and drag the crescent.
+Source `0c564074`, scene `two-moons`. Open [Two moons](https://phylomorph.healtoletgo.com/arising/?moons) and drag the crescent.
 Add a moon, then move Moon A. Moon B initially takes light from A's direction.
 Choose **Link to Moon A’s light** to follow A's source instead. Drag vertically on the empty twilight sky
 to raise the Sun. Tap a moon to change its radius or tint. Delete it and undo.
@@ -21,8 +21,8 @@ cargo test -p arising
 node --test tests/arising.test.js
 cargo clippy -p arising --all-targets -- -D warnings
 npm run quick
-npm run shot -- arising/index.html --js 'return await window.arising.replay()' --result /tmp/two.json --out /tmp/two.png
-npm run shot -- arising/index.html --phone --size 393x671 --js 'return await window.arising.replay()' --result /tmp/portrait.json --out /tmp/portrait.png
+npm run shot -- 'arising/index.html?moons' --js 'return await window.arising.replay()' --result /tmp/two.json --out /tmp/two.png
+npm run shot -- 'arising/index.html?moons' --phone --size 393x671 --js 'return await window.arising.replay()' --result /tmp/portrait.json --out /tmp/portrait.png
 ```
 
 The [device replay](https://phylomorph.healtoletgo.com/arising/?replay) runs the same script and displays the results.
@@ -63,3 +63,20 @@ the need for a more general mechanism. Carry forward the two replays when adding
 The mixed b2353045 checkpoint is preserved on bedrock-grass-wip. Its partial blade shader failed on
 GR_ZOOM_AT, so main uses the frozen c23bd035 Bedrock source. Its manual smoke passed before the check
 switched to Arising. Pages still builds both demos.
+
+
+## Device follow-up
+
+Shawn’s iPhone screenshot of a1573710 at 1179 × 2013 shows 100 edit sequences,
+zero new pipelines and a maximum channel difference of one. GPU pass times in milliseconds follow.
+
+| Moons | Median | p95 |
+| --- | ---: | ---: |
+| 0 | 1.697 | 2.732 |
+| 1 | 1.739 | 3.184 |
+| 2 | 1.751 | 3.332 |
+| 4 | 1.754 | 3.312 |
+| 8 | 1.674 | 3.387 |
+
+Medians span only 0.080 ms across this run. The shader tests eight slots even at zero moons.
+This measurement leaves the cost of larger populations open.

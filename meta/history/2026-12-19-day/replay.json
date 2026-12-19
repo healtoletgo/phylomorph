@@ -1,0 +1,305 @@
+{
+    "build": "2df3e54d",
+    "scene": "day",
+    "size": [
+        1179,
+        2013
+    ],
+    "steps": 120,
+    "rebuilds": 0,
+    "pipelines": 0,
+    "readbacks": 0,
+    "tints": 102,
+    "uploadedBytes": 105600,
+    "source": "GPU",
+    "medianMs": 0.98304,
+    "p95Ms": 2.752512,
+    "samples": 120,
+    "moon": [
+        -81.0330581665039,
+        -5.75070858001709
+    ],
+    "ambient": [
+        0.008270400576293468,
+        0.008032096549868584,
+        0.016033722087740898
+    ],
+    "reflections": 16,
+    "daylightField": false,
+    "comparisons": [
+        {
+            "hour": 12,
+            "yaw": 180,
+            "pitch": 60,
+            "points": 257,
+            "maxError": 0,
+            "meanError": 0
+        },
+        {
+            "hour": 19.5,
+            "yaw": 301,
+            "pitch": 18,
+            "points": 257,
+            "maxError": 0,
+            "meanError": 0
+        },
+        {
+            "hour": 0,
+            "yaw": 175,
+            "pitch": 37,
+            "points": 257,
+            "maxError": 1,
+            "meanError": 0.010376134889753566
+        },
+        {
+            "hour": 19.5,
+            "yaw": 208,
+            "pitch": 27,
+            "points": 257,
+            "maxError": 0,
+            "meanError": 0
+        }
+    ],
+    "maxError": 1,
+    "galaxy": {
+        "measurements": [
+            {
+                "size": [
+                    128,
+                    64
+                ],
+                "interior": {
+                    "max8Bit": 46,
+                    "rms8Bit": 5.083290641897235,
+                    "points": 256
+                },
+                "seam": {
+                    "max8Bit": 11,
+                    "rms8Bit": 2.4302777619029476,
+                    "points": 64
+                },
+                "poles": {
+                    "max8Bit": 0,
+                    "rms8Bit": 0,
+                    "points": 64
+                },
+                "timing": {
+                    "source": "GPU timestamp",
+                    "direct": {
+                        "medianMs": 0.065536,
+                        "p95Ms": 0.131072,
+                        "samples": 24
+                    },
+                    "retained": {
+                        "medianMs": 0.065536,
+                        "p95Ms": 0.065536,
+                        "samples": 24
+                    }
+                },
+                "field": {
+                    "builds": 1,
+                    "activeBytes": 65536,
+                    "generationMs": 1.1999969482421875,
+                    "pipelineBuilds": 1,
+                    "handle": {
+                        "id": 3,
+                        "deviceGeneration": 1,
+                        "format": "rgba16float",
+                        "filtering": {
+                            "addressModeU": "repeat",
+                            "addressModeV": "clamp-to-edge",
+                            "minFilter": "linear",
+                            "magFilter": "linear"
+                        },
+                        "width": 128,
+                        "height": 64,
+                        "seed": 23,
+                        "definition": 1,
+                        "ready": true
+                    }
+                }
+            },
+            {
+                "size": [
+                    512,
+                    256
+                ],
+                "interior": {
+                    "max8Bit": 27,
+                    "rms8Bit": 2.065338955232288,
+                    "points": 256
+                },
+                "seam": {
+                    "max8Bit": 3,
+                    "rms8Bit": 0.7839536550927825,
+                    "points": 64
+                },
+                "poles": {
+                    "max8Bit": 0,
+                    "rms8Bit": 0,
+                    "points": 64
+                },
+                "timing": {
+                    "source": "GPU timestamp",
+                    "direct": {
+                        "medianMs": 0.065536,
+                        "p95Ms": 0.131072,
+                        "samples": 24
+                    },
+                    "retained": {
+                        "medianMs": 0.065536,
+                        "p95Ms": 0.065536,
+                        "samples": 24
+                    }
+                },
+                "field": {
+                    "builds": 2,
+                    "activeBytes": 1048576,
+                    "generationMs": 0.3999977111816406,
+                    "pipelineBuilds": 1,
+                    "handle": {
+                        "id": 4,
+                        "deviceGeneration": 1,
+                        "format": "rgba16float",
+                        "filtering": {
+                            "addressModeU": "repeat",
+                            "addressModeV": "clamp-to-edge",
+                            "minFilter": "linear",
+                            "magFilter": "linear"
+                        },
+                        "width": 512,
+                        "height": 256,
+                        "seed": 23,
+                        "definition": 1,
+                        "ready": true
+                    }
+                }
+            },
+            {
+                "size": [
+                    1024,
+                    512
+                ],
+                "interior": {
+                    "max8Bit": 16,
+                    "rms8Bit": 0.899218410621135,
+                    "points": 256
+                },
+                "seam": {
+                    "max8Bit": 3,
+                    "rms8Bit": 0.3679900360969936,
+                    "points": 64
+                },
+                "poles": {
+                    "max8Bit": 0,
+                    "rms8Bit": 0,
+                    "points": 64
+                },
+                "timing": {
+                    "source": "GPU timestamp",
+                    "direct": {
+                        "medianMs": 0.065536,
+                        "p95Ms": 0.131072,
+                        "samples": 24
+                    },
+                    "retained": {
+                        "medianMs": 0.065536,
+                        "p95Ms": 0.065536,
+                        "samples": 24
+                    }
+                },
+                "field": {
+                    "builds": 3,
+                    "activeBytes": 4194304,
+                    "generationMs": 1.0999984741210938,
+                    "pipelineBuilds": 1,
+                    "handle": {
+                        "id": 5,
+                        "deviceGeneration": 1,
+                        "format": "rgba16float",
+                        "filtering": {
+                            "addressModeU": "repeat",
+                            "addressModeV": "clamp-to-edge",
+                            "minFilter": "linear",
+                            "magFilter": "linear"
+                        },
+                        "width": 1024,
+                        "height": 512,
+                        "seed": 23,
+                        "definition": 1,
+                        "ready": true
+                    }
+                }
+            }
+        ],
+        "reproduction": {
+            "max8Bit": 0,
+            "rms8Bit": 0,
+            "points": 256
+        },
+        "recreated": {
+            "builds": 4,
+            "activeBytes": 4194304,
+            "generationMs": 1,
+            "pipelineBuilds": 1,
+            "handle": {
+                "id": 6,
+                "deviceGeneration": 1,
+                "format": "rgba16float",
+                "filtering": {
+                    "addressModeU": "repeat",
+                    "addressModeV": "clamp-to-edge",
+                    "minFilter": "linear",
+                    "magFilter": "linear"
+                },
+                "width": 1024,
+                "height": 512,
+                "seed": 23,
+                "definition": 1,
+                "ready": true
+            }
+        },
+        "reseeded": {
+            "builds": 5,
+            "activeBytes": 4194304,
+            "generationMs": 0.9000015258789062,
+            "pipelineBuilds": 1,
+            "handle": {
+                "id": 7,
+                "deviceGeneration": 1,
+                "format": "rgba16float",
+                "filtering": {
+                    "addressModeU": "repeat",
+                    "addressModeV": "clamp-to-edge",
+                    "minFilter": "linear",
+                    "magFilter": "linear"
+                },
+                "width": 1024,
+                "height": 512,
+                "seed": 24,
+                "definition": 1,
+                "ready": true
+            }
+        }
+    },
+    "generality": {
+        "bumps": {
+            "max8Bit": 1,
+            "rms8Bit": 0.2041241452319315,
+            "points": 32
+        },
+        "scalarError": {
+            "max8Bit": 0,
+            "rms8Bit": 0,
+            "points": 32
+        },
+        "brush": {
+            "samples": 256,
+            "staticCenter": 0.24901960784313726,
+            "midCenter": 0.46078431372549017,
+            "movingCenter": 0.6686274509803921,
+            "unaffected": true,
+            "builds": 1
+        }
+    }
+}
