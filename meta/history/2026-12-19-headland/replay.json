@@ -1,0 +1,454 @@
+{
+    "build": "26e9ded5",
+    "scene": "headland",
+    "summary": "1179 \u00d7 2013 \u00b7 GPU median / p95 ms\nDirect 7.176 / 11.076\nRetained 2.359 / 4.719\n120 frames \u00b7 0 rebuilds\n18.11 MiB retained\n352 \u00d7 432 \u00b7 0 coverage errors\nMax colour difference 0",
+    "w": 1179,
+    "h": 2013,
+    "method": "GPU",
+    "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "fixture": {
+        "expected": [
+            17,
+            -12,
+            17,
+            -17,
+            0,
+            0
+        ],
+        "scalarMetres": 1.8924474716186523e-06,
+        "gpuMetres": 0,
+        "scalarAir": 3.0276523843575376e-08,
+        "gpuAir": 0.0019196187241716234
+    },
+    "direct": {
+        "setupMs": 157.5999984741211,
+        "hit": -650,
+        "cold": {
+            "cpu": {
+                "medianMs": 0.09999847412109375,
+                "p95Ms": 0.09999847412109375,
+                "samples": 1
+            },
+            "draw": {
+                "medianMs": 5.701632,
+                "p95Ms": 5.701632,
+                "samples": 1
+            },
+            "draws": 1,
+            "uploads": 1632,
+            "prepares": 0,
+            "estimatedIntersections": 4746654,
+            "estimatedDepthReadBytes": 0
+        },
+        "sunset": {
+            "cpu": {
+                "medianMs": 0,
+                "p95Ms": 0.10000228881835938,
+                "samples": 120
+            },
+            "draw": {
+                "medianMs": 7.176192,
+                "p95Ms": 11.075584,
+                "samples": 120
+            },
+            "draws": 120,
+            "uploads": 195840,
+            "prepares": 0,
+            "estimatedIntersections": 569598480,
+            "estimatedDepthReadBytes": 0
+        },
+        "edits": {
+            "cpu": {
+                "medianMs": 0,
+                "p95Ms": 0.10000228881835938,
+                "samples": 16
+            },
+            "draw": {
+                "medianMs": 5.57056,
+                "p95Ms": 11.075584,
+                "samples": 16
+            },
+            "draws": 16,
+            "uploads": 26112,
+            "prepares": 0,
+            "estimatedIntersections": 75946464,
+            "estimatedDepthReadBytes": 0
+        },
+        "clear": {
+            "cpu": {
+                "medianMs": 0,
+                "p95Ms": 0.10000228881835938,
+                "samples": 24
+            },
+            "draw": {
+                "medianMs": 6.488064,
+                "p95Ms": 11.075584,
+                "samples": 24
+            },
+            "draws": 24,
+            "uploads": 39168,
+            "prepares": 0,
+            "estimatedIntersections": 113919696,
+            "estimatedDepthReadBytes": 0
+        },
+        "haze": {
+            "cpu": {
+                "medianMs": 0,
+                "p95Ms": 0.10000228881835938,
+                "samples": 24
+            },
+            "draw": {
+                "medianMs": 6.455296000000001,
+                "p95Ms": 11.010048,
+                "samples": 24
+            },
+            "draws": 24,
+            "uploads": 39168,
+            "prepares": 0,
+            "estimatedIntersections": 113919696,
+            "estimatedDepthReadBytes": 0
+        },
+        "turn": {
+            "cpu": {
+                "medianMs": 0,
+                "p95Ms": 0.10000228881835938,
+                "samples": 24
+            },
+            "draw": {
+                "medianMs": 6.1931519999999995,
+                "p95Ms": 10.616832,
+                "samples": 24
+            },
+            "draws": 24,
+            "uploads": 39168,
+            "prepares": 0,
+            "estimatedIntersections": 113919696,
+            "estimatedDepthReadBytes": 0
+        },
+        "ridge": {
+            "cpu": {
+                "medianMs": 0,
+                "p95Ms": 0,
+                "samples": 2
+            },
+            "draw": {
+                "medianMs": 2.850816,
+                "p95Ms": 3.801088,
+                "samples": 2
+            },
+            "draws": 2,
+            "uploads": 3264,
+            "prepares": 0,
+            "estimatedIntersections": 9493308,
+            "estimatedDepthReadBytes": 0
+        },
+        "idle": {
+            "ms": 251.9000015258789,
+            "submissions": 0
+        },
+        "stats": {
+            "adapter": {
+                "vendor": "apple",
+                "architecture": "metal-3",
+                "device": "",
+                "description": ""
+            },
+            "uploadedBytes": 344352,
+            "pipelineBuilds": 1,
+            "submissions": 218,
+            "readbacks": 7,
+            "liveAllocations": 2,
+            "field": null,
+            "depth": null
+        },
+        "expressionStats": [
+            1895,
+            334,
+            300,
+            1041,
+            3093,
+            379,
+            13752,
+            1652
+        ]
+    },
+    "retained": {
+        "setupMs": 8.299999237060547,
+        "hit": -650,
+        "cold": {
+            "cpu": {
+                "medianMs": 0.20000076293945312,
+                "p95Ms": 0.20000076293945312,
+                "samples": 1
+            },
+            "draw": {
+                "medianMs": 4.718592,
+                "p95Ms": 4.718592,
+                "samples": 1
+            },
+            "draws": 1,
+            "uploads": 1712,
+            "prepares": 1,
+            "estimatedIntersections": 4746654,
+            "estimatedDepthReadBytes": 18986616
+        },
+        "sunset": {
+            "cpu": {
+                "medianMs": 0.09999847412109375,
+                "p95Ms": 0.20000076293945312,
+                "samples": 120
+            },
+            "draw": {
+                "medianMs": 2.359296,
+                "p95Ms": 4.718592,
+                "samples": 120
+            },
+            "draws": 120,
+            "uploads": 67200,
+            "prepares": 0,
+            "estimatedIntersections": 0,
+            "estimatedDepthReadBytes": 2278393920
+        },
+        "edits": {
+            "cpu": {
+                "medianMs": 0.09999847412109375,
+                "p95Ms": 0.10000228881835938,
+                "samples": 16
+            },
+            "draw": {
+                "medianMs": 1.835008,
+                "p95Ms": 3.735552,
+                "samples": 16
+            },
+            "draws": 16,
+            "uploads": 8960,
+            "prepares": 0,
+            "estimatedIntersections": 0,
+            "estimatedDepthReadBytes": 303785856
+        },
+        "clear": {
+            "cpu": {
+                "medianMs": 0.09999847412109375,
+                "p95Ms": 0.20000076293945312,
+                "samples": 24
+            },
+            "draw": {
+                "medianMs": 2.1299200000000003,
+                "p95Ms": 3.60448,
+                "samples": 24
+            },
+            "draws": 24,
+            "uploads": 13440,
+            "prepares": 0,
+            "estimatedIntersections": 0,
+            "estimatedDepthReadBytes": 455678784
+        },
+        "haze": {
+            "cpu": {
+                "medianMs": 0.09999847412109375,
+                "p95Ms": 0.20000076293945312,
+                "samples": 24
+            },
+            "draw": {
+                "medianMs": 2.097152,
+                "p95Ms": 3.538944,
+                "samples": 24
+            },
+            "draws": 24,
+            "uploads": 13440,
+            "prepares": 0,
+            "estimatedIntersections": 0,
+            "estimatedDepthReadBytes": 455678784
+        },
+        "turn": {
+            "cpu": {
+                "medianMs": 0.049999237060546875,
+                "p95Ms": 0.20000076293945312,
+                "samples": 24
+            },
+            "draw": {
+                "medianMs": 4.882432,
+                "p95Ms": 8.192,
+                "samples": 24
+            },
+            "draws": 24,
+            "uploads": 41088,
+            "prepares": 24,
+            "estimatedIntersections": 113919696,
+            "estimatedDepthReadBytes": 455678784
+        },
+        "ridge": {
+            "cpu": {
+                "medianMs": 0.05000114440917969,
+                "p95Ms": 0.10000228881835938,
+                "samples": 2
+            },
+            "draw": {
+                "medianMs": 2.228224,
+                "p95Ms": 2.883584,
+                "samples": 2
+            },
+            "draws": 2,
+            "uploads": 3424,
+            "prepares": 2,
+            "estimatedIntersections": 9493308,
+            "estimatedDepthReadBytes": 37973232
+        },
+        "idle": {
+            "ms": 252.0999984741211,
+            "submissions": 0
+        },
+        "stats": {
+            "adapter": {
+                "vendor": "apple",
+                "architecture": "metal-3",
+                "device": "",
+                "description": ""
+            },
+            "uploadedBytes": 149264,
+            "pipelineBuilds": 2,
+            "submissions": 218,
+            "readbacks": 7,
+            "liveAllocations": 4,
+            "field": null,
+            "depth": {
+                "builds": 27,
+                "activeBytes": 18986616,
+                "uploadedBytes": 31104
+            }
+        },
+        "expressionStats": [
+            1895,
+            334,
+            300,
+            1041,
+            1217,
+            2257,
+            13452,
+            621
+        ]
+    },
+    "frames": [
+        {
+            "w": 352,
+            "h": 432,
+            "v": {
+                "yaw": 0,
+                "pitch": 4,
+                "fov": 38,
+                "hour": 19.18,
+                "ridge": 1,
+                "haze": 1,
+                "tint": 1
+            },
+            "mixed": 387,
+            "coverageErrors": 0,
+            "maxEdge": 0,
+            "maxInterior": 0,
+            "scalarMax": 1
+        },
+        {
+            "w": 352,
+            "h": 432,
+            "v": {
+                "yaw": 0,
+                "pitch": 1.5,
+                "fov": 18,
+                "hour": 19.18,
+                "ridge": 1,
+                "haze": 1,
+                "tint": 1
+            },
+            "mixed": 337,
+            "coverageErrors": 0,
+            "maxEdge": 0,
+            "maxInterior": 0,
+            "scalarMax": 0
+        },
+        {
+            "w": 352,
+            "h": 432,
+            "v": {
+                "yaw": -2,
+                "pitch": 4.6,
+                "fov": 9.5,
+                "hour": 19.18,
+                "ridge": 1,
+                "haze": 1,
+                "tint": 1
+            },
+            "mixed": 97,
+            "coverageErrors": 0,
+            "maxEdge": 0,
+            "maxInterior": 0,
+            "scalarMax": 0
+        },
+        {
+            "w": 352,
+            "h": 432,
+            "v": {
+                "yaw": 8,
+                "pitch": 0,
+                "fov": 9.5,
+                "hour": 19.18,
+                "ridge": 1,
+                "haze": 1,
+                "tint": 1
+            },
+            "mixed": 104,
+            "coverageErrors": 0,
+            "maxEdge": 0,
+            "maxInterior": 0,
+            "scalarMax": 0
+        },
+        {
+            "w": 352,
+            "h": 432,
+            "v": {
+                "yaw": 360,
+                "pitch": 4,
+                "fov": 38,
+                "hour": 19.18,
+                "ridge": 1,
+                "haze": 1,
+                "tint": 1
+            },
+            "mixed": 387,
+            "coverageErrors": 0,
+            "maxEdge": 0,
+            "maxInterior": 0,
+            "scalarMax": 1
+        }
+    ],
+    "offscreen": {
+        "owners": [
+            "Land",
+            "Sea"
+        ],
+        "before": [
+            [
+                57,
+                36,
+                35
+            ],
+            [
+                111,
+                85,
+                72
+            ]
+        ],
+        "after": [
+            [
+                45,
+                25,
+                28
+            ],
+            [
+                86,
+                49,
+                42
+            ]
+        ],
+        "prepares": 0
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "build": "157a5ba4",
+  "scene": "day",
+  "size": [
+    1179,
+    2013
+  ],
+  "source": "GPU",
+  "steps": 120,
+  "medianMs": 0.98304,
+  "p95Ms": 2.883584,
+  "maxError": 1,
+  "rebuilds": 0,
+  "pipelines": 0
+}
