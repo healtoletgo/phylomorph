@@ -126,3 +126,14 @@ test('snapshots are immutable, input stamps survive labels, and drag undo is gro
   assert.equal(scene.canUndo, false);
   reject(scene, [], '/base', /Revision conflict/, initial.revision);
 });
+
+test('mutual direction references do not form a light dependency cycle', () => {
+  const scene = createScene();
+  apply(scene, set('moon-a.light', light('moon-b.direction')), add('moon-b', { light: light('moon-a.direction') }));
+  assert.deepEqual(
+    scene.resolve().map((p) => p.inputs.light.ref),
+    ['moon-b.direction', 'moon-a.direction'],
+  );
+  apply(scene, set('moon-a.light', light('self.direction')));
+  assert.equal(scene.resolve()[0].inputs.light.ref, 'moon-a.direction');
+});

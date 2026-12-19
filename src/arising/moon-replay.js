@@ -1,4 +1,5 @@
 import { createScene } from './forms.js';
+import { distribution } from './replay.js';
 import { addMoon, pack } from './studio.js';
 
 function check(value, message) {
@@ -6,7 +7,48 @@ function check(value, message) {
 }
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-export async function replay(sky, renderer) {
+async function measure(sky, target, scene, { width, height }) {
+  const count = scene.current.parts.length;
+  const inputs = new Float32Array(pack(scene));
+  // Identical camera and sun path for every count. Move the first moon when present.
+  function draw(i) {
+    if (count) {
+      inputs[0] = -6 + Math.sin(i * 0.12) * 4;
+      check(sky.records(inputs), 'Rejected timing inputs');
+    }
+    const values = sky.observe(width, height, Math.sin(i * 0.05) * 6, 10, -6 + Math.sin(i * 0.1) * 8);
+    check(target.draw(values, width, height), 'Missed timing frame');
+  }
+  for (let i = -8; i < 0; i++) draw(i);
+  await target.idle();
+  const n = 96;
+  if (target.timestamp) target.startTiming(n);
+  const startStats = { ...target.stats },
+    before = sky.stats();
+  const wall = [],
+    host = [];
+  for (let i = 0; i < n; i++) {
+    const start = performance.now();
+    draw(i);
+    host.push(performance.now() - start);
+    if (!target.timestamp || i % 8 === 7) await target.idle();
+    if (!target.timestamp) wall.push(performance.now() - start);
+  }
+  const delta = (key) => target.stats[key] - startStats[key];
+  const after = sky.stats();
+  const counters = {
+    submissions: delta('submissions'),
+    uploadedBytes: delta('uploadedBytes'),
+    readbacks: delta('readbacks'),
+    liveGrowth: delta('liveAllocations'),
+    frameEvaluations: after[2] - before[2],
+    scalarCalls: after[4] - before[4],
+  };
+  const drawTimes = target.timestamp ? await target.finishTiming() : wall;
+  return { count, draw: distribution(drawTimes), host: distribution(host), ...counters };
+}
+
+export async function replay(sky, renderer, canvas) {
   const size = 257,
     rounds = 100;
   const scene = createScene();
@@ -95,9 +137,25 @@ export async function replay(sky, renderer) {
     set('moon-b.label', 'Winter');
     check(same(full, frame()), 'Rename changed optics');
     await sample(full);
+    const measurements = [];
+    for (let count = 8; count >= 0; count--) {
+      if (count < 8) apply({ remove: scene.current.parts.at(-1).id });
+      await sample(frame());
+      if ([0, 1, 2, 4, 8].includes(count)) measurements.push(await measure(sky, target, scene, canvas));
+    }
+    scene.reset();
+    apply(...addMoon(scene.current.parts, 0));
+    set('moon-b.bearing', { deg: -4 });
+    set('moon-b.elevation', { deg: 22 });
+    frame();
+    await sample(sky.observe(size, size, 3, 11, 9));
     const pipelines = target.stats.pipelineBuilds - initial.pipelineBuilds;
     check(maxError <= 2 && pipelines === 0, `GPU mismatch ${maxError}, pipeline builds ${pipelines}`);
     return {
+      resolution: [canvas.width, canvas.height],
+      method: target.timestamp ? 'GPU pass' : 'Queue wall time',
+      measurements,
+      totals: { ...target.stats },
       rounds,
       pipelines,
       checked,

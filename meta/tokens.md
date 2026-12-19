@@ -406,3 +406,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | builder (GPT-6.2 Sol) | Arising expression builder, scalar path and WGSL | 469,702 | arising-first-light |
 | 2026-12-19 | draw (GPT-6.2 Sol) | Arising WebGPU renderer and comparison replay | 712,407 | arising-first-light |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Arising publication review | 134,299 | arising-first-light |
+| 2026-12-19 | forms (GPT-6.2 Sol) | Two moons scene transactions and tests | 452,747 | arising-two-moons |
+| 2026-12-19 | moons (GPT-6.2 Sol) | Moon expression, conditional evaluation and bindings | 1,005,512 | arising-two-moons |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Two moons initial readiness review | 179,631 | arising-two-moons |

@@ -126,6 +126,12 @@ impl Arena {
     #[track_caller]
     fn push(&self, mut op: Op, deps: &[Id]) -> Id {
         let mut nodes = self.nodes.borrow_mut();
+        // Guards are assigned when the closure returns. Later consumers must
+        // use the conditional result, never a local from its true branch.
+        assert!(
+            deps.iter().all(|&id| nodes[id].guard.is_none()),
+            "sample escaped support scope"
+        );
         let mut count = deps.len();
         let mut args = [0; 3];
         args[..count].copy_from_slice(deps);
@@ -229,6 +235,12 @@ impl Arena {
         let inside = inside();
         self.check(inside.1);
         let end = self.nodes.borrow().len();
+        assert!(
+            !self.nodes.borrow()[start..end]
+                .iter()
+                .any(|n| matches!(n.op, Op::When)),
+            "sample support scopes cannot nest"
+        );
         let result = self.push(Op::When, &[test.0, inside.0, outside.0]);
         for node in &mut self.nodes.borrow_mut()[start..end] {
             if node.sample {
@@ -243,6 +255,10 @@ impl Arena {
     pub fn compile(&self, root: V) -> Plan {
         self.check(root.1);
         let nodes = self.nodes.borrow();
+        assert!(
+            nodes[root.0].guard.is_none(),
+            "sample escaped support scope"
+        );
         let mut reachable = vec![false; nodes.len()];
         let mut pending = vec![root.0];
         while let Some(id) = pending.pop() {
@@ -338,5 +354,30 @@ impl Plan {
             self.frame_evaluations,
             self.sample_ops as u32,
         ]
+    }
+}
+
+#[cfg(test)]
+mod support_tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "sample escaped support scope")]
+    fn guarded_local_cannot_escape() {
+        let a = Arena::default();
+        let p = a.pixel();
+        let mut local = p;
+        a.when(a.b(false), p, || {
+            local = a.plus(p, p);
+            local
+        });
+        a.compile(local);
+    }
+    #[test]
+    #[should_panic(expected = "sample support scopes cannot nest")]
+    fn nested_support_is_rejected() {
+        let a = Arena::default();
+        let p = a.pixel();
+        a.when(a.b(true), p, || a.when(a.b(false), p, || a.plus(p, p)));
     }
 }

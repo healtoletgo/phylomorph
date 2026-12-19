@@ -30,6 +30,7 @@ async function setup(device, info, canvas, code, uniforms) {
   const timestamp = device.features.has('timestamp-query');
   const stats = {
     adapter: info,
+    uploadedBytes: 0,
     pipelineBuilds: 0,
     submissions: 0,
     readbacks: 0,
@@ -83,6 +84,7 @@ async function setup(device, info, canvas, code, uniforms) {
 
   function encode(values, view, targetFormat, timestampWrites) {
     device.queue.writeBuffer(uniformBuffer, 0, values);
+    stats.uploadedBytes += values.byteLength;
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],

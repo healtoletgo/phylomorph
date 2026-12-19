@@ -279,7 +279,7 @@ async function start() {
       await renderer.idle();
       if (editor) {
         const test = await import('./moon-replay.js');
-        return { build: 'BUILD_ID', scene: 'two-moons', ...(await test.replay(Sky.moons(), renderer)) };
+        return { build: 'BUILD_ID', scene: 'two-moons', ...(await test.replay(Sky.moons(), renderer, canvas)) };
       }
       const test = await import('./replay.js');
       return {
@@ -323,7 +323,17 @@ async function launch() {
   if (query.has('replay') && !first) {
     const report = await window.arising.replay();
     window.arising.report = report;
-    message.textContent = `Two moons · ${report.build}\n${report.rounds} edit sequences · ${report.pipelines} new pipelines\nMax channel difference ${report.maxError}\nTap to close`;
+    message.textContent = [
+      `Two moons · ${report.build} · ${report.resolution.join(' × ')}`,
+      `${report.rounds} edit sequences · ${report.pipelines} new pipelines`,
+      `Max channel difference ${report.maxError}`,
+      `${report.method} · median / p95 ms`,
+      ...report.measurements.map(
+        ({ count, draw }) =>
+          `${count} ${count === 1 ? 'moon' : 'moons'}   ${draw.medianMs.toFixed(3)} / ${draw.p95Ms.toFixed(3)}`,
+      ),
+      'Tap to close',
+    ].join('\n');
     message.onclick = () => {
       message.textContent = '';
     };

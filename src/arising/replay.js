@@ -100,7 +100,7 @@ function observation(sky, width, height, i) {
   return sky.observe(width, height, i * 0.53, 1.5 * Math.sin(i * 0.17), -12 + ((i % 120) / 119) * 42);
 }
 
-function distribution(times) {
+export function distribution(times) {
   const sorted = times.toSorted((a, b) => a - b);
   return {
     medianMs: (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2,
