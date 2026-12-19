@@ -76,7 +76,9 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
         }
         Op::Abs => Value::F(f(0).abs()),
         Op::Exp => Value::F(f(0).exp()),
-        Op::Select => match arg(0) {
+        Op::Sqrt => Value::F(f(0).max(0.).sqrt()),
+        Op::Less => Value::B(f(0) < f(1)),
+        Op::Select | Op::When => match arg(0) {
             Value::B(true) => arg(1),
             Value::B(false) => arg(2),
             _ => unreachable!("the operation expects a Boolean"),
@@ -160,6 +162,12 @@ impl Plan {
             if let Some((_, direction)) = substitution.filter(|&(ray, _)| ray == id) {
                 values[id] = Value::V(direction);
             } else if node.sample {
+                if let Some(guard) = node.guard {
+                    let test = self.nodes[guard].args[0];
+                    if matches!(values[test], Value::B(false)) {
+                        continue;
+                    }
+                }
                 values[id] = match node.op {
                     Op::Pixel => Value::V([pixel[0], pixel[1], 0.]),
                     op => eval(op, |i| values[node.args[i]]),

@@ -13,7 +13,7 @@ impl Radians {
     }
 }
 
-struct Direction(Vec3);
+pub(crate) struct Direction(pub(crate) Vec3);
 impl Direction {
     fn new(v: Vec3) -> Self {
         Self(
@@ -25,6 +25,10 @@ impl Direction {
         let (s, c) = yaw.0.sin_cos();
         let (u, h) = pitch.0.sin_cos();
         Self::new(Vec3::new(s * h, u, c * h))
+    }
+
+    pub(crate) fn degrees(bearing: f32, elevation: f32) -> Self {
+        Self::bearing(Radians::degrees(bearing), Radians::degrees(elevation))
     }
 }
 struct Linear(Vec3);
@@ -83,8 +87,23 @@ impl View {
             self.size[1] * 0.5 - self.focal * self.up.dot(d) / z,
         ]
     }
-    pub fn inputs(&self, e: f32) -> [[f32; 4]; 12] {
-        let edge = (0.5 / self.focal).atan();
+    pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
+        let ray = self.forward * self.focal
+            + self.right * (x - self.size[0] * 0.5)
+            + self.up * (self.size[1] * 0.5 - y);
+        vec![
+            ray.x.atan2(ray.z).to_degrees(),
+            ray.y.atan2(ray.x.hypot(ray.z)).to_degrees(),
+        ]
+    }
+    pub fn radius_pixels(&self, degrees: f32) -> f32 {
+        self.focal * Radians::degrees(degrees).0.tan()
+    }
+    pub fn edge(&self) -> f32 {
+        (0.5 / self.focal).atan()
+    }
+    pub fn inputs(&self, e: f32) -> [[f32; 4]; SKY_INPUTS] {
+        let edge = self.edge();
         let radius = Radians::degrees(0.55).0;
         let ramp = |lo: f32, hi: f32| {
             let t = ((e - lo) / (hi - lo)).clamp(0., 1.);
@@ -103,8 +122,8 @@ impl View {
             v(self.up / self.focal),
             [self.size[0] * 0.5, self.size[1] * 0.5, 0., 0.],
             v(self.sun),
-            f(Radians((radius - edge).max(0.)).chord()),
-            f(Radians(radius + edge).chord()),
+            f(disc_edges(radius, edge)[0]),
+            f(disc_edges(radius, edge)[1]),
             palette(
                 Vec3::new(0.001, 0.003, 0.013),
                 Vec3::new(0.006, 0.029, 0.123),
@@ -126,6 +145,24 @@ impl View {
     }
 }
 
+pub const SKY_INPUTS: usize = 12;
+
+pub fn disc_edges(radius: f32, edge: f32) -> [f32; 2] {
+    [
+        Radians((radius - edge).max(0.)).chord(),
+        Radians(radius + edge).chord(),
+    ]
+}
+
+pub fn disc_distance(a: &Arena, ray: V, centre: V) -> F {
+    let delta = a.minus(ray, centre);
+    a.dot(delta, delta)
+}
+
+pub fn disc_coverage(a: &Arena, inner: F, outer: F, distance: F) -> F {
+    a.sub(a.f(1.), a.smooth(inner, outer, distance))
+}
+
 pub struct Study {
     pub ray: V,
     pub light: V,
@@ -144,13 +181,8 @@ pub fn study(a: &Arena) -> Study {
     let ray = a.norm(a.minus(a.plus(north, east), up));
     let alt = a.y(ray);
     let sun = a.input3(4, "sun direction");
-    let delta = a.minus(ray, sun);
-    let chord = a.dot(delta, delta);
-    let one = a.f(1.);
-    let core = a.sub(
-        one,
-        a.smooth(a.input(5, "inner"), a.input(6, "outer"), chord),
-    );
+    let chord = disc_distance(a, ray, sun);
+    let core = disc_coverage(a, a.input(5, "inner"), a.input(6, "outer"), chord);
     let glow = a.exp(a.mul(a.f(-18.), chord));
     let zenith = a.input3(7, "zenith");
     let horizon = a.input3(8, "horizon");

@@ -79,8 +79,33 @@ impl Plan {
             );
         }
         code.push_str("@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {\n");
-        for (id, node) in self.nodes.iter().enumerate() {
+        let scoped = self.nodes.iter().any(|node| node.guard.is_some());
+        let hoisted = |id: usize| scoped && self.slots[id].is_some();
+        let nodes = self.nodes.iter().enumerate();
+        let mut guard = None;
+        for (id, node) in nodes
+            .clone()
+            .filter(|(id, _)| hoisted(*id))
+            .chain(nodes.filter(|(id, _)| !hoisted(*id)))
+        {
             let arg = |i: usize| self.symbol(node.args[i]);
+            if let Some(next) = node.guard.filter(|&next| Some(next) != guard) {
+                let branch = &self.nodes[next];
+                writeln!(
+                    code,
+                    "  var {} = {};\n  if {} {{",
+                    self.symbol(next),
+                    self.symbol(branch.args[2]),
+                    self.symbol(branch.args[0])
+                )
+                .unwrap();
+                guard = Some(next);
+            }
+            if guard == Some(id) {
+                writeln!(code, "    {} = {};\n  }}", self.symbol(id), arg(1)).unwrap();
+                guard = None;
+                continue;
+            }
             let expression = if let Some(slot) = self.slots[id] {
                 match node.op.initial_value() {
                     Value::F(_) => format!("bindings[{slot}].x"),
@@ -104,7 +129,9 @@ impl Plan {
                     Op::Mix => format!("mix({}, {}, {})", arg(0), arg(1), arg(2)),
                     Op::Abs => format!("abs({})", arg(0)),
                     Op::Exp => format!("exp({})", arg(0)),
-                    Op::Select => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),
+                    Op::Sqrt => format!("sqrt(max(0.0, {}))", arg(0)),
+                    Op::Less => format!("{} < {}", arg(0), arg(1)),
+                    Op::Select | Op::When => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),
                 }
             } else {
                 continue;

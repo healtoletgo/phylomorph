@@ -51,7 +51,10 @@ pub(crate) enum Op {
     Mix,
     Abs,
     Exp,
+    Sqrt,
+    Less,
     Select,
+    When,
 }
 
 impl Op {
@@ -64,7 +67,9 @@ impl Op {
             | Self::Minus
             | Self::Scale
             | Self::Norm
-            | Self::Mix => Value::V([0.; 3]),
+            | Self::Mix
+            | Self::When => Value::V([0.; 3]),
+            Self::Less => Value::B(false),
             _ => Value::F(0.),
         }
     }
@@ -76,6 +81,7 @@ pub(crate) struct Node {
     pub(crate) args: [Id; 3],
     pub(crate) count: usize,
     pub(crate) sample: bool,
+    pub(crate) guard: Option<Id>,
     pub(crate) source: &'static Location<'static>,
 }
 
@@ -141,6 +147,7 @@ impl Arena {
             args,
             count,
             sample,
+            guard: None,
             source: Location::caller(),
         });
         id
@@ -209,7 +216,27 @@ impl Arena {
         mix(a: V, b: V, t: F) -> V = Op::Mix;
         abs(a: F) -> F = Op::Abs;
         exp(a: F) -> F = Op::Exp;
+        sqrt(a: F) -> F = Op::Sqrt;
+        less(a: F, b: F) -> B = Op::Less;
         select(test: B, yes: F, no: F) -> F = Op::Select;
+    }
+
+    /// Evaluate a sample expression only where its support test passes.
+    pub(crate) fn when(&self, test: B, outside: V, inside: impl FnOnce() -> V) -> V {
+        self.check(test.1);
+        self.check(outside.1);
+        let start = self.nodes.borrow().len();
+        let inside = inside();
+        self.check(inside.1);
+        let end = self.nodes.borrow().len();
+        let result = self.push(Op::When, &[test.0, inside.0, outside.0]);
+        for node in &mut self.nodes.borrow_mut()[start..end] {
+            if node.sample {
+                assert!(node.guard.is_none(), "sample support scopes cannot nest");
+                node.guard = Some(result);
+            }
+        }
+        V(result, self.id)
     }
 
     #[track_caller]
@@ -236,6 +263,7 @@ impl Arena {
                 for dep in &mut node.args[..node.count] {
                     *dep = indices[*dep];
                 }
+                node.guard = node.guard.map(|guard| indices[guard]);
                 node
             })
             .collect();

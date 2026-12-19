@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101d38">
-    <title>First light · Arising</title>
+    <title>Two moons · Arising</title>
     <style>
     * {
       box-sizing: border-box;
@@ -193,6 +193,7 @@
       }
     }
     </style>
+    <link rel="stylesheet" href="studio.css?v=BUILD_ID">
   </head>
   <body>
     <canvas
@@ -202,13 +203,56 @@
       <svg id="mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
         <path d="M3 25h34M10 30h20M16 35h8M9 21a11 11 0 0 1 22 0M20 3v3M5 10l3 3m27-3-3 3" />
       </svg>
-      <h1><small>Arising</small>First light</h1>
+      <h1><small>Arising</small><a id="study" href="#studies" aria-expanded="false">Two moons</a></h1>
       <span id="angle" title="Sun elevation"></span>
       <button type="button" id="reset">
         <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M4 7a7 7 0 1 1 0 7M4 2v5h5" /></svg
         >Reset
       </button>
     </header>
+    <nav id="studies" aria-label="Studies" hidden>
+      <a href="?first">First light</a>
+      <a href="./">Two moons</a>
+    </nav>
+    <div id="chosen" hidden aria-hidden="true"></div>
+    <section id="studio" hidden aria-label="Moon controls">
+      <div id="edit" hidden>
+        <div class="line">
+          <select id="which" aria-label="Selected moon"></select>
+          <button type="button" id="remove">Delete</button>
+          <button type="button" class="plain" id="done">Done</button>
+        </div>
+        <label class="line" for="size"
+          >Radius<input id="size" type="range" min="0.1" max="10" step="0.1"><output
+            id="degrees"
+            for="size"
+          ></output></label
+        >
+        <div class="line">
+          Tint
+          <div id="tints"></div>
+        </div>
+        <label class="line" for="light">Light<select id="light"></select></label>
+      </div>
+      <div id="drawer" hidden>
+        <div class="line">
+          <label for="patch">Edit scene · JSON</label><button type="button" id="fresh">Example</button
+          ><button type="button" id="apply">Apply</button>
+        </div>
+        <textarea id="patch" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+      </div>
+      <output id="issue" role="alert"></output>
+      <p id="tip">Drag the crescent or tap it to edit</p>
+      <nav aria-label="Scene edits">
+        <button id="add" type="button">
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" /></svg>Add a moon
+        </button>
+        <button id="undo" type="button">
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2 8l5 5M3 8h8a6 6 0 0 1 6 6v2" /></svg>Undo
+        </button>
+        <button id="json" type="button" aria-label="Edit JSON" title="Edit JSON" aria-expanded="false">{ }</button>
+      </nav>
+    </section>
     <footer>
       <span
         ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4" /></svg>Drag the

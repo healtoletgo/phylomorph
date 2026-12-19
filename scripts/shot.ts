@@ -24,6 +24,7 @@ const CHROME = [
 const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
 const TYPES: Record<string, string> = {
   html: 'text/html',
+  css: 'text/css',
   js: 'text/javascript',
   json: 'application/json',
   wasm: 'application/wasm',

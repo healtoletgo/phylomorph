@@ -1,5 +1,6 @@
 mod expr;
 mod lower;
+mod moon;
 mod scalar;
 mod sky;
 pub use expr::*;
@@ -29,31 +30,66 @@ pub struct Sky {
     ray: V,
     rays: Plan,
     calls: std::cell::Cell<u32>,
+    moons: Option<moon::Moons>,
 }
 impl Default for Sky {
     fn default() -> Self {
         Self::new()
     }
 }
+impl Sky {
+    fn build(moons: Option<moon::Moons>) -> Self {
+        let a = Arena::default();
+        let s = study(&a);
+        let light = if moons.is_some() {
+            moon::compose(&a, &s)
+        } else {
+            s.light
+        };
+        Self {
+            view: View::new(1., 1., 0., 0., 0.),
+            plan: a.compile(light),
+            ray: s.ray,
+            rays: a.compile(s.ray),
+            calls: Default::default(),
+            moons,
+        }
+    }
+}
 #[wasm_bindgen]
 impl Sky {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
-        let a = Arena::default();
-        let s = study(&a);
-        Self {
-            view: View::new(1., 1., 0., 0., 0.),
-            plan: a.compile(s.light),
-            ray: s.ray,
-            rays: a.compile(s.ray),
-            calls: Default::default(),
-        }
+        Self::build(None)
+    }
+    pub fn moons() -> Self {
+        Self::build(Some(moon::Moons::default()))
+    }
+    pub fn records(&mut self, data: &[f32]) -> bool {
+        self.moons.as_mut().is_some_and(|moons| moons.replace(data))
+    }
+    pub fn bearing(&self, bearing: f32, elevation: f32) -> Vec<f32> {
+        Direction::degrees(bearing, elevation).0.to_array().to_vec()
+    }
+    pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
+        self.view.angles(x, y)
+    }
+    #[wasm_bindgen(js_name = radiusPixels)]
+    pub fn radius_pixels(&self, degrees: f32) -> f32 {
+        self.view.radius_pixels(degrees)
     }
     pub fn observe(&mut self, w: f32, h: f32, yaw: f32, pitch: f32, e: f32) -> Vec<f32> {
         self.view = View::new(w, h, yaw, pitch, e);
         let inputs = self.view.inputs(e);
-        self.plan.update(&inputs);
         self.rays.update(&inputs);
+        if let Some(moons) = &mut self.moons {
+            let mut combined = [[0.; 4]; moon::INPUTS];
+            combined[..SKY_INPUTS].copy_from_slice(&inputs);
+            combined[SKY_INPUTS..].copy_from_slice(moons.bindings(&self.view));
+            self.plan.update(&combined);
+        } else {
+            self.plan.update(&inputs);
+        }
         self.plan.uniforms().to_vec()
     }
     pub fn code(&self) -> String {
@@ -100,6 +136,49 @@ impl Sky {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moon_support_and_order_survive_record_edits() {
+        let mut sky = Sky::moons();
+        let observer = |sky: &mut Sky| sky.observe(1400., 900., 0., 10., -6.);
+        let upper = sky.bearing(-6., 23.);
+        let lower = sky.bearing(-6., 19.65);
+        let outside = sky.bearing(-6., 18.5);
+        let shader = sky.code();
+        let initial = observer(&mut sky);
+        let bare = sky.sample(&outside);
+        let a = [-6., 23., 3.5, 1., 0.82, 0.58, -1.];
+        let b = [-6., 23., 3.5, 0.58, 0.76, 1., -1.];
+
+        assert!(sky.records(&a));
+        assert_eq!(observer(&mut sky).len(), initial.len());
+        assert_eq!(sky.sample(&outside), bare);
+        let crescent = sky.colour(&lower);
+        assert!(crescent[0] > crescent[2] && crescent[0] > 215);
+        assert!(sky.colour(&upper)[0] < 50);
+
+        assert!(sky.records(&b));
+        observer(&mut sky);
+        let top = sky.sample(&lower);
+        assert!(sky.records(&[a, b].concat()));
+        observer(&mut sky);
+        assert_eq!(sky.sample(&lower), top);
+
+        for count in 3..=8 {
+            assert!(sky.records(&b.repeat(count)));
+            assert_eq!(observer(&mut sky).len(), initial.len());
+            assert_eq!(sky.sample(&lower), top);
+        }
+        assert!(!sky.records(&a.repeat(9)));
+        observer(&mut sky);
+        assert_eq!(sky.sample(&lower), top);
+        assert_eq!(sky.code(), shader);
+
+        let [x, y] = sky.project(&upper).try_into().unwrap();
+        let [bearing, elevation] = sky.angles(x, y).try_into().unwrap();
+        assert!((bearing + 6.).abs() < 1e-4 && (elevation - 23.).abs() < 1e-4);
+    }
+
     #[test]
     fn north_then_east() {
         let a = Arena::default();

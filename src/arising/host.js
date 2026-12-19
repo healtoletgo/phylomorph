@@ -9,11 +9,38 @@ function fail(error) {
 }
 window.addEventListener('unhandledrejection', (event) => fail(event.reason));
 window.addEventListener('error', (event) => fail(event.message));
-const opening = { yaw: 0, pitch: 10, elevation: 1.8 };
+const query = new URLSearchParams(location.search);
+const first = query.has('first') || query.has('bench');
+const opening = { yaw: 0, pitch: 10, elevation: first ? 1.8 : -6 };
+function studies() {
+  const title = el('study'),
+    menu = el('studies');
+  const name = first ? 'First light' : 'Two moons';
+  title.textContent = name;
+  document.title = `${name} · Arising`;
+  canvas.setAttribute(
+    'aria-label',
+    first
+      ? canvas.getAttribute('aria-label')
+      : 'Two moons. Drag a moon to move it, tap to edit, or swipe the sky to turn.',
+  );
+  menu.children[first ? 0 : 1].setAttribute('aria-current', 'page');
+  function toggle(open) {
+    menu.hidden = !open;
+    title.setAttribute('aria-expanded', String(open));
+  }
+  title.onclick = (e) => {
+    e.preventDefault();
+    toggle(menu.hidden);
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.contains(e.target) && e.target !== title) toggle(false);
+  });
+}
 
 function keyboard(current, locked, setObservation, reset) {
   window.addEventListener('keydown', (e) => {
-    if (locked()) return;
+    if (locked() || e.target.matches('input,textarea,select')) return;
     const view = current();
     const step = e.shiftKey ? 0.1 : 1;
     switch (e.key) {
@@ -61,7 +88,7 @@ function makeProbe(sky, compareProbe, locked) {
   function showPin() {
     revision++;
     el('probe').hidden = !pinned;
-    for (const hint of document.querySelectorAll('footer > span')) hint.hidden = !!pinned;
+    for (const hint of document.querySelectorAll('footer > span')) hint.hidden = !first || !!pinned;
     const [x, y] = pinned ? sky.project(pinned) : [];
     const visible = x >= 0 && y >= 0 && x < canvas.width && y < canvas.height;
     el('pin').hidden = !visible;
@@ -99,9 +126,64 @@ function makeProbe(sky, compareProbe, locked) {
     },
   };
 }
+function gestures(sky, editor, probe, locked, current, setObservation) {
+  let gesture;
+  canvas.onpointerdown = (e) => {
+    if (locked() || gesture || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    const [x, y] = sky.sun();
+    gesture = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      yaw: current().yaw,
+      moon: editor?.hit(e.clientX * px(), e.clientY * py()),
+      sunY: y,
+      near: Math.hypot(x / px() - e.clientX, y / py() - e.clientY) < 48,
+    };
+  };
+  canvas.onpointermove = (e) => {
+    const g = gesture;
+    if (!g || g.id !== e.pointerId) return;
+    const dx = e.clientX - g.x,
+      dy = e.clientY - g.y;
+    if (g.moon) {
+      if (!g.mode && Math.hypot(dx, dy) >= 4) g.mode = 'move';
+      if (g.mode) editor.move(g.moon, dx * px(), dy * py(), g);
+      return;
+    }
+    if (!g.mode && Math.hypot(dx, dy) >= 4)
+      g.mode =
+        (g.near || (current().elevation < 0 && Number.isFinite(g.sunY))) && Math.abs(dy) > Math.abs(dx)
+          ? 'lift'
+          : 'turn';
+    if (g.mode === 'lift') setObservation({ elevation: sky.elevation(g.sunY + dy * py()) });
+    if (g.mode === 'turn') setObservation({ yaw: g.yaw - sky.turn(dx * px()) });
+  };
+  canvas.onpointerup = (e) => {
+    if (gesture?.id !== e.pointerId) return;
+    if (!gesture.mode && gesture.moon) {
+      probe.pin(null);
+      probe.showPin();
+      editor.select(gesture.moon.id);
+    } else if (!gesture.mode) {
+      editor?.dismiss();
+      probe.pin(sky.direction(Math.floor(e.clientX * px()) + 0.5, Math.floor(e.clientY * py()) + 0.5));
+      probe.showPin();
+    }
+    gesture = null;
+  };
+  canvas.onlostpointercapture = () => {
+    gesture = null;
+  };
+  return () => {
+    gesture = null;
+  };
+}
 async function start() {
   await init();
-  const sky = new Sky();
+  studies();
+  const sky = first ? new Sky() : Sky.moons();
   let view = opening;
   let uniforms = sky.observe(1, 1, 0, 0, 0);
   const renderer = await createDraw(canvas, sky.code(), uniforms, fail);
@@ -109,7 +191,6 @@ async function start() {
     scheduled = false,
     busy = false,
     inFlight = 0;
-  let gesture;
   function schedule() {
     if (scheduled || busy || inFlight >= 2) return;
     scheduled = true;
@@ -140,8 +221,10 @@ async function start() {
     if (!w || !h) return false;
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
+    editor?.upload();
     uniforms = sky.observe(w, h, view.yaw, view.pitch, view.elevation);
     el('angle').textContent = `${view.elevation.toFixed(1)}°`;
+    editor?.mark();
     probe.showPin();
     const sent = renderer.draw(uniforms);
     if (sent) {
@@ -157,47 +240,29 @@ async function start() {
     return renderer.compare(uniforms, canvas.width, canvas.height, points);
   }
   const probe = makeProbe(sky, compareProbe, () => busy);
+  const editor = first
+    ? null
+    : (await import('./studio.js')).studio(
+        sky,
+        canvas,
+        () => setObservation({}),
+        () => view,
+      );
   function reset() {
+    editor?.reset();
     probe.pin(null);
-    gesture = null;
+    cancel();
     setObservation(opening);
   }
   el('reset').onclick = reset;
-  canvas.onpointerdown = (e) => {
-    if (busy || gesture || e.button !== 0) return;
-    canvas.setPointerCapture(e.pointerId);
-    const [x, y] = sky.sun();
-    gesture = {
-      id: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      yaw: view.yaw,
-      sunY: y,
-      near: Math.hypot(x / px() - e.clientX, y / py() - e.clientY) < 48,
-    };
-  };
-  canvas.onpointermove = (e) => {
-    const g = gesture;
-    if (!g || g.id !== e.pointerId) return;
-    const dx = e.clientX - g.x,
-      dy = e.clientY - g.y;
-    if (!g.mode && Math.hypot(dx, dy) >= 4)
-      g.mode =
-        (g.near || (view.elevation < 0 && Number.isFinite(g.sunY))) && Math.abs(dy) > Math.abs(dx) ? 'lift' : 'turn';
-    if (g.mode === 'lift') setObservation({ elevation: sky.elevation(g.sunY + dy * py()) });
-    if (g.mode === 'turn') setObservation({ yaw: g.yaw - sky.turn(dx * px()) });
-  };
-  canvas.onpointerup = (e) => {
-    if (gesture?.id !== e.pointerId) return;
-    if (!gesture.mode) {
-      probe.pin(sky.direction(Math.floor(e.clientX * px()) + 0.5, Math.floor(e.clientY * py()) + 0.5));
-      probe.showPin();
-    }
-    gesture = null;
-  };
-  canvas.onlostpointercapture = () => {
-    gesture = null;
-  };
+  const cancel = gestures(
+    sky,
+    editor,
+    probe,
+    () => busy,
+    () => view,
+    setObservation,
+  );
   keyboard(
     () => view,
     () => busy,
@@ -208,10 +273,14 @@ async function start() {
   async function replay() {
     if (busy) throw new Error('Replay already running');
     busy = true;
-    gesture = null;
-    message.textContent = 'Checking First light…';
+    cancel();
+    message.textContent = first ? 'Checking First light…' : 'Checking Two moons…';
     try {
       await renderer.idle();
+      if (editor) {
+        const test = await import('./moon-replay.js');
+        return { build: 'BUILD_ID', scene: 'two-moons', ...(await test.replay(Sky.moons(), renderer)) };
+      }
       const test = await import('./replay.js');
       return {
         build: 'BUILD_ID',
@@ -227,6 +296,7 @@ async function start() {
   message.textContent = '';
   drawIfChanged();
   window.arising = {
+    scene: editor?.api,
     build: 'BUILD_ID',
     setObservation,
     drawIfChanged,
@@ -250,7 +320,16 @@ async function start() {
 }
 async function launch() {
   await start();
-  if (location.search !== '?bench') return;
+  if (query.has('replay') && !first) {
+    const report = await window.arising.replay();
+    window.arising.report = report;
+    message.textContent = `Two moons · ${report.build}\n${report.rounds} edit sequences · ${report.pipelines} new pipelines\nMax channel difference ${report.maxError}\nTap to close`;
+    message.onclick = () => {
+      message.textContent = '';
+    };
+    return;
+  }
+  if (!query.has('bench')) return;
   const report = await window.arising.replay();
   window.arising.report = report;
   const { timings, ordinaryFrames: f, comparisons } = report;
