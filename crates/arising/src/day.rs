@@ -31,7 +31,8 @@ pub fn inputs(orbit: &Orbit, edge: f32) -> Vec<[f32; 4]> {
         orbit.sun.extend(0.).to_array(),
         [orbit.sun_core, 0., 0., 0.],
         orbit.moon.extend(0.).to_array(),
-        [orbit.moon_radius, orbit.moon_visible, orbit.phase, 0.],
+        // Eclipse dims the whole face. The horizon clips individual rays below.
+        [orbit.moon_radius, 1. - orbit.eclipse, orbit.phase, 0.],
         second.extend(0.).to_array(),
         [
             2_f32.to_radians(),
@@ -76,6 +77,11 @@ pub fn compose(a: &Arena, ray: V, night: impl FnOnce(V) -> V, second: bool) -> (
     } else {
         light
     };
+    // Keep the twilight gradient on both sides of the skyline. Only the part
+    // of each pixel above it sees the celestial bodies, even at high zoom.
+    let pixel = a.input(PIXEL, "pixel angular width");
+    let above = unit(a, a.add(a.f(0.5), a.div(a.y(ray), pixel)));
+    let light = a.mix(air, light, above);
     // Bedrock sRGB-encodes and decodes the sky shoulder before adding glow.
     // Those inverse operations cancel, so the shoulder stays in linear light.
     let shoulder = map(a, light, |x| {
@@ -373,6 +379,46 @@ mod tests {
     use super::*;
     use crate::orbit::orbit;
     use crate::sky::Direction;
+
+    #[test]
+    fn horizon_splits_both_discs_and_preserves_twilight() {
+        let a = Arena::default();
+        let ray = a.norm(a.pixel());
+        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false);
+        let mut plan = a.compile(root);
+        for solar in [true, false] {
+            let mut state = orbit(20625., if solar { 19.5 } else { 0. }, 40.);
+            let centre = Direction::degrees(0., -0.5).0;
+            if solar {
+                state.sun = centre;
+            } else {
+                state.moon = centre;
+                state.sun = -Vec3::Z;
+                state.phase = 1.;
+                state.eclipse = 0.;
+                state.moon_visible = 0.;
+            }
+            let mut rows = vec![[0.; 4]; SUN];
+            rows.extend(inputs(&state, 0.0005));
+            plan.update(&rows);
+            let sample = |plan: &crate::Plan, pitch| {
+                plan.at(ray, Direction::degrees(0., pitch).0.to_array())[0]
+            };
+            let below = sample(&plan, -0.75);
+            let above = sample(&plan, 0.5);
+            // Compare the same rays with just the disc removed. The sky itself
+            // changes with bearing, so another direction is not a baseline.
+            if solar {
+                rows[SUN_SHAPE][0] = 1e9;
+                assert!(below > 0.05);
+            } else {
+                rows[MOON_SHAPE][1] = 0.;
+            }
+            plan.update(&rows);
+            assert!((below - sample(&plan, -0.75)).abs() < 1e-5);
+            assert!(above > sample(&plan, 0.5) + 0.05);
+        }
+    }
 
     #[test]
     fn noon_and_twilight_match_bedrock_sky_samples() {
