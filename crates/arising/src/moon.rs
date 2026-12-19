@@ -1,5 +1,6 @@
+use crate::day::{Daylight, SKY_INPUTS};
 use crate::expr::*;
-use crate::sky::{disc_coverage, disc_distance, disc_edges, Direction, Study, View, SKY_INPUTS};
+use crate::sky::{disc_coverage, disc_distance, disc_edges, Direction};
 use glam::Vec3;
 
 const CAPACITY: usize = 8;
@@ -99,12 +100,11 @@ impl Moons {
         true
     }
 
-    pub fn bindings(&mut self, view: &View) -> &[[f32; 4]] {
-        let edge = view.edge();
-        if self.observation == Some((edge, view.sun)) {
+    pub fn bindings(&mut self, edge: f32, sun: Vec3) -> &[[f32; 4]] {
+        if self.observation == Some((edge, sun)) {
             return &self.cached;
         }
-        self.observation = Some((edge, view.sun));
+        self.observation = Some((edge, sun));
         let centres: [Vec3; CAPACITY] = std::array::from_fn(|index| {
             self.records
                 .get(index)
@@ -125,7 +125,7 @@ impl Moons {
             slots[1] = (moon.right * moon.inverse_scale).extend(0.).to_array();
             slots[2] = (moon.up * moon.inverse_scale).extend(0.).to_array();
             slots[4] = moon.tint.extend(0.).to_array();
-            let source = moon.source.map_or(view.sun, |i| centres[i]);
+            let source = moon.source.map_or(sun, |i| centres[i]);
             if moon.source_direction != Some(source) {
                 moon.source_direction = Some(source);
                 slots[3] = [
@@ -145,7 +145,7 @@ impl Moons {
     }
 }
 
-pub fn compose(a: &Arena, study: &Study) -> V {
+pub fn compose(a: &Arena, study: &Daylight) -> V {
     // Each record covers the sky and every earlier record beneath it.
     (0..CAPACITY).fold(study.light, |behind, index| {
         moon(
@@ -165,7 +165,7 @@ fn moon(a: &Arena, ray: V, study_air: V, behind: V, base: usize) -> V {
     let light = a.input3(base + 3, "moon light in tangent basis");
     let tint = a.input3(base + 4, "moon tint");
     let earthshine = a.mix(a.v([0.015, 0.025, 0.046]), tint, a.f(0.006));
-    let lit = a.scale(tint, a.f(3.2));
+    let lit = a.scale(tint, a.f(0.82));
     let edges = a.input3(base + 5, "moon disc edges");
     let distance = disc_distance(a, ray, centre);
     let outer = a.y(edges);
@@ -195,13 +195,14 @@ mod tests {
         let mut records = [
             -6., 23., 3.5, 1., 0.84, 0.59, -1., 6., 17., 2.7, 0.58, 0.76, 1., -1.,
         ];
-        let dusk = View::new(1179., 2013., 0., 10., -6.);
-        let dawn = View::new(1179., 2013., 0., 10., 10.);
+        let edge = crate::sky::View::new(1179., 2013., 0., 10.).edge();
+        let dusk = Direction::degrees(0., -6.).0;
+        let dawn = Direction::degrees(0., 10.).0;
         assert!(moons.replace(&records));
-        let original = moons.bindings(&dusk).to_vec();
+        let original = moons.bindings(edge, dusk).to_vec();
         records[10] = 0.25;
         assert!(moons.replace(&records));
-        let tinted = moons.bindings(&dusk).to_vec();
+        let tinted = moons.bindings(edge, dusk).to_vec();
         let changes = |left: &[[f32; 4]], right: &[[f32; 4]]| {
             left.iter()
                 .zip(right)
@@ -210,6 +211,9 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(changes(&original, &tinted), [BINDINGS + 4]);
-        assert_eq!(changes(&tinted, moons.bindings(&dawn)), [3, BINDINGS + 3]);
+        assert_eq!(
+            changes(&tinted, moons.bindings(edge, dawn)),
+            [3, BINDINGS + 3]
+        );
     }
 }

@@ -1,4 +1,4 @@
-// The Build 3 sky uses the authored palette and light response of Bedrock c3f410f:
+// The shared sky uses the authored palette and light response of Bedrock c3f410f:
 // skyAt in bedrock.wgsl, airDisp in scripts/bedrock-sky.ts, and airOf in src/bedrock/air.ts.
 // The display-space gradient comes from Landfall's sky/gradient.glsl. All directional
 // colour below is built with the same expressions that run in the scalar evaluator.
@@ -11,25 +11,39 @@ pub const COVER: f32 = 0.112;
 pub const GLOOM: f32 = 0.21;
 const SUN: usize = 4;
 const SUN_SHAPE: usize = 5;
-const MOON: usize = 6;
-const MOON_SHAPE: usize = 7;
-const SECOND: usize = 8;
-const SECOND_SHAPE: usize = 9;
-const PIXEL: usize = 10;
+const PIXEL: usize = 6;
+const MOON: usize = 7;
+const MOON_SHAPE: usize = 8;
+const SECOND: usize = 9;
+const SECOND_SHAPE: usize = 10;
 const COOL_TINT: [f32; 3] = [0.58, 0.76, 1.];
 const WARM_TINT: [f32; 3] = [1., 0.47, 0.21];
-pub const INPUTS: usize = PIXEL - SUN + 1;
+pub const INPUTS: usize = SECOND_SHAPE + 1;
+pub const SKY_INPUTS: usize = PIXEL + 1;
 
 pub fn second_moon() -> Vec3 {
     crate::sky::Direction::degrees(208., 27.).0
 }
 
-pub fn inputs(orbit: &Orbit, edge: f32) -> Vec<[f32; 4]> {
+pub fn sky_inputs(
+    camera: [[f32; 4]; 4],
+    sun: Vec3,
+    core: f32,
+    edge: f32,
+) -> [[f32; 4]; SKY_INPUTS] {
+    let mut rows = [[0.; 4]; SKY_INPUTS];
+    rows[..SUN].copy_from_slice(&camera);
+    rows[SUN] = sun.extend(0.).to_array();
+    rows[SUN_SHAPE][0] = core;
+    rows[PIXEL][0] = 2. * edge;
+    rows
+}
+
+pub fn inputs(camera: [[f32; 4]; 4], orbit: &Orbit, edge: f32) -> [[f32; 4]; INPUTS] {
     let second = second_moon();
-    // As in Bedrock, the moon limb uses a linear ramp over one angular pixel.
-    vec![
-        orbit.sun.extend(0.).to_array(),
-        [orbit.sun_core, 0., 0., 0.],
+    let mut rows = [[0.; 4]; INPUTS];
+    rows[..SKY_INPUTS].copy_from_slice(&sky_inputs(camera, orbit.sun, orbit.sun_core, edge));
+    rows[MOON..].copy_from_slice(&[
         orbit.moon.extend(0.).to_array(),
         // Eclipse dims the whole face. The horizon clips individual rays below.
         [orbit.moon_radius, 1. - orbit.eclipse, orbit.phase, 0.],
@@ -40,18 +54,81 @@ pub fn inputs(orbit: &Orbit, edge: f32) -> Vec<[f32; 4]> {
             (1. - orbit.sun.dot(second)) * 0.5,
             0.,
         ],
-        [2. * edge, 0., 0., 0.],
-    ]
+    ]);
+    rows
+}
+
+// Every study starts with the same sunlight and atmosphere. Insert the other
+// bodies before applying horizon coverage and exposure once to the whole view.
+pub struct Daylight {
+    pub ray: V,
+    pub light: V,
+    air: V,
+    sun: V,
+    day: F,
+    sunset: F,
+    darkness: F,
+}
+impl Daylight {
+    pub fn new(a: &Arena, ray: V) -> Self {
+        let sun = a.input3(SUN, "sun direction");
+        let sun_height = a.y(sun);
+        let day = smooth(a, -0.17, 0.14, sun_height);
+        let sunset = smooth(a, 0.35, 0.02, a.abs(sun_height));
+        let darkness = inverse(a, day);
+        let air = map(a, gradient(a, ray, sun, day, sunset), |x| decode(a, x));
+        let light = solar(a, ray, sun, sunset, air);
+        Self {
+            ray,
+            light,
+            air,
+            sun,
+            day,
+            sunset,
+            darkness,
+        }
+    }
+
+    pub fn finish(&self, a: &Arena, light: V) -> V {
+        let Self {
+            ray,
+            air,
+            day,
+            darkness,
+            ..
+        } = *self;
+        // Keep the twilight gradient on both sides of the skyline. Only the part
+        // of each pixel above it sees the celestial bodies, even at high zoom.
+        let pixel = a.input(PIXEL, "pixel angular width");
+        let above = unit(a, a.add(a.f(0.5), a.div(a.y(ray), pixel)));
+        let light = a.mix(air, light, above);
+        // Bedrock sRGB-encodes and decodes the sky shoulder before adding glow.
+        // Those inverse operations cancel, so the shoulder stays in linear light.
+        let shoulder = map(a, light, |x| {
+            let excess = positive(a, a.sub(x, a.f(0.8)));
+            a.add(
+                a.clamp(x, a.f(0.), a.f(0.8)),
+                a.div(a.mul(a.f(0.2), excess), a.add(a.f(0.2), excess)),
+            )
+        });
+        let open = a.mul(a.f(0.7 + 0.3 * (1. - COVER)), darkness);
+        let glow = a.scale(a.v([0.09, 0.135, 0.22]), a.mul(a.f(0.014), open));
+        a.scale(
+            a.plus(shoulder, glow),
+            a.sub(a.f(1.4), a.mul(a.f(0.4), day)),
+        )
+    }
 }
 
 pub fn compose(a: &Arena, ray: V, night: impl FnOnce(V) -> V, second: bool) -> (V, Option<V>) {
-    let sun = a.input3(SUN, "sun direction");
-    let sun_height = a.y(sun);
-    let day = smooth(a, -0.17, 0.14, sun_height);
-    let sunset = smooth(a, 0.35, 0.02, a.abs(sun_height));
-    let darkness = inverse(a, day);
-    let air = map(a, gradient(a, ray, sun, day, sunset), |x| decode(a, x));
-    let light = a.plus(solar(a, ray, sun, sunset, air), night(ray));
+    let sky = Daylight::new(a, ray);
+    let Daylight {
+        sun,
+        sunset,
+        darkness,
+        ..
+    } = sky;
+    let light = a.plus(sky.light, night(ray));
     let light = lunar(
         a,
         ray,
@@ -77,27 +154,7 @@ pub fn compose(a: &Arena, ray: V, night: impl FnOnce(V) -> V, second: bool) -> (
     } else {
         light
     };
-    // Keep the twilight gradient on both sides of the skyline. Only the part
-    // of each pixel above it sees the celestial bodies, even at high zoom.
-    let pixel = a.input(PIXEL, "pixel angular width");
-    let above = unit(a, a.add(a.f(0.5), a.div(a.y(ray), pixel)));
-    let light = a.mix(air, light, above);
-    // Bedrock sRGB-encodes and decodes the sky shoulder before adding glow.
-    // Those inverse operations cancel, so the shoulder stays in linear light.
-    let shoulder = map(a, light, |x| {
-        let excess = positive(a, a.sub(x, a.f(0.8)));
-        a.add(
-            a.clamp(x, a.f(0.), a.f(0.8)),
-            a.div(a.mul(a.f(0.2), excess), a.add(a.f(0.2), excess)),
-        )
-    });
-    let open = a.mul(a.f(0.7 + 0.3 * (1. - COVER)), darkness);
-    let glow = a.scale(a.v([0.09, 0.135, 0.22]), a.mul(a.f(0.014), open));
-    let result = a.scale(
-        a.plus(shoulder, glow),
-        a.sub(a.f(1.4), a.mul(a.f(0.4), day)),
-    );
-    (result, second_tint)
+    (sky.finish(a, light), second_tint)
 }
 
 fn gradient(a: &Arena, ray: V, sun: V, day: F, sunset: F) -> V {
@@ -239,10 +296,7 @@ fn solar(a: &Arena, ray: V, sun: V, sunset: F, air: V) -> V {
             |x| decode(a, x),
         );
         let halo = a.mul(a.mul(a.f(0.22 * 1.6), vis), a.exp(a.mul(a.f(-4.), angle)));
-        a.plus(
-            a.mix(air, disc, a.mul(core, a.f(CLEAR))),
-            a.scale(halo_col, halo),
-        )
+        a.plus(a.mix(air, disc, a.mul(core, vis)), a.scale(halo_col, halo))
     })
 }
 
@@ -398,8 +452,7 @@ mod tests {
                 state.eclipse = 0.;
                 state.moon_visible = 0.;
             }
-            let mut rows = vec![[0.; 4]; SUN];
-            rows.extend(inputs(&state, 0.0005));
+            let mut rows = inputs([[0.; 4]; 4], &state, 0.0005);
             plan.update(&rows);
             let sample = |plan: &crate::Plan, pitch| {
                 plan.at(ray, Direction::degrees(0., pitch).0.to_array())[0]
@@ -436,8 +489,7 @@ mod tests {
             (19.5, 301., 18., 320, [212, 133, 70]),
         ] {
             let state = orbit(20625., hour, 40.);
-            let mut rows = vec![[0.; 4]; SUN];
-            rows.extend(inputs(&state, (0.5_f32 / focal).atan()));
+            let rows = inputs([[0.; 4]; 4], &state, (0.5_f32 / focal).atan());
             plan.update(&rows);
             let forward = Direction::degrees(yaw, pitch).0;
             let (sin, cos) = yaw.to_radians().sin_cos();

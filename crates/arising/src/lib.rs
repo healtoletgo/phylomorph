@@ -8,6 +8,7 @@ mod observation;
 mod orbit;
 mod scalar;
 mod sky;
+use day::{Daylight, DISPLAY, SKY_INPUTS};
 pub use expr::*;
 use glam::Vec3;
 use sky::*;
@@ -19,20 +20,16 @@ const VERTEX: &str = r#"
     return vec4f(xy[i],0,1);
 }
 "#;
-const SCREEN: &str = r#"
-fn display(rgb:vec3f)->vec3f {
-    return sqrt(max(vec3f(0),vec3f(1)-exp(-rgb)));
-}
-"#;
 fn encode(light: [f32; 3]) -> Vec<u8> {
-    light
-        .map(|v| ((1. - (-v).exp()).max(0.).sqrt() * 255.).round() as u8)
+    day::display(light)
+        .map(|v| (v * 255.).round() as u8)
         .to_vec()
 }
 
 #[wasm_bindgen]
 pub struct Sky {
     view: View,
+    sun: Vec3,
     plan: Plan,
     ray: V,
     rays: Plan,
@@ -47,15 +44,16 @@ impl Default for Sky {
 impl Sky {
     fn build(moons: Option<moon::Moons>) -> Self {
         let a = Arena::default();
-        let s = study(&a);
+        let s = Daylight::new(&a, ray_at(&a));
         let light = if moons.is_some() {
             moon::compose(&a, &s)
         } else {
             s.light
         };
         Self {
-            view: View::new(1., 1., 0., 0., 0.),
-            plan: a.compile(light),
+            view: View::new(1., 1., 0., 0.),
+            sun: Vec3::Z,
+            plan: a.compile(s.finish(&a, light)),
             ray: s.ray,
             rays: a.compile(s.ray),
             calls: Default::default(),
@@ -86,13 +84,15 @@ impl Sky {
         self.view.radius_pixels(degrees)
     }
     pub fn observe(&mut self, w: f32, h: f32, yaw: f32, pitch: f32, e: f32) -> Vec<f32> {
-        self.view = View::new(w, h, yaw, pitch, e);
-        let inputs = self.view.inputs(e);
+        self.view = View::new(w, h, yaw, pitch);
+        self.sun = Direction::degrees(0., e).0;
+        let (_, core) = orbit::solar_shape(self.sun.y);
+        let inputs = day::sky_inputs(self.view.camera(), self.sun, core, self.view.edge());
         self.rays.update(&inputs);
         if let Some(moons) = &mut self.moons {
             let mut combined = [[0.; 4]; moon::INPUTS];
             combined[..SKY_INPUTS].copy_from_slice(&inputs);
-            combined[SKY_INPUTS..].copy_from_slice(moons.bindings(&self.view));
+            combined[SKY_INPUTS..].copy_from_slice(moons.bindings(self.view.edge(), self.sun));
             self.plan.update(&combined);
         } else {
             self.plan.update(&inputs);
@@ -100,7 +100,7 @@ impl Sky {
         self.plan.uniforms().to_vec()
     }
     pub fn code(&self) -> String {
-        format!("{VERTEX}{SCREEN}{}", self.plan.wgsl())
+        format!("{VERTEX}{DISPLAY}{}", self.plan.wgsl())
     }
     pub fn dump(&self) -> String {
         self.plan.dump()
@@ -137,7 +137,7 @@ impl Sky {
         self.view.turn(dx)
     }
     pub fn sun(&self) -> Vec<f32> {
-        self.view.project(self.view.sun)
+        self.view.project(self.sun)
     }
 }
 #[cfg(test)]
@@ -187,34 +187,69 @@ mod tests {
     }
 
     #[test]
+    fn same_sun_from_dawn_to_day_across_all_three_studies() {
+        let mut first = Sky::new();
+        let mut moons = Sky::moons();
+        let mut day = observation::DaySky::new(false, false, false);
+        // Turn to the rising Sun. The manual studies keep it at bearing zero.
+        for hour in [4.3, 4.5, 4.6, 4.7, 5., 6., 7.] {
+            let sun = orbit::orbit(20625., hour, 40.).sun;
+            let yaw = sun.x.atan2(sun.z).to_degrees();
+            let elevation = sun.y.atan2(sun.x.hypot(sun.z)).to_degrees();
+            first.observe(513., 513., 0., elevation, elevation);
+            moons.observe(513., 513., 0., elevation, elevation);
+            day.observe(&[
+                513.,
+                513.,
+                yaw.into(),
+                elevation.into(),
+                60.,
+                20625.,
+                hour,
+                40.,
+                1.,
+                23.,
+            ]);
+            // Include disc, halo, and horizon on both sides of sunrise.
+            for offset in -42..=42 {
+                for (x, y) in [(256 + offset, 256), (256, 256 + offset)] {
+                    let (x, y) = (x as f32, y as f32);
+                    let expected = first.pixel(x, y);
+                    assert_eq!(expected, moons.pixel(x, y));
+                    let actual = day.pixel(x, y);
+                    assert!(
+                        expected
+                            .iter()
+                            .zip(&actual)
+                            .all(|(a, b)| a.abs_diff(*b) <= 1),
+                        "{hour} ({x},{y}): {expected:?} vs {actual:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn north_then_east() {
-        let a = Arena::default();
-        let s = study(&a);
-        let mut fixture = a.compile(s.fixture);
         let mut sky = Sky::new();
         let mut pinned = vec![];
         let mut initial = vec![];
         for yaw in [0., 90.] {
             sky.observe(513., 513., yaw, 0., 0.);
-            fixture.update(&sky.view.inputs(0.));
-            let [chord, core, glow] = fixture.sample([256.5, 256.5, 0.]);
             let ray = sky.direction(256.5, 256.5);
             if yaw == 0. {
                 assert_eq!(ray, [0., 0., 1.]);
-                assert_eq!([chord, core, glow], [0., 1., 1.]);
                 pinned = ray;
                 initial = sky.sample(&pinned);
             } else {
                 assert!((Vec3::from_slice(&ray) - Vec3::X).length() < 1e-6);
-                assert!((chord - 2.).abs() < 1e-6 && core == 0.);
-                assert!((glow / (-36f32).exp() - 1.).abs() < 1e-5);
+                assert!(sky.sample(&ray)[0] < initial[0]);
                 assert!(sky.project(&pinned).is_empty());
             }
             assert_eq!(sky.sample(&pinned), initial);
         }
-        let air = a.compile(s.air);
-        assert!(!air.dump().contains("sun direction"));
-        assert!(air.stats()[3] < sky.stats()[3]);
+        assert!(!sky.rays.dump().contains("sun direction"));
+        assert!(sky.rays.stats()[3] < sky.stats()[3]);
         println!("{}", sky.dump());
     }
 }

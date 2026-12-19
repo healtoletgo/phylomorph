@@ -1,9 +1,11 @@
 const SIZE = 513;
 const UPDATES = 600;
 const WARMUP = 24;
+const LIMB_SPAN = 32;
 const VIEWS = [
   [0, 0, 6],
   [16, 9, 24],
+  [0, 0, 0.3],
   [90, 0, -10],
 ];
 
@@ -36,15 +38,15 @@ function probes(sun) {
   for (let i = 0; i < 256; i++) seeded.push([next(), next()]);
 
   // Sample a horizontal slice through the solar disc and its immediate surroundings.
-  const limb = sun.length ? Array.from({ length: 25 }, (_, i) => [x + i - 12, y]) : [];
-  return [...fixed, ...seeded, ...limb];
+  const limb = sun.length ? Array.from({ length: 2 * LIMB_SPAN + 1 }, (_, i) => [x + i - LIMB_SPAN, y]) : [];
+  return { points: [...fixed, ...seeded, ...limb], fixedCount: fixed.length, limbStart: fixed.length + seeded.length };
 }
 
 function limbDisplacement(cpu, gpu) {
   if (!cpu.length) return null;
   // Source the threshold from the scalar center and the nearby background.
   const edge = (cpu[0][2] + cpu.at(-1)[2]) / 2;
-  const threshold = (edge + cpu[12][2]) / 2;
+  const threshold = (edge + cpu[LIMB_SPAN][2]) / 2;
   const hits = (colors) => colors.map((rgb, i) => (rgb[2] >= threshold ? i : -1)).filter((i) => i >= 0);
   const expected = hits(cpu);
   const actual = hits(gpu);
@@ -61,7 +63,7 @@ async function compare(sky, renderer, direct) {
   for (const [yaw, pitch, elevation] of VIEWS) {
     const uniforms = sky.observe(SIZE, SIZE, yaw, pitch, elevation);
     const sun = sky.sun();
-    const points = probes(sun);
+    const { points, fixedCount, limbStart } = probes(sun);
     const cpu = points.map(([x, y]) => Array.from(sky.pixel(x, y)));
     const gpu = await renderer.compare(uniforms, SIZE, SIZE, points);
     const control = await direct.compare(uniforms, SIZE, SIZE, points);
@@ -73,9 +75,10 @@ async function compare(sky, renderer, direct) {
     points.forEach((point, i) => {
       const error = Math.max(...cpu[i].map((value, channel) => Math.abs(value - gpu[i][channel])));
       const controlError = Math.max(...gpu[i].map((value, channel) => Math.abs(value - control[i][channel])));
-      const limb = i >= 272 || (sun.length > 0 && Math.hypot(point[0] + 0.5 - sun[0], point[1] + 0.5 - sun[1]) < 7);
+      const limb =
+        i >= limbStart || (sun.length > 0 && Math.hypot(point[0] + 0.5 - sun[0], point[1] + 0.5 - sun[1]) < 18);
       const result = { point, cpu: cpu[i], gpu: gpu[i], direct: control[i], error, controlError };
-      if (i < 16) fixed.push(result);
+      if (i < fixedCount) fixed.push(result);
       if (error > 2 || controlError > 2) outliers.push({ ...result, limb });
       maxChannelError = Math.max(maxChannelError, error);
       maxControlError = Math.max(maxControlError, controlError);
@@ -88,7 +91,7 @@ async function compare(sky, renderer, direct) {
       maxChannelError,
       maxSmoothChannelError,
       maxControlError,
-      limb: limbDisplacement(cpu.slice(272), gpu.slice(272)),
+      limb: limbDisplacement(cpu.slice(limbStart), gpu.slice(limbStart)),
       fixed,
       outliers,
     });
@@ -216,24 +219,75 @@ export async function replay(sky, renderer, canvas, directCode) {
   }
 }
 
-// Independent handwritten control using the twelve slots listed in Sky.dump().
+// Handwritten sample math using the same frame values listed in Sky.dump().
 export function directShader(code) {
   return (
     code.slice(0, code.indexOf('@group')) +
     `
-@group(0) @binding(0) var<uniform> b:array<vec4f,12>;
-@fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {
- let offset=p.xy-b[0].xy;
- let ray=normalize(b[2].xyz+b[1].xyz*offset.x-b[3].xyz*offset.y);
- let delta=ray-b[4].xyz;
- let chord=dot(delta,delta);
- let core=1.-smoothstep(b[5].x,b[6].x,chord);
- let upper=mix(b[8].xyz,b[7].xyz,smoothstep(0.,0.64,ray.y));
- let air=mix(b[9].xyz,upper,smoothstep(-0.082,0.068,ray.y));
- let haze=1.10*exp(-15.*abs(ray.y))+1.45*exp(-36.*chord);
- let halo=1.65*exp(-550.*chord);
- let warm=smoothstep(-0.066,0.,ray.y)*(haze+halo)+core*b[11].x;
- return vec4f(display(air+b[10].xyz*warm),1.);
+@group(0) @binding(0) var<uniform> b: array<vec4f, 26>;
+
+fn unit(x: f32) -> f32 {
+  return clamp(x, 0., 1.);
+}
+
+fn decode(rgb: vec3f) -> vec3f {
+  return select(pow((rgb + 0.055) / 1.055, vec3f(2.4)), rgb / 12.92, rgb < vec3f(0.04045));
+}
+
+fn gradient(ray: vec3f) -> vec3f {
+  let height = ray.y;
+  let elevation = max(0., asin(clamp(height, -1., 1.)));
+  let zenith = b[5].xyz;
+  let horizon = b[6].xyz;
+  var sky = mix(horizon, zenith, 1. - exp(-2.6 * elevation));
+  let toward = clamp(dot(normalize(vec3f(ray.x, 0., ray.z) + 1e-5), b[7].xyz), -1., 1.);
+  let warmth = b[8].x;
+  if b[9].x != 0. {
+    let side = 0.22 + 0.78 * smoothstep(-0.55, 0.85, toward);
+    let y = unit(elevation * 0.63661975) / b[10].x;
+    var warm = mix(vec3f(1., 0.36, 0.14), vec3f(1., 0.58, 0.22), unit(y / 0.35));
+    warm = mix(warm, vec3f(1., 0.86, 0.5), unit((y - 0.35) / 0.65));
+    warm = mix(warm, warm * vec3f(1., 0.72, 0.55), b[11].x);
+    let pink = mix(warm, vec3f(0.95, 0.62, 0.62), 0.5);
+    warm = mix(pink, warm, smoothstep(-0.3, 0.6, toward));
+    let wedge = (1. - smoothstep(0.45, 1., y)) * side * warmth;
+    sky = mix(sky, warm, 0.85 * wedge);
+    let band = smoothstep(0.6, 1.05, y) * (1. - smoothstep(1.3, 2., y)) * warmth;
+    sky = mix(sky, vec3f(0.60, 0.42, 0.62), band * (0.12 + 0.18 * side));
+  }
+  let twilight = b[12].x * (1. - smoothstep(-0.55, 0.45, toward));
+  if twilight > 0.001 {
+    let edge = b[13].x * max(0., -toward);
+    let shadow = 1. - smoothstep(edge - 0.025, edge + 0.035, height);
+    let dark = mix(vec3f(1.), vec3f(0.72, 0.78, 0.94), 0.8 * (shadow * twilight));
+    let centre = edge + 0.04;
+    let width = select(0.035, 0.085, centre < height);
+    let d = (height - centre) / width;
+    let belt = exp(-d * d) * smoothstep(-0.02, 0.01, height);
+    sky = mix(sky * dark, b[14].xyz, 0.36 * (belt * twilight));
+  }
+  let washed = mix(sky, b[15].xyz, 0.1575);
+  return mix(washed, b[16].xyz, 1. - smoothstep(-0.05, 0., height));
+}
+
+fn sunlight(ray: vec3f, air: vec3f) -> vec3f {
+  if b[19].x == 0. {
+    return air;
+  }
+  let angle = acos(clamp(dot(ray, b[4].xyz), -1., 1.));
+  let core = unit(2.2 * exp(-(angle * angle * b[18].x)));
+  let halo = b[22].x * exp(-4. * angle);
+  return mix(air, b[20].xyz, core * b[17].x) + b[21].xyz * halo;
+}
+
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let offset = p.xy - b[0].xy;
+  let ray = normalize(b[2].xyz + b[1].xyz * offset.x - b[3].xyz * offset.y);
+  let air = decode(gradient(ray));
+  let light = mix(air, sunlight(ray, air), unit(0.5 + ray.y / b[23].x));
+  let excess = max(light - 0.8, vec3f(0.));
+  let shoulder = clamp(light, vec3f(0.), vec3f(0.8)) + 0.2 * excess / (excess + 0.2);
+  return vec4f(display((shoulder + b[24].xyz) * b[25].x), 1.);
 }`
   );
 }

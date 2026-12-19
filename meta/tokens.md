@@ -414,3 +414,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | skyday (GPT-6.2 Sol) | Daylight and lunar expressions | 1,620,734 | arising-day |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Day and night readiness and checkpoint review | 390,550 | arising-day |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Horizon clipping follow-up review (increment) | 164,257 | Arising day |
+| 2026-12-19 | suncontrol (GPT-6.2 Sol) | Update the independent First light comparison | 853,271 | shared daylight |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Shared daylight review (increment) | 338,329 | shared daylight |

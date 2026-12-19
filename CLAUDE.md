@@ -2,6 +2,8 @@
 
 **2026-12-19.** Arising is active in crates/arising and src/arising. Build with `npm run arising`. Bedrock is frozen and remains published. Its unfinished grass shader is preserved on branch `bedrock-grass-wip`.
 
+Arising studies are views of one evolving system. Carry improvements back to every study that uses the same phenomenon. All three skies share `Daylight` in `crates/arising/src/day.rs`. The controls supply the Sun's direction manually or from the ephemeris. The independent shader in `replay.js` is a benchmark control only. Historical versions remain available through tags.
+
 One language of ink and light (plants, landscape, human form), drawn in the browser. Node >= 22.18, TypeScript run directly.
 
 **Since 2026-12-13 the work is Landfall (`/landfall/`, src/landfall/, meta/design/landfall-next.md); since 2026-12-14 the rewrite is the only Landfall (the first one is in archive/landfall-v1/; /landfall/next/ redirects); the older demos are abandoned, and `npm run quick` and the deploy check cover Landfall only.** **Designer, start here:** the latest file in `meta/history/` (the handoff), then this project's memory index (`~/.claude/projects/-Users-svincent-projects-phylomorph/memory/MEMORY.md`), then the one backlog, `meta/backlog.md`. Quick check `npm run quick`, full check `npm run check`, pictures `npm run shot` (table below). Tokens: log agents in `meta/tokens.md`.

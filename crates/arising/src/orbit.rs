@@ -341,6 +341,15 @@ pub fn moon_direction(unix_days: f64, hour: f64, latitude: f64) -> Vec<f32> {
     vec3(place(&lunar_ecliptic(tt))).to_array().to_vec()
 }
 
+/// Apparent angular radius and light falloff for a Sun at this vertical direction cosine.
+pub fn solar_shape(height: f32) -> (f32, f32) {
+    let height = f64::from(height);
+    let glare = 0.44 + (0.70 - 0.44) * smoothstep(0.14, -0.02, height);
+    let sun_radius = 0.5334 * RAD * 10.0 * glare / 2.0;
+    let sun_core = 2.2_f64.ln() / sun_radius.powi(2);
+    (sun_radius as f32, sun_core as f32)
+}
+
 /// `unix_days` is the integer day since 1970-01-01, `hour` is local mean solar
 /// time treated as UT at longitude zero, and `latitude` is degrees north.
 /// Hours carry across dates, so the caller can use continuous astronomy time.
@@ -353,21 +362,19 @@ pub fn orbit(unix_days: f64, hour: f64, latitude: f64) -> Orbit {
     let phase = (1.0 - dot(sun, moon)) / 2.0;
     let eclipse = lunar_umbra(&sun_body, &moon_body);
     let moon_visible = smoothstep(-0.02, 0.02, moon[1]) * (1.0 - eclipse);
-    let glare = 0.44 + (0.70 - 0.44) * smoothstep(0.14, -0.02, sun[1]);
-    let sun_radius = 0.5334 * RAD * 10.0 * glare / 2.0;
     let moon_radius = (1737.4 / moon_body.distance).asin() * 10.0;
-    let sun_core = 2.2_f64.ln() / sun_radius.powi(2);
+    let (sun_radius, sun_core) = solar_shape(sun[1] as f32);
     let [px, py, pz] = precession(ut_centuries);
     let eq = h.map(|row| vec3([dot(row, px), dot(row, py), dot(row, pz)]));
     Orbit {
         sun: vec3(sun),
         moon: vec3(moon),
-        sun_radius: sun_radius as f32,
+        sun_radius,
         moon_radius: moon_radius as f32,
         phase: phase as f32,
         eclipse: eclipse as f32,
         moon_visible: moon_visible as f32,
-        sun_core: sun_core as f32,
+        sun_core,
         eq,
     }
 }

@@ -1,5 +1,5 @@
 use crate::{
-    day, night,
+    day, encode, night,
     orbit::{orbit, Orbit},
     sky::{ray_at, View},
     Arena, Plan, V, VERTEX,
@@ -18,11 +18,6 @@ pub struct DaySky {
     sky: Orbit,
     evaluations: u32,
     samples: std::cell::Cell<u32>,
-}
-fn encode(light: [f32; 3]) -> Vec<u8> {
-    day::display(light)
-        .map(|v| (v * 255.).round() as u8)
-        .to_vec()
 }
 #[wasm_bindgen]
 impl DaySky {
@@ -50,7 +45,7 @@ impl DaySky {
         let tint_index = tint.map(|v| plan.original_ids.binary_search(&v.0).unwrap());
         let key = [0., 0., 0.];
         Self {
-            view: View::new(1., 1., 0., 0., 0.),
+            view: View::new(1., 1., 0., 0.),
             ray,
             rays: a.compile(ray),
             plan,
@@ -81,16 +76,20 @@ impl DaySky {
             self.key = key;
         }
         let sky = &self.sky;
-        self.view = View::new(w as f32, h as f32, yaw as f32, pitch as f32, 0.);
+        self.view = View::new(w as f32, h as f32, yaw as f32, pitch as f32);
         self.view.lens(fov as f32);
-        let mut inputs = self.view.camera().to_vec();
+        let mut inputs = [[0.; 4]; day::INPUTS + 4];
+        inputs[..day::INPUTS].copy_from_slice(&day::inputs(
+            self.view.camera(),
+            sky,
+            self.view.edge(),
+        ));
         self.rays.update(&inputs);
-        inputs.extend(day::inputs(sky, self.view.edge()));
-        debug_assert_eq!(inputs.len(), 4 + day::INPUTS);
-        inputs.extend(sky.eq.map(|v| v.extend(0.).to_array()));
+        inputs[day::INPUTS..day::INPUTS + 3]
+            .copy_from_slice(&sky.eq.map(|v| v.extend(0.).to_array()));
         let t = ((-sky.sun.y - 0.08) / 0.14).clamp(0., 1.);
         let gate = t * t * (3. - 2. * t) * (1. - 1.4 * day::COVER) * (1. - day::GLOOM);
-        inputs.push([gate, seed as f32, brightness as f32, 0.]);
+        inputs[day::INPUTS + 3] = [gate, seed as f32, brightness as f32, 0.];
         self.plan.update(&inputs);
         self.plan.uniforms().to_vec()
     }

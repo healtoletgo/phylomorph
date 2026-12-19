@@ -11,7 +11,8 @@ const colours = [
 const field = (id, key, value) => ({ set: `${id}.${key}`, value });
 const angles = (id, [bearing, elevation]) => [
   field(id, 'bearing', { deg: bearing }),
-  field(id, 'elevation', { deg: elevation }),
+  // Keep a dragged moon reachable when the horizon hides its lower half.
+  field(id, 'elevation', { deg: Math.max(0, elevation) }),
 ];
 
 export function addMoon(parts, yaw) {
@@ -245,6 +246,7 @@ export function studio(sky, canvas, queue, view) {
     let best,
       nearest = Infinity;
     for (const p of parts().toReversed()) {
+      if (p.inputs.elevation.deg + p.inputs.radius.deg <= 0) continue;
       const [cx, cy] = sky.project(direction(p.id));
       const distance = Math.hypot(x - cx, y - cy);
       if (distance <= sky.radiusPixels(p.inputs.radius.deg)) return { id: p.id, cx, cy };

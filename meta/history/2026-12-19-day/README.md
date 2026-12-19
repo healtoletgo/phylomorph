@@ -85,3 +85,29 @@ The animation clock is independent and the held view starts at zero.
 
 Keep source coordinates separate from the moving observer. The next test is whether the
 same approach can find a silhouette accurately. These samples leave that question open.
+
+## Shared daylight follow-up
+
+All three studies now start with the same Sun, atmospheric gradient and halo.
+Each adds its own bodies before the shared horizon and exposure calculation.
+The Sun fades in the low atmosphere and the horizon hides each part of the disc as it sets.
+Only the source of the Sun direction differs. The two manual studies still support dragging.
+The Two moons editor keeps dragged centres at or above the horizon so a moon stays reachable.
+Its original face brightness saturated the shared display response, so the lit face now uses
+0.82 times the authored tint. The earlier images and measurements above describe the tagged study.
+
+The native test `same_sun_from_dawn_to_day_across_all_three_studies` aligns the manual skies
+with the ephemeris at seven times. It checks horizontal and vertical cuts across the disc
+and halo. The two manual views agree exactly. The rotated astronomical view is within one
+8-bit level. Run `cargo test -p arising` to repeat.
+
+Desktop Chrome, Apple Metal, 393 × 671, before committing this change.
+
+- First light matched the scalar evaluator and the independent benchmark at 1,283 points,
+  including the new 0.3° view. All three visible limb comparisons agreed. The 600 ordinary
+  changes triggered zero pipeline builds or readbacks and ten idle seconds added zero draws.
+- Two moons completed 100 edit sequences with zero pipeline builds and zero channel error.
+- Day & night completed 120 changes without rebuilding the galaxy or pipelines.
+  The largest channel error was one.
+
+The current browser replays are available at `?bench`, `?replay` and `?test` respectively.
