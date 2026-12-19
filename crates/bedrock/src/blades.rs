@@ -23,11 +23,13 @@ pub const BLADE_DARK: [f32; 3] = [0.034, 0.064, 0.011];
 pub const BLADE_BRIGHT: [f32; 3] = [0.15, 0.22, 0.038];
 pub const GRASS_PUSH: f32 = 0.0329; // Landfall's GRASS_LEAN (an internal constant, not a word)
 pub const GRASS_FLAT: f32 = 1.7;
-/// radians a pixel spans where the table's thinning is baked. The count of far blades grows as 1/px^2 (half a blade a pixel over every
+/// radians a pixel spans where the table's thinning is baked at the default zoom (and the coarsest ever). The count of far blades grows as 1/px^2 (half a blade a pixel over every
 /// pixel of far land), so this sizes the table, and the list of seen blades (64 bytes a blade) must bind in 128 MiB: 4.3e-5 (the tightest
 /// zoom) made 75 million blades, 4.3e-4 (the phone's default, 50 degrees over 2000 pixels) 2.5 million. At 6e-4 a pixel at the phone's
 /// default holds about 0.25 far blades, not 0.5; zoomed tighter than that the far meadow is sparser than the steady count a pixel.
 const FINE_PX: f32 = 6e-4;
+/// the view's footprint under which the table is made for the view alone (denser, for the bearings in view); the preset views at the phone's size are 2.9e-4 to 6e-4
+const ZOOM_AT: f32 = 3.0e-4;
 /// Landfall's weather (scene.ts WEATHER): the wind's speed, bearing it comes from, and gust amount; the sky's wind amount
 const WIND_SPEED: f64 = 3.0577; // 33 * 0.3 ** 1.25
 const WIND_FROM_DEG: f64 = 81.5;
@@ -51,26 +53,6 @@ struct GrassU {
 const LIST_WORDS: u64 = 16;
 const SLOT_STRIDE: u64 = 256;
 
-pub struct Blades {
-    pub total: u32,
-    pipeline: wgpu::RenderPipeline,
-    bind: wgpu::BindGroup,
-    uniforms: wgpu::Buffer,
-    // the list of blades that are seen, kept until the zoom changes, and the pose of each, made every frame
-    cull: wgpu::ComputePipeline,
-    cull_args: wgpu::ComputePipeline,
-    pose: wgpu::ComputePipeline,
-    store_bind: wgpu::BindGroup,
-    cull_bind: wgpu::BindGroup,
-    pose_bind: wgpu::BindGroup,
-    counts: wgpu::Buffer,
-    list: wgpu::Buffer,
-    args: wgpu::Buffer,
-    groups: [u32; 2],
-    /// the footprint (radians a pixel spans) the list was made at
-    listed_at: std::cell::Cell<f32>,
-}
-
 /// The constants the shader shares with this file (bedrock.wgsl's //CONSTS), so a blade's colour, bend, reach and rings have one
 /// source: the blades' bake and pose, and the ground's cached colour, read the same numbers.
 pub fn wgsl_consts() -> String {
@@ -78,7 +60,7 @@ pub fn wgsl_consts() -> String {
     let rings = RING_END.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join(", ");
     format!(
         "const GR_DARK = {};\nconst GR_BRIGHT = {};\nconst GR_HMEAN: f32 = {:?};\nconst GR_WEATHER: f32 = {:?};\nconst GR_PUSH: f32 = {:?};\nconst GR_FLAT: f32 = {:?};\n\
-         const GR_REACH: f32 = {:?};\nconst GR_DENSITY: f32 = {:?};\nconst GR_D0: f32 = {:?};\nconst GR_CELL0: f32 = {:?};\nconst BLADE_PX: f32 = {:?};\n\
+         const GR_REACH: f32 = {:?};\nconst GR_DENSITY: f32 = {:?};\nconst GR_D0: f32 = {:?};\nconst GR_CELL0: f32 = {:?};\nconst BLADE_PX: f32 = {:?};\nconst GR_FINE_PX: f32 = {:?};\n\
          const GR_SECTORS: u32 = {}u;\nconst GR_RINGS = array<f32, {}>({rings});\n",
         v3(BLADE_DARK),
         v3(BLADE_BRIGHT),
@@ -91,6 +73,7 @@ pub fn wgsl_consts() -> String {
         D0,
         CELL0,
         BLADE_PX,
+        FINE_PX,
         SECTORS,
         RING_END.len(),
     )
@@ -117,8 +100,114 @@ async fn finished(queue: &wgpu::Queue, report: &js_sys::Function, what: &str) ->
     wasm_bindgen_futures::JsFuture::from(done).await.map(|_| ()).map_err(|e| JsValue::from_str(&format!("bedrock: {what} failed: {e:?}")))
 }
 
+/// The blades that may be listed at once (the list takes 64 bytes a blade and must bind in one storage buffer).
+const CAP: u32 = 2_000_000;
+/// words of the new starts: a key's first slot (192), the total, the overflow (the total again when it passed CAP), the eye's height
+const STARTS_WORDS: u64 = KEYS as u64 + 4;
+
+/// What one rebuild of the table is made for: the footprint it thins at, and the bearings it covers.
+#[derive(Clone, Copy, PartialEq)]
+struct Target {
+    /// radians a pixel spans at the table's thinning (never more than the view's own)
+    level: f32,
+    /// the bearing at the window's middle, and its half width (pi: every bearing)
+    centre: f32,
+    half: f32,
+}
+
+/// the table's phases, one step a frame (`Blades::update`): count the blades of each ring per key, sum the keys' starts on the GPU,
+/// read whether they fit, write each ring's blades to their places, then list them
+enum Phase {
+    Count(usize),
+    Scan,
+    Wait,
+    Scatter(usize),
+}
+
+struct Ring {
+    k: u32,
+    n: u32,
+    nk: u32,
+    cell: f32,
+    half: i32,
+    side: u32,
+}
+
+struct Job {
+    target: Target,
+    rings: Vec<Ring>,
+    phase: Phase,
+}
+
+struct State {
+    built: Option<Target>,
+    job: Option<Job>,
+}
+
+pub struct Blades {
+    /// blades listed at the last listing (read back a frame or two later)
+    pub listed: Rc<std::cell::Cell<u32>>,
+    counts_read: wgpu::Buffer,
+    counts_busy: Rc<std::cell::Cell<bool>>,
+    count_now: std::cell::Cell<bool>,
+    pipeline: wgpu::RenderPipeline,
+    bind: wgpu::BindGroup,
+    uniforms: wgpu::Buffer,
+    // the list of blades that are seen, kept until the zoom or the table changes, and the pose of each, made every frame
+    cull: wgpu::ComputePipeline,
+    cull_args: wgpu::ComputePipeline,
+    pose: wgpu::ComputePipeline,
+    store_bind: wgpu::BindGroup,
+    cull_bind: wgpu::BindGroup,
+    pose_bind: wgpu::BindGroup,
+    counts: wgpu::Buffer,
+    list: wgpu::Buffer,
+    args: wgpu::Buffer,
+    groups: [u32; 2],
+    /// the footprint (radians a pixel spans) the list was made at
+    listed_at: std::cell::Cell<f32>,
+    /// the table was remade: the list takes the new starts
+    commit: std::cell::Cell<bool>,
+    // the table's bake
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    report: js_sys::Function,
+    bake: wgpu::ComputePipeline,
+    scan: wgpu::ComputePipeline,
+    bake_bind: wgpu::BindGroup,
+    scan_bind: wgpu::BindGroup,
+    params: wgpu::Buffer,
+    keys: wgpu::Buffer,
+    starts_new: wgpu::Buffer,
+    starts_cur: wgpu::Buffer,
+    flag_read: wgpu::Buffer,
+    flag: Rc<std::cell::RefCell<Option<Result<(), String>>>>,
+    eye_above: std::cell::Cell<f32>,
+    state: std::cell::RefCell<State>,
+}
+
+fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The most of a ring's blades the thinning can keep (bedrock.wgsl gr_keep, at the ring's nearest distance, the ground as low as the
+/// sea and so the most square it can be seen), so a table made for a tight zoom lists only the ranks that can be kept.
+fn keep_bound(level: f32, d0: f32, eye_above: f32) -> f32 {
+    const PX_REF: f32 = 0.00104;
+    const FAR_PX_M: f32 = 0.02;
+    const FACING_REF: f32 = 0.25;
+    const PIXEL_BLADES: f32 = 0.5;
+    let f = d0 * level;
+    let s = 1.0 / (1.0 + (f - 6.0 * PX_REF).max(0.0) / (5.0 * PX_REF)) / (1.0 + (f - FAR_PX_M).max(0.0) / FAR_PX_M);
+    let facing = eye_above.max(0.0) / eye_above.max(0.0).hypot(d0).max(1e-4);
+    let gf = 1.0 + smoothstep(FAR_PX_M, 2.0 * FAR_PX_M, f) * ((facing / FACING_REF).clamp(0.1, 1.0) - 1.0);
+    let second = PIXEL_BLADES * facing.max(0.02) / (D0 * GRASS_DENSITY * s * f * f).max(1e-9);
+    s * gf.min(second)
+}
+
 impl Blades {
-    /// Bakes the table (two passes a ring: count the blades kept per sector, then write them there) and makes the draw.
+    /// Makes the pipelines and buffers, and bakes the table for the whole view at the phone's default zoom (blocking: the first frame has blades).
     pub async fn make(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -141,6 +230,14 @@ impl Blades {
                 entry(6, storage(false), wgpu::ShaderStages::COMPUTE),
             ],
         });
+        let scan_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("blade scan"),
+            entries: &[
+                entry(4, uniform, wgpu::ShaderStages::COMPUTE),
+                entry(5, storage(false), wgpu::ShaderStages::COMPUTE),
+                entry(15, storage(false), wgpu::ShaderStages::COMPUTE),
+            ],
+        });
         // the bake reads the frame block and the store only: the page's own layout already holds the most storage buffers a
         // compute stage may bind, so it gets a group 0 of two entries
         let store_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -155,155 +252,100 @@ impl Blades {
                 wgpu::BindGroupEntry { binding: 1, resource: store.as_entire_binding() },
             ],
         });
-        let bake_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("blade bake"),
-            bind_group_layouts: &[Some(&store_layout), None, None, Some(&bake_layout)],
-            immediate_size: 0,
-        });
-        let bake = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("blade bake"),
-            layout: Some(&bake_pl),
-            module,
-            entry_point: Some("blade_bake"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-        let keys = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("blade keys"),
-            size: u64::from(KEYS) * 4,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let read = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("blade keys readback"),
-            size: keys.size(),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
+        let compute = |label: &str, layouts: [Option<&wgpu::BindGroupLayout>; 4], entry_point: &str| {
+            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some(label), bind_group_layouts: &layouts, immediate_size: 0 });
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pl),
+                module,
+                entry_point: Some(entry_point),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        };
+        let bake = compute("blade bake", [Some(&store_layout), None, None, Some(&bake_layout)], "blade_bake");
+        let scan = compute("blade scan", [None, None, None, Some(&scan_layout)], "blade_scan");
+        let eye = compute("blade eye", [Some(&store_layout), None, None, Some(&scan_layout)], "blade_eye");
+        let storage_buf = |label: &str, size: u64, extra: wgpu::BufferUsages| {
+            device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: wgpu::BufferUsages::STORAGE | extra, mapped_at_creation: false })
+        };
+        let keys = storage_buf("blade keys", u64::from(KEYS) * 4, wgpu::BufferUsages::COPY_DST);
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("blade bake parameters"),
             size: 48,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let nothing = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("no blades yet"),
-            size: RECORD_BYTES,
-            usage: wgpu::BufferUsages::STORAGE,
+        let limit = u64::from(device.limits().max_storage_buffer_binding_size);
+        let list_bytes = u64::from(CAP) * LIST_WORDS * 4;
+        if list_bytes > limit {
+            return Err(JsValue::from_str(&format!("bedrock: the list of seen blades may be {list_bytes} bytes ({CAP} blades), over the {limit} a storage buffer binds")));
+        }
+        let records = storage_buf("blades", u64::from(CAP) * RECORD_BYTES, wgpu::BufferUsages::empty());
+        let starts_new = storage_buf("blade starts, new", STARTS_WORDS * 4, wgpu::BufferUsages::COPY_SRC);
+        let starts_cur = storage_buf("blade starts", STARTS_WORDS * 4, wgpu::BufferUsages::COPY_DST);
+        let flag_read = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("blade table readback"),
+            size: 16,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let group = |records: &wgpu::Buffer| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("blade bake"),
-                layout: &bake_layout,
-                entries: &[
-                    wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 5, resource: keys.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 6, resource: records.as_entire_binding() },
-                ],
-            })
-        };
-        // one ring's candidates: its cells within the reach, each with its blades
-        let rings = RING_END.iter().enumerate().filter(|(k, _)| 0.8 * if *k == 0 { 0.0 } else { RING_END[*k - 1] } < REACH);
-        let pass = async |bind: &wgpu::BindGroup, scatter: bool| -> Result<(), JsValue> {
-            for (k, end) in rings.clone() {
-                let cell = CELL0 * (1u32 << k) as f32;
-                let far = end.min(REACH);
-                let half = (far / cell).ceil() as i32 + 1;
-                let side = (2 * half) as u32;
-                let n = (DENSITY * cell * cell).round() as u32;
-                let total = u64::from(side) * u64::from(side) * u64::from(n);
-                if total > u64::from(u32::MAX) {
-                    return Err(JsValue::from_str(&format!("bedrock: ring {k} of the grass has {total} candidate blades, more than a 32-bit index counts")));
-                }
-                let groups = total.div_ceil(64);
-                let gx = groups.min(65535) as u32;
-                let gy = groups.div_ceil(u64::from(gx)) as u32;
-                if gy > 65535 {
-                    return Err(JsValue::from_str(&format!("bedrock: ring {k} of the grass has {total} candidate blades, more than one dispatch holds")));
-                }
-                let words: [u32; 12] = [k as u32, n, side, gx * 64, (-half) as u32, u32::from(scatter), 0, 0, cell.to_bits(), FINE_PX.to_bits(), 0, 0];
-                queue.write_buffer(&params, 0, bytemuck::cast_slice(&words));
-                let mut enc = device.create_command_encoder(&Default::default());
-                {
-                    let mut p = enc.begin_compute_pass(&Default::default());
-                    p.set_pipeline(&bake);
-                    p.set_bind_group(0, &store_bind, &[]);
-                    p.set_bind_group(3, bind, &[]);
-                    p.dispatch_workgroups(gx, gy, 1);
-                }
-                queue.submit([enc.finish()]);
-                finished(queue, report, &format!("the blade bake of ring {k}")).await?;
-            }
-            Ok(())
-        };
-        pass(&group(&nothing), false).await?;
+        let bake_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("blade bake"),
+            layout: &bake_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 5, resource: keys.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 6, resource: records.as_entire_binding() },
+            ],
+        });
+        let scan_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("blade scan"),
+            layout: &scan_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 5, resource: keys.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 15, resource: starts_new.as_entire_binding() },
+            ],
+        });
+        // the eye's height above the sea, which bounds how square a far blade can be seen (so how many candidates a ring needs)
         let mut enc = device.create_command_encoder(&Default::default());
-        enc.copy_buffer_to_buffer(&keys, 0, &read, 0, keys.size());
+        {
+            let mut p = enc.begin_compute_pass(&Default::default());
+            p.set_pipeline(&eye);
+            p.set_bind_group(0, &store_bind, &[]);
+            p.set_bind_group(3, &scan_bind, &[]);
+            p.dispatch_workgroups(1, 1, 1);
+        }
+        enc.copy_buffer_to_buffer(&starts_new, u64::from(KEYS) * 4 + 8, &flag_read, 0, 4);
         queue.submit([enc.finish()]);
         let (tx, rx) = futures_channel_once();
-        read.slice(..).map_async(wgpu::MapMode::Read, move |r| tx(r));
-        rx.await.map_err(|e| JsValue::from_str(&format!("bedrock: mapping the blade counts: {e}")))?;
-        let counts: Vec<u32> = {
-            let view = read.slice(..).get_mapped_range().map_err(|e| JsValue::from_str(&format!("bedrock: reading the blade counts: {e}")))?;
-            bytemuck::cast_slice::<u8, u32>(&view).to_vec()
+        flag_read.slice(..4).map_async(wgpu::MapMode::Read, move |r| tx(r));
+        rx.await.map_err(|e| JsValue::from_str(&format!("bedrock: mapping the eye's height: {e}")))?;
+        let eye_above = {
+            let view = flag_read.slice(..4).get_mapped_range().map_err(|e| JsValue::from_str(&format!("bedrock: reading the eye's height: {e}")))?;
+            f32::from_bits(bytemuck::cast_slice::<u8, u32>(&view)[0])
         };
-        read.unmap();
-        let mut starts = Vec::with_capacity(KEYS as usize + 1);
-        let mut total = 0u32;
-        for c in &counts {
-            starts.push(total);
-            total += c;
-        }
-        starts.push(total);
-        let bytes = u64::from(total.max(1)) * RECORD_BYTES;
-        let limit = u64::from(device.limits().max_storage_buffer_binding_size);
-        if bytes > limit {
-            return Err(JsValue::from_str(&format!("bedrock: the blade table is {bytes} bytes ({total} blades), over the {limit} a storage buffer binds")));
-        }
-        web_sys::console::info_1(&JsValue::from_str(&format!(
-            "bedrock: the blade table holds {total} blades to {REACH} m ({:.1} MiB; the list of seen blades {:.1} MiB, the poses {:.1} MiB)",
-            bytes as f64 / 1048576.0,
-            (u64::from(total.max(1)) * LIST_WORDS * 4) as f64 / 1048576.0,
-            (u64::from(total.max(1)) * 16) as f64 / 1048576.0
-        )));
-        let records = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("blades"),
-            size: bytes,
-            usage: wgpu::BufferUsages::STORAGE,
-            mapped_at_creation: false,
-        });
-        queue.write_buffer(&keys, 0, bytemuck::cast_slice(&starts[..KEYS as usize]));
-        pass(&group(&records), true).await?;
+        flag_read.unmap();
 
         // ---- the list and the pose (blade_cull, blade_args, blade_pose) ----
-        let list_bytes = u64::from(total.max(1)) * LIST_WORDS * 4;
-        if list_bytes > limit {
-            return Err(JsValue::from_str(&format!("bedrock: the list of seen blades may be {list_bytes} bytes ({total} blades), over the {limit} a storage buffer binds")));
-        }
-        let pose_bytes = u64::from(total.max(1)) * 16;
-        let storage_buf = |label: &str, size: u64, extra: wgpu::BufferUsages| {
-            device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: wgpu::BufferUsages::STORAGE | extra, mapped_at_creation: false })
-        };
+        let pose_bytes = u64::from(CAP) * 16;
         let list = storage_buf("seen blades", list_bytes, wgpu::BufferUsages::COPY_DST);
         let pose_buf = storage_buf("blade poses", pose_bytes, wgpu::BufferUsages::empty());
-        let counts = storage_buf("seen blades a key", u64::from(KEYS) * 4, wgpu::BufferUsages::COPY_DST);
+        let counts = storage_buf("seen blades a key", u64::from(KEYS) * 4, wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC);
         let args = storage_buf("blade draws", u64::from(KEYS) * 16, wgpu::BufferUsages::INDIRECT);
-        let starts_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("blade starts"),
-            contents: bytemuck::cast_slice(&starts[..KEYS as usize]),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
         // one dispatch's threads: a thread a table slot (the page's words, as the bake's: the count, then the row length)
-        let all = u64::from(total.max(1)).div_ceil(64);
+        let all = u64::from(CAP).div_ceil(64);
         let gx = all.min(65535) as u32;
         let gy = all.div_ceil(u64::from(gx)) as u32;
         if gy > 65535 {
-            return Err(JsValue::from_str(&format!("bedrock: {total} blades are more than one dispatch holds")));
+            return Err(JsValue::from_str(&format!("bedrock: {CAP} blades are more than one dispatch holds")));
         }
-        let words: [u32; 12] = [0, total, 0, gx * 64, 0, 0, 0, 0, 0, 0, 0, 0];
-        queue.write_buffer(&params, 0, bytemuck::cast_slice(&words));
-        // the bake's table is read by the list's pass only
+        let grid = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("blade grid"),
+            contents: bytemuck::cast_slice(&[0u32, CAP, 0, gx * 64, 0, 0, 0, 0, 0, 0, 0, 0]),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
         let cull_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("blade list"),
             entries: &[
@@ -323,10 +365,10 @@ impl Blades {
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: records.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 4, resource: grid.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 7, resource: counts.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 8, resource: list.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 12, resource: starts_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 12, resource: starts_cur.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 13, resource: args.as_entire_binding() },
             ],
         });
@@ -344,32 +386,22 @@ impl Blades {
             layout: &pose_layout,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 4, resource: params.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 4, resource: grid.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 9, resource: list.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 10, resource: pose_buf.as_entire_binding() },
             ],
         });
-        let compute = |label: &str, layouts: [Option<&wgpu::BindGroupLayout>; 4], entry_point: &str| {
-            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some(label), bind_group_layouts: &layouts, immediate_size: 0 });
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pl),
-                module,
-                entry_point: Some(entry_point),
-                compilation_options: Default::default(),
-                cache: None,
-            })
-        };
         let cull = compute("blade list", [Some(&store_layout), None, None, Some(&cull_layout)], "blade_cull");
         let cull_args = compute("blade draws", [None, None, None, Some(&cull_layout)], "blade_args");
         let pose = compute("blade pose", [None, None, None, Some(&pose_layout)], "blade_pose");
 
-        // ---- the draw: the list and the poses, a key's first slot by a dynamic offset ----
+        // ---- the draw: the list, the poses and the starts, a key by a dynamic offset ----
         let draw_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("blades"),
             entries: &[
                 entry(9, storage(true), wgpu::ShaderStages::VERTEX),
                 entry(11, storage(true), wgpu::ShaderStages::VERTEX),
+                entry(12, storage(true), wgpu::ShaderStages::VERTEX),
                 entry(
                     14,
                     wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(16) },
@@ -399,12 +431,13 @@ impl Blades {
             multiview_mask: None,
             cache: None,
         });
+        // a key's slot holds the key; its first blade is in the starts, which a remade table changes
         let mut slots = vec![0u32; (u64::from(KEYS) * SLOT_STRIDE / 4) as usize];
         for k in 0..KEYS as usize {
-            slots[k * (SLOT_STRIDE / 4) as usize] = starts[k];
+            slots[k * (SLOT_STRIDE / 4) as usize + 1] = k as u32;
         }
         let slot_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("blade key starts"),
+            label: Some("blade keys"),
             contents: bytemuck::cast_slice(&slots),
             usage: wgpu::BufferUsages::UNIFORM,
         });
@@ -414,14 +447,23 @@ impl Blades {
             entries: &[
                 wgpu::BindGroupEntry { binding: 9, resource: list.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 11, resource: pose_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 12, resource: starts_cur.as_entire_binding() },
                 wgpu::BindGroupEntry {
                     binding: 14,
                     resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &slot_buf, offset: 0, size: wgpu::BufferSize::new(16) }),
                 },
             ],
         });
-        Ok(Blades {
-            total,
+        let blades = Blades {
+            listed: Rc::new(std::cell::Cell::new(0)),
+            counts_read: device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("seen blades a key readback"),
+                size: u64::from(KEYS) * 4,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            }),
+            counts_busy: Rc::new(std::cell::Cell::new(false)),
+            count_now: std::cell::Cell::new(false),
             pipeline,
             bind,
             uniforms,
@@ -436,15 +478,242 @@ impl Blades {
             args,
             groups: [gx, gy],
             listed_at: std::cell::Cell::new(f32::NAN),
-        })
+            commit: std::cell::Cell::new(false),
+            device: device.clone(),
+            queue: queue.clone(),
+            report: report.clone(),
+            bake,
+            scan,
+            bake_bind,
+            scan_bind,
+            params,
+            keys,
+            starts_new,
+            starts_cur,
+            flag_read,
+            flag: Rc::new(std::cell::RefCell::new(None)),
+            eye_above: std::cell::Cell::new(eye_above),
+            state: std::cell::RefCell::new(State { built: None, job: None }),
+        };
+        // the first table: every bearing, at the thinning the phone's default zoom needs
+        let first = Target { level: FINE_PX, centre: 0.0, half: std::f32::consts::PI };
+        blades.state.borrow_mut().job = Some(blades.begin(first));
+        for _ in 0..200 {
+            let waiting = blades.advance()?;
+            finished(queue, report, "the blade table").await?;
+            if blades.state.borrow().job.is_none() {
+                return Ok(blades);
+            }
+            if waiting {
+                // the readback arrives with the work done
+                finished(queue, report, "the blade table's readback").await?;
+            }
+        }
+        Err(JsValue::from_str("bedrock: the blade table was not finished in 200 steps"))
     }
 
-    /// Before the frame's draw: lists the blades that are seen when the zoom has changed (the eye never moves, so nothing
+    fn begin(&self, target: Target) -> Job {
+        let eye = self.eye_above.get();
+        let mut rings = Vec::new();
+        for (k, end) in RING_END.iter().enumerate() {
+            let before = if k == 0 { 0.0 } else { RING_END[k - 1] };
+            if 0.8 * before >= REACH {
+                continue;
+            }
+            let cell = CELL0 * (1u32 << k) as f32;
+            let far = end.min(REACH);
+            let half = (far / cell).ceil() as i32 + 1;
+            let n = (DENSITY * cell * cell).round() as u32;
+            let keep = keep_bound(target.level, (0.8 * before).max(0.05), eye);
+            let nk = ((keep * n as f32 * 1.001).ceil() as u32 + 1).min(n);
+            rings.push(Ring { k: k as u32, n, nk, cell, half, side: (2 * half) as u32 });
+        }
+        Job { target, rings, phase: Phase::Count(0) }
+    }
+
+    /// One step of the job in hand; true when it waits for the GPU's answer. An error ends the job (the table keeps its last blades).
+    fn advance(&self) -> Result<bool, JsValue> {
+        let r = self.step();
+        if let Err(e) = &r {
+            let mut st = self.state.borrow_mut();
+            // the same target is not asked again until the view moves on
+            st.built = st.job.as_ref().map(|j| j.target);
+            st.job = None;
+            say(&self.report, &format!("bedrock: the blade table could not be made: {e:?}"));
+        }
+        r
+    }
+
+    fn step(&self) -> Result<bool, JsValue> {
+        let mut st = self.state.borrow_mut();
+        let Some(job) = st.job.as_mut() else { return Ok(false) };
+        let target = job.target;
+        let mut done = false;
+        let ring_pass = |ring: &Ring, scatter: bool| -> Result<(), JsValue> {
+            let total = u64::from(ring.side) * u64::from(ring.side) * u64::from(ring.nk);
+            if total > u64::from(u32::MAX) {
+                return Err(JsValue::from_str(&format!("bedrock: ring {} of the grass has {total} candidate blades, more than a 32-bit index counts", ring.k)));
+            }
+            let groups = total.div_ceil(64);
+            let gx = groups.min(65535) as u32;
+            let gy = groups.div_ceil(u64::from(gx.max(1))) as u32;
+            if gy > 65535 {
+                return Err(JsValue::from_str(&format!("bedrock: ring {} of the grass has {total} candidate blades, more than one dispatch holds", ring.k)));
+            }
+            let words: [u32; 12] = [
+                ring.k,
+                ring.n,
+                ring.side,
+                gx * 64,
+                (-ring.half) as u32,
+                u32::from(scatter),
+                ring.nk,
+                CAP,
+                ring.cell.to_bits(),
+                target.level.to_bits(),
+                target.centre.to_bits(),
+                target.half.to_bits(),
+            ];
+            self.queue.write_buffer(&self.params, 0, bytemuck::cast_slice(&words));
+            let mut enc = self.device.create_command_encoder(&Default::default());
+            {
+                let mut p = enc.begin_compute_pass(&Default::default());
+                p.set_pipeline(&self.bake);
+                p.set_bind_group(0, &self.store_bind, &[]);
+                p.set_bind_group(3, &self.bake_bind, &[]);
+                p.dispatch_workgroups(gx, gy, 1);
+            }
+            self.queue.submit([enc.finish()]);
+            Ok(())
+        };
+        let out = match job.phase {
+            Phase::Count(i) => {
+                if i == 0 {
+                    let mut enc = self.device.create_command_encoder(&Default::default());
+                    enc.clear_buffer(&self.keys, 0, None);
+                    self.queue.submit([enc.finish()]);
+                }
+                ring_pass(&job.rings[i], false)?;
+                job.phase = if i + 1 < job.rings.len() { Phase::Count(i + 1) } else { Phase::Scan };
+                Ok(false)
+            }
+            Phase::Scan => {
+                let mut enc = self.device.create_command_encoder(&Default::default());
+                {
+                    let mut p = enc.begin_compute_pass(&Default::default());
+                    p.set_pipeline(&self.scan);
+                    p.set_bind_group(3, &self.scan_bind, &[]);
+                    p.dispatch_workgroups(1, 1, 1);
+                }
+                enc.copy_buffer_to_buffer(&self.starts_new, u64::from(KEYS) * 4, &self.flag_read, 0, 8);
+                self.queue.submit([enc.finish()]);
+                *self.flag.borrow_mut() = None;
+                let cell = self.flag.clone();
+                self.flag_read.slice(..8).map_async(wgpu::MapMode::Read, move |r| *cell.borrow_mut() = Some(r.map_err(|e| format!("{e}"))));
+                job.phase = Phase::Wait;
+                Ok(true)
+            }
+            Phase::Wait => {
+                let Some(result) = self.flag.borrow_mut().take() else { return Ok(true) };
+                result.map_err(|e| JsValue::from_str(&format!("bedrock: mapping the blade counts: {e}")))?;
+                let (total, over) = {
+                    let view = self.flag_read.slice(..8).get_mapped_range().map_err(|e| JsValue::from_str(&format!("bedrock: reading the blade counts: {e}")))?;
+                    let w = bytemuck::cast_slice::<u8, u32>(&view);
+                    (w[0], w[1])
+                };
+                self.flag_read.unmap();
+                if over > 0 {
+                    return Err(JsValue::from_str(&format!(
+                        "bedrock: the view needs {over} blades, over the {CAP} the table holds (level {:.2e} rad a pixel, window {:.2} rad); the last blades stay",
+                        target.level, target.half
+                    )));
+                }
+                web_sys::console::info_1(&JsValue::from_str(&format!(
+                    "bedrock: the blade table holds {total} blades (level {:.2e} rad a pixel, {})",
+                    target.level,
+                    if target.half >= std::f32::consts::PI - 0.01 { "every bearing".to_string() } else { format!("{:.1} degrees about {:.1}", target.half.to_degrees() * 2.0, target.centre.to_degrees()) }
+                )));
+                job.phase = Phase::Scatter(0);
+                Ok(false)
+            }
+            Phase::Scatter(i) => {
+                ring_pass(&job.rings[i], true)?;
+                if i + 1 < job.rings.len() {
+                    job.phase = Phase::Scatter(i + 1);
+                } else {
+                    done = true;
+                }
+                Ok(false)
+            }
+        };
+        if done {
+            self.commit.set(true);
+            st.built = Some(target);
+            st.job = None;
+        }
+        out
+    }
+
+    /// The table a view needs, or none when the one built serves it. `px`: radians a pixel spans; `yaw`: the bearing looked toward;
+    /// `vis`: the half width of the bearings the view shows.
+    fn wanted(&self, built: Option<Target>, px: f32, yaw: f32, vis: f32) -> Option<Target> {
+        let pi = std::f32::consts::PI;
+        let target = if px >= ZOOM_AT || vis >= pi - 0.1 {
+            // the default zoom: every bearing, the table made at the start
+            Target { level: FINE_PX, centre: 0.0, half: pi }
+        } else {
+            // zoomed in: the table is denser, and only for the bearings in view (and a margin, so a small turn needs no new table)
+            let steps = (4.0 * (ZOOM_AT / px).log2()).ceil().max(0.0);
+            let level = ZOOM_AT * 2f32.powf(-steps / 4.0);
+            Target { level, centre: yaw, half: (vis * 1.3 + 0.0175).min(pi) }
+        };
+        let Some(b) = built else { return Some(target) };
+        if target.half >= pi - 0.01 {
+            return if b.half >= pi - 0.01 { None } else { Some(target) };
+        }
+        let off = (yaw - b.centre + pi).rem_euclid(2.0 * pi) - pi;
+        let covered = b.half >= pi - 0.01 || off.abs() + vis <= b.half;
+        // too coarse for this zoom, or the bearings left the window, or the table is much denser than the zoom needs
+        if b.level > px || !covered || b.level * 1.7 < target.level { Some(target) } else { None }
+    }
+
+    /// Each frame: starts the next table when the view needs one, and does one step of the one in hand (never more: a fast zoom
+    /// cannot stall a frame, and the blades already listed stay drawn until the new table's are listed).
+    pub fn update(&self, px: f32, yaw: f32, pitch: f32, fov: f32, aspect: f32) {
+        let tan_h = (fov * 0.5).tan() * aspect;
+        let denom = pitch.cos() - (fov * 0.5).tan() * pitch.abs().sin();
+        let vis = if denom > 0.05 { tan_h.atan2(denom) } else { std::f32::consts::PI };
+        let waiting = {
+            let mut st = self.state.borrow_mut();
+            if st.job.is_none() {
+                if let Some(t) = self.wanted(st.built, px, yaw, vis) {
+                    st.job = Some(self.begin(t));
+                }
+            }
+            st.job.is_some()
+        };
+        if waiting {
+            self.advance_told();
+        }
+    }
+
+    /// a step whose error `advance` has already told the page's messages
+    fn advance_told(&self) {
+        if self.advance().is_err() {
+            web_sys::console::error_1(&JsValue::from_str("bedrock: a blade table step failed (told above)"));
+        }
+    }
+
+    /// Before the frame's draw: lists the blades that are seen when the zoom or the table has changed (the eye never moves, so nothing
     /// else changes them), then poses each listed blade once, in the wind of the time last set.
     pub fn prepare(&self, enc: &mut wgpu::CommandEncoder, footprint: f32) {
         let [gx, gy] = self.groups;
-        if self.listed_at.get() != footprint {
+        let commit = self.commit.replace(false);
+        if self.listed_at.get() != footprint || commit {
             self.listed_at.set(footprint);
+            if commit {
+                enc.copy_buffer_to_buffer(&self.starts_new, 0, &self.starts_cur, 0, STARTS_WORDS * 4);
+            }
             enc.clear_buffer(&self.counts, 0, None);
             enc.clear_buffer(&self.list, 0, None);
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("blades: list"), timestamp_writes: None });
@@ -454,11 +723,44 @@ impl Blades {
             pass.dispatch_workgroups(gx, gy, 1);
             pass.set_pipeline(&self.cull_args);
             pass.dispatch_workgroups(KEYS.div_ceil(64), 1, 1);
+            drop(pass);
+            if !self.counts_busy.get() {
+                enc.copy_buffer_to_buffer(&self.counts, 0, &self.counts_read, 0, u64::from(KEYS) * 4);
+                self.count_now.set(true);
+            }
         }
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("blades: pose"), timestamp_writes: None });
         pass.set_pipeline(&self.pose);
         pass.set_bind_group(3, &self.pose_bind, &[]);
         pass.dispatch_workgroups(gx, gy, 1);
+    }
+
+    /// After the frame's submit: asks how many blades were listed (for the page's counts; nothing that draws reads it).
+    pub fn after_submit(&self) {
+        if !self.count_now.replace(false) {
+            return;
+        }
+        self.counts_busy.set(true);
+        let (read, busy, listed, report) = (self.counts_read.clone(), self.counts_busy.clone(), self.listed.clone(), self.report.clone());
+        self.counts_read.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            match r {
+                Ok(()) => {
+                    match read.slice(..).get_mapped_range() {
+                        Ok(view) => {
+                            let n: u32 = bytemuck::cast_slice::<u8, u32>(&view).iter().sum();
+                            if n != listed.get() {
+                                web_sys::console::info_1(&JsValue::from_str(&format!("bedrock: {n} blades listed")));
+                            }
+                            listed.set(n);
+                        }
+                        Err(e) => say(&report, &format!("bedrock: reading the listed blades' count: {e}")),
+                    }
+                    read.unmap();
+                }
+                Err(e) => say(&report, &format!("bedrock: mapping the listed blades' count: {e}")),
+            }
+            busy.set(false);
+        });
     }
 
     /// The wind's rows at `t` seconds (Landfall's windRow and gustRows, in double precision: a gust's place keeps its bits).

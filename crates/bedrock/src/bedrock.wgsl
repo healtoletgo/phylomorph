@@ -1036,26 +1036,40 @@ fn gr_ragged(cover: f32, p: vec2<f32>, fp: f32) -> f32 {
 // ---- the table's bake: one thread a candidate blade of one ring, either counting the blades kept per (group, sector) or
 // writing them there. A blade's record is 8 words: root x, ground height, root z, its trait and root hashes, the stand's
 // damping and lean (10 bits each), its ring (at bit 20) and its key (at bit 24), its rank, how much the thin cover shortens it. ----
-struct BakeP { ring: u32, n: u32, side: u32, nx: u32, c0: i32, scatter: u32, p0: u32, p1: u32, cell: f32, finePx: f32, p2: f32, p3: f32 }
+// nk: the candidates a cell lists (the ranks the thinning can keep); cap: the blades the table holds; centre, half: the bearings listed
+struct BakeP { ring: u32, n: u32, side: u32, nx: u32, c0: i32, scatter: u32, nk: u32, cap: u32, cell: f32, finePx: f32, centre: f32, half: f32 }
 @group(3) @binding(4) var<uniform> bp: BakeP;
 @group(3) @binding(5) var<storage, read_write> keys: array<atomic<u32>>;
 @group(3) @binding(6) var<storage, read_write> made: array<u32>;
+@group(3) @binding(15) var<storage, read_write> sc_out: array<u32>;
+
+// is the bearing within the table's window (by `slack` more)? Rings 0 and 1 (the nearest, drawn whole) always are
+fn gr_in_window(xz: vec2<f32>, slack: f32) -> bool {
+  if (bp.ring < 2u || bp.half >= 3.1) { return true; }
+  var d = atan2(xz.x, -xz.y) - bp.centre;
+  d = d - 6.2831853 * round(d / 6.2831853);
+  return abs(d) <= bp.half + slack;
+}
 
 fn gr_group(ring: u32) -> u32 { return min(ring, 2u); } // segments: 3, 2, then 1
 @compute @workgroup_size(64) fn blade_bake(@builtin(global_invocation_id) id: vec3<u32>) {
   let idx = id.y * bp.nx + id.x;
-  if (idx >= bp.side * bp.side * bp.n) { return; }
-  let b = i32(idx % bp.n);
-  let c = idx / bp.n;
+  if (idx >= bp.side * bp.side * bp.nk) { return; }
+  let b = i32(idx % bp.nk);
+  let c = idx / bp.nk;
   let ci = bp.c0 + i32(c % bp.side);
   let cj = bp.c0 + i32(c / bp.side);
+  // a cell wholly outside the window lists nothing: told from its middle, before any hash
+  let mid = (vec2<f32>(f32(ci), f32(cj)) + 0.5) * bp.cell;
+  let midD = length(mid);
+  if (midD > 2.0 * bp.cell && !gr_in_window(mid, asin(clamp(0.8 * bp.cell / midD, 0.0, 1.0)))) { return; }
   let hRoot = gr_at(gr_salt(GR_MEADOW, 1u), vec3<i32>(ci, cj, b));
   let r = gr_rand4(hRoot);
   let tu = gr_rand4(gr_at(gr_salt(GR_MEADOW, 3u), vec3<i32>(ci, cj, b / 3)));
   let xz = (vec2<f32>(f32(ci), f32(cj)) + tu.xy) * bp.cell + (r.xy - 0.5) * 0.012;
   let dist = length(xz);
   let band = gr_band(bp.ring);
-  if (dist > GR_REACH || dist < band.x || (band.w > 0.0 && dist > band.w)) { return; }
+  if (dist > GR_REACH || dist < band.x || (band.w > 0.0 && dist > band.w) || !gr_in_window(xz, 0.0)) { return; }
   // most far candidates are thinned away: tell it before the ground is read, by the squarest the land could be seen
   // (the ground no lower than the sea, so the eye is the most above it that it can be)
   let eyeY = node(0, 0) + EYE_HEIGHT;
@@ -1072,13 +1086,13 @@ fn gr_group(ring: u32) -> u32 { return min(ring, 2u); } // segments: 3, 2, then 
   if (rank >= keep) { return; }
   // where the meadow stands: the stand's `where` (the first stand: Landfall has one meadow), ragged at its edge
   let shares = standShares(0u, xz.x, xz.y);
-  let cover = gr_ragged(shares.x, xz, max(0.05, dist * bp.finePx));
+  let cover = gr_ragged(shares.x, xz, max(0.05, dist * GR_FINE_PX));   // the meadow's edge is one at every level
   if (r.z > 1.1 * cover) { return; }
   let az = atan2(xz.x, -xz.y);
   let sector = min(u32(floor(fract(az / 6.2831853) * f32(GR_SECTORS))), GR_SECTORS - 1u);
   let key = gr_group(bp.ring) * GR_SECTORS + sector;
   let at = atomicAdd(&keys[key], 1u);
-  if (bp.scatter == 0u) { return; }
+  if (bp.scatter == 0u || at >= bp.cap) { return; }
   let o = at * 8u;
   let packed = u32(round(shares.y * 1023.0)) | (u32(round(shares.z * 1023.0)) << 10u) | (bp.ring << 20u) | (key << 24u);
   made[o] = bitcast<u32>(xz.x);
@@ -1090,6 +1104,22 @@ fn gr_group(ring: u32) -> u32 { return min(ring, 2u); } // segments: 3, 2, then 
   made[o + 6u] = bitcast<u32>(rank);
   made[o + 7u] = bitcast<u32>(gr_shortened(cover));
 }
+
+// the keys' first slots, summed from the counts (a blade's key is its place in the table); when the view needs more blades than the
+// table holds, nothing is written (the cursors start past the end) and the page is told
+@compute @workgroup_size(1) fn blade_scan() {
+  var total = 0u;
+  for (var k = 0u; k < 192u; k++) {
+    sc_out[k] = total;
+    total += atomicLoad(&keys[k]);
+  }
+  let over = total > bp.cap;
+  for (var k = 0u; k < 192u; k++) { atomicStore(&keys[k], select(sc_out[k], bp.cap, over)); }
+  sc_out[192u] = total;
+  sc_out[193u] = select(0u, total, over);
+}
+// the eye's height above the sea
+@compute @workgroup_size(1) fn blade_eye() { sc_out[194u] = bitcast<u32>(node(0, 0) + EYE_HEIGHT - u.view.y); }
 
 // ---- the blades' colour and what hides them (meadow.glsl) ----
 fn gr_tint(grain: f32) -> vec3<f32> { return mix(vec3<f32>(0.73, 0.86, 1.12), vec3<f32>(1.42, 1.1, 0.84), smoothstep(0.12, 0.93, grain)); }
@@ -1129,7 +1159,7 @@ struct Slot { start: u32, a: u32, b: u32, c: u32 }
 
 @compute @workgroup_size(64) fn blade_cull(@builtin(global_invocation_id) id: vec3<u32>) {
   let ii = id.y * bp.nx + id.x;
-  if (ii >= bp.n) { return; }
+  if (ii >= cl_starts[192u]) { return; }   // past the blades the table holds
   let w = ii * 8u;
   let xz = vec2<f32>(bitcast<f32>(blades[w]), bitcast<f32>(blades[w + 2u]));
   let hg = bitcast<f32>(blades[w + 1u]);
@@ -1233,7 +1263,7 @@ struct Slot { start: u32, a: u32, b: u32, c: u32 }
   o.n = vec3<f32>(0.0, 1.0, 0.0);
   o.p = vec3<f32>(0.0);
   o.t = 0.0;
-  let at = slot.start + ii;
+  let at = cl_starts[slot.a] + ii;   // slot.a: the key
   let w = at * 16u;
   let ps = pose_r[at];
   let xz = vec2<f32>(bitcast<f32>(cl_in[w]), bitcast<f32>(cl_in[w + 1u]));

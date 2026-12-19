@@ -874,9 +874,9 @@ impl Bedrock {
         self.dirty || self.force || self.drawn_view.is_none() || self.blades.is_some()
     }
 
-    /// How many grass blades were baked (0: no grass).
+    /// How many grass blades were listed at the last listing (0: no grass, or not yet read back).
     pub fn blade_count(&self) -> u32 {
-        self.blades.as_ref().map_or(0, |b| b.total)
+        self.blades.as_ref().map_or(0, |b| b.listed.get())
     }
 
     /// How many frames were drawn (not skipped, not idle).
@@ -1032,6 +1032,7 @@ impl Bedrock {
                 return false;
             };
             blades.set_time(&self.queue, (js_sys::Date::now() - self.wind_start) / 1000.0);
+            blades.update(self.u.view[0], view[0], view[1], view[2], self.u.look[3]);
             blades.prepare(&mut enc, self.u.view[0]);
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("blades"),
@@ -1056,6 +1057,9 @@ impl Bedrock {
             t.resolve(&mut enc, i);
         }
         self.queue.submit([enc.finish()]);
+        if let Some(blades) = &self.blades {
+            blades.after_submit();
+        }
         self.queue.present(frame);
         if let (Some(i), Some(t)) = (slot, &self.timer) {
             t.read(i, "land and sky", &self.report);
