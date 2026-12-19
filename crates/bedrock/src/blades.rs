@@ -89,6 +89,7 @@ impl Blades {
         main_layout: &wgpu::BindGroupLayout,
         frame_block: &wgpu::Buffer,
         store: &wgpu::Buffer,
+        grass_u: &wgpu::Buffer,
         format: wgpu::TextureFormat,
     ) -> Result<Blades, JsValue> {
         let entry = |binding, ty, visibility| wgpu::BindGroupLayoutEntry { binding, visibility, ty, count: None };
@@ -268,12 +269,7 @@ impl Blades {
                 entry(13, storage(false), wgpu::ShaderStages::COMPUTE),
             ],
         });
-        let grass_u = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("grass uniforms"),
-            contents: bytemuck::bytes_of(&GrassU::zeroed_row()),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
-        let uniforms = grass_u;
+        let uniforms = grass_u.clone();
         let cull_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("blade list"),
             layout: &cull_layout,
@@ -494,4 +490,13 @@ fn futures_channel_once() -> (impl FnOnce(Result<(), wgpu::BufferAsyncError>), i
         }
     });
     (send, wait)
+}
+
+/// The wind's row, shared with the land's pass (which moves the far meadow by the same wind): made once, written by `set_time`.
+pub fn wind_buffer(device: &wgpu::Device) -> wgpu::Buffer {
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("grass uniforms"),
+        contents: bytemuck::bytes_of(&GrassU::zeroed_row()),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
 }

@@ -178,6 +178,7 @@ pub struct Bedrock {
     /// Count submitted frames until the GPU completes them.
     in_flight: Arc<AtomicU32>,
     bind: wgpu::BindGroup,
+    wind_bind: wgpu::BindGroup,
     /// the near grass (none when the scene has no grass stand) and its depth buffer, made for the canvas's size
     blades: Option<Blades>,
     depth: Option<(u32, u32, wgpu::TextureView)>,
@@ -516,9 +517,25 @@ impl Bedrock {
             compilation_options: Default::default(),
             cache: None,
         });
+        // the wind's row (group 3), which the land's pass reads to move the far meadow by the same wind as the blades
+        let wind_u = blades::wind_buffer(&device);
+        let wind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("wind"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                count: None,
+            }],
+        });
+        let wind_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("wind"),
+            layout: &wind_layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: wind_u.as_entire_binding() }],
+        });
         let composition = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("directional composition"),
-            bind_group_layouts: &[Some(&layout), Some(&panorama_layout), Some(&read_layout)],
+            bind_group_layouts: &[Some(&layout), Some(&panorama_layout), Some(&read_layout), Some(&wind_layout)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -548,7 +565,7 @@ impl Bedrock {
             let mut at_bake: Uniforms = bytemuck::Zeroable::zeroed();
             at_bake.view = [0.0, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
             queue.write_buffer(&uniforms, 0, bytemuck::bytes_of(&at_bake));
-            Some(Blades::make(&device, &queue, &report, &module, &layout, &uniforms, &store, format).await?)
+            Some(Blades::make(&device, &queue, &report, &module, &layout, &uniforms, &store, &wind_u, format).await?)
         };
         // the horizon table, made once: the land is baked once
         let mx_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -604,6 +621,7 @@ impl Bedrock {
             u,
             amb_pipeline,
             bind,
+            wind_bind,
             blades,
             depth: None,
             wind_start: js_sys::Date::now(),
@@ -1008,6 +1026,7 @@ impl Bedrock {
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_bind_group(1, &self.panorama, &[]);
             pass.set_bind_group(2, &self.resolved_read, &[]);
+            pass.set_bind_group(3, &self.wind_bind, &[]);
             pass.draw(0..3, 0..1);
         }
         if let Some(blades) = &self.blades {

@@ -538,9 +538,12 @@ fn landSurface(p: vec3<f32>, t: f32, px: f32) -> LandSurface {
   var tone = vec3<f32>(0.0);
   var cover = 0.0;
   for (var k = 0u; k < STANDS; k++) {
-    let share = standShares(k, p.x, p.z).x;
-    tone = mix(tone, STAND_TONES[k], share);
-    cover = cover + share * (1.0 - cover);
+    let sh = standShares(k, p.x, p.z);
+    // the first stand is the one the blades draw: its ground is the dropped share of that same meadow, so its tone is the
+    // blades' mean colour here (gr_meadowTone), at the pose its painted lean rests in; the others keep their own tone
+    let own = select(STAND_TONES[k], pow(gr_meadowTone(p, gr_tilt(sh.z, sh.y, vec2<f32>(0.0))), vec3<f32>(1.0 / 2.2)), k == 0u);
+    tone = mix(tone, own, sh.x);
+    cover = cover + sh.x * (1.0 - cover);
   }
   return LandSurface(n, wr, ws, tone, cover);
 }
@@ -882,8 +885,103 @@ fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
   } else if (color.x < 0.0) {
     if (t >= 0.0) { color = displayColor(weathered(shadeSea(d, px), d * t, eyeAbove)); }
     else { color = displayColor(skyAt(d, px)); }
+  } else if (STANDS > 0u && d.y < 0.0) {
+    color *= pow(meadowMotion(d, eye, px, t), vec3<f32>(1.0 / 2.2));
   }
   return vec4<f32>(dither(color, i.pos.xy), 1.0);
+}
+
+// ============================================================================================================
+// The meadow as ground matter (meta/design/bedrock-grass.md, "Drawing" 2): the blades' own colour and pose, averaged
+// over what the pixel holds. One function of the pose gives the colour (rest pose: in the cached colour; the wind's: the
+// frame's), so the hand-off at the blades' end holds by construction.
+// ============================================================================================================
+const GR_DARK = vec3<f32>(0.034, 0.064, 0.011);   // a blade's base, and its tip's colour: blade_vs mixes between them
+const GR_BRIGHT = vec3<f32>(0.15, 0.22, 0.038);
+const GR_HMEAN = 0.55;      // the mean blade height: the middle of Landfall's HEIGHT range (0.29, 0.81), blades.rs
+const GR_WEATHER = 0.3;     // blades.rs WEATHER_WIND (the uniform's misc.w); the cached colour cannot read the uniform
+const GR_NALL = 624.0;      // D0 * DENSITY: every blade the ground could hold
+
+fn gr_windy(weather: f32) -> f32 { return 0.8 * smoothstep(0.0, 0.25, weather); }
+
+// A blade's tilt (blade_pose's), averaged over the facings the blades have: the rest tilt (its own droop, or flat by
+// lean) and the wind's push meet at a right angle on average (E|a + w|^2 = a^2 + w^2, so the root of the sum of squares),
+// capped at flat. `wind` is the velocity (m/s) at the place.
+fn gr_tilt(lean: f32, damping: f32, wind: vec2<f32>) -> f32 {
+  let windy = gr_windy(GR_WEATHER);
+  let lenF = clamp(GR_HMEAN / 0.45, 0.6, 1.7);
+  let own = lenF * (0.12 + 0.5 * 0.5) * 0.8;
+  let rest = mix(own * (1.0 - 0.75 * windy), GR_FLAT, lean);
+  let push = windy * lenF * wind * GR_PUSH * (1.0 - damping);
+  return min(sqrt(rest * rest + dot(push, push)), GR_FLAT);
+}
+
+// What the meadow shows from the eye at a ground point p, for a mean tilt: the dropped share's colour in blade_vs's terms.
+// A blade of the mean height, tilted, stands 1 - tilt^2/4 as tall (blade_vs's tip); the neighbours hide its base as far as
+// seenSquare says, so the part seen has the ramp's colour at tm. `tm` is returned in w.
+fn gr_meadowAlbedo(p: vec3<f32>, tilt: f32) -> vec4<f32> {
+  let dist = max(length(p.xz), 0.1);
+  let tanE = max((node(0, 0) + EYE_HEIGHT - p.y) / dist, 0.0);
+  let tm = gr_seenSquare(GR_NALL, GR_HMEAN * (1.0 - 0.25 * tilt * tilt), tanE);
+  let grain = gr_tint(gr_vnoise(p.xz * 0.115, gr_salt(GR_MEADOW, 11u), vec2<i32>(0)));
+  return vec4<f32>(mix(GR_DARK, GR_BRIGHT, tm) * grain, tm);
+}
+fn gr_meadowTone(p: vec3<f32>, tilt: f32) -> vec3<f32> { return gr_meadowAlbedo(p, tilt).xyz; }
+
+// The light on that blade, blade_fs's with its sun's glow left out: the blade at the height the part seen is (t = sqrt(tm)),
+// its normal leaning by the tilt, the light averaged over four facings (the blades face every way).
+fn gr_lit(tilt: f32, tm: f32, sky: SkyLight) -> vec3<f32> {
+  let t = sqrt(tm);
+  var sum = vec3<f32>(0.0);
+  for (var f = 0; f < 4; f++) {
+    let a = 1.5707963 * f32(f) + 0.7853982;
+    let n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), normalize(vec3<f32>(cos(a), tilt * t * 0.8, sin(a))), 0.4));
+    sum += lightOn(n, max(dot(n, u.sun.xyz), 0.0) * mix(0.5, 1.0, t), mix(0.4, 1.0, t), sky);
+  }
+  return 0.25 * sum * 0.975;
+}
+
+// The far meadow's motion and self-shade: the meadow's colour as the blades would show it, in the wind's pose, over what the
+// cached colour holds (the rest pose's albedo, lit as bare ground). At the ground the pixel looks at, the wind is
+// evaluated once, at the pixel's footprint, and the gusts it could not resolve spread the push either way by their
+// share (`unresolved`). Only the first stand's (the blades' meadow), by its `where`.
+fn meadowMotion(d: vec3<f32>, eye: vec3<f32>, px: f32, tHit: f32) -> vec3<f32> {
+  // where the ray meets the land: known from the direct march, else found here (the cached colour has no depth) by
+  // stepping out from 6 m (nearer, the blades are drawn over it) and bisecting the step that crossed
+  var t = tHit;
+  if (t < 0.0) {
+    var lo = 6.0;
+    var hi = -1.0;
+    for (var n = 0; n < 14; n++) {
+      let q = eye + d * lo;
+      if (q.y < height(q.x, q.z)) { hi = lo; break; }
+      lo *= 1.6;
+    }
+    if (hi < 0.0) { return vec3<f32>(1.0); }
+    lo = hi / 1.6;
+    for (var n = 0; n < 5; n++) {
+      let mid = 0.5 * (lo + hi);
+      let q = eye + d * mid;
+      if (q.y < height(q.x, q.z)) { hi = mid; } else { lo = mid; }
+    }
+    t = hi;
+  }
+  let p = eye + d * t;
+  if (p.y <= u.view.y || t > 2500.0) { return vec3<f32>(1.0); }
+  let sh = standShares(0u, p.x, p.z);
+  if (sh.x <= 0.0) { return vec3<f32>(1.0); }
+  var unres = 0.0;
+  let wind = gr_wind(p.xz, t * px, &unres);
+  let swing = gu.wind.yz * (gu.wind.x * 2.0 * gu.wind.w * 0.675 * unres);
+  let sky = skyLight();
+  let a0 = gr_meadowAlbedo(p, gr_tilt(sh.z, sh.y, vec2<f32>(0.0)));
+  let tw1 = gr_tilt(sh.z, sh.y, wind + swing);
+  let tw2 = gr_tilt(sh.z, sh.y, wind - swing);
+  let a1 = gr_meadowAlbedo(p, tw1);
+  let a2 = gr_meadowAlbedo(p, tw2);
+  let moved = 0.5 * (a1.xyz * gr_lit(tw1, a1.w, sky) + a2.xyz * gr_lit(tw2, a2.w, sky));
+  let held = a0.xyz * lightOn(vec3<f32>(0.0, 1.0, 0.0), max(u.sun.y, 0.0), 0.925, sky) * 0.975;
+  return mix(vec3<f32>(1.0), moved / max(held, vec3<f32>(1e-5)), sh.x);
 }
 
 // ============================================================================================================
@@ -1234,7 +1332,7 @@ struct Slot { start: u32, a: u32, b: u32, c: u32 }
   let t0 = bitcast<f32>(cl_in[w + 15u]);
   let tone = vec3<f32>(bitcast<f32>(cl_in[w + 12u]), bitcast<f32>(cl_in[w + 13u]), bitcast<f32>(cl_in[w + 14u]));
   let tm = mix(bitcast<f32>(cl_in[w + 11u]), tt, bitcast<f32>(cl_in[w + 7u]));
-  o.col = mix(vec3<f32>(0.034, 0.064, 0.011), vec3<f32>(0.15, 0.22, 0.038), tm) * tone;
+  o.col = mix(GR_DARK, GR_BRIGHT, tm) * tone;
   o.n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, 0.4));
   o.t = t0 + (1.0 - t0) * t;
   o.p = q;
