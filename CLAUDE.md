@@ -1,5 +1,7 @@
 # Phylomorph: map for builders
 
+**2026-12-19.** Arising is active in crates/arising and src/arising. Build with `npm run arising`. Bedrock is frozen and remains published. Its unfinished grass shader is preserved on branch `bedrock-grass-wip`.
+
 One language of ink and light (plants, landscape, human form), drawn in the browser. Node >= 22.18, TypeScript run directly.
 
 **Since 2026-12-13 the work is Landfall (`/landfall/`, src/landfall/, meta/design/landfall-next.md); since 2026-12-14 the rewrite is the only Landfall (the first one is in archive/landfall-v1/; /landfall/next/ redirects); the older demos are abandoned, and `npm run quick` and the deploy check cover Landfall only.** **Designer, start here:** the latest file in `meta/history/` (the handoff), then this project's memory index (`~/.claude/projects/-Users-svincent-projects-phylomorph/memory/MEMORY.md`), then the one backlog, `meta/backlog.md`. Quick check `npm run quick`, full check `npm run check`, pictures `npm run shot` (table below). Tokens: log agents in `meta/tokens.md`.
@@ -14,7 +16,7 @@ design against meta/intention.md: the intentions, what is established, what is o
 | `npm run typecheck` | `tsc --noEmit` | ~1 s |
 | `npm run lint` / `npm run format` | biome check / check --write (`--error-on-warnings`) | ~1 s |
 | `npm test` | Landfall's tests (tests/landfall*.test.ts) | ~3 s |
-| `npm run quick` | the gate, run on every publish (pre-push): a HARD 10 s, killed at the limit. In parallel: typecheck, lint, and the smoke of Bedrock's last build (`npm run bedrock` builds it) in headless Chrome with WebGPU. Landfall is frozen (tag `landfall-ts-final`); its tests and smoke no longer run | <2 s |
+| `npm run quick` | the gate, run on every publish (pre-push): a HARD 10 s, killed at the limit. In parallel: typecheck, lint, and the smoke of Arising's last build (`npm run arising` builds it) in headless Chrome with WebGPU. Bedrock and Landfall are frozen. Bedrock smoke is opt-in via `npm run smoke -- --only bedrock` | <2 s |
 | `npm run smoke [-- --only terrain --no-tour]` | the smoke alone, on the last build (add `--build` to build first); `SMOKE_VERBOSE=1` times the tour | ~7 s |
 | `node scripts/landfall-seams.ts --out /abs/prefix [--sweep 60,30,15,8,5] [--dist 12,30,75]` | Landfall's seam check: per hand-off distance, OKLab L/a/b, contrast and detail of a narrow band just inside and just outside, and their differences, at each fov (a line that moves with zoom is a footprint threshold); bands across a ridge's edge read as false seams, so look at the picture too | ~6 s per fov |
 | `node scripts/landfall-zoom.ts [--tilts -6,2,6] [--fovs 9,15,25,40,50] [--leave blades] [--tol 0.08]` | Landfall's zoom sweep: one patch (a bearing and tilt) seen at each fov, its meadow's mean linear colour as a share of the narrowest's; a share off 1 is a representation whose colour changes with zoom; exit 1 past --tol. Run it on every change to the meadow | ~1.5 min |

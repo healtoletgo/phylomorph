@@ -85,7 +85,8 @@ const die = (msg: string): never => {
   process.exit(1);
 };
 if (!CHROME) die('no Chrome (set CHROME to its path)');
-if (!args.includes('--build') && !existsSync(join(DOCS, 'terrain/main.js')))
+if (only === 'arising' && !existsSync(join(DOCS, 'arising/index.html'))) die('run npm run arising first');
+if (only !== 'arising' && !args.includes('--build') && !existsSync(join(DOCS, 'terrain/main.js')))
   die('the pages are not built (docs/phylomorph/*.html are generated): run npm run build, or pass --build');
 
 // ---- the server: the folder, nothing else ----
@@ -117,7 +118,7 @@ const chrome = launchChrome(
     '--headless=new',
     '--mute-audio',
     '--enable-unsafe-swiftshader',
-    // WebGPU for Bedrock, headless (as scripts/shot.ts)
+    // WebGPU for Arising, headless (as scripts/shot.ts)
     '--enable-unsafe-webgpu',
     '--enable-features=Vulkan',
     '--use-angle=metal',
@@ -200,7 +201,7 @@ const pages = [
     // (terrain2 is the redirect: loaded below, with an address to keep)
     .filter((d) => d.isDirectory() && d.name !== 'terrain2' && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
-].filter((p) => !only || p.includes(only));
+].filter((p) => (only ? p.includes(only) : !p.startsWith('bedrock/')));
 // the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts);
 // the redirect is a page's work
 const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
@@ -438,7 +439,17 @@ async function smokePage(name: string): Promise<Result> {
     else if (got.includes('?') || !got.includes('%22land%22%3A%5B%5D'))
       fail(`the redirect kept the query or lost the hash: ${got.slice(0, 120)}`);
   }
-  if (isT2 || isCoastal) {
+  if (base.startsWith('arising/')) {
+    await evaluate(`new Promise((ok,no)=>{
+      const start=performance.now();
+      function check(){
+        if(window.arising?.diagnostics().submissions>0)return ok();
+        if(performance.now()-start>4500)return no(new Error(document.getElementById('status').textContent));
+        setTimeout(check,30);
+      }
+      check();
+    })`).catch((e) => fail(String(e)));
+  } else if (isT2 || isCoastal) {
     await evaluate(
       `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else ` +
         `if(performance.now()-t0>5000)no(new Error('the page is not ready after 5 s'));else setTimeout(w,30)})()})`,
