@@ -1,0 +1,130 @@
+{
+  "build": "0c564074",
+  "scene": "two-moons",
+  "resolution": [
+    1400,
+    900
+  ],
+  "method": "GPU pass",
+  "measurements": [
+    {
+      "count": 8,
+      "draw": {
+        "medianMs": 0.262144,
+        "p95Ms": 0.917504,
+        "samples": 96
+      },
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.09999847412109375,
+        "samples": 96
+      },
+      "submissions": 96,
+      "uploadedBytes": 116736,
+      "readbacks": 0,
+      "liveGrowth": 0,
+      "frameEvaluations": 12,
+      "scalarCalls": 0
+    },
+    {
+      "count": 4,
+      "draw": {
+        "medianMs": 0.32768,
+        "p95Ms": 0.589824,
+        "samples": 96
+      },
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.09999847412109375,
+        "samples": 96
+      },
+      "submissions": 96,
+      "uploadedBytes": 116736,
+      "readbacks": 0,
+      "liveGrowth": 0,
+      "frameEvaluations": 12,
+      "scalarCalls": 0
+    },
+    {
+      "count": 2,
+      "draw": {
+        "medianMs": 0.393216,
+        "p95Ms": 0.720896,
+        "samples": 96
+      },
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.09999847412109375,
+        "samples": 96
+      },
+      "submissions": 96,
+      "uploadedBytes": 116736,
+      "readbacks": 0,
+      "liveGrowth": 0,
+      "frameEvaluations": 12,
+      "scalarCalls": 0
+    },
+    {
+      "count": 1,
+      "draw": {
+        "medianMs": 0.131072,
+        "p95Ms": 0.196608,
+        "samples": 96
+      },
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.09999847412109375,
+        "samples": 96
+      },
+      "submissions": 96,
+      "uploadedBytes": 116736,
+      "readbacks": 0,
+      "liveGrowth": 0,
+      "frameEvaluations": 12,
+      "scalarCalls": 0
+    },
+    {
+      "count": 0,
+      "draw": {
+        "medianMs": 0.131072,
+        "p95Ms": 0.196608,
+        "samples": 96
+      },
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.09999847412109375,
+        "samples": 96
+      },
+      "submissions": 96,
+      "uploadedBytes": 116736,
+      "readbacks": 0,
+      "liveGrowth": 0,
+      "frameEvaluations": 12,
+      "scalarCalls": 0
+    }
+  ],
+  "totals": {
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": ""
+    },
+    "uploadedBytes": 1509056,
+    "pipelineBuilds": 1,
+    "submissions": 1246,
+    "readbacks": 18,
+    "liveAllocations": 2
+  },
+  "rounds": 100,
+  "pipelines": 0,
+  "checked": 97760,
+  "maxError": 1,
+  "submissions": 1246,
+  "adapter": {
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "device": "",
+    "description": ""
+  }
+}
