@@ -970,6 +970,7 @@ struct GrassU {
   gustInt: vec4<i32>,  // each gust octave's whole cells carried, then the veer's
   gustFrac: vec4<f32>, // and the fractions
   misc: vec4<f32>,     // the clock (s), the shortest blade, the tallest, the weather's wind (0..1)
+  thin: vec4<f32>,     // x: the footprint the blades are thinned at (blades.rs thin_px: never finer than the listed table's level)
 }
 @group(3) @binding(0) var<uniform> gu: GrassU;
 @group(3) @binding(1) var<storage, read> blades: array<u32>;
@@ -1174,7 +1175,7 @@ struct Slot { start: u32, a: u32, b: u32, c: u32 }
   let dh = max(eye.y - hg, 0.0);
   let facingSine = dh / max(length(vec2<f32>(dh, dist)), 1e-4);
   var share = 0.0;
-  let keep = gr_keep(dist, px, facingSine, gr_band(ring), &share);
+  let keep = gr_keep(dist, gu.thin.x, facingSine, gr_band(ring), &share);
   if (rank >= keep) { return; }   // thinned away: nothing more is read
   let s = gr_rand4(blades[w + 3u]);
   let rw = gr_rand4(blades[w + 4u]).w;

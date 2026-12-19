@@ -69,7 +69,11 @@ impl Timer {
     fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Timer {
         let slots = (0..SLOTS)
             .map(|_| Slot {
-                queries: device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("timer"), ty: wgpu::QueryType::Timestamp, count: 2 }),
+                queries: device.create_query_set(&wgpu::QuerySetDescriptor {
+                    label: Some("timer"),
+                    ty: wgpu::QueryType::Timestamp,
+                    count: 2,
+                }),
                 resolve: device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("timer resolve"),
                     size: 16,
@@ -85,7 +89,13 @@ impl Timer {
                 busy: Rc::new(Cell::new(false)),
             })
             .collect();
-        Timer { slots, next: 0, sample: Rc::new(Cell::new(0)), period_ns: queue.get_timestamp_period(), latest: Rc::new(RefCell::new(Vec::new())) }
+        Timer {
+            slots,
+            next: 0,
+            sample: Rc::new(Cell::new(0)),
+            period_ns: queue.get_timestamp_period(),
+            latest: Rc::new(RefCell::new(Vec::new())),
+        }
     }
 
     /// The slot to time the next pass with, or None when every slot still waits to be read (the pass then goes untimed).
@@ -101,11 +111,20 @@ impl Timer {
     }
 
     fn begin(&self, i: usize) -> wgpu::ComputePassTimestampWrites<'_> {
-        wgpu::ComputePassTimestampWrites { query_set: &self.slots[i].queries, beginning_of_pass_write_index: Some(0), end_of_pass_write_index: None }
+        wgpu::ComputePassTimestampWrites {
+            query_set: &self.slots[i].queries,
+            beginning_of_pass_write_index: Some(0),
+            end_of_pass_write_index: None,
+        }
     }
 
     /// The pass's timestamp writes: the start unless an earlier pass of the frame began it; the end when `last`. None when neither.
-    fn writes(&self, i: usize, started: bool, last: bool) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
+    fn writes(
+        &self,
+        i: usize,
+        started: bool,
+        last: bool,
+    ) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
         let (begin, end) = (!started, last);
         (begin || end).then(|| wgpu::RenderPassTimestampWrites {
             query_set: &self.slots[i].queries,
@@ -125,7 +144,13 @@ impl Timer {
         let s = &self.slots[i];
         s.busy.set(true);
         let sample = self.sample.clone();
-        let (busy, read, latest, period, r) = (s.busy.clone(), s.read.clone(), self.latest.clone(), self.period_ns, report.clone());
+        let (busy, read, latest, period, r) = (
+            s.busy.clone(),
+            s.read.clone(),
+            self.latest.clone(),
+            self.period_ns,
+            report.clone(),
+        );
         s.read.slice(..).map_async(wgpu::MapMode::Read, move |res| {
             match res {
                 Ok(()) => {
@@ -201,34 +226,56 @@ pub struct Bedrock {
 fn say(report: &js_sys::Function, msg: &str) {
     web_sys::console::error_1(&JsValue::from_str(msg));
     if let Err(e) = report.call1(&JsValue::NULL, &JsValue::from_str(msg)) {
-        web_sys::console::error_2(&JsValue::from_str("the page's message function failed:"), &e);
+        web_sys::console::error_2(
+            &JsValue::from_str("the page's message function failed:"),
+            &e,
+        );
     }
 }
 
 // Keep just a placeholder during ordinary use. Only the panorama benchmark pays
 // for an equirectangular test pattern with distinct texels across both axes.
-fn panorama(device: &wgpu::Device, queue: &wgpu::Queue, layout: &wgpu::BindGroupLayout, benchmark: bool) -> wgpu::BindGroup {
+fn panorama(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    layout: &wgpu::BindGroupLayout,
+    benchmark: bool,
+) -> wgpu::BindGroup {
     use wgpu::util::DeviceExt;
     let (width, height) = if benchmark { (2048, 1024) } else { (1, 1) };
-    let data: Vec<u8> = (0..height).flat_map(|y| {
-        (0..width).flat_map(move |x| [(x >> 3) as u8, (y >> 2) as u8, (x ^ y) as u8, 255])
-    }).collect();
-    let texture = device.create_texture_with_data(queue, &wgpu::TextureDescriptor {
-        label: Some("panorama benchmark"),
-        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    }, wgpu::util::TextureDataOrder::LayerMajor, &data);
+    let data: Vec<u8> = (0..height)
+        .flat_map(|y| {
+            (0..width).flat_map(move |x| [(x >> 3) as u8, (y >> 2) as u8, (x ^ y) as u8, 255])
+        })
+        .collect();
+    let texture = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some("panorama benchmark"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        &data,
+    );
     let view = texture.create_view(&Default::default());
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("panorama"),
         layout,
-        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::TextureView(&view),
+        }],
     })
 }
 
@@ -239,7 +286,10 @@ fn v4(c: [f32; 3], w: f32) -> [f32; 4] {
 #[wasm_bindgen]
 impl Bedrock {
     /// Starts WebGPU on the canvas and bakes the land. `report` is called with every message that should be shown on the page.
-    pub async fn create(canvas: web_sys::HtmlCanvasElement, report: js_sys::Function) -> Result<Bedrock, JsValue> {
+    pub async fn create(
+        canvas: web_sys::HtmlCanvasElement,
+        report: js_sys::Function,
+    ) -> Result<Bedrock, JsValue> {
         let (w, h) = (canvas.width().max(1), canvas.height().max(1));
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::BROWSER_WEBGPU,
@@ -247,7 +297,9 @@ impl Bedrock {
         });
         let surface = instance
             .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
-            .map_err(|e| JsValue::from_str(&format!("could not make a surface on the canvas: {e}")))?;
+            .map_err(|e| {
+                JsValue::from_str(&format!("could not make a surface on the canvas: {e}"))
+            })?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 compatible_surface: Some(&surface),
@@ -260,19 +312,32 @@ impl Bedrock {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("bedrock"),
-                required_features: if timed { wgpu::Features::TIMESTAMP_QUERY } else { wgpu::Features::empty() },
+                required_features: if timed {
+                    wgpu::Features::TIMESTAMP_QUERY
+                } else {
+                    wgpu::Features::empty()
+                },
                 required_limits: wgpu::Limits::default().using_resolution(adapter.limits()),
                 ..Default::default()
             })
             .await
             .map_err(|e| JsValue::from_str(&format!("no WebGPU device: {e}")))?;
         let r = report.clone();
-        device.on_uncaptured_error(std::sync::Arc::new(move |e| say(&r, &format!("WebGPU error: {e}"))));
+        device.on_uncaptured_error(std::sync::Arc::new(move |e| {
+            say(&r, &format!("WebGPU error: {e}"))
+        }));
         let r = report.clone();
-        device.set_device_lost_callback(move |reason, msg| say(&r, &format!("WebGPU device lost ({reason:?}): {msg}")));
+        device.set_device_lost_callback(move |reason, msg| {
+            say(&r, &format!("WebGPU device lost ({reason:?}): {msg}"))
+        });
 
         let caps = surface.get_capabilities(&adapter);
-        let format = caps.formats.iter().copied().find(|f| *f == f.add_srgb_suffix()).unwrap_or(caps.formats[0]);
+        let format = caps
+            .formats
+            .iter()
+            .copied()
+            .find(|f| *f == f.add_srgb_suffix())
+            .unwrap_or(caps.formats[0]);
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
@@ -295,9 +360,17 @@ impl Bedrock {
         ) + &Self::stand_consts() + &blades::wgsl_consts();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("bedrock"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.replace("//CONSTS", &consts).replace("//SKY", SKY).replace("//TAIL", TAIL).into()),
+            source: wgpu::ShaderSource::Wgsl(
+                SHADER
+                    .replace("//CONSTS", &consts)
+                    .replace("//SKY", SKY)
+                    .replace("//TAIL", TAIL)
+                    .into(),
+            ),
         });
-        let mw_view = Self::bake_milky_way(&device, &queue, &report).await.create_view(&Default::default());
+        let mw_view = Self::bake_milky_way(&device, &queue, &report)
+            .await
+            .create_view(&Default::default());
         let mw_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("milky way"),
             address_mode_u: wgpu::AddressMode::Repeat, // longitude wraps
@@ -321,7 +394,9 @@ impl Bedrock {
             binding,
             // the blades' vertex stage reads the frame block and the store (bindings 0 and 1)
             visibility: if binding <= 1 {
-                wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE | wgpu::ShaderStages::VERTEX
+                wgpu::ShaderStages::FRAGMENT
+                    | wgpu::ShaderStages::COMPUTE
+                    | wgpu::ShaderStages::VERTEX
             } else {
                 wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE
             },
@@ -331,17 +406,90 @@ impl Bedrock {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[
-                entry(0, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }),
-                entry(1, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(2, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(3, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(5, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(6, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(7, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(9, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(8, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }),
-                entry(10, wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }),
-                entry(11, wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)),
+                entry(
+                    0,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    1,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    2,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    3,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    5,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    6,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    7,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    9,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    8,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    10,
+                    wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                ),
+                entry(
+                    11,
+                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                ),
             ],
         });
         // the horizon table (see mx_main): a float a ring a column
@@ -387,17 +535,50 @@ impl Bedrock {
             label: None,
             layout: &layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: store.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: amb.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: constants.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 5, resource: mx.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 6, resource: inverse.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 7, resource: appearance.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 9, resource: crest.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 8, resource: tile_list.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 10, resource: wgpu::BindingResource::TextureView(&mw_view) },
-                wgpu::BindGroupEntry { binding: 11, resource: wgpu::BindingResource::Sampler(&mw_sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniforms.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: store.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: amb.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: constants.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: mx.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: inverse.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: appearance.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: crest.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: tile_list.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(&mw_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: wgpu::BindingResource::Sampler(&mw_sampler),
+                },
             ],
         });
         let atlas = device.create_texture(&wgpu::TextureDescriptor {
@@ -437,7 +618,10 @@ impl Bedrock {
         let resolved_write = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("write resolved color"),
             layout: &write_layout,
-            entries: &[wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas_view) }],
+            entries: &[wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(&atlas_view),
+            }],
         });
         let read_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("read resolved color"),
@@ -464,8 +648,14 @@ impl Bedrock {
             label: Some("read resolved color"),
             layout: &read_layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&atlas_view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&atlas_sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&atlas_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&atlas_sampler),
+                },
             ],
         });
         let panorama_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -525,7 +715,12 @@ impl Bedrock {
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("land"),
             layout: Some(&composition),
-            vertex: wgpu::VertexState { module: &module, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fs"),
@@ -549,7 +744,12 @@ impl Bedrock {
             let mut at_bake: Uniforms = bytemuck::Zeroable::zeroed();
             at_bake.view = [0.0, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
             queue.write_buffer(&uniforms, 0, bytemuck::bytes_of(&at_bake));
-            Some(Blades::make(&device, &queue, &report, &module, &layout, &uniforms, &store, &wind_u, format).await?)
+            Some(
+                Blades::make(
+                    &device, &queue, &report, &module, &layout, &uniforms, &store, &wind_u, format,
+                )
+                .await?,
+            )
         };
         // the horizon table, made once: the land is baked once
         let mx_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -573,17 +773,26 @@ impl Bedrock {
         }
         let done = js_sys::Promise::new(&mut |resolve, reject| {
             let r = report.clone();
-            read.slice(..).map_async(wgpu::MapMode::Read, move |result| {
-                let sent = match result {
-                    Ok(()) => resolve.call0(&JsValue::NULL),
-                    Err(e) => reject.call1(&JsValue::NULL, &JsValue::from_str(&format!("mapping land horizon: {e}"))),
-                };
-                if let Err(e) = sent { say(&r, &format!("delivering land horizon: {e:?}")); }
-            });
+            read.slice(..)
+                .map_async(wgpu::MapMode::Read, move |result| {
+                    let sent = match result {
+                        Ok(()) => resolve.call0(&JsValue::NULL),
+                        Err(e) => reject.call1(
+                            &JsValue::NULL,
+                            &JsValue::from_str(&format!("mapping land horizon: {e}")),
+                        ),
+                    };
+                    if let Err(e) = sent {
+                        say(&r, &format!("delivering land horizon: {e:?}"));
+                    }
+                });
         });
         wasm_bindgen_futures::JsFuture::from(done).await?;
         {
-            let data = read.slice(..).get_mapped_range().map_err(|e| JsValue::from_str(&format!("reading land horizon: {e}")))?;
+            let data = read
+                .slice(..)
+                .get_mapped_range()
+                .map_err(|e| JsValue::from_str(&format!("reading land horizon: {e}")))?;
             visibility.set_horizon(bytemuck::cast_slice(&data));
         }
         read.unmap();
@@ -594,7 +803,11 @@ impl Bedrock {
         u.base = v4(land::BASE, 0.0);
         u.rock = v4(land::ROCK, land::ROCK_AT[0]);
         u.snow = v4(land::SNOW, land::SNOW_AT[0]);
-        let timer = if timed { Some(Timer::new(&device, &queue)) } else { None };
+        let timer = if timed {
+            Some(Timer::new(&device, &queue))
+        } else {
+            None
+        };
         let mut bedrock = Bedrock {
             device,
             queue,
@@ -636,11 +849,19 @@ impl Bedrock {
 
     /// Runs each stage of the land's bake in order (the passes, the courses' levels, the store), one submit each.
     /// Draws the Milky Way's noise once into its texture and waits for it, so a failure names itself here.
-    async fn bake_milky_way(device: &wgpu::Device, queue: &wgpu::Queue, report: &js_sys::Function) -> wgpu::Texture {
+    async fn bake_milky_way(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        report: &js_sys::Function,
+    ) -> wgpu::Texture {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("milky way"),
             texture_binding_view_dimension: None,
-            size: wgpu::Extent3d { width: MW_W, height: MW_H, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width: MW_W,
+                height: MW_H,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -651,12 +872,22 @@ impl Bedrock {
         let dims = format!("const MW_W: u32 = {MW_W}u;\nconst MW_H: u32 = {MW_H}u;\n");
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("milky way bake"),
-            source: wgpu::ShaderSource::Wgsl(MW_BAKE.replace("//SKY", SKY).replace("//DIMS", &dims).into()),
+            source: wgpu::ShaderSource::Wgsl(
+                MW_BAKE
+                    .replace("//SKY", SKY)
+                    .replace("//DIMS", &dims)
+                    .into(),
+            ),
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("milky way bake"),
             layout: None,
-            vertex: wgpu::VertexState { module: &module, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fs"),
@@ -678,7 +909,10 @@ impl Bedrock {
                     view: &view,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
                 })],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
@@ -694,24 +928,47 @@ impl Bedrock {
             let r = r.clone();
             queue.on_submitted_work_done(move || {
                 if let Err(e) = resolve.call0(&JsValue::NULL) {
-                    say(&r, &format!("bedrock: could not tell that the Milky Way's bake finished: {e:?}"));
+                    say(
+                        &r,
+                        &format!(
+                            "bedrock: could not tell that the Milky Way's bake finished: {e:?}"
+                        ),
+                    );
                 }
             });
         });
         if let Err(e) = wasm_bindgen_futures::JsFuture::from(done).await {
-            say(report, &format!("bedrock: the Milky Way's bake failed: {e:?}"));
+            say(
+                report,
+                &format!("bedrock: the Milky Way's bake failed: {e:?}"),
+            );
         }
         texture
     }
 
     /// The grass stands' tones as WGSL constants (a dummy one when the scene has none, as an array cannot be empty).
     fn stand_consts() -> String {
-        let tones: Vec<String> = land::STAND_TONES.iter().map(|c| format!("vec3<f32>({:?}, {:?}, {:?})", c[0], c[1], c[2])).collect();
-        let list = if tones.is_empty() { "vec3<f32>(0.0)".to_string() } else { tones.join(", ") };
-        format!("const STANDS: u32 = {}u;\nconst STAND_TONES = array<vec3<f32>, {}>({list});\n", tones.len(), tones.len().max(1))
+        let tones: Vec<String> = land::STAND_TONES
+            .iter()
+            .map(|c| format!("vec3<f32>({:?}, {:?}, {:?})", c[0], c[1], c[2]))
+            .collect();
+        let list = if tones.is_empty() {
+            "vec3<f32>(0.0)".to_string()
+        } else {
+            tones.join(", ")
+        };
+        format!(
+            "const STANDS: u32 = {}u;\nconst STAND_TONES = array<vec3<f32>, {}>({list});\n",
+            tones.len(),
+            tones.len().max(1)
+        )
     }
 
-    async fn bake(device: &wgpu::Device, queue: &wgpu::Queue, report: &js_sys::Function) -> (wgpu::Buffer, wgpu::Buffer) {
+    async fn bake(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        report: &js_sys::Function,
+    ) -> (wgpu::Buffer, wgpu::Buffer) {
         let store = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Form intermediate fields"),
             size: land::BUFFER_FLOATS * 4,
@@ -721,7 +978,8 @@ impl Bedrock {
         let grid = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("terrain"),
             // the height grid, then one block of packed shares per grass stand (stands.bin, scripts/bedrock-land.ts)
-            size: u64::from(land::NT) * u64::from(land::NU + 1) * 4 + land::STAND_SHARES.len() as u64,
+            size: u64::from(land::NT) * u64::from(land::NU + 1) * 4
+                + land::STAND_SHARES.len() as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -738,21 +996,41 @@ impl Bedrock {
         let entry = |binding, read_only| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only }, has_dynamic_offset: false, min_binding_size: None },
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
             count: None,
         };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[entry(0, true), entry(1, false)] });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[entry(0, true), entry(1, false)],
+        });
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: constants.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: store.as_entire_binding() },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: constants.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: store.as_entire_binding(),
+                },
             ],
         });
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
         for (index, stage) in land::STAGES.iter().enumerate() {
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(stage.name), source: wgpu::ShaderSource::Wgsl(stage.wgsl.into()) });
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(stage.name),
+                source: wgpu::ShaderSource::Wgsl(stage.wgsl.into()),
+            });
             let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(stage.name),
                 layout: Some(&pl),
@@ -769,7 +1047,13 @@ impl Bedrock {
                 pass.dispatch_workgroups(stage.threads.div_ceil(64), 1, 1);
             }
             if index + 1 == land::STAGES.len() {
-                enc.copy_buffer_to_buffer(&store, u64::from(land::STORE_OFFSET) * 4, &grid, 0, block);
+                enc.copy_buffer_to_buffer(
+                    &store,
+                    u64::from(land::STORE_OFFSET) * 4,
+                    &grid,
+                    0,
+                    block,
+                );
             }
             queue.submit([enc.finish()]);
             // wait for the stage, so the browser's watchdog sees short jobs, and a failure names its stage
@@ -778,12 +1062,18 @@ impl Bedrock {
                 let r = r.clone();
                 queue.on_submitted_work_done(move || {
                     if let Err(e) = resolve.call0(&JsValue::NULL) {
-                        say(&r, &format!("bedrock: could not tell that a bake stage finished: {e:?}"));
+                        say(
+                            &r,
+                            &format!("bedrock: could not tell that a bake stage finished: {e:?}"),
+                        );
                     }
                 });
             });
             if let Err(e) = wasm_bindgen_futures::JsFuture::from(done).await {
-                say(report, &format!("bedrock: stage {} failed: {e:?}", stage.name));
+                say(
+                    report,
+                    &format!("bedrock: stage {} failed: {e:?}", stage.name),
+                );
             }
         }
         (constants, grid)
@@ -800,13 +1090,23 @@ impl Bedrock {
     /// The air's numbers (src/bedrock/air.ts): the light's direction first, then `AIR_ROWS` rows of four. Remakes the ambient light.
     pub fn set_air(&mut self, sun: &[f32], rows: &[f32]) -> Result<(), JsValue> {
         if sun.len() != 4 || rows.len() != AIR_ROWS * 4 {
-            return Err(JsValue::from_str(&format!("set_air: wanted 4 and {} numbers, got {} and {}", AIR_ROWS * 4, sun.len(), rows.len())));
+            return Err(JsValue::from_str(&format!(
+                "set_air: wanted 4 and {} numbers, got {} and {}",
+                AIR_ROWS * 4,
+                sun.len(),
+                rows.len()
+            )));
         }
         // The final row is frame state. Multiple edits before a frame collapse
         // into one ambient evaluation, inside the same in-flight limit as drawing.
-        if self.u.sun != sun || self.u.air[..AIR_ROWS - 1].as_flattened() != &rows[..(AIR_ROWS - 1) * 4] {
+        if self.u.sun != sun
+            || self.u.air[..AIR_ROWS - 1].as_flattened() != &rows[..(AIR_ROWS - 1) * 4]
+        {
             self.u.sun.copy_from_slice(sun);
-            for (dst, src) in self.u.air[..AIR_ROWS - 1].iter_mut().zip(rows.chunks_exact(4)) {
+            for (dst, src) in self.u.air[..AIR_ROWS - 1]
+                .iter_mut()
+                .zip(rows.chunks_exact(4))
+            {
                 dst.copy_from_slice(src);
             }
             self.visibility.relight();
@@ -818,8 +1118,14 @@ impl Bedrock {
 
     /// The GPU time of each pass, as the latest read: [name, ms, name, ms, ...]. Empty when the device has no timestamp-query.
     pub fn gpu_times(&self) -> Vec<JsValue> {
-        let Some(t) = &self.timer else { return Vec::new() };
-        t.latest.borrow().iter().flat_map(|(n, ms)| [JsValue::from_str(n), JsValue::from_f64(*ms as f64)]).collect()
+        let Some(t) = &self.timer else {
+            return Vec::new();
+        };
+        t.latest
+            .borrow()
+            .iter()
+            .flat_map(|(n, ms)| [JsValue::from_str(n), JsValue::from_f64(*ms as f64)])
+            .collect()
     }
 
     /// Whether the device has a GPU timer (timestamp-query).
@@ -828,20 +1134,30 @@ impl Bedrock {
     }
 
     /// Number of newly evaluated tiles across submitted frames.
-    pub fn response_tiles(&self) -> u32 { self.visibility.filled }
+    pub fn response_tiles(&self) -> u32 {
+        self.visibility.filled
+    }
 
-    pub fn resolved_tiles(&self) -> u32 { self.visibility.builds }
+    pub fn resolved_tiles(&self) -> u32 {
+        self.visibility.builds
+    }
 
-    pub fn cache_stats(&self) -> Vec<u32> { self.visibility.stats() }
+    pub fn cache_stats(&self) -> Vec<u32> {
+        self.visibility.stats()
+    }
 
     pub fn clear_cache(&mut self) {
         self.visibility.clear();
         self.dirty = true;
     }
 
-    pub fn gpu_sample(&self) -> u32 { self.timer.as_ref().map_or(0, |t| t.sample.get()) }
+    pub fn gpu_sample(&self) -> u32 {
+        self.timer.as_ref().map_or(0, |t| t.sample.get())
+    }
 
-    pub fn cache_bytes(&self) -> u32 { visibility::BYTES }
+    pub fn cache_bytes(&self) -> u32 {
+        visibility::BYTES
+    }
 
     /// How many frames were skipped because the one before had not finished on the GPU.
     pub fn skipped(&self) -> u32 {
@@ -851,7 +1167,12 @@ impl Bedrock {
     /// The benchmark's stage skip, to time the stages: bit 1 draws no sky, 2 no fine relief, 4 no shading. 0 is the picture.
     pub fn set_skip(&mut self, mask: u32) {
         if (self.skip ^ mask) & 32 != 0 {
-            self.panorama = panorama(&self.device, &self.queue, &self.panorama_layout, mask & 32 != 0);
+            self.panorama = panorama(
+                &self.device,
+                &self.queue,
+                &self.panorama_layout,
+                mask & 32 != 0,
+            );
         }
         let changed = self.skip ^ mask;
         if changed & 2 != 0 {
@@ -895,11 +1216,16 @@ impl Bedrock {
         let samples = (visibility::COARSE as u32 * TILE) as f32;
         self.u.cache = [samples / std::f32::consts::TAU, samples, 2.0, 0.0];
         self.u.jobs = [0; 4];
-        self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&list));
-        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
+        self.queue
+            .write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&list));
+        self.queue
+            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&self.u));
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("coarse level"), timestamp_writes: None });
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("coarse level"),
+                timestamp_writes: None,
+            });
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_pipeline(&self.surface_pipeline);
             let groups = (TILE + 1).div_ceil(8);
@@ -924,34 +1250,57 @@ impl Bedrock {
             return false;
         }
         let u = &mut self.u;
-        u.look = [yaw, pitch, (fov * 0.5).tan(), self.config.width as f32 / self.config.height as f32];
-        u.view = [2.0 * u.look[2] / self.config.height as f32, land::SEA, land::ROCK_AT[1], land::SNOW_AT[1]];
+        u.look = [
+            yaw,
+            pitch,
+            (fov * 0.5).tan(),
+            self.config.width as f32 / self.config.height as f32,
+        ];
+        u.view = [
+            2.0 * u.look[2] / self.config.height as f32,
+            land::SEA,
+            land::ROCK_AT[1],
+            land::SNOW_AT[1],
+        ];
         u.air[AIR_ROWS - 1][0] = time_s;
         u.air[AIR_ROWS - 1][3] = self.skip as f32;
 
         let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+            wgpu::CurrentSurfaceTexture::Success(t)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            wgpu::CurrentSurfaceTexture::Outdated
+            | wgpu::CurrentSurfaceTexture::Timeout
+            | wgpu::CurrentSurfaceTexture::Occluded => {
                 // expected: the canvas is resizing or hidden; the next frame asks again
                 self.surface.configure(&self.device, &self.config);
                 self.dirty = true;
                 return false;
             }
             other => {
-                say(&self.report, &format!("could not get the canvas's texture: {other:?}"));
+                say(
+                    &self.report,
+                    &format!("could not get the canvas's texture: {other:?}"),
+                );
                 return false;
             }
         };
         let u = &mut self.u;
         let changing = self.ambient_pending && self.drawn_view.is_some();
-        u.cache = self.visibility.request(u.look, u.view[0], self.skip, changing);
+        u.cache = self
+            .visibility
+            .request(u.look, u.view[0], self.skip, changing);
         u.pages = self.visibility.pages;
         u.jobs = self.visibility.jobs;
         u.coarse = self.visibility.coarse();
         if !self.visibility.list.is_empty() {
-            self.queue.write_buffer(&self.tile_list, 0, bytemuck::cast_slice(&self.visibility.list));
+            self.queue.write_buffer(
+                &self.tile_list,
+                0,
+                bytemuck::cast_slice(&self.visibility.list),
+            );
         }
-        self.queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(u));
+        self.queue
+            .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(u));
         let view_tex = frame.texture.create_view(&Default::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
 
@@ -997,9 +1346,11 @@ impl Bedrock {
                     view: &view_tex,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
-                }),
-                ],
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
                 depth_stencil_attachment: None,
                 timestamp_writes: timer.and_then(|(t, i)| t.writes(i, air || filling, !has_blades)),
                 occlusion_query_set: None,
@@ -1017,7 +1368,11 @@ impl Bedrock {
                 let tex = self.device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("blade depth"),
                     texture_binding_view_dimension: None,
-                    size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                    size: wgpu::Extent3d {
+                        width: w,
+                        height: h,
+                        depth_or_array_layers: 1,
+                    },
                     mip_level_count: 1,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
@@ -1028,30 +1383,49 @@ impl Bedrock {
                 self.depth = Some((w, h, tex.create_view(&Default::default())));
             }
             let Some((_, _, depth)) = &self.depth else {
-                say(&self.report, "bedrock: the blades' depth buffer was not made");
+                say(
+                    &self.report,
+                    "bedrock: the blades' depth buffer was not made",
+                );
                 return false;
             };
-            blades.set_time(&self.queue, (js_sys::Date::now() - self.wind_start) / 1000.0);
+            blades.set_time(
+                &self.queue,
+                (js_sys::Date::now() - self.wind_start) / 1000.0,
+            );
             blades.update(self.u.view[0], view[0], view[1], view[2], self.u.look[3]);
-            blades.prepare(&mut enc, self.u.view[0]);
+            blades.prepare(&mut enc);
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("blades"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view_tex,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: timer.and_then(|(t, i)| t.writes(i, true, true)),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            blades.draw(&mut pass, &self.bind, view[0], view[1], view[2], self.u.look[3]);
+            blades.draw(
+                &mut pass,
+                &self.bind,
+                view[0],
+                view[1],
+                view[2],
+                self.u.look[3],
+            );
         }
         if let (Some(i), Some(t)) = (slot, &self.timer) {
             t.resolve(&mut enc, i);

@@ -49,7 +49,10 @@ impl Budget {
     /// (base ms, cost ms per response page)
     pub fn learned(&self) -> (f64, f64) {
         use std::sync::atomic::Ordering::Relaxed;
-        (self.0[0].load(Relaxed) as f64 / 1000.0, self.0[1].load(Relaxed) as f64 / 100_000.0)
+        (
+            self.0[0].load(Relaxed) as f64 / 1000.0,
+            self.0[1].load(Relaxed) as f64 / 100_000.0,
+        )
     }
     /// The same two, as stored (base us, cost 0.01 us), for the bench's sums.
     pub fn raw(&self) -> (u32, u32) {
@@ -69,7 +72,10 @@ impl Budget {
             self.0[0].store(((base + SMOOTH * (took - base)) * 1000.0) as u32, Relaxed);
         } else {
             let seen = ((took - base) / units).max(COST_FLOOR_MS);
-            self.0[1].store(((cost + SMOOTH * (seen - cost)) * 100_000.0) as u32, Relaxed);
+            self.0[1].store(
+                ((cost + SMOOTH * (seen - cost)) * 100_000.0) as u32,
+                Relaxed,
+            );
         }
     }
 }
@@ -251,7 +257,14 @@ impl Visibility {
     /// The coarse level's pages to build once, as directory entries: azimuth, elevation, word offset.
     pub fn coarse_list(&self) -> Vec<Page> {
         (0..self.coarse_rows * COARSE)
-            .map(|i| [i % COARSE, COARSE_Y0 + i / COARSE, (COARSE_BASE + i as u32 * 2 * AREA) as i32, -1])
+            .map(|i| {
+                [
+                    i % COARSE,
+                    COARSE_Y0 + i / COARSE,
+                    (COARSE_BASE + i as u32 * 2 * AREA) as i32,
+                    -1,
+                ]
+            })
             .collect()
     }
 
@@ -389,7 +402,9 @@ impl Visibility {
                     continue;
                 }
                 let needs_response = land && !self.response.slots.contains_key(&key);
-                if made_colors >= color_budget || (needs_response && made_responses >= response_budget) {
+                if made_colors >= color_budget
+                    || (needs_response && made_responses >= response_budget)
+                {
                     // A colour not made yet draws from what is here at full detail: its
                     // fine response (shaded per pixel), or the analytic sky and sea, and only
                     // otherwise the coarse level. Then both modes show the same detail, and
@@ -412,7 +427,10 @@ impl Visibility {
                 self.skipped += 1;
                 continue;
             }
-            if !resolved && !self.response.slots.contains_key(&key) && made_responses >= response_budget {
+            if !resolved
+                && !self.response.slots.contains_key(&key)
+                && made_responses >= response_budget
+            {
                 missing += 1;
                 self.list[i] = page;
                 continue;
