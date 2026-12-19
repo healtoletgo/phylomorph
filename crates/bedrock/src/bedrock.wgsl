@@ -885,8 +885,6 @@ fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
   } else if (color.x < 0.0) {
     if (t >= 0.0) { color = displayColor(weathered(shadeSea(d, px), d * t, eyeAbove)); }
     else { color = displayColor(skyAt(d, px)); }
-  } else if (STANDS > 0u && d.y < 0.0) {
-    color *= pow(meadowMotion(d, eye, px, t), vec3<f32>(1.0 / 2.2));
   }
   return vec4<f32>(dither(color, i.pos.xy), 1.0);
 }
@@ -896,22 +894,24 @@ fn panoramaAt(d: vec3<f32>) -> vec4<f32> {
 // over what the pixel holds. One function of the pose gives the colour (rest pose: in the cached colour; the wind's: the
 // frame's), so the hand-off at the blades' end holds by construction.
 // ============================================================================================================
-const GR_DARK = vec3<f32>(0.034, 0.064, 0.011);   // a blade's base, and its tip's colour: blade_vs mixes between them
-const GR_BRIGHT = vec3<f32>(0.15, 0.22, 0.038);
-const GR_HMEAN = 0.55;      // the mean blade height: the middle of Landfall's HEIGHT range (0.29, 0.81), blades.rs
-const GR_WEATHER = 0.3;     // blades.rs WEATHER_WIND (the uniform's misc.w); the cached colour cannot read the uniform
-const GR_NALL = 624.0;      // D0 * DENSITY: every blade the ground could hold
+// (GR_DARK, GR_BRIGHT, GR_HMEAN, GR_WEATHER, GR_PUSH, GR_FLAT, GR_REACH, GR_DENSITY, GR_D0, GR_CELL0, BLADE_PX, GR_SECTORS, GR_RINGS
+// come from blades.rs (wgsl_consts): the blades and the ground's cached colour read one source)
+const GR_NALL = GR_D0 * GR_DENSITY;   // every blade the ground could hold
 
 fn gr_windy(weather: f32) -> f32 { return 0.8 * smoothstep(0.0, 0.25, weather); }
 
 // A blade's tilt (blade_pose's), averaged over the facings the blades have: the rest tilt (its own droop, or flat by
 // lean) and the wind's push meet at a right angle on average (E|a + w|^2 = a^2 + w^2, so the root of the sum of squares),
 // capped at flat. `wind` is the velocity (m/s) at the place.
+fn gr_lenF(H: f32) -> f32 { return clamp(H / 0.45, 0.6, 1.7); }
+// the rest tilt of a blade of that length factor, its own number sz: its droop, calmed by the wind, or flat by lean (blade_pose's too)
+fn gr_rest(lenF: f32, sz: f32, windy: f32, lean: f32) -> f32 {
+  return mix(lenF * (0.12 + 0.5 * sz) * 0.8 * (1.0 - 0.75 * windy), GR_FLAT, lean);
+}
 fn gr_tilt(lean: f32, damping: f32, wind: vec2<f32>) -> f32 {
   let windy = gr_windy(GR_WEATHER);
-  let lenF = clamp(GR_HMEAN / 0.45, 0.6, 1.7);
-  let own = lenF * (0.12 + 0.5 * 0.5) * 0.8;
-  let rest = mix(own * (1.0 - 0.75 * windy), GR_FLAT, lean);
+  let lenF = gr_lenF(GR_HMEAN);
+  let rest = gr_rest(lenF, 0.5, windy, lean);
   let push = windy * lenF * wind * GR_PUSH * (1.0 - damping);
   return min(sqrt(rest * rest + dot(push, push)), GR_FLAT);
 }
@@ -928,62 +928,6 @@ fn gr_meadowAlbedo(p: vec3<f32>, tilt: f32) -> vec4<f32> {
 }
 fn gr_meadowTone(p: vec3<f32>, tilt: f32) -> vec3<f32> { return gr_meadowAlbedo(p, tilt).xyz; }
 
-// The light on that blade, blade_fs's with its sun's glow left out: the blade at the height the part seen is (t = sqrt(tm)),
-// its normal leaning by the tilt, the light averaged over four facings (the blades face every way).
-fn gr_lit(tilt: f32, tm: f32, sky: SkyLight) -> vec3<f32> {
-  let t = sqrt(tm);
-  var sum = vec3<f32>(0.0);
-  for (var f = 0; f < 4; f++) {
-    let a = 1.5707963 * f32(f) + 0.7853982;
-    let n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), normalize(vec3<f32>(cos(a), tilt * t * 0.8, sin(a))), 0.4));
-    sum += lightOn(n, max(dot(n, u.sun.xyz), 0.0) * mix(0.5, 1.0, t), mix(0.4, 1.0, t), sky);
-  }
-  return 0.25 * sum * 0.975;
-}
-
-// The far meadow's motion and self-shade: the meadow's colour as the blades would show it, in the wind's pose, over what the
-// cached colour holds (the rest pose's albedo, lit as bare ground). At the ground the pixel looks at, the wind is
-// evaluated once, at the pixel's footprint, and the gusts it could not resolve spread the push either way by their
-// share (`unresolved`). Only the first stand's (the blades' meadow), by its `where`.
-fn meadowMotion(d: vec3<f32>, eye: vec3<f32>, px: f32, tHit: f32) -> vec3<f32> {
-  // where the ray meets the land: known from the direct march, else found here (the cached colour has no depth) by
-  // stepping out from 6 m (nearer, the blades are drawn over it) and bisecting the step that crossed
-  var t = tHit;
-  if (t < 0.0) {
-    var lo = 6.0;
-    var hi = -1.0;
-    for (var n = 0; n < 14; n++) {
-      let q = eye + d * lo;
-      if (q.y < height(q.x, q.z)) { hi = lo; break; }
-      lo *= 1.6;
-    }
-    if (hi < 0.0) { return vec3<f32>(1.0); }
-    lo = hi / 1.6;
-    for (var n = 0; n < 5; n++) {
-      let mid = 0.5 * (lo + hi);
-      let q = eye + d * mid;
-      if (q.y < height(q.x, q.z)) { hi = mid; } else { lo = mid; }
-    }
-    t = hi;
-  }
-  let p = eye + d * t;
-  if (p.y <= u.view.y || t > 2500.0) { return vec3<f32>(1.0); }
-  let sh = standShares(0u, p.x, p.z);
-  if (sh.x <= 0.0) { return vec3<f32>(1.0); }
-  var unres = 0.0;
-  let wind = gr_wind(p.xz, t * px, &unres);
-  let swing = gu.wind.yz * (gu.wind.x * 2.0 * gu.wind.w * 0.675 * unres);
-  let sky = skyLight();
-  let a0 = gr_meadowAlbedo(p, gr_tilt(sh.z, sh.y, vec2<f32>(0.0)));
-  let tw1 = gr_tilt(sh.z, sh.y, wind + swing);
-  let tw2 = gr_tilt(sh.z, sh.y, wind - swing);
-  let a1 = gr_meadowAlbedo(p, tw1);
-  let a2 = gr_meadowAlbedo(p, tw2);
-  let moved = 0.5 * (a1.xyz * gr_lit(tw1, a1.w, sky) + a2.xyz * gr_lit(tw2, a2.w, sky));
-  let held = a0.xyz * lightOn(vec3<f32>(0.0, 1.0, 0.0), max(u.sun.y, 0.0), 0.925, sky) * 0.975;
-  return mix(vec3<f32>(1.0), moved / max(held, vec3<f32>(1e-5)), sh.x);
-}
-
 // ============================================================================================================
 // The near grass: Landfall's geometry blades (src/landfall/populations.ts GRASS_VS, BLADE_BAKE_VS), ported.
 // Baked once (blade_bake, the eye never moves) into a table of blades; posed every frame (blade_vs) from the one
@@ -991,19 +935,10 @@ fn meadowMotion(d: vec3<f32>, eye: vec3<f32>, px: f32, tHit: f32) -> vec3<f32> {
 // ============================================================================================================
 const GR_MEADOW = 1u;   // the meadow's number (Landfall's `meadow.number`), whose streams the blades draw from
 const GR_WORLD = 1u;    // the world's number, whose streams the wind draws from
-const GR_REACH = 30.0;  // FAR_D0: the geometry blades' end
-const GR_DENSITY = 3.2; // GRASS_DENSITY
-const GR_D0 = 195.0;    // D0
-const GR_CELL0 = 0.16;  // CELL0: ring k's cells are this wide times 2^k
-const GR_PUSH = 0.0329; // Landfall's GRASS_LEAN: how far a blade bends for a metre a second of wind (an internal constant, not a word)
-const GR_FLAT = 1.7;    // the longest a blade's tilt can be: laid flat (lean = 1)
-const GR_SECTORS = 64u;
-const GR_RINGS = array<f32, 5>(3.0, 6.0, 12.0, 24.0, 48.0); // each ring's end, metres
 const PX_REF = 0.00104;
 const FAR_PX_M = 0.02;
 const FACING_REF = 0.25;
 const PIXEL_BLADES = 0.5;
-const BLADE_PX = 3.0;
 const BLADE_W_SEEN = 0.011 * 0.5 * 0.6366;
 
 // ---- Landfall's hash (hash.ts), bit for bit ----
@@ -1079,7 +1014,7 @@ fn gr_thin(facing: f32, f: f32, n: f32) -> f32 { return min(gr_facing(facing, f)
 fn gr_band(k: u32) -> vec4<f32> {
   let before = select(0.0, GR_RINGS[k - 1u], k > 0u);
   let end = GR_RINGS[k];
-  let out = select(vec2<f32>(0.8 * end, end), vec2<f32>(0.6 * GR_REACH, GR_REACH), end > GR_REACH);
+  let out = select(vec2<f32>(0.8 * end, end), vec2<f32>(0.0), end >= GR_REACH);
   return vec4<f32>(0.8 * before, before, out.x, out.y);
 }
 // the share of the ring's blades kept at this distance and pixel: a blade is drawn while its rank is under it
@@ -1121,14 +1056,19 @@ fn gr_group(ring: u32) -> u32 { return min(ring, 2u); } // segments: 3, 2, then 
   let dist = length(xz);
   let band = gr_band(bp.ring);
   if (dist > GR_REACH || dist < band.x || (band.w > 0.0 && dist > band.w)) { return; }
+  // most far candidates are thinned away: tell it before the ground is read, by the squarest the land could be seen
+  // (the ground no lower than the sea, so the eye is the most above it that it can be)
+  let eyeY = node(0, 0) + EYE_HEIGHT;
+  let rank = (f32(b) + r.w) / f32(bp.n);
+  var top = 0.0;
+  let dhMax = max(eyeY - u.view.y, 0.0);
+  if (rank >= gr_keep(dist, bp.finePx, dhMax / max(length(vec2<f32>(dhMax, dist)), 1e-4), band, &top)) { return; }
   let hg = ground(xz.x, xz.y);
   if (hg < u.view.y) { return; }
-  let eyeY = node(0, 0) + EYE_HEIGHT;
   let dh = max(eyeY - hg, 0.0);
   let facing = dh / max(length(vec2<f32>(dh, dist)), 1e-4);
   var share = 0.0;
   let keep = gr_keep(dist, bp.finePx, facing, band, &share);
-  let rank = (f32(b) + r.w) / f32(bp.n);
   if (rank >= keep) { return; }
   // where the meadow stands: the stand's `where` (the first stand: Landfall has one meadow), ragged at its edge
   let shares = standShares(0u, xz.x, xz.y);
@@ -1272,9 +1212,8 @@ struct Slot { start: u32, a: u32, b: u32, c: u32 }
   var unres = 0.0;
   let bend = gr_wind(xz, 0.0, &unres) * GR_PUSH;
   let windy = 0.8 * smoothstep(0.0, 0.25, gu.misc.w);
-  let lenF = clamp(H / 0.45, 0.6, 1.7);
-  let own = lenF * (0.12 + 0.5 * sz) * 0.8;
-  let rest = mix(own * (1.0 - 0.75 * windy), GR_FLAT, lean);
+  let lenF = gr_lenF(H);
+  let rest = gr_rest(lenF, sz, windy, lean);
   var Lv = face * rest + windy * lenF * bend * (1.0 - damping);
   let len = length(Lv);
   if (len > GR_FLAT) { Lv = Lv * (GR_FLAT / len); }
@@ -1342,7 +1281,7 @@ struct Slot { start: u32, a: u32, b: u32, c: u32 }
   let z = dot(q, fwd);
   let tanV = u.look.z;
   let zn = 0.05;
-  let zf = 200.0;
+  let zf = 4096.0;
   let A = zf / (zf - zn);
   o.pos = vec4<f32>(dot(q, right) / (tanV * u.look.w), dot(q, up) / tanV, A * (z - zn), z);
   return o;

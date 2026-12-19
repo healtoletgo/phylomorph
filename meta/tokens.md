@@ -400,3 +400,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock grass: blades listed once per zoom, posed once a frame, drawn indirect | 112,749 | (this commit) |
 | 2026-12-18 | builder (Sonnet) | Measurement: where the blade cost goes (vertex stage, per-vertex repeats) | 95,730 | (measurement, no commit) |
 | 2026-12-18 | builder (Sonnet) | Bedrock grass hand-off: the ground carries the blades' mean colour and the far meadow moves by the blades' pose | ~150,000 (estimate) | (this commit) |
+| 2026-12-18 | builder (Sonnet) | Bedrock grass: blades to 1024 m by on-screen length, far modulation removed, one source for the blades constants | ~130,000 (estimate) | (this commit) |

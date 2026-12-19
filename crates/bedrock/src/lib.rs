@@ -178,7 +178,6 @@ pub struct Bedrock {
     /// Count submitted frames until the GPU completes them.
     in_flight: Arc<AtomicU32>,
     bind: wgpu::BindGroup,
-    wind_bind: wgpu::BindGroup,
     /// the near grass (none when the scene has no grass stand) and its depth buffer, made for the canvas's size
     blades: Option<Blades>,
     depth: Option<(u32, u32, wgpu::TextureView)>,
@@ -293,7 +292,7 @@ impl Bedrock {
         let consts = format!(
             "const R0: f32 = {:?};\nconst DU: f32 = {:?};\nconst NU: i32 = {};\nconst NT: i32 = {};\nconst STORE: u32 = 0u;\nconst TILE: u32 = {TILE}u;\nconst BIN_COUNT: u32 = {BIN_COUNT}u;\nconst BLOCK_RINGS: u32 = {BLOCK_RINGS}u;\nconst SEA: f32 = {:?};\n",
             land::R0, land::DU, land::NU, land::NT, land::SEA
-        ) + &Self::stand_consts();
+        ) + &Self::stand_consts() + &blades::wgsl_consts();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("bedrock"),
             source: wgpu::ShaderSource::Wgsl(SHADER.replace("//CONSTS", &consts).replace("//SKY", SKY).replace("//TAIL", TAIL).into()),
@@ -517,25 +516,10 @@ impl Bedrock {
             compilation_options: Default::default(),
             cache: None,
         });
-        // the wind's row (group 3), which the land's pass reads to move the far meadow by the same wind as the blades
         let wind_u = blades::wind_buffer(&device);
-        let wind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("wind"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
-                count: None,
-            }],
-        });
-        let wind_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("wind"),
-            layout: &wind_layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: wind_u.as_entire_binding() }],
-        });
         let composition = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("directional composition"),
-            bind_group_layouts: &[Some(&layout), Some(&panorama_layout), Some(&read_layout), Some(&wind_layout)],
+            bind_group_layouts: &[Some(&layout), Some(&panorama_layout), Some(&read_layout)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -621,7 +605,6 @@ impl Bedrock {
             u,
             amb_pipeline,
             bind,
-            wind_bind,
             blades,
             depth: None,
             wind_start: js_sys::Date::now(),
@@ -1026,7 +1009,6 @@ impl Bedrock {
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_bind_group(1, &self.panorama, &[]);
             pass.set_bind_group(2, &self.resolved_read, &[]);
-            pass.set_bind_group(3, &self.wind_bind, &[]);
             pass.draw(0..3, 0..1);
         }
         if let Some(blades) = &self.blades {

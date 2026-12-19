@@ -8,20 +8,33 @@ use wgpu::util::DeviceExt;
 pub const SECTORS: u32 = 64;
 const GROUPS: u32 = 3; // by segments: 3 (ring 0), 2 (ring 1), 1 (the rest)
 const KEYS: u32 = SECTORS * GROUPS;
-/// metres: the geometry blades' end (Landfall's FAR_D0) and each ring's end
-const REACH: f32 = 30.0;
-const RING_END: [f32; 5] = [3.0, 6.0, 12.0, 24.0, 48.0];
-const CELL0: f32 = 0.16;
-const DENSITY: f32 = 195.0 * 3.2; // blades a square metre (D0 times GRASS_DENSITY)
-/// radians a pixel spans at the tightest zoom (5 degrees over 2000 pixels): the footprint the table's thinning is baked at
-const FINE_PX: f32 = 4.3e-5;
+/// metres: the farthest a blade is baked (Landfall's GRASS_REACH): a blade is lost by its length on screen (BLADE_PX), not by a distance,
+/// so this is only where the table stops, past where the tightest zoom shows a whole blade; each ring's end
+pub const REACH: f32 = 1024.0;
+pub const RING_END: [f32; 10] = [3.0, 6.0, 12.0, 24.0, 48.0, 96.0, 192.0, 384.0, 768.0, 1536.0];
+pub const CELL0: f32 = 0.16;
+pub const D0: f32 = 195.0; // blades a square metre before GRASS_DENSITY
+pub const GRASS_DENSITY: f32 = 3.2;
+const DENSITY: f32 = D0 * GRASS_DENSITY; // blades a square metre
+/// a blade is lost when its length spans this many pixels, whole at twice that (the brief: whole at 12 px, gone at 6)
+pub const BLADE_PX: f32 = 6.0;
+/// a blade's colour ramp, base to tip (linear), and how far it bends for a metre a second of wind and at most (flat)
+pub const BLADE_DARK: [f32; 3] = [0.034, 0.064, 0.011];
+pub const BLADE_BRIGHT: [f32; 3] = [0.15, 0.22, 0.038];
+pub const GRASS_PUSH: f32 = 0.0329; // Landfall's GRASS_LEAN (an internal constant, not a word)
+pub const GRASS_FLAT: f32 = 1.7;
+/// radians a pixel spans where the table's thinning is baked. The count of far blades grows as 1/px^2 (half a blade a pixel over every
+/// pixel of far land), so this sizes the table, and the list of seen blades (64 bytes a blade) must bind in 128 MiB: 4.3e-5 (the tightest
+/// zoom) made 75 million blades, 4.3e-4 (the phone's default, 50 degrees over 2000 pixels) 2.5 million. At 6e-4 a pixel at the phone's
+/// default holds about 0.25 far blades, not 0.5; zoomed tighter than that the far meadow is sparser than the steady count a pixel.
+const FINE_PX: f32 = 6e-4;
 /// Landfall's weather (scene.ts WEATHER): the wind's speed, bearing it comes from, and gust amount; the sky's wind amount
 const WIND_SPEED: f64 = 3.0577; // 33 * 0.3 ** 1.25
 const WIND_FROM_DEG: f64 = 81.5;
 const WIND_GUST: f32 = 0.75;
-const WEATHER_WIND: f32 = 0.3;
+pub const WEATHER_WIND: f32 = 0.3;
 /// the stand's blade heights, metres (prelude.form: 29cm..81cm)
-const HEIGHT: [f32; 2] = [0.29, 0.81];
+pub const HEIGHT: [f32; 2] = [0.29, 0.81];
 const GUST_SIZES: [f64; 3] = [21.0, 6.0, 2.2];
 const RECORD_BYTES: u64 = 32;
 
@@ -56,6 +69,31 @@ pub struct Blades {
     groups: [u32; 2],
     /// the footprint (radians a pixel spans) the list was made at
     listed_at: std::cell::Cell<f32>,
+}
+
+/// The constants the shader shares with this file (bedrock.wgsl's //CONSTS), so a blade's colour, bend, reach and rings have one
+/// source: the blades' bake and pose, and the ground's cached colour, read the same numbers.
+pub fn wgsl_consts() -> String {
+    let v3 = |v: [f32; 3]| format!("vec3<f32>({:?}, {:?}, {:?})", v[0], v[1], v[2]);
+    let rings = RING_END.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join(", ");
+    format!(
+        "const GR_DARK = {};\nconst GR_BRIGHT = {};\nconst GR_HMEAN: f32 = {:?};\nconst GR_WEATHER: f32 = {:?};\nconst GR_PUSH: f32 = {:?};\nconst GR_FLAT: f32 = {:?};\n\
+         const GR_REACH: f32 = {:?};\nconst GR_DENSITY: f32 = {:?};\nconst GR_D0: f32 = {:?};\nconst GR_CELL0: f32 = {:?};\nconst BLADE_PX: f32 = {:?};\n\
+         const GR_SECTORS: u32 = {}u;\nconst GR_RINGS = array<f32, {}>({rings});\n",
+        v3(BLADE_DARK),
+        v3(BLADE_BRIGHT),
+        0.5 * (HEIGHT[0] + HEIGHT[1]),
+        WEATHER_WIND,
+        GRASS_PUSH,
+        GRASS_FLAT,
+        REACH,
+        GRASS_DENSITY,
+        D0,
+        CELL0,
+        BLADE_PX,
+        SECTORS,
+        RING_END.len(),
+    )
 }
 
 fn say(report: &js_sys::Function, msg: &str) {
@@ -175,6 +213,9 @@ impl Blades {
                 let side = (2 * half) as u32;
                 let n = (DENSITY * cell * cell).round() as u32;
                 let total = u64::from(side) * u64::from(side) * u64::from(n);
+                if total > u64::from(u32::MAX) {
+                    return Err(JsValue::from_str(&format!("bedrock: ring {k} of the grass has {total} candidate blades, more than a 32-bit index counts")));
+                }
                 let groups = total.div_ceil(64);
                 let gx = groups.min(65535) as u32;
                 let gy = groups.div_ceil(u64::from(gx)) as u32;
@@ -220,6 +261,12 @@ impl Blades {
         if bytes > limit {
             return Err(JsValue::from_str(&format!("bedrock: the blade table is {bytes} bytes ({total} blades), over the {limit} a storage buffer binds")));
         }
+        web_sys::console::info_1(&JsValue::from_str(&format!(
+            "bedrock: the blade table holds {total} blades to {REACH} m ({:.1} MiB; the list of seen blades {:.1} MiB, the poses {:.1} MiB)",
+            bytes as f64 / 1048576.0,
+            (u64::from(total.max(1)) * LIST_WORDS * 4) as f64 / 1048576.0,
+            (u64::from(total.max(1)) * 16) as f64 / 1048576.0
+        )));
         let records = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("blades"),
             size: bytes,
@@ -492,7 +539,7 @@ fn futures_channel_once() -> (impl FnOnce(Result<(), wgpu::BufferAsyncError>), i
     (send, wait)
 }
 
-/// The wind's row, shared with the land's pass (which moves the far meadow by the same wind): made once, written by `set_time`.
+/// The wind's row: made once, written by `set_time`.
 pub fn wind_buffer(device: &wgpu::Device) -> wgpu::Buffer {
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("grass uniforms"),
