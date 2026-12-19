@@ -20,6 +20,7 @@
     "board-light": "node scripts/board-light.ts",
     "shot": "node scripts/shot.ts",
     "bedrock": "node scripts/bedrock.ts",
+    "arising": "node scripts/arising.ts",
     "webkit": "node scripts/shot-webkit.ts 'land.html#sun=0.54&turn=20' --el eye-view --strict --out /tmp/webkit-night.png && node scripts/shot-webkit.ts 'land.html#sun=0.75' --el eye-view --strict --out /tmp/webkit-night2.png",
     "terrain-same": "node scripts/terrain-same.ts",
     "smoke": "node scripts/smoke.ts",

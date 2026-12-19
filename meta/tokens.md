@@ -403,3 +403,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-18 | builder (Sonnet) | Bedrock grass: blades to 1024 m by on-screen length, far modulation removed, one source for the blades constants | 134,773 | (this commit) |
 | 2026-12-18 | builder (Sonnet) | Bedrock grass: the blade table follows the view (zoomed in, denser and for the bearings in view only) | 160,693 | 6cd5d5cf |
 | 2026-12-18 | builder (Sonnet) | Bedrock grass: the blade table made ahead of the zoom, windowed by view width, several steps a frame | 152,758 | 44d03459 |
+| 2026-12-19 | builder (GPT-6.2 Sol) | Arising expression builder, scalar path and WGSL | 469,702 | arising-first-light |
+| 2026-12-19 | draw (GPT-6.2 Sol) | Arising WebGPU renderer and comparison replay | 712,407 | arising-first-light |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Arising publication review | 134,299 | arising-first-light |

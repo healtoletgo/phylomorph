@@ -40,6 +40,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build Bedrock
         run: npm run bedrock
+      - name: Build Arising
+        run: npm run arising
       - name: Assemble the site
         run: |
           mkdir _site

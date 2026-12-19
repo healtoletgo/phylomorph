@@ -1,0 +1,139 @@
+use std::fmt::Write;
+
+use crate::expr::{Id, Node, Op, Plan, Value};
+use crate::scalar::{MIN_DIVISOR, MIN_LENGTH_SQUARED};
+
+fn float(value: f32) -> String {
+    if value.is_finite() && value.abs() < f32::MAX {
+        format!("{value:?}f")
+    } else {
+        format!("bitcast<f32>({}u)", value.to_bits())
+    }
+}
+
+fn literal(value: Value) -> String {
+    match value {
+        Value::F(x) => float(x),
+        Value::V([x, y, z]) => format!("vec3f({}, {}, {})", float(x), float(y), float(z)),
+        Value::B(x) => x.to_string(),
+    }
+}
+
+fn describe(node: &Node) -> String {
+    match node.op {
+        Op::Input(index, label, _) => format!("input[{index}] {label:?} at {}", node.source),
+        op => format!("{op:?} at {}", node.source),
+    }
+}
+
+impl Plan {
+    fn symbol(&self, id: Id) -> String {
+        let node = &self.nodes[id];
+        match node.op {
+            Op::Literal(value) => literal(value),
+            Op::Pixel => "vec3f(p.xy, 0.0)".to_owned(),
+            _ => format!("n{}", self.original_ids[id]),
+        }
+    }
+
+    pub fn wgsl(&self) -> String {
+        let mut code = String::new();
+        writeln!(
+            code,
+            "@group(0) @binding(0) var<uniform> bindings: array<vec4f, {}>;",
+            self.uniforms.len() / 4
+        )
+        .unwrap();
+        let needs =
+            |check: fn(Op) -> bool| self.nodes.iter().any(|node| node.sample && check(node.op));
+        if needs(|op| matches!(op, Op::Div)) {
+            writeln!(
+                code,
+                "fn guarded_div(a: f32, b: f32) -> f32 {{
+  if abs(b) > {} {{ return a / b; }}
+  return 0.0;
+}}",
+                float(MIN_DIVISOR)
+            )
+            .unwrap();
+        }
+        if needs(|op| matches!(op, Op::Norm)) {
+            writeln!(
+                code,
+                "fn safe_normalize(a: vec3f) -> vec3f {{
+  let length_squared = dot(a, a);
+  if length_squared > {} && length_squared <= {} {{ return a * inverseSqrt(length_squared); }}
+  return vec3f(0.0);
+}}",
+                float(MIN_LENGTH_SQUARED),
+                float(f32::MAX)
+            )
+            .unwrap();
+        }
+        if needs(|op| matches!(op, Op::Smooth)) {
+            code.push_str(
+                "fn safe_smooth(lo: f32, hi: f32, x: f32) -> f32 {
+  if hi > lo { return smoothstep(lo, hi, x); }
+  return select(0.0, 1.0, x >= lo);
+}\n",
+            );
+        }
+        code.push_str("@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {\n");
+        for (id, node) in self.nodes.iter().enumerate() {
+            let arg = |i: usize| self.symbol(node.args[i]);
+            let expression = if let Some(slot) = self.slots[id] {
+                match node.op.initial_value() {
+                    Value::F(_) => format!("bindings[{slot}].x"),
+                    Value::V(_) => format!("bindings[{slot}].xyz"),
+                    Value::B(_) => format!("bindings[{slot}].x != 0.0"),
+                }
+            } else if node.sample {
+                match node.op {
+                    Op::Pixel => continue,
+                    Op::Literal(_) | Op::Input(..) => unreachable!(),
+                    Op::Component(i) => format!("{}[{}]", arg(0), i),
+                    Op::Vector => format!("vec3f({}, {}, {})", arg(0), arg(1), arg(2)),
+                    Op::Add | Op::Plus => format!("{} + {}", arg(0), arg(1)),
+                    Op::Sub | Op::Minus => format!("{} - {}", arg(0), arg(1)),
+                    Op::Mul | Op::Scale => format!("{} * {}", arg(0), arg(1)),
+                    Op::Div => format!("guarded_div({}, {})", arg(0), arg(1)),
+                    Op::Dot => format!("dot({}, {})", arg(0), arg(1)),
+                    Op::Norm => format!("safe_normalize({})", arg(0)),
+                    Op::Clamp => format!("min(max({}, {}), {})", arg(0), arg(1), arg(2)),
+                    Op::Smooth => format!("safe_smooth({}, {}, {})", arg(0), arg(1), arg(2)),
+                    Op::Mix => format!("mix({}, {}, {})", arg(0), arg(1), arg(2)),
+                    Op::Abs => format!("abs({})", arg(0)),
+                    Op::Exp => format!("exp({})", arg(0)),
+                    Op::Select => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),
+                }
+            } else {
+                continue;
+            };
+            writeln!(
+                code,
+                "  let {} = {expression}; // {}",
+                self.symbol(id),
+                describe(node)
+            )
+            .unwrap();
+        }
+        writeln!(
+            code,
+            "  return vec4f(display({}), 1.0);\n}}",
+            self.symbol(self.root)
+        )
+        .unwrap();
+        code
+    }
+
+    pub fn dump(&self) -> String {
+        let mut dump = String::new();
+        for (id, node) in self.nodes.iter().enumerate() {
+            if let Some(slot) = self.slots[id] {
+                writeln!(dump, "slot {slot}: {} {}", self.symbol(id), describe(node)).unwrap();
+            }
+        }
+        dump.push_str(&self.wgsl());
+        dump
+    }
+}

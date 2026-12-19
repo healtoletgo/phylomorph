@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "arising"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"

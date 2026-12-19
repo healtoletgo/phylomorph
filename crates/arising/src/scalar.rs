@@ -1,0 +1,243 @@
+use crate::expr::{Id, Op, Plan, Value, V};
+
+pub(crate) const MIN_DIVISOR: f32 = 1e-20;
+pub(crate) const MIN_LENGTH_SQUARED: f32 = 1e-20;
+
+impl Value {
+    fn f(self) -> f32 {
+        match self {
+            Self::F(value) => value,
+            _ => unreachable!("the operation expects a scalar"),
+        }
+    }
+
+    fn v(self) -> [f32; 3] {
+        match self {
+            Self::V(value) => value,
+            _ => unreachable!("the operation expects a vector"),
+        }
+    }
+}
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
+    let f = |i| arg(i).f();
+    let v = |i| arg(i).v();
+    match op {
+        Op::Literal(value) => value,
+        Op::Input(..) | Op::Pixel => unreachable!("inputs are supplied separately"),
+        Op::Component(i) => Value::F(v(0)[i]),
+        Op::Vector => Value::V([f(0), f(1), f(2)]),
+        Op::Add => Value::F(f(0) + f(1)),
+        Op::Sub => Value::F(f(0) - f(1)),
+        Op::Mul => Value::F(f(0) * f(1)),
+        Op::Div => Value::F(if f(1).abs() > MIN_DIVISOR {
+            f(0) / f(1)
+        } else {
+            0.
+        }),
+        Op::Plus => {
+            let b = v(1);
+            Value::V(std::array::from_fn(|i| v(0)[i] + b[i]))
+        }
+        Op::Minus => {
+            let b = v(1);
+            Value::V(std::array::from_fn(|i| v(0)[i] - b[i]))
+        }
+        Op::Scale => Value::V(v(0).map(|x| x * f(1))),
+        Op::Dot => Value::F(dot(v(0), v(1))),
+        Op::Norm => {
+            let a = v(0);
+            let length_squared = dot(a, a);
+            Value::V(
+                if length_squared > MIN_LENGTH_SQUARED && length_squared.is_finite() {
+                    a.map(|x| x / length_squared.sqrt())
+                } else {
+                    [0.; 3]
+                },
+            )
+        }
+        Op::Clamp => Value::F(f(0).max(f(1)).min(f(2))),
+        Op::Smooth => {
+            let (lo, hi, x) = (f(0), f(1), f(2));
+            let t = if hi > lo {
+                ((x - lo) / (hi - lo)).clamp(0., 1.)
+            } else {
+                (x >= lo) as u8 as f32
+            };
+            Value::F(t * t * (3. - 2. * t))
+        }
+        Op::Mix => {
+            let (a, b, t) = (v(0), v(1), f(2));
+            Value::V(std::array::from_fn(|i| a[i] * (1. - t) + b[i] * t))
+        }
+        Op::Abs => Value::F(f(0).abs()),
+        Op::Exp => Value::F(f(0).exp()),
+        Op::Select => match arg(0) {
+            Value::B(true) => arg(1),
+            Value::B(false) => arg(2),
+            _ => unreachable!("the operation expects a Boolean"),
+        },
+    }
+}
+
+impl Plan {
+    /// Refresh bindings after an observation changes. Input indices address four-float records.
+    pub fn update(&mut self, inputs: &[[f32; 4]]) {
+        // Check the supplied records before modifying any cached results.
+        for node in &self.nodes {
+            if let Op::Input(index, label, _) = node.op {
+                assert!(
+                    index < inputs.len(),
+                    "missing input {label:?} at {} (index {index})",
+                    node.source
+                );
+            }
+        }
+        for (id, node) in self.nodes.iter().enumerate() {
+            let old = self.values[id];
+            let value = match node.op {
+                _ if node.sample => continue,
+                Op::Literal(_) => continue,
+                Op::Input(index, _, kind) => {
+                    let [x, y, z, _] = inputs[index];
+                    match kind {
+                        Value::F(_) => Value::F(x),
+                        Value::V(_) => Value::V([x, y, z]),
+                        Value::B(_) => Value::B(x != 0.),
+                    }
+                }
+                op => {
+                    if self.initialized && !node.dependencies().iter().any(|&dep| self.changed[dep])
+                    {
+                        self.changed[id] = false;
+                        continue;
+                    }
+                    self.frame_evaluations = self.frame_evaluations.saturating_add(1);
+                    eval(op, |i| self.values[node.args[i]])
+                }
+            };
+            let slot = value.slot();
+            self.changed[id] =
+                !self.initialized || slot.map(f32::to_bits) != old.slot().map(f32::to_bits);
+            self.values[id] = value;
+            if let Some(index) = self.slots[id].filter(|_| self.changed[id]) {
+                self.uniforms[index * 4..index * 4 + 4].copy_from_slice(&slot);
+            }
+        }
+        self.initialized = true;
+    }
+
+    /// Evaluate at a physical raster pixel centre.
+    pub fn sample(&self, pixel: [f32; 3]) -> [f32; 3] {
+        self.evaluate(pixel, None)
+    }
+
+    /// Substitute a world direction for an expression such as the projected sample ray.
+    #[track_caller]
+    pub fn at(&self, ray: V, direction: [f32; 3]) -> [f32; 3] {
+        assert_eq!(
+            ray.1, self.arena,
+            "direction expression belongs to a different arena"
+        );
+        let id = self
+            .original_ids
+            .binary_search(&ray.0)
+            .expect("direction expression is outside this plan");
+        assert!(
+            self.nodes[id].sample,
+            "direction expression must be sample-dependent"
+        );
+        self.evaluate([0.; 3], Some((id, direction)))
+    }
+
+    fn evaluate(&self, pixel: [f32; 3], substitution: Option<(Id, [f32; 3])>) -> [f32; 3] {
+        let mut values = self.values.clone();
+        for (id, node) in self.nodes.iter().enumerate() {
+            if let Some((_, direction)) = substitution.filter(|&(ray, _)| ray == id) {
+                values[id] = Value::V(direction);
+            } else if node.sample {
+                values[id] = match node.op {
+                    Op::Pixel => Value::V([pixel[0], pixel[1], 0.]),
+                    op => eval(op, |i| values[node.args[i]]),
+                };
+            }
+        }
+        values[self.root].v()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::expr::Arena;
+
+    #[test]
+    fn reuses_frame_arithmetic_and_shares_sample_values() {
+        let arena = Arena::default();
+        let frame = arena.scale(arena.input3(0, "vector"), arena.input(1, "scale"));
+        let pixel = arena.pixel();
+        let shared = arena.plus(pixel, frame);
+        let root = arena.plus(shared, shared);
+        let _unused = arena.input(2, "unreachable");
+        let mut plan = arena.compile(root);
+        let shader = plan.wgsl();
+        assert!(!plan.dump().contains("unreachable"));
+        assert_eq!(plan.stats(), [6, 1, 0, 2]);
+        assert_eq!(shader.matches(" + ").count(), 2);
+
+        let mut inputs = [[1., 2., 3., 0.], [2., 0., 0., 0.]];
+        plan.update(&inputs);
+        assert_eq!(plan.uniforms(), [2., 4., 6., 0.]);
+        assert_eq!(plan.sample([4., 5., 100.]), [12., 18., 12.]);
+        assert_eq!(plan.at(pixel, [0., 1., 2.]), [4., 10., 16.]);
+        assert_eq!(plan.stats()[2], 1);
+        inputs[1][1] = 99.;
+        plan.update(&inputs);
+        assert_eq!(plan.stats()[2], 1);
+        inputs[1][0] = 4.;
+        plan.update(&inputs);
+        assert_eq!(plan.uniforms(), [4., 8., 12., 0.]);
+        assert_eq!(plan.stats()[2], 2);
+        assert_eq!(plan.wgsl(), shader);
+    }
+
+    #[test]
+    fn guards_zero_inputs_and_folds_literals() {
+        let arena = Arena::default();
+        let zero = arena.f(0.);
+        let one = arena.f(1.);
+        let vector = arena.vec(
+            arena.div(one, zero),
+            arena.smooth(zero, zero, zero),
+            arena.clamp(arena.z(arena.v([0., 0., 2.])), zero, one),
+        );
+        let folded = arena.compile(vector);
+        assert_eq!(folded.sample([0.; 3]), [0., 1., 1.]);
+        assert_eq!(folded.stats()[0], 1);
+        assert_eq!(folded.stats()[3], 0);
+
+        let pixel = arena.pixel();
+        let predicate = arena.input_bool(0, "include");
+        let root = arena.scale(
+            arena.norm(pixel),
+            arena.select(predicate, one, arena.select(arena.b(false), one, zero)),
+        );
+        let mut plan = arena.compile(root);
+        plan.update(&[[1.; 4]]);
+        assert_eq!(plan.sample([0.; 3]), [0.; 3]);
+        assert_eq!(plan.sample([0., 2., 0.]), [0., 1., 0.]);
+        plan.update(&[[0.; 4]]);
+        assert_eq!(plan.sample([0., 2., 0.]), [0.; 3]);
+    }
+
+    #[test]
+    #[should_panic(expected = "expression belongs to a different arena")]
+    fn rejects_handles_from_another_arena() {
+        let first = Arena::default();
+        let second = Arena::default();
+        second.norm(first.pixel());
+    }
+}

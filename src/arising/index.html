@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101d38">
+    <title>First light · Arising</title>
+    <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101d38;
+      color: #fff9ee;
+      font:
+        14px system-ui,
+        sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: max(22px, env(safe-area-inset-left));
+      right: max(22px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      pointer-events: none;
+    }
+    header {
+      top: calc(env(safe-area-inset-top) + 20px);
+      gap: 12px;
+      text-shadow: 0 1px 6px #16213b66;
+    }
+    h1 {
+      font:
+        normal 23px Georgia,
+        serif;
+      margin: 0;
+    }
+    small {
+      display: block;
+      text-transform: uppercase;
+      font:
+        600 10px system-ui,
+        sans-serif;
+      letter-spacing: 0.27em;
+      margin-bottom: 3px;
+    }
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #angle {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      pointer-events: auto;
+      cursor: pointer;
+      background: #09193238;
+      border: 1px solid #fff5;
+      border-radius: 30px;
+      color: inherit;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 0 15px;
+      font: inherit;
+    }
+    button:hover {
+      background: #09193270;
+    }
+    footer {
+      bottom: calc(env(safe-area-inset-bottom) + 28px);
+      justify-content: center;
+      gap: 24px;
+      font-size: 13px;
+      color: #e2e6f1;
+    }
+    footer > span {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+    footer svg {
+      color: #ffd39c;
+      width: 20px;
+      height: 20px;
+    }
+    #pin {
+      position: fixed;
+      width: 19px;
+      height: 19px;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid white;
+      box-shadow:
+        0 0 0 1px #14223a88,
+        inset 0 0 0 1px #14223a88;
+      border-radius: 100%;
+      pointer-events: none;
+    }
+    #probe {
+      gap: 12px;
+      padding: 6px;
+      padding-left: 16px;
+      border-radius: 28px;
+      background: #081325de;
+      color: white;
+      display: flex;
+      align-items: center;
+      pointer-events: auto;
+    }
+    #probe button {
+      padding: 0 12px;
+    }
+    #result {
+      display: grid;
+      gap: 3px;
+      font:
+        12px ui-monospace,
+        monospace;
+    }
+    i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      border: 1px solid #fff6;
+    }
+    #status {
+      position: fixed;
+      top: 38%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0a1629e6;
+      border-radius: 14px;
+      padding: 16px;
+      max-width: 90%;
+      width: max-content;
+      white-space: pre-wrap;
+      max-height: 50vh;
+      overflow: auto;
+      user-select: text;
+    }
+    [hidden],
+    #status:empty {
+      display: none !important;
+    }
+    @media (max-width: 560px) {
+      footer {
+        gap: 16px;
+        font-size: 12px;
+        left: 6px;
+        right: 6px;
+      }
+      footer > span {
+        flex-direction: column;
+      }
+      header {
+        gap: 9px;
+        left: 16px;
+        right: 16px;
+      }
+      #mark {
+        width: 32px;
+      }
+    }
+    @media (max-height: 480px) {
+      header {
+        top: 8px;
+      }
+      footer {
+        bottom: 8px;
+      }
+    }
+    </style>
+  </head>
+  <body>
+    <canvas
+      aria-label="First light. Use left and right arrows to turn, up and down to move the Sun, Home to reset."
+    ></canvas>
+    <header>
+      <svg id="mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M3 25h34M10 30h20M16 35h8M9 21a11 11 0 0 1 22 0M20 3v3M5 10l3 3m27-3-3 3" />
+      </svg>
+      <h1><small>Arising</small>First light</h1>
+      <span id="angle" title="Sun elevation"></span>
+      <button type="button" id="reset">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M4 7a7 7 0 1 1 0 7M4 2v5h5" /></svg
+        >Reset
+      </button>
+    </header>
+    <footer>
+      <span
+        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4" /></svg>Drag the
+        Sun</span
+      >
+      <span
+        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h20M6 8l-4 4 4 4M18 8l4 4-4 4" /></svg>Swipe to
+        turn</span
+      >
+      <span
+        ><svg aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8" />
+          <circle cx="12" cy="12" r="2" />
+        </svg
+        >Tap to probe</span
+      >
+      <div id="probe" hidden>
+        <output id="result"></output><button type="button" id="compare">Compare</button
+        ><button type="button" id="close" aria-label="Remove probe">✕</button>
+      </div>
+    </footer>
+    <div id="pin" hidden></div>
+    <div id="status" role="status">Opening the sky…</div>
+    <script type="module" src="host.js"></script>
+  </body>
+</html>
