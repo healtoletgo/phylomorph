@@ -417,3 +417,7 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | suncontrol (GPT-6.2 Sol) | Update the independent First light comparison | 853,271 | shared daylight |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Shared daylight review (increment) | 338,329 | shared daylight |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Twilight fade review (increment) | 158,538 | shared daylight |
+| 2026-12-19 | ridge (GPT-6.2 Sol) | Bounded ridge and sea geometry | 415,303 | arising-headland |
+| 2026-12-19 | depth (GPT-6.2 Sol) | Retained visibility on WebGPU | 498,807 | arising-headland |
+| 2026-12-19 | coastui (GPT-6.2 Sol) | Headland controls and probe | 479,774 | arising-headland |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Headland readiness review (increment) | 1,021,362 | arising-headland |

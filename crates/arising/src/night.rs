@@ -3,9 +3,7 @@
 use crate::expr::*;
 use std::f32::consts::{PI, TAU};
 
-fn lerp(a: &Arena, x: F, y: F, t: F) -> F {
-    a.add(x, a.mul(a.sub(y, x), t))
-}
+use crate::noise::{lerp, noise};
 fn max(a: &Arena, x: F, y: F) -> F {
     a.select(a.less(x, y), y, x)
 }
@@ -15,14 +13,6 @@ fn sq(a: &Arena, x: F) -> F {
 fn fade(a: &Arena, x: F, k: f32) -> F {
     a.exp(a.mul(a.f(-k), sq(a, x)))
 }
-fn noise(a: &Arena, x: F, y: F) -> F {
-    let (i, j) = (a.floor(x), a.floor(y));
-    let blend = |v| a.smooth(a.f(0.), a.f(1.), v);
-    let dx = blend(a.sub(x, i));
-    let row = |iy| lerp(a, a.hash(i, iy), a.hash(a.add(i, a.f(1.)), iy), dx);
-    lerp(a, row(j), row(a.add(j, a.f(1.))), blend(a.sub(y, j)))
-}
-
 // Red is the dusty band, green the smooth stellar density and blue the central glow.
 fn distribution(a: &Arena, point: V) -> V {
     let c = |v| a.f(v);

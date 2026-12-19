@@ -1,3 +1,4 @@
+import { createDepth } from './depth.js';
 import { createField } from './field.js';
 
 export async function createDraw(
@@ -50,15 +51,18 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let uniformBuffer;
   let lastWidth = 0;
   let lastHeight = 0;
-  const field = fieldSpec ? createField(device, updateBindings) : null;
+  const depthSpec = fieldSpec?.depth ? fieldSpec : null;
+  const field = fieldSpec && !depthSpec ? createField(device, updateBindings) : null;
+  let depth;
   stats.field = field?.stats ?? null;
 
   function updateBindings(view, sampler) {
     for (const entry of pipelines.values()) {
       const resources = [{ binding: 0, resource: { buffer: uniformBuffer } }];
-      if (view) resources.push({ binding: 1, resource: view }, { binding: 2, resource: sampler });
+      if (view) resources.push({ binding: 1, resource: view });
+      if (sampler) resources.push({ binding: 2, resource: sampler });
       entry.bindings =
-        field && !view
+        (field || depthSpec) && !view
           ? null
           : device.createBindGroup({ layout: entry.pipeline.getBindGroupLayout(0), entries: resources });
     }
@@ -83,10 +87,23 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     });
     stats.liveAllocations++;
 
+    // The retained image supports exact texel loads and needs no filtering feature.
+    const layout = depthSpec
+      ? device.createPipelineLayout({
+          bindGroupLayouts: [
+            device.createBindGroupLayout({
+              entries: [
+                { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
+                { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
+              ],
+            }),
+          ],
+        })
+      : 'auto';
     async function compile(targetFormat) {
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising sky ${targetFormat}`,
-        layout: 'auto',
+        layout,
         vertex: { module, entryPoint: 'vs' },
         fragment: { module, entryPoint: 'fs', targets: [{ format: targetFormat }] },
       });
@@ -97,20 +114,30 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     await compile('rgba8unorm');
     if (format !== 'rgba8unorm') await compile(format);
     if (field) await field.prepare(fieldSpec);
+    else if (depthSpec) depth = await createDepth(device, depthSpec, stats, updateBindings);
     else updateBindings(null, null);
+    stats.depth = depth?.stats ?? null;
     context?.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
     field?.destroy();
+    depth?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
 
-  function encode(values, view, targetFormat, timestampWrites) {
+  function encode(values, view, targetFormat, width, height, writes) {
+    let timestampWrites = writes;
+    const encoder = device.createCommandEncoder();
+    if (depth) {
+      const { querySet, beginningOfPassWriteIndex, endOfPassWriteIndex } = timestampWrites ?? {};
+      const prepared = depth.encode(encoder, width, height, timestampWrites && { querySet, beginningOfPassWriteIndex });
+      // A cold frame measures the full GPU interval from preparation through shading.
+      if (prepared && timestampWrites) timestampWrites = { querySet, endOfPassWriteIndex };
+    }
     const { pipeline, bindings } = pipelines.get(targetFormat);
-    if (!bindings) throw new Error('Retained field is not ready.');
+    if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
-    const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
       timestampWrites,
@@ -132,13 +159,15 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let targetWidth = 0;
   let targetHeight = 0;
   let targetView;
+  let lastDepthBuild;
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
   function draw(values, width = canvas?.width, height = canvas?.height) {
     if (field && !field.stats.handle) return false;
     const resized = width !== lastWidth || height !== lastHeight;
-    if (!resized && values.every((value, index) => value === last[index])) return false;
+    const depthChanged = depth && (lastDepthBuild !== depth.stats.builds || depth.needsBuild(width, height));
+    if (!resized && !depthChanged && values.every((value, index) => value === last[index])) return false;
     if (!context && (width !== targetWidth || height !== targetHeight)) {
       if (target) target.destroy();
       else stats.liveAllocations++;
@@ -149,14 +178,42 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     }
 
     const view = context ? context.getCurrentTexture().createView() : targetView;
-    submit(encode(values, view, format, timing.writes()));
+    submit(encode(values, view, format, width, height, timing.writes()));
     last.set(values);
     lastWidth = width;
     lastHeight = height;
+    lastDepthBuild = depth?.stats.builds;
     return true;
   }
 
-  async function compare(values, width, height, points) {
+  function destroy() {
+    field?.destroy();
+    depth?.destroy();
+    context?.unconfigure();
+    timing.destroy();
+    target?.destroy();
+    uniformBuffer.destroy();
+    pipelines.clear();
+    stats.liveAllocations = 0;
+  }
+
+  return {
+    draw,
+    ...createReadback(device, stats, encode, submit),
+    stats,
+    idle,
+    timestamp: timing.timestamp,
+    startTiming: timing.startTiming,
+    finishTiming: timing.finishTiming,
+    destroy,
+    prepare: field?.prepare,
+    evict: field?.evict,
+    setDepth: depth?.setDepth,
+  };
+}
+
+function createReadback(device, stats, encode, submit) {
+  async function readPixels(values, width, height, read) {
     const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
     const texture = device.createTexture({
       size: [width, height],
@@ -169,16 +226,13 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     });
     stats.liveAllocations += 2;
     try {
-      const encoder = encode(values, texture.createView(), 'rgba8unorm');
+      const encoder = encode(values, texture.createView(), 'rgba8unorm', width, height);
       encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
       submit(encoder);
       stats.readbacks++;
       await buffer.mapAsync(GPUMapMode.READ);
       const bytes = new Uint8Array(buffer.getMappedRange());
-      return points.map(([x, y]) => {
-        const offset = y * bytesPerRow + x * 4;
-        return [bytes[offset], bytes[offset + 1], bytes[offset + 2]];
-      });
+      return read(bytes, bytesPerRow);
     } finally {
       buffer.destroy();
       texture.destroy();
@@ -186,28 +240,28 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     }
   }
 
-  function destroy() {
-    field?.destroy();
-    context?.unconfigure();
-    timing.destroy();
-    target?.destroy();
-    uniformBuffer.destroy();
-    pipelines.clear();
-    stats.liveAllocations = 0;
+  function compare(values, width, height, points) {
+    return readPixels(values, width, height, (bytes, bytesPerRow) =>
+      points.map(([x, y]) => {
+        const offset = y * bytesPerRow + x * 4;
+        return [bytes[offset], bytes[offset + 1], bytes[offset + 2]];
+      }),
+    );
   }
 
-  return {
-    draw,
-    compare,
-    stats,
-    idle,
-    timestamp: timing.timestamp,
-    startTiming: timing.startTiming,
-    finishTiming: timing.finishTiming,
-    destroy,
-    prepare: field?.prepare,
-    evict: field?.evict,
-  };
+  function pixels(values, width, height) {
+    return readPixels(values, width, height, (bytes, bytesPerRow) => {
+      const rowSize = width * 4;
+      const packed = new Uint8Array(rowSize * height);
+      for (let y = 0; y < height; y++) {
+        const offset = y * bytesPerRow;
+        packed.set(bytes.subarray(offset, offset + rowSize), y * rowSize);
+      }
+      return packed;
+    });
+  }
+
+  return { compare, pixels };
 }
 
 function createTiming(device, stats, submit) {

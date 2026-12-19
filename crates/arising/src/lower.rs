@@ -37,6 +37,15 @@ impl Plan {
     }
 
     pub fn wgsl(&self) -> String {
+        self.function()
+            + "
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+ return vec4f(display(evaluate(vec3f(p.xy,0.0))),1.0);
+}"
+    }
+
+    /// Let a caller choose the sample lattice, reduction and output representation.
+    pub(crate) fn function(&self) -> String {
         self.emit(false)
     }
     pub(crate) fn field(&self) -> String {
@@ -105,7 +114,7 @@ impl Plan {
                 "fn field(uv:vec2f, seed:f32)->vec4f {\n let sample_point=vec3f(uv,seed);\n",
             );
         } else {
-            code.push_str("@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {\n let sample_point=vec3f(p.xy,0.0);\n");
+            code.push_str("fn evaluate(sample_point: vec3f) -> vec3f {\n");
         }
         let scoped = self.nodes.iter().any(|node| node.guard.is_some());
         let hoisted = |id: usize| scoped && self.slots[id].is_some();
@@ -184,12 +193,11 @@ impl Plan {
             .unwrap();
         }
         let output = self.symbol(self.root);
-        let result = if field {
-            output
+        if field {
+            writeln!(code, "  return vec4f({output}, 1.0);\n}}").unwrap();
         } else {
-            format!("display({output})")
-        };
-        writeln!(code, "  return vec4f({result}, 1.0);\n}}").unwrap();
+            writeln!(code, "  return {output};\n}}").unwrap();
+        }
         code
     }
 

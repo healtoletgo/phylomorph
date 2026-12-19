@@ -1,11 +1,14 @@
 mod checkpoint;
+mod coast;
 mod day;
 mod expr;
 mod lower;
 mod moon;
 mod night;
+mod noise;
 mod observation;
 mod orbit;
+mod ridge;
 mod scalar;
 mod sky;
 use day::{Daylight, DISPLAY, SKY_INPUTS};

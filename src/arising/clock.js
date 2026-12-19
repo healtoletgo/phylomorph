@@ -91,7 +91,7 @@ function controls(current, change, play, stop, aim) {
   };
   return { update, close: () => toggle(false) };
 }
-function gestures(canvas, current, change, pin, locked) {
+export function gestures(canvas, current, change, pin, locked, shortcuts) {
   const touches = new Map();
   let base;
   function begin() {
@@ -157,10 +157,15 @@ function gestures(canvas, current, change, pin, locked) {
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp')
       change({ pitch: clamp(v.pitch + (e.key === 'ArrowUp' ? step : -step), -89, 89) });
     else if (e.key === 'Home') el('reset').click();
-    else if (e.key === ' ') el('play').click();
-    else if (e.key === 'Escape') {
-      el('doneDay').click();
-      el('close').click();
+    else if (e.key === ' ') {
+      if (shortcuts) shortcuts.play();
+      else el('play').click();
+    } else if (e.key === 'Escape') {
+      if (shortcuts) shortcuts.close();
+      else {
+        el('doneDay').click();
+        el('close').click();
+      }
     } else return;
     e.preventDefault();
   });

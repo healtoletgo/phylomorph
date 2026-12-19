@@ -64,6 +64,7 @@ pub fn inputs(camera: [[f32; 4]; 4], orbit: &Orbit, edge: f32) -> [[f32; 4]; INP
 pub struct Daylight {
     pub ray: V,
     pub light: V,
+    pub air: V,
     sun: V,
     day: F,
     sunset: F,
@@ -81,6 +82,7 @@ impl Daylight {
         Self {
             ray,
             light,
+            air,
             sun,
             day,
             sunset,
@@ -89,9 +91,7 @@ impl Daylight {
     }
 
     pub fn finish(&self, a: &Arena, light: V) -> V {
-        let Self {
-            ray, day, darkness, ..
-        } = *self;
+        let Self { ray, .. } = *self;
         // The Sun fades through the haze with the sky. Only the added
         // bodies and stars need a geometric horizon.
         let light = if light == self.light {
@@ -101,6 +101,11 @@ impl Daylight {
             let above = unit(a, a.add(a.f(0.5), a.div(a.y(ray), pixel)));
             a.mix(self.light, light, above)
         };
+        self.expose(a, light)
+    }
+
+    pub fn expose(&self, a: &Arena, light: V) -> V {
+        let (day, darkness) = (self.day, self.darkness);
         // Bedrock sRGB-encodes and decodes the sky shoulder before adding glow.
         // Those inverse operations cancel, so the shoulder stays in linear light.
         let shoulder = map(a, light, |x| {
@@ -390,7 +395,7 @@ fn map(a: &Arena, v: V, f: impl Fn(F) -> F) -> V {
     a.vec(f(a.x(v)), f(a.y(v)), f(a.z(v)))
 }
 
-fn product(a: &Arena, x: V, y: V) -> V {
+pub(crate) fn product(a: &Arena, x: V, y: V) -> V {
     a.vec(
         a.mul(a.x(x), a.x(y)),
         a.mul(a.y(x), a.y(y)),

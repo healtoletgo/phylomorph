@@ -195,6 +195,7 @@
     </style>
     <link rel="stylesheet" href="studio.css?v=BUILD_ID">
     <link rel="stylesheet" href="clock.css?v=BUILD_ID">
+    <link rel="stylesheet" href="headland.css?v=BUILD_ID">
   </head>
   <body>
     <canvas
@@ -215,6 +216,7 @@
       <a href="?first">First light</a>
       <a href="?moons">Two moons</a>
       <a href="./">Day &amp; night</a>
+      <a href="?headland">The Headland</a>
     </nav>
     <section id="clock" hidden aria-label="Sky controls">
       <div id="options" hidden>
@@ -274,6 +276,49 @@
         </button>
       </div>
     </section>
+    <section id="headland" hidden aria-label="Headland observation">
+      <div id="coast-options" hidden>
+        <label
+          >Ridge height<input id="coast-ridge" type="range" min="0.25" max="2" step="0.01"><output
+            for="coast-ridge"
+          ></output></label
+        >
+        <label
+          >Haze<input id="coast-haze" type="range" min="0" max="3" step="0.01"><output for="coast-haze"></output></label
+        >
+        <div class="coast-mode">
+          <a id="coast-mode" href="?headland&amp;retained">Try retained visibility</a>
+          <a href="?headland&amp;test">Compare replay</a>
+        </div>
+      </div>
+      <div id="coast-probe" hidden>
+        <output id="coast-sample"></output>
+        <button type="button" id="coast-unpin" aria-label="Remove probe">×</button>
+      </div>
+      <div class="coast-row">
+        <button type="button" id="coast-play" aria-label="Play sunset">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
+        </button>
+        <div class="coast-face"><output id="coast-time" for="coast-hour"></output><span>21 Jun · 40°N</span></div>
+        <button
+          type="button"
+          id="coast-settings"
+          aria-label="Ridge height and haze"
+          aria-controls="coast-options"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11" />
+            <circle cx="10" cy="6" r="2" />
+            <circle cx="16" cy="12" r="2" />
+            <circle cx="8" cy="18" r="2" />
+          </svg>
+        </button>
+      </div>
+      <input id="coast-hour" type="range" min="900" max="1260" step="1" aria-label="Local solar time">
+      <div class="coast-ticks" aria-hidden="true"><span>15:00</span><span>18:00</span><span>21:00</span></div>
+    </section>
+    <div id="coast-pin" hidden aria-hidden="true"></div>
     <div id="chosen" hidden aria-hidden="true"></div>
     <section id="studio" hidden aria-label="Moon controls">
       <div id="edit" hidden>
