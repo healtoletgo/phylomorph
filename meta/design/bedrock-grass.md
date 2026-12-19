@@ -96,3 +96,28 @@ by bands either side of the hand-off (mean colour, contrast, motion), not by eye
 - Second paths: none new; "lean" stops meaning two things.
 - Holes closed: grass response not paintable; only water had `damping`; `where` as a signed length.
   Left open: `world.wind` as a painted field (lee, whirl), a direction for `lean`.
+
+## Method change: blades are pages (designer, 2026-12-19)
+
+Six rounds on the blades' reach and density (30 m; to wherever seen; a table baked for one zoom; rebuilt
+for the view; built ahead) each added a mechanism beside the land's pages, and the last (44d03459) still
+hitches (desktop p99 84-116 ms while panning zoomed), caps at 2M blades (~1.4x ahead at the tightest zoom)
+and holds ~226 MiB. Shawn: "pages of beautiful grass blades suddenly pop over low res stuff; too slow, too
+choppy." By the five-rounds rule, the method changes.
+
+**The blades become part of Bedrock's one level-of-detail engine** (memory: one LOD engine; the perceptual
+field's pyramid): a land page (`Key = [period, x, y]`, TILE 128 px, four levels an octave) also owns the
+blades that root in its footprint, generated at that page's pixel size: a steady count per pixel (blades
+seen by on-screen length, whole 12 px, gone 6 px, as now), so a page holds about the same number of blades
+at every level, and the blades' memory is bounded by the pool, not by area x density.
+- **One request, one budget.** Blade pages are requested by the same window and made under the same
+  predictive time budget as responses and colours; evicted by the same LRU; the near, not yet made, draws
+  from the level above (coarser page's blades) exactly as the land falls back to the coarse level.
+- **One population.** A blade's identity, place and rank come from its ground cell's hash, so a finer
+  page's blades are a superset of the coarser page's over the same ground; a blade widens in from zero by
+  its rank against the footprint (spatial, never a time fade). A page is requested one level finer than
+  the view needs, so when it arrives its extra blades are still near zero width and widen with zoom: the
+  arrival does not show.
+- **Per frame**, as now: one pose pass over the blades of the pages drawn, one indirect draw.
+This replaces the global blade table and its view-following rebuild (59629c9a, 6cd5d5cf, 44d03459).
+No new words: page, level, budget and rank are the engine's own.
