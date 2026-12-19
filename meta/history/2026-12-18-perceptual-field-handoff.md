@@ -136,3 +136,15 @@ neighbouring-level fallback for zoom is not needed now; not built. Experiment 1 
 resident (13 MB), predictive page budget, pools 106 MB. Open: the noisy page-cost estimate (one base
 for both modes); zoom's p99 latency (20 ms, no dropped frames). Next by the plan: experiment 2 (near
 field: grass, water).
+
+## Grass in Bedrock (2026-12-18 night)
+
+Design: meta/design/bedrock-grass.md (Shawn: grass behaviour is painted, not simulated; Orin: KERNEL). Live:
+aeb9817b (Number fields, `lean`/`damping` per stand, baked), b682abaf (Landfall's near blades to 30 m, 1.17M,
+posed by lean + push·wind·(1−damping)), a0641300 (blades listed once per zoom, posed once a frame, drawn
+indirect: the vertex stage had redone each blade's store reads, wind and hashes at every vertex).
+Phone, a0641300: 60 fps in every phase, 0 callbacks skipped, submit-to-done p50 13-15 ms, p99 19-22 ms, GPU
+p50 9-10 ms (before grass 5/8-9; first port 32-37 ms at 45 fps). The learned base (~14 ms) is now above the
+page budget's 11 ms target, so pages run at the floor of 4 a frame and half of turn frames hit it.
+Open: the hard line where blades end at 30 m (hand-off and far sheen not built); blade shadows, flowers,
+rush; blades from the first stand only; the painted demo patches sit behind a crest.
