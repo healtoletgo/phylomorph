@@ -111,3 +111,10 @@ Desktop Chrome, Apple Metal, 393 × 671, before committing this change.
   The largest channel error was one.
 
 The current browser replays are available at `?bench`, `?replay` and `?test` respectively.
+
+### Twilight fade
+
+The shared Sun now fades through the twilight band. The Moon keeps its geometric horizon.
+At −0.8° the lower part of the Sun blends into the orange band and by −2.5° only a faint glow
+remains. Phone-sized Chrome captures confirmed the transition. The First light benchmark
+now includes −0.8° and matched all 1,620 samples across the three evaluation paths.

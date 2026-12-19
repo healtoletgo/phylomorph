@@ -9,6 +9,7 @@ use glam::Vec3;
 
 pub const COVER: f32 = 0.112;
 pub const GLOOM: f32 = 0.21;
+const HAZE_BOTTOM: f32 = -0.05;
 const SUN: usize = 4;
 const SUN_SHAPE: usize = 5;
 const PIXEL: usize = 6;
@@ -63,7 +64,6 @@ pub fn inputs(camera: [[f32; 4]; 4], orbit: &Orbit, edge: f32) -> [[f32; 4]; INP
 pub struct Daylight {
     pub ray: V,
     pub light: V,
-    air: V,
     sun: V,
     day: F,
     sunset: F,
@@ -81,7 +81,6 @@ impl Daylight {
         Self {
             ray,
             light,
-            air,
             sun,
             day,
             sunset,
@@ -91,17 +90,17 @@ impl Daylight {
 
     pub fn finish(&self, a: &Arena, light: V) -> V {
         let Self {
-            ray,
-            air,
-            day,
-            darkness,
-            ..
+            ray, day, darkness, ..
         } = *self;
-        // Keep the twilight gradient on both sides of the skyline. Only the part
-        // of each pixel above it sees the celestial bodies, even at high zoom.
-        let pixel = a.input(PIXEL, "pixel angular width");
-        let above = unit(a, a.add(a.f(0.5), a.div(a.y(ray), pixel)));
-        let light = a.mix(air, light, above);
+        // The Sun fades through the haze with the sky. Only the added
+        // bodies and stars need a geometric horizon.
+        let light = if light == self.light {
+            light
+        } else {
+            let pixel = a.input(PIXEL, "pixel angular width");
+            let above = unit(a, a.add(a.f(0.5), a.div(a.y(ray), pixel)));
+            a.mix(self.light, light, above)
+        };
         // Bedrock sRGB-encodes and decodes the sky shoulder before adding glow.
         // Those inverse operations cancel, so the shoulder stays in linear light.
         let shoulder = map(a, light, |x| {
@@ -264,7 +263,7 @@ fn gradient(a: &Arena, ray: V, sun: V, day: F, sunset: F) -> V {
         ground,
         a.scale(a.v([0.06, 0.03, 0.015]), a.mul(a.f(0.5), sunset)),
     );
-    a.mix(washed, ground, smooth(a, 0., -0.05, height))
+    a.mix(washed, ground, smooth(a, 0., HAZE_BOTTOM, height))
 }
 
 fn solar(a: &Arena, ray: V, sun: V, sunset: F, air: V) -> V {
@@ -296,7 +295,10 @@ fn solar(a: &Arena, ray: V, sun: V, sunset: F, air: V) -> V {
             |x| decode(a, x),
         );
         let halo = a.mul(a.mul(a.f(0.22 * 1.6), vis), a.exp(a.mul(a.f(-4.), angle)));
-        a.plus(a.mix(air, disc, a.mul(core, vis)), a.scale(halo_col, halo))
+        let sunlight = a.plus(a.mix(air, disc, a.mul(core, vis)), a.scale(halo_col, halo));
+        // Fade across the twilight band before the bright core saturates.
+        let transmission = smooth(a, HAZE_BOTTOM, 0.035, a.y(ray));
+        a.mix(air, sunlight, a.mul(transmission, transmission))
     })
 }
 
@@ -435,14 +437,14 @@ mod tests {
     use crate::sky::Direction;
 
     #[test]
-    fn horizon_splits_both_discs_and_preserves_twilight() {
+    fn sun_fades_through_twilight_while_moon_sets_behind_horizon() {
         let a = Arena::default();
         let ray = a.norm(a.pixel());
         let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false);
         let mut plan = a.compile(root);
         for solar in [true, false] {
             let mut state = orbit(20625., if solar { 19.5 } else { 0. }, 40.);
-            let centre = Direction::degrees(0., -0.5).0;
+            let centre = Direction::degrees(0., -0.8).0;
             if solar {
                 state.sun = centre;
             } else {
@@ -458,6 +460,9 @@ mod tests {
                 plan.at(ray, Direction::degrees(0., pitch).0.to_array())[0]
             };
             let below = sample(&plan, -0.75);
+            let bottom = sample(&plan, -3.);
+            let horizon = sample(&plan, 0.);
+            let lower = sample(&plan, -1.5);
             let above = sample(&plan, 0.5);
             // Compare the same rays with just the disc removed. The sky itself
             // changes with bearing, so another direction is not a baseline.
@@ -468,7 +473,15 @@ mod tests {
                 rows[MOON_SHAPE][1] = 0.;
             }
             plan.update(&rows);
-            assert!((below - sample(&plan, -0.75)).abs() < 1e-5);
+            assert!((bottom - sample(&plan, -3.)).abs() < 1e-5);
+            if solar {
+                let contribution = below - sample(&plan, -0.75);
+                let lower_light = lower - sample(&plan, -1.5);
+                assert!(horizon - sample(&plan, 0.) > contribution);
+                assert!(contribution > lower_light && lower_light > 0.);
+            } else {
+                assert!((below - sample(&plan, -0.75)).abs() < 1e-5);
+            }
             assert!(above > sample(&plan, 0.5) + 0.05);
         }
     }

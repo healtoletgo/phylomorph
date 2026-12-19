@@ -6,6 +6,7 @@ const VIEWS = [
   [0, 0, 6],
   [16, 9, 24],
   [0, 0, 0.3],
+  [0, 0, -0.8],
   [90, 0, -10],
 ];
 
@@ -224,7 +225,7 @@ export function directShader(code) {
   return (
     code.slice(0, code.indexOf('@group')) +
     `
-@group(0) @binding(0) var<uniform> b: array<vec4f, 26>;
+@group(0) @binding(0) var<uniform> b: array<vec4f, 25>;
 
 fn unit(x: f32) -> f32 {
   return clamp(x, 0., 1.);
@@ -284,10 +285,11 @@ fn sunlight(ray: vec3f, air: vec3f) -> vec3f {
   let offset = p.xy - b[0].xy;
   let ray = normalize(b[2].xyz + b[1].xyz * offset.x - b[3].xyz * offset.y);
   let air = decode(gradient(ray));
-  let light = mix(air, sunlight(ray, air), unit(0.5 + ray.y / b[23].x));
+  let transmission = smoothstep(-0.05, 0.035, ray.y);
+  let light = mix(air, sunlight(ray, air), transmission * transmission);
   let excess = max(light - 0.8, vec3f(0.));
   let shoulder = clamp(light, vec3f(0.), vec3f(0.8)) + 0.2 * excess / (excess + 0.2);
-  return vec4f(display((shoulder + b[24].xyz) * b[25].x), 1.);
+  return vec4f(display((shoulder + b[23].xyz) * b[24].x), 1.);
 }`
   );
 }
