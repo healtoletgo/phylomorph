@@ -31,6 +31,7 @@ impl Plan {
         let node = &self.nodes[id];
         match node.op {
             Op::Literal(value) => literal(value),
+            Op::Attribute => "sample_data".to_owned(),
             Op::Pixel => "sample_point".to_owned(),
             _ => format!("n{}", self.original_ids[id]),
         }
@@ -113,6 +114,8 @@ impl Plan {
             code.push_str(
                 "fn field(uv:vec2f, seed:f32)->vec4f {\n let sample_point=vec3f(uv,seed);\n",
             );
+        } else if needs(|op| matches!(op, Op::Attribute)) {
+            code.push_str("fn evaluate(sample_point:vec3f, sample_data:vec3f)->vec3f {\n");
         } else {
             code.push_str("fn evaluate(sample_point: vec3f) -> vec3f {\n");
         }
@@ -151,7 +154,7 @@ impl Plan {
                 }
             } else if node.sample {
                 match node.op {
-                    Op::Pixel => continue,
+                    Op::Pixel | Op::Attribute => continue,
                     Op::Literal(_) | Op::Input(..) => unreachable!(),
                     Op::Component(i) => format!("{}[{}]", arg(0), i),
                     Op::Vector => format!("vec3f({}, {}, {})", arg(0), arg(1), arg(2)),

@@ -217,6 +217,7 @@
       <a href="?moons">Two moons</a>
       <a href="./">Day &amp; night</a>
       <a href="?headland">The Headland</a>
+      <a href="?mountains">The Familiar Mountains</a>
     </nav>
     <section id="clock" hidden aria-label="Sky controls">
       <div id="options" hidden>
@@ -277,7 +278,25 @@
       </div>
     </section>
     <section id="headland" hidden aria-label="Headland observation">
+      <select id="mountain-view" aria-label="Mountain view" hidden></select>
       <div id="coast-options" hidden>
+        <div id="paint" hidden>
+          <label
+            >Summit<input id="lift" type="range" min="-800" max="1400" step="25" value="0"><output for="lift"
+              >0 m</output
+            ></label
+          >
+          <label
+            >Snow line<input id="snowLine" type="range" min="250" max="3500" step="25"><output
+              for="snowLine"
+            ></output></label
+          >
+          <div class="pigments">
+            <label>Snow<input id="snow" type="checkbox"></label>
+            <input type="color" id="snowTint" aria-label="Snow colour">
+            <label>Luminous band<input id="band" type="checkbox"></label>
+          </div>
+        </div>
         <label
           >Ridge height<input id="coast-ridge" type="range" min="0.25" max="2" step="0.01"><output
             for="coast-ridge"
@@ -287,12 +306,14 @@
           >Haze<input id="coast-haze" type="range" min="0" max="3" step="0.01"><output for="coast-haze"></output></label
         >
         <div class="coast-mode">
+          <button id="natural" type="button" hidden>Restore paint</button>
           <a id="coast-mode" href="?headland&amp;retained">Try retained visibility</a>
           <a href="?headland&amp;test">Compare replay</a>
         </div>
       </div>
       <div id="coast-probe" hidden>
         <output id="coast-sample"></output>
+        <button type="button" id="place-band" hidden>Band here</button>
         <button type="button" id="coast-unpin" aria-label="Remove probe">×</button>
       </div>
       <div class="coast-row">

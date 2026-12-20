@@ -1,6 +1,6 @@
-const format = 'rg32float';
-
 export async function createDepth(device, spec, rendererStats, updateBindings) {
+  const format = spec.format ?? 'rg32float';
+  const bytes = format === 'rg32float' ? 8 : 16;
   const module = device.createShaderModule({ label: 'Arising retained depth', code: spec.depth });
   const info = await module.getCompilationInfo();
   const errors = info.messages.filter(({ type }) => type === 'error');
@@ -24,9 +24,29 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   rendererStats.liveAllocations++;
+  const grid = spec.gridBytes
+    ? device.createBuffer({
+        label: 'Arising height samples and bounds',
+        size: spec.gridBytes,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      })
+    : null;
+  const entries = [{ binding: 0, resource: { buffer: uniform } }];
+  if (grid) {
+    entries.push({ binding: 1, resource: { buffer: grid } });
+    rendererStats.liveAllocations++;
+  }
+  let changed = false;
+  function setGrid(data) {
+    if (data.byteLength !== grid.size) throw new Error('Wrong grid size');
+    device.queue.writeBuffer(grid, 0, data);
+    rendererStats.uploadedBytes += data.byteLength;
+    stats.uploadedBytes += data.byteLength;
+    changed = true;
+  }
   const bindings = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniform } }],
+    entries,
   });
   const stats = { builds: 0, activeBytes: 0, uploadedBytes: 0 };
   let texture;
@@ -42,7 +62,7 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
   }
 
   function needsBuild(width, height) {
-    return resized(width, height) || values.some((value, i) => !Object.is(value, prepared[i]));
+    return changed || resized(width, height) || values.some((value, i) => !Object.is(value, prepared[i]));
   }
 
   function encode(encoder, width, height, timestampWrites) {
@@ -54,11 +74,11 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
         label: 'Arising retained depth',
         format,
         size: [width, height],
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
       });
       view = texture.createView();
       updateBindings(view);
-      stats.activeBytes = width * height * 8;
+      stats.activeBytes = width * height * bytes + (grid?.size ?? 0);
     }
     device.queue.writeBuffer(uniform, 0, values);
     const pass = encoder.beginRenderPass({
@@ -70,13 +90,44 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     pass.draw(3);
     pass.end();
     prepared.set(values);
+    changed = false;
     stats.builds++;
     stats.uploadedBytes += values.byteLength;
     rendererStats.uploadedBytes += values.byteLength;
     return true;
   }
 
+  // Diagnostic only. Keep signed depths intact, including for grazing rays.
+  async function readDepth() {
+    const { width, height } = texture;
+    const bytesPerRow = Math.ceil((width * bytes) / 256) * 256;
+    const buffer = device.createBuffer({
+      size: height * bytesPerRow,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    try {
+      const encoder = device.createCommandEncoder();
+      encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
+      device.queue.submit([encoder.finish()]);
+      rendererStats.readbacks++;
+      rendererStats.submissions++;
+      await buffer.mapAsync(GPUMapMode.READ);
+      const src = new Float32Array(buffer.getMappedRange());
+      const stride = (width * bytes) / 4;
+      const packed = new Float32Array(stride * height);
+      for (let i = 0; i < height; i++)
+        packed.set(src.subarray((i * bytesPerRow) / 4, (i * bytesPerRow) / 4 + stride), i * stride);
+      return packed;
+    } finally {
+      buffer.destroy();
+    }
+  }
+
   function destroy() {
+    if (grid) {
+      grid.destroy();
+      rendererStats.liveAllocations--;
+    }
     if (texture) {
       texture.destroy();
       rendererStats.liveAllocations--;
@@ -86,5 +137,5 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     stats.activeBytes = 0;
   }
 
-  return { stats, setDepth, needsBuild, encode, destroy };
+  return { stats, setDepth, setGrid, readDepth, needsBuild, encode, destroy };
 }

@@ -28,7 +28,7 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
     let v = |i| arg(i).v();
     match op {
         Op::Literal(value) => value,
-        Op::Input(..) | Op::Pixel => unreachable!("inputs are supplied separately"),
+        Op::Input(..) | Op::Pixel | Op::Attribute => unreachable!("inputs are supplied separately"),
         Op::Component(i) => Value::F(v(0)[i]),
         Op::Vector => Value::V([f(0), f(1), f(2)]),
         Op::Add => Value::F(f(0) + f(1)),
@@ -149,10 +149,10 @@ impl Plan {
 
     /// Evaluate at a physical raster pixel centre.
     pub fn sample(&self, pixel: [f32; 3]) -> [f32; 3] {
-        self.evaluate([pixel[0], pixel[1], 0.], None)
+        self.evaluate([pixel[0], pixel[1], 0.], [0.; 3], None)
     }
     pub(crate) fn texel(&self, uv_seed: [f32; 3]) -> [f32; 3] {
-        self.evaluate(uv_seed, None)
+        self.evaluate(uv_seed, [0.; 3], None)
     }
 
     /// Substitute a world direction for an expression such as the projected sample ray.
@@ -170,10 +170,18 @@ impl Plan {
             self.nodes[id].sample,
             "direction expression must be sample-dependent"
         );
-        self.evaluate([0.; 3], Some((id, direction)))
+        self.evaluate([0.; 3], [0.; 3], Some((id, direction)))
     }
 
-    fn evaluate(&self, pixel: [f32; 3], substitution: Option<(Id, [f32; 3])>) -> [f32; 3] {
+    pub(crate) fn surface(&self, p: [f32; 3], data: [f32; 3]) -> [f32; 3] {
+        self.evaluate(p, data, None)
+    }
+    fn evaluate(
+        &self,
+        pixel: [f32; 3],
+        data: [f32; 3],
+        substitution: Option<(Id, [f32; 3])>,
+    ) -> [f32; 3] {
         let mut values = self.values.clone();
         for (id, node) in self.nodes.iter().enumerate() {
             if let Some((_, direction)) = substitution.filter(|&(ray, _)| ray == id) {
@@ -187,6 +195,7 @@ impl Plan {
                 }
                 values[id] = match node.op {
                     Op::Pixel => Value::V(pixel),
+                    Op::Attribute => Value::V(data),
                     op => eval(op, |i| values[node.args[i]]),
                 };
             }

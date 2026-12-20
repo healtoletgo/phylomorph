@@ -124,7 +124,13 @@ export function gestures(canvas, current, change, pin, locked, shortcuts) {
       dy = t.y - base.y;
     if (touches.size === 2) {
       const [p, q] = touches.values();
-      change({ fov: clamp((base.fov * base.span) / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)), 5.2, 52) });
+      change({
+        fov: clamp(
+          (base.fov * base.span) / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)),
+          5.2,
+          shortcuts?.maxFov ?? 52,
+        ),
+      });
     } else if (t.drag || Math.hypot(dx, dy) > 3) {
       t.drag = true;
       const angle = Math.PI / 180;
@@ -146,7 +152,7 @@ export function gestures(canvas, current, change, pin, locked, shortcuts) {
   };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    if (!locked()) change({ fov: clamp(current().fov * Math.exp(e.deltaY * 0.002), 5.2, 52) });
+    if (!locked()) change({ fov: clamp(current().fov * Math.exp(e.deltaY * 0.002), 5.2, shortcuts?.maxFov ?? 52) });
   };
   window.addEventListener('keydown', (e) => {
     if (locked() || e.target.matches('input,select,button')) return;

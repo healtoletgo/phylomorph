@@ -23,6 +23,7 @@ export async function createDraw(
     const renderer = await setup(device, info, canvas, code, uniforms, fieldSpec);
     return {
       ...renderer,
+      device,
       offscreen: (source, values, spec = null) => setup(device, info, null, source, values, spec),
       destroy() {
         renderer.destroy();
@@ -209,6 +210,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     prepare: field?.prepare,
     evict: field?.evict,
     setDepth: depth?.setDepth,
+    setGrid: depth?.setGrid,
+    readDepth: depth?.readDepth,
   };
 }
 

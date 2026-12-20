@@ -35,6 +35,7 @@ pub(crate) enum Op {
     Literal(Value),
     Input(usize, &'static str, Value),
     Pixel,
+    Attribute,
     Component(usize),
     Vector,
     Add,
@@ -70,6 +71,7 @@ impl Op {
         match self {
             Self::Literal(value) | Self::Input(_, _, value) => value,
             Self::Pixel
+            | Self::Attribute
             | Self::Vector
             | Self::Plus
             | Self::Minus
@@ -155,7 +157,8 @@ impl Arena {
             }));
             count = 0;
         }
-        let sample = matches!(op, Op::Pixel) || args[..count].iter().any(|&id| nodes[id].sample);
+        let sample = matches!(op, Op::Pixel | Op::Attribute)
+            || args[..count].iter().any(|&id| nodes[id].sample);
         let id = nodes.len();
         nodes.push(Node {
             op,
@@ -192,6 +195,10 @@ impl Arena {
         )
     }
 
+    #[track_caller]
+    pub(crate) fn attribute(&self) -> V {
+        V(self.push(Op::Attribute, &[]), self.id)
+    }
     #[track_caller]
     pub fn pixel(&self) -> V {
         V(self.push(Op::Pixel, &[]), self.id)
@@ -308,7 +315,7 @@ impl Arena {
         let mut sample_ops = 0;
         for node in &program {
             if node.sample {
-                sample_ops += usize::from(!matches!(node.op, Op::Pixel));
+                sample_ops += usize::from(!matches!(node.op, Op::Pixel | Op::Attribute));
                 for &dep in node.dependencies() {
                     boundaries[dep] = !program[dep].sample;
                 }

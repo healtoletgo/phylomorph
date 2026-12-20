@@ -15,16 +15,16 @@ const OPTICS: usize = RIDGE + 1;
 const WEST: f32 = 301.;
 const EXTINCTION: f32 = 0.00032;
 
-fn transmission(a: &Arena, k: F, d: F) -> F {
+pub(crate) fn transmission(a: &Arena, k: F, d: F) -> F {
     a.exp(a.mul(a.f(-1.), a.mul(k, d)))
 }
-fn through(a: &Arena, far: V, source: V, t: F) -> V {
+pub(crate) fn through(a: &Arena, far: V, source: V, t: F) -> V {
     a.mix(source, far, t)
 }
 
 // Small angular perturbations to the reflected direction give the impression
 // of stationary capillary waves without changing the actual plane encounter.
-fn reflected(a: &Arena, ray: V) -> V {
+pub(crate) fn reflected(a: &Arena, ray: V) -> V {
     let x = a.x(ray);
     let y = a.y(ray);
     let z = a.z(ray);
@@ -45,6 +45,14 @@ fn reflected(a: &Arena, ray: V) -> V {
     );
     let sideways = a.sub(a.mul(swell_b, c(0.065)), a.mul(swell_a, c(0.045)));
     a.norm(a.vec(a.add(x, sideways), a.abs(a.sub(slope, y)), z))
+}
+
+pub(crate) fn ocean(a: &Arena, ray: V, reflected_light: V, daylight: F, tint: [f32; 3]) -> V {
+    let c = |x| a.f(x);
+    let grazing = a.pow(a.add(c(1.), a.y(ray)), c(5.));
+    let fresnel = a.add(c(0.021), a.mul(c(0.979), grazing));
+    let deep = a.scale(a.v([0.008, 0.033, 0.053]), a.add(c(0.15), daylight));
+    a.mix(deep, product(a, reflected_light, a.v(tint)), fresnel)
 }
 
 fn appearance(
@@ -89,14 +97,7 @@ fn appearance(
         product(a, rock, a.plus(key, fill))
     });
     let far = a.when(water, surface, || {
-        let grazing = a.pow(a.add(c(1.), a.y(ray)), c(5.));
-        let fresnel = a.add(c(0.021), a.mul(c(0.979), grazing));
-        let deep = a.scale(a.v([0.008, 0.033, 0.053]), a.add(c(0.15), daylight));
-        a.mix(
-            deep,
-            product(a, env.light, a.v([0.40, 0.59, 0.75])),
-            fresnel,
-        )
+        ocean(a, ray, env.light, daylight, [0.40, 0.59, 0.75])
     });
     // Sky misses have zero segment length. For a hit use the diffuse sky
     // (without the solar core) as a constant, diluted in-scattering source.

@@ -421,3 +421,7 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | depth (GPT-6.2 Sol) | Retained visibility on WebGPU | 498,807 | arising-headland |
 | 2026-12-19 | coastui (GPT-6.2 Sol) | Headland controls and probe | 479,774 | arising-headland |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Headland readiness review (increment) | 1,021,362 | arising-headland |
+| 2026-12-19 | shape5 (GPT-6.2 Sol) | V8 extraction and terrain passes | 1,919,611 | arising-mountains |
+| 2026-12-19 | radial (GPT-6.2 Sol) | Bounded radial intersections and tests | 866,317 | arising-mountains |
+| 2026-12-19 | reference (GPT-6.2 Sol) | Frozen camera fixtures and comparison | 1,269,150 | arising-mountains |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Mountains readiness review (increment) | 1,391,630 | arising-mountains |

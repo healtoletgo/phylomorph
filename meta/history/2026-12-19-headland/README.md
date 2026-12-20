@@ -118,3 +118,11 @@ done
 Two moons matched through 100 edit rounds. Day & night stayed within one channel level
 and retained the galaxy. Touch emulation checked playback, height, haze, reset and tap
 results for sky, land at 663.6 m and sea at 27.3 m. No physical device was used.
+
+## Shawn’s iPhone follow-up
+
+Build 0c9a2e74 at 1179 × 2013. The screenshot reports GPU median / p95 of
+24.686 / 38.134 ms direct and 2.246 / 2.258 ms retained, about 11× faster
+at the median. Across 120 frames there were zero rebuilds and 18.11 MiB
+retained. At 352 × 432 the comparison reported zero coverage errors and
+maximum colour difference zero.

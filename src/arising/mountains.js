@@ -1,0 +1,127 @@
+import { Mountains, Terrain } from './arising.js';
+import { createDraw } from './draw.js';
+import { gridBytes, packGrid, radial } from './radial.js';
+import { createShape, v8 } from './shape.js';
+
+// One surface occurrence, whether its inputs come from the V8 preset or an edit.
+export const snowDefaults = { snowLine: v8.materials.snowAt[0], snowTint: null, snow: true };
+export function paint(v) {
+  const tint = v.snowTint
+    ? v.snowTint
+        .slice(1)
+        .match(/../g)
+        .map((c) => Number.parseInt(c, 16) / 255)
+    : v8.materials.snow;
+  return [v.snowLine, Number(v.snow), v.bandHeight ?? v.snowLine * 0.55, ...tint];
+}
+export const views = v8.views;
+export function framing(index, aspect) {
+  const { pan: yaw, tilt: pitch, fov } = views[index];
+  // Keep the reference's 50° landscape limit. In portrait give the
+  // saddle room on both sides so the editable summit stays in frame.
+  const rad = Math.PI / 180;
+  const limit = (2 * Math.atan(Math.tan(25 * rad) / aspect)) / rad;
+  const angle = (2 * Math.atan(Math.tan((fov * rad) / 2) / Math.min(1, aspect))) / rad;
+  return { yaw, pitch, fov: Math.min(angle, limit, 78) };
+}
+
+export async function createMountains(canvas, fail) {
+  const { base, rock, meadow, rockAt, snowAt } = v8.materials;
+  const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea);
+  const opening = {
+    ...framing(0, canvas.clientWidth / canvas.clientHeight),
+    ...snowDefaults,
+    hour: 10,
+    haze: 1,
+    band: false,
+    bandHeight: null,
+    lift: 0,
+    logarithmic: true,
+  };
+  function observe(v, w, h) {
+    const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
+    return model.observe(new Float64Array([w, h, v.yaw, v.pitch, v.fov, v.hour, k, Number(v.band), ...paint(v)]));
+  }
+  const initial = observe(opening, 1, 1);
+  const start = performance.now();
+  const target = await createDraw(canvas, model.code(), initial, fail, {
+    depth: radial + model.depthCode(),
+    values: model.depth(),
+    format: 'rgba32float',
+    gridBytes,
+  });
+  const shape = await createShape(target.device);
+  const stats = target.stats;
+  stats.setupMs = performance.now() - start;
+  let footprint;
+  let terrain;
+  let log = true;
+  async function rebuild(lift) {
+    if (stats.lift === lift) return;
+    const heights = await shape.bake(lift);
+    if (!heights.every(Number.isFinite)) throw new Error('Invalid mountain heights');
+    const next = new Terrain(heights);
+    target.setGrid(packGrid(heights));
+    terrain?.free();
+    terrain = next;
+    stats.eye = heights[0] + v8.eyeClearance;
+    stats.lift = lift;
+    stats.revision = (stats.revision ?? 0) + 1;
+    stats.shape = structuredClone(shape.stats);
+  }
+  await rebuild(0);
+  stats.initialBakeMs = stats.shape.bakeMs;
+  function prepare(v, w, h) {
+    const values = observe(v, w, h);
+    const camera = model.depth();
+    footprint = Math.hypot(...camera.slice(4, 7));
+    log = v.logarithmic;
+    camera[15] = Number(log);
+    target.setDepth(camera);
+    return values;
+  }
+  function probe(x, y) {
+    const ray = model.ray(x + 0.5, y + 0.5);
+    const hit = terrain.hit(ray, log);
+    const distance = Math.abs(hit[0]);
+    const east = ray[0] * distance,
+      north = ray[2] * distance;
+    const h = (u, z) => terrain.height(u, z, log);
+    const root = h(east, north);
+    if (hit[0] < 0) {
+      const w = Math.max(
+        distance * footprint * 1.5,
+        0.9 * (Math.hypot(east, north) + v8.grid.radialScale) * v8.grid.step,
+      );
+      hit[2] = (h(east + w, north) - h(east - w, north)) / (2 * w);
+      hit[3] = (h(east, north + w) - h(east, north - w)) / (2 * w);
+    }
+    return {
+      owner: hit[0] < 0 ? 'Land' : hit[0] > 0 ? 'Sea' : 'Sky',
+      distance,
+      root,
+      height: hit[1] - v8.sea,
+      elevation: hit[1],
+      ray: Array.from(ray),
+      rgb: model.shade(x + 0.5, y + 0.5, hit),
+    };
+  }
+  return {
+    opening,
+    stats,
+    target,
+    prepare,
+    probe,
+    rebuild,
+    idle: target.idle,
+    draw(v) {
+      return target.draw(prepare(v, canvas.width, canvas.height));
+    },
+    destroy() {
+      terrain.free();
+      model.free();
+      shape.destroy();
+      target.destroy();
+    },
+  };
+}

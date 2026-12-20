@@ -178,3 +178,85 @@ body.headland #status {
     bottom: 0;
   }
 }
+#mountain-view {
+  width: 100%;
+  padding: 6px 4px;
+  background: transparent;
+  color: var(--coast-accent);
+  border: none;
+  border-bottom: 1px solid #fff3;
+  font: inherit;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+#mountain-view option {
+  color: #172231;
+}
+#coast-options #band {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+#paint output {
+  min-width: 65px;
+}
+body.mountains #coast-options label:has(#coast-ridge),
+body.mountains #coast-mode {
+  display: none;
+}
+body.mountains #coast-options {
+  font-size: 14px;
+}
+@media (max-height: 480px) {
+  body.mountains #coast-options {
+    max-height: 65dvh;
+    overflow: auto;
+  }
+}
+.pigments {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#paint input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+#paint #snowTint {
+  flex: none;
+  padding: 0;
+  margin: 0;
+  width: 34px;
+  height: 30px;
+  border: none;
+  background: none;
+}
+#headland #natural {
+  font-size: 13px;
+  padding: 0 10px;
+  min-height: 36px;
+}
+@media (min-height: 481px) {
+  body.mountains #headland:has(#coast-options:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+  }
+  body.mountains #coast-options {
+    position: static;
+    order: 1;
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  body.mountains #headland:has(#coast-options:not([hidden])) :is(#mountain-view, #coast-hour, .coast-ticks) {
+    display: none;
+  }
+}
+#headland #place-band {
+  font-size: 13px;
+  padding: 0 9px;
+  color: var(--coast-accent);
+}
