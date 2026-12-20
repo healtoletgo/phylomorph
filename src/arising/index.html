@@ -200,8 +200,8 @@
         </nav>
 
         <div id="aim">
-          <button id="sunAim">Sun</button><button id="moonAim">Moon</button>
-          <button id="starsAim">Midnight</button><button id="orbit">Release Sun</button>
+          <button type="button" id="sunAim">Sun</button><button type="button" id="moonAim">Moon</button>
+          <button type="button" id="starsAim">Midnight</button><button type="button" id="orbit">Release Sun</button>
         </div>
         <label>Date<input type="date" id="date" min="1000-01-01" max="9999-12-31"></label>
         <label>Latitude<input type="range" id="lat" min="-90" max="90" step="1"><output id="latitude"></output></label>
@@ -279,7 +279,8 @@
       </section>
       <div id="coast-probe" hidden>
         <output id="coast-sample"></output>
-        <button id="compare" hidden>Compare</button><button type="button" id="place-band" hidden>Band here</button>
+        <button type="button" id="compare" hidden>Compare</button
+        ><button type="button" id="place-band" hidden>Band here</button>
         <button type="button" id="coast-unpin" aria-label="Remove probe">×</button>
       </div>
       <div class="coast-row">
@@ -308,7 +309,7 @@
     <div id="coast-pin" hidden aria-hidden="true"></div>
     <div id="chosen" hidden aria-hidden="true"></div>
     <dialog id="description">
-      <form method="dialog"><button>Done</button></form>
+      <form method="dialog"><button type="submit">Done</button></form>
       <pre id="source"></pre>
     </dialog>
     <div id="status" role="status">Opening the sky…</div>

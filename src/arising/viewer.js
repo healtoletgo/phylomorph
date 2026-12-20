@@ -173,6 +173,7 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
     },
   };
 }
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental viewer orchestration
 export async function startViewer(canvas, definition, scene, query, fail) {
   const { opening, study, model } = scene;
   const retained = !definition.direct;
@@ -297,7 +298,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   editor.moveSun = (vector) => {
     stop();
     follow = null;
-    change({ sun: angles(vector) });
+    void change({ sun: angles(vector) });
   };
   const pin = (x, y) => {
     if (el('headland').hidden) return;
@@ -332,21 +333,21 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   };
   el('coast-ridge').oninput = (e) => change({ ridge: Number(e.target.value) });
   el('coast-haze').oninput = (e) => change({ haze: Number(e.target.value) });
-  for (const name of ['ridge', 'haze']) el('coast-' + name).closest('label').hidden = !(name in view);
+  for (const name of ['ridge', 'haze']) el(`coast-${name}`).closest('label').hidden = !(name in view);
   const mode = el('coast-mode');
   mode.hidden = !definition.terrain && definition.sky !== 'orbit';
   const other = new URLSearchParams(query);
   for (const key of ['test', 'bench', 'replay']) other.delete(key);
   if (retained) other.set('direct', '');
   else other.delete('direct');
-  mode.href = '?' + other;
+  mode.href = `?${other}`;
   mode.textContent = retained ? 'Try direct rendering' : 'Try retained rendering';
   const controls = study ? mountainControls(canvas, study, scene, change, stop, toggleOptions, fail) : null;
   const syncEye = eyeControls(change, cancel, unpin);
   const syncTime = timeControls(definition, current, change, stop, (i) => {
     follow = i;
     close();
-    change({});
+    void change({});
   });
   setPlaying(false);
   const snapshot = () => ({ ...definition, view: { ...view }, parts: editor.api.current.parts });
@@ -355,7 +356,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     el('description').showModal();
   };
   async function replay() {
-    cancel?.();
+    cancel();
     if (busy) throw new Error('Replay already running');
     stop();
     toggleOptions(false);
@@ -469,10 +470,10 @@ function timeControls(scene, current, change, stop, aim) {
     el('orbit').hidden = !v.sun;
     if (el('date').value !== v.date) el('date').value = v.date;
     el('lat').value = v.latitude;
-    el('latitude').value = v.latitude + '°';
+    el('latitude').value = `${v.latitude}°`;
     if (orbit) {
       el('brightness').value = v.brightness;
-      el('glow').value = Math.round(v.brightness * 100) + '%';
+      el('glow').value = `${Math.round(v.brightness * 100)}%`;
     }
   };
 }

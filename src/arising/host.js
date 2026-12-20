@@ -14,27 +14,27 @@ window.addEventListener('error', (event) => fail(event.message));
 const query = new URLSearchParams(location.search);
 const scene = readScene(query);
 function studies() {
-  const title = el('study'),
+  const studyTitle = el('study'),
     menu = el('studies');
-  title.textContent = scene.title;
-  document.title = scene.title + ' · Arising';
+  studyTitle.textContent = scene.title;
+  document.title = `${scene.title} · Arising`;
   for (const [id, { title }] of Object.entries(scenes)) {
     const link = document.createElement('a');
-    link.href = id === 'day' ? './' : '?' + id;
+    link.href = id === 'day' ? './' : `?${id}`;
     link.textContent = title;
     if (id === scene.id) link.setAttribute('aria-current', 'page');
     menu.append(link);
   }
   function toggle(open) {
     menu.hidden = !open;
-    title.setAttribute('aria-expanded', String(open));
+    studyTitle.setAttribute('aria-expanded', String(open));
   }
-  title.onclick = (e) => {
+  studyTitle.onclick = (e) => {
     e.preventDefault();
     toggle(menu.hidden);
   };
   document.addEventListener('pointerdown', (e) => {
-    if (!menu.contains(e.target) && e.target !== title) toggle(false);
+    if (!menu.contains(e.target) && e.target !== studyTitle) toggle(false);
   });
 }
 
