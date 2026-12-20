@@ -35,8 +35,6 @@ impl Direction {
 pub fn sun_direction(angles: &[f32]) -> Option<Vec3> {
     match *angles {
         [] => None,
-        // Older terrain callers encoded automatic sunlight as a pair of NaNs.
-        [bearing, elevation] if bearing.is_nan() && elevation.is_nan() => None,
         [bearing, elevation] => Some(Direction::degrees(bearing, elevation).0),
         _ => panic!("invalid Sun direction"),
     }

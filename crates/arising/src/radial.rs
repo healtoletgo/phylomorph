@@ -117,13 +117,26 @@ pub struct Terrain {
 #[wasm_bindgen]
 impl Terrain {
     #[wasm_bindgen(constructor)]
-    pub fn new(heights: &[f32]) -> Self {
-        assert_eq!(heights.len(), COLUMNS * (RINGS + 1));
-        Self {
+    pub fn new(heights: &[f32]) -> Result<Self, JsError> {
+        let count = COLUMNS * (RINGS + 1);
+        if heights.len() != count {
+            return Err(crate::input::length(
+                "Terrain heights",
+                &count.to_string(),
+                heights.len(),
+            ));
+        }
+        if let Some(i) = heights.iter().position(|h| !h.is_finite()) {
+            return Err(JsError::new(&format!(
+                "Terrain height[{i}] is {}. Supply a finite height in metres.",
+                heights[i]
+            )));
+        }
+        Ok(Self {
             heights: heights.to_vec(),
             radii: (0..=RINGS).map(|i| R0 * (i as f64 * DU).exp_m1()).collect(),
             eye: heights[0] as f64 + 1.7,
-        }
+        })
     }
 
     // Diagnostic copy on demand for comparing observation strategies.
@@ -143,16 +156,33 @@ impl Terrain {
     }
 
     /// Signed ray distance (land negative, sea positive, sky zero), height and east/north slopes.
-    pub fn hit(&self, direction: &[f32], logarithmic: bool) -> Vec<f32> {
+    pub fn hit(&self, direction: &[f32], logarithmic: bool) -> Result<Vec<f32>, JsError> {
         let &[x, y, z] = direction else {
-            return vec![0.0; 4];
+            return Err(crate::input::length(
+                "Terrain.hit direction",
+                "3",
+                direction.len(),
+            ));
         };
         let (x, y, z) = (x as f64, y as f64, z as f64);
         let horizontal = x.hypot(z);
         let length = horizontal.hypot(y);
         if length == 0.0 || !length.is_finite() {
-            return vec![0.0; 4];
+            return Err(JsError::new(&format!(
+                "Terrain.hit received [{x}, {y}, {z}]. Supply a finite nonzero direction."
+            )));
         }
+        Ok(self.trace(x, y, z, horizontal, length, logarithmic))
+    }
+    fn trace(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        horizontal: f64,
+        length: f64,
+        logarithmic: bool,
+    ) -> Vec<f32> {
         if horizontal == 0.0 {
             let ground = self.heights[0] as f64;
             let height = ground.max(SEA);
@@ -272,9 +302,9 @@ mod tests {
         for i in 101..=RINGS {
             heights[i * COLUMNS..(i + 1) * COLUMNS].fill(3.4);
         }
-        let terrain = Terrain::new(&heights);
-        let linear = terrain.hit(&[1.0, 0.0, 0.0], false);
-        let log = terrain.hit(&[1.0, 0.0, 0.0], true);
+        let terrain = Terrain::new(&heights).unwrap();
+        let linear = terrain.hit(&[1.0, 0.0, 0.0], false).unwrap();
+        let log = terrain.hit(&[1.0, 0.0, 0.0], true).unwrap();
         let ri = terrain.radii[100];
         let ro = terrain.radii[101];
         assert!((f64::from(-linear[0]) - (ri + ro) / 2.0).abs() < 1.0e-6);
@@ -330,10 +360,11 @@ mod tests {
             row[1] = -1.0;
             row[COLUMNS - 1] = 1.0;
         }
-        let terrain = Terrain::new(&heights);
+        let terrain = Terrain::new(&heights).unwrap();
         for logarithmic in [true, false] {
             assert_eq!(terrain.height(1.0, 0.0, logarithmic), 0.0);
-            let hits = [-0.00001, 0.00001].map(|z| terrain.hit(&[1.0, -1.0, z], logarithmic));
+            let hits =
+                [-0.00001, 0.00001].map(|z| terrain.hit(&[1.0, -1.0, z], logarithmic).unwrap());
             assert!(hits[0][1] < 0.0 && hits[1][1] > 0.0);
             assert!(hits.iter().all(|h| h[0] < 0.0 && h[3] > 0.0));
         }
@@ -342,21 +373,30 @@ mod tests {
     #[test]
     fn handles_clips_vertical_rays_and_sea_ties() {
         let mut heights = flat(0.0);
-        let terrain = Terrain::new(&heights);
-        assert_eq!(terrain.hit(&[0.0, -3.0, 0.0], true), [-1.7, 0.0, 0.0, 0.0]);
-        assert_eq!(terrain.hit(&[0.0, 3.0, 0.0], true), [0.0; 4]);
-        assert_eq!(terrain.hit(&[1.0, -0.000001, 0.0], false), [0.0; 4]);
-        let hit = terrain.hit(&[1.0, -0.0000284, 0.0], false);
+        let terrain = Terrain::new(&heights).unwrap();
+        assert_eq!(
+            terrain.hit(&[0.0, -3.0, 0.0], true).unwrap(),
+            [-1.7, 0.0, 0.0, 0.0]
+        );
+        assert_eq!(terrain.hit(&[0.0, 3.0, 0.0], true).unwrap(), [0.0; 4]);
+        assert_eq!(
+            terrain.hit(&[1.0, -0.000001, 0.0], false).unwrap(),
+            [0.0; 4]
+        );
+        let hit = terrain.hit(&[1.0, -0.0000284, 0.0], false).unwrap();
         assert!(hit[0] < -(terrain.radii[RINGS] as f32) && hit[0] > -(FAR as f32));
 
         heights[COLUMNS..].fill(SEA as f32);
-        let terrain = Terrain::new(&heights);
-        let hit = terrain.hit(&[1.0, -0.1, 0.0], true);
+        let terrain = Terrain::new(&heights).unwrap();
+        let hit = terrain.hit(&[1.0, -0.1, 0.0], true).unwrap();
         assert!(hit[0] > 150.0);
         assert_eq!(hit[1..], [SEA as f32, 0.0, 0.0]);
 
         heights[COLUMNS..].fill(2.0);
-        let terrain = Terrain::new(&heights);
-        assert_eq!(terrain.hit(&[1.0, 0.0, 0.0], true), [-0.3, 2.0, 0.0, 0.0]);
+        let terrain = Terrain::new(&heights).unwrap();
+        assert_eq!(
+            terrain.hit(&[1.0, 0.0, 0.0], true).unwrap(),
+            [-0.3, 2.0, 0.0, 0.0]
+        );
     }
 }

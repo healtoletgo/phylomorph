@@ -295,11 +295,28 @@ impl Coast {
         )
     }
     // Independent demand without an astronomy update, material or display.
-    pub fn locate(&mut self, camera: &[f32], x: f32, y: f32) -> f32 {
+    pub fn locate(&mut self, camera: &[f32], x: f32, y: f32) -> Result<f32, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, fov, height, ref settings @ ..] = *camera else {
-            panic!("invalid camera")
+            return Err(crate::input::length(
+                "Coast.locate",
+                if self.eye { "7" } else { "6" },
+                camera.len(),
+            ));
         };
         let mut rows = [[0.; 4]; EYE_RIDGE + 1];
+        crate::input::check(
+            "Coast.locate",
+            camera,
+            &[
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "focal",
+                "ridge",
+                "projection",
+            ],
+        )?;
         let (view, ridge_slot) = match settings {
             [mode] if self.eye => {
                 let mut view = View::new(w, h, yaw - WEST, pitch);
@@ -311,16 +328,26 @@ impl Coast {
                 view.lens(fov);
                 (view, RIDGE)
             }
-            _ => panic!("invalid camera"),
+            _ => {
+                return Err(crate::input::length(
+                    "Coast.locate",
+                    if self.eye { "7" } else { "6" },
+                    camera.len(),
+                ))
+            }
         };
         rows[..4].copy_from_slice(&view.camera());
         rows[ridge_slot][0] = height;
         self.geometry.update(&rows);
-        self.hit(x, y)
+        Ok(self.hit(x, y))
     }
-    pub fn observe(&mut self, values: &[f64]) -> Vec<f32> {
+    pub fn observe(&mut self, values: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, fov, hour, ridge, haze, tint, ref settings @ ..] = *values else {
-            panic!("invalid view")
+            return Err(crate::input::length(
+                "Coast.observe",
+                if self.eye { "12 or 14" } else { "9" },
+                values.len(),
+            ));
         };
         let (mode, days, latitude, sun) = match settings {
             &[mode, days, latitude, bearing, elevation] if self.eye => {
@@ -328,8 +355,35 @@ impl Coast {
             }
             &[mode, days, latitude] if self.eye => (mode, days, latitude, None),
             [] if !self.eye => (0., 20625., 40., None),
-            _ => panic!("invalid Eye view"),
+            _ => {
+                return Err(crate::input::length(
+                    "Coast.observe",
+                    if self.eye { "12 or 14" } else { "9" },
+                    values.len(),
+                ))
+            }
         };
+        crate::input::check(
+            "Coast.observe",
+            values,
+            &[
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "focal",
+                "hour",
+                "ridge",
+                "haze",
+                "tint",
+                "projection",
+                "days",
+                "latitude",
+            ],
+        )?;
+        if let Some(angles) = sun {
+            crate::input::sun("Coast.observe", &angles)?;
+        }
         let yaw = if self.eye { yaw - f64::from(WEST) } else { yaw };
         let mut view = View::new(
             w as f32,
@@ -362,7 +416,7 @@ impl Coast {
         rows[ridge_slot + 1] = [self.k, tint as f32, ((sun.y + 0.12) * 4.).clamp(0., 1.), 0.];
         self.geometry.update(&rows);
         self.image.update(&rows);
-        self.image.uniforms().to_vec()
+        Ok(self.image.uniforms().to_vec())
     }
     pub fn depth(&self) -> Vec<f32> {
         self.geometry.uniforms().to_vec()

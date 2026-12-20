@@ -5,6 +5,7 @@ import { createDraw } from './draw.js';
 import { focal, lenses } from './lens.js';
 import { gridBytes, horizonBytes, packGrid, radial } from './radial.js';
 import { createShape, v8 } from './shape.js';
+import { validate } from './validation.js';
 
 // One surface occurrence, whether its inputs come from the V8 preset or an edit.
 export const snowDefaults = { snowLine: v8.materials.snowAt[0], snowTint: null, snow: true };
@@ -46,6 +47,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     lift: 0,
     logarithmic: true,
     indexed: true,
+    sun: null,
     ...view,
   };
   function observe(v, w, h) {
@@ -73,6 +75,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     ];
     return model.observe(new Float64Array(args));
   }
+  validate(opening);
   const initial = observe(opening, 1, 1);
   const start = performance.now();
   function program(useBands, fused) {
@@ -118,7 +121,6 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   async function rebuild(lift) {
     if (stats.lift === lift) return;
     const heights = await shape.bake(lift);
-    if (!heights.every(Number.isFinite)) throw new Error('Invalid mountain heights');
     const next = new Terrain(heights);
     const startPack = performance.now();
     target.setGrid(packGrid(heights, inverse));

@@ -1,9 +1,10 @@
 // @ts-check
 import { advance, angles, body, keys } from './clock.js';
 import { eyeControls } from './eye.js';
-import { boundedPitch, lenses, maxField } from './lens.js';
+import { boundedPitch, maxField } from './lens.js';
 import { navigate } from './navigation.js';
 import { studio } from './studio.js';
+import { validate, validatePatch } from './validation.js';
 
 /** @template {keyof ArisingControls} K @param {K} id @returns {ArisingControls[K]} */
 function el(id) {
@@ -30,37 +31,6 @@ function syncControls(view) {
     input.valueAsNumber = view[id];
     output(input).value = `${view[id].toFixed(2)}×`;
   }
-}
-
-function validate(v) {
-  const within = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
-  const ranges = {
-    yaw: [-1e8, 1e8],
-    pitch: [-90, 90],
-    fov: [0, 360],
-    latitude: [-90, 90],
-    hour: [0, 24],
-    brightness: [0, 3],
-    haze: [0, 3],
-    ridge: [0.25, 2],
-    tint: [0, 3],
-    lift: [-800, 1400],
-    snowLine: [250, 3500],
-  };
-  if (
-    Object.entries(ranges).some(([key, range]) => key in v && !within(v[key], ...range)) ||
-    !lenses.includes(v.lens) ||
-    v.hour === 24 ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(v.date) ||
-    !Number.isFinite(Date.parse(v.date)) ||
-    new Date(v.date).toISOString().slice(0, 10) !== v.date ||
-    (v.sun !== null &&
-      (!Array.isArray(v.sun) || v.sun.length !== 2 || !Number.isFinite(v.sun[0]) || !within(v.sun[1], -90, 90))) ||
-    (v.bandHeight != null && !within(v.bandHeight, 0, 10000)) ||
-    ['snow', 'band', 'indexed', 'logarithmic'].some((k) => k in v && typeof v[k] !== 'boolean') ||
-    (v.snowTint != null && !/^#[0-9a-f]{6}$/i.test(v.snowTint))
-  )
-    throw new RangeError('Invalid observation');
 }
 
 function showSample(canvas, scene, x, y, change) {
@@ -154,7 +124,7 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
   el('paint').hidden = false;
   el('lift').oninput = () => {
     stop();
-    liftTo(Number(el('lift').value)).catch(fail);
+    liftTo(Number(el('lift').value)).catch((error) => fail(error, 'Rebuilding the summit'));
   };
   el('band').onchange = () => change({ band: el('band').checked });
   selector.hidden = false;
@@ -227,10 +197,11 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   }
   function change(patch) {
     const next = { ...view, ...patch };
-    if ('yaw' in patch || 'pitch' in patch) follow = null;
+
     if (!('sun' in patch) && ['hour', 'date', 'latitude'].some((k) => k in patch)) next.sun = null;
     if ('elevation' in patch) next.sun = [body(view, 0)[0], patch.elevation];
     validate(next);
+    if ('yaw' in patch || 'pitch' in patch) follow = null;
     {
       const { clientWidth: w, clientHeight: h } = canvas;
       next.fov = Math.min(next.fov, maxField(next.lens, w, h));
@@ -417,6 +388,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     diagnostics: () => ({ ...scene.stats, ...scene.diagnostics?.(), view: { ...view }, retained, inFlight: flight }),
     setObservation: (patch) => {
       if (busy) throw new Error('Replay in progress');
+      validatePatch(patch, opening);
       return change(patch);
     },
     drawIfChanged,
@@ -424,7 +396,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     reset,
   };
   Object.assign(window, { arising: api });
-  el('run-benchmark').onclick = () => showReplay(api).catch(fail);
+  el('run-benchmark').onclick = () => showReplay(api).catch((error) => fail(error, 'Running the benchmark'));
   if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showReplay(api);
 }
 async function showReplay(api) {
@@ -458,7 +430,12 @@ function timeControls(scene, current, change, stop, aim) {
   el('date').onchange = () => {
     stop();
     if (el('date').value && el('date').validity.valid) change({ date: el('date').value });
-    else el('date').value = current().date;
+    else {
+      el('date').value = current().date;
+      el('date').setCustomValidity('Choose a valid date between 1000 and 9999. The previous date is restored.');
+      el('date').reportValidity();
+      el('date').setCustomValidity('');
+    }
   };
   el('lat').oninput = () => change({ latitude: Number(el('lat').value) });
   el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });

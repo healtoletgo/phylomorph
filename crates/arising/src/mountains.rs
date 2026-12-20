@@ -139,9 +139,35 @@ pub struct Mountains {
 #[wasm_bindgen]
 impl Mountains {
     #[wasm_bindgen(constructor)]
-    pub fn new(palette: &[f32], sea: f32, eye: bool) -> Self {
+    pub fn new(palette: &[f32], sea: f32, eye: bool) -> Result<Self, JsError> {
+        if palette.len() != 12 {
+            return Err(crate::input::length(
+                "Mountain palette",
+                "12",
+                palette.len(),
+            ));
+        }
+        crate::input::check(
+            "Mountain palette",
+            palette,
+            &[
+                "base red",
+                "base green",
+                "base blue",
+                "rock red",
+                "rock green",
+                "rock blue",
+                "meadow red",
+                "meadow green",
+                "meadow blue",
+                "angle",
+                "width",
+                "blend",
+            ],
+        )?;
+        crate::input::check("Mountains", &[sea], &["sea level"])?;
         let a = Arena::default();
-        Self {
+        Ok(Self {
             eye,
             ephemeris: Ephemeris::default(),
             moons: Moons::default(),
@@ -149,7 +175,7 @@ impl Mountains {
             image: a.compile(landscape(&a, palette, sea, eye)),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
             camera: [[0.; 4]; 4],
-        }
+        })
     }
     #[wasm_bindgen(js_name=setMoons)]
     pub fn set_moons(&mut self, records: &[f32]) -> bool {
@@ -158,11 +184,15 @@ impl Mountains {
     pub fn body(&self, index: u32) -> Vec<f32> {
         self.ephemeris.body(index)
     }
-    pub fn observe(&mut self, values: &[f64]) -> Vec<f32> {
+    pub fn observe(&mut self, values: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let &[w, h, yaw, pitch, fov, hour, k, band, snow, cover, centre, r, g, b, mode, ref settings @ ..] =
             values
         else {
-            panic!("invalid observation")
+            return Err(crate::input::length(
+                "Mountains.observe",
+                if self.eye { "15, 19 or 21" } else { "15" },
+                values.len(),
+            ));
         };
         let (days, latitude, sun, indexed, logarithmic) = match settings {
             &[days, latitude, bearing, elevation, indexed, logarithmic] if self.eye => (
@@ -176,8 +206,45 @@ impl Mountains {
                 (days, latitude, None, indexed, logarithmic)
             }
             [] => (20625., 40., None, 1., 1.),
-            _ => panic!("invalid Eye observation"),
+            _ => {
+                return Err(crate::input::length(
+                    "Mountains.observe",
+                    if self.eye { "15, 19 or 21" } else { "15" },
+                    values.len(),
+                ))
+            }
         };
+        crate::input::check(
+            "Mountains.observe",
+            values,
+            &[
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "focal",
+                "hour",
+                "haze",
+                "band",
+                "snow line",
+                "snow cover",
+                "band height",
+                "red",
+                "green",
+                "blue",
+                "projection",
+                "days",
+                "latitude",
+            ],
+        )?;
+        if let Some(angles) = sun {
+            crate::input::sun("Mountains.observe", &angles)?;
+        }
+        crate::input::check(
+            "Mountains.observe",
+            &[indexed, logarithmic],
+            &["indexed", "logarithmic"],
+        )?;
         let mut view = View::new(
             w as f32,
             h as f32,
@@ -208,7 +275,7 @@ impl Mountains {
         rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
         self.rays.update(&self.camera);
         self.image.update(&rows);
-        self.image.uniforms().to_vec()
+        Ok(self.image.uniforms().to_vec())
     }
     pub fn depth(&self) -> Vec<f32> {
         if self.eye {
@@ -230,8 +297,18 @@ impl Mountains {
             d.to_array().to_vec()
         }
     }
-    pub fn shade(&self, x: f32, y: f32, hit: &[f32]) -> Vec<u8> {
-        crate::encode(self.image.surface([x, y, hit[0]], [hit[1], hit[2], hit[3]]))
+    pub fn shade(&self, x: f32, y: f32, hit: &[f32]) -> Result<Vec<u8>, JsError> {
+        if hit.len() != 4 {
+            return Err(crate::input::length("Mountains.shade hit", "4", hit.len()));
+        }
+        crate::input::check(
+            "Mountains.shade",
+            hit,
+            &["distance", "elevation", "east slope", "north slope"],
+        )?;
+        Ok(crate::encode(
+            self.image.surface([x, y, hit[0]], [hit[1], hit[2], hit[3]]),
+        ))
     }
     pub fn code(&self, direct: bool) -> String {
         let (source, fetch) = if direct {

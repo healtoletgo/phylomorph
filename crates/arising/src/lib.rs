@@ -2,6 +2,7 @@ mod checkpoint;
 mod coast;
 mod day;
 mod expr;
+mod input;
 mod lower;
 mod moon;
 mod mountains;
@@ -86,8 +87,13 @@ impl Sky {
     pub fn records(&mut self, data: &[f32]) -> bool {
         self.moons.as_mut().is_some_and(|moons| moons.replace(data))
     }
-    pub fn bearing(&self, bearing: f32, elevation: f32) -> Vec<f32> {
-        Direction::degrees(bearing, elevation).0.to_array().to_vec()
+    pub fn bearing(&self, bearing: f32, elevation: f32) -> Result<Vec<f32>, JsError> {
+        input::check(
+            "Sky.bearing",
+            &[bearing, elevation],
+            &["bearing", "elevation angle"],
+        )?;
+        Ok(Direction::degrees(bearing, elevation).0.to_array().to_vec())
     }
     pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
         angles(Vec3::from_array(self.rays.sample([x, y, 0.])))
@@ -96,16 +102,49 @@ impl Sky {
     pub fn radius_pixels(&self, degrees: f32) -> f32 {
         self.view.radius_pixels(degrees)
     }
-    pub fn observe(&mut self, w: f32, h: f32, yaw: f32, pitch: f32, e: f32) -> Vec<f32> {
-        self.observe_view(View::new(w, h, yaw, pitch), Direction::degrees(0., e).0)
+    pub fn observe(
+        &mut self,
+        w: f32,
+        h: f32,
+        yaw: f32,
+        pitch: f32,
+        e: f32,
+    ) -> Result<Vec<f32>, JsError> {
+        input::check(
+            "Sky.observe",
+            &[w, h, yaw, pitch, e],
+            &["width", "height", "yaw", "pitch", "sun elevation"],
+        )?;
+        Ok(self.observe_view(View::new(w, h, yaw, pitch), Direction::degrees(0., e).0))
     }
-    pub fn observe_eye(&mut self, args: &[f32]) -> Vec<f32> {
+    pub fn observe_eye(&mut self, args: &[f32]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, focal, projection, ref sun @ ..] = *args else {
-            panic!("invalid observation")
+            return Err(crate::input::length(
+                "Sky.observe_eye",
+                "6 or 8",
+                args.len(),
+            ));
         };
+        if !matches!(sun.len(), 0 | 2) {
+            return Err(input::length("Sky.observe_eye", "6 or 8", args.len()));
+        }
+        crate::input::check(
+            "Sky.observe_eye",
+            args,
+            &[
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "focal",
+                "projection",
+                "sun bearing",
+                "sun elevation",
+            ],
+        )?;
         let mut view = View::new(w, h, yaw, pitch);
         view.eye(focal, projection);
-        self.observe_view(view, sun_direction(sun).unwrap_or(Vec3::Z))
+        Ok(self.observe_view(view, sun_direction(sun).unwrap_or(Vec3::Z)))
     }
     fn observe_view(&mut self, view: View, sun: Vec3) -> Vec<f32> {
         self.view = view;
@@ -142,17 +181,24 @@ impl Sky {
         self.calls.set(self.calls.get() + 1);
         self.rays.sample([x, y, 0.]).to_vec()
     }
-    pub fn sample(&self, d: &[f32]) -> Vec<f32> {
+    pub fn sample(&self, d: &[f32]) -> Result<Vec<f32>, JsError> {
+        Ok(self
+            .sample_at(crate::input::direction("Sky.sample", d)?)
+            .to_vec())
+    }
+    fn sample_at(&self, d: Vec3) -> [f32; 3] {
         self.calls.set(self.calls.get() + 1);
-        self.plan
-            .at(self.ray, Vec3::from_slice(d).normalize().to_array())
-            .to_vec()
+        self.plan.at(self.ray, d.to_array())
     }
-    pub fn colour(&self, d: &[f32]) -> Vec<u8> {
-        encode(self.sample(d).try_into().unwrap())
+    pub fn colour(&self, d: &[f32]) -> Result<Vec<u8>, JsError> {
+        Ok(encode(
+            self.sample_at(crate::input::direction("Sky.colour", d)?),
+        ))
     }
-    pub fn project(&self, d: &[f32]) -> Vec<f32> {
-        self.view.project(Vec3::from_slice(d))
+    pub fn project(&self, d: &[f32]) -> Result<Vec<f32>, JsError> {
+        Ok(self
+            .view
+            .project(crate::input::direction("Sky.project", d)?))
     }
     pub fn elevation(&self, y: f32) -> f32 {
         self.view.drag_elevation(y)
@@ -171,41 +217,41 @@ mod tests {
     #[test]
     fn moon_support_and_order_survive_record_edits() {
         let mut sky = Sky::moons();
-        let observer = |sky: &mut Sky| sky.observe(1400., 900., 0., 10., -6.);
-        let upper = sky.bearing(-6., 23.);
-        let lower = sky.bearing(-6., 19.65);
-        let outside = sky.bearing(-6., 18.5);
+        let observer = |sky: &mut Sky| sky.observe(1400., 900., 0., 10., -6.).unwrap();
+        let upper = sky.bearing(-6., 23.).unwrap();
+        let lower = sky.bearing(-6., 19.65).unwrap();
+        let outside = sky.bearing(-6., 18.5).unwrap();
         let shader = sky.code();
         let initial = observer(&mut sky);
-        let bare = sky.sample(&outside);
+        let bare = sky.sample(&outside).unwrap();
         let a = [-6., 23., 3.5, 1., 0.82, 0.58, -1.];
         let b = [-6., 23., 3.5, 0.58, 0.76, 1., -1.];
 
         assert!(sky.records(&a));
         assert_eq!(observer(&mut sky).len(), initial.len());
-        assert_eq!(sky.sample(&outside), bare);
-        let crescent = sky.colour(&lower);
+        assert_eq!(sky.sample(&outside).unwrap(), bare);
+        let crescent = sky.colour(&lower).unwrap();
         assert!(crescent[0] > crescent[2] && crescent[0] > 215);
-        assert!(sky.colour(&upper)[0] < 50);
+        assert!(sky.colour(&upper).unwrap()[0] < 50);
 
         assert!(sky.records(&b));
         observer(&mut sky);
-        let top = sky.sample(&lower);
+        let top = sky.sample(&lower).unwrap();
         assert!(sky.records(&[a, b].concat()));
         observer(&mut sky);
-        assert_eq!(sky.sample(&lower), top);
+        assert_eq!(sky.sample(&lower).unwrap(), top);
 
         for count in 3..=8 {
             assert!(sky.records(&b.repeat(count)));
             assert_eq!(observer(&mut sky).len(), initial.len());
-            assert_eq!(sky.sample(&lower), top);
+            assert_eq!(sky.sample(&lower).unwrap(), top);
         }
         assert!(!sky.records(&a.repeat(9)));
         observer(&mut sky);
-        assert_eq!(sky.sample(&lower), top);
+        assert_eq!(sky.sample(&lower).unwrap(), top);
         assert_eq!(sky.code(), shader);
 
-        let [x, y] = sky.project(&upper).try_into().unwrap();
+        let [x, y] = sky.project(&upper).unwrap().try_into().unwrap();
         let [bearing, elevation] = sky.angles(x, y).try_into().unwrap();
         assert!((bearing + 6.).abs() < 1e-4 && (elevation - 23.).abs() < 1e-4);
     }
@@ -220,8 +266,8 @@ mod tests {
             let sun = orbit::orbit(20625., hour, 40.).sun;
             let yaw = sun.x.atan2(sun.z).to_degrees();
             let elevation = sun.y.atan2(sun.x.hypot(sun.z)).to_degrees();
-            first.observe(513., 513., 0., elevation, elevation);
-            moons.observe(513., 513., 0., elevation, elevation);
+            first.observe(513., 513., 0., elevation, elevation).unwrap();
+            moons.observe(513., 513., 0., elevation, elevation).unwrap();
             day.observe(&[
                 513.,
                 513.,
@@ -233,7 +279,8 @@ mod tests {
                 40.,
                 1.,
                 23.,
-            ]);
+            ])
+            .unwrap();
             // Include disc, halo, and horizon on both sides of sunrise.
             for offset in -42..=42 {
                 for (x, y) in [(256 + offset, 256), (256, 256 + offset)] {
@@ -259,18 +306,18 @@ mod tests {
         let mut pinned = vec![];
         let mut initial = vec![];
         for yaw in [0., 90.] {
-            sky.observe(513., 513., yaw, 0., 0.);
+            sky.observe(513., 513., yaw, 0., 0.).unwrap();
             let ray = sky.direction(256.5, 256.5);
             if yaw == 0. {
                 assert_eq!(ray, [0., 0., 1.]);
                 pinned = ray;
-                initial = sky.sample(&pinned);
+                initial = sky.sample(&pinned).unwrap();
             } else {
                 assert!((Vec3::from_slice(&ray) - Vec3::X).length() < 1e-6);
-                assert!(sky.sample(&ray)[0] < initial[0]);
-                assert!(sky.project(&pinned).is_empty());
+                assert!(sky.sample(&ray).unwrap()[0] < initial[0]);
+                assert!(sky.project(&pinned).unwrap().is_empty());
             }
-            assert_eq!(sky.sample(&pinned), initial);
+            assert_eq!(sky.sample(&pinned).unwrap(), initial);
         }
         assert!(!sky.rays.dump().contains("sun direction"));
         assert!(sky.rays.stats()[3] < sky.stats()[3]);

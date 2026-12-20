@@ -55,7 +55,7 @@ export async function replay(sky, renderer, canvas) {
   const apply = (...ops) => scene.apply({ base: scene.current.revision, ops });
   const set = (key, value) => apply({ set: key, value });
   function frame(e = -6) {
-    sky.records(new Float32Array(pack(scene)));
+    check(sky.records(new Float32Array(pack(scene))), 'Moon benchmark rejected the scene records');
     return sky.observe(size, size, 0, 10, e);
   }
   const target = await renderer.offscreen(sky.code(), frame());
@@ -82,7 +82,8 @@ export async function replay(sky, renderer, canvas) {
     try {
       scene.apply(patch);
     } catch (error) {
-      check(error.pointer && scene.current === before, 'Rollback failed');
+      if (!error.pointer) throw error;
+      check(scene.current === before, 'Rollback failed');
       return;
     }
     throw new Error('Invalid edit accepted');

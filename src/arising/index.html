@@ -95,6 +95,34 @@
       margin-right: 6px;
       border: 1px solid #fff6;
     }
+    #failure {
+      position: fixed;
+      top: 12%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: min(90%, 540px);
+      max-height: 70dvh;
+      overflow: auto;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid #f9c2ae;
+      background: #271e29;
+      overflow-wrap: anywhere;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #failure summary {
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    #trace {
+      white-space: pre-wrap;
+    }
+    #dismiss-failure {
+      float: right;
+      margin-left: 8px;
+    }
     #status {
       position: fixed;
       top: 38%;
@@ -312,6 +340,14 @@
       <form method="dialog"><button type="submit">Done</button></form>
       <pre id="source"></pre>
     </dialog>
+    <aside id="failure" hidden>
+      <button type="button" id="dismiss-failure">Close</button>
+      <strong id="reason" role="alert"></strong>
+      <details>
+        <summary>Diagnostic report</summary>
+        <pre id="trace"></pre>
+      </details>
+    </aside>
     <div id="status" role="status">Opening the sky…</div>
     <script type="module" src="host.js"></script>
   </body>

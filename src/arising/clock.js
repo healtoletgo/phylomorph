@@ -1,5 +1,7 @@
 // @ts-check
+
 import { moon_direction, sun_direction } from './arising.js';
+import { validateSun } from './validation.js';
 
 const dayMs = 86400000;
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
@@ -43,6 +45,6 @@ export function body(v, index) {
 /** @param {{sun?:[number,number]|null}} view @returns {[] | [bearing:number,elevation:number]} */
 export function sunAngles({ sun }) {
   if (sun == null) return [];
-  if (sun.length !== 2 || !sun.every(Number.isFinite)) throw new RangeError('Invalid Sun direction');
+  validateSun(sun);
   return sun;
 }

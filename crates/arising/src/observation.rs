@@ -83,37 +83,82 @@ impl DaySky {
     pub fn code(&self) -> String {
         format!("{VERTEX}{}{}", day::DISPLAY, self.plan.wgsl())
     }
-    pub fn observe(&mut self, args: &[f64]) -> Vec<f32> {
+    pub fn observe(&mut self, args: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, fov, days, hour, lat, brightness, seed] = *args else {
-            panic!("Invalid observation")
+            return Err(crate::input::length("DaySky.observe", "10", args.len()));
         };
+        crate::input::check(
+            "DaySky.observe",
+            args,
+            &[
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "fov",
+                "days",
+                "hour",
+                "latitude",
+                "brightness",
+                "seed",
+            ],
+        )?;
         let mut view = View::new(w as f32, h as f32, yaw as f32, pitch as f32);
         view.lens(fov as f32);
-        self.observe_view(
+        Ok(self.observe_view(
             view,
             [days, hour, lat],
             brightness as f32,
             seed as f32,
             None,
-        )
+        ))
     }
     pub fn records(&mut self, data: &[f32]) -> bool {
         self.moons.as_mut().is_some_and(|moons| moons.replace(data))
     }
-    pub fn observe_eye(&mut self, args: &[f64]) -> Vec<f32> {
+    pub fn observe_eye(&mut self, args: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, focal, projection, days, hour, lat, brightness, seed, ref sun @ ..] =
             *args
         else {
-            panic!("invalid observation")
+            return Err(crate::input::length(
+                "DaySky.observe_eye",
+                "11 or 13",
+                args.len(),
+            ));
         };
+        crate::input::check(
+            "DaySky.observe_eye",
+            args,
+            &[
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "focal",
+                "projection",
+                "days",
+                "hour",
+                "latitude",
+                "brightness",
+                "seed",
+                "sun bearing",
+                "sun elevation",
+            ],
+        )?;
         let mut view = View::new(w as f32, h as f32, yaw as f32, pitch as f32);
         view.eye(focal as f32, projection as f32);
         let sun = match sun {
             [] => None,
             [bearing, elevation] => sun_direction(&[*bearing as f32, *elevation as f32]),
-            _ => panic!("invalid Sun direction"),
+            _ => {
+                return Err(crate::input::length(
+                    "DaySky.observe_eye",
+                    "11 or 13",
+                    args.len(),
+                ))
+            }
         };
-        self.observe_view(view, [days, hour, lat], brightness as f32, seed as f32, sun)
+        Ok(self.observe_view(view, [days, hour, lat], brightness as f32, seed as f32, sun))
     }
     fn observe_view(
         &mut self,
@@ -181,21 +226,28 @@ impl DaySky {
     pub fn direction(&self, x: f32, y: f32) -> Vec<f32> {
         self.rays.sample([x, y, 0.]).to_vec()
     }
-    pub fn project(&self, d: &[f32]) -> Vec<f32> {
-        self.view.project(Vec3::from_slice(d))
+    pub fn project(&self, d: &[f32]) -> Result<Vec<f32>, JsError> {
+        Ok(self
+            .view
+            .project(crate::input::direction("DaySky.project", d)?))
     }
-    pub fn sample(&self, d: &[f32]) -> Vec<f32> {
+    pub fn sample(&self, d: &[f32]) -> Result<Vec<f32>, JsError> {
+        Ok(self
+            .sample_at(crate::input::direction("DaySky.sample", d)?)
+            .to_vec())
+    }
+    fn sample_at(&self, d: Vec3) -> [f32; 3] {
         self.samples.set(self.samples.get() + 1);
-        self.plan
-            .at(self.ray, Vec3::from_slice(d).normalize().to_array())
-            .to_vec()
+        self.plan.at(self.ray, d.to_array())
     }
     pub fn pixel(&self, x: f32, y: f32) -> Vec<u8> {
         self.samples.set(self.samples.get() + 1);
         encode(self.plan.sample([x + 0.5, y + 0.5, 0.]))
     }
-    pub fn colour(&self, d: &[f32]) -> Vec<u8> {
-        encode(self.sample(d).try_into().unwrap())
+    pub fn colour(&self, d: &[f32]) -> Result<Vec<u8>, JsError> {
+        Ok(encode(
+            self.sample_at(crate::input::direction("DaySky.colour", d)?),
+        ))
     }
     pub fn ambient(&self) -> Vec<f32> {
         let mut sum = Vec3::ZERO;
@@ -203,7 +255,7 @@ impl DaySky {
             let h = (i as f32 + 0.5) / 16.;
             let (s, c) = (i as f32 * 2.399963).sin_cos();
             let r = (1. - h * h).sqrt();
-            sum += Vec3::from_slice(&self.sample(&[s * r, h, c * r]));
+            sum += Vec3::from_array(self.sample_at(Vec3::new(s * r, h, c * r).normalize()));
         }
         (sum / 16.).to_array().to_vec()
     }

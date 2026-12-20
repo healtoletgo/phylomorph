@@ -63,6 +63,7 @@ function drawer(scene, apply, example, close) {
       refresh();
       close();
     } catch (error) {
+      if (!(error instanceof SyntaxError) && typeof error.pointer !== 'string') throw error;
       const path = error.pointer ?? '/';
       el('issue').textContent = error.message.startsWith(path) ? error.message : `${path} · ${error.message}`;
       text.setAttribute('aria-invalid', 'true');
@@ -229,8 +230,9 @@ export function studio(model, canvas, queue, view, initialParts) {
     try {
       return apply({ base: scene.current.revision, ops }, key);
     } catch (error) {
+      if (typeof error.pointer !== 'string') throw error;
       if (mode === 'edit') render(part());
-      el('issue').textContent = error.message;
+      el('issue').textContent = `${error.pointer} · ${error.message}`;
       return null;
     }
   }

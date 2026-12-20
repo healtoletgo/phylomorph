@@ -1,3 +1,4 @@
+import { describe } from './validation.js';
 export const DISC_CAPACITY = 8;
 
 const SUN = 'sun.direction';
@@ -51,7 +52,7 @@ function validLabel(label, pointer) {
 
 function validNumber(value, min, max, pointer) {
   if (!Number.isFinite(value) || value < min || value > max)
-    fail(pointer, `Expected a finite number in ${min}..${max}`);
+    fail(pointer, `Expected a finite number in ${min}..${max}, received ${describe(value)}`);
   return value;
 }
 

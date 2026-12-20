@@ -449,6 +449,8 @@ async function smokePage(name: string): Promise<Result> {
     await evaluate(`new Promise((ok,no)=>{
       const start=performance.now();
       function check(){
+        const failure = document.getElementById('failure');
+        if(failure && !failure.hidden)return no(new Error(document.getElementById('reason').textContent));
         if(window.arising?.diagnostics().submissions>0)return ok();
         if(performance.now()-start>4500)return no(new Error(document.getElementById('status').textContent));
         setTimeout(check,30);

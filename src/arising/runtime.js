@@ -3,12 +3,19 @@ import { DaySky, Sky } from './arising.js';
 import { body, sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { focal, lenses } from './lens.js';
+import { unitDirection, validate } from './validation.js';
 
 // Every renderer owns its compiled plan, observation bindings and probes.
 // The viewer owns scheduling, input, and the editable scene.
 export async function compile(scene, canvas, fail) {
   const { terrain, direct, view } = scene;
+  if (terrain !== undefined && !['coast', 'v8'].includes(terrain))
+    throw new RangeError(`Unknown terrain "${terrain}". Choose coast or v8.`);
+  if (!terrain && !['orbit', 'light'].includes(scene.sky))
+    throw new RangeError(`Unknown sky "${scene.sky}". Choose orbit or light.`);
   if (terrain === 'v8') {
+    if (!['prefix', 'inverse'].includes(scene.visibility))
+      throw new RangeError(`Unknown visibility "${scene.visibility}". Choose prefix or inverse.`);
     const study = await import('./mountains.js');
     const runtime = await study.createMountains(canvas, fail, {
       inverse: scene.visibility === 'inverse',
@@ -17,6 +24,7 @@ export async function compile(scene, canvas, fail) {
     });
     return { ...runtime, study };
   }
+  validate(view);
   if (terrain === 'coast') {
     const { createCoast } = await import('./coast.js');
     return createCoast(canvas, fail, !direct, null, view);
@@ -54,7 +62,7 @@ export async function compile(scene, canvas, fail) {
     probe: (x, y) => ({ owner: 'Sky · CPU', rgb: model.pixel(x, y) }),
     api: {
       compareProbe,
-      sample: (d) => model.sample(new Float32Array(d)),
+      sample: (d) => model.sample(unitDirection(d)),
       ...(model instanceof DaySky && { ambient: () => model.ambient(), body: (i) => model.body(i) }),
     },
     diagnostics: () => ({

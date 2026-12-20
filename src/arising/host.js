@@ -6,14 +6,38 @@ import { startViewer } from './viewer.js';
 const el = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas');
 const message = el('status');
-function fail(error) {
-  message.textContent = String(error);
+let operation = 'Opening Arising';
+const incidents = [];
+function fail(error, action = operation) {
+  const seen = new Set();
+  const chain = [];
+  for (let cause = error; cause != null && !seen.has(cause); cause = cause.cause) {
+    seen.add(cause);
+    chain.push(cause.stack || cause.message || String(cause));
+  }
+  const context = `${action} · ${document.title} · build BUILD_ID`;
+  const report = [
+    context,
+    new Date().toISOString(),
+    navigator.userAgent,
+    `${innerWidth} × ${innerHeight} at ${devicePixelRatio}×`,
+    chain.join('\nCaused by '),
+  ];
+  incidents.unshift(report.join('\n'));
+  if (incidents.length > 10) incidents.pop();
+  const panel = el('failure');
+  el('reason').textContent = `${action} · ${String(error)}`;
+  el('trace').textContent = incidents.join('\n\n');
+  panel.hidden = false;
 }
+el('dismiss-failure').onclick = () => {
+  el('failure').hidden = true;
+};
 window.addEventListener('unhandledrejection', (event) => fail(event.reason));
-window.addEventListener('error', (event) => fail(event.message));
+window.addEventListener('error', (event) => fail(event.error ?? event.message));
+
 const query = new URLSearchParams(location.search);
-const scene = readScene(query);
-function studies() {
+function studies(scene) {
   const studyTitle = el('study'),
     menu = el('studies');
   studyTitle.textContent = scene.title;
@@ -38,11 +62,29 @@ function studies() {
   });
 }
 
-async function start() {
-  studies();
-  await init();
-  if (scene.terrain === 'v8') message.textContent = 'Shaping the mountains…';
-  const runtime = await compile(scene, canvas, fail);
-  await startViewer(canvas, scene, runtime, query, fail);
+async function watch(work, action) {
+  const timer = setTimeout(() => {
+    message.textContent = `${action} is still in progress…`;
+  }, 1000);
+  try {
+    return await work;
+  } finally {
+    clearTimeout(timer);
+  }
 }
-start().catch(fail);
+async function start() {
+  const scene = readScene(query);
+  studies(scene);
+  operation = 'Loading the Arising runtime';
+  await watch(init(), operation);
+  operation = 'Preparing the scene';
+  if (scene.terrain === 'v8') message.textContent = 'Shaping the mountains…';
+  const runtime = await watch(compile(scene, canvas, fail), operation);
+  operation = 'Starting the viewer';
+  await startViewer(canvas, scene, runtime, query, fail);
+  operation = 'Running the viewer';
+}
+start().catch((error) => {
+  message.textContent = '';
+  fail(error);
+});

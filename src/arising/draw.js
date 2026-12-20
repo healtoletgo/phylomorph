@@ -4,13 +4,7 @@ import { createField } from './field.js';
 /** @typedef {{source:string,width:number,height:number,seed:number} |
  * {depth:string|null,values:Float32Array,direct?:boolean,format?:string,gridBytes?:number}} DrawSpec */
 /** @param {DrawSpec|null} fieldSpec */
-export async function createDraw(
-  canvas,
-  code,
-  uniforms,
-  fail = (message) => reportError(new Error(message)),
-  fieldSpec = null,
-) {
+export async function createDraw(canvas, code, uniforms, fail = (error) => reportError(error), fieldSpec = null) {
   if (!navigator.gpu) throw new Error('Sky draw requires WebGPU.');
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Sky draw could not find a WebGPU adapter.');
@@ -18,9 +12,12 @@ export async function createDraw(
   const device = await adapter.requestDevice({ requiredFeatures: timestamp ? ['timestamp-query'] : [] });
   const { vendor, architecture, device: deviceName, description } = adapter.info ?? {};
   const info = { vendor, architecture, device: deviceName, description };
-  device.addEventListener('uncapturederror', ({ error }) => fail(error.message));
+  device.addEventListener('uncapturederror', ({ error }) =>
+    fail(new Error(error.message, { cause: error }), 'Rendering the scene'),
+  );
   device.lost.then(({ reason, message }) => {
-    if (reason !== 'destroyed') fail(`Sky GPU device lost: ${message}`);
+    if (reason !== 'destroyed')
+      fail(new Error(`GPU device lost (${reason}). ${message} Reload the scene to reconnect.`), 'Rendering the scene');
   });
   try {
     const renderer = await setup(device, info, canvas, code, uniforms, fieldSpec);
