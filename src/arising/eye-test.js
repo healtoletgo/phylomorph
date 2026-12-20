@@ -1,5 +1,19 @@
-import { lenses, project } from './lens.js';
+import { boundedPitch, lenses, project } from './lens.js';
 import { frame, timed } from './mountain-test.js';
+
+// At 0.25° per pixel, crossing north by 8° and tilting up 4° should
+// translate all terrain silhouettes left 32 pixels and down 16 pixels.
+async function checkTranslation(scene, view) {
+  const start = { ...view, lens: 'canvas', fov: 80, yaw: 356, pitch: 6, hour: 10 };
+  const a = await frame(scene, start);
+  const b = await frame(scene, { ...start, yaw: 4, pitch: 10 });
+  let changed = 0;
+  for (let y = 0; y < 184; y++)
+    for (let x = 32; x < 320; x++) {
+      if (a.owners[y * 320 + x] !== b.owners[(y + 16) * 320 + x - 32]) changed++;
+    }
+  return { pixels: 288 * 184, changed };
+}
 
 export async function measure(scene, canvas, view) {
   const { stats } = scene;
@@ -17,6 +31,7 @@ export async function measure(scene, canvas, view) {
       [120, 53],
     ]) {
       const v = { ...view, lens, fov, pitch, yaw: 9 };
+      v.pitch = boundedPitch(v, 320, 200);
       const image = await frame(scene, v);
       for (let y = 1; y < 200; y += 22)
         for (let x = 1; x < 320; x += 29) {
@@ -31,6 +46,7 @@ export async function measure(scene, canvas, view) {
         }
     }
   }
+  const translation = await checkTranslation(scene, view);
   const samples = Object.fromEntries(lenses.map((lens) => [lens, { host: [], gpu: [] }]));
   for (const lens of [...lenses, ...lenses.toReversed()]) {
     const patch = (i) => ({ ...view, lens, fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
@@ -54,8 +70,9 @@ export async function measure(scene, canvas, view) {
     '0 terrain or pipeline rebuilds',
     `320 × 200 · ${probes} probes`,
     `${ownerErrors} owner errors`,
+    `Canvas shift · ${translation.changed} owner changes`,
     `Projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px`,
     `Max colour difference ${maxChannel}`,
   ].join('\n');
-  return { summary, timings, light, probes, ownerErrors, maxPixelError, maxChannel, rebuilds };
+  return { summary, timings, light, translation, probes, ownerErrors, maxPixelError, maxChannel, rebuilds };
 }

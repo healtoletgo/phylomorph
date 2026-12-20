@@ -1,7 +1,7 @@
 import { advance, gestures, keys } from './clock.js';
 import { opening as coastOpening, createCoast } from './coast.js';
 import { eyeControls } from './eye.js';
-import { lenses } from './lens.js';
+import { boundedPitch, lenses } from './lens.js';
 import { navigate } from './navigation.js';
 
 const el = (id) => document.getElementById(id);
@@ -272,6 +272,7 @@ export async function startHeadland(canvas, fail) {
   function change(patch) {
     const next = { ...view, ...patch };
     validate(next);
+    if (next.lens === 'canvas') next.pitch = boundedPitch(next, canvas.clientWidth, canvas.clientHeight);
     const waiting = controls?.update(next, patch);
     view = next;
     unpin();

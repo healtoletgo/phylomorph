@@ -32,7 +32,13 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
-    ...(eye ? { lens: 'stereographic', fov: 78, date: '2026-06-21' } : {}),
+    ...(eye
+      ? {
+          lens: new URLSearchParams(location.search).has('canvas') ? 'canvas' : 'stereographic',
+          fov: 78,
+          date: '2026-06-21',
+        }
+      : {}),
     hour: 10,
     haze: 1,
     band: false,

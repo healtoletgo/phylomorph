@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { direction, focal, lenses, project } from '../src/arising/lens.js';
+import { boundedPitch, direction, focal, lenses, project } from '../src/arising/lens.js';
 import { navigate } from '../src/arising/navigation.js';
 
 const box = { left: 10, top: 20, width: 600, height: 900 };
@@ -161,7 +161,7 @@ test('long-edge field and round trips survive rotation, zoom and the north seam'
         [1440, 900],
         [800, 800],
       ]) {
-        const view = { lens, fov, yaw: 359.8, pitch: 87 };
+        const view = { lens, fov, yaw: 359.8, pitch: lens === 'canvas' ? 0 : 87 };
         const ray = direction(view, w / 2, h / 2, w, h);
         const edge = direction(view, w >= h ? w : w / 2, w >= h ? h / 2 : h, w, h);
         const dot = ray.reduce((s, n, i) => s + n * edge[i], 0);
@@ -176,4 +176,20 @@ test('long-edge field and round trips survive rotation, zoom and the north seam'
           assert.ok(Math.hypot(x - u, y - v) < 1e-7);
         }
       }
+});
+
+test('Canvas translates every landmark equally across north and zooms uniformly', () => {
+  const v = { lens: 'canvas', yaw: 357, pitch: 12, fov: 90 };
+  const points = [
+    [240, 100],
+    [300, 450],
+    [500, 620],
+  ];
+  for (const [x, y] of points) {
+    const ray = at(v, x, y);
+    anchored({ ...v, yaw: 4, pitch: 20 }, ray, x - 70, y + 80);
+    anchored({ ...v, fov: 45 }, ray, 300 + 2 * (x - 300), 450 + 2 * (y - 450));
+  }
+  assert.equal(boundedPitch({ ...v, pitch: 85 }, 600, 900), 45);
+  assert.equal(boundedPitch({ ...v, pitch: -85 }, 900, 600), -60);
 });

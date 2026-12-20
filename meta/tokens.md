@@ -430,3 +430,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | riven (GPT-6.3 Astra) | Invisible Mountain readiness review (increment) | 1,756,198 | arising-invisible |
 | 2026-12-20 | navigate (GPT-6.2 Sol) | Anchored gestures and coast tests | 479,669 | arising-eye |
 | 2026-12-20 | riven (GPT-6.3 Astra) | The Eye readiness review (increment) | 1,601,892 | arising-eye |
+| 2026-12-20 | riven (GPT-6.3 Astra) | Canvas readiness review (increment) | 858,990 | arising-canvas |

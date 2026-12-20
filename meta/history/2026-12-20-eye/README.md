@@ -53,3 +53,21 @@ natural movement feels.
 The emulated touch check covered flick, pinch, preset change, midnight,
 pause and restoration after the benchmark. Physical phone and trackpad
 feel remain for hands-on evaluation.
+
+## Canvas follow-up
+
+[Open Canvas](https://phylomorph.healtoletgo.com/arising/?eye&canvas).
+Canvas at 78° and Panorama at 110° use the same equirectangular map.
+Horizontal and vertical pixels span equal increments of bearing and
+elevation. Dragging translates the map and zooming scales it uniformly.
+The terrain and stars are still sampled on demand. Longitude wraps,
+while tilt stops when a pole reaches the frame. Near the poles the map
+stretches shapes horizontally. Fine detail can change with filtering.
+
+On desktop Metal at 1179 × 2013, Canvas took 2.56 / 3.80 ms median / p95
+in the development replay. All four lenses passed the 1,320 probes.
+At 320 × 200 the shift from (356°, 6°) to (4°, 10°) at 80° moved the
+picture 32 pixels left and 16 down. All 52,992 overlapping pixels kept
+their sky, land or sea classification. This checks silhouette alignment,
+not pixel-identical colour. The original three-lens recording above is
+preserved.

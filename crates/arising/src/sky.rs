@@ -153,7 +153,7 @@ pub fn lens_ray(a: &Arena) -> V {
         a.sub(a.f(1.), a.mul(a.f(0.25), r2)),
     );
     let ray = a.when(
-        a.less(a.f(1.5), mode),
+        a.less(a.abs(a.sub(mode, a.f(2.))), a.f(0.5)),
         a.plus(q, a.scale(axis, axial)),
         || {
             let r = a.sqrt(r2);
@@ -164,5 +164,15 @@ pub fn lens_ray(a: &Arena) -> V {
             )
         },
     );
-    a.scale(ray, a.div(a.f(1.), a.sqrt(a.dot(right, right))))
+    let step = a.sqrt(a.dot(right, right));
+    // Canvas translates a fixed longitude/latitude map. The centre angles
+    // and angular step are uniform, so only the offsets vary per pixel.
+    let ray = a.when(a.less(a.f(2.5), mode), ray, || {
+        let az = a.add(a.atan2(a.x(axis), a.z(axis)), a.mul(a.x(offset), step));
+        let alt = a.sub(a.asin(a.y(axis)), a.mul(a.y(offset), step));
+        let cos = |x| a.sin(a.add(x, a.f(std::f32::consts::FRAC_PI_2)));
+        let h = cos(alt);
+        a.vec(a.mul(h, a.sin(az)), a.sin(alt), a.mul(h, cos(az)))
+    });
+    a.scale(ray, a.div(a.f(1.), step))
 }

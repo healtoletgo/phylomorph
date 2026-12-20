@@ -3,6 +3,8 @@ const presets = [
   ['Quiet', 'stereographic', 60],
   ['Natural', 'stereographic', 78],
   ['Glide', 'equidistant', 78],
+  ['Canvas', 'canvas', 78],
+  ['Panorama', 'canvas', 110],
   ['Wide', 'equidistant', 96],
   ['Expansive', 'stereographic', 110],
 ];

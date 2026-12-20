@@ -1,4 +1,4 @@
-import { direction, focal, zoom } from './lens.js';
+import { direction, focal, project, zoom } from './lens.js';
 
 const RAD = Math.PI / 180;
 const COAST_MS = 325;
@@ -8,6 +8,15 @@ const near = (angle, reference) => angle - 360 * Math.round((angle - reference) 
 // Solve the pitch from the ray's height, then yaw from its bearing. This works
 // for every radial lens because direction supplies the ray in camera space.
 function keepUnder(view, ray, [x, y], { width, height }) {
+  if (view.lens === 'canvas') {
+    const [px, py] = project(view, ray, width, height);
+    const degrees = 1 / (RAD * focal(view, width, height));
+    return {
+      yaw: view.yaw + (px - x) * degrees,
+      pitch: clamp(view.pitch + (y - py) * degrees, -89, 89),
+      fov: view.fov,
+    };
+  }
   const [right, up, forward] = direction({ ...view, yaw: 0, pitch: 0 }, x, y, width, height);
   const lift = Math.atan2(up, forward) / RAD;
   const high = Math.asin(clamp(ray[1] / Math.hypot(up, forward), -1, 1)) / RAD;
@@ -87,7 +96,7 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
       change({ yaw: view.yaw + yaw * travel, pitch: tilt });
       expected = current();
       yaw *= fall;
-      pitch = Math.abs(tilt) === 89 ? 0 : pitch * fall;
+      pitch = Math.abs(tilt) === 89 || expected.pitch !== tilt ? 0 : pitch * fall;
       then = at;
       if (Math.hypot(yaw, pitch) > perPixel * 0.006) frame = requestAnimationFrame(coast);
     };
@@ -163,7 +172,8 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
         const view = current();
         const degrees = (2.5 * unit) / (RAD * focal(view, box.width, box.height));
         change({
-          yaw: view.yaw + (degrees * e.deltaX) / Math.max(0.2, Math.cos(view.pitch * RAD)),
+          yaw:
+            view.yaw + (degrees * e.deltaX) / (view.lens === 'canvas' ? 1 : Math.max(0.2, Math.cos(view.pitch * RAD))),
           pitch: clamp(view.pitch - degrees * e.deltaY, -89, 89),
         });
       }
