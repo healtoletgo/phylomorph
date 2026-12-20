@@ -193,7 +193,7 @@ impl Mountains {
             let xy=p.xy-camera[3].xy;
             let d=normalize(camera[0].xyz+xy.x*camera[1].xyz-xy.y*camera[2].xyz);
             let logRadius=camera[3].w>0.;
-            let hit=terrainHit(d,logRadius);
+            let hit=terrainHit(d,logRadius,camera[3].z>0.);
             if hit.x>=0. {{return hit;}}
             let q=d.xz*(-hit.x);
             let w=max(-hit.x*length(camera[1].xyz)*1.5,0.9*(length(q)+terrainR0)*terrainDu);

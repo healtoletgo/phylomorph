@@ -49,23 +49,68 @@ function checkCourse(stats) {
   verify(stats.shape.untrenchedLevels, stats.shape.courseLevels);
 }
 
+// Compare whole signed hits, including normals, before testing final colour.
+async function verifyIndex(scene, base) {
+  const result = { frames: 0, pixels: 0, ownerErrors: 0, hitErrors: 0, maxChannel: 0 };
+  const cases = views.map((_, i) => framing(i, w / h));
+  cases.push(
+    { yaw: 24, pitch: 16, fov: 5.2 },
+    { yaw: 270, pitch: -0.1, fov: 8 },
+    { yaw: 90, pitch: -89, fov: 38 },
+    { yaw: 9, logarithmic: false },
+  );
+  if (base.lift) cases.splice(2);
+  for (const patch of cases) {
+    const v = { ...base, ...patch };
+    const ref = await frame(scene, { ...v, indexed: false });
+    const test = await frame(scene, { ...v, indexed: true });
+    result.frames++;
+    result.pixels += w * h;
+    for (let i = 0; i < ref.owners.length; i++) {
+      if (ref.owners[i] !== test.owners[i]) result.ownerErrors++;
+      let different = false;
+      for (let j = i * 4; j < i * 4 + 4; j++) {
+        if (ref.hits[j] !== test.hits[j]) different = true;
+        result.maxChannel = Math.max(result.maxChannel, Math.abs(ref.rgba[j] - test.rgba[j]));
+      }
+      if (different) result.hitErrors++;
+    }
+  }
+  return result;
+}
+
+async function timed(scene, count, patch, samples = { host: [], gpu: [] }) {
+  const { target } = scene;
+  if (target.timestamp) target.startTiming(count);
+  for (let i = 0; i < count; i++) {
+    const start = performance.now();
+    check(scene.draw({ ...scene.opening, ...patch(i) }), 'Missing benchmark frame');
+    samples.host.push(performance.now() - start);
+    if (i % 3 === 2) await scene.idle();
+  }
+  await scene.idle();
+  if (target.timestamp) samples.gpu.push(...(await target.finishTiming()));
+  return { host: distribution(samples.host), gpu: target.timestamp ? distribution(samples.gpu) : null };
+}
+
+async function compareTurns(scene) {
+  // Warm both paths and reverse order halfway through the same 12 bearings.
+  for (const indexed of [false, true]) scene.draw({ ...scene.opening, indexed, yaw: 10 });
+  await scene.idle();
+  const scan = { host: [], gpu: [] },
+    index = { host: [], gpu: [] };
+  const sweep = (indexed) => timed(scene, 12, (i) => ({ yaw: 10 + i, indexed }), indexed ? index : scan);
+  await sweep(false);
+  await sweep(true);
+  const turn = await sweep(true);
+  return [await sweep(false), turn];
+}
+
 export async function measure(scene, canvas, view) {
-  const { stats, target } = scene;
+  const { stats } = scene;
   const { width, height } = canvas;
   const base = { ...scene.opening, ...framing(0, w / h) };
   const probes = { count: 0, ownerErrors: 0, depthM: 0, heightM: 0, rootM: 0, colour: 0 };
-  const timed = async (count, patch) => {
-    const host = [];
-    if (target.timestamp) target.startTiming(count);
-    for (let i = 0; i < count; i++) {
-      const start = performance.now();
-      check(scene.draw({ ...scene.opening, ...patch(i) }), 'Missing benchmark frame');
-      host.push(performance.now() - start);
-      if (i % 3 === 2) await scene.idle();
-    }
-    await scene.idle();
-    return { host: distribution(host), gpu: target.timestamp ? distribution(await target.finishTiming()) : null };
-  };
   try {
     await scene.rebuild(0);
     for (const index of [0, 2, 4, 11, 12, 18]) {
@@ -106,12 +151,13 @@ export async function measure(scene, canvas, view) {
       restored.rgba.every((c, i) => c === original.rgba[i]) && before === stats.depth.builds,
       'Restore changed geometry or colour',
     );
-    const turn = await timed(12, (i) => ({ yaw: 10 + i }));
+    const comparison = await verifyIndex(scene, base);
+    const [scan, turn] = await compareTurns(scene);
     scene.draw(scene.opening);
     await scene.idle();
     const retainedBytes = stats.depth.activeBytes;
     const warm = stats.depth.builds;
-    const light = await timed(60, (i) => ({ hour: 12 + i / 7 }));
+    const light = await timed(scene, 60, (i) => ({ hour: 12 + i / 7 }));
     const relightBuilds = stats.depth.builds - warm;
     check(!relightBuilds && revision === stats.revision, 'Unexpected rebuild');
     check(!scene.draw({ ...scene.opening, hour: 12 + 59 / 7 }), 'Redundant submission');
@@ -123,10 +169,14 @@ export async function measure(scene, canvas, view) {
     const edit = await frame(scene, { ...base, lift: 950 });
     const silhouette = edit.owners.reduce((n, c, i) => n + Number(c !== original.owners[i]), 0);
     check(silhouette && stats.revision === revision + 1, 'Missing summit edit');
+    const edited = await verifyIndex(scene, { ...base, lift: 950 });
     const format = (t) => (t.gpu ? [t.gpu.medianMs, t.gpu.p95Ms].map((n) => n.toFixed(2)).join(' / ') : 'unavailable');
     const summary = [
       `${width} × ${height} · GPU median / p95 ms`,
-      `Turn ${format(turn)}`,
+      `Turn · scan ${format(scan)}`,
+      `Turn · indexed ${format(turn)}`,
+      `+${(stats.horizonBytes / 1048576).toFixed(2)} MiB · ${comparison.hitErrors + edited.hitErrors} hit differences`,
+      `Max channel difference ${Math.max(comparison.maxChannel, edited.maxChannel)}`,
       `Relight ${format(light)}`,
       `60 frames · ${relightBuilds} rebuilds`,
       `${probes.count} probes · ${probes.ownerErrors} owner errors`,
@@ -141,7 +191,11 @@ export async function measure(scene, canvas, view) {
       initialBakeMs: stats.initialBakeMs,
       retainedBytes,
       staticPasses: stats.shape.staticPasses,
+      scan,
       turn,
+      comparison,
+      edited,
+      horizonBytes: stats.horizonBytes,
       light,
       relightBuilds,
       probes,

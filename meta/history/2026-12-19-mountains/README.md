@@ -108,3 +108,11 @@ node "$D/reference-capture.mjs" /tmp/ref5
 npm run shot -- 'arising/index.html?mountains&capture' --size 640x400 --wait 2000 --js 'return await window.arising.capture()' --result /tmp/views5.json --out /tmp/views5.png --timeout 100000
 python3 "$D/compare.py" --out /tmp/score5.json --montage /tmp/sheet5.png
 ~~~
+
+## Shawn’s iPhone follow-up
+
+On build 34dbe46e at 1179 × 2013, GPU median / p95 was 15.32 / 26.17 ms
+turning and 1.86 / 2.39 ms relighting. The 60 relights caused no rebuilds.
+All 660 probes agreed on ownership, maximum depth difference was 0.014 m,
+and the summit edit took 29.0 ms with 2,436 changed pixels at 320 × 200.
+The turn cost motivates the directional visibility study.

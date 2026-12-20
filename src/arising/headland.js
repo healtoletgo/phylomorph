@@ -33,7 +33,7 @@ function validate(view) {
     (mountains
       ? !within(view.lift, -800, 1400) ||
         !within(view.snowLine, 250, 3500) ||
-        ![view.band, view.snow, view.logarithmic].every((v) => typeof v === 'boolean') ||
+        ![view.band, view.snow, view.indexed, view.logarithmic].every((v) => typeof v === 'boolean') ||
         (view.snowTint !== null && !/^#[0-9a-f]{6}$/i.test(view.snowTint))
       : !within(view.ridge, 0.25, 2) || !within(view.tint, 0, 3))
   )
@@ -120,14 +120,14 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
   document.querySelector('.coast-ticks').firstElementChild.textContent = '9:00';
   document.querySelector('.coast-ticks').children[1].textContent = '15:00';
   el('coast-settings').setAttribute('aria-label', 'Summit, luminous band and haze');
-  el('coast-mode').nextElementSibling.href = '?mountains&test';
+  el('compare-link').hidden = true;
   el('paint').hidden = false;
   el('lift').oninput = (e) => {
     stop();
     liftTo(Number(e.target.value)).catch(fail);
   };
   el('band').onchange = (e) => change({ band: e.target.checked });
-  selector.hidden = false;
+  el('mountain-tools').hidden = false;
   const custom = new Option('Choose a view…', '-1');
   custom.disabled = true;
   selector.add(custom);
@@ -337,10 +337,12 @@ export async function startHeadland(canvas, fail) {
     replay,
     reset,
   };
+  if (mountains) el('run-benchmark').onclick = () => showReplay(replay).catch(fail);
   if (query.has('test')) await showReplay(replay);
 }
 async function showReplay(replay) {
   const status = el('status');
+  window.arising.report = undefined;
   const report = await replay();
   window.arising.report = report;
   status.textContent = `${mountains ? 'Mountains' : 'The Headland'} · ${report.build}\n${report.summary}\nTap to close`;

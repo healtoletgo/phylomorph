@@ -425,3 +425,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | radial (GPT-6.2 Sol) | Bounded radial intersections and tests | 866,317 | arising-mountains |
 | 2026-12-19 | reference (GPT-6.2 Sol) | Frozen camera fixtures and comparison | 1,269,150 | arising-mountains |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Mountains readiness review (increment) | 1,391,630 | arising-mountains |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Directional visibility review (increment) | 791,437 | arising-mountains-5b |

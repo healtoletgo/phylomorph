@@ -278,7 +278,10 @@
       </div>
     </section>
     <section id="headland" hidden aria-label="Headland observation">
-      <select id="mountain-view" aria-label="Mountain view" hidden></select>
+      <div id="mountain-tools" hidden>
+        <select id="mountain-view" aria-label="Mountain view"></select>
+        <button type="button" id="run-benchmark">Run benchmark</button>
+      </div>
       <div id="coast-options" hidden>
         <div id="paint" hidden>
           <label
@@ -308,7 +311,7 @@
         <div class="coast-mode">
           <button id="natural" type="button" hidden>Restore paint</button>
           <a id="coast-mode" href="?headland&amp;retained">Try retained visibility</a>
-          <a href="?headland&amp;test">Compare replay</a>
+          <a id="compare-link" href="?headland&amp;test">Compare replay</a>
         </div>
       </div>
       <div id="coast-probe" hidden>

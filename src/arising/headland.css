@@ -178,15 +178,29 @@ body.headland #status {
     bottom: 0;
   }
 }
+#mountain-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #fff3;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+#headland #run-benchmark {
+  color: var(--coast-accent);
+  font-size: 13px;
+  padding: 0 11px;
+  flex: none;
+  white-space: nowrap;
+}
 #mountain-view {
-  width: 100%;
+  min-width: 0;
+  flex: 1;
   padding: 6px 4px;
   background: transparent;
   color: var(--coast-accent);
   border: none;
-  border-bottom: 1px solid #fff3;
   font: inherit;
-  margin-bottom: 8px;
   cursor: pointer;
 }
 #mountain-view option {
@@ -251,7 +265,7 @@ body.mountains #coast-options {
     box-shadow: none;
     padding: 0;
   }
-  body.mountains #headland:has(#coast-options:not([hidden])) :is(#mountain-view, #coast-hour, .coast-ticks) {
+  body.mountains #headland:has(#coast-options:not([hidden])) :is(#mountain-tools, #coast-hour, .coast-ticks) {
     display: none;
   }
 }
@@ -259,4 +273,11 @@ body.mountains #coast-options {
   font-size: 13px;
   padding: 0 9px;
   color: var(--coast-accent);
+}
+
+body.mountains #status {
+  top: 46%;
+  transform: translate(-50%, -50%);
+  max-height: 80dvh;
+  font-variant-numeric: tabular-nums;
 }

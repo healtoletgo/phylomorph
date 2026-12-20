@@ -1,6 +1,6 @@
 import { Mountains, Terrain } from './arising.js';
 import { createDraw } from './draw.js';
-import { gridBytes, packGrid, radial } from './radial.js';
+import { gridBytes, horizonBytes, packGrid, radial } from './radial.js';
 import { createShape, v8 } from './shape.js';
 
 // One surface occurrence, whether its inputs come from the V8 preset or an edit.
@@ -37,6 +37,7 @@ export async function createMountains(canvas, fail) {
     bandHeight: null,
     lift: 0,
     logarithmic: true,
+    indexed: !new URLSearchParams(location.search).has('scan'),
   };
   function observe(v, w, h) {
     const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
@@ -52,6 +53,7 @@ export async function createMountains(canvas, fail) {
   });
   const shape = await createShape(target.device);
   const stats = target.stats;
+  stats.horizonBytes = horizonBytes;
   stats.setupMs = performance.now() - start;
   let footprint;
   let terrain;
@@ -76,6 +78,7 @@ export async function createMountains(canvas, fail) {
     const camera = model.depth();
     footprint = Math.hypot(...camera.slice(4, 7));
     log = v.logarithmic;
+    camera[14] = Number(v.indexed);
     camera[15] = Number(log);
     target.setDepth(camera);
     return values;
