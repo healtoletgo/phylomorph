@@ -1,6 +1,6 @@
 // Galactic axes, profile, grain scales and dust model adapted from the c3f410f
 // stars.glsl study. A periodic noise domain keeps the longitude join continuous.
-use crate::expr::*;
+use crate::{day, expr::*};
 use std::f32::consts::{PI, TAU};
 
 use crate::noise::{lerp, noise};
@@ -113,6 +113,10 @@ fn grain(a: &Arena, coords: (F, F, F), width: F, n: f32, density: F) -> V {
     a.scale(tint, a.mul(disc, a.mul(sq(a, mag), density)))
 }
 pub fn light(a: &Arena, ray: V, dx: V, dy: V, direct: bool) -> V {
+    let footprint = a.sqrt(max(a, a.dot(dx, dx), a.dot(dy, dy)));
+    sample(a, ray, footprint, direct)
+}
+pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
     let c = |n| a.f(n);
     let params = a.input3(14, "night gate, seed, brightness");
     let gain = a.mul(a.x(params), a.z(params));
@@ -155,7 +159,7 @@ pub fn light(a: &Arena, ray: V, dx: V, dy: V, direct: bool) -> V {
             ),
             a.scale(a.v([0.047, 0.016, 0.028]), glow),
         );
-        let footprint = a.sqrt(max(a, a.dot(dx, dx), a.dot(dy, dy)));
+
         let g = grid(a, eq);
         let crowd = a.smooth(c(0.02), c(0.25), density);
         let broad = grain(a, g, footprint, 158., a.mul(crowd, a.add(c(0.6), density)));
@@ -168,4 +172,13 @@ pub fn light(a: &Arena, ray: V, dx: V, dy: V, direct: bool) -> V {
         );
         a.scale(a.plus(diffuse, a.plus(broad, sand)), visible)
     })
+}
+
+pub fn inputs(sky: &crate::orbit::Orbit, seed: f32, brightness: f32) -> [[f32; 4]; 4] {
+    let mut inputs = [[0.; 4]; 4];
+    inputs[0..3].copy_from_slice(&sky.eq.map(|v| v.extend(0.).to_array()));
+    let t = ((-sky.sun.y - 0.08) / 0.14).clamp(0., 1.);
+    let gate = t * t * (3. - 2. * t) * (1. - 1.4 * day::COVER) * (1. - day::GLOOM);
+    inputs[3] = [gate, seed, brightness, 0.];
+    inputs
 }

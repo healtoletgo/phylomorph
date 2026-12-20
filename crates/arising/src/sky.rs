@@ -57,6 +57,9 @@ impl View {
     pub fn lens(&mut self, fov: f32) {
         self.focal = self.size[1] * 0.5 / (fov.to_radians() * 0.5).tan();
     }
+    pub fn set_focal(&mut self, focal: f32) {
+        self.focal = focal;
+    }
     pub fn camera(&self) -> [[f32; 4]; 4] {
         [
             self.forward.extend(0.).to_array(),
@@ -128,4 +131,38 @@ pub fn ray_at(a: &Arena) -> V {
     let north = a.input3(0, "forward");
     let up = a.scale(a.input3(2, "up per pixel"), a.y(offset));
     a.norm(a.minus(a.plus(north, east), up))
+}
+
+// The Eye uses pixel offsets in focal lengths. Return an unnormalised ray
+// whose reciprocal length is the larger angular differential, radians/pixel.
+// This one graph feeds terrain visibility, colour and scalar probes.
+pub fn lens_ray(a: &Arena) -> V {
+    let centre = a.input3(3, "centre and projection");
+    let offset = a.minus(a.pixel(), centre);
+    let mode = a.z(centre);
+    let right = a.input3(1, "right per pixel");
+    let q = a.minus(
+        a.scale(right, a.x(offset)),
+        a.scale(a.input3(2, "up per pixel"), a.y(offset)),
+    );
+    let r2 = a.dot(q, q);
+    let axis = a.input3(0, "forward");
+    let axial = a.select(
+        a.less(mode, a.f(0.5)),
+        a.f(1.),
+        a.sub(a.f(1.), a.mul(a.f(0.25), r2)),
+    );
+    let ray = a.when(
+        a.less(a.f(1.5), mode),
+        a.plus(q, a.scale(axis, axial)),
+        || {
+            let r = a.sqrt(r2);
+            let sinc = a.select(a.less(r, a.f(0.0001)), a.f(1.), a.div(a.sin(r), r));
+            a.plus(
+                a.scale(q, sinc),
+                a.scale(axis, a.sin(a.add(a.f(std::f32::consts::FRAC_PI_2), r))),
+            )
+        },
+    );
+    a.scale(ray, a.div(a.f(1.), a.sqrt(a.dot(right, right))))
 }

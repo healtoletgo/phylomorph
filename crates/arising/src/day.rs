@@ -90,6 +90,18 @@ impl Daylight {
         }
     }
 
+    pub fn moonlight(&self, a: &Arena, behind: V) -> V {
+        lunar(
+            a,
+            self.ray,
+            self.sun,
+            self.darkness,
+            behind,
+            a.input3(MOON, "moon direction"),
+            a.input3(MOON_SHAPE, "moon radius, visibility and phase"),
+            a.v([1.; 3]),
+        )
+    }
     pub fn finish(&self, a: &Arena, light: V) -> V {
         let Self { ray, .. } = *self;
         // The Sun fades through the haze with the sky. Only the added
@@ -133,16 +145,7 @@ pub fn compose(a: &Arena, ray: V, night: impl FnOnce(V) -> V, second: bool) -> (
         ..
     } = sky;
     let light = a.plus(sky.light, night(ray));
-    let light = lunar(
-        a,
-        ray,
-        sun,
-        darkness,
-        light,
-        a.input3(MOON, "moon direction"),
-        a.input3(MOON_SHAPE, "moon radius, visibility and phase"),
-        a.v([1.; 3]),
-    );
+    let light = sky.moonlight(a, light);
     let second_tint = second.then(|| a.mix(a.v(COOL_TINT), a.v(WARM_TINT), sunset));
     let light = if let Some(tint) = second_tint {
         lunar(

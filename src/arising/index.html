@@ -207,6 +207,19 @@
       </svg>
       <h1><small>Arising</small><a id="study" href="#studies" aria-expanded="false">Day &amp; night</a></h1>
       <span id="angle" title="Sun elevation"></span>
+      <button
+        type="button"
+        id="unclutter"
+        hidden
+        aria-label="Hide controls"
+        aria-expanded="true"
+        aria-controls="headland"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
       <button type="button" id="reset">
         <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M4 7a7 7 0 1 1 0 7M4 2v5h5" /></svg
         >Reset
@@ -219,6 +232,7 @@
       <a href="?headland">The Headland</a>
       <a href="?mountains">The Familiar Mountains</a>
       <a href="?invisible">The Invisible Mountain</a>
+      <a href="?eye">The Eye</a>
     </nav>
     <section id="clock" hidden aria-label="Sky controls">
       <div id="options" hidden>
@@ -279,6 +293,23 @@
       </div>
     </section>
     <section id="headland" hidden aria-label="Headland observation">
+      <div id="lens-tools" hidden>
+        <div class="lens-row">
+          <select id="lens" aria-label="Projection">
+            <option value="perspective">Perspective</option>
+            <option value="stereographic">Stereographic</option>
+            <option value="equidistant">Equidistant</option>
+          </select>
+          <select id="lens-preset" aria-label="Lens presets">
+            <option value="" disabled>Presets</option>
+          </select>
+        </div>
+        <label class="lens-row"
+          >Field of view<input id="field-angle" type="range" min="5.2" max="120" step="0.1"><output
+            for="field-angle"
+          ></output></label
+        >
+      </div>
       <div id="mountain-tools" hidden>
         <select id="mountain-view" aria-label="Mountain view"></select>
         <button type="button" id="run-benchmark">Run benchmark</button>

@@ -4,17 +4,22 @@ use crate::{
     coast::{ocean, reflected, through, transmission},
     day::{self, product, Daylight},
     noise::noise,
-    orbit::orbit,
-    sky::{ray_at, View},
+    orbit::{orbit, Orbit},
+    sky::{lens_ray, ray_at, View},
     Arena, Plan, V, VERTEX,
 };
 use wasm_bindgen::prelude::*;
 
-const WEATHER: usize = day::SKY_INPUTS;
+const WEATHER: usize = day::INPUTS + 4;
 
-fn landscape(a: &Arena, palette: &[f32], sea: f32) -> V {
+fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool) -> V {
     let c = |x| a.f(x);
-    let ray = ray_at(a);
+    let (ray, pixel) = if eye {
+        let v = lens_ray(a);
+        (a.norm(v), a.div(c(1.), a.sqrt(a.dot(v, v))))
+    } else {
+        (ray_at(a), a.input(6, "pixel angular width"))
+    };
     let hit = a.z(a.pixel());
     let distance = a.abs(hit);
     let water = a.less(c(0.), hit);
@@ -27,12 +32,18 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32) -> V {
     let height = a.sub(a.x(attr), c(sea));
     let zenith = Daylight::new(a, a.v([0., 1., 0.])).air;
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
-    let surface = a.when(a.less(hit, c(0.)), sky.light, || {
+    let background = if eye {
+        let stars = crate::night::sample(a, sky_ray, pixel, true);
+        sky.moonlight(a, a.plus(sky.light, stars))
+    } else {
+        sky.light
+    };
+    let surface = a.when(a.less(hit, c(0.)), background, || {
         let [r, g, b, rr, rg, rb, mr, mg, mb, angle, width, blend] = *palette else {
             panic!("invalid landscape palette")
         };
         let p = a.scale(ray, distance);
-        let footprint = a.mul(distance, a.input(6, "pixel angular width"));
+        let footprint = a.mul(distance, pixel);
         let grain = |size: f32, shift: f32| {
             let u = a.add(c(shift), a.div(a.x(p), c(size)));
             let v = a.div(a.add(a.z(p), a.mul(height, c(0.43))), c(size));
@@ -104,7 +115,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32) -> V {
         )
     });
     let far = a.when(water, surface, || {
-        ocean(a, ray, sky.light, day, [0.94, 0.99, 1.])
+        ocean(a, ray, background, day, [0.94, 0.99, 1.])
     });
     let mist = a.div(c(4.5), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
     let path = a.mul(distance, a.add(c(1.), mist));
@@ -116,6 +127,9 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32) -> V {
 
 #[wasm_bindgen]
 pub struct Mountains {
+    eye: bool,
+    time: f64,
+    orbit: Orbit,
     image: Plan,
     rays: Plan,
     camera: [[f32; 4]; 4],
@@ -123,16 +137,20 @@ pub struct Mountains {
 #[wasm_bindgen]
 impl Mountains {
     #[wasm_bindgen(constructor)]
-    pub fn new(palette: &[f32], sea: f32) -> Self {
+    pub fn new(palette: &[f32], sea: f32, eye: bool) -> Self {
         let a = Arena::default();
         Self {
-            image: a.compile(landscape(&a, palette, sea)),
-            rays: a.compile(ray_at(&a)),
+            eye,
+            time: 0.,
+            orbit: orbit(20625., 0., 40.),
+            image: a.compile(landscape(&a, palette, sea, eye)),
+            rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
             camera: [[0.; 4]; 4],
         }
     }
     pub fn observe(&mut self, values: &[f64]) -> Vec<f32> {
-        let [w, h, yaw, pitch, fov, hour, k, band, snow, cover, centre, r, g, b] = *values else {
+        let [w, h, yaw, pitch, fov, hour, k, band, snow, cover, centre, r, g, b, mode] = *values
+        else {
             panic!("invalid observation")
         };
         let mut view = View::new(
@@ -141,16 +159,23 @@ impl Mountains {
             yaw.rem_euclid(360.) as f32,
             pitch as f32,
         );
-        view.lens(fov as f32);
+        if self.eye {
+            view.set_focal(fov as f32);
+        } else {
+            view.lens(fov as f32);
+        }
         self.camera = view.camera();
-        let light = orbit(20625., hour, 40.);
+        self.camera[3][2] = mode as f32;
+        if self.time != hour {
+            self.time = hour;
+            self.orbit = orbit(20625., hour, 40.);
+        }
+        let light = &self.orbit;
         let mut rows = [[0.; 4]; WEATHER + 3];
-        rows[..WEATHER].copy_from_slice(&day::sky_inputs(
-            self.camera,
-            light.sun,
-            light.sun_core,
-            view.edge(),
-        ));
+        rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
+        if self.eye {
+            rows[day::INPUTS..WEATHER].copy_from_slice(&crate::night::inputs(light, 23., 1.));
+        }
         rows[WEATHER] = [
             k as f32,
             band as f32,
@@ -164,18 +189,28 @@ impl Mountains {
         self.image.uniforms().to_vec()
     }
     pub fn depth(&self) -> Vec<f32> {
-        self.camera.concat()
+        if self.eye {
+            self.rays.uniforms().to_vec()
+        } else {
+            self.camera.concat()
+        }
     }
     pub fn ray(&self, x: f32, y: f32) -> Vec<f32> {
-        self.rays.sample([x, y, 0.]).to_vec()
+        let d = glam::Vec3::from_array(self.rays.sample([x, y, 0.]));
+        if self.eye {
+            d.normalize().extend(1. / d.length()).to_array().to_vec()
+        } else {
+            d.to_array().to_vec()
+        }
     }
     pub fn shade(&self, x: f32, y: f32, hit: &[f32]) -> Vec<u8> {
         crate::encode(self.image.surface([x, y, hit[0]], [hit[1], hit[2], hit[3]]))
     }
     pub fn code(&self, direct: bool) -> String {
+        assert!(!self.eye || !direct);
         let (source, fetch) = if direct {
             (
-                format!("@group(0) @binding(2) var<uniform> camera:array<vec4f,4>;{RESOLVE}"),
+                format!("@group(0) @binding(2) var<uniform> camera:array<vec4f,4>;{PERSPECTIVE}{RESOLVE}"),
                 "resolve(p)",
             )
         } else {
@@ -196,23 +231,36 @@ impl Mountains {
     }
     #[wasm_bindgen(js_name=depthCode)]
     pub fn depth_code(&self) -> String {
+        let sample = if self.eye {
+            format!(
+                "{} fn resolve(p:vec4f)->vec4f {{
+                let ray=evaluate(vec3f(p.xy,0.));
+                return encounter(ray*inverseSqrt(dot(ray,ray)),1./length(ray),true,true);
+            }}",
+                self.rays.function()
+            )
+        } else {
+            format!("@group(0) @binding(0) var<uniform> camera:array<vec4f,4>;{PERSPECTIVE}")
+        };
         format!(
-            "{VERTEX}
-        @group(0) @binding(0) var<uniform> camera:array<vec4f,4>;
+            "{VERTEX}{sample}
         {RESOLVE}
         @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{return resolve(p);}}"
         )
     }
 }
-const RESOLVE: &str = "
+const PERSPECTIVE: &str = "
 fn resolve(p:vec4f)->vec4f {
             let xy=p.xy-camera[3].xy;
             let d=normalize(camera[0].xyz+xy.x*camera[1].xyz-xy.y*camera[2].xyz);
-            let logRadius=camera[3].w>0.;
-            let hit=terrainHit(d,logRadius,camera[3].z>0.);
+            return encounter(d,length(camera[1].xyz),camera[3].w>0.,camera[3].z>0.);
+}";
+const RESOLVE: &str = "
+fn encounter(d:vec3f,pixel:f32,logRadius:bool,indexed:bool)->vec4f {
+            let hit=terrainHit(d,logRadius,indexed);
             if hit.x>=0. {return hit;}
             let q=d.xz*(-hit.x);
-            let w=max(-hit.x*length(camera[1].xyz)*1.5,0.9*(length(q)+terrainR0)*terrainDu);
+            let w=max(-hit.x*pixel*1.5,0.9*(length(q)+terrainR0)*terrainDu);
             let dx=vec2f(w,0.);
             let sx=terrainHeight(q+dx,logRadius)-terrainHeight(q-dx,logRadius);
             let sz=terrainHeight(q+dx.yx,logRadius)-terrainHeight(q-dx.yx,logRadius);

@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { direction, focal, lenses, project } from '../src/arising/lens.js';
+import { navigate } from '../src/arising/navigation.js';
+
+const box = { left: 10, top: 20, width: 600, height: 900 };
+const { width, height } = box;
+
+function setup(lens) {
+  const canvas = new EventTarget();
+  const captures = new Set();
+  Object.assign(canvas, {
+    getBoundingClientRect: () => box,
+    width: width * 2,
+    height: height * 3,
+    setPointerCapture: (id) => captures.add(id),
+    hasPointerCapture: (id) => captures.has(id),
+    releasePointerCapture: (id) => captures.delete(id),
+  });
+  let view = { yaw: 355, pitch: -6, fov: 95, lens };
+  let locked = false;
+  const pins = [];
+  const current = () => view;
+  const cancel = navigate(
+    canvas,
+    current,
+    (patch) => {
+      view = { ...view, ...patch };
+    },
+    (...p) => pins.push(p),
+    () => locked,
+  );
+  const emit = (type, x, y, extra = {}) => {
+    const event = new Event(type, { cancelable: true });
+    const { at: timeStamp, ...props } = extra;
+    if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+    Object.assign(event, {
+      clientX: x + box.left,
+      clientY: y + box.top,
+      button: 0,
+      pointerId: 1,
+      ...props,
+    });
+    canvas.dispatchEvent(event);
+    return event;
+  };
+  return { emit, current, cancel, pins, captures, lock: () => (locked = true) };
+}
+
+function at(view, x, y) {
+  return direction(view, x, y, width, height);
+}
+function anchored(view, ray, x, y) {
+  const p = project(view, ray, width, height);
+  assert.ok(p && Math.hypot(p[0] - x, p[1] - y) < 1e-8, `projected to ${p}, expected ${x},${y}`);
+}
+
+for (const lens of lenses) {
+  test(`${lens}: drag, touch pinch and cursor pinch keep their bearings`, () => {
+    const { emit, current, cancel } = setup(lens);
+    const held = at(current(), 130, 400);
+    emit('pointerdown', 130, 400);
+    emit('pointermove', 230, 460);
+    emit('pointermove', 240, 450);
+    anchored(current(), held, 240, 450);
+
+    const before = current().fov;
+    const middle = at(current(), 300, 450);
+    emit('pointerdown', 360, 450, { pointerId: 2 });
+    emit('pointermove', 405, 500, { pointerId: 2 });
+    assert.ok(current().fov < before);
+    anchored(current(), middle, 322.5, 475);
+
+    emit('pointerup', 405, 500, { pointerId: 2 });
+    const left = at(current(), 240, 450);
+    emit('pointermove', 100, 420);
+    anchored(current(), left, 100, 420);
+    cancel();
+
+    const cursor = at(current(), 330, 120);
+    const beforeWheel = current().fov;
+    assert.ok(emit('wheel', 330, 120, { ctrlKey: true, deltaMode: 0, deltaY: -24 }).defaultPrevented);
+    assert.ok(current().fov < beforeWheel);
+    anchored(current(), cursor, 330, 120);
+
+    assert.ok(emit('gesturestart', 330, 120).defaultPrevented);
+    emit('gesturechange', 330, 120, { scale: 1.4 });
+    emit('gestureend', 330, 120);
+    anchored(current(), cursor, 330, 120);
+    assert.ok(current().fov < beforeWheel);
+  });
+}
+
+test('tap maps CSS coordinates to device pixels and cancel clears captures', () => {
+  const { emit, current, cancel, pins, captures, lock } = setup('perspective');
+  const before = current();
+  emit('pointerdown', 150, 300);
+  emit('pointermove', 152, 298);
+  emit('pointerup', 152, 298);
+  assert.deepEqual(pins, [[304, 894]]);
+  assert.deepEqual(current(), before);
+
+  emit('pointerdown', 150, 300);
+  cancel();
+  emit('pointerup', 150, 300);
+  assert.equal(captures.size, 0);
+  assert.equal(pins.length, 1);
+
+  lock();
+  emit('pointerdown', 150, 300);
+  emit('wheel', 200, 200, { deltaMode: 0, deltaX: 12, deltaY: 40 });
+  assert.equal(captures.size, 0);
+  assert.deepEqual(current(), before);
+});
+
+test('plain wheel carries the view horizontally and vertically', () => {
+  const { emit, current } = setup('perspective');
+  const start = current();
+  emit('wheel', 100, 200, { deltaMode: 0, deltaX: 12, deltaY: -40 });
+  const step = 180 / Math.PI / focal(start, width, height);
+  assert.ok(Math.abs(current().yaw - start.yaw - (30 * step) / Math.cos((start.pitch * Math.PI) / 180)) < 1e-8);
+  assert.ok(Math.abs(current().pitch - start.pitch - 100 * step) < 1e-8);
+  assert.equal(current().fov, start.fov);
+});
+
+test('a flick coasts after release and another press catches it without pinning', (t) => {
+  let lastId = 0;
+  const frames = new Map();
+  globalThis.requestAnimationFrame = (cb) => {
+    frames.set(++lastId, cb);
+    return lastId;
+  };
+  globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const { emit, current, pins } = setup('perspective');
+  emit('pointerdown', 150, 300, { at: 0 });
+  emit('pointermove', 175, 300, { at: 20 });
+  emit('pointermove', 200, 300, { at: 35 });
+  emit('pointerup', 200, 300, { at: 37 });
+  const before = current().yaw;
+  assert.equal(frames.size, 1);
+  const run = frames.get(lastId);
+  frames.delete(lastId);
+  run(performance.now() + 16);
+  assert.ok(current().yaw < before);
+  assert.equal(frames.size, 1);
+  emit('pointerdown', 150, 300);
+  emit('pointerup', 150, 300);
+  assert.equal(frames.size, 0);
+  assert.equal(pins.length, 0);
+});
+
+test('long-edge field and round trips survive rotation, zoom and the north seam', () => {
+  for (const lens of lenses)
+    for (const fov of [5.2, 50, 78, 120])
+      for (const [w, h] of [
+        [393, 671],
+        [1440, 900],
+        [800, 800],
+      ]) {
+        const view = { lens, fov, yaw: 359.8, pitch: 87 };
+        const ray = direction(view, w / 2, h / 2, w, h);
+        const edge = direction(view, w >= h ? w : w / 2, w >= h ? h / 2 : h, w, h);
+        const dot = ray.reduce((s, n, i) => s + n * edge[i], 0);
+        assert.ok(Math.abs((Math.acos(dot) * 360) / Math.PI - fov) < 1e-8);
+        for (const [x, y] of [
+          [0, 0],
+          [w, h],
+          [w / 2, h / 2],
+          [w / 4, h / 3],
+        ]) {
+          const [u, v] = project(view, direction(view, x, y, w, h), w, h);
+          assert.ok(Math.hypot(x - u, y - v) < 1e-7);
+        }
+      }
+});

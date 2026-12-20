@@ -85,11 +85,7 @@ impl DaySky {
             self.view.edge(),
         ));
         self.rays.update(&inputs);
-        inputs[day::INPUTS..day::INPUTS + 3]
-            .copy_from_slice(&sky.eq.map(|v| v.extend(0.).to_array()));
-        let t = ((-sky.sun.y - 0.08) / 0.14).clamp(0., 1.);
-        let gate = t * t * (3. - 2. * t) * (1. - 1.4 * day::COVER) * (1. - day::GLOOM);
-        inputs[day::INPUTS + 3] = [gate, seed as f32, brightness as f32, 0.];
+        inputs[day::INPUTS..].copy_from_slice(&night::inputs(sky, seed as f32, brightness as f32));
         self.plan.update(&inputs);
         self.plan.uniforms().to_vec()
     }

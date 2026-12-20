@@ -154,6 +154,9 @@ export function gestures(canvas, current, change, pin, locked, shortcuts) {
     e.preventDefault();
     if (!locked()) change({ fov: clamp(current().fov * Math.exp(e.deltaY * 0.002), 5.2, shortcuts?.maxFov ?? 52) });
   };
+  keys(current, change, locked, shortcuts);
+}
+export function keys(current, change, locked, shortcuts) {
   window.addEventListener('keydown', (e) => {
     if (locked() || e.target.matches('input,select,button')) return;
     const v = current();

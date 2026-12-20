@@ -1,5 +1,6 @@
 import { Mountains, Terrain } from './arising.js';
 import { createDraw } from './draw.js';
+import { focal, lenses } from './lens.js';
 import { gridBytes, horizonBytes, packGrid, radial } from './radial.js';
 import { createShape, v8 } from './shape.js';
 
@@ -25,23 +26,37 @@ export function framing(index, aspect) {
   return { yaw, pitch, fov: Math.min(angle, limit, 78) };
 }
 
-export async function createMountains(canvas, fail, { inverse = false, direct = false } = {}) {
+export async function createMountains(canvas, fail, { inverse = false, direct = false, eye = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
-  const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea);
+  const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea, eye);
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
+    ...(eye ? { lens: 'stereographic', fov: 78, date: '2026-06-21' } : {}),
     hour: 10,
     haze: 1,
     band: false,
     bandHeight: null,
     lift: 0,
     logarithmic: true,
-    indexed: !new URLSearchParams(location.search).has('scan'),
+    indexed: eye || !new URLSearchParams(location.search).has('scan'),
   };
   function observe(v, w, h) {
     const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
-    return model.observe(new Float64Array([w, h, v.yaw, v.pitch, v.fov, v.hour, k, Number(v.band), ...paint(v)]));
+    return model.observe(
+      new Float64Array([
+        w,
+        h,
+        v.yaw,
+        v.pitch,
+        eye ? focal(v, w, h) : v.fov,
+        v.hour + (eye ? (Date.parse(v.date) - Date.UTC(2026, 5, 21)) / 3600000 : 0),
+        k,
+        Number(v.band),
+        ...paint(v),
+        eye ? lenses.indexOf(v.lens) : 0,
+      ]),
+    );
   }
   const initial = observe(opening, 1, 1);
   const start = performance.now();
@@ -107,13 +122,16 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     const camera = model.depth();
     footprint = Math.hypot(...camera.slice(4, 7));
     log = v.logarithmic;
-    camera[14] = Number(v.indexed);
-    camera[15] = Number(log);
+    if (!eye) {
+      camera[14] = Number(v.indexed);
+      camera[15] = Number(log);
+    }
     output.setDepth(camera);
     return values;
   }
   function probe(x, y) {
-    const ray = model.ray(x + 0.5, y + 0.5);
+    const sample = model.ray(x + 0.5, y + 0.5);
+    const ray = sample.subarray(0, 3);
     const hit = terrain.hit(ray, log);
     const distance = Math.abs(hit[0]);
     const east = ray[0] * distance,
@@ -122,7 +140,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     const root = h(east, north);
     if (hit[0] < 0) {
       const w = Math.max(
-        distance * footprint * 1.5,
+        distance * (sample[3] ?? footprint) * 1.5,
         0.9 * (Math.hypot(east, north) + v8.grid.radialScale) * v8.grid.step,
       );
       hit[2] = (h(east + w, north) - h(east - w, north)) / (2 * w);

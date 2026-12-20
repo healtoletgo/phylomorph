@@ -10,7 +10,8 @@ function fail(error) {
 window.addEventListener('unhandledrejection', (event) => fail(event.reason));
 window.addEventListener('error', (event) => fail(event.message));
 const query = new URLSearchParams(location.search);
-const invisible = query.has('invisible');
+const eye = query.has('eye');
+const invisible = eye || query.has('invisible');
 const mountains = invisible || query.has('mountains');
 const headland = mountains || query.has('headland');
 const first = query.has('first') || query.has('bench');
@@ -19,31 +20,29 @@ const opening = { yaw: 0, pitch: 10, elevation: first ? 1.8 : -6 };
 function studies() {
   const title = el('study'),
     menu = el('studies');
-  const name = invisible
-    ? 'Invisible Mountain'
-    : mountains
-      ? 'Mountains'
-      : headland
-        ? 'The Headland'
-        : day
-          ? 'Day & night'
-          : first
-            ? 'First light'
-            : 'Two moons';
+  const index = eye ? 6 : invisible ? 5 : mountains ? 4 : headland ? 3 : day ? 2 : first ? 0 : 1;
+  const name = [
+    'First light',
+    'Two moons',
+    'Day & night',
+    'The Headland',
+    'Mountains',
+    'Invisible Mountain',
+    'The Eye',
+  ][index];
   title.textContent = name;
   document.title = `${name} · Arising`;
   canvas.setAttribute(
     'aria-label',
-    day
-      ? 'Drag to look around. Pinch or scroll to zoom. Tap to sample light.'
-      : first
-        ? canvas.getAttribute('aria-label')
-        : 'Two moons. Drag a moon to move it, tap to edit, or swipe the sky to turn.',
+    eye
+      ? 'Drag or scroll to look around. Pinch to zoom. Tap to sample.'
+      : day
+        ? 'Drag to look around. Pinch or scroll to zoom. Tap to sample light.'
+        : first
+          ? canvas.getAttribute('aria-label')
+          : 'Two moons. Drag a moon to move it, tap to edit, or swipe the sky to turn.',
   );
-  menu.children[invisible ? 5 : mountains ? 4 : headland ? 3 : day ? 2 : first ? 0 : 1].setAttribute(
-    'aria-current',
-    'page',
-  );
+  menu.children[index].setAttribute('aria-current', 'page');
   function toggle(open) {
     menu.hidden = !open;
     title.setAttribute('aria-expanded', String(open));
