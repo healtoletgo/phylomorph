@@ -281,3 +281,15 @@ body.mountains #status {
   max-height: 80dvh;
   font-variant-numeric: tabular-nums;
 }
+
+@media (max-width: 490px) {
+  body.invisible h1 {
+    font-size: clamp(15px, 4.6vw, 21px);
+  }
+  body.invisible #mark {
+    display: none;
+  }
+  body.invisible header {
+    gap: 7px;
+  }
+}

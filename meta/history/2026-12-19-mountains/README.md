@@ -162,3 +162,11 @@ world and verified its settings after replay. These are short runs on a
 desktop GPU. Use the paired phone results to assess mobile gains.
 
 ![Benchmark after restoring the edited scene](index.png)
+
+### 5b phone result supplied by Shawn
+
+Build `0c53c37c`, 1179 × 2013. GPU median / p95 in ms was 14.60 / 15.12
+for the scan, 9.73 / 10.23 indexed (+1.93 MiB), and 1.91 / 2.38 for relighting.
+No hit or colour differences, no rebuilds in 60 relights, no owner errors in
+660 probes. Maximum depth error 0.014 m. Summit edit 52.0 ms, 2,436 changed
+pixels at 320 × 200. This is the phone baseline for The Invisible Mountain.

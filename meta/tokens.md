@@ -426,3 +426,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-19 | reference (GPT-6.2 Sol) | Frozen camera fixtures and comparison | 1,269,150 | arising-mountains |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Mountains readiness review (increment) | 1,391,630 | arising-mountains |
 | 2026-12-19 | riven (GPT-6.3 Astra) | Directional visibility review (increment) | 791,437 | arising-mountains-5b |
+| 2026-12-19 | fragments (GPT-6.2 Sol) | Visible angular intervals and tests | 367,027 | arising-invisible |
+| 2026-12-19 | riven (GPT-6.3 Astra) | Invisible Mountain readiness review (increment) | 1,756,198 | arising-invisible |

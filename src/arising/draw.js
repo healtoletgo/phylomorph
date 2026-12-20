@@ -52,7 +52,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let uniformBuffer;
   let lastWidth = 0;
   let lastHeight = 0;
-  const depthSpec = fieldSpec?.depth ? fieldSpec : null;
+  const depthSpec = fieldSpec?.depth || fieldSpec?.direct ? fieldSpec : null;
   const field = fieldSpec && !depthSpec ? createField(device, updateBindings) : null;
   let depth;
   stats.field = field?.stats ?? null;
@@ -89,18 +89,19 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     stats.liveAllocations++;
 
     // The retained image supports exact texel loads and needs no filtering feature.
-    const layout = depthSpec
-      ? device.createPipelineLayout({
-          bindGroupLayouts: [
-            device.createBindGroupLayout({
-              entries: [
-                { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
-                { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
-              ],
-            }),
-          ],
-        })
-      : 'auto';
+    const layout =
+      depthSpec && !depthSpec.direct
+        ? device.createPipelineLayout({
+            bindGroupLayouts: [
+              device.createBindGroupLayout({
+                entries: [
+                  { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
+                  { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
+                ],
+              }),
+            ],
+          })
+        : 'auto';
     async function compile(targetFormat) {
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising sky ${targetFormat}`,

@@ -126,6 +126,11 @@ impl Terrain {
         }
     }
 
+    // Diagnostic copy on demand for comparing observation strategies.
+    pub fn samples(&self) -> Vec<f32> {
+        self.heights.clone()
+    }
+
     /// Height of the upper surface at metres east and north from the eye.
     pub fn height(&self, x: f32, z: f32, logarithmic: bool) -> f32 {
         let (x, z) = (x as f64, z as f64);

@@ -25,7 +25,7 @@ export function framing(index, aspect) {
   return { yaw, pitch, fov: Math.min(angle, limit, 78) };
 }
 
-export async function createMountains(canvas, fail) {
+export async function createMountains(canvas, fail, { inverse = false, direct = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
   const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea);
   const opening = {
@@ -45,15 +45,42 @@ export async function createMountains(canvas, fail) {
   }
   const initial = observe(opening, 1, 1);
   const start = performance.now();
-  const target = await createDraw(canvas, model.code(), initial, fail, {
-    depth: radial + model.depthCode(),
-    values: model.depth(),
-    format: 'rgba32float',
-    gridBytes,
-  });
+  function program(useBands, fused) {
+    const geometry = radial(useBands);
+    const shader = (fused ? geometry : '') + model.code(fused);
+    const spec = {
+      depth: fused ? null : geometry + model.depthCode(),
+      direct: fused,
+      values: model.depth(),
+      format: 'rgba32float',
+      gridBytes: gridBytes(useBands),
+    };
+    return { shader, spec };
+  }
+  const { shader, spec } = program(inverse, direct);
+  const target = await createDraw(canvas, shader, initial, fail, spec);
+  async function variant(useBands, fused) {
+    const alt = program(useBands, fused);
+    const output = await target.offscreen(alt.shader, initial, alt.spec);
+    return {
+      target: output,
+      load(heights) {
+        output.setGrid(packGrid(heights, useBands));
+      },
+      prepare: (v, w, h) => prepare(v, w, h, output),
+      draw(v) {
+        return output.draw(prepare(v, canvas.width, canvas.height, output), canvas.width, canvas.height);
+      },
+      idle: output.idle,
+      opening,
+      destroy: output.destroy,
+    };
+  }
   const shape = await createShape(target.device);
   const stats = target.stats;
-  stats.horizonBytes = horizonBytes;
+  stats.horizonBytes = horizonBytes(inverse);
+  stats.direct = direct;
+  stats.inverse = inverse;
   stats.setupMs = performance.now() - start;
   let footprint;
   let terrain;
@@ -63,7 +90,9 @@ export async function createMountains(canvas, fail) {
     const heights = await shape.bake(lift);
     if (!heights.every(Number.isFinite)) throw new Error('Invalid mountain heights');
     const next = new Terrain(heights);
-    target.setGrid(packGrid(heights));
+    const startPack = performance.now();
+    target.setGrid(packGrid(heights, inverse));
+    stats.packAndQueueMs = performance.now() - startPack;
     terrain?.free();
     terrain = next;
     stats.eye = heights[0] + v8.eyeClearance;
@@ -73,14 +102,14 @@ export async function createMountains(canvas, fail) {
   }
   await rebuild(0);
   stats.initialBakeMs = stats.shape.bakeMs;
-  function prepare(v, w, h) {
+  function prepare(v, w, h, output = target) {
     const values = observe(v, w, h);
     const camera = model.depth();
     footprint = Math.hypot(...camera.slice(4, 7));
     log = v.logarithmic;
     camera[14] = Number(v.indexed);
     camera[15] = Number(log);
-    target.setDepth(camera);
+    output.setDepth(camera);
     return values;
   }
   function probe(x, y) {
@@ -111,6 +140,8 @@ export async function createMountains(canvas, fail) {
   }
   return {
     opening,
+    variant,
+    samples: () => terrain.samples(),
     stats,
     target,
     prepare,

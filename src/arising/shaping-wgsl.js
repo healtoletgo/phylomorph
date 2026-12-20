@@ -6,6 +6,7 @@ export const shaping = /* wgsl */ `
 @group(0) @binding(0) var<storage, read> control: array<f32>;
 @group(0) @binding(1) var<storage, read_write> grid: array<f32>;
 @group(0) @binding(2) var<uniform> liftMetres: f32;
+@group(0) @binding(3) var<storage, read_write> scratch: array<f32>;
 
 const GRID = COLUMNS * ROWS;
 override operation: u32 = 0u;
@@ -15,7 +16,9 @@ override destinationSlot: u32 = 0u;
 
 fn node(slot: u32, row: u32, col: i32) -> f32 {
   let wrap = u32(((col % i32(COLUMNS)) + i32(COLUMNS)) % i32(COLUMNS));
-  return grid[slot * GRID + row * COLUMNS + wrap];
+  let i = row * COLUMNS + wrap;
+  if (slot == 0u) { return scratch[i]; }
+  return grid[(slot - 1u) * GRID + i];
 }
 
 fn reconstructed(slot: u32, p: vec2f) -> f32 {
@@ -191,7 +194,8 @@ fn rangePass(@builtin(global_invocation_id) id: vec3u) {
     case 2u: { height = roundBall(pos.xy, pos.z, EROSION[rangeIndex], -1.0); }
     default: { height = roundBall(pos.xy, pos.z, DILATION[rangeIndex], 1.0); }
   }
-  grid[destinationSlot * GRID + id.x] = height;
+  if (destinationSlot == 0u) { scratch[id.x] = height; }
+  else { grid[(destinationSlot - 1u) * GRID + id.x] = height; }
 }
 
 fn wrapDegrees(angle: f32) -> f32 {
@@ -348,6 +352,6 @@ fn trench(p: vec2f, h: f32) -> f32 {
 fn land(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= GRID) { return; }
   let q = coord(id.x);
-  grid[id.x] = trench(q.xy, untrenched(q.xy, q.z));
+  scratch[id.x] = trench(q.xy, untrenched(q.xy, q.z));
 }
 `;

@@ -82,7 +82,7 @@ const RIVER = ${river}u;
 const RIVER_COUNT = ${levelCount}u;
 const RIVER_SECTION = ${riverSection}u;
 const RIVER_IMPLICIT = ${v8.river.implicit};
-const LEVELS = ${3 * nodes}u;
+const LEVELS = ${2 * nodes}u;
 `;
   return { data: new Float32Array(control), code };
 }
@@ -99,6 +99,7 @@ export async function createShape(device) {
       { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+      { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
     ],
   });
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
@@ -132,8 +133,8 @@ export async function createShape(device) {
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   const grid = device.createBuffer({
-    label: 'V8 range grids, terrain and levels',
-    size: 3 * heightBytes + levelBytes,
+    label: 'V8 range grids and levels',
+    size: 2 * heightBytes + levelBytes,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
   });
   const edit = device.createBuffer({
@@ -142,15 +143,15 @@ export async function createShape(device) {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(control, 0, data);
-  const bind = device.createBindGroup({
-    layout,
-    entries: [
-      { binding: 0, resource: { buffer: control } },
-      { binding: 1, resource: { buffer: grid } },
-      { binding: 2, resource: { buffer: edit } },
-    ],
-  });
-  const stats = { staticPasses: 0, profilePasses: 0, bakeMs: 0, courseLevels: [], untrenchedLevels: [] };
+  const stats = {
+    retainedBytes: grid.size + control.size + edit.size,
+    scratchBytes: heightBytes,
+    staticPasses: 0,
+    profilePasses: 0,
+    bakeMs: 0,
+    courseLevels: [],
+    untrenchedLevels: [],
+  };
   let destroyed = false;
 
   return {
@@ -164,7 +165,22 @@ export async function createShape(device) {
         size: heightBytes + levelBytes,
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
       });
+      const scratch = device.createBuffer({
+        label: 'V8 temporary range and final heights',
+        size: heightBytes,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      });
       try {
+        const bind = device.createBindGroup({
+          layout,
+          entries: [
+            { binding: 0, resource: { buffer: control } },
+            { binding: 1, resource: { buffer: grid } },
+            { binding: 2, resource: { buffer: edit } },
+            { binding: 3, resource: { buffer: scratch } },
+          ],
+        });
+
         device.queue.writeBuffer(edit, 0, new Float32Array([liftMetres]));
         const encoder = device.createCommandEncoder({ label: 'V8 terrain bake' });
         const dispatch = (pipeline, groups) => {
@@ -178,8 +194,8 @@ export async function createShape(device) {
         if (needsRanges) for (const stage of staticPasses) dispatch(stage, workgroups);
         dispatch(levels, 1);
         dispatch(land, workgroups);
-        encoder.copyBufferToBuffer(grid, 0, read, 0, heightBytes);
-        encoder.copyBufferToBuffer(grid, 3 * heightBytes, read, heightBytes, levelBytes);
+        encoder.copyBufferToBuffer(scratch, 0, read, 0, heightBytes);
+        encoder.copyBufferToBuffer(grid, 2 * heightBytes, read, heightBytes, levelBytes);
         device.queue.submit([encoder.finish()]);
         if (needsRanges) stats.staticPasses = staticPasses.length;
         stats.profilePasses += 2;
@@ -192,6 +208,7 @@ export async function createShape(device) {
         return heights;
       } finally {
         read.destroy();
+        scratch.destroy();
       }
     },
     destroy() {

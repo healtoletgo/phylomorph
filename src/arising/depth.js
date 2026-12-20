@@ -1,6 +1,4 @@
-export async function createDepth(device, spec, rendererStats, updateBindings) {
-  const format = spec.format ?? 'rg32float';
-  const bytes = format === 'rg32float' ? 8 : 16;
+async function compileDepth(device, spec, format, rendererStats) {
   const module = device.createShaderModule({ label: 'Arising retained depth', code: spec.depth });
   const info = await module.getCompilationInfo();
   const errors = info.messages.filter(({ type }) => type === 'error');
@@ -16,6 +14,13 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     fragment: { module, entryPoint: 'fs', targets: [{ format }] },
   });
   rendererStats.pipelineBuilds++;
+  return pipeline;
+}
+
+export async function createDepth(device, spec, rendererStats, updateBindings) {
+  const format = spec.format ?? 'rg32float';
+  const bytes = format === 'rg32float' ? 8 : 16;
+  const pipeline = spec.direct ? null : await compileDepth(device, spec, format, rendererStats);
   const values = new Float32Array(spec.values);
   const prepared = new Float32Array(values.length);
   const uniform = device.createBuffer({
@@ -44,11 +49,17 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     stats.uploadedBytes += data.byteLength;
     changed = true;
   }
-  const bindings = device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries,
-  });
+  const bindings =
+    pipeline &&
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries,
+    });
   const stats = { builds: 0, activeBytes: 0, uploadedBytes: 0 };
+  if (spec.direct) {
+    updateBindings({ buffer: grid }, { buffer: uniform });
+    stats.activeBytes = grid.size;
+  }
   let texture;
   let view;
 
@@ -62,11 +73,17 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
   }
 
   function needsBuild(width, height) {
-    return changed || resized(width, height) || values.some((value, i) => !Object.is(value, prepared[i]));
+    return changed || (pipeline && resized(width, height)) || values.some((value, i) => !Object.is(value, prepared[i]));
   }
 
   function encode(encoder, width, height, timestampWrites) {
     if (!needsBuild(width, height)) return false;
+    device.queue.writeBuffer(uniform, 0, values);
+    prepared.set(values);
+    changed = false;
+    stats.uploadedBytes += values.byteLength;
+    rendererStats.uploadedBytes += values.byteLength;
+    if (!pipeline) return false;
     if (resized(width, height)) {
       if (texture) texture.destroy();
       else rendererStats.liveAllocations++;
@@ -80,7 +97,6 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
       updateBindings(view);
       stats.activeBytes = width * height * bytes + (grid?.size ?? 0);
     }
-    device.queue.writeBuffer(uniform, 0, values);
     const pass = encoder.beginRenderPass({
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
       timestampWrites,
@@ -89,11 +105,7 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     pass.setBindGroup(0, bindings);
     pass.draw(3);
     pass.end();
-    prepared.set(values);
-    changed = false;
     stats.builds++;
-    stats.uploadedBytes += values.byteLength;
-    rendererStats.uploadedBytes += values.byteLength;
     return true;
   }
 

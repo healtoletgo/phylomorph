@@ -4,7 +4,8 @@ import { opening as coastOpening, createCoast } from './coast.js';
 const el = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const dusk = 20.5;
-const mountains = query.has('mountains');
+const invisible = query.has('invisible');
+const mountains = invisible || query.has('mountains');
 const early = mountains ? 12 : 18.5;
 
 function syncControls(view) {
@@ -121,6 +122,13 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
   document.querySelector('.coast-ticks').children[1].textContent = '15:00';
   el('coast-settings').setAttribute('aria-label', 'Summit, luminous band and haze');
   el('compare-link').hidden = true;
+  if (invisible) {
+    document.body.classList.add('invisible');
+    const mode = el('execution');
+    mode.hidden = false;
+    mode.href = scene.stats.direct ? '?invisible' : '?invisible&direct';
+    mode.textContent = scene.stats.direct ? 'Try retained' : 'Try direct';
+  }
   el('paint').hidden = false;
   el('lift').oninput = (e) => {
     stop();
@@ -156,6 +164,10 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
   };
 }
 async function compareScene(scene, canvas, view) {
+  if (invisible) {
+    const { measure } = await import('./invisible-test.js');
+    return { build: 'BUILD_ID', scene: 'invisible', ...(await measure(scene, canvas, view)) };
+  }
   if (mountains) {
     const { measure } = await import('./mountain-test.js');
     return { build: 'BUILD_ID', scene: 'mountains', ...(await measure(scene, canvas, view)) };
@@ -164,10 +176,12 @@ async function compareScene(scene, canvas, view) {
   return { build: 'BUILD_ID', scene: 'headland', ...(await compare(scene.target, canvas)) };
 }
 export async function startHeadland(canvas, fail) {
-  const retained = mountains || !query.has('direct');
+  const retained = (mountains && !invisible) || !query.has('direct');
   if (mountains) el('status').textContent = 'Shaping the mountains…';
   const study = mountains ? await import('./mountains.js') : null;
-  const scene = mountains ? await study.createMountains(canvas, fail) : await createCoast(canvas, fail, retained);
+  const scene = mountains
+    ? await study.createMountains(canvas, fail, { inverse: invisible && !query.has('prefix'), direct: !retained })
+    : await createCoast(canvas, fail, retained);
   const opening = mountains ? scene.opening : coastOpening;
 
   let view = { ...opening };
@@ -324,8 +338,8 @@ export async function startHeadland(canvas, fail) {
   drawIfChanged();
   window.arising = {
     build: 'BUILD_ID',
-    scene: mountains ? 'mountains' : 'headland',
-    ...(mountains && query.has('capture')
+    scene: invisible ? 'invisible' : mountains ? 'mountains' : 'headland',
+    ...(mountains && retained && query.has('capture')
       ? { capture: async () => (await import('./mountain-test.js')).capture(scene) }
       : {}),
     diagnostics: () => ({ ...scene.stats, view: { ...view }, retained, inFlight: flight }),
@@ -345,7 +359,7 @@ async function showReplay(replay) {
   window.arising.report = undefined;
   const report = await replay();
   window.arising.report = report;
-  status.textContent = `${mountains ? 'Mountains' : 'The Headland'} · ${report.build}\n${report.summary}\nTap to close`;
+  status.textContent = `${invisible ? 'Invisible Mountain' : mountains ? 'Mountains' : 'The Headland'} · ${report.build}\n${report.summary}\nTap to close`;
   status.onclick = () => {
     status.textContent = '';
     status.onclick = null;

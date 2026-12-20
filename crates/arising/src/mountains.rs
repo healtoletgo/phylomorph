@@ -172,12 +172,22 @@ impl Mountains {
     pub fn shade(&self, x: f32, y: f32, hit: &[f32]) -> Vec<u8> {
         crate::encode(self.image.surface([x, y, hit[0]], [hit[1], hit[2], hit[3]]))
     }
-    pub fn code(&self) -> String {
+    pub fn code(&self, direct: bool) -> String {
+        let (source, fetch) = if direct {
+            (
+                format!("@group(0) @binding(2) var<uniform> camera:array<vec4f,4>;{RESOLVE}"),
+                "resolve(p)",
+            )
+        } else {
+            (
+                "@group(0) @binding(1) var saved:texture_2d<f32>;".to_owned(),
+                "textureLoad(saved,vec2i(p.xy),0)",
+            )
+        };
         format!(
-            "{VERTEX}{}{}
-        @group(0) @binding(1) var saved:texture_2d<f32>;
+            "{VERTEX}{}{}{source}
         @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{
-            let h=textureLoad(saved,vec2i(p.xy),0);
+            let h={fetch};
             return vec4f(display(evaluate(vec3f(p.xy,h.x),h.yzw)),1.);
         }}",
             day::DISPLAY,
@@ -189,19 +199,22 @@ impl Mountains {
         format!(
             "{VERTEX}
         @group(0) @binding(0) var<uniform> camera:array<vec4f,4>;
-        @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{
+        {RESOLVE}
+        @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{return resolve(p);}}"
+        )
+    }
+}
+const RESOLVE: &str = "
+fn resolve(p:vec4f)->vec4f {
             let xy=p.xy-camera[3].xy;
             let d=normalize(camera[0].xyz+xy.x*camera[1].xyz-xy.y*camera[2].xyz);
             let logRadius=camera[3].w>0.;
             let hit=terrainHit(d,logRadius,camera[3].z>0.);
-            if hit.x>=0. {{return hit;}}
+            if hit.x>=0. {return hit;}
             let q=d.xz*(-hit.x);
             let w=max(-hit.x*length(camera[1].xyz)*1.5,0.9*(length(q)+terrainR0)*terrainDu);
             let dx=vec2f(w,0.);
             let sx=terrainHeight(q+dx,logRadius)-terrainHeight(q-dx,logRadius);
             let sz=terrainHeight(q+dx.yx,logRadius)-terrainHeight(q-dx.yx,logRadius);
             return vec4f(hit.xy,vec2f(sx,sz)/(2.*w));
-        }}"
-        )
-    }
-}
+}";

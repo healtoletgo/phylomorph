@@ -10,7 +10,7 @@ function owners(hits) {
 }
 const w = 320,
   h = 200;
-async function frame(scene, v) {
+export async function frame(scene, v) {
   const rgba = await scene.target.pixels(scene.prepare(v, w, h), w, h);
   const hits = await scene.target.readDepth();
   return { rgba, hits, owners: owners(hits) };
@@ -79,7 +79,7 @@ async function verifyIndex(scene, base) {
   return result;
 }
 
-async function timed(scene, count, patch, samples = { host: [], gpu: [] }) {
+export async function timed(scene, count, patch, samples = { host: [], gpu: [] }) {
   const { target } = scene;
   if (target.timestamp) target.startTiming(count);
   for (let i = 0; i < count; i++) {

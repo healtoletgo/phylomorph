@@ -10,7 +10,8 @@ function fail(error) {
 window.addEventListener('unhandledrejection', (event) => fail(event.reason));
 window.addEventListener('error', (event) => fail(event.message));
 const query = new URLSearchParams(location.search);
-const mountains = query.has('mountains');
+const invisible = query.has('invisible');
+const mountains = invisible || query.has('mountains');
 const headland = mountains || query.has('headland');
 const first = query.has('first') || query.has('bench');
 const day = !first && !query.has('moons') && !query.has('replay');
@@ -18,15 +19,17 @@ const opening = { yaw: 0, pitch: 10, elevation: first ? 1.8 : -6 };
 function studies() {
   const title = el('study'),
     menu = el('studies');
-  const name = mountains
-    ? 'Mountains'
-    : headland
-      ? 'The Headland'
-      : day
-        ? 'Day & night'
-        : first
-          ? 'First light'
-          : 'Two moons';
+  const name = invisible
+    ? 'Invisible Mountain'
+    : mountains
+      ? 'Mountains'
+      : headland
+        ? 'The Headland'
+        : day
+          ? 'Day & night'
+          : first
+            ? 'First light'
+            : 'Two moons';
   title.textContent = name;
   document.title = `${name} · Arising`;
   canvas.setAttribute(
@@ -37,7 +40,10 @@ function studies() {
         ? canvas.getAttribute('aria-label')
         : 'Two moons. Drag a moon to move it, tap to edit, or swipe the sky to turn.',
   );
-  menu.children[mountains ? 4 : headland ? 3 : day ? 2 : first ? 0 : 1].setAttribute('aria-current', 'page');
+  menu.children[invisible ? 5 : mountains ? 4 : headland ? 3 : day ? 2 : first ? 0 : 1].setAttribute(
+    'aria-current',
+    'page',
+  );
   function toggle(open) {
     menu.hidden = !open;
     title.setAttribute('aria-expanded', String(open));

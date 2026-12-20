@@ -1,8 +1,9 @@
-const columns = 556;
-const rings = 912;
-const du = (2 * Math.PI) / columns;
-const r0 = 2;
-const clearance = 1.7;
+export const columns = 556;
+export const rings = 912;
+export const du = (2 * Math.PI) / columns;
+export const r0 = 2;
+export const sea = -13.65;
+export const clearance = 1.7;
 const blockSize = 16;
 const blocks = Math.ceil(rings / blockSize);
 const heightCount = columns * (rings + 1);
@@ -10,17 +11,29 @@ const radiusStart = heightCount;
 const blockStart = radiusStart + rings + 1;
 const sectorStart = blockStart + columns * blocks;
 const horizonStart = sectorStart + columns;
-export const horizonBytes = columns * rings * 4;
-export const gridBytes = horizonStart * 4 + horizonBytes;
+
+const bins = 512;
+export function horizonBytes(inverse) {
+  return columns * (inverse ? bins : rings) * 4;
+}
+export function gridBytes(inverse) {
+  return 4 * horizonStart + horizonBytes(inverse);
+}
+// Map all sightline slopes to a finite interval. More bands near level.
+// Each band starts at the earliest radial cell that could reach its lower edge.
+const thresholds = Float64Array.from({ length: bins }, (_, i) => {
+  const x = (2 * i) / bins - 1;
+  return (0.25 * x) / (1 - Math.abs(x));
+});
 
 // At each bearing, remember the highest slope seen so far from the fixed Eye.
 // Bound the whole cell using the higher endpoint and the more favourable
 // radius. This covers the log interpolant even when its steepest sightline
 // is inside the cell. Interpolating two running maxima gives an upper bound
 // on the maximum of the angular interpolation, even across occlusions.
-export function packGrid(heights) {
+export function packGrid(heights, inverse = false) {
   if (heights.length !== heightCount) throw new Error('Unexpected terrain grid dimensions');
-  const packed = new Float32Array(gridBytes / Float32Array.BYTES_PER_ELEMENT);
+  const packed = new Float32Array(gridBytes(inverse) / Float32Array.BYTES_PER_ELEMENT);
   packed.set(heights);
   for (let i = 0; i <= rings; i++) packed[radiusStart + i] = r0 * Math.expm1(i * du);
 
@@ -34,6 +47,8 @@ export function packGrid(heights) {
   }
   for (let j = 0; j < columns; j++) {
     const next = (j + 1) % columns;
+    let bin = 0;
+    const offset = horizonStart + j * bins;
     let horizon = -Infinity;
     let sector = -Infinity;
     let block = -Infinity;
@@ -41,10 +56,15 @@ export function packGrid(heights) {
     for (let i = 0; i < rings; i++) {
       const row = (i + 1) * columns;
       const high = Math.max(packed[row + j], packed[row + next]);
-      const top = Math.max(packed[row + j], packed[row + j - columns]);
-      horizon = Math.max(horizon, upperSlope(i, top));
-      packed[horizonStart + i * columns + j] = horizon;
-      block = Math.max(block, upperSlope(i, Math.max(low, high)));
+      const upper = upperSlope(i, Math.max(low, high));
+      if (inverse) {
+        while (bin < bins && thresholds[bin] <= upper) packed[offset + bin++] = i;
+      } else {
+        const top = Math.max(packed[row + j], packed[row + j - columns]);
+        horizon = Math.max(horizon, upperSlope(i, top));
+        packed[horizonStart + i * columns + j] = horizon;
+      }
+      block = Math.max(block, upper);
       low = high;
       if ((i + 1) % blockSize === 0 || i + 1 === rings) {
         sector = Math.max(sector, block);
@@ -52,6 +72,7 @@ export function packGrid(heights) {
         block = -Infinity;
       }
     }
+    if (inverse) packed.fill(rings, offset + bin, offset + bins);
     // The outer edge is held flat. Bounding it at both endpoints also covers
     // the below-eye case, where the slope approaches zero farther out.
     const tail = low - eye;
@@ -60,7 +81,8 @@ export function packGrid(heights) {
   return packed;
 }
 
-export const radial = `
+export function radial(inverse) {
+  return `
 @group(0) @binding(1) var<storage, read> grid: array<f32>;
 
 const terrainColumns = ${columns}u;
@@ -68,7 +90,7 @@ const terrainRings = ${rings}u;
 const terrainDu = ${du};
 const terrainR0 = ${r0}.0;
 const terrainClearance = ${clearance};
-const terrainSea = -13.65;
+const terrainSea = ${sea};
 const terrainNear = 0.3;
 const terrainFar = 60000.0;
 const terrainBlockSize = ${blockSize}u;
@@ -192,6 +214,13 @@ fn terrainRecord(distance: f32, surface: vec3f) -> vec4f {
 }
 
 fn firstPossible(a: TerrainAzimuth, bound: f32) -> u32 {
+${
+  inverse
+    ? `
+  let x = bound / (0.25 + abs(bound));
+  let bin = min(u32((1. + x)*${bins / 2}.0 - 0.001),${bins - 1}u);
+  return u32(grid[${horizonStart}u + a.first*${bins}u + bin]);`
+    : `
   var lo = 0u;
   var hi = terrainRings;
   while (lo < hi) {
@@ -200,7 +229,9 @@ fn firstPossible(a: TerrainAzimuth, bound: f32) -> u32 {
     let horizon = terrainLerp(grid[row + a.first], grid[row + a.next], a.weight);
     if (horizon < bound) { lo = mid + 1u; } else { hi = mid; }
   }
-  return lo;
+  return lo;`
+}
+
 }
 
 fn terrainHit(d: vec3f, logarithmic: bool, indexed: bool) -> vec4f {
@@ -258,3 +289,4 @@ fn terrainHit(d: vec3f, logarithmic: bool, indexed: bool) -> vec4f {
   return vec4f(0);
 }
 `;
+}
