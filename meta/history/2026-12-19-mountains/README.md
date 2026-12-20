@@ -116,3 +116,49 @@ turning and 1.86 / 2.39 ms relighting. The 60 relights caused no rebuilds.
 All 660 probes agreed on ownership, maximum depth difference was 0.014 m,
 and the summit edit took 29.0 ms with 2,436 changed pixels at 320 × 200.
 The turn cost motivates the directional visibility study.
+
+## Build 5b · Directional visibility
+
+Open [Mountains](https://phylomorph.healtoletgo.com/arising/?mountains) and
+press **Run benchmark** next to the view selector. Tap the result to close.
+The benchmark pauses playback. It uses standard views and restores the
+camera, time, summit and paint. The [scan control](https://phylomorph.healtoletgo.com/arising/?mountains&scan)
+disables the lookup for interaction. Both modes allocate the index so the
+same shader, terrain revision and GPU resources serve both measurements.
+
+At each of 556 bearings, retain the running upper bound on terrain slope
+from the Eye through each of 912 radial intervals. The higher endpoint
+bounds height throughout either interpolation. Use the nearer radius for
+a nonnegative rise and the farther radius for a negative one. At a fixed
+radius slope varies linearly between bearings, so the interpolation of
+their two prefix bounds still bounds every preceding sightline. Binary
+search skips only intervals below the ray with the existing tolerance.
+The bounded scan still resolves the actual first hit, including sea, the
+flat outer edge and grazing contacts. No final colour or approximate depth
+is interpolated across a silhouette.
+
+This adds 2,028,288 bytes to the GPU grid and its upload on each terrain
+revision, with temporary host storage during packing. Turning, zooming,
+painting and relighting preserve the index. A turn still rebuilds the
+screen image of depth and slopes. In an exploratory test, storing every
+fourth bound reduced the overhead to 0.48 MiB, but the indexed turn median
+rose from 2.29 to 2.56 ms. Keep full resolution pending phone measurements.
+
+Build 88e4c2fa on desktop Chrome, Apple Metal. GPU intervals include
+visibility and shading. After warming both modes, replay bearings 10° to
+21° in order, scan, indexed, indexed, scan. Each mode has 24 samples.
+
+| Viewport | Scan median / p95 ms | Indexed median / p95 ms | Relight median / p95 ms |
+| --- | --- | --- | --- |
+| [1179 × 2013](index-portrait.json) | 3.57 / 5.37 | 2.26 / 3.54 | 1.15 / 1.90 |
+| [1440 × 900](index-wide.json) | 2.82 / 4.52 | 1.70 / 2.42 | 0.79 / 1.25 |
+
+Compare signed distance, elevation, both filtered slopes, ownership and
+colour separately at 320 × 200. Across the 20 presets, four additional
+views including the bearing seam, zoom and physical reconstruction, and
+two views after lifting the summit, all 1,664,000 pixels agreed. The 60
+relights rebuilt no visibility. The portrait run started with an edited
+world and verified its settings after replay. These are short runs on a
+desktop GPU. Use the paired phone results to assess mobile gains.
+
+![Benchmark after restoring the edited scene](index.png)

@@ -1,0 +1,107 @@
+{
+  "report": {
+    "build": "88e4c2fa",
+    "scene": "mountains",
+    "width": 1179,
+    "height": 2013,
+    "setupMs": 30.200000762939453,
+    "initialBakeMs": 35.69999694824219,
+    "retainedBytes": 42164676,
+    "staticPasses": 8,
+    "scan": {
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.20000076293945312,
+        "samples": 24
+      },
+      "gpu": {
+        "medianMs": 3.5717119999999998,
+        "p95Ms": 5.373952,
+        "samples": 24
+      }
+    },
+    "turn": {
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.10000228881835938,
+        "samples": 24
+      },
+      "gpu": {
+        "medianMs": 2.260992,
+        "p95Ms": 3.538944,
+        "samples": 24
+      }
+    },
+    "comparison": {
+      "frames": 24,
+      "pixels": 1536000,
+      "ownerErrors": 0,
+      "hitErrors": 0,
+      "maxChannel": 0
+    },
+    "edited": {
+      "frames": 2,
+      "pixels": 128000,
+      "ownerErrors": 0,
+      "hitErrors": 0,
+      "maxChannel": 0
+    },
+    "horizonBytes": 2028288,
+    "light": {
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.10000228881835938,
+        "samples": 60
+      },
+      "gpu": {
+        "medianMs": 1.14688,
+        "p95Ms": 1.900544,
+        "samples": 60
+      }
+    },
+    "relightBuilds": 0,
+    "probes": {
+      "count": 660,
+      "ownerErrors": 0,
+      "depthM": 0.013671875,
+      "heightM": 0.005126953125,
+      "rootM": 0.0048828125,
+      "colour": 0
+    },
+    "editMs": 14.5,
+    "silhouette": 2436,
+    "changed": 59273,
+    "summary": "1179 × 2013 · GPU median / p95 ms\nTurn · scan 3.57 / 5.37\nTurn · indexed 2.26 / 3.54\n+1.93 MiB · 0 hit differences\nMax channel difference 0\nRelight 1.15 / 1.90\n60 frames · 0 rebuilds\n660 probes · 0 owner errors\nMax depth error 0.014 m\nSummit edit 14.5 ms\n2436 changed pixels at 320 × 200"
+  },
+  "status": "Mountains · 88e4c2fa\n1179 × 2013 · GPU median / p95 ms\nTurn · scan 3.57 / 5.37\nTurn · indexed 2.26 / 3.54\n+1.93 MiB · 0 hit differences\nMax channel difference 0\nRelight 1.15 / 1.90\n60 frames · 0 rebuilds\n660 probes · 0 owner errors\nMax depth error 0.014 m\nSummit edit 14.5 ms\n2436 changed pixels at 320 × 200\nTap to close",
+  "before": {
+    "yaw": 20,
+    "pitch": 8,
+    "fov": 63.71654440097681,
+    "snowLine": 1700,
+    "snowTint": "#ef9bfb",
+    "snow": true,
+    "hour": 17,
+    "haze": 1,
+    "band": true,
+    "bandHeight": null,
+    "lift": 750,
+    "logarithmic": true,
+    "indexed": true
+  },
+  "after": {
+    "yaw": 20,
+    "pitch": 8,
+    "fov": 63.71654440097681,
+    "snowLine": 1700,
+    "snowTint": "#ef9bfb",
+    "snow": true,
+    "hour": 17,
+    "haze": 1,
+    "band": true,
+    "bandHeight": null,
+    "lift": 750,
+    "logarithmic": true,
+    "indexed": true
+  }
+}
