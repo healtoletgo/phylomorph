@@ -1,0 +1,3053 @@
+{
+  "method": {
+    "match_radius_px": 8,
+    "edge_crossings": "Vertical pixel transitions between terrain and sky or sea, matched in each column and direction",
+    "signed_error": "Positive when candidate terrain extends farther than its comparator",
+    "material_error": "Absolute linearized sRGB error on common-owner pixels, log vs reference",
+    "p95_edge": "95th percentile of matched absolute displacement, rounded up to an observed value"
+  },
+  "overall": {
+    "log_vs_reference": {
+      "different_owner_pixels": 1,
+      "edges": {
+        "skyline": {
+          "matched": 3896,
+          "missing_reference": 0,
+          "extra_candidate": 0,
+          "unmatched_total": 0,
+          "mean_signed_px": 0.0,
+          "median_signed_px": 0.0,
+          "p95_abs_px": 0.0,
+          "worst_matched": {
+            "signed_px": 0,
+            "x": 0,
+            "reference_y": 84,
+            "candidate_y": 84,
+            "fixture": "Framed saddle"
+          },
+          "first_missing_xy": null,
+          "first_extra_xy": null,
+          "worst_missing_reference": null,
+          "worst_extra_candidate": null,
+          "worst_unmatched_total": null
+        },
+        "shore": {
+          "matched": 1761,
+          "missing_reference": 0,
+          "extra_candidate": 0,
+          "unmatched_total": 0,
+          "mean_signed_px": -0.0005678591709256105,
+          "median_signed_px": 0.0,
+          "p95_abs_px": 0.0,
+          "worst_matched": {
+            "signed_px": -1,
+            "x": 197,
+            "reference_y": 115,
+            "candidate_y": 114,
+            "fixture": "Rocky headland"
+          },
+          "first_missing_xy": null,
+          "first_extra_xy": null,
+          "worst_missing_reference": null,
+          "worst_extra_candidate": null,
+          "worst_unmatched_total": null
+        }
+      },
+      "linear_rgb": {
+        "sky": {
+          "pixels": 270529,
+          "mean_abs_rgb_linear": [
+            0.0007559168082163789,
+            0.0011153909383815508,
+            0.001748277405508245
+          ],
+          "p95_abs_channel_linear": 0.006328988122267787
+        },
+        "terrain": {
+          "pixels": 920515,
+          "mean_abs_rgb_linear": [
+            0.023333997242059725,
+            0.019549706149576122,
+            0.007496236717950695
+          ],
+          "p95_abs_channel_linear": 0.05510897566723942
+        },
+        "sea": {
+          "pixels": 88955,
+          "mean_abs_rgb_linear": [
+            0.03466559137055662,
+            0.058044503320932105,
+            0.11950321939465121
+          ],
+          "p95_abs_channel_linear": 0.1590151330206876
+        },
+        "all": {
+          "pixels": 1279999,
+          "mean_abs_rgb_linear": [
+            0.0193496007183291,
+            0.01832883630719566,
+            0.014065453927627296
+          ],
+          "p95_abs_channel_linear": 0.06658974025761527
+        }
+      }
+    },
+    "physical_vs_log": {
+      "different_owner_pixels": 0,
+      "edges": {
+        "skyline": {
+          "matched": 3896,
+          "missing_reference": 0,
+          "extra_candidate": 0,
+          "unmatched_total": 0,
+          "mean_signed_px": 0.0,
+          "median_signed_px": 0.0,
+          "p95_abs_px": 0.0,
+          "worst_matched": {
+            "signed_px": 0,
+            "x": 0,
+            "reference_y": 84,
+            "candidate_y": 84,
+            "fixture": "Framed saddle"
+          },
+          "first_missing_xy": null,
+          "first_extra_xy": null,
+          "worst_missing_reference": null,
+          "worst_extra_candidate": null,
+          "worst_unmatched_total": null
+        },
+        "shore": {
+          "matched": 1761,
+          "missing_reference": 0,
+          "extra_candidate": 0,
+          "unmatched_total": 0,
+          "mean_signed_px": 0.0,
+          "median_signed_px": 0.0,
+          "p95_abs_px": 0.0,
+          "worst_matched": {
+            "signed_px": 0,
+            "x": 220,
+            "reference_y": 51,
+            "candidate_y": 51,
+            "fixture": "Solitary tree"
+          },
+          "first_missing_xy": null,
+          "first_extra_xy": null,
+          "worst_missing_reference": null,
+          "worst_extra_candidate": null,
+          "worst_unmatched_total": null
+        }
+      }
+    },
+    "physical_vs_reference": {
+      "different_owner_pixels": 1,
+      "edges": {
+        "skyline": {
+          "matched": 3896,
+          "missing_reference": 0,
+          "extra_candidate": 0,
+          "unmatched_total": 0,
+          "mean_signed_px": 0.0,
+          "median_signed_px": 0.0,
+          "p95_abs_px": 0.0,
+          "worst_matched": {
+            "signed_px": 0,
+            "x": 0,
+            "reference_y": 84,
+            "candidate_y": 84,
+            "fixture": "Framed saddle"
+          },
+          "first_missing_xy": null,
+          "first_extra_xy": null,
+          "worst_missing_reference": null,
+          "worst_extra_candidate": null,
+          "worst_unmatched_total": null
+        },
+        "shore": {
+          "matched": 1761,
+          "missing_reference": 0,
+          "extra_candidate": 0,
+          "unmatched_total": 0,
+          "mean_signed_px": -0.0005678591709256105,
+          "median_signed_px": 0.0,
+          "p95_abs_px": 0.0,
+          "worst_matched": {
+            "signed_px": -1,
+            "x": 197,
+            "reference_y": 115,
+            "candidate_y": 114,
+            "fixture": "Rocky headland"
+          },
+          "first_missing_xy": null,
+          "first_extra_xy": null,
+          "worst_missing_reference": null,
+          "worst_extra_candidate": null,
+          "worst_unmatched_total": null
+        }
+      }
+    }
+  },
+  "views": [
+    {
+      "index": 0,
+      "name": "Framed saddle",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 273,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 84,
+              "candidate_y": 84
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 11691,
+            "mean_abs_rgb_linear": [
+              0.0005675328940300143,
+              0.0008808760205158651,
+              0.0015465746741685198
+            ],
+            "p95_abs_channel_linear": 0.005912145213034792
+          },
+          "terrain": {
+            "pixels": 52309,
+            "mean_abs_rgb_linear": [
+              0.025597356670639584,
+              0.022367063152968915,
+              0.013589843462817039
+            ],
+            "p95_abs_channel_linear": 0.06069440373529916
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.02102511183044673,
+              0.018442141062882885,
+              0.011389876972065645
+            ],
+            "p95_abs_channel_linear": 0.05771873465760671
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 273,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 84,
+              "candidate_y": 84
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 273,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 84,
+              "candidate_y": 84
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 1,
+      "name": "Single summit",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 62,
+              "candidate_y": 62
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 17186,
+            "mean_abs_rgb_linear": [
+              0.0005475868045523543,
+              0.000844023651188455,
+              0.0015379902810927525
+            ],
+            "p95_abs_channel_linear": 0.00582975695524357
+          },
+          "terrain": {
+            "pixels": 46814,
+            "mean_abs_rgb_linear": [
+              0.021025237810961016,
+              0.019660004632433347,
+              0.0209625830805638
+            ],
+            "p95_abs_channel_linear": 0.06333543998366453
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.015526348589146383,
+              0.014607325739563462,
+              0.015746472895380895
+            ],
+            "p95_abs_channel_linear": 0.057427782936339294
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 62,
+              "candidate_y": 62
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 62,
+              "candidate_y": 62
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 2,
+      "name": "Layered mountains",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 44,
+              "candidate_y": 44
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 15387,
+            "mean_abs_rgb_linear": [
+              0.0005504563686885542,
+              0.0008521134767387186,
+              0.0015394964405595142
+            ],
+            "p95_abs_channel_linear": 0.00582975695524357
+          },
+          "terrain": {
+            "pixels": 48613,
+            "mean_abs_rgb_linear": [
+              0.022155793293781832,
+              0.020918219483002005,
+              0.01661506263738296
+            ],
+            "p95_abs_channel_linear": 0.05993403640607187
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.016961397680244118,
+              0.0160938886530274,
+              0.012990566745655992
+            ],
+            "p95_abs_channel_linear": 0.055006272660843375
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 44,
+              "candidate_y": 44
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 44,
+              "candidate_y": 44
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 3,
+      "name": "Boulder and mountain",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 293,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 11,
+              "reference_y": 1,
+              "candidate_y": 1
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 6008,
+            "mean_abs_rgb_linear": [
+              0.0006412141008372485,
+              0.0009715244181559659,
+              0.001634181747147828
+            ],
+            "p95_abs_channel_linear": 0.006077907827832907
+          },
+          "terrain": {
+            "pixels": 57992,
+            "mean_abs_rgb_linear": [
+              0.02192598173649462,
+              0.018558531700402718,
+              0.013405428283863891
+            ],
+            "p95_abs_channel_linear": 0.05963770452749703
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.019927874174697283,
+              0.01690755139178187,
+              0.012300402515229713
+            ],
+            "p95_abs_channel_linear": 0.057684295610313574
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 293,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 11,
+              "reference_y": 1,
+              "candidate_y": 1
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 293,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 11,
+              "reference_y": 1,
+              "candidate_y": 1
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 4,
+      "name": "Rolling grass hills",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 39,
+              "candidate_y": 39
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 25697,
+            "mean_abs_rgb_linear": [
+              0.0006366440045629101,
+              0.000961649178737733,
+              0.0016264566113309187
+            ],
+            "p95_abs_channel_linear": 0.006036344521587633
+          },
+          "terrain": {
+            "pixels": 38303,
+            "mean_abs_rgb_linear": [
+              0.022971405416905694,
+              0.018359320030954893,
+              0.010912333912489983
+            ],
+            "p95_abs_channel_linear": 0.057684295610313574
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.014003649729203005,
+              0.011373883345182526,
+              0.007183909084241679
+            ],
+            "p95_abs_channel_linear": 0.04759056394398081
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 39,
+              "candidate_y": 39
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 39,
+              "candidate_y": 39
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 5,
+      "name": "Wooded hillside",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 69,
+              "candidate_y": 69
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 25160,
+            "mean_abs_rgb_linear": [
+              0.0006839334767717528,
+              0.0010345616415538227,
+              0.0016758790757663584
+            ],
+            "p95_abs_channel_linear": 0.006161278304692153
+          },
+          "terrain": {
+            "pixels": 38840,
+            "mean_abs_rgb_linear": [
+              0.020835233599591975,
+              0.017342407900532035,
+              0.004935030780512777
+            ],
+            "p95_abs_channel_linear": 0.04350467564358815
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.012913253738808257,
+              0.010931385839971396,
+              0.003653776766584283
+            ],
+            "p95_abs_channel_linear": 0.036247952021787405
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 69,
+              "candidate_y": 69
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 69,
+              "candidate_y": 69
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 6,
+      "name": "River valley",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 14,
+              "candidate_y": 14
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 17417,
+            "mean_abs_rgb_linear": [
+              0.0008303125978570446,
+              0.0011969118933129355,
+              0.0018456441434623343
+            ],
+            "p95_abs_channel_linear": 0.006540423028172815
+          },
+          "terrain": {
+            "pixels": 46583,
+            "mean_abs_rgb_linear": [
+              0.02170972233261716,
+              0.01980765979684399,
+              0.0046811227191146014
+            ],
+            "p95_abs_channel_linear": 0.05495245074685989
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.01602758671776845,
+              0.014742919230659585,
+              0.003909473807362495
+            ],
+            "p95_abs_channel_linear": 0.04882100422709307
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 14,
+              "candidate_y": 14
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 14,
+              "candidate_y": 14
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 7,
+      "name": "Rocky stream",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 13,
+              "candidate_y": 13
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 8723,
+            "mean_abs_rgb_linear": [
+              0.0009446590074061022,
+              0.0013166315734486364,
+              0.0019273611552269095
+            ],
+            "p95_abs_channel_linear": 0.0067538292554250035
+          },
+          "terrain": {
+            "pixels": 55277,
+            "mean_abs_rgb_linear": [
+              0.020105117759309447,
+              0.019070044343034036,
+              0.0046260435186520924
+            ],
+            "p95_abs_channel_linear": 0.04830966790504598
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.017493607107858695,
+              0.016650309661954323,
+              0.004258221545899938
+            ],
+            "p95_abs_channel_linear": 0.04502009442981114
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 13,
+              "candidate_y": 13
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 13,
+              "candidate_y": 13
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 8,
+      "name": "Reflective bend",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 12,
+              "candidate_y": 12
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 9632,
+            "mean_abs_rgb_linear": [
+              0.0009922301237742358,
+              0.001369294851266274,
+              0.002044590691269505
+            ],
+            "p95_abs_channel_linear": 0.006839737647885813
+          },
+          "terrain": {
+            "pixels": 54368,
+            "mean_abs_rgb_linear": [
+              0.024361535574271075,
+              0.024133448295760224,
+              0.005100494309374195
+            ],
+            "p95_abs_channel_linear": 0.06061899707686269
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.02084445510397128,
+              0.020707443202363875,
+              0.0046405808148493296
+            ],
+            "p95_abs_channel_linear": 0.05571071814910558
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 12,
+              "candidate_y": 12
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 12,
+              "candidate_y": 12
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 9,
+      "name": "Solitary tree",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 278,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 30,
+              "candidate_y": 30
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 190,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 220,
+              "reference_y": 51,
+              "candidate_y": 51
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 11491,
+            "mean_abs_rgb_linear": [
+              0.0009554902525811718,
+              0.001348473871634282,
+              0.0019684602848159295
+            ],
+            "p95_abs_channel_linear": 0.00679674467107072
+          },
+          "terrain": {
+            "pixels": 49922,
+            "mean_abs_rgb_linear": [
+              0.024627084954915814,
+              0.01998150686003494,
+              0.004872924908613472
+            ],
+            "p95_abs_channel_linear": 0.046464752929528064
+          },
+          "sea": {
+            "pixels": 2587,
+            "mean_abs_rgb_linear": [
+              0.034104293210654994,
+              0.05371226147434693,
+              0.1033902428204779
+            ],
+            "p95_abs_channel_linear": 0.13966956177182416
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.020760010627307195,
+              0.017999464361872837,
+              0.008333692071831513
+            ],
+            "p95_abs_channel_linear": 0.05311659842267863
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 278,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 30,
+              "candidate_y": 30
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 190,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 220,
+              "reference_y": 51,
+              "candidate_y": 51
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 278,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 30,
+              "candidate_y": 30
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 190,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 220,
+              "reference_y": 51,
+              "candidate_y": 51
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 10,
+      "name": "River mouth",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 178,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 33,
+              "candidate_y": 33
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 412,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 75,
+              "reference_y": 57,
+              "candidate_y": 57
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 10683,
+            "mean_abs_rgb_linear": [
+              0.001048294640597504,
+              0.0014571434987609808,
+              0.0020174473682288167
+            ],
+            "p95_abs_channel_linear": 0.006925955449242016
+          },
+          "terrain": {
+            "pixels": 39536,
+            "mean_abs_rgb_linear": [
+              0.02828839276152982,
+              0.022884692452789398,
+              0.004082996971290568
+            ],
+            "p95_abs_channel_linear": 0.04759400181213726
+          },
+          "sea": {
+            "pixels": 13781,
+            "mean_abs_rgb_linear": [
+              0.03383632834679867,
+              0.05324490469140224,
+              0.10306675629497351
+            ],
+            "p95_abs_channel_linear": 0.1444212440502453
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.02493605107519547,
+              0.025845373380670767,
+              0.0250521988592607
+            ],
+            "p95_abs_channel_linear": 0.09453315081612945
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 178,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 33,
+              "candidate_y": 33
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 412,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 75,
+              "reference_y": 57,
+              "candidate_y": 57
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 178,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 33,
+              "candidate_y": 33
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 412,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 75,
+              "reference_y": 57,
+              "candidate_y": 57
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 11,
+      "name": "Sweeping coast",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 110,
+              "candidate_y": 110
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 20480,
+            "mean_abs_rgb_linear": [
+              0.0008851030354802631,
+              0.0013000177500577875,
+              0.0018661291288785732
+            ],
+            "p95_abs_channel_linear": 0.006668231952526971
+          },
+          "terrain": {
+            "pixels": 21560,
+            "mean_abs_rgb_linear": [
+              0.027365587338012354,
+              0.017158311927654917,
+              0.0031616377450704664
+            ],
+            "p95_abs_channel_linear": 0.045372652185764376
+          },
+          "sea": {
+            "pixels": 21960,
+            "mean_abs_rgb_linear": [
+              0.034261079220132246,
+              0.05847578429733604,
+              0.12265571512048432
+            ],
+            "p95_abs_channel_linear": 0.16101701245637545
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.021257848013254227,
+              0.026260715497668223,
+              0.04374848028732993
+            ],
+            "p95_abs_channel_linear": 0.14684697022345622
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 110,
+              "candidate_y": 110
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 110,
+              "candidate_y": 110
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 12,
+      "name": "Open ocean",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 50,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 270,
+              "reference_y": 70,
+              "candidate_y": 70
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 354,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 150,
+              "candidate_y": 150
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 20751,
+            "mean_abs_rgb_linear": [
+              0.0008646236643179259,
+              0.0012649061610970585,
+              0.0018364854248888857
+            ],
+            "p95_abs_channel_linear": 0.006625550491574428
+          },
+          "terrain": {
+            "pixels": 23778,
+            "mean_abs_rgb_linear": [
+              0.028275724587062304,
+              0.020737199184605114,
+              0.005081352266389386
+            ],
+            "p95_abs_channel_linear": 0.053726563814212785
+          },
+          "sea": {
+            "pixels": 19471,
+            "mean_abs_rgb_linear": [
+              0.034471354209025896,
+              0.05918412989567082,
+              0.12483598234446233
+            ],
+            "p95_abs_channel_linear": 0.16205245408623575
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.02127302691708363,
+              0.026120490361858668,
+              0.04046272992923883
+            ],
+            "p95_abs_channel_linear": 0.1447334502134478
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 50,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 270,
+              "reference_y": 70,
+              "candidate_y": 70
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 354,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 150,
+              "candidate_y": 150
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 50,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 270,
+              "reference_y": 70,
+              "candidate_y": 70
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 354,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 150,
+              "candidate_y": 150
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 13,
+      "name": "Rocky headland",
+      "log_vs_reference": {
+        "different_owner_pixels": 1,
+        "edges": {
+          "skyline": {
+            "matched": 143,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 177,
+              "reference_y": 93,
+              "candidate_y": 93
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 255,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": -0.00392156862745098,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": -1,
+              "x": 197,
+              "reference_y": 115,
+              "candidate_y": 114
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 22488,
+            "mean_abs_rgb_linear": [
+              0.0007862137426599364,
+              0.0011782783825393763,
+              0.0017884172690438834
+            ],
+            "p95_abs_channel_linear": 0.006413323759943856
+          },
+          "terrain": {
+            "pixels": 28932,
+            "mean_abs_rgb_linear": [
+              0.03352632161915061,
+              0.02971371612068675,
+              0.006149769808581347
+            ],
+            "p95_abs_channel_linear": 0.06919936764472127
+          },
+          "sea": {
+            "pixels": 12579,
+            "mean_abs_rgb_linear": [
+              0.03481176352249667,
+              0.05934297413775609,
+              0.12436443003518055
+            ],
+            "p95_abs_channel_linear": 0.16101701245637545
+          },
+          "all": {
+            "pixels": 63999,
+            "mean_abs_rgb_linear": [
+              0.022274739997183025,
+              0.02551054908278219,
+              0.027852360709705693
+            ],
+            "p95_abs_channel_linear": 0.1202735673587807
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 143,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 177,
+              "reference_y": 93,
+              "candidate_y": 93
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 255,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 176,
+              "candidate_y": 176
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 1,
+        "edges": {
+          "skyline": {
+            "matched": 143,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 177,
+              "reference_y": 93,
+              "candidate_y": 93
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 255,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": -0.00392156862745098,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": -1,
+              "x": 197,
+              "reference_y": 115,
+              "candidate_y": 114
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 14,
+      "name": "Coastal hill",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 149,
+              "candidate_y": 149
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 38,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 6,
+              "reference_y": 199,
+              "candidate_y": 199
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 29730,
+            "mean_abs_rgb_linear": [
+              0.0006078673483379528,
+              0.0009319189486128581,
+              0.0015961634609276815
+            ],
+            "p95_abs_channel_linear": 0.005953462971698298
+          },
+          "terrain": {
+            "pixels": 34037,
+            "mean_abs_rgb_linear": [
+              0.033448833341890256,
+              0.033001373406452934,
+              0.008874374580704902
+            ],
+            "p95_abs_channel_linear": 0.0741411412715926
+          },
+          "sea": {
+            "pixels": 233,
+            "mean_abs_rgb_linear": [
+              0.04555279546035924,
+              0.0730376502725165,
+              0.13589509294278115
+            ],
+            "p95_abs_channel_linear": 0.1437466815379908
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.01823724434478558,
+              0.018249866710799676,
+              0.0059558528742578234
+            ],
+            "p95_abs_channel_linear": 0.065682000071076
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 149,
+              "candidate_y": 149
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 38,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 6,
+              "reference_y": 199,
+              "candidate_y": 199
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 320,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 0,
+              "reference_y": 149,
+              "candidate_y": 149
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 38,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 6,
+              "reference_y": 199,
+              "candidate_y": 199
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 15,
+      "name": "Woodland refuge",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 24,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 222,
+              "reference_y": 1,
+              "candidate_y": 1
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 55,
+            "mean_abs_rgb_linear": [
+              0.0007759302414017293,
+              0.0009556920421109732,
+              0.0015074349872211314
+            ],
+            "p95_abs_channel_linear": 0.00637111607066132
+          },
+          "terrain": {
+            "pixels": 63945,
+            "mean_abs_rgb_linear": [
+              0.028493311339486307,
+              0.02069643680290151,
+              0.005674504491477857
+            ],
+            "p95_abs_channel_linear": 0.053726563814212785
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.02846949171510514,
+              0.020679472100372704,
+              0.005670923416122638
+            ],
+            "p95_abs_channel_linear": 0.053726563814212785
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 24,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 222,
+              "reference_y": 1,
+              "candidate_y": 1
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 24,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 222,
+              "reference_y": 1,
+              "candidate_y": 1
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 16,
+      "name": "Grass and small stones",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "terrain": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.012738461092505619,
+              0.009618307347297874,
+              0.0019291419720374294
+            ],
+            "p95_abs_channel_linear": 0.02146094727394099
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.012738461092505619,
+              0.009618307347297874,
+              0.0019291419720374294
+            ],
+            "p95_abs_channel_linear": 0.02146094727394099
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 17,
+      "name": "Woodland floor",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "terrain": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.02163192283481956,
+              0.011745700979034825,
+              0.003483930107439681
+            ],
+            "p95_abs_channel_linear": 0.0351622164441968
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.02163192283481956,
+              0.011745700979034825,
+              0.003483930107439681
+            ],
+            "p95_abs_channel_linear": 0.0351622164441968
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 18,
+      "name": "Stream rocks and water",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "terrain": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.015397516220069619,
+              0.010138592208926716,
+              0.0032818568572431346
+            ],
+            "p95_abs_channel_linear": 0.03267072896440029
+          },
+          "sea": {
+            "pixels": 0,
+            "mean_abs_rgb_linear": null,
+            "p95_abs_channel_linear": null
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.015397516220069619,
+              0.010138592208926716,
+              0.0032818568572431346
+            ],
+            "p95_abs_channel_linear": 0.03267072896440029
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 0,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": null,
+            "median_signed_px": null,
+            "p95_abs_px": null,
+            "worst_matched": null,
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    },
+    {
+      "index": 19,
+      "name": "Headland rock face",
+      "log_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 97,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 168,
+              "reference_y": 90,
+              "candidate_y": 90
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 192,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 112,
+              "reference_y": 199,
+              "candidate_y": 199
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        },
+        "linear_rgb": {
+          "sky": {
+            "pixels": 17950,
+            "mean_abs_rgb_linear": [
+              0.0009058808897707617,
+              0.0013115174740977432,
+              0.0018983194377613676
+            ],
+            "p95_abs_channel_linear": 0.006710991611786343
+          },
+          "terrain": {
+            "pixels": 27706,
+            "mean_abs_rgb_linear": [
+              0.034121909379881674,
+              0.03821265811519064,
+              0.009721525203878995
+            ],
+            "p95_abs_channel_linear": 0.08602279651262482
+          },
+          "sea": {
+            "pixels": 18344,
+            "mean_abs_rgb_linear": [
+              0.0358196369774877,
+              0.05945440909105057,
+              0.12114755321790176
+            ],
+            "p95_abs_channel_linear": 0.15776035678931039
+          },
+          "all": {
+            "pixels": 64000,
+            "mean_abs_rgb_linear": [
+              0.0252924625619602,
+              0.03395145819946516,
+              0.0394648457411852
+            ],
+            "p95_abs_channel_linear": 0.14045531878613043
+          }
+        }
+      },
+      "physical_vs_log": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 97,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 168,
+              "reference_y": 90,
+              "candidate_y": 90
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 192,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 112,
+              "reference_y": 199,
+              "candidate_y": 199
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      },
+      "physical_vs_reference": {
+        "different_owner_pixels": 0,
+        "edges": {
+          "skyline": {
+            "matched": 97,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 168,
+              "reference_y": 90,
+              "candidate_y": 90
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          },
+          "shore": {
+            "matched": 192,
+            "missing_reference": 0,
+            "extra_candidate": 0,
+            "unmatched_total": 0,
+            "mean_signed_px": 0.0,
+            "median_signed_px": 0.0,
+            "p95_abs_px": 0.0,
+            "worst_matched": {
+              "signed_px": 0,
+              "x": 112,
+              "reference_y": 199,
+              "candidate_y": 199
+            },
+            "first_missing_xy": null,
+            "first_extra_xy": null
+          }
+        }
+      }
+    }
+  ]
+}

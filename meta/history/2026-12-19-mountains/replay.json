@@ -1,0 +1,47 @@
+{
+  "build": "7214055e",
+  "scene": "mountains",
+  "width": 1179,
+  "height": 2013,
+  "setupMs": 31.89999771118164,
+  "initialBakeMs": 30.800003051757812,
+  "retainedBytes": 40136388,
+  "staticPasses": 8,
+  "turn": {
+    "host": {
+      "medianMs": 0.049999237060546875,
+      "p95Ms": 0.10000228881835938,
+      "samples": 12
+    },
+    "gpu": {
+      "medianMs": 4.784128,
+      "p95Ms": 12.255232,
+      "samples": 12
+    }
+  },
+  "light": {
+    "host": {
+      "medianMs": 0,
+      "p95Ms": 0.10000228881835938,
+      "samples": 60
+    },
+    "gpu": {
+      "medianMs": 1.114112,
+      "p95Ms": 1.835008,
+      "samples": 60
+    }
+  },
+  "relightBuilds": 0,
+  "probes": {
+    "count": 660,
+    "ownerErrors": 0,
+    "depthM": 0.013671875,
+    "heightM": 0.005126953125,
+    "rootM": 0.0048828125,
+    "colour": 0
+  },
+  "editMs": 14.299999237060547,
+  "silhouette": 2436,
+  "changed": 59273,
+  "summary": "1179 × 2013 · GPU median / p95 ms\nTurn 4.78 / 12.26\nRelight 1.11 / 1.84\n60 frames · 0 rebuilds\n660 probes · 0 owner errors\nMax depth error 0.014 m\nSummit edit 14.3 ms\n2436 changed pixels at 320 × 200"
+}
