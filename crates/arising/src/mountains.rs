@@ -164,11 +164,18 @@ impl Mountains {
         else {
             panic!("invalid observation")
         };
-        let [days, latitude, bearing, elevation, indexed, logarithmic] = match settings {
-            &[days, latitude, bearing, elevation, indexed, logarithmic] if self.eye => {
-                [days, latitude, bearing, elevation, indexed, logarithmic]
+        let (days, latitude, sun, indexed, logarithmic) = match settings {
+            &[days, latitude, bearing, elevation, indexed, logarithmic] if self.eye => (
+                days,
+                latitude,
+                Some([bearing, elevation]),
+                indexed,
+                logarithmic,
+            ),
+            &[days, latitude, indexed, logarithmic] if self.eye => {
+                (days, latitude, None, indexed, logarithmic)
             }
-            [] => [20625., 40., f64::NAN, f64::NAN, 1., 1.],
+            [] => (20625., 40., None, 1., 1.),
             _ => panic!("invalid Eye observation"),
         };
         let mut view = View::new(
@@ -184,9 +191,7 @@ impl Mountains {
         }
         self.camera = view.camera();
         self.flags = [indexed as f32, logarithmic as f32, 0., 0.];
-        let light = self
-            .ephemeris
-            .light([days, hour, latitude], bearing, elevation);
+        let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; WEATHER + 3];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
         if self.eye {

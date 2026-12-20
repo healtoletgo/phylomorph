@@ -103,13 +103,13 @@ impl Ephemeris {
         angles(if index == 0 { light.sun } else { light.moon })
     }
 
-    pub(crate) fn light(&mut self, key: [f64; 3], bearing: f64, elevation: f64) -> &Orbit {
+    pub(crate) fn light(&mut self, key: [f64; 3], override_sun: Option<[f64; 2]>) -> &Orbit {
         if key != self.key {
             self.natural = orbit(key[0], key[1], key[2]);
             self.key = key;
             self.manual = None;
         }
-        let sun = sun_direction(&[bearing as f32, elevation as f32]);
+        let sun = override_sun.and_then(|[az, alt]| sun_direction(&[az as f32, alt as f32]));
         if sun != self.manual.as_ref().map(|light| light.sun) {
             self.manual = sun.map(|sun| self.natural.with_sun(sun));
         }
@@ -322,11 +322,12 @@ impl Coast {
         let [w, h, yaw, pitch, fov, hour, ridge, haze, tint, ref settings @ ..] = *values else {
             panic!("invalid view")
         };
-        let [mode, days, latitude, bearing, elevation] = match settings {
+        let (mode, days, latitude, sun) = match settings {
             &[mode, days, latitude, bearing, elevation] if self.eye => {
-                [mode, days, latitude, bearing, elevation]
+                (mode, days, latitude, Some([bearing, elevation]))
             }
-            [] if !self.eye => [0., 20625., 40., f64::NAN, f64::NAN],
+            &[mode, days, latitude] if self.eye => (mode, days, latitude, None),
+            [] if !self.eye => (0., 20625., 40., None),
             _ => panic!("invalid Eye view"),
         };
         let yaw = if self.eye { yaw - f64::from(WEST) } else { yaw };
@@ -336,9 +337,7 @@ impl Coast {
             yaw.rem_euclid(360.) as f32,
             pitch as f32,
         );
-        let light = self
-            .ephemeris
-            .light([days, hour, latitude], bearing, elevation);
+        let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut sun = light.sun;
         let mut rows = [[0.; 4]; EYE_RIDGE + 2];
         let ridge_slot = if self.eye {

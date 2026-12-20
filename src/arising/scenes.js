@@ -1,5 +1,13 @@
+// @ts-check
 // A scene chooses contributions, an execution strategy, editable occurrences
 // and an initial observation. Only the catalogue knows the historical URLs.
+/**
+ * @typedef {{title:string, sky?:'light'|'orbit', terrain?:'coast'|'v8', visibility?:'prefix'|'inverse',
+ * benchmark:'light'|'edits'|'day'|'coast'|'terrain'|'visibility'|'lens', second?:boolean, daylight?:boolean,
+ * parts?:{id:string,form:'Moon',label:string}[], view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
+ * sun?:[number,number],brightness?:number,ridge?:number,haze?:number,tint?:number}}} Scene
+ */
+/** @type {Record<string,Scene>} */
 export const scenes = {
   first: {
     title: 'First light',
@@ -31,6 +39,7 @@ export const scenes = {
   eye: { title: 'The Eye', terrain: 'v8', visibility: 'inverse', benchmark: 'lens', view: { fov: 57 } },
 };
 
+/** @param {URLSearchParams} query */
 export function readScene(query) {
   const id =
     Object.keys(scenes).find((key) => query.has(key)) ??
@@ -44,7 +53,7 @@ export function readScene(query) {
   }
   if (scene.visibility) {
     if (query.has('prefix')) scene.visibility = 'prefix';
-    view.indexed = !query.has('scan');
+    Object.assign(view, { indexed: !query.has('scan') });
   }
   if (query.has('canvas')) Object.assign(view, { lens: 'canvas', fov: 78 });
   return { id, parts: [], ...scene, view, direct: query.has('direct') };

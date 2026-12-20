@@ -1,6 +1,9 @@
 import { createDepth } from './depth.js';
 import { createField } from './field.js';
 
+/** @typedef {{source:string,width:number,height:number,seed:number} |
+ * {depth:string|null,values:Float32Array,direct?:boolean,format?:string,gridBytes?:number}} DrawSpec */
+/** @param {DrawSpec|null} fieldSpec */
 export async function createDraw(
   canvas,
   code,
@@ -24,6 +27,7 @@ export async function createDraw(
     return {
       ...renderer,
       device,
+      /** @param {DrawSpec|null} spec */
       offscreen: (source, values, spec = null) => setup(device, info, null, source, values, spec),
       destroy() {
         renderer.destroy();

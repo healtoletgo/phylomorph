@@ -196,7 +196,7 @@ export function studio(model, canvas, queue, view, initialParts) {
     el('edit').hidden = mode !== 'edit' || !part();
     el('drawer').hidden = mode !== 'json';
     el('json').setAttribute('aria-expanded', String(mode === 'json'));
-    el('tip').hidden = !!mode;
+    el('tip').hidden = !!mode || !parts().length;
     mark();
     el('issue').textContent = '';
     if (mode) editor.onOpen?.();

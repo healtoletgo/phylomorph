@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noUncheckedIndexedAccess": false,
+    "noImplicitAny": false,
+    "rootDirs": ["src/arising", "docs/phylomorph/arising"],
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/arising/*.js", "docs/phylomorph/arising/controls.d.ts"]
+}

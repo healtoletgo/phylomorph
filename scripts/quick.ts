@@ -1,16 +1,18 @@
-// The pre-push gate has ten seconds. Smoke the last Arising build (npm run arising).
+// The pre-push gate has ten seconds. Build before checking the WASM bindings and opening every scene.
 // Bedrock and Landfall are frozen. The full check is npm run check.
 import { report, runSteps, type Step, secs } from './steps.ts';
 
 const LIMIT = 10_000;
 const npm = (name: string) => `nice -n 8 npm run --silent ${name}`;
 const steps: Step[] = [
-  { name: 'typecheck', cmd: npm('typecheck') },
+  { name: 'typecheck', cmd: 'node_modules/.bin/tsc --noEmit -p .' },
   { name: 'lint', cmd: npm('lint') },
 ];
 steps.unshift({
   name: 'smoke',
-  cmd: 'node scripts/smoke.ts --budget 7500 --only arising --no-tour',
+  cmd:
+    'node scripts/arising.ts && node_modules/.bin/tsc -p tsconfig.arising.json && ' +
+    'node scripts/smoke.ts --budget 7500 --only arising --no-tour',
   show: /^smoke:|skipped|stopped/,
 });
 const { outcomes, ms, killed } = await runSteps(steps, LIMIT);

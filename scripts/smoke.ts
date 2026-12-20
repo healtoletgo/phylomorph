@@ -202,6 +202,12 @@ const pages = [
     .filter((d) => d.isDirectory() && d.name !== 'terrain2' && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
 ].filter((p) => (only ? p.includes(only) : !p.startsWith('bedrock/')));
+if (pages.includes('arising/index.html')) {
+  const { scenes } = await import(join(DOCS, 'arising/scenes.js'));
+  for (const id of Object.keys(scenes)) {
+    if (id !== 'day') pages.push(`arising/index.html?${id}`);
+  }
+}
 // the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts);
 // the redirect is a page's work
 const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;

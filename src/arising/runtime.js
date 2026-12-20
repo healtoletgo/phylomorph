@@ -1,5 +1,6 @@
+// @ts-check
 import { DaySky, Sky } from './arising.js';
-import { body } from './clock.js';
+import { body, sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { focal, lenses } from './lens.js';
 
@@ -23,21 +24,16 @@ export async function compile(scene, canvas, fail) {
   const orbit = scene.sky === 'orbit';
   const model = orbit ? DaySky.eye(scene.second, direct, scene.daylight) : Sky.eye();
   function observe(v, w, h) {
+    /** @type {[number,number,number,number,number,number]} */
     const camera = [w, h, v.yaw, v.pitch, focal(v, w, h), v.fov ? lenses.indexOf(v.lens) : 0];
-    if (!orbit) return model.observe_eye(new Float32Array([...camera, ...body(v, 0)]));
-    return model.observe_eye(
-      new Float64Array([
-        ...camera,
-        Date.parse(v.date) / 86400000,
-        v.hour,
-        v.latitude,
-        v.brightness,
-        23,
-        ...(v.sun ?? []),
-      ]),
-    );
+    if (model instanceof Sky) return model.observe_eye(new Float32Array([...camera, ...body(v, 0)]));
+    const sun = sunAngles(v);
+    /** @type {[...typeof camera,days:number,hour:number,latitude:number,brightness:number,seed:number,...typeof sun]} */
+    const args = [...camera, Date.parse(v.date) / 86400000, v.hour, v.latitude, v.brightness, 23, ...sun];
+    return model.observe_eye(new Float64Array(args));
   }
   let uniforms = observe(view, 1, 1);
+  /** @type {import('./draw.js').DrawSpec|null} */
   let spec = null;
   if (orbit && !direct && !scene.daylight) {
     const [width, height] = DaySky.resolution();
@@ -59,11 +55,13 @@ export async function compile(scene, canvas, fail) {
     api: {
       compareProbe,
       sample: (d) => model.sample(new Float32Array(d)),
-      ...(orbit && { ambient: () => model.ambient(), body: (i) => model.body(i) }),
+      ...(model instanceof DaySky && { ambient: () => model.ambient(), body: (i) => model.body(i) }),
     },
     diagnostics: () => ({
       stats: [...model.stats()],
-      ...(orbit ? { astronomy: [...model.astronomy()] } : { plan: model.dump(), sun: [...model.sun()] }),
+      ...(model instanceof DaySky
+        ? { astronomy: [...model.astronomy()] }
+        : { plan: model.dump(), sun: [...model.sun()] }),
     }),
   };
 }

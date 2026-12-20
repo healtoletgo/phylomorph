@@ -165,6 +165,5 @@ export async function replay(sky, renderer, canvas) {
     };
   } finally {
     target.destroy();
-    sky.free();
   }
 }

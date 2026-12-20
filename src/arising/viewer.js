@@ -1,22 +1,34 @@
+// @ts-check
 import { advance, angles, body, keys } from './clock.js';
 import { eyeControls } from './eye.js';
 import { boundedPitch, lenses, maxField } from './lens.js';
 import { navigate } from './navigation.js';
 import { studio } from './studio.js';
 
-const el = (id) => document.getElementById(id);
+/** @template {keyof ArisingControls} K @param {K} id @returns {ArisingControls[K]} */
+function el(id) {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing control #${id}`);
+  return /** @type {ArisingControls[K]} */ (element);
+}
+/** @param {HTMLInputElement} input */
+function output(input) {
+  const result = input.nextElementSibling;
+  if (!(result instanceof HTMLOutputElement)) throw new Error(`Missing output for ${input.id}`);
+  return result;
+}
 function syncControls(view) {
   const bearing = Math.round(((view.yaw % 360) + 360) % 360) % 360;
   const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(bearing / 45) % 8];
   el('angle').textContent = `${bearing}° ${cardinal}`;
   const minute = Math.floor(view.hour * 60 + 1e-7) % 1440;
-  el('coast-hour').value = minute;
+  el('coast-hour').valueAsNumber = minute;
   el('coast-time').textContent = `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`;
-  for (const id of ['ridge', 'haze']) {
+  for (const id of /** @type {const} */ (['ridge', 'haze'])) {
     if (!(id in view)) continue;
     const input = el(`coast-${id}`);
-    input.value = view[id];
-    input.nextElementSibling.textContent = `${view[id].toFixed(2)}×`;
+    input.valueAsNumber = view[id];
+    output(input).value = `${view[id].toFixed(2)}×`;
   }
 }
 
@@ -100,10 +112,11 @@ function showSample(canvas, scene, x, y, change) {
 
 function mountainControls(canvas, study, scene, change, stop, toggleOptions, fail) {
   const selector = el('mountain-view');
+  /** @type {Promise<void>|null} */
   let pending = null;
   function liftTo(value) {
     el('lift').value = value;
-    el('lift').nextElementSibling.value = `${value} m`;
+    output(el('lift')).value = `${value} m`;
     pending ??= (async () => {
       do {
         const lift = Number(el('lift').value);
@@ -117,7 +130,7 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
   }
   function syncPaint(next) {
     el('snowLine').value = next.snowLine;
-    el('snowLine').nextElementSibling.value = `${next.snowLine} m`;
+    output(el('snowLine')).value = `${next.snowLine} m`;
     el('snowTint').value =
       '#' +
       study
@@ -129,21 +142,21 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
             .padStart(2, '0'),
         )
         .join('');
-    for (const key of ['snow', 'band']) el(key).checked = next[key];
+    for (const key of /** @type {const} */ (['snow', 'band'])) el(key).checked = next[key];
   }
   syncPaint(scene.opening);
-  el('snowLine').oninput = (e) => change({ snowLine: Number(e.target.value) });
-  el('snowTint').oninput = (e) => change({ snowTint: e.target.value, snow: true });
-  el('snow').onchange = (e) => change({ snow: e.target.checked });
+  el('snowLine').oninput = () => change({ snowLine: Number(el('snowLine').value) });
+  el('snowTint').oninput = () => change({ snowTint: el('snowTint').value, snow: true });
+  el('snow').onchange = () => change({ snow: el('snow').checked });
   el('natural').hidden = false;
   el('natural').onclick = () => change({ ...study.snowDefaults, band: false, bandHeight: null });
   document.body.classList.add('mountains');
   el('paint').hidden = false;
-  el('lift').oninput = (e) => {
+  el('lift').oninput = () => {
     stop();
-    liftTo(Number(e.target.value)).catch(fail);
+    liftTo(Number(el('lift').value)).catch(fail);
   };
-  el('band').onchange = (e) => change({ band: e.target.checked });
+  el('band').onchange = () => change({ band: el('band').checked });
   selector.hidden = false;
   const custom = new Option('Choose a view…', '-1');
   custom.disabled = true;
@@ -170,6 +183,7 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
         next.lift = scene.stats.lift;
         return liftTo(patch.lift);
       }
+      return undefined;
     },
   };
 }
@@ -177,13 +191,15 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
 export async function startViewer(canvas, definition, scene, query, fail) {
   const { opening, study, model } = scene;
   const retained = !definition.direct;
+  /** @type {number|null} */
   let follow = null;
   let view = { ...opening };
   let scheduled = false,
     dirty = true,
     busy = false,
-    flight = 0,
-    clock = null;
+    flight = 0;
+  /** @type {{initial:typeof view,start:number,rate:string}|null} */
+  let clock = null;
   const status = el('status');
   const playButton = el('coast-play');
   const settings = el('coast-settings');
@@ -229,7 +245,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   }
   function setPlaying(playing) {
     playButton.setAttribute('aria-label', playing ? 'Pause day' : 'Play day');
-    playButton.querySelector('path').setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
+    playButton.querySelector('path')?.setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
   }
   function stop() {
     clock = null;
@@ -327,13 +343,13 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   playButton.onclick = play;
   settings.onclick = () => toggleOptions(options.hidden);
   el('coast-unpin').onclick = unpin;
-  el('coast-hour').oninput = (e) => {
+  el('coast-hour').oninput = () => {
     stop();
-    return change({ hour: Number(e.target.value) / 60 });
+    return change({ hour: Number(el('coast-hour').value) / 60 });
   };
-  el('coast-ridge').oninput = (e) => change({ ridge: Number(e.target.value) });
-  el('coast-haze').oninput = (e) => change({ haze: Number(e.target.value) });
-  for (const name of ['ridge', 'haze']) el(`coast-${name}`).closest('label').hidden = !(name in view);
+  el('coast-ridge').oninput = () => change({ ridge: Number(el('coast-ridge').value) });
+  el('coast-haze').oninput = () => change({ haze: Number(el('coast-haze').value) });
+  for (const name of /** @type {const} */ (['ridge', 'haze'])) showSetting(el(`coast-${name}`), name in view);
   const mode = el('coast-mode');
   mode.hidden = !definition.terrain && definition.sky !== 'orbit';
   const other = new URLSearchParams(query);
@@ -388,7 +404,8 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   el('headland').hidden = false;
   status.textContent = '';
   drawIfChanged();
-  window.arising = {
+  const api = {
+    report: /** @type {unknown} */ (undefined),
     build: 'BUILD_ID',
     scene: editor.api,
     study: definition.id,
@@ -406,14 +423,15 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     replay,
     reset,
   };
-  el('run-benchmark').onclick = () => showReplay(replay).catch(fail);
-  if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showReplay(replay);
+  Object.assign(window, { arising: api });
+  el('run-benchmark').onclick = () => showReplay(api).catch(fail);
+  if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showReplay(api);
 }
-async function showReplay(replay) {
+async function showReplay(api) {
   const status = el('status');
-  window.arising.report = undefined;
-  const report = await replay();
-  window.arising.report = report;
+  api.report = undefined;
+  const report = await api.replay();
+  api.report = report;
   status.textContent = `${el('study').textContent} · ${report.build}\n${report.summary}\nTap to close`;
   status.onclick = () => {
     status.textContent = '';
@@ -421,9 +439,15 @@ async function showReplay(replay) {
   };
 }
 
+/** @param {HTMLInputElement} input @param {boolean} show */
+function showSetting(input, show) {
+  const label = input.closest('label');
+  if (label) label.hidden = !show;
+}
+/** @param {import('./scenes.js').Scene} scene */
 function timeControls(scene, current, change, stop, aim) {
   const orbit = scene.sky === 'orbit';
-  el('brightness').closest('label').hidden = !orbit;
+  showSetting(el('brightness'), orbit);
   el('pair').hidden = !orbit;
   if (scene.second) {
     el('pair').href = './';
@@ -431,13 +455,13 @@ function timeControls(scene, current, change, stop, aim) {
   }
   el('moonAim').hidden = scene.sky === 'light';
   el('starsAim').hidden = !orbit && !scene.visibility;
-  el('date').onchange = (e) => {
+  el('date').onchange = () => {
     stop();
-    if (e.target.value && e.target.validity.valid) change({ date: e.target.value });
-    else e.target.value = current().date;
+    if (el('date').value && el('date').validity.valid) change({ date: el('date').value });
+    else el('date').value = current().date;
   };
-  el('lat').oninput = (e) => change({ latitude: Number(e.target.value) });
-  el('brightness').oninput = (e) => change({ brightness: Number(e.target.value) });
+  el('lat').oninput = () => change({ latitude: Number(el('lat').value) });
+  el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });
   el('rate').onchange = () => {
     stop();
     el('coast-play').click();
@@ -447,7 +471,7 @@ function timeControls(scene, current, change, stop, aim) {
     change({ hour: 0, yaw: 175, pitch: 37, fov: 52 });
   };
   el('orbit').onclick = () => change({ sun: null });
-  for (const [index, id] of ['sunAim', 'moonAim'].entries())
+  for (const [index, id] of /** @type {const} */ (['sunAim', 'moonAim']).entries())
     el(id).onclick = () => {
       const v = current();
       if (body(v, index)[1] < 0) {

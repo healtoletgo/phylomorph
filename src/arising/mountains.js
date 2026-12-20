@@ -1,4 +1,6 @@
+// @ts-check
 import { Mountains, Terrain } from './arising.js';
+import { sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { focal, lenses } from './lens.js';
 import { gridBytes, horizonBytes, packGrid, radial } from './radial.js';
@@ -6,6 +8,7 @@ import { createShape, v8 } from './shape.js';
 
 // One surface occurrence, whether its inputs come from the V8 preset or an edit.
 export const snowDefaults = { snowLine: v8.materials.snowAt[0], snowTint: null, snow: true };
+/** @returns {[number,number,number,number,number,number]} */
 export function paint(v) {
   const tint = v.snowTint
     ? v.snowTint
@@ -13,7 +16,8 @@ export function paint(v) {
         .match(/../g)
         .map((c) => Number.parseInt(c, 16) / 255)
     : v8.materials.snow;
-  return [v.snowLine, Number(v.snow), v.bandHeight ?? v.snowLine * 0.55, ...tint];
+  const [r, g, b] = tint;
+  return [v.snowLine, Number(v.snow), v.bandHeight ?? v.snowLine * 0.55, r, g, b];
 }
 export const views = v8.views;
 export function framing(index, aspect) {
@@ -46,25 +50,28 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   };
   function observe(v, w, h) {
     const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
-    return model.observe(
-      new Float64Array([
-        w,
-        h,
-        v.yaw,
-        v.pitch,
-        focal(v, w, h),
-        v.hour,
-        k,
-        Number(v.band),
-        ...paint(v),
-        v.fov ? lenses.indexOf(v.lens) : 0,
-        Date.parse(v.date) / 86400000,
-        v.latitude,
-        ...(v.sun ?? [NaN, NaN]),
-        Number(v.indexed),
-        Number(v.logarithmic),
-      ]),
-    );
+    const sun = sunAngles(v);
+    /** @type {[width:number,height:number,yaw:number,pitch:number,focal:number,hour:number,haze:number,band:number,
+     * ...ReturnType<typeof paint>,lens:number,days:number,lat:number,...typeof sun,
+     * indexed:number,logarithmic:number]} */
+    const args = [
+      w,
+      h,
+      v.yaw,
+      v.pitch,
+      focal(v, w, h),
+      v.hour,
+      k,
+      Number(v.band),
+      ...paint(v),
+      v.fov ? lenses.indexOf(v.lens) : 0,
+      Date.parse(v.date) / 86400000,
+      v.latitude,
+      ...sun,
+      Number(v.indexed),
+      Number(v.logarithmic),
+    ];
+    return model.observe(new Float64Array(args));
   }
   const initial = observe(opening, 1, 1);
   const start = performance.now();
@@ -125,6 +132,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   }
   await rebuild(0);
   stats.initialBakeMs = stats.shape.bakeMs;
+  /** @param {{setDepth:(values:Float32Array)=>void}} output */
   function prepare(v, w, h, output = target) {
     const values = observe(v, w, h);
     const camera = model.depth();

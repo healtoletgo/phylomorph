@@ -10,8 +10,8 @@
   },
   "scripts": {
     "build": "node scripts/build.ts",
-    "typecheck": "tsc --noEmit -p .",
-    "lint": "biome check --error-on-warnings . && node scripts/widths.ts",
+    "typecheck": "npm run arising && tsc --noEmit -p . && tsc -p tsconfig.arising.json",
+    "lint": "biome check --error-on-warnings . && node scripts/widths.ts && node scripts/arising-controls.ts",
     "format": "biome check --write --error-on-warnings .",
     "test": "node --test \"tests/landfall*.test.ts\"",
     "test:demos": "node --test \"tests/!(landfall*).test.ts\"",

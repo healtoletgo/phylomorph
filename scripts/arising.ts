@@ -8,9 +8,10 @@ execFileSync('cargo', ['build', '--locked', '--release', '--target', 'wasm32-unk
 });
 execFileSync(
   'wasm-bindgen',
-  ['--target', 'web', '--out-dir', out, '--no-typescript', 'target/wasm32-unknown-unknown/release/arising.wasm'],
+  ['--target', 'web', '--out-dir', out, 'target/wasm32-unknown-unknown/release/arising.wasm'],
   { stdio: 'inherit' },
 );
+execFileSync(process.execPath, ['scripts/arising-controls.ts', '--generate'], { stdio: 'inherit' });
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
 for (const name of readdirSync('src/arising')) {
   const data = readFileSync(`src/arising/${name}`, 'utf8');
