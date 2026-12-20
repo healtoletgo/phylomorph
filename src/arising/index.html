@@ -31,8 +31,7 @@
     canvas:active {
       cursor: grabbing;
     }
-    header,
-    footer {
+    header {
       position: fixed;
       left: max(22px, env(safe-area-inset-left));
       right: max(22px, env(safe-area-inset-right));
@@ -88,56 +87,6 @@
     button:hover {
       background: #09193270;
     }
-    footer {
-      bottom: calc(env(safe-area-inset-bottom) + 28px);
-      justify-content: center;
-      gap: 24px;
-      font-size: 13px;
-      color: #e2e6f1;
-    }
-    footer > span {
-      display: flex;
-      gap: 7px;
-      align-items: center;
-    }
-    footer svg {
-      color: #ffd39c;
-      width: 20px;
-      height: 20px;
-    }
-    #pin {
-      position: fixed;
-      width: 19px;
-      height: 19px;
-      transform: translate(-50%, -50%);
-      border: 1.5px solid white;
-      box-shadow:
-        0 0 0 1px #14223a88,
-        inset 0 0 0 1px #14223a88;
-      border-radius: 100%;
-      pointer-events: none;
-    }
-    #probe {
-      gap: 12px;
-      padding: 6px;
-      padding-left: 16px;
-      border-radius: 28px;
-      background: #081325de;
-      color: white;
-      display: flex;
-      align-items: center;
-      pointer-events: auto;
-    }
-    #probe button {
-      padding: 0 12px;
-    }
-    #result {
-      display: grid;
-      gap: 3px;
-      font:
-        12px ui-monospace,
-        monospace;
-    }
     i {
       display: inline-block;
       width: 10px;
@@ -166,15 +115,6 @@
       display: none !important;
     }
     @media (max-width: 560px) {
-      footer {
-        gap: 16px;
-        font-size: 12px;
-        left: 6px;
-        right: 6px;
-      }
-      footer > span {
-        flex-direction: column;
-      }
       header {
         gap: 9px;
         left: 16px;
@@ -188,19 +128,13 @@
       header {
         top: 8px;
       }
-      footer {
-        bottom: 8px;
-      }
     }
     </style>
     <link rel="stylesheet" href="studio.css?v=BUILD_ID">
-    <link rel="stylesheet" href="clock.css?v=BUILD_ID">
-    <link rel="stylesheet" href="headland.css?v=BUILD_ID">
+    <link rel="stylesheet" href="viewer.css?v=BUILD_ID">
   </head>
   <body>
-    <canvas
-      aria-label="First light. Use left and right arrows to turn, up and down to move the Sun, Home to reset."
-    ></canvas>
+    <canvas aria-label="Drag or scroll to turn, pinch to zoom, drag the Sun or a moon, tap to sample."></canvas>
     <header>
       <svg id="mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
         <path d="M3 25h34M10 30h20M16 35h8M9 21a11 11 0 0 1 22 0M20 3v3M5 10l3 3m27-3-3 3" />
@@ -225,73 +159,7 @@
         >Reset
       </button>
     </header>
-    <nav id="studies" aria-label="Studies" hidden>
-      <a href="?first">First light</a>
-      <a href="?moons">Two moons</a>
-      <a href="./">Day &amp; night</a>
-      <a href="?headland">The Headland</a>
-      <a href="?mountains">The Familiar Mountains</a>
-      <a href="?invisible">The Invisible Mountain</a>
-      <a href="?eye">The Eye</a>
-    </nav>
-    <section id="clock" hidden aria-label="Sky controls">
-      <div id="options" hidden>
-        <div class="row"><strong>Observation</strong><button type="button" id="doneDay">Done</button></div>
-        <label>Date<input type="date" id="date" min="1000-01-01" max="9999-12-31"></label>
-        <label>Latitude<input type="range" id="lat" min="-90" max="90" step="1"><output id="latitude"></output></label>
-        <label
-          >Zoom<input type="range" id="zoom" min="1" max="10" step="0.1"><output id="magnification"></output></label
-        >
-        <label
-          >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output id="glow"></output></label
-        >
-        <label
-          >Playback<select id="rate">
-            <option value="cycle">Day in 1 minute</option>
-            <option value="sweep">Sun sweep · 24 s</option>
-            <option value="60">60×</option>
-            <option value="1">Real time · 1×</option>
-          </select></label
-        >
-        <a id="pair" href="?pair">Try a second moon at sunset ↗</a>
-      </div>
-      <div class="row" id="readout">
-        <button id="play" type="button" aria-label="Play">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
-        </button>
-        <div id="timeFace"><output id="time"></output><span id="stamp"></span></div>
-        <button id="settings" type="button" aria-label="Observation settings" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11" />
-            <circle cx="10" cy="6" r="2" />
-            <circle cx="16" cy="12" r="2" />
-            <circle cx="8" cy="18" r="2" />
-          </svg>
-        </button>
-      </div>
-      <input id="hour" type="range" min="0" max="1439" step="1" aria-label="Local mean solar time">
-      <div id="ticks" aria-hidden="true">
-        <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
-      </div>
-      <div class="row" id="aim">
-        <button type="button" id="sunAim">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2" />
-          </svg
-          >Sun
-        </button>
-        <button type="button" id="moonAim">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3a9 9 0 1 0 10 10A8 8 0 0 1 11 3Z" /></svg>Moon
-        </button>
-        <button type="button" id="starsAim">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 4Q10 12 3 13Q10 14 10 22Q11 14 18 13Q11 12 10 4ZM18 2v6m-3-3h6" />
-          </svg
-          >Midnight
-        </button>
-      </div>
-    </section>
+    <nav id="studies" aria-label="Studies" hidden></nav>
     <section id="headland" hidden aria-label="Headland observation">
       <div id="lens-tools" hidden>
         <div class="lens-row">
@@ -315,11 +183,41 @@
           <button type="button">Expansive</button>
         </div>
       </div>
-      <div id="mountain-tools" hidden>
-        <select id="mountain-view" aria-label="Mountain view"></select>
+      <div id="mountain-tools">
+        <select id="mountain-view" hidden aria-label="Mountain view"></select>
         <button type="button" id="run-benchmark">Run benchmark</button>
       </div>
       <div id="coast-options" hidden>
+        <p id="tip">Drag the crescent or tap it to edit</p>
+        <nav id="scene-edits" aria-label="Scene edits">
+          <button id="add" type="button">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" /></svg>Add a moon
+          </button>
+          <button id="undo" type="button">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2 8l5 5M3 8h8a6 6 0 0 1 6 6v2" /></svg>Undo
+          </button>
+          <button id="json" type="button" aria-label="Edit JSON" title="Edit JSON" aria-expanded="false">{ }</button>
+        </nav>
+
+        <div id="aim">
+          <button id="sunAim">Sun</button><button id="moonAim">Moon</button>
+          <button id="starsAim">Midnight</button><button id="orbit">Release Sun</button>
+        </div>
+        <label>Date<input type="date" id="date" min="1000-01-01" max="9999-12-31"></label>
+        <label>Latitude<input type="range" id="lat" min="-90" max="90" step="1"><output id="latitude"></output></label>
+        <label
+          >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output id="glow"></output></label
+        >
+        <label
+          >Playback<select id="rate">
+            <option value="1000" selected>1,000×</option>
+            <option value="cycle">Day in 1 minute</option>
+            <option value="sweep">Sun sweep · 24 s</option>
+            <option value="60">60×</option>
+            <option value="1">Real time · 1×</option>
+          </select></label
+        >
+        <a id="pair" href="?pair">Try a second moon at sunset ↗</a>
         <div id="paint" hidden>
           <label
             >Summit<input id="lift" type="range" min="-800" max="1400" step="25" value="0"><output for="lift"
@@ -348,13 +246,40 @@
         <div class="coast-mode">
           <button id="natural" type="button" hidden>Restore paint</button>
           <a id="coast-mode" href="?headland&amp;retained">Try retained visibility</a>
-          <a id="execution" href="?invisible" hidden>Switch mode</a>
-          <a id="compare-link" href="?headland&amp;test">Compare replay</a>
+          <button id="inspect" type="button">Scene JSON</button>
         </div>
       </div>
+      <section id="studio" hidden aria-label="Moon controls">
+        <div id="edit" hidden>
+          <div class="line">
+            <select id="which" aria-label="Selected moon"></select>
+            <button type="button" id="remove">Delete</button>
+            <button type="button" class="plain" id="done">Done</button>
+          </div>
+          <label class="line" for="size"
+            >Radius<input id="size" type="range" min="0.1" max="10" step="0.1"><output
+              id="degrees"
+              for="size"
+            ></output></label
+          >
+          <div class="line">
+            Tint
+            <div id="tints"></div>
+          </div>
+          <label class="line" for="light">Light<select id="light"></select></label>
+        </div>
+        <div id="drawer" hidden>
+          <div class="line">
+            <label for="patch">Edit scene · JSON</label><button type="button" id="fresh">Example</button
+            ><button type="button" id="apply">Apply</button>
+          </div>
+          <textarea id="patch" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+        <output id="issue" role="alert"></output>
+      </section>
       <div id="coast-probe" hidden>
         <output id="coast-sample"></output>
-        <button type="button" id="place-band" hidden>Band here</button>
+        <button id="compare" hidden>Compare</button><button type="button" id="place-band" hidden>Band here</button>
         <button type="button" id="coast-unpin" aria-label="Remove probe">×</button>
       </div>
       <div class="coast-row">
@@ -382,66 +307,10 @@
     </section>
     <div id="coast-pin" hidden aria-hidden="true"></div>
     <div id="chosen" hidden aria-hidden="true"></div>
-    <section id="studio" hidden aria-label="Moon controls">
-      <div id="edit" hidden>
-        <div class="line">
-          <select id="which" aria-label="Selected moon"></select>
-          <button type="button" id="remove">Delete</button>
-          <button type="button" class="plain" id="done">Done</button>
-        </div>
-        <label class="line" for="size"
-          >Radius<input id="size" type="range" min="0.1" max="10" step="0.1"><output
-            id="degrees"
-            for="size"
-          ></output></label
-        >
-        <div class="line">
-          Tint
-          <div id="tints"></div>
-        </div>
-        <label class="line" for="light">Light<select id="light"></select></label>
-      </div>
-      <div id="drawer" hidden>
-        <div class="line">
-          <label for="patch">Edit scene · JSON</label><button type="button" id="fresh">Example</button
-          ><button type="button" id="apply">Apply</button>
-        </div>
-        <textarea id="patch" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
-      </div>
-      <output id="issue" role="alert"></output>
-      <p id="tip">Drag the crescent or tap it to edit</p>
-      <nav aria-label="Scene edits">
-        <button id="add" type="button">
-          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" /></svg>Add a moon
-        </button>
-        <button id="undo" type="button">
-          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2 8l5 5M3 8h8a6 6 0 0 1 6 6v2" /></svg>Undo
-        </button>
-        <button id="json" type="button" aria-label="Edit JSON" title="Edit JSON" aria-expanded="false">{ }</button>
-      </nav>
-    </section>
-    <footer>
-      <span
-        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4" /></svg>Drag the
-        Sun</span
-      >
-      <span
-        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h20M6 8l-4 4 4 4M18 8l4 4-4 4" /></svg>Swipe to
-        turn</span
-      >
-      <span
-        ><svg aria-hidden="true" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="8" />
-          <circle cx="12" cy="12" r="2" />
-        </svg
-        >Tap to probe</span
-      >
-      <div id="probe" hidden>
-        <output id="result"></output><button type="button" id="compare">Compare</button
-        ><button type="button" id="close" aria-label="Remove probe">✕</button>
-      </div>
-    </footer>
-    <div id="pin" hidden></div>
+    <dialog id="description">
+      <form method="dialog"><button>Done</button></form>
+      <pre id="source"></pre>
+    </dialog>
     <div id="status" role="status">Opening the sky…</div>
     <script type="module" src="host.js"></script>
   </body>

@@ -185,8 +185,8 @@ export async function replay(sky, renderer, canvas, directCode) {
   let direct;
   try {
     direct = await renderer.offscreen(directCode, uniforms);
-    const comparisons = await compare(sky, renderer, direct);
-    const ordinaryFrames = await ordinary(sky, renderer, width, height);
+    const comparisons = await compare(sky, generated, direct);
+    const ordinaryFrames = await ordinary(sky, generated, width, height);
     const timestamps = generated.timestamp && direct.timestamp;
     const [generatedResult, directResult] = await benchmark(sky, [generated, direct], width, height, timestamps);
     const ratio = (key) => (directResult.draw[key] ? generatedResult.draw[key] / directResult.draw[key] : null);

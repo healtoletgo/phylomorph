@@ -34,99 +34,98 @@
 #studies a[aria-current] {
   color: #ffdaa5;
 }
-#studio {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(22px + env(safe-area-inset-bottom));
-  width: min(365px, calc(100% - 24px));
-  text-align: center;
-  color: #f4f4ff;
+#studio,
+#scene-edits {
+  color: #fff8ee;
 }
-#studio nav,
-.line,
+#studio {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 100%;
+}
+#scene-edits,
+#studio .line,
 #tints {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
-#studio nav {
-  justify-content: center;
+#scene-edits {
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid #fff3;
 }
-#studio button {
-  justify-content: center;
+#headland :is(#scene-edits, #studio) button {
+  padding: 0 10px;
   white-space: nowrap;
-  font-weight: 500;
+  font-size: 13px;
 }
-#studio svg {
-  width: 18px;
-  height: 18px;
-}
-#studio button:disabled {
+#scene-edits button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-#studio button[aria-expanded="true"] {
+#scene-edits button[aria-expanded="true"] {
   background: #ffffff30;
 }
-#studio #add,
-#studio #apply {
-  background: #ffdfb5;
-  color: #28202b;
+#headland #scene-edits svg {
+  width: 16px;
+  height: 16px;
+}
+#add,
+#apply {
+  background: var(--coast-accent);
+  color: var(--coast-ink);
   border-color: transparent;
 }
-#studio #add:hover,
-#studio #apply:hover {
-  background: #fff1df;
+#add:enabled:hover,
+#apply:hover {
+  background: #ffe8cc;
 }
-#json {
+#headland #json {
   font:
-    17px ui-monospace,
+    15px ui-monospace,
     monospace;
-  padding: 0 13px;
 }
 #tip {
-  color: #d6deef;
-  font-size: 13px;
-  text-shadow: 0 1px 6px #071226;
-  margin: 0 0 14px;
+  color: #d9d7e1;
+  font-size: 12px;
+  margin: 8px 0 4px;
 }
 #edit,
 #drawer {
-  background: #0b172bee;
-  border: 1px solid #ffffff30;
-  border-radius: 21px;
-  margin-bottom: 12px;
-  padding: 10px 16px;
-  max-height: 46dvh;
+  background: #172231f5;
+  border: 1px solid #ebe3ea35;
+  border-radius: 20px;
+  box-shadow: 0 8px 28px #10172530;
+  padding: 9px 14px;
+  max-height: calc(100dvh - 235px);
   overflow: auto;
-  text-align: left;
 }
-.line {
-  min-height: 43px;
+#studio .line {
+  min-height: 44px;
   justify-content: space-between;
 }
-#studio .line button {
-  min-height: 38px;
-  padding: 0 12px;
+#headland #studio .line button {
+  min-height: 40px;
 }
-#studio #remove,
-#studio #fresh {
+#headland #remove,
+#headland #fresh {
   background: none;
   border: 0;
-  padding: 0 4px;
+  padding: 0 3px;
   margin-left: auto;
   color: #ffbda9;
 }
-#studio #fresh {
-  color: #ffdfb5;
+#headland #fresh {
+  color: var(--coast-accent);
 }
 #studio select {
   min-width: 0;
   max-width: 74%;
   font: inherit;
   color: inherit;
-  background: #1a2941;
+  background: #263649;
   border: 1px solid #ffffff30;
   border-radius: 12px;
   padding: 8px 9px;
@@ -136,9 +135,7 @@
   flex: 1;
 }
 #size {
-  min-width: 0;
   flex: 1;
-  accent-color: #ffdfb5;
   height: 36px;
 }
 #degrees {
@@ -146,12 +143,12 @@
   min-width: 43px;
   text-align: right;
 }
-#studio #tints button {
+#headland #tints button {
   padding: 0;
-  width: 34px;
-  height: 34px;
-  min-height: 34px;
-  border: 4px solid #101d32;
+  width: 32px;
+  min-width: 0;
+  min-height: 32px;
+  border: 4px solid var(--coast-ink);
 }
 #tints button[aria-pressed="true"] {
   outline: 1px solid #fff;
@@ -165,7 +162,7 @@
   padding: 10px;
   border: 1px solid #ffffff40;
   border-radius: 9px;
-  background: #060f20;
+  background: #101725;
   color: #dceaff;
   font:
     16px / 1.32 ui-monospace,
@@ -178,44 +175,22 @@
 }
 #issue:not(:empty) {
   display: block;
-  background: #371f2cec;
+  background: #371f2cf5;
   color: #ffcebb;
   border-radius: 12px;
   padding: 10px;
-  margin-bottom: 10px;
+  margin-top: 8px;
   overflow-wrap: anywhere;
 }
-body:has(#probe:not([hidden])) #studio {
-  display: none;
-}
-@media (max-width: 360px) {
-  #studio nav {
-    gap: 5px;
-  }
-  #studio nav button {
-    padding: 0 10px;
-  }
-  header h1 {
-    font-size: 19px;
-  }
-  #mark {
-    display: none;
-  }
-}
-@media (max-height: 500px) {
+@media (max-height: 480px) and (orientation: landscape) {
   #studio {
     left: auto;
-    right: max(10px, env(safe-area-inset-right));
-    bottom: 8px;
-    transform: none;
-    width: min(340px, 50vw);
+    right: calc(100% + 8px);
+    bottom: 0;
   }
   #edit,
   #drawer {
-    max-height: calc(100dvh - 135px);
-  }
-  #tip {
-    display: none;
+    max-height: 88dvh;
   }
 }
 #chosen {

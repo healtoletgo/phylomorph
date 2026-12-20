@@ -42,9 +42,10 @@ const distance = ([x, y], [a, b]) => Math.hypot(x - a, y - b);
 const sight = (view, [x, y], { width, height }) => direction(view, x, y, width, height);
 
 /** Attach Eye gestures. Cancel the active gesture when another control takes over. */
-export function navigate(canvas, current, change, pin, locked = () => false) {
+export function navigate(canvas, current, change, pin, locked = () => false, editor) {
   const pointers = new Map();
   let tap;
+  let body;
   let grab;
   let motion;
   let frame = null;
@@ -59,7 +60,7 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     stop();
     const ids = [...pointers.keys()];
     pointers.clear();
-    tap = grab = motion = safariScale = undefined;
+    tap = body = grab = motion = safariScale = undefined;
     for (const id of ids) {
       if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     }
@@ -73,6 +74,15 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     const view = current();
     grab = sight(view, p, box);
     motion = [{ ...view, at }];
+  };
+  const pixels = ([x, y], box) => [(x * canvas.width) / box.width, (y * canvas.height) / box.height];
+  const bodyAt = (p, box) => {
+    if (!editor || !current().fov) return;
+    const moon = editor.hit(...pixels(p, box));
+    if (moon) return { moon, p };
+    const sun = editor.sun?.();
+    const centre = sun && project(current(), sun, box.width, box.height);
+    if (centre && distance(p, centre) <= 24) return { centre, p };
   };
   const remember = (view, at) => {
     motion = [...motion.filter((sample) => at - sample.at <= 40 && sample.at < at), { ...view, at }];
@@ -112,6 +122,7 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     const box = canvas.getBoundingClientRect();
     const p = point(e, box);
     tap = pointers.size === 0 && !caught ? { id: e.pointerId, p } : undefined;
+    body = pointers.size === 0 ? bodyAt(p, box) : undefined;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, p);
     if (pointers.size === 1) startGrab(p, e.timeStamp, box);
@@ -125,7 +136,16 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     pointers.set(e.pointerId, p);
     if (tap && distance(tap.p, p) > 6) tap = undefined;
     const view = current();
-    if (pointers.size === 1 && !tap) {
+    if (body) {
+      if (tap) return;
+      const dx = p[0] - body.p[0];
+      const dy = p[1] - body.p[1];
+      if (body.moon) editor.move(body.moon, ...pixels([dx, dy], box), body);
+      else {
+        const [x, y] = body.centre;
+        editor.moveSun(sight(view, [clamp(x + dx, 0, box.width), clamp(y + dy, 0, box.height)], box));
+      }
+    } else if (pointers.size === 1 && !tap) {
       const next = keepUnder(view, grab, p, box);
       change(next);
       remember(current(), e.timeStamp);
@@ -142,12 +162,16 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     if (e.type === 'pointerup' && pointers.size === 0) {
       const p = point(e, box);
       if (tap?.id === e.pointerId && distance(tap.p, p) <= 6) {
-        pin((p[0] * canvas.width) / box.width, (p[1] * canvas.height) / box.height);
-      } else {
+        if (body?.moon) editor.select(body.moon.id);
+        else {
+          editor?.dismiss();
+          pin(...pixels(p, box));
+        }
+      } else if (!body) {
         fling(e.timeStamp, box);
       }
     }
-    tap = grab = motion = undefined;
+    tap = body = grab = motion = undefined;
     if (pointers.size === 1) startGrab(pointers.values().next().value, e.timeStamp, box);
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, end);

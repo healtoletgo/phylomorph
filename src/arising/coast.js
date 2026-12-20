@@ -1,15 +1,31 @@
 import { Coast } from './arising.js';
 import { createDraw } from './draw.js';
+import { focal, lenses } from './lens.js';
 
 export const opening = Object.freeze({ yaw: 0, pitch: 4, fov: 38, hour: 19.18, ridge: 1, haze: 1, tint: 1 });
 
 function observe(model, w, h, v) {
-  return model.observe(new Float64Array([w, h, v.yaw, v.pitch, v.fov, v.hour, v.ridge, v.haze, v.tint]));
+  return model.observe(
+    new Float64Array([
+      w,
+      h,
+      v.yaw,
+      v.pitch,
+      v.lens ? focal(v, w, h) : v.fov,
+      v.hour,
+      v.ridge,
+      v.haze,
+      v.tint,
+      ...(v.lens
+        ? [v.fov ? lenses.indexOf(v.lens) : 0, Date.parse(v.date) / 86400000, v.latitude, ...(v.sun ?? [NaN, NaN])]
+        : []),
+    ]),
+  );
 }
 
-export async function createCoast(canvas, fail, retained, parent = null) {
-  const model = new Coast(retained);
-  const values = observe(model, 1, 1, opening);
+export async function createCoast(canvas, fail, retained, parent = null, view = opening) {
+  const model = view.lens ? Coast.eye(retained) : new Coast(retained);
+  const values = observe(model, 1, 1, view);
   const spec = retained ? { depth: model.depthCode(), values: model.depth() } : null;
   const target = parent
     ? await parent.offscreen(model.code(), values, spec)
@@ -20,6 +36,7 @@ export async function createCoast(canvas, fail, retained, parent = null) {
     return frame;
   }
   return {
+    opening: view,
     target,
     model,
     prepare,

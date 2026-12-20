@@ -47,33 +47,36 @@ impl Plan {
 
     /// Let a caller choose the sample lattice, reduction and output representation.
     pub(crate) fn function(&self) -> String {
-        self.emit(false)
+        self.emit(false, "", 0, 0)
+    }
+    pub(crate) fn function_with(&self, prefix: &str, binding: usize, extra: usize) -> String {
+        self.emit(false, prefix, binding, extra)
     }
     pub(crate) fn field(&self) -> String {
         assert!(self.slots.iter().all(Option::is_none));
-        self.emit(true)
+        self.emit(true, "", 0, 0)
     }
-    fn emit(&self, field: bool) -> String {
+    fn emit(&self, field: bool, prefix: &str, binding: usize, extra: usize) -> String {
         let mut code = String::new();
         if !field {
             writeln!(
                 code,
-                "@group(0) @binding(0) var<uniform> bindings: array<vec4f, {}>;",
-                self.uniforms.len() / 4
+                "@group(0) @binding({binding}) var<uniform> {prefix}bindings: array<vec4f, {}>;",
+                self.uniforms.len() / 4 + extra
             )
             .unwrap();
         }
         let needs =
             |check: fn(Op) -> bool| self.nodes.iter().any(|node| node.sample && check(node.op));
         if needs(|op| matches!(op, Op::Hash)) {
-            code.push_str(
-                "fn lattice_hash(x:f32,y:f32)->f32 {
+            code.push_str(&format!(
+                "fn {prefix}lattice_hash(x:f32,y:f32)->f32 {{
  var h=(bitcast<u32>(i32(x))*0x9e3779b1u) ^ (bitcast<u32>(i32(y))*0x85ebca77u);
  h=(h^(h>>16u))*0x7feb352du;
  h=(h^(h>>15u))*0x846ca68bu;
  return f32((h^(h>>16u))>>8u)/16777216.0;
-}\n",
-            );
+}}\n",
+            ));
         }
         if needs(|op| matches!(op, Op::Lookup(_))) {
             code.push_str("@group(0) @binding(1) var image_field: texture_2d<f32>;\n@group(0) @binding(2) var field_filter:sampler;\n");
@@ -81,7 +84,7 @@ impl Plan {
         if needs(|op| matches!(op, Op::Div)) {
             writeln!(
                 code,
-                "fn guarded_div(a: f32, b: f32) -> f32 {{
+                "fn {prefix}guarded_div(a: f32, b: f32) -> f32 {{
   if abs(b) > {} {{ return a / b; }}
   return 0.0;
 }}",
@@ -92,7 +95,7 @@ impl Plan {
         if needs(|op| matches!(op, Op::Norm)) {
             writeln!(
                 code,
-                "fn safe_normalize(a: vec3f) -> vec3f {{
+                "fn {prefix}safe_normalize(a: vec3f) -> vec3f {{
   let length_squared = dot(a, a);
   if length_squared > {} && length_squared <= {} {{ return a * inverseSqrt(length_squared); }}
   return vec3f(0.0);
@@ -103,21 +106,27 @@ impl Plan {
             .unwrap();
         }
         if needs(|op| matches!(op, Op::Smooth)) {
-            code.push_str(
-                "fn safe_smooth(lo: f32, hi: f32, x: f32) -> f32 {
-  if hi > lo { return smoothstep(lo, hi, x); }
+            writeln!(
+                code,
+                "fn {prefix}safe_smooth(lo: f32, hi: f32, x: f32) -> f32 {{
+  if hi > lo {{ return smoothstep(lo, hi, x); }}
   return select(0.0, 1.0, x >= lo);
-}\n",
-            );
+}}",
+            )
+            .unwrap();
         }
         if field {
             code.push_str(
                 "fn field(uv:vec2f, seed:f32)->vec4f {\n let sample_point=vec3f(uv,seed);\n",
             );
         } else if needs(|op| matches!(op, Op::Attribute)) {
-            code.push_str("fn evaluate(sample_point:vec3f, sample_data:vec3f)->vec3f {\n");
+            writeln!(
+                code,
+                "fn {prefix}evaluate(sample_point:vec3f, sample_data:vec3f)->vec3f {{"
+            )
+            .unwrap();
         } else {
-            code.push_str("fn evaluate(sample_point: vec3f) -> vec3f {\n");
+            writeln!(code, "fn {prefix}evaluate(sample_point: vec3f) -> vec3f {{").unwrap();
         }
         let scoped = self.nodes.iter().any(|node| node.guard.is_some());
         let hoisted = |id: usize| scoped && self.slots[id].is_some();
@@ -148,9 +157,9 @@ impl Plan {
             }
             let expression = if let Some(slot) = self.slots[id] {
                 match node.op.initial_value() {
-                    Value::F(_) => format!("bindings[{slot}].x"),
-                    Value::V(_) => format!("bindings[{slot}].xyz"),
-                    Value::B(_) => format!("bindings[{slot}].x != 0.0"),
+                    Value::F(_) => format!("{prefix}bindings[{slot}].x"),
+                    Value::V(_) => format!("{prefix}bindings[{slot}].xyz"),
+                    Value::B(_) => format!("{prefix}bindings[{slot}].x != 0.0"),
                 }
             } else if node.sample {
                 match node.op {
@@ -161,11 +170,13 @@ impl Plan {
                     Op::Add | Op::Plus => format!("{} + {}", arg(0), arg(1)),
                     Op::Sub | Op::Minus => format!("{} - {}", arg(0), arg(1)),
                     Op::Mul | Op::Scale => format!("{} * {}", arg(0), arg(1)),
-                    Op::Div => format!("guarded_div({}, {})", arg(0), arg(1)),
+                    Op::Div => format!("{prefix}guarded_div({}, {})", arg(0), arg(1)),
                     Op::Dot => format!("dot({}, {})", arg(0), arg(1)),
-                    Op::Norm => format!("safe_normalize({})", arg(0)),
+                    Op::Norm => format!("{prefix}safe_normalize({})", arg(0)),
                     Op::Clamp => format!("min(max({}, {}), {})", arg(0), arg(1), arg(2)),
-                    Op::Smooth => format!("safe_smooth({}, {}, {})", arg(0), arg(1), arg(2)),
+                    Op::Smooth => {
+                        format!("{prefix}safe_smooth({}, {}, {})", arg(0), arg(1), arg(2))
+                    }
                     Op::Mix => format!("mix({}, {}, {})", arg(0), arg(1), arg(2)),
                     Op::Abs => format!("abs({})", arg(0)),
                     Op::Exp => format!("exp({})", arg(0)),
@@ -175,7 +186,7 @@ impl Plan {
                     Op::Pow => format!("pow(max(0.0,{}),{})", arg(0), arg(1)),
                     Op::Atan2 => format!("atan2({},{})", arg(0), arg(1)),
                     Op::Floor => format!("floor({})", arg(0)),
-                    Op::Hash => format!("lattice_hash({},{})", arg(0), arg(1)),
+                    Op::Hash => format!("{prefix}lattice_hash({},{})", arg(0), arg(1)),
                     Op::Lookup(_) => format!(
                         "textureSampleLevel(image_field,field_filter,{}.xy,0.0).xyz",
                         arg(0)

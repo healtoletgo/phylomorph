@@ -1,0 +1,51 @@
+// A scene chooses contributions, an execution strategy, editable occurrences
+// and an initial observation. Only the catalogue knows the historical URLs.
+export const scenes = {
+  first: {
+    title: 'First light',
+    sky: 'light',
+    benchmark: 'light',
+    view: { yaw: 0, pitch: 10, fov: 60, hour: 6.12, sun: [0, 1.8] },
+  },
+  moons: {
+    title: 'Two moons',
+    sky: 'light',
+    benchmark: 'edits',
+    view: { yaw: 0, pitch: 10, fov: 60, hour: 5.6, sun: [0, -6] },
+    parts: [{ id: 'moon-a', form: 'Moon', label: 'Moon A' }],
+  },
+  day: {
+    title: 'Day & night',
+    sky: 'orbit',
+    benchmark: 'day',
+    view: { yaw: 299, pitch: 12, fov: 52, hour: 19.1, brightness: 1 },
+  },
+  headland: {
+    title: 'The Headland',
+    terrain: 'coast',
+    benchmark: 'coast',
+    view: { yaw: 301, pitch: 4, fov: 38, hour: 19.18, ridge: 1, haze: 1, tint: 1 },
+  },
+  mountains: { title: 'Mountains', terrain: 'v8', visibility: 'prefix', benchmark: 'terrain' },
+  invisible: { title: 'Invisible Mountain', terrain: 'v8', visibility: 'inverse', benchmark: 'visibility' },
+  eye: { title: 'The Eye', terrain: 'v8', visibility: 'inverse', benchmark: 'lens', view: { fov: 57 } },
+};
+
+export function readScene(query) {
+  const id =
+    Object.keys(scenes).find((key) => query.has(key)) ??
+    (query.has('bench') ? 'first' : query.has('replay') ? 'moons' : 'day');
+  const scene = structuredClone(scenes[id]);
+  const view = { date: '2026-06-21', latitude: 40, hour: 10, lens: 'perspective', sun: null, ...scene.view };
+  if (scene.sky === 'orbit') {
+    scene.second = query.has('pair');
+    scene.daylight = query.has('daylight');
+    if (scene.second) Object.assign(view, { yaw: 210, pitch: 30, hour: 19.5 });
+  }
+  if (scene.visibility) {
+    if (query.has('prefix')) scene.visibility = 'prefix';
+    view.indexed = !query.has('scan');
+  }
+  if (query.has('canvas')) Object.assign(view, { lens: 'canvas', fov: 78 });
+  return { id, parts: [], ...scene, view, direct: query.has('direct') };
+}

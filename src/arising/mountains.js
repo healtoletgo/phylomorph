@@ -1,6 +1,6 @@
 import { Mountains, Terrain } from './arising.js';
 import { createDraw } from './draw.js';
-import { comfortable, focal, lenses } from './lens.js';
+import { focal, lenses } from './lens.js';
 import { gridBytes, horizonBytes, packGrid, radial } from './radial.js';
 import { createShape, v8 } from './shape.js';
 
@@ -26,27 +26,23 @@ export function framing(index, aspect) {
   return { yaw, pitch, fov: Math.min(angle, limit, 78) };
 }
 
-export async function createMountains(canvas, fail, { inverse = false, direct = false, eye = false } = {}) {
+export async function createMountains(canvas, fail, { inverse = false, direct = false, view = {} } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
-  const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea, eye);
-  const canvasLens = new URLSearchParams(location.search).has('canvas');
+  const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea, true);
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
-    ...(eye
-      ? {
-          lens: canvasLens ? 'canvas' : 'perspective',
-          fov: canvasLens ? 78 : comfortable,
-          date: '2026-06-21',
-        }
-      : {}),
+    lens: 'perspective',
+    date: '2026-06-21',
+    latitude: 40,
     hour: 10,
     haze: 1,
     band: false,
     bandHeight: null,
     lift: 0,
     logarithmic: true,
-    indexed: eye || !new URLSearchParams(location.search).has('scan'),
+    indexed: true,
+    ...view,
   };
   function observe(v, w, h) {
     const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
@@ -56,12 +52,17 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
         h,
         v.yaw,
         v.pitch,
-        eye ? focal(v, w, h) : v.fov,
-        v.hour + (eye ? (Date.parse(v.date) - Date.UTC(2026, 5, 21)) / 3600000 : 0),
+        focal(v, w, h),
+        v.hour,
         k,
         Number(v.band),
         ...paint(v),
-        eye && v.fov ? lenses.indexOf(v.lens) : 0,
+        v.fov ? lenses.indexOf(v.lens) : 0,
+        Date.parse(v.date) / 86400000,
+        v.latitude,
+        ...(v.sun ?? [NaN, NaN]),
+        Number(v.indexed),
+        Number(v.logarithmic),
       ]),
     );
   }
@@ -129,10 +130,6 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     const camera = model.depth();
     footprint = Math.hypot(...camera.slice(4, 7));
     log = v.logarithmic;
-    if (!eye) {
-      camera[14] = Number(v.indexed);
-      camera[15] = Number(log);
-    }
     output.setDepth(camera);
     return values;
   }
@@ -164,6 +161,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     };
   }
   return {
+    model,
     opening,
     variant,
     samples: () => terrain.samples(),

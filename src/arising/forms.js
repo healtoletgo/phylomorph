@@ -193,9 +193,19 @@ function freezeParts(drafts, oldParts, revision) {
   );
 }
 
-export function createScene() {
-  let current = Object.freeze({ revision: 0, parts: initialParts });
-  let resolved = initialParts;
+export function createScene(seed) {
+  let startingParts = initialParts;
+  let startingResolved = initialParts;
+  if (seed !== undefined) {
+    const { drafts, removed } = applyOps(
+      [],
+      seed.map(({ id, form, label = id, inputs = {} }) => ({ add: id, form, label, inputs })),
+    );
+    startingParts = freezeParts(drafts, [], 0);
+    startingResolved = resolveLights(startingParts, drafts, removed);
+  }
+  let current = Object.freeze({ revision: 0, parts: startingParts });
+  let resolved = startingResolved;
   const history = [];
   let lastMergeKey;
   return {
@@ -234,8 +244,8 @@ export function createScene() {
     reset() {
       history.length = 0;
       lastMergeKey = undefined;
-      current = Object.freeze({ revision: current.revision + 1, parts: initialParts });
-      resolved = initialParts;
+      current = Object.freeze({ revision: current.revision + 1, parts: startingParts });
+      resolved = startingResolved;
       return current;
     },
   };

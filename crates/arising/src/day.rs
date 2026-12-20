@@ -136,7 +136,13 @@ impl Daylight {
     }
 }
 
-pub fn compose(a: &Arena, ray: V, night: impl FnOnce(V) -> V, second: bool) -> (V, Option<V>) {
+pub fn compose(
+    a: &Arena,
+    ray: V,
+    night: impl FnOnce(V) -> V,
+    second: bool,
+    moons: Option<usize>,
+) -> (V, Option<V>) {
     let sky = Daylight::new(a, ray);
     let Daylight {
         sun,
@@ -161,6 +167,9 @@ pub fn compose(a: &Arena, ray: V, night: impl FnOnce(V) -> V, second: bool) -> (
     } else {
         light
     };
+    let light = moons.map_or(light, |base| {
+        crate::moon::overlay(a, ray, sky.light, light, base)
+    });
     (sky.finish(a, light), second_tint)
 }
 
@@ -448,7 +457,7 @@ mod tests {
     fn sun_fades_through_twilight_while_moon_sets_behind_horizon() {
         let a = Arena::default();
         let ray = a.norm(a.pixel());
-        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false);
+        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, None);
         let mut plan = a.compile(root);
         for solar in [true, false] {
             let mut state = orbit(20625., if solar { 19.5 } else { 0. }, 40.);
@@ -500,7 +509,7 @@ mod tests {
         // of view, latitude 40 on 2026-06-21. Dither is a one-code tolerance.
         let a = Arena::default();
         let ray = a.norm(a.pixel());
-        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false);
+        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, None);
         let mut plan = a.compile(root);
         let focal = 320. / 25_f32.to_radians().tan();
         for (hour, yaw, pitch, y, expected) in [

@@ -31,12 +31,29 @@ impl Direction {
         Self::bearing(Radians::degrees(bearing), Radians::degrees(elevation))
     }
 }
+
+pub fn sun_direction(angles: &[f32]) -> Option<Vec3> {
+    match *angles {
+        [] => None,
+        [bearing, elevation] => Some(Direction::degrees(bearing, elevation).0),
+        _ => panic!("invalid Sun direction"),
+    }
+}
+
+pub fn angles(d: Vec3) -> Vec<f32> {
+    vec![
+        d.x.atan2(d.z).to_degrees(),
+        d.y.atan2(d.x.hypot(d.z)).to_degrees(),
+    ]
+}
+
 pub struct View {
     forward: Vec3,
     right: Vec3,
     up: Vec3,
     size: [f32; 2],
     focal: f32,
+    projection: u8,
 }
 impl View {
     pub fn new(w: f32, h: f32, yaw: f32, pitch: f32) -> Self {
@@ -52,6 +69,7 @@ impl View {
             up,
             size: [w, h],
             focal,
+            projection: 0,
         }
     }
     pub fn lens(&mut self, fov: f32) {
@@ -60,12 +78,22 @@ impl View {
     pub fn set_focal(&mut self, focal: f32) {
         self.focal = focal;
     }
+    pub fn eye(&mut self, focal: f32, projection: f32) {
+        assert!(focal > 0. && [0., 1., 2., 3.].contains(&projection));
+        self.set_focal(focal);
+        self.projection = projection as u8;
+    }
     pub fn camera(&self) -> [[f32; 4]; 4] {
         [
             self.forward.extend(0.).to_array(),
             (self.right / self.focal).extend(0.).to_array(),
             (self.up / self.focal).extend(0.).to_array(),
-            [self.size[0] * 0.5, self.size[1] * 0.5, 0., 0.],
+            [
+                self.size[0] * 0.5,
+                self.size[1] * 0.5,
+                self.projection.into(),
+                0.,
+            ],
         ]
     }
     pub fn turn(&self, dx: f32) -> f32 {
@@ -81,29 +109,47 @@ impl View {
             .clamp(-12., 30.)
     }
     pub fn project(&self, d: Vec3) -> Vec<f32> {
-        let z = self.forward.dot(d);
-        if z <= 0. {
+        if !self.focal.is_finite() {
             return vec![];
         }
-        vec![
-            self.size[0] * 0.5 + self.focal * self.right.dot(d) / z,
-            self.size[1] * 0.5 - self.focal * self.up.dot(d) / z,
-        ]
+        let [cx, cy] = self.size.map(|n| n * 0.5);
+        if self.projection == 3 {
+            let azimuth = d.x.atan2(d.z) - self.forward.x.atan2(self.forward.z);
+            let altitude = d.y.atan2(d.x.hypot(d.z));
+            return vec![
+                cx + self.focal * azimuth.sin().atan2(azimuth.cos()),
+                cy + self.focal * (self.forward.y.asin() - altitude),
+            ];
+        }
+        let z = self.forward.dot(d);
+        let x = self.right.dot(d);
+        let y = self.up.dot(d);
+        let radial = x.hypot(y);
+        let scale = match self.projection {
+            0 if z > 0. => self.focal / z,
+            1 | 2 if radial > 0. => self.focal * self.radius(radial.atan2(z)) / radial,
+            1 | 2 if z > 0. => 0.,
+            _ => return vec![],
+        };
+        vec![cx + x * scale, cy - y * scale]
     }
-    pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
-        let ray = self.forward * self.focal
-            + self.right * (x - self.size[0] * 0.5)
-            + self.up * (self.size[1] * 0.5 - y);
-        vec![
-            ray.x.atan2(ray.z).to_degrees(),
-            ray.y.atan2(ray.x.hypot(ray.z)).to_degrees(),
-        ]
+    fn radius(&self, radians: f32) -> f32 {
+        match self.projection {
+            0 => radians.tan(),
+            1 => 2. * (0.5 * radians).tan(),
+            _ => radians,
+        }
     }
     pub fn radius_pixels(&self, degrees: f32) -> f32 {
-        self.focal * Radians::degrees(degrees).0.tan()
+        self.focal * self.radius(Radians::degrees(degrees).0)
     }
     pub fn edge(&self) -> f32 {
-        (0.5 / self.focal).atan()
+        let radius = (0.5 / self.focal).max(5e-9);
+        match self.projection {
+            0 => radius.atan(),
+            1 => 2. * (0.5 * radius).atan(),
+            _ => radius,
+        }
     }
 }
 

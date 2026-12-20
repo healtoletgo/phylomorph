@@ -1,57 +1,58 @@
-import { advance, gestures, keys } from './clock.js';
-import { opening as coastOpening, createCoast } from './coast.js';
+import { advance, angles, body, keys } from './clock.js';
 import { eyeControls } from './eye.js';
 import { boundedPitch, lenses, maxField } from './lens.js';
 import { navigate } from './navigation.js';
+import { studio } from './studio.js';
 
 const el = (id) => document.getElementById(id);
-const query = new URLSearchParams(location.search);
-const dusk = 20.5;
-const eye = query.has('eye');
-const invisible = eye || query.has('invisible');
-const mountains = invisible || query.has('mountains');
-const early = mountains ? 12 : 18.5;
-
 function syncControls(view) {
-  const bearing = Math.round((((view.yaw + (mountains ? 0 : 301)) % 360) + 360) % 360) % 360;
+  const bearing = Math.round(((view.yaw % 360) + 360) % 360) % 360;
   const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(bearing / 45) % 8];
   el('angle').textContent = `${bearing}° ${cardinal}`;
-  const minute = eye ? Math.floor(view.hour * 60 + 1e-7) % 1440 : Math.round(view.hour * 60);
+  const minute = Math.floor(view.hour * 60 + 1e-7) % 1440;
   el('coast-hour').value = minute;
   el('coast-time').textContent = `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`;
-  for (const id of mountains ? ['haze'] : ['ridge', 'haze']) {
+  for (const id of ['ridge', 'haze']) {
+    if (!(id in view)) continue;
     const input = el(`coast-${id}`);
     input.value = view[id];
     input.nextElementSibling.textContent = `${view[id].toFixed(2)}×`;
   }
 }
 
-function validate(view) {
+function validate(v) {
   const within = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+  const ranges = {
+    yaw: [-1e8, 1e8],
+    pitch: [-90, 90],
+    fov: [0, 360],
+    latitude: [-90, 90],
+    hour: [0, 24],
+    brightness: [0, 3],
+    haze: [0, 3],
+    ridge: [0.25, 2],
+    tint: [0, 3],
+    lift: [-800, 1400],
+    snowLine: [250, 3500],
+  };
   if (
-    (mountains && view.bandHeight !== null && !within(view.bandHeight, 0, 10000)) ||
-    !within(view.haze, 0, 3) ||
-    !within(view.yaw, -1e8, 1e8) ||
-    !within(view.pitch, -89, 89) ||
-    !within(view.fov, eye ? 0 : 1, eye ? 360 : 120) ||
-    (eye
-      ? !within(view.hour, 0, 24) ||
-        !view.logarithmic ||
-        !view.indexed ||
-        !lenses.includes(view.lens) ||
-        !Number.isFinite(Date.parse(view.date))
-      : !within(view.hour, mountains ? 9 : 15, 21)) ||
-    (mountains
-      ? !within(view.lift, -800, 1400) ||
-        !within(view.snowLine, 250, 3500) ||
-        ![view.band, view.snow, view.indexed, view.logarithmic].every((v) => typeof v === 'boolean') ||
-        (view.snowTint !== null && !/^#[0-9a-f]{6}$/i.test(view.snowTint))
-      : !within(view.ridge, 0.25, 2) || !within(view.tint, 0, 3))
+    Object.entries(ranges).some(([key, range]) => key in v && !within(v[key], ...range)) ||
+    !lenses.includes(v.lens) ||
+    v.hour === 24 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(v.date) ||
+    !Number.isFinite(Date.parse(v.date)) ||
+    new Date(v.date).toISOString().slice(0, 10) !== v.date ||
+    (v.sun !== null &&
+      (!Array.isArray(v.sun) || v.sun.length !== 2 || !Number.isFinite(v.sun[0]) || !within(v.sun[1], -90, 90))) ||
+    (v.bandHeight != null && !within(v.bandHeight, 0, 10000)) ||
+    ['snow', 'band', 'indexed', 'logarithmic'].some((k) => k in v && typeof v[k] !== 'boolean') ||
+    (v.snowTint != null && !/^#[0-9a-f]{6}$/i.test(v.snowTint))
   )
-    throw new RangeError('Invalid landscape observation');
+    throw new RangeError('Invalid observation');
 }
 
 function showSample(canvas, scene, x, y, change) {
+  const mountains = !!scene.study;
   const px = Math.min(canvas.width - 1, Math.max(0, Math.floor(x)));
   const py = Math.min(canvas.height - 1, Math.max(0, Math.floor(y)));
   const { owner, distance, rgb, transmission, height } = scene.probe(px, py);
@@ -74,6 +75,17 @@ function showSample(canvas, scene, x, y, change) {
         : hex,
   );
   el('coast-sample').replaceChildren(name, detail);
+  const compare = el('compare');
+  compare.hidden = !scene.api?.compareProbe;
+  compare.onclick = async () => {
+    const [gpu] = await scene.api.compareProbe([[px, py]]);
+    detail.textContent =
+      hex +
+      ' · GPU #' +
+      Array.from(gpu, (c) => c.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
+  };
   if (mountains) {
     const place = el('place-band');
     place.hidden = owner !== 'Land';
@@ -126,26 +138,13 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
   el('natural').hidden = false;
   el('natural').onclick = () => change({ ...study.snowDefaults, band: false, bandHeight: null });
   document.body.classList.add('mountains');
-  el('headland').setAttribute('aria-label', 'Mountain observation');
-  el('coast-hour').min = 540;
-  document.querySelector('.coast-ticks').firstElementChild.textContent = '9:00';
-  document.querySelector('.coast-ticks').children[1].textContent = '15:00';
-  el('coast-settings').setAttribute('aria-label', 'Summit, luminous band and haze');
-  el('compare-link').hidden = true;
-  if (invisible && !eye) {
-    document.body.classList.add('invisible');
-    const mode = el('execution');
-    mode.hidden = false;
-    mode.href = scene.stats.direct ? '?invisible' : '?invisible&direct';
-    mode.textContent = scene.stats.direct ? 'Try retained' : 'Try direct';
-  }
   el('paint').hidden = false;
   el('lift').oninput = (e) => {
     stop();
     liftTo(Number(e.target.value)).catch(fail);
   };
   el('band').onchange = (e) => change({ band: e.target.checked });
-  el('mountain-tools').hidden = false;
+  selector.hidden = false;
   const custom = new Option('Choose a view…', '-1');
   custom.disabled = true;
   selector.add(custom);
@@ -155,8 +154,8 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
   selector.value = '0';
   selector.onchange = () => {
     toggleOptions(false);
-    const { yaw, pitch, fov } = study.framing(Number(selector.value), canvas.clientWidth / canvas.clientHeight);
-    change(eye ? { yaw, pitch } : { yaw, pitch, fov });
+    const { yaw, pitch } = study.framing(Number(selector.value), canvas.clientWidth / canvas.clientHeight);
+    change({ yaw, pitch });
   };
   return {
     get pending() {
@@ -174,72 +173,10 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
     },
   };
 }
-async function compareScene(scene, canvas, view) {
-  if (eye) {
-    const { measure } = await import('./eye-test.js');
-    return { build: 'BUILD_ID', scene: 'eye', ...(await measure(scene, canvas, view)) };
-  }
-  if (invisible) {
-    const { measure } = await import('./invisible-test.js');
-    return { build: 'BUILD_ID', scene: 'invisible', ...(await measure(scene, canvas, view)) };
-  }
-  if (mountains) {
-    const { measure } = await import('./mountain-test.js');
-    return { build: 'BUILD_ID', scene: 'mountains', ...(await measure(scene, canvas, view)) };
-  }
-  const { compare } = await import('./coast-test.js');
-  return { build: 'BUILD_ID', scene: 'headland', ...(await compare(scene.target, canvas)) };
-}
-function resetHandler(cancel, stop, toggleOptions, opening, study, canvas, change) {
-  return () => {
-    cancel?.();
-    stop();
-    toggleOptions(false);
-    if (mountains) {
-      el('lift').value = 0;
-      el('lift').nextElementSibling.value = '0 m';
-      if (!eye) Object.assign(opening, study.framing(0, canvas.clientWidth / canvas.clientHeight));
-    }
-    return change(opening);
-  };
-}
-function attachNavigation(canvas, scene, current, change, locked, play, stop, toggleOptions, unpin) {
-  const pin = (x, y) => {
-    if (el('headland').hidden) return;
-    stop();
-    toggleOptions(false);
-    showSample(canvas, scene, x, y, change);
-  };
-  const shortcuts = {
-    play,
-    maxFov: mountains ? 78 : 52,
-    close: () => {
-      toggleOptions(false);
-      unpin();
-    },
-  };
-  const cancel = eye ? navigate(canvas, current, change, pin, locked) : null;
-  if (eye) keys(current, change, locked, shortcuts);
-  else gestures(canvas, current, change, pin, locked, shortcuts);
-  return cancel;
-}
-async function createLandscape(canvas, fail) {
-  const retained = eye || (mountains && !invisible) || !query.has('direct');
-  if (mountains) el('status').textContent = 'Shaping the mountains…';
-  const study = mountains ? await import('./mountains.js') : null;
-  const scene = mountains
-    ? await study.createMountains(canvas, fail, {
-        eye,
-        inverse: eye || (invisible && !query.has('prefix')),
-        direct: !retained,
-      })
-    : await createCoast(canvas, fail, retained);
-  const opening = mountains ? scene.opening : coastOpening;
-
-  return { retained, study, scene, opening };
-}
-export async function startHeadland(canvas, fail) {
-  const { retained, study, scene, opening } = await createLandscape(canvas, fail);
+export async function startViewer(canvas, definition, scene, query, fail) {
+  const { opening, study, model } = scene;
+  const retained = !definition.direct;
+  let follow = null;
   let view = { ...opening };
   let scheduled = false,
     dirty = true,
@@ -256,7 +193,10 @@ export async function startHeadland(canvas, fail) {
     el('coast-probe').hidden = true;
   }
   function toggleOptions(open) {
-    if (open) unpin();
+    if (open) {
+      unpin();
+      editor.dismiss();
+    }
     options.hidden = !open;
     settings.setAttribute('aria-expanded', String(open));
   }
@@ -270,8 +210,11 @@ export async function startHeadland(canvas, fail) {
   }
   function change(patch) {
     const next = { ...view, ...patch };
+    if ('yaw' in patch || 'pitch' in patch) follow = null;
+    if (!('sun' in patch) && ['hour', 'date', 'latitude'].some((k) => k in patch)) next.sun = null;
+    if ('elevation' in patch) next.sun = [body(view, 0)[0], patch.elevation];
     validate(next);
-    if (eye) {
+    {
       const { clientWidth: w, clientHeight: h } = canvas;
       next.fov = Math.min(next.fov, maxField(next.lens, w, h));
       next.pitch = boundedPitch(next, w, h);
@@ -284,10 +227,7 @@ export async function startHeadland(canvas, fail) {
     return waiting;
   }
   function setPlaying(playing) {
-    playButton.setAttribute(
-      'aria-label',
-      eye ? (playing ? 'Pause day' : 'Play day') : playing ? 'Pause sunset' : 'Play sunset',
-    );
+    playButton.setAttribute('aria-label', playing ? 'Pause day' : 'Play day');
     playButton.querySelector('path').setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
   }
   function stop() {
@@ -297,8 +237,7 @@ export async function startHeadland(canvas, fail) {
   function play() {
     if (busy) return;
     if (clock) return stop();
-    const hour = view.hour < early || view.hour >= dusk ? early : view.hour;
-    clock = { hour, initial: { ...view, animation: 0 }, start: performance.now() };
+    clock = { initial: { ...view, animation: 0 }, start: performance.now(), rate: el('rate').value };
     unpin();
     setPlaying(true);
     schedule();
@@ -308,18 +247,18 @@ export async function startHeadland(canvas, fail) {
     const w = Math.round(canvas.clientWidth * devicePixelRatio);
     const h = Math.round(canvas.clientHeight * devicePixelRatio);
     if (!w || !h) return false;
-    if (eye && clock) {
-      const { date, hour } = advance(clock.initial, performance.now() - clock.start, 1000);
-      view = { ...view, date, hour };
-    } else if (clock) {
-      const hour = Math.min(dusk, clock.hour + (performance.now() - clock.start) / (mountains ? 3600 : 12000));
-      view = { ...view, hour };
-      if (hour === dusk) stop();
+    if (clock) view = { ...view, ...advance(clock.initial, performance.now() - clock.start, clock.rate), sun: null };
+    if (follow !== null) {
+      const [yaw, alt] = body(view, follow);
+      view = { ...view, yaw, pitch: boundedPitch({ ...view, pitch: Math.max(alt, view.fov * 0.12) }, w, h) };
     }
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     syncControls(view);
-    syncEye?.(view);
+    syncEye(view);
+    syncTime(view);
+    editor.upload();
+    editor.mark();
     const submitted = scene.draw(view);
     dirty = false;
     if (submitted) {
@@ -333,18 +272,55 @@ export async function startHeadland(canvas, fail) {
     return submitted;
   }
 
-  const cancel = attachNavigation(
+  const current = () => view;
+  const locked = () => busy;
+  const editor = studio(
+    { records: (data) => (definition.terrain ? model.setMoons(data) : model.records(data)) },
     canvas,
-    scene,
-    () => view,
-    change,
-    () => busy,
-    play,
-    stop,
-    toggleOptions,
-    unpin,
+    () => {
+      unpin();
+      dirty = true;
+      schedule();
+    },
+    current,
+    definition.parts,
   );
-  const reset = resetHandler(cancel, stop, toggleOptions, opening, study, canvas, change);
+  const close = () => {
+    toggleOptions(false);
+    unpin();
+  };
+  editor.onOpen = close;
+  editor.sun = () => {
+    const [az, alt] = body(view, 0).map((n) => (n * Math.PI) / 180);
+    return [Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)];
+  };
+  editor.moveSun = (vector) => {
+    stop();
+    follow = null;
+    change({ sun: angles(vector) });
+  };
+  const pin = (x, y) => {
+    if (el('headland').hidden) return;
+    stop();
+    close();
+    showSample(canvas, scene, x, y, change);
+  };
+  const cancel = navigate(canvas, current, change, pin, locked, editor);
+  keys(current, change, locked, {
+    play,
+    close: () => {
+      close();
+      editor.dismiss();
+    },
+  });
+  function reset() {
+    cancel();
+    stop();
+    close();
+    editor.reset();
+    el('rate').value = '1000';
+    return change(opening);
+  }
   el('reset').onclick = reset;
   window.addEventListener('resize', () => change({}));
   playButton.onclick = play;
@@ -356,13 +332,28 @@ export async function startHeadland(canvas, fail) {
   };
   el('coast-ridge').oninput = (e) => change({ ridge: Number(e.target.value) });
   el('coast-haze').oninput = (e) => change({ haze: Number(e.target.value) });
+  for (const name of ['ridge', 'haze']) el('coast-' + name).closest('label').hidden = !(name in view);
   const mode = el('coast-mode');
-  mode.href = retained ? '?headland&direct' : '?headland';
-  mode.textContent = retained ? 'Try direct rendering' : 'Try retained visibility';
-
-  const controls = mountains ? mountainControls(canvas, study, scene, change, stop, toggleOptions, fail) : null;
-  const syncEye = eye ? eyeControls(change, cancel, unpin) : null;
-  if (eye) setPlaying(false);
+  mode.hidden = !definition.terrain && definition.sky !== 'orbit';
+  const other = new URLSearchParams(query);
+  for (const key of ['test', 'bench', 'replay']) other.delete(key);
+  if (retained) other.set('direct', '');
+  else other.delete('direct');
+  mode.href = '?' + other;
+  mode.textContent = retained ? 'Try direct rendering' : 'Try retained rendering';
+  const controls = study ? mountainControls(canvas, study, scene, change, stop, toggleOptions, fail) : null;
+  const syncEye = eyeControls(change, cancel, unpin);
+  const syncTime = timeControls(definition, current, change, stop, (i) => {
+    follow = i;
+    close();
+    change({});
+  });
+  setPlaying(false);
+  const snapshot = () => ({ ...definition, view: { ...view }, parts: editor.api.current.parts });
+  el('inspect').onclick = () => {
+    el('source').textContent = JSON.stringify(snapshot(), null, 2);
+    el('description').showModal();
+  };
   async function replay() {
     cancel?.();
     if (busy) throw new Error('Replay already running');
@@ -373,11 +364,16 @@ export async function startHeadland(canvas, fail) {
     el('headland').inert = true;
     el('reset').disabled = true;
     status.onclick = null;
-    status.textContent = eye ? 'Comparing lenses…' : 'Comparing visibility…';
+    status.textContent = 'Running benchmark…';
     try {
       await controls?.pending;
       await scene.idle();
-      return await compareScene(scene, canvas, view);
+      const { benchmark } = await import('./benchmark.js');
+      return {
+        build: 'BUILD_ID',
+        scene: definition.id,
+        ...(await benchmark(definition.benchmark, scene, canvas, view)),
+      };
     } finally {
       busy = false;
       el('headland').inert = false;
@@ -393,11 +389,14 @@ export async function startHeadland(canvas, fail) {
   drawIfChanged();
   window.arising = {
     build: 'BUILD_ID',
-    scene: eye ? 'eye' : invisible ? 'invisible' : mountains ? 'mountains' : 'headland',
-    ...(!eye && mountains && retained && query.has('capture')
+    scene: editor.api,
+    study: definition.id,
+    snapshot,
+    ...scene.api,
+    ...(study && retained && query.has('capture')
       ? { capture: async () => (await import('./mountain-test.js')).capture(scene) }
       : {}),
-    diagnostics: () => ({ ...scene.stats, view: { ...view }, retained, inFlight: flight }),
+    diagnostics: () => ({ ...scene.stats, ...scene.diagnostics?.(), view: { ...view }, retained, inFlight: flight }),
     setObservation: (patch) => {
       if (busy) throw new Error('Replay in progress');
       return change(patch);
@@ -406,17 +405,74 @@ export async function startHeadland(canvas, fail) {
     replay,
     reset,
   };
-  if (mountains) el('run-benchmark').onclick = () => showReplay(replay).catch(fail);
-  if (query.has('test')) await showReplay(replay);
+  el('run-benchmark').onclick = () => showReplay(replay).catch(fail);
+  if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showReplay(replay);
 }
 async function showReplay(replay) {
   const status = el('status');
   window.arising.report = undefined;
   const report = await replay();
   window.arising.report = report;
-  status.textContent = `${eye ? 'The Eye' : invisible ? 'Invisible Mountain' : mountains ? 'Mountains' : 'The Headland'} · ${report.build}\n${report.summary}\nTap to close`;
+  status.textContent = `${el('study').textContent} · ${report.build}\n${report.summary}\nTap to close`;
   status.onclick = () => {
     status.textContent = '';
     status.onclick = null;
+  };
+}
+
+function timeControls(scene, current, change, stop, aim) {
+  const orbit = scene.sky === 'orbit';
+  el('brightness').closest('label').hidden = !orbit;
+  el('pair').hidden = !orbit;
+  if (scene.second) {
+    el('pair').href = './';
+    el('pair').textContent = 'Return to a single moon';
+  }
+  el('moonAim').hidden = scene.sky === 'light';
+  el('starsAim').hidden = !orbit && !scene.visibility;
+  el('date').onchange = (e) => {
+    stop();
+    if (e.target.value && e.target.validity.valid) change({ date: e.target.value });
+    else e.target.value = current().date;
+  };
+  el('lat').oninput = (e) => change({ latitude: Number(e.target.value) });
+  el('brightness').oninput = (e) => change({ brightness: Number(e.target.value) });
+  el('rate').onchange = () => {
+    stop();
+    el('coast-play').click();
+  };
+  el('starsAim').onclick = () => {
+    stop();
+    change({ hour: 0, yaw: 175, pitch: 37, fov: 52 });
+  };
+  el('orbit').onclick = () => change({ sun: null });
+  for (const [index, id] of ['sunAim', 'moonAim'].entries())
+    el(id).onclick = () => {
+      const v = current();
+      if (body(v, index)[1] < 0) {
+        stop();
+        let best = -Infinity,
+          hour = v.hour;
+        for (let j = 0; j < 48; j++) {
+          const t = { ...v, sun: null, hour: j / 2 };
+          const score = body(t, index)[1] - (index ? Math.max(0, body(t, 0)[1] + 10) * 2 : 0);
+          if (score > best) {
+            best = score;
+            hour = t.hour;
+          }
+        }
+        change({ hour });
+      }
+      aim(index);
+    };
+  return (v) => {
+    el('orbit').hidden = !v.sun;
+    if (el('date').value !== v.date) el('date').value = v.date;
+    el('lat').value = v.latitude;
+    el('latitude').value = v.latitude + '°';
+    if (orbit) {
+      el('brightness').value = v.brightness;
+      el('glow').value = Math.round(v.brightness * 100) + '%';
+    }
   };
 }

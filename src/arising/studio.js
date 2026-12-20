@@ -1,6 +1,10 @@
 import { createScene, DISC_CAPACITY } from './forms.js';
+import { project, direction as ray } from './lens.js';
 
 const el = (id) => document.getElementById(id);
+const RAD = Math.PI / 180;
+const anglesOf = ([east, up, north]) => [Math.atan2(east, north) / RAD, Math.atan2(up, Math.hypot(east, north)) / RAD];
+const separation = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const colours = [
   ['Ivory', [1, 0.84, 0.59]],
   ['Ice', [0.58, 0.76, 1]],
@@ -39,8 +43,13 @@ export function addMoon(parts, yaw) {
   };
   return [{ add, form: 'Moon', inputs }, field(add, 'tint', colours[n % colours.length][1])];
 }
-function drawer(scene, apply, example) {
+function drawer(scene, apply, example, close) {
   const text = el('patch');
+  const done = document.createElement('button');
+  done.type = 'button';
+  done.textContent = 'Done';
+  done.onclick = close;
+  el('apply').after(done);
   function refresh() {
     text.value = JSON.stringify({ base: scene.current.revision, ops: example() }, null, 2);
     text.removeAttribute('aria-invalid');
@@ -52,7 +61,7 @@ function drawer(scene, apply, example) {
       const patch = JSON.parse(text.value);
       apply(patch);
       refresh();
-      el('json').click();
+      close();
     } catch (error) {
       const path = error.pointer ?? '/';
       el('issue').textContent = error.message.startsWith(path) ? error.message : `${path} · ${error.message}`;
@@ -151,25 +160,36 @@ export function pack(scene) {
     resolved.findIndex((p) => m.light.ref === `${p.id}.direction`),
   ]);
 }
-export function studio(sky, canvas, queue, view) {
-  const scene = createScene();
+export function studio(model, canvas, queue, view, initialParts) {
+  const scene = createScene(initialParts);
   let selected, mode, records, uploaded;
   const parts = () => scene.current.parts;
   const part = () => parts().find((p) => p.id === selected);
-  const add = () => addMoon(parts(), view().yaw % 360);
+  const cast = (x, y) => ray(view(), x, y, canvas.width, canvas.height);
+  const locate = (vector) => project(view(), vector, canvas.width, canvas.height);
+  const add = () => {
+    const ops = addMoon(parts(), 0);
+    const { bearing, elevation } = ops[0].inputs;
+    const [az, alt] = anglesOf(
+      cast(canvas.width * (0.5 + bearing.deg / 72), canvas.height * (0.5 - elevation.deg / 100)),
+    );
+    Object.assign(ops[0].inputs, { bearing: { deg: az }, elevation: { deg: Math.max(0, alt) } });
+    return ops;
+  };
   function mark() {
     const marker = el('chosen');
-    if (mode !== 'edit' || !part()) {
-      marker.hidden = true;
-      return;
-    }
-    const [x, y] = sky.project(direction(selected));
-    marker.hidden = !(x >= 0 && x <= canvas.width && y >= 0 && y <= canvas.height);
+    const p = part();
+    const at = mode === 'edit' && p && locate(direction(selected));
+    const [x, y] = at || [-1, -1];
+    marker.hidden = !(canvas.width && canvas.height && x >= 0 && x <= canvas.width && y >= 0 && y <= canvas.height);
     if (marker.hidden) return;
-    const scale = canvas.clientHeight / canvas.height;
-    marker.style.left = `${x * scale}px`;
-    marker.style.top = `${y * scale}px`;
-    marker.style.width = `${2 * sky.radiusPixels(part().inputs.radius.deg) * scale + 38}px`;
+    const box = canvas.getBoundingClientRect();
+    const scale = box.width / canvas.width;
+    const radiansPerPixel = separation(cast(x, y), cast(x + 1, y));
+    const diameter = (2 * p.inputs.radius.deg * RAD * scale) / radiansPerPixel;
+    marker.style.left = `${box.left + x * scale}px`;
+    marker.style.top = `${box.top + (y * box.height) / canvas.height}px`;
+    marker.style.width = `${Math.min(box.width, diameter + 38)}px`;
   }
   function show(next) {
     mode = next;
@@ -179,6 +199,7 @@ export function studio(sky, canvas, queue, view) {
     el('tip').hidden = !!mode;
     mark();
     el('issue').textContent = '';
+    if (mode) editor.onOpen?.();
   }
   function select(id) {
     selected = id;
@@ -188,7 +209,8 @@ export function studio(sky, canvas, queue, view) {
   function sync() {
     el('undo').disabled = !scene.canUndo;
     el('add').disabled = parts().length >= DISC_CAPACITY;
-    el('tip').textContent = parts().length ? 'Drag a moon or tap it to edit' : 'Add a moon to begin';
+    el('tip').hidden = !!mode || !parts().length;
+    el('tip').textContent = 'Drag a moon or tap it to edit';
     el('issue').textContent = '';
     if (!part() && mode === 'edit') show(null);
     if (mode === 'edit') render(part());
@@ -213,8 +235,11 @@ export function studio(sky, canvas, queue, view) {
     }
   }
   const render = controls(scene, (key, value, group) => change([field(selected, key, value)], group), select);
-  const example = drawer(scene, apply, () =>
-    parts().length < DISC_CAPACITY ? add() : [field(parts()[0].id, 'radius', { deg: 4 })],
+  const example = drawer(
+    scene,
+    apply,
+    () => (parts().length < DISC_CAPACITY ? add() : [field(parts()[0].id, 'radius', { deg: 4 })]),
+    () => show(null),
   );
   el('json').onclick = () => {
     if (mode === 'json') show(null);
@@ -235,21 +260,27 @@ export function studio(sky, canvas, queue, view) {
     return result;
   }
   el('undo').onclick = undo;
-  el('studio').hidden = false;
-  sync();
   function direction(id) {
     const item = parts().find((p) => p.id === id);
     if (!item) throw new Error(`Unknown part ${id}`);
-    return sky.bearing(item.inputs.bearing.deg, item.inputs.elevation.deg);
+    const az = item.inputs.bearing.deg * RAD;
+    const alt = item.inputs.elevation.deg * RAD;
+    return [Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)];
   }
   function hit(x, y) {
+    if (!view().fov) return;
+    const target = cast(x, y);
     let best,
       nearest = Infinity;
     for (const p of parts().toReversed()) {
       if (p.inputs.elevation.deg + p.inputs.radius.deg <= 0) continue;
-      const [cx, cy] = sky.project(direction(p.id));
+      const vector = direction(p.id);
+      const at = locate(vector);
+      if (!at) continue;
+      const [cx, cy] = at;
       const distance = Math.hypot(x - cx, y - cy);
-      if (distance <= sky.radiusPixels(p.inputs.radius.deg)) return { id: p.id, cx, cy };
+      if (target[1] >= 0 && separation(target, vector) <= 2 * Math.sin((p.inputs.radius.deg * RAD) / 2))
+        return { id: p.id, cx, cy };
       if (distance < nearest && distance < (28 * canvas.height) / canvas.clientHeight) {
         best = { id: p.id, cx, cy };
         nearest = distance;
@@ -257,7 +288,7 @@ export function studio(sky, canvas, queue, view) {
     }
     return best;
   }
-  return {
+  const editor = {
     api: {
       get current() {
         return scene.current;
@@ -271,14 +302,14 @@ export function studio(sky, canvas, queue, view) {
     select,
     upload() {
       if (uploaded === records) return;
-      if (!sky.records(new Float32Array(records))) throw new Error('The renderer rejected the moon records.');
+      if (!model.records(new Float32Array(records))) throw new Error('The renderer rejected the moon records.');
       uploaded = records;
     },
     move({ id, cx, cy }, dx, dy, key) {
       const x = Math.min(canvas.width, Math.max(0, cx + dx)),
         y = Math.min(canvas.height, Math.max(0, cy + dy));
       if (mode === 'edit') selected = id;
-      change(angles(id, sky.angles(x, y)), key);
+      change(angles(id, anglesOf(cast(x, y))), key);
     },
     dismiss() {
       show(null);
@@ -290,4 +321,7 @@ export function studio(sky, canvas, queue, view) {
       sync();
     },
   };
+  el('studio').hidden = false;
+  sync();
+  return editor;
 }

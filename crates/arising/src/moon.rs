@@ -6,7 +6,8 @@ use glam::Vec3;
 const CAPACITY: usize = 8;
 const RECORD_WIDTH: usize = 7;
 const BINDINGS: usize = 6;
-pub const INPUTS: usize = SKY_INPUTS + CAPACITY * BINDINGS;
+pub const SLOTS: usize = CAPACITY * BINDINGS;
+pub const INPUTS: usize = SKY_INPUTS + SLOTS;
 
 #[derive(Clone, Copy)]
 struct Moon {
@@ -146,15 +147,13 @@ impl Moons {
 }
 
 pub fn compose(a: &Arena, study: &Daylight) -> V {
+    overlay(a, study.ray, study.light, study.light, SKY_INPUTS)
+}
+
+pub fn overlay(a: &Arena, ray: V, air: V, behind: V, base: usize) -> V {
     // Each record covers the sky and every earlier record beneath it.
-    (0..CAPACITY).fold(study.light, |behind, index| {
-        moon(
-            a,
-            study.ray,
-            study.light,
-            behind,
-            SKY_INPUTS + index * BINDINGS,
-        )
+    (0..CAPACITY).fold(behind, |behind, index| {
+        moon(a, ray, air, behind, base + index * BINDINGS)
     })
 }
 
@@ -173,7 +172,7 @@ fn moon(a: &Arena, ray: V, study_air: V, behind: V, base: usize) -> V {
         let x = a.dot(ray, horizontal);
         let y = a.dot(ray, vertical);
         let radial_squared = a.add(a.mul(x, x), a.mul(y, y));
-        let facing = a.sqrt(a.sub(a.f(1.), radial_squared));
+        let facing = a.sqrt(a.clamp(a.sub(a.f(1.), radial_squared), a.f(0.), a.f(1.)));
         // Soften the terminator and open the crescent a little at study scale.
         let normal = a.vec(x, y, a.mul(a.f(0.52), facing));
         let direct = a.smooth(a.f(-0.065), a.f(0.16), a.dot(normal, light));

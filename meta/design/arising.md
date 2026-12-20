@@ -42,6 +42,10 @@ before carrying a strategy into the next study.
 
 ## The Eye · field of view and viewing distance
 
+**Navigation preference · 2026-12-20.** Shawn prefers rectilinear perspective
+for everyday navigation, with zoom normally limited to Window through Expansive.
+The Eye retains its full range for experimentation.
+
 A rectilinear (pinhole) camera matches a physical window when its field
 across each axis is 2 atan(screen span / (2 × viewing distance)). Use the
 visible viewport for the span. The angle covered by human peripheral vision

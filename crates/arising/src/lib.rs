@@ -47,9 +47,14 @@ impl Default for Sky {
     }
 }
 impl Sky {
-    fn build(moons: Option<moon::Moons>) -> Self {
+    fn build(moons: Option<moon::Moons>, eye: bool) -> Self {
         let a = Arena::default();
-        let s = Daylight::new(&a, ray_at(&a));
+        let ray = if eye {
+            a.norm(lens_ray(&a))
+        } else {
+            ray_at(&a)
+        };
+        let s = Daylight::new(&a, ray);
         let light = if moons.is_some() {
             moon::compose(&a, &s)
         } else {
@@ -70,10 +75,13 @@ impl Sky {
 impl Sky {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
-        Self::build(None)
+        Self::build(None, false)
     }
     pub fn moons() -> Self {
-        Self::build(Some(moon::Moons::default()))
+        Self::build(Some(moon::Moons::default()), false)
+    }
+    pub fn eye() -> Self {
+        Self::build(Some(moon::Moons::default()), true)
     }
     pub fn records(&mut self, data: &[f32]) -> bool {
         self.moons.as_mut().is_some_and(|moons| moons.replace(data))
@@ -82,15 +90,26 @@ impl Sky {
         Direction::degrees(bearing, elevation).0.to_array().to_vec()
     }
     pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
-        self.view.angles(x, y)
+        angles(Vec3::from_array(self.rays.sample([x, y, 0.])))
     }
     #[wasm_bindgen(js_name = radiusPixels)]
     pub fn radius_pixels(&self, degrees: f32) -> f32 {
         self.view.radius_pixels(degrees)
     }
     pub fn observe(&mut self, w: f32, h: f32, yaw: f32, pitch: f32, e: f32) -> Vec<f32> {
-        self.view = View::new(w, h, yaw, pitch);
-        self.sun = Direction::degrees(0., e).0;
+        self.observe_view(View::new(w, h, yaw, pitch), Direction::degrees(0., e).0)
+    }
+    pub fn observe_eye(&mut self, args: &[f32]) -> Vec<f32> {
+        let [w, h, yaw, pitch, focal, projection, ref sun @ ..] = *args else {
+            panic!("invalid observation")
+        };
+        let mut view = View::new(w, h, yaw, pitch);
+        view.eye(focal, projection);
+        self.observe_view(view, sun_direction(sun).unwrap_or(Vec3::Z))
+    }
+    fn observe_view(&mut self, view: View, sun: Vec3) -> Vec<f32> {
+        self.view = view;
+        self.sun = sun;
         let (_, core) = orbit::solar_shape(self.sun.y);
         let inputs = day::sky_inputs(self.view.camera(), self.sun, core, self.view.edge());
         self.rays.update(&inputs);

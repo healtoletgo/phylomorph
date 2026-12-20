@@ -5,9 +5,6 @@ body.headland #angle {
   font-size: 12px;
   white-space: nowrap;
 }
-body.headland footer {
-  display: none;
-}
 body.headland #status {
   z-index: 5;
 }
@@ -214,19 +211,6 @@ body.headland #status {
 #paint output {
   min-width: 65px;
 }
-body.mountains #coast-options label:has(#coast-ridge),
-body.mountains #coast-mode {
-  display: none;
-}
-body.mountains #coast-options {
-  font-size: 14px;
-}
-@media (max-height: 480px) {
-  body.mountains #coast-options {
-    max-height: 65dvh;
-    overflow: auto;
-  }
-}
 .pigments {
   display: flex;
   align-items: center;
@@ -253,11 +237,11 @@ body.mountains #coast-options {
   min-height: 36px;
 }
 @media (min-height: 481px) {
-  body.mountains #headland:has(#coast-options:not([hidden])) {
+  body.eye #headland:has(#coast-options:not([hidden])) {
     display: flex;
     flex-direction: column;
   }
-  body.mountains #coast-options {
+  body.eye #coast-options {
     position: static;
     order: 1;
     background: none;
@@ -265,7 +249,7 @@ body.mountains #coast-options {
     box-shadow: none;
     padding: 0;
   }
-  body.mountains #headland:has(#coast-options:not([hidden])) > :is(#mountain-tools, #coast-hour, .coast-ticks) {
+  body.eye #headland:has(#coast-options:not([hidden])) > :is(#mountain-tools, #coast-hour, .coast-ticks) {
     display: none;
   }
 }
@@ -275,7 +259,7 @@ body.mountains #coast-options {
   color: var(--coast-accent);
 }
 
-body.mountains #status {
+body.eye #status {
   top: 46%;
   transform: translate(-50%, -50%);
   max-height: 80dvh;
@@ -283,13 +267,13 @@ body.mountains #status {
 }
 
 @media (max-width: 490px) {
-  body.invisible h1 {
+  body.eye h1 {
     font-size: clamp(15px, 4.6vw, 21px);
   }
-  body.invisible #mark {
+  body.eye #mark {
     display: none;
   }
-  body.invisible header {
+  body.eye header {
     gap: 7px;
   }
 }
@@ -409,4 +393,59 @@ body.mountains #status {
   .eye .lens-row select {
     font-size: 12px;
   }
+}
+
+#aim {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+#headland :is(#aim, .coast-mode, #coast-probe) button {
+  font-size: 13px;
+  padding: 0 10px;
+}
+#coast-options :is(select, input[type="date"]) {
+  font: inherit;
+  color: var(--coast-accent);
+  background: transparent;
+  border: none;
+  color-scheme: dark;
+}
+#coast-options option {
+  color: var(--coast-ink);
+  background: white;
+}
+#pair {
+  display: block;
+  color: var(--coast-accent);
+  padding-block: 10px;
+}
+#description {
+  background: #172231;
+  color: #fff8ee;
+  border: 1px solid #fff4;
+  border-radius: 18px;
+  max-width: min(92vw, 600px);
+  max-height: 80dvh;
+}
+#description::backdrop {
+  background: #07142788;
+}
+#description form {
+  position: sticky;
+  top: 0;
+  float: right;
+}
+#source {
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: 13px;
+}
+#coast-options {
+  font-size: 14px;
+}
+.coast-mode {
+  padding-top: 6px;
+  gap: 6px;
 }

@@ -10,6 +10,7 @@ use glam::Vec3;
 const RAD: f64 = PI / 180.0;
 const DAY_MS: f64 = 86_400_000.0;
 
+#[derive(Clone)]
 pub struct Orbit {
     /// Unit directions in east, up, north axes.
     pub sun: Vec3,
@@ -27,6 +28,21 @@ pub struct Orbit {
     pub sun_core: f32,
     /// Columns of the east/up/north to J2000 equatorial transform.
     pub eq: [Vec3; 3],
+}
+
+impl Orbit {
+    pub fn with_sun(&self, sun: Vec3) -> Self {
+        let (sun_radius, sun_core) = solar_shape(sun.y);
+        Self {
+            sun,
+            sun_radius,
+            sun_core,
+            phase: (1. - sun.dot(self.moon)) * 0.5,
+            eclipse: 0.,
+            moon_visible: smoothstep(-0.02, 0.02, f64::from(self.moon.y)) as f32,
+            ..self.clone()
+        }
+    }
 }
 
 // Multipliers of lunar elongation, solar anomaly, lunar anomaly and latitude
@@ -333,6 +349,12 @@ fn horizon(
         h.map(|row| dot(row, at_date))
     };
     (tt, ut_centuries, h, place)
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn sun_direction(unix_days: f64, hour: f64, latitude: f64) -> Vec<f32> {
+    let (tt, _, _, place) = horizon(unix_days, hour, latitude);
+    vec3(place(&solar_ecliptic(tt))).to_array().to_vec()
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen]

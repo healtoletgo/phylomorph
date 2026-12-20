@@ -30,7 +30,7 @@ export function eyeControls(change, cancel, unpin) {
   panel.setAttribute('aria-label', 'Lens and time');
   panel.addEventListener('pointerdown', cancel);
   el('coast-options').prepend(el('mountain-tools'));
-  el('coast-settings').setAttribute('aria-label', 'Views, benchmark and mountain settings');
+  el('coast-settings').setAttribute('aria-label', 'Scene, time and benchmark');
   el('coast-hour').min = 0;
   el('coast-hour').max = 1439;
   document.querySelectorAll('.coast-ticks span').forEach((item, i) => {
@@ -71,7 +71,8 @@ export function eyeControls(change, cancel, unpin) {
   return (v) => {
     const previous = last;
     last = v;
-    if (previous.date !== v.date) stamp.textContent = `${date.format(Date.parse(v.date))} · 40°N`;
+    if (previous.date !== v.date || previous.latitude !== v.latitude)
+      stamp.textContent = `${date.format(Date.parse(v.date))} · ${Math.abs(v.latitude)}°${v.latitude < 0 ? 'S' : 'N'}`;
     const limit = maxField(v.lens, canvas.clientWidth, canvas.clientHeight);
     if (previous.fov === v.fov && previous.lens === v.lens && scale.at(-1) === limit) return;
     scale = [...stops, limit];
