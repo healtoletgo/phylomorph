@@ -39,3 +39,40 @@ not seven new runtime types. Keep natural knowledge in libraries.
 
 Keep each study playable. Record counterexamples, controls and device evidence
 before carrying a strategy into the next study.
+
+## The Eye · field of view and viewing distance
+
+A rectilinear (pinhole) camera matches a physical window when its field
+across each axis is 2 atan(screen span / (2 × viewing distance)). Use the
+visible viewport for the span. The angle covered by human peripheral vision
+is a different quantity. Compressing a whole panorama into a phone makes
+the edges conspicuous, especially in motion.
+
+Illustrative full-screen estimates in degrees, with assumed viewing distances.
+Actual display sizes, browser chrome and posture matter.
+
+| Display | Distance | Horizontal | Vertical |
+|---|---:|---:|---:|
+| 6.1″ phone, portrait | 35 cm | 11° | 23° |
+| Same phone, landscape | 35 cm | 23° | 11° |
+| 14″ laptop | 55 cm | 31° | 19° |
+| 16″ laptop | 55 cm | 35° | 22° |
+| 27″ desktop | 65 cm | 49° | 29° |
+
+[The Eye](https://phylomorph.healtoletgo.com/arising/?eye) uses the longer
+viewport dimension. For rectilinear projection the short field is
+2 atan(tan(long field / 2) × short side / long side). Rotation exchanges
+the axes. Window approximates a phone at 23° for a coarse primary pointer
+and a laptop at 32° otherwise. These are starting points without physical
+calibration. Comfortable opens at 57° and Expansive tries 90°. Landfall
+used a 50° cap. Tap a slider mark to keep the current lens or choose a
+named preset to restore the lens too.
+
+At 0° the whole frame samples the central direction. A pinhole approaches
+a singularity at 180°, stereographic at 360°. Stop a degree short in each
+case. Equidistant limits the diagonal to 359° so the corners stay inside
+the antipode. Canvas limits longitude to 360° and latitude to 180°.
+The latter two limits depend on aspect ratio and round down to whole
+degrees. Switching lenses or resizing can narrow the field. At extreme
+angles expect stretching. Compare pans, tilts and pinch gestures with
+the same landscape, clock and screen geometry.

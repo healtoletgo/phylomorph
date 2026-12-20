@@ -1,4 +1,4 @@
-import { direction, focal, project, zoom } from './lens.js';
+import { direction, focal, maxField, project, zoom } from './lens.js';
 
 const RAD = Math.PI / 180;
 const COAST_MS = 325;
@@ -8,6 +8,7 @@ const near = (angle, reference) => angle - 360 * Math.round((angle - reference) 
 // Solve the pitch from the ray's height, then yaw from its bearing. This works
 // for every radial lens because direction supplies the ray in camera space.
 function keepUnder(view, ray, [x, y], { width, height }) {
+  if (!view.fov) return { yaw: view.yaw, pitch: view.pitch, fov: 0 };
   if (view.lens === 'canvas') {
     const [px, py] = project(view, ray, width, height);
     const degrees = 1 / (RAD * focal(view, width, height));
@@ -28,11 +29,13 @@ function keepUnder(view, ray, [x, y], { width, height }) {
   return { yaw, pitch, fov: view.fov };
 }
 
-function zoomed(view, scale) {
+function zoomed(view, scale, box) {
   const fov = zoom(view, scale);
-  return { ...view, fov: clamp(fov, 5.2, 120) };
+  return { ...view, fov: clamp(fov, 0.1, maxField(view.lens, box.width, box.height)) };
 }
 
+// Avoid a single wheel notch spinning past the scene at the pinhole limit.
+const motionFocal = (v, box) => focal({ ...v, fov: Math.min(v.fov, 120) }, box.width, box.height);
 const point = (e, box) => [e.clientX - box.left, e.clientY - box.top];
 const middle = ([x, y], [a, b]) => [(x + a) / 2, (y + b) / 2];
 const distance = ([x, y], [a, b]) => Math.hypot(x - a, y - b);
@@ -75,14 +78,14 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     motion = [...motion.filter((sample) => at - sample.at <= 40 && sample.at < at), { ...view, at }];
   };
   const fling = (now, box) => {
-    if (!motion || motion.length < 2) return;
+    if (!current().fov || !motion || motion.length < 2) return;
     const [first] = motion;
     const last = motion.at(-1);
     if (now - last.at > 50) return;
     const elapsed = Math.max(16, last.at - first.at);
     let yaw = (near(last.yaw, first.yaw) - first.yaw) / elapsed;
     let pitch = (last.pitch - first.pitch) / elapsed;
-    const perPixel = 1 / (RAD * focal(last, box.width, box.height));
+    const perPixel = 1 / (RAD * motionFocal(last, box));
     if (Math.hypot(yaw, pitch) < perPixel * 0.12) return;
     let then = performance.now();
     let expected = current();
@@ -129,7 +132,7 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     } else if (pointers.size === 2) {
       const [a, b] = pointers.values();
       const previous = distance(...before);
-      const next = zoomed(view, previous > 0 && distance(a, b) > 0 ? distance(a, b) / previous : 1);
+      const next = zoomed(view, previous > 0 && distance(a, b) > 0 ? distance(a, b) / previous : 1, box);
       change(keepUnder(next, sight(view, middle(...before), box), middle(a, b), box));
     }
   });
@@ -154,7 +157,7 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
     const source = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? e : cursor;
     const p = source ? point(source, box) : [box.width / 2, box.height / 2];
     const view = current();
-    change(keepUnder(zoomed(view, scale), sight(view, p, box), p, box));
+    change(keepUnder(zoomed(view, scale, box), sight(view, p, box), p, box));
   };
   canvas.addEventListener(
     'wheel',
@@ -170,7 +173,7 @@ export function navigate(canvas, current, change, pin, locked = () => false) {
         // Landfall's scroll gain, with bounded yaw near the poles. Native
         // trackpad inertia continues to arrive as wheel events.
         const view = current();
-        const degrees = (2.5 * unit) / (RAD * focal(view, box.width, box.height));
+        const degrees = (2.5 * unit) / (RAD * motionFocal(view, box));
         change({
           yaw:
             view.yaw + (degrees * e.deltaX) / (view.lens === 'canvas' ? 1 : Math.max(0.2, Math.cos(view.pitch * RAD))),

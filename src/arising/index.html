@@ -296,7 +296,7 @@
       <div id="lens-tools" hidden>
         <div class="lens-row">
           <select id="lens" aria-label="Projection">
-            <option value="perspective">Perspective</option>
+            <option value="perspective">Rectilinear</option>
             <option value="stereographic">Stereographic</option>
             <option value="equidistant">Equidistant</option>
             <option value="canvas">Canvas</option>
@@ -305,11 +305,15 @@
             <option value="" disabled>Presets</option>
           </select>
         </div>
-        <label class="lens-row"
-          >Field of view<input id="field-angle" type="range" min="5.2" max="120" step="0.1"><output
-            for="field-angle"
-          ></output></label
-        >
+        <div class="field-readout">
+          <label for="field-angle">Field of view</label><output for="field-angle" id="field-value"></output>
+        </div>
+        <input id="field-angle" type="range" min="0" max="1000" step="1">
+        <div id="field-marks">
+          <button type="button">Window</button>
+          <button type="button">Comfortable</button>
+          <button type="button">Expansive</button>
+        </div>
       </div>
       <div id="mountain-tools" hidden>
         <select id="mountain-view" aria-label="Mountain view"></select>

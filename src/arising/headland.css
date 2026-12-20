@@ -333,19 +333,52 @@ body.mountains #status {
   border-left: 1px solid #fff3;
   padding-left: 9px;
 }
-label.lens-row {
-  font-size: 12px;
+.field-readout {
+  display: flex;
+  justify-content: space-between;
   color: #d9d7e1;
-}
-.lens-row input {
-  flex: 1;
-  margin: 0;
-  height: 36px;
-}
-.lens-row output {
-  min-width: 42px;
-  text-align: right;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+#field-angle {
+  width: 100%;
+  height: 28px;
+  display: block;
+  margin: 0;
+}
+#field-marks {
+  position: relative;
+  height: 32px;
+  margin: 0 8px;
+}
+#field-marks button {
+  position: absolute;
+  transform: translateX(-50%);
+  border: 0;
+  background: none;
+  color: #d9d7e1;
+  font-size: 12px;
+  min-height: 36px;
+  top: -5px;
+  white-space: nowrap;
+}
+#field-marks button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: 5px;
+  width: 1px;
+  background: currentColor;
+}
+#field-marks button[aria-pressed="true"],
+#field-marks button:hover {
+  color: var(--coast-accent);
+  font-weight: 600;
+}
+@media (max-width: 365px), (max-height: 480px) {
+  #field-marks button {
+    font-size: 11px;
+  }
 }
 .eye #coast-options {
   max-height: calc(100dvh - 195px);

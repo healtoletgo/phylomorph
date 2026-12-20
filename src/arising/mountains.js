@@ -1,6 +1,6 @@
 import { Mountains, Terrain } from './arising.js';
 import { createDraw } from './draw.js';
-import { focal, lenses } from './lens.js';
+import { comfortable, focal, lenses } from './lens.js';
 import { gridBytes, horizonBytes, packGrid, radial } from './radial.js';
 import { createShape, v8 } from './shape.js';
 
@@ -29,13 +29,14 @@ export function framing(index, aspect) {
 export async function createMountains(canvas, fail, { inverse = false, direct = false, eye = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
   const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea, eye);
+  const canvasLens = new URLSearchParams(location.search).has('canvas');
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
     ...(eye
       ? {
-          lens: new URLSearchParams(location.search).has('canvas') ? 'canvas' : 'stereographic',
-          fov: 78,
+          lens: canvasLens ? 'canvas' : 'perspective',
+          fov: canvasLens ? 78 : comfortable,
           date: '2026-06-21',
         }
       : {}),
@@ -60,7 +61,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
         k,
         Number(v.band),
         ...paint(v),
-        eye ? lenses.indexOf(v.lens) : 0,
+        eye && v.fov ? lenses.indexOf(v.lens) : 0,
       ]),
     );
   }

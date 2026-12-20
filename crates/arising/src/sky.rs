@@ -174,5 +174,7 @@ pub fn lens_ray(a: &Arena) -> V {
         let h = cos(alt);
         a.vec(a.mul(h, a.sin(az)), a.sin(alt), a.mul(h, cos(az)))
     });
-    a.scale(ray, a.div(a.f(1.), step))
+    // At 0° the focal length is infinite. Every pixel asks about the
+    // same direction. Keep a finite filter width for the single ray.
+    a.scale(ray, a.div(a.f(1.), a.clamp(step, a.f(1e-8), a.f(f32::MAX))))
 }

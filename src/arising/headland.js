@@ -1,7 +1,7 @@
 import { advance, gestures, keys } from './clock.js';
 import { opening as coastOpening, createCoast } from './coast.js';
 import { eyeControls } from './eye.js';
-import { boundedPitch, lenses } from './lens.js';
+import { boundedPitch, lenses, maxField } from './lens.js';
 import { navigate } from './navigation.js';
 
 const el = (id) => document.getElementById(id);
@@ -33,13 +33,12 @@ function validate(view) {
     !within(view.haze, 0, 3) ||
     !within(view.yaw, -1e8, 1e8) ||
     !within(view.pitch, -89, 89) ||
-    !within(view.fov, 1, 120) ||
+    !within(view.fov, eye ? 0 : 1, eye ? 360 : 120) ||
     (eye
       ? !within(view.hour, 0, 24) ||
         !view.logarithmic ||
         !view.indexed ||
         !lenses.includes(view.lens) ||
-        !within(view.fov, 5.2, 120) ||
         !Number.isFinite(Date.parse(view.date))
       : !within(view.hour, mountains ? 9 : 15, 21)) ||
     (mountains
@@ -272,7 +271,11 @@ export async function startHeadland(canvas, fail) {
   function change(patch) {
     const next = { ...view, ...patch };
     validate(next);
-    if (next.lens === 'canvas') next.pitch = boundedPitch(next, canvas.clientWidth, canvas.clientHeight);
+    if (eye) {
+      const { clientWidth: w, clientHeight: h } = canvas;
+      next.fov = Math.min(next.fov, maxField(next.lens, w, h));
+      next.pitch = boundedPitch(next, w, h);
+    }
     const waiting = controls?.update(next, patch);
     view = next;
     unpin();

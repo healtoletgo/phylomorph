@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boundedPitch, direction, focal, lenses, project } from '../src/arising/lens.js';
+import { boundedPitch, direction, focal, lenses, maxField, project, zoom } from '../src/arising/lens.js';
 import { navigate } from '../src/arising/navigation.js';
 
 const box = { left: 10, top: 20, width: 600, height: 900 };
@@ -192,4 +192,36 @@ test('Canvas translates every landmark equally across north and zooms uniformly'
   }
   assert.equal(boundedPitch({ ...v, pitch: 85 }, 600, 900), 45);
   assert.equal(boundedPitch({ ...v, pitch: -85 }, 900, 600), -60);
+});
+
+test('each lens stops short of folding and can zoom back out from a single ray', () => {
+  for (const [w, h] of [
+    [393, 671],
+    [671, 393],
+    [800, 800],
+    [1600, 700],
+  ]) {
+    for (const lens of lenses) {
+      const fov = maxField(lens, w, h);
+      if (lens === 'perspective') assert.equal(fov, 179);
+      if (lens === 'stereographic') assert.equal(fov, 359);
+      if (lens === 'equidistant') assert.ok((fov * Math.hypot(w, h)) / Math.max(w, h) < 360);
+      if (lens === 'canvas') {
+        assert.ok(fov <= 360 && (fov * h) / Math.max(w, h) <= 180);
+        if (w >= h * 2) assert.equal(fov, 360);
+      }
+      const v = { lens, fov, pitch: 0, yaw: 358 };
+      for (const [x, y] of [
+        [0.5, 0.5],
+        [w - 0.5, h - 0.5],
+        [w / 2, h / 2],
+      ]) {
+        const [u, t] = project(v, direction(v, x, y, w, h), w, h);
+        assert.ok(Math.hypot(x - u, y - t) < 1e-6, lens);
+      }
+      const zero = { ...v, fov: 0 };
+      assert.deepEqual(direction(zero, 0, 0, w, h), direction(zero, w, h, w, h));
+      assert.ok(zoom(zero, 0.9) > 0);
+    }
+  }
 });

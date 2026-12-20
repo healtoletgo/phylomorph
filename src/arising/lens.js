@@ -1,6 +1,16 @@
 // The field spans the longer edge, as in Landfall. Radii are in focal lengths.
 const rad = Math.PI / 180;
 export const lenses = ['perspective', 'stereographic', 'equidistant', 'canvas'];
+export const comfortable = 57;
+// Keep the singular endpoint off each projection. For a fisheye, the
+// corner reaches the antipode first. Canvas can span exactly one map.
+export function maxField(lens, width, height) {
+  if (lens === 'perspective') return 179;
+  if (lens === 'stereographic') return 359;
+  const long = Math.max(width, height, 1);
+  if (lens === 'canvas') return Math.floor(Math.min(360, (180 * long) / Math.max(1, height)));
+  return Math.floor((359 * long) / Math.max(1, Math.hypot(width, height)));
+}
 function radius(lens, angle) {
   if (lens === 'perspective') return Math.tan(angle);
   return lens === 'stereographic' ? 2 * Math.tan(angle / 2) : angle;
@@ -9,7 +19,7 @@ function angleAt(lens, r) {
   return lens === 'perspective' ? Math.atan(r) : lens === 'stereographic' ? 2 * Math.atan(r / 2) : r;
 }
 export function zoom(view, scale) {
-  const r = radius(view.lens, (view.fov * rad) / 2);
+  const r = radius(view.lens, (Math.max(0.1, view.fov) * rad) / 2);
   return (2 * angleAt(view.lens, r / scale)) / rad;
 }
 export function focal({ lens, fov }, width, height) {
@@ -46,6 +56,7 @@ export function direction(view, x, y, width, height) {
   ];
 }
 export function project(view, [east, up, north], width, height) {
+  if (!view.fov) return null;
   const pitch = view.pitch * rad,
     yaw = view.yaw * rad;
   if (view.lens === 'canvas') {
@@ -60,7 +71,7 @@ export function project(view, [east, up, north], width, height) {
   const h = east * Math.sin(yaw) + north * Math.cos(yaw);
   const y = up * Math.cos(pitch) - h * Math.sin(pitch);
   const z = up * Math.sin(pitch) + h * Math.cos(pitch);
-  if (z <= 0) return null;
+  if (z <= 0 && (view.lens === 'perspective' || (x === 0 && y === 0))) return null;
   const d = Math.hypot(x, y);
   const k = d ? (focal(view, width, height) * radius(view.lens, Math.atan2(d, z))) / d : 0;
   return [width / 2 + x * k, height / 2 - y * k];
