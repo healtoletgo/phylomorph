@@ -1,0 +1,97 @@
+{
+  "report": {
+    "build": "871b0e55",
+    "scene": "eye",
+    "summary": "1179 × 2013 · GPU median / p95 ms\nPan + tilt at 78°\nperspective · 2.92 / 6.88\nstereographic · 2.65 / 4.65\nequidistant · 2.49 / 3.67\n24 h relight · 1.28 / 2.88\n0 terrain or pipeline rebuilds\n320 × 200 · 990 probes\n0 owner errors\nProjection error ≤ 0.001 px\nMax colour difference 0",
+    "timings": {
+      "perspective": {
+        "host": {
+          "medianMs": 0,
+          "p95Ms": 0.10000228881835938,
+          "samples": 24
+        },
+        "gpu": {
+          "medianMs": 2.916352,
+          "p95Ms": 6.88128,
+          "samples": 24
+        }
+      },
+      "stereographic": {
+        "host": {
+          "medianMs": 0,
+          "p95Ms": 0.10000228881835938,
+          "samples": 24
+        },
+        "gpu": {
+          "medianMs": 2.654208,
+          "p95Ms": 4.653056,
+          "samples": 24
+        }
+      },
+      "equidistant": {
+        "host": {
+          "medianMs": 0,
+          "p95Ms": 0.10000228881835938,
+          "samples": 24
+        },
+        "gpu": {
+          "medianMs": 2.490368,
+          "p95Ms": 3.670016,
+          "samples": 24
+        }
+      }
+    },
+    "light": {
+      "host": {
+        "medianMs": 0,
+        "p95Ms": 0.10000228881835938,
+        "samples": 24
+      },
+      "gpu": {
+        "medianMs": 1.277952,
+        "p95Ms": 2.883584,
+        "samples": 24
+      }
+    },
+    "probes": 990,
+    "ownerErrors": 0,
+    "maxPixelError": 0.00003570316946513551,
+    "maxChannel": 0,
+    "rebuilds": 0
+  },
+  "status": "The Eye · 871b0e55\n1179 × 2013 · GPU median / p95 ms\nPan + tilt at 78°\nperspective · 2.92 / 6.88\nstereographic · 2.65 / 4.65\nequidistant · 2.49 / 3.67\n24 h relight · 1.28 / 2.88\n0 terrain or pipeline rebuilds\n320 × 200 · 990 probes\n0 owner errors\nProjection error ≤ 0.001 px\nMax colour difference 0\nTap to close",
+  "before": {
+    "yaw": 9,
+    "pitch": 8,
+    "fov": 78,
+    "snowLine": 1700,
+    "snowTint": null,
+    "snow": true,
+    "lens": "stereographic",
+    "date": "2026-06-21",
+    "hour": 10,
+    "haze": 1,
+    "band": false,
+    "bandHeight": null,
+    "lift": 0,
+    "logarithmic": true,
+    "indexed": true
+  },
+  "after": {
+    "yaw": 9,
+    "pitch": 8,
+    "fov": 78,
+    "snowLine": 1700,
+    "snowTint": null,
+    "snow": true,
+    "lens": "stereographic",
+    "date": "2026-06-21",
+    "hour": 10,
+    "haze": 1,
+    "band": false,
+    "bandHeight": null,
+    "lift": 0,
+    "logarithmic": true,
+    "indexed": true
+  }
+}
