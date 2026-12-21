@@ -34,7 +34,9 @@ const presets = [
 
 function clockText(hour) {
   const minutes = Math.floor(wrap(hour, 24) * 60 + 1e-7) % 1440;
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  const hours = Math.floor(minutes / 60);
+  const detail = minutes % 60 ? `:${String(minutes % 60).padStart(2, '0')}` : '';
+  return `${hours % 12 || 12}${detail}${hours < 12 ? 'am' : 'pm'}`;
 }
 
 function astrolabe(button) {
