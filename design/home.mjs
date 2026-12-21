@@ -40,7 +40,7 @@ const DEMOS=[
  ['explorers/ten-breaths.html','ten-breaths','Ten breaths','Draw a circle by breathing']]]];
 
 // the document's tabs, and the question each one answers
-const TABS=[['philosophy','Philosophy','What is this really about?'],['experience','Experience','What is it like to use?'],['light','Nature','What should it look like?'],['language','Language','How is a scene written down?'],['approach','Architecture','How does it work underneath?'],['performance','Implementation','Is it fast, and does it break?'],['plan','Plan','What happens next?'],['review','Review','What could be wrong with it?']];
+const TABS=[['tour','Tour','Which demos should I try first?'],['philosophy','Philosophy','What is this really about?'],['experience','Experience','What is it like to use?'],['light','Nature','What should it look like?'],['language','Language','How is a scene written down?'],['approach','Architecture','How does it work underneath?'],['performance','Implementation','Is it fast, and does it break?'],['plan','Plan','What happens next?'],['review','Review','What could be wrong with it?']];
 
 // pages kept for their history
 const NOTES=[['matter.html','Matter and form in full','the first design, 5 December'],['kernel.html','One ink, every look','what the ink could do'],['landfall/notes/','How Landfall was built','notes and pictures'],['landfall-review.html','Landfall reviewed','13 December'],['water.html','Water, researched','rivers, eddies and waves'],['ink/guide.html','The guide to ink','early December'],['ink/world.html','The world in ink','early December'],['ink/natural-world.html','The natural world in ink','early December'],['ink/human-form.html','The human form in ink','early December'],['vegetation/assessment.html','Vegetation assessed','early December'],['https://healtoletgo.com/working.html','How the work is done','at Heal to Let Go']];
@@ -63,7 +63,7 @@ export function home(docs,beside){
  return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Phylomorph</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Phylomorph is an interactive artwork that draws experience as a landscape of light, land and thoughts. Open the newest version, every earlier one, and the complete design.">
+<meta name="description" content="What is the language of dreams? Phylomorph is a library for building places where a mountain, your hand and a thought can answer each other. Open the newest version, every earlier one, and the complete design.">
 <meta property="og:title" content="Phylomorph"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -72,12 +72,12 @@ export function home(docs,beside){
 <script>{let m;try{m=localStorage.getItem('phylomorph-mode')}catch(e){document.documentElement.dataset.modeError=String(e)}if(m==='light'||m==='dark')document.documentElement.dataset.mode=m}</script></head><body>
 <header><h1 aria-label="Phylomorph">${logo('h')}</h1><nav aria-label="This page"><a href="#demos">Demos</a><a href="design/">Design</a></nav></header>
 <main>
-<a class="hero" href="arising/?eye"><img src="img/dusk.jpg" width="1600" height="800" alt="Snowy mountains turned pink by a low Sun, over a dark meadow"><span class="say"><strong>Look around. Change the light. Leave a thought on a mountain.</strong><span class="go">Open Arising</span></span></a>
+<a class="hero" href="arising/?eye"><img src="img/dusk.jpg" width="1600" height="800" alt="Snowy mountains turned pink by a low Sun, over a dark meadow"><span class="say"><strong>What is the language of dreams?</strong><span class="go">Open Arising</span></span></a>
 <section id="demos" aria-labelledby="d"><div class="bar"><h2 id="d">Every version still runs</h2><p>${count} demos, newest first</p><span class="move" hidden><button type="button" data-by="-1" aria-label="Newer demos">←</button><button type="button" data-by="1" aria-label="Older demos">→</button></span></div>
 <div class="strip" tabindex="0" role="group" aria-label="Demos, scroll sideways">${DEMOS.map(([t,when,l])=>`<section><h3>${t} <span>${when}</span></h3><ul>${l.map(card).join('')}</ul></section>`).join('')}</div></section>
-<section class="door"><div><h2><a href="design/">The design of Phylomorph</a></h2>
-<p class="lead">Most virtual worlds put you inside a place. Phylomorph draws the <em>experience</em> of one: a mountain, its shadow and a memory are parts of the same picture, and each can change the others.</p>
-<p>The design document says what that means, how it works, what is built and what is not. Every page starts with a short version.</p>
+<section class="door"><div><h2><a href="design/">What if a mountain, your hand and a thought could become each other?</a></h2>
+<p class="lead">Phylomorph is a library for building places like that. Describe things and how they relate, and it draws a living scene around one fixed point of view, working out only what that view needs.</p>
+<p>Its first use will be in <a href="https://bell.healtoletgo.com/">Bell &amp; Silence</a>, a meditation app, giving its practices living landscapes. Today there are mountains, seas, skies and private notes. The design says what comes next, and how.</p>
 <a class="go" href="design/">Read the design</a></div>
 <ul>${TABS.map(([id,t,q])=>`<li><a href="design/#${id}"><b>${t}</b><span>${q}</span></a></li>`).join('')}</ul></section>
 <details class="notes"><summary>Older notes and studies</summary><ul>${NOTES.map(([h,t,s])=>`<li><a href="${h}">${t}</a> <span>${s}</span></li>`).join('')}</ul></details>

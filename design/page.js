@@ -11,6 +11,7 @@ let now;
 const mark=(sel,ok)=>{for(const a of document.querySelectorAll(sel)){const y=ok(a);if(y){a.setAttribute('aria-current','page');const n=a.parentElement;n.scrollLeft=a.offsetLeft-n.offsetLeft-n.clientWidth/2+a.offsetWidth/2}else a.removeAttribute('aria-current')}};
 function show(id){
   let el;try{el=document.getElementById(decodeURIComponent(id))}catch{el=null}
+  if(!el&&id==='matter')el=document.getElementById('forms');
   const page=el?.closest('.page')||pages[0],same=page===now;
   if(!same){
     now?.classList.remove('on');now=page;page.classList.add('on');last[page.dataset.t]=page.id;
@@ -56,4 +57,9 @@ find.addEventListener('input',()=>{
 });
 find.addEventListener('keydown',e=>{if(e.key==='Enter')hits.querySelector('a')?.click();if(e.key==='Escape'){find.value='';hits.hidden=true}});
 addEventListener('beforeprint',()=>{for(const d of document.querySelectorAll('.doc details'))d.open=true});
+const calc=document.getElementById('calc'),DO=JSON.parse(document.getElementById('calc-data').textContent);
+calc.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const [w,t,n]=DO[b.dataset.i];
+  for(const x of calc.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);
+  [...calc.querySelectorAll('li')].forEach((l,i)=>{l.dataset.w=w[i];l.querySelector('b').textContent=['kept','worked out again','a small part'][w[i]]});
+  const s=document.createElement('span');s.textContent=n?` Sent to the graphics chip: ${n==='Nothing'?'nothing':n}.`:'';calc.querySelector('.says').replaceChildren(t,s)});
 show(location.hash.slice(1)||'overview');

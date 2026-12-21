@@ -1,8 +1,10 @@
 export const WORDS=[
 ['The Eye','The fixed point that everything is seen from. It never moves. The main scene is also named after it.'],
+['Form','Anything that can appear: a mountain, a word, a warmth, a button. Scenes describe forms.'],
+['Appearance','How a form looks from the Eye, at this moment and in this light.'],
 ['Phenomenon','Anything that appears in experience: a mountain, a shadow, a warmth, a thought.'],
 ['Ink','A flowing look from the earliest versions. It remains as one manner in which a thing can turn into another.'],
-['Kind','The definition of a type of thing, such as Moon. One kind can appear many times. The app calls it a Form.'],
+['Kind','The definition of a type of form, such as Moon. One kind can appear many times. Arising’s menu says “Form” where this document says “kind”.'],
 ['Saved scene','The file that records everything a person has made. The picture can always be rebuilt from it.'],
 ['Edit','One change to the saved scene. Undo removes it. The code calls it a patch.'],
 ['Scene language','The one way of writing a scene down. The saved scene, the controls and the picture are all views of it. It isn’t built yet.'],
@@ -14,26 +16,29 @@ export const WORDS=[
 ['Kernel','The small core program that works out expressions.'],
 ['Connected scene','A small test scene in which a few things affect one another.'],
 ['Arising','The current version of Phylomorph, begun on 19 December 2026.'],
-['Landfall','An earlier version with meadows, trees and water. It is no longer developed.']];
+['Landfall','An earlier version with meadows, trees and water. It still runs, and is no longer developed.'],
+['Bell &amp; Silence','A meditation app, and the first that will use Phylomorph.']];
 // how each word appears in running text (matched once a page)
 export const FORMS={'The Eye':'the Eye','Phenomenon':'phenomen(?:on|a)','Saved scene':'saved scenes?','Scene language':'scene language','Partial evaluation':'partial evaluation','Expression':'expressions?','Basic operation':'basic operations?','Kernel':'kernel','Connected scene':'connected scenes?','Arising':'Arising','Landfall':'Landfall'};
 // page: [the idea, an example, today, heading for changes, heading for today, the changes that matter most]
 export const M={
 philosophy:['Phylomorph draws an experience, so a mountain, a hand and a memory all belong to one picture.','A memory of a camping trip sits beside the mountain, and can decide where the moonlight falls.','The picture works. Thoughts are still in a panel beside it.','bring thoughts into the picture','a landscape beside a notebook','ph-thought ph-physics'],
-matter:['Everything is matter held in a form and shown by light. Each of the three can be changed alone.','The light that glows through a leaf against the Sun glows through the edge of an ear.','Three separate studies show it. The current version has its own rules for each thing.','one rule for how matter meets light','proven in studies, missing from the app','mf-values'],
-body:['The body is the part of experience that is always there, so it belongs in the scene.','You breathe out, and the light over the land softens with you.','A detailed body exists as a separate study.','start with a breath','a finished study, not yet connected','bo-first'],
+forms:['Everything is a form, and all that is ever seen of it is how it appears.','The light that glows through a leaf against the Sun glows through the edge of an ear.','Separate studies show it. The current version has its own rules for each thing.','one rule for light on everything','proven in studies, missing from the app','mf-values'],
+calculated:['Start from what someone just asked to see, and work out only what that needs.','Move the Sun, and the mountains are recoloured but never reshaped.','It works for the land and sky. Some of it is still arranged by hand.','let anyone see the work','the kernel does half of it by itself','ca-show'],
+library:['Phylomorph draws a living scene inside somebody else’s app, and leaves the app in charge.','Bell &amp; Silence rings a bell. In the scene, a wave of light crosses the valley.','Arising is a web page. No other app can use it yet.','come apart from the page','a page, not yet a library','lb-input lb-page'],
+body:['The body is the part of experience that is always there, so it belongs in the scene.','You breathe out, and the light over the land softens with you.','A detailed body exists as a separate study. It isn’t yet beautiful.','start with a breath, then one hand','a finished study, not yet connected','bo-first'],
 experience:['Three quiet marks and a landscape. Touch anything to change it, and nothing you do is ever lost.','Tap a peak, raise it, leave a note, close the browser. Next week it is all still there.','Looking around feels right. A reload loses your changes.','make it safe to touch','calm to look at, easy to lose work in','ux-save ux-undo ux-gesture'],
 thoughts:['A thought appears beside what it is about, stays private, and never grabs your attention.','You turn toward the pass, and the photo you took there is waiting beside it.','Notes, photos and audio work, as a list.','protect private things first','working notes, in the wrong place','th-private'],
 making:['Point at something and change it. The scene itself is the preview.','Draw a line down a valley. Water follows it, and the banks turn green.','You can add moons and adjust a few sliders.','offer more to make than moons','one kind of thing to make','mk-forms'],
 light:['One Sun, one sky and one air light everything, and an artist can overrule any of it.','At dusk the snow turns pink, the valley turns blue, and one tree stays in moonlight.','Skies are the strongest part of the project. Mountains don’t yet cast shadows.','shadows first','beautiful skies, no shadows','na-shadow'],
 land:['Land convinces when it seems to have a history: raised, worn down and drained.','Rock shows where a slope is steep, and green gathers where water would run.','The shapes are good. The surface is smooth, like plastic.','let the ground follow the land','good shapes, bare surfaces','la-ground'],
 water:['Water is built from a few movements that an artist can place, and only simulated in small spots.','Put one standing wave behind a rock, and leave the rest of the river calm.','There is a sea. The river course is dry.','fill the dry river','a sea, and an empty riverbed','wa-river'],
-plants:['One wind moves the grass, the trees and the water, and each answers in its own way.','A gust crosses the meadow, reaches the oak a moment later, then wrinkles the lake.','Nothing grows in the current version.','one patch of grass','nothing growing yet','pa-patch'],
+plants:['One wind moves the grass, the trees and the water, and each answers in its own way.','A gust crosses the meadow, reaches the oak a moment later, then wrinkles the lake.','Nothing grows in the current version.','one flower, then one patch of grass','nothing growing yet','pa-flower'],
 architecture:['Save what a person meant. Work out what is seen from that, whenever it is needed.','The file says “this shadow falls toward the Sun”. The pixels are worked out fresh each time.','The part that draws is sound. The part that saves doesn’t exist.','one saved scene, and links between things','four programs on one good core','ar-doc ar-relate ar-open'],
 drawing:['For each pixel, ask what lies in that direction and what it looks like. Do the slow part once.','You turn your head, and the hidden far side of a ridge is never even considered.','It works, and is fast enough on a phone for mountains alone.','let grass test the method','fast for land, untried for grass','dr-grass'],
 performance:['The fastest work is work not done. Quality is never lowered to gain speed.','Moving the Sun repaints the mountains without working out their shape again.','Mountains leave 7 of the 16.7 milliseconds available. The main scene is untimed.','time the real scene','room to spare, with one large unknown','pe-eye'],
 errors:['Every failure is shown in plain words, and the work survives it.','A phone takes back its graphics memory. The page says so, and rebuilds the same scene.','Faults are reported very well. Recovery is mostly “reload the page”.','recover, not just report','excellent reports, weak recovery','re-recover'],
-plan:['Make it safe, connect a few things, learn from that, and only then build a big world.','Before planting a forest, make one shadow change one patch of grass.','The foundation is ready. None of the five steps has begun.','connect before growing','seven studies, none joined','pl-early pl-twoscenes'],
+plan:['Make it safe, connect a few things, learn from that, and only then build a big world.','Before planting a forest, make one flower that belongs to its valley.','The foundation is ready. None of the five steps has begun.','connect before growing','seven studies, none joined','pl-early pl-twoscenes'],
 history:['Five foundations in a month each taught something. This one should be repaired, not replaced.','Landfall had a lovely meadow, drawn in five different ways that had to be kept in agreement.','Arising is the fifth, and the simplest.','stop starting again','five foundations in a month','hi-restart'],
 review:['The idea is strong and mostly untested. The largest risks are lost work, and claims nobody has tried on a newcomer.','The founding statement promises that things transform, and the first plan never tested it.','Twelve objections are answered here. Three can only be settled by building.','what would prove it wrong','what was checked, and what wasn’t',''],
 questions:['Twenty questions are open. Each has a recommendation, so no one has to wait.','Should grass answer a shadow at once, or slowly? At once, so that the link itself can be judged.','None of these blocks the first step.','','',''],
@@ -47,7 +52,7 @@ approach:['The cost should follow what is new to see, and not the size of the wo
 // the weakest point of each page: [how serious, what it is, what would settle it, its title]
 export const W={
 philosophy:[1,'The founding idea has never been tried on a newcomer. They may see a pretty landscape and nothing more.','pl-people','watching five people use it'],
-matter:[3,'One rule for skin, leaf, rock and water is a hope. It has only been shown in separate studies.','mf-values','light that responds to matter'],
+forms:[3,'One rule for skin, leaf, rock and water is a hope. It has only been shown in separate studies.','mf-values','light that responds to matter'],
 transform:[1,'No one has seen this work. A mountain turning into a word may look like a special effect and not like a dream, and nothing on paper can settle that.','pl-second','the second connected scene'],
 body:[3,'The body was made separately, with its own lamp and its own way of drawing. It may not survive the move.','bo-one','drawing it by the common rules'],
 painting:[2,'Twenty good effects can add up to one bad river. How effects combine hasn’t been worked out.','pn-library-first','four unrelated effects side by side'],
@@ -61,6 +66,8 @@ water:[3,'There is no moving water yet, and earlier versions needed several atte
 plants:[1,'Grass took more effort than everything else in earlier versions, and has never been drawn by this method.','pa-patch','one patch of grass'],
 views:[3,'Views are being judged one at a time, so a change can spoil the fifteen that nobody opened.','vw-set','a fixed set of views'],
 language:[1,'A line such as “half as tall in the shade” has at least six possible meanings, and the language doesn’t yet say which. This is its hardest problem, and no version has solved it.','dr-grass','one patch of grass'],
+calculated:[2,'Half of what is claimed here is still arranged by hand for one landscape. The clever part may turn out to be the arranging.','ev-stage','an automatic split'],
+library:[2,'A library is proved by the apps that use it, and none does.','pr-first','one whole practice in Bell &amp; Silence'],
 evaluation:[2,'The largest savings are still made by hand. Whether a program can find them is a hope, with two examples behind it.','ev-stage','an automatic split'],
 approach:[1,'Everything that proves this approach stands still. Wind changes every blade at once, which is its worst case.','ap-break','four hard cases'],
 architecture:[2,'A scene’s state is scattered over sliders, lists and the address, so nothing can rebuild it.','ar-doc','one saved scene'],
