@@ -1,4 +1,4 @@
-import { direction, expansive, focal, project, windowField, zoom } from './lens.js';
+import { detailField, direction, expansive, focal, project, zoom } from './lens.js';
 
 const RAD = Math.PI / 180;
 const COAST_MS = 325;
@@ -31,7 +31,7 @@ function keepUnder(view, ray, [x, y], { width, height }) {
 
 function zoomed(view, scale) {
   const fov = zoom(view, scale);
-  return { ...view, fov: clamp(fov, windowField, expansive) };
+  return { ...view, fov: clamp(fov, detailField, expansive) };
 }
 
 // Avoid a single wheel notch spinning past the scene at the pinhole limit.

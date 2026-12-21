@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   boundedPitch,
+  detailField,
   direction,
   expansive,
   focal,
   lenses,
   maxField,
   project,
-  windowField,
   zoom,
 } from '../src/arising/lens.js';
 import { navigate } from '../src/arising/navigation.js';
@@ -242,7 +242,7 @@ for (const lens of lenses) {
     const limit = maxField(lens, width, height);
     const strip = zoomStrip(lens, limit);
     for (const [sign, edge, extreme] of [
-      [-1, windowField, 0.1],
+      [-1, detailField, 0.1],
       [1, expansive, limit],
     ]) {
       assert.equal(strip.pull(57, sign * 1000), edge);
@@ -252,9 +252,9 @@ for (const lens of lenses) {
     for (const mark of strip.marks) assert.equal(strip.position(mark.field), mark.x);
     const { emit, current } = setup(lens);
     emit('pointerdown', 290, 450);
-    emit('pointerdown', 310, 450, { pointerId: 2 });
+    emit('pointerdown', 300, 450, { pointerId: 2 });
     emit('pointermove', 590, 450, { pointerId: 2 });
-    assert.equal(current().fov, windowField);
+    assert.equal(current().fov, detailField);
     emit('pointermove', 291, 450, { pointerId: 2 });
     assert.equal(current().fov, expansive);
   });

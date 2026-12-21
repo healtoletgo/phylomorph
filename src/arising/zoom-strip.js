@@ -1,5 +1,5 @@
 // @ts-check
-import { comfortable, expansive, windowField } from './lens.js';
+import { comfortable, detailField, expansive, windowField } from './lens.js';
 
 const named = {
   perspective: [
@@ -21,13 +21,13 @@ const named = {
   ],
 };
 const spacing = 92;
-const outside = (field) => field < windowField || field > expansive;
+const outside = (field) => field < detailField || field > expansive;
 
 // Equal room for names even where two presets are only a few degrees apart.
 export function zoomStrip(lens, limit) {
   const marks = [
     ['Pinhole', 0.1],
-    ['Detail', 5],
+    ['Detail', detailField],
     ['Close', 15],
     ['Window', windowField],
     ...named[lens],
@@ -48,12 +48,12 @@ export function zoomStrip(lens, limit) {
     const next = fields[index + 1] ?? start;
     return start + (next - start) * (point - index);
   }
-  const low = position(windowField),
+  const low = position(detailField),
     high = position(expansive);
   function pull(start, delta) {
     let end = position(start) + delta;
     // One gesture stops at the boundary. Only a fresh outward pull can cross.
-    if (start >= windowField && end < low) end = start === windowField ? Math.min(low, end + 28) : low;
+    if (start >= detailField && end < low) end = start === detailField ? Math.min(low, end + 28) : low;
     if (start <= expansive && end > high) end = start === expansive ? Math.max(high, end - 28) : high;
     return Math.round(fieldAt(end) * 10) / 10;
   }

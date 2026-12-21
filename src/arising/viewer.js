@@ -149,6 +149,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   /** @type {{initial:typeof view,start:number,rate:string}|null} */
   let clock = null;
   let sweepElapsed = 0;
+  let rate = '1000';
   const status = el('status');
   const playButton = el('coast-play');
   const ui = instruments(canvas);
@@ -201,13 +202,14 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   function setPlaying(playing) {
     const viewPlay = el('view-play');
     viewPlay.setAttribute('aria-label', playing ? 'Pause animation' : 'Play animation');
-    playButton.setAttribute('aria-label', playing ? 'Pause day' : 'Play day');
+    closeSpeeds();
+    playButton.setAttribute('aria-label', playing ? 'Pause day' : 'Choose playback speed');
     for (const button of [playButton, viewPlay])
       button.querySelector('path')?.setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
   }
   function stop() {
     sweepElapsed = 0;
-    if (['sweep', 'cycle'].includes(el('rate').value)) el('rate').value = '1000';
+    if (['sweep', 'cycle'].includes(rate)) rate = '1000';
     clock = null;
     setPlaying(false);
   }
@@ -219,7 +221,6 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       setPlaying(false);
       return;
     }
-    const rate = el('rate').value;
     clock = {
       initial: { ...view, animation: 0 },
       start: performance.now() - (rate === 'sweep' ? sweepElapsed : 0),
@@ -349,12 +350,42 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     close();
     el('coast-unpin').click();
     editor.reset();
-    el('rate').value = '1000';
+    rate = '1000';
     return change(opening);
   }
   el('reset').onclick = reset;
   window.addEventListener('resize', () => change({}));
-  playButton.onclick = play;
+  const speeds = el('rate');
+  function closeSpeeds() {
+    speeds.hidden = true;
+    playButton.setAttribute('aria-expanded', 'false');
+  }
+  playButton.onclick = () => {
+    if (clock) return play();
+    if (!speeds.hidden) return closeSpeeds();
+    speeds.hidden = false;
+    playButton.setAttribute('aria-expanded', 'true');
+    speeds.querySelector('button')?.focus({ preventScroll: true });
+  };
+  for (const button of speeds.querySelectorAll('button')) {
+    button.onclick = () => {
+      stop();
+      rate = button.value;
+      play();
+      playButton.focus({ preventScroll: true });
+    };
+  }
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.target instanceof Node && !speeds.contains(event.target) && !playButton.contains(event.target))
+        closeSpeeds();
+    },
+    true,
+  );
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeSpeeds();
+  });
   el('view-play').onclick = play;
   el('coast-unpin').onclick = () => {
     unpin();
@@ -377,11 +408,12 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     study,
     views: definition.views,
     following: () => follow,
+    playbackRate: () => rate,
     choose(item) {
       stop();
       follow = null;
       if (item?.animation) {
-        el('rate').value = item.animation;
+        rate = item.animation;
         follow = item.follow ?? null;
         play();
       }
@@ -391,7 +423,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       void change({});
     },
   });
-  const syncTime = timeControls(definition, change, stop);
+  const syncTime = timeControls(definition, change);
   setPlaying(false);
   const snapshot = () => ({ ...definition, view: { ...view }, parts: editor.api.current.parts });
   el('inspect').onclick = () => {
@@ -477,14 +509,10 @@ function showSetting(input, show) {
   if (label) label.hidden = !show;
 }
 /** @param {import('./scenes.js').Scene} scene */
-function timeControls(scene, change, stop) {
+function timeControls(scene, change) {
   const orbit = scene.sky === 'orbit';
   showSetting(el('brightness'), orbit);
   el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });
-  el('rate').onchange = () => {
-    stop();
-    el('coast-play').click();
-  };
   el('orbit').onclick = () => change({ sun: null });
   return (v) => {
     el('orbit').hidden = !v.sun;

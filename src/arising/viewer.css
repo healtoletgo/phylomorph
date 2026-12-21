@@ -421,3 +421,23 @@ body:not(.forms-open) #chosen {
     font-size: max(16px, 1em);
   }
 }
+
+body,
+button,
+select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input[type="text"],
+textarea,
+pre,
+#reason,
+#status,
+#issue,
+.thought-note p,
+.thought-message,
+.thought-recall p,
+.thought-timeline summary {
+  -webkit-user-select: text;
+  user-select: text;
+}

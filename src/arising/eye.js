@@ -1,5 +1,5 @@
 import { body, moment as perspective } from './clock.js';
-import { expansive, maxField, windowField } from './lens.js';
+import { detailField, expansive, maxField } from './lens.js';
 import { zoomStrip } from './zoom-strip.js';
 
 const el = (id) => document.getElementById(id);
@@ -151,16 +151,16 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
     if (strip && target && Math.abs(delta) < 4) {
       const field = Number(target);
       if (
-        (field >= windowField && field <= expansive) ||
-        (field < windowField && view.fov < windowField) ||
+        (field >= detailField && field <= expansive) ||
+        (field < detailField && view.fov < detailField) ||
         (field > expansive && view.fov > expansive)
       )
         update({ fov: field });
-      else update({ fov: clamp(field, windowField, expansive) });
+      else update({ fov: clamp(field, detailField, expansive) });
       return;
     }
     if (!momentum() || event.timeStamp - gesture.at > 80 || Math.abs(velocity) < 0.06 || Math.abs(delta) < 4) return;
-    if (strip && (current().fov === windowField || current().fov === expansive)) return;
+    if (strip && (current().fov === detailField || current().fov === expansive)) return;
     const start = performance.now();
     // Short flicks stay local, even when the last pair of events arrives together.
     const travel = Math.sign(velocity) * Math.min(Math.abs(velocity) * 180, Math.abs(delta) * (strip ? 0.85 : 2));
@@ -298,7 +298,7 @@ function aimBody(index, view, update, aim) {
   aim(index);
 }
 
-function viewControls({ study, views, aim, following, choose }, current, update) {
+function viewControls({ study, views, aim, following, choose, playbackRate }, current, update) {
   const selector = el('views');
   const opening = perspective(current());
   selector.add(new Option('Opening', 'opening'));
@@ -328,7 +328,7 @@ function viewControls({ study, views, aim, following, choose }, current, update)
     update(opening);
   };
   return (view) => {
-    const rate = el('rate').value;
+    const rate = playbackRate();
     const animation = views.find((item) => item.animation === rate);
     el('view-play').hidden = !animation;
     if (animation) {
@@ -413,12 +413,8 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
   };
   const selector = el('orient-dimension');
 
-  const playback = panel.querySelector('.orient-playback');
   const views = panel.querySelector('.orient-views');
   const lenses = panel.querySelector('.lens-picker');
-  const rate = el('rate');
-  rate.setAttribute('aria-label', 'Playback rate');
-  playback.append(el('coast-play'), rate, el('orbit'));
   const syncViews = viewControls(sceneViews, current, update);
   const lens = el('lens');
   lens.onchange = () => update({ lens: lens.value });
@@ -442,7 +438,8 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
     highlight(axis);
     ruler.dataset.axis = axis;
     ruler.hidden = !(axis in ranges);
-    playback.hidden = axis !== 'hour';
+    el('coast-play').hidden = axis !== 'hour';
+    el('sun-controls').hidden = axis !== 'hour';
     views.hidden = axis !== 'views';
     lenses.hidden = axis !== 'fov';
     sync(current());
@@ -467,7 +464,7 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
     else if (axis === 'fov') {
       const start = current().fov;
       update({
-        fov: clamp(value, start > windowField ? windowField : 0.1, start < expansive ? expansive : fieldLimit()),
+        fov: clamp(value, start > detailField ? detailField : 0.1, start < expansive ? expansive : fieldLimit()),
       });
     } else update({ [axis]: value });
   };

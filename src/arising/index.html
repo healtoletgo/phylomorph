@@ -208,6 +208,13 @@
       </section>
       <section id="orient" class="sheet" aria-label="Orient" hidden>
         <div id="axis-grid" hidden></div>
+        <fieldset id="rate" hidden>
+          <legend>Playback speed</legend>
+          <button type="button" value="-1000">−1,000×</button>
+          <button type="button" value="1">1×</button>
+          <button type="button" value="60">60×</button>
+          <button type="button" value="1000">1,000×</button>
+        </fieldset>
         <div class="orient-main">
           <button
             type="button"
@@ -268,24 +275,21 @@
             <div aria-hidden="true"></div>
             <input type="range" aria-label="Direction">
           </div>
+          <button
+            type="button"
+            id="coast-play"
+            hidden
+            aria-label="Choose playback speed"
+            aria-controls="rate"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
+          </button>
         </div>
-        <div class="orient-extras orient-playback"></div>
+        <div id="sun-controls" hidden>
+          <button type="button" id="orbit">Release Sun</button>
+        </div>
       </section>
-      <div hidden>
-        <button type="button" id="orbit">Release Sun</button>
-
-        <button type="button" id="coast-play" aria-label="Play sunset">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
-        </button>
-        <select id="rate">
-          <option value="1000" selected>1,000×</option>
-          <option value="cycle" hidden>1,440×</option>
-          <option value="sweep" hidden>24 s sweep</option>
-          <option value="60">60×</option>
-          <option value="1">Real time · 1×</option>
-          <option value="-1000">−1,000×</option>
-        </select>
-      </div>
     </main>
     <div id="coast-pin" hidden aria-hidden="true"></div>
     <div id="chosen" hidden aria-hidden="true"></div>

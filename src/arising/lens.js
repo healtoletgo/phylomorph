@@ -1,6 +1,7 @@
 // The field spans the longer edge, as in Landfall. Radii are in focal lengths.
 const rad = Math.PI / 180;
 export const lenses = ['perspective', 'stereographic', 'equidistant', 'canvas'];
+export const detailField = 5;
 export const windowField = globalThis.matchMedia?.('(pointer: coarse)').matches ? 23 : 32;
 export const comfortable = 57;
 export const expansive = 90;

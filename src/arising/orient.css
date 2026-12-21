@@ -46,8 +46,7 @@
   stroke: #f8d395;
   filter: none;
 }
-.orient-main,
-.orient-extras {
+.orient-main {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -142,15 +141,26 @@
 .orient-ruler:active {
   cursor: grabbing;
 }
-.orient-extras {
+#rate {
+  display: flex;
+  gap: 6px;
   flex-wrap: wrap;
-  margin-block-start: 0.25rem;
+  justify-content: flex-end;
+  border: 0;
+  padding: 0 0 8px;
+  margin: 0;
+  min-width: 0;
 }
-.orient-extras select {
-  max-inline-size: 100%;
+#rate legend {
+  font-size: 13px;
+  color: var(--gold);
+  margin-left: auto;
+  padding: 0 0 6px;
 }
-.orient-extras output:empty {
-  display: none;
+#rate button {
+  min-height: 44px;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
 }
 #orient :is(#coast-play, #view-play) {
   flex: none;
