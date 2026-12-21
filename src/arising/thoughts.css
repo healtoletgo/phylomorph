@@ -102,7 +102,7 @@
   align-items: flex-end;
   gap: 8px;
 }
-#thought-content :is(.thought-entry button, .thought-latest, .thought-reference button) {
+#thought-content :is(.thought-entry button, .thought-latest) {
   display: grid;
   place-items: center;
   flex: none;
@@ -111,7 +111,8 @@
   border-radius: 50%;
   padding: 0;
 }
-#thought-content button svg {
+#thought-content button svg,
+.thought-chip > svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -132,19 +133,70 @@
   margin: 0;
 }
 .thought-write {
-  display: grid;
-  gap: 6px;
+  padding: 4px;
+  border: 1px solid #fff3;
+  border-radius: 26px;
+  background: #090f1980;
 }
+.thought-write:focus-within {
+  border-color: var(--gold);
+}
+.thought-chips:has(.thought-chip:not([hidden])) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 5px 7px;
+}
+.thought-chip {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid #f5cf8d40;
+  border-radius: 20px;
+  padding-left: 10px;
+  gap: 5px;
+  background: #f5cf8d13;
+  font-size: 13px;
+}
+.thought-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#thought-content .thought-chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--gold);
+}
+#thought-content .thought-chip button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+#thought-content .thought-chip button:hover {
+  background: #fff2;
+}
+.thought-entry textarea:focus-visible {
+  outline: none;
+}
+
 .thought-entry textarea {
   flex: 1;
   resize: none;
   min-height: 44px;
   max-height: min(150px, 25dvh);
-  padding: 10px 12px;
+  padding: 10px 2px;
   color: inherit;
-  background: #090f1980;
-  border: 1px solid #fff3;
-  border-radius: 21px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   font: inherit;
   font-size: 16px;
   font-weight: 400;
@@ -152,15 +204,11 @@
   user-select: text;
   -webkit-user-select: text;
 }
-.thought-actions,
-.thought-reference {
+.thought-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-}
-.thought-reference {
-  font-size: 13px;
 }
 #thought-content button {
   padding-inline: 10px;
@@ -278,7 +326,6 @@
   min-height: 36px;
   padding: 0;
 }
-.thought-reference[hidden],
 .thought-recall[hidden] {
   display: none;
 }

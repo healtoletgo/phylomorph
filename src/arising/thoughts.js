@@ -48,16 +48,20 @@ function renderMedia(attachment) {
   return audio;
 }
 
-function iconButton(label, path, run) {
-  const button = action('', run);
-  button.setAttribute('aria-label', label);
+function svgIcon(path) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   const line = document.createElementNS(svg.namespaceURI, 'path');
   line.setAttribute('d', path);
   svg.append(line);
-  button.append(svg);
+  return svg;
+}
+
+function iconButton(label, path, run) {
+  const button = action('', run);
+  button.setAttribute('aria-label', label);
+  button.append(svgIcon(path));
   return button;
 }
 
@@ -135,6 +139,22 @@ function timeline({ revisit, remove }) {
   return { viewport, latest, update, append };
 }
 
+function chip(path, removeLabel, remove) {
+  const node = element('div', 'thought-chip');
+  const label = element('span');
+  const clear = iconButton(removeLabel, 'M6 6l12 12M6 18 18 6', remove);
+  node.append(svgIcon(path), label, clear);
+  return {
+    node,
+    clear,
+    show(text) {
+      node.hidden = !text;
+      label.textContent = text ?? '';
+      label.title = label.textContent;
+    },
+  };
+}
+
 function composer({ save }) {
   const form = element('form', 'thought-write');
   const field = element('textarea');
@@ -146,23 +166,28 @@ function composer({ save }) {
   }
   field.addEventListener('input', sizeField);
   field.maxLength = 4000;
-  const selection = element('div', 'thought-reference');
-  const selected = element('span');
+  const chips = element('div', 'thought-chips');
+  const selection = chip(
+    'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+    'Remove location link',
+    () => reference(null),
+  );
   const picker = element('input');
   picker.type = 'file';
   picker.accept = 'image/*,audio/*';
   picker.hidden = true;
-  const filename = element('span', 'thought-caption');
-  const clearMedia = iconButton('Remove attachment', 'M6 6l12 12M6 18 18 6', () => {
-    picker.value = '';
-    updateFile();
-  });
-  const attachment = element('div', 'thought-reference');
-  attachment.append(filename, clearMedia);
+  const attachment = chip(
+    'M20 11 11 20a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l9-9',
+    'Remove attachment',
+    () => {
+      picker.value = '';
+      updateFile();
+    },
+  );
+  chips.append(selection.node, attachment.node);
   function updateFile() {
     const file = picker.files[0];
-    filename.textContent = file?.name ?? '';
-    attachment.hidden = !file;
+    attachment.show(file?.name);
     if (file && file.size > attachmentLimit) message('Choose an attachment under 900 KB.');
   }
   const row = element('div', 'thought-entry');
@@ -174,17 +199,12 @@ function composer({ save }) {
   let subject = null;
   function reference(next) {
     subject = next;
-    selection.hidden = !next;
-    selected.textContent = next?.label ?? '';
+    selection.show(next?.label);
   }
-  selection.append(
-    selected,
-    iconButton('Unlink', 'M6 6l12 12M6 18 18 6', () => reference(null)),
-  );
   reference(null);
   updateFile();
   picker.addEventListener('change', updateFile);
-  form.append(selection, picker, attachment, row);
+  form.append(picker, chips, row);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const text = field.value.trim();
@@ -199,7 +219,8 @@ function composer({ save }) {
       return;
     }
     const linked = subject && { id: subject.id, label: subject.label };
-    submit.disabled = field.disabled = addMedia.disabled = clearMedia.disabled = true;
+    const controls = [submit, field, addMedia, selection.clear, attachment.clear];
+    for (const control of controls) control.disabled = true;
     try {
       const view = save.snapshot();
       const media = file && { kind: file.type.split('/')[0], name: file.name, url: await readMedia(file) };
@@ -211,7 +232,7 @@ function composer({ save }) {
     } catch (error) {
       message(`Could not save the note. ${error.message}`);
     } finally {
-      submit.disabled = field.disabled = addMedia.disabled = clearMedia.disabled = false;
+      for (const control of controls) control.disabled = false;
     }
   });
   return { form, reference };
