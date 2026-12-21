@@ -117,22 +117,34 @@ function timeline({ revisit, remove }) {
     row.append(details, time);
     return row;
   };
+  // One row per entry for as long as it is listed. An open note and a playing
+  // recording survive every other entry that arrives.
+  const rowOf = new WeakMap();
+  const rowFor = (entry) => {
+    let row = rowOf.get(entry);
+    if (!row) {
+      row = mark(entry);
+      rowOf.set(entry, row);
+    }
+    return row;
+  };
   function append(entry) {
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
-    list.append(mark(entry));
+    list.append(rowFor(entry));
     if (atEnd) latest();
     else syncArrow();
   }
   const update = (notes, events) => {
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
-    const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), (details) => details.dataset.note));
     const entries = [...notes, ...events, ...messages].sort((a, b) => a.time - b.time);
-    const rows = entries.map(mark);
+    const rows = entries.map(rowFor);
+    const listed = new Set(rows);
+    for (const row of [...list.children]) if (!listed.has(row)) row.remove();
+    let at = list.firstElementChild;
     for (const row of rows) {
-      const details = row.querySelector('details');
-      if (details && expanded.has(details.dataset.note)) details.open = true;
+      if (row === at) at = at.nextElementSibling;
+      else list.insertBefore(row, at);
     }
-    list.replaceChildren(...rows);
     if (atEnd) latest();
     else syncArrow();
   };

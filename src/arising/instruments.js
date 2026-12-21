@@ -44,16 +44,16 @@ export function instruments(canvas) {
         if (field instanceof HTMLSelectElement) field.value = saved;
         else field.checked = saved === 'true';
       }
-    } catch {
-      /* Storage is optional. */
+    } catch (error) {
+      message(`Could not read the saved setting "${field.id}". ${String(error)}. Using its default.`);
     }
     field.onchange = () => {
       configure();
       try {
         localStorage.setItem(key, field instanceof HTMLSelectElement ? field.value : String(field.checked));
-      } catch {
+      } catch (error) {
         field.title = 'Preference applies only until reload.';
-        message(field.title);
+        message(`Could not save the setting "${field.id}". ${String(error)}. ${field.title}`);
       }
     };
   }

@@ -17,7 +17,7 @@ import { zoomStrip } from '../src/arising/zoom-strip.js';
 const box = { left: 10, top: 20, width: 600, height: 900 };
 const { width, height } = box;
 
-function setup(lens) {
+function setup(lens, fov = 95) {
   const canvas = new EventTarget();
   const captures = new Set();
   Object.assign(canvas, {
@@ -28,7 +28,7 @@ function setup(lens) {
     hasPointerCapture: (id) => captures.has(id),
     releasePointerCapture: (id) => captures.delete(id),
   });
-  let view = { yaw: 355, pitch: -6, fov: 95, lens };
+  let view = { yaw: 355, pitch: -6, fov, lens };
   let locked = false;
   const pins = [];
   const current = () => view;
@@ -257,5 +257,23 @@ for (const lens of lenses) {
     assert.equal(current().fov, detailField);
     emit('pointermove', 291, 450, { pointerId: 2 });
     assert.equal(current().fov, expansive);
+  });
+}
+
+for (const lens of lenses) {
+  test(`${lens} gestures never jump from a field outside the normal range`, () => {
+    // Scrolling down widens the field and scrolling up narrows it.
+    for (const [start, outward] of [
+      [120, 1],
+      [2, -1],
+    ]) {
+      const { emit, current } = setup(lens, start);
+      const wheel = (deltaY) => emit('wheel', 300, 450, { ctrlKey: true, deltaMode: 0, deltaX: 0, deltaY });
+      wheel(outward);
+      assert.equal(current().fov, start);
+      wheel(-outward);
+      const change = (current().fov - start) * outward;
+      assert.ok(change < 0 && change > -0.05 * start, `one inward step from ${start} reached ${current().fov}`);
+    }
   });
 }

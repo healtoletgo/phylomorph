@@ -29,9 +29,11 @@ function keepUnder(view, ray, [x, y], { width, height }) {
   return { yaw, pitch, fov: view.fov };
 }
 
+// A gesture stays between Detail and Expansive. A field already past either end
+// (chosen on the strip) stays put or moves back, and never jumps to the stop.
 function zoomed(view, scale) {
   const fov = zoom(view, scale);
-  return { ...view, fov: clamp(fov, detailField, expansive) };
+  return { ...view, fov: clamp(fov, Math.min(detailField, view.fov), Math.max(expansive, view.fov)) };
 }
 
 // Avoid a single wheel notch spinning past the scene at the pinhole limit.
