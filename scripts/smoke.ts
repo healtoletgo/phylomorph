@@ -201,6 +201,12 @@ const pages = [
     // (terrain2 is the redirect: loaded below, with an address to keep)
     .filter((d) => d.isDirectory() && d.name !== 'terrain2' && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
+  // the oldest demos, in the folders the site puts beside docs/phylomorph
+  ...['ink', 'vegetation', 'human-form', 'explorers', 'landscape'].flatMap((d) =>
+    readdirSync(join(DOCS, '..', d))
+      .filter((f) => f.endsWith('.html'))
+      .map((f) => `${d}/${f}`),
+  ),
 ].filter((p) => (only ? p.includes(only) : !p.startsWith('bedrock/')));
 if (pages.includes('arising/index.html')) {
   const { scenes } = await import(join(DOCS, 'arising/scenes.js'));
@@ -422,7 +428,7 @@ async function smokePage(name: string): Promise<Result> {
       throw new Error(`in the page: ${r['exceptionDetails'].exception?.description ?? r['exceptionDetails'].text}`);
     return r['result']?.value;
   };
-  const isT2 = base.startsWith('terrain');
+  const isT2 = base.startsWith('terrain/');
   // the coastal viewer keeps Terrain's two conventions: window.__ready once its first frame is drawn,
   // and window.__messages
   const isCoastal = base.startsWith('coastal/') || base.startsWith('landfall/');

@@ -864,7 +864,7 @@ function hitThing(V, th, x, y, slack = 0.5) {
 }
 function placesOf(V, th) {
   if (th.sun) { const L = V.L(); return { centre: { x: L.sx, y: L.sy }, box: [L.sx - L.discR, L.sy - L.discR, L.sx + L.discR, L.sy + L.discR], depth: 0 }; }
-  if (!th.spots) return null;
+  if (!th.spots || !th.nv) return null; // nothing drawn yet: nowhere to be
   if (th.placeAt === V.frameNo && th.placeC) return th.placeC;
   const out = { depth: th.depth };
   for (const [k, p] of Object.entries(th.spots)) { const q = poseAt(V, th, p.j, p.x, p.y, false); out[k] = { x: q[0], y: q[1] }; }
