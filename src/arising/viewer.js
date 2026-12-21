@@ -474,16 +474,6 @@ function timeControls(scene, current, change, stop, aim) {
   }
   el('moonAim').hidden = scene.sky === 'light';
   el('starsAim').hidden = !orbit && !scene.visibility;
-  el('date').onchange = () => {
-    stop();
-    if (el('date').value && el('date').validity.valid) change({ date: el('date').value });
-    else {
-      el('date').value = current().date;
-      el('date').setCustomValidity('Choose a valid date between 1000 and 9999. The previous date is restored.');
-      el('date').reportValidity();
-      el('date').setCustomValidity('');
-    }
-  };
   el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });
   el('rate').onchange = () => {
     stop();
@@ -515,7 +505,6 @@ function timeControls(scene, current, change, stop, aim) {
     };
   return (v) => {
     el('orbit').hidden = !v.sun;
-    if (el('date').value !== v.date) el('date').value = v.date;
     if (orbit) {
       el('brightness').value = v.brightness;
       el('glow').value = `${Math.round(v.brightness * 100)}%`;

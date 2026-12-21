@@ -10,7 +10,7 @@ export function instruments(canvas) {
   const compact = () => innerWidth < 940 || innerHeight < 520;
   const panels = [
     { name: 'forms', panel: el('forms'), button: el('forms-toggle'), dismiss: el('forms-close') },
-    { name: 'orient', panel: el('orient'), button: el('orient-toggle'), dismiss: el('orient-close') },
+    { name: 'orient', panel: el('orient'), button: el('orient-toggle'), dismiss: null },
     { name: 'thoughts', panel: el('thoughts'), button: el('thoughts-toggle'), dismiss: el('thoughts-close') },
   ];
   const visibility = el('visibility');
@@ -76,12 +76,13 @@ export function instruments(canvas) {
     item.button.onclick = () => {
       if (!item.panel.hidden) return set(item, false);
       open(item.name);
-      if (item.name !== 'orient') item.dismiss.focus({ preventScroll: true });
+      item.dismiss?.focus({ preventScroll: true });
     };
-    item.dismiss.onclick = () => {
-      set(item, false);
-      item.button.focus({ preventScroll: true });
-    };
+    if (item.dismiss)
+      item.dismiss.onclick = () => {
+        set(item, false);
+        item.button.focus({ preventScroll: true });
+      };
   }
   window.addEventListener('resize', () => {
     if (compact()) for (const item of panels.filter(({ panel }) => !panel.hidden).slice(1)) set(item, false);

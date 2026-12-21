@@ -226,13 +226,8 @@ body {
 }
 #orient {
   bottom: calc(var(--bottom) + 56px);
-  width: min(510px, 100% - var(--left) - var(--right) - var(--dock-left) - var(--dock-right));
+  width: calc(100% - var(--left) - var(--right) - var(--dock-left) - var(--dock-right));
   padding: 9px;
-}
-@media (min-width: 940px) and (max-width: 1139px) {
-  .forms-open.thoughts-open .orient-main {
-    flex-wrap: wrap;
-  }
 }
 header,
 .pigments,
@@ -247,8 +242,7 @@ header {
   justify-content: space-between;
   margin-bottom: 8px;
 }
-header button,
-#orient-close {
+header button {
   font-size: 21px;
   line-height: 1;
   min-width: 38px;
@@ -392,14 +386,7 @@ pre {
   #orient :is(button, select, input) {
     padding-inline: 5px;
   }
-  #orient-dimension {
-    max-width: 95px;
-  }
 }
-.orient-ruler[data-axis="hour"] {
-  background: linear-gradient(90deg, #1c3152, #d58a62, #ffdfa3, #bf795f, #2a3658) center 90% / 100% 3px no-repeat;
-}
-
 body:not(.forms-open) #chosen {
   display: none;
 }

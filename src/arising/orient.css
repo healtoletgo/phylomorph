@@ -53,54 +53,94 @@
   gap: 0.5rem;
   min-inline-size: 0;
 }
-.orient-main > select {
-  flex: 0 0 auto;
+
+.axis-picker {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+  width: 48px;
+  height: 44px;
+  flex: none;
+  border-right: 1px solid #fff2;
 }
-.orient-main > #orient-close {
-  margin-inline-start: auto;
+.axis-picker::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+}
+#orient-dimension {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.axis-picker:focus-within,
+.orient-ruler:focus-within {
+  outline: 1px solid var(--gold);
+  border-radius: 8px;
 }
 .orient-ruler {
-  height: 36px;
-  flex: 1 1 auto;
-  min-inline-size: 36px;
+  height: 44px;
+  flex: 1;
+  min-width: 0;
   position: relative;
   overflow: hidden;
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
-  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+}
+.orient-ruler input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .orient-ruler div {
   position: absolute;
-  inset: 9px -44px;
-  background:
-    repeating-linear-gradient(90deg, #e7d8b27c 0 1px, transparent 1px 44px) bottom / 100% 100% no-repeat,
-    repeating-linear-gradient(90deg, #e7d8b24d 0 1px, transparent 1px 11px) bottom / 100% 45% no-repeat;
+  left: 50%;
+  top: 0;
+  height: 100%;
 }
-.orient-ruler i {
+.orient-ruler :is(span, strong) {
   position: absolute;
-  inset: 4px auto 4px 50%;
-  width: 1px;
-  background: var(--gold, #edcb83);
-  pointer-events: none;
+  top: 50%;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-size: 0.85em;
+  color: #fffc;
+  font-variant-numeric: tabular-nums;
+}
+.orient-ruler strong {
+  color: #fff8e9;
+  font-size: 0.96em;
+  font-weight: 600;
+}
+.orient-ruler::before,
+.orient-ruler::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--gold);
+  translate: -50%;
+}
+.orient-ruler::after {
+  bottom: 0;
 }
 .orient-ruler:active {
   cursor: grabbing;
-}
-.orient-precise {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-  font-variant-numeric: tabular-nums;
-}
-#orient-value {
-  inline-size: 3.8rem;
-  min-inline-size: 0;
-}
-#orient-time,
-#orient #date {
-  max-inline-size: 8.25rem;
-  min-inline-size: 0;
 }
 .orient-extras {
   flex-wrap: wrap;
@@ -128,4 +168,18 @@
 }
 #orient [hidden] {
   display: none;
+}
+.orient-ruler[data-axis="hour"] {
+  background-image: linear-gradient(
+    90deg,
+    #162239,
+    #273759 17%,
+    #9f573b 25%,
+    #385b77 35%,
+    #487491 50%,
+    #385b77 65%,
+    #9f573b 75%,
+    #273759 83%,
+    #162239
+  );
 }

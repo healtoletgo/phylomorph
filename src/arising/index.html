@@ -207,20 +207,30 @@
         <button type="button" id="run-benchmark">Run benchmark</button>
       </section>
       <section id="orient" class="sheet" aria-label="Orient" hidden>
-        <button type="button" id="orient-close" aria-label="Close Orient">×</button>
         <div class="orient-main">
-          <select id="orient-dimension" aria-label="Orient dimension">
-            <option value="views">Views</option>
-            <option value="lens">Lens</option>
-          </select>
-          <div class="orient-ruler" aria-hidden="true">
-            <div></div>
-            <i></i>
+          <div class="axis-picker">
+            <svg
+              viewBox="0 0 24 24"
+              width="23"
+              height="23"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path />
+            </svg>
+            <select id="orient-dimension" aria-label="Orientation axis">
+              <option value="views">Views</option>
+              <option value="lens">Lens</option>
+            </select>
           </div>
-          <label class="orient-precise"
-            ><input id="orient-value" type="number" inputmode="decimal"><span>°</span></label
-          >
-          <input id="orient-time" type="time" aria-label="Local solar time">
+          <div class="orient-ruler">
+            <div aria-hidden="true"></div>
+            <input type="range" aria-label="Heading">
+          </div>
         </div>
         <div class="orient-extras orient-playback"></div>
         <div class="orient-extras orient-views">
@@ -249,7 +259,6 @@
           <button type="button" id="starsAim">Midnight</button><button type="button" id="orbit">Release Sun</button>
         </div>
 
-        <input type="date" id="date" min="1000-01-01" max="9999-12-31">
         <button type="button" id="coast-play" aria-label="Play sunset">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
         </button>
