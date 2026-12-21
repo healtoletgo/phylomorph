@@ -1,8 +1,10 @@
 // @ts-check
+
 import { advance, angles, body, keys, moment } from './clock.js';
 import { eyeControls } from './eye.js';
 import { el, instruments } from './instruments.js';
 import { boundedPitch, direction, maxField } from './lens.js';
+import { message } from './messages.js';
 import { navigate } from './navigation.js';
 import { studio } from './studio.js';
 import { thoughts } from './thoughts.js';
@@ -407,7 +409,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     el('headland').inert = true;
     el('reset').disabled = true;
     status.onclick = null;
-    status.textContent = 'Running benchmark…';
+    message('Running benchmark…', status);
     try {
       await controls?.pending;
       await scene.idle();
@@ -417,7 +419,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
         scene: definition.id,
         ...(await benchmark(definition.benchmark, scene, canvas, view)),
       };
-      mind.record(report.summary);
+      message(`${definition.title} · ${report.build}\n${report.summary}`);
       return report;
     } finally {
       mind.busy(false);
@@ -453,6 +455,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     reset,
   };
   Object.assign(window, { arising: api });
+  message(`${definition.title} ready · ${api.build}`);
   el('run-benchmark').onclick = () => showReplay(api).catch((error) => fail(error, 'Running the benchmark'));
   if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showReplay(api);
 }

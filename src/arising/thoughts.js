@@ -1,3 +1,5 @@
+import { message, messages, onMessage } from './messages.js';
+
 const eventsKept = 36;
 const attachmentLimit = 900 * 1024;
 const shortDate = new Intl.DateTimeFormat(undefined, {
@@ -48,11 +50,17 @@ function renderMedia(attachment) {
 
 function timeline({ revisit, remove }) {
   const list = element('ol', 'thought-timeline');
+  list.setAttribute('aria-label', 'Message history');
+  list.setAttribute('aria-live', 'polite');
   const empty = element('p', 'thought-caption', 'Notes and activity will appear here.');
   const mark = (entry) => {
     const row = element('li');
     const time = element('time', 'thought-caption', shortDate.format(entry.time));
     time.dateTime = new Date(entry.time).toISOString();
+    if (!entry.note && !entry.view) {
+      row.append(element('span', 'thought-message', entry.label), time);
+      return row;
+    }
     if (!entry.note) {
       const jump = action(entry.label, () => revisit(entry.view), 'thought-jump');
       jump.title = 'Revisit this view';
@@ -77,10 +85,16 @@ function timeline({ revisit, remove }) {
     row.append(details, time);
     return row;
   };
+  function append(entry) {
+    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
+    list.append(mark(entry));
+    empty.hidden = true;
+    if (atEnd) list.scrollTop = list.scrollHeight;
+  }
   const update = (notes, events) => {
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
     const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), (details) => details.dataset.note));
-    const entries = [...notes, ...events].sort((a, b) => a.time - b.time);
+    const entries = [...notes, ...events, ...messages].sort((a, b) => a.time - b.time);
     const rows = entries.map(mark);
     for (const row of rows) {
       const details = row.querySelector('details');
@@ -90,10 +104,10 @@ function timeline({ revisit, remove }) {
     empty.hidden = rows.length > 0;
     if (atEnd) list.scrollTop = list.scrollHeight;
   };
-  return { list, empty, update };
+  return { list, empty, update, append };
 }
 
-function composer({ save, message }) {
+function composer({ save }) {
   const form = element('form', 'thought-write');
   const label = element('label', 'thought-label', 'Private note');
   const field = element('textarea');
@@ -201,13 +215,6 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
   const host = document.querySelector('#thought-content');
   const toggle = document.querySelector('#thoughts-toggle');
   const key = `arising-thoughts:${id}`;
-  const status = element('p', 'thought-status');
-  status.setAttribute('role', 'status');
-  const message = (text) => {
-    status.hidden = !text;
-    status.textContent = text;
-  };
-  message('');
   let notes = [];
   let readable = true;
   try {
@@ -293,7 +300,6 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
           'Note saved on this device.',
         ),
     },
-    message,
   });
   const panel = document.getElementById('thoughts');
   const readout = document.getElementById('diagnostics');
@@ -315,7 +321,6 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
     history.empty,
     history.list,
     back,
-    status,
     element('p', 'thought-caption', 'Notes stay in this browser.'),
     write.form,
   );
@@ -327,6 +332,7 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
     latest();
   }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   history.update(notes, events);
+  onMessage(() => history.append(messages.at(-1)));
   function record(label) {
     events.push({ time: Date.now(), label, view: current() });
     if (events.length > eventsKept) events.shift();

@@ -1,4 +1,5 @@
 // @ts-check
+import { message } from './messages.js';
 /** @template {keyof ArisingControls} K @param {K} id @returns {ArisingControls[K]} */
 export function el(id) {
   const element = document.getElementById(id);
@@ -52,6 +53,7 @@ export function instruments(canvas) {
         localStorage.setItem(key, field instanceof HTMLSelectElement ? field.value : String(field.checked));
       } catch {
         field.title = 'Preference applies only until reload.';
+        message(field.title);
       }
     };
   }

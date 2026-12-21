@@ -158,14 +158,11 @@
 #thought-content button:disabled {
   opacity: 0.58;
 }
-#thought-content :is(summary, .thought-status) {
-  color: var(--gold, #ffdaaa);
-}
 #thought-content summary {
+  color: var(--gold, #ffdaaa);
   cursor: pointer;
 }
-.thought-caption,
-.thought-status {
+.thought-caption {
   font-size: 12px;
   color: #f1e7d4;
 }
@@ -210,6 +207,7 @@
   display: block;
   width: 100%;
 }
+.thought-message,
 .thought-note p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

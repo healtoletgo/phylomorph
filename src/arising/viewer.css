@@ -58,6 +58,7 @@ summary,
 select,
 a {
   cursor: pointer;
+  touch-action: manipulation;
 }
 button:hover,
 select:hover,
@@ -412,4 +413,11 @@ body:not(.forms-open) #chosen {
 }
 #thought-content .thought-jump:hover {
   color: var(--gold);
+}
+
+/* Keep focus on touch controls from magnifying the page. */
+@media (any-pointer: coarse) {
+  #headland :is(select, textarea, input:not([type="range"], [type="checkbox"])) {
+    font-size: max(16px, 1em);
+  }
 }

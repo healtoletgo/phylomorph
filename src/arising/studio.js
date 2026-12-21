@@ -1,5 +1,6 @@
 import { createScene, DISC_CAPACITY } from './forms.js';
 import { project, direction as ray } from './lens.js';
+import { message } from './messages.js';
 
 const el = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
@@ -65,7 +66,7 @@ function drawer(scene, apply, example, close) {
     } catch (error) {
       if (!(error instanceof SyntaxError) && typeof error.pointer !== 'string') throw error;
       const path = error.pointer ?? '/';
-      el('issue').textContent = error.message.startsWith(path) ? error.message : `${path} · ${error.message}`;
+      message(error.message.startsWith(path) ? error.message : `${path} · ${error.message}`, el('issue'));
       text.setAttribute('aria-invalid', 'true');
       // Locate the offending member even when several operations edit the same input.
       const [, , op, ...keys] = path.split('/');
@@ -252,7 +253,7 @@ export function studio(model, canvas, queue, view, initialParts) {
     } catch (error) {
       if (typeof error.pointer !== 'string') throw error;
       if (mode === 'edit') render(part());
-      el('issue').textContent = `${error.pointer} · ${error.message}`;
+      message(`${error.pointer} · ${error.message}`, el('issue'));
       return null;
     }
   }

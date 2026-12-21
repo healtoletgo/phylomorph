@@ -1,11 +1,13 @@
 import init from './arising.js';
+import { message, messages } from './messages.js';
 import { compile } from './runtime.js';
 import { readScene, scenes } from './scenes.js';
 import { startViewer } from './viewer.js';
 
 const el = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas');
-const message = el('status');
+const status = el('status');
+message(status.textContent);
 let operation = 'Opening Arising';
 const incidents = [];
 function fail(error, action = operation) {
@@ -26,7 +28,17 @@ function fail(error, action = operation) {
   incidents.unshift(report.join('\n'));
   if (incidents.length > 10) incidents.pop();
   const panel = el('failure');
-  el('reason').textContent = `${action} · ${String(error)}`;
+  message(`${action} · ${String(error)}`, el('reason'));
+  if (el('headland').hidden) {
+    el('startup-history').hidden = false;
+    el('startup-messages').replaceChildren(
+      ...messages.map(({ label }) => {
+        const row = document.createElement('li');
+        row.textContent = label;
+        return row;
+      }),
+    );
+  }
   el('trace').textContent = incidents.join('\n\n');
   el('forms-toggle').classList.add('problem');
   el('problems').hidden = false;
@@ -56,7 +68,7 @@ function studies(scene) {
 
 async function watch(work, action) {
   const timer = setTimeout(() => {
-    message.textContent = `${action} is still in progress…`;
+    message(`${action} is still in progress…`, status);
   }, 1000);
   try {
     return await work;
@@ -68,15 +80,18 @@ async function start() {
   const scene = readScene(query);
   studies(scene);
   operation = 'Loading the Arising runtime';
+  message(operation);
   await watch(init(), operation);
   operation = 'Preparing the scene';
-  if (scene.terrain === 'v8') message.textContent = 'Shaping the mountains…';
+  message(`${operation} · ${scene.title}`);
+  if (scene.terrain === 'v8') message('Shaping the mountains…', status);
   const runtime = await watch(compile(scene, canvas, fail), operation);
   operation = 'Starting the viewer';
+  message(operation);
   await startViewer(canvas, scene, runtime, query, fail);
   operation = 'Running the viewer';
 }
 start().catch((error) => {
-  message.textContent = '';
+  status.textContent = '';
   fail(error);
 });

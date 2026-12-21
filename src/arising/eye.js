@@ -1,5 +1,6 @@
 import { body, moment as perspective } from './clock.js';
 import { expansive, maxField, windowField } from './lens.js';
+import { message } from './messages.js';
 import { validate } from './validation.js';
 import { zoomStrip } from './zoom-strip.js';
 
@@ -325,11 +326,11 @@ function viewControls({ study, views, aim, following, choose }, current, update)
       if (typeof item.name === 'string') moments.push(item);
     }
   } catch (error) {
-    feedback.value = `Saved moments unavailable: ${error.message}`;
+    message(`Saved moments unavailable: ${error.message}`, feedback);
   }
   for (const [index, moment] of moments.entries()) savedGroup.append(new Option(moment.name, index));
   selector.onchange = () => {
-    feedback.value = '';
+    message('', feedback);
     const named = views.find((item) => item.name === selector.value);
     choose(named);
     el('view-play').hidden = !named?.animation;
@@ -357,9 +358,9 @@ function viewControls({ study, views, aim, following, choose }, current, update)
     savedGroup.append(new Option(name, moments.length - 1, false, true));
     try {
       localStorage.setItem(key, JSON.stringify(moments.slice(1)));
-      feedback.value = 'Moment saved';
+      message('Moment saved', feedback);
     } catch (error) {
-      feedback.value = `Moment held for this visit: ${error.message}`;
+      message(`Moment held for this visit: ${error.message}`, feedback);
     }
   };
   return (view) => {
