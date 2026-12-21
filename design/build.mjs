@@ -21,6 +21,7 @@ const T=[
 ['Plan',[['plan','Order of work','Five steps, each with a way to know it is done.',order],['changes','Every change','All the changes in this document, by step.',null],['history','How it got here','What each earlier version taught.',history]]],
 ['Review',[['review','Findings','The strongest arguments against this design, and the answers.',findings],['weak','Weak points','The weakest part of every page, in one list.',null],['questions','Open questions','What is still undecided, and where the design came from.',questions]]]];
 import {h3} from './lib.mjs';
+import {place} from './refs.mjs';
 import {WORDS,FORMS,M,W} from './meta.mjs';
 import {logo,STYLE} from './logo.mjs';
 const GRAVE=['','Could sink the idea','Could hurt the people using it, or the project','Needs work, and the way is known'];
@@ -28,6 +29,7 @@ const steps={1:['Protect','ux-save ux-undo ux-fail ar-doc ln-one re-recover re-s
 const pages=T.flatMap(([t,ps])=>ps.map(([id,n,s,h])=>({t,id,n,s,h:h&&h.join('')})));
 // later material joins the end of a page's first part, or of its list of changes
 for(const [k,m] of [[1,more],[1,more2],[1,more3],[2,moreMid],[2,more3mid]])for(const [id,x] of Object.entries(m)){const p=pages.find(p=>p.id===id);if(id==='history'&&m===more2){const j=p.h.indexOf('</h2>')+5;p.h=p.h.slice(0,j)+x+h3('hi-lessons','Lessons from each version')+p.h.slice(j);continue}let i=-1;for(let n=0;n<k;n++)i=p.h.indexOf('</section>',i+1);if(i<0)throw Error('no part '+k+' in '+id);p.h=p.h.slice(0,i)+x+p.h.slice(i)}
+place(pages);
 for(const p of pages)if(p.h&&!W[p.id]&&!['overview','tour','questions'].includes(p.id))throw Error('no weak point for '+p.id);
 const named=id=>{const p=pages.find(p=>p.id===id);return p.t===p.n?p.n:p.t+': '+p.n};
 const weakRow=([id,[g,t,l,w]])=>`<li><p>${t}</p><p class="cap"><a href="#${id}">${named(id)}</a>. What would settle it: <a href="#${l}">${w}</a></p></li>`;

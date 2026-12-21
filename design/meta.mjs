@@ -17,6 +17,7 @@ export const WORDS=[
 ['Connected scene','A small test scene in which a few things affect one another.'],
 ['Arising','The current version of Phylomorph, begun on 19 December 2026.'],
 ['Landfall','An earlier version with meadows, trees and water. It still runs, and is no longer developed.'],
+['Reference','A picture of the look being aimed at. Phylomorph didn’t draw it.'],
 ['Bell &amp; Silence','A meditation app, and the first that will use Phylomorph.']];
 // how each word appears in running text (matched once a page)
 export const FORMS={'The Eye':'the Eye','Phenomenon':'phenomen(?:on|a)','Saved scene':'saved scenes?','Scene language':'scene language','Partial evaluation':'partial evaluation','Expression':'expressions?','Basic operation':'basic operations?','Kernel':'kernel','Connected scene':'connected scenes?','Arising':'Arising','Landfall':'Landfall'};
