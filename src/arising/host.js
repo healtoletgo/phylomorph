@@ -6,6 +6,20 @@ import { startViewer } from './viewer.js';
 
 const el = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas');
+// The canvas handles its own pinch before these events bubble to the page.
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+}
+document.addEventListener(
+  'wheel',
+  (event) => {
+    if (event.ctrlKey || event.metaKey) event.preventDefault();
+  },
+  { passive: false },
+);
+document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && ['+', '=', '-', '0'].includes(event.key)) event.preventDefault();
+});
 const status = el('status');
 message(status.textContent);
 let operation = 'Opening Arising';

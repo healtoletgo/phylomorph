@@ -84,16 +84,41 @@
   color: #d1cabb;
   text-align: right;
 }
-.thought-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.thought-history {
+  position: relative;
+  flex: 1;
+  min-height: 54px;
 }
 #thought-content .thought-latest {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  translate: -50% 0;
+  background: #233648;
+  box-shadow: 0 2px 9px #0006;
+}
+.thought-entry {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+#thought-content :is(.thought-entry button, .thought-latest, .thought-reference button) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  width: 38px;
-  font-size: 20px;
-  line-height: 1;
+  padding: 0;
+}
+#thought-content button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 #thought-content {
   display: flex;
@@ -103,32 +128,23 @@
   gap: 10px;
   font-size: 14px;
 }
-#thought-content :is(p, h3) {
+#thought-content p {
   margin: 0;
 }
-#thought-content h3 {
-  margin-top: 6px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.thought-write,
-.thought-label {
+.thought-write {
   display: grid;
-  gap: 7px;
+  gap: 6px;
 }
-.thought-label {
-  font-weight: 600;
-}
-.thought-label textarea {
-  width: 100%;
-  resize: vertical;
-  min-height: 70px;
-  max-height: 35dvh;
-  padding: 9px 11px;
+.thought-entry textarea {
+  flex: 1;
+  resize: none;
+  min-height: 44px;
+  max-height: min(150px, 25dvh);
+  padding: 10px 12px;
   color: inherit;
   background: #090f1980;
   border: 1px solid #fff3;
-  border-radius: 10px;
+  border-radius: 21px;
   font: inherit;
   font-size: 16px;
   font-weight: 400;
@@ -170,8 +186,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  flex: 1;
-  min-height: 54px;
+  position: absolute;
+  inset: 0;
   overscroll-behavior: contain;
   overflow: auto;
 }
@@ -218,16 +234,7 @@
   #thought-content {
     gap: 4px;
   }
-  .thought-label textarea {
-    min-height: 44px;
-    height: 48px;
-  }
-  .thought-write,
-  .thought-label {
-    gap: 3px;
-  }
 }
-
 .thought-recall {
   position: fixed;
   z-index: 6;

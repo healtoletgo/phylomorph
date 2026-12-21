@@ -19,7 +19,7 @@ function element(tag, className = '', text = '') {
 function action(label, run, className = '') {
   const button = element('button', className, label);
   button.type = 'button';
-  button.addEventListener('click', run);
+  if (run) button.addEventListener('click', run);
   return button;
 }
 
@@ -48,11 +48,39 @@ function renderMedia(attachment) {
   return audio;
 }
 
+function iconButton(label, path, run) {
+  const button = action('', run);
+  button.setAttribute('aria-label', label);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS(svg.namespaceURI, 'path');
+  line.setAttribute('d', path);
+  svg.append(line);
+  button.append(svg);
+  return button;
+}
+
 function timeline({ revisit, remove }) {
   const list = element('ol', 'thought-timeline');
   list.setAttribute('aria-label', 'Message history');
   list.setAttribute('aria-live', 'polite');
-  const empty = element('p', 'thought-caption', 'Notes and activity will appear here.');
+  const viewport = element('div', 'thought-history');
+  const latest = () => {
+    list.scrollTop = list.scrollHeight;
+    syncArrow();
+  };
+  const down = iconButton('Scroll to latest entry', 'M12 4v16m-7-7 7 7 7-7', latest);
+  down.className = 'thought-latest';
+  down.hidden = true;
+  viewport.append(list, down);
+  function syncArrow() {
+    down.hidden = list.scrollHeight - list.clientHeight - list.scrollTop <= 1;
+  }
+  list.addEventListener('scroll', syncArrow);
+  list.addEventListener('toggle', syncArrow, true);
+  list.addEventListener('load', syncArrow, true);
+  new ResizeObserver(syncArrow).observe(list);
   const mark = (entry) => {
     const row = element('li');
     const time = element('time', 'thought-caption', shortDate.format(entry.time));
@@ -88,8 +116,8 @@ function timeline({ revisit, remove }) {
   function append(entry) {
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
     list.append(mark(entry));
-    empty.hidden = true;
-    if (atEnd) list.scrollTop = list.scrollHeight;
+    if (atEnd) latest();
+    else syncArrow();
   }
   const update = (notes, events) => {
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
@@ -101,19 +129,23 @@ function timeline({ revisit, remove }) {
       if (details && expanded.has(details.dataset.note)) details.open = true;
     }
     list.replaceChildren(...rows);
-    empty.hidden = rows.length > 0;
-    if (atEnd) list.scrollTop = list.scrollHeight;
+    if (atEnd) latest();
+    else syncArrow();
   };
-  return { list, empty, update, append };
+  return { viewport, latest, update, append };
 }
 
 function composer({ save }) {
   const form = element('form', 'thought-write');
-  const label = element('label', 'thought-label', 'Private note');
   const field = element('textarea');
-  field.rows = 2;
+  field.rows = 1;
+  field.setAttribute('aria-label', 'Private note, saved in this browser');
+  function sizeField() {
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight + 2}px`;
+  }
+  field.addEventListener('input', sizeField);
   field.maxLength = 4000;
-  label.append(field);
   const selection = element('div', 'thought-reference');
   const selected = element('span');
   const picker = element('input');
@@ -121,7 +153,7 @@ function composer({ save }) {
   picker.accept = 'image/*,audio/*';
   picker.hidden = true;
   const filename = element('span', 'thought-caption');
-  const clearMedia = action('Remove attachment', () => {
+  const clearMedia = iconButton('Remove attachment', 'M6 6l12 12M6 18 18 6', () => {
     picker.value = '';
     updateFile();
   });
@@ -133,25 +165,26 @@ function composer({ save }) {
     attachment.hidden = !file;
     if (file && file.size > attachmentLimit) message('Choose an attachment under 900 KB.');
   }
-  const actions = element('div', 'thought-actions');
-  const addMedia = action('Attach photo or audio', () => picker.click());
-  const submit = element('button', 'thought-save', 'Save note');
+  const row = element('div', 'thought-entry');
+  const addMedia = iconButton('Attach photo or audio', 'M12 4v16M4 12h16', () => picker.click());
+  const submit = iconButton('Save private note', 'M3 3l18 9-18 9 3-9zM6 12h15');
+  submit.className = 'thought-save';
   submit.type = 'submit';
-  actions.append(addMedia, submit);
+  row.append(addMedia, field, submit);
   let subject = null;
   function reference(next) {
     subject = next;
     selection.hidden = !next;
-    selected.textContent = next ? `Linked to ${next.label}` : '';
+    selected.textContent = next?.label ?? '';
   }
   selection.append(
     selected,
-    action('Unlink', () => reference(null)),
+    iconButton('Unlink', 'M6 6l12 12M6 18 18 6', () => reference(null)),
   );
   reference(null);
   updateFile();
   picker.addEventListener('change', updateFile);
-  form.append(selection, picker, attachment, label, actions);
+  form.append(selection, picker, attachment, row);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const text = field.value.trim();
@@ -172,6 +205,7 @@ function composer({ save }) {
       const media = file && { kind: file.type.split('/')[0], name: file.name, url: await readMedia(file) };
       if (save.note(text, linked, view, media)) {
         field.value = picker.value = '';
+        sizeField();
         updateFile();
       }
     } catch (error) {
@@ -252,7 +286,7 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
       notes = next;
       history.update(notes, events);
       message(confirmation);
-      requestAnimationFrame(latest);
+      requestAnimationFrame(history.latest);
       return true;
     } catch (error) {
       message(`Could not update saved notes. ${error.message}`);
@@ -308,28 +342,13 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
     readout.textContent = `${lastDraw.toFixed(2)} ms · ${flight} in flight`;
   }
   let ticker;
-  const latest = () => {
-    history.list.scrollTop = history.list.scrollHeight;
-  };
-  const down = action('↓', latest, 'thought-latest');
-  down.title = 'Scroll to latest entry';
-  down.setAttribute('aria-label', down.title);
-  const heading = element('div', 'thought-heading');
-  heading.append(element('h3', '', 'History'), down);
-  host.append(
-    heading,
-    history.empty,
-    history.list,
-    back,
-    element('p', 'thought-caption', 'Notes stay in this browser.'),
-    write.form,
-  );
+  host.append(history.viewport, back, write.form);
   new MutationObserver(() => {
     clearInterval(ticker);
     if (panel.hidden) return;
     refresh();
     ticker = setInterval(refresh, 250);
-    latest();
+    history.latest();
   }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   history.update(notes, events);
   onMessage(() => history.append(messages.at(-1)));
