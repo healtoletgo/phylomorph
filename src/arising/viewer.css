@@ -276,13 +276,6 @@ summary {
   padding: 7px 0;
   font-weight: 500;
 }
-#study {
-  font-size: 1.1em;
-}
-#studies a[aria-current] {
-  color: white;
-  text-decoration: none;
-}
 #forms label {
   display: flex;
   align-items: center;

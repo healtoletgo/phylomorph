@@ -74,7 +74,7 @@
   border: solid currentColor;
   border-width: 0 1px 1px 0;
 }
-#orient-dimension {
+.axis-picker select {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -152,11 +152,6 @@
 .orient-extras output:empty {
   display: none;
 }
-.orient-extras #aim {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
 #orient #coast-play {
   display: inline-grid;
   place-items: center;
@@ -182,4 +177,111 @@
     #273759 83%,
     #162239
   );
+}
+.orient-ruler[data-axis="fov"] {
+  background:
+    linear-gradient(
+      to right,
+      #bd38384d calc(50% + var(--near)),
+      transparent calc(50% + var(--near)),
+      transparent calc(50% + var(--far)),
+      #bd38384d calc(50% + var(--far))
+    )
+    center / 100% 100% no-repeat !important;
+}
+.orient-ruler [data-field] {
+  font-weight: 500;
+  cursor: pointer;
+  color: #fff8e9;
+  line-height: 44px;
+}
+.orient-ruler [data-field]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  height: 5px;
+  width: 1px;
+  background: currentColor;
+}
+.orient-ruler .beyond {
+  color: #ff9e90;
+}
+#orient-dimension {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-right: 1px solid #fff2;
+}
+#axis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(102px, 100%), 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+#axis-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 4px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+#axis-grid small {
+  font-size: 11px;
+  opacity: 0.8;
+}
+#axis-grid svg {
+  color: var(--gold);
+  margin-bottom: 3px;
+}
+#axis-grid button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #f5cf8d18;
+}
+.orient-views {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.orient-views label {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--gold);
+}
+.orient-views select {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  color: #fff8e9;
+  text-overflow: ellipsis;
+}
+#save-moment {
+  width: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#moment-status:not(:empty) {
+  display: block;
+  padding: 5px;
+  font-size: 12px;
+}
+@media (max-width: 540px) {
+  #axis-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #axis-grid button:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 8px;
+  }
 }

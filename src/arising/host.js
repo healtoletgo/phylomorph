@@ -48,12 +48,10 @@ function studies(scene) {
   studyTitle.textContent = scene.title;
   document.title = `${scene.title} · Arising`;
   for (const [id, { title }] of Object.entries(scenes)) {
-    const link = document.createElement('a');
-    link.href = id === 'day' ? './' : `?${id}`;
-    link.textContent = title;
-    if (id === scene.id) link.setAttribute('aria-current', 'page');
-    menu.append(link);
+    menu.add(new Option(title, id, false, id === scene.id && !scene.second));
+    if (id === 'day') menu.add(new Option('Day & night · Two moons', 'pair', false, !!scene.second));
   }
+  menu.onchange = () => location.assign(menu.value === 'day' ? './' : `?${menu.value}`);
 }
 
 async function watch(work, action) {

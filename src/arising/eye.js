@@ -1,6 +1,7 @@
 import { body, moment as perspective } from './clock.js';
-import { comfortable, focal, maxField, zoom } from './lens.js';
+import { expansive, maxField, windowField } from './lens.js';
 import { validate } from './validation.js';
+import { zoomStrip } from './zoom-strip.js';
 
 const el = (id) => document.getElementById(id);
 const wrap = (value, period) => ((value % period) + period) % period;
@@ -18,20 +19,6 @@ const ranges = {
   latitude: ['Latitude', -90, 90, 0.1, 0.25],
 };
 const dimensions = Object.keys(ranges);
-const presets = [
-  ['Window', 'perspective', matchMedia('(pointer: coarse)').matches ? 23 : 32],
-  ['Comfortable', 'perspective', comfortable],
-  ['Expansive', 'perspective', 90],
-  ['Landfall', 'perspective', 50],
-  ['Quiet', 'stereographic', 60],
-  ['Natural', 'stereographic', 78],
-  ['Glide', 'equidistant', 78],
-  ['Canvas', 'canvas', 78],
-  ['Panorama', 'canvas', 110],
-  ['Wide', 'equidistant', 96],
-  ['Surround', 'stereographic', 110],
-];
-
 function clockText(hour) {
   const minutes = Math.floor(wrap(hour, 24) * 60 + 1e-7) % 1440;
   const hours = Math.floor(minutes / 60);
@@ -101,7 +88,7 @@ function valueAt(view, axis) {
   return view[axis];
 }
 
-function adjust(axis, view, delta, limit) {
+function adjust(axis, view, delta) {
   const [, min, max, step, gain] = ranges[axis];
   if (axis === 'hour') {
     const stamp = clamp(
@@ -112,26 +99,82 @@ function adjust(axis, view, delta, limit) {
     const time = new Date(Math.round(stamp)).toISOString();
     return { date: time.slice(0, 10), hour: Number(time.slice(11, 13)) + Number(time.slice(14, 16)) / 60 };
   }
-  const next = axis === 'fov' ? zoom(view, Math.exp(-delta * gain)) : valueAt(view, axis) + delta * gain;
+  const next = valueAt(view, axis) + delta * gain;
   const value = Math.round(next / step) * step;
   if (axis === 'date') return { date: new Date(clamp(value, min, max)).toISOString().slice(0, 10) };
-  return { [axis]: axis === 'yaw' ? wrap(value, max) : clamp(value, min, axis === 'fov' ? limit : max) };
+  return { [axis]: axis === 'yaw' ? wrap(value, max) : clamp(value, min, max) };
 }
 
-function bindScrub(ruler, current, getMode, update, fieldLimit) {
-  let drag;
+function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
+  let drag = null;
+  let frame;
+  function cancel() {
+    cancelAnimationFrame(frame);
+    drag = null;
+  }
+  for (const type of ['pointerdown', 'wheel', 'keydown', 'change']) window.addEventListener(type, cancel, true);
   ruler.addEventListener('pointerdown', (event) => {
-    if (drag || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX, view: current(), axis: getMode(), delta: 0 };
+    if (event.button !== 0) return;
+    const axis = getMode();
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      at: event.timeStamp,
+      view: current(),
+      axis,
+      delta: 0,
+      velocity: 0,
+      strip: axis === 'fov' ? getStrip() : null,
+      target: event.target.dataset.field,
+    };
     ruler.setPointerCapture(event.pointerId);
   });
+  function move(gesture, delta) {
+    if (gesture.strip) {
+      const fov = gesture.strip.pull(gesture.view.fov, delta);
+      if (fov !== current().fov) update({ fov });
+    } else update(adjust(gesture.axis, gesture.view, delta));
+  }
   ruler.addEventListener('pointermove', (event) => {
-    if (drag?.id !== event.pointerId || drag.axis !== getMode()) return;
+    if (!drag || drag.id !== event.pointerId) return;
     const delta = drag.x - event.clientX;
-    if (delta !== drag.delta) {
-      drag.delta = delta;
-      update(adjust(drag.axis, drag.view, delta, fieldLimit()));
+    if (delta === drag.delta) return;
+    const elapsed = Math.max(8, event.timeStamp - drag.at);
+    drag.velocity = clamp((delta - drag.delta) / elapsed, -2, 2);
+    drag.delta = delta;
+    drag.at = event.timeStamp;
+    move(drag, delta);
+  });
+  ruler.addEventListener('pointerup', (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const gesture = drag;
+    drag = null;
+    const { strip, view, delta, velocity, target } = gesture;
+    if (strip && target && Math.abs(delta) < 4) {
+      const field = Number(target);
+      if (
+        (field >= windowField && field <= expansive) ||
+        (field < windowField && view.fov < windowField) ||
+        (field > expansive && view.fov > expansive)
+      )
+        update({ fov: field });
+      else update({ fov: clamp(field, windowField, expansive) });
+      return;
     }
+    if (!momentum() || event.timeStamp - gesture.at > 80 || Math.abs(velocity) < 0.06 || Math.abs(delta) < 4) return;
+    if (strip && (current().fov === windowField || current().fov === expansive)) return;
+    const start = performance.now();
+    // Short flicks stay local, even when the last pair of events arrives together.
+    const travel = Math.sign(velocity) * Math.min(Math.abs(velocity) * 180, Math.abs(delta) * (strip ? 0.85 : 2));
+    let expected = current();
+    const coast = (now) => {
+      if (current() !== expected || !ruler.clientWidth || !momentum()) return;
+      const decay = Math.exp(-Math.max(0, now - start) / 180);
+      move(gesture, delta + travel * (1 - decay));
+      expected = current();
+      if (Math.abs(travel) * decay > 0.25) frame = requestAnimationFrame(coast);
+    };
+    frame = requestAnimationFrame(coast);
   });
   ruler.addEventListener('lostpointercapture', (event) => {
     if (drag?.id === event.pointerId) drag = null;
@@ -146,13 +189,12 @@ const icons = {
   date: 'M3 5h18v16H3ZM7 3v4m10-4v4M3 10h18M7 14h1m3 0h1m3 0h1m-9 4h1m3 0h1',
   latitude: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M4 6q8 4 16 0M4 18q8-4 16 0',
   views: 'M2 6h5l2-3h6l2 3h5v14H2ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
-  lens: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM8 2.9 14 8h7M3 8l4 8h10l4-8M7 16l5-8M17 16l-5-8M7 16l-1 4M17 16l1 4',
 };
 const winds = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const monthName = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 
 // Locate the labels using the same pixels per unit as the drag gesture.
-function labels(axis, v, width, limit) {
+function labels(axis, v, width) {
   const [, min, max, , gain] = ranges[axis];
   const value = valueAt(v, axis);
   const marks = [];
@@ -169,13 +211,6 @@ function labels(axis, v, width, limit) {
       const jan = new Date(start).getUTCMonth() === 0;
       add((start - value) / gain, '│');
       add(((start + next) / 2 - value) / gain, jan ? new Date(start).getUTCFullYear() : monthName.format(start), true);
-    }
-  } else if (axis === 'fov') {
-    const scale = focal({ ...v, fov: Math.max(v.fov, 0.1) }, 1, 1) / focal({ ...v, fov: comfortable }, 1, 1);
-    for (let k = -20; k <= 22; k++) {
-      const ratio = 2 ** (k / 2);
-      const x = Math.log(scale / ratio) / gain;
-      if (zoom(v, ratio / scale) <= limit) add(x, `${Number(ratio.toPrecision(2))}×`, k % 2 === 0);
     }
   } else {
     const interval = axis === 'yaw' ? 45 : axis === 'hour' ? 3 : 15;
@@ -196,7 +231,7 @@ function labels(axis, v, width, limit) {
   }
   return marks;
 }
-function scaleStrip(ruler) {
+function scaleStrip(ruler, getStrip) {
   const track = ruler.firstElementChild;
   const input = ruler.querySelector('input');
   let last = '';
@@ -205,23 +240,32 @@ function scaleStrip(ruler) {
     const [name, min, max, step, gain] = ranges[axis];
     const value = valueAt(v, axis);
     const width = ruler.clientWidth;
-    const offset = axis === 'fov' ? -Math.log(focal({ ...v, fov: Math.max(v.fov, 0.1) }, 1, 1)) / gain : value / gain;
-    const key = [axis, width, v.lens, limit, Math.floor(offset / 60)].join('/');
+    const strip = axis === 'fov' ? getStrip() : null;
+    const offset = strip ? strip.position(value) : value / gain;
+    const key = [axis, width, v.lens, limit, strip ? 0 : Math.floor(offset / 60)].join('/');
     if (last !== key) {
       last = key;
-      origin = offset;
+      origin = strip ? 0 : offset;
       input.setAttribute('aria-label', name);
       input.min = min;
       input.max = axis === 'fov' ? limit : max;
       input.step = step;
       track.replaceChildren(
-        ...labels(axis, v, width, limit).map(({ x, text, strong }) => {
+        ...(strip?.marks ?? labels(axis, v, width)).map(({ x, text, strong, field, red }) => {
           const label = document.createElement(strong ? 'strong' : 'span');
+          if (strip) {
+            label.dataset.field = field;
+            label.classList.toggle('beyond', red);
+          }
           label.style.left = `${x}px`;
           label.textContent = text;
           return label;
         }),
       );
+    }
+    if (strip) {
+      ruler.style.setProperty('--near', `${strip.low - offset}px`);
+      ruler.style.setProperty('--far', `${strip.high - offset}px`);
     }
     if (axis === 'hour') {
       const cycle = 24 / gain;
@@ -237,12 +281,41 @@ function scaleStrip(ruler) {
   };
 }
 
-function viewControls(slot, current, update) {
-  const mountain = el('mountain-view');
-  const selector = slot.querySelector('select');
-  if (!mountain.hidden) slot.prepend(mountain);
+// Keep a body in view as the day advances. If it is below the horizon,
+// find a visible time, preferring a dark sky for the Moon.
+function aimBody(index, view, update, aim) {
+  if (body(view, index)[1] < 0) {
+    let best = -Infinity,
+      hour = view.hour;
+    for (let j = 0; j < 48; j++) {
+      const t = { ...view, sun: null, hour: j / 2 };
+      const score = body(t, index)[1] - (index ? Math.max(0, body(t, 0)[1] + 10) * 2 : 0);
+      if (score > best) {
+        best = score;
+        hour = t.hour;
+      }
+    }
+    update({ hour });
+  }
+  aim(index);
+}
+
+function viewControls({ study, views, aim, following, choose }, current, update) {
+  const selector = el('views');
+  const feedback = el('moment-status');
+  for (const view of views) selector.add(new Option(view.animation ? `▶ ${view.name}` : view.name, view.name));
+  if (study) {
+    const group = document.createElement('optgroup');
+    group.label = 'Perspectives';
+    for (const i of new Set([0, 2, 4, 11, ...study.views.keys()]))
+      group.append(new Option(study.views[i].name, `view-${i}`));
+    selector.append(group);
+  }
+  const savedGroup = document.createElement('optgroup');
+  savedGroup.label = 'Moments';
+  selector.append(savedGroup);
   const key = `arising.moments.${el('study').textContent}`;
-  const feedback = slot.querySelector('output');
+
   let chosen;
   let moments = [{ name: 'Opening', view: perspective(current()) }];
   try {
@@ -254,17 +327,34 @@ function viewControls(slot, current, update) {
   } catch (error) {
     feedback.value = `Saved moments unavailable: ${error.message}`;
   }
-  for (const [index, moment] of moments.entries()) selector.add(new Option(moment.name, index));
+  for (const [index, moment] of moments.entries()) savedGroup.append(new Option(moment.name, index));
   selector.onchange = () => {
+    feedback.value = '';
+    const named = views.find((item) => item.name === selector.value);
+    choose(named);
+    el('view-play').hidden = !named?.animation;
+    if (named) {
+      chosen = null;
+      if (named.animation) return;
+      if (named.observation) update(named.observation);
+      else aimBody(named.follow, current(), update, aim);
+      return;
+    }
+    if (selector.value.startsWith('view-')) {
+      const { pan: yaw, tilt: pitch } = study.views[Number(selector.value.slice(5))];
+      chosen = null;
+      update({ yaw, pitch });
+      return;
+    }
     chosen = moments[Number(selector.value)].view;
     update(perspective(chosen));
   };
-  slot.querySelector('button').onclick = () => {
+  el('save-moment').onclick = () => {
     const view = perspective(current());
     const name = `${calendar.format(Date.parse(view.date))} · ${clockText(view.hour)} · ${Math.round(wrap(view.yaw, 360))}°`;
     chosen = view;
     moments = [...moments, { name, view }];
-    selector.add(new Option(name, moments.length - 1, false, true));
+    savedGroup.append(new Option(name, moments.length - 1, false, true));
     try {
       localStorage.setItem(key, JSON.stringify(moments.slice(1)));
       feedback.value = 'Moment saved';
@@ -273,30 +363,85 @@ function viewControls(slot, current, update) {
     }
   };
   return (view) => {
-    if (chosen && [...dimensions, 'lens'].some((axis) => view[axis] !== chosen[axis])) {
-      selector.selectedIndex = 0;
-      chosen = null;
+    const rate = el('rate').value;
+    const animation = views.find((item) => item.animation === rate);
+    el('view-play').hidden = !animation;
+    if (animation) {
+      selector.value = animation.name;
+      return;
     }
+    const same = (target) =>
+      view.sun?.[0] === target.sun?.[0] &&
+      view.sun?.[1] === target.sun?.[1] &&
+      [...dimensions, 'lens'].every((axis) => view[axis] === target[axis]);
+    if (chosen && same(chosen)) return;
+    chosen = null;
+    const named = views.find((item) =>
+      item.observation
+        ? Object.entries(item.observation).every(([k, v]) => view[k] === v)
+        : !item.animation && item.follow === following(),
+    );
+    if (named) {
+      selector.value = named.name;
+      return;
+    }
+    const index = study?.views.findIndex((v) => v.pan === view.yaw && v.tilt === view.pitch) ?? -1;
+    selector.value = index >= 0 ? `view-${index}` : same(moments[0].view) ? '0' : '';
   };
 }
 
-function lensControls(slot, update) {
-  const projection = el('lens');
-  const menu = el('lens-preset');
-  slot.append(projection, menu);
-  for (const [name, , angle] of presets) menu.add(new Option(`${name} · ${angle}°`, name));
-  menu.onchange = () => {
-    const [, lens, fov] = presets.find(([name]) => name === menu.value);
-    update({ lens, fov });
+function axisGrid(selector, setMode) {
+  const grid = el('axis-grid');
+  const descriptions = {
+    yaw: 'Look around',
+    pitch: 'Look up or down',
+    fov: 'Lens and distance',
+    hour: 'Set the clock',
+    date: 'Change the season',
+    latitude: 'North or south',
+    views: 'Switch scene or view',
   };
-  projection.onchange = () => update({ lens: projection.value });
-  return (v) => {
-    projection.value = v.lens;
-    menu.value = presets.find(([, lens, angle]) => lens === v.lens && v.fov === angle)?.[0] ?? '';
+  function show(open) {
+    grid.hidden = !open;
+    selector.setAttribute('aria-expanded', String(open));
+  }
+  for (const axis of [...dimensions, 'views']) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const icon = selector.querySelector('svg').cloneNode(true);
+    icon.querySelector('path').setAttribute('d', icons[axis]);
+    const name = document.createElement('strong');
+    name.textContent = ranges[axis]?.[0] ?? 'Scene & view';
+    const description = document.createElement('small');
+    description.textContent = descriptions[axis];
+    button.append(icon, name, description);
+    button.value = axis;
+    button.onclick = () => {
+      setMode(axis);
+      show(false);
+      selector.focus({ preventScroll: true });
+    };
+    grid.append(button);
+  }
+  selector.onclick = () => {
+    show(grid.hidden);
+    if (!grid.hidden) grid.querySelector('[aria-pressed=true]').focus();
+  };
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!grid.hidden && !grid.contains(event.target) && !selector.contains(event.target)) show(false);
+    },
+    true,
+  );
+  return (axis) => {
+    for (const button of grid.children) button.setAttribute('aria-pressed', String(button.value === axis));
+    selector.title = ranges[axis]?.[0] ?? 'Scene & view';
+    selector.setAttribute('aria-label', `Choose axis · ${selector.title}`);
   };
 }
 
-export function eyeControls(change, cancel, unpin, current, stop) {
+export function eyeControls(change, cancel, unpin, current, stop, momentum, sceneViews) {
   const panel = el('orient');
   const syncAstrolabe = astrolabe(el('orient-toggle'));
   const update = (patch) => {
@@ -304,37 +449,50 @@ export function eyeControls(change, cancel, unpin, current, stop) {
     change(patch);
   };
   const selector = el('orient-dimension');
-  for (const axis of dimensions) selector.add(new Option(ranges[axis][0], axis), selector.length - 2);
+
   const playback = panel.querySelector('.orient-playback');
   const views = panel.querySelector('.orient-views');
-  const lenses = panel.querySelector('.orient-lenses');
+  const lenses = panel.querySelector('.lens-picker');
   const rate = el('rate');
   rate.setAttribute('aria-label', 'Playback rate');
-  playback.append(el('coast-play'), rate, el('aim'));
-  const syncViews = viewControls(views, current, update);
-  const syncLens = lensControls(lenses, update);
+  playback.append(el('coast-play'), rate, el('orbit'));
+  const syncViews = viewControls(sceneViews, current, update);
+  const lens = el('lens');
+  lens.onchange = () => update({ lens: lens.value });
   const ruler = panel.querySelector('.orient-ruler');
-  const drawScale = scaleStrip(ruler);
+
   const input = ruler.querySelector('input');
   const icon = panel.querySelector('.axis-picker path');
   const canvas = document.querySelector('canvas');
   const fieldLimit = () => maxField(current().lens, canvas.clientWidth, canvas.clientHeight);
+  let cached;
+  function getStrip() {
+    const { lens: name } = current();
+    const limit = fieldLimit();
+    if (cached?.name !== name || cached.limit !== limit) cached = { name, limit, strip: zoomStrip(name, limit) };
+    return cached.strip;
+  }
+  const drawScale = scaleStrip(ruler, getStrip);
   const setMode = (axis) => {
     selector.value = axis;
     icon.setAttribute('d', icons[axis]);
-    selector.title = selector.selectedOptions[0].textContent;
+    highlight(axis);
+    el('moment-status').hidden = axis !== 'views';
     ruler.dataset.axis = axis;
     ruler.hidden = !(axis in ranges);
     playback.hidden = axis !== 'hour';
     views.hidden = axis !== 'views';
-    lenses.hidden = axis !== 'lens';
+    lenses.hidden = axis !== 'fov';
     sync(current());
   };
   function sync(v) {
     syncAstrolabe(v);
     if (panel.hidden) return;
     const axis = selector.value;
-    if (axis === 'lens') syncLens(v);
+    if (axis === 'fov') {
+      lens.value = v.lens;
+      lens.title = lens.selectedOptions[0].textContent;
+    }
     if (axis === 'views') syncViews(v);
     if (!(axis in ranges)) return;
     drawScale(axis, v, fieldLimit());
@@ -343,8 +501,13 @@ export function eyeControls(change, cancel, unpin, current, stop) {
     const axis = selector.value;
     const value = input.valueAsNumber;
     if (axis === 'date') update({ date: new Date(value).toISOString().slice(0, 10) });
-    else if (axis === 'hour') update(adjust(axis, current(), (value - current().hour) / ranges.hour[4], fieldLimit()));
-    else update({ [axis]: value });
+    else if (axis === 'hour') update(adjust(axis, current(), (value - current().hour) / ranges.hour[4]));
+    else if (axis === 'fov') {
+      const start = current().fov;
+      update({
+        fov: clamp(value, start > windowField ? windowField : 0.1, start < expansive ? expansive : fieldLimit()),
+      });
+    } else update({ [axis]: value });
   };
   panel.addEventListener('pointerdown', () => {
     cancel();
@@ -353,8 +516,8 @@ export function eyeControls(change, cancel, unpin, current, stop) {
   new ResizeObserver(() => {
     if (!panel.hidden) sync(current());
   }).observe(panel);
-  selector.onchange = () => setMode(selector.value);
-  bindScrub(ruler, current, () => selector.value, update, fieldLimit);
+  const highlight = axisGrid(selector, setMode);
+  bindScrub(ruler, current, () => selector.value, update, getStrip, momentum);
   setMode('yaw');
   return sync;
 }

@@ -71,8 +71,10 @@ viewport dimension. For rectilinear projection the short field is
 the axes. Window approximates a phone at 23° for a coarse primary pointer
 and a laptop at 32° otherwise. These are starting points without physical
 calibration. Comfortable opens at 57° and Expansive tries 90°. Landfall
-used a 50° cap. Tap a slider mark to keep the current lens or choose a
-named preset to restore the lens too.
+used a 50° cap. Choose the lens beside Zoom. Tap a named mark on the strip to use that
+field with the chosen lens. Pinches and wheel zoom stay between Window and
+Expansive. The strip stops there too. Pull again past the stop to explore
+the red range.
 
 At 0° the whole frame samples the central direction. A pinhole approaches
 a singularity at 180°, stereographic at 360°. Stop a degree short in each

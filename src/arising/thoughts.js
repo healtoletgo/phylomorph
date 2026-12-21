@@ -78,8 +78,9 @@ function timeline({ revisit, remove }) {
     return row;
   };
   const update = (notes, events) => {
+    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
     const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), (details) => details.dataset.note));
-    const entries = [...notes, ...events].sort((a, b) => b.time - a.time);
+    const entries = [...notes, ...events].sort((a, b) => a.time - b.time);
     const rows = entries.map(mark);
     for (const row of rows) {
       const details = row.querySelector('details');
@@ -87,6 +88,7 @@ function timeline({ revisit, remove }) {
     }
     list.replaceChildren(...rows);
     empty.hidden = rows.length > 0;
+    if (atEnd) list.scrollTop = list.scrollHeight;
   };
   return { list, empty, update };
 }
@@ -95,7 +97,7 @@ function composer({ save, message }) {
   const form = element('form', 'thought-write');
   const label = element('label', 'thought-label', 'Private note');
   const field = element('textarea');
-  field.rows = 3;
+  field.rows = 2;
   field.maxLength = 4000;
   label.append(field);
   const selection = element('div', 'thought-reference');
@@ -135,7 +137,7 @@ function composer({ save, message }) {
   reference(null);
   updateFile();
   picker.addEventListener('change', updateFile);
-  form.append(label, selection, picker, attachment, actions);
+  form.append(selection, picker, attachment, label, actions);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const text = field.value.trim();
@@ -243,6 +245,7 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
       notes = next;
       history.update(notes, events);
       message(confirmation);
+      requestAnimationFrame(latest);
       return true;
     } catch (error) {
       message(`Could not update saved notes. ${error.message}`);
@@ -292,35 +295,42 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
     },
     message,
   });
-  const details = element('details', 'thought-diagnostics');
-  const readout = element('p', 'thought-caption');
-  details.append(element('summary', '', 'Diagnostics'), readout);
+  const panel = document.getElementById('thoughts');
+  const readout = document.getElementById('diagnostics');
   function refresh() {
-    try {
-      readout.textContent = diagnostics() || 'Diagnostics are unavailable for this view.';
-    } catch (error) {
-      readout.textContent = `Could not read diagnostics. ${error.message}`;
-    }
+    const { lastDraw, flight } = diagnostics();
+    readout.textContent = `${lastDraw.toFixed(2)} ms · ${flight} in flight`;
   }
-  details.addEventListener('toggle', () => {
-    if (details.open) refresh();
-  });
+  let ticker;
+  const latest = () => {
+    history.list.scrollTop = history.list.scrollHeight;
+  };
+  const down = action('↓', latest, 'thought-latest');
+  down.title = 'Scroll to latest entry';
+  down.setAttribute('aria-label', down.title);
+  const heading = element('div', 'thought-heading');
+  heading.append(element('h3', '', 'History'), down);
   host.append(
-    write.form,
-    status,
-    element('p', 'thought-caption', 'Notes stay in this browser.'),
-    back,
-    element('h3', '', 'History'),
+    heading,
     history.empty,
     history.list,
-    details,
+    back,
+    status,
+    element('p', 'thought-caption', 'Notes stay in this browser.'),
+    write.form,
   );
+  new MutationObserver(() => {
+    clearInterval(ticker);
+    if (panel.hidden) return;
+    refresh();
+    ticker = setInterval(refresh, 250);
+    latest();
+  }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   history.update(notes, events);
   function record(label) {
-    events.unshift({ time: Date.now(), label, view: current() });
-    if (events.length > eventsKept) events.pop();
+    events.push({ time: Date.now(), label, view: current() });
+    if (events.length > eventsKept) events.shift();
     history.update(notes, events);
-    if (details.open) refresh();
   }
   function present(subject) {
     show(subject, subject && notes.findLast((entry) => entry.subject?.id === subject.id));

@@ -68,8 +68,38 @@
   }
 }
 
+#thoughts {
+  display: flex;
+  flex-direction: column;
+}
+@media (orientation: portrait) {
+  #thoughts {
+    height: 68dvh;
+  }
+}
+#diagnostics {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #d1cabb;
+  text-align: right;
+}
+.thought-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#thought-content .thought-latest {
+  border-radius: 50%;
+  width: 38px;
+  font-size: 20px;
+  line-height: 1;
+}
 #thought-content {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 10px;
   font-size: 14px;
 }
@@ -143,7 +173,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 34dvh;
+  flex: 1;
+  min-height: 54px;
+  overscroll-behavior: contain;
   overflow: auto;
 }
 .thought-timeline li {
@@ -178,15 +210,24 @@
   display: block;
   width: 100%;
 }
-.thought-note p,
-.thought-diagnostics p {
+.thought-note p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
 }
-.thought-diagnostics p {
-  padding-block: 8px;
+@media (max-height: 530px) {
+  #thought-content {
+    gap: 4px;
+  }
+  .thought-label textarea {
+    min-height: 44px;
+    height: 48px;
+  }
+  .thought-write,
+  .thought-label {
+    gap: 3px;
+  }
 }
 
 .thought-recall {
@@ -235,4 +276,11 @@
 .thought-reference[hidden],
 .thought-recall[hidden] {
   display: none;
+}
+.thought-timeline details {
+  padding: 0;
+  border: 0;
+}
+.thought-timeline summary {
+  padding: 4px 0;
 }

@@ -65,10 +65,6 @@
           </h2>
           <button type="button" id="forms-close" aria-label="Close World of Forms">×</button>
         </header>
-        <details>
-          <summary id="study">Current world</summary>
-          <nav id="studies" aria-label="Worlds"></nav>
-        </details>
         <button type="button" id="problems" hidden>Review errors</button>
         <div id="selection" hidden>
           <strong id="subject"></strong>
@@ -171,7 +167,6 @@
           <summary>Source and rendering</summary>
           <button type="button" id="inspect">Scene JSON</button>
           <a id="coast-mode" href="?headland">Rendering</a>
-          <a id="pair" href="?pair">Try a second moon at sunset ↗</a>
         </details>
         <details>
           <summary>Settings</summary>
@@ -189,6 +184,7 @@
         </details>
         <details>
           <summary>About Arising</summary>
+          <p id="study"></p>
           <p>Phylomorph · Arising · BUILD_ID</p>
           <p>
             Drag to look around, pinch or scroll to zoom. Drag the Sun or a moon. Tap to select, then open Forms to
@@ -196,19 +192,28 @@
           </p>
           <p>Use arrow keys to look around, Space to play or pause and Home to reset.</p>
         </details>
+        <button type="button" id="run-benchmark">Run benchmark</button>
         <button type="button" id="reset">Reset scene</button> <button type="button" id="reload">Reload</button>
       </section>
       <section id="thoughts" class="sheet drawer" aria-label="Consciousness" hidden>
         <header>
           <h2>Consciousness</h2>
+          <small id="diagnostics" title="CPU time for the most recent draw and frames in flight"></small>
           <button type="button" id="thoughts-close" aria-label="Close Consciousness">×</button>
         </header>
         <div id="thought-content"></div>
-        <button type="button" id="run-benchmark">Run benchmark</button>
       </section>
       <section id="orient" class="sheet" aria-label="Orient" hidden>
+        <div id="axis-grid" hidden></div>
         <div class="orient-main">
-          <div class="axis-picker">
+          <button
+            type="button"
+            class="axis-picker"
+            id="orient-dimension"
+            aria-controls="axis-grid"
+            aria-expanded="false"
+            aria-label="Choose axis"
+          >
             <svg
               viewBox="0 0 24 24"
               width="23"
@@ -222,9 +227,49 @@
             >
               <path />
             </svg>
-            <select id="orient-dimension" aria-label="Orientation axis">
-              <option value="views">Views</option>
-              <option value="lens">Lens</option>
+          </button>
+          <div class="orient-views" hidden>
+            <label>Scene<select id="studies"></select></label>
+            <label
+              >View<select id="views">
+                <option disabled value="">Custom</option>
+              </select></label
+            >
+            <button type="button" id="view-play" hidden aria-label="Pause animation">Ⅱ</button>
+            <button type="button" id="save-moment" title="Save moment" aria-label="Save moment">
+              <svg
+                width="19"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path d="M4 18V2h12v16l-6-4zM7 8h6m-3-3v6" />
+              </svg>
+            </button>
+          </div>
+          <div class="axis-picker lens-picker" hidden>
+            <svg
+              viewBox="0 0 24 24"
+              width="23"
+              height="23"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path
+                d="M9 2.46 16 12M2.24 9.82 14 8.54M5.24 19.36 10 8.54M15 21.54 8 12M21.76 14.18 10 15.46M18.76 4.64 14 15.46"
+              />
+            </svg>
+            <select id="lens" aria-label="Projection">
+              <option value="perspective">Rectilinear</option>
+              <option value="stereographic">Stereographic</option>
+              <option value="equidistant">Equidistant</option>
+              <option value="canvas">Canvas</option>
             </select>
           </div>
           <div class="orient-ruler">
@@ -233,39 +278,18 @@
           </div>
         </div>
         <div class="orient-extras orient-playback"></div>
-        <div class="orient-extras orient-views">
-          <select aria-label="Moments">
-            <option value="" disabled selected>Moments</option>
-          </select>
-          <button type="button">Save moment</button>
-          <output></output>
-        </div>
-        <div class="orient-extras orient-lenses"></div>
+        <output id="moment-status"></output>
       </section>
       <div hidden>
-        <select id="lens" aria-label="Projection">
-          <option value="perspective">Rectilinear</option>
-          <option value="stereographic">Stereographic</option>
-          <option value="equidistant">Equidistant</option>
-          <option value="canvas">Canvas</option>
-        </select>
-        <select id="lens-preset" aria-label="Lens presets">
-          <option value="" disabled>Presets</option>
-        </select>
-
-        <select id="mountain-view" hidden aria-label="Mountain view"></select>
-        <div id="aim">
-          <button type="button" id="sunAim">Sun</button><button type="button" id="moonAim">Moon</button>
-          <button type="button" id="starsAim">Midnight</button><button type="button" id="orbit">Release Sun</button>
-        </div>
+        <button type="button" id="orbit">Release Sun</button>
 
         <button type="button" id="coast-play" aria-label="Play sunset">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
         </button>
         <select id="rate">
           <option value="1000" selected>1,000×</option>
-          <option value="cycle">Day in 1 minute</option>
-          <option value="sweep">Sun sweep · 24 s</option>
+          <option value="cycle" hidden>1,440×</option>
+          <option value="sweep" hidden>24 s sweep</option>
           <option value="60">60×</option>
           <option value="1">Real time · 1×</option>
           <option value="-1000">−1,000×</option>

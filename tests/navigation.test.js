@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boundedPitch, direction, focal, lenses, maxField, project, zoom } from '../src/arising/lens.js';
+import {
+  boundedPitch,
+  direction,
+  expansive,
+  focal,
+  lenses,
+  maxField,
+  project,
+  windowField,
+  zoom,
+} from '../src/arising/lens.js';
 import { navigate } from '../src/arising/navigation.js';
+import { zoomStrip } from '../src/arising/zoom-strip.js';
 
 const box = { left: 10, top: 20, width: 600, height: 900 };
 const { width, height } = box;
@@ -225,3 +236,26 @@ test('each lens stops short of folding and can zoom back out from a single ray',
     }
   }
 });
+
+for (const lens of lenses) {
+  test(`${lens} zoom needs a second pull to cross either normal end`, () => {
+    const limit = maxField(lens, width, height);
+    const strip = zoomStrip(lens, limit);
+    for (const [sign, edge, extreme] of [
+      [-1, windowField, 0.1],
+      [1, expansive, limit],
+    ]) {
+      assert.equal(strip.pull(57, sign * 1000), edge);
+      assert.equal(strip.pull(edge, sign * 20), edge);
+      assert.equal(strip.pull(edge, sign * 1000), extreme);
+    }
+    for (const mark of strip.marks) assert.equal(strip.position(mark.field), mark.x);
+    const { emit, current } = setup(lens);
+    emit('pointerdown', 290, 450);
+    emit('pointerdown', 310, 450, { pointerId: 2 });
+    emit('pointermove', 590, 450, { pointerId: 2 });
+    assert.equal(current().fov, windowField);
+    emit('pointermove', 291, 450, { pointerId: 2 });
+    assert.equal(current().fov, expansive);
+  });
+}

@@ -1,4 +1,4 @@
-import { direction, focal, maxField, project, zoom } from './lens.js';
+import { direction, expansive, focal, project, windowField, zoom } from './lens.js';
 
 const RAD = Math.PI / 180;
 const COAST_MS = 325;
@@ -29,9 +29,9 @@ function keepUnder(view, ray, [x, y], { width, height }) {
   return { yaw, pitch, fov: view.fov };
 }
 
-function zoomed(view, scale, box) {
+function zoomed(view, scale) {
   const fov = zoom(view, scale);
-  return { ...view, fov: clamp(fov, 0.1, maxField(view.lens, box.width, box.height)) };
+  return { ...view, fov: clamp(fov, windowField, expansive) };
 }
 
 // Avoid a single wheel notch spinning past the scene at the pinhole limit.
@@ -152,7 +152,7 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
     } else if (pointers.size === 2) {
       const [a, b] = pointers.values();
       const previous = distance(...before);
-      const next = zoomed(view, previous > 0 && distance(a, b) > 0 ? distance(a, b) / previous : 1, box);
+      const next = zoomed(view, previous > 0 && distance(a, b) > 0 ? distance(a, b) / previous : 1);
       change(keepUnder(next, sight(view, middle(...before), box), middle(a, b), box));
     }
   });
@@ -162,7 +162,8 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
     if (e.type === 'pointerup' && pointers.size === 0) {
       const p = point(e, box);
       if (tap?.id === e.pointerId && distance(tap.p, p) <= 6) {
-        pin(...pixels(p, box), body?.moon?.id ?? (body ? 'Sun' : undefined));
+        if (body) pin(...pixels(p, box), body.moon?.id ?? 'Sun');
+        else pin(...pixels(p, box));
       } else if (!body && editor?.momentum?.() !== false) {
         fling(e.timeStamp, box);
       }
@@ -177,7 +178,7 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
     const source = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? e : cursor;
     const p = source ? point(source, box) : [box.width / 2, box.height / 2];
     const view = current();
-    change(keepUnder(zoomed(view, scale, box), sight(view, p, box), p, box));
+    change(keepUnder(zoomed(view, scale), sight(view, p, box), p, box));
   };
   canvas.addEventListener(
     'wheel',

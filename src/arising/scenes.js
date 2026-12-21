@@ -56,5 +56,14 @@ export function readScene(query) {
     Object.assign(view, { indexed: !query.has('scan') });
   }
   if (query.has('canvas')) Object.assign(view, { lens: 'canvas', fov: 78 });
-  return { id, parts: [], ...scene, view, direct: query.has('direct') };
+  const views = [
+    { name: 'Sun', follow: 0 },
+    { name: 'Day in a minute', animation: 'cycle' },
+    { name: 'Sun sweep', animation: 'sweep', follow: 0 },
+    ...(scene.sky === 'light' ? [] : [{ name: 'Moon', follow: 1 }]),
+    ...(scene.sky === 'orbit' || scene.visibility
+      ? [{ name: 'Midnight', observation: { hour: 0, yaw: 175, pitch: 37, fov: 52 } }]
+      : []),
+  ];
+  return { id, parts: [], ...scene, view, views, direct: query.has('direct') };
 }

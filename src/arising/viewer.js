@@ -73,8 +73,7 @@ function showSample(canvas, scene, x, y, change) {
   return owner;
 }
 
-function mountainControls(canvas, study, scene, change, stop, close, fail) {
-  const selector = el('mountain-view');
+function mountainControls(study, scene, change, stop, fail) {
   /** @type {Promise<void>|null} */
   let pending = null;
   function liftTo(value) {
@@ -120,28 +119,12 @@ function mountainControls(canvas, study, scene, change, stop, close, fail) {
     liftTo(Number(el('lift').value)).catch((error) => fail(error, 'Rebuilding the summit'));
   };
   el('band').onchange = () => change({ band: el('band').checked });
-  selector.hidden = false;
-  const custom = new Option('Choose a view…', '-1');
-  custom.disabled = true;
-  selector.add(custom);
-  const featured = [0, 2, 4, 11];
-  for (const i of new Set([...featured, ...study.views.keys()]))
-    selector.add(new Option(study.views[i].name, String(i)));
-  selector.value = '0';
-  selector.onchange = () => {
-    close();
-    const { yaw, pitch } = study.framing(Number(selector.value), canvas.clientWidth / canvas.clientHeight);
-    change({ yaw, pitch });
-  };
   return {
     get pending() {
       return pending;
     },
     update(next, patch) {
       if (['snowLine', 'snowTint', 'band', 'snow'].some((key) => key in patch)) syncPaint(next);
-      if ('yaw' in patch || 'pitch' in patch || 'fov' in patch) {
-        selector.value = String(study.views.findIndex((v) => v.pan === next.yaw && v.tilt === next.pitch));
-      }
       if ('lift' in patch && next.lift !== scene.stats.lift) {
         next.lift = scene.stats.lift;
         return liftTo(patch.lift);
@@ -163,6 +146,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     flight = 0;
   /** @type {{initial:typeof view,start:number,rate:string}|null} */
   let clock = null;
+  let sweepElapsed = 0;
   const status = el('status');
   const playButton = el('coast-play');
   const ui = instruments(canvas);
@@ -172,8 +156,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     el('compare').hidden = true;
     mind.present(null);
   }
-  let frames = 0,
-    lastDraw = 0,
+  let lastDraw = 0,
     timer = 0;
   function remember(label) {
     clearTimeout(timer);
@@ -214,17 +197,32 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     return waiting;
   }
   function setPlaying(playing) {
+    const viewPlay = el('view-play');
+    viewPlay.textContent = playing ? 'Ⅱ' : '▶';
+    viewPlay.setAttribute('aria-label', playing ? 'Pause animation' : 'Play animation');
     playButton.setAttribute('aria-label', playing ? 'Pause day' : 'Play day');
     playButton.querySelector('path')?.setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
   }
   function stop() {
+    sweepElapsed = 0;
+    if (['sweep', 'cycle'].includes(el('rate').value)) el('rate').value = '1000';
     clock = null;
     setPlaying(false);
   }
   function play() {
     if (busy) return;
-    if (clock) return stop();
-    clock = { initial: { ...view, animation: 0 }, start: performance.now(), rate: el('rate').value };
+    if (clock) {
+      if (clock.rate === 'sweep') sweepElapsed = performance.now() - clock.start;
+      clock = null;
+      setPlaying(false);
+      return;
+    }
+    const rate = el('rate').value;
+    clock = {
+      initial: { ...view, animation: 0 },
+      start: performance.now() - (rate === 'sweep' ? sweepElapsed : 0),
+      rate,
+    };
     unpin();
     setPlaying(true);
     schedule();
@@ -249,7 +247,6 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     const start = performance.now();
     const submitted = scene.draw(view);
     lastDraw = performance.now() - start;
-    frames++;
     dirty = false;
     if (submitted) {
       flight++;
@@ -277,8 +274,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     restore,
     close: ui.close,
     fail,
-    diagnostics: () =>
-      `${retained ? 'Retained' : 'Direct'} · ${frames} draws · ${flight} in flight · last draw ${lastDraw.toFixed(2)} ms CPU`,
+    diagnostics: () => ({ lastDraw, flight }),
   });
   const editor = studio(
     { records: (data) => (definition.terrain ? model.setMoons(data) : model.records(data)) },
@@ -357,6 +353,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   el('reset').onclick = reset;
   window.addEventListener('resize', () => change({}));
   playButton.onclick = play;
+  el('view-play').onclick = play;
   el('coast-unpin').onclick = () => {
     unpin();
     mind.select(null);
@@ -373,13 +370,26 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   else other.delete('direct');
   mode.href = `?${other}`;
   mode.textContent = retained ? 'Try direct rendering' : 'Try retained rendering';
-  const controls = study ? mountainControls(canvas, study, scene, change, stop, ui.close, fail) : null;
-  const syncEye = eyeControls(change, cancel, unpin, current, stop);
-  const syncTime = timeControls(definition, current, change, stop, (i) => {
-    follow = i;
-    close();
-    void change({});
+  const controls = study ? mountainControls(study, scene, change, stop, fail) : null;
+  const syncEye = eyeControls(change, cancel, unpin, current, stop, editor.momentum, {
+    study,
+    views: definition.views,
+    following: () => follow,
+    choose(item) {
+      stop();
+      follow = null;
+      if (item?.animation) {
+        el('rate').value = item.animation;
+        follow = item.follow ?? null;
+        play();
+      }
+    },
+    aim(index) {
+      follow = index;
+      void change({});
+    },
   });
+  const syncTime = timeControls(definition, change, stop);
   setPlaying(false);
   const snapshot = () => ({ ...definition, view: { ...view }, parts: editor.api.current.parts });
   el('inspect').onclick = () => {
@@ -464,45 +474,15 @@ function showSetting(input, show) {
   if (label) label.hidden = !show;
 }
 /** @param {import('./scenes.js').Scene} scene */
-function timeControls(scene, current, change, stop, aim) {
+function timeControls(scene, change, stop) {
   const orbit = scene.sky === 'orbit';
   showSetting(el('brightness'), orbit);
-  el('pair').hidden = !orbit;
-  if (scene.second) {
-    el('pair').href = './';
-    el('pair').textContent = 'Return to a single moon';
-  }
-  el('moonAim').hidden = scene.sky === 'light';
-  el('starsAim').hidden = !orbit && !scene.visibility;
   el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });
   el('rate').onchange = () => {
     stop();
     el('coast-play').click();
   };
-  el('starsAim').onclick = () => {
-    stop();
-    change({ hour: 0, yaw: 175, pitch: 37, fov: 52 });
-  };
   el('orbit').onclick = () => change({ sun: null });
-  for (const [index, id] of /** @type {const} */ (['sunAim', 'moonAim']).entries())
-    el(id).onclick = () => {
-      const v = current();
-      if (body(v, index)[1] < 0) {
-        stop();
-        let best = -Infinity,
-          hour = v.hour;
-        for (let j = 0; j < 48; j++) {
-          const t = { ...v, sun: null, hour: j / 2 };
-          const score = body(t, index)[1] - (index ? Math.max(0, body(t, 0)[1] + 10) * 2 : 0);
-          if (score > best) {
-            best = score;
-            hour = t.hour;
-          }
-        }
-        change({ hour });
-      }
-      aim(index);
-    };
   return (v) => {
     el('orbit').hidden = !v.sun;
     if (orbit) {

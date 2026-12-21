@@ -1,7 +1,9 @@
 // The field spans the longer edge, as in Landfall. Radii are in focal lengths.
 const rad = Math.PI / 180;
 export const lenses = ['perspective', 'stereographic', 'equidistant', 'canvas'];
+export const windowField = globalThis.matchMedia?.('(pointer: coarse)').matches ? 23 : 32;
 export const comfortable = 57;
+export const expansive = 90;
 // Keep the singular endpoint off each projection. For a fisheye, the
 // corner reaches the antipode first. Canvas can span exactly one map.
 export function maxField(lens, width, height) {
