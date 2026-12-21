@@ -1,0 +1,238 @@
+.thought-icon {
+  position: relative;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #fff8e9;
+}
+.thought-icon::before {
+  position: absolute;
+  inset: 6px 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  content: "";
+}
+.thought-icon::after {
+  position: absolute;
+  left: 8px;
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  border-bottom: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+  background: var(--ink, #182333);
+  transform: skewY(-38deg);
+  content: "";
+}
+.thought-icon i {
+  width: 2px;
+  height: 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.64;
+}
+.thought-selected .thought-icon,
+.thought-busy .thought-icon {
+  color: var(--gold, #ffdaaa);
+}
+.thought-selected .thought-icon i {
+  opacity: 1;
+}
+.thought-busy .thought-icon i {
+  animation: thought-motion 1.2s ease-in-out infinite;
+}
+.thought-busy .thought-icon i:nth-child(2) {
+  animation-delay: 120ms;
+}
+.thought-busy .thought-icon i:nth-child(3) {
+  animation-delay: 240ms;
+}
+@keyframes thought-motion {
+  0%,
+  72%,
+  100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thought-busy .thought-icon i {
+    animation: none;
+  }
+}
+
+#thought-content {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+#thought-content :is(p, h3) {
+  margin: 0;
+}
+#thought-content h3 {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.thought-write,
+.thought-label {
+  display: grid;
+  gap: 7px;
+}
+.thought-label {
+  font-weight: 600;
+}
+.thought-label textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 70px;
+  max-height: 35dvh;
+  padding: 9px 11px;
+  color: inherit;
+  background: #090f1980;
+  border: 1px solid #fff3;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.4;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.thought-actions,
+.thought-reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.thought-reference {
+  font-size: 13px;
+}
+#thought-content button {
+  padding-inline: 10px;
+  font-size: 13px;
+}
+#thought-content .thought-save {
+  margin-inline-start: auto;
+  background: var(--gold, #ffdaaa);
+  color: var(--ink, #182333);
+}
+#thought-content button:disabled {
+  opacity: 0.58;
+}
+#thought-content :is(summary, .thought-status) {
+  color: var(--gold, #ffdaaa);
+}
+#thought-content summary {
+  cursor: pointer;
+}
+.thought-caption,
+.thought-status {
+  font-size: 12px;
+  color: #f1e7d4;
+}
+.thought-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 34dvh;
+  overflow: auto;
+}
+.thought-timeline li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: 1px solid #fff2;
+  overflow-wrap: anywhere;
+}
+.thought-timeline li time {
+  font-variant-numeric: tabular-nums;
+}
+.thought-timeline li:has(details[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.thought-note {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+.thought-note img {
+  display: block;
+  max-width: 100%;
+  max-height: 26dvh;
+  object-fit: contain;
+  object-position: left;
+  border-radius: 8px;
+}
+.thought-note audio {
+  display: block;
+  width: 100%;
+}
+.thought-note p,
+.thought-diagnostics p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.thought-diagnostics p {
+  padding-block: 8px;
+}
+
+.thought-recall {
+  position: fixed;
+  z-index: 6;
+  left: clamp(min(131px, 50vw), var(--recall-x), calc(100vw - min(131px, 50vw)));
+  top: calc(var(--recall-y) - 14px);
+  transform: translate(-50%, -100%);
+  width: min(238px, calc(100vw - 24px));
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 6px;
+  background: #172231f5;
+  color: #fff8ee;
+  border: 1px solid #ebe3ea55;
+  border-radius: 14px;
+  box-shadow: 0 7px 20px #10172540;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.thought-recall-below {
+  top: calc(var(--recall-y) + 14px);
+  transform: translateX(-50%);
+}
+.thought-recall strong {
+  color: var(--gold, #ffdaaa);
+  font-weight: 600;
+}
+.thought-recall p {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.thought-recall button {
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.thought-reference[hidden],
+.thought-recall[hidden] {
+  display: none;
+}

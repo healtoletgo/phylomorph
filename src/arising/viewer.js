@@ -1,17 +1,13 @@
 // @ts-check
-import { advance, angles, body, keys } from './clock.js';
+import { advance, angles, body, keys, moment } from './clock.js';
 import { eyeControls } from './eye.js';
-import { boundedPitch, maxField } from './lens.js';
+import { el, instruments } from './instruments.js';
+import { boundedPitch, direction, maxField } from './lens.js';
 import { navigate } from './navigation.js';
 import { studio } from './studio.js';
+import { thoughts } from './thoughts.js';
 import { validate, validatePatch } from './validation.js';
 
-/** @template {keyof ArisingControls} K @param {K} id @returns {ArisingControls[K]} */
-function el(id) {
-  const element = document.getElementById(id);
-  if (!element) throw new Error(`Missing control #${id}`);
-  return /** @type {ArisingControls[K]} */ (element);
-}
 /** @param {HTMLInputElement} input */
 function output(input) {
   const result = input.nextElementSibling;
@@ -19,12 +15,6 @@ function output(input) {
   return result;
 }
 function syncControls(view) {
-  const bearing = Math.round(((view.yaw % 360) + 360) % 360) % 360;
-  const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(bearing / 45) % 8];
-  el('angle').textContent = `${bearing}° ${cardinal}`;
-  const minute = Math.floor(view.hour * 60 + 1e-7) % 1440;
-  el('coast-hour').valueAsNumber = minute;
-  el('coast-time').textContent = `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`;
   for (const id of /** @type {const} */ (['ridge', 'haze'])) {
     if (!(id in view)) continue;
     const input = el(`coast-${id}`);
@@ -78,9 +68,12 @@ function showSample(canvas, scene, x, y, change) {
   pin.style.top = `${(y * canvas.clientHeight) / canvas.height}px`;
   pin.hidden = false;
   el('coast-probe').hidden = false;
+  for (const animation of pin.getAnimations()) animation.cancel();
+  if (!el('still').checked) pin.animate([{ scale: '0.4' }, { scale: '1.6' }, { scale: '1' }], { duration: 420 });
+  return owner;
 }
 
-function mountainControls(canvas, study, scene, change, stop, toggleOptions, fail) {
+function mountainControls(canvas, study, scene, change, stop, close, fail) {
   const selector = el('mountain-view');
   /** @type {Promise<void>|null} */
   let pending = null;
@@ -136,7 +129,7 @@ function mountainControls(canvas, study, scene, change, stop, toggleOptions, fai
     selector.add(new Option(study.views[i].name, String(i)));
   selector.value = '0';
   selector.onchange = () => {
-    toggleOptions(false);
+    close();
     const { yaw, pitch } = study.framing(Number(selector.value), canvas.clientWidth / canvas.clientHeight);
     change({ yaw, pitch });
   };
@@ -172,20 +165,19 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   let clock = null;
   const status = el('status');
   const playButton = el('coast-play');
-  const settings = el('coast-settings');
-  const options = el('coast-options');
+  const ui = instruments(canvas);
 
   function unpin() {
     el('coast-pin').hidden = true;
-    el('coast-probe').hidden = true;
+    el('compare').hidden = true;
+    mind.present(null);
   }
-  function toggleOptions(open) {
-    if (open) {
-      unpin();
-      editor.dismiss();
-    }
-    options.hidden = !open;
-    settings.setAttribute('aria-expanded', String(open));
+  let frames = 0,
+    lastDraw = 0,
+    timer = 0;
+  function remember(label) {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => mind.record(label), 500);
   }
   function schedule() {
     if (scheduled || busy || flight >= 2) return;
@@ -209,6 +201,13 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     }
     const waiting = controls?.update(next, patch);
     view = next;
+    const fields = Object.keys(patch);
+    if (fields.length)
+      remember(
+        fields.every((k) => ['yaw', 'pitch', 'fov', 'lens'].includes(k))
+          ? 'Changed view'
+          : `Adjusted ${fields.join(', ')}`,
+      );
     unpin();
     dirty = true;
     schedule();
@@ -247,7 +246,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     syncTime(view);
     editor.upload();
     editor.mark();
+    const start = performance.now();
     const submitted = scene.draw(view);
+    lastDraw = performance.now() - start;
+    frames++;
     dirty = false;
     if (submitted) {
       flight++;
@@ -262,10 +264,27 @@ export async function startViewer(canvas, definition, scene, query, fail) {
 
   const current = () => view;
   const locked = () => busy;
+  const restore = async (saved) => {
+    validatePatch(saved, opening);
+    cancel();
+    stop();
+    follow = null;
+    await change(moment(saved));
+  };
+  const mind = thoughts({
+    id: definition.id,
+    current: () => moment(current()),
+    restore,
+    close: ui.close,
+    fail,
+    diagnostics: () =>
+      `${retained ? 'Retained' : 'Direct'} · ${frames} draws · ${flight} in flight · last draw ${lastDraw.toFixed(2)} ms CPU`,
+  });
   const editor = studio(
     { records: (data) => (definition.terrain ? model.setMoons(data) : model.records(data)) },
     canvas,
     () => {
+      if (!el('headland').hidden) remember('Edited moon forms');
       unpin();
       dirty = true;
       schedule();
@@ -274,10 +293,14 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     definition.parts,
   );
   const close = () => {
-    toggleOptions(false);
+    ui.close();
     unpin();
   };
-  editor.onOpen = close;
+  editor.onOpen = () => {
+    ui.open('forms');
+    el('studio').scrollIntoView({ block: 'nearest' });
+  };
+  editor.momentum = () => el('momentum').checked && !el('still').checked;
   editor.sun = () => {
     const [az, alt] = body(view, 0).map((n) => (n * Math.PI) / 180);
     return [Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)];
@@ -287,12 +310,33 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     follow = null;
     void change({ sun: angles(vector) });
   };
-  const pin = (x, y) => {
-    if (el('headland').hidden) return;
+  const pin = (x, y, id) => {
+    if (ui.waking()) return;
     stop();
-    close();
-    showSample(canvas, scene, x, y, change);
+    if (ui.compact()) ui.close();
+    editor.focusPart(id);
+    const owner = showSample(canvas, scene, x, y, change);
+    const [az, alt] = angles(direction(view, x, y, canvas.width, canvas.height));
+    const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
+    const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };
+    el('selection').hidden = false;
+    el('subject').textContent = label;
+    const saved = moment(view);
+    const edit = el('edit-subject');
+    edit.hidden = !editor.api.current.parts.some((part) => part.id === id);
+    edit.onclick = () => editor.select(id);
+    el('return-to').onclick = async () => {
+      await restore(saved);
+      ui.close();
+      mind.present(selection);
+    };
+    el('reflect').onclick = () => ui.open('thoughts');
+    mind.select(selection);
   };
+  for (const event of ['pointerdown', 'wheel', 'gesturestart'])
+    canvas.addEventListener(event, () => {
+      follow = null;
+    });
   const cancel = navigate(canvas, current, change, pin, locked, editor);
   keys(current, change, locked, {
     play,
@@ -305,6 +349,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     cancel();
     stop();
     close();
+    el('coast-unpin').click();
     editor.reset();
     el('rate').value = '1000';
     return change(opening);
@@ -312,11 +357,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   el('reset').onclick = reset;
   window.addEventListener('resize', () => change({}));
   playButton.onclick = play;
-  settings.onclick = () => toggleOptions(options.hidden);
-  el('coast-unpin').onclick = unpin;
-  el('coast-hour').oninput = () => {
-    stop();
-    return change({ hour: Number(el('coast-hour').value) / 60 });
+  el('coast-unpin').onclick = () => {
+    unpin();
+    mind.select(null);
+    el('selection').hidden = true;
   };
   el('coast-ridge').oninput = () => change({ ridge: Number(el('coast-ridge').value) });
   el('coast-haze').oninput = () => change({ haze: Number(el('coast-haze').value) });
@@ -329,8 +373,8 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   else other.delete('direct');
   mode.href = `?${other}`;
   mode.textContent = retained ? 'Try direct rendering' : 'Try retained rendering';
-  const controls = study ? mountainControls(canvas, study, scene, change, stop, toggleOptions, fail) : null;
-  const syncEye = eyeControls(change, cancel, unpin);
+  const controls = study ? mountainControls(canvas, study, scene, change, stop, ui.close, fail) : null;
+  const syncEye = eyeControls(change, cancel, unpin, current, stop);
   const syncTime = timeControls(definition, current, change, stop, (i) => {
     follow = i;
     close();
@@ -346,8 +390,9 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     cancel();
     if (busy) throw new Error('Replay already running');
     stop();
-    toggleOptions(false);
+    ui.close();
     unpin();
+    mind.busy(true);
     busy = true;
     el('headland').inert = true;
     el('reset').disabled = true;
@@ -357,12 +402,15 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       await controls?.pending;
       await scene.idle();
       const { benchmark } = await import('./benchmark.js');
-      return {
+      const report = {
         build: 'BUILD_ID',
         scene: definition.id,
         ...(await benchmark(definition.benchmark, scene, canvas, view)),
       };
+      mind.record(report.summary);
+      return report;
     } finally {
+      mind.busy(false);
       busy = false;
       el('headland').inert = false;
       el('reset').disabled = false;
@@ -371,7 +419,6 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     }
   }
   document.body.classList.add('headland');
-  el('angle').title = 'Bearing east of north';
   el('headland').hidden = false;
   status.textContent = '';
   drawIfChanged();
@@ -437,7 +484,6 @@ function timeControls(scene, current, change, stop, aim) {
       el('date').setCustomValidity('');
     }
   };
-  el('lat').oninput = () => change({ latitude: Number(el('lat').value) });
   el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });
   el('rate').onchange = () => {
     stop();
@@ -470,8 +516,6 @@ function timeControls(scene, current, change, stop, aim) {
   return (v) => {
     el('orbit').hidden = !v.sun;
     if (el('date').value !== v.date) el('date').value = v.date;
-    el('lat').value = v.latitude;
-    el('latitude').value = `${v.latitude}°`;
     if (orbit) {
       el('brightness').value = v.brightness;
       el('glow').value = `${Math.round(v.brightness * 100)}%`;

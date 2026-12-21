@@ -1,5 +1,7 @@
 # Arising · A compiler for subjective experience
 
+[Phylomorph — The experience](experience.md) is the UX canon for all worlds and Arising studies.
+
 Describe what an Eye can experience. A visual demand asks for the appearance
 in a direction, over a footprint, given a world and time. A turn changes the
 directions, a zoom changes the footprint, and a probe asks one question.

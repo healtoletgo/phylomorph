@@ -5,335 +5,261 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101d38">
     <title>Day &amp; night · Arising</title>
-    <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #101d38;
-      color: #fff9ee;
-      font:
-        14px system-ui,
-        sans-serif;
-      user-select: none;
-      -webkit-user-select: none;
-      overscroll-behavior: none;
-    }
-    canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      cursor: grab;
-    }
-    canvas:active {
-      cursor: grabbing;
-    }
-    header {
-      position: fixed;
-      left: max(22px, env(safe-area-inset-left));
-      right: max(22px, env(safe-area-inset-right));
-      display: flex;
-      align-items: center;
-      pointer-events: none;
-    }
-    header {
-      top: calc(env(safe-area-inset-top) + 20px);
-      gap: 12px;
-      text-shadow: 0 1px 6px #16213b66;
-    }
-    h1 {
-      font:
-        normal 23px Georgia,
-        serif;
-      margin: 0;
-    }
-    small {
-      display: block;
-      text-transform: uppercase;
-      font:
-        600 10px system-ui,
-        sans-serif;
-      letter-spacing: 0.27em;
-      margin-bottom: 3px;
-    }
-    svg {
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.4;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    #angle {
-      margin-left: auto;
-      font-variant-numeric: tabular-nums;
-    }
-    button {
-      pointer-events: auto;
-      cursor: pointer;
-      background: #09193238;
-      border: 1px solid #fff5;
-      border-radius: 30px;
-      color: inherit;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      min-height: 44px;
-      padding: 0 15px;
-      font: inherit;
-    }
-    button:hover {
-      background: #09193270;
-    }
-    i {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      margin-right: 6px;
-      border: 1px solid #fff6;
-    }
-    #failure {
-      position: fixed;
-      top: 12%;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      width: min(90%, 540px);
-      max-height: 70dvh;
-      overflow: auto;
-      padding: 16px;
-      border-radius: 16px;
-      border: 1px solid #f9c2ae;
-      background: #271e29;
-      overflow-wrap: anywhere;
-      user-select: text;
-      -webkit-user-select: text;
-    }
-    #failure summary {
-      cursor: pointer;
-      margin-top: 12px;
-    }
-    #trace {
-      white-space: pre-wrap;
-    }
-    #dismiss-failure {
-      float: right;
-      margin-left: 8px;
-    }
-    #status {
-      position: fixed;
-      top: 38%;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #0a1629e6;
-      border-radius: 14px;
-      padding: 16px;
-      max-width: 90%;
-      width: max-content;
-      white-space: pre-wrap;
-      max-height: 50vh;
-      overflow: auto;
-      user-select: text;
-    }
-    [hidden],
-    #status:empty {
-      display: none !important;
-    }
-    @media (max-width: 560px) {
-      header {
-        gap: 9px;
-        left: 16px;
-        right: 16px;
-      }
-      #mark {
-        width: 32px;
-      }
-    }
-    @media (max-height: 480px) {
-      header {
-        top: 8px;
-      }
-    }
-    </style>
-    <link rel="stylesheet" href="studio.css?v=BUILD_ID">
     <link rel="stylesheet" href="viewer.css?v=BUILD_ID">
+    <link rel="stylesheet" href="studio.css?v=BUILD_ID">
+    <link rel="stylesheet" href="orient.css?v=BUILD_ID">
+    <link rel="stylesheet" href="thoughts.css?v=BUILD_ID">
   </head>
   <body>
-    <canvas aria-label="Drag or scroll to turn, pinch to zoom, drag the Sun or a moon, tap to sample."></canvas>
-    <header>
-      <svg id="mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <path d="M3 25h34M10 30h20M16 35h8M9 21a11 11 0 0 1 22 0M20 3v3M5 10l3 3m27-3-3 3" />
-      </svg>
-      <h1><small>Arising</small><a id="study" href="#studies" aria-expanded="false">Day &amp; night</a></h1>
-      <span id="angle" title="Sun elevation"></span>
+    <canvas aria-label="Drag to turn, pinch or scroll to zoom. Drag the Sun or a moon. Tap to select."></canvas>
+    <main id="headland" hidden>
       <button
         type="button"
-        id="unclutter"
-        hidden
-        aria-label="Hide controls"
-        aria-expanded="true"
-        aria-controls="headland"
+        class="instrument"
+        id="forms-toggle"
+        aria-label="World of Forms"
+        title="World of Forms"
+        aria-expanded="false"
+        aria-controls="forms"
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
-          <circle cx="12" cy="12" r="3" />
+        <svg
+          viewBox="0 0 36 36"
+          width="34"
+          height="34"
+          fill="none"
+          stroke="currentColor"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 2 32 10 32 26 18 34 4 26 4 10Z" fill="#152027" fill-opacity=".72" />
+          <path d="M4 10 18 18 32 10 M18 18V34 M4 26 18 2 32 26Z" stroke="#ffdf98" fill="#ffc674" fill-opacity=".14" />
+          <path d="M4 10 32 10 18 34Z" stroke-width=".8" />
+          <circle cx="18" cy="18" r="2" fill="#fff2bd" />
         </svg>
       </button>
-      <button type="button" id="reset">
-        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20"><path d="M4 7a7 7 0 1 1 0 7M4 2v5h5" /></svg
-        >Reset
-      </button>
-    </header>
-    <nav id="studies" aria-label="Studies" hidden></nav>
-    <section id="headland" hidden aria-label="Headland observation">
-      <div id="lens-tools" hidden>
-        <div class="lens-row">
-          <select id="lens" aria-label="Projection">
-            <option value="perspective">Rectilinear</option>
-            <option value="stereographic">Stereographic</option>
-            <option value="equidistant">Equidistant</option>
-            <option value="canvas">Canvas</option>
-          </select>
-          <select id="lens-preset" aria-label="Lens presets">
-            <option value="" disabled>Presets</option>
-          </select>
-        </div>
-        <div class="field-readout">
-          <label for="field-angle">Field of view</label><output for="field-angle" id="field-value"></output>
-        </div>
-        <input id="field-angle" type="range" min="0" max="1000" step="1">
-        <div id="field-marks">
-          <button type="button">Window</button>
-          <button type="button">Comfortable</button>
-          <button type="button">Expansive</button>
-        </div>
-      </div>
-      <div id="mountain-tools">
-        <select id="mountain-view" hidden aria-label="Mountain view"></select>
-        <button type="button" id="run-benchmark">Run benchmark</button>
-      </div>
-      <div id="coast-options" hidden>
-        <p id="tip">Drag the crescent or tap it to edit</p>
-        <nav id="scene-edits" aria-label="Scene edits">
-          <button id="add" type="button">
-            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" /></svg>Add a moon
-          </button>
-          <button id="undo" type="button">
-            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2 8l5 5M3 8h8a6 6 0 0 1 6 6v2" /></svg>Undo
-          </button>
-          <button id="json" type="button" aria-label="Edit JSON" title="Edit JSON" aria-expanded="false">{ }</button>
-        </nav>
+      <button
+        type="button"
+        class="instrument"
+        id="orient-toggle"
+        aria-label="Orient"
+        title="Orient"
+        aria-expanded="false"
+        aria-controls="orient"
+      ></button>
+      <button
+        type="button"
+        class="instrument"
+        id="thoughts-toggle"
+        aria-label="Consciousness"
+        title="Consciousness"
+        aria-expanded="false"
+        aria-controls="thoughts"
+      ></button>
+      <section id="forms" class="sheet" aria-label="World of Forms" hidden>
+        <header>
+          <h2>World of Forms</h2>
+          <button type="button" class="expand" aria-expanded="false" aria-label="Expand panel">⤢</button
+          ><button type="button" id="forms-close" aria-label="Close World of Forms">×</button>
+        </header>
+        <details>
+          <summary id="study">Current world</summary>
+          <nav id="studies" aria-label="Worlds"></nav>
+        </details>
+        <button type="button" id="problems" hidden>Review errors</button>
+        <div id="selection" hidden>
+          <strong id="subject"></strong>
+          <div id="coast-probe" hidden>
+            <output id="coast-sample"></output>
+            <button type="button" id="compare" hidden>Compare</button
+            ><button type="button" id="place-band" hidden>Band here</button>
+            <button type="button" id="coast-unpin" aria-label="Clear selection">×</button>
+          </div>
 
+          <button type="button" id="edit-subject" hidden>Edit moon</button
+          ><button type="button" id="return-to">Return to view</button
+          ><button type="button" id="reflect">Add thought</button>
+        </div>
+        <details open>
+          <summary>Forms and parts</summary>
+          <div id="parts"></div>
+          <p id="tip">Drag the crescent or tap it to edit</p>
+          <nav id="scene-edits" aria-label="Scene edits">
+            <button id="add" type="button">
+              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" /></svg>Add a moon
+            </button>
+            <button id="undo" type="button">
+              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2 8l5 5M3 8h8a6 6 0 0 1 6 6v2" /></svg>Undo
+            </button>
+            <button id="json" type="button" aria-label="Edit JSON" title="Edit JSON" aria-expanded="false">{ }</button>
+          </nav>
+
+          <section id="studio" hidden aria-label="Moon controls">
+            <div id="edit" hidden>
+              <div class="line">
+                <select id="which" aria-label="Selected moon"></select>
+                <button type="button" id="remove">Delete</button>
+                <button type="button" class="plain" id="done">Done</button>
+              </div>
+              <label class="line" for="size"
+                >Radius<input id="size" type="range" min="0.1" max="10" step="0.1"><output
+                  id="degrees"
+                  for="size"
+                ></output></label
+              >
+              <div class="line">
+                Tint
+                <div id="tints"></div>
+              </div>
+              <label class="line" for="light">Light<select id="light"></select></label>
+            </div>
+            <div id="drawer" hidden>
+              <div class="line">
+                <label for="patch">Edit scene · JSON</label><button type="button" id="fresh">Example</button
+                ><button type="button" id="apply">Apply</button>
+              </div>
+              <textarea
+                id="patch"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+              ></textarea>
+            </div>
+            <output id="issue" role="alert"></output>
+          </section>
+
+          <label
+            >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output
+              id="glow"
+            ></output></label
+          >
+          <div id="paint" hidden>
+            <label
+              >Summit<input id="lift" type="range" min="-800" max="1400" step="25" value="0"><output for="lift"
+                >0 m</output
+              ></label
+            >
+            <label
+              >Snow line<input id="snowLine" type="range" min="250" max="3500" step="25"><output
+                for="snowLine"
+              ></output></label
+            >
+            <div class="pigments">
+              <label>Snow<input id="snow" type="checkbox"></label>
+              <input type="color" id="snowTint" aria-label="Snow colour">
+              <label>Luminous band<input id="band" type="checkbox"></label>
+            </div>
+          </div>
+          <label
+            >Ridge height<input id="coast-ridge" type="range" min="0.25" max="2" step="0.01"><output
+              for="coast-ridge"
+            ></output></label
+          >
+          <label
+            >Haze<input id="coast-haze" type="range" min="0" max="3" step="0.01"><output
+              for="coast-haze"
+            ></output></label
+          >
+
+          <button type="button" id="natural" hidden>Restore paint</button>
+        </details>
+        <details>
+          <summary>Source and rendering</summary>
+          <button type="button" id="inspect">Scene JSON</button>
+          <a id="coast-mode" href="?headland">Rendering</a>
+          <a id="pair" href="?pair">Try a second moon at sunset ↗</a>
+        </details>
+        <details>
+          <summary>Settings</summary>
+          <label>Momentum<input id="momentum" type="checkbox" checked></label>
+          <label>Reduce motion<input id="still" type="checkbox"></label>
+          <label>High contrast<input id="contrast" type="checkbox"></label>
+          <label>Larger text<input id="large" type="checkbox"></label>
+          <label
+            >Instruments<select id="visibility">
+              <option value="fade">Fade when idle</option>
+              <option value="always">Always visible</option>
+              <option value="immersive">Hide when idle</option>
+            </select></label
+          >
+        </details>
+        <details>
+          <summary>About Arising</summary>
+          <p>Phylomorph · Arising · BUILD_ID</p>
+          <p>
+            Drag to look around, pinch or scroll to zoom. Drag the Sun or a moon. Tap to select, then open Forms to
+            inspect or Consciousness to add a private note.
+          </p>
+          <p>Use arrow keys to look around, Space to play or pause and Home to reset.</p>
+        </details>
+        <button type="button" id="reset">Reset scene</button> <button type="button" id="reload">Reload</button>
+      </section>
+      <section id="thoughts" class="sheet" aria-label="Consciousness" hidden>
+        <header>
+          <h2>Consciousness</h2>
+          <button type="button" class="expand" aria-expanded="false" aria-label="Expand panel">⤢</button
+          ><button type="button" id="thoughts-close" aria-label="Close Consciousness">×</button>
+        </header>
+        <div id="thought-content"></div>
+        <button type="button" id="run-benchmark">Run benchmark</button>
+      </section>
+      <section id="orient" class="sheet" aria-label="Orient" hidden>
+        <button type="button" id="orient-close" aria-label="Close Orient">×</button>
+        <div class="orient-main">
+          <select id="orient-dimension" aria-label="Orient dimension">
+            <option value="views">Views</option>
+            <option value="lens">Lens</option>
+          </select>
+          <div class="orient-ruler" aria-hidden="true">
+            <div></div>
+            <i></i>
+          </div>
+          <label class="orient-precise"
+            ><input id="orient-value" type="number" inputmode="decimal"><span>°</span></label
+          >
+          <input id="orient-time" type="time" aria-label="Local solar time">
+        </div>
+        <div class="orient-extras orient-playback"></div>
+        <div class="orient-extras orient-views">
+          <select aria-label="Moments">
+            <option value="" disabled selected>Moments</option>
+          </select>
+          <button type="button">Save moment</button>
+          <output></output>
+        </div>
+        <div class="orient-extras orient-lenses"></div>
+      </section>
+      <div hidden>
+        <select id="lens" aria-label="Projection">
+          <option value="perspective">Rectilinear</option>
+          <option value="stereographic">Stereographic</option>
+          <option value="equidistant">Equidistant</option>
+          <option value="canvas">Canvas</option>
+        </select>
+        <select id="lens-preset" aria-label="Lens presets">
+          <option value="" disabled>Presets</option>
+        </select>
+
+        <select id="mountain-view" hidden aria-label="Mountain view"></select>
         <div id="aim">
           <button type="button" id="sunAim">Sun</button><button type="button" id="moonAim">Moon</button>
           <button type="button" id="starsAim">Midnight</button><button type="button" id="orbit">Release Sun</button>
         </div>
-        <label>Date<input type="date" id="date" min="1000-01-01" max="9999-12-31"></label>
-        <label>Latitude<input type="range" id="lat" min="-90" max="90" step="1"><output id="latitude"></output></label>
-        <label
-          >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output id="glow"></output></label
-        >
-        <label
-          >Playback<select id="rate">
-            <option value="1000" selected>1,000×</option>
-            <option value="cycle">Day in 1 minute</option>
-            <option value="sweep">Sun sweep · 24 s</option>
-            <option value="60">60×</option>
-            <option value="1">Real time · 1×</option>
-          </select></label
-        >
-        <a id="pair" href="?pair">Try a second moon at sunset ↗</a>
-        <div id="paint" hidden>
-          <label
-            >Summit<input id="lift" type="range" min="-800" max="1400" step="25" value="0"><output for="lift"
-              >0 m</output
-            ></label
-          >
-          <label
-            >Snow line<input id="snowLine" type="range" min="250" max="3500" step="25"><output
-              for="snowLine"
-            ></output></label
-          >
-          <div class="pigments">
-            <label>Snow<input id="snow" type="checkbox"></label>
-            <input type="color" id="snowTint" aria-label="Snow colour">
-            <label>Luminous band<input id="band" type="checkbox"></label>
-          </div>
-        </div>
-        <label
-          >Ridge height<input id="coast-ridge" type="range" min="0.25" max="2" step="0.01"><output
-            for="coast-ridge"
-          ></output></label
-        >
-        <label
-          >Haze<input id="coast-haze" type="range" min="0" max="3" step="0.01"><output for="coast-haze"></output></label
-        >
-        <div class="coast-mode">
-          <button id="natural" type="button" hidden>Restore paint</button>
-          <a id="coast-mode" href="?headland&amp;retained">Try retained visibility</a>
-          <button id="inspect" type="button">Scene JSON</button>
-        </div>
-      </div>
-      <section id="studio" hidden aria-label="Moon controls">
-        <div id="edit" hidden>
-          <div class="line">
-            <select id="which" aria-label="Selected moon"></select>
-            <button type="button" id="remove">Delete</button>
-            <button type="button" class="plain" id="done">Done</button>
-          </div>
-          <label class="line" for="size"
-            >Radius<input id="size" type="range" min="0.1" max="10" step="0.1"><output
-              id="degrees"
-              for="size"
-            ></output></label
-          >
-          <div class="line">
-            Tint
-            <div id="tints"></div>
-          </div>
-          <label class="line" for="light">Light<select id="light"></select></label>
-        </div>
-        <div id="drawer" hidden>
-          <div class="line">
-            <label for="patch">Edit scene · JSON</label><button type="button" id="fresh">Example</button
-            ><button type="button" id="apply">Apply</button>
-          </div>
-          <textarea id="patch" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
-        </div>
-        <output id="issue" role="alert"></output>
-      </section>
-      <div id="coast-probe" hidden>
-        <output id="coast-sample"></output>
-        <button type="button" id="compare" hidden>Compare</button
-        ><button type="button" id="place-band" hidden>Band here</button>
-        <button type="button" id="coast-unpin" aria-label="Remove probe">×</button>
-      </div>
-      <div class="coast-row">
+
+        <input type="date" id="date" min="1000-01-01" max="9999-12-31">
         <button type="button" id="coast-play" aria-label="Play sunset">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
         </button>
-        <div class="coast-face"><output id="coast-time" for="coast-hour"></output><span>21 Jun · 40°N</span></div>
-        <button
-          type="button"
-          id="coast-settings"
-          aria-label="Ridge height and haze"
-          aria-controls="coast-options"
-          aria-expanded="false"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11" />
-            <circle cx="10" cy="6" r="2" />
-            <circle cx="16" cy="12" r="2" />
-            <circle cx="8" cy="18" r="2" />
-          </svg>
-        </button>
+        <select id="rate">
+          <option value="1000" selected>1,000×</option>
+          <option value="cycle">Day in 1 minute</option>
+          <option value="sweep">Sun sweep · 24 s</option>
+          <option value="60">60×</option>
+          <option value="1">Real time · 1×</option>
+          <option value="-1000">−1,000×</option>
+        </select>
       </div>
-      <input id="coast-hour" type="range" min="900" max="1260" step="1" aria-label="Local solar time">
-      <div class="coast-ticks" aria-hidden="true"><span>15:00</span><span>18:00</span><span>21:00</span></div>
-    </section>
+    </main>
     <div id="coast-pin" hidden aria-hidden="true"></div>
     <div id="chosen" hidden aria-hidden="true"></div>
     <dialog id="description">

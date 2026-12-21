@@ -6,6 +6,10 @@ import { validateSun } from './validation.js';
 const dayMs = 86400000;
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+// A saved perspective must not roll back subsequent edits to the landscape.
+export function moment({ yaw, pitch, fov, lens, date, hour, latitude, sun }) {
+  return { yaw, pitch, fov, lens, date, hour, latitude, sun };
+}
 export function advance(initial, elapsed, rate) {
   const animation = initial.animation + elapsed / 1000;
   if (rate === 'sweep') return { animation, hour: 12 - 6 * Math.cos((elapsed * Math.PI) / 12000) };
@@ -15,7 +19,8 @@ export function advance(initial, elapsed, rate) {
 }
 export function keys(current, change, locked, shortcuts) {
   window.addEventListener('keydown', (e) => {
-    if (locked() || (e.target instanceof Element && e.target.matches('input,textarea,select,button'))) return;
+    if (locked() || (e.target instanceof Element && e.target.closest('input,textarea,select,button,summary,dialog')))
+      return;
     const v = current();
     const step = v.fov / 15;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')

@@ -28,6 +28,11 @@ function fail(error, action = operation) {
   const panel = el('failure');
   el('reason').textContent = `${action} · ${String(error)}`;
   el('trace').textContent = incidents.join('\n\n');
+  el('forms-toggle').classList.add('problem');
+  el('problems').hidden = false;
+  el('problems').onclick = () => {
+    panel.hidden = false;
+  };
   panel.hidden = false;
 }
 el('dismiss-failure').onclick = () => {
@@ -49,17 +54,6 @@ function studies(scene) {
     if (id === scene.id) link.setAttribute('aria-current', 'page');
     menu.append(link);
   }
-  function toggle(open) {
-    menu.hidden = !open;
-    studyTitle.setAttribute('aria-expanded', String(open));
-  }
-  studyTitle.onclick = (e) => {
-    e.preventDefault();
-    toggle(menu.hidden);
-  };
-  document.addEventListener('pointerdown', (e) => {
-    if (!menu.contains(e.target) && e.target !== studyTitle) toggle(false);
-  });
 }
 
 async function watch(work, action) {

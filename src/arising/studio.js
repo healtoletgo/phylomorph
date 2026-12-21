@@ -161,6 +161,21 @@ export function pack(scene) {
     resolved.findIndex((p) => m.light.ref === `${p.id}.direction`),
   ]);
 }
+function listParts(parts, select) {
+  const list = el('parts');
+  if (!parts.some((p) => p.id === el('subject').textContent)) el('edit-subject').hidden = true;
+  if (list.children.length !== parts.length || parts.some(({ id }, i) => list.children[i].textContent !== id)) {
+    list.replaceChildren(
+      ...parts.map(({ id }) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = id;
+        button.onclick = () => select(id);
+        return button;
+      }),
+    );
+  }
+}
 export function studio(model, canvas, queue, view, initialParts) {
   const scene = createScene(initialParts);
   let selected, mode, records, uploaded;
@@ -203,15 +218,20 @@ export function studio(model, canvas, queue, view, initialParts) {
     if (mode) editor.onOpen?.();
   }
   function select(id) {
+    if (!parts().some((p) => p.id === id))
+      throw new Error(`Moon "${id}" is no longer in the scene. Choose a current moon in Forms and parts.`);
     selected = id;
+    el('parts').closest('details').open = true;
     show('edit');
     render(part());
   }
   function sync() {
+    listParts(parts(), select);
     el('undo').disabled = !scene.canUndo;
+    el('forms-toggle').classList.toggle('edited', scene.canUndo);
     el('add').disabled = parts().length >= DISC_CAPACITY;
     el('tip').hidden = !!mode || !parts().length;
-    el('tip').textContent = 'Drag a moon or tap it to edit';
+    el('tip').textContent = 'Drag a moon in the sky or choose one above to edit.';
     el('issue').textContent = '';
     if (!part() && mode === 'edit') show(null);
     if (mode === 'edit') render(part());
@@ -300,6 +320,14 @@ export function studio(model, canvas, queue, view, initialParts) {
       direction,
     },
     hit,
+    focusPart(id) {
+      if (mode !== 'edit') return;
+      if (parts().some((p) => p.id === id)) {
+        selected = id;
+        render(part());
+        mark();
+      } else show(null);
+    },
     mark,
     select,
     upload() {

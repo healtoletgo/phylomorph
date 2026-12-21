@@ -162,12 +162,8 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
     if (e.type === 'pointerup' && pointers.size === 0) {
       const p = point(e, box);
       if (tap?.id === e.pointerId && distance(tap.p, p) <= 6) {
-        if (body?.moon) editor.select(body.moon.id);
-        else {
-          editor?.dismiss();
-          pin(...pixels(p, box));
-        }
-      } else if (!body) {
+        pin(...pixels(p, box), body?.moon?.id ?? (body ? 'Sun' : undefined));
+      } else if (!body && editor?.momentum?.() !== false) {
         fling(e.timeStamp, box);
       }
     }
@@ -191,7 +187,7 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
       stop();
       const box = canvas.getBoundingClientRect();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.height : 1;
-      if (e.ctrlKey) {
+      if (e.ctrlKey || e.deltaMode || !e.deltaX) {
         magnify(e, Math.exp(-0.01 * clamp(e.deltaY * unit, -25, 25)));
       } else {
         // Landfall's scroll gain, with bounded yaw near the poles. Native

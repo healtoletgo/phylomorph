@@ -1,49 +1,3 @@
-#study {
-  color: inherit;
-  pointer-events: auto;
-  text-decoration: none;
-}
-#study::after {
-  content: "⌄";
-  font: 16px system-ui;
-  margin-left: 6px;
-  vertical-align: 3px;
-}
-#studies {
-  max-height: calc(100dvh - 86px - env(safe-area-inset-top));
-  overflow-y: auto;
-  position: fixed;
-  top: calc(76px + env(safe-area-inset-top));
-  left: max(20px, env(safe-area-inset-left));
-  background: #101e35f7;
-  padding: 6px;
-  border: 1px solid #ffffff30;
-  border-radius: 18px;
-  z-index: 3;
-}
-#studies a {
-  display: block;
-  padding: 13px 18px;
-  text-decoration: none;
-  color: #fff;
-  border-radius: 12px;
-}
-#studies a:hover {
-  background: #ffffff20;
-}
-#studies a[aria-current] {
-  color: #ffdaa5;
-}
-#studio,
-#scene-edits {
-  color: #fff8ee;
-}
-#studio {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
-  width: 100%;
-}
 #scene-edits,
 #studio .line,
 #tints {
@@ -99,7 +53,6 @@
   border-radius: 20px;
   box-shadow: 0 8px 28px #10172530;
   padding: 9px 14px;
-  max-height: calc(100dvh - 235px);
   overflow: auto;
 }
 #studio .line {
@@ -181,17 +134,6 @@
   padding: 10px;
   margin-top: 8px;
   overflow-wrap: anywhere;
-}
-@media (max-height: 480px) and (orientation: landscape) {
-  #studio {
-    left: auto;
-    right: calc(100% + 8px);
-    bottom: 0;
-  }
-  #edit,
-  #drawer {
-    max-height: 88dvh;
-  }
 }
 #chosen {
   position: fixed;
