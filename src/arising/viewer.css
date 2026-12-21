@@ -211,10 +211,64 @@ body {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  margin-right: auto;
 }
-#forms h2 img:last-child {
+.brand {
+  display: grid;
+  gap: 4px;
   min-width: 0;
 }
+.brand img {
+  display: block;
+  max-width: 100%;
+}
+.brand small {
+  padding-left: 2px;
+  font:
+    500 10px / 1.2 system-ui,
+    sans-serif;
+  color: #c3cbd0;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+#build {
+  margin-left: 5px;
+  letter-spacing: 0.035em;
+  text-transform: none;
+  font:
+    11px ui-monospace,
+    monospace;
+}
+#reload {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+}
+#reload.newer {
+  color: #211909;
+  background: var(--gold);
+  border-color: #ffeaac;
+  box-shadow: 0 0 14px #f5cf8d66;
+}
+#forms-toggle.newer::before {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 9px #f5cf8d99;
+}
+#forms-toggle.newer::after {
+  top: auto;
+  bottom: 4px;
+}
+
 #studio {
   scroll-margin-top: 84px;
 }
@@ -352,7 +406,12 @@ pre {
 #description form {
   position: sticky;
   top: 0;
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--ink);
+  padding: 6px 0;
 }
 #description button {
   background: var(--ink);

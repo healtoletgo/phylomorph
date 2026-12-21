@@ -60,12 +60,27 @@
       <section id="forms" class="sheet drawer" aria-label="World of Forms" hidden>
         <header>
           <h2>
-            <img src="../img/mark.svg" alt="" width="40" height="40"><img
-              src="../img/wordmark.svg"
-              alt="Phylomorph"
-              width="172"
-            >
+            <img src="../img/mark.svg" alt="" width="44" height="44">
+            <span class="brand"
+              ><img src="../img/wordmark.svg" alt="Phylomorph" width="158">
+              <small>Arising <span id="build">BUILD_ID</span></small>
+            </span>
           </h2>
+          <button type="button" id="reload" aria-label="Reload" title="Reload">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6" />
+            </svg>
+          </button>
           <button type="button" id="forms-close" aria-label="Close World of Forms">×</button>
         </header>
         <button type="button" id="problems" hidden>Review errors</button>
@@ -93,7 +108,9 @@
             <button id="undo" type="button">
               <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2 8l5 5M3 8h8a6 6 0 0 1 6 6v2" /></svg>Undo
             </button>
-            <button id="json" type="button" aria-label="Edit JSON" title="Edit JSON" aria-expanded="false">{ }</button>
+            <button id="json" type="button" aria-label="Edit moon patch" title="Edit moon patch" aria-expanded="false">
+              { }
+            </button>
           </nav>
 
           <section id="studio" hidden aria-label="Moon controls">
@@ -117,7 +134,7 @@
             </div>
             <div id="drawer" hidden>
               <div class="line">
-                <label for="patch">Edit scene · JSON</label><button type="button" id="fresh">Example</button
+                <label for="patch">Moon patch · JSON</label><button type="button" id="fresh">Example</button
                 ><button type="button" id="apply">Apply</button>
               </div>
               <textarea
@@ -188,7 +205,6 @@
         <details>
           <summary>About Arising</summary>
           <p id="study"></p>
-          <p>Phylomorph · Arising · BUILD_ID</p>
           <p>
             Drag to look around, pinch or scroll to zoom. Drag the Sun or a moon. Tap to select, then open Forms to
             inspect or Consciousness to add a private note.
@@ -196,7 +212,7 @@
           <p>Use arrow keys to look around, Space to play or pause and Home to reset.</p>
         </details>
         <button type="button" id="run-benchmark">Run benchmark</button>
-        <button type="button" id="reset">Reset scene</button> <button type="button" id="reload">Reload</button>
+        <button type="button" id="reset">Reset scene</button>
       </section>
       <section id="thoughts" class="sheet drawer" aria-label="Consciousness" hidden>
         <header>
@@ -239,7 +255,7 @@
             </svg>
           </button>
           <div class="orient-views" hidden>
-            <label>Scene<select id="studies"></select></label>
+            <label>Scene<select id="studies" autocomplete="off"></select></label>
             <label
               >View<select id="views">
                 <option disabled value="">Custom</option>
@@ -293,8 +309,8 @@
     </main>
     <div id="coast-pin" hidden aria-hidden="true"></div>
     <div id="chosen" hidden aria-hidden="true"></div>
-    <dialog id="description">
-      <form method="dialog"><button type="submit">Done</button></form>
+    <dialog id="description" aria-labelledby="scene-name">
+      <form method="dialog"><strong id="scene-name"></strong><button type="submit">Done</button></form>
       <pre id="source"></pre>
     </dialog>
     <aside id="failure" hidden>

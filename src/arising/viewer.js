@@ -272,7 +272,8 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     await change(moment(saved));
   };
   const mind = thoughts({
-    id: definition.id,
+    // Day and its two-moon variation have always shared private notes.
+    id: definition.second ? 'day' : definition.id,
     current: () => moment(current()),
     restore,
     close: ui.close,
@@ -427,7 +428,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   setPlaying(false);
   const snapshot = () => ({ ...definition, view: { ...view }, parts: editor.api.current.parts });
   el('inspect').onclick = () => {
-    el('source').textContent = JSON.stringify(snapshot(), null, 2);
+    const active = snapshot();
+    el('scene-name').textContent = `${active.title} · Scene JSON`;
+    el('source').textContent = JSON.stringify(active, null, 2);
+    el('description').scrollTop = 0;
     el('description').showModal();
   };
   async function replay() {

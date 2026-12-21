@@ -451,7 +451,16 @@ async function smokePage(name: string): Promise<Result> {
       function check(){
         const failure = document.getElementById('failure');
         if(failure && !failure.hidden)return no(new Error(document.getElementById('reason').textContent));
-        if(window.arising?.diagnostics().submissions>0)return ok();
+        if(window.arising?.diagnostics().submissions>0){
+          const expected=location.search.slice(1)||'day';
+          const menu=document.getElementById('studies');
+          document.getElementById('inspect').click();
+          const scene=JSON.parse(document.getElementById('source').textContent);
+          document.getElementById('description').close();
+          if(scene.id!==expected||menu.value!==expected||scene.title!==menu.selectedOptions[0].text)
+            return no(new Error('Scene JSON mismatch for '+expected+' · '+scene.id+' / '+menu.value));
+          return ok();
+        }
         if(performance.now()-start>4500)return no(new Error(document.getElementById('status').textContent));
         setTimeout(check,30);
       }

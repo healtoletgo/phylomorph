@@ -19,3 +19,4 @@ for (const name of readdirSync('src/arising')) {
 }
 const glue = `${out}/arising.js`;
 writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));
+writeFileSync(`${out}/built.txt`, `${id}\n`);

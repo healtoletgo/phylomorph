@@ -28,6 +28,13 @@ export const scenes = {
     benchmark: 'day',
     view: { yaw: 299, pitch: 12, fov: 52, hour: 19.1, brightness: 1 },
   },
+  pair: {
+    title: 'Day & night · Two moons',
+    sky: 'orbit',
+    benchmark: 'day',
+    second: true,
+    view: { yaw: 210, pitch: 30, fov: 52, hour: 19.5, brightness: 1 },
+  },
   headland: {
     title: 'The Headland',
     terrain: 'coast',
@@ -42,14 +49,13 @@ export const scenes = {
 /** @param {URLSearchParams} query */
 export function readScene(query) {
   const id =
-    Object.keys(scenes).find((key) => query.has(key)) ??
+    Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ??
     (query.has('bench') ? 'first' : query.has('replay') ? 'moons' : 'day');
   const scene = structuredClone(scenes[id]);
   const view = { date: '2026-06-21', latitude: 40, hour: 10, lens: 'perspective', sun: null, ...scene.view };
   if (scene.sky === 'orbit') {
-    scene.second = query.has('pair');
+    scene.second ??= false;
     scene.daylight = query.has('daylight');
-    if (scene.second) Object.assign(view, { yaw: 210, pitch: 30, hour: 19.5 });
   }
   if (scene.visibility) {
     if (query.has('prefix')) scene.visibility = 'prefix';

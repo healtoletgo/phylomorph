@@ -122,6 +122,52 @@ export function instruments(canvas) {
       }
     }
   });
-  el('reload').onclick = () => location.reload();
+  watchBuild();
   return { close, open, compact, waking: () => waking };
+}
+
+function watchBuild() {
+  const reload = el('reload');
+  const menu = el('forms-toggle');
+  const current = el('build').textContent;
+  let checking = false,
+    reported = false,
+    available = '';
+  reload.onclick = () => {
+    if (!available) return location.reload();
+    const url = new URL(location.href);
+    url.searchParams.set('build', available);
+    location.replace(url);
+  };
+  async function check() {
+    if (document.hidden || checking) return;
+    checking = true;
+    try {
+      const response = await fetch(`built.txt?${Date.now()}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error(`built.txt returned HTTP ${response.status}`);
+      const id = (await response.text()).trim();
+      if (!/^[0-9a-f]{8,40}$/.test(id)) throw new Error('Invalid Arising build ID');
+      reported = false;
+      if (id === current || id === available) return;
+      available = id;
+      reload.classList.add('newer');
+      menu.classList.add('newer');
+      menu.title = 'New version available';
+      menu.setAttribute('aria-label', 'World of Forms, new version available');
+      reload.title = `Reload to update to ${id}`;
+      reload.setAttribute('aria-label', reload.title);
+      message(`Arising ${id} is available. Reload from the menu to update.`);
+    } catch (error) {
+      if (!reported) message(`Could not check for updates. ${String(error)}. Will retry.`);
+      reported = true;
+    } finally {
+      checking = false;
+    }
+  }
+  setInterval(check, 5000);
+  document.addEventListener('visibilitychange', check);
+  void check();
 }

@@ -74,10 +74,17 @@ function studies(scene) {
   studyTitle.textContent = scene.title;
   document.title = `${scene.title} · Arising`;
   for (const [id, { title }] of Object.entries(scenes)) {
-    menu.add(new Option(title, id, false, id === scene.id && !scene.second));
-    if (id === 'day') menu.add(new Option('Day & night · Two moons', 'pair', false, !!scene.second));
+    menu.add(new Option(title, id, id === scene.id, id === scene.id));
   }
-  menu.onchange = () => location.assign(menu.value === 'day' ? './' : `?${menu.value}`);
+  // A history restore can resurrect the destination in the old page's select.
+  window.addEventListener('pageshow', () => {
+    menu.value = scene.id;
+  });
+  menu.onchange = () => {
+    const destination = menu.value;
+    menu.value = scene.id;
+    if (destination !== scene.id) location.assign(`?${destination}`);
+  };
 }
 
 async function watch(work, action) {
