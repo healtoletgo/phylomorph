@@ -1,5 +1,5 @@
-// The full check: Landfall's. The quick gate's steps without its 10 s limit (all of Landfall's tests, the smoke with a
-// longer budget). It never blocks a publish; it runs every step even after a failure, writes its result to
+// The full check: Arising's tests and lints, Landfall's tests, and the smoke of every page with a longer budget
+// than the quick gate's. It never blocks a publish; it runs every step even after a failure, writes its result to
 // .check-status (gitignored) and prints it, so that .githooks/pre-push can warn loudly when the last full check failed
 // or is old. Exit 1 if any step failed.
 // The abandoned demos' checks (ink-light, board-light, webkit, terrain-same, npm run test:demos) are not in it
@@ -14,7 +14,11 @@ const fast: Step[] = [
   { name: 'typecheck', cmd: npm('typecheck') },
   { name: 'lint', cmd: npm('lint') },
   { name: 'test', cmd: npm('test'), after: ['build'] },
-  { name: 'smoke', cmd: 'node scripts/smoke.ts --budget 60000', after: ['build'] },
+  { name: 'arising', cmd: npm('test:arising') },
+  { name: 'kernel', cmd: npm('test:kernel') },
+  { name: 'clippy', cmd: 'cargo clippy --locked --quiet -p arising --all-targets -- -D warnings' },
+  // typecheck builds Arising, whose pages the smoke opens; the Rust steps would slow the pages past their waits
+  { name: 'smoke', cmd: 'node scripts/smoke.ts --budget 60000', after: ['build', 'typecheck', 'kernel', 'clippy'] },
 ];
 const a = await runSteps(fast, null);
 const outcomes = a.outcomes;

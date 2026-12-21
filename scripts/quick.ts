@@ -1,4 +1,5 @@
 // The pre-push gate has ten seconds. Build before checking the WASM bindings and opening every scene.
+// Arising's own tests run here too, the viewer's and the Rust kernel's.
 // Bedrock and Landfall are frozen. The full check is npm run check.
 import { report, runSteps, type Step, secs } from './steps.ts';
 
@@ -7,6 +8,8 @@ const npm = (name: string) => `nice -n 8 npm run --silent ${name}`;
 const steps: Step[] = [
   { name: 'typecheck', cmd: 'node_modules/.bin/tsc --noEmit -p .' },
   { name: 'lint', cmd: npm('lint') },
+  { name: 'test', cmd: npm('test:arising') },
+  { name: 'kernel', cmd: npm('test:kernel') },
 ];
 steps.unshift({
   name: 'smoke',

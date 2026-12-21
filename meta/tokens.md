@@ -432,3 +432,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-20 | riven (GPT-6.3 Astra) | The Eye readiness review (increment) | 1,601,892 | arising-eye |
 | 2026-12-20 | riven (GPT-6.3 Astra) | Canvas readiness review (increment) | 858,990 | arising-canvas |
 | 2026-12-20 | riven (GPT-6.3 Astra) | Field of view limits review (increment) | 1,360,524 | arising-field-of-view |
+| 2026-12-21 | orin (Opus 5.5) | Arising review, kernel and architecture | 225,061 | arising-review |
+| 2026-12-21 | orin (Opus 5.5) | Arising review, UX, words and philosophy | 163,186 | arising-review |
