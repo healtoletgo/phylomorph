@@ -71,14 +71,13 @@ export function instruments(canvas) {
       true,
     );
   }
+  el('scrim').onclick = close;
   for (const item of panels) {
-    const expand = item.panel.querySelector('.expand');
-    expand?.addEventListener('click', () => {
-      const expanded = item.panel.classList.toggle('expanded');
-      expand.setAttribute('aria-expanded', String(expanded));
-      expand.setAttribute('aria-label', expanded ? 'Shrink panel' : 'Expand panel');
-    });
-    item.button.onclick = () => (item.panel.hidden ? open(item.name) : set(item, false));
+    item.button.onclick = () => {
+      if (!item.panel.hidden) return set(item, false);
+      open(item.name);
+      if (item.name !== 'orient') item.dismiss.focus({ preventScroll: true });
+    };
     item.dismiss.onclick = () => {
       set(item, false);
       item.button.focus({ preventScroll: true });
@@ -98,7 +97,26 @@ export function instruments(canvas) {
   for (const event of ['pointermove', 'wheel', 'focusin', 'pointerup']) window.addEventListener(event, wake, true);
   window.addEventListener('keydown', (event) => {
     wake();
-    if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close();
+    if (document.querySelector('dialog[open]')) return;
+    const active = panels.find(({ panel }) => panel.contains(document.activeElement));
+    if (event.key === 'Escape') {
+      close();
+      active?.button.focus({ preventScroll: true });
+    }
+    if (event.key !== 'Tab' || !compact() || !active || active.name === 'orient') return;
+    const items = Array.from(active.panel.querySelectorAll('button,summary,input,select,textarea,a[href]')).filter(
+      (node) =>
+        node instanceof HTMLElement && node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length,
+    );
+    const first = items[0],
+      last = items.at(-1);
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      const target = event.shiftKey ? last : first;
+      if (target instanceof HTMLElement) {
+        event.preventDefault();
+        target.focus();
+      }
+    }
   });
   el('reload').onclick = () => location.reload();
   return { close, open, compact, waking: () => waking };

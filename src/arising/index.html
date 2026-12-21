@@ -23,18 +23,16 @@
         aria-controls="forms"
       >
         <svg
-          viewBox="0 0 36 36"
-          width="34"
-          height="34"
+          viewBox="0 0 24 24"
+          width="28"
+          height="28"
           fill="none"
           stroke="currentColor"
-          stroke-linejoin="round"
+          stroke-width="1.8"
+          stroke-linecap="round"
           aria-hidden="true"
         >
-          <path d="M18 2 32 10 32 26 18 34 4 26 4 10Z" fill="#152027" fill-opacity=".72" />
-          <path d="M4 10 18 18 32 10 M18 18V34 M4 26 18 2 32 26Z" stroke="#ffdf98" fill="#ffc674" fill-opacity=".14" />
-          <path d="M4 10 32 10 18 34Z" stroke-width=".8" />
-          <circle cx="18" cy="18" r="2" fill="#fff2bd" />
+          <path d="M3 6h18M3 12h18M3 18h18" />
         </svg>
       </button>
       <button
@@ -55,11 +53,17 @@
         aria-expanded="false"
         aria-controls="thoughts"
       ></button>
-      <section id="forms" class="sheet" aria-label="World of Forms" hidden>
+      <button type="button" id="scrim" aria-label="Close drawer" tabindex="-1"></button>
+      <section id="forms" class="sheet drawer" aria-label="World of Forms" hidden>
         <header>
-          <h2>World of Forms</h2>
-          <button type="button" class="expand" aria-expanded="false" aria-label="Expand panel">⤢</button
-          ><button type="button" id="forms-close" aria-label="Close World of Forms">×</button>
+          <h2>
+            <img src="../img/mark.svg" alt="" width="40" height="40"><img
+              src="../img/wordmark.svg"
+              alt="Phylomorph"
+              width="172"
+            >
+          </h2>
+          <button type="button" id="forms-close" aria-label="Close World of Forms">×</button>
         </header>
         <details>
           <summary id="study">Current world</summary>
@@ -194,11 +198,10 @@
         </details>
         <button type="button" id="reset">Reset scene</button> <button type="button" id="reload">Reload</button>
       </section>
-      <section id="thoughts" class="sheet" aria-label="Consciousness" hidden>
+      <section id="thoughts" class="sheet drawer" aria-label="Consciousness" hidden>
         <header>
           <h2>Consciousness</h2>
-          <button type="button" class="expand" aria-expanded="false" aria-label="Expand panel">⤢</button
-          ><button type="button" id="thoughts-close" aria-label="Close Consciousness">×</button>
+          <button type="button" id="thoughts-close" aria-label="Close Consciousness">×</button>
         </header>
         <div id="thought-content"></div>
         <button type="button" id="run-benchmark">Run benchmark</button>

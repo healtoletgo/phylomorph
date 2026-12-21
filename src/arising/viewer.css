@@ -125,7 +125,6 @@ summary:focus-visible,
   background: #ff846a;
 }
 #orient-toggle {
-  left: var(--left);
   bottom: var(--bottom);
 }
 #thoughts-toggle {
@@ -149,31 +148,91 @@ dialog,
   z-index: 9;
   max-height: calc(100dvh - var(--top) - var(--bottom) - 112px);
 }
-.sheet {
-  animation: appear 0.18s ease-out;
+
+body {
+  --drawer-width: min(380px, 100vw - 48px);
+  --dock-left: 0px;
+  --dock-right: 0px;
 }
-@keyframes appear {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
+.drawer {
+  inset-block: 0;
+  width: var(--drawer-width);
+  max-height: none;
+  padding: 0 16px var(--bottom);
+  border: 0;
+  border-radius: 0;
+  z-index: 12;
+  background: var(--ink);
+  transition:
+    translate 0.2s ease-out,
+    display 0.2s allow-discrete;
 }
 #forms {
-  left: var(--left);
-  top: calc(var(--top) + 56px);
+  left: 0;
+  --closed: -100%;
+  padding-left: max(16px, env(safe-area-inset-left));
 }
 #thoughts {
-  right: var(--right);
-  bottom: calc(var(--bottom) + 56px);
+  right: 0;
+  --closed: 100%;
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.drawer[hidden] {
+  translate: var(--closed) 0;
+}
+@starting-style {
+  .drawer {
+    translate: var(--closed) 0;
+  }
+}
+.drawer header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: inherit;
+  padding: var(--top) 0 12px;
+  flex-wrap: nowrap;
+}
+#forms h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+#forms h2 img:last-child {
+  min-width: 0;
+}
+#studio {
+  scroll-margin-top: 84px;
+}
+.forms-open #forms-toggle,
+.thoughts-open #thoughts-toggle {
+  visibility: hidden;
+}
+#scrim {
+  display: none;
+}
+@media (min-width: 940px) and (min-height: 520px) {
+  .forms-open {
+    --dock-left: var(--drawer-width);
+  }
+  .thoughts-open {
+    --dock-right: var(--drawer-width);
+  }
+}
+#orient-toggle,
+#orient {
+  left: calc(var(--left) + var(--dock-left));
 }
 #orient {
-  left: var(--left);
   bottom: calc(var(--bottom) + 56px);
-  width: min(510px, 100% - var(--left) - var(--right));
+  width: min(510px, 100% - var(--left) - var(--right) - var(--dock-left) - var(--dock-right));
   padding: 9px;
 }
-.orient-open #forms {
-  max-height: calc(100dvh - var(--top) - var(--bottom) - 288px);
+@media (min-width: 940px) and (max-width: 1139px) {
+  .forms-open.thoughts-open .orient-main {
+    flex-wrap: wrap;
+  }
 }
 header,
 .pigments,
@@ -313,11 +372,19 @@ pre {
   transition: none !important;
 }
 @media (max-width: 939px), (max-height: 519px) {
-  #forms,
-  #thoughts {
-    top: auto;
-    bottom: calc(var(--bottom) + 56px);
-    max-height: min(51dvh, 100dvh - var(--top) - var(--bottom) - 112px);
+  :is(.forms-open, .thoughts-open) .instrument {
+    visibility: hidden;
+  }
+  :is(.forms-open, .thoughts-open) #scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 11;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: #07111e66;
   }
   #orient .orient-main {
     gap: 3px;
@@ -327,31 +394,6 @@ pre {
   }
   #orient-dimension {
     max-width: 95px;
-  }
-}
-.expand {
-  display: none;
-}
-@media (max-width: 939px), (max-height: 519px) {
-  .expand {
-    display: block;
-    margin-left: auto;
-  }
-
-  #forms.expanded,
-  #thoughts.expanded {
-    max-height: calc(100dvh - var(--top) - var(--bottom) - 112px);
-  }
-  .sheet header {
-    position: sticky;
-    top: -16px;
-    background: var(--ink);
-    z-index: 1;
-    padding: 7px 0;
-    margin-top: -7px;
-  }
-  #studio {
-    scroll-margin-top: 54px;
   }
 }
 .orient-ruler[data-axis="hour"] {
