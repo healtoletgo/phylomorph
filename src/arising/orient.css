@@ -152,11 +152,16 @@
 .orient-extras output:empty {
   display: none;
 }
-#orient #coast-play {
+#orient :is(#coast-play, #view-play) {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
   display: inline-grid;
   place-items: center;
 }
-#orient #coast-play svg {
+#orient :is(#coast-play, #view-play) svg {
   width: 18px;
   height: 18px;
   fill: currentColor;
@@ -264,22 +269,11 @@
   color: #fff8e9;
   text-overflow: ellipsis;
 }
-#save-moment {
-  width: 36px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-}
-#moment-status:not(:empty) {
-  display: block;
-  padding: 5px;
-  font-size: 12px;
-}
 @media (max-width: 540px) {
   #axis-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  #axis-grid button:last-child {
+  #axis-grid button:first-child {
     grid-column: 1 / -1;
     flex-direction: row;
     gap: 8px;

@@ -200,10 +200,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   }
   function setPlaying(playing) {
     const viewPlay = el('view-play');
-    viewPlay.textContent = playing ? 'Ⅱ' : '▶';
     viewPlay.setAttribute('aria-label', playing ? 'Pause animation' : 'Play animation');
     playButton.setAttribute('aria-label', playing ? 'Pause day' : 'Play day');
-    playButton.querySelector('path')?.setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
+    for (const button of [playButton, viewPlay])
+      button.querySelector('path')?.setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
   }
   function stop() {
     sweepElapsed = 0;

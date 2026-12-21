@@ -238,19 +238,8 @@
                 <option disabled value="">Custom</option>
               </select></label
             >
-            <button type="button" id="view-play" hidden aria-label="Pause animation">Ⅱ</button>
-            <button type="button" id="save-moment" title="Save moment" aria-label="Save moment">
-              <svg
-                width="19"
-                height="20"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                aria-hidden="true"
-              >
-                <path d="M4 18V2h12v16l-6-4zM7 8h6m-3-3v6" />
-              </svg>
+            <button type="button" id="view-play" hidden aria-label="Pause animation">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
             </button>
           </div>
           <div class="axis-picker lens-picker" hidden>
@@ -277,11 +266,10 @@
           </div>
           <div class="orient-ruler">
             <div aria-hidden="true"></div>
-            <input type="range" aria-label="Heading">
+            <input type="range" aria-label="Direction">
           </div>
         </div>
         <div class="orient-extras orient-playback"></div>
-        <output id="moment-status"></output>
       </section>
       <div hidden>
         <button type="button" id="orbit">Release Sun</button>

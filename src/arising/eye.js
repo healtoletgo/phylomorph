@@ -1,7 +1,5 @@
 import { body, moment as perspective } from './clock.js';
 import { expansive, maxField, windowField } from './lens.js';
-import { message } from './messages.js';
-import { validate } from './validation.js';
 import { zoomStrip } from './zoom-strip.js';
 
 const el = (id) => document.getElementById(id);
@@ -10,14 +8,13 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const day = 86400000;
 const firstDay = Date.parse('1000-01-01');
 const lastDay = Date.parse('9999-12-31');
-const calendar = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const ranges = {
-  yaw: ['Heading', 0, 360, 0.1, 1],
+  latitude: ['Latitude', -90, 90, 0.1, 0.25],
+  yaw: ['Direction', 0, 360, 0.1, 1],
   pitch: ['Tilt', -89, 89, 0.1, 0.25],
   fov: ['Zoom', 0.1, 360, 0.1, 0.006],
-  hour: ['Time', 0, 24, 1 / 60, 1 / 20],
   date: ['Date', firstDay, lastDay, day, day / 4],
-  latitude: ['Latitude', -90, 90, 0.1, 0.25],
+  hour: ['Time', 0, 24, 1 / 60, 1 / 20],
 };
 const dimensions = Object.keys(ranges);
 function clockText(hour) {
@@ -303,7 +300,8 @@ function aimBody(index, view, update, aim) {
 
 function viewControls({ study, views, aim, following, choose }, current, update) {
   const selector = el('views');
-  const feedback = el('moment-status');
+  const opening = perspective(current());
+  selector.add(new Option('Opening', 'opening'));
   for (const view of views) selector.add(new Option(view.animation ? `▶ ${view.name}` : view.name, view.name));
   if (study) {
     const group = document.createElement('optgroup');
@@ -312,30 +310,11 @@ function viewControls({ study, views, aim, following, choose }, current, update)
       group.append(new Option(study.views[i].name, `view-${i}`));
     selector.append(group);
   }
-  const savedGroup = document.createElement('optgroup');
-  savedGroup.label = 'Moments';
-  selector.append(savedGroup);
-  const key = `arising.moments.${el('study').textContent}`;
-
-  let chosen;
-  let moments = [{ name: 'Opening', view: perspective(current()) }];
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
-    for (const item of saved) {
-      validate(item.view);
-      if (typeof item.name === 'string') moments.push(item);
-    }
-  } catch (error) {
-    message(`Saved moments unavailable: ${error.message}`, feedback);
-  }
-  for (const [index, moment] of moments.entries()) savedGroup.append(new Option(moment.name, index));
   selector.onchange = () => {
-    message('', feedback);
     const named = views.find((item) => item.name === selector.value);
     choose(named);
     el('view-play').hidden = !named?.animation;
     if (named) {
-      chosen = null;
       if (named.animation) return;
       if (named.observation) update(named.observation);
       else aimBody(named.follow, current(), update, aim);
@@ -343,25 +322,10 @@ function viewControls({ study, views, aim, following, choose }, current, update)
     }
     if (selector.value.startsWith('view-')) {
       const { pan: yaw, tilt: pitch } = study.views[Number(selector.value.slice(5))];
-      chosen = null;
       update({ yaw, pitch });
       return;
     }
-    chosen = moments[Number(selector.value)].view;
-    update(perspective(chosen));
-  };
-  el('save-moment').onclick = () => {
-    const view = perspective(current());
-    const name = `${calendar.format(Date.parse(view.date))} · ${clockText(view.hour)} · ${Math.round(wrap(view.yaw, 360))}°`;
-    chosen = view;
-    moments = [...moments, { name, view }];
-    savedGroup.append(new Option(name, moments.length - 1, false, true));
-    try {
-      localStorage.setItem(key, JSON.stringify(moments.slice(1)));
-      message('Moment saved', feedback);
-    } catch (error) {
-      message(`Moment held for this visit: ${error.message}`, feedback);
-    }
+    update(opening);
   };
   return (view) => {
     const rate = el('rate').value;
@@ -371,12 +335,6 @@ function viewControls({ study, views, aim, following, choose }, current, update)
       selector.value = animation.name;
       return;
     }
-    const same = (target) =>
-      view.sun?.[0] === target.sun?.[0] &&
-      view.sun?.[1] === target.sun?.[1] &&
-      [...dimensions, 'lens'].every((axis) => view[axis] === target[axis]);
-    if (chosen && same(chosen)) return;
-    chosen = null;
     const named = views.find((item) =>
       item.observation
         ? Object.entries(item.observation).every(([k, v]) => view[k] === v)
@@ -386,8 +344,12 @@ function viewControls({ study, views, aim, following, choose }, current, update)
       selector.value = named.name;
       return;
     }
+    const atOpening =
+      view.sun?.[0] === opening.sun?.[0] &&
+      view.sun?.[1] === opening.sun?.[1] &&
+      [...dimensions, 'lens'].every((axis) => view[axis] === opening[axis]);
     const index = study?.views.findIndex((v) => v.pan === view.yaw && v.tilt === view.pitch) ?? -1;
-    selector.value = index >= 0 ? `view-${index}` : same(moments[0].view) ? '0' : '';
+    selector.value = atOpening ? 'opening' : index >= 0 ? `view-${index}` : '';
   };
 }
 
@@ -406,7 +368,7 @@ function axisGrid(selector, setMode) {
     grid.hidden = !open;
     selector.setAttribute('aria-expanded', String(open));
   }
-  for (const axis of [...dimensions, 'views']) {
+  for (const axis of ['views', ...dimensions]) {
     const button = document.createElement('button');
     button.type = 'button';
     const icon = selector.querySelector('svg').cloneNode(true);
@@ -478,7 +440,6 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
     selector.value = axis;
     icon.setAttribute('d', icons[axis]);
     highlight(axis);
-    el('moment-status').hidden = axis !== 'views';
     ruler.dataset.axis = axis;
     ruler.hidden = !(axis in ranges);
     playback.hidden = axis !== 'hour';
