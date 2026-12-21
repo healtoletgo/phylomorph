@@ -7,7 +7,8 @@ export function el(id) {
 }
 export function instruments(canvas) {
   const root = document.body;
-  const compact = () => innerWidth < 940 || innerHeight < 520;
+  const docked = matchMedia('(orientation: landscape) and (min-width: 940px) and (min-height: 520px)');
+  const compact = () => !docked.matches;
   const panels = [
     { name: 'forms', panel: el('forms'), button: el('forms-toggle'), dismiss: el('forms-close') },
     { name: 'orient', panel: el('orient'), button: el('orient-toggle'), dismiss: null },
