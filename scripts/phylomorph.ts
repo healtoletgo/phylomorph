@@ -119,21 +119,6 @@ ${MARK}
 
 // /terrain2/ was the page's address while the first Terrain page lived at /terrain/:
 // a static redirect, keeping #hash and dropping ?query
-/**
- * the older demos are abandoned (Shawn, 2026-12-13): each carries one bar at its top that points at Landfall;
- * `up` is the path from the page to the site's root
- */
-const retired = (html: string, up: string): string => {
-  const at = html.search(/<body[^>]*>/i);
-  if (at < 0) throw new Error('a retired page has no <body> to put the Landfall bar in');
-  const end = html.indexOf('>', at) + 1;
-  const bar =
-    `<a href="${up}landfall/" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;display:block;` +
-    'padding:6px 12px;font:13px/1.3 system-ui,sans-serif;text-align:center;color:#fff4cc;background:rgba(24,19,11,' +
-    `.88);text-decoration:none;border-bottom:1px solid #ffd478">This demo is retired. The new one is <b>Landfall</b> ` +
-    '&rarr;</a>';
-  return html.slice(0, end) + bar + html.slice(end);
-};
 const REDIRECT = `<!doctype html>
 <html lang="en">
 <head>
@@ -149,12 +134,10 @@ const REDIRECT = `<!doctype html>
 </html>
 `;
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the build's one list of pages; backlog 4 may split it
 export async function buildPhylomorph(): Promise<string[]> {
   const css = readFileSync(join(SRC, 'studies/studies.css'), 'utf8');
   const pages = [
-    { key: 'scene', entry: 'main.ts', html: readFileSync(join(SRC, 'page.html'), 'utf8') },
-    { key: 'index', entry: 'home.ts', html: readFileSync(join(SRC, 'home.html'), 'utf8') },
+    { key: 'looks', entry: 'home.ts', html: readFileSync(join(SRC, 'home.html'), 'utf8') },
     ...STUDIES.map(([key, label]) => ({
       key,
       entry: `studies/${key}.ts`,
@@ -179,10 +162,7 @@ export async function buildPhylomorph(): Promise<string[]> {
       });
       if (result.errors.length || !html.includes(MARK)) throw new Error(`Missing script or script marker for ${key}`);
       const path = join(DOCS, `${key}.html`);
-      const page = retired(
-        html.replace(MARK, () => `<script src="${key}.js?v=${encodeURIComponent(BUILT)}"></script>`),
-        '',
-      );
+      const page = html.replace(MARK, () => `<script src="${key}.js?v=${encodeURIComponent(BUILT)}"></script>`);
       return { key, path, page };
     }),
   );
@@ -209,10 +189,7 @@ export async function buildPhylomorph(): Promise<string[]> {
   if (!terrainHtml.includes(terrainScript)) throw new Error('terrain/index.html has no main.js script tag to stamp');
   writeFileSync(
     join(t2, 'index.html'),
-    retired(
-      terrainHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
-      '../',
-    ),
+    terrainHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
   ); // stamped like the other pages: a cached bundle never runs under a new page
   cpSync(join(SRC, 'terrain/moon.bin'), join(t2, 'moon.bin')); // the moon's albedo map, 128 KB, fetched by the page
   // the star catalogue: 830 KB, fetched by the page, not in the bundle
@@ -220,74 +197,6 @@ export async function buildPhylomorph(): Promise<string[]> {
   // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
   cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin'));
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up
-  // the water lab, /water/: its own folder page on Terrain's sheet shell,
-  // so its page takes Terrain's theme script and style (one stylesheet for both)
-  const w2 = join(DOCS, 'water');
-  mkdirSync(w2, { recursive: true });
-  await build({
-    entryPoints: [join(SRC, 'water/main.ts')],
-    bundle: true,
-    outfile: join(w2, 'main.js'),
-    format: 'iife',
-    target: 'es2022',
-    legalComments: 'none',
-    sourcemap: 'linked',
-    loader: { '.glsl': 'text', '.svg': 'text', '.bin': 'binary' },
-    define: {
-      __BUILT__: JSON.stringify(BUILT),
-      __COMMIT__: JSON.stringify(GIT.hash),
-      __DIRTY__: JSON.stringify(GIT.dirty),
-    },
-  });
-  const from = terrainHtml.indexOf('<script>');
-  const to = terrainHtml.indexOf('</style>') + '</style>'.length;
-  if (from < 0 || to < from)
-    throw new Error('terrain/index.html has no theme script and style to share with the water page');
-  const waterHtml = readFileSync(join(SRC, 'water/index.html'), 'utf8');
-  if (!waterHtml.includes('<!-- TERRAIN STYLE -->') || !waterHtml.includes(terrainScript))
-    throw new Error('water/index.html has no TERRAIN STYLE marker or no main.js script tag to stamp');
-  writeFileSync(
-    join(w2, 'index.html'),
-    retired(
-      waterHtml
-        .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
-        .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
-      '../',
-    ),
-  );
-  writeFileSync(join(w2, 'built.txt'), BUILT);
-  // the water lab rewrite, /water2/: its own folder page on Terrain's sheet shell,
-  // so its page takes Terrain's theme script and style (one stylesheet for both)
-  const wd = join(DOCS, 'water2');
-  mkdirSync(wd, { recursive: true });
-  await build({
-    entryPoints: [join(SRC, 'water2/main.ts')],
-    bundle: true,
-    outfile: join(wd, 'main.js'),
-    format: 'iife',
-    target: 'es2022',
-    legalComments: 'none',
-    sourcemap: 'linked',
-    loader: { '.glsl': 'text', '.svg': 'text', '.bin': 'binary' },
-    define: {
-      __BUILT__: JSON.stringify(BUILT),
-      __COMMIT__: JSON.stringify(GIT.hash),
-      __DIRTY__: JSON.stringify(GIT.dirty),
-    },
-  });
-  const water2Html = readFileSync(join(SRC, 'water2/index.html'), 'utf8');
-  if (!water2Html.includes('<!-- TERRAIN STYLE -->') || !water2Html.includes(terrainScript))
-    throw new Error('water2/index.html has no TERRAIN STYLE marker or no main.js script tag to stamp');
-  writeFileSync(
-    join(wd, 'index.html'),
-    retired(
-      water2Html
-        .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
-        .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
-      '../',
-    ),
-  );
-  writeFileSync(join(wd, 'built.txt'), BUILT);
   // Landfall, /landfall/: the rewrite from scratch (meta/design/landfall-next.md),
   // nothing shared with the older demos' code
   // (the first Landfall, on Terrain's code, is in archive/landfall-v1/ since 2026-12-14)
@@ -330,16 +239,6 @@ export async function buildPhylomorph(): Promise<string[]> {
     '<!doctype html><meta charset="utf-8"><title>Landfall</title><script>location.replace("../" + ' +
       'location.hash)</script><a href="../">Landfall has moved</a>\n',
   );
-  // the current's solver of /water2/, a module Worker the page starts by this address (off the page's thread)
-  await build({
-    entryPoints: [join(SRC, 'water/currentWorker.ts')],
-    bundle: true,
-    outfile: join(wd, 'current.js'),
-    format: 'esm',
-    target: 'es2022',
-    legalComments: 'none',
-    sourcemap: 'linked',
-  });
   // the coastal world of V8, /coastal/: a viewer that reads the published V8 files in coastal/v8/ at runtime
   // (hand-written, committed: coastal/scene.html and v8/)
   const cd = join(DOCS, 'coastal');
@@ -358,10 +257,7 @@ export async function buildPhylomorph(): Promise<string[]> {
   if (!coastalHtml.includes(terrainScript)) throw new Error('coastal/index.html has no main.js script tag to stamp');
   writeFileSync(
     join(cd, 'index.html'),
-    retired(
-      coastalHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
-      '../',
-    ),
+    coastalHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
   );
   // the old address, /terrain2/: a redirect to /terrain/ with the hash (the one file the build writes there)
   const old = join(DOCS, 'terrain2');

@@ -17,6 +17,7 @@ import {
   type Node,
   noise,
   round,
+  standsWhere,
   trenchOf,
   valueHash,
   withoutBalls,
@@ -742,7 +743,9 @@ export class Spine {
     this.lowered = l;
     // the populations: the meadow's `where` is a field lowered beside the ground's (its constants come after the matter's), the rocks are constants too (no cap)
     const at = l.constants.length + this.matterK.length;
-    this.where = this.meadow ? lower(this.meadow.where, false, { name: 'W', id0: 5000, k0: at }) : undefined;
+    this.where = this.meadow
+      ? lower(standsWhere(this.meadow.where), false, { name: 'W', id0: 5000, k0: at })
+      : undefined;
     if (this.where?.passes.length)
       throw new Error(
         "the meadow's where reads neighbours (a blur or the like); it can only be a pointwise field for now",

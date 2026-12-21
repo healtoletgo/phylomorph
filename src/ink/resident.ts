@@ -1,4 +1,4 @@
-// Drops that stay in their own space (docs/phylomorph/design.html, drops on the GPU). A drop that has a z is in the world: its
+// Drops that stay in their own space (docs/phylomorph/matter.html, drops on the GPU). A drop that has a z is in the world: its
 // strips are cut once, at the picture's grain, and kept on the GPU; a vertex shader puts each piece on the page from the
 // view's uniforms (view.ts), so a camera's move costs a few numbers, not the drops. One contract, whatever the kind of
 // geometry: a static buffer in the thing's own space, one pass of the view's map, the instance records the field's

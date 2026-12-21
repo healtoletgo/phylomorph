@@ -1,4 +1,4 @@
-// The camera (docs/phylomorph/design.html, section 12). A camera is a place and where it looks, and a fov instead of drops:
+// The camera (docs/phylomorph/matter.html, section 12). A camera is a place and where it looks, and a fov instead of drops:
 // the vertical field of view, 0 for orthographic. A camera is a thing (ThingSpec.camera); a scene draws through one, named in its inputs
 // (`camera`). Every mesh's vertices are projected by it, one by one: the page position, and a depth that only
 // orders (nearer larger). Perspective size comes from the camera alone. With no camera, nothing is projected: today's pictures.

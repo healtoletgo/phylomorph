@@ -92,10 +92,10 @@ test('fields: natives build a DAG and + adds fields', () => {
   assert.ok(Math.abs(evalField(f, [0, 0]) - evalField(f, [0, 0])) === 0);
 });
 test('a non-lowerable field expression is an error at its span, by name', () => {
-  const src = 'object { output height: Field = noise(1000m, 10m, 4, 1) * cone(0m, 0m, 50m, 100m) }';
+  const src = 'object { output height: Field = noise(1000m, 10m, 4, 1) / cone(0m, 0m, 50m, 100m) }';
   const d = diagOf(src);
   assert.equal(d.code, 'not-lowerable');
-  assert.equal(src.slice(d.span.start, d.span.end), 'noise(1000m, 10m, 4, 1) * cone(0m, 0m, 50m, 100m)');
+  assert.equal(src.slice(d.span.start, d.span.end), 'noise(1000m, 10m, 4, 1) / cone(0m, 0m, 50m, 100m)');
   assert.equal(d.span.line, 1);
   const t = 'object { output height: Field = sum([noise(1000m, 10m, 4, 1), "grass"]) }';
   const e = diagOf(t);

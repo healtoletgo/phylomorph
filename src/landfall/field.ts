@@ -890,6 +890,16 @@ export const discOf = (x: number, z: number, radius: number): Node => {
 /** the kinds that read time: none yet (a wind field will be the first); a grass stand's shares must read none */
 const TIME_KINDS: ReadonlySet<Kind> = new Set();
 export const readsTime = (n: Node): boolean => TIME_KINDS.has(n.kind) || n.kids.some(readsTime);
+/**
+ * Where a stand's share is positive, as the field of lengths it was made from. Landfall reads how many metres inside
+ * the stand a place is, and the shares (written for Bedrock) are never lowered to GLSL. smoothstep(lo, hi, f) is
+ * positive exactly where f is over lo. Any other share is left as it is, and lower() names it.
+ */
+export const standsWhere = (share: Node): Node => {
+  if (share.kind !== 'smoothstep') return share;
+  const [lo, field] = [share.k[0] as number, share.kids[0] as Node];
+  return lo === 0 ? field : add(field, flat(-lo));
+};
 const CPU_ONLY: ReadonlySet<Kind> = new Set<Kind>(['calc', 'distance', 'smoothstep', 'disc']);
 const firstCpuOnly = (n: Node): Kind | undefined =>
   CPU_ONLY.has(n.kind) ? n.kind : n.kids.map(firstCpuOnly).find((k) => k !== undefined);

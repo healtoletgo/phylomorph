@@ -11,6 +11,7 @@ import {
   noise,
   riverLevelAt,
   shapeHash,
+  standsWhere,
   trenchOf,
   valueHash,
 } from '../src/landfall/field.ts';
@@ -140,9 +141,13 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   assert.throws(() => world(own, prelude), /a rock, a tree, a fern, a shrub or a reed/);
   assert.ok(w.rocks.length > 83, 'the rocks it writes and those of the banks');
   assert.ok(w.meadow, 'the meadow is drawn');
-  // the meadow stands inland of the coast: positive on the land, negative at sea
+  // the meadow stands inland of the coast: its share is positive on the land and none at sea, and the field Landfall
+  // draws it from has a shader form
   assert.ok(evalField(w.meadow.where, [0, 0]) > 0, 'the eye stands in the meadow');
-  assert.ok(evalField(w.meadow.where, [-300, 0]) < 0, 'the sea to the west is not');
+  assert.equal(evalField(w.meadow.where, [-300, 0]), 0, 'the sea to the west is not');
+  const stands = standsWhere(w.meadow.where);
+  assert.ok(evalField(stands, [0, 0]) > 0 && evalField(stands, [-300, 0]) < 0);
+  assert.doesNotThrow(() => lower(stands));
   // the ground's bed: the river's water stands at or above the bed everywhere along it, and meets the sea at the mouth
   const low = lower(w.height);
   assert.ok(

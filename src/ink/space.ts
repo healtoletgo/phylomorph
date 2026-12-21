@@ -53,7 +53,7 @@ export function project(zm: Zoom, p: Point, z: number): Point {
 export const COMPRESSION_SCALE = 10;
 /** The horizon's real distance R_max, in metres: the farthest the scene shows. */
 export const HORIZON = 20000;
-/** The scene's radius A, in metres drawn, derived: K ln(1 + R_max / K), about 76 m (docs/phylomorph/design.html, Land). */
+/** The scene's radius A, in metres drawn, derived: K ln(1 + R_max / K), about 76 m (docs/phylomorph/matter.html, Land). */
 export const COMPRESSION_RADIUS = COMPRESSION_SCALE * Math.log1p(HORIZON / COMPRESSION_SCALE);
 /** The eye: where the world is perceived from. `at` is a place in the world, in metres; `up` is the planet's up there (a unit vector). Compression, the air and the light all start here. It is not the camera: a camera is where the drawing looks from. */
 export interface Eye {

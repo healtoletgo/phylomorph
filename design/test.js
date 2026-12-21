@@ -1,0 +1,15 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),out=[];const ok=(n,v)=>out.push((v?'ok ':'FAIL ')+n);
+const on=()=>document.querySelector('.page.on').id;const cl=s=>document.querySelector(s).click();
+ok('one page shown',document.querySelectorAll('.page.on').length===1);
+cl('.tabs a[data-t="Architecture"]');await w(150);ok('tab opens',on()==='approach');
+cl('.subs.on a[href="#drawing"]');await w(150);ok('subtab opens',on()==='drawing');
+const P=document.querySelector('#drawing');P.scrollTop=700;await w(150);cl('.tabs a[data-t="Plan"]');await w(150);ok('starts at top',document.querySelector('#plan').scrollTop===0);
+cl('.tabs a[data-t="Architecture"]');await w(200);ok('returns to page and scroll '+P.scrollTop,on()==='drawing'&&Math.abs(P.scrollTop-700)<3);
+const bad=[];for(const id of new Set([...document.querySelectorAll('main a[href^="#"]')].map(a=>a.hash.slice(1)))){location.hash=id;await w(62);const e=document.getElementById(id),pg=e.closest('.page');const t=e.getBoundingClientRect().top-pg.getBoundingClientRect().top;const end=pg.scrollTop+pg.clientHeight>=pg.scrollHeight-3;if(!pg.classList.contains('on')||(e!==pg&&!(t>-5&&t<90)&&!(end&&t<pg.clientHeight)))bad.push(id+':'+Math.round(t))}ok('every link lands '+bad.join(' '),!bad.length);
+await w(9000);history.back();await w(200);ok('back works',document.querySelectorAll('.page.on').length===1);
+const f=document.querySelector('#find');f.value='shadow';f.dispatchEvent(new Event('input'));ok('search '+document.querySelectorAll('#hits a').length,document.querySelectorAll('#hits a').length>2);f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));await w(200);ok('search opens '+location.hash,document.querySelector('#hits').hidden);
+const tb=document.querySelector('#architecture .term');location.hash='architecture';await w(200);tb.click();await w(150);const wd=document.querySelector('.word:popover-open');ok('word explains itself: '+(wd&&wd.textContent.slice(0,40)),!!wd);wd&&wd.hidePopover();
+const over=[];for(const p of document.querySelectorAll('.page')){location.hash=p.id;await w(62);if(p.scrollWidth>p.clientWidth+1)over.push(p.id+':'+p.scrollWidth);for(const t of p.querySelectorAll('svg text')){const b=t.getBBox(),v=t.ownerSVGElement.viewBox.baseVal;if(!t.closest('g[transform]')&&(b.x<0||b.x+b.width>v.width||b.y+b.height>v.height+2))over.push(p.id+' text: '+t.textContent.slice(0,40))}
+for(const r of p.querySelectorAll('svg rect')){const n=r.nextElementSibling;if(n&&n.tagName==='text'&&n.getAttribute('text-anchor')==='middle'){let q=n;while(q&&q.tagName==='text'&&q.getAttribute('text-anchor')==='middle'&&Math.abs(+q.getAttribute('x')-(+r.getAttribute('x')+ +r.getAttribute('width')/2))<1&&+q.getAttribute('y')<+r.getAttribute('y')+ +r.getAttribute('height')){if(q.getBBox().width>+r.getAttribute('width')-6)over.push(p.id+' box: '+q.textContent);q=q.nextElementSibling}}}}
+ok('nothing overflows '+over.join(' | '),!over.length);
+document.body.innerHTML='<pre style="font-size:15px;white-space:pre-wrap;padding:20px;overflow:auto">'+innerWidth+'\n'+out.join('\n').replace(/</g,'&lt;')+'</pre>'})()

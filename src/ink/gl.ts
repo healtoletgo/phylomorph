@@ -422,7 +422,7 @@ const ADD = `vec4 added(vec3 c, float a, vec3 g){
   float al=clamp(max(need.r, max(need.g, need.b)), 0., 1.);
   return vec4(min(g*al+c*a, vec3(al)), al); }`;
 
-/** The air (docs/phylomorph/design.html, Air): O'Neil's single scattering (GPU Gems 2, ch. 16), marched along the view ray in the
+/** The air (docs/phylomorph/matter.html, Air): O'Neil's single scattering (GPU Gems 2, ch. 16), marched along the view ray in the
  * scene as drawn; each sample is taken to its real place by the compression's inverse, and density and length are real metres. */
 /** The ink's lit colour (0..1) in the air's physical units: the surface's radiance is its colour times this, then it crosses the air
  * with the same transmittance and sits under the same in-scattered light and exposure as the sky. */

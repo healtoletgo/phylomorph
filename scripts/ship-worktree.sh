@@ -10,7 +10,7 @@ if [[ -n "$(git status --porcelain -- src tests docs scripts package.json | grep
   git reset -q --hard origin/main
   if ! git stash pop -q; then
     # generated pages are rebuilt below, so main's copy will do; any conflict in source stops, keeping the stash
-    bad=$(git diff --name-only --diff-filter=U | grep -v '^docs/' | grep -v '^docs/phylomorph/design.html$' || true)
+    bad=$(git diff --name-only --diff-filter=U | grep -v '^docs/' | grep -v '^docs/phylomorph/matter.html$' || true)
     if [[ -n "$bad" ]] || git diff --name-only --diff-filter=U | grep -qE '^docs/phylomorph/(design|kernel)\.html$'; then
       echo "CONFLICT in: $bad (or a hand-written page); work kept in git stash"; exit 1
     fi
