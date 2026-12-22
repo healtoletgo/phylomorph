@@ -33,7 +33,7 @@ export const WORDS: Word[] = [
   {
     term: 'Kind',
     meaning:
-      'The definition of a type of form, such as Moon. One kind can appear many times. Arising’s menu says “Form” where this document says “kind”.',
+      'The definition of a type of form, such as Moon: an object that others copy. One kind can appear many times.',
   },
   {
     term: 'Saved scene',

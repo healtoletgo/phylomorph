@@ -129,7 +129,7 @@ export const page: Page = {
         ) +
         h3('tr-eye', 'Why the fixed Eye makes this possible') +
         `<p>If you could walk around the mountain, its appearance would never be enough: a step to the left would show a side that wasn’t there. Here nobody can. From a fixed Eye, <em>how a thing looks in every direction</em> is everything there is to see of it.</p>
-<p>So a mountain can be handled as a patch of appearance, with no hidden back to worry about. It has a colour and a distance in each direction. That is already ${link('ev-lazy', 'the question every pixel asks')}, so a transition is one more way of answering it.</p>` +
+<p>So a mountain can be handled as a patch of appearance, with no hidden back to worry about. It has a colour and a distance in each direction. That is already ${link('mo-att', 'the query every pixel makes')}, so a transition is one more way of answering it.</p>` +
         h3('tr-display', 'From the world to the display') +
         '<p>There is one real difficulty. A mountain is held by the <b>world</b>: turn your head, and it slides away. A thought is held by the <b>view</b>: turn, and it stays in front of you. Halfway between, which is it?</p>' +
         fig(
@@ -221,7 +221,7 @@ export const page: Page = {
         fold(
           'How it would be worked out',
           ul([
-            'For a pixel, the transition asks which piece of which form is seen in that direction. It then asks that form for its colour there, through the same question any pixel asks.',
+            'For a pixel, the transition asks which piece of which form is seen in that direction. It then asks that form for its colour there, through the same query any pixel makes.',
             'Where pieces are small and many, it is cheaper to go the other way: place each piece, and draw it. That is <a href="#dr-ways">the third way to draw</a>.',
             'While the light holds still, each form’s appearance is <a href="#ap-settled">already settled</a>. Only progress changes, so a transition should cost little more than its two ends.',
             'Whatever the mountain hid has to be worked out as it is uncovered.',

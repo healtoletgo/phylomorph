@@ -58,8 +58,9 @@ follow from the record itself.
   place, field, change over time, transition, saved scene, edit.
 - Retired: phenomenon (use form); step in the runtime (use node, as the kernel's code already does in `expr.rs`);
   the approach's seven ideas, the system's six and the five parts (each maps onto a row of the model).
-- Still open: the basic operations; kind versus the menu's "Form" (orin: the menu should say Kind; a separate decision
-  for Shawn, since it changes Arising).
+- Still open: the basic operations. (Kind versus the menu's "Form" was a false alarm, checked 2026-12-22: the menu's
+  "Forms and parts" lists the forms in the scene, which is the model's sense; only the menu's name, "World of Forms",
+  is odd, and the open question ux-names already proposes "Menu".)
 - Criteria, in order: simplicity, normalcy, elegance, expressiveness (the fewest ideas with the most power), beauty,
   performance. Never traded: the fixed Eye, continuity, the artist over physics, accessibility, privacy, honest errors.
 

@@ -181,7 +181,7 @@ part glow   = moonlight  { reaches = memory.site }`,
             ['<b>Where?</b>', 'At the place of the thing being described: here, the blade’s root'],
             [
               '<b>How finely?</b>',
-              'As finely as the question asked. The meaning is fixed first, and averaging comes after',
+              'As finely as the query asked. The meaning is fixed first, and averaging comes after',
             ],
             ['<b>When?</b>', 'Now, unless the line says otherwise'],
             ['<b>Whose?</b>', 'The value belongs to one lasting thing, and stays with it as the view changes'],

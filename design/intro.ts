@@ -111,7 +111,7 @@ ${table(
 <li><b>Step, in the runtime.</b> A calculation in the graph is a node, as the kernel’s own code already calls it, so that <i>step</i> only means a stage of the plan.</li>
 <li><b>Five parts, one job each.</b> They are the three readers and the rule, drawn as boxes.</li>
 </ul>
-<p><b>Still open:</b> the basic operations, the few functions every relationship should be made from. They are chosen after two connected scenes, from what those scenes actually needed. And Arising’s menu says “Form” where the model says kind, which gives <i>form</i> two jobs.</p>
+<p><b>Still open:</b> the basic operations, the few functions every relationship should be made from. They are chosen after two connected scenes, from what those scenes actually needed.</p>
 
 ${h2('runs')}
 <p>Follow the scene into the machine. Each line of writing becomes a handful of nodes. The graph is compiled once: nodes nobody reads are dropped, parts whose inputs are all fixed are worked out on the spot, and the rest are sorted by how often their inputs change. The shape of the land changes rarely, the light more often, the view constantly, and the pixel every time.</p>
@@ -222,7 +222,7 @@ ${h2('check')}
 <p><b>Words.</b> <i>Query</i>, the ordinary word for a question asked of a store of answers, names what attention makes. <i>Node</i> replaces <i>step</i> in the runtime, as the kernel’s code already says, so <i>step</i> keeps one meaning. <i>Phenomenon</i> is retired in favour of <i>form</i>.</p>
 <p><b>Kinds.</b> Form, relationship and attention, met by the person; object and expression, written by the author; node, edge and query, run by the machine. Every form can be named, copied, varied, referred to, selected and undone; attention cannot be written, by design.</p>
 <p><b>Kernel.</b> Object and expression over the existing graph of nodes. Input, function and edit are derived. Nothing grows.</p>
-<p><b>Second paths.</b> Six lists of core ideas become one; three lists of criteria become one. Kind and the menu’s “Form” still disagree, and need one word.</p>
+<p><b>Second paths.</b> Six lists of core ideas become one; three lists of criteria become one.</p>
 <p><b>Holes.</b> The basic operations stay open by choice. The runtime has no lists or pictures as values yet, which grass will need.</p>
 </div>
 </article>`;
