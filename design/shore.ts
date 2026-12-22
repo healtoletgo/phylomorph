@@ -544,12 +544,30 @@ function tree(rand: () => number, x: number, y: number): string {
   const trunk = closed(outline.map(([dx, dy]) => [x + dx * 0.72, y + dy] as Pt));
   const cx = x + 4,
     cy = y - 94;
+  // a bough above the crown's middle is kept well inside it (within 3/4 of the canopy's outline, whose lobes
+  // dip 7% and which is flatter underneath), so no tip pokes through the leaves; in winter they are the tree
+  const inCrown = (px: number, py: number): [number, number] => {
+    const ox = cx + 4,
+      oy = cy + 2;
+    if (py > oy + 10) return [px, py];
+    const ry = py < oy ? 37 : 37 * 0.74;
+    const r = Math.hypot((px - ox) / 54, (py - oy) / ry);
+    const k = r > 0.75 ? 0.75 / r : 1;
+    return [ox + (px - ox) * k, oy + (py - oy) * k];
+  };
   return `<g class="tree">
 <ellipse cx="${x + 30}" cy="${y + 1}" rx="36" ry="3.2" fill="#0b1c37" opacity=".18"/>
 <path d="${trunk}" fill="var(--trunk)" filter="url(#paper)"/>
 <g class="boughs" fill="none" style="stroke:var(--trunk)" stroke-linecap="round" filter="url(#paper)">${BOUGHS.map(
     ([w, d]) =>
-      `<path d="${d.map(([dx, dy], i) => `${i ? 'L' : 'M'}${f1(x + dx)} ${f1(y + dy)}`).join('')}" stroke-width="${w}"/>`,
+      `<path d="${d
+        .map(
+          ([dx, dy], i) =>
+            `${i ? 'L' : 'M'}${inCrown(x + dx, y + dy)
+              .map(f1)
+              .join(' ')}`,
+        )
+        .join('')}" stroke-width="${w}"/>`,
   ).join('')}</g>
 <g class="leaves"><path d="${lobed(cx + 4, cy + 2, 54, 37, 7, 0.07)}" fill="var(--canopy)" filter="url(#paper)"/>
 <path d="${lobed(cx - 3, cy - 3, 45, 30, 6, 0.08)}" fill="var(--foliage)" filter="url(#paper)"/>
