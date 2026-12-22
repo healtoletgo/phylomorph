@@ -1,4 +1,4 @@
-// The Living Shore in the browser: the hour (Dawn, Dusk), Horizon, Contents on narrow screens,
+// The Living Shore in the browser: the hour (Dawn, Dusk), Top, Contents on narrow screens,
 // and navigation ink chosen for the water under each line. shore.ts fills in the ocean table below.
 {
   const root = document.documentElement;
@@ -22,27 +22,26 @@
   // ---- the hour
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const dusk = () => (root.dataset.mode ? root.dataset.mode === 'dark' : dark.matches);
-  const hourButtons = [...document.querySelectorAll<HTMLButtonElement>('.hour button')];
+  const hour = document.querySelector<HTMLButtonElement>('.hour');
   const showHour = () => {
-    for (const b of hourButtons) b.setAttribute('aria-pressed', String((b.dataset.mode === 'dark') === dusk()));
+    hour?.setAttribute('aria-pressed', String(dusk()));
     ink();
   };
-  for (const b of hourButtons)
-    b.addEventListener('click', () => {
-      root.dataset.mode = b.dataset.mode;
-      showHour();
-      try {
-        localStorage.setItem('phylomorph-mode', b.dataset.mode ?? '');
-      } catch (e) {
-        note(`The hour changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
-      }
-    });
+  hour?.addEventListener('click', () => {
+    const mode = dusk() ? 'light' : 'dark';
+    root.dataset.mode = mode;
+    try {
+      localStorage.setItem('phylomorph-mode', mode);
+    } catch (e) {
+      note(`The hour changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
+    }
+  });
   dark.addEventListener('change', showHour);
   new MutationObserver(showHour).observe(root, { attributes: true, attributeFilter: ['data-mode'] });
 
-  // ---- Horizon: back up to the sky
+  // ---- Top: back up to the sky
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  document.querySelector('.horizon')?.addEventListener('click', () => {
+  document.querySelector('.to-top')?.addEventListener('click', () => {
     scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' });
     document.querySelector<HTMLElement>('.brand')?.focus({ preventScroll: true });
   });

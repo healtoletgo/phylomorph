@@ -44,8 +44,7 @@ spec left open.
 - Dawn/Dusk kept, with the reason orin asked for: "Light" is already a page of the document ("Light and
   sky"), and the hours are the design's own words for the two illuminations. They are two buttons with
   `aria-pressed`, so each names itself and the selected one is shown; no button names a target.
-- Horizon kept for now, pending Shawn: orin argues "Top" is the ordinary word and that the logo already
-  returns to the top. Put to Shawn.
+- Horizon renamed Top (Shawn, 2026-12-22). The hour moved to the banner's top right as one sun/moon toggle beside a GitHub icon; both scroll away with the banner (Shawn).
 - One mode reader (shore.ts `MODE_FIRST`); its storage failure is shown in the page's note; `data-theme`
   is gone. The nav is called "Contents" on every width (its aria-label and the narrow-screen button).
 - Found while building: the world's `.coast` collided with the reference strip's `.coast`; the world's

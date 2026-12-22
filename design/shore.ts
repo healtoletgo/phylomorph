@@ -210,7 +210,6 @@ function landFrame(): string {
 <path d="${fill(coast)}" fill="var(--hill)"/>
 <path d="${fill(meadow)}" fill="var(--grass)"/>
 ${tree(seeded(311), 168, 297)}
-${tufts(seeded(57))}
 </svg>`;
 }
 
@@ -258,19 +257,6 @@ function tree(rand: () => number, x: number, y: number): string {
     lit += blob(rand, cx + Math.cos(t) * rx * 0.66, cy + Math.sin(t) * ry * 0.6, 7 + rand() * 7, 4.5 + rand() * 4, 0.3);
   }
   return `<g class="tree"><path d="${trunk}${limbs.join('')}" fill="var(--trunk)"/><path d="${shade}" fill="var(--canopy)"/><path d="${body}" fill="var(--foliage)"/><path d="${lit}" fill="var(--foliageLit)" opacity=".85"/></g>`;
-}
-
-/** a few grass tufts on the meadow, near the shore */
-function tufts(rand: () => number): string {
-  let d = '';
-  for (let i = 0; i < 34; i++) {
-    const x = 10 + rand() * 420, y = 299 - rand() * 4;
-    for (let b = 0; b < 3; b++) {
-      const lean = (rand() - 0.5) * 6, h = 3 + rand() * 5;
-      d += `M${f1(x + b * 1.4)} ${f1(y)}q${f1(lean * 0.4)} ${f1(-h * 0.6)} ${f1(lean)} ${f1(-h)}`;
-    }
-  }
-  return `<path d="${d}" fill="none" stroke="var(--hill)" stroke-width="1" stroke-linecap="round"/>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -398,6 +384,7 @@ ${seaSky()}
 <svg class="moon" viewBox="-1 -1 2 2" aria-hidden="true" focusable="false"><path d="M0.2 -0.98A1 1 0 1 0 0.2 0.98A0.78 0.78 0 1 1 0.2 -0.98Z" fill="var(--moon)"/></svg>
 <div class="land-side">${landStars()}${landFrame()}</div>
 <a class="brand" href="${homeHref}" aria-label="${homeLabel}">${logo('s')}</a>
+<div class="corner"><a class="gh" href="https://github.com/healtoletgo/phylomorph" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" class="hour" aria-label="Dusk" aria-pressed="false" title="Dawn or dusk"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></svg></button></div>
 </header>`;
 }
 
@@ -433,7 +420,7 @@ ${fs.readFileSync(new URL('shore.css', import.meta.url), 'utf8')
   .replaceAll('MOON_R', String(MOON.r))}`;
 }
 
-/** the browser half of the world: Dawn and Dusk, Horizon, Contents, and ink that suits the water under it */
+/** the browser half of the world: Dawn and Dusk, Top, Contents, and ink that suits the water under it */
 function client(): string {
   const ts = fs.readFileSync(new URL('shore-client.ts', import.meta.url), 'utf8');
   const water = Object.fromEntries(OCEAN.map(([at, m]) => [at, [PALETTE[m][0], PALETTE[m][1]]]));
@@ -450,7 +437,7 @@ export type Shell = {
   head: string;
   /** where the logo leads, and what it says */
   home: [href: string, label: string];
-  /** the navigation's own lists, set on the water above the hour and Horizon controls */
+  /** the navigation's own lists, set on the water above the Top control */
   nav: string;
   /** the reading surface */
   main: string;
@@ -481,8 +468,7 @@ ${banner(...p.home)}
 <div class="sea" aria-hidden="true">${water()}<div class="sea-on"></div></div>
 <nav class="sea-nav" id="contents" aria-label="Contents">
 ${p.nav}
-<div class="tools"><div class="hour" role="group" aria-label="Light"><button type="button" data-mode="light" aria-pressed="false"><span aria-hidden="true">☀</span> Dawn</button><button type="button" data-mode="dark" aria-pressed="false"><span aria-hidden="true">☾</span> Dusk</button></div>
-<button type="button" class="horizon"><span aria-hidden="true">↑</span> Horizon</button></div>
+<div class="tools"><button type="button" class="to-top"><span aria-hidden="true">↑</span> Top</button></div>
 </nav>
 <button type="button" class="open-nav" aria-controls="contents" aria-expanded="false">Contents</button>
 <main class="land" id="main" tabindex="-1">${p.main}</main>
