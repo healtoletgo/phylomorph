@@ -35,7 +35,7 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
  padding:26px 14px 30px clamp(16px,2.2vw,32px);font:500 16px/1.45 "Alegreya Sans","Trebuchet MS",system-ui,sans-serif;--nav-ink:#FFFDF4;--nav-halo:#0B1C37}
 /* the contents lie on a pane of sea glass: the water shows through, blurred and tinted toward one ink per
    hour, so every line reads the same on any water (the frost lightens the water at dawn and darkens it at dusk, so a light tint gives >= 5:1 over the brightest and darkest water) */
-.sea-nav{--nav-ink:#152B3C;--glass:#FFFFFF;margin:12px 28px 12px 8px;top:12px;max-height:calc(100vh - 24px);border-radius:12px;padding:10px 12px 10px 14px;
+.sea-nav{--nav-ink:#152B3C;--glass:#FFFFFF;margin:12px 28px 12px 8px;top:12px;max-height:calc(100vh - 24px);border-radius:12px;padding:8px 14px 8px 12px;justify-self:start;width:max-content;max-width:calc(100% - 36px);box-sizing:border-box;
  background:color-mix(in srgb,var(--glass) 28%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);--frost:blur(8px) brightness(1.25) saturate(1.05);
  border:1px solid color-mix(in srgb,#fff 45%,transparent);box-shadow:0 2px 14px #0b1c3722}
 @media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav{--nav-ink:#FFFDF4;--glass:#0B1C37;--frost:blur(8px) brightness(.7) saturate(1.3);border-color:#ffffff29}}
@@ -82,7 +82,7 @@ small,.small{font-size:15px;line-height:1.5}
  .sun{left:46vw;bottom:calc(var(--banner) * .3)}
  .moon{top:calc(var(--banner) * .34)}
  .sea-nav{position:fixed;left:0;top:0;bottom:0;width:min(86vw,340px);max-height:none;z-index:10;background:var(--deep) WATER_TILE;background-size:100% 600px;translate:-102% 0;visibility:hidden;transition:translate .3s ease,visibility 0s .3s}
- .sea-nav,:root .sea-nav{margin:0;border:0;border-radius:0;box-shadow:none;--nav-ink:#FFFDF4;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .sea-nav,:root .sea-nav{margin:0;width:min(86vw,340px);max-width:none;border:0;border-radius:0;box-shadow:none;--nav-ink:#FFFDF4;-webkit-backdrop-filter:none;backdrop-filter:none}
  .sea-nav.open{translate:0 0;visibility:visible;transition:translate .3s ease}
  .open-nav{display:grid;place-items:center;position:fixed;z-index:11;left:10px;bottom:14px;width:44px;height:44px;padding:0;border:1px solid #ffffff59;border-radius:50%;background:var(--deep);color:#FFFDF4;cursor:pointer}
  .open-nav svg{width:22px;height:22px}
