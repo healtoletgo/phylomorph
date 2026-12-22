@@ -559,8 +559,8 @@ function face(): string {
 }
 /** the beach, in the bank's frame (px; x 0 is 30px out to sea from the land's edge, so the shore is at 30):
  * at full width the wet edge is at 12, dry sand from 18, and the grass from 54 (the beach reaches 24px under
- * the land's padding). At the top it comes out from under the headland's face, between SHORE + 6 and
- * SHORE + 30, and over APPROACH px down the page it widens out toward the sea to its full width. */
+ * the land's padding). At the top it comes out from under the headland's face, narrow, all sand from the water to SHORE + 8,
+ * with no wet edge yet; over APPROACH px down the page it widens out toward the sea to its full width. */
 const SHORE = 30,
   APPROACH = 360;
 /** the bank's width in px: the shore.css .bank width (64px, left -30px) must agree */
@@ -585,13 +585,13 @@ function bank(): string {
   const piece = (at: (y: number) => number, fillCss: string) =>
     `<path d="M${W} 0L${band(at)}L${W} ${APPROACH}Z" style="fill:${fillCss}"/>`;
   const approach =
-    `<linearGradient id="foam-near" gradientUnits="userSpaceOnUse" x1="0" y1="${APPROACH * 0.45}" x2="0" y2="${APPROACH * 0.9}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>` +
+    `<linearGradient id="foam-near" gradientUnits="userSpaceOnUse" x1="0" y1="${APPROACH * 0.55}" x2="0" y2="${APPROACH * 0.95}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>` +
     `<mask id="foam-mask"><rect width="${W}" height="${APPROACH}" fill="url(#foam-near)"/></mask>` +
-    piece(toward(SHORE + 6, 12, 1.2, 0, 0.35, 1), 'color-mix(in srgb,var(--sand) 62%,var(--soil))') +
-    `<path d="M${band(toward(SHORE + 6, 12.5, 1.2, 0, 0.35, 1))}" fill="none" style="stroke:var(--foam)" stroke-width="1.6" stroke-linecap="round" mask="url(#foam-mask)"/>` +
-    piece(toward(SHORE + 6, 18, 1.5, 0.7, 0, 1), 'var(--sand)') +
-    piece(toward(SHORE + 30, 54, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
-    piece(toward(SHORE + 31.6, 55.6, 2.6, 3.4, 0, 1), 'var(--grass)');
+    piece(toward(SHORE - 1, 12, 1.2, 0, 0.5, 1), 'color-mix(in srgb,var(--sand) 62%,var(--soil))') +
+    `<path d="M${band(toward(SHORE - 1, 12.5, 1.2, 0, 0.5, 1))}" fill="none" style="stroke:var(--foam)" stroke-width="1.6" stroke-linecap="round" mask="url(#foam-mask)"/>` +
+    piece(toward(SHORE - 1, 18, 1.5, 0.7, 0, 1), 'var(--sand)') +
+    piece(toward(SHORE + 8, 54, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
+    piece(toward(SHORE + 9.6, 55.6, 2.6, 3.4, 0, 1), 'var(--grass)');
   return (
     `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="${W}" height="1200" patternUnits="userSpaceOnUse">` +
     layer(12, 1.2, 0, 'color-mix(in srgb,var(--sand) 62%,var(--soil))') + // wet sand, darker
