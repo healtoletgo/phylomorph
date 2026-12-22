@@ -22,7 +22,7 @@
   (window as unknown as { shoreNote: typeof note }).shoreNote = note;
   if (root.dataset['modeError'])
     note(
-      `The browser would not say which hour you chose last time, so this follows your system: ${root.dataset['modeError']}`,
+      `The browser would not say which hour and season you chose last time, so this shows summer at your system's hour: ${root.dataset['modeError']}`,
     );
 
   // ---- the hour
@@ -30,7 +30,7 @@
   const dusk = () => (root.dataset['mode'] ? root.dataset['mode'] === 'dark' : dark.matches);
   const hour = document.querySelector<HTMLButtonElement>('.hour');
   const showHour = () => {
-    hour?.setAttribute('aria-pressed', String(dusk()));
+    hour?.setAttribute('aria-label', dusk() ? 'Dusk' : 'Dawn');
   };
   hour?.addEventListener('click', () => {
     const mode = dusk() ? 'light' : 'dark';
@@ -43,6 +43,26 @@
   });
   dark.addEventListener('change', showHour);
   new MutationObserver(showHour).observe(root, { attributes: true, attributeFilter: ['data-mode'] });
+
+  // ---- the season: each press moves to the next, spring, summer, fall, winter, and round again
+  const SEASONS = ['spring', 'summer', 'fall', 'winter'];
+  const seasonEl = document.querySelector<HTMLButtonElement>('.season');
+  const showSeason = () => {
+    const s = root.dataset['season'] ?? 'summer';
+    seasonEl?.setAttribute('aria-label', s.charAt(0).toUpperCase() + s.slice(1));
+  };
+  seasonEl?.addEventListener('click', () => {
+    const at = SEASONS.indexOf(root.dataset['season'] ?? 'summer');
+    const next = SEASONS[(at + 1) % SEASONS.length] as string;
+    root.dataset['season'] = next;
+    try {
+      localStorage.setItem('phylomorph-season', next);
+    } catch (e) {
+      note(`The season changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
+    }
+  });
+  new MutationObserver(showSeason).observe(root, { attributes: true, attributeFilter: ['data-season'] });
+  showSeason();
 
   // ---- Top: back up to the sky
   const still = matchMedia('(prefers-reduced-motion: reduce)');

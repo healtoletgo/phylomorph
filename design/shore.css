@@ -29,7 +29,11 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 .corner>:is(a,button),.search>button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;cursor:pointer;filter:drop-shadow(0 1px 2px #0b1c3766)}
 .corner svg{width:22px;height:22px}.corner .gh svg{width:20px;height:20px}
 .corner>:is(a,button):hover,.search>button:hover{background:#ffffff26}.corner>:is(a,button):focus-visible,.search>button:focus-visible{outline:2px solid #fff;outline-offset:1px}
-.hour[aria-pressed=true] .i-sun,.hour[aria-pressed=false] .i-moon{display:none}
+/* the hour and the season buttons: each names the state it shows (aria-label), and shows that state's icon */
+.hour:not([aria-label=Dawn]) .i-sun,.hour:not([aria-label=Dusk]) .i-moon,.season:not([aria-label=Spring]) .i-spring,.season:not([aria-label=Summer]) .i-summer,.season:not([aria-label=Fall]) .i-fall,.season:not([aria-label=Winter]) .i-winter{display:none}
+/* the season's scene: in winter the tree is bare and the snow comes further down the mountains; the rest of
+   the year the boughs are inside the crown and the lower snow is not there (they change at once: no fade) */
+.winter-snow{display:none}:root[data-season=winter] .winter-snow{display:inline}:root[data-season=winter] .leaves{display:none}
 .brand:focus-visible{outline:2px solid var(--brand);outline-offset:4px}
 
 /* below the horizon: the ocean and its navigation on the left, the land on the right */

@@ -82,6 +82,64 @@ export const PALETTE = {
 } satisfies Record<string, [Hex, Hex]>;
 type Material = keyof typeof PALETTE;
 
+/** the seasons, in the order the corner button steps through them; PALETTE is summer's */
+export const SEASONS = ['spring', 'summer', 'fall', 'winter'] as const;
+export type Season = (typeof SEASONS)[number];
+/** what each season changes from summer, [dawn, dusk] like PALETTE */
+const SEASON_COLOURS: Record<Exclude<Season, 'summer'>, Partial<Record<Material, [Hex, Hex]>>> = {
+  // fresh, bright and a little cool; the tree in blossom where the light falls on it
+  spring: {
+    grass: ['#AEDA8E', '#28402C'],
+    grassLit: ['#BEE4A2', '#38583A'],
+    hill: ['#7CB257', '#324F30'],
+    foothill: ['#6C9672', '#3D5552'],
+    canopy: ['#4E8A3C', '#1A3321'],
+    foliage: ['#7AB24E', '#2A4A2D'],
+    foliageLit: ['#F4BCCB', '#8E6E8C'],
+    rule: ['#6E9A4A', '#4E6C47'],
+    goodBg: ['#C6E4A0', '#3C5436'],
+  },
+  // the meadow gone gold, the hills olive, the tree orange and red; the light warmer
+  fall: {
+    orange: ['#FF9A3C', '#FF6A3A'],
+    horizon: ['#FFD98C', '#FFAE4E'],
+    grass: ['#D8CC8C', '#393322'],
+    grassLit: ['#E0CC88', '#4A402E'],
+    hill: ['#A89E4E', '#4A4630'],
+    foothill: ['#8E8A5E', '#4A4A3E'],
+    canopy: ['#9A3E1E', '#3A1E17'],
+    foliage: ['#D2702A', '#5E3423'],
+    foliageLit: ['#EEB23E', '#8A6437'],
+    ink: ['#2A2410', '#FFFFFF'],
+    ink2: ['#4A3E1E', '#E9DFC8'],
+    rule: ['#9A8A4A', '#6A5E40'],
+    botanical: ['#5A4A18', '#E0CF94'],
+    goodBg: ['#E0CC88', '#4A402E'],
+  },
+  // snow on everything, the tree bare (shore.css), a paler sky; at dusk the snow is blue under the Moon
+  winter: {
+    upper: ['#8CC4EC', '#2E3B72'],
+    middle: ['#C4E0F2', '#5C5496'],
+    rose: ['#F6B6B2', '#D25690'],
+    orange: ['#FAC47E', '#F57A50'],
+    horizon: ['#FFF0CC', '#FFC27A'],
+    grass: ['#ECF0F2', '#283246'],
+    grassLit: ['#F8FAFB', '#354159'],
+    hill: ['#DCE5EB', '#3A475F'],
+    foothill: ['#B2C0CB', '#46526A'],
+    sand: ['#E0DACB', '#7C7B78'],
+    snow: ['#FFFFFF', '#DFE3F3'],
+    trunk: ['#5A4A3C', '#2E2A28'],
+    ink: ['#1B2A38', '#FFFFFF'],
+    ink2: ['#3A4A5A', '#D6DEEA'],
+    link: ['#15365A', '#CFE4FF'],
+    rule: ['#9AAABA', '#56627A'],
+    botanical: ['#2E4A5E', '#BCD0E4'],
+    good: ['#1C3A52', '#C8DCF0'],
+    goodBg: ['#DCE5EB', '#3A475F'],
+  },
+};
+
 /** the ocean's colour by distance below the horizon, in CSS pixels: the sky's sequence, mirrored */
 export const OCEAN: [number, Material][] = [
   [0, 'horizon'],
@@ -245,12 +303,12 @@ function shadows(rand: () => number, pts: Pt[], faces: Face[]): string {
     .join('');
 }
 /** snow that follows the faces: a jagged cap on each high summit, with tongues running down gullies on the lit side */
-function snow(rand: () => number, pts: Pt[], faces: Face[], minHeight: number): string {
+function snow(rand: () => number, pts: Pt[], faces: Face[], minHeight: number, depth = 0.3): string {
   let d = '';
   for (const { peak } of faces) {
     const [px, py] = pts[peak] as Pt;
     if (300 - py < minHeight) continue;
-    const reach = (300 - py) * 0.3;
+    const reach = (300 - py) * depth;
     const from = Math.max(0, peak - 7),
       to = Math.min(pts.length - 1, peak + 5);
     const top = pts.slice(from, to + 1);
@@ -334,6 +392,7 @@ function landFrame(): string {
 <path d="${fill(haze)}" fill="url(#hz-haze)"/>
 <path d="${shadows(rand, haze, hazeFaces)}" fill="var(--mtnShade)" opacity=".09"/>
 <g filter="url(#paper)"><path d="${fill(near)}" fill="url(#hz-near)"/>
+<path class="winter-snow" d="${snow(seeded(4411), near, nearFaces, 60, 0.62)}" fill="var(--snow)" opacity=".92"/>
 <path d="${snow(rand, near, nearFaces, 105)}" fill="var(--snow)" opacity=".92"/>
 <path d="${shadows(rand, near, nearFaces)}" fill="var(--mtnShade)" opacity=".2"/></g>
 <path d="${fill(foot)}" fill="var(--foothill)" filter="url(#paper)"/>
@@ -344,6 +403,79 @@ ${tree(seeded(311), 168, 297)}
 </svg>`;
 }
 
+/** the tree's boughs, [width, points from the foot of the trunk]: hidden in the crown most of the year,
+ * the whole tree in winter, when the leaves are gone (shore.css) */
+const BOUGHS: [number, Pt[]][] = [
+  [
+    3.2,
+    [
+      [-14, -60],
+      [-30, -84],
+      [-44, -96],
+    ],
+  ],
+  [
+    2.2,
+    [
+      [-30, -84],
+      [-28, -106],
+      [-34, -122],
+    ],
+  ],
+  [
+    1.6,
+    [
+      [-38, -91],
+      [-56, -100],
+    ],
+  ],
+  [
+    3.4,
+    [
+      [0, -71],
+      [-2, -96],
+      [4, -126],
+    ],
+  ],
+  [
+    2,
+    [
+      [-2, -96],
+      [-16, -116],
+      [-20, -128],
+    ],
+  ],
+  [
+    1.6,
+    [
+      [2, -112],
+      [14, -126],
+    ],
+  ],
+  [
+    3.2,
+    [
+      [13, -63],
+      [30, -82],
+      [48, -96],
+    ],
+  ],
+  [
+    2.2,
+    [
+      [30, -82],
+      [34, -106],
+      [44, -120],
+    ],
+  ],
+  [
+    1.6,
+    [
+      [40, -91],
+      [58, -96],
+    ],
+  ],
+];
 /** a tree as cut paper: a rounded trunk and three stacked layers of foliage (shade, body, and a lit piece
  * toward the sea, where the Sun rises and the last light and the Moon are), each casting a soft shadow
  * on the one behind; and the tree's own shadow on the meadow, away from the light */
@@ -384,9 +516,13 @@ function tree(rand: () => number, x: number, y: number): string {
   return `<g class="tree">
 <ellipse cx="${x + 30}" cy="${y + 1}" rx="36" ry="3.2" fill="#0b1c37" opacity=".18"/>
 <path d="${trunk}" fill="var(--trunk)" filter="url(#paper)"/>
-<path d="${lobed(cx + 4, cy + 2, 54, 37, 7, 0.07)}" fill="var(--canopy)" filter="url(#paper)"/>
+<g class="boughs" fill="none" style="stroke:var(--trunk)" stroke-linecap="round" filter="url(#paper)">${BOUGHS.map(
+    ([w, d]) =>
+      `<path d="${d.map(([dx, dy], i) => `${i ? 'L' : 'M'}${f1(x + dx)} ${f1(y + dy)}`).join('')}" stroke-width="${w}"/>`,
+  ).join('')}</g>
+<g class="leaves"><path d="${lobed(cx + 4, cy + 2, 54, 37, 7, 0.07)}" fill="var(--canopy)" filter="url(#paper)"/>
 <path d="${lobed(cx - 3, cy - 3, 45, 30, 6, 0.08)}" fill="var(--foliage)" filter="url(#paper)"/>
-<path d="${lobed(cx - 21, cy - 13, 27, 15, 5, 0.09)}" fill="var(--foliageLit)" filter="url(#paper)"/>
+<path d="${lobed(cx - 21, cy - 13, 27, 15, 5, 0.09)}" fill="var(--foliageLit)" filter="url(#paper)"/></g>
 </g>`;
 }
 
@@ -560,7 +696,7 @@ function face(): string {
 }
 /** the beach, in the bank's frame (px; x 0 is 30px out to sea from the land's edge, so the shore is at 30):
  * at full width the wet edge is at 12, dry sand from 18, and the grass from 54 (the beach reaches 24px under
- * the land's padding). At the top it comes out from under the headland's face, narrow, all sand from the water to SHORE + 8,
+ * the land's padding). At the top it comes out from under the headland's face, narrow, tapering to almost nothing (SHORE + 1.5),
  * with no wet edge yet; over APPROACH px down the page it widens out toward the sea to its full width. */
 const SHORE = 30,
   APPROACH = 360;
@@ -591,8 +727,8 @@ function bank(): string {
     piece(toward(SHORE - 1, 12, 1.2, 0, 0.5, 1), 'color-mix(in srgb,var(--sand) 62%,var(--soil))') +
     `<path d="M${band(toward(SHORE - 1, 12.5, 1.2, 0, 0.5, 1))}" fill="none" style="stroke:var(--foam)" stroke-width="1.6" stroke-linecap="round" mask="url(#foam-mask)"/>` +
     piece(toward(SHORE - 1, 18, 1.5, 0.7, 0, 1), 'var(--sand)') +
-    piece(toward(SHORE + 8, 54, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
-    piece(toward(SHORE + 9.6, 55.6, 2.6, 3.4, 0, 1), 'var(--grass)');
+    piece(toward(SHORE + 1.5, 54, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
+    piece(toward(SHORE + 3, 55.6, 2.6, 3.4, 0, 1), 'var(--grass)');
   return (
     `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="${W}" height="1200" patternUnits="userSpaceOnUse">` +
     layer(12, 1.2, 0, 'color-mix(in srgb,var(--sand) 62%,var(--soil))') + // wet sand, darker
@@ -617,7 +753,7 @@ ${seaSky()}
 <div class="land-side">${landStars()}${landFrame()}</div>
 
 <a class="brand" href="${homeHref}" aria-label="${homeLabel}">${logo('s')}</a>
-<div class="corner"><div class="search"><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="find" title="Search (/)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></g></svg></button><input id="find" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"><ul id="hits" hidden></ul></div><a class="gh" href="https://github.com/healtoletgo/phylomorph" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" class="hour" aria-label="Dusk" aria-pressed="false" title="Dawn or dusk"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></svg></button></div>
+<div class="corner"><div class="search"><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="find" title="Search (/)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></g></svg></button><input id="find" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"><ul id="hits" hidden></ul></div><a class="gh" href="https://github.com/healtoletgo/phylomorph" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" class="season" aria-label="Summer" title="Season"><svg class="i-spring" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-9"/><path d="M12 12c0-4 3-6.5 7-6.5 0 4-3 6.5-7 6.5z"/><path d="M12 15c0-3-2.4-5.2-6-5.2 0 3 2.4 5.2 6 5.2z"/></g></svg><svg class="i-summer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9.5" r="6"/><path d="M12 15.5V21M12 12l-2.2-2.2M12 13.2l2.6-2.6"/></g></svg><svg class="i-fall" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10.5 10 5 19 5c0 9-5.5 14-14 14z"/><path d="M5 19l8-8M9.5 14.5h3.4M12.4 11.6V8.4"/></g></svg><svg class="i-winter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.6 4.4L12 6l2.4-1.6M9.6 19.6L12 18l2.4 1.6M4 10.6l2.6-.9-.6-2.7M20 13.4l-2.6.9.6 2.7M4 13.4l2.6.9-.6 2.7M20 10.6l-2.6-.9.6-2.7"/></g></svg></button><button type="button" class="hour" aria-label="Dawn" title="Dawn or dusk"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></svg></button></div>
 </header>`;
 }
 
@@ -640,6 +776,16 @@ function css(): string {
     .join(',')}}
 @media(prefers-color-scheme:dark){:root:not([data-mode=light]){${vars(1)};color-scheme:dark}}
 :root[data-mode=dark]{${vars(1)};color-scheme:dark}
+${Object.entries(SEASON_COLOURS)
+  .map(([season, colours]) => {
+    const at = (i: 0 | 1) =>
+      Object.entries(colours)
+        .map(([k, v]) => `--${k}:${v[i]}`)
+        .join(';');
+    const s = `:root[data-season=${season}]`;
+    return `${s}{${at(0)}}@media(prefers-color-scheme:dark){${s}:not([data-mode=light]){${at(1)}}}${s}[data-mode=dark]{${at(1)}}`;
+  })
+  .join('\n')}
 @media(prefers-reduced-motion:reduce){:root{transition:none}}
 ${fs
   .readFileSync(new URL('shore.css', import.meta.url), 'utf8')
@@ -660,7 +806,7 @@ function client(): string {
 }
 
 /** read before the first paint, so the page never flashes the other hour */
-const MODE_FIRST = `addEventListener('error',e=>{const n=document.getElementById('note');const t='Something on this page failed: '+(e.message||e.error||'unknown error')+'. The text still reads; please report it.';if(n){n.textContent=t;n.hidden=false}else console.error(t)});addEventListener('unhandledrejection',e=>{const n=document.getElementById('note');if(n){n.textContent='Something on this page failed: '+String(e.reason);n.hidden=false}});{const r=document.documentElement;r.classList.add('js');try{const m=localStorage.getItem('phylomorph-mode');if(m==='light'||m==='dark')r.dataset.mode=m}catch(e){r.dataset.modeError=String(e)}}`;
+const MODE_FIRST = `addEventListener('error',e=>{const n=document.getElementById('note');const t='Something on this page failed: '+(e.message||e.error||'unknown error')+'. The text still reads; please report it.';if(n){n.textContent=t;n.hidden=false}else console.error(t)});addEventListener('unhandledrejection',e=>{const n=document.getElementById('note');if(n){n.textContent='Something on this page failed: '+String(e.reason);n.hidden=false}});{const r=document.documentElement;r.classList.add('js');r.dataset.season='summer';try{const m=localStorage.getItem('phylomorph-mode');if(m==='light'||m==='dark')r.dataset.mode=m;const s=localStorage.getItem('phylomorph-season');if(${JSON.stringify(SEASONS)}.includes(s))r.dataset.season=s}catch(e){r.dataset.modeError=String(e)}}`;
 
 export type Shell = {
   title: string;

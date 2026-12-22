@@ -438,3 +438,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | builder (Sonnet 5.5) | Strict types on design/ content files | 100,116 | living-shore |
 | 2026-12-22 | builder (Sonnet 5.5) | Design site restructure: one file per page, typed model, actionable errors | 187,224 | living-shore |
 | 2026-12-22 | orin (Opus 5.5) | Restructure merge review | 57,088 | living-shore |
+| 2026-12-22 | orin (Opus 5.5) | Seasons design, language check | 29,180 | living-shore |

@@ -90,3 +90,13 @@ spec left open.
   land's padding): it comes out from under the face and over its first 360px (APPROACH) widens out toward
   the sea; the wet sand and foam appear only lower down. On a phone the face's place is plain hill. (Two earlier tries, a lump of earth laid on the land and a
   low bluff with a sliver of sand, read as stuck on and as too slight.)
+- Four seasons (Shawn, 2026-12-22): spring, summer (the old look), fall, winter, by a corner button
+  beside the hour's that steps through them in order; with the two hours, eight colour schemes.
+  `SEASON_COLOURS` in shore.ts holds only what each season changes from summer. Fall: a gold meadow, an
+  orange tree, warmer light. Spring: fresher greens and blossom on the tree's lit side. Winter: snow
+  on the land and the page, a bare tree (its boughs are always drawn, inside the crown), the snow
+  further down the mountains, a paler sky. Orin approved it with fixes, all taken: the season is
+  always written (`data-season`, summer by default); the hour and season buttons share one form (the
+  aria-label names the state shown, one icon per state; aria-pressed is gone); the leaves and the
+  lower snow change at once, with no fade (no alpha soaks). Orin's fourth point, renaming data-mode
+  light/dark to data-hour dawn/dusk to match the words the page shows, is put to Shawn as its own change.
