@@ -436,3 +436,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-21 | orin (Opus 5.5) | Arising review, UX, words and philosophy | 163,186 | arising-review |
 | 2026-12-22 | orin (Opus 5.5) | Living Shore design, language check | 31,493 | living-shore |
 | 2026-12-22 | builder (Sonnet 5.5) | Strict types on design/ content files | 100,116 | living-shore |
+| 2026-12-22 | critic (Opus 5.5) | Living Shore adversarial visual review | 61,517 | living-shore |
+| 2026-12-22 | builder (Sonnet 5.5) | Living Shore refinement: mountains, tree, bank, water, type | 123,592 | living-shore |
