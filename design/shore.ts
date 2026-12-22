@@ -541,10 +541,15 @@ function bankCurve(): string {
   const smoothCurve = (dy: number) => {
     const p = at.map(([x, y]) => [x, y + dy] as [number, number]);
     let d = `M${p[0]?.join(' ')}`;
+    // Catmull-Rom through the points: each knot's tangent follows its neighbours, so the curve bends
+    // smoothly (a level tangent at every knot made a staircase)
+    const pt = (i: number) => p[Math.max(0, Math.min(p.length - 1, i))] as [number, number];
     for (let i = 1; i < p.length; i++) {
-      const [x0, y0] = p[i - 1] as [number, number];
-      const [x1, y1] = p[i] as [number, number];
-      d += `C${f1(x0 + (x1 - x0) / 2)} ${y0} ${f1(x0 + (x1 - x0) / 2)} ${y1} ${x1} ${y1}`;
+      const [ax, ay] = pt(i - 2);
+      const [x0, y0] = pt(i - 1);
+      const [x1, y1] = pt(i);
+      const [bx, by] = pt(i + 1);
+      d += `C${f1(x0 + (x1 - ax) / 6)} ${f1(y0 + (y1 - ay) / 6)} ${f1(x1 - (bx - x0) / 6)} ${f1(y1 - (by - y0) / 6)} ${x1} ${y1}`;
     }
     return d;
   };

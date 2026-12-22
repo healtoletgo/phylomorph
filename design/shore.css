@@ -69,6 +69,8 @@ small,.small{font-size:15px;line-height:1.5}
  body{font-size:17px;line-height:1.65}
  .land{padding:104px 20px 96px 18px;background:linear-gradient(var(--grass),var(--grass)) 0 100px/100% calc(100% - 100px) no-repeat,linear-gradient(var(--grass),var(--grass)) calc(38vw - 14px) 0/calc(100% - 38vw + 14px) 100px no-repeat}
  .bank{top:66px;-webkit-mask-image:linear-gradient(transparent,#000 34px);mask-image:linear-gradient(transparent,#000 34px)}
+ /* the Moon sits lower on a phone, where the sea is narrow and the wordmark fills its top */
+ .moon{top:calc(var(--banner) * .46)}
  .bank-curve{display:block;position:absolute;left:0;top:0;width:calc(38vw - 14px);height:100px;z-index:-1}
  .sea-nav{position:fixed;left:0;top:0;bottom:0;width:min(86vw,340px);max-height:none;z-index:10;background:var(--deep) WATER_TILE;background-size:100% 600px;translate:-102% 0;visibility:hidden;transition:translate .3s ease,visibility 0s .3s}
  .sea-nav.open{translate:0 0;visibility:visible;transition:translate .3s ease}
