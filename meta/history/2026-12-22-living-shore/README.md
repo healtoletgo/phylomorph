@@ -18,6 +18,9 @@ state; `design/README.md` says how to edit it.
   the glass pane's included, fades in that time; the Sun's glow stays until it is down (`--sun-glow`).
 - Sun and Moon stand a set number of banner heights out to sea from the shore (`SUN`, `MOON`), so they
   sit right against the land at any width. On the phone the tree is mirrored to face them.
+- Seasons: a corner button steps spring, summer, fall, winter (`SEASON_COLOURS`, `data-season`,
+  always written); eight schemes with the hours. Winter: snow on land and page, bare tree, lower snow
+  on the mountains. Open: Orin's proposal to rename data-mode light/dark to data-hour dawn/dusk (ask Shawn).
 - Phone (under 760px): no sea at all, the land edge to edge, the Sun over the land; contents in a
   sea-glass drawer that starts hidden, opened by a sea-glass button.
 - The contents pane is frosted sea glass (this reverses the spec's "no panel"): one ink per hour, little
@@ -29,7 +32,7 @@ state; `design/README.md` says how to edit it.
 - The shore: a small headland (`HEADLAND` 39 of the banner's 300 units) whose turf ends in a sharp lip
   just past a warm earth face, undercut a little; the face stands on the horizon. The beach comes out
   from under it as about 8px of sand right to the water's edge (no grass on the water side) and widens
-  toward us over 360px; the wet sand and foam appear only from halfway down that (`bank()`).
+  toward us over 360px (it tapers to almost nothing at the cliff's foot); the wet sand and foam appear only from halfway down that (`bank()`).
 - Rejected today: water wrapping round the foot of the cliff (Shawn: not what he meant); a cliff
   twice the size with a rounded bullnose; a bluff; a lump of earth. His sketch is at
   /tmp/996A7DD5-F7C6-487B-B556-68590AC91933.jpeg (temporary): a rounded headland, an ochre face,
