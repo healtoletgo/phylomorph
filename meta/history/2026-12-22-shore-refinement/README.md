@@ -82,3 +82,22 @@ PIL in the scratchpad and look at it at half scale; open full-scale crops only t
 - Python slice edits on shore.ts deleted neighbouring code; prefer Edit with exact text.
 - Run the quick check to a log and echo its exit code; biome's format errors are fixed with
   `npx biome format --write <file>`.
+
+## Done this session (2026-12-22, later)
+
+All four jobs live, one commit each, artifact republished each time:
+1. Gold is attention: PALETTE goldCore/gold/goldBloom/goldLine; `--attend-line` (the current page's and
+   section's mark; a section's lights the stem) and `--attend-ring` (every focus, the open search and drawer,
+   a pressed calculator button, a diagram's lit step), shore.css top. Focus judged by forcing the style
+   (headless gives no keyboard focus): Shawn should Tab through it once.
+2. Seasons change only the scene and grass/grassLit; checkContrast runs every reading pair in every season
+   (body ink 8.5:1 fall dawn to 13.8:1 winter dawn).
+3. Content treatments: colour only for warn (weakness) and good (built); the rest type, space and fine
+   rules. Proposal, language check and orin's review: meta/reviews/2026-12-22-content-treatments.md.
+   Left: `--violet` still fills illustration shapes in a few diagrams (pictures, not status).
+4. Rhythm: measure 29em (70 characters, was 88), the scale in shore.css's comment, spacing in body em
+   (style.css's top comment), `--radius` 10px and `--fine` everywhere (phone screenshots keep 18px: they
+   depict phones).
+
+Note: `npm run quick` does not rebuild docs/; run `npm run build` before a shot.
+Shawn's verdict on the eight-state composite and the phone is still to come.
