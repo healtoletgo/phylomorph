@@ -50,7 +50,7 @@ export const PALETTE = {
   hill: ['#83A34F', '#344B30'],
   earth: ['#C6A16E', '#58402E'],
   soil: ['#59402B', '#2A211A'],
-  sand: ['#C7B581', '#77745C'],
+  sand: ['#E4D3A0', '#8A8468'],
   mtnHaze: ['#BCC8D2', '#8E7AA0'],
   mtnFar: ['#96AABB', '#74648C'],
   mtnShade: ['#2A4058', '#1E1636'],
@@ -315,12 +315,12 @@ function landFrame(): string {
   const meadow = skyline(
     rand,
     [
-      [150, 9, 120],
+      [110, 22, 110], // in front of the headland, up to the middle of its face
       [430, 14, 200],
       [900, 10, 220],
       [1400, 12, 220],
     ],
-    [30, 120], // it starts low by the shore, so the headland's face shows, and rises in front of its right side
+    [44, 96], // it starts low by the shore, so the headland's face shows, and rises in front of its right side
     0.6,
   );
   const nearFaces = summits(near, 60),
@@ -527,33 +527,42 @@ const edge = (inset: number, k: number, phase = 0) => {
   for (let y = 0; y <= 1200; y += 8) pts.push(`${f1(inset + wiggle(y, k, phase))} ${y}`);
   return pts;
 };
-/** the far end of the beach, at the foot of the headland: px in the bank's frame, where the shore is at 28.
- * The beach comes out from under the headland's face between the shore and SHORE + EMERGE, and over APPROACH px
- * down the page it widens and moves out to its full place (sand from 16, the wet edge at 10). */
-const SHORE = 28,
-  EMERGE = 10,
-  APPROACH = 360;
-/** the bank's width in px: the shore.css .bank width must agree; its left is -28px, so the grass meets the shore */
-const W = 56;
 /** the headland at the shore, in the land's units (x 0 is the shore, y 300 the sea's horizon): a grassy hill
- * that rises from the meadow to a rounded lip over the sea, and under the lip a bare earth face, lit from the
- * sea, going down to the waterline, where the beach comes out from under it (bank()). The meadow lies in front
- * of the face's right side. */
+ * that rises from the meadow to a rounded nose over the sea, and under it a bare earth face, lit from the sea,
+ * undercut beneath the lip and going down to the waterline, where the beach comes out from under it (bank()).
+ * The meadow lies in front of the face's right side. */
 function headland(): string {
   const top = 300 - HEADLAND;
+  // the hill, with its rounded nose over the sea; its lower edge runs under the lip and down the face's right
+  // side, so the face shows below it
   const hill =
-    `M0 300L0 ${top + 26}C-3 ${top + 18} -2 ${top + 6} 9 ${top + 2}C30 ${top - 3} 80 ${top - 2} 140 ${top + 6}` +
-    `C220 ${top + 16} 320 ${top + 34} 420 ${top + 48}C500 ${top + 56} 560 ${top + 60} 640 300Z`;
+    `M-6 ${top + 20}C-8 ${top + 9} 0 ${top + 1} 18 ${top}C60 ${top - 2} 100 ${top + 1} 150 ${top + 8}` +
+    `C230 ${top + 18} 330 ${top + 36} 430 ${top + 50}C510 ${top + 58} 570 ${top + 62} 640 300L62 300` +
+    `C66 ${top + 62} 70 ${top + 46} 52 ${top + 30}C36 ${top + 33} 14 ${top + 33} 2 ${top + 29}C-3 ${top + 27} -6 ${top + 24} -6 ${top + 20}Z`;
+  // the earth face: undercut beneath the lip, bulging a little, down to the waterline
   const face =
-    `M1 ${top + 24}C8 ${top + 31} 30 ${top + 33} 62 ${top + 28}C70 ${top + 44} 66 ${top + 60} 78 300` +
-    `L3 300C0 ${top + 56} 5 ${top + 44} 1 ${top + 24}Z`;
-  const crack = `M22 ${top + 34}C27 ${top + 44} 24 ${top + 52} 32 ${top + 62}L36 ${top + 60}C29 ${top + 50} 32 ${top + 42} 27 ${top + 33}Z`;
+    `M0 ${top + 22}L56 ${top + 24}C72 ${top + 44} 68 ${top + 62} 64 300L7 300` +
+    `C10 ${top + 64} 14 ${top + 50} 9 ${top + 40}C6 ${top + 34} 2 ${top + 30} 0 ${top + 22}Z`;
+  // the face's side away from the light, and a band of darker earth
+  const shade = `M44 ${top + 30}C60 ${top + 42} 60 ${top + 62} 56 300L64 300C68 ${top + 62} 70 ${top + 44} 54 ${top + 28}Z`;
+  const band = `M9 ${top + 48}C26 ${top + 52} 44 ${top + 50} 62 ${top + 47}L63 ${top + 54}C44 ${top + 57} 26 ${top + 59} 10 ${top + 56}Z`;
   return (
-    `<path d="${hill}" fill="var(--hill)" filter="url(#paper)"/>` +
-    `<g class="headland-face"><path d="${face}" style="fill:color-mix(in srgb,var(--soil) 62%,var(--sand))" filter="url(#paper)"/>` +
-    `<path d="${crack}" style="fill:var(--soil)" opacity=".45"/></g>`
+    `<g class="headland-face"><path d="${face}" style="fill:color-mix(in srgb,var(--earth) 82%,var(--soil))"/>` +
+    `<path d="${band}" style="fill:var(--soil)" opacity=".28"/>` +
+    `<path d="${shade}" style="fill:var(--soil)" opacity=".45"/></g>` +
+    // a phone has no sea, so no cliff: there the face's place is hill (shore.css)
+    `<path class="headland-fill" d="M-10 ${top + 18}H66V300H-10Z" fill="var(--hill)"/>` +
+    `<path d="${hill}" fill="var(--hill)" filter="url(#paper)"/>`
   );
 }
+/** the beach, in the bank's frame (px; x 0 is 30px out to sea from the land's edge, so the shore is at 30):
+ * at full width the wet edge is at 12, dry sand from 18, and the grass from 54 (the beach reaches 24px under
+ * the land's padding). At the top it comes out from under the headland's face, between SHORE + 6 and
+ * SHORE + 30, and over APPROACH px down the page it widens out toward the sea to its full width. */
+const SHORE = 30,
+  APPROACH = 360;
+/** the bank's width in px: the shore.css .bank width (64px, left -30px) must agree */
+const W = 64;
 /** the shore on the land's left, tiled down its height: a faint shadow on the water, a thin foam line, wet sand, dry sand, then the meadow's lit edge */
 function bank(): string {
   const layer = (inset: number, k: number, phase: number, fillCss: string, extra = '') =>
@@ -576,19 +585,19 @@ function bank(): string {
   const approach =
     `<linearGradient id="foam-near" gradientUnits="userSpaceOnUse" x1="0" y1="${APPROACH * 0.45}" x2="0" y2="${APPROACH * 0.9}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>` +
     `<mask id="foam-mask"><rect width="${W}" height="${APPROACH}" fill="url(#foam-near)"/></mask>` +
-    piece(toward(SHORE, 10, 1.2, 0, 0.35, 1), 'color-mix(in srgb,var(--sand) 58%,var(--soil))') +
-    `<path d="M${band(toward(SHORE, 10.5, 1.2, 0, 0.35, 1))}" fill="none" style="stroke:var(--foam)" stroke-width="1.6" stroke-linecap="round" mask="url(#foam-mask)"/>` +
-    piece(toward(SHORE, 16, 1.5, 0.7, 0, 1), 'var(--sand)') +
-    piece(toward(SHORE + EMERGE, 28, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
-    piece(toward(SHORE + EMERGE + 1.6, 29.6, 2.6, 3.4, 0, 1), 'var(--grass)');
+    piece(toward(SHORE + 6, 12, 1.2, 0, 0.35, 1), 'color-mix(in srgb,var(--sand) 62%,var(--soil))') +
+    `<path d="M${band(toward(SHORE + 6, 12.5, 1.2, 0, 0.35, 1))}" fill="none" style="stroke:var(--foam)" stroke-width="1.6" stroke-linecap="round" mask="url(#foam-mask)"/>` +
+    piece(toward(SHORE + 6, 18, 1.5, 0.7, 0, 1), 'var(--sand)') +
+    piece(toward(SHORE + 30, 54, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
+    piece(toward(SHORE + 31.6, 55.6, 2.6, 3.4, 0, 1), 'var(--grass)');
   return (
     `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="${W}" height="1200" patternUnits="userSpaceOnUse">` +
-    layer(10, 1.2, 0, 'color-mix(in srgb,var(--sand) 58%,var(--soil))') + // wet sand, darker
-    foam(10.5, 1.2, 0, 1.6, 0.95) + // the wave's edge on the sand
-    layer(16, 1.5, 0.7, 'var(--sand)') + // dry sand
-    layer(28, 2.6, 3.4, 'var(--grassLit)', 'filter="url(#bank-paper)"') + // the meadow, a sheet of paper over the sand
+    layer(12, 1.2, 0, 'color-mix(in srgb,var(--sand) 62%,var(--soil))') + // wet sand, darker
+    foam(12.5, 1.2, 0, 1.6, 0.95) + // the wave's edge on the sand
+    layer(18, 1.5, 0.7, 'var(--sand)') + // dry sand
+    layer(54, 2.6, 3.4, 'var(--grassLit)', 'filter="url(#bank-paper)"') + // the meadow, a sheet of paper over the sand
     `<filter id="bank-paper" x="-50%" width="200%"><feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#0b1c37" flood-opacity=".28"/></filter>` +
-    layer(29.6, 2.6, 3.4, 'var(--grass)') +
+    layer(55.6, 2.6, 3.4, 'var(--grass)') +
     `</pattern></defs>${approach}<rect y="${APPROACH}" width="${W}" height="100%" fill="url(#bank)"/></svg>`
   );
 }

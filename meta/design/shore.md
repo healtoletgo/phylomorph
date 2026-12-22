@@ -80,8 +80,9 @@ spec left open.
   inland of the tree, and the tree turns to face them.
 - A headland at the shore (Shawn, 2026-12-22, from his sketch): the land ran flat to sea level and met the
   top-down beach abruptly. Now a grassy headland (HEADLAND, 78 of the banner's 300) rises at the shore to a
-  rounded lip, and under it a bare earth face, lit from the sea, goes down to the waterline; the near meadow
-  starts low by the shore and rises in front of the face's right side. The beach down the side comes out
-  from under the face, narrow, and over its first 360px (APPROACH) widens and moves out to its full place;
-  the wet sand and foam appear only lower down. (Two earlier tries, a lump of earth laid on the land and a
+  rounded nose over the sea, and under it an undercut earth face (the callouts' earth, lit from the sea,
+  with a darker band and its shaded side) goes down to the waterline; the near meadow rises in front of the
+  face's right side. The beach down the side is wider and brighter (about 42px; it reaches 24px under the
+  land's padding): it comes out from under the face and over its first 360px (APPROACH) widens out toward
+  the sea; the wet sand and foam appear only lower down. On a phone the face's place is plain hill. (Two earlier tries, a lump of earth laid on the land and a
   low bluff with a sliver of sand, read as stuck on and as too slight.)
