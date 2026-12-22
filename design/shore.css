@@ -17,9 +17,9 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 .brand{position:absolute;left:clamp(16px,2.2vw,32px);top:clamp(14px,2.2vw,28px);height:clamp(34px,3.8vw,50px);display:block;border-radius:6px}
 .logo{display:flex;align-items:center;gap:.2em;height:100%}.logo svg{height:100%;width:auto;display:block}.logo svg+svg{height:62%}
 .corner{position:absolute;right:clamp(10px,1.8vw,26px);top:clamp(12px,2vw,24px);display:flex;gap:2px}
-.corner :is(a,button){all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;cursor:pointer;filter:drop-shadow(0 1px 2px #0b1c3766)}
+.corner>:is(a,button),.search>button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;cursor:pointer;filter:drop-shadow(0 1px 2px #0b1c3766)}
 .corner svg{width:22px;height:22px}.corner .gh svg{width:20px;height:20px}
-.corner :is(a,button):hover{background:#ffffff26}.corner :is(a,button):focus-visible{outline:2px solid #fff;outline-offset:1px}
+.corner>:is(a,button):hover,.search>button:hover{background:#ffffff26}.corner>:is(a,button):focus-visible,.search>button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .hour[aria-pressed=true] .i-sun,.hour[aria-pressed=false] .i-moon{display:none}
 .brand:focus-visible{outline:2px solid var(--brand);outline-offset:4px}
 
@@ -79,3 +79,20 @@ small,.small{font-size:15px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){.sea-nav{transition:none!important}}
 @media(forced-colors:active){.sea,.banner svg,.sun,.moon{display:none}.sea-nav :is(a,button,.label,input,p){text-shadow:none}}
 @media print{.banner,.sea,.sea-nav,.open-nav,.bank,.bank-curve{display:none}.shore{display:block;background:none}.land{padding:0}}
+
+/* the hour changes by motion: the Sun sets below the horizon and the Moon rises, and the reverse */
+.sun{transition:translate 1.8s cubic-bezier(.45,0,.25,1)}
+.moon{translate:-50% calc(var(--banner) * 1.05);transition:translate 2.2s cubic-bezier(.45,0,.25,1)}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sun{translate:-50% 170%}:root:not([data-mode=light]) .moon{translate:-50% 0}}
+:root[data-mode=dark] .sun{translate:-50% 170%}:root[data-mode=dark] .moon{translate:-50% 0}
+@media(prefers-reduced-motion:reduce){.sun,.moon{transition:none}}
+/* search: an icon that opens into a field, in the corner with GitHub and the hour */
+.search{display:flex;align-items:center}
+.search input{width:0;padding:0;border:0;opacity:0;height:36px;border-radius:18px;background:#fffffff0;color:#152B3C;font:500 16px "Alegreya Sans",sans-serif;transition:width .25s ease,opacity .2s,padding .25s}
+.search.open input{width:min(240px,52vw);padding:0 14px;opacity:1}
+.search input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.search input::-webkit-search-cancel-button{cursor:pointer}
+#hits{position:fixed;z-index:20;margin:0;padding:6px;list-style:none;width:min(560px,calc(100vw - 24px));max-height:min(70vh,640px);overflow:auto;background:var(--grass);border-radius:9px 6px 11px 6px;box-shadow:0 10px 34px #0006;font:15px/1.4 "Alegreya Sans",sans-serif}
+#hits li{margin:0;max-width:none}#hits a{display:grid;gap:1px;padding:8px 10px;color:var(--ink);text-decoration:none;border-radius:6px}#hits a:hover,#hits a:focus{background:var(--grassLit);outline:0}
+#hits .in{color:var(--ink2);font-size:13px}#hits b{font-weight:600}#hits small{color:var(--ink2);font:14px/1.4 Alegreya,Georgia,serif}
+#hits mark{background:var(--grassLit);color:var(--ink);border-radius:2px;padding:0 1px;box-shadow:0 1px 0 var(--rule)}#hits .none{color:var(--ink);padding:8px}

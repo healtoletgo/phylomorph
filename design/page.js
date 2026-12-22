@@ -49,7 +49,6 @@ document.addEventListener('click',e=>{
 });
 addEventListener('hashchange',()=>show(location.hash.slice(1)||'overview'));
 const find=document.getElementById('find'),hits=document.getElementById('hits');
-find.placeholder='Search';find.setAttribute('aria-label','Search');
 // Search, as in mkdocs: every page's sections, by heading and by text; each result names its page and
 // section and shows the words found in place.
 let text;
@@ -57,7 +56,7 @@ const add=(el,tag,t,cls)=>{const e=document.createElement(tag);if(cls)e.classNam
 const snippet=(s,q)=>{const i=Math.max(0,...q.map(w=>s.indexOf(w)).filter(i=>i>=0).slice(0,1));return (i>60?'…':'')+s.slice(Math.max(0,i-60),i+110).trim()+'…'};
 const marked=(el,s,q)=>{const re=new RegExp('('+q.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');for(const part of s.split(re))if(part)re.test(part)?(add(el,'mark',part),re.lastIndex=0):el.append(part)};
 find.addEventListener('input',()=>{
-  const q=find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);hits.replaceChildren();hits.hidden=!q.length;if(!q.length)return;{const r=find.getBoundingClientRect();hits.style.left=r.left+'px';hits.style.top=r.bottom+6+'px'}
+  const q=find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);hits.replaceChildren();hits.hidden=!q.length;if(!q.length)return;{const r=find.getBoundingClientRect(),w=Math.min(560,innerWidth-24);hits.style.left=Math.max(12,r.right-w)+'px';hits.style.top=r.bottom+8+'px'}
   text??=INDEX.map(([t,p,id])=>{let s='',e=document.getElementById(id).nextElementSibling;while(e&&!/^H[123]$/.test(e.tagName)&&!e.querySelector('h2[id],h3[id]')){const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);while(w.nextNode())s+=' '+w.currentNode.data;e=e.nextElementSibling}return s.replace(/\s+/g,' ').trim()});
   const lower=text.map(s=>s.toLowerCase());
   // headings that hold every word first, then sections whose text does
@@ -85,3 +84,6 @@ calc.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
 // The live boxes start when first seen, and load the kernel only then.
 {const boxes=document.querySelectorAll('.live');const seen=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){seen.unobserve(e.target);import('./live.js').then(m=>m.start(e.target),err=>{console.error(err);const o=e.target.querySelector('.live-out');o.classList.add('bad');o.textContent='Loading the live example failed. '+err.message})}},{rootMargin:'200px'});boxes.forEach(b=>seen.observe(b))}
 show(location.hash.slice(1)||'overview');
+
+// a search begun on the home page arrives as ?q=
+{const q=new URLSearchParams(location.search).get('q');if(q){window.shoreSearch();find.value=q;find.dispatchEvent(new Event('input'))}}

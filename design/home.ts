@@ -131,7 +131,8 @@ export function home(docs: string, beside: string) {
 <ul>${TABS.map(([id, t, q]) => `<li><a href="design/#${id}"><b>${t}</b><span>${q}</span></a></li>`).join('')}</ul></section>
 <section class="notes" id="notes" aria-labelledby="nz"><h2 id="nz">Older notes and studies</h2><ul>${NOTES.map(([h, t, s]) => `<li><a href="${h}">${t}</a> <span>${s}</span></li>`).join('')}</ul></section>`,
     style: fs.readFileSync(new URL('home.css', import.meta.url), 'utf8'),
-    script: `{const s=document.querySelector('.strip'),m=document.querySelector('.move'),[a,b]=m.children;
+    script: `{const f=document.getElementById('find');f.placeholder='Search the design';f.addEventListener('keydown',e=>{const q=f.value.trim();if(e.key==='Enter'&&q)location.href='design/?q='+encodeURIComponent(q)})}
+{const s=document.querySelector('.strip'),m=document.querySelector('.move'),[a,b]=m.children;
 const show=()=>{m.hidden=s.scrollWidth<=s.clientWidth+1;a.disabled=s.scrollLeft<2;b.disabled=s.scrollLeft>s.scrollWidth-s.clientWidth-2};
 m.addEventListener('click',e=>{const k=e.target.closest('button');if(k)s.scrollBy({left:k.dataset.by*s.clientWidth*.8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
 s.addEventListener('scroll',show,{passive:true});addEventListener('resize',show);show()}`,

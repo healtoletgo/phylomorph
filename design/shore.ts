@@ -28,11 +28,11 @@ export const PALETTE = {
   horizon: ['#FFE5A2', '#FFB854'],
   cloud: ['#FFD3BF', '#F38AAE'],
   // the Sun (dawn only), the Moon and stars (dusk only)
-  sun: ['#FFF7C2', '#FFF7C200'],
+  sun: ['#FFF7C2', '#FF9A55'], // at dusk it has set: below the horizon, reddened as it went
   glowCore: ['#FFFBD5', '#FFFBD500'],
   glowInner: ['#FFE58Bb0', '#FFE58B00'],
   glowOuter: ['#FFB24B00', '#FFB24B00'],
-  moon: ['#FFF4D600', '#FFF4D6'],
+  moon: ['#FFF4D6', '#FFF4D6'], // at dawn it has set below the horizon
   moonGlow: ['#E7EAFF00', '#E7EAFF66'],
   star: ['#F7F5FF00', '#F7F5FF'],
   // water
@@ -62,7 +62,7 @@ export const PALETTE = {
   snow: ['#F4F1E6', '#D9D3EC'],
   canopy: ['#355C27', '#14291B'],
   foliage: ['#507C30', '#203B25'],
-  foliageLit: ['#8DA94B', '#3C5230'],
+  foliageLit: ['#86AA48', '#46644F'], // dawn: the low Sun; dusk: the Moon and the last light
   trunk: ['#665037', '#30291F'],
   // lettering, by the surface it sits on
   ink: ['#192B10', '#FFFFFF'],
@@ -263,14 +263,6 @@ function snow(rand: () => number, pts: Pt[], faces: Face[], minHeight: number): 
 
 function landFrame(): string {
   const rand = seeded(7829);
-  const farMains: Peak[] = [
-    [540, 128, 120],
-    [730, 190, 150],
-    [900, 150, 100],
-    [1090, 200, 160],
-    [1290, 140, 130],
-    [1480, 176, 150],
-  ];
   const nearMains: Peak[] = [
     [400, 88, 80],
     [585, 136, 105],
@@ -289,7 +281,6 @@ function landFrame(): string {
     [160, 480],
     4,
   );
-  const far = skyline(rand, withSpurs(rand, farMains), [200, 520], 6);
   const near = skyline(rand, withSpurs(rand, nearMains), [280, 470], 8);
   const foot = skyline(
     rand,
@@ -327,127 +318,69 @@ function landFrame(): string {
     [0, 45],
     0.6,
   );
-  const farFaces = summits(far, 90),
-    nearFaces = summits(near, 60),
+  const nearFaces = summits(near, 60),
     hazeFaces = summits(haze, 60);
   const stop = (o: number, m: Material) => `<stop offset="${o}" style="stop-color:var(--${m})"/>`;
-  // the last light of dusk, on the land side only: each ridge drawn again a little up and toward the sea, behind itself
-  const rim = (pts: Pt[]) => `<path d="${fill(pts)}" fill="var(--rim)" opacity=".5" transform="translate(-1.4 -1)"/>`;
   return `<svg class="land-sky" viewBox="0 0 1600 300" preserveAspectRatio="xMinYMax slice" aria-hidden="true" focusable="false">
 <defs><linearGradient id="hz-haze" x1="0" y1="0" x2="0" y2="1">${stop(0.2, 'mtnHaze')}${stop(0.9, 'hazeFar')}</linearGradient>
-<linearGradient id="hz-far" x1="0" y1="0" x2="0" y2="1">${stop(0.2, 'mtnFar')}${stop(0.85, 'hazeFar')}</linearGradient>
-<linearGradient id="hz-near" x1="0" y1="0" x2="0" y2="1">${stop(0.4, 'mtnNear')}${stop(1, 'hazeNear')}</linearGradient></defs>
+<linearGradient id="hz-near" x1="0" y1="0" x2="0" y2="1">${stop(0.4, 'mtnNear')}${stop(1, 'hazeNear')}</linearGradient>
+<filter id="paper" x="-5%" y="-30%" width="110%" height="160%"><feDropShadow dx="2.2" dy="1.6" stdDeviation="2.2" flood-color="#0b1c37" flood-opacity=".3"/></filter></defs>
 <path d="${fill(haze)}" fill="url(#hz-haze)"/>
 <path d="${shadows(rand, haze, hazeFaces)}" fill="var(--mtnShade)" opacity=".09"/>
-<path d="${fill(far)}" fill="url(#hz-far)"/>
-<path d="${snow(rand, far, farFaces, 150)}" fill="var(--snow)" opacity=".8"/>
-<path d="${shadows(rand, far, farFaces)}" fill="var(--mtnShade)" opacity=".13"/>
-${rim(near)}<path d="${fill(near)}" fill="url(#hz-near)"/>
+<g filter="url(#paper)"><path d="${fill(near)}" fill="url(#hz-near)"/>
 <path d="${snow(rand, near, nearFaces, 105)}" fill="var(--snow)" opacity=".92"/>
-<path d="${shadows(rand, near, nearFaces)}" fill="var(--mtnShade)" opacity=".2"/>
-${rim(foot)}<path d="${fill(foot)}" fill="var(--foothill)"/>
-${rim(coast)}<path d="${fill(coast)}" fill="var(--hill)"/>
-${rim(meadow)}<path d="${fill(meadow)}" fill="var(--grass)"/>
+<path d="${shadows(rand, near, nearFaces)}" fill="var(--mtnShade)" opacity=".2"/></g>
+<path d="${fill(foot)}" fill="var(--foothill)" filter="url(#paper)"/>
+<path d="${fill(coast)}" fill="var(--hill)" filter="url(#paper)"/>
+<path d="${fill(meadow)}" fill="var(--grass)" filter="url(#paper)"/>
 ${tree(seeded(311), 168, 297)}
 </svg>`;
 }
 
-/** a broadleaf tree near the shore: a curved trunk with a root flare, limbs seen through gaps, and foliage in value masses lit from the sea (left) */
+/** a tree as cut paper: a rounded trunk and three stacked layers of foliage (shade, body, and a lit piece
+ * toward the sea, where the Sun rises and the last light and the Moon are), each casting a soft shadow
+ * on the one behind; and the tree's own shadow on the meadow, away from the light */
 function tree(rand: () => number, x: number, y: number): string {
-  const limb = (pts: Pt[], w0: number, w1: number) => {
-    // a tapered limb: offset the centre line to each side and join
-    const side = (s: number) =>
-      pts.map(([px, py], i) => {
-        const [qx, qy] = pts[Math.min(i + 1, pts.length - 1)] as Pt;
-        const [ox, oy] = pts[Math.max(i - 1, 0)] as Pt;
-        const dx = qx - ox,
-          dy = qy - oy,
-          len = Math.hypot(dx, dy) || 1;
-        const w = (w0 + (w1 - w0) * (i / (pts.length - 1))) / 2;
-        return [f1(px - (dy / len) * w * s), f1(py + (dx / len) * w * s)] as Pt;
-      });
-    const l = side(1),
-      r = side(-1).reverse();
-    return `M${l.map((p) => p.join(' ')).join('L')}L${r.map((p) => p.join(' ')).join('L')}Z`;
+  const lobed = (ox: number, oy: number, rx: number, ry: number, lobes: number, amp: number, n = 72) => {
+    const phase = rand() * 6;
+    return closed(
+      Array.from({ length: n }, (_, i) => {
+        const t = (i / n) * 2 * Math.PI;
+        const k = 1 + amp * Math.sin(lobes * t + phase);
+        const flat = Math.sin(t) > 0 ? 0.74 : 1; // a crown is flatter underneath
+        return [ox + Math.cos(t) * rx * k, oy + Math.sin(t) * ry * k * flat] as Pt;
+      }),
+    );
   };
-  // drawn about the base (0 0), up is negative, then set on the meadow at 1.25 times
-  const trunk = 'M-11 1C-6 -3 -5 -12 -4.5 -24C-4 -38 -1 -50 1 -64L8 -64C8 -50 7 -38 7 -25C7 -13 9 -4 15 1Z';
-  const trunkShade = 'M2.5 -64L8 -64C8 -50 7 -38 7 -25C7 -13 9 -4 15 1L5 1C4.5 -8 3.5 -20 3.5 -30Z';
-  const limbs = [
-    limb(
-      [
-        [2, -52],
-        [-12, -70],
-        [-30, -82],
-      ],
-      4.6,
-      1.5,
-    ),
-    limb(
-      [
-        [4, -58],
-        [8, -80],
-        [3, -104],
-      ],
-      4.6,
-      1.6,
-    ),
-    limb(
-      [
-        [5, -54],
-        [24, -70],
-        [44, -80],
-      ],
-      3.8,
-      1.3,
-    ),
-    limb(
-      [
-        [3, -62],
-        [-8, -90],
-        [-18, -106],
-      ],
-      3.2,
-      1.1,
-    ),
-  ].join('');
-  // foliage masses: centre x, y, radii; a shade body, a mid body inset toward the sea, a lit cap, and highlights
-  const masses: [number, number, number, number][] = [
-    [-38, -90, 24, 15],
-    [-14, -112, 26, 17],
-    [14, -126, 22, 15],
-    [18, -100, 26, 16],
-    [46, -92, 20, 13],
-    [-50, -112, 15, 10],
-    [-4, -88, 18, 10],
-    [40, -118, 14, 10],
+  // the trunk and its two limbs, one outline, softened by closed()
+  const outline: Pt[] = [
+    [-10, 0],
+    [-5, -5],
+    [-4, -28],
+    [-6, -44],
+    [-21, -60],
+    [-18, -64],
+    [-3, -51],
+    [-1, -72],
+    [4, -72],
+    [5, -55],
+    [17, -66],
+    [20, -62],
+    [6, -46],
+    [5, -28],
+    [6, -5],
+    [11, 0],
   ];
-  const parts = { rim: '', shade: '', mid: '', lit: '', spark: '' };
-  for (const [cx, cy, rx, ry] of masses) {
-    const wob = 0.34;
-    const seed = rand();
-    const again = () => seeded(Math.floor(seed * 1e6) + 1);
-    parts.rim += blob(again(), cx - 1.8, cy - 1.2, rx, ry, wob, 20);
-    parts.shade += blob(again(), cx, cy, rx, ry, wob, 20);
-    parts.mid += blob(again(), cx - rx * 0.12, cy - ry * 0.16, rx * 0.8, ry * 0.76, wob, 20);
-    parts.lit += blob(again(), cx - rx * 0.3, cy - ry * 0.38, rx * 0.46, ry * 0.4, 0.3, 14);
-    for (let i = 0; i < 2; i++)
-      parts.spark += blob(
-        rand,
-        cx - rx * (0.3 + rand() * 0.4),
-        cy - ry * (0.35 + rand() * 0.35),
-        3 + rand() * 2.5,
-        1.8 + rand(),
-        0.3,
-        8,
-      );
-  }
-  // a soft cast shadow on the meadow, away from the sea
-  const cast = blob(rand, 40, 1, 66, 5, 0.12, 16);
-  return (
-    `<g class="tree" transform="translate(${x} ${y}) scale(1.25)"><path d="${cast}" fill="#0b1c37" opacity=".17"/><path d="${trunk}" fill="var(--trunk)"/><path d="${trunkShade}" fill="#000" opacity=".28"/><path d="${limbs}" fill="var(--trunk)"/>` +
-    `<path d="${parts.rim}" fill="var(--rim)"/><path d="${parts.shade}" fill="var(--canopy)"/><path d="${parts.mid}" fill="var(--foliage)"/><path d="${parts.lit}" fill="var(--foliageLit)" opacity=".9"/><path d="${parts.spark}" fill="var(--foliageLit)" opacity=".7"/></g>`
-  );
+  const trunk = closed(outline.map(([dx, dy]) => [x + dx * 0.72, y + dy] as Pt));
+  const cx = x + 4,
+    cy = y - 94;
+  return `<g class="tree">
+<ellipse cx="${x + 30}" cy="${y + 1}" rx="36" ry="3.2" fill="#0b1c37" opacity=".18"/>
+<path d="${trunk}" fill="var(--trunk)" filter="url(#paper)"/>
+<path d="${lobed(cx + 4, cy + 2, 54, 37, 7, 0.07)}" fill="var(--canopy)" filter="url(#paper)"/>
+<path d="${lobed(cx - 3, cy - 3, 45, 30, 6, 0.08)}" fill="var(--foliage)" filter="url(#paper)"/>
+<path d="${lobed(cx - 21, cy - 13, 27, 15, 5, 0.09)}" fill="var(--foliageLit)" filter="url(#paper)"/>
+</g>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -637,7 +570,7 @@ ${seaSky()}
 <svg class="moon" viewBox="-1 -1 2 2" aria-hidden="true" focusable="false"><path d="M0.2 -0.98A1 1 0 1 0 0.2 0.98A0.78 0.78 0 1 1 0.2 -0.98Z" fill="var(--moon)"/></svg>
 <div class="land-side">${landStars()}${landFrame()}</div>
 <a class="brand" href="${homeHref}" aria-label="${homeLabel}">${logo('s')}</a>
-<div class="corner"><a class="gh" href="https://github.com/healtoletgo/phylomorph" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" class="hour" aria-label="Dusk" aria-pressed="false" title="Dawn or dusk"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></svg></button></div>
+<div class="corner"><div class="search"><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="find" title="Search (/)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></g></svg></button><input id="find" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"><ul id="hits" hidden></ul></div><a class="gh" href="https://github.com/healtoletgo/phylomorph" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" class="hour" aria-label="Dusk" aria-pressed="false" title="Dawn or dusk"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></svg></button></div>
 </header>`;
 }
 
@@ -652,7 +585,7 @@ const PROPERTIES = Object.keys(PALETTE)
 /** the world's CSS: the palette at both hours, the banner, the water and the shore */
 function css(): string {
   return `${PROPERTIES}
-:root{${vars(0)};--sea-far:27%;--sea:27%;--banner:clamp(210px,30vw,320px);transition:${Object.keys(PALETTE)
+:root{${vars(0)};--sea-far:27%;--sea:27%;--banner:clamp(170px,21vw,250px);transition:${Object.keys(PALETTE)
     .map((k) => `--${k} .9s ease`)
     .join(',')}}
 @media(prefers-color-scheme:dark){:root:not([data-mode=light]){${vars(1)};color-scheme:dark}}

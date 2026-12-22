@@ -55,6 +55,44 @@ declare const OCEAN_JSON: Record<string, [string, string]>;
     document.querySelector<HTMLElement>('.brand')?.focus({ preventScroll: true });
   });
 
+  // ---- Search: an icon in the corner that opens into a field; "/" anywhere goes up to it
+  const box = document.querySelector<HTMLElement>('.search');
+  const field = document.querySelector<HTMLInputElement>('#find');
+  const searchButton = document.querySelector<HTMLButtonElement>('.search-open');
+  const hitList = document.getElementById('hits');
+  if (!box || !field || !searchButton || !hitList)
+    throw new Error(
+      'shore: the banner lacks its search (.search, #find, .search-open, #hits); render it through shell()',
+    );
+  const openSearch = () => {
+    box.classList.add('open');
+    searchButton.setAttribute('aria-expanded', 'true');
+    field.focus({ preventScroll: true });
+  };
+  const closeSearch = () => {
+    box.classList.remove('open');
+    searchButton.setAttribute('aria-expanded', 'false');
+    hitList.hidden = true;
+  };
+  (window as unknown as { shoreSearch: typeof openSearch }).shoreSearch = openSearch;
+  searchButton.addEventListener('click', () =>
+    box.classList.contains('open') && !field.value ? closeSearch() : openSearch(),
+  );
+  field.addEventListener('blur', () =>
+    setTimeout(() => {
+      if (!field.value && !box.contains(document.activeElement) && !hitList.contains(document.activeElement))
+        closeSearch();
+    }, 150),
+  );
+  addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, select, [contenteditable]'))
+      return;
+    e.preventDefault();
+    scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' });
+    openSearch();
+  });
+
   // ---- Contents, on narrow screens: the same ocean, drawn in from the left
   const narrow = matchMedia('(max-width: 760px)');
   const setOpen = (open: boolean) => {

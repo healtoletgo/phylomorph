@@ -230,17 +230,16 @@ const render = (site: boolean) => {
     if (!n || !current) return '';
     return `<a class="next" href="#${n.page.id}">Next: ${n.group === current.group ? '' : `${n.group}, `}${n.page.title}</a>`;
   };
-  const nav = `<div class="find"><input id="find" type="search" placeholder="Search" aria-label="Search" autocomplete="off"><ul id="hits" hidden></ul></div>
-${GROUPS.map((g) => {
-  const first = g.pages[0];
-  const items = g.pages
-    .map((p) => {
-      const headings = (toc.get(p.id) ?? []).map(([id, text]) => `<li><a href="#${id}">${text}</a></li>`).join('');
-      return `<li data-p="${p.id}"><a href="#${p.id}">${p.title}</a><ul class="toc">${headings}</ul></li>`;
-    })
-    .join('');
-  return `<div class="grp" data-t="${g.name}"><a class="label" href="#${first?.id}" data-t="${g.name}">${g.name}</a><ul>${items}</ul></div>`;
-}).join('')}`;
+  const nav = `${GROUPS.map((g) => {
+    const first = g.pages[0];
+    const items = g.pages
+      .map((p) => {
+        const headings = (toc.get(p.id) ?? []).map(([id, text]) => `<li><a href="#${id}">${text}</a></li>`).join('');
+        return `<li data-p="${p.id}"><a href="#${p.id}">${p.title}</a><ul class="toc">${headings}</ul></li>`;
+      })
+      .join('');
+    return `<div class="grp" data-t="${g.name}"><a class="label" href="#${first?.id}" data-t="${g.name}">${g.name}</a><ul>${items}</ul></div>`;
+  }).join('')}`;
   const pages = built
     .map(
       (b, i) =>

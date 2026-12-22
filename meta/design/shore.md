@@ -55,3 +55,10 @@ spec left open.
   page's sections); "‹ Contents" at the top shows every part again, without leaving the page. No new
   word: the navigation is already called Contents. Not reviewed by orin before building (a small
   view change with no new word); the restructure's merge review covers it.
+- The hours change by motion (Shawn): the Sun sets below the horizon, reddening, and the Moon rises; at
+  dawn the reverse. Search is an icon in the banner's corner that opens into a field; "/" anywhere goes up
+  to it; on the home page it opens the design with ?q=.
+- Paper cut (Shawn, 2026-12-22): the banner is lower (clamp(170px,21vw,250px)); the tallest range is gone
+  (the second tier and a pale distant ridge remain); each land layer and the tree cast a soft paper shadow
+  on what is behind (feDropShadow, light from the sea side); the tree is three stacked foliage layers and a
+  rounded trunk; the dusk rim lines (which read as outlines) are gone.
