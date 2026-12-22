@@ -78,3 +78,9 @@ spec left open.
   number of banner heights out to sea from the shore (Sun 0.5, Moon 0.85 and 0.36 down), the same as the
   land's scale, and their paths on the water are strips centred under them. On a phone (no sea) they stand
   inland of the tree, and the tree turns to face them.
+- A bluff at the shore (Shawn, 2026-12-22): the land ran flat to sea level and met the top-down beach
+  abruptly. The meadow now rises near the shore to a low bluff (BLUFF, 34 of the banner's 300), cut down to
+  a bare earth face lit from the sea, under the grass's lit lip, with a little sand at its foot. The beach
+  down the side begins as narrow as that sand and widens toward us over its first 360px (APPROACH); the
+  face runs along it and sinks from view; the wet sand and foam appear only lower down, near enough to see.
+  (A first try, a separate lump of earth on the land, read as stuck on and was dropped.)

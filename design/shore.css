@@ -20,6 +20,8 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 .sun{position:absolute;left:var(--sun-x);bottom:0;width:calc(var(--banner) * SUN_R * 2);aspect-ratio:1;translate:-50% 50%;border-radius:50%;background:var(--sun);
  box-shadow:0 0 calc(var(--banner) * .06) calc(var(--banner) * .02) var(--glowCore),0 0 calc(var(--banner) * .45) calc(var(--banner) * .14) var(--glowInner)}
 .moon{position:absolute;left:var(--moon-x);top:calc(var(--banner) * MOON_Y);width:calc(var(--banner) * MOON_R * 2);aspect-ratio:1;translate:-50% 0;rotate:-24deg;overflow:visible;filter:drop-shadow(0 0 9px var(--moonGlow))}
+/* the bluff's foot stands on the bank's top row (same left edge), as tall as the bluff (shore.ts BLUFF, of 300) */
+.bluff-foot{position:absolute;left:calc(var(--sea-far) - 28px);bottom:0;width:48px;height:calc(var(--banner) * BLUFF_SHARE);overflow:visible;pointer-events:none}
 .land-side{position:absolute;left:var(--sea-far);right:0;top:0;bottom:0}
 .land-side svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .brand{position:absolute;left:clamp(16px,2.2vw,32px);top:clamp(14px,2.2vw,28px);height:clamp(34px,3.8vw,50px);display:block;border-radius:6px}
@@ -39,7 +41,7 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 
 .sea-nav{grid-column:1;grid-row:1;position:sticky;top:0;align-self:start;z-index:2;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#fff6 transparent;
  padding:26px 14px 30px clamp(16px,2.2vw,32px);font:500 16px/1.45 "Alegreya Sans","Trebuchet MS",system-ui,sans-serif;--nav-ink:#FFFDF4;--nav-halo:#0B1C37}
-/* the contents lie on a pane of sea glass, with water on every side (the beach reaches 24px into the sea column, shore.ts bank(), so the right margin is larger): the water shows through, blurred and tinted toward one ink per
+/* the contents lie on a pane of sea glass, with water on every side (the beach reaches 18px into the sea column, shore.ts bank(), so the right margin is larger): the water shows through, blurred and tinted toward one ink per
    hour, so every line reads the same on any water (the frost lightens the water at dawn and darkens it at dusk, so a light tint gives >= 5:1 over the brightest and darkest water) */
 .sea-nav{--nav-ink:#152B3C;--glass:#FFFFFF;margin:12px 38px 12px 12px;top:12px;max-height:calc(100vh - 24px);border-radius:12px;padding:8px 14px 8px 12px;justify-self:center;width:max-content;transition:width .35s ease;max-width:calc(100% - 50px);box-sizing:border-box;
  background:color-mix(in srgb,var(--glass) 28%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);--frost:blur(8px) brightness(1.25) saturate(1.05);
@@ -61,7 +63,7 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 
 .land{grid-column:2;grid-row:1;position:relative;isolation:isolate;background:var(--grass);padding:clamp(26px,4vw,54px) clamp(20px,6%,84px) 80px;outline:0}
 /* the shore: the bank drawn down the land's left edge (shore.ts bank()), reaching a little into the water */
-.bank{position:absolute;top:0;bottom:0;left:-34px;width:56px;height:100%;z-index:-1;display:block;pointer-events:none}
+.bank{position:absolute;top:0;bottom:0;left:-28px;width:56px;height:100%;z-index:-1;display:block;pointer-events:none}
 
 /* reading on the meadow */
 .land a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
@@ -83,7 +85,7 @@ small,.small{font-size:15px;line-height:1.5}
  :root{--sea:0px;--sea-far:44vw}
  body{font-size:17px;line-height:1.65}
  .land{padding:28px 20px 96px 18px}
- .sea,.bank,.sea-sky{display:none}
+ .sea,.bank,.sea-sky,.bluff-foot{display:none}
  .land-side{left:0}
  /* no sea: the Sun and Moon stand over the land, inland of the tree, and the tree turns to face them */
  :root{--sun-x:calc(var(--banner) * 1.3);--moon-x:calc(var(--banner) * 1.15)}
