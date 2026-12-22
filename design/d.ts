@@ -1,4 +1,4 @@
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.mjs';
+import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
 const code=(t,c)=>`<figure><pre tabindex="0"><code>${t.replaceAll('&','&amp;').replaceAll('<','&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
 const L=(id,t)=>`<a href="#${id}">${t}</a>`;
 

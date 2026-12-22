@@ -1,4 +1,4 @@
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.mjs';
+import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
 const pic=(f,a,c)=>`<figure class="pic"><img src="${f}.jpg" alt="${a}"><figcaption>${c}</figcaption></figure>`;
 const dot=(x,y,r,c='var(--violet)')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 

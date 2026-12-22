@@ -1,15 +1,15 @@
-// The design document, one page. node design/build.mjs <folder> writes it there with its pictures, for the artifact;
+// The design document, one page. node design/build.ts <folder> writes it there with its pictures, for the artifact;
 // with --site (scripts/build.ts, into docs/phylomorph/design/) its logo leads to the site's home page.
 import fs from 'node:fs';
 const here=f=>new URL(f,import.meta.url),site=process.argv.includes('--site'),out=process.argv[2];
-if(!out||out.startsWith('--'))throw Error('usage: node design/build.mjs <folder> [--site]');
-import {overview,philosophy,experience} from './a.mjs';
-import {tour,calculated,runtime,library,more3,more3mid} from './g.mjs';
-import {forms,body,thoughts,making,light,land,water,plants} from './b.mjs';
-import {system,drawing,perf,solid,order,history,findings,questions} from './c.mjs';
-import {transform} from './f.mjs';
-import {more2} from './e.mjs';
-import {language,evaluation,approach,painting,practices,views,more,moreMid} from './d.mjs';
+if(!out||out.startsWith('--'))throw Error('usage: node design/build.ts <folder> [--site]');
+import {overview,philosophy,experience} from './a.ts';
+import {tour,calculated,runtime,library,more3,more3mid} from './g.ts';
+import {forms,body,thoughts,making,light,land,water,plants} from './b.ts';
+import {system,drawing,perf,solid,order,history,findings,questions} from './c.ts';
+import {transform} from './f.ts';
+import {more2} from './e.ts';
+import {language,evaluation,approach,painting,practices,views,more,moreMid} from './d.ts';
 const T=[
 ['Overview',[['overview','Phylomorph','A library for building dreamlike experiences, and the complete plan for making it.',overview],['tour','A five-minute tour','Six studies to open, and what each one found.',tour]]],
 ['Philosophy',[['philosophy','The idea','Why Phylomorph represents an experience, and not a place.',philosophy],['forms','Forms and appearances','What can appear, and how light meets it.',forms],['transform','Becoming','How one thing turns into another, as in a dream.',transform],['body','The body','The part of experience that is always closest.',body],['painting','Painting nature','Evoking nature instead of simulating it.',painting]]],
@@ -20,10 +20,10 @@ const T=[
 ['Implementation',[['performance','Speed','Sixty pictures a second, on a warm phone.',perf],['errors','Errors and checks','What happens when something goes wrong, and how faults are caught.',solid]]],
 ['Plan',[['plan','Order of work','Five steps, each with a way to know it is done.',order],['changes','Every change','All the changes in this document, by step.',null],['history','How it got here','What each earlier version taught.',history]]],
 ['Review',[['review','Findings','The strongest arguments against this design, and the answers.',findings],['weak','Weak points','The weakest part of every page, in one list.',null],['questions','Open questions','What is still undecided, and where the design came from.',questions]]]];
-import {h3} from './lib.mjs';
-import {place} from './refs.mjs';
-import {WORDS,FORMS,M,W} from './meta.mjs';
-import {logo,STYLE} from './logo.mjs';
+import {h3} from './lib.ts';
+import {place} from './refs.ts';
+import {WORDS,FORMS,M,W} from './meta.ts';
+import {logo,STYLE} from './logo.ts';
 const GRAVE=['','Could sink the idea','Could hurt the people using it, or the project','Needs work, and the way is known'];
 const steps={1:['Protect','ux-save ux-undo ux-fail ar-doc ln-one re-recover re-stall re-panic re-scene th-private pl-people lb-host'],2:['Clear','ux-gesture ux-names ux-access ap-count vw-set ph-one ph-check dr-holes dr-old ar-names ar-swap ar-origin la-once pe-eye pe-worker pe-one hi-restart hi-one ca-show lb-input'],3:['Connect','ph-thought ph-physics ph-transform tr-live tr-hold mf-memory ux-select th-rules na-shadow li-any la-names pa-patch pa-sum ar-relate dr-grass dr-tag pl-early pl-twoscenes pn-alike ev-keep ev-live ap-break mk-fence pa-flower th-comp lb-page'],4:['Extract','ar-open mf-values ln-core ln-fields ln-bridge ln-check ev-stage ev-ask'],5:['Grow','bo-first bo-one bo-private mk-forms mk-scope mk-share li-clouds la-ground wa-reflect wa-compose wa-river pa-wind pn-library-first pr-first pr-sense vw-contact mk-answer']};
 const pages=T.flatMap(([t,ps])=>ps.map(([id,n,s,h])=>({t,id,n,s,h:h&&h.join('')})));

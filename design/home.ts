@@ -1,6 +1,6 @@
 // The site's first page: Arising, every demo in one strip, and the way into the design document.
 import fs from 'node:fs';
-import {logo,STYLE} from './logo.mjs';
+import {logo,STYLE} from './logo.ts';
 
 // newest first; every one of these must open and run
 const DEMOS=[

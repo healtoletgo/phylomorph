@@ -4,9 +4,9 @@
 
 **Phylomorph is a library** for building dreamlike experiences; its first app is Bell & Silence, and Arising is its laboratory (2026-12-21). Its foundation is forms, relationships and attention: there is no matter underneath, and ink is one look and one manner of change.
 
-**The design document** is the primary description of Phylomorph: published at `/design/`, source in `design/` (`a`–`g.mjs` are its pages, `meta.mjs` its words and weak points, `build.mjs` checks every link, id and picture). `design/home.mjs` is the site's home page: Arising, the strip of every demo, the door to the document. `npm run build` writes both. The public Claude artifact is the same document: `node design/build.mjs <folder>`, then publish that folder. `design/test.js` is its self-test, run in the page.
+**The design document** is the primary description of Phylomorph: published at `/design/`, source in `design/` (`a`–`g.ts` are its pages, `meta.ts` its words and weak points, `build.ts` checks every link, id and picture). `design/home.ts` is the site's home page: Arising, the strip of every demo, the door to the document. `npm run build` writes both. The public Claude artifact is the same document: `node design/build.ts <folder>`, then publish that folder. `design/test.js` is its self-test, run in the page.
 
-**Every historic demo must keep running** (2026-12-21). A demo whose source no longer builds it right is frozen: its last working build is committed as it was, with the commit named at the top of its index.html (`scene.html`, `water/`, `water2/`, `water-pool/`, `terrain-first/`, `landfall-first/` in docs/phylomorph). When a change breaks an old demo, freeze it; add any new demo to `DEMOS` in `design/home.mjs`.
+**Every historic demo must keep running** (2026-12-21). A demo whose source no longer builds it right is frozen: its last working build is committed as it was, with the commit named at the top of its index.html (`scene.html`, `water/`, `water2/`, `water-pool/`, `terrain-first/`, `landfall-first/` in docs/phylomorph). When a change breaks an old demo, freeze it; add any new demo to `DEMOS` in `design/home.ts`.
 
 **2026-12-19.** Arising is active in crates/arising and src/arising. Build with `npm run arising`. Bedrock is frozen and remains published. Its unfinished grass shader is preserved on branch `bedrock-grass-wip`.
 

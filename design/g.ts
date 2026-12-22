@@ -1,5 +1,5 @@
 // The tour, how one experience is calculated, and Phylomorph as a library; with what the second outside reading added.
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.mjs';
+import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
 const L=(id,t)=>`<a href="#${id}">${t}</a>`;
 const S='https://phylomorph.healtoletgo.com/';
 

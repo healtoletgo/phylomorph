@@ -1,4 +1,4 @@
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.mjs';
+import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
 const sm='style="font-size:14px"';
 const F=(id)=>f=>`<a href="#${id}">${f}</a>`;
 

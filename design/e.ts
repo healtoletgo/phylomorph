@@ -1,4 +1,4 @@
-import {B,txt,mid,box,arr,svg,fig,table,h3,ul} from './lib.mjs';
+import {B,txt,mid,box,arr,svg,fig,table,h3,ul} from './lib.ts';
 const L=(id,t)=>`<a href="#${id}">${t}</a>`;
 const fold=(t,h)=>`<details><summary>${t}</summary>${h}</details>`;
 const code=(t,c)=>`<figure><pre tabindex="0"><code>${t}</code></pre><figcaption>${c}</figcaption></figure>`;

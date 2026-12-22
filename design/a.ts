@@ -1,5 +1,5 @@
-import {WORDS} from './meta.mjs';
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul,phone,marks,card} from './lib.mjs';
+import {WORDS} from './meta.ts';
+import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul,phone,marks,card} from './lib.ts';
 const ring=(r,o)=>`<path d="M${450-r} 440A${r} ${r} 0 0 1 ${450+r} 440" fill="none" stroke="currentColor" stroke-width="1.3" opacity="${o}"/>`;
 export const concept=svg(900,480,'The Eye at the centre, with thoughts and breath closest, body and grass further out, mountains beyond, and the Sun and stars at infinity',
  `<path d="M30 440A420 420 0 0 1 870 440Z" fill="var(--dusk)"/>`+ring(420,.5)+ring(300,.5)+ring(180,.5)

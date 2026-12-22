@@ -8,7 +8,7 @@ import { buildPhylomorph } from './phylomorph.ts';
 const [studies, inked] = await Promise.all([buildPhylomorph(), setInk()]);
 process.stdout.write(`built ${studies.join(', ')}\n`);
 // the home page and the design document, last: the home page checks that every demo it links to is there
-execFileSync(process.execPath, ['design/site.mjs'], {
+execFileSync(process.execPath, ['design/site.ts'], {
   cwd: new URL('..', import.meta.url),
   stdio: 'inherit',
 });

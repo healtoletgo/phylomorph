@@ -1,4 +1,4 @@
-import {M} from './meta.mjs';
+import {M} from './meta.ts';
 let n=0;
 export const B='font-weight="700"';
 const K={bad:['var(--coralbg)','var(--coral)'],good:['var(--goodbg)','var(--good)'],soft:['var(--dusk)','var(--violet)'],half:['var(--dusk)','var(--violet)'],open:['var(--bg)','var(--coral)','stroke-dasharray="7 5" stroke-width="2"']};
