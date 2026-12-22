@@ -30,7 +30,7 @@ export const page: Page = {
             900,
             250,
             'A thought has content, may be about something, and has a chosen audience',
-            box(330, 85, 240, 84, 'A thought', '', 'soft') +
+            box(330, 85, 240, 84, 'A thought', '', '') +
               box(10, 20, 230, 84, 'What it is', 'words, photo, video,|sound, touch, light') +
               arr('M240 70 326 108') +
               box(10, 146, 230, 84, 'What it is about', 'a thing, a place,|a moment, or nothing') +

@@ -47,8 +47,8 @@ export const page: Page = {
             box(20, 16, 270, 60, 'Nature’s usual rule', 'high thin cloud near the Moon') +
               box(20, 95, 270, 60, 'The artist', '“violet, every night”') +
               box(20, 174, 270, 60, 'A companion', 'suggests one, later', 'open') +
-              box(385, 75, 200, 100, 'A halo', 'size, width,|colour, strength', 'soft') +
-              box(680, 75, 200, 100, 'The picture', 'can’t tell where|it came from', 'good') +
+              box(385, 75, 200, 100, 'A halo', 'size, width,|colour, strength', '') +
+              box(680, 75, 200, 100, 'The picture', 'can’t tell where|it came from', '') +
               arr('M290 46 381 105') +
               arr('M290 125H381') +
               arr('M290 204 381 146') +

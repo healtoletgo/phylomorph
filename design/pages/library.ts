@@ -38,7 +38,7 @@ export const page: Page = {
               170,
               'Bell &amp; Silence',
               'keeps the time|plays the bells|owns Start, Pause and Stop|saves the person’s settings',
-              'soft',
+              '',
             ) +
               box(
                 580,

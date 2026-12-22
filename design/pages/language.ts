@@ -37,8 +37,8 @@ export const page: Page = {
             box(20, 20, 230, 56, 'Touch and sliders') +
               box(20, 97, 230, 56, 'Text') +
               box(20, 174, 230, 56, 'A companion', 'later', 'open') +
-              box(345, 76, 220, 98, 'The saved scene', 'one description,|written in one language', 'soft') +
-              box(660, 76, 220, 98, 'The picture', 'worked out|when it’s needed', 'good') +
+              box(345, 76, 220, 98, 'The saved scene', 'one description,|written in one language', '') +
+              box(660, 76, 220, 98, 'The picture', 'worked out|when it’s needed', '') +
               arr('M250 48 341 108') +
               arr('M250 125H341') +
               arr('M250 202 341 142') +

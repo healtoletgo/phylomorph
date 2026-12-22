@@ -128,11 +128,11 @@ export const page: Page = {
             'A failure is reported in plain words, the picture is rebuilt from the saved scene, and the person carries on',
             box(10, 15, 200, 76, 'Something fails', 'the graphics stop') +
               arr('M210 53H236') +
-              box(240, 15, 200, 76, 'It says so', 'one plain sentence', 'soft') +
+              box(240, 15, 200, 76, 'It says so', 'one plain sentence', '') +
               arr('M440 53H466') +
-              box(470, 15, 200, 76, 'It recovers', 'from the saved scene', 'good') +
+              box(470, 15, 200, 76, 'It recovers', 'from the saved scene', '') +
               arr('M670 53H696') +
-              box(700, 15, 190, 76, 'Carry on', 'same view, same work', 'good'),
+              box(700, 15, 190, 76, 'Carry on', 'same view, same work', ''),
           ),
           'If it can’t recover, it says what still works and what to do next. <a href="#re-to">More on errors.</a>',
         ) +

@@ -36,8 +36,8 @@ export const page: Page = {
               ['1. Protect', 'nothing gets lost', 'good'],
               ['2. Clear', 'remove what is|in the way', ''],
               ['3. Connect', 'two small scenes', 'open'],
-              ['4. Extract', 'keep what both|scenes used', 'soft'],
-              ['5. Grow', 'a whole world', 'soft'],
+              ['4. Extract', 'keep what both|scenes used', ''],
+              ['5. Grow', 'a whole world', ''],
             ])
               .map(
                 ([t, b, c], i) =>
@@ -156,8 +156,7 @@ export const page: Page = {
             ])
               .map(
                 ([a, b], i) =>
-                  box(8 + i * 226, 30, 190, 74, a, b, 'soft') +
-                  (i < 3 ? arr(`M${200 + i * 226} 67H${230 + i * 226}`) : ''),
+                  box(8 + i * 226, 30, 190, 74, a, b, '') + (i < 3 ? arr(`M${200 + i * 226} 67H${230 + i * 226}`) : ''),
               )
               .join(''),
           ),

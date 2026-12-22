@@ -89,7 +89,7 @@ valley     mist follows the breath</pre><p>The mountain, the snow and the Sun ex
             900,
             330,
             'Writing becomes dependencies, which are reduced by what is known and by what is asked, and only the remainder is calculated',
-            box(20, 30, 190, 74, 'What was written', 'forms and|relationships', 'soft') +
+            box(20, 30, 190, 74, 'What was written', 'forms and|relationships', '') +
               arr('M212 67H246') +
               box(250, 30, 190, 74, 'What needs what', 'followed back from|the question') +
               arr('M442 67H476') +

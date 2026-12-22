@@ -7,11 +7,10 @@ export const rows = <T extends unknown[] | []>(a: T[]): T[] => a;
 export const B = 'font-weight="700"';
 type Fill = readonly [string, string, string?];
 const K: Record<string, Fill> = {
-  bad: ['var(--coralbg)', 'var(--coral)'],
-  good: ['var(--goodbg)', 'var(--good)'],
-  soft: ['var(--dusk)', 'var(--violet)'],
-  half: ['var(--dusk)', 'var(--violet)'],
-  open: ['var(--bg)', 'var(--coral)', 'stroke-dasharray="7 5" stroke-width="2"'],
+  bad: ['var(--bg)', 'var(--warn)'],
+  good: ['color-mix(in srgb,var(--good) 22%,var(--bg))', 'var(--good)'],
+  half: ['var(--bg)', 'var(--good)', 'stroke-width="2"'],
+  open: ['var(--bg)', 'currentColor', 'stroke-dasharray="7 5" stroke-width="2"'],
 };
 export const txt = (x: number | string, y: number | string, t: string, o = '') =>
   `<text x="${x}" y="${y}" font-size="15" fill="currentColor" ${o}>${t}</text>`;

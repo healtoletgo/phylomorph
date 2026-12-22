@@ -35,9 +35,9 @@ export const page: Page = {
             900,
             170,
             'What a thing is, how it appears, and how much work is done now, as three separate boxes',
-            box(20, 30, 260, 100, 'What a thing is', 'a billion blades of grass,|described in one line', 'soft') +
-              box(320, 30, 260, 100, 'How it appears', 'a green shimmer|on a far hillside', 'soft') +
-              box(620, 30, 260, 100, 'Work done now', 'a few steps for each|pixel that changed', 'good') +
+            box(20, 30, 260, 100, 'What a thing is', 'a billion blades of grass,|described in one line', '') +
+              box(320, 30, 260, 100, 'How it appears', 'a green shimmer|on a far hillside', '') +
+              box(620, 30, 260, 100, 'Work done now', 'a few steps for each|pixel that changed', '') +
               arr('M280 80H316') +
               arr('M580 80H616'),
           ),
@@ -68,7 +68,7 @@ export const page: Page = {
               ]) +
               [68, 144, 220, 296].map((y) => arr(`M280 ${y}V${y + 16}`)).join(''),
           ),
-          'Green is built, violet partly built, dashed not built. An ordinary renderer is only the last of these.',
+          'A green box is built, a green outline partly built, a dashed outline not built. An ordinary renderer is only the last of these.',
         ) +
         '<p>In one phrase: not a graphics engine, but <b>a compiler for experience</b>. It takes a description of what could be felt and seen, and turns it into the least work that shows it.</p>' +
         h3('ap-limits', 'The limits are what make it possible') +

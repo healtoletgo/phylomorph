@@ -41,7 +41,7 @@ export const page: Page = {
               txt(24, 342, 'a mountain here') +
               txt(24, 366, 'warmth, everywhere') +
               txt(24, 390, 'this light reaches only that grass') +
-              `<rect x="392" y="8" width="500" height="434" rx="8" fill="none" stroke="var(--violet)" stroke-width="2"/>` +
+              `<rect x="392" y="8" width="500" height="434" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
               txt(408, 36, 'What is experienced (worked out)', B) +
               arr('M324 97H406') +
               box(410, 56, 290, 82, 'Basic operations', 'to be found by experiment', 'open') +
@@ -60,7 +60,7 @@ export const page: Page = {
                 'half',
               ),
           ),
-          '<b class="k good">Green</b> is built. <b class="k half">Violet</b> is partly built. <b class="k open">Dashed</b> is not built yet.',
+          '<b class="k good">Green</b> is built. <b class="k half">A green outline</b> is partly built. <b class="k open">Dashed</b> is not built yet.',
         ) +
         h3('ar-ideas', 'The six ideas it rests on') +
         table(

@@ -5,12 +5,11 @@ import { FORMS, WORDS } from './meta.ts';
 export const stripTags = (html: string) => html.replace(/<[^>]+>/g, '');
 
 const STATUS_WORDS: [cls: string, words: string][] = [
-  ['yes', 'Built|Strong|Works?|Yes'],
-  ['part', 'Partly'],
-  ['none', 'None visible|None|Not built|Not in Arising|Weak|Unsafe|Smooth|No'],
+  ['yes', 'Built'],
+  ['none', 'Weak|Unsafe'],
 ];
 
-/** A table cell that opens with a status word in bold (Built, Partly, None ...) gets a coloured tag. */
+/** A table cell that opens with a status word in bold (Built; Weak, Unsafe) gets a colour: good for built, warn for a weakness. Other words stay plain bold. */
 export const tagStatusWords = (html: string) => {
   let out = html;
   for (const [cls, words] of STATUS_WORDS)

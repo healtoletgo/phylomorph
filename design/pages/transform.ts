@@ -84,11 +84,11 @@ export const page: Page = {
             900,
             150,
             'A transition joins one form to another. Each form is still described and drawn by itself',
-            box(10, 34, 230, 84, 'A form', 'the mountain, still alive|to light and weather', 'good') +
+            box(10, 34, 230, 84, 'A form', 'the mountain, still alive|to light and weather', '') +
               arr('M244 76H326') +
               box(330, 34, 240, 84, 'A transition', 'how far along it is,|and in what manner', 'open') +
               arr('M574 76H656') +
-              box(660, 34, 230, 84, 'A new form', 'the word, already complete|in itself', 'soft'),
+              box(660, 34, 230, 84, 'A new form', 'the word, already complete|in itself', ''),
           ),
           'The transition owns neither form. It decides, for each direction, which of the two is seen there, and how. When it ends, only the new form is left.',
         ) +

@@ -64,7 +64,7 @@ export const page: Page = {
             900,
             230,
             'One definition of an oak gives three trees; one of them has its own height',
-            box(20, 60, 210, 100, 'The kind: Oak', 'leaf shape, bark,|how it branches', 'soft') +
+            box(20, 60, 210, 100, 'The kind: Oak', 'leaf shape, bark,|how it branches', '') +
               [0, 1, 2].map((i) => arr(`M232 ${95 + i * 10} ${386 + i * 180} ${i ? 70 : 120}`)).join('') +
               tree(420, 190, 1.1) +
               tree(600, 190, 1.1) +

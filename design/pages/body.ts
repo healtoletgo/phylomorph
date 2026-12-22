@@ -41,7 +41,7 @@ export const page: Page = {
               ['Nearby world', 'plants, ground'],
               ['Sky', 'never reached'],
             ])
-              .map(([a, b], i) => box(6 + i * 180, 60 - i * 8, 168, 56 + i * 8, a, b, i < 3 ? 'soft' : ''))
+              .map(([a, b], i) => box(6 + i * 180, 60 - i * 8, 168, 56 + i * 8, a, b, i < 3 ? '' : ''))
               .join('') +
               arr('M20 138H880') +
               txt(20, 30, 'Closest to experience', B) +

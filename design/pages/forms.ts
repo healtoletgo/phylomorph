@@ -30,11 +30,11 @@ export const page: Page = {
             900,
             190,
             'A form, together with where it is and what it is related to, gives an appearance to the Eye',
-            box(10, 40, 220, 110, 'A form', 'a leaf: thin, green,|veined, pale beneath', 'soft') +
+            box(10, 40, 220, 110, 'A form', 'a leaf: thin, green,|veined, pale beneath', '') +
               arr('M232 95H306') +
-              box(310, 40, 220, 110, 'Its situation', 'over your hand,|with the Sun behind it', 'soft') +
+              box(310, 40, 220, 110, 'Its situation', 'over your hand,|with the Sun behind it', '') +
               arr('M532 95H606') +
-              box(610, 40, 280, 110, 'An appearance', 'glowing green, veins dark,|edges bright', 'good'),
+              box(610, 40, 280, 110, 'An appearance', 'glowing green, veins dark,|edges bright', ''),
           ),
           'The leaf hasn’t changed when the Sun moves behind it. Its appearance has.',
         ) +

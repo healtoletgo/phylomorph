@@ -439,3 +439,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | builder (Sonnet 5.5) | Design site restructure: one file per page, typed model, actionable errors | 187,224 | living-shore |
 | 2026-12-22 | orin (Opus 5.5) | Restructure merge review | 57,088 | living-shore |
 | 2026-12-22 | orin (Opus 5.5) | Seasons design, language check | 29,180 | living-shore |
+| 2026-12-22 | orin (Opus 5.5) | Content treatments proposal review | 40,904 | shore-refinement |
+| 2026-12-22 | builder (Sonnet 5.5) | Content treatments down to warn and good (job 3) | 73,148 | shore-refinement |

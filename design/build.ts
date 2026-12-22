@@ -228,7 +228,7 @@ const render = (site: boolean) => {
     const n = built[i + 1];
     const current = built[i];
     if (!n || !current) return '';
-    return `<a class="next" href="#${n.page.id}">Next: ${n.group === current.group ? '' : `${n.group}, `}${n.page.title}</a>`;
+    return `<a class="next" href="#${n.page.id}">Next: ${n.group === current.group ? '' : `${n.group}, `}${n.page.title} →</a>`;
   };
   const nav = `${GROUPS.map((g) => {
     const first = g.pages[0];
