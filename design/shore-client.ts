@@ -1,0 +1,121 @@
+// The Living Shore in the browser: the hour (Dawn, Dusk), Horizon, Contents on narrow screens,
+// and navigation ink chosen for the water under each line. shore.ts fills in the ocean table below.
+{
+  const root = document.documentElement;
+  const nav = document.querySelector<HTMLElement>('.sea-nav');
+  const coast = document.querySelector<HTMLElement>('.shore');
+  const noteEl = document.getElementById('note');
+  const opener = document.querySelector<HTMLButtonElement>('.open-nav');
+  if (!nav || !coast || !noteEl || !opener) throw Error('shore: the page lacks .sea-nav, .shore, .open-nav or #note; render it through shell() in design/shore.ts');
+
+  /** the one place this page tells a person something went wrong or was done instead */
+  const note = (text: string) => {
+    noteEl.textContent = text;
+    noteEl.hidden = false;
+    setTimeout(() => {
+      noteEl.hidden = true;
+    }, 7000);
+  };
+  (window as unknown as { shoreNote: typeof note }).shoreNote = note;
+  if (root.dataset.modeError) note(`The browser would not say which hour you chose last time, so this follows your system: ${root.dataset.modeError}`);
+
+  // ---- the hour
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const dusk = () => (root.dataset.mode ? root.dataset.mode === 'dark' : dark.matches);
+  const hourButtons = [...document.querySelectorAll<HTMLButtonElement>('.hour button')];
+  const showHour = () => {
+    for (const b of hourButtons) b.setAttribute('aria-pressed', String((b.dataset.mode === 'dark') === dusk()));
+    ink();
+  };
+  for (const b of hourButtons)
+    b.addEventListener('click', () => {
+      root.dataset.mode = b.dataset.mode;
+      showHour();
+      try {
+        localStorage.setItem('phylomorph-mode', b.dataset.mode ?? '');
+      } catch (e) {
+        note(`The hour changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
+      }
+    });
+  dark.addEventListener('change', showHour);
+  new MutationObserver(showHour).observe(root, { attributes: true, attributeFilter: ['data-mode'] });
+
+  // ---- Horizon: back up to the sky
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  document.querySelector('.horizon')?.addEventListener('click', () => {
+    scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' });
+    document.querySelector<HTMLElement>('.brand')?.focus({ preventScroll: true });
+  });
+
+  // ---- Contents, on narrow screens: the same ocean, drawn in from the left
+  const narrow = matchMedia('(max-width: 760px)');
+  const setOpen = (open: boolean) => {
+    nav.classList.toggle('open', open);
+    opener.setAttribute('aria-expanded', String(open));
+    if (open) nav.querySelector<HTMLElement>('a[aria-current], a, input')?.focus();
+    else opener.focus({ preventScroll: true });
+    ink();
+  };
+  opener.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
+  nav.addEventListener('click', e => {
+    if (narrow.matches && (e.target as Element).closest('a')) setOpen(false);
+  });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && nav.classList.contains('open')) setOpen(false);
+  });
+  narrow.addEventListener('change', () => {
+    if (!narrow.matches) nav.classList.remove('open');
+    ink();
+  });
+
+  // ---- ink on water: the ocean's colour is known (shore.ts OCEAN), so each line takes the ink that reads
+  // best over the water behind its top and bottom; it changes only when the other is clearly better.
+  const OCEAN: Record<string, [string, string]> = OCEAN_JSON;
+  const stops = Object.entries(OCEAN).map(([at, c]) => [Number(at), c] as const);
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const rgb = (hex: string) => [1, 3, 5].map(i => lin(Number.parseInt(hex.slice(i, i + 2), 16) / 255)) as [number, number, number];
+  const lum = ([r, g, b]: number[]) => 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const LIGHT = lum(rgb('#FFFDF4')), DARK = lum(rgb('#152B3C'));
+  const water = (y: number, hour: 0 | 1) => {
+    let i = 0;
+    while (i < stops.length - 1 && (stops[i + 1]?.[0] ?? 0) < y) i++;
+    const a = stops[i], b = stops[Math.min(i + 1, stops.length - 1)];
+    if (!a || !b) throw Error('shore: OCEAN has no stops');
+    const t = b[0] === a[0] ? 0 : Math.min(1, Math.max(0, (y - a[0]) / (b[0] - a[0])));
+    const p = rgb(a[1][hour]), q = rgb(b[1][hour]);
+    return lum(p.map((v, k) => v + ((q[k] ?? 0) - v) * t));
+  };
+  let queued = false;
+  function ink() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const lines = nav.querySelectorAll<HTMLElement>('a, button, .label, input, p');
+      if (narrow.matches) {
+        // the drawer is deep water from top to bottom
+        for (const l of lines) l.classList.replace('dk', 'lt') || l.classList.add('lt');
+        return;
+      }
+      const top = coast.getBoundingClientRect().top, hour = dusk() ? 1 : 0;
+      const rects = [...lines].map(l => l.getBoundingClientRect());
+      lines.forEach((l, i) => {
+        const r = rects[i];
+        if (!r || r.height === 0) return;
+        const bg = [water(r.top - top, hour), water(r.bottom - top, hour)];
+        const light = Math.min(...bg.map(b => ratio(LIGHT, b))), darkInk = Math.min(...bg.map(b => ratio(DARK, b)));
+        const was = l.classList.contains('dk') ? 'dk' : l.classList.contains('lt') ? 'lt' : '';
+        const want = was === 'dk' ? (light > darkInk * 1.15 ? 'lt' : 'dk') : darkInk > light * 1.15 ? 'dk' : 'lt';
+        if (want !== was) {
+          l.classList.remove('dk', 'lt');
+          l.classList.add(want);
+        }
+      });
+    });
+  }
+  addEventListener('scroll', ink, { passive: true });
+  addEventListener('resize', ink);
+  new ResizeObserver(ink).observe(nav);
+  showHour();
+}

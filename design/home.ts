@@ -1,6 +1,6 @@
 // The site's first page: Arising, every demo in one strip, and the way into the design document.
 import fs from 'node:fs';
-import {logo,STYLE} from './logo.ts';
+import {shell} from './shore.ts';
 
 // newest first; every one of these must open and run
 const DEMOS=[
@@ -60,32 +60,27 @@ export function home(docs,beside){
   if(!fs.existsSync(`${docs}/${f}`)&&!fs.existsSync(`${beside}/${f}`))missing.push(f);
  }
  if(missing.length)throw Error(`home page: these are linked but do not exist: ${missing.join(', ')}`);
- return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Phylomorph</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="What is the language of dreams? Phylomorph is a library for building places where a mountain, your hand and a thought can answer each other. Open the newest version, every earlier one, and the complete design.">
-<meta property="og:title" content="Phylomorph"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">
-<link rel="icon" href="img/mark.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
-<style>${fs.readFileSync(new URL('home.css',import.meta.url),'utf8')}${STYLE}</style>
-<script>{let m;try{m=localStorage.getItem('phylomorph-mode')}catch(e){document.documentElement.dataset.modeError=String(e)}if(m==='light'||m==='dark')document.documentElement.dataset.mode=m}</script></head><body>
-<header><h1 aria-label="Phylomorph">${logo('h')}</h1><nav aria-label="This page"><a href="#demos">Demos</a><a href="design/">Design</a></nav></header>
-<main>
-<a class="hero" href="arising/?eye"><img src="img/dusk.jpg" width="1600" height="800" alt="Snowy mountains turned pink by a low Sun, over a dark meadow"><span class="say"><strong>What is the language of dreams?</strong><span class="go">Open Arising</span></span></a>
+ return shell({
+  title:'Phylomorph',
+  description:'What is the language of dreams? Phylomorph is a library for building places where a mountain, your hand and a thought can answer each other. Open the newest version, every earlier one, and the complete design.',
+  head:'<meta property="og:title" content="Phylomorph"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg"><link rel="icon" href="img/mark.svg" type="image/svg+xml">',
+  home:['./','Phylomorph, home'],
+  nav:`<span class="label">This page</span><ul><li><a href="#start">The language of dreams</a></li><li><a href="#demos">Every version</a></li><li><a href="#design">The design</a></li><li><a href="#notes">Older notes</a></li></ul>
+<span class="label">Go</span><ul><li><a href="arising/?eye">Open Arising</a></li><li><a href="design/">Read the design</a></li><li><a href="https://github.com/healtoletgo/phylomorph">Source</a></li><li><a href="https://healtoletgo.com/">Heal to Let Go</a></li></ul>`,
+  main:`<section class="intro" id="start"><h1>What is the language of dreams?</h1>
+<p class="lead">In a dream, a mountain can become a face, and a sentence a landscape. Phylomorph is a library for building places like that: describe things and how they relate, and it draws a living scene around one fixed point of view, working out only what that view needs.</p>
+<p>Its first use will be in <a href="https://bell.healtoletgo.com/">Bell &amp; Silence</a>, a meditation app, giving its practices living landscapes. Today there are mountains, seas, skies and private notes.</p>
+<p class="go"><a href="arising/?eye">Open Arising</a> <a href="design/">Read the design</a></p></section>
 <section id="demos" aria-labelledby="d"><div class="bar"><h2 id="d">Every version still runs</h2><p>${count} demos, newest first</p><span class="move" hidden><button type="button" data-by="-1" aria-label="Newer demos">←</button><button type="button" data-by="1" aria-label="Older demos">→</button></span></div>
 <div class="strip" tabindex="0" role="group" aria-label="Demos, scroll sideways">${DEMOS.map(([t,when,l])=>`<section><h3>${t} <span>${when}</span></h3><ul>${l.map(card).join('')}</ul></section>`).join('')}</div></section>
-<section class="door"><div><h2><a href="design/">What if a mountain, your hand and a thought could become each other?</a></h2>
-<p class="lead">Phylomorph is a library for building places like that. Describe things and how they relate, and it draws a living scene around one fixed point of view, working out only what that view needs.</p>
-<p>Its first use will be in <a href="https://bell.healtoletgo.com/">Bell &amp; Silence</a>, a meditation app, giving its practices living landscapes. Today there are mountains, seas, skies and private notes. The design says what comes next, and how.</p>
-<a class="go" href="design/">Read the design</a></div>
+<section class="door" id="design" aria-labelledby="dz"><h2 id="dz"><a href="design/">What if a mountain, your hand and a thought could become each other?</a></h2>
+<p>The design says what comes next, and how. Each part answers one question.</p>
 <ul>${TABS.map(([id,t,q])=>`<li><a href="design/#${id}"><b>${t}</b><span>${q}</span></a></li>`).join('')}</ul></section>
-<details class="notes"><summary>Older notes and studies</summary><ul>${NOTES.map(([h,t,s])=>`<li><a href="${h}">${t}</a> <span>${s}</span></li>`).join('')}</ul></details>
-</main>
-<footer><a href="https://healtoletgo.com/">Heal to Let Go</a><a href="https://github.com/healtoletgo/phylomorph">Source</a></footer>
-<script>{const s=document.querySelector('.strip'),m=document.querySelector('.move'),[a,b]=m.children;
+<section class="notes" id="notes" aria-labelledby="nz"><h2 id="nz">Older notes and studies</h2><ul>${NOTES.map(([h,t,s])=>`<li><a href="${h}">${t}</a> <span>${s}</span></li>`).join('')}</ul></section>`,
+  style:fs.readFileSync(new URL('home.css',import.meta.url),'utf8'),
+  script:`{const s=document.querySelector('.strip'),m=document.querySelector('.move'),[a,b]=m.children;
 const show=()=>{m.hidden=s.scrollWidth<=s.clientWidth+1;a.disabled=s.scrollLeft<2;b.disabled=s.scrollLeft>s.scrollWidth-s.clientWidth-2};
 m.addEventListener('click',e=>{const k=e.target.closest('button');if(k)s.scrollBy({left:k.dataset.by*s.clientWidth*.8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
-s.addEventListener('scroll',show,{passive:true});addEventListener('resize',show);show()}</script>
-</body></html>
-`}
+s.addEventListener('scroll',show,{passive:true});addEventListener('resize',show);show()}`,
+ });
+}

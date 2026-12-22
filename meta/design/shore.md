@@ -39,3 +39,14 @@ spec left open.
   and the nav-contrast script. Removed: the header's tabs and the separate in-page "On this page"
   list on wide screens become one ocean nav.
 - Holes: none opened. Closed: mode toggle and navigation now live in one place on both pages.
+
+## After orin's review (2026-12-22)
+- Dawn/Dusk kept, with the reason orin asked for: "Light" is already a page of the document ("Light and
+  sky"), and the hours are the design's own words for the two illuminations. They are two buttons with
+  `aria-pressed`, so each names itself and the selected one is shown; no button names a target.
+- Horizon kept for now, pending Shawn: orin argues "Top" is the ordinary word and that the logo already
+  returns to the top. Put to Shawn.
+- One mode reader (shore.ts `MODE_FIRST`); its storage failure is shown in the page's note; `data-theme`
+  is gone. The nav is called "Contents" on every width (its aria-label and the narrow-screen button).
+- Found while building: the world's `.coast` collided with the reference strip's `.coast`; the world's
+  grid is now `.shore`. A page-wide error handler shows any script failure in the note.

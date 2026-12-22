@@ -23,7 +23,7 @@ const T=[
 import {h3} from './lib.ts';
 import {place} from './refs.ts';
 import {WORDS,FORMS,M,W} from './meta.ts';
-import {logo,STYLE} from './logo.ts';
+import {shell} from './shore.ts';
 const GRAVE=['','Could sink the idea','Could hurt the people using it, or the project','Needs work, and the way is known'];
 const steps={1:['Protect','ux-save ux-undo ux-fail ar-doc ln-one re-recover re-stall re-panic re-scene th-private pl-people lb-host'],2:['Clear','ux-gesture ux-names ux-access ap-count vw-set ph-one ph-check dr-holes dr-old ar-names ar-swap ar-origin la-once pe-eye pe-worker pe-one hi-restart hi-one ca-show lb-input'],3:['Connect','ph-thought ph-physics ph-transform tr-live tr-hold mf-memory ux-select th-rules na-shadow li-any la-names pa-patch pa-sum ar-relate dr-grass dr-tag pl-early pl-twoscenes pn-alike ev-keep ev-live ap-break mk-fence pa-flower th-comp lb-page'],4:['Extract','ar-open mf-values ln-core ln-fields ln-bridge ln-check ev-stage ev-ask'],5:['Grow','bo-first bo-one bo-private mk-forms mk-scope mk-share li-clouds la-ground wa-reflect wa-compose wa-river pa-wind pn-library-first pr-first pr-sense vw-contact mk-answer']};
 const pages=T.flatMap(([t,ps])=>ps.map(([id,n,s,h])=>({t,id,n,s,h:h&&h.join('')})));
@@ -63,25 +63,18 @@ for(const p of pages){p.toc=[];p.h=p.h.replace(/<h([23]) id="([^"]+)">(.*?)<\/h\
 const imgs=[...new Set([...pages.map(p=>p.h).join('').matchAll(/src="([^"]+)"/g)].map(m=>m[1]))];
 const next=i=>pages[i+1]?`<a class="next" href="#${pages[i+1].id}">Next: ${pages[i+1].t===pages[i].t?'':pages[i+1].t+', '}${pages[i+1].n}</a>`:'';
 const css=fs.readFileSync(here('style.css'),'utf8'),js=fs.readFileSync(here('page.js'),'utf8');
-const html=`<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Phylomorph design</title>
-${site?`<link rel="icon" href="../img/mark.svg" type="image/svg+xml"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">`:""}<meta name="${site?"description":"claude:search"}" content="The complete design document for Phylomorph, a library for building dreamlike experiences in which mountains, bodies and thoughts share one space. Tabs cover philosophy, user experience, nature, the scene language, architecture, implementation, plan and review, each running from proposed to changes to today, with diagrams, search and links between sections.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-${css}${STYLE}</style><script>{const r=document.documentElement;r.classList.add('js');let m;try{m=localStorage.getItem('phylomorph-mode')}catch(e){r.dataset.modeError=String(e)}if(m==='light'||m==='dark')r.dataset.mode=m}</script></head><body>
-<header><div class="top"><a class="name" href="${site?"../":"#overview"}" aria-label="${site?"Phylomorph, home":"Phylomorph, overview"}">${logo('h')}</a><button id="mode" type="button"></button><div class="find"><input id="find" type="search" placeholder="Find a section" aria-label="Find a section" autocomplete="off"><ul id="hits" hidden></ul></div></div>
-<nav class="tabs scroll" aria-label="Main sections">${T.map(([t,ps])=>`<a href="#${ps[0][0]}" data-t="${t}">${t}</a>`).join('')}</nav>
-${T.filter(t=>t[1].length>1).map(([t,ps])=>`<nav class="subs scroll" data-for="${t}" aria-label="${t} pages">${ps.map(([id,n])=>`<a href="#${id}">${n}</a>`).join('')}</nav>`).join('')}</header>
-<div id="note" role="status" hidden></div>
-<main>
-${pages.map((p,i)=>`<section class="page" id="${p.id}" data-t="${p.t}" tabindex="-1" aria-label="${p.t}: ${p.n}"><div class="wrap"><details class="toc" open><summary>On this page</summary><nav aria-label="On this page">${p.toc.map(([l,id,t])=>`<a class="l${l}" href="#${id}">${t}</a>`).join('')}</nav></details><article class="doc"><div class="head"><h1${p.id==='overview'?' class="big" aria-label="Phylomorph"':''}>${p.id==='overview'?logo('o'):p.n}</h1>${M[p.id]?'':`<p>${p.s}</p>`}</div>${p.h}${next(i)}</article></div></section>`).join('\n')}
-</main>
-${WORDS.map(([w,d],i)=>`<div popover id="w-${i}" class="word"><b>${w}</b><p>${d}</p><a href="#words">All the words</a></div>`).join('')}
-<script>{
-const INDEX=${JSON.stringify(idx)};
-${js}}</script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
-</body></html>`;
+const nav=`<div class="find"><input id="find" type="search" placeholder="Find a section" aria-label="Find a section" autocomplete="off"><ul id="hits" hidden></ul></div>
+${T.map(([t,ps])=>`<div class="grp" data-t="${t}"><a class="label" href="#${ps[0][0]}" data-t="${t}">${t}</a><ul>${ps.map(([id,n])=>{const p=pages.find(q=>q.id===id);return `<li data-p="${id}"><a href="#${id}">${n}</a><ul class="toc">${p.toc.filter(([l])=>l==='2').map(([,hid,t])=>`<li><a href="#${hid}">${t}</a></li>`).join('')}</ul></li>`}).join('')}</ul></div>`).join('')}`;
+const main=`${pages.map((p,i)=>`<section class="page" id="${p.id}" data-t="${p.t}" tabindex="-1" aria-label="${p.t}: ${p.n}"><article class="doc"><div class="head"><h1>${p.n}</h1>${M[p.id]?'':`<p>${p.s}</p>`}</div>${p.h}${next(i)}</article></section>`).join('\n')}
+${WORDS.map(([w,d],i)=>`<div popover id="w-${i}" class="word"><b>${w}</b><p>${d}</p><a href="#words">All the words</a></div>`).join('')}`;
+const html=shell({
+ title:'Phylomorph design',
+ description:'The complete design document for Phylomorph, a library for building dreamlike experiences in which mountains, bodies and thoughts share one space.',
+ head:site?'<link rel="icon" href="../img/mark.svg" type="image/svg+xml"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">':'<meta name="claude:search" content="The complete design document for Phylomorph.">',
+ home:site?['../','Phylomorph, home']:['#overview','Phylomorph, overview'],
+ nav,main,style:css,
+ script:`{\nconst INDEX=${JSON.stringify(idx)};\n${js}}`,
+});
 // every link lands somewhere, every id is used once, every picture exists
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);const dup=ids.filter((x,i)=>ids.indexOf(x)!==i);
 const bad=[...new Set([...html.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]))].filter(x=>!ids.includes(x));

@@ -1,43 +1,43 @@
-const root=document.documentElement,mode=document.getElementById('mode'),dim=matchMedia('(prefers-color-scheme:dark)');
-const dark=()=>getComputedStyle(root).colorScheme==='dark'||(getComputedStyle(root).colorScheme!=='light'&&dim.matches);
-const label=()=>{const d=dark();mode.textContent=d?'☀ Light':'☾ Dark';mode.setAttribute('aria-label',d?'Use light colours':'Use dark colours')};
-const tell=t=>{const n=document.getElementById('note');n.textContent=t;n.hidden=false;setTimeout(()=>{n.hidden=true},6000)};
-mode.addEventListener('click',()=>{root.dataset.mode=dark()?'light':'dark';label();
-  try{localStorage.setItem('phylomorph-mode',root.dataset.mode)}catch(e){tell('Colours changed for this visit only. The browser refused to remember the choice: '+e.message)}});
-dim.addEventListener('change',label);new MutationObserver(label).observe(root,{attributes:true,attributeFilter:['data-theme','data-mode']});label();
+// The design document in the browser: one page shown at a time by its hash; the window scrolls, the
+// banner scrolls away, and the ocean's navigation marks the page and the section being read.
+const tell=t=>window.shoreNote(t);
 const pages=[...document.querySelectorAll('.page')],at={},last={};
-const wide=matchMedia('(min-width:961px)');
+const coast=document.querySelector('.shore');
 let now;
-const mark=(sel,ok)=>{for(const a of document.querySelectorAll(sel)){const y=ok(a);if(y){a.setAttribute('aria-current','page');const n=a.parentElement;n.scrollLeft=a.offsetLeft-n.offsetLeft-n.clientWidth/2+a.offsetWidth/2}else a.removeAttribute('aria-current')}};
+const mark=()=>{
+  for(const g of document.querySelectorAll('.grp')){const on=g.dataset.t===now.dataset.t;g.classList.toggle('on',on);g.querySelector('.label').toggleAttribute('aria-current',false)}
+  for(const li of document.querySelectorAll('.grp li[data-p]')){const on=li.dataset.p===now.id;li.classList.toggle('on',on);const a=li.querySelector(':scope>a');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+};
 function show(id){
-  let el;try{el=document.getElementById(decodeURIComponent(id))}catch{el=null}
+  let el=null;
+  try{el=document.getElementById(decodeURIComponent(id))}catch(e){tell(`The address ends in a part that can't be read (#${id}), so this opens the overview: ${e.message}`)}
   if(!el&&id==='matter')el=document.getElementById('forms');
+  if(!el&&id&&id!=='overview')tell(`No section is called “${id}”; this is the overview. Try Find a section.`);
   const page=el?.closest('.page')||pages[0],same=page===now;
   if(!same){
-    now?.classList.remove('on');now=page;page.classList.add('on');last[page.dataset.t]=page.id;
-    for(const n of document.querySelectorAll('.subs'))n.classList.toggle('on',n.dataset.for===page.dataset.t);
-    mark('.tabs a',a=>a.dataset.t===page.dataset.t);mark('.subs.on a',a=>a.hash==='#'+page.id);
+    if(now)at[now.id]=scrollY;
+    now?.classList.remove('on');now=page;page.classList.add('on');last[page.dataset.t]=page.id;mark();
   }
-  if(!el||el===page)page.scrollTop=same?0:at[page.id]||0;else el.scrollIntoView();
+  // a page itself: back where it was read, or to the top of the land if the banner is already gone
+  const land=coast.offsetTop;
+  if(!el||el===page){if(!same)scrollTo({top:at[page.id]??Math.min(scrollY,land),behavior:'instant'});else if(scrollY>land)scrollTo({top:land})}
+  else el.scrollIntoView();
   page.focus({preventScroll:true});spy();
 }
 function spy(){
-  at[now.id]=now.scrollTop;
-  const top=now.getBoundingClientRect().top+(wide.matches?90:120);let cur;
-  for(const h of now.querySelectorAll('h2[id],h3[id]'))if(h.getBoundingClientRect().top<=top)cur=h.id;
-  if(now.scrollTop+now.clientHeight>=now.scrollHeight-4&&now.scrollTop>0)cur=[...now.querySelectorAll('h2[id],h3[id]')].filter(h=>h.getBoundingClientRect().top<innerHeight-60).pop()?.id;
-  for(const a of now.querySelectorAll('.toc nav a')){const y=a.hash==='#'+cur;if(y&&!a.classList.contains('at')&&wide.matches){const t=a.closest('.toc');if(a.offsetTop<t.scrollTop||a.offsetTop>t.scrollTop+t.clientHeight-40)t.scrollTop=a.offsetTop-t.clientHeight/2}a.classList.toggle('at',y)}
+  if(!now)return;
+  const line=innerHeight*.25;let cur;
+  for(const h of now.querySelectorAll('h2[id]'))if(h.getBoundingClientRect().top<=line)cur=h.id;
+  for(const a of document.querySelectorAll('.grp li.on .toc a')){const y=a.hash==='#'+cur;if(y)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}
 }
-const fold=()=>{for(const d of document.querySelectorAll('.toc'))d.open=wide.matches};
-fold();wide.addEventListener('change',fold);
-for(const p of pages)p.addEventListener('scroll',()=>requestAnimationFrame(()=>{if(p===now)spy()}),{passive:true});
+let queued=false;
+addEventListener('scroll',()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;spy()})},{passive:true});
 document.addEventListener('click',e=>{
   const a=e.target.closest('a[href^="#"]');
   if(a&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){
     e.preventDefault();
     let id=a.hash.slice(1);
     if(a.dataset.t&&a.dataset.t!==now.dataset.t)id=last[a.dataset.t]||id;
-    if(a.closest('.toc')&&!wide.matches)a.closest('.toc').open=false;
     a.closest('[popover]')?.hidePopover();
     if(a.closest('#hits')){find.value='';hits.hidden=true}
     if(location.hash==='#'+id)show(id);else location.hash=id;
