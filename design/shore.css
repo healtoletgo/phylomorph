@@ -16,7 +16,13 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 /* the ring has the one corner radius, unless the thing focused has its own shape (a round button keeps its circle);
    a rule with all:unset clears this one, so it sets --radius itself (.term, .tools button) */
 :where(:focus-visible){border-radius:var(--radius)}
-.skip{position:absolute;left:-9999px;top:8px;z-index:30;padding:8px 14px;background:var(--ink);color:var(--grass);font:600 16px "Alegreya Sans",sans-serif}.skip:focus{left:8px}
+/* the skip link: the first Tab stop, out of sight until focused; then a label of the menu's sea glass in the
+   banner's corner, with the gold ring every focus has */
+.skip{position:absolute;left:-9999px;top:clamp(14px,2.2vw,28px);z-index:30;padding:9px 16px;border-radius:var(--radius);border:1px solid color-mix(in srgb,#fff 45%,transparent);
+ --glass:#FFFFFF;--nav-ink:#152B3C;background:color-mix(in srgb,var(--glass) 42%,transparent);-webkit-backdrop-filter:blur(16px) brightness(1.15);backdrop-filter:blur(16px) brightness(1.15);
+ color:var(--nav-ink);font:500 14px/1.5 "Alegreya Sans",sans-serif;text-decoration:none}.skip:focus{left:clamp(16px,2.2vw,32px)}
+:root[data-mode=dark] .skip{--glass:#0B1C37;--nav-ink:#FFFDF4;border-color:#ffffff29;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .skip{--glass:#0B1C37;--nav-ink:#FFFDF4;border-color:#ffffff29;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}}
 
 /* the banner: sky, Sun or Moon and stars above the ocean, mountains and the tree above the land */
 .banner{position:relative;height:var(--banner);overflow:hidden}
