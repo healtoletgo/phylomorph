@@ -92,7 +92,8 @@ type Material = keyof typeof PALETTE;
 /** the seasons, in the order the corner button steps through them; PALETTE is summer's */
 export const SEASONS = ['spring', 'summer', 'fall', 'winter'] as const;
 export type Season = (typeof SEASONS)[number];
-/** what each season changes from summer, [dawn, dusk] like PALETTE */
+/** what each season changes from summer, [dawn, dusk] like PALETTE: the scene and the page's surface (grass,
+ * grassLit), never the interface's colours (ink, links, rules, callouts, the glass), which are the hour's alone */
 const SEASON_COLOURS: Record<Exclude<Season, 'summer'>, Partial<Record<Material, [Hex, Hex]>>> = {
   // clear and cool: a vivid young green, an aqua sky with soft pink, the tree a cloud of blossom
   spring: {
@@ -110,11 +111,6 @@ const SEASON_COLOURS: Record<Exclude<Season, 'summer'>, Partial<Record<Material,
     canopy: ['#E58AAE', '#6A3E5E'],
     foliage: ['#F4B0C8', '#9E6A8E'],
     foliageLit: ['#FFE2EC', '#D2A8C4'],
-    ink: ['#13300E', '#FFFFFF'],
-    ink2: ['#24461A', '#DDEFD6'],
-    rule: ['#5E9A40', '#4E7E52'],
-    botanical: ['#22561C', '#B4E09A'],
-    goodBg: ['#B6E58E', '#3A6644'],
   },
   // amber light through haze: a tawny meadow, rust hills, a crimson and orange tree
   fall: {
@@ -138,12 +134,6 @@ const SEASON_COLOURS: Record<Exclude<Season, 'summer'>, Partial<Record<Material,
     foliage: ['#DC5A22', '#6A2E1E'],
     foliageLit: ['#F6A834', '#94602E'],
     trunk: ['#4E3A2A', '#2A2018'],
-    ink: ['#2E1E08', '#FFFFFF'],
-    ink2: ['#523814', '#F0E0C4'],
-    link: ['#3A2408', '#FFE0B0'],
-    rule: ['#A8823E', '#74603E'],
-    botanical: ['#6A3E10', '#F0C88A'],
-    goodBg: ['#E8C67E', '#5A3E24'],
   },
   // cold and pale: snow on the land and the page, a white-blue sky, a grey sea; at dusk the snow is blue
   // under the Moon. The tree is bare and the snow lies lower on the mountains (shore.css)
@@ -168,13 +158,6 @@ const SEASON_COLOURS: Record<Exclude<Season, 'summer'>, Partial<Record<Material,
     sand: ['#DCD8D0', '#76767A'],
     snow: ['#FFFFFF', '#E2E6F6'],
     trunk: ['#4A3E36', '#24222A'],
-    ink: ['#16263A', '#FFFFFF'],
-    ink2: ['#36485C', '#D6DEEC'],
-    link: ['#12345E', '#CFE4FF'],
-    rule: ['#9CACBE', '#56627E'],
-    botanical: ['#2A4862', '#BCD0E8'],
-    good: ['#1A3A56', '#C8DCF2'],
-    goodBg: ['#E2EAF0', '#3A4664'],
   },
 };
 
@@ -229,15 +212,27 @@ const READING: [Material, Material, number][] = [
 ];
 export function checkContrast(): string[] {
   const problems: string[] = [];
-  for (const [fg, bg, min] of READING)
-    for (const [i, hour] of ['dawn', 'dusk'].entries()) {
-      const r = contrast(PALETTE[fg][i] as string, PALETTE[bg][i] as string);
-      if (r < min)
-        problems.push(
-          `design/shore.ts PALETTE: ${fg} on ${bg} at ${hour} has contrast ${r.toFixed(2)}, below ${min}. ` +
-            `Darken or lighten PALETTE.${fg}[${i}] (now ${PALETTE[fg][i]}) until it passes.`,
-        );
-    }
+  const seasons: [Season, Partial<Record<Material, [Hex, Hex]>>][] = [
+    ['summer', {}],
+    ...Object.entries(SEASON_COLOURS),
+  ] as never;
+  for (const [season, own] of seasons)
+    for (const [fg, bg, min] of READING)
+      for (const [i, hour] of ['dawn', 'dusk'].entries()) {
+        const at = (m: Material) => (own[m] ?? PALETTE[m])[i] as string;
+        const r = contrast(at(fg), at(bg));
+        if (r < min) {
+          const where = own[bg]
+            ? `SEASON_COLOURS.${season}.${bg}[${i}]`
+            : own[fg]
+              ? `SEASON_COLOURS.${season}.${fg}[${i}]`
+              : `PALETTE.${fg}[${i}]`;
+          problems.push(
+            `design/shore.ts: ${fg} on ${bg} in ${season} at ${hour} has contrast ${r.toFixed(2)}, below ${min}. ` +
+              `Change ${where} (now ${own[bg] ? at(bg) : at(fg)}) until it passes.`,
+          );
+        }
+      }
   return problems;
 }
 
