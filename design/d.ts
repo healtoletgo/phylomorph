@@ -1,6 +1,6 @@
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
-const code=(t,c)=>`<figure><pre tabindex="0"><code>${t.replaceAll('&','&amp;').replaceAll('<','&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
-const L=(id,t)=>`<a href="#${id}">${t}</a>`;
+import {rows,B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
+const code=(t:string,c:string)=>`<figure><pre tabindex="0"><code>${t.replaceAll('&','&amp;').replaceAll('<','&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
+const L=(id:string,t:string)=>`<a href="#${id}">${t}</a>`;
 
 /* ---------- Language: writing a scene ---------- */
 export const language=[
@@ -27,7 +27,7 @@ part glow   = moonlight  { reaches = memory.site }`,'<b>A sketch, not running co
 +h3('ln-space','A place can be a point, a line or a cloud')
 +fig(svg(900,210,'The same notation names a point, a line, a surface and a volume by widening one number at a time',
  `<g fill="var(--violet)" stroke="var(--violet)"><circle cx="110" cy="80" r="7"/><path d="M335 118V44" stroke-width="6" stroke-linecap="round"/><path d="M510 118V44L600 30V104Z" opacity=".6"/><path d="M730 118V52L790 36 846 52V118L790 136Z" opacity=".35"/><path d="M730 52 790 68 846 52M790 68V136" fill="none" stroke-width="2"/></g>`
- +[['110','A point','@NE/50m/4m'],['335','A line','@NE/50m/4m..8m'],['555','A surface','@NE/40m..60m/4m..8m'],['790','A volume','@NE..E/40m..60m/4m..8m']].map(([x,a,b])=>mid(x,168,a,B)+mid(x,192,b,'style="font:14px ui-monospace,Menlo,monospace"')).join('')),'A place is written as direction, distance and height from the Eye. Widening a number turns a point into a line, then a surface, then a volume, and all four are the same kind of value.')
+ +rows([['110','A point','@NE/50m/4m'],['335','A line','@NE/50m/4m..8m'],['555','A surface','@NE/40m..60m/4m..8m'],['790','A volume','@NE..E/40m..60m/4m..8m']]).map(([x,a,b])=>mid(x,168,a,B)+mid(x,192,b,'style="font:14px ui-monospace,Menlo,monospace"')).join('')),'A place is written as direction, distance and height from the Eye. Widening a number turns a point into a line, then a surface, then a volume, and all four are the same kind of value.')
 +`<p>So “where” can be one spot, a riverbank, a valley’s mist, or every gentle slope at once. Edges can be soft. Height can be left out, and then the thing simply rests on the ground.</p>
 <p>Real distances are always written. A mountain 9 km away says 9 km, even though the program stores far things more coarsely.</p>`
 +h3('ln-range','A range is a freedom, not a dice roll')
@@ -48,7 +48,7 @@ part('from','ln-from','x',table(['Language','What it proved','Where it stopped']
 +`<p>These four were made in different weeks for different reasons. Each solves a part, and none can talk to the others. The first small version comes in ${L('ch-1','step 1')}, as the saved scene. The two connected scenes extend it, and its final form is settled in ${L('ch-4','step 4')}. It gets its own review before any of it is built.</p>`)];
 
 /* ---------- Language: how it runs ---------- */
-const bar=(n,v,max,c)=>`<div class="bar"><span>${n}</span><div><i style="width:${v/max*100}%;background:var(--${c})"></i></div><b>${v.toLocaleString('en')}</b></div>`;
+const bar=(n:string,v:number,max:number,c:string)=>`<div class="bar"><span>${n}</span><div><i style="width:${v/max*100}%;background:var(--${c})"></i></div><b>${v.toLocaleString('en')}</b></div>`;
 export const evaluation=[
 part('to','ev-to','Proposed: work out less, and later',`<p class="lead">Two old ideas from programming languages do most of the work. Be <b>lazy</b>: work nothing out until something needs it. And <b>do the known part early</b>: when half the answer can’t change, settle that half once.</p>`
 +h3('ev-lazy','Lazy: a question comes first')
@@ -87,7 +87,7 @@ part('from','ev-from','x',`<p>Counting the steps in Arising’s own formulas sho
 +`<p>In Bedrock, remembering the <em>distance</em> to the land skipped more than 99% of the searching, and made no measurable difference on the phone: 9 milliseconds before and after. Remembering the <em>colour</em> cut the same picture from 2.56 to 0.90 milliseconds on a desktop computer. Settling something early only helps if it removes the slow part. That can only be learned by measuring.</p>`)];
 
 /* ---------- Architecture: the approach ---------- */
-const st=(y,t,s,k,r)=>box(20,y,520,58,t,s,k)+txt(570,y+26,r[0],B)+txt(570,y+46,r[1]);
+const st=(y:number,t:string,s:string,k:string,r:[string,string])=>box(20,y,520,58,t,s,k)+txt(570,y+26,r[0],B)+txt(570,y+46,r[1]);
 export const approach=[
 part('to','ap-to','Proposed: have less to do',`<blockquote>Make the cost follow what is new to see, and not the size of the world.</blockquote>
 <p>A meadow with a billion blades that haven’t moved should cost no more than one with a thousand. Most graphics systems work the other way: they redraw everything, sixty times a second, and get faster by drawing less well. Phylomorph tries to have less to do.</p>

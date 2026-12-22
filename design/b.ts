@@ -1,6 +1,7 @@
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
-const pic=(f,a,c)=>`<figure class="pic"><img src="${f}.jpg" alt="${a}"><figcaption>${c}</figcaption></figure>`;
-const dot=(x,y,r,c='var(--violet)')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+import {rows,B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
+const NARROW:[string,number][]=[['landscape',150],['hillside',130],['grove',110],['tree',92],['branch',76],['leaf',62]];
+const pic=(f:string,a:string,c:string)=>`<figure class="pic"><img src="${f}.jpg" alt="${a}"><figcaption>${c}</figcaption></figure>`;
+const dot=(x:number,y:number,r:number,c='var(--violet)')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 
 export const forms=[
 part('to','mf-to','Proposed: only how things appear',`
@@ -21,12 +22,11 @@ change('mf-values','Let light respond to what a thing is like, never to its name
 part('from','mf-now','Where it is today',`<div class="shots">${[['i-ink','A ring of ink gathering drops','Ink that joins and parts'],['i-plant','A leaf lit from behind, with visible veins','Light through a leaf'],['i-body','A seated grey figure with shaded hands and feet','A posed, shaded body']].map(([f,a,c])=>`<figure><img src="${f}.jpg" alt="${a}"><figcaption>${c}</figcaption></figure>`).join('')}</div>
 <p>These three studies came before Arising. Each was built separately, and later work began to join them into one system. Arising started again from light and landscape, so <b>none of this is in the current version</b>. The studies remain as working references for how good each should look.</p>`)];
 
-const pt=(x,y)=>dot(x,y,5,'var(--coral)');
 export const body=[
 part('to','bo-to','Proposed: the body at the centre',`
 <p>In real experience the body is always there: hands at the edge of sight, breath, warmth, the weight of sitting. Phylomorph should have it too, as one more thing that appears.</p>`
 +h3('bo-near','What is closest gets the most care')
-+fig(svg(900,150,'Closeness to experience, from hands to the sky',[['Hands','seen all day'],['Face','seen in mirrors'],['Body','mostly felt'],['Nearby world','plants, ground'],['Sky','never reached']].map(([a,b],i)=>box(6+i*180,60-i*8,168,56+i*8,a,b,i<3?'soft':'')).join('')+arr('M20 138H880')+txt(20,30,'Closest to experience',B)+txt(880,20,'Furthest',B+' text-anchor="end"')),'A wrong finger is felt at once. A wrong star rarely is. Effort follows that order.')
++fig(svg(900,150,'Closeness to experience, from hands to the sky',rows([['Hands','seen all day'],['Face','seen in mirrors'],['Body','mostly felt'],['Nearby world','plants, ground'],['Sky','never reached']]).map(([a,b],i)=>box(6+i*180,60-i*8,168,56+i*8,a,b,i<3?'soft':'')).join('')+arr('M20 138H880')+txt(20,30,'Closest to experience',B)+txt(880,20,'Furthest',B+' text-anchor="end"')),'A wrong finger is felt at once. A wrong star rarely is. Effort follows that order.')
 +h3('bo-style','Accurate underneath, simple on the surface')
 +'<p>Joints bend only as far as real ones do. The skin stays plain. A face needs restraint: too much detail makes it a particular person, and the viewer starts judging instead of being.</p>'
 +h3('bo-uses','What a body makes possible')
@@ -60,12 +60,12 @@ part('mid','th-mid','What has to change',
 +change('th-comp','Try the companion early, in one small scene','No companion exists. The earlier plan left it until everything else was safe.','A real one, inside the connected scenes only, with a short list of permitted edits. Each is previewed, marked as its own and undoable. It sees nothing private.','The language is meant for talking to an intelligence as much as for people. Only trying it shows what it needs to be told, which words are unclear, and whether it is any fun.',[['Leave it until last','Safe, and the language would be settled without its most demanding user.'],['Let it change anything from the start','A companion that edits needs exactly the same safety as a person, and that is only being built.'],['Use a scripted one only','Good for testing gestures. It can’t surprise anyone, so it can’t show what the language is missing.']])),
 part('from','th-now','Where it is today',table(['Part','Today'],[['Words, photos and audio','<b>Work.</b> Attachments up to 900 KB, kept on this device'],['Attached to something','<b>Partly.</b> To a direction, a time, a moon or the Sun. A note about land uses a rounded compass direction, so it can be missed'],['In the scene','<b>No.</b> They are a list in a panel'],['History','<b>Partly.</b> The last 36 events, mixed in with messages'],['Two browser tabs','<b>Unsafe.</b> One tab overwrites the other’s notes'],['Companion, or other people','<b>None</b>']]))];
 
-const tree=(x,y,s=1,c='var(--good)')=>`<path d="M${x} ${y}v${-26*s}" stroke="currentColor" stroke-width="${4*s}"/><path d="M${x} ${y-78*s}q${26*s} ${28*s} ${15*s} ${54*s}h${-30*s}q${-11*s} ${-26*s} ${15*s} ${-54*s}z" fill="${c}"/>`;
+const tree=(x:number,y:number,s=1,c='var(--good)')=>`<path d="M${x} ${y}v${-26*s}" stroke="currentColor" stroke-width="${4*s}"/><path d="M${x} ${y-78*s}q${26*s} ${28*s} ${15*s} ${54*s}h${-30*s}q${-11*s} ${-26*s} ${15*s} ${-54*s}z" fill="${c}"/>`;
 export const making=[
 part('to','mk-to','Proposed: change anything, starting from what you see',`
 <p>Making begins with pointing. Select something, change it, and see the result in place. Nobody has to learn a structure first.</p>`
 +h3('mk-select','Point at any scale')
-+fig(svg(900,130,'Selection can narrow from a landscape to a leaf',[['landscape',150],['hillside',130],['grove',110],['tree',92],['branch',76],['leaf',62]].reduce((a,[t,w],i)=>{const x=a.x;a.s+=`<rect x="${x}" y="${65-w/3}" width="${w}" height="${w/1.5}" rx="6" fill="var(--dusk)" stroke="var(--violet)"/>`+mid(x+w/2,70,t)+(i<5?arr(`M${x+w+3} 65H${x+w+29}`):'');a.x+=w+32;return a},{x:8,s:''}).s),'Tapping again narrows the selection, and a wider one is always a tap away. A person can also mark a point, a path, an area or a volume of empty space.')
++fig(svg(900,130,'Selection can narrow from a landscape to a leaf',NARROW.reduce((a,[t,w],i)=>{const x=a.x;a.s+=`<rect x="${x}" y="${65-w/3}" width="${w}" height="${w/1.5}" rx="6" fill="var(--dusk)" stroke="var(--violet)"/>`+mid(x+w/2,70,t)+(i<5?arr(`M${x+w+3} 65H${x+w+29}`):'');a.x+=w+32;return a},{x:8,s:''}).s),'Tapping again narrows the selection, and a wider one is always a tap away. A person can also mark a point, a path, an area or a volume of empty space.')
 +h3('mk-form','A kind, and one of its kind')
 +fig(svg(900,230,'One definition of an oak gives three trees; one of them has its own height',box(20,60,210,100,'The kind: Oak','leaf shape, bark,|how it branches','soft')+[0,1,2].map(i=>arr(`M232 ${95+i*10} ${386+i*180} ${i?70:120}`)).join('')+tree(420,190,1.1)+tree(600,190,1.1)+tree(780,190,1.5)+mid(420,216,'this oak')+mid(600,216,'that oak')+mid(780,216,'made taller by hand')),'Changing the kind changes all three. Changing one tree changes only that tree. The screen always says which of the two is happening.')
 +h3('mk-relate','Say how things belong together')
@@ -118,12 +118,12 @@ change('la-once','Describe the mountains once','The mountains are written twice:
 part('from','la-now','Where it is today',`<div class="split"><div>`+table(['Part','Today'],[['Mountains','<b>Built.</b> Two worn mountain ranges, with a river course cut through them'],['Shape','About 507,000 heights, arranged by compass direction and distance from the Eye'],['Editing','One summit can be raised or lowered'],['Ground','<b>Smooth.</b> Snow, rock and meadow colours, without grass or stones'],['A headland and sea','<b>Built,</b> as a separate scene']])
 +`<p>In daylight the smooth ground looks like plastic. At dusk, light and haze hide it.</p></div><figure><img src="i-saddle.jpg" alt="Two snowy ranges with a saddle between them"><figcaption>The Mountains study.</figcaption></figure></div>`)];
 
-const wave=(x,y,w,a,c='var(--violet)')=>`<path d="M${x} ${y}q${w/8} ${-a} ${w/4} 0t${w/4} 0 ${w/4} 0 ${w/4} 0" fill="none" stroke="${c}" stroke-width="4"/>`;
+const wave=(x:number,y:number,w:number,a:number,c='var(--violet)')=>`<path d="M${x} ${y}q${w/8} ${-a} ${w/4} 0t${w/4} 0 ${w/4} 0 ${w/4} 0" fill="none" stroke="${c}" stroke-width="4"/>`;
 export const water=[
 part('to','wa-to','Proposed: water made from its own movements',`
 <p>Water’s beauty is in its shape, and its shape comes from what it meets. A rock splits a stream, and an eddy turns behind it. Phylomorph describes those movements directly, so an artist can place one wave and leave the rest calm.</p>`
 +h3('wa-layers','Four layers')
-+fig(svg(900,300,'Flow, surface shape, ripples and light, stacked',[['1. Flow','Where the water goes'],['2. Shape','Waves, dips and drops in the surface'],['3. Ripples','Fine texture, stretched by the flow'],['4. Light','Reflection, and what shows through']].map(([a,b],i)=>`<g transform="translate(${10+i*22} ${14+i*70})"><rect width="800" height="60" rx="6" fill="var(--bg)" stroke="var(--violet)" stroke-width="1.5"/>`+txt(20,36,a,B)+txt(150,36,b)+[arr('M560 30H760'),wave(560,34,200,26),Array.from({length:7},(_,j)=>wave(560+j*29,30+(j%3)*7,24,6)).join(''),dot(600,30,14,'#f0934f')+arr('M622 30 690 46')+arr('M690 46 760 14')][i]+'</g>').join('')),'Each layer can be changed alone.')
++fig(svg(900,300,'Flow, surface shape, ripples and light, stacked',rows([['1. Flow','Where the water goes'],['2. Shape','Waves, dips and drops in the surface'],['3. Ripples','Fine texture, stretched by the flow'],['4. Light','Reflection, and what shows through']]).map(([a,b],i)=>`<g transform="translate(${10+i*22} ${14+i*70})"><rect width="800" height="60" rx="6" fill="var(--bg)" stroke="var(--violet)" stroke-width="1.5"/>`+txt(20,36,a,B)+txt(150,36,b)+[arr('M560 30H760'),wave(560,34,200,26),Array.from({length:7},(_,j)=>wave(560+j*29,30+(j%3)*7,24,6)).join(''),dot(600,30,14,'#f0934f')+arr('M622 30 690 46')+arr('M690 46 760 14')][i]+'</g>').join('')),'Each layer can be changed alone.')
 +h3('wa-words','A small vocabulary')
 +table(['Basic movement','Combined, it gives'],[['<b>Stream</b>: water going somewhere','A seam where two streams meet'],['<b>Vortex</b>: water turning, rising or sinking','A whirlpool, a boil, an eddy'],['<b>Wave</b>: a crest, moving or standing still','A swell, a riffle, a standing wave'],['<b>Ramp</b>: a change of level','A smooth chute, a rapid']])
 +'<p>These come from a water study made in December 2026, together with published work on rivers.</p>'),
@@ -133,7 +133,7 @@ change('wa-reflect','Let water reflect the land','The sea reflects the sky only.
 +change('wa-river','Fill the river that is already there','A river course is cut into the mountains, with no water in it.','Visible water in that course, with banks that respond.','Most of the work is done. It also tests a chain: land shapes water, and water changes what grows.',[['Wait for a full water system','The river is a good small first case.']],'This comes in the <a href="#pl-steps">Grow</a> step, after the connected scenes.')),
 part('from','wa-now','Where it is today',table(['Part','Today'],[['Sea','<b>Built.</b> A surface with sun glitter, reflecting sky'],['Rivers and lakes','<b>None visible</b>'],['Waves on a shore','<b>None</b> in Arising'],['Earlier versions','Had streams, rapids, whirlpools, shore waves and land reflections']]))];
 
-const blade=(x,y,h,l)=>`<path d="M${x} ${y}q${l*.2} ${-h*.6} ${l} ${-h}" fill="none" stroke="var(--good)" stroke-width="5" stroke-linecap="round"/>`;
+const blade=(x:number,y:number,h:number,l:number)=>`<path d="M${x} ${y}q${l*.2} ${-h*.6} ${l} ${-h}" fill="none" stroke="var(--good)" stroke-width="5" stroke-linecap="round"/>`;
 export const plants=[
 part('to','pa-to','Proposed: one wind through living things',`
 <p>Wind crosses the grass, then the trees, then the water, and each answers in its own way. That shared movement is what makes a place feel alive.</p>`

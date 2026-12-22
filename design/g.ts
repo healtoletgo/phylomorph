@@ -1,10 +1,10 @@
 // The tour, how one experience is calculated, and Phylomorph as a library; with what the second outside reading added.
-import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
-const L=(id,t)=>`<a href="#${id}">${t}</a>`;
+import {box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
+const L=(id:string,t:string)=>`<a href="#${id}">${t}</a>`;
 const S='https://phylomorph.healtoletgo.com/';
 
 /* ---------- the tour ---------- */
-const stop=(n,img,alt,href,name,t,doit,why)=>`<li><a href="${S}${href}"><img src="${img}.jpg" alt="${alt}"></a><div><h3 id="to-${n}">${n}. ${t}</h3><p><b>Try this.</b> ${doit}</p><p><b>Why it matters.</b> ${why}</p><p><a href="${S}${href}">Open ${name}</a></p></div></li>`;
+const stop=(n:number,img:string,alt:string,href:string,name:string,t:string,doit:string,why:string)=>`<li><a href="${S}${href}"><img src="${img}.jpg" alt="${alt}"></a><div><h3 id="to-${n}">${n}. ${t}</h3><p><b>Try this.</b> ${doit}</p><p><b>Why it matters.</b> ${why}</p><p><a href="${S}${href}">Open ${name}</a></p></div></li>`;
 export const tour=[
 part('to','to-six','Six discoveries',`<p class="lead">Each of these runs in the browser, and each found something the finished work needs. No single one has them all.</p>
 <ol class="tour">${[
@@ -23,13 +23,14 @@ stop(6,'t-evening','A seated figure at dusk, under a branch','scene.html','Eveni
 
 /* ---------- how one experience is calculated ---------- */
 const WORK=['The shape of the land','Which land can ever be seen','What each pixel is looking at','Its colour, in this light and air'];
-const DO=[['Leave it alone',[0,0,0,0],'Nothing is drawn. The last picture is still right.','Nothing','now'],
+const DO:[string,number[],string,string,string][]=[['Leave it alone',[0,0,0,0],'Nothing is drawn. The last picture is still right.','Nothing','now'],
 ['Move the Sun',[0,0,0,1],'Only the colours are worked out again. The mountains keep their shape.','2 KB','now'],
 ['Lower the snow',[0,0,0,1],'Snow is a matter of colour here, so it costs the same as moving the Sun.','2 KB','now'],
 ['Turn or zoom',[0,0,1,1],'Each pixel looks somewhere new. The land itself is untouched.','2 KB','now'],
 ['Raise the land',[1,1,1,1],'Its shape has changed, so everything after it has too. This is the dear one.','3,300 KB','now'],
 ['Take a breath',[0,0,0,1],'Not built. If mist follows the breath, only the air should change.','','then'],
 ['Close a flower',[0,0,2,2],'Not built. Only the pixels showing the flower, and its shadow, should change.','','then']];
+const DO1=DO[1];if(!DO1)throw Error('design/g.ts: the table of what each action costs has no second row (Move the Sun)');
 export const calculated=[
 part('to','ca-to','Proposed: start from what is asked',`<p class="lead">A scene can be described far more richly than it ever needs to be worked out. What is calculated depends on what somebody just asked to see.</p>`
 +h3('ca-write','What was written')
@@ -41,8 +42,8 @@ valley     mist follows the breath</pre><p>The mountain, the snow and the Sun ex
 +h3('ca-try','Change something')
 +`<p>Choose a change, and see what has to be done again. The first five were counted in <a href="${S}arising/?eye">The Eye</a>.</p>
 <div class="calc" id="calc"><div class="does" role="group" aria-label="Change something">${DO.map(([t,,,,w],i)=>`<button type="button" data-i="${i}" aria-pressed="${i===1}"${w==='then'?' class="then"':''}>${t}</button>`).join('')}</div>
-<ol>${WORK.map((w,i)=>`<li data-w="${DO[1][1][i]}"><span>${w}</span> <b>${DO[1][1][i]?'worked out again':'kept'}</b></li>`).join('')}</ol><p class="says" role="status">${DO[1][2]} <span>Sent to the graphics chip: ${DO[1][3]}.</span></p></div>
-<script type="application/json" id="calc-data">${JSON.stringify(DO.map(([t,w,s,b])=>[w,s,b]))}</script>
+<ol>${WORK.map((w,i)=>`<li data-w="${DO1[1][i]}"><span>${w}</span> <b>${DO1[1][i]?'worked out again':'kept'}</b></li>`).join('')}</ol><p class="says" role="status">${DO1[2]} <span>Sent to the graphics chip: ${DO1[3]}.</span></p></div>
+<script type="application/json" id="calc-data">${JSON.stringify(DO.map(([,w,s,b])=>[w,s,b]))}</script>
 <p class="cap">Counted on a desktop computer, 21 December 2026, by asking the app what it had done after each change. These are counts of work and not timings.</p>`
 +h3('ca-path','From a sentence to a pixel')
 +fig(svg(900,330,'Writing becomes dependencies, which are reduced by what is known and by what is asked, and only the remainder is calculated',
@@ -123,13 +124,13 @@ plants:change('pa-flower','Make one extraordinary plant first','Nothing grows in
 // lower.rs; the Sun's glow: day.rs solar(). The numbers for the glow were measured by compiling the
 // trimmed example below through the kernel (17 steps kept, 1 dropped, 2 on the processor, 8 on the chip).
 // Agreement: src/arising/field-test.js (max8Bit <= 1).
-const ol=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
-const pre=(t,c)=>`<figure><pre tabindex="0"><code>${t.replaceAll('&','&amp;').replaceAll('<','&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
+const ol=(a:string[])=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+const pre=(t:string,c:string)=>`<figure><pre tabindex="0"><code>${t.replaceAll('&','&amp;').replaceAll('<','&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
 const GLOWOUT=`<table><tbody><tr><th>Whole-picture steps redone</th><td>…</td></tr><tr><th>Sent to the graphics chip</th><td>slot 0: …<br>slot 1: …<br>slot 2: …</td></tr><tr><th>Pixel steps</th><td>…</td></tr><tr><th>Compiling kept</th><td>…</td></tr></tbody></table>`;
-const live=(kind,inner,first='<p>Starting the kernel…</p>')=>`<div class="live" data-example="${kind}"><p class="live-head"><b>Try it.</b> This runs the real kernel, here in the page.</p>${inner}<div class="live-out" role="status">${first}</div></div>`;
-const slider=(k,label,min,max,v)=>`<label class="live-slider"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" value="${v}"><output></output></label>`;
-const pic=(k,cap,w=240,h=150)=>`<figure><canvas data-k="${k}" width="${w}" height="${h}"></canvas><figcaption>${cap}</figcaption></figure>`;
-const st=(n,b)=>`<g data-step="${n}">${b}</g>`;
+const live=(kind:string,inner:string,first='<p>Starting the kernel…</p>')=>`<div class="live" data-example="${kind}"><p class="live-head"><b>Try it.</b> This runs the real kernel, here in the page.</p>${inner}<div class="live-out" role="status">${first}</div></div>`;
+const slider=(k:string,label:string,min:number,max:number,v:number)=>`<label class="live-slider"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" value="${v}"><output></output></label>`;
+const pic=(k:string,cap:string,w=240,h=150)=>`<figure><canvas data-k="${k}" width="${w}" height="${h}"></canvas><figcaption>${cap}</figcaption></figure>`;
+const st=(n:string,b:string)=>`<g data-step="${n}">${b}</g>`;
 const KEYS='Green: worked out once for the whole picture, on the processor. Violet: worked out for every pixel, on the graphics chip.';
 export const runtime=[
 part('to','rt-to','Proposed: write it once, work out only what is needed',`<p class="lead">A scene is a recipe of small calculations. The runtime is the machine that cooks it: it throws away what isn’t needed, does the parts that are the same everywhere once, and leaves only the rest to be done for each pixel.</p>

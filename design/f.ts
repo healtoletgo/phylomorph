@@ -1,10 +1,10 @@
 import {B,txt,mid,box,arr,svg,fig,table,h3,change,part,ul} from './lib.ts';
-const L=(id,t)=>`<a href="#${id}">${t}</a>`;
-const fold=(t,h)=>`<details><summary>${t}</summary>${h}</details>`;
-const code=(t,c)=>`<figure><pre tabindex="0"><code>${t}</code></pre><figcaption>${c}</figcaption></figure>`;
+const L=(id:string,t:string)=>`<a href="#${id}">${t}</a>`;
+const fold=(t:string,h:string)=>`<details><summary>${t}</summary>${h}</details>`;
+const code=(t:string,c:string)=>`<figure><pre tabindex="0"><code>${t}</code></pre><figcaption>${c}</figcaption></figure>`;
 const hill='M20 190 90 90 122 128 150 104 232 190Z';
-const tree=x=>`<path d="M${x} 206V150" stroke="currentColor" stroke-width="7"/><circle cx="${x}" cy="134" r="27" fill="var(--good)"/>`;
-const frame=(x,t,s,inner)=>`<g transform="translate(${x} 0)"><rect x="4" y="34" width="280" height="190" rx="8" fill="var(--dusk)"/><path d="M4 190Q144 176 284 192V216Q284 224 276 224H12Q4 224 4 216Z" fill="var(--goodbg)"/>${inner}`+txt(4,22,t,B)+txt(4,250,s)+'</g>';
+const tree=(x:number)=>`<path d="M${x} 206V150" stroke="currentColor" stroke-width="7"/><circle cx="${x}" cy="134" r="27" fill="var(--good)"/>`;
+const frame=(x:number,t:string,s:string,inner:string)=>`<g transform="translate(${x} 0)"><rect x="4" y="34" width="280" height="190" rx="8" fill="var(--dusk)"/><path d="M4 190Q144 176 284 192V216Q284 224 276 224H12Q4 224 4 216Z" fill="var(--goodbg)"/>${inner}`+txt(4,22,t,B)+txt(4,250,s)+'</g>';
 const bits=[[118,150,9],[150,128,8],[96,166,8],[178,112,7],[140,172,8],[204,96,6],[168,150,7],[226,84,5],[190,132,6],[214,112,5],[126,126,7]];
 export const transform=[
 part('to','tr-to','Proposed: transform what is seen',`<p class="lead">In a dream, the mountain you are looking at can turn into a word. Nothing flew toward you, and nobody carved the word out of rock. What you <em>saw</em> as a mountain, you now see as a word.</p>

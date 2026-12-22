@@ -1,4 +1,4 @@
-export const WORDS=[
+export const WORDS:[string,string][]=[
 ['The Eye','The fixed point that everything is seen from. It never moves. The main scene is also named after it.'],
 ['Form','Anything that can appear: a mountain, a word, a warmth, a button. Scenes describe forms.'],
 ['Appearance','How a form looks from the Eye, at this moment and in this light.'],
@@ -20,9 +20,9 @@ export const WORDS=[
 ['Reference','A picture of the look being aimed at. Phylomorph didn’t draw it.'],
 ['Bell &amp; Silence','A meditation app, and the first that will use Phylomorph.']];
 // how each word appears in running text (matched once a page)
-export const FORMS={'The Eye':'the Eye','Phenomenon':'phenomen(?:on|a)','Saved scene':'saved scenes?','Scene language':'scene language','Partial evaluation':'partial evaluation','Expression':'expressions?','Basic operation':'basic operations?','Kernel':'kernel','Connected scene':'connected scenes?','Arising':'Arising','Landfall':'Landfall'};
+export const FORMS:Record<string,string>={'The Eye':'the Eye','Phenomenon':'phenomen(?:on|a)','Saved scene':'saved scenes?','Scene language':'scene language','Partial evaluation':'partial evaluation','Expression':'expressions?','Basic operation':'basic operations?','Kernel':'kernel','Connected scene':'connected scenes?','Arising':'Arising','Landfall':'Landfall'};
 // page: [the idea, an example, today, heading for changes, heading for today, the changes that matter most]
-export const M={
+export const M:Record<string,[string,string,string,string,string,string]>={
 philosophy:['Phylomorph draws an experience, so a mountain, a hand and a memory all belong to one picture.','A memory of a camping trip sits beside the mountain, and can decide where the moonlight falls.','The picture works. Thoughts are still in a panel beside it.','bring thoughts into the picture','a landscape beside a notebook','ph-thought ph-physics'],
 forms:['Everything is a form, and all that is ever seen of it is how it appears.','The light that glows through a leaf against the Sun glows through the edge of an ear.','Separate studies show it. The current version has its own rules for each thing.','one rule for light on everything','proven in studies, missing from the app','mf-values'],
 calculated:['Start from what someone just asked to see, and work out only what that needs.','Move the Sun, and the mountains are recoloured but never reshaped.','It works for the land and sky. Some of it is still arranged by hand.','let anyone see the work','the kernel does half of it by itself','ca-show'],
@@ -52,7 +52,7 @@ language:['A scene is a short piece of writing. The picture, the controls and th
 evaluation:['Work out nothing until it is asked for, and settle early whatever can’t change.','You move the Sun. The mountains keep their shape and only their colour is worked out again.','The small savings are automatic. The large ones are still made by hand.','let the program find the savings','good at small savings, untried at large ones','ev-stage ev-ask'],
 approach:['The cost should follow what is new to see, and not the size of the world.','A meadow that hasn’t moved costs the same whether it has a thousand blades or a billion.','True for still land and sky. Untested for anything that moves.','measure the work, and find the limits','proven for things that stand still','ap-count ap-break']};
 // the weakest point of each page: [how serious, what it is, what would settle it, its title]
-export const W={
+export const W:Record<string,[number,string,string,string]>={
 philosophy:[1,'The founding idea has never been tried on a newcomer. They may see a pretty landscape and nothing more.','pl-people','watching five people use it'],
 forms:[3,'One rule for skin, leaf, rock and water is a hope. It has only been shown in separate studies.','mf-values','light that responds to matter'],
 transform:[1,'No one has seen this work. A mountain turning into a word may look like a special effect and not like a dream, and nothing on paper can settle that.','pl-second','the second connected scene'],

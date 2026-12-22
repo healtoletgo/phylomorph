@@ -1,7 +1,7 @@
-import {B,txt,mid,box,arr,svg,fig,table,h3,ul} from './lib.ts';
-const L=(id,t)=>`<a href="#${id}">${t}</a>`;
-const fold=(t,h)=>`<details><summary>${t}</summary>${h}</details>`;
-const code=(t,c)=>`<figure><pre tabindex="0"><code>${t}</code></pre><figcaption>${c}</figcaption></figure>`;
+import {B,txt,box,arr,svg,fig,table,h3,ul} from './lib.ts';
+const L=(id:string,t:string)=>`<a href="#${id}">${t}</a>`;
+const fold=(t:string,h:string)=>`<details><summary>${t}</summary>${h}</details>`;
+const code=(t:string,c:string)=>`<figure><pre tabindex="0"><code>${t}</code></pre><figcaption>${c}</figcaption></figure>`;
 // joins the end of each page's first part
 export const more2={
 philosophy:h3('ph-three','Could three ideas be enough?')
