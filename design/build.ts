@@ -1,91 +1,405 @@
-// The design document, one page. node design/build.ts <folder> writes it there with its pictures, for the artifact;
-// with --site (scripts/build.ts, into docs/phylomorph/design/) its logo leads to the site's home page.
+// The design document, one page: validate the content, derive what depends on all of it, render.
+//
+//   node design/build.ts <folder>            writes the document there with its pictures, for the artifact
+//   node design/build.ts <folder> --site     the same, for the site (scripts/build.ts, into docs/phylomorph/design/):
+//                                            its logo leads to the site's home page
+//
+// The content is in design/pages/<id>.ts (one Page each), listed in order by design/pages.ts. A mistake in it is
+// reported as `file: what is wrong. Write instead: an example`, every one in a single run, and the build exits 1.
+// design/README.md says how to add a page, a change, a weak point or a word.
 import fs from 'node:fs';
-const here=f=>new URL(f,import.meta.url),site=process.argv.includes('--site'),out=process.argv[2];
-if(!out||out.startsWith('--'))throw Error('usage: node design/build.ts <folder> [--site]');
-import {overview,philosophy,experience} from './a.ts';
-import {tour,calculated,runtime,library,more3,more3mid} from './g.ts';
-import {forms,body,thoughts,making,light,land,water,plants} from './b.ts';
-import {system,drawing,perf,solid,order,history,findings,questions} from './c.ts';
-import {transform} from './f.ts';
-import {more2} from './e.ts';
-import {language,evaluation,approach,painting,practices,views,more,moreMid} from './d.ts';
-const T=[
-['Overview',[['overview','Phylomorph','A library for building dreamlike experiences, and the complete plan for making it.',overview],['tour','A five-minute tour','Six studies to open, and what each one found.',tour]]],
-['Philosophy',[['philosophy','The idea','Why Phylomorph represents an experience, and not a place.',philosophy],['forms','Forms and appearances','What can appear, and how light meets it.',forms],['transform','Becoming','How one thing turns into another, as in a dream.',transform],['body','The body','The part of experience that is always closest.',body],['painting','Painting nature','Evoking nature instead of simulating it.',painting]]],
-['Experience',[['experience','Using it','What a person sees, touches and can rely on.',experience],['thoughts','Thoughts and attention','How memories, words and sounds share the space.',thoughts],['making','Making things','How a person changes the world and builds their own.',making],['practices','Practices','Stillness, breath and attention, guided by a picture.',practices]]],
-['Nature',[['light','Light and sky','One light for everything, true to the hour and open to the artist.',light],['land','Land','Mountains and ground that look shaped by time.',land],['water','Water','Rivers and seas composed from their movements.',water],['plants','Plants and wind','Grass, trees and the air that moves them.',plants],['views','Places and views','A world composed from where the Eye stands.',views]]],
-['Language',[['language','Writing a scene','One small language under everything.',language],['evaluation','How it runs','Lazy, and settled early.',evaluation]]],
-['Architecture',[['approach','The approach','The ideas that decide how it is built.',approach],['architecture','The system','How a saved description becomes an experience.',system],['calculated','How one experience is calculated','From a sentence to a pixel, with nothing wasted.',calculated],['runtime','The function runtime','How the kernel actually runs: an expression, compiled, worked out on demand.',runtime],['library','Using it as a library','How another app shows a Phylomorph scene.',library],['drawing','Drawing','How each picture is made.',drawing]]],
-['Implementation',[['performance','Speed','Sixty pictures a second, on a warm phone.',perf],['errors','Errors and checks','What happens when something goes wrong, and how faults are caught.',solid]]],
-['Plan',[['plan','Order of work','Five steps, each with a way to know it is done.',order],['changes','Every change','All the changes in this document, by step.',null],['history','How it got here','What each earlier version taught.',history]]],
-['Review',[['review','Findings','The strongest arguments against this design, and the answers.',findings],['weak','Weak points','The weakest part of every page, in one list.',null],['questions','Open questions','What is still undecided, and where the design came from.',questions]]]];
-import {h3} from './lib.ts';
-import {place} from './refs.ts';
-import {WORDS,FORMS,M,W} from './meta.ts';
-import {shell} from './shore.ts';
-const GRAVE=['','Could sink the idea','Could hurt the people using it, or the project','Needs work, and the way is known'];
-const steps={1:['Protect','ux-save ux-undo ux-fail ar-doc ln-one re-recover re-stall re-panic re-scene th-private pl-people lb-host'],2:['Clear','ux-gesture ux-names ux-access ap-count vw-set ph-one ph-check dr-holes dr-old ar-names ar-swap ar-origin la-once pe-eye pe-worker pe-one hi-restart hi-one ca-show lb-input'],3:['Connect','ph-thought ph-physics ph-transform tr-live tr-hold mf-memory ux-select th-rules na-shadow li-any la-names pa-patch pa-sum ar-relate dr-grass dr-tag pl-early pl-twoscenes pn-alike ev-keep ev-live ap-break mk-fence pa-flower th-comp lb-page'],4:['Extract','ar-open mf-values ln-core ln-fields ln-bridge ln-check ev-stage ev-ask'],5:['Grow','bo-first bo-one bo-private mk-forms mk-scope mk-share li-clouds la-ground wa-reflect wa-compose wa-river pa-wind pn-library-first pr-first pr-sense vw-contact mk-answer']};
-const pages=T.flatMap(([t,ps])=>ps.map(([id,n,s,h])=>({t,id,n,s,h:h&&h.join('')})));
-// later material joins the end of a page's first part, or of its list of changes
-for(const [k,m] of [[1,more],[1,more2],[1,more3],[2,moreMid],[2,more3mid]])for(const [id,x] of Object.entries(m)){const p=pages.find(p=>p.id===id);if(id==='history'&&m===more2){const j=p.h.indexOf('</h2>')+5;p.h=p.h.slice(0,j)+x+h3('hi-lessons','Lessons from each version')+p.h.slice(j);continue}let i=-1;for(let n=0;n<k;n++)i=p.h.indexOf('</section>',i+1);if(i<0)throw Error('no part '+k+' in '+id);p.h=p.h.slice(0,i)+x+p.h.slice(i)}
-place(pages);
-for(const p of pages)if(p.h&&!W[p.id]&&!['overview','tour','questions'].includes(p.id))throw Error('no weak point for '+p.id);
-const named=id=>{const p=pages.find(p=>p.id===id);return p.t===p.n?p.n:p.t+': '+p.n};
-const weakRow=([id,[g,t,l,w]])=>`<li><p>${t}</p><p class="cap"><a href="#${id}">${named(id)}</a>. What would settle it: <a href="#${l}">${w}</a></p></li>`;
-pages.find(p=>p.id==='weak').h=`<section class="part"><h2 id="wk-all">Where this design is weakest</h2><p class="lead">Every page carries one weak point, marked in orange near the top. Here they are together, worst first.</p>${[1,2,3].map(g=>`<h3 id="wk-${g}">${GRAVE[g]}</h3><ul class="weaks">${Object.entries(W).filter(x=>x[1][0]===g).map(weakRow).join('')}</ul>`).join('')}<h3 id="wk-read">What they have in common</h3><p>The first group has one root: <b>the claims that make Phylomorph different are the ones with the least evidence</b>. The sky, the mountains and the quiet screen are proven, and they are the parts that other projects also have. That is why the plan tests <a href="#pl-early">connection and change</a> before adding scenery.</p></section>`;
-pages[0].h=pages[0].h.replace('<!--WEAK3-->',`<ul class="weaks">${['language','plants','philosophy'].map(id=>weakRow([id,W[id]])).join('')}</ul><p><a href="#weak">Every page has one.</a></p>`);
-const reg={};for(const p of pages)if(p.h)for(const m of p.h.matchAll(/<article class="change(?: key)?"><h3 id="([^"]+)">(.*?)<\/h3>/g))reg[m[1]]={title:m[2],p};
-const placed=Object.values(steps).flatMap(s=>s[1].split(' '));
-for(const id of Object.keys(reg))if(!placed.includes(id))throw Error('change not in a step: '+id);
-for(const id of placed)if(!reg[id])throw Error('no such change: '+id);
-pages.find(p=>p.id==='changes').h=`<section class="part"><h2 id="ch-all">${Object.keys(reg).length} changes, in five steps</h2><p>The order within a step is open. The <a href="#pl-steps">steps</a> themselves are not: each depends on the one before.</p>${Object.entries(steps).map(([n,[t,l]])=>`<h3 id="ch-${n}">${n}. ${t}</h3><ul class="chg">${l.split(' ').map(i=>`<li><a href="#${i}">${reg[i].title}</a> <span>${reg[i].p.t==='Overview'?'':reg[i].p.n}</span></li>`).join('')}</ul>`).join('')}</section>`;
-// what refers to each change
-for(const id in reg){const from=pages.filter(p=>p!==reg[id].p&&!['changes','weak','overview'].includes(p.id)&&p.h.includes(`href="#${id}"`));if(!from.length)continue;
- const p=reg[id].p,i=p.h.indexOf(`<h3 id="${id}">`),j=p.h.indexOf('</article>',i);
- p.h=p.h.slice(0,j)+`<p class="back">Mentioned in ${from.map(f=>`<a href="#${f.id}">${f.t===f.n||f.n==='Phylomorph'?'Overview':f.t+': '+f.n}</a>`).join(', ')}</p>`+p.h.slice(j)}
-// a step tag on every change, the page's own words in its headings, status words as tags, terms that explain themselves
-for(const [n,[t,l]] of Object.entries(steps))for(const id of l.split(' ')){const p=reg[id].p;p.h=p.h.replace(new RegExp(`(<h3 id="${id}">.*?</h3>)`),`<p class="when"><a href="#ch-${n}">Step ${n}: ${t}</a></p>$1`)}
-const TAG=[['yes','Built|Strong|Works?|Yes'],['part','Partly'],['none','None visible|None|Not built|Not in Arising|Weak|Unsafe|Smooth|No']];
-const FORB=/^(a|h1|h2|h3|svg|summary|button|blockquote|figcaption|th|style|pre|code)$/;
-const terms=h=>{const left=new Map(Object.entries(FORMS)),st=[];return h.split(/(<[^>]+>)/).map(t=>{if(t[0]==='<'){const m=/^<(\/?)([a-z0-9]+)/i.exec(t);if(m&&!/\/>$/.test(t)&&!/^(img|br|path|circle|rect|ellipse|stop)$/.test(m[2])){if(m[1])st.splice(st.lastIndexOf(m[2]),1);else st.push(m[2])}return t}
- if(st.some(x=>FORB.test(x)))return t;const hit=[];for(const [w,re] of left){const m=new RegExp(`\\b${re}\\b`).exec(t);if(m&&!hit.some(h=>m.index<h.e&&m.index+m[0].length>h.i)){hit.push({i:m.index,e:m.index+m[0].length,w});left.delete(w)}}
- hit.sort((a,b)=>b.i-a.i);for(const h of hit)t=t.slice(0,h.i)+`<span class="nb"><button class="term" popovertarget="w-${WORDS.findIndex(x=>x[0]===h.w)}">${t.slice(h.i,h.e)}</button>${/^[.,:;]?/.exec(t.slice(h.e))[0]}</span>`+t.slice(h.e).replace(/^[.,:;]/,'');return t}).join('')};
-for(const p of pages){const m=M[p.id];
- if(m){for(const [cls,tail] of [['mid',m[3]],['from',m[4]]])if(tail)p.h=p.h.replace(new RegExp(`(<section class="part ${cls}"><h2 id="[^"]+">)(.*?)</h2>`),(x,a,t)=>`${a}${cls==='mid'?(p.id==='review'?'What would prove it wrong':'To change: '+tail):'Today: '+tail}</h2>`);
-  p.h=`<div class="short"><p><b>In short</b> ${m[0]}</p><p><b>For example</b> ${m[1]}</p><p><b>Today</b> ${m[2]}</p></div>`+(W[p.id]?`<div class="weak"><p><b>Weak point</b> ${W[p.id][1]}</p><p>What would settle it: <a href="#${W[p.id][2]}">${W[p.id][3]}</a>.</p></div>`:'')+p.h}
- for(const [c,re] of TAG)p.h=p.h.replace(new RegExp(`(<td data-l="[^"]*">)<b>(${re})([.,]?)</b>`,'g'),`$1<b class="tag ${c}">$2</b>`);
- if(!['changes','overview','weak'].includes(p.id))p.h=terms(p.h)}
-const strip=s=>s.replace(/<[^>]+>/g,'');
-const idx=[];
-for(const p of pages){p.toc=[];p.h=p.h.replace(/<h([23]) id="([^"]+)">(.*?)<\/h\1>/g,(m,l,id,t)=>{p.toc.push([l,id,strip(t)]);idx.push([strip(t),(p.n==='Phylomorph'?'Overview':p.t+' › '+p.n),id]);return `<h${l} id="${id}">${t}<a class="hash" href="#${id}" aria-label="Link to ${strip(t)}">#</a></h${l}>`})
- .replace(/<img /g,'<img loading="lazy" ')}
-const imgs=[...new Set([...pages.map(p=>p.h).join('').matchAll(/src="([^"]+)"/g)].map(m=>m[1]))];
-const next=i=>pages[i+1]?`<a class="next" href="#${pages[i+1].id}">Next: ${pages[i+1].t===pages[i].t?'':pages[i+1].t+', '}${pages[i+1].n}</a>`:'';
-const css=fs.readFileSync(here('style.css'),'utf8'),js=fs.readFileSync(here('page.js'),'utf8');
-const nav=`<div class="find"><input id="find" type="search" placeholder="Find a section" aria-label="Find a section" autocomplete="off"><ul id="hits" hidden></ul></div>
-${T.map(([t,ps])=>`<div class="grp" data-t="${t}"><a class="label" href="#${ps[0][0]}" data-t="${t}">${t}</a><ul>${ps.map(([id,n])=>{const p=pages.find(q=>q.id===id);return `<li data-p="${id}"><a href="#${id}">${n}</a><ul class="toc">${p.toc.filter(([l])=>l==='2').map(([,hid,t])=>`<li><a href="#${hid}">${t}</a></li>`).join('')}</ul></li>`}).join('')}</ul></div>`).join('')}`;
-const main=`${pages.map((p,i)=>`<section class="page" id="${p.id}" data-t="${p.t}" tabindex="-1" aria-label="${p.t}: ${p.n}"><article class="doc"><div class="head"><h1>${p.n}</h1>${M[p.id]?'':`<p>${p.s}</p>`}</div>${p.h}${next(i)}</article></section>`).join('\n')}
-${WORDS.map(([w,d],i)=>`<div popover id="w-${i}" class="word"><b>${w}</b><p>${d}</p><a href="#words">All the words</a></div>`).join('')}`;
-const html=shell({
- title:'Phylomorph design',
- description:'The complete design document for Phylomorph, a library for building dreamlike experiences in which mountains, bodies and thoughts share one space.',
- head:site?'<link rel="icon" href="../img/mark.svg" type="image/svg+xml"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">':'<meta name="claude:search" content="The complete design document for Phylomorph.">',
- home:site?['../','Phylomorph, home']:['#overview','Phylomorph, overview'],
- nav,main,style:css,
- script:`{\nconst INDEX=${JSON.stringify(idx)};\n${js}}`,
-});
-// every link lands somewhere, every id is used once, every picture exists
-const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);const dup=ids.filter((x,i)=>ids.indexOf(x)!==i);
-const bad=[...new Set([...html.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]))].filter(x=>!ids.includes(x));
-const gone=imgs.filter(f=>!fs.existsSync(here('img/'+f)));
-if(dup.length||bad.length||gone.length)throw Error(JSON.stringify({dup,bad,gone}));
-if(/undefined|NaN|\[object/.test(html.replace(/<script>[\s\S]*?<\/script>/g,'')))throw Error('stray value');
-fs.mkdirSync(out,{recursive:true});fs.writeFileSync(out+'/index.html',html);
-// The runtime page's live boxes: live.js beside the page, and the kernel it runs. The site has
-// the kernel at ../arising/; the artifact carries its own copy, made by npm run arising.
-fs.writeFileSync(out+'/live.js',fs.readFileSync(here('live.js'),'utf8').replace("'KERNEL/'",site?"'../arising/'":"'./arising/'"));
-if(!site){fs.mkdirSync(out+'/arising',{recursive:true});for(const f of ['arising.js','arising_bg.wasm','draw.js','depth.js','field.js']){const from=here('../docs/phylomorph/arising/'+f);if(!fs.existsSync(from))throw Error(`The live examples need docs/phylomorph/arising/${f}. Run npm run arising first.`);fs.copyFileSync(from,out+'/arising/'+f)}}
-for(const f of imgs)fs.copyFileSync(here('img/'+f),out+'/'+f);
-const words=strip(html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g,' ').replace(/></g,'> <')).split(/\s+/).length;
-console.log({pages:pages.length,changes:Object.keys(reg).length,ids:ids.length,links:(html.match(/href="#/g)||[]).length,svgs:(html.match(/<svg/g)||[]).length,imgs:imgs.length,words,bytes:html.length});
+import { backlinks, changes } from './lib.ts';
+import { WORDS } from './meta.ts';
+import type { Change, Page, Problem } from './page.ts';
+import { describe, problem, problems, STEPS } from './page.ts';
+import { GROUPS } from './pages.ts';
+import { place } from './refs.ts';
+import { shell } from './shore.ts';
+import { anchorHeadings, explainTerms, stripTags, tagStatusWords } from './text.ts';
+
+const here = (f: string) => new URL(f, import.meta.url);
+
+/** pages that have no weak point of their own: the front door, the tour, and the list of open questions */
+const NO_WEAK_POINT = ['overview', 'tour', 'questions'];
+/** pages the build writes itself, so they get no explained words and no summary box */
+const PLAIN = ['changes', 'overview', 'weak'];
+const GRAVE: Record<number, string> = {
+  1: 'Could sink the idea',
+  2: 'Could hurt the people using it, or the project',
+  3: 'Needs work, and the way is known',
+};
+
+/** a page with its group and its HTML as it is built up */
+type Built = { page: Page; group: string; html: string };
+
+const pageFile = (id: string) => `design/pages/${id}.ts`;
+
+// ---- load
+
+const built: Built[] = GROUPS.flatMap((g) => g.pages.map((page) => ({ page, group: g.name, html: '' })));
+const named = (b: Built) => (b.group === b.page.title ? b.page.title : `${b.group}: ${b.page.title}`);
+const byId = (id: string) => built.find((b) => b.page.id === id);
+
+// ---- validate: what the types cannot see
+
+const validate = () => {
+  const seen = new Set<string>();
+  for (const { page } of built) {
+    if (seen.has(page.id))
+      problem(`page "${page.id}" is listed twice`, 'each page once, in design/pages.ts', 'design/pages.ts');
+    seen.add(page.id);
+    if (!page.generated && page.parts.length === 0)
+      problem(
+        `page "${page.id}" has no parts`,
+        `parts: [{ kind: 'to', id: '${page.id}-to', title: '…', body: '…' }]`,
+        pageFile(page.id),
+      );
+    if (!page.generated && !page.weak && !NO_WEAK_POINT.includes(page.id)) {
+      problem(
+        `page "${page.id}" has no weak point`,
+        `weak: { grade: 2, text: 'what could be wrong', settle: { id: 'a-change-or-section-id', label: 'what would settle it' } }, in the Page object`,
+        pageFile(page.id),
+      );
+    }
+    for (const part of page.parts) {
+      if (part.kind === 'to' || part.title !== undefined) continue;
+      const needs = part.kind === 'mid' ? 'change' : 'now';
+      if (!page.short?.[needs]) {
+        problem(
+          `part "${part.id}" of page "${page.id}" has no heading: it has no title, and short.${needs} is not written to make one`,
+          `title: '${part.kind === 'mid' ? 'What has to change' : 'Where it is today'}' on the part, or short: { …, ${needs}: 'a few words' } on the page`,
+          pageFile(page.id),
+        );
+      }
+    }
+  }
+  const kinds = ['to', 'mid', 'from'];
+  for (const { page } of built) {
+    const order = page.parts.map((p) => kinds.indexOf(p.kind));
+    if (order.some((k, i) => i > 0 && k < (order[i - 1] ?? 0)))
+      problem(
+        `parts of "${page.id}" are not in the order to, mid, from (${page.parts.map((p) => p.kind).join(', ')})`,
+        `parts listed as 'to' first, then 'mid', then 'from'`,
+        pageFile(page.id),
+      );
+  }
+};
+
+// ---- derive: each page's HTML, then everything that depends on every page
+
+const partTitle = (page: Page, part: Page['parts'][number]): string => {
+  if (part.title !== undefined) return part.title;
+  const short = page.short;
+  if (part.kind === 'mid') return `To change: ${short?.change ?? ''}`;
+  if (part.kind === 'from') return `Today: ${short?.now ?? ''}`;
+  return '';
+};
+
+const renderParts = (page: Page) =>
+  page.parts
+    .map(
+      (part) =>
+        `<section class="part ${part.kind}"><h2 id="${part.id}">${partTitle(page, part)}</h2>${part.body}</section>`,
+    )
+    .join('');
+
+const weakRow = (page: Page) => {
+  const weak = page.weak;
+  if (!weak) return '';
+  return `<li><p>${weak.text}</p><p class="cap"><a href="#${page.id}">${named(byId(page.id) as Built)}</a>. What would settle it: <a href="#${weak.settle.id}">${weak.settle.label}</a></p></li>`;
+};
+
+const deriveWeak = (): string => {
+  const groups = [1, 2, 3]
+    .map((grade) => {
+      const rows = built
+        .filter((b) => b.page.weak?.grade === grade)
+        .map((b) => weakRow(b.page))
+        .join('');
+      return `<h3 id="wk-${grade}">${GRAVE[grade]}</h3><ul class="weaks">${rows}</ul>`;
+    })
+    .join('');
+  return `<section class="part"><h2 id="wk-all">Where this design is weakest</h2><p class="lead">Every page carries one weak point, marked in orange near the top. Here they are together, worst first.</p>${groups}<h3 id="wk-read">What they have in common</h3><p>The first group has one root: <b>the claims that make Phylomorph different are the ones with the least evidence</b>. The sky, the mountains and the quiet screen are proven, and they are the parts that other projects also have. That is why the plan tests <a href="#pl-early">connection and change</a> before adding scenery.</p></section>`;
+};
+
+type Registered = { change: Change; owner: Built };
+
+/** every change, with the page that holds it, in reading order */
+const registerChanges = (): Registered[] => {
+  const found: (Registered & { at: number; order: number })[] = [];
+  for (const c of changes) {
+    const marker = `<h3 id="${c.id}">`;
+    const order = built.findIndex((b) => b.html.includes(marker));
+    const owner = built[order];
+    if (!owner) {
+      problem(
+        `change "${c.id}" is written but is in no page's body`,
+        `put the change({ id: '${c.id}', … }) call inside a part's body, or delete it`,
+        'design/pages',
+      );
+      continue;
+    }
+    found.push({ change: c, owner, at: owner.html.indexOf(marker), order });
+  }
+  return found.sort((a, b) => a.order - b.order || a.at - b.at);
+};
+
+const deriveChanges = (all: Registered[]): string => {
+  const steps = (Object.entries(STEPS) as [string, string][])
+    .map(([n, name]) => {
+      const items = all
+        .filter((r) => String(r.change.step) === n)
+        .map(
+          (r) =>
+            `<li><a href="#${r.change.id}">${r.change.title}</a> <span>${r.owner.group === 'Overview' ? '' : r.owner.page.title}</span></li>`,
+        )
+        .join('');
+      return `<h3 id="ch-${n}">${n}. ${name}</h3><ul class="chg">${items}</ul>`;
+    })
+    .join('');
+  return `<section class="part"><h2 id="ch-all">${all.length} changes, in five steps</h2><p>The order within a step is open. The <a href="#pl-steps">steps</a> themselves are not: each depends on the one before.</p>${steps}</section>`;
+};
+
+const summaryBox = (page: Page) => {
+  const s = page.short;
+  const short = s
+    ? `<div class="short"><p><b>In short</b> ${s.idea}</p><p><b>For example</b> ${s.example}</p><p><b>Today</b> ${s.today}</p></div>`
+    : '';
+  const w = page.weak;
+  const weak = w
+    ? `<div class="weak"><p><b>Weak point</b> ${w.text}</p><p>What would settle it: <a href="#${w.settle.id}">${w.settle.label}</a>.</p></div>`
+    : '';
+  return short + weak;
+};
+
+const derive = () => {
+  for (const b of built) b.html = renderParts(b.page);
+  place(built);
+  const pageOf = (id: string) => built.find((b) => b.page.id === id);
+  const weakPage = pageOf('weak');
+  if (weakPage) weakPage.html = deriveWeak();
+  const overview = pageOf('overview');
+  if (overview)
+    overview.html = overview.html.replace(
+      '<!--WEAK3-->',
+      `<ul class="weaks">${['language', 'plants', 'philosophy'].map((id) => weakRow(pageOf(id)?.page as Page)).join('')}</ul><p><a href="#weak">Every page has one.</a></p>`,
+    );
+  const registered = registerChanges();
+  const changesPage = pageOf('changes');
+  if (changesPage) changesPage.html = deriveChanges(registered);
+  // what refers to each change
+  for (const { change, owner } of registered) {
+    const from = built.filter(
+      (b) => b !== owner && !PLAIN.includes(b.page.id) && b.html.includes(`href="#${change.id}"`),
+    );
+    const mentions = from.length
+      ? `<p class="back">Mentioned in ${from
+          .map(
+            (f) =>
+              `<a href="#${f.page.id}">${f.group === f.page.title || f.page.id === 'overview' ? 'Overview' : named(f)}</a>`,
+          )
+          .join(', ')}</p>`
+      : '';
+    owner.html = owner.html.replace(backlinks(change.id), mentions);
+  }
+  for (const b of built) {
+    b.html = tagStatusWords(summaryBox(b.page) + b.html);
+    if (!PLAIN.includes(b.page.id)) b.html = explainTerms(b.html);
+  }
+  return registered;
+};
+
+// ---- render
+
+const render = (site: boolean) => {
+  const index: [string, string, string][] = [];
+  const toc = new Map<string, [string, string][]>();
+  for (const b of built) {
+    const { html, headings } = anchorHeadings(b.html);
+    b.html = html;
+    toc.set(
+      b.page.id,
+      headings.filter((h) => h.level === '2').map((h) => [h.id, h.text]),
+    );
+    for (const h of headings)
+      index.push([h.text, b.page.id === 'overview' ? 'Overview' : `${b.group} › ${b.page.title}`, h.id]);
+  }
+  const nextLink = (i: number) => {
+    const n = built[i + 1];
+    const current = built[i];
+    if (!n || !current) return '';
+    return `<a class="next" href="#${n.page.id}">Next: ${n.group === current.group ? '' : `${n.group}, `}${n.page.title}</a>`;
+  };
+  const nav = `<div class="find"><input id="find" type="search" placeholder="Search" aria-label="Search" autocomplete="off"><ul id="hits" hidden></ul></div>
+${GROUPS.map((g) => {
+  const first = g.pages[0];
+  const items = g.pages
+    .map((p) => {
+      const headings = (toc.get(p.id) ?? []).map(([id, text]) => `<li><a href="#${id}">${text}</a></li>`).join('');
+      return `<li data-p="${p.id}"><a href="#${p.id}">${p.title}</a><ul class="toc">${headings}</ul></li>`;
+    })
+    .join('');
+  return `<div class="grp" data-t="${g.name}"><a class="label" href="#${first?.id}" data-t="${g.name}">${g.name}</a><ul>${items}</ul></div>`;
+}).join('')}`;
+  const pages = built
+    .map(
+      (b, i) =>
+        `<section class="page" id="${b.page.id}" data-t="${b.group}" tabindex="-1" aria-label="${b.group}: ${b.page.title}"><article class="doc"><div class="head"><h1>${b.page.title}</h1>${b.page.short ? '' : `<p>${b.page.summary}</p>`}</div>${b.html}${nextLink(i)}</article></section>`,
+    )
+    .join('\n');
+  const words = WORDS.map(
+    (w, i) =>
+      `<div popover id="w-${i}" class="word"><b>${w.term}</b><p>${w.meaning}</p><a href="#words">All the words</a></div>`,
+  ).join('');
+  const css = fs.readFileSync(here('style.css'), 'utf8');
+  const js = fs.readFileSync(here('page.js'), 'utf8');
+  return shell({
+    title: 'Phylomorph design',
+    description:
+      'The complete design document for Phylomorph, a library for building dreamlike experiences in which mountains, bodies and thoughts share one space.',
+    head: site
+      ? '<link rel="icon" href="../img/mark.svg" type="image/svg+xml"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">'
+      : '<meta name="claude:search" content="The complete design document for Phylomorph.">',
+    home: site ? ['../', 'Phylomorph, home'] : ['#overview', 'Phylomorph, overview'],
+    nav,
+    main: `${pages}\n${words}`,
+    style: css,
+    script: `{\nconst INDEX=${JSON.stringify(index)};\n${js}}`,
+  });
+};
+
+// ---- check the finished page: every link lands somewhere, every id is used once, every picture exists
+
+/** how many single-character edits turn a into b */
+const distance = (a: string, b: string): number => {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row.push(
+        Math.min((prev[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, (prev[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1)),
+      );
+    prev = row;
+  }
+  return prev[b.length] ?? 0;
+};
+
+/** the ids closest in spelling to a mistyped one, for the message */
+const nearest = (id: string, ids: string[]): string =>
+  ids
+    .map((x) => ({ x, d: distance(id, x) }))
+    .sort((p, q) => p.d - q.d)
+    .slice(0, 3)
+    .map((n) => n.x)
+    .join(', ');
+
+const checkPage = (html: string): string[] => {
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1] as string);
+  const idSet = new Set(ids);
+  const holders = (needle: string) =>
+    built.filter((b) => !b.page.generated && b.html.includes(needle)).map((b) => b.page.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) {
+    const where = holders(` id="${id}"`);
+    problem(
+      `the id "${id}" is used more than once (in ${where.join(', ') || 'the shell'})`,
+      `a different id on one of them, such as "${id}-2"`,
+      where.length ? pageFile(where[0] as string) : 'design',
+    );
+  }
+  for (const target of new Set([...html.matchAll(/href="#([^"]+)"/g)].map((m) => m[1] as string))) {
+    if (idSet.has(target)) continue;
+    const where = holders(`href="#${target}"`);
+    problem(
+      `a link goes to "#${target}", and nothing has that id`,
+      `a link to an id that exists, such as ${nearest(target, [...idSet])}`,
+      where.length ? pageFile(where[0] as string) : 'design',
+    );
+  }
+  const images = [
+    ...new Set(
+      [
+        ...built
+          .map((b) => b.html)
+          .join('')
+          .matchAll(/src="([^"]+)"/g),
+      ].map((m) => m[1] as string),
+    ),
+  ];
+  const have = fs.readdirSync(here('img/')).filter((f) => !f.startsWith('.'));
+  for (const f of images) {
+    if (fs.existsSync(here(`img/${f}`))) continue;
+    const where = holders(`src="${f}"`);
+    problem(
+      `the picture "${f}" is not in design/img/`,
+      `the name of a file in design/img/ (${have.slice(0, 4).join(', ')}, …), or add ${f} there`,
+      where.length ? pageFile(where[0] as string) : 'design',
+    );
+  }
+  const stray = /undefined|NaN|\[object/.exec(html.replace(/<script>[\s\S]*?<\/script>/g, ''));
+  if (stray) {
+    const context = html.slice(Math.max(0, stray.index - 60), stray.index + 40).replace(/\s+/g, ' ');
+    problem(
+      `the page contains "${stray[0]}", from a value that was never set (near: …${context}…)`,
+      'a template placeholder that holds a string, or plain text with no placeholder',
+      holders(stray[0]).map(pageFile)[0] ?? 'design',
+    );
+  }
+  return images;
+};
+
+// ---- run
+
+const run = () => {
+  const out = process.argv[2];
+  if (!out || out.startsWith('--')) {
+    process.stderr.write('usage: node design/build.ts <folder> [--site]\n');
+    return 1;
+  }
+  const site = process.argv.includes('--site');
+  validate();
+  const registered = derive();
+  const html = render(site);
+  const images = checkPage(html);
+  if (problems.length) {
+    const list: Problem[] = problems;
+    process.stderr.write(
+      `${list.map(describe).join('\n')}\n\n${list.length} problem${list.length === 1 ? '' : 's'} in the design document's content; nothing was written.\n`,
+    );
+    return 1;
+  }
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(`${out}/index.html`, html);
+  // The runtime page's live boxes: live.js beside the page, and the kernel it runs. The site has
+  // the kernel at ../arising/; the artifact carries its own copy, made by npm run arising.
+  fs.writeFileSync(
+    `${out}/live.js`,
+    fs.readFileSync(here('live.js'), 'utf8').replace("'KERNEL/'", site ? "'../arising/'" : "'./arising/'"),
+  );
+  if (!site) {
+    fs.mkdirSync(`${out}/arising`, { recursive: true });
+    for (const f of ['arising.js', 'arising_bg.wasm', 'draw.js', 'depth.js', 'field.js']) {
+      const from = here(`../docs/phylomorph/arising/${f}`);
+      if (!fs.existsSync(from))
+        throw new Error(`The live examples need docs/phylomorph/arising/${f}. Run npm run arising first.`);
+      fs.copyFileSync(from, `${out}/arising/${f}`);
+    }
+  }
+  for (const f of images) fs.copyFileSync(here(`img/${f}`), `${out}/${f}`);
+  const words = stripTags(html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, ' ').replace(/></g, '> <')).split(
+    /\s+/,
+  ).length;
+  process.stdout.write(
+    `${JSON.stringify({
+      pages: built.length,
+      changes: registered.length,
+      links: (html.match(/href="#/g) ?? []).length,
+      svgs: (html.match(/<svg/g) ?? []).length,
+      imgs: images.length,
+      words,
+      bytes: html.length,
+    })}\n`,
+  );
+  return 0;
+};
+
+process.exitCode = run();

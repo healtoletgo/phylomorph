@@ -64,3 +64,19 @@ shape would have been a type error on its own line).
 1. Strict types on the content files, output byte-identical (running).
 2. The redesign's site shell (`shore.ts`), so the build and home page render through one place.
 3. This restructure, output equivalent, in a worktree, reviewed by orin for the model's words.
+
+## After the restructure (merged 2026-12-22): orin's follow-ups
+
+Orin: MERGE WITH FOLLOW-UPS (findings 1 and 4 done; 2 partly; 3 not). To do, in order:
+1. Silent no-ops in build.ts: the `<!--WEAK3-->` and `<!--back:id-->` replacements, `if (weakPage)` /
+   `if (changesPage)`, and live.js's `'KERNEL/'` replacement must record a problem when nothing matched.
+2. Kernel: `Part.body: string | ((doc) => string)`. Then the changes page, the weak-points page and the
+   overview's three weak points are ordinary parts; `generated`, `<!--WEAK3-->` and `PLAIN` go.
+3. `{kind:'mid', changes: Change[]}` instead of `change()` filling a module-level list and the build
+   finding changes by searching the HTML.
+4. `title` required on every part; drop `Short.change` and `Short.now`. One word for the present:
+   `today` (part kind `from` → `today`).
+5. `weak: Weak | null` required (drop `NO_WEAK_POINT`); `GRAVE: Record<Grade, string>`; lib.ts names
+   (`B`, `K`, `L`, `txt`, `arr`, `mid` → `centered`), `key` → `featured`; drop `rows()`.
+6. Page bodies: one template literal per part (127 `+` chains remain in design/pages).
+(Orin's note that `modeError` is never shown is out of date: shore-client.ts shows it in the note.)

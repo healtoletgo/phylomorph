@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import { transformSync } from 'esbuild';
-import { logo, STYLE as LOGO_STYLE } from './logo.ts';
+import { STYLE as LOGO_STYLE, logo } from './logo.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Palette: every material at dawn and at dusk. A colour that one hour lacks is transparent there.
@@ -167,7 +167,9 @@ function closed(pts: [number, number][]): string {
 function blob(rand: () => number, cx: number, cy: number, rx: number, ry: number, wobble = 0.18, n = 18) {
   const k = Array.from({ length: n }, () => 1 + (rand() - 0.5) * 2 * wobble);
   const r = k.map((v, i) => (v + (k[(i + 1) % n] as number) + (k[(i + n - 1) % n] as number)) / 3);
-  return closed(r.map((v, i) => [cx + Math.cos((i / n) * 2 * Math.PI) * rx * v, cy + Math.sin((i / n) * 2 * Math.PI) * ry * v]));
+  return closed(
+    r.map((v, i) => [cx + Math.cos((i / n) * 2 * Math.PI) * rx * v, cy + Math.sin((i / n) * 2 * Math.PI) * ry * v]),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -188,7 +190,8 @@ function skyline(rand: () => number, peaks: Peak[], gate: [number, number], roug
   const n = 321;
   const noise = Array.from({ length: n }, () => rand() - 0.5);
   // a little fractal noise: the sum of the same values at three scales
-  const at = (i: number) => (noise[i % n] as number) + 0.5 * (noise[(i * 3) % n] as number) + 0.25 * (noise[(i * 7) % n] as number);
+  const at = (i: number) =>
+    (noise[i % n] as number) + 0.5 * (noise[(i * 3) % n] as number) + 0.25 * (noise[(i * 7) % n] as number);
   const pts: Pt[] = [];
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * 1600;
@@ -200,7 +203,7 @@ function skyline(rand: () => number, peaks: Peak[], gate: [number, number], roug
   }
   return pts;
 }
-const fill = (pts: Pt[]) => `M0 300L${pts.map(p => p.join(' ')).join('L')}L1600 300Z`;
+const fill = (pts: Pt[]) => `M0 300L${pts.map((p) => p.join(' ')).join('L')}L1600 300Z`;
 
 type Face = { peak: number; end: number };
 /** the summits of a skyline (its local highs that stand at least `rise` above the valleys beside them), each with the index of the valley to its right */
@@ -225,12 +228,12 @@ function shadows(rand: () => number, pts: Pt[], faces: Face[]): string {
   return faces
     .map(({ peak, end }) => {
       const [px, py] = pts[peak] as Pt;
-      const [ex, ey] = pts[end] as Pt;
+      const [ex] = pts[end] as Pt;
       const foot = px + (ex - px) * (0.25 + rand() * 0.25);
       const kink = [f1(px + (foot - px) * 0.5 + (rand() - 0.5) * 14), f1(py + (300 - py) * 0.5)];
       return `M${px} ${py}${pts
         .slice(peak + 1, end + 1)
-        .map(p => `L${p.join(' ')}`)
+        .map((p) => `L${p.join(' ')}`)
         .join('')}L${f1(ex - 40)} 300L${f1(foot)} 300L${kink.join(' ')}Z`;
     })
     .join('');
@@ -242,7 +245,8 @@ function snow(rand: () => number, pts: Pt[], faces: Face[], minHeight: number): 
     const [px, py] = pts[peak] as Pt;
     if (300 - py < minHeight) continue;
     const reach = (300 - py) * 0.3;
-    const from = Math.max(0, peak - 7), to = Math.min(pts.length - 1, peak + 5);
+    const from = Math.max(0, peak - 7),
+      to = Math.min(pts.length - 1, peak + 5);
     const top = pts.slice(from, to + 1);
     const low: Pt[] = [];
     for (let i = top.length - 1; i >= 0; i--) {
@@ -252,22 +256,80 @@ function snow(rand: () => number, pts: Pt[], faces: Face[], minHeight: number): 
       const tongue = (i % 4 === 1 ? 0.4 + rand() * 0.6 : 0.1 + rand() * 0.15) * reach * lit;
       low.push([f1(x + 2 + (rand() - 0.5) * 4), f1(y + 5 + tongue)]);
     }
-    d += `M${top.map(p => p.join(' ')).join('L')}L${low.map(p => p.join(' ')).join('L')}Z`;
+    d += `M${top.map((p) => p.join(' ')).join('L')}L${low.map((p) => p.join(' ')).join('L')}Z`;
   }
   return d;
 }
 
 function landFrame(): string {
   const rand = seeded(7829);
-  const farMains: Peak[] = [[540, 128, 120], [730, 190, 150], [900, 150, 100], [1090, 200, 160], [1290, 140, 130], [1480, 176, 150]];
-  const nearMains: Peak[] = [[400, 88, 80], [585, 136, 105], [775, 108, 85], [995, 146, 115], [1195, 96, 95], [1400, 124, 105]];
-  const haze = skyline(rand, withSpurs(rand, [[620, 100, 150], [1000, 130, 190], [1380, 118, 170]]), [160, 480], 4);
+  const farMains: Peak[] = [
+    [540, 128, 120],
+    [730, 190, 150],
+    [900, 150, 100],
+    [1090, 200, 160],
+    [1290, 140, 130],
+    [1480, 176, 150],
+  ];
+  const nearMains: Peak[] = [
+    [400, 88, 80],
+    [585, 136, 105],
+    [775, 108, 85],
+    [995, 146, 115],
+    [1195, 96, 95],
+    [1400, 124, 105],
+  ];
+  const haze = skyline(
+    rand,
+    withSpurs(rand, [
+      [620, 100, 150],
+      [1000, 130, 190],
+      [1380, 118, 170],
+    ]),
+    [160, 480],
+    4,
+  );
   const far = skyline(rand, withSpurs(rand, farMains), [200, 520], 6);
   const near = skyline(rand, withSpurs(rand, nearMains), [280, 470], 8);
-  const foot = skyline(rand, [[190, 40, 90], [330, 62, 120], [540, 56, 140], [780, 50, 160], [1060, 46, 180], [1360, 52, 170]], [50, 230], 4);
-  const coast = skyline(rand, [[100, 22, 80], [260, 34, 110], [490, 28, 150], [820, 30, 200], [1220, 26, 200]], [0, 100], 2);
-  const meadow = skyline(rand, [[150, 9, 120], [430, 14, 200], [900, 10, 220], [1400, 12, 220]], [0, 45], 0.6);
-  const farFaces = summits(far, 90), nearFaces = summits(near, 60), hazeFaces = summits(haze, 60);
+  const foot = skyline(
+    rand,
+    [
+      [190, 40, 90],
+      [330, 62, 120],
+      [540, 56, 140],
+      [780, 50, 160],
+      [1060, 46, 180],
+      [1360, 52, 170],
+    ],
+    [50, 230],
+    4,
+  );
+  const coast = skyline(
+    rand,
+    [
+      [100, 22, 80],
+      [260, 34, 110],
+      [490, 28, 150],
+      [820, 30, 200],
+      [1220, 26, 200],
+    ],
+    [0, 100],
+    2,
+  );
+  const meadow = skyline(
+    rand,
+    [
+      [150, 9, 120],
+      [430, 14, 200],
+      [900, 10, 220],
+      [1400, 12, 220],
+    ],
+    [0, 45],
+    0.6,
+  );
+  const farFaces = summits(far, 90),
+    nearFaces = summits(near, 60),
+    hazeFaces = summits(haze, 60);
   const stop = (o: number, m: Material) => `<stop offset="${o}" style="stop-color:var(--${m})"/>`;
   // the last light of dusk, on the land side only: each ridge drawn again a little up and toward the sea, behind itself
   const rim = (pts: Pt[]) => `<path d="${fill(pts)}" fill="var(--rim)" opacity=".5" transform="translate(-1.4 -1)"/>`;
@@ -298,25 +360,67 @@ function tree(rand: () => number, x: number, y: number): string {
       pts.map(([px, py], i) => {
         const [qx, qy] = pts[Math.min(i + 1, pts.length - 1)] as Pt;
         const [ox, oy] = pts[Math.max(i - 1, 0)] as Pt;
-        const dx = qx - ox, dy = qy - oy, len = Math.hypot(dx, dy) || 1;
+        const dx = qx - ox,
+          dy = qy - oy,
+          len = Math.hypot(dx, dy) || 1;
         const w = (w0 + (w1 - w0) * (i / (pts.length - 1))) / 2;
         return [f1(px - (dy / len) * w * s), f1(py + (dx / len) * w * s)] as Pt;
       });
-    const l = side(1), r = side(-1).reverse();
-    return `M${l.map(p => p.join(' ')).join('L')}L${r.map(p => p.join(' ')).join('L')}Z`;
+    const l = side(1),
+      r = side(-1).reverse();
+    return `M${l.map((p) => p.join(' ')).join('L')}L${r.map((p) => p.join(' ')).join('L')}Z`;
   };
   // drawn about the base (0 0), up is negative, then set on the meadow at 1.25 times
   const trunk = 'M-11 1C-6 -3 -5 -12 -4.5 -24C-4 -38 -1 -50 1 -64L8 -64C8 -50 7 -38 7 -25C7 -13 9 -4 15 1Z';
   const trunkShade = 'M2.5 -64L8 -64C8 -50 7 -38 7 -25C7 -13 9 -4 15 1L5 1C4.5 -8 3.5 -20 3.5 -30Z';
   const limbs = [
-    limb([[2, -52], [-12, -70], [-30, -82]], 4.6, 1.5),
-    limb([[4, -58], [8, -80], [3, -104]], 4.6, 1.6),
-    limb([[5, -54], [24, -70], [44, -80]], 3.8, 1.3),
-    limb([[3, -62], [-8, -90], [-18, -106]], 3.2, 1.1),
+    limb(
+      [
+        [2, -52],
+        [-12, -70],
+        [-30, -82],
+      ],
+      4.6,
+      1.5,
+    ),
+    limb(
+      [
+        [4, -58],
+        [8, -80],
+        [3, -104],
+      ],
+      4.6,
+      1.6,
+    ),
+    limb(
+      [
+        [5, -54],
+        [24, -70],
+        [44, -80],
+      ],
+      3.8,
+      1.3,
+    ),
+    limb(
+      [
+        [3, -62],
+        [-8, -90],
+        [-18, -106],
+      ],
+      3.2,
+      1.1,
+    ),
   ].join('');
   // foliage masses: centre x, y, radii; a shade body, a mid body inset toward the sea, a lit cap, and highlights
   const masses: [number, number, number, number][] = [
-    [-38, -90, 24, 15], [-14, -112, 26, 17], [14, -126, 22, 15], [18, -100, 26, 16], [46, -92, 20, 13], [-50, -112, 15, 10], [-4, -88, 18, 10], [40, -118, 14, 10],
+    [-38, -90, 24, 15],
+    [-14, -112, 26, 17],
+    [14, -126, 22, 15],
+    [18, -100, 26, 16],
+    [46, -92, 20, 13],
+    [-50, -112, 15, 10],
+    [-4, -88, 18, 10],
+    [40, -118, 14, 10],
   ];
   const parts = { rim: '', shade: '', mid: '', lit: '', spark: '' };
   for (const [cx, cy, rx, ry] of masses) {
@@ -327,12 +431,23 @@ function tree(rand: () => number, x: number, y: number): string {
     parts.shade += blob(again(), cx, cy, rx, ry, wob, 20);
     parts.mid += blob(again(), cx - rx * 0.12, cy - ry * 0.16, rx * 0.8, ry * 0.76, wob, 20);
     parts.lit += blob(again(), cx - rx * 0.3, cy - ry * 0.38, rx * 0.46, ry * 0.4, 0.3, 14);
-    for (let i = 0; i < 2; i++) parts.spark += blob(rand, cx - rx * (0.3 + rand() * 0.4), cy - ry * (0.35 + rand() * 0.35), 3 + rand() * 2.5, 1.8 + rand(), 0.3, 8);
+    for (let i = 0; i < 2; i++)
+      parts.spark += blob(
+        rand,
+        cx - rx * (0.3 + rand() * 0.4),
+        cy - ry * (0.35 + rand() * 0.35),
+        3 + rand() * 2.5,
+        1.8 + rand(),
+        0.3,
+        8,
+      );
   }
   // a soft cast shadow on the meadow, away from the sea
   const cast = blob(rand, 40, 1, 66, 5, 0.12, 16);
-  return `<g class="tree" transform="translate(${x} ${y}) scale(1.25)"><path d="${cast}" fill="#0b1c37" opacity=".17"/><path d="${trunk}" fill="var(--trunk)"/><path d="${trunkShade}" fill="#000" opacity=".28"/><path d="${limbs}" fill="var(--trunk)"/>`
-    + `<path d="${parts.rim}" fill="var(--rim)"/><path d="${parts.shade}" fill="var(--canopy)"/><path d="${parts.mid}" fill="var(--foliage)"/><path d="${parts.lit}" fill="var(--foliageLit)" opacity=".9"/><path d="${parts.spark}" fill="var(--foliageLit)" opacity=".7"/></g>`;
+  return (
+    `<g class="tree" transform="translate(${x} ${y}) scale(1.25)"><path d="${cast}" fill="#0b1c37" opacity=".17"/><path d="${trunk}" fill="var(--trunk)"/><path d="${trunkShade}" fill="#000" opacity=".28"/><path d="${limbs}" fill="var(--trunk)"/>` +
+    `<path d="${parts.rim}" fill="var(--rim)"/><path d="${parts.shade}" fill="var(--canopy)"/><path d="${parts.mid}" fill="var(--foliage)"/><path d="${parts.lit}" fill="var(--foliageLit)" opacity=".9"/><path d="${parts.spark}" fill="var(--foliageLit)" opacity=".7"/></g>`
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -344,19 +459,29 @@ function stars(rand: () => number, n: number, width: number): Star[] {
   return Array.from({ length: n }, () => {
     const y = 300 * rand() ** 1.7;
     const bright = rand() < 0.08;
-    return { x: f1(rand() * width), y: f1(y), r: f1(bright ? 1 + rand() * 0.5 : 0.35 + rand() * 0.6), o: f1((1 - y / 330) * (bright ? 1 : 0.5 + rand() * 0.5)) };
+    return {
+      x: f1(rand() * width),
+      y: f1(y),
+      r: f1(bright ? 1 + rand() * 0.5 : 0.35 + rand() * 0.6),
+      o: f1((1 - y / 330) * (bright ? 1 : 0.5 + rand() * 0.5)),
+    };
   });
 }
 /** a star as a round dot that stays round however the frame is stretched */
 const dots = (s: Star[]) =>
-  s.map(p => `<path d="M${p.x} ${p.y}h0" stroke-width="${f1(p.r * 2.2)}" opacity="${p.o}"/>`).join('');
+  s.map((p) => `<path d="M${p.x} ${p.y}h0" stroke-width="${f1(p.r * 2.2)}" opacity="${p.o}"/>`).join('');
 
 const SEA_STARS = stars(seeded(4101), 42, 300);
 
 function seaSky(): string {
   const rand = seeded(2203);
   // a few thin wisps of cloud, low in the warm part of the sky
-  const wisps = [[60, 190, 70, 4], [180, 158, 90, 3.2], [250, 214, 60, 3.6], [120, 232, 50, 2.6]]
+  const wisps = [
+    [60, 190, 70, 4],
+    [180, 158, 90, 3.2],
+    [250, 214, 60, 3.6],
+    [120, 232, 50, 2.6],
+  ]
     .map(([x, y, rx, ry]) => blob(rand, x as number, y as number, rx as number, ry as number, 0.35, 22))
     .join('');
   return `<svg class="sea-sky" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -365,7 +490,7 @@ function seaSky(): string {
 </svg>`;
 }
 function landStars(): string {
-  const s = stars(seeded(5303), 80, 1600).filter(p => p.y < 200);
+  const s = stars(seeded(5303), 80, 1600).filter((p) => p.y < 200);
   return `<svg class="land-stars" viewBox="0 0 1600 300" preserveAspectRatio="xMinYMax slice" aria-hidden="true" focusable="false"><g fill="none" stroke="var(--star)" stroke-linecap="round">${dots(s)}</g></svg>`;
 }
 
@@ -416,7 +541,7 @@ function water(): string {
     moon += `<path d="M${f1(MOON.x * 300 + (rand() - 0.5) * 10 - half)} ${f1(y)}h${f1(half * 2)}" stroke-width="${f1(0.5 + rand())}" opacity="${f1(0.15 + rand() * 0.3)}"/>`;
   }
   // each star above the water, mirrored about the horizon and broken in two
-  const reflected = SEA_STARS.map(s => {
+  const reflected = SEA_STARS.map((s) => {
     const y = (300 - s.y) * 1.6;
     if (y > 880 || s.o < 0.3) return '';
     const len = 1.2 + s.r * 2.4;
@@ -429,7 +554,8 @@ function water(): string {
 /** below the first 900 pixels the water repeats a tile: white glints and dark troughs, any hour */
 function waterTile(): string {
   const rand = seeded(9182);
-  let light = '', dark = '';
+  let light = '',
+    dark = '';
   for (let y = 3; y < 597; y += 7 + rand() * 9) {
     for (let x = rand() * 20; x < 300; ) {
       const len = 6 + rand() * 22;
@@ -457,18 +583,28 @@ function bank(): string {
   const layer = (inset: number, k: number, fillCss: string, extra = '') =>
     `<path d="M44 0L${edge(inset, k).join('L')}L44 1200Z" style="fill:${fillCss}" ${extra}/>`;
   const foam = `<path d="M${edge(5.2, 1).join('L')}" fill="none" style="stroke:var(--foam)" stroke-width="1.8" opacity="1" stroke-linecap="round"/>`;
-  return `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="44" height="1200" patternUnits="userSpaceOnUse">`
-    + layer(0, 1, '#0b1c37', 'opacity=".14"') // shadow on the water just off the bank
-    + layer(6, 1, 'color-mix(in srgb,var(--sand) 62%,var(--soil))') // wet sand, darker
-    + foam
-    + layer(13, 1.1, 'var(--sand)') // dry sand
-    + layer(21, 1.6, 'var(--grassLit)') // the meadow's lit rim
-    + layer(22.6, 1.6, 'var(--grass)')
-    + `</pattern></defs><rect width="44" height="100%" fill="url(#bank)"/></svg>`;
+  return (
+    `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="44" height="1200" patternUnits="userSpaceOnUse">` +
+    layer(0, 1, '#0b1c37', 'opacity=".14"') + // shadow on the water just off the bank
+    layer(6, 1, 'color-mix(in srgb,var(--sand) 62%,var(--soil))') + // wet sand, darker
+    foam +
+    layer(13, 1.1, 'var(--sand)') + // dry sand
+    layer(21, 1.6, 'var(--grassLit)') + // the meadow's lit rim
+    layer(22.6, 1.6, 'var(--grass)') +
+    `</pattern></defs><rect width="44" height="100%" fill="url(#bank)"/></svg>`
+  );
 }
 /** the same bank bending up to the banner's sea on narrow screens: x is a share of the shore's width (0-100), y is px (0-100) */
 function bankCurve(): string {
-  const at: [number, number][] = [[0, 90], [14, 74], [36, 54], [60, 34], [82, 17], [95, 4], [100, -12]];
+  const at: [number, number][] = [
+    [0, 90],
+    [14, 74],
+    [36, 54],
+    [60, 34],
+    [82, 17],
+    [95, 4],
+    [100, -12],
+  ];
   const smoothCurve = (dy: number) => {
     const p = at.map(([x, y]) => [x, y + dy] as [number, number]);
     let d = `M${p[0]?.join(' ')}`;
@@ -480,12 +616,14 @@ function bankCurve(): string {
     return d;
   };
   const down = (dy: number) => `${smoothCurve(dy)}L100 110L0 110Z`;
-  return `<svg class="bank-curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">`
-    + `<path d="${down(-12)}" fill="#0b1c37" opacity=".12"/>`
-    + `<path d="${down(-6)}" style="fill:color-mix(in srgb,var(--sand) 70%,var(--soil))"/>`
-    + `<path d="${smoothCurve(-6)}" fill="none" style="stroke:var(--foam)" stroke-width="1.3" vector-effect="non-scaling-stroke" opacity=".85"/>`
-    + `<path d="${down(-2)}" style="fill:var(--sand)"/>`
-    + `<path d="${down(3)}" style="fill:var(--grassLit)"/><path d="${down(4.4)}" style="fill:var(--grass)"/></svg>`;
+  return (
+    `<svg class="bank-curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">` +
+    `<path d="${down(-12)}" fill="#0b1c37" opacity=".12"/>` +
+    `<path d="${down(-6)}" style="fill:color-mix(in srgb,var(--sand) 70%,var(--soil))"/>` +
+    `<path d="${smoothCurve(-6)}" fill="none" style="stroke:var(--foam)" stroke-width="1.3" vector-effect="non-scaling-stroke" opacity=".85"/>` +
+    `<path d="${down(-2)}" style="fill:var(--sand)"/>` +
+    `<path d="${down(3)}" style="fill:var(--grassLit)"/><path d="${down(4.4)}" style="fill:var(--grass)"/></svg>`
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -508,24 +646,22 @@ const vars = (i: 0 | 1) =>
     .map(([k, v]) => `--${k}:${v[i]}`)
     .join(';');
 const PROPERTIES = Object.keys(PALETTE)
-  .map(k => `@property --${k}{syntax:'<color>';inherits:true;initial-value:transparent}`)
+  .map((k) => `@property --${k}{syntax:'<color>';inherits:true;initial-value:transparent}`)
   .join('');
 
 /** the world's CSS: the palette at both hours, the banner, the water and the shore */
 function css(): string {
   return `${PROPERTIES}
 :root{${vars(0)};--sea-far:27%;--sea:27%;--banner:clamp(210px,30vw,320px);transition:${Object.keys(PALETTE)
-    .map(k => `--${k} .9s ease`)
+    .map((k) => `--${k} .9s ease`)
     .join(',')}}
 @media(prefers-color-scheme:dark){:root:not([data-mode=light]){${vars(1)};color-scheme:dark}}
 :root[data-mode=dark]{${vars(1)};color-scheme:dark}
 @media(prefers-reduced-motion:reduce){:root{transition:none}}
-${fs.readFileSync(new URL('shore.css', import.meta.url), 'utf8')
+${fs
+  .readFileSync(new URL('shore.css', import.meta.url), 'utf8')
   .replace('WATER_TILE', waterTile())
-  .replace(
-    'OCEAN_GRADIENT',
-    `linear-gradient(${OCEAN.map(([at, m]) => `var(--${m}) ${at}px`).join(',')})`,
-  )
+  .replace('OCEAN_GRADIENT', `linear-gradient(${OCEAN.map(([at, m]) => `var(--${m}) ${at}px`).join(',')})`)
   .replaceAll('SUN_X', String(SUN.x))
   .replaceAll('SUN_R', String(SUN.r))
   .replaceAll('MOON_X', String(MOON.x))
@@ -536,8 +672,9 @@ ${fs.readFileSync(new URL('shore.css', import.meta.url), 'utf8')
 /** the browser half of the world: Dawn and Dusk, Top, Contents, and ink that suits the water under it */
 function client(): string {
   const ts = fs.readFileSync(new URL('shore-client.ts', import.meta.url), 'utf8');
-  const water = Object.fromEntries(OCEAN.map(([at, m]) => [at, [PALETTE[m][0], PALETTE[m][1]]]));
-  return transformSync(ts.replace('= OCEAN_JSON;', `= ${JSON.stringify(water)};`), { loader: 'ts', format: 'iife' }).code;
+  const ocean = Object.fromEntries(OCEAN.map(([at, m]) => [at, [PALETTE[m][0], PALETTE[m][1]]]));
+  return transformSync(ts.replace('= OCEAN_JSON;', `= ${JSON.stringify(ocean)};`), { loader: 'ts', format: 'iife' })
+    .code;
 }
 
 /** read before the first paint, so the page never flashes the other hour */
@@ -565,7 +702,7 @@ const FONTS =
 
 export function shell(p: Shell): string {
   const problems = checkContrast();
-  if (problems.length) throw Error(`The site's colours fail their contrast check:\n${problems.join('\n')}`);
+  if (problems.length) throw new Error(`The site's colours fail their contrast check:\n${problems.join('\n')}`);
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${p.title}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
