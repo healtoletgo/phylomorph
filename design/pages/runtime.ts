@@ -4,7 +4,7 @@ import type { Page } from '../page.ts';
 // Every fact here is from the code. The graph and compiling: crates/arising/src/expr.rs (push folds fixed
 // numbers, compile drops, sorts and gives slots); each picture: scalar.rs (update); the chip's program:
 // lower.rs; the Sun's glow: day.rs solar(). The numbers for the glow were measured by compiling the
-// trimmed example below through the kernel (17 steps kept, 1 dropped, 2 on the processor, 8 on the chip).
+// trimmed example below through the kernel (17 nodes kept, 1 dropped, 2 on the processor, 8 on the chip).
 // Agreement: src/arising/field-test.js (max8Bit <= 1).
 const ol = (a: string[]) => `<ol>${a.map((x) => `<li>${x}</li>`).join('')}</ol>`;
 
@@ -12,7 +12,7 @@ const pre = (t: string, c: string) =>
   `<figure><pre tabindex="0"><code>${t.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
 
 const GLOWOUT =
-  '<table><tbody><tr><th>Whole-picture steps redone</th><td>…</td></tr><tr><th>Sent to the graphics chip</th><td>slot 0: …<br>slot 1: …<br>slot 2: …</td></tr><tr><th>Pixel steps</th><td>…</td></tr><tr><th>Compiling kept</th><td>…</td></tr></tbody></table>';
+  '<table><tbody><tr><th>Whole-picture nodes redone</th><td>…</td></tr><tr><th>Sent to the graphics chip</th><td>slot 0: …<br>slot 1: …<br>slot 2: …</td></tr><tr><th>Pixel nodes</th><td>…</td></tr><tr><th>Compiling kept</th><td>…</td></tr></tbody></table>';
 
 const live = (kind: string, inner: string, first = '<p>Starting the kernel…</p>') =>
   `<div class="live" data-example="${kind}"><p class="live-head"><b>Try it.</b> This runs the real kernel, here in the page.</p>${inner}<div class="live-out" role="status">${first}</div></div>`;
@@ -46,7 +46,7 @@ export const page: Page = {
       title: 'Proposed: write it once, work out only what is needed',
       body:
         `<p class="lead">A scene is a recipe of small calculations. The runtime is the machine that cooks it: it throws away what isn’t needed, does the parts that are the same everywhere once, and leaves only the rest to be done for each pixel.</p>
-<p>This page follows one real example through that machine, step by step, with the numbers it produced. It is the working half of ${link('language', 'Writing a scene')} and ${link('evaluation', 'How it runs')}.</p>` +
+<p>This page follows one real example through that machine, step by step, with the numbers it produced. It is the working half of ${link('language', 'Writing a scene')} and ${link('runs', 'How it runs')}.</p>` +
         h3('rt-short', 'The whole thing in five steps') +
         fig(
           svg(
@@ -55,7 +55,7 @@ export const page: Page = {
             'Write, build, compile, then for each picture the processor updates and the graphics chip draws',
             box(10, 40, 160, 90, '1. Write', 'a scene|Rust today,|the language later') +
               arr('M170 85H188') +
-              box(192, 40, 160, 90, '2. Build', 'a recipe of|small steps,|a graph') +
+              box(192, 40, 160, 90, '2. Build', 'a recipe of|small nodes,|a graph') +
               arr('M352 85H370') +
               box(374, 40, 160, 90, '3. Compile', 'trim it and|sort it,|once') +
               arr('M534 85H552') +
@@ -67,20 +67,20 @@ export const page: Page = {
         ) +
         ol([
           '<b>Write.</b> Someone describes the scene: “a golden glow around the Sun, stronger when the Sun is high”.',
-          '<b>Build.</b> That description becomes a <em>graph</em>: small steps such as “multiply”, “mix two colours” or “the angle between two directions”, joined by arrows that say which step uses which answer.',
-          '<b>Compile.</b> Once, the graph is trimmed and sorted: steps nobody uses are thrown away, and each remaining step is marked as either the same for the whole picture, or different for every pixel.',
-          '<b>Each picture.</b> The computer’s main processor redoes only the whole-picture steps whose inputs changed, such as the Sun’s height when the hour moves, and sends the answers to the graphics chip.',
-          '<b>Draw.</b> The graphics chip runs the per-pixel steps for every pixel at once, using those answers.',
+          '<b>Build.</b> That description becomes a <em>graph</em>: small nodes such as “multiply”, “mix two colours” or “the angle between two directions”, joined by arrows that say which node uses which answer.',
+          '<b>Compile.</b> Once, the graph is trimmed and sorted: nodes nobody uses are thrown away, and each remaining node is marked as either the same for the whole picture, or different for every pixel.',
+          '<b>Each picture.</b> The computer’s main processor redoes only the whole-picture nodes whose inputs changed, such as the Sun’s height when the hour moves, and sends the answers to the graphics chip.',
+          '<b>Draw.</b> The graphics chip runs the per-pixel nodes for every pixel at once, using those answers.',
         ]) +
         h3('rt-words', 'Six words this page uses') +
         table(
           ['Word', 'Means', 'In the example'],
           [
-            ['<b>Step</b>', 'One small calculation', '“the angle between this pixel’s direction and the Sun”'],
+            ['<b>Node</b>', 'One small calculation', '“the angle between this pixel’s direction and the Sun”'],
             [
               '<b>Graph</b>',
-              'All the steps of a scene, with arrows from each answer to the steps that use it',
-              'the Sun’s glow is 17 steps',
+              'All the nodes of a scene, with arrows from each answer to the nodes that use it',
+              'the Sun’s glow is 17 nodes',
             ],
             [
               '<b>Input</b>',
@@ -88,13 +88,13 @@ export const page: Page = {
               'where the Sun is; where the Eye looks',
             ],
             [
-              '<b>Whole-picture step</b>',
-              'A step whose answer is the same for every pixel. Done once a picture, by the processor',
+              '<b>Whole-picture node</b>',
+              'A node whose answer is the same for every pixel. Done once a picture, by the processor',
               'the Sun’s height',
             ],
             [
-              '<b>Pixel step</b>',
-              'A step whose answer differs from pixel to pixel. Done for every pixel, by the graphics chip',
+              '<b>Pixel node</b>',
+              'A node whose answer differs from pixel to pixel. Done for every pixel, by the graphics chip',
               'how far this pixel is from the Sun',
             ],
             [
@@ -106,7 +106,7 @@ export const page: Page = {
         ) +
         '<p>The <b>processor</b> is the computer’s main chip, which runs everything else. The <b>graphics chip</b> does the same small job for millions of pixels at once. Everything here is about giving each of them the right work.</p>' +
         h3('rt-lang', 'Where the language comes in') +
-        `<p>The ${link('language', 'scene language')} is how an author will write a scene. The runtime is what works the scene out. They meet in the graph: every line of the language turns into a handful of steps, and the runtime never sees the language itself, only the graph.</p>` +
+        `<p>The ${link('language', 'scene language')} is how an author will write a scene. The runtime is what works the scene out. They meet in the graph: every line of the language turns into a handful of nodes, and the runtime never sees the language itself, only the graph.</p>` +
         fig(
           svg(
             900,
@@ -120,28 +120,28 @@ export const page: Page = {
               arr('M570 125H616') +
               box(620, 90, 260, 70, 'The runtime', 'compiles it once,|works it out each picture', 'good'),
           ),
-          'The language isn’t built yet. Today programmers build the same graphs by calling the steps directly in Rust. The runtime can’t tell the difference, so it can be finished first, and the language put on top.',
+          'The language isn’t built yet. Today programmers build the same graphs by calling the nodes directly in Rust. The runtime can’t tell the difference, so it can be finished first, and the language put on top.',
         ) +
         table(
           ['The language has…', 'It becomes, in the graph', 'For example'],
           [
-            ['A fixed value', 'a step that always gives the same answer', '<code>30cm</code>, <code>gold</code>'],
+            ['A fixed value', 'a node that always gives the same answer', '<code>30cm</code>, <code>gold</code>'],
             ['A value from outside', 'an input', '<code>sun</code>, the hour, a breath'],
-            ['A function', 'a few steps joined together', '<code>1 - 0.5 * shade.depth</code> is two steps'],
+            ['A function', 'a few nodes joined together', '<code>1 - 0.5 * shade.depth</code> is two nodes'],
             [
               'An object',
-              'a group of steps, built by one function',
-              'a <code>halo</code> is the 10 steps of the glow below',
+              'a group of nodes, built by one function',
+              'a <code>halo</code> is the 10 nodes of the glow below',
             ],
             [
               'A name used elsewhere',
               'an arrow',
-              '<code>shade.depth</code> in the meadow is an arrow from the shade’s steps',
+              '<code>shade.depth</code> in the meadow is an arrow from the shade’s nodes',
             ],
           ],
         ) +
         h3('rt-meadow', 'One line of the language, as a graph') +
-        `<p>The ${link('ln-sketch', 'language page')} has the line <code>height = 30cm * (1 - 0.5 * shade.depth)</code>: grass is up to half as tall where the shade is deep. It becomes four steps:</p>` +
+        `<p>The ${link('ln-sketch', 'language page')} has the line <code>height = 30cm * (1 - 0.5 * shade.depth)</code>: grass is up to half as tall where the shade is deep. It becomes four nodes:</p>` +
         fig(
           svg(
             900,
@@ -157,9 +157,9 @@ export const page: Page = {
               arr('M710 82H746') +
               box(750, 50, 140, 64, 'grass height', 'in this place', 'half'),
           ),
-          'All four are pixel steps: each reads the shade’s depth, which differs from place to place, so each must be done again for every place seen.',
+          'All four are pixel nodes: each reads the shade’s depth, which differs from place to place, so each must be done again for every place seen.',
         ) +
-        '<p>Now suppose the author writes <code>shade.depth</code> as a fixed <code>0</code>. The steps are worked out the moment they are built: <code>0.5 × 0 = 0</code>, <code>1 − 0 = 1</code>, <code>30cm × 1 = 30cm</code>. The whole line becomes the single fixed value <code>30cm</code>, and nothing is left to do for any picture or any pixel.</p>' +
+        '<p>Now suppose the author writes <code>shade.depth</code> as a fixed <code>0</code>. The nodes are worked out the moment they are built: <code>0.5 × 0 = 0</code>, <code>1 − 0 = 1</code>, <code>30cm × 1 = 30cm</code>. The whole line becomes the single fixed value <code>30cm</code>, and nothing is left to do for any picture or any pixel.</p>' +
         live(
           'meadow',
           `<div class="pics">${pic('cpu', 'The grass height across a meadow, worked out by the processor. Brighter is taller.', 480, 60)}</div><label class="live-check"><input type="checkbox" data-k="fixed"> Make <code>shade.depth</code> the fixed number 0</label><pre class="live-code" data-k="code"></pre>`,
@@ -170,7 +170,7 @@ export const page: Page = {
           'part glow = halo { around = sun   colour = gold   strength = 0.35 * sun.height }',
           '<b>A sketch</b>, in the spelling of the language page. Not running code.',
         ) +
-        '<p>Today it is written in Rust. This is the glow, trimmed from <code>solar()</code> in <code>crates/arising/src/day.rs</code>. Each line builds one or two steps; nothing is worked out yet.</p>' +
+        '<p>Today it is written in Rust. This is the glow, trimmed from <code>solar()</code> in <code>crates/arising/src/day.rs</code>. Each line builds one or two nodes; nothing is worked out yet.</p>' +
         pre(
           `let sun    = a.input3(0, "sun direction");     // where the Sun is
 let centre = a.input3(1, "where the Eye looks");
@@ -207,7 +207,7 @@ let colour = a.mix(sky_blue, gold, a.mul(glow, strength));`,
               arr('M685 296V351') +
               arr('M210 280 556 380'),
           ),
-          `${KEYS} Dashed: thrown away when compiled. Move a slider below, and the steps it redoes light up.`,
+          `${KEYS} Dashed: thrown away when compiled. Move a slider below, and the nodes it redoes light up.`,
         ) +
         live(
           'glow',
@@ -215,7 +215,7 @@ let colour = a.mix(sky_blue, gold, a.mul(glow, strength));`,
           GLOWOUT,
         ) +
         h3('rt-kinds', 'Three kinds of value') +
-        '<p>Every step gives back one of three kinds of value, and every step says which kinds it takes. Rust checks this while the scene is being written, before anything runs.</p>' +
+        '<p>Every node gives back one of three kinds of value, and every node says which kinds it takes. Rust checks this while the scene is being written, before anything runs.</p>' +
         table(
           ['Kind', 'What it holds', 'In the glow'],
           [
@@ -232,22 +232,22 @@ let colour = a.mix(sky_blue, gold, a.mul(glow, strength));`,
           [
             [
               '<b>1. Work out fixed parts at once</b>',
-              'A step whose inputs are all fixed is replaced by its answer as soon as it is built',
+              'A node whose inputs are all fixed is replaced by its answer as soon as it is built',
               'the meadow line above, when the shade is 0',
             ],
             [
               '<b>2. Throw away what nobody uses</b>',
-              'Follow the arrows back from the final colour. Every step not reached is dropped',
-              'cloud cover: 18 steps built, 17 kept',
+              'Follow the arrows back from the final colour. Every node not reached is dropped',
+              'cloud cover: 18 nodes built, 17 kept',
             ],
             [
               '<b>3. Sort the rest</b>',
-              'A step that reads the pixel, or reads a step that does, is a pixel step. Every other step is a whole-picture step',
-              '2 whole-picture steps, 8 pixel steps (the other 7 are inputs and fixed values)',
+              'A node that reads the pixel, or reads a node that does, is a pixel node. Every other node is a whole-picture node',
+              '2 whole-picture nodes, 8 pixel nodes (the other 7 are inputs and fixed values)',
             ],
             [
               '<b>4. Write the chip’s program</b>',
-              'The pixel steps are written out in WGSL, the language graphics chips run. Each answer the chip needs from the processor gets a slot',
+              'The pixel nodes are written out in WGSL, the language graphics chips run. Each answer the chip needs from the processor gets a slot',
               '3 slots: the Sun, where the Eye looks, and 0.8',
             ],
           ],
@@ -281,10 +281,10 @@ let n15 = exp(n14);                 // the glow
 let n16 = n15 * n7;
 let n17 = mix(vec3f(0.1f, 0.2f, 0.55f), vec3f(1.0f, 0.85f, 0.55f), n16);
 return n17;                         // this pixel's colour`,
-          'Eight pixel steps, one line each. Cloud cover isn’t here at all. The Sun’s height isn’t worked out here either: it arrives finished, in slot 2.',
+          'Eight pixel nodes, one line each. Cloud cover isn’t here at all. The Sun’s height isn’t worked out here either: it arrives finished, in slot 2.',
         ) +
         h3('rt-picture', 'Each new picture') +
-        '<p>For every picture, the page gathers its inputs (where the Eye looks, the screen’s size, the date, the hour and the place) and hands them to the kernel. The kernel remembers every answer from the last picture, and redoes a whole-picture step only if something it reads has changed. It sends a slot only if its numbers changed. Measured on the glow:</p>' +
+        '<p>For every picture, the page gathers its inputs (where the Eye looks, the screen’s size, the date, the hour and the place) and hands them to the kernel. The kernel remembers every answer from the last picture, and redoes a whole-picture node only if something it reads has changed. It sends a slot only if its numbers changed. Measured on the glow:</p>' +
         fig(
           svg(
             900,
@@ -295,7 +295,7 @@ return n17;                         // this pixel's colour`,
               box(450, 30, 200, 110, 'The Sun moves', 'worked out: 2|sent: slots 0 and 2|0.8 becomes 0.64', 'good') +
               box(670, 30, 220, 110, 'The clouds change', 'worked out: 0|sent: nothing|nothing uses them'),
           ),
-          'Turning the view changes only an input the chip reads, so the processor has nothing to redo. Moving the Sun redoes the two steps that read it.',
+          'Turning the view changes only an input the chip reads, so the processor has nothing to redo. Moving the Sun redoes the two nodes that read it.',
         ) +
         '<p>The graphics chip still colours every pixel of each new picture. That part is fast, because it was sorted to be. Changing a value never changes the chip’s program: the kernel’s own test checks that the program is unchanged after its inputs change. Only a new graph, such as a second moon added to the sky, needs a new program, and that is built in the background while the old picture stays up.</p>' +
         '<p>The same counts, for the whole of Arising’s mountain scene:</p>' +
@@ -320,7 +320,7 @@ return n17;                         // this pixel's colour`,
             ],
             [
               '<b>Not done for this pixel</b>',
-              'A test around a group of pixel steps. Where the test fails, the whole group is skipped',
+              'A test around a group of pixel nodes. Where the test fails, the whole group is skipped',
               'at night, the glow',
             ],
           ],
@@ -341,7 +341,7 @@ return n17;                         // this pixel's colour`,
           svg(
             900,
             250,
-            'The page asks, Rust compiles and does the whole-picture steps, the graphics chip does the pixel steps',
+            'The page asks, Rust compiles and does the whole-picture nodes, the graphics chip does the pixel nodes',
             box(20, 80, 250, 100, 'The page', 'JavaScript: the menus,|the touches, the clock;|gathers the inputs') +
               arr('M270 130H330', 'inputs', 300, 118) +
               box(
@@ -350,17 +350,17 @@ return n17;                         // this pixel's colour`,
                 230,
                 100,
                 'The kernel',
-                'Rust, run in the browser|as WebAssembly: the graph,|whole-picture steps',
+                'Rust, run in the browser|as WebAssembly: the graph,|whole-picture nodes',
                 'good',
               ) +
               arr('M564 130H624', 'slots', 594, 118) +
-              box(628, 80, 252, 100, 'The graphics chip', 'WGSL, written by|the kernel:|the pixel steps', 'half'),
+              box(628, 80, 252, 100, 'The graphics chip', 'WGSL, written by|the kernel:|the pixel nodes', 'half'),
           ),
           'Only the inputs and the slots cross between them. The page never learns how a pixel is coloured, and the kernel never learns what a menu is.',
         ) +
         '<p>The kernel can also work out a single pixel by itself, without the chip. It does that to turn a touch on the screen into a direction in the world, and to check the chip’s work.</p>' +
         h3('rt-agree', 'Checking the processor and the chip agree') +
-        '<p>The chip’s program and the processor’s steps come from one graph, so they should give the same colours. A test makes sure:</p>' +
+        '<p>The chip’s program and the processor’s nodes come from one graph, so they should give the same colours. A test makes sure:</p>' +
         fig(
           svg(
             900,
@@ -387,10 +387,10 @@ return n17;                         // this pixel's colour`,
       body:
         '<p>The machine above is built, and checks itself when asked. Four things about it are open. None blocks the work that is done.</p>' +
         ul([
-          '<b>The agreement is checked by hand.</b> It runs when someone opens the benchmark, on the devices they have. A new step could disagree on a phone, and nothing would say so until then.',
-          `<b>A larger split is still made by hand.</b> The kernel sorts whole-picture from pixel steps by itself. But finding a surface once and colouring it many times, as the land does when its heights are baked into a picture, was arranged by hand for two scenes. Whether a program can find that split is ${link('ev-stage', 'still a hope')}.`,
+          '<b>The agreement is checked by hand.</b> It runs when someone opens the benchmark, on the devices they have. A new node could disagree on a phone, and nothing would say so until then.',
+          `<b>A larger split is still made by hand.</b> The kernel sorts whole-picture from pixel nodes by itself. But finding a surface once and colouring it many times, as the land does when its heights are baked into a picture, was arranged by hand for two scenes. Whether a program can find that split is ${link('ev-stage', 'still a hope')}.`,
           '<b>A new graph needs a new program.</b> It is built in the background, so nothing freezes, but how long that takes on a warm phone hasn’t been measured.',
-          '<b>Only three kinds of value.</b> There are no lists, and no pictures as values. The land’s picture of heights is read through one special step.',
+          '<b>Only three kinds of value.</b> There are no lists, and no pictures as values. The land’s picture of heights is read through one special node.',
         ]),
     },
     {
@@ -402,7 +402,7 @@ return n17;                         // this pixel's colour`,
           ['Part', 'Today'],
           [
             ['Building a graph, compiling it, writing the chip’s program', '<b>Built</b>'],
-            ['Sorting whole-picture from pixel steps', '<b>Built</b> By itself'],
+            ['Sorting whole-picture from pixel nodes', '<b>Built</b> By itself'],
             ['Redoing and sending only what changed', '<b>Built</b> A still picture sends nothing'],
             ['The processor and the chip agreeing', '<b>Built</b> Within one step in 255, checked by hand'],
             ['Separating a surface from its colour', '<b>Partly</b> By hand, for two scenes'],

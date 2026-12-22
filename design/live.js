@@ -107,7 +107,7 @@ const KINDS = {
         const [kept, , , pixel] = e.stats();
         const code = e.code();
         $(box, 'code').textContent = code.slice(code.indexOf('fn evaluate'), code.indexOf('@fragment')).trim();
-        out(box, `<p>${fixed ? 'Every step was worked out while it was built.' : 'The shade differs across the meadow, so the steps wait for each pixel.'} Steps kept: <b>${kept}</b>. Steps left to do for every pixel: <b>${pixel}</b>.</p>`);
+        out(box, `<p>${fixed ? 'Every node was worked out while it was built.' : 'The shade differs across the meadow, so the nodes wait for each pixel.'} Nodes kept: <b>${kept}</b>. Nodes left to do for every pixel: <b>${pixel}</b>.</p>`);
       } finally {
         e.free();
       }
@@ -148,10 +148,10 @@ const KINDS = {
       paint(cpu, e);
       const drew = gpu ? gpu.draw(new Float32Array(now)) : null;
       out(box, `<table><tbody>
-<tr><th>Whole-picture steps redone</th><td><b>${first ? total : redone}</b>${changed.length && !first ? ` (changed: ${changed.map((n) => NAMES[n]).join(', ')})` : ''}</td></tr>
+<tr><th>Whole-picture nodes redone</th><td><b>${first ? total : redone}</b>${changed.length && !first ? ` (changed: ${changed.map((n) => NAMES[n]).join(', ')})` : ''}</td></tr>
 <tr><th>Sent to the graphics chip</th><td>${sent.join('<br>')}</td></tr>
-<tr><th>Pixel steps</th><td>${pixel} for each of ${(w * h).toLocaleString('en')} pixels, by the chip${gpu ? (drew ? ' (drawn again)' : ' (not asked: nothing changed)') : ''}</td></tr>
-<tr><th>Compiling kept</th><td>${kept} steps, and dropped ${dropped}: ${e.dropped().map((n) => NAMES[n] ?? n).join(', ') || 'none'}</td></tr>
+<tr><th>Pixel nodes</th><td>${pixel} for each of ${(w * h).toLocaleString('en')} pixels, by the chip${gpu ? (drew ? ' (drawn again)' : ' (not asked: nothing changed)') : ''}</td></tr>
+<tr><th>Compiling kept</th><td>${kept} nodes, and dropped ${dropped}: ${e.dropped().map((n) => NAMES[n] ?? n).join(', ') || 'none'}</td></tr>
 </tbody></table>`);
       first = false;
     });
@@ -168,7 +168,7 @@ const KINDS = {
       paint(cpu, e);
       const pixel = e.stats()[3];
       const skipped = e.skipped();
-      out(box, `<p>${skipped ? 'The Sun is more than about 11° below the horizon, so the test is false.' : 'The Sun is high enough, so the test is true.'} Each pixel does <b>${pixel - skipped}</b> of its ${pixel} steps${skipped ? `, and skips ${skipped}` : ''}.</p>`);
+      out(box, `<p>${skipped ? 'The Sun is more than about 11° below the horizon, so the test is false.' : 'The Sun is high enough, so the test is true.'} Each pixel does <b>${pixel - skipped}</b> of its ${pixel} nodes${skipped ? `, and skips ${skipped}` : ''}.</p>`);
     });
     for (const input of box.querySelectorAll('input')) input.addEventListener('input', show);
     show();

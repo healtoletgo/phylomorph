@@ -134,7 +134,7 @@ export const page: Page = {
             ['Drop matter as a foundation', `<b>Yes</b> ${link('model', 'The model')} replaced it`],
             [
               'Show how one experience is calculated',
-              `<b>Yes</b> ${link('calculated', 'A page of its own')}, with counts from the running app`,
+              `<b>Yes</b> ${link('runs', 'A page of its own')}, with counts from the running app`,
             ],
             [
               'Put one extraordinary plant before a meadow',

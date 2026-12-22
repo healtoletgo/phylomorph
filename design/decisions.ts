@@ -6,7 +6,7 @@ import type { Decision } from './page.ts';
 // be wrong with it; every page's weak point is one of them. design/README.md says how to add one.
 export const DECISIONS: Decision[] = [
   {
-    page: 'approach',
+    page: 'runs',
     id: 'ap-count',
     title: 'Count the work, as well as the time',
     today: 'Progress is judged by milliseconds for one picture.',
@@ -22,7 +22,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'approach',
+    page: 'runs',
     id: 'ap-break',
     risks: [
       {
@@ -41,7 +41,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'architecture',
+    page: 'runs',
     id: 'ar-doc',
     risks: [
       {
@@ -103,7 +103,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'architecture',
+    page: 'runs',
     id: 'ar-names',
     title: 'Pass values by name',
     today: 'Values reach the Rust code as long lists. One function for the mountains takes 15 to 21 numbers in order.',
@@ -113,7 +113,7 @@ export const DECISIONS: Decision[] = [
     step: 2,
   },
   {
-    page: 'architecture',
+    page: 'runs',
     id: 'ar-swap',
     title: 'Change scenes without reloading',
     today: 'Choosing a scene reloads the page and starts a different program.',
@@ -128,7 +128,7 @@ export const DECISIONS: Decision[] = [
     step: 2,
   },
   {
-    page: 'architecture',
+    page: 'runs',
     id: 'ar-origin',
     title: 'Give the Eye a place of its own in the design',
     today: 'The viewpoint is assumed to be the centre of everything.',
@@ -190,7 +190,7 @@ export const DECISIONS: Decision[] = [
     step: 5,
   },
   {
-    page: 'calculated',
+    page: 'runs',
     id: 'ca-show',
     title: 'Show what had to be calculated',
     today: 'The app already counts what it redoes. The counts are in a report that only a programmer would open.',
@@ -208,7 +208,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'drawing',
+    page: 'runs',
     id: 'dr-grass',
     risks: [
       {
@@ -238,7 +238,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'drawing',
+    page: 'runs',
     id: 'dr-holes',
     title: 'Fix two gaps in the kernel',
     today: 'A condition can’t sit inside another. A picture can use only one stored image.',
@@ -250,7 +250,7 @@ export const DECISIONS: Decision[] = [
     step: 2,
   },
   {
-    page: 'drawing',
+    page: 'runs',
     id: 'dr-tag',
     title: 'Give the renderer a private label for each thing',
     today: 'A pixel can say only “land”, “sea” or “sky”.',
@@ -266,7 +266,7 @@ export const DECISIONS: Decision[] = [
     step: 3,
   },
   {
-    page: 'drawing',
+    page: 'runs',
     id: 'dr-old',
     title: 'Delete drawing methods nobody uses',
     today: 'Older cameras and comparison modes remain, and some speed tests measure programs no one opens.',
@@ -334,7 +334,7 @@ export const DECISIONS: Decision[] = [
     step: 1,
   },
   {
-    page: 'evaluation',
+    page: 'runs',
     id: 'ev-stage',
     risks: [
       {
@@ -346,7 +346,7 @@ export const DECISIONS: Decision[] = [
         grade: 2,
         text: 'Half of what is claimed here is still arranged by hand for one landscape. The clever part may turn out to be the arranging.',
         label: 'an automatic split',
-        page: 'calculated',
+        page: 'runs',
       },
     ],
     title: 'Let the program find the split by itself',
@@ -368,7 +368,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'evaluation',
+    page: 'runs',
     id: 'ev-keep',
     title: 'Say what every kept result depends on',
     today: 'Some kept results are cleared by hand, when a programmer remembers to.',
@@ -381,7 +381,7 @@ export const DECISIONS: Decision[] = [
     step: 3,
   },
   {
-    page: 'evaluation',
+    page: 'runs',
     id: 'ev-ask',
     title: 'Let one thing ask another for any property',
     today: 'A pixel can ask the land for its colour. Grass can’t ask how shaded it is.',
@@ -392,7 +392,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'evaluation',
+    page: 'runs',
     id: 'ev-live',
     title: 'Never let speed freeze the world',
     today: 'Settling things early makes them cheap, and also makes them fixed.',
@@ -705,7 +705,7 @@ export const DECISIONS: Decision[] = [
     title: 'Turn descriptions into the formulas that already work',
     today:
       'Arising works out its pictures from small formulas, written by programmers in Rust. The scene can’t reach them.',
-    to: `A description becomes the same kind of ${link('ar-ideas', 'expression')}, checked and run by the same kernel.`,
+    to: `A description becomes the same kind of ${link('mo-to', 'expression')}, checked and run by the same kernel.`,
     why: 'The kernel is the best-tested part of Arising. A second one would drift away from it.',
     alternatives: [
       {
@@ -962,7 +962,7 @@ export const DECISIONS: Decision[] = [
     step: 5,
   },
   {
-    page: 'performance',
+    page: 'runs',
     id: 'pe-eye',
     risks: [
       {
@@ -986,7 +986,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'performance',
+    page: 'runs',
     id: 'pe-worker',
     title: 'Reshape land without freezing the page',
     today: 'Raising a summit reads back and repacks 507,000 values on the same thread that handles touch.',
@@ -1002,14 +1002,14 @@ export const DECISIONS: Decision[] = [
     step: 2,
   },
   {
-    page: 'performance',
+    page: 'runs',
     id: 'pe-one',
     risks: [
       {
         grade: 2,
         text: 'Turning the head repeats both stages of drawing. The commonest act is also the dearest.',
         label: 'comparing one stage with two',
-        page: 'drawing',
+        page: 'runs',
       },
     ],
     title: 'Check that two stages still beat one while turning',

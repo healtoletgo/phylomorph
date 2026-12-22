@@ -48,8 +48,9 @@ type Carried = { risk: Risk; decision: Decision; page: string };
 const carried: Carried[] = DECISIONS.flatMap((decision) =>
   (decision.risks ?? []).map((risk) => ({ risk, decision, page: risk.page ?? decision.page })),
 );
-/** a page's weak point: the risk it carries */
-const weakOf = (pageId: string): Carried | undefined => carried.find((c) => c.page === pageId);
+/** a page's weak point: the worst of the risks it carries (a page may carry several once pages merge) */
+const weakOf = (pageId: string): Carried | undefined =>
+  carried.filter((c) => c.page === pageId).sort((a, b) => a.risk.grade - b.risk.grade)[0];
 
 // ---- validate: what the types cannot see
 
@@ -147,23 +148,20 @@ const renderParts = (page: Page) =>
 
 const settleId = (c: Carried) => c.risk.at ?? c.decision.id;
 
-const weakRow = (page: Page) => {
-  const weak = weakOf(page.id);
-  if (!weak) return '';
-  return `<li><p>${weak.risk.text}</p><p class="cap"><a href="#${page.id}">${named(byId(page.id) as Built)}</a>. What would settle it: <a href="#${settleId(weak)}">${weak.risk.label}</a></p></li>`;
-};
+const weakRow = (c: Carried) =>
+  `<li><p>${c.risk.text}</p><p class="cap"><a href="#${c.page}">${named(byId(c.page) as Built)}</a>. What would settle it: <a href="#${settleId(c)}">${c.risk.label}</a></p></li>`;
 
 const deriveWeak = (): string => {
   const groups = [1, 2, 3]
     .map((grade) => {
       const rows = built
-        .filter((b) => weakOf(b.page.id)?.risk.grade === grade)
-        .map((b) => weakRow(b.page))
+        .flatMap((b) => carried.filter((c) => c.page === b.page.id && c.risk.grade === grade))
+        .map(weakRow)
         .join('');
       return `<h3 id="wk-${grade}">${GRAVE[grade]}</h3><ul class="weaks">${rows}</ul>`;
     })
     .join('');
-  return `<section class="part"><h2 id="wk-all">Where this design is weakest</h2><p class="lead">Every page carries one weak point, marked in orange near the top. Here they are together, worst first.</p>${groups}<h3 id="wk-read">What they have in common</h3><p>The first group has one root: <b>the claims that make Phylomorph different are the ones with the least evidence</b>. The sky, the mountains and the quiet screen are proven, and they are the parts that other projects also have. That is why the plan tests <a href="#pl-early">connection and change</a> before adding scenery.</p></section>`;
+  return `<section class="part"><h2 id="wk-all">Where this design is weakest</h2><p class="lead">Every page carries at least one weak point, and shows its worst in orange near the top. Here they all are together, worst first.</p>${groups}<h3 id="wk-read">What they have in common</h3><p>The first group has one root: <b>the claims that make Phylomorph different are the ones with the least evidence</b>. The sky, the mountains and the quiet screen are proven, and they are the parts that other projects also have. That is why the plan tests <a href="#pl-early">connection and change</a> before adding scenery.</p></section>`;
 };
 
 type Registered = { change: Decision; owner: Built };
@@ -232,7 +230,11 @@ const derive = () => {
   if (overview)
     overview.html = overview.html.replace(
       '<!--WEAK3-->',
-      `<ul class="weaks">${['language', 'plants', 'philosophy'].map((id) => weakRow(pageOf(id)?.page as Page)).join('')}</ul><p><a href="#weak">Every page has one.</a></p>`,
+      `<ul class="weaks">${['language', 'plants', 'philosophy']
+        .map((id) => weakOf(id))
+        .filter((c) => c !== undefined)
+        .map(weakRow)
+        .join('')}</ul><p><a href="#weak">Every page has one.</a></p>`,
     );
   // a change with `to` that no page shows is lost
   const registered = registerChanges();

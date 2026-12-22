@@ -41,7 +41,7 @@ export const page: Page = {
             ],
           ],
         ) +
-        `<p>Underneath all three is one rule: <b>an answer stays settled until something it depends on changes.</b> An answer is a node’s value, and it depends on the nodes it has edges from. The fixed Eye is the rule’s best example, because the Eye never changes. <a href="#calculated">How one experience is calculated</a> shows the rule at work.</p>` +
+        `<p>Underneath all three is one rule: <b>an answer stays settled until something it depends on changes.</b> An answer is a node’s value, and it depends on the nodes it has edges from. The fixed Eye is the rule’s best example, because the Eye never changes. <a href="#runs">How one experience is calculated</a> shows the rule at work.</p>` +
         h3('mf-forms-only', 'Forms, and only how they appear') +
         '<p>Anything that can appear is a form: a mountain, a word, a button, a warmth, a thought. How it looks from the Eye right now is its <b>appearance</b>. Nothing more is assumed. Phylomorph has no substance that everything is secretly made of.</p>' +
         fig(

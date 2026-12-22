@@ -87,10 +87,14 @@ Each phase builds, passes `npm run quick`, and goes live (site and artifact). Pr
 3. **Front door.** Done 2026-12-22: the introduction is the home page (Shawn: yes), with the demo strip and older notes
    below it; the four weeks moved to meta/backlog.md (Shawn: yes). Still to do: overview goes, once the Model pages
    exist; the demo strip becomes the Tour.
-4. **Model.** Write the three Model pages from forms, becoming, language and the semantic half of evaluation, in the
+4. **Model.** Done 2026-12-22 (The model replaces Forms and appearances; Writing a scene and Becoming speak the
+   model's words). Was: write the three Model pages from forms, becoming, language and the semantic half of evaluation, in the
    model's words; update `WORDS`.
-5. **Internals.** Merge eight pages into three, with the runtime walkthrough and live kernel as the worked example of
-   How it runs. The largest deduplication.
+5. **Internals.** Done 2026-12-22: The approach, The system, How one experience is calculated, How it runs, Drawing and
+   Speed are one page, How it runs (id runs), with every non-duplicate section, all 18 decisions and one Today table.
+   The function runtime stays its own page, as the worked example (its calculation steps are now nodes); Using it as a
+   library and Errors and checks stay. Internals is four pages, not three. The Weak points page now lists every risk a
+   page carries, not only its worst.
 6. **Guide and Library.** Tighten each page, library pages in their form, every page following the introduction's scene
    where it fits.
 7. **Read it whole.** Word counts before and after; one fresh reader (critic or orin) on cohesion; fix forward.

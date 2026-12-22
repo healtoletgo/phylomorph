@@ -69,7 +69,7 @@ export const page: Page = {
             ['<b>Philosophy</b>', 'What is the language of dreams? <a href="#philosophy">The idea</a>'],
             [
               '<b>Engineering</b>',
-              'How little work can a rich experience take? <a href="#calculated">How one is calculated</a>',
+              'How little work can a rich experience take? <a href="#runs">How one is calculated</a>',
             ],
             [
               '<b>Art</b>',
@@ -125,7 +125,7 @@ export const page: Page = {
             ['<b>See it</b><br>5 minutes', '<a href="#tour">Six studies to open and play with</a>'],
             [
               '<b>Understand it</b><br>15 minutes',
-              '<a href="#philosophy">The idea</a>, <a href="#transform">Becoming</a>, <a href="#calculated">How one experience is calculated</a>. The purple box at the top of each page gives the short version',
+              '<a href="#philosophy">The idea</a>, <a href="#transform">Becoming</a>, <a href="#runs">How one experience is calculated</a>. The purple box at the top of each page gives the short version',
             ],
             [
               '<b>Build it</b><br>as long as it takes',
@@ -140,8 +140,8 @@ export const page: Page = {
             ['<a href="#experience">Experience</a>', 'What is it like to use?'],
             ['<a href="#light">Nature</a>', 'What should it look like?'],
             ['<a href="#language">Language</a>', 'How is a scene written down, and how does writing become a picture?'],
-            ['<a href="#approach">Architecture</a>', 'How does it work underneath?'],
-            ['<a href="#performance">Implementation</a>', 'Is it fast, and does it break?'],
+            ['<a href="#runs">Architecture</a>', 'How does it work underneath?'],
+            ['<a href="#runs">Implementation</a>', 'Is it fast, and does it break?'],
             ['<a href="#plan">Plan</a>', 'What happens next, and why in that order?'],
             ['<a href="#review">Review</a>', 'What could be wrong with all this?'],
           ],
