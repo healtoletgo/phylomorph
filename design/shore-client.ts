@@ -166,6 +166,11 @@ declare const OCEAN_JSON: Record<string, [string, string]>;
       });
     });
   }
+  // the canvas beyond the page: sky above the middle of the page, grass below (an over-drag shows what is there)
+  const low = () =>
+    document.documentElement.classList.toggle('low', scrollY > document.documentElement.scrollHeight / 2);
+  addEventListener('scroll', low, { passive: true });
+  low();
   addEventListener('scroll', ink, { passive: true });
   addEventListener('resize', ink);
   new ResizeObserver(ink).observe(nav);

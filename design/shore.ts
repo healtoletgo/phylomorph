@@ -502,65 +502,35 @@ function waterTile(): string {
 }
 
 /** the bank's edge at a depth into the land: slow sines, so it never visibly repeats a scallop (period 1200px) */
-const wiggle = (y: number, k: number) => {
+const wiggle = (y: number, k: number, phase: number) => {
   const t = (y / 1200) * 2 * Math.PI;
-  return k * (Math.sin(t * 2) * 2.4 + Math.sin(t * 7 + 1) * 1.1 + Math.sin(t * 19 + 2) * 0.45);
+  return (
+    k * (Math.sin(t * 2 + phase) * 2.4 + Math.sin(t * 5 + 1 + phase * 2) * 1.5 + Math.sin(t * 13 + 2 + phase * 3) * 0.5)
+  );
 };
-const edge = (inset: number, k: number) => {
+/** each band has its own phase, so the sand widens and narrows along the shore instead of running in even stripes */
+const edge = (inset: number, k: number, phase = 0) => {
   const pts: string[] = [];
-  for (let y = 0; y <= 1200; y += 10) pts.push(`${f1(inset + wiggle(y, k))} ${y}`);
+  for (let y = 0; y <= 1200; y += 8) pts.push(`${f1(inset + wiggle(y, k, phase))} ${y}`);
   return pts;
 };
+/** the bank's width in px: the shore.css .bank width and left must agree */
+const W = 56;
 /** the shore on the land's left, tiled down its height: a faint shadow on the water, a thin foam line, wet sand, dry sand, then the meadow's lit edge */
 function bank(): string {
-  const layer = (inset: number, k: number, fillCss: string, extra = '') =>
-    `<path d="M44 0L${edge(inset, k).join('L')}L44 1200Z" style="fill:${fillCss}" ${extra}/>`;
-  const foam = `<path d="M${edge(5.2, 1).join('L')}" fill="none" style="stroke:var(--foam)" stroke-width="1.8" opacity="1" stroke-linecap="round"/>`;
+  const layer = (inset: number, k: number, phase: number, fillCss: string, extra = '') =>
+    `<path d="M${W} 0L${edge(inset, k, phase).join('L')}L${W} 1200Z" style="fill:${fillCss}" ${extra}/>`;
+  const foam = (inset: number, k: number, phase: number, width: number, opacity: number) =>
+    `<path d="M${edge(inset, k, phase).join('L')}" fill="none" style="stroke:var(--foam)" stroke-width="${width}" opacity="${opacity}" stroke-linecap="round"/>`;
   return (
-    `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="44" height="1200" patternUnits="userSpaceOnUse">` +
-    layer(0, 1, '#0b1c37', 'opacity=".14"') + // shadow on the water just off the bank
-    layer(6, 1, 'color-mix(in srgb,var(--sand) 62%,var(--soil))') + // wet sand, darker
-    foam +
-    layer(13, 1.1, 'var(--sand)') + // dry sand
-    layer(21, 1.6, 'var(--grassLit)') + // the meadow's lit rim
-    layer(22.6, 1.6, 'var(--grass)') +
-    `</pattern></defs><rect width="44" height="100%" fill="url(#bank)"/></svg>`
-  );
-}
-/** the same bank bending up to the banner's sea on narrow screens: x is a share of the shore's width (0-100), y is px (0-100) */
-function bankCurve(): string {
-  const at: [number, number][] = [
-    [0, 90],
-    [14, 74],
-    [36, 54],
-    [60, 34],
-    [82, 17],
-    [95, 4],
-    [100, -12],
-  ];
-  const smoothCurve = (dy: number) => {
-    const p = at.map(([x, y]) => [x, y + dy] as [number, number]);
-    let d = `M${p[0]?.join(' ')}`;
-    // Catmull-Rom through the points: each knot's tangent follows its neighbours, so the curve bends
-    // smoothly (a level tangent at every knot made a staircase)
-    const pt = (i: number) => p[Math.max(0, Math.min(p.length - 1, i))] as [number, number];
-    for (let i = 1; i < p.length; i++) {
-      const [ax, ay] = pt(i - 2);
-      const [x0, y0] = pt(i - 1);
-      const [x1, y1] = pt(i);
-      const [bx, by] = pt(i + 1);
-      d += `C${f1(x0 + (x1 - ax) / 6)} ${f1(y0 + (y1 - ay) / 6)} ${f1(x1 - (bx - x0) / 6)} ${f1(y1 - (by - y0) / 6)} ${x1} ${y1}`;
-    }
-    return d;
-  };
-  const down = (dy: number) => `${smoothCurve(dy)}L100 110L0 110Z`;
-  return (
-    `<svg class="bank-curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">` +
-    `<path d="${down(-12)}" fill="#0b1c37" opacity=".12"/>` +
-    `<path d="${down(-6)}" style="fill:color-mix(in srgb,var(--sand) 70%,var(--soil))"/>` +
-    `<path d="${smoothCurve(-6)}" fill="none" style="stroke:var(--foam)" stroke-width="1.3" vector-effect="non-scaling-stroke" opacity=".85"/>` +
-    `<path d="${down(-2)}" style="fill:var(--sand)"/>` +
-    `<path d="${down(3)}" style="fill:var(--grassLit)"/><path d="${down(4.4)}" style="fill:var(--grass)"/></svg>`
+    `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="${W}" height="1200" patternUnits="userSpaceOnUse">` +
+    layer(10, 1.2, 0, 'color-mix(in srgb,var(--sand) 58%,var(--soil))') + // wet sand, darker
+    foam(10.5, 1.2, 0, 1.6, 0.95) + // the wave's edge on the sand
+    layer(16, 1.5, 0.7, 'var(--sand)') + // dry sand
+    layer(28, 2.6, 3.4, 'var(--grassLit)', 'filter="url(#bank-paper)"') + // the meadow, a sheet of paper over the sand
+    `<filter id="bank-paper" x="-50%" width="200%"><feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#0b1c37" flood-opacity=".28"/></filter>` +
+    layer(29.6, 2.6, 3.4, 'var(--grass)') +
+    `</pattern></defs><rect width="${W}" height="100%" fill="url(#bank)"/></svg>`
   );
 }
 
@@ -659,7 +629,7 @@ ${p.nav}
 <div class="tools"><button type="button" class="to-top"><span aria-hidden="true">↑</span> Top</button></div>
 </nav>
 <button type="button" class="open-nav" aria-controls="contents" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-<main class="land" id="main" tabindex="-1">${bank()}${bankCurve()}${p.main}</main>
+<main class="land" id="main" tabindex="-1">${bank()}${p.main}</main>
 </div>
 <div id="note" role="status" hidden></div>
 <script>${client()}</script>

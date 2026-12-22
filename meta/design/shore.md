@@ -62,3 +62,9 @@ spec left open.
   (the second tier and a pale distant ridge remain); each land layer and the tree cast a soft paper shadow
   on what is behind (feDropShadow, light from the sea side); the tree is three stacked foliage layers and a
   rounded trunk; the dusk rim lines (which read as outlines) are gone.
+- Round of 2026-12-22 (Shawn): a phone has no sea; the land runs edge to edge with the Sun and Moon over
+  it, and the contents open from the round button. The bank on wider screens has bands of uneven width
+  (each edge its own phase) and the meadow lies on the sand as a sheet of paper. The contents show three
+  levels: the part as a serif heading, its pages, and the open page's sections on a thin stem; the ink's
+  halo is a soft wide glow instead of a tight fringe. An over-drag at the top shows the sky (html is
+  zenith; past the page's middle it is grass).
