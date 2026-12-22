@@ -23,9 +23,17 @@ rather than invention". The landscape may change a great deal; the interface ver
    (`aria-current=location`), keyboard focus rings (now white or ink outlines), and the active state of
    the corner controls. Nothing else gold: not headings, links, rules or the wordmark. The app's gold is
    `--gold: #f5cf8d` (src/arising/viewer.css:4; thoughts.css uses #ffdaaa). At dawn it must read as a
-   pigment on light glass (likely a deeper gold for text, or a gold mark beside the item, with the
-   ink kept dark for contrast); at dusk as a light. One palette entry (`gold: [dawn, dusk]`), the
-   same in every season. Contrast of the current item at least 4.5:1 on the glass at both hours.
+   pigment on light glass and at dusk as a light, but in both it should **glow photographically**,
+   like Shawn's selection reference (Shawn, 2026-12-22): meta/design/selection/
+   phylomorph-selection-style-guide.png (look at it, half scale) and its spec,
+   phylomorph-selection-affordances.yaml lines ~170-186. Its recipe, the "composite line": a
+   champagne-white luminous core `#FFF4CC`, a pale gold body `#FFD478`, a restrained amber bloom
+   `#FFB521`, and an adaptive dark hairline `#18130B` so it holds on bright and dark backgrounds
+   ("white core and dark hairline provide complementary contrast"). On the site that suggests a
+   glowing gold mark beside the current item, or text with a layered glow (text-shadow core, body and
+   bloom), not a flat gold fill; the focus ring as a glowing line, not an outline. The current item's
+   words must still read at least 4.5:1 on the glass at both hours (the hairline is what keeps the
+   glow legible at dawn). The colours as palette entries, the same in every season.
 2. **The interface's colours do not change with the season.** Today `SEASON_COLOURS` also changes
    ink, ink2, link, rule, botanical, good and goodBg (fall browns the text). Remove those: in every
    season the text, links, rules, callouts and glass use the hour's colours only. What changes by
