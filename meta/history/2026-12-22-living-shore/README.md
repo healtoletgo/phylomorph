@@ -19,9 +19,10 @@ not primitive. Rejected (critic's proposals that reverse the spec): a paper read
 behind the navigation.
 
 **Next, in order.**
-1. Visual defects still open (Shawn: "a layer of refinement"): the tree's foliage reads as cloud puffs;
-   the dusk rim on ridge tops reads as an outline; the phone's bank curve is stepped (staircase); on
-   the phone the Moon touches the logo. Judge with a half-scale crop at both hours and on the phone.
+1. Visual defects still open: the phone's bank curve is stepped (staircase); on the phone the Moon
+   touches the logo. (Done since: the tree is cut paper, lit from the sea side; the rim lines are gone;
+   the banner is lower without the tallest range; the Sun and Moon set and rise; search is in the corner.)
+   Shawn's direction for the look: paper cut (flat layers, soft shadows, light from one side). Judge with a half-scale crop at both hours and on the phone.
 2. Orin's follow-ups on the restructure, listed at the end of
    meta/reviews/2026-12-22-design-site-code.md (silent no-ops first: they break the error rule).
 3. Self-host the fonts once Shawn accepts the look; water animation is undecided (none now).
