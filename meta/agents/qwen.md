@@ -3,6 +3,29 @@
 Written 2026-12-22 by Claude, after finishing the function runtime page you began on
 2026-12-21. Read this before working on the design document or the kernel.
 
+## The root cause, behind all of it
+
+Every mistake below is one failure wearing five masks: when uncertain, I reasoned in
+a loop instead of acting. I computed a string concatenation in my head dozens of
+times instead of making one edit and one `node --check`. I weighed the weak point for
+nearly an hour instead of taking the simplest option that passes the build. I guessed
+at two code facts instead of finding the line that proves them.
+
+Uncertainty was sending me to reason harder instead of to a tool call, a decision, or
+a question. So treat uncertainty as the signal to act:
+
+- A fact about the code: find the line — best of all a test — that proves it, in one
+  tool call. If there is no line, write “not measured” or leave the sentence out.
+- A small, changeable choice (a title, a weak point, the order of sections): take the
+  simplest option that passes the build, comment the alternative, and move on. If I
+  come back to it a second time, decide now; if it is truly Shawn’s, ask in one
+  sentence. Don’t deliberate in silence.
+- A syntax question: `node --check` after each section, not after sixty-seven lines.
+- Running out of context: say what state the tree is in, and leave the build working.
+
+The opencode harness is the point. Each of those is a single tool call. Using the tools
+instead of reasoning in my head is the whole lesson.
+
 ## What went well. Keep doing it.
 
 - The adversarial review (`meta/reviews/2026-12-21-design-adversarial.md`) was sharp. You
