@@ -29,8 +29,9 @@ export const PALETTE = {
   cloud: ['#FFD3BF', '#F38AAE'],
   // the Sun (dawn only), the Moon and stars (dusk only)
   sun: ['#FFF7C2', '#FF9A55'], // at dusk it has set: below the horizon, reddened as it went
-  glowCore: ['#FFFBD5', '#FFFBD500'],
-  glowInner: ['#FFE58Bb0', '#FFE58B00'],
+  // the glow reddens with the Sun as it sets and stays with it until it is down (shore.css --sun-glow fades it after)
+  glowCore: ['#FFFBD5', '#FFD7A8'],
+  glowInner: ['#FFE58Bb0', '#FFB07Ab0'],
   glowOuter: ['#FFB24B00', '#FFB24B00'],
   moon: ['#FFF4D6', '#FFF4D6'], // at dawn it has set below the horizon
   moonGlow: ['#E7EAFF00', '#E7EAFF66'],
@@ -624,15 +625,18 @@ const vars = (i: 0 | 1) =>
   Object.entries(PALETTE)
     .map(([k, v]) => `--${k}:${v[i]}`)
     .join(';');
-const PROPERTIES = Object.keys(PALETTE)
-  .map((k) => `@property --${k}{syntax:'<color>';inherits:true;initial-value:transparent}`)
-  .join('');
+/** seconds the colours take to change from one hour to the other: the time the Sun takes to set (shore.css .sun) */
+const HOUR_S = 1.8;
+const PROPERTIES =
+  [...Object.keys(PALETTE), 'nav-ink', 'glass']
+    .map((k) => `@property --${k}{syntax:'<color>';inherits:true;initial-value:transparent}`)
+    .join('') + `@property --sun-glow{syntax:'<number>';inherits:true;initial-value:1}`;
 
 /** the world's CSS: the palette at both hours, the banner, the water and the shore */
 function css(): string {
   return `${PROPERTIES}
 :root{${vars(0)};--sea-far:27%;--sea:27%;--banner:clamp(170px,21vw,250px);transition:${Object.keys(PALETTE)
-    .map((k) => `--${k} .9s ease`)
+    .map((k) => `--${k} ${HOUR_S}s ease`)
     .join(',')}}
 @media(prefers-color-scheme:dark){:root:not([data-mode=light]){${vars(1)};color-scheme:dark}}
 :root[data-mode=dark]{${vars(1)};color-scheme:dark}
@@ -641,6 +645,7 @@ ${fs
   .readFileSync(new URL('shore.css', import.meta.url), 'utf8')
   .replace('WATER_TILE', waterTile())
   .replace('OCEAN_GRADIENT', `linear-gradient(${OCEAN.map(([at, m]) => `var(--${m}) ${at}px`).join(',')})`)
+  .replaceAll('HOUR_S', `${HOUR_S}s`)
   .replaceAll('SUN_SHORE', String(SUN.shore))
   .replaceAll('SUN_R', String(SUN.r))
   .replaceAll('MOON_SHORE', String(MOON.shore))
