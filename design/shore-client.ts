@@ -92,11 +92,15 @@
   // ---- Contents, on narrow screens: the same ocean, drawn in from the left
   const narrow = matchMedia('(max-width: 760px)');
   const setOpen = (open: boolean) => {
+    nav.classList.add('slide');
     nav.classList.toggle('open', open);
     opener.setAttribute('aria-expanded', String(open));
     if (open) nav.querySelector<HTMLElement>('a[aria-current], a, input')?.focus();
     else opener.focus({ preventScroll: true });
   };
+  nav.addEventListener('transitionend', (e) => {
+    if (e.target === nav && e.propertyName === 'translate') nav.classList.remove('slide');
+  });
   opener.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
   nav.addEventListener('click', (e) => {
     if (narrow.matches && (e.target as Element).closest('a')) setOpen(false);

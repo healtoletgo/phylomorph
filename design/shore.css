@@ -92,13 +92,18 @@ small,.small{font-size:15px;line-height:1.5}
  .tree{transform-box:fill-box;transform-origin:50% 100%;scale:-1 1}
  /* the drawer is the same sea glass, over the page instead of the water, so it frosts more */
  .sea-nav{position:fixed;left:8px;top:8px;bottom:8px;width:min(84vw,330px);max-width:none;max-height:none;margin:0;padding:14px 16px;z-index:10;
-  background:color-mix(in srgb,var(--glass) 42%,transparent);--frost:blur(16px) brightness(1.15) saturate(1.05);translate:-110% 0;visibility:hidden;transition:translate .3s ease,visibility 0s .3s}
+  background:color-mix(in srgb,var(--glass) 42%,transparent);--frost:blur(16px) brightness(1.15) saturate(1.05);translate:-110% 0;visibility:hidden;transition:none}
+ /* it slides only when opened or closed (shore-client.ts adds .slide), never when the window narrows */
+ .sea-nav.slide{transition:translate .3s ease,visibility 0s .3s}
  :root[data-mode=dark] .sea-nav{--frost:blur(16px) brightness(.6) saturate(1.05)}
  @media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav{--frost:blur(16px) brightness(.6) saturate(1.05)}}
- .sea-nav.open{translate:0 0;visibility:visible;transition:translate .3s ease}
- .open-nav{display:grid;place-items:center;position:fixed;z-index:11;left:10px;bottom:14px;width:44px;height:44px;padding:0;border:1px solid #ffffff59;border-radius:50%;background:var(--deep);color:#FFFDF4;cursor:pointer}
+ .sea-nav.open{translate:0 0;visibility:visible}.sea-nav.open.slide{transition:translate .3s ease}
+ .open-nav{display:grid;place-items:center;position:fixed;z-index:11;left:10px;bottom:14px;width:44px;height:44px;padding:0;border:1px solid #ffffff59;border-radius:50%;--glass:#FFFFFF;--nav-ink:#152B3C;background:color-mix(in srgb,var(--glass) 42%,transparent);-webkit-backdrop-filter:blur(16px) brightness(1.15);backdrop-filter:blur(16px) brightness(1.15);color:var(--nav-ink);box-shadow:0 2px 10px #0b1c3730;cursor:pointer}
+ /* the button is the same sea glass as the drawer it opens */
+ :root[data-mode=dark] .open-nav{--glass:#0B1C37;--nav-ink:#FFFDF4;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}
+ @media(prefers-color-scheme:dark){:root:not([data-mode=light]) .open-nav{--glass:#0B1C37;--nav-ink:#FFFDF4;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}}
  .open-nav svg{width:22px;height:22px}
- .open-nav:focus-visible{outline:2px solid #FFFDF4;outline-offset:2px}
+ .open-nav:focus-visible{outline:2px solid var(--nav-ink);outline-offset:2px}
 }
 @media(prefers-reduced-motion:reduce){.sea-nav{transition:none!important}}
 @media(forced-colors:active){.sea,.banner svg,.sun,.moon{display:none}.sea-nav :is(a,button,.label,input,p){text-shadow:none}}
