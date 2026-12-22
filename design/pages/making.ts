@@ -1,4 +1,5 @@
-import { arr, box, change, fig, fold, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, box, fig, fold, h3, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const NARROW: [string, number][] = [
@@ -23,11 +24,6 @@ export const page: Page = {
     today: 'You can add moons and adjust a few sliders.',
     change: 'offer more to make than moons',
     now: 'one kind of thing to make',
-  },
-  weak: {
-    grade: 3,
-    text: '“You can make anything” is a promise. Today a person can add a moon.',
-    settle: { id: 'mk-forms', label: 'a small library of kinds' },
   },
   parts: [
     {
@@ -193,72 +189,11 @@ when a river is noticed      send a pulse of light upstream</pre><p>Anything tha
       kind: 'mid',
       id: 'mk-mid',
       body:
-        change({
-          id: 'mk-forms',
-          title: 'Let people make new kinds of thing',
-          today:
-            'Moon is the only thing that can be added, up to eight. New kinds must be written in Rust by a programmer.',
-          to: 'First, a small library of kinds to vary. Later, new kinds described inside the saved scene.',
-          why: '“Make something” is one of the four promises, and today it means adding a moon.',
-          alternatives: [
-            {
-              option: 'Let people write new kinds straight away',
-              why: 'The <a href="#ar-open">basic operations</a> aren’t settled, so those would break.',
-            },
-            {
-              option: 'Let a language model write the code',
-              why: 'Possible later. It needs the same safe, checkable descriptions.',
-            },
-          ],
-          step: 5,
-          key: true,
-        }) +
-        change({
-          id: 'mk-scope',
-          title: 'Show whether a change affects one or all',
-          today: 'Not needed yet, since there is only one kind.',
-          to: 'Say “this oak” or “all 40 oaks” beside every control.',
-          why: 'It is the most common expensive mistake in design tools.',
-          alternatives: [
-            { option: 'Always change one', why: 'Safe, but tedious for a forest.' },
-            { option: 'Ask each time', why: 'Interrupts every small change.' },
-          ],
-          step: 5,
-        }) +
-        change({
-          id: 'mk-share',
-          title: 'Share a scene as a file first, and a link later',
-          today: 'The address can hold a scene and view, but none of the changes.',
-          to: 'Export a file. Offer a short link once saved scenes are small.',
-          why: 'A link is the friendliest way to share, but it is only as good as the saved scene behind it.',
-          alternatives: [{ option: 'A public gallery', why: 'Needs accounts and moderation.' }],
-          note: 'Private thoughts are never included unless chosen one by one. If a light in the scene depends on a private thought, the person is asked: remove the light, or give it a place of its own. Even a place can give something away, so previews, history and small pictures are checked too.',
-          step: 5,
-        }) +
-        change({
-          id: 'mk-fence',
-          title: 'Show a selection as light on the thing itself',
-          today: 'A selection is a small marker that disappears when the view turns.',
-          to: 'The outline and fence described above, held in place on the land.',
-          why: 'People need to see <em>what</em> they are about to change, and where it stops.',
-          alternatives: [
-            { option: 'Tint what is selected', why: 'Clear, but it hides the very colours being changed.' },
-            { option: 'Draw a box around it', why: 'Familiar from other tools. A forest isn’t a box.' },
-          ],
-          note: `It needs a ${link('ux-select', 'selection that stays on its thing')} first.`,
-          step: 3,
-        }) +
-        change({
-          id: 'mk-answer',
-          title: 'Let things answer a touch',
-          today: 'Touching something selects it. Nothing in the world responds.',
-          to: 'Three answers, glow, sway and a spreading ring of light, that work on anything.',
-          why: 'A world that answers is the quickest way for a newcomer to learn that it can be touched.',
-          alternatives: [
-            { option: 'Teach with an introduction', why: 'People skip them, and the first minute should be quiet.' },
-          ],
-          step: 5,
-        }),
+        decision('mk-forms') +
+        decision('mk-scope') +
+        decision('mk-share') +
+        decision('mk-fence') +
+        decision('mk-answer'),
     },
     {
       kind: 'from',

@@ -1,4 +1,5 @@
-import { arr, B, box, change, code, fig, fold, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, code, fig, fold, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const hill = 'M20 190 90 90 122 128 150 104 232 190Z';
@@ -36,11 +37,6 @@ export const page: Page = {
     today: 'Nothing can become anything else.',
     change: 'one operation that is still missing',
     now: 'nothing becomes anything yet',
-  },
-  weak: {
-    grade: 1,
-    text: 'No one has seen this work. A mountain turning into a word may look like a special effect and not like a dream, and nothing on paper can settle that.',
-    settle: { id: 'pl-second', label: 'the second connected scene' },
   },
   parts: [
     {
@@ -236,63 +232,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'tr-mid',
-      body:
-        change({
-          id: 'tr-live',
-          title: 'Transform the live appearance, not the shape or the picture',
-          today:
-            'Nothing can become anything else in Arising. Earlier versions moved flat drops of ink between flat shapes.',
-          to: 'A transition between two forms, which works on how both look from the Eye at that moment.',
-          why: 'It is the only option here that survives a turning view <em>and</em> joins things with nothing in common, such as a mountain and a word.',
-          alternatives: [
-            {
-              option: 'Give everything a body of ink',
-              why: 'Tried, and taken too far. Every form had to be made of drops, whether or not it ever changed.',
-            },
-            {
-              option: 'Morph one solid shape into another',
-              why: 'Good for a hand becoming a fist. A mountain has no matching point on a word.',
-            },
-            {
-              option: 'Take a snapshot and distort it',
-              why: 'The quickest to build, and a useful first look. It goes wrong as soon as the view or light changes.',
-            },
-          ],
-          note: `First built in ${link('pl-second', 'the second connected scene')}.`,
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'tr-hold',
-          title: 'Let something be held by the world, the view, or part of each',
-          today: 'The land is held by the world, and the panels by the screen. Nothing can cross over.',
-          to: 'Every piece of a transition has a place in both, and a number says how much each one counts.',
-          why: `${link('ph-thought', 'Thoughts in the scene')} need the same thing: some stay by their mountain, and some stay with the person.`,
-          alternatives: [
-            {
-              option: 'Switch from one to the other at the halfway point',
-              why: 'Simple. It jumps, if the view is moving.',
-            },
-            { option: 'Keep everything in the world', why: 'Then a word can’t stay in front of you while you turn.' },
-          ],
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'mf-memory',
-          title: 'Plan the route, so that nothing needs remembering',
-          today: 'Every Arising picture is worked out afresh from its inputs, with no memory of the last one.',
-          to: 'A transition is a planned route: start, end and how far along it is.',
-          why: 'A planned route can be undone, saved midway and replayed exactly. Pieces that respond to a finger do need memory, so add that later, for that alone.',
-          alternatives: [
-            {
-              option: 'Simulate it as a fluid',
-              why: 'More lifelike, but it can’t be reversed exactly and costs work on every frame.',
-            },
-            { option: 'Record the whole change as a film', why: 'Can’t adapt when the view turns.' },
-          ],
-          step: 3,
-        }),
+      body: decision('tr-live') + decision('tr-hold') + decision('mf-memory'),
     },
     {
       kind: 'from',

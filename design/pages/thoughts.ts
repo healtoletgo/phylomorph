@@ -1,4 +1,5 @@
-import { arr, B, box, change, fig, fold, h3, link, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, fig, fold, h3, link, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'Notes, photos and audio work, as a list.',
     change: 'protect private things first',
     now: 'working notes, in the wrong place',
-  },
-  weak: {
-    grade: 2,
-    text: 'People may write intimate things here, and nothing protects the notes on a shared device.',
-    settle: { id: 'th-private', label: 'plain warnings, and easy copies' },
   },
   parts: [
     {
@@ -181,56 +177,9 @@ export const page: Page = {
       id: 'th-mid',
       body:
         '<p>The largest change, <a href="#ph-thought">making a thought part of the experience</a>, is argued under Philosophy. These follow from it.</p>' +
-        change({
-          id: 'th-private',
-          title: 'Protect private notes properly',
-          today: 'Notes sit unprotected in the browser’s storage. Clearing browser data deletes them.',
-          to: 'Say so plainly, ask the browser to keep them, and make exporting a copy easy.',
-          why: 'People may write intimate things here. They should know exactly where those are.',
-          alternatives: [
-            {
-              option: 'Encrypt with a password',
-              why: 'Real protection, but a forgotten password loses everything. Worth offering later.',
-            },
-            { option: 'Store them on a server', why: 'Survives a lost device, but someone else then holds them.' },
-          ],
-          step: 1,
-          key: true,
-        }) +
-        change({
-          id: 'th-rules',
-          title: 'Begin with a few fixed rules for attention',
-          today: 'The experience guide calls for a manager that weighs many possible layouts.',
-          to: 'The six rules above, and one placement rule: beside the subject, over the emptiest part of the view.',
-          why: 'There are not yet enough things competing for attention to need a manager.',
-          alternatives: [
-            { option: 'Build the full manager now', why: 'A large system tuned to imagined situations.' },
-            { option: 'Let authors place everything by hand', why: 'Breaks on a different screen shape.' },
-          ],
-          step: 3,
-        }) +
-        change({
-          id: 'th-comp',
-          title: 'Try the companion early, in one small scene',
-          today: 'No companion exists. The earlier plan left it until everything else was safe.',
-          to: 'A real one, inside the connected scenes only, with a short list of permitted edits. Each is previewed, marked as its own and undoable. It sees nothing private.',
-          why: 'The language is meant for talking to an intelligence as much as for people. Only trying it shows what it needs to be told, which words are unclear, and whether it is any fun.',
-          alternatives: [
-            {
-              option: 'Leave it until last',
-              why: 'Safe, and the language would be settled without its most demanding user.',
-            },
-            {
-              option: 'Let it change anything from the start',
-              why: 'A companion that edits needs exactly the same safety as a person, and that is only being built.',
-            },
-            {
-              option: 'Use a scripted one only',
-              why: 'Good for testing gestures. It can’t surprise anyone, so it can’t show what the language is missing.',
-            },
-          ],
-          step: 3,
-        }),
+        decision('th-private') +
+        decision('th-rules') +
+        decision('th-comp'),
     },
     {
       kind: 'from',

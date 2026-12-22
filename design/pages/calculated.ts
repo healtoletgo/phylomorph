@@ -1,4 +1,5 @@
-import { arr, box, change, fig, h3, link, svg, table } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, box, fig, h3, svg, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const S = 'https://phylomorph.healtoletgo.com/';
@@ -58,11 +59,6 @@ export const page: Page = {
     today: 'It works for the land and sky. Some of it is still arranged by hand.',
     change: 'let anyone see the work',
     now: 'the kernel does half of it by itself',
-  },
-  weak: {
-    grade: 2,
-    text: 'Half of what is claimed here is still arranged by hand for one landscape. The clever part may turn out to be the arranging.',
-    settle: { id: 'ev-stage', label: 'an automatic split' },
   },
   parts: [
     {
@@ -128,23 +124,7 @@ valley     mist follows the breath</pre><p>The mountain, the snow and the Sun ex
     {
       kind: 'mid',
       id: 'ca-mid',
-      body: change({
-        id: 'ca-show',
-        title: 'Show what had to be calculated',
-        today: 'The app already counts what it redoes. The counts are in a report that only a programmer would open.',
-        to: 'One switch, <b>Show the work</b>. What was kept stays quiet, and what was redone lights up. Touch it to see what caused it.',
-        why: 'It would be a way to find faults, a way to make things faster and a way to explain the idea. It would also show at once whether the idea is working.',
-        alternatives: [
-          { option: 'A graph of drawing time only', why: 'Says that something was slow, and not why.' },
-          {
-            option: 'Leave it to outside tools',
-            why: 'They show the graphics chip’s work, and know nothing of mountains or breath.',
-          },
-        ],
-        note: `It answers the same question as ${link('re-why', 'asking why')}, with the cost added.`,
-        step: 2,
-        key: true,
-      }),
+      body: decision('ca-show'),
     },
     {
       kind: 'from',

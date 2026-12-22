@@ -11,25 +11,36 @@ export type Grade = 1 | 2 | 3;
 
 export type Alternative = { option: string; why: string };
 
-/** One change the design proposes. Written inside a part's body with change({...}), from design/lib.ts. */
-export type Change = {
+/**
+ * One decision the design records, kept in design/decisions.ts. With `to` it is a change the design proposes, shown
+ * on the page `page` by decision('id') from design/decide.ts; without `to` it is still open.
+ */
+export type Decision = {
   /** unique across the document; other pages link to it as #id */
   id: string;
   title: string;
   /** how things are now */
-  today: string;
-  /** what they become */
-  to: string;
+  today?: string;
+  /** what they become; a decision without it is open */
+  to?: string;
   why: string;
-  alternatives: Alternative[];
+  alternatives?: Alternative[];
   note?: string;
-  step: Step;
+  /** a change names its step */
+  step?: Step;
   /** one of the changes that matter most: shown in full, not folded */
   key?: true;
+  /** the page whose body shows it (for an open one, the page it belongs to) */
+  page: string;
+  risks?: Risk[];
 };
 
-/** The weakest point of a page, and the change or section that would settle it. */
-export type Weak = { grade: Grade; text: string; settle: { id: string; label: string } };
+/**
+ * What could be wrong with a decision. The page's weak point is its worst risk. `label` says what would settle it,
+ * linked to the decision, or to `at` when it is settled by a section instead. `page` is the page that carries the
+ * risk when that is not the decision's own.
+ */
+export type Risk = { grade: Grade; text: string; label: string; page?: string; at?: string };
 
 /** The summary at the top of a page. `change` and `now` finish the headings of its 'mid' and 'from' parts. */
 export type Short = { idea: string; example: string; today: string; change?: string; now?: string };
@@ -49,17 +60,13 @@ export type Page = {
   /** one line, shown in the menu's page head */
   summary: string;
   short?: Short;
-  weak?: Weak;
   parts: Part[];
-  /** a page the build writes itself, from every page's changes or weak points */
-  generated?: 'changes' | 'weak';
 };
 
 export type Group = { name: string; pages: Page[] };
 
-/** A word the document defines (a popover on first use), and how it appears in running text. */
-export type Word = { term: string; meaning: string };
-export type Form = { term: string; pattern: string };
+/** A word the document defines (a popover on first use); `pattern` is how it appears in running text, as a regular expression. */
+export type Word = { term: string; meaning: string; pattern?: string };
 
 // ---- problems: mistakes in the content, collected so one run shows them all
 

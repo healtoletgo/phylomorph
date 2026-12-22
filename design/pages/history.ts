@@ -1,4 +1,5 @@
-import { arr, B, change, fig, h3, link, mid, rows, svg, table } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, fig, h3, link, mid, rows, svg, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const sm = 'style="font-size:14px"';
@@ -13,11 +14,6 @@ export const page: Page = {
     today: 'Arising is the fifth, and the simplest.',
     change: 'stop starting again',
     now: 'five foundations in a month',
-  },
-  weak: {
-    grade: 2,
-    text: 'Five foundations in a month is a habit, and this document could become the reason for a sixth.',
-    settle: { id: 'hi-restart', label: 'repairing this one in place' },
   },
   parts: [
     {
@@ -104,40 +100,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'hi-mid',
-      body:
-        change({
-          id: 'hi-restart',
-          title: 'Stop starting again',
-          today:
-            'There have been five foundations. Each restart gained clarity and lost grass, water, trees or the body.',
-          to: 'Keep Arising’s foundation, and replace parts of it in place.',
-          why: 'Its central ideas have held up under review. Its faults can be mended one at a time.',
-          alternatives: [
-            {
-              option: 'Start again with the lessons learned',
-              why: 'Tempting, and it would lose the working sky, land, editing and tests.',
-            },
-            {
-              option: 'Return to Landfall, which has more in it',
-              why: 'More scenery, on a design that had grown too tangled to change.',
-            },
-          ],
-          note: 'The exception: if <a href="#pl-scene">the connected scene</a> can’t be built without special cases, the foundation is wrong, and that should be admitted early.',
-          step: 2,
-          key: true,
-        }) +
-        change({
-          id: 'hi-one',
-          title: 'Keep one source of design truth',
-          today:
-            'The design is spread over dozens of notes, web pages and earlier reviews, and some contradict each other.',
-          to: 'This document states the design. Older notes keep the reasoning and evidence.',
-          why: 'A newcomer can’t tell which of two old pages is current.',
-          alternatives: [
-            { option: 'Delete the older notes', why: 'Loses the evidence for why things are as they are.' },
-          ],
-          step: 2,
-        }),
+      body: decision('hi-restart') + decision('hi-one'),
     },
     {
       kind: 'from',

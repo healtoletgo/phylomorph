@@ -11,11 +11,6 @@ export const page: Page = {
     today: 'Twelve objections are answered here. Three can only be settled by building.',
     now: 'what was checked, and what wasn’t',
   },
-  weak: {
-    grade: 2,
-    text: 'This review was made by the same hands that shaped the design. It will have missed what they can’t see.',
-    settle: { id: 'pl-people', label: 'people from outside' },
-  },
   parts: [
     {
       kind: 'to',

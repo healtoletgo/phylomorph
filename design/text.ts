@@ -1,6 +1,6 @@
 // The few passes that work on finished HTML text, kept together so the rest of the build never edits markup by
 // pattern. Each takes HTML and returns HTML.
-import { FORMS, WORDS } from './meta.ts';
+import { WORDS } from './meta.ts';
 
 export const stripTags = (html: string) => html.replace(/<[^>]+>/g, '');
 
@@ -26,7 +26,9 @@ const VOID = /^(img|br|path|circle|rect|ellipse|stop)$/;
 
 /** The first use of each defined word on a page becomes a button that opens its definition. */
 export const explainTerms = (html: string) => {
-  const left = new Map(FORMS.map((f) => [f.term, f.pattern]));
+  const left = new Map(
+    WORDS.flatMap((w) => (w.pattern === undefined ? [] : [[w.term, w.pattern] as [string, string]])),
+  );
   const open: string[] = [];
   return html
     .split(/(<[^>]+>)/)

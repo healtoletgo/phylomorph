@@ -1,4 +1,5 @@
-import { arr, B, box, change, fig, h3, link, mid, rows, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, fig, h3, link, mid, rows, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const drop = (x: number, y: number, s: number, o = 1) =>
@@ -24,11 +25,6 @@ export const page: Page = {
     today: 'The picture works. Thoughts are still in a panel beside it.',
     change: 'bring thoughts into the picture',
     now: 'a landscape beside a notebook',
-  },
-  weak: {
-    grade: 1,
-    text: 'The founding idea has never been tried on a newcomer. They may see a pretty landscape and nothing more.',
-    settle: { id: 'pl-people', label: 'watching five people use it' },
   },
   parts: [
     {
@@ -194,79 +190,11 @@ export const page: Page = {
       kind: 'mid',
       id: 'ph-mid',
       body:
-        change({
-          id: 'ph-thought',
-          title: 'Make a thought part of the experience',
-          today: 'A thought is an entry in a panel beside the picture.',
-          to: 'A thought is a phenomenon. It can have a direction and a depth, or no place at all.',
-          why: 'This is where the software most clearly contradicts its founding statement. If thoughts stay outside, Phylomorph is a landscape viewer with a notebook.',
-          alternatives: [
-            { option: 'Keep thoughts in the panel', why: 'Simple and accessible, but it gives up the central idea.' },
-            {
-              option: 'Draw all text as ink straight away',
-              why: 'The purest version, but typing and screen readers would stop working.',
-            },
-          ],
-          note: 'It can start as ordinary text placed in the scene, with the panel kept as a list of all thoughts. See <a href="#th-to">how thoughts behave</a>.',
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'ph-one',
-          title: 'Settle whether the viewer is inside the world',
-          today:
-            'The experience guide opens with “you find yourself standing in a landscape”. The founding statement says the experiencer is not inside the world.',
-          to: 'Describe the <em>feeling</em> as being there, and the <em>design</em> as a world appearing.',
-          why: 'Both are useful, but builders need one rule. The second decides how zoom, depth and thoughts behave.',
-          alternatives: [
-            { option: 'Drop the founding statement', why: 'Leaves an attractive but ordinary virtual world.' },
-            { option: 'Never say “you are there”', why: 'Loses the plainest way to describe how it feels.' },
-          ],
-          step: 2,
-        }) +
-        change({
-          id: 'ph-physics',
-          title: 'Treat physics as a default',
-          today: 'Light and sky follow physical rules, with a few sliders.',
-          to: 'Every inferred result can be replaced by hand. A shadow may fall toward the Sun.',
-          why: 'A dream isn’t bound by optics. If physics is built in at the bottom, no later feature can escape it. <a href="#na-shadow">Shadows</a> are the first test.',
-          alternatives: [
-            { option: 'Accurate simulation', why: 'Predictable, but closes off the dreamlike half of the idea.' },
-            { option: 'No physics at all', why: 'Every sunset would have to be painted by hand.' },
-          ],
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'ph-transform',
-          title: 'Test transformation, not just light',
-          today: 'No form can turn into another in Arising.',
-          to: 'A <a href="#pl-second">small scene</a> where a mountain becomes a word, and the word a flower.',
-          why: '“Arise, transform and dissolve” is the founding claim. Earlier drafts of this plan tested only how things light and shade one another.',
-          alternatives: [
-            {
-              option: 'Leave it until the world is rich',
-              why: 'Every form would be built without it, and might need rebuilding.',
-            },
-            {
-              option: 'Use crossfades for now',
-              why: 'Explicitly ruled out: a fade shows two pictures, not one thing changing.',
-            },
-          ],
-          step: 3,
-        }) +
-        change({
-          id: 'ph-check',
-          title: 'Put a one-page checklist beside the long guide',
-          today: 'The experience guide is about 11,600 words of careful reasoning.',
-          to: 'Keep it, and add <a href="#oq-check">one page</a> that a design can be checked against.',
-          why: 'A builder can’t hold 11,600 words in mind. Where the two disagree, settle the point and correct both.',
-          alternatives: [
-            { option: 'Replace the guide', why: 'Throws away the reasoning.' },
-            { option: 'Leave it alone', why: 'Contradictions stay hidden in it.' },
-          ],
-          step: 2,
-        }),
+        decision('ph-thought') +
+        decision('ph-one') +
+        decision('ph-physics') +
+        decision('ph-transform') +
+        decision('ph-check'),
     },
     {
       kind: 'from',

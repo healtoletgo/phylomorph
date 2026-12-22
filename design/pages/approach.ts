@@ -1,4 +1,5 @@
-import { arr, B, box, change, fig, h3, link, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, fig, h3, link, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const st = (y: number, t: string, s: string, k: string, r: [string, string]) =>
@@ -14,11 +15,6 @@ export const page: Page = {
     today: 'True for still land and sky. Untested for anything that moves.',
     change: 'measure the work, and find the limits',
     now: 'proven for things that stand still',
-  },
-  weak: {
-    grade: 1,
-    text: 'Everything that proves this approach stands still. Wind changes every blade at once, which is its worst case.',
-    settle: { id: 'ap-break', label: 'four hard cases' },
   },
   parts: [
     {
@@ -154,33 +150,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'ap-mid',
-      body:
-        change({
-          id: 'ap-count',
-          title: 'Count the work, as well as the time',
-          today: 'Progress is judged by milliseconds for one picture.',
-          to: 'For turning, zooming, moving the Sun and editing, also record how much was worked out again.',
-          why: 'A fast computer hides waste. A count shows that turning the head recalculated something that hadn’t changed.',
-          alternatives: [
-            {
-              option: 'Trust the frame rate',
-              why: 'It says that something is slow, and not what was done needlessly.',
-            },
-          ],
-          step: 2,
-          key: true,
-        }) +
-        change({
-          id: 'ap-break',
-          title: 'Find where the approach stops working',
-          today: 'Its successes are all still things: sky, rock, haze.',
-          to: 'Try the four hardest cases on purpose, and write down what each one breaks.',
-          why: 'A method is understood when its limits are known. Discovering them inside a large world is expensive.',
-          alternatives: [{ option: 'Assume it extends', why: 'It has held so far, on easy cases.' }],
-          note: `Grass is many small moving things. Wind changes everything at once. Water shows other things in itself. A second person has a second Eye. ${link('dr-grass', 'Grass goes first')}.`,
-          step: 3,
-          key: true,
-        }),
+      body: decision('ap-count') + decision('ap-break'),
     },
     {
       kind: 'from',

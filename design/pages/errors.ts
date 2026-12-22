@@ -1,4 +1,5 @@
-import { change, fold, h3, table, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { fold, h3, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'Faults are reported very well. Recovery is mostly “reload the page”.',
     change: 'recover, not just report',
     now: 'excellent reports, weak recovery',
-  },
-  weak: {
-    grade: 2,
-    text: 'Faults are explained well, and then the person is told to reload, which loses their work.',
-    settle: { id: 're-recover', label: 'rebuilding from the saved scene' },
   },
   parts: [
     {
@@ -76,54 +72,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 're-mid',
-      body:
-        change({
-          id: 're-recover',
-          title: 'Rebuild after a graphics failure',
-          today: 'The page advises a reload, and a reload discards the work.',
-          to: 'Rebuild the picture from the saved scene, with the same view.',
-          why: 'Phones take graphics memory away from pages in the background, so this will happen in ordinary use.',
-          alternatives: [
-            {
-              option: 'Save, then reload the page',
-              why: 'A reasonable first step, once <a href="#ar-doc">the saved scene</a> exists.',
-            },
-          ],
-          step: 1,
-          key: true,
-        }) +
-        change({
-          id: 're-stall',
-          title: 'Say when drawing has stopped',
-          today: 'If drawing stalls, the view freezes and nothing explains why.',
-          to: 'After one second, name what is stuck and offer to restart it.',
-          why: 'A frozen page can’t report itself. Something outside the drawing has to notice.',
-          alternatives: [
-            {
-              option: 'Rely on the browser’s own warning',
-              why: 'It arrives late, and blames the page in general terms.',
-            },
-          ],
-          step: 1,
-        }) +
-        change({
-          id: 're-panic',
-          title: 'Make crashes in the Rust code readable',
-          today: 'A crash there has no handler, so it probably appears as a cryptic code. This has not been tested.',
-          to: 'Its own message, with the file and line.',
-          why: 'A few lines of work, for every future fault.',
-          alternatives: [{ option: 'Wait until one happens', why: 'The report that matters most is the first one.' }],
-          step: 1,
-        }) +
-        change({
-          id: 're-scene',
-          title: 'Say when a scene isn’t found',
-          today: 'An unknown scene name in the address opens Day and night without comment.',
-          to: '“There is no scene called X. Showing Day and night.”',
-          why: 'A silent substitution looks like a wrong link or a broken scene.',
-          alternatives: [{ option: 'Show an error page', why: 'More than this needs.' }],
-          step: 1,
-        }),
+      body: decision('re-recover') + decision('re-stall') + decision('re-panic') + decision('re-scene'),
     },
     {
       kind: 'from',

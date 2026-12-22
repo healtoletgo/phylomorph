@@ -1,4 +1,5 @@
-import { B, change, fig, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { B, fig, h3, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const V = [
@@ -44,11 +45,6 @@ export const page: Page = {
     today: 'The mountains exist. The rest of the coast doesn’t.',
     change: 'the same views, every time',
     now: 'one part of a planned coast',
-  },
-  weak: {
-    grade: 3,
-    text: 'Views are being judged one at a time, so a change can spoil the fifteen that nobody opened.',
-    settle: { id: 'vw-set', label: 'a fixed set of views' },
   },
   parts: [
     {
@@ -115,33 +111,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'vw-mid',
-      body:
-        change({
-          id: 'vw-set',
-          title: 'Judge every change from the same views',
-          today: 'Each scene is judged from whichever direction it was opened in.',
-          to: 'A fixed set of views, at noon, dusk and night, looked at side by side before and after a change.',
-          why: 'A change that improves one view often spoils its neighbour. Only a fixed set shows that.',
-          alternatives: [
-            { option: 'Judge the best view', why: 'Flattering, and it hides the other fifteen.' },
-            {
-              option: 'Compare pictures by number alone',
-              why: 'Catches changes, and can’t say whether they are good.',
-            },
-          ],
-          step: 2,
-          key: true,
-        }) +
-        change({
-          id: 'vw-contact',
-          title: 'Make neighbours leave marks on one another',
-          today: 'Land, sea and sky meet at clean lines.',
-          to: 'Wet stone at the water’s edge, bare earth round roots, darker ground beneath trees.',
-          why: 'A few convincing contacts do more than detail everywhere.',
-          alternatives: [{ option: 'Add more objects', why: 'More things that ignore each other.' }],
-          note: `It uses the same links as ${link('la-ground', 'ground that depends on the land')}.`,
-          step: 5,
-        }),
+      body: decision('vw-set') + decision('vw-contact'),
     },
     {
       kind: 'from',

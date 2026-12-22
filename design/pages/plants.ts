@@ -1,4 +1,5 @@
-import { arr, B, change, fig, fold, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, fig, fold, h3, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const pic = (f: string, a: string, c: string) =>
@@ -23,11 +24,6 @@ export const page: Page = {
     today: 'Nothing grows in the current version.',
     change: 'one flower, then one patch of grass',
     now: 'nothing growing yet',
-  },
-  weak: {
-    grade: 1,
-    text: 'Grass took more effort than everything else in earlier versions, and has never been drawn by this method.',
-    settle: { id: 'pa-patch', label: 'one patch of grass' },
   },
   parts: [
     {
@@ -104,64 +100,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'pa-mid',
-      body:
-        change({
-          id: 'pa-patch',
-          title: 'Then grow one patch of grass',
-          today: 'There are no plants.',
-          to: 'A single patch around the foot of <a href="#pa-flower">the first plant</a>, inside the connected scene. The meadow and forest come later.',
-          why: 'Grass is the hardest test of the design: thousands of small moving things, seen from arm’s length to the horizon. If one patch needs a special path, so will everything after it.',
-          alternatives: [
-            {
-              option: 'Bring back the earlier meadow whole',
-              why: 'Beautiful, but it drew grass five different ways and spent weeks making them agree.',
-            },
-            { option: 'Begin with trees', why: 'Easier, and they would test less.' },
-          ],
-          step: 3,
-        }) +
-        change({
-          id: 'pa-sum',
-          title: 'Work out the far view from the near one',
-          today: 'Earlier versions matched far grass to near grass by eye.',
-          to: 'A distant patch’s colour is calculated from its own blades.',
-          why: 'Then the two agree by construction, and changing a blade changes the hillside.',
-          alternatives: [
-            {
-              option: 'Match them by hand',
-              why: 'It worked, but every new look had to be matched again at every distance.',
-            },
-            { option: 'Draw every blade always', why: 'Far more blades than pixels.' },
-          ],
-          note: 'There is a risk: blades hide one another differently at different angles, so a simple average isn’t exact. The patch will show how much that matters.',
-          step: 3,
-        }) +
-        change({
-          id: 'pa-wind',
-          title: 'Make wind a thing that can be painted',
-          today: 'There is no wind.',
-          to: 'One moving field that everything reads, and that a brush can calm or stir.',
-          why: 'In an earlier version grass and water each had their own wind, and a gust changed as it crossed the shore.',
-          alternatives: [{ option: 'Give each kind its own motion', why: 'Easier to tune, and visibly disconnected.' }],
-          step: 5,
-        }) +
-        change({
-          id: 'pa-flower',
-          title: 'Make one extraordinary plant first',
-          today: 'Nothing grows in Arising. The best leaves and petals are in separate studies.',
-          to: 'One plant within reach, in the mountain valley, lit by the same Sun. It opens, casts a shadow and can be selected.',
-          why: 'It is where presence comes from, and it puts something near and detailed into a method that has only drawn far, smooth land.',
-          alternatives: [
-            { option: 'Start with a meadow', why: 'A million plain blades prove speed, and move nobody.' },
-            {
-              option: 'Carry over the old plant study whole',
-              why: 'It has its own lamp and its own way of drawing. Take what it learned about veins and thickness.',
-            },
-          ],
-          note: `${link('pa-patch', 'The patch of grass')} grows around its foot, and comes next.`,
-          step: 3,
-          key: true,
-        }),
+      body: decision('pa-patch') + decision('pa-sum') + decision('pa-wind') + decision('pa-flower'),
     },
     {
       kind: 'from',

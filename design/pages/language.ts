@@ -1,4 +1,5 @@
-import { arr, B, box, change, code, fig, h3, link, mid, rows, svg, table, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, code, fig, h3, link, mid, rows, svg, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const codeText = (t: string, c: string) =>
@@ -15,11 +16,6 @@ export const page: Page = {
     today: 'Four partial languages exist, and none can mention what is in the others.',
     change: 'one language, and it is what gets saved',
     now: 'four partial languages, none joined',
-  },
-  weak: {
-    grade: 1,
-    text: 'A line such as “half as tall in the shade” has at least six possible meanings, and the language doesn’t yet say which. This is its hardest problem, and no version has solved it.',
-    settle: { id: 'dr-grass', label: 'one patch of grass' },
   },
   parts: [
     {
@@ -227,94 +223,7 @@ part glow   = moonlight  { reaches = memory.site }`,
       kind: 'mid',
       id: 'ln-mid',
       body:
-        change({
-          id: 'ln-one',
-          title: 'Make the saved scene and the language the same thing',
-          today:
-            'Land, water, plants, moons and notes have each been described in their own way, in different versions. None of them can mention another.',
-          to: `The first ${link('ar-doc', 'saved scene')} is already a tiny version of the language. It has things with lasting names, their values, and references between them, which is enough for today’s scenes. Each experiment adds only what it needs.`,
-          why: 'A river can’t affect the grass if the two are written in different languages. And if saving, undo and editing are built on a temporary format, all three must be rebuilt when the language arrives.',
-          alternatives: [
-            {
-              option: 'A plain data file now, a language later',
-              why: 'An earlier version of this plan said so. It is quicker to start, and risks doing the work twice.',
-            },
-            {
-              option: 'Settle the whole language first',
-              why: 'It would be shaped by guesses. How it is spelled can wait until <a href="#ch-4">step 4</a>.',
-            },
-            {
-              option: 'A visual editor with no text',
-              why: 'Friendly at first. It can’t be read, compared, sent to someone, or written by a companion.',
-            },
-          ],
-          note: 'Painting pulls against describing: a stroke is quick, a description lasts. The aim is that every stroke becomes a named line that can be edited afterwards.',
-          step: 1,
-          key: true,
-        }) +
-        change({
-          id: 'ln-core',
-          title: 'Keep Landfall’s small core, and leave its catalogue behind',
-          today:
-            'Landfall had a working language: values, functions, and objects that can be copied and varied. Around it grew a long list of special forms.',
-          to: 'Reuse the core. Bring each library piece over only when a scene needs it.',
-          why: 'The core is the part that worked. The catalogue is where the exceptions lived: an oak’s shape, for example, was about 180 lines of ordinary program code, out of an author’s reach.',
-          alternatives: [
-            {
-              option: 'Take the full 2026 design, Form Language 0.2',
-              why: 'It is the best thinking available, and describes a whole coast. No part of it has ever run.',
-            },
-            {
-              option: 'Use an ordinary programming language',
-              why: 'Everything would be possible, including things that can’t be drawn, undone or checked.',
-            },
-          ],
-          step: 4,
-        }) +
-        change({
-          id: 'ln-fields',
-          title: 'Let any value be used anywhere',
-          today:
-            'In Landfall some settings could vary over the land and most couldn’t, and time and weather couldn’t be mentioned.',
-          to: 'Every setting takes either a single value or one that varies from place to place. Time, weather and the Eye have names.',
-          why: '“Shorter in the shade”, “redder in October” and “darker toward the horizon” are the same sentence with different words. They should need no new features.',
-          alternatives: [
-            {
-              option: 'Add each combination when someone asks',
-              why: 'It feels faster, and is how the gaps in the table above came about.',
-            },
-          ],
-          step: 4,
-          key: true,
-        }) +
-        change({
-          id: 'ln-bridge',
-          title: 'Turn descriptions into the formulas that already work',
-          today:
-            'Arising works out its pictures from small formulas, written by programmers in Rust. The scene can’t reach them.',
-          to: `A description becomes the same kind of ${link('ar-ideas', 'expression')}, checked and run by the same kernel.`,
-          why: 'The kernel is the best-tested part of Arising. A second one would drift away from it.',
-          alternatives: [
-            {
-              option: 'Give the language its own way of drawing',
-              why: 'Two results for one description, sooner or later.',
-            },
-            {
-              option: 'Ask authors to write the formulas',
-              why: 'Possible for a few people. A mountain takes hundreds.',
-            },
-          ],
-          step: 4,
-        }) +
-        change({
-          id: 'ln-check',
-          title: 'Refuse what can’t be drawn, and say which line',
-          today: 'Landfall accepted some settings and ignored them. The author saw no change and no message.',
-          to: 'Every accepted line has an effect. Every refused line gets a plain message, and the last good picture stays on screen.',
-          why: 'Silence is the worst answer a language can give, because the author blames themselves.',
-          alternatives: [{ option: 'Ignore what isn’t understood', why: 'Forgiving, and impossible to learn from.' }],
-          step: 4,
-        }),
+        decision('ln-one') + decision('ln-core') + decision('ln-fields') + decision('ln-bridge') + decision('ln-check'),
     },
     {
       kind: 'from',

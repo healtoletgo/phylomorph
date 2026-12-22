@@ -1,4 +1,5 @@
-import { arr, B, change, fig, h3, rows, svg, table, txt } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, fig, h3, rows, svg, table, txt } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const dot = (x: number, y: number, r: number, c = 'var(--violet)') =>
@@ -17,11 +18,6 @@ export const page: Page = {
     today: 'There is a sea. The river course is dry.',
     change: 'fill the dry river',
     now: 'a sea, and an empty riverbed',
-  },
-  weak: {
-    grade: 3,
-    text: 'There is no moving water yet, and earlier versions needed several attempts to give it any drama.',
-    settle: { id: 'wa-compose', label: 'composed water' },
   },
   parts: [
     {
@@ -99,43 +95,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'wa-mid',
-      body:
-        change({
-          id: 'wa-reflect',
-          title: 'Let water reflect the land',
-          today: 'The sea reflects the sky only.',
-          to: 'Mountains, trees and moons appear in still water, broken up by its ripples.',
-          why: 'A lake without its mountain looks wrong at once.',
-          alternatives: [
-            { option: 'Trace reflections for each pixel', why: 'Costly while turning.' },
-            { option: 'Mirror only the picture on screen', why: 'Cheap, but reflections vanish at the edges.' },
-          ],
-          note: 'Because the Eye is fixed, the mirrored land can be worked out once and kept. An earlier version did this well.',
-          step: 5,
-        }) +
-        change({
-          id: 'wa-compose',
-          title: 'Compose water, and simulate only where needed',
-          today: 'No moving water.',
-          to: 'Build rivers from the four movements. Simulate only small places, such as where a stream meets a rock.',
-          why: 'Full simulation was tried and set aside: it was hard to direct, and the drama never appeared where it was wanted.',
-          alternatives: [
-            { option: 'Simulate the whole river', why: 'Lifelike and responsive, but hard to compose and costly.' },
-            { option: 'Use a repeating animated texture', why: 'Cheap, and it looks it.' },
-          ],
-          step: 5,
-        }) +
-        change({
-          id: 'wa-river',
-          title: 'Fill the river that is already there',
-          today: 'A river course is cut into the mountains, with no water in it.',
-          to: 'Visible water in that course, with banks that respond.',
-          why: 'Most of the work is done. It also tests a chain: land shapes water, and water changes what grows.',
-          alternatives: [{ option: 'Wait for a full water system', why: 'The river is a good small first case.' }],
-          note: 'This comes in the <a href="#pl-steps">Grow</a> step, after the connected scenes.',
-          step: 5,
-          key: true,
-        }),
+      body: decision('wa-reflect') + decision('wa-compose') + decision('wa-river'),
     },
     {
       kind: 'from',

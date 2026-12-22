@@ -1,4 +1,5 @@
-import { arr, box, change, fig, h3, link, svg, table, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, box, fig, h3, link, svg, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'Arising is a web page. No other app can use it yet.',
     change: 'come apart from the page',
     now: 'a page, not yet a library',
-  },
-  weak: {
-    grade: 2,
-    text: 'A library is proved by the apps that use it, and none does.',
-    settle: { id: 'pr-first', label: 'one whole practice in Bell &amp; Silence' },
   },
   parts: [
     {
@@ -98,58 +94,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'lb-mid',
-      body:
-        change({
-          id: 'lb-input',
-          title: 'Give the library one small door',
-          today: 'Arising reads its sliders and its clock directly. Nothing outside can tell it that a bell has rung.',
-          to: 'A short list of named signals that an app can send: the time, the breath, a bell, some words. A scene uses them like any other value.',
-          why: 'A breath that comes from an app and a breath that comes from a slider should be the same thing to a flower.',
-          alternatives: [
-            {
-              option: 'Let the app reach in and change things',
-              why: 'Quick, and every later change to either would break the other.',
-            },
-            {
-              option: 'Teach Phylomorph about meditation',
-              why: 'It would then be an app, and of use to one program only.',
-            },
-          ],
-          step: 2,
-          key: true,
-        }) +
-        change({
-          id: 'lb-page',
-          title: 'Separate the library from its page',
-          today: 'Arising <em>is</em> a web page. Its drawing, menus, notes and controls know about one another.',
-          to: 'The scene goes in a rectangle that an app provides. Arising becomes the first app to use it, with its three marks and its notes.',
-          why: 'Only one can be shown at a time today, and only full screen.',
-          alternatives: [
-            {
-              option: 'Embed the whole page in the app',
-              why: 'Works in a day, and brings menus, notes and a clock that the app doesn’t want.',
-            },
-            { option: 'Write a second renderer for apps', why: 'Two of everything, for ever.' },
-          ],
-          note: 'The test: two scenes in one page, each in its own rectangle, with none of Arising’s controls.',
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'lb-host',
-          title: 'Let a failure stay inside the picture',
-          today: 'A graphics fault asks the person to reload the page.',
-          to: 'The library reports the fault, keeps the last picture and tries again. The app decides what to say.',
-          why: 'In a meditation, the bell must still ring when the landscape fails.',
-          alternatives: [
-            {
-              option: 'Let the library show its own messages',
-              why: 'Right for Arising. In someone else’s app they would be a stranger’s voice.',
-            },
-          ],
-          note: `${link('re-recover', 'Recovery')} does the rest.`,
-          step: 1,
-        }),
+      body: decision('lb-input') + decision('lb-page') + decision('lb-host'),
     },
     {
       kind: 'from',

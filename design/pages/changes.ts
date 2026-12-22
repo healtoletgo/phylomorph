@@ -5,6 +5,5 @@ export const page: Page = {
   id: 'changes',
   title: 'Every change',
   summary: 'All the changes in this document, by step.',
-  generated: 'changes',
   parts: [],
 };

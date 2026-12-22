@@ -1,4 +1,5 @@
-import { change, h3, table, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { h3, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const bar = (n: string, v: number, lim: number, c = 'var(--violet)') =>
@@ -14,11 +15,6 @@ export const page: Page = {
     today: 'Mountains leave 7 of the 16.7 milliseconds available. The main scene is untimed.',
     change: 'time the real scene',
     now: 'room to spare, with one large unknown',
-  },
-  weak: {
-    grade: 2,
-    text: 'The main scene has never been timed on a phone, so the time left for grass and shadow is a guess.',
-    settle: { id: 'pe-eye', label: 'phone timings' },
   },
   parts: [
     {
@@ -48,47 +44,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'pe-mid',
-      body:
-        change({
-          id: 'pe-eye',
-          title: 'Time the scene people actually use',
-          today:
-            'The main scene, called The Eye, has never been timed on a phone. The figures below come from the Mountains and Headland studies.',
-          to: 'Turn, zoom, relight and edit are timed on a real phone before grass is added, and again after.',
-          why: 'Every later decision about grass and shadow depends on how much time is left.',
-          alternatives: [
-            {
-              option: 'Trust the desktop figures',
-              why: 'Phones differ in ways that have already reversed earlier results.',
-            },
-          ],
-          step: 2,
-          key: true,
-        }) +
-        change({
-          id: 'pe-worker',
-          title: 'Reshape land without freezing the page',
-          today: 'Raising a summit reads back and repacks 507,000 values on the same thread that handles touch.',
-          to: 'Do that in the background.',
-          why: 'A slider that sticks feels broken, however good the picture is.',
-          alternatives: [
-            {
-              option: 'Rebuild only when the slider is released',
-              why: 'Simple, but the person can’t see what they are doing.',
-            },
-            { option: 'Rebuild only the changed area', why: 'Better still, and worth trying after.' },
-          ],
-          step: 2,
-        }) +
-        change({
-          id: 'pe-one',
-          title: 'Check that two stages still beat one while turning',
-          today: 'Turning repeats both stages of drawing, and stores 16 bytes for each pixel between them.',
-          to: 'Measure one combined stage for turning, and keep whichever wins.',
-          why: 'Storing a surface helps only if it is used again. While turning, it is not.',
-          alternatives: [{ option: 'Assume it is fine', why: 'It may be. It has simply not been measured.' }],
-          step: 2,
-        }),
+      body: decision('pe-eye') + decision('pe-worker') + decision('pe-one'),
     },
     {
       kind: 'from',

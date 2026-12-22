@@ -814,10 +814,9 @@ const vars = (i: 0 | 1) =>
     .join(';');
 /** seconds the colours take to change from one hour to the other: the time the Sun takes to set (shore.css .sun) */
 const HOUR_S = 1.8;
-const PROPERTIES =
-  [...Object.keys(PALETTE), 'nav-ink', 'glass', 'current']
-    .map((k) => `@property --${k}{syntax:'<color>';inherits:true;initial-value:transparent}`)
-    .join('') + `@property --sun-glow{syntax:'<number>';inherits:true;initial-value:1}`;
+const PROPERTIES = `${[...Object.keys(PALETTE), 'nav-ink', 'glass', 'current']
+  .map((k) => `@property --${k}{syntax:'<color>';inherits:true;initial-value:transparent}`)
+  .join('')}@property --sun-glow{syntax:'<number>';inherits:true;initial-value:1}`;
 
 /** the world's CSS: the palette at both hours, the banner, the water and the shore */
 function css(): string {

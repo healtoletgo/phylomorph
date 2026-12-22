@@ -1,4 +1,5 @@
-import { arr, B, change, fig, fold, h3, link, mid, svg, table, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, fig, fold, h3, mid, svg, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const bar = (n: string, v: number, max: number, c: string) =>
@@ -14,11 +15,6 @@ export const page: Page = {
     today: 'The small savings are automatic. The large ones are still made by hand.',
     change: 'let the program find the savings',
     now: 'good at small savings, untried at large ones',
-  },
-  weak: {
-    grade: 2,
-    text: 'The largest savings are still made by hand. Whether a program can find them is a hope, with two examples behind it.',
-    settle: { id: 'ev-stage', label: 'an automatic split' },
   },
   parts: [
     {
@@ -140,65 +136,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'ev-mid',
-      body:
-        change({
-          id: 'ev-stage',
-          title: 'Let the program find the split by itself',
-          today:
-            'The kernel already separates “once per change” from “once per pixel”. The bigger split, between a surface and its colour, was made by hand for two scenes.',
-          to: 'The program reads which values each formula depends on, and splits it by how often those change: shape, place, light, view, pixel.',
-          why: 'By hand, every new thing needs an expert to decide what to keep, and mistakes show as pictures that are out of date.',
-          alternatives: [
-            {
-              option: 'Keep splitting by hand',
-              why: 'Reliable for a few scenes, and exactly the kind of special code this design wants to avoid.',
-            },
-            {
-              option: 'Build a clever optimiser now',
-              why: 'It would be guessing. Start with the few splits already measured.',
-            },
-          ],
-          step: 4,
-          key: true,
-        }) +
-        change({
-          id: 'ev-keep',
-          title: 'Say what every kept result depends on',
-          today: 'Some kept results are cleared by hand, when a programmer remembers to.',
-          to: 'Each one names what it was made from, how large it is and what it saves. When any source changes, it is dropped automatically.',
-          why: 'An out-of-date result is a silent fault: the picture looks fine, and is wrong.',
-          alternatives: [
-            { option: 'Clear everything on every change', why: 'Always right, and throws away the main saving.' },
-          ],
-          note: 'It also makes waste visible: a result that is never used again can be found and removed.',
-          step: 3,
-        }) +
-        change({
-          id: 'ev-ask',
-          title: 'Let one thing ask another for any property',
-          today: 'A pixel can ask the land for its colour. Grass can’t ask how shaded it is.',
-          to: 'The same question works for height, shade, wind, wetness or colour, from anything to anything.',
-          why: `It is what ${link('ar-relate', 'relationships')} need underneath.`,
-          alternatives: [
-            { option: 'Give each pair its own connection', why: 'Ten kinds of thing would need up to ninety.' },
-          ],
-          step: 4,
-          key: true,
-        }) +
-        change({
-          id: 'ev-live',
-          title: 'Never let speed freeze the world',
-          today: 'Settling things early makes them cheap, and also makes them fixed.',
-          to: 'What a thing <em>is</em> stays separate from what has been settled about it. When a mountain begins to dissolve, its settled parts are let go.',
-          why: `A stored mountain can’t ${link('mf-change', 'become a flower')}. Speed must not quietly rule out the founding idea.`,
-          alternatives: [
-            {
-              option: 'Settle everything, and rebuild on any change',
-              why: 'Fast at rest, with a pause just when something wonderful is happening.',
-            },
-          ],
-          step: 3,
-        }),
+      body: decision('ev-stage') + decision('ev-keep') + decision('ev-ask') + decision('ev-live'),
     },
     {
       kind: 'from',

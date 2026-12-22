@@ -8,10 +8,11 @@
 // reported as `file: what is wrong. Write instead: an example`, every one in a single run, and the build exits 1.
 // design/README.md says how to add a page, a change, a weak point or a word.
 import fs from 'node:fs';
-import { backlinks, changes } from './lib.ts';
+import { backlinks, shown } from './decide.ts';
+import { DECISIONS } from './decisions.ts';
 import { WORDS } from './meta.ts';
-import type { Change, Page, Problem } from './page.ts';
-import { describe, problem, problems, STEPS } from './page.ts';
+import type { Decision, Page, Problem, Risk } from './page.ts';
+import { describe, problem, problems, STEPS, show } from './page.ts';
 import { GROUPS } from './pages.ts';
 import { place } from './refs.ts';
 import { shell } from './shore.ts';
@@ -21,7 +22,9 @@ const here = (f: string) => new URL(f, import.meta.url);
 
 /** pages that have no weak point of their own: the front door, the tour, and the list of open questions */
 const NO_WEAK_POINT = ['overview', 'tour', 'questions'];
-/** pages the build writes itself, so they get no explained words and no summary box */
+/** pages the build writes itself, from the decisions: Every change and Weak points */
+const GENERATED = ['changes', 'weak'];
+/** pages that get no explained words and no summary box */
 const PLAIN = ['changes', 'overview', 'weak'];
 const GRAVE: Record<number, string> = {
   1: 'Could sink the idea',
@@ -40,7 +43,45 @@ const built: Built[] = GROUPS.flatMap((g) => g.pages.map((page) => ({ page, grou
 const named = (b: Built) => (b.group === b.page.title ? b.page.title : `${b.group}: ${b.page.title}`);
 const byId = (id: string) => built.find((b) => b.page.id === id);
 
+/** a risk with the decision it belongs to and the page that carries it */
+type Carried = { risk: Risk; decision: Decision; page: string };
+const carried: Carried[] = DECISIONS.flatMap((decision) =>
+  (decision.risks ?? []).map((risk) => ({ risk, decision, page: risk.page ?? decision.page })),
+);
+/** a page's weak point: the risk it carries */
+const weakOf = (pageId: string): Carried | undefined => carried.find((c) => c.page === pageId);
+
 // ---- validate: what the types cannot see
+
+const validateDecisions = (pages: Set<string>) => {
+  const ids = new Set<string>();
+  for (const d of DECISIONS) {
+    if (ids.has(d.id))
+      problem(`the decision id "${d.id}" is used twice`, `a different id, such as "${d.id}-2"`, 'design/decisions.ts');
+    ids.add(d.id);
+    if (!pages.has(d.page))
+      problem(
+        `decision "${d.id}" is on page ${show(d.page)}, and there is no such page`,
+        `page: one of ${[...pages].slice(0, 4).join(', ')}, …`,
+        'design/decisions.ts',
+      );
+    for (const r of d.risks ?? []) {
+      if (r.page !== undefined && !pages.has(r.page))
+        problem(
+          `a risk of decision "${d.id}" is on page ${show(r.page)}, and there is no such page`,
+          `page: one of ${[...pages].slice(0, 4).join(', ')}, …`,
+          'design/decisions.ts',
+        );
+    }
+  }
+  for (const page of NO_WEAK_POINT)
+    for (const c of carried.filter((x) => x.page === page))
+      problem(
+        `page "${page}" carries a risk (on decision "${c.decision.id}"), and it has no weak point`,
+        'remove the page field from that risk, or give it another page',
+        'design/decisions.ts',
+      );
+};
 
 const validate = () => {
   const seen = new Set<string>();
@@ -48,17 +89,17 @@ const validate = () => {
     if (seen.has(page.id))
       problem(`page "${page.id}" is listed twice`, 'each page once, in design/pages.ts', 'design/pages.ts');
     seen.add(page.id);
-    if (!page.generated && page.parts.length === 0)
+    if (!GENERATED.includes(page.id) && page.parts.length === 0)
       problem(
         `page "${page.id}" has no parts`,
         `parts: [{ kind: 'to', id: '${page.id}-to', title: '…', body: '…' }]`,
         pageFile(page.id),
       );
-    if (!page.generated && !page.weak && !NO_WEAK_POINT.includes(page.id)) {
+    if (!GENERATED.includes(page.id) && !weakOf(page.id) && !NO_WEAK_POINT.includes(page.id)) {
       problem(
         `page "${page.id}" has no weak point`,
-        `weak: { grade: 2, text: 'what could be wrong', settle: { id: 'a-change-or-section-id', label: 'what would settle it' } }, in the Page object`,
-        pageFile(page.id),
+        `risks: [{ grade: 2, text: 'what could be wrong', label: 'what would settle it', page: '${page.id}' }], on the decision that would settle it in design/decisions.ts`,
+        'design/decisions.ts',
       );
     }
     for (const part of page.parts) {
@@ -73,6 +114,7 @@ const validate = () => {
       }
     }
   }
+  validateDecisions(seen);
   const kinds = ['to', 'mid', 'from'];
   for (const { page } of built) {
     const order = page.parts.map((p) => kinds.indexOf(p.kind));
@@ -103,17 +145,19 @@ const renderParts = (page: Page) =>
     )
     .join('');
 
+const settleId = (c: Carried) => c.risk.at ?? c.decision.id;
+
 const weakRow = (page: Page) => {
-  const weak = page.weak;
+  const weak = weakOf(page.id);
   if (!weak) return '';
-  return `<li><p>${weak.text}</p><p class="cap"><a href="#${page.id}">${named(byId(page.id) as Built)}</a>. What would settle it: <a href="#${weak.settle.id}">${weak.settle.label}</a></p></li>`;
+  return `<li><p>${weak.risk.text}</p><p class="cap"><a href="#${page.id}">${named(byId(page.id) as Built)}</a>. What would settle it: <a href="#${settleId(weak)}">${weak.risk.label}</a></p></li>`;
 };
 
 const deriveWeak = (): string => {
   const groups = [1, 2, 3]
     .map((grade) => {
       const rows = built
-        .filter((b) => b.page.weak?.grade === grade)
+        .filter((b) => weakOf(b.page.id)?.risk.grade === grade)
         .map((b) => weakRow(b.page))
         .join('');
       return `<h3 id="wk-${grade}">${GRAVE[grade]}</h3><ul class="weaks">${rows}</ul>`;
@@ -122,23 +166,29 @@ const deriveWeak = (): string => {
   return `<section class="part"><h2 id="wk-all">Where this design is weakest</h2><p class="lead">Every page carries one weak point, marked in orange near the top. Here they are together, worst first.</p>${groups}<h3 id="wk-read">What they have in common</h3><p>The first group has one root: <b>the claims that make Phylomorph different are the ones with the least evidence</b>. The sky, the mountains and the quiet screen are proven, and they are the parts that other projects also have. That is why the plan tests <a href="#pl-early">connection and change</a> before adding scenery.</p></section>`;
 };
 
-type Registered = { change: Change; owner: Built };
+type Registered = { change: Decision; owner: Built };
 
 /** every change, with the page that holds it, in reading order */
 const registerChanges = (): Registered[] => {
   const found: (Registered & { at: number; order: number })[] = [];
-  for (const c of changes) {
+  for (const c of shown) {
     const marker = `<h3 id="${c.id}">`;
     const order = built.findIndex((b) => b.html.includes(marker));
     const owner = built[order];
     if (!owner) {
       problem(
         `change "${c.id}" is written but is in no page's body`,
-        `put the change({ id: '${c.id}', … }) call inside a part's body, or delete it`,
+        `put decision('${c.id}') inside a part's body, or delete it`,
         'design/pages',
       );
       continue;
     }
+    if (owner.page.id !== c.page)
+      problem(
+        `decision "${c.id}" says it is on page "${c.page}", and it is shown on page "${owner.page.id}"`,
+        `page: '${owner.page.id}' (in design/decisions.ts), or move decision('${c.id}') to the page "${c.page}"`,
+        'design/decisions.ts',
+      );
     found.push({ change: c, owner, at: owner.html.indexOf(marker), order });
   }
   return found.sort((a, b) => a.order - b.order || a.at - b.at);
@@ -165,9 +215,9 @@ const summaryBox = (page: Page) => {
   const short = s
     ? `<div class="short"><p><b>In short</b> ${s.idea}</p><p><b>For example</b> ${s.example}</p><p><b>Today</b> ${s.today}</p></div>`
     : '';
-  const w = page.weak;
+  const w = weakOf(page.id);
   const weak = w
-    ? `<div class="weak"><p><b>Weak point</b> ${w.text}</p><p>What would settle it: <a href="#${w.settle.id}">${w.settle.label}</a>.</p></div>`
+    ? `<div class="weak"><p><b>Weak point</b> ${w.risk.text}</p><p>What would settle it: <a href="#${settleId(w)}">${w.risk.label}</a>.</p></div>`
     : '';
   return short + weak;
 };
@@ -184,7 +234,15 @@ const derive = () => {
       '<!--WEAK3-->',
       `<ul class="weaks">${['language', 'plants', 'philosophy'].map((id) => weakRow(pageOf(id)?.page as Page)).join('')}</ul><p><a href="#weak">Every page has one.</a></p>`,
     );
+  // a change with `to` that no page shows is lost
   const registered = registerChanges();
+  for (const d of DECISIONS)
+    if (d.to !== undefined && !shown.includes(d))
+      problem(
+        `decision "${d.id}" is a change (it has to) and no page shows it`,
+        `decision('${d.id}') in a part of page "${d.page}", or delete its to`,
+        'design/decisions.ts',
+      );
   const changesPage = pageOf('changes');
   if (changesPage) changesPage.html = deriveChanges(registered);
   // what refers to each change
@@ -296,7 +354,7 @@ const checkPage = (html: string): string[] => {
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1] as string);
   const idSet = new Set(ids);
   const holders = (needle: string) =>
-    built.filter((b) => !b.page.generated && b.html.includes(needle)).map((b) => b.page.id);
+    built.filter((b) => !GENERATED.includes(b.page.id) && b.html.includes(needle)).map((b) => b.page.id);
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) {
     const where = holders(` id="${id}"`);
     problem(

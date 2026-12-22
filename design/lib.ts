@@ -1,5 +1,4 @@
-import type { Change } from './page.ts';
-import { problem, STEPS, show } from './page.ts';
+import { problem, show } from './page.ts';
 
 let n = 0;
 /** tuples from a table of rows: every row has the same shape, so a row destructures without a possible undefined */
@@ -62,41 +61,6 @@ export const table = (headings: string[], tableRows: string[][]) => {
 };
 export const h3 = (id: string, t: string) => `<h3 id="${id}">${t}</h3>`;
 
-// ---- changes: written inside a part's body; the build lists every one on the Every change page
-
-/** every change written so far, in the order written; the build reads it to make the Every change page */
-export const changes: Change[] = [];
-
-/** where the build puts "Mentioned in ..." once it knows which pages link to this change */
-export const backlinks = (id: string) => `<!--back:${id}-->`;
-
-const alternatives = (c: Change) =>
-  table(
-    ['Alternative', 'Why not'],
-    c.alternatives.map((a) => [a.option, a.why]),
-  );
-
-export const change = (c: Change) => {
-  if (!(c.step in STEPS)) {
-    problem(
-      `change "${c.id}" has step ${show(c.step)}, and the steps are ${Object.entries(STEPS)
-        .map(([num, name]) => `${num} ${name}`)
-        .join(', ')}`,
-      `step: 3 (in the change({...}) for "${c.id}")`,
-    );
-  }
-  if (changes.some((other) => other.id === c.id)) {
-    problem(`a change with the id "${c.id}" is already written`, `a new id, such as "${c.id}-2", for this one`);
-  }
-  changes.push(c);
-  const when = `<p class="when"><a href="#ch-${c.step}">Step ${c.step}: ${STEPS[c.step]}</a></p>`;
-  const ft = `<div class="ft"><div><b>Today</b> ${c.today}</div><div><b>Change to</b> ${c.to}</div></div>`;
-  const why = `<p><b>Why.</b> ${c.why}</p>${c.note ? `<p>${c.note}</p>` : ''}`;
-  const back = backlinks(c.id);
-  return c.key
-    ? `<article class="change key">${when}<h3 id="${c.id}">${c.title}</h3>${ft}${why}<details><summary>Alternatives considered</summary>${alternatives(c)}</details>${back}</article>`
-    : `<article class="change">${when}<h3 id="${c.id}">${c.title}</h3><p class="gist">${c.to}</p><details><summary>Today, why, and alternatives</summary><p><b>Today.</b> ${c.today}</p>${why}${alternatives(c)}</details>${back}</article>`;
-};
 export const ul = (a: string[]) => `<ul>${a.map((x) => `<li>${x}</li>`).join('')}</ul>`;
 // a phone sketch: the same dusk scene, with something laid over it
 export const phone = (cap: string, sub: string, inner: string, tree = true) => {

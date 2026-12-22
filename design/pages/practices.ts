@@ -1,4 +1,5 @@
-import { change, fig, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { fig, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'None in the current version.',
     change: 'one whole practice',
     now: 'described, and mostly not built',
-  },
-  weak: {
-    grade: 2,
-    text: 'Practices are the project’s oldest purpose, and none exists in the current version. The landscape may have taken its place.',
-    settle: { id: 'pr-first', label: 'one whole practice' },
   },
   parts: [
     {
@@ -98,37 +94,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'pr-mid',
-      body:
-        change({
-          id: 'pr-first',
-          title: 'Make one whole practice, in Bell &amp; Silence',
-          today:
-            'Arising has no practice, no timer and no sound. Bell &amp; Silence has all three, with a drawn sky and small pictures of the breath, and no land.',
-          to: 'One real practice from the app, start to finish, with a Phylomorph landscape. The app keeps the time, the bells and Stop.',
-          why: 'It is useful the day it exists, and tests what a landscape demo doesn’t: running for forty minutes on a warm phone, slow change, a locked screen and leaving a person alone.',
-          alternatives: [
-            { option: 'Build a timer and bells into Arising', why: 'A second meditation app, and a worse one.' },
-            {
-              option: 'Build all twelve small practices',
-              why: 'Each needs something that doesn’t exist yet. Let them come as those arrive.',
-            },
-          ],
-          step: 5,
-          key: true,
-        }) +
-        change({
-          id: 'pr-sense',
-          title: 'Let people mark what they feel',
-          today: 'There is no way to say where something is felt.',
-          to: 'Press a place on the body, or beside it, and give it a size, an edge and a texture. No name is asked for.',
-          why: 'It joins body, thought and light in one act, which few other features do.',
-          alternatives: [
-            { option: 'A list of symptoms to pick from', why: 'Turns a feeling into a form to fill in.' },
-            { option: 'Colours with fixed meanings', why: 'Dark isn’t always distress, and bright isn’t always well.' },
-          ],
-          note: `How a feeling can be described is under ${link('bo-sense', 'The body')}.`,
-          step: 5,
-        }),
+      body: decision('pr-first') + decision('pr-sense'),
     },
     {
       kind: 'from',

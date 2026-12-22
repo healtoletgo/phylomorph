@@ -1,4 +1,5 @@
-import { arr, box, change, fig, h3, svg, table } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, box, fig, h3, svg, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'Separate studies show it. The current version has its own rules for each thing.',
     change: 'one rule for light on everything',
     now: 'proven in studies, missing from the app',
-  },
-  weak: {
-    grade: 3,
-    text: 'One rule for skin, leaf, rock and water is a hope. It has only been shown in separate studies.',
-    settle: { id: 'mf-values', label: 'light that responds to matter' },
   },
   parts: [
     {
@@ -93,19 +89,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'mf-mid',
-      body: change({
-        id: 'mf-values',
-        title: 'Let light respond to what a thing is like, never to its name',
-        today: 'Moons, land and sea each have their own shading rules.',
-        to: 'One rule reads thickness, roughness and colour, whatever the thing is.',
-        why: 'A rule for “leaf” helps leaves. A rule for “thin and lets light through” helps ears, petals and paper.',
-        alternatives: [
-          { option: 'Keep a rule for each kind', why: 'Easier to tune, but every new kind starts from nothing.' },
-        ],
-        note: 'Specialised drawing is still fine if it gives the same answer more cheaply.',
-        step: 4,
-        key: true,
-      }),
+      body: decision('mf-values'),
     },
     {
       kind: 'from',

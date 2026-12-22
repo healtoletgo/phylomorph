@@ -1,4 +1,5 @@
-import { B, change, fig, h3, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { B, fig, h3, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'The shapes are good. The surface is smooth, like plastic.',
     change: 'let the ground follow the land',
     now: 'good shapes, bare surfaces',
-  },
-  weak: {
-    grade: 3,
-    text: 'The ground is one smooth colour. Close up, it looks like plastic.',
-    settle: { id: 'la-ground', label: 'ground that depends on the land' },
   },
   parts: [
     {
@@ -57,47 +53,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'la-mid',
-      body:
-        change({
-          id: 'la-once',
-          title: 'Describe the mountains once',
-          today:
-            'The mountains are written twice: about 860 lines for the graphics chip, and again in Rust to check them.',
-          to: 'One description produces both.',
-          why: 'Two copies drift apart. Every new feature of the land has to be written and tested twice.',
-          alternatives: [
-            {
-              option: 'Keep only the graphics version',
-              why: 'Loses the independent check that has caught real mistakes.',
-            },
-            { option: 'Rewrite it all at once', why: 'Risks a look that already works. Move one operation at a time.' },
-          ],
-          note: 'The headland already works this way.',
-          step: 2,
-        }) +
-        change({
-          id: 'la-ground',
-          title: 'Let the ground depend on the land',
-          today: 'Snow follows height. Everything else is one smooth green or brown.',
-          to: 'Rock where it is steep, soil where it is gentle, green where it is wet. Any of it can be painted over.',
-          why: 'This is what makes separate features agree with one another.',
-          alternatives: [
-            { option: 'Paint every surface by hand', why: 'Total control, but a whole landscape to paint.' },
-            { option: 'Simulate soil and rain', why: 'Much slower, for a result few people could tell apart.' },
-          ],
-          step: 5,
-          key: true,
-        }) +
-        change({
-          id: 'la-names',
-          title: 'Give features names that last',
-          today: 'A tap on land finds a direction, not a feature.',
-          to: '“Saddle peak” is a thing with an identity, so a thought or a shadow can belong to it.',
-          why: 'Relationships need something to relate to.',
-          alternatives: [{ option: 'Use exact positions', why: 'They change as soon as the land is reshaped.' }],
-          note: 'Closely tied to <a href="#ux-select">selection that stays on its thing</a>.',
-          step: 3,
-        }),
+      body: decision('la-once') + decision('la-ground') + decision('la-names'),
     },
     {
       kind: 'from',

@@ -39,11 +39,6 @@ export const page: Page = {
     today: 'Built and checked, by hand. Only programmers can write a graph.',
     now: 'the most finished part',
   },
-  weak: {
-    grade: 3,
-    text: 'The processor and the chip are checked to agree only when someone runs the benchmark, on the devices they have. A new operation could disagree on a phone, and nothing would say so.',
-    settle: { id: 're-checks', label: 'what gets checked' },
-  },
   parts: [
     {
       kind: 'to',

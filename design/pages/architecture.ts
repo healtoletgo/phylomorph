@@ -1,4 +1,5 @@
-import { arr, B, box, change, fig, h3, rows, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, fig, h3, rows, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'The part that draws is sound. The part that saves doesn’t exist.',
     change: 'one saved scene, and links between things',
     now: 'four programs on one good core',
-  },
-  weak: {
-    grade: 2,
-    text: 'A scene’s state is scattered over sliders, lists and the address, so nothing can rebuild it.',
-    settle: { id: 'ar-doc', label: 'one saved scene' },
   },
   parts: [
     {
@@ -100,91 +96,12 @@ export const page: Page = {
       kind: 'mid',
       id: 'ar-mid',
       body:
-        change({
-          id: 'ar-doc',
-          title: 'Create one saved scene',
-          today: 'The state of a scene is spread across sliders, moons, notes and the web address.',
-          to: 'One small file with a version number. Everything visible can be rebuilt from it. It is the first, tiny version of <a href="#ln-one">the scene language</a>: things with lasting names, their values, and references between them.',
-          why: 'Saving, undo, recovery and sharing all need the same thing. Built once, it gives all four.',
-          alternatives: [
-            { option: 'Add more to each part’s own storage', why: 'Less work now, and four versions of the truth.' },
-            {
-              option: 'Design the whole file format first',
-              why: 'It would be shaped by guesses. Start with what exists and let it grow by version.',
-            },
-          ],
-          note: 'This supports <a href="#ux-save">automatic saving</a>, <a href="#ux-undo">undo</a> and <a href="#re-recover">recovery</a>.',
-          step: 1,
-          key: true,
-        }) +
-        change({
-          id: 'ar-relate',
-          title: 'Let any phenomenon refer to another',
-          today:
-            'A moon can be lit by the Sun or by another moon. A loop is refused by name. Nothing else can refer to anything.',
-          to: 'Grass can read shadow, a light can follow a thought, and the same check refuses loops.',
-          why: 'Relationships are what separate one experience from a set of effects.',
-          alternatives: [
-            { option: 'Write each combination by hand', why: 'Quick for the first few, and hopeless after ten.' },
-            {
-              option: 'Let everything react to everything',
-              why: 'Powerful, but nobody could say why a colour changed.',
-            },
-          ],
-          note: 'The moon’s way of referring already works, so extend it instead of inventing a second one.',
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'ar-open',
-          title: 'Leave the basic operations open for now',
-          today: 'An early list says a phenomenon can emit, hide, dim or transform.',
-          to: 'Treat that list as examples. Build <a href="#pl-scene">two connected scenes</a>, then keep the fewest operations that explain both.',
-          why: 'Emit, hide and dim suit light. They say little about a mountain becoming a face, or a sound taking on a colour.',
-          alternatives: [
-            { option: 'Fix the four now', why: 'A firm start, but probably the wrong four.' },
-            {
-              option: 'Use a list of objects, as a game does',
-              why: 'Familiar. But warmth, weather and relationships are not objects.',
-            },
-            { option: 'Never decide', why: 'After two scenes, the evidence is as good as it will get. Decide then.' },
-          ],
-          step: 4,
-          key: true,
-        }) +
-        change({
-          id: 'ar-names',
-          title: 'Pass values by name',
-          today:
-            'Values reach the Rust code as long lists. One function for the mountains takes 15 to 21 numbers in order.',
-          to: 'Each value travels with its name.',
-          why: 'Two swapped numbers cause no error today, just a wrong picture.',
-          alternatives: [{ option: 'Add comments to the lists', why: 'Helps readers, and catches nothing.' }],
-          step: 2,
-        }) +
-        change({
-          id: 'ar-swap',
-          title: 'Change scenes without reloading',
-          today: 'Choosing a scene reloads the page and starts a different program.',
-          to: 'One program opens different saved scenes.',
-          why: 'The scenes are meant to be views of one system. A reload also discards unsaved work.',
-          alternatives: [
-            {
-              option: 'Keep separate pages',
-              why: 'Simple and isolated, and features built in one never reach the others.',
-            },
-          ],
-          step: 2,
-        }) +
-        change({
-          id: 'ar-origin',
-          title: 'Give the Eye a place of its own in the design',
-          today: 'The viewpoint is assumed to be the centre of everything.',
-          to: 'The centre is a named value, even though it stays fixed.',
-          why: 'A second person, or a body seen from outside, needs a second centre.',
-          alternatives: [{ option: 'Leave it assumed', why: 'Nothing breaks today, but it becomes costly to undo.' }],
-          step: 2,
-        }),
+        decision('ar-doc') +
+        decision('ar-relate') +
+        decision('ar-open') +
+        decision('ar-names') +
+        decision('ar-swap') +
+        decision('ar-origin'),
     },
     {
       kind: 'from',

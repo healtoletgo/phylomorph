@@ -1,4 +1,5 @@
-import { arr, box, change, fig, h3, link, rows, svg, table } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, box, fig, h3, link, rows, svg, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const F = (id: string) => (f: string) => `<a href="#${id}">${f}</a>`;
@@ -13,11 +14,6 @@ export const page: Page = {
     today: 'The foundation is ready. None of the five steps has begun.',
     change: 'connect before growing',
     now: 'seven studies, none joined',
-  },
-  weak: {
-    grade: 2,
-    text: 'Step 3 carries almost all the risk, and has no time limit. It could quietly become another long experiment.',
-    settle: { id: 'pl-early', label: 'two small scenes, then a decision' },
   },
   parts: [
     {
@@ -214,51 +210,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'pl-mid',
-      body:
-        change({
-          id: 'pl-early',
-          title: 'Connect small things before building large ones',
-          today:
-            'The written roadmap goes on to a painted world, a meadow, a forest and a river, each as its own study.',
-          to: 'Two small connected scenes first. The meadow, forest and river come after, inside one world.',
-          why: 'Each study has started its own program. Four now exist that can’t affect one another.',
-          alternatives: [
-            {
-              option: 'Continue study by study',
-              why: 'Each is impressive alone, and joining them gets harder every time.',
-            },
-            {
-              option: 'Design the whole architecture first',
-              why: 'It would be designed before the hard cases are known.',
-            },
-          ],
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'pl-twoscenes',
-          title: 'Add a scene about transformation',
-          today: 'Earlier versions of this plan tested light, shadow and attachment only.',
-          to: 'A second scene, before anything is made permanent.',
-          why: 'The founding statement says things “arise, transform and dissolve”. A kernel chosen from light alone may be unable to do that.',
-          alternatives: [
-            { option: 'Combine both in one scene', why: 'Fewer steps, but too many possible causes when it fails.' },
-          ],
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'pl-people',
-          title: 'Show it to people who have never seen it',
-          today: 'It has been judged by those who made it.',
-          to: 'After step 1, watch five people use it, without explaining anything.',
-          why: 'Gestures, names and the central idea are all guesses about other people.',
-          alternatives: [
-            { option: 'Wait until it is beautiful', why: 'By then the gestures and names are hard to change.' },
-            { option: 'Collect usage statistics', why: 'Conflicts with privacy, and doesn’t say why someone left.' },
-          ],
-          step: 1,
-        }),
+      body: decision('pl-early') + decision('pl-twoscenes') + decision('pl-people'),
     },
     {
       kind: 'from',

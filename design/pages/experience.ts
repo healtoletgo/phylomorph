@@ -1,4 +1,5 @@
-import { arr, B, box, card, change, fig, fold, h3, marks, phone, rows, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, card, fig, fold, h3, marks, phone, rows, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const MENU: [string, string, string[]][] = [
@@ -19,11 +20,6 @@ export const page: Page = {
     today: 'Looking around feels right. A reload loses your changes.',
     change: 'make it safe to touch',
     now: 'calm to look at, easy to lose work in',
-  },
-  weak: {
-    grade: 2,
-    text: 'Reloading the page discards what a person made. Until that is fixed, inviting anyone in is unfair to them.',
-    settle: { id: 'ux-save', label: 'automatic saving' },
   },
   parts: [
     {
@@ -159,116 +155,13 @@ export const page: Page = {
       kind: 'mid',
       id: 'ux-mid',
       body:
-        change({
-          id: 'ux-save',
-          title: 'Save the work automatically',
-          today: 'Only thoughts and settings are saved. A reload discards every change to the scene.',
-          to: '<a href="#ar-doc">One saved scene</a> on the device, written after every change. A file can be exported.',
-          why: 'Losing someone’s work is the fastest way to lose their trust. The app’s own “update available” badge currently invites a reload.',
-          alternatives: [
-            {
-              option: 'Put the whole scene in a web link',
-              why: 'Easy to share, but outgrown quickly and no room for photos. Good later, as an extra.',
-            },
-            {
-              option: 'Accounts and a server',
-              why: 'Works across devices, but it is a large cost before anyone needs it.',
-            },
-            { option: 'A Save button', why: 'People forget. Undo already covers mistakes.' },
-          ],
-          step: 1,
-          key: true,
-        }) +
-        change({
-          id: 'ux-undo',
-          title: 'Undo everything',
-          today:
-            'Undo works for moons only. The Home key erases every change <em>and</em> the undo history, without asking.',
-          to: 'Every change is one undoable step. Home only resets the view. Moving through places is <a href="#th-history">Back, not Undo</a>.',
-          why: 'People experiment only when it is safe to.',
-          alternatives: [
-            {
-              option: 'Ask “are you sure?” before big changes',
-              why: 'Interrupts everyone, and people click through it.',
-            },
-            { option: 'Keep a separate undo for each panel', why: 'Nobody can predict what Undo will do.' },
-          ],
-          step: 1,
-          key: true,
-        }) +
-        change({
-          id: 'ux-gesture',
-          title: 'Give each gesture one meaning',
-          today:
-            'A straight scroll zooms, but a slightly slanted one tilts. A drag that starts near the Sun moves the Sun.',
-          to: 'Scroll and drag look. Pinch zooms. Select something before moving it.',
-          why: 'Looking is the most common act, so it gets the easiest gestures and never changes anything by accident.',
-          alternatives: [
-            {
-              option: 'Scroll always zooms, as on a map',
-              why: 'Good with a mouse wheel, but it takes the easiest trackpad gesture away from looking.',
-            },
-            {
-              option: 'Keep direct dragging of the Sun',
-              why: 'Playful, but people trying to look around change the time of day.',
-            },
-          ],
-          note: 'The cost: a mouse wheel needs a modifier key to zoom.',
-          step: 2,
-          key: true,
-        }) +
-        change({
-          id: 'ux-select',
-          title: 'Let a selection stay on its thing',
-          today:
-            'A selected point on land is a rounded compass direction. Tap a degree away and its thought isn’t found. The marker disappears when the view turns.',
-          to: 'Everything selectable has a lasting identity. Its marker follows as the view turns.',
-          why: 'A thought about a peak has to stay with that peak.',
-          alternatives: [
-            { option: 'Round more coarsely', why: 'Neighbouring things would then share thoughts.' },
-            { option: 'Attach thoughts to screen positions', why: 'They come loose as soon as the view moves.' },
-          ],
-          step: 3,
-        }) +
-        change({
-          id: 'ux-names',
-          title: 'Use ordinary names for the three marks',
-          today: 'World of Forms, Orient, Consciousness.',
-          to: 'Menu, Orient, Thoughts.',
-          why: '“Consciousness” opens a list of messages. By the project’s own philosophy, consciousness is the whole, not one corner.',
-          alternatives: [
-            {
-              option: 'Keep the philosophical names',
-              why: 'They carry the idea, but a newcomer can’t guess what they do.',
-            },
-            { option: 'Icons with no names', why: 'Quiet, but useless to newcomers and screen readers.' },
-          ],
-          note: 'The philosophy belongs in About.',
-          step: 2,
-        }) +
-        change({
-          id: 'ux-access',
-          title: 'Make it work for more people',
-          today:
-            'Browser zoom is blocked. Some buttons are 32 to 38 pixels tall. A screen reader hears one label for the whole scene.',
-          to: 'Allow page zoom outside the picture, use 44-pixel targets, and list what is in the scene as text.',
-          why: 'These are constraints, not polish. The text list also gives every phenomenon a keyboard route.',
-          alternatives: [{ option: 'Fix it at the end', why: 'Selection and naming would have to be redone.' }],
-          step: 2,
-        }) +
-        change({
-          id: 'ux-fail',
-          title: 'Turn errors into recoveries',
-          today:
-            'Errors are shown with full technical detail. After a failed start, closing the message leaves an empty page.',
-          to: 'A plain sentence first, then Reload and Copy report. Details stay one tap away.',
-          why: 'The information is good. What a person can do next is missing.',
-          alternatives: [
-            { option: 'Hide the technical detail', why: 'Makes real faults harder to fix.' },
-            { option: 'Keep going silently', why: 'A quiet failure ships a wrong result.' },
-          ],
-          step: 1,
-        }),
+        decision('ux-save') +
+        decision('ux-undo') +
+        decision('ux-gesture') +
+        decision('ux-select') +
+        decision('ux-names') +
+        decision('ux-access') +
+        decision('ux-fail'),
     },
     {
       kind: 'from',

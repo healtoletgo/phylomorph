@@ -1,4 +1,5 @@
-import { arr, B, box, change, fig, fold, h3, mid, svg, table, txt, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, fig, fold, h3, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const dot = (x: number, y: number, r: number, c = 'var(--violet)') =>
@@ -14,11 +15,6 @@ export const page: Page = {
     today: 'Skies are the strongest part of the project. Mountains don’t yet cast shadows.',
     change: 'shadows first',
     now: 'beautiful skies, no shadows',
-  },
-  weak: {
-    grade: 3,
-    text: 'Land without cast shadows looks flat at midday, whatever the sky does.',
-    settle: { id: 'na-shadow', label: 'mountains that cast shadows' },
   },
   parts: [
     {
@@ -99,58 +95,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'li-mid',
-      body:
-        change({
-          id: 'na-shadow',
-          title: 'Let mountains cast shadows',
-          today:
-            'Nothing on land casts a shadow. A slope facing away is darker, but the valley behind it is fully lit.',
-          to: 'Any part of the land can answer one question: how shadowed is it here?',
-          why: 'Shadow gives land its shape and scale. It is also the first link in the connected scene.',
-          alternatives: [
-            {
-              option: 'Trace extra rays for each pixel',
-              why: 'Exact, but dearest while turning, when the phone has least time to spare.',
-            },
-            {
-              option: 'Work out from the light’s side what it can see',
-              why: 'Turning stays free. It makes physics the rule and painting the exception.',
-            },
-            {
-              option: 'Paint shadows by hand',
-              why: 'Closest to a painter, but a stroke on the picture can’t tell the grass anything.',
-            },
-          ],
-          note: 'Two ways of answering it will be built and compared: working out what the light can see, and painting by hand. A painted shadow is painted on the land, so it stays put as the view turns.',
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'li-clouds',
-          title: 'Add clouds that share the wind',
-          today: 'There are no clouds or weather.',
-          to: 'Clouds in two layers, moved by the same wind as the grass, casting soft shadows.',
-          why: 'Clouds do more for a sky than any other addition, and an earlier version already drew them.',
-          alternatives: [
-            { option: 'Paint fixed clouds', why: 'Beautiful in one light, wrong in every other.' },
-            { option: 'Simulate them in full', why: 'Far too costly for a phone.' },
-          ],
-          step: 5,
-        }) +
-        change({
-          id: 'li-any',
-          title: 'Let light reach only what you choose',
-          today: 'The Sun lights everything. One moon can already be lit by another.',
-          to: 'A light can be limited to one mountain, one hand or one patch of grass.',
-          why: 'This separates a painting from a simulation. It is also the simplest test that <a href="#ph-physics">the artist outranks physics</a>.',
-          alternatives: [
-            {
-              option: 'Use many small lamps',
-              why: 'Physically consistent, but light still spills where it isn’t wanted.',
-            },
-          ],
-          step: 3,
-        }),
+      body: decision('na-shadow') + decision('li-clouds') + decision('li-any'),
     },
     {
       kind: 'from',

@@ -1,4 +1,5 @@
-import { arr, B, box, change, fig, h3, mid, rows, svg, table, txt } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, fig, h3, mid, rows, svg, table, txt } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'It works, and is fast enough on a phone for mountains alone.',
     change: 'let grass test the method',
     now: 'fast for land, untried for grass',
-  },
-  weak: {
-    grade: 2,
-    text: 'Turning the head repeats both stages of drawing. The commonest act is also the dearest.',
-    settle: { id: 'pe-one', label: 'comparing one stage with two' },
   },
   parts: [
     {
@@ -76,65 +72,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'dr-mid',
-      body:
-        change({
-          id: 'dr-grass',
-          title: 'Let grass decide how far one language can go',
-          today:
-            'Expressions describe skies and surfaces. They have no loops or lists, so they can’t yet describe a field of blades.',
-          to: 'Describe grass in the same way as everything else, and find out how it must be drawn.',
-          why: 'If grass needs its own language, the central idea of one description is wrong. Better to learn that from one patch.',
-          alternatives: [
-            {
-              option: 'Grow the expressions into a full programming language',
-              why: 'Handles everything, and becomes a project of its own.',
-            },
-            {
-              option: 'Split now: formulas for appearance, hand-written code for shapes',
-              why: 'Practical, but gives up before trying.',
-            },
-          ],
-          note: 'See <a href="#pa-patch">one patch of grass</a>.',
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'dr-holes',
-          title: 'Fix two gaps in the kernel',
-          today: 'A condition can’t sit inside another. A picture can use only one stored image.',
-          to: 'Allow both.',
-          why: 'At night the mountains recalculate the Milky Way for every sky pixel, because the one stored image is already used.',
-          alternatives: [
-            { option: 'Work around them each time', why: 'Already happening, and it costs time on every frame.' },
-          ],
-          step: 2,
-        }) +
-        change({
-          id: 'dr-tag',
-          title: 'Give the renderer a private label for each thing',
-          today: 'A pixel can say only “land”, “sea” or “sky”.',
-          to: 'It carries a small number that answers “what did I tap?”',
-          why: 'Tapping a tree in front of a mountain has to find the tree.',
-          alternatives: [
-            { option: 'Work out each tap separately', why: 'Fine for land, unreliable for overlapping leaves.' },
-            {
-              option: 'Make the label part of the design',
-              why: 'Then everything must be an object. Keep it a private detail.',
-            },
-          ],
-          step: 3,
-        }) +
-        change({
-          id: 'dr-old',
-          title: 'Delete drawing methods nobody uses',
-          today: 'Older cameras and comparison modes remain, and some speed tests measure programs no one opens.',
-          to: 'One everyday camera, ordinary perspective, and tests that time it.',
-          why: 'Every extra path is another place for faults to hide.',
-          alternatives: [
-            { option: 'Keep them for comparison', why: 'Earlier versions stay available through saved tags.' },
-          ],
-          step: 2,
-        }),
+      body: decision('dr-grass') + decision('dr-holes') + decision('dr-tag') + decision('dr-old'),
     },
     {
       kind: 'from',

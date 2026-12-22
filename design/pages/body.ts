@@ -1,4 +1,5 @@
-import { arr, B, box, change, fig, h3, rows, svg, table, txt } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, B, box, fig, h3, rows, svg, table, txt } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const pic = (f: string, a: string, c: string) =>
@@ -14,11 +15,6 @@ export const page: Page = {
     today: 'A detailed body exists as a separate study. It isn’t yet beautiful.',
     change: 'start with a breath, then one hand',
     now: 'a finished study, not yet connected',
-  },
-  weak: {
-    grade: 3,
-    text: 'The body was made separately, with its own lamp and its own way of drawing. It may not survive the move.',
-    settle: { id: 'bo-one', label: 'drawing it by the common rules' },
   },
   parts: [
     {
@@ -99,49 +95,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'bo-mid',
-      body:
-        change({
-          id: 'bo-first',
-          title: 'Start with breath, then one hand',
-          today: 'There is no body.',
-          to: 'First a breath that can move the light or the land. Then <a href="#bo-hand">one beautiful hand</a>, beside a flower, in the same Sun. Then a whole body.',
-          why: 'Breath is one number that rises and falls. It tests a felt, placeless phenomenon at almost no cost.',
-          alternatives: [
-            {
-              option: 'Begin with a full body',
-              why: 'Very large, and it would arrive before the ideas it depends on.',
-            },
-            {
-              option: 'Leave the body out',
-              why: 'The founding statement names bodies. Without one, this is a landscape.',
-            },
-          ],
-          step: 5,
-          key: true,
-        }) +
-        change({
-          id: 'bo-one',
-          title: 'Draw the body by the same rules as everything else',
-          today: 'The body study has its own renderer and a fixed lamp.',
-          to: 'The scene’s Sun lights the body, and the body casts a shadow on the grass.',
-          why: 'A body lit differently from its surroundings looks pasted in.',
-          alternatives: [
-            {
-              option: 'Keep the study’s renderer',
-              why: 'Looks good alone, but can’t share light or shadow with the land.',
-            },
-          ],
-          step: 5,
-        }) +
-        change({
-          id: 'bo-private',
-          title: 'Keep body tracking on the device',
-          today: 'Nothing is tracked.',
-          to: 'If a camera ever drives the hands, its pictures never leave the device. It is off until asked for.',
-          why: 'A camera in a private space needs the strictest rule available.',
-          alternatives: [{ option: 'Send video to a service', why: 'More accurate, but not acceptable here.' }],
-          step: 5,
-        }),
+      body: decision('bo-first') + decision('bo-one') + decision('bo-private'),
     },
     {
       kind: 'from',

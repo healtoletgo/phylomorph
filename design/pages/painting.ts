@@ -1,4 +1,5 @@
-import { arr, box, change, fig, h3, link, svg, table } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { arr, box, fig, h3, svg, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -11,11 +12,6 @@ export const page: Page = {
     today: 'One glowing band and pink snow work this way.',
     change: 'one rule for the placed and the calculated',
     now: 'a sky, some snow and one glowing band',
-  },
-  weak: {
-    grade: 2,
-    text: 'Twenty good effects can add up to one bad river. How effects combine hasn’t been worked out.',
-    settle: { id: 'pn-library-first', label: 'four unrelated effects side by side' },
   },
   parts: [
     {
@@ -102,39 +98,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'pn-mid',
-      body:
-        change({
-          id: 'pn-alike',
-          title: 'Treat what is placed and what is worked out as the same thing',
-          today: 'The glowing band and pink snow in the mountains already work this way. Nothing else does.',
-          to: 'One kind of halo, one kind of wake, one kind of shadow, whoever or whatever made it.',
-          why: 'If the artist’s version is a special case, it will always be the poorer one: missing from reflections, impossible to select, forgotten by new features.',
-          alternatives: [
-            {
-              option: 'Calculate first, then let the artist paint on top',
-              why: 'What was painted can’t affect anything. The grass never learns about the shadow.',
-            },
-            {
-              option: 'Turn a generated thing into a hand-made one when it is touched',
-              why: 'Simple, but it stops following its rock from then on.',
-            },
-          ],
-          note: `It is the working form of ${link('ph-physics', 'physics as a default')}.`,
-          step: 3,
-          key: true,
-        }) +
-        change({
-          id: 'pn-library-first',
-          title: 'Grow the vocabulary a few words at a time',
-          today: 'Arising has a sky, haze, snow and one glowing band.',
-          to: 'Add a handful of unrelated phenomena, such as mist, a halo, foam and glow on the peaks. Each must be placeable, adjustable and removable.',
-          why: 'If four such different things need no new machinery, the approach works. If each needs its own, it doesn’t.',
-          alternatives: [
-            { option: 'Write the whole vocabulary first', why: 'A long list with no evidence behind it.' },
-            { option: 'Buy realism with full simulation', why: 'Slow on a phone, and hard to direct.' },
-          ],
-          step: 5,
-        }),
+      body: decision('pn-alike') + decision('pn-library-first'),
     },
     {
       kind: 'from',
