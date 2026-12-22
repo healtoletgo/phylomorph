@@ -51,7 +51,10 @@ export const PALETTE = {
   earth: ['#C6A16E', '#58402E'],
   soil: ['#59402B', '#2A211A'],
   sand: ['#C7B581', '#77745C'],
+  mtnHaze: ['#BCC8D2', '#8E7AA0'],
   mtnFar: ['#96AABB', '#74648C'],
+  mtnShade: ['#2A4058', '#1E1636'],
+  rim: ['#0000', '#FF9E6A'],
   hazeFar: ['#E6D2C2', '#B86A8E'],
   mtnNear: ['#748E9C', '#56516E'],
   hazeNear: ['#A9AFA8', '#6E5470'],
@@ -70,7 +73,7 @@ export const PALETTE = {
   codeInk: ['#F5E4BD', '#F5E5C4'],
   botanical: ['#2F5321', '#B9D394'],
   warn: ['#7A2A0C', '#FFB08A'],
-  warnBg: ['#D9AE7A', '#4A2C1E'],
+  warnBg: ['#D6A596', '#4A2E2E'],
   good: ['#1D4211', '#C3DD9C'],
   goodBg: ['#B9D681', '#3B5030'],
   brand: ['#0F2C45', '#FFF8E9'],
@@ -97,7 +100,7 @@ const SKY: [number, Material][] = [
 ];
 /** where the Sun and Moon stand, as a share of the ocean's width; their reflections read the same */
 const SUN = { x: 0.6, r: 0.1 }; // r: a share of the banner's height
-const MOON = { x: 0.72, y: 0.22, r: 0.075 };
+const MOON = { x: 0.72, y: 0.22, r: 0.055 };
 
 // ---------------------------------------------------------------------------------------------
 // Contrast: the reading pairs are checked when the site is built, not hoped for.
@@ -171,92 +174,165 @@ function blob(rand: () => number, cx: number, cy: number, rx: number, ry: number
 // The land frame: mountains that descend to the shore, the coastal hills, the meadow and the tree.
 
 type Peak = [x: number, height: number, width: number];
+type Pt = [number, number];
+/** each main peak gets two lower spurs, one to each side, so a range reads as ridges and not as even bumps */
+function withSpurs(rand: () => number, mains: Peak[]): Peak[] {
+  return mains.flatMap(([x, h, w]) => [
+    [x, h, w] as Peak,
+    [x - w * (0.75 + rand() * 0.4), h * (0.45 + rand() * 0.2), w * (0.35 + rand() * 0.15)] as Peak,
+    [x + w * (0.7 + rand() * 0.4), h * (0.4 + rand() * 0.25), w * (0.3 + rand() * 0.15)] as Peak,
+  ]);
+}
 /** a skyline in the land frame: the highest of its peaks at each x, roughened, gated near the shore */
-function skyline(rand: () => number, peaks: Peak[], gate: [number, number], rough: number): [number, number][] {
+function skyline(rand: () => number, peaks: Peak[], gate: [number, number], rough: number): Pt[] {
   const n = 321;
   const noise = Array.from({ length: n }, () => rand() - 0.5);
   // a little fractal noise: the sum of the same values at three scales
   const at = (i: number) => (noise[i % n] as number) + 0.5 * (noise[(i * 3) % n] as number) + 0.25 * (noise[(i * 7) % n] as number);
-  const pts: [number, number][] = [];
+  const pts: Pt[] = [];
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * 1600;
     let h = 0;
-    for (const [px, ph, pw] of peaks) h = Math.max(h, ph * Math.exp(-((Math.abs(x - px) / pw) ** 1.6)));
+    // exponent near 1: a pointed peak with straight flanks, not a bump
+    for (const [px, ph, pw] of peaks) h = Math.max(h, ph * Math.exp(-((Math.abs(x - px) / pw) ** 1.2)));
     h *= smooth(gate[0], gate[1], x);
-    pts.push([f1(x), f1(300 - h - at(i) * rough * (0.3 + h / 120))]);
+    pts.push([f1(x), f1(300 - h - at(i) * rough * (0.3 + h / 160))]);
   }
   return pts;
 }
-const fill = (pts: [number, number][]) => `M0 300L${pts.map(p => p.join(' ')).join('L')}L1600 300Z`;
+const fill = (pts: Pt[]) => `M0 300L${pts.map(p => p.join(' ')).join('L')}L1600 300Z`;
+
+type Face = { peak: number; end: number };
+/** the summits of a skyline (its local highs that stand at least `rise` above the valleys beside them), each with the index of the valley to its right */
+function summits(pts: Pt[], rise: number): Face[] {
+  const win = 8;
+  const highs: number[] = [];
+  for (let i = win; i < pts.length - win; i++) {
+    const y = (pts[i] as Pt)[1];
+    let top = true;
+    for (let j = i - win; j <= i + win; j++) if ((pts[j] as Pt)[1] < y) top = false;
+    if (top && 300 - y > rise && (highs.length === 0 || i - (highs[highs.length - 1] as number) > win)) highs.push(i);
+  }
+  return highs.map((peak, k) => {
+    const limit = Math.min(peak + 45, (highs[k + 1] ?? pts.length - 1) as number);
+    let end = peak;
+    for (let j = peak; j <= limit; j++) if ((pts[j] as Pt)[1] > (pts[end] as Pt)[1]) end = j;
+    return { peak, end };
+  });
+}
+/** the shadow face of each summit: the skyline down its right side, closed by a ridge that runs from the summit to a foot short of the valley */
+function shadows(rand: () => number, pts: Pt[], faces: Face[]): string {
+  return faces
+    .map(({ peak, end }) => {
+      const [px, py] = pts[peak] as Pt;
+      const [ex, ey] = pts[end] as Pt;
+      const foot = px + (ex - px) * (0.25 + rand() * 0.25);
+      const kink = [f1(px + (foot - px) * 0.5 + (rand() - 0.5) * 14), f1(py + (300 - py) * 0.5)];
+      return `M${px} ${py}${pts
+        .slice(peak + 1, end + 1)
+        .map(p => `L${p.join(' ')}`)
+        .join('')}L${f1(ex - 40)} 300L${f1(foot)} 300L${kink.join(' ')}Z`;
+    })
+    .join('');
+}
+/** snow that follows the faces: a jagged cap on each high summit, with tongues running down gullies on the lit side */
+function snow(rand: () => number, pts: Pt[], faces: Face[], minHeight: number): string {
+  let d = '';
+  for (const { peak } of faces) {
+    const [px, py] = pts[peak] as Pt;
+    if (300 - py < minHeight) continue;
+    const reach = (300 - py) * 0.3;
+    const from = Math.max(0, peak - 7), to = Math.min(pts.length - 1, peak + 5);
+    const top = pts.slice(from, to + 1);
+    const low: Pt[] = [];
+    for (let i = top.length - 1; i >= 0; i--) {
+      const [x, y] = top[i] as Pt;
+      // tongues: deep on the lit (left) side, short on the shaded side
+      const lit = x < px ? 1 : 0.45;
+      const tongue = (i % 4 === 1 ? 0.4 + rand() * 0.6 : 0.1 + rand() * 0.15) * reach * lit;
+      low.push([f1(x + 2 + (rand() - 0.5) * 4), f1(y + 5 + tongue)]);
+    }
+    d += `M${top.map(p => p.join(' ')).join('L')}L${low.map(p => p.join(' ')).join('L')}Z`;
+  }
+  return d;
+}
 
 function landFrame(): string {
   const rand = seeded(7829);
-  const far = skyline(rand, [[540, 150, 130], [720, 205, 150], [890, 172, 110], [1080, 214, 170], [1280, 160, 140], [1470, 190, 160]], [200, 520], 7);
-  const near = skyline(rand, [[400, 98, 90], [575, 142, 110], [770, 118, 95], [990, 152, 120], [1190, 104, 100], [1400, 132, 110]], [280, 470], 9);
+  const farMains: Peak[] = [[540, 128, 120], [730, 190, 150], [900, 150, 100], [1090, 200, 160], [1290, 140, 130], [1480, 176, 150]];
+  const nearMains: Peak[] = [[400, 88, 80], [585, 136, 105], [775, 108, 85], [995, 146, 115], [1195, 96, 95], [1400, 124, 105]];
+  const haze = skyline(rand, withSpurs(rand, [[620, 100, 150], [1000, 130, 190], [1380, 118, 170]]), [160, 480], 4);
+  const far = skyline(rand, withSpurs(rand, farMains), [200, 520], 6);
+  const near = skyline(rand, withSpurs(rand, nearMains), [280, 470], 8);
   const foot = skyline(rand, [[190, 40, 90], [330, 62, 120], [540, 56, 140], [780, 50, 160], [1060, 46, 180], [1360, 52, 170]], [50, 230], 4);
   const coast = skyline(rand, [[100, 22, 80], [260, 34, 110], [490, 28, 150], [820, 30, 200], [1220, 26, 200]], [0, 100], 2);
   const meadow = skyline(rand, [[150, 9, 120], [430, 14, 200], [900, 10, 220], [1400, 12, 220]], [0, 45], 0.6);
-  // snow on the nearer range's high peaks, above a ragged line
-  const snowline = Array.from({ length: 81 }, (_, i) => `${i * 20} ${f1(176 + (rand() - 0.5) * 14 + Math.sin(i * 1.7) * 4)}`);
+  const farFaces = summits(far, 90), nearFaces = summits(near, 60), hazeFaces = summits(haze, 60);
   const stop = (o: number, m: Material) => `<stop offset="${o}" style="stop-color:var(--${m})"/>`;
+  // the last light of dusk, on the land side only: each ridge drawn again a little up and toward the sea, behind itself
+  const rim = (pts: Pt[]) => `<path d="${fill(pts)}" fill="var(--rim)" opacity=".5" transform="translate(-1.4 -1)"/>`;
   return `<svg class="land-sky" viewBox="0 0 1600 300" preserveAspectRatio="xMinYMax slice" aria-hidden="true" focusable="false">
-<defs><linearGradient id="hz-far" x1="0" y1="0" x2="0" y2="1">${stop(0.35, 'mtnFar')}${stop(1, 'hazeFar')}</linearGradient>
-<linearGradient id="hz-near" x1="0" y1="0" x2="0" y2="1">${stop(0.5, 'mtnNear')}${stop(1, 'hazeNear')}</linearGradient>
-<clipPath id="snowline"><path d="M0 0L1600 0L${snowline.slice().reverse().join('L')}Z"/></clipPath></defs>
+<defs><linearGradient id="hz-haze" x1="0" y1="0" x2="0" y2="1">${stop(0.2, 'mtnHaze')}${stop(0.9, 'hazeFar')}</linearGradient>
+<linearGradient id="hz-far" x1="0" y1="0" x2="0" y2="1">${stop(0.2, 'mtnFar')}${stop(0.85, 'hazeFar')}</linearGradient>
+<linearGradient id="hz-near" x1="0" y1="0" x2="0" y2="1">${stop(0.4, 'mtnNear')}${stop(1, 'hazeNear')}</linearGradient></defs>
+<path d="${fill(haze)}" fill="url(#hz-haze)"/>
+<path d="${shadows(rand, haze, hazeFaces)}" fill="var(--mtnShade)" opacity=".09"/>
 <path d="${fill(far)}" fill="url(#hz-far)"/>
-<path d="${fill(near)}" fill="url(#hz-near)"/>
-<path d="${fill(near)}" fill="var(--snow)" clip-path="url(#snowline)" opacity=".9"/>
-<path d="${fill(foot)}" fill="var(--foothill)"/>
-<path d="${fill(coast)}" fill="var(--hill)"/>
-<path d="${fill(meadow)}" fill="var(--grass)"/>
+<path d="${snow(rand, far, farFaces, 150)}" fill="var(--snow)" opacity=".8"/>
+<path d="${shadows(rand, far, farFaces)}" fill="var(--mtnShade)" opacity=".13"/>
+${rim(near)}<path d="${fill(near)}" fill="url(#hz-near)"/>
+<path d="${snow(rand, near, nearFaces, 105)}" fill="var(--snow)" opacity=".92"/>
+<path d="${shadows(rand, near, nearFaces)}" fill="var(--mtnShade)" opacity=".2"/>
+${rim(foot)}<path d="${fill(foot)}" fill="var(--foothill)"/>
+${rim(coast)}<path d="${fill(coast)}" fill="var(--hill)"/>
+${rim(meadow)}<path d="${fill(meadow)}" fill="var(--grass)"/>
 ${tree(seeded(311), 168, 297)}
 </svg>`;
 }
 
-/** a broadleaf tree near the shore, leaning landward, lit from the sea side */
+/** a broadleaf tree near the shore: a curved trunk with a root flare, limbs seen through gaps, and foliage in value masses lit from the sea (left) */
 function tree(rand: () => number, x: number, y: number): string {
-  const limb = (pts: [number, number][], w0: number, w1: number) => {
+  const limb = (pts: Pt[], w0: number, w1: number) => {
     // a tapered limb: offset the centre line to each side and join
     const side = (s: number) =>
       pts.map(([px, py], i) => {
-        const [qx, qy] = pts[Math.min(i + 1, pts.length - 1)] as [number, number];
-        const [ox, oy] = pts[Math.max(i - 1, 0)] as [number, number];
+        const [qx, qy] = pts[Math.min(i + 1, pts.length - 1)] as Pt;
+        const [ox, oy] = pts[Math.max(i - 1, 0)] as Pt;
         const dx = qx - ox, dy = qy - oy, len = Math.hypot(dx, dy) || 1;
         const w = (w0 + (w1 - w0) * (i / (pts.length - 1))) / 2;
-        return [f1(px - (dy / len) * w * s), f1(py + (dx / len) * w * s)] as [number, number];
+        return [f1(px - (dy / len) * w * s), f1(py + (dx / len) * w * s)] as Pt;
       });
     const l = side(1), r = side(-1).reverse();
     return `M${l.map(p => p.join(' ')).join('L')}L${r.map(p => p.join(' ')).join('L')}Z`;
   };
-  const trunk = limb([[x, y], [x + 1, y - 22], [x + 4, y - 44], [x + 6, y - 58]], 10, 5);
+  // drawn about the base (0 0), up is negative, then set on the meadow at 1.25 times
+  const trunk = 'M-11 1C-6 -3 -5 -12 -4.5 -24C-4 -38 -1 -50 1 -64L8 -64C8 -50 7 -38 7 -25C7 -13 9 -4 15 1Z';
+  const trunkShade = 'M2.5 -64L8 -64C8 -50 7 -38 7 -25C7 -13 9 -4 15 1L5 1C4.5 -8 3.5 -20 3.5 -30Z';
   const limbs = [
-    limb([[x + 5, y - 52], [x - 10, y - 72], [x - 26, y - 84]], 4.2, 1.4),
-    limb([[x + 6, y - 56], [x + 14, y - 80], [x + 18, y - 104]], 4.4, 1.6),
-    limb([[x + 6, y - 50], [x + 28, y - 66], [x + 48, y - 76]], 3.6, 1.2),
-    limb([[x + 4, y - 60], [x - 2, y - 90], [x - 4, y - 108]], 3, 1),
+    limb([[2, -52], [-12, -70], [-30, -82]], 4.6, 1.5),
+    limb([[4, -58], [8, -80], [3, -104]], 4.6, 1.6),
+    limb([[5, -54], [24, -70], [44, -80]], 3.8, 1.3),
+    limb([[3, -62], [-8, -90], [-18, -106]], 3.2, 1.1),
+  ].join('');
+  // foliage masses: centre x, y, radii; a shade body, a mid body inset toward the sea, a lit cap, and highlights
+  const masses: [number, number, number, number][] = [
+    [-38, -90, 24, 15], [-14, -112, 26, 17], [14, -126, 22, 15], [18, -100, 26, 16], [46, -92, 20, 13], [-50, -112, 15, 10], [-4, -88, 18, 10], [40, -118, 14, 10],
   ];
-  // the crown: one lobed outline in shade, the lit body inset toward the sea, and a few lit patches on
-  // its sea-facing rim; a silhouette first, as a painter would block it in, not a heap of circles
-  const cx = x + 12, cy = y - 98, rx = 64, ry = 40;
-  const phase = [rand() * 6, rand() * 6, rand() * 6];
-  const crown = (k: number, ox: number, oy: number, n = 72) =>
-    closed(
-      Array.from({ length: n }, (_, i) => {
-        const t = (i / n) * 2 * Math.PI;
-        const lobes = 1 + 0.1 * Math.sin(5 * t + (phase[0] ?? 0)) + 0.06 * Math.sin(11 * t + (phase[1] ?? 0)) + 0.035 * Math.sin(23 * t + (phase[2] ?? 0));
-        // flatter below, as a crown is
-        const sy = Math.sin(t) > 0 ? 0.72 : 1;
-        return [cx + ox + Math.cos(t) * rx * k * lobes, cy + oy + Math.sin(t) * ry * k * lobes * sy] as [number, number];
-      }),
-    );
-  const shade = crown(1, 0, 0);
-  const body = crown(0.86, -5, -4);
-  let lit = '';
-  for (let i = 0; i < 7; i++) {
-    const t = Math.PI * (1.05 + i * 0.09) + (rand() - 0.5) * 0.12;
-    lit += blob(rand, cx + Math.cos(t) * rx * 0.66, cy + Math.sin(t) * ry * 0.6, 7 + rand() * 7, 4.5 + rand() * 4, 0.3);
+  const parts = { rim: '', shade: '', mid: '', lit: '', spark: '' };
+  for (const [cx, cy, rx, ry] of masses) {
+    const wob = 0.34;
+    const seed = rand();
+    const again = () => seeded(Math.floor(seed * 1e6) + 1);
+    parts.rim += blob(again(), cx - 1.8, cy - 1.2, rx, ry, wob, 20);
+    parts.shade += blob(again(), cx, cy, rx, ry, wob, 20);
+    parts.mid += blob(again(), cx - rx * 0.12, cy - ry * 0.16, rx * 0.8, ry * 0.76, wob, 20);
+    parts.lit += blob(again(), cx - rx * 0.3, cy - ry * 0.38, rx * 0.46, ry * 0.4, 0.3, 14);
+    for (let i = 0; i < 2; i++) parts.spark += blob(rand, cx - rx * (0.3 + rand() * 0.4), cy - ry * (0.35 + rand() * 0.35), 3 + rand() * 2.5, 1.8 + rand(), 0.3, 8);
   }
-  return `<g class="tree"><path d="${trunk}${limbs.join('')}" fill="var(--trunk)"/><path d="${shade}" fill="var(--canopy)"/><path d="${body}" fill="var(--foliage)"/><path d="${lit}" fill="var(--foliageLit)" opacity=".85"/></g>`;
+  // a soft cast shadow on the meadow, away from the sea
+  const cast = blob(rand, 40, 1, 66, 5, 0.12, 16);
+  return `<g class="tree" transform="translate(${x} ${y}) scale(1.25)"><path d="${cast}" fill="#0b1c37" opacity=".17"/><path d="${trunk}" fill="var(--trunk)"/><path d="${trunkShade}" fill="#000" opacity=".28"/><path d="${limbs}" fill="var(--trunk)"/>`
+    + `<path d="${parts.rim}" fill="var(--rim)"/><path d="${parts.shade}" fill="var(--canopy)"/><path d="${parts.mid}" fill="var(--foliage)"/><path d="${parts.lit}" fill="var(--foliageLit)" opacity=".9"/><path d="${parts.spark}" fill="var(--foliageLit)" opacity=".7"/></g>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -296,36 +372,41 @@ function landStars(): string {
 /** the water's first 900 pixels: ripples by perspective, and the broken light of Sun, Moon and stars */
 function water(): string {
   const rand = seeded(9181);
-  // ripples, grouped into a few paths by colour and strength, so the page holds a dozen elements, not thousands
+  // ripples, grouped into paths by colour, strength and distance band, so the page holds a hundred elements, not thousands.
+  // Perspective: toward the viewer (larger y) strokes get longer, thicker and further apart; below 400px the water calms.
   const groups = new Map<string, string>();
   const add = (key: string, d: string) => groups.set(key, (groups.get(key) ?? '') + d);
-  for (let y = 1.5; y < 900; y += 1.3 + y * 0.011 + rand() * (1 + y * 0.008)) {
+  const band = (y: number) => (y < 140 ? 0 : y < 400 ? 1 : 2);
+  for (let y = 1.5; y < 900; y += 1.1 + y * 0.02 + rand() * (0.8 + y * 0.01)) {
+    const grow = 1 + y / 160;
     let x = rand() * 8;
     while (x < 300) {
-      const len = 2 + rand() * (5 + Math.min(y, 900) * 0.03);
+      const len = (1.6 + rand() * 4.5) * grow;
       const tone = y < 90 ? 'rippleWarm' : y < 260 ? 'rippleMid' : 'rippleCool';
       const strength = Math.min(3, Math.floor(rand() * 4));
       const curve = y > 300 && rand() < 0.2 ? `q${f1(len / 2)} ${f1(-0.6 - rand())} ${f1(len)} 0` : `h${f1(len)}`;
-      if (rand() < 0.72) add(`${tone}|${strength}`, `M${f1(x)} ${f1(y)}${curve}`);
-      else add(`deep|${strength}`, `M${f1(x)} ${f1(y + 0.8)}h${f1(len * 0.8)}`);
-      x += len + 4 + rand() * (10 + y * 0.025);
+      if (rand() < 0.72) add(`${tone}|${strength}|${band(y)}`, `M${f1(x)} ${f1(y)}${curve}`);
+      else add(`deep|${strength}|${band(y)}`, `M${f1(x)} ${f1(y + 0.8)}h${f1(len * 0.8)}`);
+      x += len + (3 + rand() * 8) * grow;
     }
   }
   const STRENGTH = [0.12, 0.2, 0.3, 0.42];
+  const WIDTH = [0.4, 0.6, 0.95]; // by band: thicker as the water comes toward us
+  const CALM = [1, 1, 0.5]; // by band: quiet water under the navigation
   const ripples = [...groups]
     .map(([key, d]) => {
-      const [tone, s] = key.split('|') as [string, string];
-      const w = f1(0.45 + Number(s) * 0.25);
-      return `<path d="${d}" stroke="var(--${tone})" stroke-width="${w}" opacity="${STRENGTH[Number(s)]}"/>`;
+      const [tone, s, b] = key.split('|') as [string, string, string];
+      const w = f1((WIDTH[Number(b)] as number) * (0.8 + Number(s) * 0.25));
+      return `<path d="${d}" stroke="var(--${tone})" stroke-width="${w}" opacity="${f1((STRENGTH[Number(s)] as number) * (CALM[Number(b)] as number) * 100) / 100}"/>`;
     })
     .join('');
-  // the Sun's broken path: narrow and bright at the horizon, wider and more broken toward us
+  // the Sun's broken path: many fine strokes near the horizon, fewer and wider toward us, and fainter as it widens
   let sun = '';
-  for (let i = 0; i < 90; i++) {
-    const y = 235 * rand() ** 1.5 + 1;
-    const half = 1.5 + y * 0.07 + rand() * 3;
-    const cx = SUN.x * 300 + (rand() - 0.5) * (2 + y * 0.09);
-    sun += `<path d="M${f1(cx - half)} ${f1(y)}h${f1(half * 2)}" stroke-width="${f1(0.6 + rand() * 2)}" opacity="${f1(Math.max(0.15, 1 - y / 260))}"/>`;
+  for (let i = 0; i < 150; i++) {
+    const y = 235 * rand() ** 2.1 + 1;
+    const half = 1 + y * 0.06 + rand() * (1 + y * 0.03);
+    const cx = SUN.x * 300 + (rand() - 0.5) * (2 + y * 0.1);
+    sun += `<path d="M${f1(cx - half)} ${f1(y)}h${f1(half * 2)}" stroke-width="${f1(0.3 + rand() * 0.5 + y * 0.008)}" opacity="${f1(Math.max(0.08, 0.8 - y / 230))}"/>`;
   }
   // the Moon's: quieter, lower, a crescent's worth
   let moon = '';
@@ -357,20 +438,54 @@ function waterTile(): string {
       x += len + 10 + rand() * 30;
     }
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 600" preserveAspectRatio="none"><g fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke"><path d="${light}" stroke="#fff" stroke-width="1" opacity=".13"/><path d="${dark}" stroke="#0b1c37" stroke-width="1.2" opacity=".22"/></g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 600" preserveAspectRatio="none"><g fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke"><path d="${light}" stroke="#fff" stroke-width="1" opacity=".08"/><path d="${dark}" stroke="#0b1c37" stroke-width="1.2" opacity=".13"/></g></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-/** the shoreline's edge, as a mask tile 1200 px tall: a sum of slow sines, so it never visibly repeats a scallop */
-function shoreTile(inset: number): string {
+/** the bank's edge at a depth into the land: slow sines, so it never visibly repeats a scallop (period 1200px) */
+const wiggle = (y: number, k: number) => {
+  const t = (y / 1200) * 2 * Math.PI;
+  return k * (Math.sin(t * 2) * 2.4 + Math.sin(t * 7 + 1) * 1.1 + Math.sin(t * 19 + 2) * 0.45);
+};
+const edge = (inset: number, k: number) => {
   const pts: string[] = [];
-  for (let y = 0; y <= 1200; y += 12) {
-    const t = (y / 1200) * 2 * Math.PI;
-    const x = inset + Math.sin(t * 2) * 2.4 + Math.sin(t * 7 + 1) * 1.1 + Math.sin(t * 19 + 2) * 0.45;
-    pts.push(`${f1(x)} ${y}`);
-  }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 1200" preserveAspectRatio="none"><path d="M24 0L${pts.join('L')}L24 1200Z"/></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  for (let y = 0; y <= 1200; y += 10) pts.push(`${f1(inset + wiggle(y, k))} ${y}`);
+  return pts;
+};
+/** the shore on the land's left, tiled down its height: a faint shadow on the water, a thin foam line, wet sand, dry sand, then the meadow's lit edge */
+function bank(): string {
+  const layer = (inset: number, k: number, fillCss: string, extra = '') =>
+    `<path d="M44 0L${edge(inset, k).join('L')}L44 1200Z" style="fill:${fillCss}" ${extra}/>`;
+  const foam = `<path d="M${edge(5.2, 1).join('L')}" fill="none" style="stroke:var(--foam)" stroke-width="1.8" opacity="1" stroke-linecap="round"/>`;
+  return `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="44" height="1200" patternUnits="userSpaceOnUse">`
+    + layer(0, 1, '#0b1c37', 'opacity=".14"') // shadow on the water just off the bank
+    + layer(6, 1, 'color-mix(in srgb,var(--sand) 62%,var(--soil))') // wet sand, darker
+    + foam
+    + layer(13, 1.1, 'var(--sand)') // dry sand
+    + layer(21, 1.6, 'var(--grassLit)') // the meadow's lit rim
+    + layer(22.6, 1.6, 'var(--grass)')
+    + `</pattern></defs><rect width="44" height="100%" fill="url(#bank)"/></svg>`;
+}
+/** the same bank bending up to the banner's sea on narrow screens: x is a share of the shore's width (0-100), y is px (0-100) */
+function bankCurve(): string {
+  const at: [number, number][] = [[0, 90], [14, 74], [36, 54], [60, 34], [82, 17], [95, 4], [100, -12]];
+  const smoothCurve = (dy: number) => {
+    const p = at.map(([x, y]) => [x, y + dy] as [number, number]);
+    let d = `M${p[0]?.join(' ')}`;
+    for (let i = 1; i < p.length; i++) {
+      const [x0, y0] = p[i - 1] as [number, number];
+      const [x1, y1] = p[i] as [number, number];
+      d += `C${f1(x0 + (x1 - x0) / 2)} ${y0} ${f1(x0 + (x1 - x0) / 2)} ${y1} ${x1} ${y1}`;
+    }
+    return d;
+  };
+  const down = (dy: number) => `${smoothCurve(dy)}L100 110L0 110Z`;
+  return `<svg class="bank-curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">`
+    + `<path d="${down(-12)}" fill="#0b1c37" opacity=".12"/>`
+    + `<path d="${down(-6)}" style="fill:color-mix(in srgb,var(--sand) 70%,var(--soil))"/>`
+    + `<path d="${smoothCurve(-6)}" fill="none" style="stroke:var(--foam)" stroke-width="1.3" vector-effect="non-scaling-stroke" opacity=".85"/>`
+    + `<path d="${down(-2)}" style="fill:var(--sand)"/>`
+    + `<path d="${down(3)}" style="fill:var(--grassLit)"/><path d="${down(4.4)}" style="fill:var(--grass)"/></svg>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -407,8 +522,6 @@ function css(): string {
 @media(prefers-reduced-motion:reduce){:root{transition:none}}
 ${fs.readFileSync(new URL('shore.css', import.meta.url), 'utf8')
   .replace('WATER_TILE', waterTile())
-  .replace('SHORE_SAND', shoreTile(6))
-  .replace('SHORE_GRASS', shoreTile(12))
   .replace(
     'OCEAN_GRADIENT',
     `linear-gradient(${OCEAN.map(([at, m]) => `var(--${m}) ${at}px`).join(',')})`,
@@ -470,8 +583,8 @@ ${banner(...p.home)}
 ${p.nav}
 <div class="tools"><button type="button" class="to-top"><span aria-hidden="true">↑</span> Top</button></div>
 </nav>
-<button type="button" class="open-nav" aria-controls="contents" aria-expanded="false">Contents</button>
-<main class="land" id="main" tabindex="-1">${p.main}</main>
+<button type="button" class="open-nav" aria-controls="contents" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<main class="land" id="main" tabindex="-1">${bank()}${bankCurve()}${p.main}</main>
 </div>
 <div id="note" role="status" hidden></div>
 <script>${client()}</script>
