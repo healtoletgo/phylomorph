@@ -45,7 +45,7 @@ export const PALETTE = {
   rippleCool: ['#B6D7ED', '#9FB4E0'],
   foam: ['#EDF2DC', '#C9D3E8'],
   // land
-  grass: ['#A5C66B', '#263822'],
+  grass: ['#C0D488', '#2A3826'],
   grassLit: ['#B9D681', '#3B5030'],
   hill: ['#83A34F', '#344B30'],
   earth: ['#C6A16E', '#58402E'],
@@ -577,12 +577,10 @@ ${fs
   .replaceAll('MOON_R', String(MOON.r))}`;
 }
 
-/** the browser half of the world: Dawn and Dusk, Top, Contents, and ink that suits the water under it */
+/** the browser half of the world: Dawn and Dusk, Top, Contents and search */
 function client(): string {
   const ts = fs.readFileSync(new URL('shore-client.ts', import.meta.url), 'utf8');
-  const ocean = Object.fromEntries(OCEAN.map(([at, m]) => [at, [PALETTE[m][0], PALETTE[m][1]]]));
-  return transformSync(ts.replace('= OCEAN_JSON;', `= ${JSON.stringify(ocean)};`), { loader: 'ts', format: 'iife' })
-    .code;
+  return transformSync(ts, { loader: 'ts', format: 'iife' }).code;
 }
 
 /** read before the first paint, so the page never flashes the other hour */

@@ -33,8 +33,14 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 
 .sea-nav{grid-column:1;grid-row:1;position:sticky;top:0;align-self:start;z-index:2;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#fff6 transparent;
  padding:26px 14px 30px clamp(16px,2.2vw,32px);font:500 16px/1.45 "Alegreya Sans","Trebuchet MS",system-ui,sans-serif;--nav-ink:#FFFDF4;--nav-halo:#0B1C37}
-.sea-nav .lt{--nav-ink:#FFFDF4;--nav-halo:#0B1C37}.sea-nav .dk{--nav-ink:#152B3C;--nav-halo:#FFF1CF}
-.sea-nav :is(a,button,.label,input,p){color:var(--nav-ink);text-shadow:0 0 1.5px color-mix(in srgb,var(--nav-halo) 45%,transparent),0 0 10px color-mix(in srgb,var(--nav-halo) 55%,transparent),0 0 18px color-mix(in srgb,var(--nav-halo) 30%,transparent)}
+/* the contents lie on a pane of sea glass: the water shows through, blurred and tinted toward one ink per
+   hour, so every line reads the same on any water (contrast >= 6:1 over the brightest and darkest water) */
+.sea-nav{--nav-ink:#152B3C;--glass:#FFFFFF;margin:12px 28px 12px 8px;top:12px;max-height:calc(100vh - 24px);border-radius:14px;
+ background:color-mix(in srgb,var(--glass) 52%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
+ border:1px solid color-mix(in srgb,#fff 45%,transparent);box-shadow:0 2px 14px #0b1c3722}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav{--nav-ink:#FFFDF4;--glass:#0B1C37;border-color:#ffffff29}}
+:root[data-mode=dark] .sea-nav{--nav-ink:#FFFDF4;--glass:#0B1C37;border-color:#ffffff29}
+.sea-nav :is(a,button,.label,input,p){color:var(--nav-ink)}
 .sea-nav ul{list-style:none;margin:0;padding:0}
 .sea-nav ul ul a{font-size:15px}
 .sea-nav a{display:block;padding:3.5px 0;text-decoration:none}
@@ -76,6 +82,7 @@ small,.small{font-size:15px;line-height:1.5}
  .sun{left:46vw;bottom:calc(var(--banner) * .3)}
  .moon{top:calc(var(--banner) * .34)}
  .sea-nav{position:fixed;left:0;top:0;bottom:0;width:min(86vw,340px);max-height:none;z-index:10;background:var(--deep) WATER_TILE;background-size:100% 600px;translate:-102% 0;visibility:hidden;transition:translate .3s ease,visibility 0s .3s}
+ .sea-nav,:root .sea-nav{margin:0;border:0;border-radius:0;box-shadow:none;--nav-ink:#FFFDF4;-webkit-backdrop-filter:none;backdrop-filter:none}
  .sea-nav.open{translate:0 0;visibility:visible;transition:translate .3s ease}
  .open-nav{display:grid;place-items:center;position:fixed;z-index:11;left:10px;bottom:14px;width:44px;height:44px;padding:0;border:1px solid #ffffff59;border-radius:50%;background:var(--deep);color:#FFFDF4;cursor:pointer}
  .open-nav svg{width:22px;height:22px}

@@ -68,3 +68,8 @@ spec left open.
   levels: the part as a serif heading, its pages, and the open page's sections on a thin stem; the ink's
   halo is a soft wide glow instead of a tight fringe. An over-drag at the top shows the sky (html is
   zenith; past the page's middle it is grass).
+- Sea glass (Shawn, 2026-12-22, reversing "no panel"): the per-line ink that switched dark and light as the
+  page scrolled read as weird; the contents now lie on a rounded pane of frosted glass over the water (blur,
+  tinted white at dawn and night-blue at dusk), with one ink per hour. The JS that sampled the ocean under
+  each line is gone. The dawn grass is lighter, yellower and less saturated (#C0D488), the dusk grass a
+  touch greyer.
