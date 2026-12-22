@@ -195,7 +195,7 @@ ${table(
     ['Elegance', 'Do different things share one mechanism?'],
     [
       'Expressiveness',
-      'Can old parts combine into something nobody planned? Can a mountain borrow a flower’s way of opening?',
+      'The fewest ideas with the most power: how much can be said, per idea? Old parts combine into what nobody planned, as when a mountain borrows a flower’s way of opening',
     ],
     ['Beauty', 'Do people want to keep looking, and keep playing?'],
     ['Performance', 'Is any work being done that doesn’t show?'],
