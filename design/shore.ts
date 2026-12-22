@@ -103,7 +103,7 @@ const SKY: [number, Material][] = [
  * sea side), `y` is from the banner's top, `r` the radius. A phone has no sea; there shore.css sets them over
  * the land, inland of the tree, and turns the tree to face them. Their reflections read the same numbers. */
 /** how high the headland at the shore stands above the sea, in the land's units (300 = the banner's height) */
-const HEADLAND = 78;
+const HEADLAND = 39;
 const SUN = { shore: 0.5, r: 0.1 };
 const MOON = { shore: 0.85, y: 0.36, r: 0.055 };
 
@@ -315,12 +315,12 @@ function landFrame(): string {
   const meadow = skyline(
     rand,
     [
-      [110, 22, 110], // in front of the headland, up to the middle of its face
+      [60, 13, 80], // in front of the headland, up to the middle of its face
       [430, 14, 200],
       [900, 10, 220],
       [1400, 12, 220],
     ],
-    [44, 96], // it starts low by the shore, so the headland's face shows, and rises in front of its right side
+    [24, 96], // it starts low by the shore, so the headland's face shows, and rises in front of its right side
     0.6,
   );
   const nearFaces = summits(near, 60),
@@ -528,31 +528,33 @@ const edge = (inset: number, k: number, phase = 0) => {
   return pts;
 };
 /** the headland at the shore, in the land's units (x 0 is the shore, y 300 the sea's horizon): a grassy hill
- * that rises from the meadow to a rounded nose over the sea, and under it a bare earth face, lit from the sea,
- * undercut beneath the lip and going down to the waterline, where the beach comes out from under it (bank()).
+ * that rises from the meadow to a sharp lip over the sea, and under it a bare earth face, lit from the sea and
+ * undercut a little beneath the lip, down to the horizon, where the beach comes out from under it (bank()).
  * The meadow lies in front of the face's right side. */
 function headland(): string {
   const top = 300 - HEADLAND;
-  // the hill, with its rounded nose over the sea; its lower edge runs under the lip and down the face's right
-  // side, so the face shows below it
+  // the hill: a sheet of turf that comes to a point just past the face, its underside a thin overhang
   const hill =
-    `M-6 ${top + 20}C-8 ${top + 9} 0 ${top + 1} 18 ${top}C60 ${top - 2} 100 ${top + 1} 150 ${top + 8}` +
-    `C230 ${top + 18} 330 ${top + 36} 430 ${top + 50}C510 ${top + 58} 570 ${top + 62} 640 300L62 300` +
-    `C66 ${top + 62} 70 ${top + 46} 52 ${top + 30}C36 ${top + 33} 14 ${top + 33} 2 ${top + 29}C-3 ${top + 27} -6 ${top + 24} -6 ${top + 20}Z`;
-  // the earth face: undercut beneath the lip, bulging a little, down to the waterline
-  const face =
-    `M0 ${top + 22}L56 ${top + 24}C72 ${top + 44} 68 ${top + 62} 64 300L7 300` +
-    `C10 ${top + 64} 14 ${top + 50} 9 ${top + 40}C6 ${top + 34} 2 ${top + 30} 0 ${top + 22}Z`;
-  // the face's side away from the light, and a band of darker earth
-  const shade = `M44 ${top + 30}C60 ${top + 42} 60 ${top + 62} 56 300L64 300C68 ${top + 62} 70 ${top + 44} 54 ${top + 28}Z`;
-  const band = `M9 ${top + 48}C26 ${top + 52} 44 ${top + 50} 62 ${top + 47}L63 ${top + 54}C44 ${top + 57} 26 ${top + 59} 10 ${top + 56}Z`;
+    `M-5 ${top + 7}L2 ${top + 1.5}C10 ${top - 1} 24 ${top} 44 ${top + 3}C120 ${top + 10} 220 ${top + 24} 330 300` +
+    `L30 300C34 ${top + 26} 32 ${top + 14} 24 ${top + 7}C16 ${top + 7.5} 6 ${top + 7.5} -5 ${top + 7}Z`;
   return (
-    `<g class="headland-face"><path d="${face}" style="fill:color-mix(in srgb,var(--earth) 82%,var(--soil))"/>` +
-    `<path d="${band}" style="fill:var(--soil)" opacity=".28"/>` +
-    `<path d="${shade}" style="fill:var(--soil)" opacity=".45"/></g>` +
+    `<g class="headland-face">${face()}</g>` +
     // a phone has no sea, so no cliff: there the face's place is hill (shore.css)
-    `<path class="headland-fill" d="M-10 ${top + 18}H66V300H-10Z" fill="var(--hill)"/>` +
+    `<path class="headland-fill" d="M-6 ${top + 6}H34V300H-6Z" fill="var(--hill)"/>` +
     `<path d="${hill}" fill="var(--hill)" filter="url(#paper)"/>`
+  );
+}
+/** the headland's earth face, from under the lip to the horizon */
+function face(): string {
+  const top = 300 - HEADLAND,
+    low = 300;
+  const body =
+    `M-1 ${top + 6}L28 ${top + 7}C36 ${top + 18} 35 ${top + 30} 33 ${low}L2 ${low}` +
+    `C3 ${top + 30} 4 ${top + 20} 2 ${top + 14}C1 ${top + 10} -1 ${top + 8} -1 ${top + 6}Z`;
+  const shade = `M24 ${top + 10}C31 ${top + 18} 30 ${top + 30} 28 ${low}L33 ${low}C35 ${top + 30} 36 ${top + 18} 28 ${top + 7}Z`;
+  return (
+    `<path d="${body}" style="fill:color-mix(in srgb,var(--earth) 82%,var(--soil))"/>` +
+    `<path d="${shade}" style="fill:var(--soil)" opacity=".45"/>`
   );
 }
 /** the beach, in the bank's frame (px; x 0 is 30px out to sea from the land's edge, so the shore is at 30):
