@@ -49,3 +49,9 @@ spec left open.
   is gone. The nav is called "Contents" on every width (its aria-label and the narrow-screen button).
 - Found while building: the world's `.coast` collided with the reference strip's `.coast`; the world's
   grid is now `.shore`. A page-wide error handler shows any script failure in the note.
+- Search (Shawn, 2026-12-22): the field is "Search" (was "Find a section"), and results read as in
+  mkdocs: page › section, the heading, and a snippet with the words marked, over every page.
+- The navigation re-roots (Shawn): an open page shows only its part (its label, its pages, the open
+  page's sections); "‹ Contents" at the top shows every part again, without leaving the page. No new
+  word: the navigation is already called Contents. Not reviewed by orin before building (a small
+  view change with no new word); the restructure's merge review covers it.

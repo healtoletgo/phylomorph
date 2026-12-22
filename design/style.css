@@ -12,7 +12,7 @@ img{display:block;max-width:100%;height:auto}.scroll{overflow-x:auto}
 /* the ocean's navigation: find, then each part with its pages, the open page with its sections */
 .find{position:relative;margin-bottom:6px}.find input{width:100%;height:38px;padding:0 2px;border:0;border-bottom:1px solid currentColor;background:none;font:inherit;font-size:15px}.find input::placeholder{color:inherit;opacity:.8}
 #hits{position:absolute;z-index:9;left:0;width:min(420px,80vw);max-height:60vh;overflow:auto;margin:6px 0 0;padding:6px;list-style:none;background:var(--grass);border-radius:9px 6px 11px 6px;box-shadow:0 8px 28px #0005}
-#hits li{margin:0;max-width:none}#hits a{display:block;padding:8px 10px;color:var(--ink);text-shadow:none;border-radius:6px}#hits a:hover,#hits a:focus{background:var(--grassLit)}#hits span{display:block;color:var(--ink2);font-size:14px}#hits li:not(:has(a)){color:var(--ink);text-shadow:none;padding:8px}
+#hits li{margin:0;max-width:none}#hits a{display:block;padding:8px 10px;color:var(--ink);text-shadow:none;border-radius:6px}#hits a:hover,#hits a:focus{background:var(--grassLit)}#hits li:not(:has(a)){color:var(--ink);text-shadow:none;padding:8px}
 .grp>ul,.grp .toc{display:none}.js .grp.on>ul,.js .grp li.on>.toc{display:block}html:not(.js) .grp>ul{display:block}
 .grp>ul{padding:0 0 4px 0}.grp .toc{padding:0 0 4px 12px;font-size:14px}.grp .toc a{padding:2px 0}
 .head p{font-size:21px;line-height:1.35;color:var(--dim);margin-bottom:0}.head{margin-bottom:34px}
@@ -86,3 +86,11 @@ table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 @media (max-width:560px){.live-out{min-height:7.5em}}
 .live[data-example="glow"] .live-out{min-height:230px}
 @media (max-width:560px){.live[data-example="glow"] .live-out{min-height:270px}}
+/* the ocean's navigation, re-rooted: an open page shows only its part; Contents brings back every part */
+.back-all{display:none}.sea-nav.rooted .back-all{display:block;all:unset;cursor:pointer;display:block;padding:4px 0 2px;font:inherit;font-weight:500}
+.back-all:hover{text-decoration:underline;text-underline-offset:5px}.back-all:focus-visible{outline:2px solid var(--nav-ink);outline-offset:2px}
+.sea-nav.rooted .grp:not(.on){display:none}.js .sea-nav:not(.rooted) .grp>ul{display:none}
+.sea-nav.rooted .grp.on .label{font-size:13px;margin-top:10px}
+/* search results, as in mkdocs: the page, the section, the words found */
+#hits{position:fixed;width:min(560px,calc(100vw - 24px));max-height:min(70vh,640px)}#hits a{display:grid;gap:1px}#hits .in{color:var(--ink2);font-size:13px}#hits b{font-weight:600;color:var(--ink)}#hits small{display:block;color:var(--ink2);font:14px/1.4 Alegreya,Georgia,serif}
+#hits mark{background:var(--grassLit);color:var(--ink);border-radius:2px;padding:0 1px;box-shadow:0 1px 0 var(--rule)}#hits .none{color:var(--ink);text-shadow:none;padding:8px}
