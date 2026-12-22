@@ -1,5 +1,4 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["*.ts"],
-  "exclude": ["build.ts", "home.ts", "site.ts", "shore.ts"]
+  "include": ["*.ts", "pages/*.ts"]
 }
