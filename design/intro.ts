@@ -192,7 +192,11 @@ ${table(
   [
     ['Simplicity', 'Can anything be removed? Count the ideas and the moving parts'],
     ['Normalcy', 'Would a newcomer guess the word, the gesture, the control?'],
-    ['Elegance', 'Do different things share one mechanism? Can old parts combine into something new?'],
+    ['Elegance', 'Do different things share one mechanism?'],
+    [
+      'Expressiveness',
+      'Can old parts combine into something nobody planned? Can a mountain borrow a flower’s way of opening?',
+    ],
     ['Beauty', 'Do people want to keep looking, and keep playing?'],
     ['Performance', 'Is any work being done that doesn’t show?'],
   ],
