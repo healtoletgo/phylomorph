@@ -73,3 +73,8 @@ spec left open.
   tinted white at dawn and night-blue at dusk), with one ink per hour. The JS that sampled the ocean under
   each line is gone. The dawn grass is lighter, yellower and less saturated (#C0D488), the dusk grass a
   touch greyer.
+- Sun and Moon against the land (Shawn, 2026-12-22): they were placed as a share of the sea's width, so
+  they wandered as the window changed and on a phone stood on the tree's dark side. Now they stand a set
+  number of banner heights out to sea from the shore (Sun 0.5, Moon 0.85 and 0.36 down), the same as the
+  land's scale, and their paths on the water are strips centred under them. On a phone (no sea) they stand
+  inland of the tree, and the tree turns to face them.

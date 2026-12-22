@@ -98,9 +98,12 @@ const SKY: [number, Material][] = [
   [92, 'orange'],
   [100, 'horizon'],
 ];
-/** where the Sun and Moon stand, as a share of the ocean's width; their reflections read the same */
-const SUN = { x: 0.6, r: 0.1 }; // r: a share of the banner's height
-const MOON = { x: 0.72, y: 0.22, r: 0.055 };
+/** where the Sun and Moon stand, in banner heights, so they keep their place against the land at any width:
+ * `shore` is how far out to sea from the shore (the tree stands 0.56 banners inland, so the light is on its
+ * sea side), `y` is from the banner's top, `r` the radius. A phone has no sea; there shore.css sets them over
+ * the land, inland of the tree, and turns the tree to face them. Their reflections read the same numbers. */
+const SUN = { shore: 0.5, r: 0.1 };
+const MOON = { shore: 0.85, y: 0.36, r: 0.055 };
 
 // ---------------------------------------------------------------------------------------------
 // Contrast: the reading pairs are checked when the site is built, not hoped for.
@@ -463,7 +466,7 @@ function water(): string {
   for (let i = 0; i < 150; i++) {
     const y = 235 * rand() ** 2.1 + 1;
     const half = 1 + y * 0.06 + rand() * (1 + y * 0.03);
-    const cx = SUN.x * 300 + (rand() - 0.5) * (2 + y * 0.1);
+    const cx = (rand() - 0.5) * (2 + y * 0.1);
     sun += `<path d="M${f1(cx - half)} ${f1(y)}h${f1(half * 2)}" stroke-width="${f1(0.3 + rand() * 0.5 + y * 0.008)}" opacity="${f1(Math.max(0.08, 0.8 - y / 230))}"/>`;
   }
   // the Moon's: quieter, lower, a crescent's worth
@@ -471,7 +474,7 @@ function water(): string {
   for (let i = 0; i < 38; i++) {
     const y = 90 + rand() * 230;
     const half = 1 + rand() * (2 + y * 0.02);
-    moon += `<path d="M${f1(MOON.x * 300 + (rand() - 0.5) * 10 - half)} ${f1(y)}h${f1(half * 2)}" stroke-width="${f1(0.5 + rand())}" opacity="${f1(0.15 + rand() * 0.3)}"/>`;
+    moon += `<path d="M${f1((rand() - 0.5) * 10 - half)} ${f1(y)}h${f1(half * 2)}" stroke-width="${f1(0.5 + rand())}" opacity="${f1(0.15 + rand() * 0.3)}"/>`;
   }
   // each star above the water, mirrored about the horizon and broken in two
   const reflected = SEA_STARS.map((s) => {
@@ -481,7 +484,14 @@ function water(): string {
     return `<path d="M${f1(s.x - len / 2)} ${f1(y)}h${f1(len * 0.55)}m${f1(len * 0.25)} ${f1(1.4)}h${f1(len * 0.4)}" stroke-width="${f1(s.r * 1.6)}" opacity="${f1(s.o * 0.7)}"/>`;
   }).join('');
   const strokes = (colour: string, body: string) => `<g stroke="var(--${colour})" stroke-linecap="round">${body}</g>`;
-  return `<svg class="water" viewBox="0 0 300 900" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="none" vector-effect="non-scaling-stroke">${ripples}${strokes('sunPath', sun)}${strokes('moonPath', moon)}${strokes('star', reflected)}</g></svg>`;
+  // the Sun's and Moon's paths each lie in their own strip, centred under them (shore.css .sun-path, .moon-path)
+  const path = (cls: string, colour: string, body: string) =>
+    `<svg class="path ${cls}" viewBox="-40 0 80 900" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="none" vector-effect="non-scaling-stroke">${strokes(colour, body)}</g></svg>`;
+  return (
+    `<svg class="water" viewBox="0 0 300 900" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g fill="none" vector-effect="non-scaling-stroke">${ripples}${strokes('star', reflected)}</g></svg>` +
+    path('sun-path', 'sunPath', sun) +
+    path('moon-path', 'moonPath', moon)
+  );
 }
 
 /** below the first 900 pixels the water repeats a tile: white glints and dark troughs, any hour */
@@ -570,9 +580,9 @@ ${fs
   .readFileSync(new URL('shore.css', import.meta.url), 'utf8')
   .replace('WATER_TILE', waterTile())
   .replace('OCEAN_GRADIENT', `linear-gradient(${OCEAN.map(([at, m]) => `var(--${m}) ${at}px`).join(',')})`)
-  .replaceAll('SUN_X', String(SUN.x))
+  .replaceAll('SUN_SHORE', String(SUN.shore))
   .replaceAll('SUN_R', String(SUN.r))
-  .replaceAll('MOON_X', String(MOON.x))
+  .replaceAll('MOON_SHORE', String(MOON.shore))
   .replaceAll('MOON_Y', String(MOON.y))
   .replaceAll('MOON_R', String(MOON.r))}`;
 }
