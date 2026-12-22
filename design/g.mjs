@@ -118,90 +118,145 @@ plants:change('pa-flower','Make one extraordinary plant first','Nothing grows in
 
 
 /* ---------- Architecture: the function runtime ---------- */
-// How the kernel runs today: crates/arising/src/expr.rs (the graph, compile),
-// scalar.rs (update, the processor's answer), lower.rs (WGSL), src/arising/field-test.js (agreement).
+// Every fact here is from the code. The graph and compiling: crates/arising/src/expr.rs (push folds fixed
+// numbers, compile drops, sorts and gives slots); each picture: scalar.rs (update); the chip's program:
+// lower.rs; the Sun's glow: day.rs solar(). The numbers for the glow were measured by compiling the
+// trimmed example below through the kernel (17 steps kept, 1 dropped, 2 on the processor, 8 on the chip).
+// Agreement: src/arising/field-test.js (max8Bit <= 1).
+const ol=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+const pre=(t,c)=>`<figure><pre tabindex="0"><code>${t.replaceAll('&','&amp;').replaceAll('<','&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
+const KEYS='Green: worked out once for the whole picture, on the processor. Violet: worked out for every pixel, on the graphics chip.';
 export const runtime=[
-part('to','rt-to','Proposed: one description, worked out two ways',`<p class="lead">A scene is written once, as a graph of small calculations. The runtime works out only what a picture asks for, settles the part that cannot change before the picture is drawn, and gives the same answer on the processor and on the graphics chip.</p>
-<p>This is the machine under ${L('evaluation','How it runs')} and ${L('calculated','How one experience is calculated')}, as it is in the code today. Everything on this page is built, except what the last part names.</p>`
-+h3('rt-arena','A scene is a graph of calculations')
-+`<p>A programmer builds a scene by calling small operations: add, mix, clamp, a sine, a hash, a direction. Each call adds one node to a graph and gives back a small handle to it. The graph is the scene. Nothing is worked out while it is being built, except one thing: when every input to a node is a fixed number, the node is replaced by its answer at once.</p>`
-+fig(svg(900,250,'A graph of calculations. The root asks for a colour. Nodes it reads are reached; one it never reads is not',
-  box(360,20,180,50,'the root','a colour','soft')
-  +box(80,130,170,56,'the Sun','an input','soft')
-  +box(290,130,150,56,'the land','a height')
-  +box(480,130,150,56,'the pixel','this one')
-  +box(690,130,170,56,'a cloud layer','never read','open')
-  +arr('M410 70 180 126')+arr('M440 70 365 126')+arr('M480 70 550 126'))
-,'The root reaches three nodes. The cloud layer was written but nothing reads it, so it is dropped before anything runs.')
-+h3('rt-values','Three kinds of value')
-+`<p>Every node gives back one of three kinds of value, and the handle carries the kind. An operation that wants a direction cannot be given a single number: the program will not compile.</p>`
-+table(['Kind','What it holds','For example'],[['<b>A number</b>','one decimal number','a height, the hour, a strength'],['<b>A vector</b>','three numbers','a direction, a colour, a place'],['<b>Yes or no</b>','true or false','is this point in shadow?']])
-+`<p>On its way to the graphics chip each value travels in a slot of four numbers, so the chip reads all three kinds the same way.</p>`
-+h3('rt-compile','Compiling keeps only what is reached')
-+`<p>When the graph is finished, it is compiled once into a <b>plan</b>. Compiling does three things, and none of them needs a person:</p>`
-+ul(['<b>It follows the graph back from the root</b>, and drops every node the root never reads.','<b>It marks each node as “once per change” or “once per pixel”.</b> A node is once per pixel if it reads the pixel, or reads anything that does. Everything else can be worked out once, before the picture is drawn.','<b>It gives each value on the border between the two a slot</b>, through which the settled answer is handed to the chip.'])
-+fig(svg(900,260,'The graph is compiled to a plan. The plan becomes a program for the chip and a calculation the processor can run',
-  box(20,100,170,60,'the graph','written by a|programmer','soft')
-  +arr('M190 130H236')
-  +box(240,100,170,60,'compile','follow back, mark,|give slots','half')
-  +arr('M410 130H456')
-  +box(460,100,150,60,'the plan','what is reached','soft')
-  +arr('M610 115 690 60')+arr('M610 145 690 200')
-  +box(694,30,186,60,'a program for the chip','written out in WGSL','good')
-  +box(694,170,186,60,'the same plan','run by the processor,|in Rust','good'))
-,'One source, two ways to run it. Neither is written by hand, so they can’t drift apart unnoticed. The next sections say how that is checked.')
-+h3('rt-partials','The split happens by itself')
-+`<p>The “once per change” half is everything that is the same for every pixel of one picture: where the Sun is, the colour of the sky at the horizon, how far the Eye can see. The processor works it out, and hands the chip only the few numbers on the border. The chip then does the “once per pixel” half, millions of times, with those numbers fixed.</p>`
-+fig(svg(900,230,'The plan splits by itself. The settled half is worked out once, and only the numbers on the border go to the chip',
-  box(20,70,270,90,'once per change','the Sun, the sky’s colours,|the Eye|on the processor','good')
-  +box(610,70,270,90,'once per pixel','the colour in|this direction|on the graphics chip','half')
-  +arr('M290 115H606','a few slots of four numbers',448,103))
-,'The chip never works out the settled half, and the processor works out a pixel only when it is asked about one.')
-+`<p>A larger split is still made by hand: finding a surface once and colouring it many times, as the land does when it is baked into a picture of heights. Letting the program find that one too is ${L('ev-stage','a change in step 4')}.</p>`
-+h3('rt-lazy','Nothing is worked out twice')
-+`<p>The plan remembers every answer from the last picture. When a new picture is asked for, a node in the settled half is worked out again only if something it reads has changed. A slot is sent to the chip only if its numbers changed. If nothing changed, nothing is worked out and nothing is sent.</p>`
-+fig(svg(900,250,'Only the hour changed, so only the nodes that read the hour are worked out again',
-  box(40,30,170,50,'the hour','changed','bad')
-  +box(40,170,170,50,'the place','unchanged')
-  +box(330,30,200,50,'where the Sun is','worked out again','bad')
-  +box(330,170,200,50,'the mountains’ shape','kept')
-  +box(650,100,210,50,'the sky’s colour','worked out again','bad')
-  +arr('M210 55H326')+arr('M210 195H326')+arr('M530 55 646 115')+arr('M530 195 646 135'))
-,'Move the hour, and the Sun and the sky are worked out again. The mountains’ shape doesn’t read the hour, so it is kept.')
-+`<p>The pixel half is lazy too. A part of the program can be put inside a test, such as “only if this point faces the Sun”. Where the test fails, that part is skipped, both on the chip and on the processor.</p>`
-+h3('rt-invocation','How a picture is asked for')
-+`<p>The viewer, written in JavaScript, gathers what is being asked for into a short list of numbers: the size of the screen, where the Eye looks, how wide it sees, the date, the hour and the place. It hands that list to the plan. The plan updates what has changed, and the viewer draws with the slots that came back.</p>`
-+fig(svg(900,200,'Each picture: the viewer gathers the question, the plan updates, the slots go to the chip, the chip draws',
-  box(20,70,180,60,'the viewer','gathers the|question','soft')
-  +arr('M200 100H246')
-  +box(250,70,180,60,'the plan','updates only|what changed','soft')
-  +arr('M430 100H476')
-  +box(480,70,170,60,'changed slots','sent, if any','half')
-  +arr('M650 100H696')
-  +box(700,70,180,60,'the chip','draws the picture','good'))
-,'The same four steps for every picture. When the person is still, the plan finds nothing changed, and the chip isn’t asked to draw again.')
-+table(['When…','Sent to the chip, measured'],[['nothing changes','<b>0 bytes</b>'],['the hour or the snow line moves','<b>2,160 bytes</b> of slots'],['the Eye turns or zooms','<b>2,352 bytes</b>, because the land’s distances are worked out again'],['the land is raised','<b>3.3 million bytes</b>, because its picture of heights is made again (about 16 ms)']])
-+`<p>Changing a value never changes the program the chip runs. Only a new graph does, such as a moon added to the sky. Then a new program is built in the background, while the old picture stays on the screen.</p>`
-+h3('rt-three','Three places, one plan')
-+`<p>The plan is built in Rust and runs in the browser as WebAssembly. The viewer is JavaScript. The chip runs WGSL, written out by Rust from the plan. Only the plan, the question and the slots cross between them.</p>`
-+fig(svg(900,250,'JavaScript asks, Rust compiles and answers, the graphics chip draws',
-  box(20,85,250,90,'JavaScript','the page, the controls,|asks the question','soft')
-  +arr('M270 130 330 130','numbers',300,118)
-  +box(334,85,230,90,'Rust, in WebAssembly','the graph, the plan,|the settled half','soft')
-  +arr('M564 130 624 130','slots',594,118)
-  +box(628,85,252,90,'the graphics chip','the pixel half,|in WGSL','good'))
-,'The viewer never learns how a pixel is coloured, and the kernel never learns what a scene is for.')
-+`<p>Rust can also work out a single pixel by itself, without the chip. That is how a point on the screen is turned into a direction in the world, and how the two answers are compared.</p>`
-+h3('rt-agree','The two answers are checked against each other')
-+`<p>Because the processor and the chip run one plan, they can be given the same question and compared. A test in the page draws a picture on the chip, reads back chosen pixels, and works out the same pixels in Rust. They must agree to within <b>one step in 255</b> in each colour. A picture that is kept and reused must agree with one drawn directly to within two steps.</p>`
-+`<p>The test runs from the scene’s benchmark, on whatever device the page is open on. It is not part of the check that runs on every change.</p>`),
+part('to','rt-to','Proposed: write it once, work out only what is needed',`<p class="lead">A scene is a recipe of small calculations. The runtime is the machine that cooks it: it throws away what isn’t needed, does the parts that are the same everywhere once, and leaves only the rest to be done for each pixel.</p>
+<p>This page follows one real example through that machine, step by step, with the numbers it produced. It is the working half of ${L('language','Writing a scene')} and ${L('evaluation','How it runs')}.</p>`
++h3('rt-short','The whole thing in five steps')
++fig(svg(900,180,'Write, build, compile, then for each picture the processor updates and the graphics chip draws',
+  box(10,40,160,90,'1. Write','a scene|Rust today,|the language later')
+  +arr('M170 85H188')+box(192,40,160,90,'2. Build','a recipe of|small steps,|a graph')
+  +arr('M352 85H370')+box(374,40,160,90,'3. Compile','trim it and|sort it,|once')
+  +arr('M534 85H552')+box(556,40,160,90,'4. Each picture','the processor|redoes what|changed','good')
+  +arr('M716 85H734')+box(738,40,152,90,'5. Draw','the graphics|chip colours|every pixel','half'))
+,'Steps 1 to 3 happen once, when the scene is made. Steps 4 and 5 happen for every picture, up to sixty times a second.')
++ol(['<b>Write.</b> Someone describes the scene: “a golden glow around the Sun, stronger when the Sun is high”.','<b>Build.</b> That description becomes a <em>graph</em>: small steps such as “multiply”, “mix two colours” or “the angle between two directions”, joined by arrows that say which step uses which answer.','<b>Compile.</b> Once, the graph is trimmed and sorted: steps nobody uses are thrown away, and each remaining step is marked as either the same for the whole picture, or different for every pixel.','<b>Each picture.</b> The computer’s main processor redoes only the whole-picture steps whose inputs changed, such as the Sun’s height when the hour moves, and sends the answers to the graphics chip.','<b>Draw.</b> The graphics chip runs the per-pixel steps for every pixel at once, using those answers.'])
++h3('rt-words','Six words this page uses')
++table(['Word','Means','In the example'],[['<b>Step</b>','One small calculation','“the angle between this pixel’s direction and the Sun”'],['<b>Graph</b>','All the steps of a scene, with arrows from each answer to the steps that use it','the Sun’s glow is 17 steps'],['<b>Input</b>','A value that comes from outside the scene, and can change between pictures','where the Sun is; where the Eye looks'],['<b>Whole-picture step</b>','A step whose answer is the same for every pixel. Done once a picture, by the processor','the Sun’s height'],['<b>Pixel step</b>','A step whose answer differs from pixel to pixel. Done for every pixel, by the graphics chip','how far this pixel is from the Sun'],['<b>Slot</b>','A numbered place where the processor leaves an answer for the graphics chip to read','slot 2 holds 0.176']])
++`<p>The <b>processor</b> is the computer’s main chip, which runs everything else. The <b>graphics chip</b> does the same small job for millions of pixels at once. Everything here is about giving each of them the right work.</p>`
++h3('rt-lang','Where the language comes in')
++`<p>The ${L('language','scene language')} is how an author will write a scene. The runtime is what works the scene out. They meet in the graph: every line of the language turns into a handful of steps, and the runtime never sees the language itself, only the graph.</p>`
++fig(svg(900,250,'A line of the scene language, or Rust code today, becomes the same graph, which the runtime works out',
+  box(20,30,290,70,'The scene language','part glow = halo { … }|planned, not built yet','open')
+  +box(20,150,290,70,'Rust code','a.mix(sky, gold, …)|what programmers write today')
+  +arr('M310 65 376 110')+arr('M310 185 376 140')
+  +box(380,90,190,70,'The graph','the same, whichever|way it was written')
+  +arr('M570 125H616')
+  +box(620,90,260,70,'The runtime','compiles it once,|works it out each picture','good'))
+,'The language isn’t built yet. Today programmers build the same graphs by calling the steps directly in Rust. The runtime can’t tell the difference, so it can be finished first, and the language put on top.')
++table(['The language has…','It becomes, in the graph','For example'],[['A fixed value','a step that always gives the same answer','<code>30cm</code>, <code>gold</code>'],['A value from outside','an input','<code>sun</code>, the hour, a breath'],['A function','a few steps joined together','<code>1 - 0.5 * shade.depth</code> is two steps'],['An object','a group of steps, built by one function','a <code>halo</code> is the 10 steps of the glow below'],['A name used elsewhere','an arrow','<code>shade.depth</code> in the meadow is an arrow from the shade’s steps']])
++h3('rt-meadow','One line of the language, as a graph')
++`<p>The ${L('ln-sketch','language page')} has the line <code>height = 30cm * (1 - 0.5 * shade.depth)</code>: grass is up to half as tall where the shade is deep. It becomes four steps:</p>`
++fig(svg(900,170,'shade.depth, times 0.5, one minus that, times 30 cm, gives the grass height',
+  box(10,50,170,64,'shade.depth','differs from|place to place','half')
+  +arr('M180 82H216')+box(220,50,130,64,'× 0.5','','half')
+  +arr('M350 82H386')+box(390,50,140,64,'1 − that','','half')
+  +arr('M530 82H566')+box(570,50,140,64,'× 30 cm','','half')
+  +arr('M710 82H746')+box(750,50,140,64,'grass height','in this place','half'))
+,'All four are pixel steps: each reads the shade’s depth, which differs from place to place, so each must be done again for every place seen.')
++`<p>Now suppose the author writes <code>shade.depth</code> as a fixed <code>0</code>. The steps are worked out the moment they are built: <code>0.5 × 0 = 0</code>, <code>1 − 0 = 1</code>, <code>30cm × 1 = 30cm</code>. The whole line becomes the single fixed value <code>30cm</code>, and nothing is left to do for any picture or any pixel.</p>`
++h3('rt-glow','The example: the Sun’s glow')
++`<p>The rest of this page follows one real piece of the sky in Arising: the golden glow around the Sun. In the language it might one day be written like this:</p>`
++pre(`part glow = halo { around = sun   colour = gold   strength = 0.35 * sun.height }`,'<b>A sketch</b>, in the spelling of the language page. Not running code.')
++`<p>Today it is written in Rust. This is the glow, trimmed from <code>solar()</code> in <code>crates/arising/src/day.rs</code>. Each line builds one or two steps; nothing is worked out yet.</p>`
++pre(`let sun    = a.input3(0, "sun direction");     // where the Sun is
+let centre = a.input3(1, "centre");            // where the Eye looks
+let ray    = a.norm(a.minus(a.pixel(), centre)); // this pixel's direction
+let angle  = a.acos(a.dot(ray, sun));          // angle to the Sun
+let glow   = a.exp(a.mul(a.f(-4.), angle));    // 1 at the Sun, then fading
+let strength = a.mul(a.f(0.22 * 1.6), a.y(sun)); // more when the Sun is high
+let clouds = a.input(2, "cloud cover");        // written, never used
+let colour = a.mix(sky_blue, gold, a.mul(glow, strength));`,'Trimmed. The real sky works out each pixel’s direction from three more inputs, and blends the glow into the air.')
++fig(svg(900,440,'The graph of the Sun’s glow. Inputs at the top, the colour at the bottom, cloud cover unused',
+  box(20,20,190,56,'sun direction','(0, 0.5, 0.87)','good')
+  +box(240,20,170,56,'screen centre','(400, 300)','good')
+  +box(440,20,170,56,'this pixel','its position','half')
+  +box(690,20,190,56,'cloud cover','nothing uses it','open')
+  +box(20,130,190,56,'the Sun’s height','0.5','good')
+  +box(20,240,190,56,'× 0.352','= 0.176','good')
+  +box(340,130,200,56,'which way it looks','from the Eye','half')
+  +box(340,240,200,56,'angle to the Sun','different everywhere','half')
+  +box(600,240,170,56,'glow','e to the −4 × angle','half')
+  +box(560,355,320,56,'the colour','mix blue and gold by glow × 0.176','half')
+  +arr('M115 76V126')+arr('M115 186V236')+arr('M325 76 420 126')+arr('M525 76 460 126')+arr('M440 186V236')
+  +arr('M200 76 360 236')+arr('M540 268H596')+arr('M685 296V351')+arr('M210 280 556 380'))
+,KEYS+' Dashed: thrown away when compiled.')
++h3('rt-kinds','Three kinds of value')
++`<p>Every step gives back one of three kinds of value, and every step says which kinds it takes. Rust checks this while the scene is being written, before anything runs.</p>`
++table(['Kind','What it holds','In the glow'],[['<b>A number</b>','one number','the Sun’s height, 0.5; the strength, 0.176; −4'],['<b>A vector</b>','three numbers','the Sun’s direction (0, 0.5, 0.87); gold (1, 0.98, 0.92)'],['<b>Yes or no</b>','true or false','is the Sun above the horizon? (in the real sky)']])
++`<p>A mistake of kind is caught at once. Writing <code>a.mix(sky_blue, gold, sun)</code> asks to mix by a <em>direction</em> where an <em>amount</em> is needed, and Rust refuses: <code>expected F, found V</code> (a number was expected, a vector was given). The language will need the same check, and say it in words an author understands.</p>`
++h3('rt-compile','Compiling: four jobs, done once')
++`<p>When the graph is finished it is compiled once. The kernel does four jobs, and none needs a person.</p>`
++table(['Job','What it does','In the glow'],[['<b>1. Work out fixed parts at once</b>','A step whose inputs are all fixed is replaced by its answer as soon as it is built','the meadow line above, when the shade is 0'],['<b>2. Throw away what nobody uses</b>','Follow the arrows back from the final colour. Every step not reached is dropped','cloud cover: 18 steps built, 17 kept'],['<b>3. Sort the rest</b>','A step that reads the pixel, or reads a step that does, is a pixel step. Every other step is a whole-picture step','2 whole-picture steps, 8 pixel steps (the other 7 are inputs and fixed values)'],['<b>4. Write the chip’s program</b>','The pixel steps are written out in WGSL, the language graphics chips run. Each answer the chip needs from the processor gets a slot','3 slots: the Sun, the centre, and 0.176']])
++fig(svg(900,300,'The processor leaves three answers in three slots; the chip’s program reads them for every pixel',
+  box(20,30,300,60,'sun direction','(0, 0.5, 0.87)','good')
+  +box(20,120,300,60,'screen centre','(400, 300)','good')
+  +box(20,210,300,60,'the Sun’s height × 0.352','0.5 × 0.352 = 0.176','good')
+  +box(600,30,280,240,'the chip’s program','runs for every pixel,|reading slots 0, 1 and 2','half')
+  +arr('M320 60H596','slot 0',458,50)+arr('M320 150H596','slot 1',458,140)+arr('M320 240H596','slot 2',458,230))
+,'The border between the two halves. Only three small answers cross it, whatever the size of the screen.')
++`<p>This is the chip’s program that the kernel wrote for the glow, unchanged except for the comments:</p>`
++pre(`let n0  = bindings[0].xyz;              // slot 0: the Sun's direction
+let n2  = bindings[1].xyz;              // slot 1: the screen centre
+let n3  = sample_point - n2;            // this pixel, from the centre
+let n4  = safe_normalize(n3);           // which way it looks
+let n5  = dot(n4, n0);
+let n6  = acos(clamp(n5, -1.0, 1.0));   // the angle to the Sun
+let n8  = -4.0f * n6;
+let n9  = exp(n8);                      // the glow
+let n12 = bindings[2].x;                // slot 2: 0.176, worked out by the processor
+let n16 = n9 * n12;
+let n17 = mix(vec3f(0.3f, 0.5f, 0.9f), vec3f(1.0f, 0.98f, 0.92f), n16);
+return n17;                             // this pixel's colour`,'Eight pixel steps, one line each. Cloud cover isn’t here at all. The Sun’s height isn’t worked out here either: it arrives finished, in slot 2.')
++h3('rt-picture','Each new picture')
++`<p>For every picture, the page gathers its inputs (where the Eye looks, the screen’s size, the date, the hour and the place) and hands them to the kernel. The kernel remembers every answer from the last picture, and redoes a whole-picture step only if something it reads has changed. It sends a slot only if its numbers changed. Measured on the glow:</p>`
++fig(svg(900,170,'Four kinds of new picture, and the work each causes',
+  box(10,30,200,110,'Nothing changes','worked out: 0|sent: nothing')
+  +box(230,30,200,110,'The view turns','worked out: 0|sent: slot 1|(the new centre)','good')
+  +box(450,30,200,110,'The Sun moves','worked out: 2|sent: slots 0 and 2|0.176 becomes 0.1408','good')
+  +box(670,30,220,110,'The clouds change','worked out: 0|sent: nothing|nothing uses them'))
+,'Turning the view changes only an input the chip reads, so the processor has nothing to redo. Moving the Sun redoes the two steps that read it.')
++`<p>The graphics chip still colours every pixel of each new picture. That part is fast, because it was sorted to be. Changing a value never changes the chip’s program: the kernel’s own test checks that the program is unchanged after its inputs change. Only a new graph, such as a second moon added to the sky, needs a new program, and that is built in the background while the old picture stays up.</p>`
++`<p>The same counts, for the whole of Arising’s mountain scene:</p>`
++table(['When…','Sent to the graphics chip'],[['nothing changes','<b>0 bytes</b>'],['the hour or the snow line moves','<b>2,160 bytes</b> of slots'],['the Eye turns or zooms','<b>2,352 bytes</b>: the slots, and the land’s distances worked out again'],['the land is raised','<b>3.3 million bytes</b>: its picture of heights is made again, in about 16 ms']])
++h3('rt-skip','Three ways work is skipped')
++table(['Skipped…','How','Example'],[['<b>Never built</b>','Dropped while compiling, because nothing uses it','cloud cover in the glow'],['<b>Not redone</b>','Kept from the last picture, because nothing it reads changed','the Sun’s height, while the view turns'],['<b>Not done for this pixel</b>','A test around a group of pixel steps. Where the test fails, the whole group is skipped','at night, the glow'],])
++`<p>The last one, in the real sky. <code>h</code> is the Sun’s height. If the Sun is more than about 11° below the horizon, every pixel skips the whole glow, and keeps the plain air:</p>`
++pre(`a.when(a.less(a.f(-0.2), h), air, || {
+    // ...the glow: the angle, the core, the halo, and their colours...
+})`,'From <code>solar()</code> in <code>day.rs</code>. On the chip it becomes an <code>if</code>. The processor skips it in the same way when it works out a pixel.')
++h3('rt-who','Who does what')
++fig(svg(900,250,'The page asks, Rust compiles and does the whole-picture steps, the graphics chip does the pixel steps',
+  box(20,80,250,100,'The page','JavaScript: the menus,|the touches, the clock;|gathers the inputs')
+  +arr('M270 130H330','inputs',300,118)
+  +box(334,80,230,100,'The kernel','Rust, run in the browser|as WebAssembly: the graph,|whole-picture steps','good')
+  +arr('M564 130H624','slots',594,118)
+  +box(628,80,252,100,'The graphics chip','WGSL, written by|the kernel:|the pixel steps','half'))
+,'Only the inputs and the slots cross between them. The page never learns how a pixel is coloured, and the kernel never learns what a menu is.')
++`<p>The kernel can also work out a single pixel by itself, without the chip. It does that to turn a touch on the screen into a direction in the world, and to check the chip’s work.</p>`
++h3('rt-agree','Checking the processor and the chip agree')
++`<p>The chip’s program and the processor’s steps come from one graph, so they should give the same colours. A test makes sure:</p>`
++fig(svg(900,230,'The chip draws, 32 points are read back, Rust works out the same 32 points, and each colour must match within one step in 255',
+  box(20,20,300,70,'The graphics chip','draws a test picture','half')
+  +box(20,140,300,70,'The kernel, in Rust','works out the same 32 points','good')
+  +arr('M320 55 556 100','32 points read back',440,60)+arr('M320 175 556 135')
+  +box(560,80,320,80,'Compare','every colour within|1 step in 255','bad'))
+,'Colours are stored as steps from 0 to 255. One step is the smallest difference a picture can hold.')
++`<p>A second check moves a brush across a strip of 256 points, and compares them at three moments. The test runs from a scene’s benchmark, on whatever device the page is open on. It is not part of the check that runs on every change.</p>`),
 part('mid','rt-mid','What is still open',
-`<p>The machine above is built, and it checks itself when asked. Four things about it are still open. None of them blocks the work that is done.</p>`
-+ul(['<b>The agreement is checked by hand.</b> It runs when someone opens the benchmark, on the devices they happen to have. A new operation could disagree on a phone, and nothing would say so until then.',
-`<b>The larger split is made by hand.</b> The kernel splits change from pixel by itself, but separating a surface from its colour was arranged for two scenes. Whether a program can find that split is ${L('ev-stage','still a hope')}.`,
-'<b>A new graph builds a new program.</b> It is built in the background, so nothing freezes, but how long it takes on a warm phone has not been measured.',
-'<b>There are only three kinds of value.</b> No lists, no pictures as values. The land’s picture of heights is read through one special operation, not as a value of its own.'])),
+`<p>The machine above is built, and checks itself when asked. Four things about it are open. None blocks the work that is done.</p>`
++ul(['<b>The agreement is checked by hand.</b> It runs when someone opens the benchmark, on the devices they have. A new step could disagree on a phone, and nothing would say so until then.',
+`<b>A larger split is still made by hand.</b> The kernel sorts whole-picture from pixel steps by itself. But finding a surface once and colouring it many times, as the land does when its heights are baked into a picture, was arranged by hand for two scenes. Whether a program can find that split is ${L('ev-stage','still a hope')}.`,
+'<b>A new graph needs a new program.</b> It is built in the background, so nothing freezes, but how long that takes on a warm phone hasn’t been measured.',
+'<b>Only three kinds of value.</b> There are no lists, and no pictures as values. The land’s picture of heights is read through one special step.'])),
 part('from','rt-from','x',
 `<p>The runtime is the most finished part of Arising.</p>`
-+table(['Part','Today'],[['The graph, compiling, and the two ways to run it','<b>Built</b>'],['Splitting change from pixel','<b>Built</b> By itself'],['Working out only what changed, and sending only that','<b>Built</b> A still picture costs nothing'],['The processor and the chip agreeing','<b>Built</b> Within one step in 255, checked by hand'],['Splitting a surface from its colour','<b>Partly</b> By hand, for two scenes'],['A scene written in the language','<b>None</b> The graphs are written in Rust by programmers']])
-+`<p>Nobody but a programmer can write these graphs yet. ${L('language','Writing a scene')} is where that changes.</p>`)];
++table(['Part','Today'],[['Building a graph, compiling it, writing the chip’s program','<b>Built</b>'],['Sorting whole-picture from pixel steps','<b>Built</b> By itself'],['Redoing and sending only what changed','<b>Built</b> A still picture sends nothing'],['The processor and the chip agreeing','<b>Built</b> Within one step in 255, checked by hand'],['Separating a surface from its colour','<b>Partly</b> By hand, for two scenes'],['Writing a scene in the language','<b>None</b> Programmers build graphs in Rust'],])
++`<p>Nobody but a programmer can write a graph yet. ${L('language','Writing a scene')} is where that changes.</p>`)];
