@@ -437,4 +437,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | orin (Opus 5.5) | Living Shore design, language check | 31,493 | living-shore |
 | 2026-12-22 | builder (Sonnet 5.5) | Strict types on design/ content files | 100,116 | living-shore |
 | 2026-12-22 | builder (Sonnet 5.5) | Design site restructure: one file per page, typed model, actionable errors | 187,224 | living-shore |
-| 2026-12-22 | orin (Opus 5.5) | Restructure merge review | not reported | living-shore |
+| 2026-12-22 | orin (Opus 5.5) | Restructure merge review | 57,088 | living-shore |
