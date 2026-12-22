@@ -5,6 +5,8 @@ work: the Rust kernel in `crates/arising/`, the viewer in `src/arising/`. Its cr
 sequence are in `meta/design/arising.md`, and `meta/design/experience.md` is the UX canon.
 Landfall and Bedrock are frozen. `meta/backlog.md` and `meta/design/lighting.md` are Landfall's.
 
+Qwen (opencode): read `meta/agents/qwen.md` first: lessons from your first session.
+
 ## Taking over a session
 
 1. Check `git status`, `git worktree list`, and recent commits. Inspect the diffs in

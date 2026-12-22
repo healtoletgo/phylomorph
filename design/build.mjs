@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const here=f=>new URL(f,import.meta.url),site=process.argv.includes('--site'),out=process.argv[2];
 if(!out||out.startsWith('--'))throw Error('usage: node design/build.mjs <folder> [--site]');
 import {overview,philosophy,experience} from './a.mjs';
-import {tour,calculated,library,more3,more3mid} from './g.mjs';
+import {tour,calculated,runtime,library,more3,more3mid} from './g.mjs';
 import {forms,body,thoughts,making,light,land,water,plants} from './b.mjs';
 import {system,drawing,perf,solid,order,history,findings,questions} from './c.mjs';
 import {transform} from './f.mjs';
@@ -16,7 +16,7 @@ const T=[
 ['Experience',[['experience','Using it','What a person sees, touches and can rely on.',experience],['thoughts','Thoughts and attention','How memories, words and sounds share the space.',thoughts],['making','Making things','How a person changes the world and builds their own.',making],['practices','Practices','Stillness, breath and attention, guided by a picture.',practices]]],
 ['Nature',[['light','Light and sky','One light for everything, true to the hour and open to the artist.',light],['land','Land','Mountains and ground that look shaped by time.',land],['water','Water','Rivers and seas composed from their movements.',water],['plants','Plants and wind','Grass, trees and the air that moves them.',plants],['views','Places and views','A world composed from where the Eye stands.',views]]],
 ['Language',[['language','Writing a scene','One small language under everything.',language],['evaluation','How it runs','Lazy, and settled early.',evaluation]]],
-['Architecture',[['approach','The approach','The ideas that decide how it is built.',approach],['architecture','The system','How a saved description becomes an experience.',system],['calculated','How one experience is calculated','From a sentence to a pixel, with nothing wasted.',calculated],['library','Using it as a library','How another app shows a Phylomorph scene.',library],['drawing','Drawing','How each picture is made.',drawing]]],
+['Architecture',[['approach','The approach','The ideas that decide how it is built.',approach],['architecture','The system','How a saved description becomes an experience.',system],['calculated','How one experience is calculated','From a sentence to a pixel, with nothing wasted.',calculated],['runtime','The function runtime','How the kernel actually runs: an expression, compiled, worked out on demand.',runtime],['library','Using it as a library','How another app shows a Phylomorph scene.',library],['drawing','Drawing','How each picture is made.',drawing]]],
 ['Implementation',[['performance','Speed','Sixty pictures a second, on a warm phone.',perf],['errors','Errors and checks','What happens when something goes wrong, and how faults are caught.',solid]]],
 ['Plan',[['plan','Order of work','Five steps, each with a way to know it is done.',order],['changes','Every change','All the changes in this document, by step.',null],['history','How it got here','What each earlier version taught.',history]]],
 ['Review',[['review','Findings','The strongest arguments against this design, and the answers.',findings],['weak','Weak points','The weakest part of every page, in one list.',null],['questions','Open questions','What is still undecided, and where the design came from.',questions]]]];
