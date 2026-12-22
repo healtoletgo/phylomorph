@@ -66,7 +66,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'architecture',
+    page: 'model',
     id: 'ar-relate',
     title: 'Let any phenomenon refer to another',
     today:
@@ -85,7 +85,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'architecture',
+    page: 'model',
     id: 'ar-open',
     title: 'Leave the basic operations open for now',
     today: 'An early list says a phenomenon can emit, hide, dim or transform.',
@@ -529,7 +529,7 @@ export const DECISIONS: Decision[] = [
     step: 1,
   },
   {
-    page: 'forms',
+    page: 'model',
     id: 'mf-values',
     risks: [
       {

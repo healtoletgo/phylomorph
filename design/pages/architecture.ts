@@ -95,13 +95,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'ar-mid',
-      body:
-        decision('ar-doc') +
-        decision('ar-relate') +
-        decision('ar-open') +
-        decision('ar-names') +
-        decision('ar-swap') +
-        decision('ar-origin'),
+      body: decision('ar-doc') + decision('ar-names') + decision('ar-swap') + decision('ar-origin'),
     },
     {
       kind: 'from',

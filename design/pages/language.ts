@@ -80,13 +80,16 @@ part glow   = moonlight  { reaches = memory.site }`,
             ],
           ],
         ) +
-        h3('ln-small', 'Three building blocks') +
-        '<p>The language should fit on a page. Everything above is made from three things.</p>' +
+        h3('ln-small', 'Two building blocks') +
+        '<p>The language should fit on a page. Everything above is made from two things, the author’s column of <a href="#mo-to">the model</a>.</p>' +
         table(
           ['Block', 'What it is', 'Example'],
           [
-            ['<b>Value</b>', 'A piece of information, with its unit', '<code>30cm</code>, a colour, a place'],
-            ['<b>Function</b>', 'A rule that turns values into a value', '“steeper than 25°”, “twice as tall”'],
+            [
+              '<b>Expression</b>',
+              'A rule that gives a value, with its unit. A fixed value is the simplest one. A function is an expression with a name and parameters',
+              '<code>30cm</code>, a colour, a place, “steeper than 25°”, <code>shade.depth</code>',
+            ],
             [
               '<b>Object</b>',
               'Named values that belong together. A copy can change some of them and keep the rest',

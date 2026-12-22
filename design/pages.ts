@@ -10,13 +10,13 @@ import { page as drawing } from './pages/drawing.ts';
 import { page as errors } from './pages/errors.ts';
 import { page as evaluation } from './pages/evaluation.ts';
 import { page as experience } from './pages/experience.ts';
-import { page as forms } from './pages/forms.ts';
 import { page as history } from './pages/history.ts';
 import { page as land } from './pages/land.ts';
 import { page as language } from './pages/language.ts';
 import { page as library } from './pages/library.ts';
 import { page as light } from './pages/light.ts';
 import { page as making } from './pages/making.ts';
+import { page as model } from './pages/model.ts';
 import { page as overview } from './pages/overview.ts';
 import { page as painting } from './pages/painting.ts';
 import { page as performance } from './pages/performance.ts';
@@ -36,10 +36,10 @@ import { page as weak } from './pages/weak.ts';
 
 export const GROUPS: Group[] = [
   { name: 'Overview', pages: [overview, tour] },
-  { name: 'Philosophy', pages: [philosophy, forms, transform, body, painting] },
+  { name: 'Philosophy', pages: [philosophy, body, painting] },
   { name: 'Experience', pages: [experience, thoughts, making, practices] },
   { name: 'Nature', pages: [light, land, water, plants, views] },
-  { name: 'Language', pages: [language, evaluation] },
+  { name: 'Model', pages: [model, language, transform, evaluation] },
   { name: 'Architecture', pages: [approach, architecture, calculated, runtime, library, drawing] },
   { name: 'Implementation', pages: [performance, errors] },
   { name: 'Plan', pages: [plan, changes, history] },

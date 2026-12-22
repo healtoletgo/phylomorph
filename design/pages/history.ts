@@ -63,7 +63,7 @@ export const page: Page = {
         table(
           ['Lesson', 'Learned from', 'Where it applies'],
           [
-            ['Whatever a thing is, describe it in the same way', 'Ink studies', '<a href="#mf-to">Matter and form</a>'],
+            ['Whatever a thing is, describe it in the same way', 'Ink studies', '<a href="#mo-to">Matter and form</a>'],
             [
               'A transformation is one thing changing, never a fade',
               'Ink studies',

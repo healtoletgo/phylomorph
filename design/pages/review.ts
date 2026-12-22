@@ -131,7 +131,7 @@ export const page: Page = {
               'Say what this is, and why anyone would want it, on the first page',
               `<b>Yes</b> ${link('overview', 'The overview')} was rewritten`,
             ],
-            ['Drop matter as a foundation', `<b>Yes</b> ${link('forms', 'Forms and appearances')} replaced it`],
+            ['Drop matter as a foundation', `<b>Yes</b> ${link('model', 'The model')} replaced it`],
             [
               'Show how one experience is calculated',
               `<b>Yes</b> ${link('calculated', 'A page of its own')}, with counts from the running app`,

@@ -441,3 +441,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | orin (Opus 5.5) | Seasons design, language check | 29,180 | living-shore |
 | 2026-12-22 | orin (Opus 5.5) | Content treatments proposal review | 40,904 | shore-refinement |
 | 2026-12-22 | builder (Sonnet 5.5) | Content treatments down to warn and good (job 3) | 73,148 | shore-refinement |
+| 2026-12-22 | orin (Opus 5.5) | Site rework: model and build kinds review | 37,736 | site-rework |
+| 2026-12-22 | builder (Sonnet 5.5) | Decisions in one file, apart from the pages (phase 2) | 101,957 | site-rework |
