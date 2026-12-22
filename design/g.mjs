@@ -125,6 +125,11 @@ plants:change('pa-flower','Make one extraordinary plant first','Nothing grows in
 // Agreement: src/arising/field-test.js (max8Bit <= 1).
 const ol=a=>`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const pre=(t,c)=>`<figure><pre tabindex="0"><code>${t.replaceAll('&','&amp;').replaceAll('<','&lt;')}</code></pre><figcaption>${c}</figcaption></figure>`;
+const GLOWOUT=`<table><tbody><tr><th>Whole-picture steps redone</th><td>…</td></tr><tr><th>Sent to the graphics chip</th><td>slot 0: …<br>slot 1: …<br>slot 2: …</td></tr><tr><th>Pixel steps</th><td>…</td></tr><tr><th>Compiling kept</th><td>…</td></tr></tbody></table>`;
+const live=(kind,inner,first='<p>Starting the kernel…</p>')=>`<div class="live" data-example="${kind}"><p class="live-head"><b>Try it.</b> This runs the real kernel, here in the page.</p>${inner}<div class="live-out" role="status">${first}</div></div>`;
+const slider=(k,label,min,max,v)=>`<label class="live-slider"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" value="${v}"><output></output></label>`;
+const pic=(k,cap,w=240,h=150)=>`<figure><canvas data-k="${k}" width="${w}" height="${h}"></canvas><figcaption>${cap}</figcaption></figure>`;
+const st=(n,b)=>`<g data-step="${n}">${b}</g>`;
 const KEYS='Green: worked out once for the whole picture, on the processor. Violet: worked out for every pixel, on the graphics chip.';
 export const runtime=[
 part('to','rt-to','Proposed: write it once, work out only what is needed',`<p class="lead">A scene is a recipe of small calculations. The runtime is the machine that cooks it: it throws away what isn’t needed, does the parts that are the same everywhere once, and leaves only the rest to be done for each pixel.</p>
@@ -139,7 +144,7 @@ part('to','rt-to','Proposed: write it once, work out only what is needed',`<p cl
 ,'Steps 1 to 3 happen once, when the scene is made. Steps 4 and 5 happen for every picture, up to sixty times a second.')
 +ol(['<b>Write.</b> Someone describes the scene: “a golden glow around the Sun, stronger when the Sun is high”.','<b>Build.</b> That description becomes a <em>graph</em>: small steps such as “multiply”, “mix two colours” or “the angle between two directions”, joined by arrows that say which step uses which answer.','<b>Compile.</b> Once, the graph is trimmed and sorted: steps nobody uses are thrown away, and each remaining step is marked as either the same for the whole picture, or different for every pixel.','<b>Each picture.</b> The computer’s main processor redoes only the whole-picture steps whose inputs changed, such as the Sun’s height when the hour moves, and sends the answers to the graphics chip.','<b>Draw.</b> The graphics chip runs the per-pixel steps for every pixel at once, using those answers.'])
 +h3('rt-words','Six words this page uses')
-+table(['Word','Means','In the example'],[['<b>Step</b>','One small calculation','“the angle between this pixel’s direction and the Sun”'],['<b>Graph</b>','All the steps of a scene, with arrows from each answer to the steps that use it','the Sun’s glow is 17 steps'],['<b>Input</b>','A value that comes from outside the scene, and can change between pictures','where the Sun is; where the Eye looks'],['<b>Whole-picture step</b>','A step whose answer is the same for every pixel. Done once a picture, by the processor','the Sun’s height'],['<b>Pixel step</b>','A step whose answer differs from pixel to pixel. Done for every pixel, by the graphics chip','how far this pixel is from the Sun'],['<b>Slot</b>','A numbered place where the processor leaves an answer for the graphics chip to read','slot 2 holds 0.176']])
++table(['Word','Means','In the example'],[['<b>Step</b>','One small calculation','“the angle between this pixel’s direction and the Sun”'],['<b>Graph</b>','All the steps of a scene, with arrows from each answer to the steps that use it','the Sun’s glow is 17 steps'],['<b>Input</b>','A value that comes from outside the scene, and can change between pictures','where the Sun is; where the Eye looks'],['<b>Whole-picture step</b>','A step whose answer is the same for every pixel. Done once a picture, by the processor','the Sun’s height'],['<b>Pixel step</b>','A step whose answer differs from pixel to pixel. Done for every pixel, by the graphics chip','how far this pixel is from the Sun'],['<b>Slot</b>','A numbered place where the processor leaves an answer for the graphics chip to read','slot 2 holds 0.8']])
 +`<p>The <b>processor</b> is the computer’s main chip, which runs everything else. The <b>graphics chip</b> does the same small job for millions of pixels at once. Everything here is about giving each of them the right work.</p>`
 +h3('rt-lang','Where the language comes in')
 +`<p>The ${L('language','scene language')} is how an author will write a scene. The runtime is what works the scene out. They meet in the graph: every line of the language turns into a handful of steps, and the runtime never sees the language itself, only the graph.</p>`
@@ -162,65 +167,67 @@ part('to','rt-to','Proposed: write it once, work out only what is needed',`<p cl
   +arr('M710 82H746')+box(750,50,140,64,'grass height','in this place','half'))
 ,'All four are pixel steps: each reads the shade’s depth, which differs from place to place, so each must be done again for every place seen.')
 +`<p>Now suppose the author writes <code>shade.depth</code> as a fixed <code>0</code>. The steps are worked out the moment they are built: <code>0.5 × 0 = 0</code>, <code>1 − 0 = 1</code>, <code>30cm × 1 = 30cm</code>. The whole line becomes the single fixed value <code>30cm</code>, and nothing is left to do for any picture or any pixel.</p>`
++live('meadow',`<div class="pics">${pic('cpu','The grass height across a meadow, worked out by the processor. Brighter is taller.',480,60)}</div><label class="live-check"><input type="checkbox" data-k="fixed"> Make <code>shade.depth</code> the fixed number 0</label><pre class="live-code" data-k="code"></pre>`)
 +h3('rt-glow','The example: the Sun’s glow')
 +`<p>The rest of this page follows one real piece of the sky in Arising: the golden glow around the Sun. In the language it might one day be written like this:</p>`
 +pre(`part glow = halo { around = sun   colour = gold   strength = 0.35 * sun.height }`,'<b>A sketch</b>, in the spelling of the language page. Not running code.')
 +`<p>Today it is written in Rust. This is the glow, trimmed from <code>solar()</code> in <code>crates/arising/src/day.rs</code>. Each line builds one or two steps; nothing is worked out yet.</p>`
 +pre(`let sun    = a.input3(0, "sun direction");     // where the Sun is
-let centre = a.input3(1, "centre");            // where the Eye looks
-let ray    = a.norm(a.minus(a.pixel(), centre)); // this pixel's direction
+let centre = a.input3(1, "where the Eye looks");
+let ray    = a.norm(a.minus(centre, a.pixel())); // this pixel's direction
 let angle  = a.acos(a.dot(ray, sun));          // angle to the Sun
 let glow   = a.exp(a.mul(a.f(-4.), angle));    // 1 at the Sun, then fading
-let strength = a.mul(a.f(0.22 * 1.6), a.y(sun)); // more when the Sun is high
+let strength = a.mul(a.f(1.6), a.y(sun));     // more when the Sun is high
 let clouds = a.input(2, "cloud cover");        // written, never used
-let colour = a.mix(sky_blue, gold, a.mul(glow, strength));`,'Trimmed. The real sky works out each pixel’s direction from three more inputs, and blends the glow into the air.')
+let colour = a.mix(sky_blue, gold, a.mul(glow, strength));`,'Trimmed from the real sky, which works out each pixel’s direction from three more inputs, and blends the glow into the air. This is exactly the graph the boxes below run.')
 +fig(svg(900,440,'The graph of the Sun’s glow. Inputs at the top, the colour at the bottom, cloud cover unused',
-  box(20,20,190,56,'sun direction','(0, 0.5, 0.87)','good')
-  +box(240,20,170,56,'screen centre','(400, 300)','good')
+  st('sun',box(20,20,190,56,'sun direction','(0, 0.5, 0.87)','good'))
+  +st('centre',box(240,20,170,56,'where the Eye looks','(120, 75, 120)','good'))
   +box(440,20,170,56,'this pixel','its position','half')
-  +box(690,20,190,56,'cloud cover','nothing uses it','open')
-  +box(20,130,190,56,'the Sun’s height','0.5','good')
-  +box(20,240,190,56,'× 0.352','= 0.176','good')
-  +box(340,130,200,56,'which way it looks','from the Eye','half')
-  +box(340,240,200,56,'angle to the Sun','different everywhere','half')
-  +box(600,240,170,56,'glow','e to the −4 × angle','half')
-  +box(560,355,320,56,'the colour','mix blue and gold by glow × 0.176','half')
+  +st('clouds',box(690,20,190,56,'cloud cover','nothing uses it','open'))
+  +st('height',box(20,130,190,56,'the Sun’s height','0.5','good'))
+  +st('strength',box(20,240,190,56,'× 1.6','= 0.8','good'))
+  +st('ray',box(340,130,200,56,'which way it looks','from the Eye','half'))
+  +st('angle',box(340,240,200,56,'angle to the Sun','different everywhere','half'))
+  +st('glow',box(600,240,170,56,'glow','e to the −4 × angle','half'))
+  +st('colour',box(560,355,320,56,'the colour','mix blue and gold by glow × 0.8','half'))
   +arr('M115 76V126')+arr('M115 186V236')+arr('M325 76 420 126')+arr('M525 76 460 126')+arr('M440 186V236')
   +arr('M200 76 360 236')+arr('M540 268H596')+arr('M685 296V351')+arr('M210 280 556 380'))
-,KEYS+' Dashed: thrown away when compiled.')
+,KEYS+' Dashed: thrown away when compiled. Move a slider below, and the steps it redoes light up.')
++live('glow',`<div class="pics">${pic('cpu','Worked out by the processor, pixel by pixel')}${pic('gpu','Drawn by the graphics chip')}</div>${slider('el','The Sun’s height',-15,30,20)}${slider('look','Look left or right',-60,60,0)}${slider('clouds','Cloud cover',0,100,0)}`,GLOWOUT)
 +h3('rt-kinds','Three kinds of value')
 +`<p>Every step gives back one of three kinds of value, and every step says which kinds it takes. Rust checks this while the scene is being written, before anything runs.</p>`
-+table(['Kind','What it holds','In the glow'],[['<b>A number</b>','one number','the Sun’s height, 0.5; the strength, 0.176; −4'],['<b>A vector</b>','three numbers','the Sun’s direction (0, 0.5, 0.87); gold (1, 0.98, 0.92)'],['<b>Yes or no</b>','true or false','is the Sun above the horizon? (in the real sky)']])
++table(['Kind','What it holds','In the glow'],[['<b>A number</b>','one number','the Sun’s height, 0.5; the strength, 0.8; −4'],['<b>A vector</b>','three numbers','the Sun’s direction (0, 0.5, 0.87); gold (1, 0.85, 0.55)'],['<b>Yes or no</b>','true or false','is the Sun above the horizon? (in the real sky)']])
 +`<p>A mistake of kind is caught at once. Writing <code>a.mix(sky_blue, gold, sun)</code> asks to mix by a <em>direction</em> where an <em>amount</em> is needed, and Rust refuses: <code>expected F, found V</code> (a number was expected, a vector was given). The language will need the same check, and say it in words an author understands.</p>`
 +h3('rt-compile','Compiling: four jobs, done once')
 +`<p>When the graph is finished it is compiled once. The kernel does four jobs, and none needs a person.</p>`
-+table(['Job','What it does','In the glow'],[['<b>1. Work out fixed parts at once</b>','A step whose inputs are all fixed is replaced by its answer as soon as it is built','the meadow line above, when the shade is 0'],['<b>2. Throw away what nobody uses</b>','Follow the arrows back from the final colour. Every step not reached is dropped','cloud cover: 18 steps built, 17 kept'],['<b>3. Sort the rest</b>','A step that reads the pixel, or reads a step that does, is a pixel step. Every other step is a whole-picture step','2 whole-picture steps, 8 pixel steps (the other 7 are inputs and fixed values)'],['<b>4. Write the chip’s program</b>','The pixel steps are written out in WGSL, the language graphics chips run. Each answer the chip needs from the processor gets a slot','3 slots: the Sun, the centre, and 0.176']])
++table(['Job','What it does','In the glow'],[['<b>1. Work out fixed parts at once</b>','A step whose inputs are all fixed is replaced by its answer as soon as it is built','the meadow line above, when the shade is 0'],['<b>2. Throw away what nobody uses</b>','Follow the arrows back from the final colour. Every step not reached is dropped','cloud cover: 18 steps built, 17 kept'],['<b>3. Sort the rest</b>','A step that reads the pixel, or reads a step that does, is a pixel step. Every other step is a whole-picture step','2 whole-picture steps, 8 pixel steps (the other 7 are inputs and fixed values)'],['<b>4. Write the chip’s program</b>','The pixel steps are written out in WGSL, the language graphics chips run. Each answer the chip needs from the processor gets a slot','3 slots: the Sun, where the Eye looks, and 0.8']])
 +fig(svg(900,300,'The processor leaves three answers in three slots; the chip’s program reads them for every pixel',
   box(20,30,300,60,'sun direction','(0, 0.5, 0.87)','good')
-  +box(20,120,300,60,'screen centre','(400, 300)','good')
-  +box(20,210,300,60,'the Sun’s height × 0.352','0.5 × 0.352 = 0.176','good')
+  +box(20,120,300,60,'where the Eye looks','(120, 75, 120)','good')
+  +box(20,210,300,60,'the Sun’s height × 1.6','0.5 × 1.6 = 0.8','good')
   +box(600,30,280,240,'the chip’s program','runs for every pixel,|reading slots 0, 1 and 2','half')
   +arr('M320 60H596','slot 0',458,50)+arr('M320 150H596','slot 1',458,140)+arr('M320 240H596','slot 2',458,230))
 ,'The border between the two halves. Only three small answers cross it, whatever the size of the screen.')
-+`<p>This is the chip’s program that the kernel wrote for the glow, unchanged except for the comments:</p>`
-+pre(`let n0  = bindings[0].xyz;              // slot 0: the Sun's direction
-let n2  = bindings[1].xyz;              // slot 1: the screen centre
-let n3  = sample_point - n2;            // this pixel, from the centre
-let n4  = safe_normalize(n3);           // which way it looks
-let n5  = dot(n4, n0);
-let n6  = acos(clamp(n5, -1.0, 1.0));   // the angle to the Sun
-let n8  = -4.0f * n6;
-let n9  = exp(n8);                      // the glow
-let n12 = bindings[2].x;                // slot 2: 0.176, worked out by the processor
-let n16 = n9 * n12;
-let n17 = mix(vec3f(0.3f, 0.5f, 0.9f), vec3f(1.0f, 0.98f, 0.92f), n16);
-return n17;                             // this pixel's colour`,'Eight pixel steps, one line each. Cloud cover isn’t here at all. The Sun’s height isn’t worked out here either: it arrives finished, in slot 2.')
++`<p>This is the chip’s program that the kernel wrote for the glow. Only the comments are ours, and the numbering is the kernel’s:</p>`
++pre(`let n0  = bindings[0].xyz;          // slot 0: the Sun's direction
+let n1  = bindings[1].xyz;          // slot 1: where the Eye looks
+let n3  = n1 - sample_point;        // from this pixel to the centre
+let n4  = safe_normalize(n3);       // which way this pixel looks
+let n7  = bindings[2].x;            // slot 2: 0.8, worked out by the processor
+let n11 = dot(n4, n0);
+let n12 = acos(clamp(n11, -1.0, 1.0)); // the angle to the Sun
+let n14 = -4.0f * n12;
+let n15 = exp(n14);                 // the glow
+let n16 = n15 * n7;
+let n17 = mix(vec3f(0.1f, 0.2f, 0.55f), vec3f(1.0f, 0.85f, 0.55f), n16);
+return n17;                         // this pixel's colour`,'Eight pixel steps, one line each. Cloud cover isn’t here at all. The Sun’s height isn’t worked out here either: it arrives finished, in slot 2.')
 +h3('rt-picture','Each new picture')
 +`<p>For every picture, the page gathers its inputs (where the Eye looks, the screen’s size, the date, the hour and the place) and hands them to the kernel. The kernel remembers every answer from the last picture, and redoes a whole-picture step only if something it reads has changed. It sends a slot only if its numbers changed. Measured on the glow:</p>`
 +fig(svg(900,170,'Four kinds of new picture, and the work each causes',
   box(10,30,200,110,'Nothing changes','worked out: 0|sent: nothing')
-  +box(230,30,200,110,'The view turns','worked out: 0|sent: slot 1|(the new centre)','good')
-  +box(450,30,200,110,'The Sun moves','worked out: 2|sent: slots 0 and 2|0.176 becomes 0.1408','good')
+  +box(230,30,200,110,'The view turns','worked out: 0|sent: slot 1|(where the Eye looks)','good')
+  +box(450,30,200,110,'The Sun moves','worked out: 2|sent: slots 0 and 2|0.8 becomes 0.64','good')
   +box(670,30,220,110,'The clouds change','worked out: 0|sent: nothing|nothing uses them'))
 ,'Turning the view changes only an input the chip reads, so the processor has nothing to redo. Moving the Sun redoes the two steps that read it.')
 +`<p>The graphics chip still colours every pixel of each new picture. That part is fast, because it was sorted to be. Changing a value never changes the chip’s program: the kernel’s own test checks that the program is unchanged after its inputs change. Only a new graph, such as a second moon added to the sky, needs a new program, and that is built in the background while the old picture stays up.</p>`
@@ -232,6 +239,7 @@ return n17;                             // this pixel's colour`,'Eight pixel ste
 +pre(`a.when(a.less(a.f(-0.2), h), air, || {
     // ...the glow: the angle, the core, the halo, and their colours...
 })`,'From <code>solar()</code> in <code>day.rs</code>. On the chip it becomes an <code>if</code>. The processor skips it in the same way when it works out a pixel.')
++live('night',`<div class="pics">${pic('cpu','The glow, with the night test around it')}</div>${slider('el','The Sun’s height',-30,30,10)}`)
 +h3('rt-who','Who does what')
 +fig(svg(900,250,'The page asks, Rust compiles and does the whole-picture steps, the graphics chip does the pixel steps',
   box(20,80,250,100,'The page','JavaScript: the menus,|the touches, the clock;|gathers the inputs')
@@ -249,6 +257,7 @@ return n17;                             // this pixel's colour`,'Eight pixel ste
   +arr('M320 55 556 100','32 points read back',440,60)+arr('M320 175 556 135')
   +box(560,80,320,80,'Compare','every colour within|1 step in 255','bad'))
 ,'Colours are stored as steps from 0 to 255. One step is the smallest difference a picture can hold.')
++live('agree',`<div class="pics">${pic('cpu','The processor')}${pic('gpu','The graphics chip')}</div>${slider('el','The Sun’s height',-15,30,12)}<p><button type="button" data-k="compare">Compare every pixel</button></p>`)
 +`<p>A second check moves a brush across a strip of 256 points, and compares them at three moments. The test runs from a scene’s benchmark, on whatever device the page is open on. It is not part of the check that runs on every change.</p>`),
 part('mid','rt-mid','What is still open',
 `<p>The machine above is built, and checks itself when asked. Four things about it are open. None blocks the work that is done.</p>`

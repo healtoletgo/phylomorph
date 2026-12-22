@@ -1,6 +1,6 @@
-mod checkpoint;
 mod coast;
 mod day;
+mod example;
 mod expr;
 mod input;
 mod lower;

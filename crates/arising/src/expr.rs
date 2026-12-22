@@ -7,7 +7,7 @@ static NEXT_ARENA: AtomicUsize = AtomicUsize::new(0);
 pub(crate) type Id = usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct F(Id, usize);
+pub struct F(pub(crate) Id, pub(crate) usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct V(pub(crate) Id, pub(crate) usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

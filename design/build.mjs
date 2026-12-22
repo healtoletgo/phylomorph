@@ -88,6 +88,11 @@ const bad=[...new Set([...html.matchAll(/href="#([^"]+)"/g)].map(m=>m[1]))].filt
 const gone=imgs.filter(f=>!fs.existsSync(here('img/'+f)));
 if(dup.length||bad.length||gone.length)throw Error(JSON.stringify({dup,bad,gone}));
 if(/undefined|NaN|\[object/.test(html.replace(/<script>[\s\S]*?<\/script>/g,'')))throw Error('stray value');
-fs.mkdirSync(out,{recursive:true});fs.writeFileSync(out+'/index.html',html);for(const f of imgs)fs.copyFileSync(here('img/'+f),out+'/'+f);
+fs.mkdirSync(out,{recursive:true});fs.writeFileSync(out+'/index.html',html);
+// The runtime page's live boxes: live.js beside the page, and the kernel it runs. The site has
+// the kernel at ../arising/; the artifact carries its own copy, made by npm run arising.
+fs.writeFileSync(out+'/live.js',fs.readFileSync(here('live.js'),'utf8').replace("'KERNEL/'",site?"'../arising/'":"'./arising/'"));
+if(!site){fs.mkdirSync(out+'/arising',{recursive:true});for(const f of ['arising.js','arising_bg.wasm','draw.js','depth.js','field.js']){const from=here('../docs/phylomorph/arising/'+f);if(!fs.existsSync(from))throw Error(`The live examples need docs/phylomorph/arising/${f}. Run npm run arising first.`);fs.copyFileSync(from,out+'/arising/'+f)}}
+for(const f of imgs)fs.copyFileSync(here('img/'+f),out+'/'+f);
 const words=strip(html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g,' ').replace(/></g,'> <')).split(/\s+/).length;
 console.log({pages:pages.length,changes:Object.keys(reg).length,ids:ids.length,links:(html.match(/href="#/g)||[]).length,svgs:(html.match(/<svg/g)||[]).length,imgs:imgs.length,words,bytes:html.length});

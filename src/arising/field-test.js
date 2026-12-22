@@ -1,4 +1,4 @@
-import { Checkpoint } from './arising.js';
+import { Example } from './arising.js';
 import { distribution } from './replay.js';
 
 const sampler = `
@@ -170,19 +170,19 @@ async function checkGenerality(renderer) {
   const values = new Float32Array([32, 16, 0, 0]);
   const points = Array.from({ length: 32 }, (_, i) => [2 + (i % 8) * 4, 1 + Math.floor(i / 8) * 4]);
   const strip = Array.from({ length: 256 }, (_, i) => [i, 0]);
-  const hills = new Checkpoint(false, false);
-  const fixed = new Checkpoint(true, false);
-  const moving = new Checkpoint(true, true);
-  const bumps = hills.code();
+  const hills = Example.hills();
+  const fixed = Example.disc(false);
+  const moving = Example.disc(true);
+  const bumps = hills.field();
   const spec = { source: bumps, seed: 0, width: 128, height: 128 };
   const direct = await renderer.offscreen(shader(bumps, false), values);
   let retained;
   let brush;
   try {
     retained = await renderer.offscreen(shader(bumps, true), values, spec);
-    brush = await renderer.offscreen(shader(moving.code(), true, true), values, spec);
+    brush = await renderer.offscreen(shader(moving.field(), true, true), values, spec);
     const [a, b] = await Promise.all([slice(direct, values, points), slice(retained, values, points)]);
-    const scalar = points.map(([x, y]) => hills.sample(x / 31, (y - 1) / 13, 0));
+    const scalar = points.map(([x, y]) => hills.pixel(x / 31, (y - 1) / 13, 0));
     const scalarError = errorBetween(a, scalar);
     verify(scalarError.max8Bit <= 1, 'Scalar bump disagreement');
     const bumpsError = errorBetween(a, b);
@@ -202,7 +202,7 @@ async function checkGenerality(renderer) {
       [moved, 1, moving],
     ]) {
       verify(
-        strip.every(([i]) => Math.abs(plan.sample(i / 255, 0, t)[2] - frame[i][2]) <= 1),
+        strip.every(([i]) => Math.abs(plan.pixel(i / 255, 0, t)[2] - frame[i][2]) <= 1),
         'Brush scalar disagreement',
       );
     }

@@ -62,4 +62,6 @@ calc.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   for(const x of calc.querySelectorAll('button'))x.setAttribute('aria-pressed',x===b);
   [...calc.querySelectorAll('li')].forEach((l,i)=>{l.dataset.w=w[i];l.querySelector('b').textContent=['kept','worked out again','a small part'][w[i]]});
   const s=document.createElement('span');s.textContent=n?` Sent to the graphics chip: ${n==='Nothing'?'nothing':n}.`:'';calc.querySelector('.says').replaceChildren(t,s)});
+// The live boxes start when first seen, and load the kernel only then.
+{const boxes=document.querySelectorAll('.live');const seen=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){seen.unobserve(e.target);import('./live.js').then(m=>m.start(e.target),err=>{console.error(err);const o=e.target.querySelector('.live-out');o.classList.add('bad');o.textContent='Loading the live example failed. '+err.message})}},{rootMargin:'200px'});boxes.forEach(b=>seen.observe(b))}
 show(location.hash.slice(1)||'overview');
