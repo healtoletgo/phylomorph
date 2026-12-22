@@ -99,6 +99,11 @@ reconciles them. A person who reads "nothing is lost" will expect what they
 felt to be kept. It will not be. The rule should say plainly that it is about
 the saved scene, not about experience — or the four rules are not four.
 
+**Shawn's decision, 2026-12-21.** A real gap in the latest Arising, but not a
+priority: feelings not being saved, and edits not being kept, are not
+interesting yet. Leave it for a later pass. The scoping question above stays
+open, deliberately.
+
 ### 3. The kernel's two-target agreement has no named tolerance
 
 "About 35 operations give the same answer on the processor and the graphics
