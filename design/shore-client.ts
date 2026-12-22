@@ -108,6 +108,31 @@
     if (!narrow.matches) nav.classList.remove('open');
   });
 
+  // ---- the glass fits its words, and eases to a new width when they change (another part opens)
+  const fit = () => {
+    if (narrow.matches) {
+      nav.style.width = '';
+      return;
+    }
+    const was = nav.getBoundingClientRect().width;
+    nav.style.transition = 'none';
+    nav.style.width = '';
+    const want = nav.getBoundingClientRect().width;
+    nav.style.width = `${was}px`;
+    void nav.offsetWidth; // commit the old width, so the change below animates
+    nav.style.transition = '';
+    nav.style.width = `${want}px`;
+  };
+  new MutationObserver(fit).observe(nav, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['class', 'hidden'],
+  });
+  addEventListener('resize', fit);
+  narrow.addEventListener('change', fit);
+  fit();
+
   // the canvas beyond the page: sky above the middle of the page, grass below (an over-drag shows what is there)
   const low = () =>
     document.documentElement.classList.toggle('low', scrollY > document.documentElement.scrollHeight / 2);
