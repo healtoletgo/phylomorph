@@ -79,6 +79,13 @@ export const PALETTE = {
   goodBg: ['#B9D681', '#3B5030'],
   brand: ['#0F2C45', '#FFF8E9'],
   brandLeaf: ['#2F6A1A', '#B6C98E'],
+  // attention (the current place, keyboard focus, what is selected or active), the same at both hours and in
+  // every season: one composite line from the selection guide (meta/design/selection): a champagne-white core,
+  // a pale gold body, an amber bloom, and a dark hairline that keeps it on light glass
+  goldCore: ['#FFF4CC', '#FFF4CC'],
+  gold: ['#FFD478', '#FFD478'],
+  goldBloom: ['#FFB521', '#FFB521'],
+  goldLine: ['#18130B', '#18130B'],
 } satisfies Record<string, [Hex, Hex]>;
 type Material = keyof typeof PALETTE;
 
@@ -813,7 +820,7 @@ const vars = (i: 0 | 1) =>
 /** seconds the colours take to change from one hour to the other: the time the Sun takes to set (shore.css .sun) */
 const HOUR_S = 1.8;
 const PROPERTIES =
-  [...Object.keys(PALETTE), 'nav-ink', 'glass']
+  [...Object.keys(PALETTE), 'nav-ink', 'glass', 'current']
     .map((k) => `@property --${k}{syntax:'<color>';inherits:true;initial-value:transparent}`)
     .join('') + `@property --sun-glow{syntax:'<number>';inherits:true;initial-value:1}`;
 

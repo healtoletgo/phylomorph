@@ -6,6 +6,12 @@ html{scroll-behavior:smooth}
 /* the canvas past the page's top is the sky (an over-drag shows sky, not grass); past its bottom, grass (shore-client.ts sets .low) */
 html{background:var(--zenith)}html.low{background:var(--grass)}
 body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"Palatino Linotype",Palatino,Georgia,serif;overflow-x:clip}
+/* attention is gold, and only attention: the current place in the menu, keyboard focus, what is selected, an active
+   control. One composite line (PALETTE goldCore, gold, goldBloom, goldLine): a light core, a gold body, an amber
+   bloom and a faint dark hairline, so it glows on dark glass and still holds on light */
+:root{--attend-line:0 0 0 1px var(--gold),0 0 0 1.5px color-mix(in srgb,var(--goldLine) 28%,transparent),0 0 7px 2px color-mix(in srgb,var(--goldBloom) 80%,transparent),0 0 16px 5px color-mix(in srgb,var(--goldBloom) 35%,transparent);
+ --attend-ring:0 0 0 1.5px var(--goldCore),0 0 0 3px var(--gold),0 0 0 4px color-mix(in srgb,var(--goldLine) 40%,transparent),0 0 12px 4px color-mix(in srgb,var(--goldBloom) 55%,transparent)}
+:focus-visible:not(.page,.land){outline:0;box-shadow:var(--attend-ring)}
 .skip{position:absolute;left:-9999px;top:8px;z-index:30;padding:8px 14px;background:var(--ink);color:var(--grass);font:600 16px "Alegreya Sans",sans-serif}.skip:focus{left:8px}
 
 /* the banner: sky, Sun or Moon and stars above the ocean, mountains and the tree above the land */
@@ -28,13 +34,12 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 .corner{position:absolute;right:clamp(10px,1.8vw,26px);top:clamp(12px,2vw,24px);display:flex;gap:2px}
 .corner>:is(a,button),.search>button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;cursor:pointer;filter:drop-shadow(0 1px 2px #0b1c3766)}
 .corner svg{width:22px;height:22px}.corner .gh svg{width:20px;height:20px}
-.corner>:is(a,button):hover,.search>button:hover{background:#ffffff26}.corner>:is(a,button):focus-visible,.search>button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.corner>:is(a,button):hover,.search>button:hover{background:#ffffff26}.search.open>button{color:var(--goldCore);filter:drop-shadow(0 0 1px var(--goldLine)) drop-shadow(0 0 5px var(--goldBloom))}
 /* the hour and the season buttons: each names the state it shows (aria-label), and shows that state's icon */
 .hour:not([aria-label=Dawn]) .i-sun,.hour:not([aria-label=Dusk]) .i-moon,.season:not([aria-label=Spring]) .i-spring,.season:not([aria-label=Summer]) .i-summer,.season:not([aria-label=Fall]) .i-fall,.season:not([aria-label=Winter]) .i-winter{display:none}
 /* the season's scene: in winter the tree is bare and the snow comes further down the mountains; the rest of
    the year the boughs are inside the crown and the lower snow is not there (they change at once: no fade) */
 .winter-snow{display:none}:root[data-season=winter] .winter-snow{display:inline}:root[data-season=winter] .leaves{display:none}
-.brand:focus-visible{outline:2px solid var(--brand);outline-offset:4px}
 
 /* below the horizon: the ocean and its navigation on the left, the land on the right */
 .shore{position:relative;display:grid;grid-template-columns:var(--sea) minmax(0,1fr);background:var(--deep);min-height:100vh}
@@ -46,19 +51,24 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
  padding:26px 14px 30px clamp(16px,2.2vw,32px);font:500 16px/1.45 "Alegreya Sans","Trebuchet MS",system-ui,sans-serif;--nav-ink:#FFFDF4;--nav-halo:#0B1C37}
 /* the contents lie on a pane of sea glass, with water on every side (the beach reaches 18px into the sea column, shore.ts bank(), so the right margin is larger): the water shows through, blurred and tinted toward one ink per
    hour, so every line reads the same on any water (the frost lightens the water at dawn and darkens it at dusk, so a light tint gives >= 5:1 over the brightest and darkest water) */
-.sea-nav{--nav-ink:#152B3C;--glass:#FFFFFF;margin:12px 38px 12px 12px;top:12px;max-height:calc(100vh - 24px);border-radius:12px;padding:8px 14px 8px 12px;justify-self:center;width:max-content;transition:width .35s ease,--nav-ink HOUR_S ease,--glass HOUR_S ease,backdrop-filter HOUR_S ease,-webkit-backdrop-filter HOUR_S ease,border-color HOUR_S ease;max-width:calc(100% - 50px);box-sizing:border-box;
+.sea-nav{--nav-ink:#152B3C;--current:var(--nav-ink);--glass:#FFFFFF;margin:12px 38px 12px 12px;top:12px;max-height:calc(100vh - 24px);border-radius:12px;padding:8px 14px 8px 12px;justify-self:center;width:max-content;transition:width .35s ease,--nav-ink HOUR_S ease,--current HOUR_S ease,--glass HOUR_S ease,backdrop-filter HOUR_S ease,-webkit-backdrop-filter HOUR_S ease,border-color HOUR_S ease;max-width:calc(100% - 50px);box-sizing:border-box;
  background:color-mix(in srgb,var(--glass) 28%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);--frost:blur(8px) brightness(1.25) saturate(1.05);
  border:1px solid color-mix(in srgb,#fff 45%,transparent);box-shadow:0 2px 14px #0b1c3722}
-@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav{--nav-ink:#FFFDF4;--glass:#0B1C37;--frost:blur(8px) brightness(.7) saturate(1.3);border-color:#ffffff29}}
-:root[data-mode=dark] .sea-nav{--nav-ink:#FFFDF4;--glass:#0B1C37;--frost:blur(8px) brightness(.7) saturate(1.3);border-color:#ffffff29}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav{--nav-ink:#FFFDF4;--current:var(--goldCore);--glass:#0B1C37;--frost:blur(8px) brightness(.7) saturate(1.3);border-color:#ffffff29}}
+:root[data-mode=dark] .sea-nav{--nav-ink:#FFFDF4;--current:var(--goldCore);--glass:#0B1C37;--frost:blur(8px) brightness(.7) saturate(1.3);border-color:#ffffff29}
 .sea-nav :is(a,button,.label,input,p){color:var(--nav-ink)}
 .sea-nav ul{list-style:none;margin:0;padding:0}
 .sea-nav ul ul a{font-size:15px}
 .sea-nav a{display:block;padding:3.5px 0;text-decoration:none}
 .sea-nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
-.sea-nav a[aria-current]{font-weight:700}
+.sea-nav a{position:relative;border-radius:3px}.sea-nav a:focus-visible{margin-inline:-5px;padding-inline:5px}
+/* the current page and section: a short glowing line beside it (on the sections' stem, style.css), and its words in the
+   gold's core at dusk, where gold is a light; at dawn the words keep the glass's ink and the line is the gold's pigment */
+.sea-nav a[aria-current]{font-weight:700;color:var(--current)}
+.sea-nav a[aria-current]::before{content:"";position:absolute;left:-6px;top:.45em;bottom:.45em;width:2.5px;border-radius:1px;background:var(--goldCore);box-shadow:var(--attend-line)}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav a[aria-current]{text-shadow:0 0 10px color-mix(in srgb,var(--goldBloom) 50%,transparent)}}
+:root[data-mode=dark] .sea-nav a[aria-current]{text-shadow:0 0 10px color-mix(in srgb,var(--goldBloom) 50%,transparent)}
 .sea-nav .label{display:block;margin:16px 0 2px;font-size:12.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
-.sea-nav :focus-visible{outline:2px solid var(--nav-ink);outline-offset:2px;border-radius:2px}
 .tools{margin-top:12px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
 .tools button{all:unset;cursor:pointer;padding:6px 0;font:inherit}
 .tools button:hover{text-decoration:underline;text-underline-offset:5px}
@@ -71,7 +81,6 @@ body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"P
 /* reading on the meadow */
 .land a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
 .land a:hover{text-decoration-thickness:2px}
-.land :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* the type scale, in one place: body 18/1.7 (17/1.65 on phones), lead 20, h1 34-48, h2 26, h3 20, small 15 */
 h1,h2,h3{font-family:Alegreya,Georgia,serif;font-weight:400;text-wrap:balance}
 h1{font-size:clamp(34px,4.6vw,48px);line-height:1.1}
@@ -109,7 +118,7 @@ small,.small{font-size:15px;line-height:1.5}
  :root[data-mode=dark] .open-nav{--glass:#0B1C37;--nav-ink:#FFFDF4;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}
  @media(prefers-color-scheme:dark){:root:not([data-mode=light]) .open-nav{--glass:#0B1C37;--nav-ink:#FFFDF4;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}}
  .open-nav svg{width:22px;height:22px}
- .open-nav:focus-visible{outline:2px solid var(--nav-ink);outline-offset:2px}
+ .open-nav[aria-expanded=true]{color:var(--goldCore);box-shadow:var(--attend-ring)}
 }
 @media(prefers-reduced-motion:reduce){.sea-nav,.open-nav{transition:none!important}}
 @media(forced-colors:active){.sea,.banner svg,.sun,.moon{display:none}.sea-nav :is(a,button,.label,input,p){text-shadow:none}}
@@ -126,7 +135,6 @@ small,.small{font-size:15px;line-height:1.5}
 .search{display:flex;align-items:center}
 .search input{width:0;padding:0;border:0;opacity:0;height:36px;border-radius:18px;background:#fffffff0;color:#152B3C;font:500 16px "Alegreya Sans",sans-serif;transition:width .25s ease,opacity .2s,padding .25s}
 .search.open input{width:min(240px,52vw);padding:0 14px;opacity:1}
-.search input:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .search input::-webkit-search-cancel-button{cursor:pointer}
 #hits{position:fixed;z-index:20;margin:0;padding:6px;list-style:none;width:min(560px,calc(100vw - 24px));max-height:min(70vh,640px);overflow:auto;background:var(--grass);border-radius:9px 6px 11px 6px;box-shadow:0 10px 34px #0006;font:15px/1.4 "Alegreya Sans",sans-serif}
 #hits li{margin:0;max-width:none}#hits a{display:grid;gap:1px;padding:8px 10px;color:var(--ink);text-decoration:none;border-radius:6px}#hits a:hover,#hits a:focus{background:var(--grassLit);outline:0}

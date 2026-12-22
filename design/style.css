@@ -12,7 +12,7 @@ img{display:block;max-width:100%;height:auto}.scroll{overflow-x:auto}
 /* the ocean's navigation: find, then each part with its pages, the open page with its sections */
 .grp>ul,.grp .toc{display:none}.js .grp.on>ul,.js .grp li.on>.toc{display:block}html:not(.js) .grp>ul{display:block}
 /* three levels: the part (a heading, in the serif), its pages, and the open page's sections, hung on a thin stem */
-.grp>ul{padding:0 0 4px 0}.grp .toc{margin:2px 0 8px 2px;padding:0 0 0 12px;border-left:1.5px solid color-mix(in srgb,var(--nav-ink) 45%,transparent);font-size:14.5px}.grp .toc a{padding:2.5px 0;font-weight:400;opacity:.92}
+.grp>ul{padding:0 0 4px 0}.grp .toc{margin:2px 0 8px 2px;padding:0 0 0 12px;border-left:1.5px solid color-mix(in srgb,var(--nav-ink) 45%,transparent);font-size:14.5px}.grp .toc a{padding:2.5px 0;font-weight:400;opacity:.92}.grp .toc a[aria-current]{opacity:1}.grp .toc a[aria-current]::before{left:-14px;top:.25em;bottom:.25em}
 .head p{font-size:20px;line-height:1.5;color:var(--dim);margin-bottom:0}.head{margin-bottom:34px}
 .part{margin-bottom:44px}.part.mid{background:var(--earth);color:var(--earthInk);padding:clamp(18px,3vw,34px);border-radius:13px 7px 18px 6px/8px 16px 7px 14px}.part.mid a{color:var(--earthInk)}
 .hash{margin-left:.35em;font:500 .7em "Alegreya Sans",sans-serif;text-decoration:none;opacity:.35}.hash:hover,.hash:focus{opacity:1}
@@ -40,7 +40,7 @@ pre{margin:0;padding:18px 20px;border-radius:10px;overflow-x:auto;background:var
 .aside{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px 0}
 .gist{margin-bottom:0}.when{float:right;margin:3px 0 0 14px;font-size:15px}.when a{color:var(--dim);text-decoration:none}.when a:hover{text-decoration:underline}.change:not(.key){padding-block:14px 6px}.change:not(.key) h3{margin-bottom:.25em}
 .tag{display:inline-block;padding:0 9px;border-radius:11px;margin-right:4px}.tag.yes{background:var(--goodbg);color:var(--good)}.tag.part{background:var(--dusk);color:var(--violet)}.tag.none{background:var(--coralbg);color:var(--coral)}
-.nb{white-space:nowrap}.term{all:unset;cursor:help;text-decoration:underline dotted 1.5px;text-underline-offset:4px;text-decoration-color:var(--violet)}.term:focus-visible{outline:3px solid var(--coral)}
+.nb{white-space:nowrap}.term{all:unset;cursor:help;text-decoration:underline dotted 1.5px;text-underline-offset:4px;text-decoration-color:var(--violet)}
 .word{position:fixed;inset:auto 0 24px;margin:auto;width:min(440px,92vw);padding:18px 22px;border:1px solid var(--violet);border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px #0006}.word b{font:700 22px Alegreya,Georgia,serif}.word p{margin:.3em 0 .5em}
 .doc>section>details>summary{cursor:pointer;color:var(--violet);font-weight:700;padding:10px 0}
 @media(max-width:960px){h1,h2,h3{scroll-margin-top:62px}}
@@ -48,7 +48,7 @@ pre{margin:0;padding:18px 20px;border-radius:10px;overflow-x:auto;background:var
 table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7.4em}.stack td::before{content:attr(data-l);float:left;width:6.9em;margin-left:-7.4em;color:var(--dim);line-height:1.3}.stack td:empty{display:none}}
 @media print{.js .page{display:block!important}.hash,.next{display:none!important}}
 .tour{list-style:none;padding:0;margin:0}.tour li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:6px 30px;align-items:center;max-width:none;margin-bottom:30px}.tour li:nth-child(even)>a{order:2}.tour img{width:100%;border-radius:10px}.tour h3{margin-top:0}.tour p{margin-bottom:.5em}
-.calc{border:1px solid var(--rule);border-radius:12px;padding:18px;margin-bottom:10px}.does{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.does button{min-height:44px;padding:0 16px;border:1.5px solid var(--violet);border-radius:22px;background:none;color:var(--ink);font:500 17px "Alegreya Sans",sans-serif;cursor:pointer}.does .then{border-style:dashed}.does button:hover{background:var(--dusk)}.does button[aria-pressed=true]{background:var(--violet);color:var(--bg)}.does button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.calc{border:1px solid var(--rule);border-radius:12px;padding:18px;margin-bottom:10px}.does{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.does button{min-height:44px;padding:0 16px;border:1.5px solid var(--violet);border-radius:22px;background:none;color:var(--ink);font:500 17px "Alegreya Sans",sans-serif;cursor:pointer}.does .then{border-style:dashed}.does button:hover{background:var(--dusk)}.does button[aria-pressed=true]{border-color:transparent;font-weight:700;box-shadow:var(--attend-ring)}
 .calc ol{list-style:none;padding:0;margin:0 0 14px}.calc li{display:flex;justify-content:space-between;gap:14px;max-width:none;margin:0 0 6px;padding:11px 16px;border-radius:8px;background:var(--dusk);color:var(--dim)}.calc li b{font-weight:500}.calc li[data-w="1"]{background:#f39a63;color:#201c2b}.calc li[data-w="1"] b{font-weight:700}.calc li[data-w="2"]{background:linear-gradient(90deg,var(--dusk) 78%,#f39a63 78%)}.calc li[data-w="2"] b{color:#201c2b;max-width:20%}.says{margin:0;min-height:3em}.says span{color:var(--dim)}
 .say{border-left:4px solid var(--violet);padding-left:20px;margin-bottom:1em}.say p{margin-bottom:.55em}pre+p{margin-top:1em}
 @media(max-width:760px){.tour li{grid-template-columns:1fr}.tour li:nth-child(even)>a{order:0}}
@@ -86,6 +86,6 @@ table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 @media (max-width:560px){.live[data-example="glow"] .live-out{min-height:270px}}
 /* the ocean's navigation, re-rooted: a page shows only its part; Contents is the overview, with every part (page.js) */
 .sea-nav:not(.rooted) .back-all{display:none}.sea-nav.rooted .back-all{display:block;padding:4px 0 2px;font-weight:500;text-decoration:none}
-.back-all:hover{text-decoration:underline;text-underline-offset:5px}.back-all:focus-visible{outline:2px solid var(--nav-ink);outline-offset:2px}
+.back-all:hover{text-decoration:underline;text-underline-offset:5px}
 .sea-nav.rooted .grp:not(.on){display:none}.js .sea-nav:not(.rooted) .grp:not(.on)>ul{display:none}.js .sea-nav:not(.rooted) .grp.on>.label{display:none}
 .sea-nav.rooted .grp.on .label{font:600 21px/1.25 Alegreya,Georgia,serif;letter-spacing:0;text-transform:none;margin:14px 0 8px}
