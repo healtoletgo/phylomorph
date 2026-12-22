@@ -84,8 +84,8 @@ table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 @media (max-width:560px){.live-out{min-height:7.5em}}
 .live[data-example="glow"] .live-out{min-height:230px}
 @media (max-width:560px){.live[data-example="glow"] .live-out{min-height:270px}}
-/* the ocean's navigation, re-rooted: an open page shows only its part; Contents brings back every part */
-.back-all{display:none}.sea-nav.rooted .back-all{display:block;all:unset;cursor:pointer;display:block;padding:4px 0 2px;font:inherit;font-weight:500}
+/* the ocean's navigation, re-rooted: a page shows only its part; Contents is the overview, with every part (page.js) */
+.sea-nav:not(.rooted) .back-all{display:none}.sea-nav.rooted .back-all{display:block;padding:4px 0 2px;font-weight:500;text-decoration:none}
 .back-all:hover{text-decoration:underline;text-underline-offset:5px}.back-all:focus-visible{outline:2px solid var(--nav-ink);outline-offset:2px}
-.sea-nav.rooted .grp:not(.on){display:none}.js .sea-nav:not(.rooted) .grp>ul{display:none}
+.sea-nav.rooted .grp:not(.on){display:none}.js .sea-nav:not(.rooted) .grp:not(.on)>ul{display:none}.js .sea-nav:not(.rooted) .grp.on>.label{display:none}
 .sea-nav.rooted .grp.on .label{font:600 21px/1.25 Alegreya,Georgia,serif;letter-spacing:0;text-transform:none;margin:14px 0 8px}

@@ -55,6 +55,10 @@ spec left open.
   page's sections); "‹ Contents" at the top shows every part again, without leaving the page. No new
   word: the navigation is already called Contents. Not reviewed by orin before building (a small
   view change with no new word); the restructure's merge review covers it.
+  Changed (Shawn, 2026-12-22): every state of the menu is a page. The first part, Overview, is the
+  top of the tree: on its pages the menu shows its pages and sections, then every other part's name;
+  "‹ Contents" is a link to the overview, not a button that changed the menu and left the page. This
+  removes a form (a menu state with no page), so no orin review.
 - The hours change by motion (Shawn): the Sun sets below the horizon, reddening, and the Moon rises; at
   dawn the reverse. Search is an icon in the banner's corner that opens into a field; "/" anywhere goes up
   to it; on the home page it opens the design with ?q=.

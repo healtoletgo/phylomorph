@@ -5,10 +5,12 @@ const pages=[...document.querySelectorAll('.page')],at={},last={};
 const coast=document.querySelector('.shore');
 let now;
 const nav=document.querySelector('.sea-nav');
-const back=document.createElement('button');back.type='button';back.className='back-all';back.innerHTML='<span aria-hidden="true">‹</span> Contents';
+// every state of the menu is a page: the first part (Overview) is the top of the tree, so Contents shows the
+// overview and every part; any other part's page shows only that part, under a Contents link back to the overview
+const home=nav.querySelector('.grp')?.dataset.t;
+const back=document.createElement('a');back.className='back-all';back.href='#'+pages[0].id;back.innerHTML='<span aria-hidden="true">‹</span> Contents';
 nav.querySelector('.grp')?.before(back);
-back.addEventListener('click',()=>{nav.classList.remove('rooted');nav.querySelector('.grp.on .label')?.focus()});
-const mark=()=>{nav.classList.add('rooted');
+const mark=()=>{nav.classList.toggle('rooted',now.dataset.t!==home);
   for(const g of document.querySelectorAll('.grp')){const on=g.dataset.t===now.dataset.t;g.classList.toggle('on',on);g.querySelector('.label').toggleAttribute('aria-current',false)}
   for(const li of document.querySelectorAll('.grp li[data-p]')){const on=li.dataset.p===now.id;li.classList.toggle('on',on);const a=li.querySelector(':scope>a');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
 };
