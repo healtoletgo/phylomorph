@@ -33,49 +33,59 @@ what it relates to; references. The form is a convention the pages follow, not a
 Today: `Page` with `short`, `weak` and parts of kind `to` / `mid` / `from`; `change()` called inline in page bodies;
 `WORDS`. The template is in the types, which is why every page reads the same.
 
-Proposed:
+Proposed, after orin's review (2026-12-22, accepted with changes):
 
 | Kind | One job | Replaces |
 |---|---|---|
-| Page | `{ id, title, body }`: prose with one job. Its group says which section it is in | Page's short, weak and three parts |
-| Decision | `{ id, question, choice, why, alternatives, state: open \| decided \| done, step }` in `decisions.ts`. A page links to one by id; the Decisions page and the order of work are generated from them | inline change cards, the open questions table |
-| Risk | `{ id, text, grade, settle: decision id }` in `risks.ts`. Generated into one Risks page; the introduction quotes the worst | the per-page weak point |
-| Status | `{ id, feature, state: built \| partly \| none, demo?, page }` in `status.ts`. `status('grass')` in a page renders one line; the Status page is the whole table | every "Today" part |
-| Word | `{ term, meaning }`, unchanged | |
+| Group | A section of the site, with its pages in order | unchanged |
+| Page | `{ id, title, summary, body }`: prose with one job. A generated page's body comes from a function | Page's short, weak and three parts; the `generated` flag |
+| Decision | `{ id, question, choice?, why, alternatives, step, risks: { grade, text }[] }` in `decisions.ts`. Open means no choice yet. A page links to one by id; the Decisions page, the order of work and the risks list are generated from them | inline change cards, the open questions table, the per-page weak point |
+| Status | `{ id, feature, state: built \| partial \| none, decision?, demo?, page }` in `status.ts`. `status('grass')` in a page renders one line; the Status page is the whole table. A decision is done when its status rows are built | every "Today" part |
+| Word | `{ term, meaning, pattern? }` | Word and the second table, Form |
 
-An open question and a change are the same kind (a decision) in two states, so they share one. The build keeps
-checking every link, id and picture, and that every risk settles on a decision that exists.
+An open question and a change are the same kind (a decision) with and without a choice. A risk is part of the decision
+that would settle it; a risk nothing settles yet is an open decision whose question is the risk. Weak points that today
+settle on a section, not a change, become such open decisions. There is no state keyword: open, decided and done all
+follow from the record itself.
 
 ## The model's words (from the introduction)
 
-- Ideas: form, relationship, attention. Language: value, function, object. Machine: node, edge, question, input.
-- One rule underneath: an answer stays settled until something it depends on changes.
-- Derived, not basic: appearance, kind, place, field, change over time, transition, saved scene, edit.
+- The person meets: form, relationship, attention. The author writes: object, expression. The machine runs: node, edge,
+  query. (One set of names for the three readers.)
+- One rule underneath: an answer (a node's value) stays settled until something it depends on (a node it has an edge
+  from) changes.
+- Derived, not basic: appearance, input (a node that reads nothing), function (a named expression with parameters), kind,
+  place, field, change over time, transition, saved scene, edit.
 - Retired: phenomenon (use form); step in the runtime (use node, as the kernel's code already does in `expr.rs`);
   the approach's seven ideas, the system's six and the five parts (each maps onto a row of the model).
-- Still open: the basic operations; kind versus the menu's "Form".
+- Still open: the basic operations; kind versus the menu's "Form" (orin: the menu should say Kind; a separate decision
+  for Shawn, since it changes Arising).
 - Criteria, in order: simplicity, normalcy, elegance, expressiveness (the fewest ideas with the most power), beauty,
   performance. Never traded: the fixed Eye, continuity, the artist over physics, accessibility, privacy, honest errors.
 
 ## Language check
 
-- Words: decision, risk and status are new as build kinds; each names what the document already calls a change, a
-  weak point and "Today". Node replaces step; phenomenon goes.
-- Kinds: five (Page, Decision, Risk, Status, Word), down from Page + Part ×3 + Change + Weak + Short + Word.
+- Words: decision and status are new as build kinds, naming what the document already calls a change and "Today".
+  Query (the ordinary word, as in Salsa's queries) names what attention makes. Node replaces step; phenomenon goes, with
+  its pattern in meta.ts.
+- Kinds: five (Group, Page, Decision, Status, Word), down from Group + Page + Part ×3 + Change + Weak + Short + Word +
+  Form.
 - Kernel: no new kernel; the build's existing registry of changes becomes the decision list.
-- Second paths: status today is written by hand on each page and again in the overview; it becomes one table. Open
-  questions and changes become one kind.
-- Holes: a decision can't yet say which status row it would change; add it only if the Decisions page needs it.
+- Second paths: status, written on each page and again in the overview, becomes one table; open questions, changes and
+  weak points become one kind; Word and Form become one.
+- Holes: none known.
 
 ## Order of work
 
 Each phase builds, passes `npm run quick`, and goes live (site and artifact). Prototype mode.
 
-1. **Review.** orin reviews the model and the build's kinds above, before any of it is built.
+1. **Review.** Done 2026-12-22: orin accepted both with changes, all taken (above).
 2. **Machinery** (builder, mechanical). The new kinds; move every `change()` into `decisions.ts`, every weak point into
    `risks.ts`, every "Today" table into `status.ts`; generate the Status, Decisions and Risks pages. Page text otherwise
    unchanged.
-3. **Front door.** The introduction becomes the home page; the demo strip becomes the Tour; overview goes.
+3. **Front door.** Done 2026-12-22: the introduction is the home page (Shawn: yes), with the demo strip and older notes
+   below it; the four weeks moved to meta/backlog.md (Shawn: yes). Still to do: overview goes, once the Model pages
+   exist; the demo strip becomes the Tour.
 4. **Model.** Write the three Model pages from forms, becoming, language and the semantic half of evaluation, in the
    model's words; update `WORDS`.
 5. **Internals.** Merge eight pages into three, with the runtime walkthrough and live kernel as the worked example of

@@ -1,5 +1,6 @@
 // The site's first page: Arising, every demo in one strip, and the way into the design document.
 import fs from 'node:fs';
+import { essay } from './intro.ts';
 import { shell } from './shore.ts';
 
 // newest first; every one of these must open and run
@@ -67,19 +68,6 @@ const DEMOS: Row[] = [
   ],
 ];
 
-// the document's tabs, and the question each one answers
-const TABS: [id: string, title: string, question: string][] = [
-  ['tour', 'Tour', 'Which demos should I try first?'],
-  ['philosophy', 'Philosophy', 'What is this really about?'],
-  ['experience', 'Experience', 'What is it like to use?'],
-  ['light', 'Nature', 'What should it look like?'],
-  ['language', 'Language', 'How is a scene written down?'],
-  ['approach', 'Architecture', 'How does it work underneath?'],
-  ['performance', 'Implementation', 'Is it fast, and does it break?'],
-  ['plan', 'Plan', 'What happens next?'],
-  ['review', 'Review', 'What could be wrong with it?'],
-];
-
 // pages kept for their history
 const NOTES: [href: string, title: string, when: string][] = [
   ['matter.html', 'Matter and form in full', 'the first design, 5 December'],
@@ -112,25 +100,22 @@ export function home(docs: string, beside: string) {
     if (!fs.existsSync(`${docs}/${f}`) && !fs.existsSync(`${beside}/${f}`)) missing.push(f);
   }
   if (missing.length) throw new Error(`home page: these are linked but do not exist: ${missing.join(', ')}`);
+  const text = essay('img/intro/', 'design/');
   return shell({
     title: 'Phylomorph',
     description:
       'What is the language of dreams? Phylomorph is a library for building places where a mountain, your hand and a thought can answer each other. Open the newest version, every earlier one, and the complete design.',
     head: '<meta property="og:title" content="Phylomorph"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg"><link rel="icon" href="img/mark.svg" type="image/svg+xml">',
     home: ['./', 'Phylomorph, home'],
-    nav: `<span class="label">This page</span><ul><li><a href="#start">The language of dreams</a></li><li><a href="#demos">Every version</a></li><li><a href="#design">The design</a></li><li><a href="#notes">Older notes</a></li></ul>
+    nav: `${text.contents.replace('</ul>', '<li><a href="#demos">Every version</a></li><li><a href="#notes">Older notes</a></li></ul>')}
 <span class="label">Go</span><ul><li><a href="arising/?eye">Open Arising</a></li><li><a href="design/">Read the design</a></li><li><a href="https://github.com/healtoletgo/phylomorph">Source</a></li><li><a href="https://healtoletgo.com/">Heal to Let Go</a></li></ul>`,
-    main: `<section class="intro" id="start"><h1>What is the language of dreams?</h1>
-<p class="lead">In a dream, a mountain can become a face, and a sentence a landscape. Phylomorph is a library for building places like that: describe things and how they relate, and it draws a living scene around one fixed point of view, working out only what that view needs.</p>
-<p>Its first use will be in <a href="https://bell.healtoletgo.com/">Bell &amp; Silence</a>, a meditation app, giving its practices living landscapes. Today there are mountains, seas, skies and private notes.</p>
-<p class="go"><a href="arising/?eye">Open Arising</a> <a href="design/">Read the design</a></p></section>
+    main: `<section class="essay" id="start">${text.main}</section>
 <section id="demos" aria-labelledby="d"><div class="bar"><h2 id="d">Every version still runs</h2><p>${count} demos, newest first</p><span class="move" hidden><button type="button" data-by="-1" aria-label="Newer demos">←</button><button type="button" data-by="1" aria-label="Older demos">→</button></span></div>
 <div class="strip" tabindex="0" role="group" aria-label="Demos, scroll sideways">${DEMOS.map(([t, when, l]) => `<section><h3>${t} <span>${when}</span></h3><ul>${l.map(card).join('')}</ul></section>`).join('')}</div></section>
-<section class="door" id="design" aria-labelledby="dz"><h2 id="dz"><a href="design/">What if a mountain, your hand and a thought could become each other?</a></h2>
-<p>The design says what comes next, and how. Each part answers one question.</p>
-<ul>${TABS.map(([id, t, q]) => `<li><a href="design/#${id}"><b>${t}</b><span>${q}</span></a></li>`).join('')}</ul></section>
 <section class="notes" id="notes" aria-labelledby="nz"><h2 id="nz">Older notes and studies</h2><ul>${NOTES.map(([h, t, s]) => `<li><a href="${h}">${t}</a> <span>${s}</span></li>`).join('')}</ul></section>`,
-    style: fs.readFileSync(new URL('home.css', import.meta.url), 'utf8'),
+    style:
+      fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') +
+      fs.readFileSync(new URL('home.css', import.meta.url), 'utf8'),
     script: `{const f=document.getElementById('find');f.placeholder='Search the design';f.addEventListener('keydown',e=>{const q=f.value.trim();if(e.key==='Enter'&&q)location.href='design/?q='+encodeURIComponent(q)})}
 {const s=document.querySelector('.strip'),m=document.querySelector('.move'),[a,b]=m.children;
 const show=()=>{m.hidden=s.scrollWidth<=s.clientWidth+1;a.disabled=s.scrollLeft<2;b.disabled=s.scrollLeft>s.scrollWidth-s.clientWidth-2};

@@ -13,6 +13,15 @@ The one backlog for Landfall. The order follows the project's values: simple, th
 
 Sizes are S (an hour), M (a session) and L (several). The old Land study's backlog is in archive/backlog-land-study-2026-12-11.md.
 
+## Arising: the next four weeks (moved from the design's Order of work, 2026-12-22)
+
+Each week has a question about how it works and something beautiful to show for it. An experiment that gives only one of those isn't finished. The weeks are limits on how long to spend, not promises. If a week runs out, keep what was learned and move on. Afterwards come a hand, a larger meadow, reflections and more of the language. The reasons for the order stay in the design (Plan › Order of work).
+
+- [ ] **1. The machine.** Saving, undo, Show the work, phone timings, signals from outside. To see: move the Sun over the mountains, and watch what is worked out. Answers: how much does the kernel find by itself, and how much is arranged by hand?
+- [ ] **2. Within reach.** One plant: petals, veins, shadows. Being noticed, then changed. To see: a flower near your hand that belongs to the valley behind it. Answers: can something near and detailed share one description with something far and smooth?
+- [ ] **3. The answering world.** A thought tied to the plant, one transition, breath and a bell, a companion. To see: speak to the flower, and the landscape answers. Answers: can nature, words and controls take part in one experience without special machinery?
+- [ ] **4. A meditation.** One whole practice in Bell & Silence, on a phone, through pause, lock and failure. To see: a place to sit with, better than what the app has now. Answers: does the library improve the app it was made for?
+
 ## Waiting on Shawn
 - [x] **A phone bench after the blade-pool changes.** The later LRU fix (a43f90f) brought the worst work on arrival down to 7–20 ms per view. [H]
 - [ ] **If the phone hang recurs, capture the new trail report.** The first report (a3910a3) stopped at “drawing the ground” on frame 779. The last completed frame took 45 ms. That leaves a GPU stall and an iOS tab kill open. Since 58f4f79 the report names the ground draw step and records GPU bytes by owner. [H]

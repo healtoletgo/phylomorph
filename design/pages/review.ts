@@ -152,7 +152,7 @@ export const page: Page = {
             ],
             [
               'Four weeks: the machine, the plant, the answering world, a meditation',
-              `<b>Yes</b> ${link('pl-weeks', 'As time limits, and not promises')}. Saving still comes first`,
+              '<b>Yes</b> As time limits, and not promises, kept in the backlog. Saving still comes first',
             ],
             [
               'Seven founding concepts: form, situated form, appearance, relationship, transformation, experience, demand',

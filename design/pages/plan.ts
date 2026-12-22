@@ -78,38 +78,6 @@ export const page: Page = {
             ],
           ],
         ) +
-        h3('pl-weeks', 'The next four weeks') +
-        '<p>Each week has a question about how it works and something beautiful to show for it. An experiment that gives only one of those isn’t finished. The weeks are limits on how long to spend, and not promises.</p>' +
-        table(
-          ['Week', 'What is made', 'Something worth seeing', 'What it answers'],
-          [
-            [
-              '<b>1. The machine</b>',
-              'Saving, undo, <a href="#ca-show">Show the work</a>, <a href="#pe-eye">phone timings</a>, <a href="#lb-input">signals from outside</a>',
-              'Move the Sun over the mountains, and watch what is worked out',
-              'How much does the kernel find by itself, and how much is arranged by hand?',
-            ],
-            [
-              '<b>2. Within reach</b>',
-              '<a href="#pa-flower">One plant</a>: petals, veins, shadows. <a href="#mk-notice">Being noticed</a>, then changed',
-              'A flower near your hand that belongs to the valley behind it',
-              'Can something near and detailed share one description with something far and smooth?',
-            ],
-            [
-              '<b>3. The answering world</b>',
-              'A thought tied to the plant, <a href="#pl-second">one transition</a>, breath and a bell, <a href="#th-comp">a companion</a>',
-              'Speak to the flower, and the landscape answers',
-              'Can nature, words and controls take part in one experience without special machinery?',
-            ],
-            [
-              '<b>4. A meditation</b>',
-              '<a href="#pr-first">One whole practice in Bell &amp; Silence</a>, on a phone, through pause, lock and failure',
-              'A place to sit with, better than what the app has now',
-              'Does the library improve the app it was made for?',
-            ],
-          ],
-        ) +
-        '<p>If a week runs out, keep what was learned and move on. Afterwards come a hand, a larger meadow, reflections and more of the language.</p>' +
         h3('pl-scene', 'The first scene: light') +
         fig(
           svg(

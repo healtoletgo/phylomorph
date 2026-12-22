@@ -7,8 +7,8 @@ import { concept } from './pages/overview.ts';
 import { shell } from './shore.ts';
 
 const here = (p: string) => new URL(p, import.meta.url).pathname;
-const IMAGES = ['dusk.jpg', 'eye.jpg', 'head.jpg', 'moons.jpg'];
-const DOC = 'https://phylomorph.healtoletgo.com/design/';
+/** the pictures the essay shows, from design/img/ */
+export const IMAGES = ['dusk.jpg', 'eye.jpg', 'head.jpg', 'moons.jpg'];
 
 const sections: [id: string, title: string][] = [
   ['question', 'The question'],
@@ -26,10 +26,12 @@ const sections: [id: string, title: string][] = [
 
 const h2 = (id: string) => `<h2 id="${id}">${sections.find((s) => s[0] === id)?.[1]}</h2>`;
 
-const main = `<section class="page on"><article class="doc">
+/** the essay as an article, and its contents for the navigation. img: where its pictures are; doc: the design */
+export const essay = (img: string, doc: string) => {
+  const main = `<article class="doc">
 <div class="head"><h1>Phylomorph</h1></div>
-<p class="aside"><b>Draft, 22 December 2026.</b> A proposal for the first page of the design: one essay in place of the overview, and one model in place of six lists. Nothing here is decided until Shawn says so; the model goes to review before it changes the document.</p>
-<div class="hero"><img src="dusk.jpg" alt="Snowy mountains turned pink by a low Sun, over a dark meadow, drawn live by Arising"></div>
+<p class="aside"><b>22 December 2026.</b> The first page of the design, in its new shape: one essay in place of the overview, and one model in place of six lists. The rest of the design is being moved into the same shape.</p>
+<div class="hero"><img src="${img}dusk.jpg" alt="Snowy mountains turned pink by a low Sun, over a dark meadow, drawn live by Arising"></div>
 <p class="lead">A library for building places like dreams. Describe things and how they relate, and it draws them around one fixed point of view, working out only what that view needs.</p>
 
 ${h2('question')}
@@ -61,62 +63,55 @@ part glow = moonlight { reaches = memory.site }</pre>
 <p>Today the summit, the Sun and private notes exist. The shadow, the grass and moonlight that follows a thought do not.</p>
 
 ${h2('model')}
-<p><b>A proposal.</b> Phylomorph is one small model, seen by three readers: the person in the scene, the author who writes it, and the machine that works it out. Each level is the one before it, written down.</p>
+<p>Phylomorph is one small model, seen by three readers: the person in the scene, the author who writes it, and the machine that works it out. Each reader sees the one before, written down.</p>
 ${table(
   ['The person meets', 'The author writes', 'The machine runs'],
   [
     [
       '<b>A form</b>: anything that can appear. A mountain, a word, a warmth, a button',
       '<b>An object</b>: named values, which a copy can vary. <code>oak { height = 14m }</code>',
-      'A group of <b>nodes</b>',
+      'A group of <b>nodes</b>. A node’s value is its answer',
     ],
     [
       '<b>A relationship</b>: one form depending on another',
-      '<b>A function</b> that names another form’s value. <code>shade.depth</code>',
-      'An <b>edge</b>, from one node’s answer to the node that reads it',
+      '<b>An expression</b> that names another form’s value. <code>shade.depth</code>',
+      'An <b>edge</b>, from the node it reads to the node that reads it',
     ],
     [
       '<b>Attention</b>: what is being looked at, now, and how closely',
       'Nothing. An author never writes it',
-      'The <b>question</b> each pixel asks: which direction, how wide, at what moment, for which value',
-    ],
-    [
-      'The Eye, the time, a breath, a bell',
-      '<b>Values</b> with names. <code>sun</code>, <code>breath</code>',
-      '<b>Inputs</b>',
-    ],
-    [
-      'Something you change',
-      'An <b>edit</b>: a change to the writing. Undo removes it',
-      'A new input value, or a new graph',
+      'The <b>query</b> each pixel makes: which direction, how wide, at what moment, for which value',
     ],
   ],
 )}
-<p>Underneath all three is one rule: <b>an answer stays settled until something it depends on changes.</b> The fixed Eye is its best example, because the Eye never changes.</p>
+<p>Underneath all three is one rule: <b>an answer stays settled until something it depends on changes.</b> An answer is a node’s value, and it depends on the nodes it has edges from. The fixed Eye is the rule’s best example, because the Eye never changes.</p>
 <h3>Everything else is made from these</h3>
 ${table(
   ['Word', 'What it comes down to'],
   [
-    ['Appearance', 'What a form gives when attention asks it something, from the Eye'],
+    ['Appearance', 'What a form gives when attention queries it, from the Eye'],
+    ['Input', 'A node that reads nothing, whose value comes from outside: the Eye, the time, a breath, a bell'],
+    ['Function', 'A named expression with parameters'],
     ['Kind', 'An object that others copy. Changing the kind changes every copy; changing a copy changes only that one'],
     ['Place', 'A value. Widen its numbers and a point becomes a line, an area, then a volume'],
-    ['Field', 'A function of place: a value everywhere on the land or in the sky'],
-    ['Change over time', 'A value that varies with time. A mountain growing taller needs nothing new'],
+    ['Field', 'An expression of place: a value everywhere on the land or in the sky'],
+    ['Change over time', 'An expression of the time. A mountain growing taller needs nothing new'],
     [
       'Transition',
       'A relationship between two forms’ appearances, with a progress from 0 to 1. It is what becoming needs, when no values lead from one form to the other',
     ],
     ['Saved scene', 'The writing itself. Saving, undo, recovery and sharing all rest on it'],
+    ['Edit', 'A change to an input, or to the writing, and so to the graph. Undo removes it'],
   ],
 )}
-<h3>What it would retire</h3>
+<h3>What it retires</h3>
 <ul>
 <li><b>Phenomenon.</b> The document defines it almost exactly as it defines form. One word: form.</li>
-<li><b>The approach’s seven ideas and the system’s six.</b> Each maps onto a row above: expression is a function, domain is a place, demand is attention, contribution is appearance, field is a function of place, phenomenon is form; representation and evaluation are how the machine chooses to answer.</li>
-<li><b>Step, in the runtime.</b> A calculation in the graph becomes a node, so that <i>step</i> only means a stage of the plan.</li>
-<li><b>Five parts, one job each.</b> They are the three levels and the rule, drawn as boxes.</li>
+<li><b>The approach’s seven ideas and the system’s six.</b> Each maps onto a row above: expression is an expression, domain is a place, demand is attention, contribution is appearance, field is an expression of place, phenomenon is form; representation and evaluation are how the machine chooses to answer.</li>
+<li><b>Step, in the runtime.</b> A calculation in the graph is a node, as the kernel’s own code already calls it, so that <i>step</i> only means a stage of the plan.</li>
+<li><b>Five parts, one job each.</b> They are the three readers and the rule, drawn as boxes.</li>
 </ul>
-<p><b>Still open, and not retired:</b> the basic operations, the few functions every relationship should be made from. They are chosen after two connected scenes, from what those scenes actually needed.</p>
+<p><b>Still open:</b> the basic operations, the few functions every relationship should be made from. They are chosen after two connected scenes, from what those scenes actually needed. And Arising’s menu says “Form” where the model says kind, which gives <i>form</i> two jobs.</p>
 
 ${h2('runs')}
 <p>Follow the scene into the machine. Each line of writing becomes a handful of nodes. The graph is compiled once: nodes nobody reads are dropped, parts whose inputs are all fixed are worked out on the spot, and the rest are sorted by how often their inputs change. The shape of the land changes rarely, the light more often, the view constantly, and the pixel every time.</p>
@@ -143,9 +138,9 @@ ${h2('becoming')}
 
 ${h2('today')}
 <div class="shots">
-<figure><img src="eye.jpg" alt="A mountain valley seen from the Eye by day"><figcaption>The Eye, by day</figcaption></figure>
-<figure><img src="head.jpg" alt="A headland and sea against a low Sun"><figcaption>The Headland</figcaption></figure>
-<figure><img src="moons.jpg" alt="A moon lit by the Sun in a dusk sky"><figcaption>A moon lit by the Sun</figcaption></figure>
+<figure><img src="${img}eye.jpg" alt="A mountain valley seen from the Eye by day"><figcaption>The Eye, by day</figcaption></figure>
+<figure><img src="${img}head.jpg" alt="A headland and sea against a low Sun"><figcaption>The Headland</figcaption></figure>
+<figure><img src="${img}moons.jpg" alt="A moon lit by the Sun in a dusk sky"><figcaption>A moon lit by the Sun</figcaption></figure>
 </div>
 ${table(
   ['Works well', 'Partly there', 'Not there yet'],
@@ -220,39 +215,48 @@ ${table(
     ],
   ],
 )}
-<p>Until then, the whole design is at <a href="${DOC}">the design document</a>.</p>
+<p>Until then, the whole design is at <a href="${doc}">the design document</a>.</p>
 
 ${h2('check')}
 <div class="aside">
-<p><b>Words.</b> No new words. <i>Node</i> replaces <i>step</i> in the runtime (the ordinary word for a part of a graph), so <i>step</i> keeps one meaning. <i>Phenomenon</i> is retired in favour of <i>form</i>. <i>Question</i> names what attention asks, already used that way on How it runs.</p>
-<p><b>Kinds.</b> Form, relationship, attention, value, edit. Every form can be named, copied, varied, referred to, selected and undone; attention cannot be written, by design.</p>
-<p><b>Kernel.</b> Value, function, object, over the existing graph of nodes. Nothing grows.</p>
+<p><b>Words.</b> <i>Query</i>, the ordinary word for a question asked of a store of answers, names what attention makes. <i>Node</i> replaces <i>step</i> in the runtime, as the kernel’s code already says, so <i>step</i> keeps one meaning. <i>Phenomenon</i> is retired in favour of <i>form</i>.</p>
+<p><b>Kinds.</b> Form, relationship and attention, met by the person; object and expression, written by the author; node, edge and query, run by the machine. Every form can be named, copied, varied, referred to, selected and undone; attention cannot be written, by design.</p>
+<p><b>Kernel.</b> Object and expression over the existing graph of nodes. Input, function and edit are derived. Nothing grows.</p>
 <p><b>Second paths.</b> Six lists of core ideas become one; three lists of criteria become one. Kind and the menu’s “Form” still disagree, and need one word.</p>
 <p><b>Holes.</b> The basic operations stay open by choice. The runtime has no lists or pictures as values yet, which grass will need.</p>
 </div>
-</article></section>`;
+</article>`;
+  const contents = `<span class="label">This page</span><ul>${sections.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul>`;
+  return { main, contents };
+};
 
-const nav = `<span class="label">This page</span><ul>${sections.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul>
+// The essay alone, for the Claude artifact.
+const DOC = 'https://phylomorph.healtoletgo.com/design/';
+const { main, contents } = essay('', DOC);
+const nav = `${contents}
 <span class="label">Go</span><ul><li><a href="${DOC}">The design document</a></li><li><a href="https://phylomorph.healtoletgo.com/arising/?eye">Open Arising</a></li></ul>`;
 
+const direct = process.argv[1] === new URL(import.meta.url).pathname;
 const out = process.argv[2];
-if (!out) {
+if (direct && !out) {
   process.stderr.write('usage: node design/intro.ts <folder>\n');
   process.exit(1);
 }
-fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(
-  `${out}/index.html`,
-  shell({
-    title: 'Phylomorph, a draft introduction',
-    description: 'A draft of the first page of the Phylomorph design.',
-    head: '<meta name="claude:search" content="A draft essay introducing Phylomorph, a library for drawing dreamlike places around one fixed point of view. It follows one small scene from what a person sees to how the program works it out, and proposes one model of forms, relationships and attention.">',
-    home: ['#question', 'Phylomorph'],
-    nav,
-    main,
-    style: fs.readFileSync(here('style.css'), 'utf8'),
-    script: '',
-  }),
-);
-for (const f of IMAGES) fs.copyFileSync(here(`img/${f}`), `${out}/${f}`);
-process.stdout.write(`${out}/index.html\n`);
+if (direct && out) {
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(
+    `${out}/index.html`,
+    shell({
+      title: 'Phylomorph, a draft introduction',
+      description: 'A draft of the first page of the Phylomorph design.',
+      head: '<meta name="claude:search" content="A draft essay introducing Phylomorph, a library for drawing dreamlike places around one fixed point of view. It follows one small scene from what a person sees to how the program works it out, and proposes one model of forms, relationships and attention.">',
+      home: ['#question', 'Phylomorph'],
+      nav,
+      main: `<section class="page on">${main}</section>`,
+      style: fs.readFileSync(here('style.css'), 'utf8'),
+      script: '',
+    }),
+  );
+  for (const f of IMAGES) fs.copyFileSync(here(`img/${f}`), `${out}/${f}`);
+  process.stdout.write(`${out}/index.html\n`);
+}

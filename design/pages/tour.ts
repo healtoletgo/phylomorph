@@ -81,7 +81,7 @@ export const page: Page = {
           ),
         ].join('')}</ol>` +
         h3('to-seven', 'The seventh, which doesn’t exist yet') +
-        `<p>One picture with the best of all six: the mountains, an extraordinary flower within reach, a hand resting in the same low light, a thought, and someone to talk to. No panel covers it.</p><p>It is a target, and every later version can be held against it. ${link('pl-weeks', 'The next four weeks')} build toward it.</p>` +
+        `<p>One picture with the best of all six: the mountains, an extraordinary flower within reach, a hand resting in the same low light, a thought, and someone to talk to. No panel covers it.</p><p>It is a target, and every later version can be held against it. ${link('pl-steps', 'The order of work')} builds toward it.</p>` +
         h3('to-lost', 'What was lost on the way') +
         '<p>The newest studies are the most capable, and some of the oldest are the most moving. The early ones had something <em>right here</em>: a branch leaning in, a leaf near enough to touch, small imperfections. Getting that back matters as much as anything technical.</p>' +
         table(
