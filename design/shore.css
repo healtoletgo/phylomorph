@@ -140,8 +140,9 @@ small,.small{font-size:15px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){.sun,.moon{transition:none}}
 /* search: an icon that opens into a field, in the corner with GitHub and the hour */
 .search{display:flex;align-items:center}
-.search input{width:0;padding:0;border:0;opacity:0;height:36px;border-radius:var(--radius);background:#fffffff0;color:#152B3C;font:500 16px "Alegreya Sans",sans-serif;transition:width .25s ease,opacity .2s,padding .25s}
-.search.open input{width:min(240px,52vw);padding:0 14px;opacity:1}
+.search input{width:0;padding:0;border:0;opacity:0;height:36px;border-radius:var(--radius);background:#fffffff0;color:#152B3C;font:500 16px "Alegreya Sans",sans-serif;visibility:hidden;transition:width .25s ease,opacity .2s,padding .25s,visibility 0s .25s}
+/* closed, the field is hidden, so Tab passes it by; it shows at once on opening and hides once it has shrunk */
+.search.open input{width:min(240px,52vw);padding:0 14px;opacity:1;visibility:visible;transition:width .25s ease,opacity .2s,padding .25s}
 .search input::-webkit-search-cancel-button{cursor:pointer}
 #hits{position:fixed;z-index:20;margin:0;padding:6px;list-style:none;width:min(560px,calc(100vw - 24px));max-height:min(70vh,640px);overflow:auto;background:var(--grass);border-radius:var(--radius);box-shadow:0 10px 34px #0006;font:15px/1.4 "Alegreya Sans",sans-serif}
 #hits li{margin:0;max-width:none}#hits a{display:grid;gap:1px;padding:8px 10px;color:var(--ink);text-decoration:none;border-radius:6px}#hits a:hover,#hits a:focus{background:var(--grassLit);outline:0}
