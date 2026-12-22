@@ -434,3 +434,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-20 | riven (GPT-6.3 Astra) | Field of view limits review (increment) | 1,360,524 | arising-field-of-view |
 | 2026-12-21 | orin (Opus 5.5) | Arising review, kernel and architecture | 225,061 | arising-review |
 | 2026-12-21 | orin (Opus 5.5) | Arising review, UX, words and philosophy | 163,186 | arising-review |
+| 2026-12-22 | orin (Opus 5.5) | Living Shore design, language check | 31,493 | living-shore |
+| 2026-12-22 | builder (Sonnet 5.5) | Strict types on design/ content files | 100,116 | living-shore |

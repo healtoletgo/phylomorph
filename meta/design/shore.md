@@ -1,0 +1,41 @@
+# The Living Shore: the site's look (2026-12-22)
+
+Shawn's spec (pasted 2026-12-22, "The Living Shore", prototype v8) is the canon for the look of
+phylomorph.healtoletgo.com: the home page (`design/home.ts`) and the design document
+(`design/build.ts`, `page.js`). This note records only how it lands in this code, and the decisions the
+spec left open.
+
+## Shape
+- One module, `design/shore.ts`, describes the place once: the palette (material x dawn/dusk), the
+  ocean's colour by distance below the horizon, the seeded stars, sun, moon, mountains, tree, ripples
+  and shoreline. It returns the banner, the ocean layer and the CSS; home and document both call it.
+- Dawn and dusk are the existing light and dark colour schemes (`data-mode=light|dark`, the same
+  stored key `phylomorph-mode`, OS preference when unset). Every material is `light-dark(dawn, dusk)`;
+  what only one hour shows (sun, stars, moon) is a colour that is transparent in the other. One
+  mechanism, no second theme switch.
+- One document scroll. The banner (sky, mountains, tree, logo once) scrolls away; below it a grid of
+  ocean (27%) and land. The ocean column holds the navigation, sticky at the top, transparent, on the
+  water; contrast is solved per link from the ocean's known colour (dark or light ink, small halo).
+- Document: the purple header (tabs, sub-tabs, find, mode) goes. Its contents move to the ocean:
+  find, then each tab as a label with its pages, the current page opened to its h2s, then Dawn/Dusk
+  and Horizon. Pages still show one at a time by hash; they now scroll the window, not themselves.
+  h2 sticks within its part, h3 beneath it.
+- Home: the hero photo goes (the banner replaces it); title, intro, demos strip, design door and old
+  notes sit on the meadow; ocean nav = Demos, Design, Dawn/Dusk, Horizon.
+- Narrow screens (< 760 px): the land takes the width, the ocean is a thin strip whose shore curves out
+  to the banner's sea below the horizon; "Contents" opens the same ocean as a drawer.
+- Water is still for now (no animation, so no pause control); fonts stay on Google Fonts until the look
+  is accepted, then self-host.
+
+## Language check
+- Words: **Dawn** and **Dusk** replace the button's "Light"/"Dark" (the spec's words; one meaning
+  each: the light and dark scheme). The stored values stay `light`/`dark`, the scheme names, invisible
+  to people. **Horizon**: a new button, scroll to the top of the page. **Contents**: opens the
+  navigation on narrow screens (ordinary word; replaces "On this page" summary there). No other new
+  UI words; material names (grass, earth, soil, water) are CSS-internal.
+- Kinds: page, section, link, scheme. No new kind.
+- Kernel: the colour scheme already exists; dawn/dusk reduce to it. Horizon reduces to scrolling to 0.
+- Second paths: the ocean colour is decided once (shore.ts table) and read by both the CSS gradient
+  and the nav-contrast script. Removed: the header's tabs and the separate in-page "On this page"
+  list on wide screens become one ocean nav.
+- Holes: none opened. Closed: mode toggle and navigation now live in one place on both pages.
