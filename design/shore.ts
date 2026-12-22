@@ -102,8 +102,8 @@ const SKY: [number, Material][] = [
  * `shore` is how far out to sea from the shore (the tree stands 0.56 banners inland, so the light is on its
  * sea side), `y` is from the banner's top, `r` the radius. A phone has no sea; there shore.css sets them over
  * the land, inland of the tree, and turns the tree to face them. Their reflections read the same numbers. */
-/** how far the meadow stands above the sea at the shore, in the land's units (300 = the banner's height) */
-const BLUFF = 34;
+/** how high the headland at the shore stands above the sea, in the land's units (300 = the banner's height) */
+const HEADLAND = 78;
 const SUN = { shore: 0.5, r: 0.1 };
 const MOON = { shore: 0.85, y: 0.36, r: 0.055 };
 
@@ -320,12 +320,9 @@ function landFrame(): string {
       [900, 10, 220],
       [1400, 12, 220],
     ],
-    [0, 45],
+    [30, 120], // it starts low by the shore, so the headland's face shows, and rises in front of its right side
     0.6,
   );
-  // at the shore the meadow stands a little above the sea, as a bluff cut straight down at x 0 (bluffFoot draws
-  // its earth face and the beach)
-  for (const p of meadow) p[1] = f1(p[1] - BLUFF * (1 - smooth(50, 190, p[0])));
   const nearFaces = summits(near, 60),
     hazeFaces = summits(haze, 60);
   const stop = (o: number, m: Material) => `<stop offset="${o}" style="stop-color:var(--${m})"/>`;
@@ -340,6 +337,7 @@ function landFrame(): string {
 <path d="${shadows(rand, near, nearFaces)}" fill="var(--mtnShade)" opacity=".2"/></g>
 <path d="${fill(foot)}" fill="var(--foothill)" filter="url(#paper)"/>
 <path d="${fill(coast)}" fill="var(--hill)" filter="url(#paper)"/>
+${headland()}
 <path d="${fill(meadow)}" fill="var(--grass)" filter="url(#paper)"/>
 ${tree(seeded(311), 168, 297)}
 </svg>`;
@@ -529,34 +527,31 @@ const edge = (inset: number, k: number, phase = 0) => {
   for (let y = 0; y <= 1200; y += 8) pts.push(`${f1(inset + wiggle(y, k, phase))} ${y}`);
   return pts;
 };
-/** the far end of the beach, shared by the bluff's foot (in the banner) and the top of the bank: px in the
- * bank's frame. The shore (where the grass begins) is at 28, the bluff's face stands on the sand from 17, and the
- * beach reaches out to 12; over APPROACH px down the page the beach widens to its full width. */
+/** the far end of the beach, at the foot of the headland: px in the bank's frame, where the shore is at 28.
+ * The beach comes out from under the headland's face between the shore and SHORE + EMERGE, and over APPROACH px
+ * down the page it widens and moves out to its full place (sand from 16, the wet edge at 10). */
 const SHORE = 28,
-  FACE_FOOT = 17,
-  BEACH_TOP = 12,
+  EMERGE = 10,
   APPROACH = 360;
 /** the bank's width in px: the shore.css .bank width must agree; its left is -28px, so the grass meets the shore */
 const W = 56;
-/** the bluff's foot where the land meets the sea (landFrame raises the meadow there by BLUFF): a bare earth
- * face, lit from the sea, under the grass's lit lip, and a beach in front of it; its bottom edge sits on the
- * bank's top row, so the beach runs on down the side of the page. x is px, as in the bank (x 0 is the bank's
- * left edge, the shore at 28); y is the land's own units, stretched to the bluff's height (shore.css). */
-function bluffFoot(): string {
-  const H = BLUFF;
-  const shore = SHORE;
-  // the face leans back a little from its foot on the beach to the lip, ragged, with a shaded hollow
-  const face = `M${FACE_FOOT} ${H}L${FACE_FOOT + 1} ${H - 6}L${FACE_FOOT - 0.5} ${H - 11}L${shore - 8} ${H - 17}L${shore - 9} ${H - 23}L${shore - 6} ${H - 28}L${shore - 5} 3L${shore + 2} 3L${shore + 2} ${H}Z`;
-  const hollow = `M${shore - 9.5} ${H - 12}L${shore - 7} ${H - 18}L${shore - 5} ${H - 9}L${shore - 7} ${H - 5}Z`;
-  const lip = `M${shore - 7} 5C${shore - 8} 2.5 ${shore - 4} 0 ${shore} 0L${shore + 8} 0.3L${shore + 8} 3.5L${shore - 2} 4.4Z`;
+/** the headland at the shore, in the land's units (x 0 is the shore, y 300 the sea's horizon): a grassy hill
+ * that rises from the meadow to a rounded lip over the sea, and under the lip a bare earth face, lit from the
+ * sea, going down to the waterline, where the beach comes out from under it (bank()). The meadow lies in front
+ * of the face's right side. */
+function headland(): string {
+  const top = 300 - HEADLAND;
+  const hill =
+    `M0 300L0 ${top + 26}C-3 ${top + 18} -2 ${top + 6} 9 ${top + 2}C30 ${top - 3} 80 ${top - 2} 140 ${top + 6}` +
+    `C220 ${top + 16} 320 ${top + 34} 420 ${top + 48}C500 ${top + 56} 560 ${top + 60} 640 300Z`;
+  const face =
+    `M1 ${top + 24}C8 ${top + 31} 30 ${top + 33} 62 ${top + 28}C70 ${top + 44} 66 ${top + 60} 78 300` +
+    `L3 300C0 ${top + 56} 5 ${top + 44} 1 ${top + 24}Z`;
+  const crack = `M22 ${top + 34}C27 ${top + 44} 24 ${top + 52} 32 ${top + 62}L36 ${top + 60}C29 ${top + 50} 32 ${top + 42} 27 ${top + 33}Z`;
   return (
-    `<svg class="bluff-foot" viewBox="0 0 48 ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">` +
-    // a little sand at the foot, banked up against the face; too far off to see the wet edge or the foam
-    `<path d="M${BEACH_TOP} ${H}C${BEACH_TOP + 2} ${H - 1} ${FACE_FOOT - 2} ${H - 3.5} ${FACE_FOOT + 1} ${H - 4}V${H}Z" style="fill:var(--sand)"/>` +
-    `<path d="${face}" style="fill:color-mix(in srgb,var(--soil) 70%,var(--sand))"/>` +
-    `<path d="${hollow}" style="fill:var(--soil)" opacity=".55"/>` +
-    `<path d="${lip}" style="fill:var(--grassLit)"/>` +
-    '</svg>'
+    `<path d="${hill}" fill="var(--hill)" filter="url(#paper)"/>` +
+    `<g class="headland-face"><path d="${face}" style="fill:color-mix(in srgb,var(--soil) 62%,var(--sand))" filter="url(#paper)"/>` +
+    `<path d="${crack}" style="fill:var(--soil)" opacity=".45"/></g>`
   );
 }
 /** the shore on the land's left, tiled down its height: a faint shadow on the water, a thin foam line, wet sand, dry sand, then the meadow's lit edge */
@@ -565,9 +560,9 @@ function bank(): string {
     `<path d="M${W} 0L${edge(inset, k, phase).join('L')}L${W} 1200Z" style="fill:${fillCss}" ${extra}/>`;
   const foam = (inset: number, k: number, phase: number, width: number, opacity: number) =>
     `<path d="M${edge(inset, k, phase).join('L')}" fill="none" style="stroke:var(--foam)" stroke-width="${width}" opacity="${opacity}" stroke-linecap="round"/>`;
-  // the far end of the beach, under the banner: it starts as narrow as the beach at the bluff's foot and
-  // widens toward us over APPROACH px; the bluff's earth face runs along it and sinks from view; the wet sand
-  // and the foam come into view only lower down, where they are near enough to see
+  // the far end of the beach, under the banner: it comes out from under the headland, narrow, and widens and
+  // moves out toward us over APPROACH px; the wet sand and the foam come into view only lower down, where
+  // they are near enough to see
   const ease = (t: number) => {
     const u = Math.min(1, Math.max(0, t));
     return u * u * (3 - 2 * u);
@@ -581,12 +576,11 @@ function bank(): string {
   const approach =
     `<linearGradient id="foam-near" gradientUnits="userSpaceOnUse" x1="0" y1="${APPROACH * 0.45}" x2="0" y2="${APPROACH * 0.9}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>` +
     `<mask id="foam-mask"><rect width="${W}" height="${APPROACH}" fill="url(#foam-near)"/></mask>` +
-    piece(toward(BEACH_TOP, 10, 1.2, 0, 0.35, 1), 'color-mix(in srgb,var(--sand) 58%,var(--soil))') +
-    `<path d="M${band(toward(BEACH_TOP, 10.5, 1.2, 0, 0.35, 1))}" fill="none" style="stroke:var(--foam)" stroke-width="1.6" stroke-linecap="round" mask="url(#foam-mask)"/>` +
-    piece(toward(BEACH_TOP, 16, 1.5, 0.7, 0, 1), 'var(--sand)') +
-    piece(toward(FACE_FOOT, 28, 2.6, 3.4, 0, 0.55), 'color-mix(in srgb,var(--soil) 70%,var(--sand))') +
-    piece(toward(SHORE + 1, 28, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
-    piece(toward(SHORE + 2.6, 29.6, 2.6, 3.4, 0, 1), 'var(--grass)');
+    piece(toward(SHORE, 10, 1.2, 0, 0.35, 1), 'color-mix(in srgb,var(--sand) 58%,var(--soil))') +
+    `<path d="M${band(toward(SHORE, 10.5, 1.2, 0, 0.35, 1))}" fill="none" style="stroke:var(--foam)" stroke-width="1.6" stroke-linecap="round" mask="url(#foam-mask)"/>` +
+    piece(toward(SHORE, 16, 1.5, 0.7, 0, 1), 'var(--sand)') +
+    piece(toward(SHORE + EMERGE, 28, 2.6, 3.4, 0, 1), 'var(--grassLit)') +
+    piece(toward(SHORE + EMERGE + 1.6, 29.6, 2.6, 3.4, 0, 1), 'var(--grass)');
   return (
     `<svg class="bank" aria-hidden="true" focusable="false"><defs><pattern id="bank" width="${W}" height="1200" patternUnits="userSpaceOnUse">` +
     layer(10, 1.2, 0, 'color-mix(in srgb,var(--sand) 58%,var(--soil))') + // wet sand, darker
@@ -609,7 +603,7 @@ ${seaSky()}
 <div class="sun" aria-hidden="true"></div>
 <svg class="moon" viewBox="-1 -1 2 2" aria-hidden="true" focusable="false"><path d="M0.2 -0.98A1 1 0 1 0 0.2 0.98A0.78 0.78 0 1 1 0.2 -0.98Z" fill="var(--moon)"/></svg>
 <div class="land-side">${landStars()}${landFrame()}</div>
-${bluffFoot()}
+
 <a class="brand" href="${homeHref}" aria-label="${homeLabel}">${logo('s')}</a>
 <div class="corner"><div class="search"><button type="button" class="search-open" aria-label="Search" aria-expanded="false" aria-controls="find" title="Search (/)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></g></svg></button><input id="find" type="search" placeholder="Search" aria-label="Search" autocomplete="off" enterkeyhint="search"><ul id="hits" hidden></ul></div><a class="gh" href="https://github.com/healtoletgo/phylomorph" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button type="button" class="hour" aria-label="Dusk" aria-pressed="false" title="Dawn or dusk"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></svg></button></div>
 </header>`;
@@ -636,7 +630,6 @@ ${fs
   .readFileSync(new URL('shore.css', import.meta.url), 'utf8')
   .replace('WATER_TILE', waterTile())
   .replace('OCEAN_GRADIENT', `linear-gradient(${OCEAN.map(([at, m]) => `var(--${m}) ${at}px`).join(',')})`)
-  .replaceAll('BLUFF_SHARE', String(BLUFF / 300))
   .replaceAll('SUN_SHORE', String(SUN.shore))
   .replaceAll('SUN_R', String(SUN.r))
   .replaceAll('MOON_SHORE', String(MOON.shore))
