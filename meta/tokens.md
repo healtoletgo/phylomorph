@@ -449,4 +449,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | general-purpose (Opus 5.5) | Persona audit: technical artist and engine programmer | 94,307 | site-rework |
 | 2026-12-22 | orin (Opus 5.5) | Arising grass design review (rejected: wrong scene, grid cells) | 45,483 | arising-grass |
 | 2026-12-22 | orin (Opus 5.5) | Arising grass design, second review (accepted with changes) | 41,851 | arising-grass |
-| 2026-12-22 | orin (Opus 5.5) | Kernel fold review (accepted with changes) | n/a | arising-grass |
+| 2026-12-22 | orin (Opus 5.5) | Kernel fold review (accepted with changes) | 49,323 | arising-grass |
