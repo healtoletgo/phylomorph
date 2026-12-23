@@ -1020,7 +1020,7 @@ export const DECISIONS: Decision[] = [
     step: 2,
   },
   {
-    page: 'philosophy',
+    page: 'thoughts',
     id: 'ph-thought',
     title: 'Make a thought part of the experience',
     today: 'A thought is an entry in a panel beside the picture.',
@@ -1038,7 +1038,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'philosophy',
+    page: 'experience',
     id: 'ph-one',
     title: 'Settle whether the viewer is inside the world',
     today:
@@ -1052,7 +1052,7 @@ export const DECISIONS: Decision[] = [
     step: 2,
   },
   {
-    page: 'philosophy',
+    page: 'painting',
     id: 'ph-physics',
     title: 'Treat physics as a default',
     today: 'Light and sky follow physical rules, with a few sliders.',
@@ -1066,7 +1066,7 @@ export const DECISIONS: Decision[] = [
     key: true,
   },
   {
-    page: 'philosophy',
+    page: 'transform',
     id: 'ph-transform',
     title: 'Test transformation, not just light',
     today: 'No form can turn into another in Arising.',
@@ -1085,7 +1085,7 @@ export const DECISIONS: Decision[] = [
     step: 3,
   },
   {
-    page: 'philosophy',
+    page: 'experience',
     id: 'ph-check',
     title: 'Put a one-page checklist beside the long guide',
     today: 'The experience guide is about 11,600 words of careful reasoning.',
@@ -1151,7 +1151,7 @@ export const DECISIONS: Decision[] = [
         grade: 1,
         text: 'The founding idea has never been tried on a newcomer. They may see a pretty landscape and nothing more.',
         label: 'watching five people use it',
-        page: 'philosophy',
+        page: 'experience',
       },
     ],
     title: 'Show it to people who have never seen it',
@@ -1581,7 +1581,7 @@ export const DECISIONS: Decision[] = [
   {
     id: 'q-are-forms-relationships-and-attention',
     title: 'Are forms, relationships and attention enough for everything?',
-    why: 'Recommendation: Treat it as a guess, and test it on the connected scenes. <a href="#ph-three">It would be far simpler, if true</a>',
+    why: 'Recommendation: Treat it as a guess, and test it on the connected scenes. <a href="#model">The model now rests on them</a>',
     page: 'questions',
   },
   {

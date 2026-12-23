@@ -66,7 +66,7 @@ export const page: Page = {
         table(
           ['Ambition', 'The question'],
           [
-            ['<b>Philosophy</b>', 'What is the language of dreams? <a href="#philosophy">The idea</a>'],
+            ['<b>Philosophy</b>', 'What is the language of dreams? <a href="#model">The model</a>'],
             [
               '<b>Engineering</b>',
               'How little work can a rich experience take? <a href="#runs">How one is calculated</a>',
@@ -125,7 +125,7 @@ export const page: Page = {
             ['<b>See it</b><br>5 minutes', '<a href="#tour">Six studies to open and play with</a>'],
             [
               '<b>Understand it</b><br>15 minutes',
-              '<a href="#philosophy">The idea</a>, <a href="#transform">Becoming</a>, <a href="#runs">How one experience is calculated</a>. The purple box at the top of each page gives the short version',
+              '<a href="#model">The model</a>, <a href="#transform">Becoming</a>, <a href="#runs">How one experience is calculated</a>. The purple box at the top of each page gives the short version',
             ],
             [
               '<b>Build it</b><br>as long as it takes',
@@ -136,7 +136,7 @@ export const page: Page = {
         table(
           ['Tab', 'The question it answers'],
           [
-            ['<a href="#philosophy">Philosophy</a>', 'What is this really about?'],
+            ['<a href="#model">Model</a>', 'What is this really about?'],
             ['<a href="#experience">Experience</a>', 'What is it like to use?'],
             ['<a href="#light">Nature</a>', 'What should it look like?'],
             ['<a href="#language">Language</a>', 'How is a scene written down, and how does writing become a picture?'],
@@ -165,7 +165,7 @@ export const page: Page = {
             [
               'Bring thoughts into the scene',
               'They live in a separate panel, which contradicts the central idea',
-              '<a href="#ph-thought">Philosophy</a>',
+              '<a href="#ph-thought">Thoughts</a>',
             ],
             [
               'Let one phenomenon affect another',

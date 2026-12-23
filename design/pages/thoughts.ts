@@ -179,7 +179,8 @@ export const page: Page = {
         '<p>The largest change, <a href="#ph-thought">making a thought part of the experience</a>, is argued under Philosophy. These follow from it.</p>' +
         decision('th-private') +
         decision('th-rules') +
-        decision('th-comp'),
+        decision('th-comp') +
+        decision('ph-thought'),
     },
     {
       kind: 'from',

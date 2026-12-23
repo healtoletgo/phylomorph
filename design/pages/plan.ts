@@ -1,5 +1,5 @@
 import { decision } from '../decide.ts';
-import { arr, box, fig, h3, link, rows, svg, table } from '../lib.ts';
+import { arr, box, fig, h3, link, rows, svg, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const F = (id: string) => (f: string) => `<a href="#${id}">${f}</a>`;
@@ -163,7 +163,38 @@ export const page: Page = {
             ['Continuity', 'Filmed closely, does anything jump?'],
           ],
         ) +
-        '<p>The criteria themselves are under <a href="#ph-criteria">Philosophy</a>. One more is for the person: did they want to keep playing?</p>' +
+        '<p>One more is for the person: did they want to keep playing? The site’s introduction proposes one ordered list in place of these eight.</p>' +
+        h3('ph-criteria', 'Eight criteria for judging any design') +
+        table(
+          ['Criterion', 'The test', 'So it rules out'],
+          [
+            ['<b>Simplicity</b>', 'Can anything be removed?', 'A new concept for each new feature'],
+            [
+              '<b>Elegance</b>',
+              'Do different things share one mechanism?',
+              'Separate systems for water, light and thought',
+            ],
+            ['<b>Performance</b>', 'Is any work being done that doesn’t show?', 'Making it blurrier to make it faster'],
+            [
+              '<b>Expressive power</b>',
+              'Can old parts combine into something new?',
+              'Effects that only work in one place',
+            ],
+            ['<b>Philosophical alignment</b>', 'Does everything appear around the Eye?', 'A free-flying camera'],
+            [
+              '<b>Artistic sovereignty</b>',
+              'Does a painted shadow work exactly like a calculated one?',
+              'Physics that can’t be overruled',
+            ],
+            [
+              '<b>Beauty</b>',
+              'Do people want to keep looking? If not, is the idea behind it wrong?',
+              '“Correct” but lifeless',
+            ],
+            ['<b>Continuity</b>', 'Does anything jump when filmed closely?', 'Things that pop or crossfade'],
+          ],
+        ) +
+        `<details><summary>The criteria in the project’s own words</summary>${ul(['<b>Radical simplicity.</b> Count concepts and moving parts. Remove each one we can do without.', '<b>Radical elegance.</b> Find the common operation in seemingly different phenomena.', '<b>Radical performance.</b> Eliminate unnecessary work before tuning what remains.', '<b>Radical expressive power.</b> Compose new experiences from existing operations.', '<b>Philosophical alignment.</b> Let phenomena arise relative to the observing Eye.', '<b>Artistic sovereignty.</b> Inference supplies editable defaults. An authored occurrence and an inferred one with identical values have identical semantics.', '<b>Radical beauty.</b> Judge the image, its composition, light, colour and motion alongside the timings.', '<b>Radical continuity.</b> Inspect turns, zoom, edits and transitions in motion. Preserve identity and quality throughout.'])}</details>` +
         h3('pl-studies', 'The larger tests that follow') +
         '<p>These were set out before this plan. Each asks one question of the approach, and each now has a place in the steps.</p>' +
         table(

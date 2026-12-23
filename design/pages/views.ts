@@ -1,5 +1,5 @@
 import { decision } from '../decide.ts';
-import { B, fig, h3, mid, svg, table, txt, ul } from '../lib.ts';
+import { arr, B, fig, h3, mid, rows, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const V = [
@@ -95,6 +95,47 @@ export const page: Page = {
             ['10 to 50 km', 'Far ranges, and the sea’s horizon'],
           ],
         ) +
+        h3('ph-depth', 'One space, from awareness to infinity') +
+        '<p>Distance in Phylomorph is how far away something <em>feels</em>. It runs from immediate awareness to infinity. Size is separate, so the Sun could become a sentence without flying toward the viewer.</p>' +
+        fig(
+          svg(
+            900,
+            150,
+            'A line of subjective depth from 0, awareness, to 1, infinity',
+            arr('M40 80H870') +
+              rows([
+                [70, 'thought'],
+                [200, 'breath'],
+                [330, 'hand'],
+                [460, 'grass'],
+                [620, 'mountain'],
+                [790, 'Sun, stars'],
+              ])
+                .map(
+                  ([x, t], i) => `<circle cx="${x}" cy="80" r="9" fill="var(--violet)"/>${mid(x, i % 2 ? 112 : 56, t)}`,
+                )
+                .join('') +
+              txt(40, 142, '0: immediate awareness', B) +
+              txt(870, 142, '1: infinity', `${B} text-anchor="end"`),
+          ),
+          'The scale is a proposal. How metres map onto it is still open.',
+        ) +
+        h3('ph-disc', 'The world seen from outside') +
+        '<p>An early way to picture this: a small round world, floating in its own sky. In the middle stands one person, life size, with a tree, a stream and a few ferns within reach. Moving outward in <em>every</em> direction things shrink and grow simpler, until at the rim, about 75 metres away, whole mountain ranges stand two or three metres tall. From the centre it all looks vast.</p>' +
+        fig(
+          svg(
+            900,
+            230,
+            'A flat round world seen from the side: a person and tree full size at the centre, hills and mountains shrinking toward both edges',
+            `<ellipse cx="450" cy="168" rx="410" ry="42" fill="var(--dusk)" stroke="currentColor"/><g fill="var(--violet)"><path d="M60 158 82 142 100 152 122 138 146 160Z" opacity=".5"/><path d="M754 160 780 140 802 152 822 142 842 158Z" opacity=".5"/><path d="M170 166Q210 140 256 168Z" opacity=".6"/><path d="M640 168Q690 138 734 166Z" opacity=".6"/></g><g fill="var(--good)"><circle cx="310" cy="158" r="7"/><circle cx="322" cy="162" r="6"/><circle cx="592" cy="160" r="7"/><circle cx="516" cy="92" r="34"/></g><path d="M516 166V104" stroke="currentColor" stroke-width="6"/><circle cx="450" cy="112" r="8" fill="currentColor"/><path d="M450 122V146M450 146 441 170M450 146 459 170M439 142 450 126 461 142" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="700" cy="44" r="16" fill="#f0934f"/><circle cx="190" cy="48" r="10" fill="currentColor" opacity=".45"/>` +
+              mid(450, 222, 'full size and full detail') +
+              txt(40, 222, 'small and simple') +
+              txt(860, 222, 'small and simple', 'text-anchor="end"'),
+          ),
+          'Detail depends on distance from the person, and never on where someone else might be looking from.',
+        ) +
+        `<p>Scenes are written in real metres. This picture says how the program should spend its effort: most of it close to you.</p>
+<p>The Eye is meant as the left eye, by tradition the receiving one.</p>` +
         h3('vw-dream', 'What makes a dream believable') +
         '<p>Five impossible peaks are fine. What breaks the spell is a stream that ignores its stones, or stepping from sun into a grove and finding the ground unchanged.</p>' +
         ul([

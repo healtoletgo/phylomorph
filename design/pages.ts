@@ -14,7 +14,6 @@ import { page as making } from './pages/making.ts';
 import { page as model } from './pages/model.ts';
 import { page as overview } from './pages/overview.ts';
 import { page as painting } from './pages/painting.ts';
-import { page as philosophy } from './pages/philosophy.ts';
 import { page as plan } from './pages/plan.ts';
 import { page as plants } from './pages/plants.ts';
 import { page as practices } from './pages/practices.ts';
@@ -31,10 +30,9 @@ import { page as weak } from './pages/weak.ts';
 
 export const GROUPS: Group[] = [
   { name: 'Overview', pages: [overview, tour] },
-  { name: 'Philosophy', pages: [philosophy, body, painting] },
-  { name: 'Experience', pages: [experience, thoughts, making, practices] },
-  { name: 'Nature', pages: [light, land, water, plants, views] },
+  { name: 'Guide', pages: [experience, thoughts, making, practices] },
   { name: 'Model', pages: [model, language, transform] },
+  { name: 'Library', pages: [painting, light, land, water, plants, views, body] },
   { name: 'Internals', pages: [runs, runtime, library, errors] },
   { name: 'Plan', pages: [plan, changes, history] },
   { name: 'Review', pages: [review, weak, questions] },

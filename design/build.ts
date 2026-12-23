@@ -230,7 +230,7 @@ const derive = () => {
   if (overview)
     overview.html = overview.html.replace(
       '<!--WEAK3-->',
-      `<ul class="weaks">${['language', 'plants', 'philosophy']
+      `<ul class="weaks">${['language', 'plants', 'experience']
         .map((id) => weakOf(id))
         .filter((c) => c !== undefined)
         .map(weakRow)

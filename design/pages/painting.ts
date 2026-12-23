@@ -98,7 +98,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'pn-mid',
-      body: decision('pn-alike') + decision('pn-library-first'),
+      body: decision('pn-alike') + decision('pn-library-first') + decision('ph-physics'),
     },
     {
       kind: 'from',

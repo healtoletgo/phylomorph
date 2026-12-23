@@ -29,6 +29,44 @@ export const page: Page = {
       body:
         `
 <p>At rest there is only the scene and three small marks. Everything else appears when asked for, and goes when finished with. Here is one short visit.</p>
+` +
+        h3('ph-why', 'What one experience makes possible') +
+        fig(
+          svg(
+            900,
+            300,
+            'Left: an ordinary virtual world contains a viewer and has an interface on top. Right: in Phylomorph, one experience contains world, body, thoughts and controls',
+            txt(20, 26, 'An ordinary virtual world', B) +
+              box(20, 44, 390, 46, 'Interface', '') +
+              `<rect x="20" y="104" width="390" height="176" fill="var(--bg)" stroke="currentColor"/>` +
+              txt(38, 130, 'World', B) +
+              box(52, 160, 120, 70, 'Mountain') +
+              box(262, 160, 120, 70, 'Viewer', 'a body with a|camera', 'bad') +
+              arr('M262 195H176', 'looks at', 219, 184) +
+              txt(490, 26, 'Phylomorph', B) +
+              `<rect x="490" y="44" width="390" height="236" rx="26" fill="var(--goodbg)" stroke="var(--good)" stroke-width="2"/>` +
+              txt(512, 72, 'Experience', B) +
+              box(514, 92, 160, 74, 'Mountain') +
+              box(694, 92, 160, 74, 'Thought') +
+              box(514, 184, 160, 74, 'Body') +
+              box(694, 184, 160, 74, 'Controls', 'for changing it'),
+          ),
+          'Left, the viewer is one object in the world, and the interface sits on top of both. Right, nothing sits outside.',
+        ) +
+        table(
+          ['An ordinary virtual world', 'Phylomorph'],
+          [
+            ['A shadow falls away from the Sun, always', 'It can fall toward the Sun, if that is how it feels'],
+            [
+              'A note is stored in another window',
+              'A memory sits beside the mountain it is about, and can change its light',
+            ],
+            ['Warmth is a colour setting', 'Warmth is something present, with no place of its own'],
+            ['The viewer walks to things', 'Things come forward, change and withdraw'],
+            ['A tree is a tree', 'A tree can become a sentence, and the sentence a thousand birds'],
+          ],
+        ) +
+        `
 <div class="phones">${[
           phone('1. Arrive', 'The scene and three quiet marks.', marks),
           phone(
@@ -149,7 +187,9 @@ export const page: Page = {
         fold(
           'Orient when opened: a proposal',
           '<p>The mark unfolds into a narrow ribbon along the short edge of the screen. Drag along it to change one thing, such as direction, time or latitude. Drag across it to change <em>which</em> thing. It carries on with momentum, can tick under the finger, and folds away when done. Ordinary buttons do the same for anyone who doesn’t find the gesture.</p>',
-        ),
+        ) +
+        h3('ph-fun', 'It should be fun') +
+        '<p>Go into a world, poke at it, make something, talk to someone about it, change how reality works and see what happens. That pleasure is a goal in itself, and a good test of the others. If nobody plays with it, something is wrong with the ideas or with the making.</p>',
     },
     {
       kind: 'mid',
@@ -161,12 +201,47 @@ export const page: Page = {
         decision('ux-select') +
         decision('ux-names') +
         decision('ux-access') +
-        decision('ux-fail'),
+        decision('ux-fail') +
+        decision('ph-one') +
+        decision('ph-check'),
     },
     {
       kind: 'from',
       id: 'ux-now',
       body:
+        fig(
+          svg(
+            900,
+            300,
+            'Today: a canvas holding sky, moon, land and sea, and separate panels holding thoughts, messages and controls',
+            `<rect x="20" y="30" width="470" height="250" fill="var(--bg)" stroke="currentColor"/>` +
+              txt(38, 58, 'The picture', B) +
+              box(44, 76, 200, 76, 'Sky, Sun, stars') +
+              box(264, 76, 200, 76, 'Moons', 'can light each other', 'good') +
+              box(44, 172, 420, 76, 'Land and sea') +
+              `<rect x="540" y="30" width="340" height="250" fill="var(--coralbg)" stroke="var(--coral)"/>` +
+              txt(558, 58, 'Panels beside it', B) +
+              box(564, 76, 140, 76, 'Thoughts', 'a list', 'bad') +
+              box(718, 76, 140, 76, 'Messages', 'a list', 'bad') +
+              box(564, 172, 294, 76, 'Controls', '', 'bad'),
+          ),
+          'The picture honours the philosophy. The panels don’t yet.',
+        ) +
+        table(
+          ['Idea', 'Today'],
+          [
+            ['A fixed Eye', '<b>Built.</b> Every scene is seen from one point'],
+            ['Natural beauty without literalism', '<b>Built for skies.</b> Land is still smooth and empty'],
+            ['One space for everything', '<b>Not built.</b> Thoughts are outside'],
+            ['Subjective depth', '<b>Not built.</b> Distance is in metres'],
+            [
+              'One thing becoming another',
+              '<b>Not in Arising.</b> An earlier version divided and gathered ink in two dimensions',
+            ],
+            ['A body', '<b>Not built</b>'],
+            ['More than one person', '<b>Not built</b>, and not planned yet'],
+          ],
+        ) +
         `<div class="phones real">${[
           ['p-day', 'At rest', 'Quiet and full-screen. This is right.'],
           ['p-orient', 'Orient', 'The best panel: the scene stays visible.'],

@@ -27,6 +27,19 @@ const bits = [
   [126, 126, 7],
 ];
 
+const drop = (x: number, y: number, s: number, o = 1) =>
+  `<path transform="translate(${x} ${y}) scale(${s})" d="M0-30C16-8 22 2 22 12A22 22 0 0 1-22 12C-22 2-16-8 0-30Z" fill="var(--violet)" opacity="${o}"/>`;
+
+const flower = (x: number, y: number) =>
+  `<path d="M${x} ${y}V${y + 70}" stroke="var(--good)" stroke-width="5"/><path d="M${x} ${y + 50}q24-18 32-4q-14 14-32 10" fill="var(--good)"/>` +
+  [0, 60, 120, 180, 240, 300]
+    .map(
+      (a) =>
+        `<ellipse cx="${x}" cy="${y - 19}" rx="11" ry="19" fill="var(--violet)" transform="rotate(${a} ${x} ${y})"/>`,
+    )
+    .join('') +
+  `<circle cx="${x}" cy="${y}" r="10" fill="#f0934f"/>`;
+
 export const page: Page = {
   id: 'transform',
   title: 'Becoming',
@@ -210,6 +223,34 @@ export const page: Page = {
             ['A thought sinks into the meadow, and a flower stands there', 'From the view back to the world'],
           ],
         ) +
+        fig(
+          svg(
+            900,
+            210,
+            'A few drops gather into a thought, the thought becomes a flower, and the flower comes apart',
+            drop(80, 95, 1.5) +
+              mid(80, 190, 'something stirs') +
+              arr('M130 95H190') +
+              `<path d="M205 62h130v52h-86l-16 15v-15h-28z" fill="var(--bg)" stroke="var(--violet)" stroke-width="3"/>` +
+              mid(270, 94, 'I remember this') +
+              mid(270, 190, 'a thought') +
+              arr('M352 95H412') +
+              drop(450, 92, 1) +
+              drop(478, 76, 0.5) +
+              drop(430, 60, 0.35) +
+              mid(455, 190, 'it comes apart') +
+              arr('M505 95H565') +
+              flower(620, 70) +
+              mid(620, 190, 'a flower') +
+              arr('M675 95H735') +
+              drop(780, 100, 0.9, 0.8) +
+              drop(815, 72, 0.5, 0.6) +
+              drop(840, 108, 0.35, 0.45) +
+              drop(800, 52, 0.25, 0.35) +
+              mid(808, 190, 'and is gone'),
+          ),
+          'A thought comes apart and gathers into a flower. In a dream, things appear, vanish and become one another, and one picture never simply fades into the next. <a href="#transform">How that could work.</a>',
+        ) +
         h3('tr-write', 'Written down') +
         code(
           `part becoming = transition { from     = summit
@@ -232,7 +273,7 @@ export const page: Page = {
     {
       kind: 'mid',
       id: 'tr-mid',
-      body: decision('tr-live') + decision('tr-hold') + decision('mf-memory'),
+      body: decision('tr-live') + decision('tr-hold') + decision('mf-memory') + decision('ph-transform'),
     },
     {
       kind: 'from',
