@@ -1033,7 +1033,7 @@ export const DECISIONS: Decision[] = [
         why: 'The purest version, but typing and screen readers would stop working.',
       },
     ],
-    note: 'It can start as ordinary text placed in the scene, with the panel kept as a list of all thoughts. See <a href="#th-to">how thoughts behave</a>.',
+    note: 'It can start as ordinary text placed in the scene, with the panel kept as a list of all thoughts. See <a href="#thoughts">how thoughts behave</a>.',
     step: 3,
     key: true,
   },
@@ -1527,7 +1527,7 @@ export const DECISIONS: Decision[] = [
   {
     id: 'q-will-people-see-the-scenes',
     title: 'Will people see the scene’s text?',
-    why: 'Recommendation: Only those who ask. Touch comes first. <a href="#ln-to">The text and the controls are one thing</a>, so nobody is missing anything',
+    why: 'Recommendation: Only those who ask. Touch comes first. <a href="#language">The text and the controls are one thing</a>, so nobody is missing anything',
     page: 'questions',
   },
   {

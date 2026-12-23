@@ -126,7 +126,7 @@ export const REFS = {
     ),
   ),
   'vw-from':
-    `<h3 id="vw-close">How close it has come</h3><p>The same two directions, as they should look and as Landfall draws them.</p>` +
+    '<p>The same two directions, as they should look and as Landfall draws them.</p>' +
     pair(
       ref('r-022', 'A sharp grey summit over firs and a flowering meadow', 'North-north-east.'),
       ref(

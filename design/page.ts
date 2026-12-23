@@ -1,6 +1,6 @@
 // The shapes of the design document's content. A page is one object (design/pages/<id>.ts), and design/pages.ts
 // lists them in reading order. Every field has a name, so a mistake is a type error on its own line, and the
-// mistakes types cannot catch (a link to nowhere, a missing weak point) are reported by design/build.ts.
+// mistakes types cannot catch (a link to nowhere, a change shown twice) are reported by design/build.ts.
 
 /** The five steps of the plan. Every change names the step it belongs to. */
 export const STEPS = { 1: 'Protect', 2: 'Clear', 3: 'Connect', 4: 'Extract', 5: 'Grow' } as const;
@@ -43,7 +43,7 @@ export type Decision = {
 export type Risk = { grade: Grade; text: string; label: string; page?: string; at?: string };
 
 /**
- * What one feature is today, kept in design/status.ts and shown on the page `page` by status('id'). `note` holds the
+ * What one feature is today, kept in design/status.ts and listed on the Status page, under the page `page`. `note` holds the
  * rest of the words; `decision` and `demo` link to the change that would move it on and to a demo that shows it.
  */
 export type Status = {
@@ -56,25 +56,17 @@ export type Status = {
   page: string;
 };
 
-/** The summary at the top of a page. `change` and `now` finish the headings of its 'mid' and 'from' parts. */
-export type Short = { idea: string; example: string; today: string; change?: string; now?: string };
-
 /**
- * One section of a page. The 'to' part says where the design is going, 'mid' what has to change (its changes are
- * here), 'from' where things are today. 'mid' and 'from' headings come from the page's `short` when `title` is left out.
+ * A page: one HTML string. It opens with lead(idea, example), then says where the design is going, then shows its
+ * changes under a "Decisions" heading (decisions(id, ...)). The build adds one line at the end linking to the Status page.
  */
-export type Part =
-  | { kind: 'to'; id: string; title: string; body: string }
-  | { kind: 'mid' | 'from'; id: string; title?: string; body: string };
-
 export type Page = {
   /** the page's address (#id) and its file name: design/pages/<id>.ts */
   id: string;
   title: string;
-  /** one line, shown in the menu's page head */
+  /** one line, shown under the page's title and in the menu's page head */
   summary: string;
-  short?: Short;
-  parts: Part[];
+  body: string;
 };
 
 export type Group = { name: string; pages: Page[] };

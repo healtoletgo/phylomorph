@@ -5,5 +5,5 @@ export const page: Page = {
   id: 'status',
   title: 'Status',
   summary: 'What is built, partly built and not built, page by page.',
-  parts: [],
+  body: [].join(''),
 };

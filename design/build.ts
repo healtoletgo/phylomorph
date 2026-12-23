@@ -13,7 +13,7 @@ import { DECISIONS } from './decisions.ts';
 import { WORDS } from './meta.ts';
 import type { Decision, Page, Problem, Risk } from './page.ts';
 import { describe, problem, problems, STEPS, show } from './page.ts';
-import { GROUPS } from './pages.ts';
+import { GROUPS, NOTES } from './pages.ts';
 import { place } from './refs.ts';
 import { shell } from './shore.ts';
 import { STATUS } from './status.ts';
@@ -21,11 +21,9 @@ import { anchorHeadings, explainTerms, stripTags, tagStatusWords } from './text.
 
 const here = (f: string) => new URL(f, import.meta.url);
 
-/** pages that have no weak point of their own: the front door, the tour, and the list of open questions */
-const NO_WEAK_POINT = ['tour', 'questions'];
 /** pages the build writes itself, from the decisions: Every change and Weak points */
 const GENERATED = ['changes', 'weak', 'status'];
-/** pages that get no explained words and no summary box */
+/** pages that get no explained words */
 const PLAIN = ['changes', 'weak', 'status'];
 const GRAVE: Record<number, string> = {
   1: 'Could sink the idea',
@@ -49,9 +47,6 @@ type Carried = { risk: Risk; decision: Decision; page: string };
 const carried: Carried[] = DECISIONS.flatMap((decision) =>
   (decision.risks ?? []).map((risk) => ({ risk, decision, page: risk.page ?? decision.page })),
 );
-/** a page's weak point: the worst of the risks it carries (a page may carry several once pages merge) */
-const weakOf = (pageId: string): Carried | undefined =>
-  carried.filter((c) => c.page === pageId).sort((a, b) => a.risk.grade - b.risk.grade)[0];
 
 // ---- validate: what the types cannot see
 
@@ -76,13 +71,6 @@ const validateDecisions = (pages: Set<string>) => {
         );
     }
   }
-  for (const page of NO_WEAK_POINT)
-    for (const c of carried.filter((x) => x.page === page))
-      problem(
-        `page "${page}" carries a risk (on decision "${c.decision.id}"), and it has no weak point`,
-        'remove the page field from that risk, or give it another page',
-        'design/decisions.ts',
-      );
 };
 
 const validateStatus = (pages: Set<string>) => {
@@ -112,62 +100,46 @@ const validate = () => {
     if (seen.has(page.id))
       problem(`page "${page.id}" is listed twice`, 'each page once, in design/pages.ts', 'design/pages.ts');
     seen.add(page.id);
-    if (!GENERATED.includes(page.id) && page.parts.length === 0)
+    if (!GENERATED.includes(page.id) && page.body.trim() === '')
       problem(
-        `page "${page.id}" has no parts`,
-        `parts: [{ kind: 'to', id: '${page.id}-to', title: '…', body: '…' }]`,
+        `page "${page.id}" has no body`,
+        `body: [lead('the idea', 'an example'), '<p>what it says</p>'].join('')`,
         pageFile(page.id),
       );
-    if (!GENERATED.includes(page.id) && !weakOf(page.id) && !NO_WEAK_POINT.includes(page.id)) {
+  }
+  const noted = new Set<string>();
+  for (const n of NOTES) {
+    if (!seen.has(n.page) || GENERATED.includes(n.page))
       problem(
-        `page "${page.id}" has no weak point`,
-        `risks: [{ grade: 2, text: 'what could be wrong', label: 'what would settle it', page: '${page.id}' }], on the decision that would settle it in design/decisions.ts`,
-        'design/decisions.ts',
+        `a Status note is for page ${show(n.page)}, and that is not a page with its own body`,
+        `page: one of ${[...seen].slice(0, 4).join(', ')}, …`,
+        'design/pages.ts',
       );
-    }
-    for (const part of page.parts) {
-      if (part.kind === 'to' || part.title !== undefined) continue;
-      const needs = part.kind === 'mid' ? 'change' : 'now';
-      if (!page.short?.[needs]) {
-        problem(
-          `part "${part.id}" of page "${page.id}" has no heading: it has no title, and short.${needs} is not written to make one`,
-          `title: '${part.kind === 'mid' ? 'What has to change' : 'Where it is today'}' on the part, or short: { …, ${needs}: 'a few words' } on the page`,
-          pageFile(page.id),
-        );
-      }
-    }
+    if (noted.has(n.page))
+      problem(`page "${n.page}" has two Status notes`, 'one note for each page', 'design/pages.ts');
+    noted.add(n.page);
   }
   validateDecisions(seen);
   validateStatus(seen);
-  const kinds = ['to', 'mid', 'from'];
-  for (const { page } of built) {
-    const order = page.parts.map((p) => kinds.indexOf(p.kind));
-    if (order.some((k, i) => i > 0 && k < (order[i - 1] ?? 0)))
-      problem(
-        `parts of "${page.id}" are not in the order to, mid, from (${page.parts.map((p) => p.kind).join(', ')})`,
-        `parts listed as 'to' first, then 'mid', then 'from'`,
-        pageFile(page.id),
-      );
-  }
 };
 
 // ---- derive: each page's HTML, then everything that depends on every page
 
-const partTitle = (page: Page, part: Page['parts'][number]): string => {
-  if (part.title !== undefined) return part.title;
-  const short = page.short;
-  if (part.kind === 'mid') return `To change: ${short?.change ?? ''}`;
-  if (part.kind === 'from') return `Today: ${short?.now ?? ''}`;
-  return '';
+/** the line that ends a page: how much of it is built, and where to read the rest */
+const todayLine = (page: Page): string => {
+  const rows = STATUS.filter((s) => s.page === page.id);
+  const noted = NOTES.some((n) => n.page === page.id);
+  if (page.id === 'tour' || (rows.length === 0 && !noted)) return ''; // the Tour shows its own rows
+  const part = (n: number, word: string) => (n > 0 ? [`${n} ${word}`] : []);
+  const counts = [
+    ...part(rows.filter((s) => s.state === 'built').length, 'built'),
+    ...part(rows.filter((s) => s.state === 'partial').length, 'partly'),
+    ...part(rows.filter((s) => s.state === 'none').length, 'not yet'),
+  ].join(', ');
+  return `<p class="today"><b>Today:</b> ${counts ? `${counts}. <a href="#stp-${page.id}">Status</a>` : `<a href="#stp-${page.id}">Where it stands</a>`}</p>`;
 };
 
-const renderParts = (page: Page) =>
-  page.parts
-    .map(
-      (part) =>
-        `<section class="part ${part.kind}"><h2 id="${part.id}">${partTitle(page, part)}</h2>${part.body}</section>`,
-    )
-    .join('');
+const renderPage = (page: Page) => `<section class="part">${page.body}${todayLine(page)}</section>`;
 
 const settleId = (c: Carried) => c.risk.at ?? c.decision.id;
 
@@ -184,7 +156,7 @@ const deriveWeak = (): string => {
       return `<h3 id="wk-${grade}">${GRAVE[grade]}</h3><ul class="weaks">${rows}</ul>`;
     })
     .join('');
-  return `<section class="part"><h2 id="wk-all">Where this design is weakest</h2><p class="lead">Every page carries at least one weak point, and shows its worst in orange near the top. Here they all are together, worst first.</p>${groups}<h3 id="wk-read">What they have in common</h3><p>The first group has one root: <b>the claims that make Phylomorph different are the ones with the least evidence</b>. The sky, the mountains and the quiet screen are proven, and they are the parts that other projects also have. That is why the plan tests <a href="#pl-early">connection and change</a> before adding scenery.</p></section>`;
+  return `<section class="part"><h2 id="wk-all">Where this design is weakest</h2><p class="lead">Each is a risk on the decision that would settle it. Here they all are together, worst first.</p>${groups}<h3 id="wk-read">What they have in common</h3><p>The first group has one root: <b>the claims that make Phylomorph different are the ones with the least evidence</b>. The sky, the mountains and the quiet screen are proven, and they are the parts that other projects also have. That is why the plan tests <a href="#pl-early">connection and change</a> before adding scenery.</p></section>`;
 };
 
 type Registered = { change: Decision; owner: Built };
@@ -238,55 +210,28 @@ const deriveChanges = (all: Registered[]): string => {
   return `<section class="part"><h2 id="ch-all">${all.length} changes, in five steps</h2><p>The order within a step is open. The <a href="#pl-steps">steps</a> themselves are not: each depends on the one before.</p>${steps}</section><section class="part cards">${pages}</section>`;
 };
 
-/** the Status page: every row, grouped by the page that shows it */
+/** the Status page: every row, grouped by the page it belongs to, with that page's note under its rows */
 const deriveStatus = (): string => {
   const groups = built
-    .filter((b) => STATUS.some((s) => s.page === b.page.id))
+    .filter((b) => STATUS.some((s) => s.page === b.page.id) || NOTES.some((n) => n.page === b.page.id))
     .map((b) => {
       const rows = STATUS.filter((s) => s.page === b.page.id)
-        .map((s) => statusLine(s, false).replace('</li>', ` <a class="where" href="#st-${s.id}">On its page</a></li>`))
+        .map((s) => statusLine(s))
         .join('');
-      return `<h3 id="stp-${b.page.id}"><a href="#${b.page.id}">${named(b)}</a></h3><ul class="status">${rows}</ul>`;
+      const note = NOTES.find((n) => n.page === b.page.id)?.body ?? '';
+      return `<h3 id="stp-${b.page.id}"><a href="#${b.page.id}">${named(b)}</a></h3>${rows ? `<ul class="status">${rows}</ul>` : ''}${note}`;
     })
     .join('');
   const count = (state: string) => STATUS.filter((s) => s.state === state).length;
-  return `<section class="part stat-page"><h2 id="st-all">What is built, and what is not</h2><p class="lead">${STATUS.length} features: ${count('built')} built, ${count('partial')} partly built, ${count('none')} not built. Each is shown on its own page too.</p>${groups}</section>`;
-};
-
-const summaryBox = (page: Page) => {
-  const s = page.short;
-  const short = s
-    ? `<div class="short"><p><b>In short</b> ${s.idea}</p><p><b>For example</b> ${s.example}</p><p><b>Today</b> ${s.today}</p></div>`
-    : '';
-  const w = weakOf(page.id);
-  const weak = w
-    ? `<div class="weak"><p><b>Weak point</b> ${w.risk.text}</p><p>What would settle it: <a href="#${settleId(w)}">${w.risk.label}</a>.</p></div>`
-    : '';
-  return short + weak;
+  return `<section class="part stat-page"><h2 id="st-all">What is built, and what is not</h2><p class="lead">${STATUS.length} features: ${count('built')} built, ${count('partial')} partly built, ${count('none')} not built. Each page ends with a line that links here.</p>${groups}</section>`;
 };
 
 const derive = () => {
-  for (const b of built) b.html = renderParts(b.page);
-  place(built);
+  for (const b of built) b.html = renderPage(b.page);
   const pageOf = (id: string) => built.find((b) => b.page.id === id);
   const statusPage = pageOf('status');
   if (statusPage) statusPage.html = deriveStatus();
-  for (const row of STATUS) {
-    const marker = `id="st-${row.id}"`;
-    const owners = built.filter((b) => !GENERATED.includes(b.page.id) && b.html.includes(marker));
-    if (owners.length === 0)
-      problem(
-        `status "${row.id}" is written but is in no page's body`,
-        `status('${row.id}') in a part of page "${row.page}", or delete its row from design/status.ts`,
-        'design/status.ts',
-      );
-    else if (owners[0]?.page.id !== row.page)
-      problem(
-        `status "${row.id}" says it is on page "${row.page}", and it is shown on page "${owners[0]?.page.id}"`,
-        `page: '${owners[0]?.page.id}' (in design/status.ts), or move status('${row.id}') to the page "${row.page}"`,
-        'design/status.ts',
-      );
-  }
+  place(built);
   const weakPage = pageOf('weak');
   if (weakPage) weakPage.html = deriveWeak();
   // a change with `to` that no page shows is lost
@@ -313,7 +258,7 @@ const derive = () => {
     if (changesPage) changesPage.html = changesPage.html.replace(backlinks(change.id), mentions);
   }
   for (const b of built) {
-    b.html = tagStatusWords(summaryBox(b.page) + b.html);
+    b.html = tagStatusWords(b.html);
     if (!PLAIN.includes(b.page.id)) b.html = explainTerms(b.html);
   }
   return registered;
@@ -329,7 +274,7 @@ const render = (site: boolean) => {
     b.html = html;
     toc.set(
       b.page.id,
-      headings.filter((h) => h.level === '2').map((h) => [h.id, h.text]),
+      headings.filter((h) => h.level === (b.page.id === 'changes' ? '2' : '3')).map((h) => [h.id, h.text]),
     );
     for (const h of headings) index.push([h.text, `${b.group} › ${b.page.title}`, h.id]);
   }
@@ -352,7 +297,7 @@ const render = (site: boolean) => {
   const pages = built
     .map(
       (b, i) =>
-        `<section class="page" id="${b.page.id}" data-t="${b.group}" tabindex="-1" aria-label="${b.group}: ${b.page.title}"><article class="doc"><div class="head"><h1>${b.page.title}</h1>${b.page.short ? '' : `<p>${b.page.summary}</p>`}</div>${b.html}${nextLink(i)}</article></section>`,
+        `<section class="page" id="${b.page.id}" data-t="${b.group}" tabindex="-1" aria-label="${b.group}: ${b.page.title}"><article class="doc"><div class="head"><h1>${b.page.title}</h1><p>${b.page.summary}</p></div>${b.html}${nextLink(i)}</article></section>`,
     )
     .join('\n');
   const words = WORDS.map(

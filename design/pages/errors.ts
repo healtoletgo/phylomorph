@@ -1,96 +1,65 @@
-import { decision, status } from '../decide.ts';
-import { fold, h3, table, ul } from '../lib.ts';
+import { decision } from '../decide.ts';
+import { decisions, fold, h3, lead, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
   id: 'errors',
   title: 'Errors and checks',
   summary: 'What happens when something goes wrong, and how faults are caught.',
-  short: {
-    idea: 'Every failure is shown in plain words, and the work survives it.',
-    example: 'A phone takes back its graphics memory. The page says so, and rebuilds the same scene.',
-    today: 'Faults are reported very well. Recovery is mostly “reload the page”.',
-    change: 'recover, not just report',
-    now: 'excellent reports, weak recovery',
-  },
-  parts: [
-    {
-      kind: 'to',
-      id: 're-to',
-      title: 'Proposed: every failure is seen, understood and recovered from',
-      body:
-        `
+  body: [
+    lead(
+      'Every failure is shown in plain words, and the work survives it.',
+      'A phone takes back its graphics memory. The page says so, and rebuilds the same scene.',
+    ),
+    `
 <p>A loud error costs a minute. A quiet one produces a wrong picture that nobody questions. So nothing is hidden, and nothing stops the person from carrying on.</p>` +
-        table(
-          ['An error always…', 'Example'],
-          [
-            ['Says what happened, in ordinary words', '“This photo is too large to keep. The limit is 900 KB.”'],
-            ['Says what still works', '“The previous river is still showing.”'],
-            ['Offers something to do', 'Try again, Undo, or Copy report'],
-            ['Keeps the full detail one tap away', 'The original message, where it came from, and the device'],
-          ],
-        ) +
-        h3('re-kinds', 'Two kinds of failure') +
-        table(
-          ['', 'Expected', 'Unexpected'],
-          [
-            ['Example', 'Two lights that light each other', 'The graphics device disappears'],
-            ['Where it shows', 'Beside the control that caused it', 'A message over the scene'],
-            ['Tone', 'What to do instead', 'What happened, and what was saved'],
-          ],
-        ) +
-        h3('re-checks', 'What gets checked') +
-        ul([
-          'Every value from outside is checked once, at the door: type, size, range and unit.',
-          'The checks run in seconds, so they run every time.',
-          'Pictures are compared as numbers and looked at by eye. Each misses things the other catches.',
-        ]) +
-        h3('re-why', 'Asking why') +
-        '<p>Why is this one blade dark? Point at it, and follow the answer back: the blade, the shadow on it, the peak that casts the shadow, and the change that turned it toward the Sun. Alter that change, and see what was worked out again.</p>' +
-        ul([
-          'It goes as deep as a person wants. A visitor gets a sentence, an author the line, and a developer the cost.',
-          'Selecting a line of the scene lights up what it affects.',
-          'If a line is right but nothing shows, it says why: hidden, out of view, or out of season. That is different from a setting that isn’t supported.',
-          'A circle of things that depend on one another is reported by naming each one.',
-          'While something is broken, the last good scene stays, marked as old.',
-        ]) +
-        fold(
-          'Measurements and credits',
-          '<p>A small graph of drawing time can be turned on. It separates the processor, the graphics chip, attention and any companion, and marks whatever can’t be measured. It is off by default.</p><p>About shows the scene’s title, maker and version, the app’s version, licences, and credit for every borrowed asset. Copied reports leave out private content.</p>',
-        ) +
-        h3('re-ask', 'Questions it must be able to answer') +
-        ul([
-          'Why is this flower open?',
-          'What contributes to how it looks?',
-          'Which of that was worked out, and which did someone choose?',
-          'What would change if I removed this link?',
-          'Why did that take so long?',
-          'What stops the link I want from working?',
-        ]) +
-        '<p>If almost anything can affect anything else, a scene can become impossible to follow, even with no circles in it. Being able to explain a picture may matter as much as being able to draw it.</p>',
-    },
-    {
-      kind: 'mid',
-      id: 're-mid',
-      body: decision('re-recover') + decision('re-stall') + decision('re-panic') + decision('re-scene'),
-    },
-    {
-      kind: 'from',
-      id: 're-now',
-      body:
-        '<ul class="status">' +
+      table(
+        ['An error always…', 'Example'],
         [
-          'errors-older-versions',
-          'errors-reporting',
-          'errors-bad-edits-to-moons',
-          'errors-recovery',
-          'errors-failed-start',
-          'errors-tests',
-          'errors-size',
-        ]
-          .map(status)
-          .join('') +
-        '</ul>',
-    },
-  ],
+          ['Says what happened, in ordinary words', '“This photo is too large to keep. The limit is 900 KB.”'],
+          ['Says what still works', '“The previous river is still showing.”'],
+          ['Offers something to do', 'Try again, Undo, or Copy report'],
+          ['Keeps the full detail one tap away', 'The original message, where it came from, and the device'],
+        ],
+      ) +
+      h3('re-kinds', 'Two kinds of failure') +
+      table(
+        ['', 'Expected', 'Unexpected'],
+        [
+          ['Example', 'Two lights that light each other', 'The graphics device disappears'],
+          ['Where it shows', 'Beside the control that caused it', 'A message over the scene'],
+          ['Tone', 'What to do instead', 'What happened, and what was saved'],
+        ],
+      ) +
+      h3('re-checks', 'What gets checked') +
+      ul([
+        'Every value from outside is checked once, at the door: type, size, range and unit.',
+        'The checks run in seconds, so they run every time.',
+        'Pictures are compared as numbers and looked at by eye. Each misses things the other catches.',
+      ]) +
+      h3('re-why', 'Asking why') +
+      '<p>Why is this one blade dark? Point at it, and follow the answer back: the blade, the shadow on it, the peak that casts the shadow, and the change that turned it toward the Sun. Alter that change, and see what was worked out again.</p>' +
+      ul([
+        'It goes as deep as a person wants. A visitor gets a sentence, an author the line, and a developer the cost.',
+        'Selecting a line of the scene lights up what it affects.',
+        'If a line is right but nothing shows, it says why: hidden, out of view, or out of season. That is different from a setting that isn’t supported.',
+        'A circle of things that depend on one another is reported by naming each one.',
+        'While something is broken, the last good scene stays, marked as old.',
+      ]) +
+      fold(
+        'Measurements and credits',
+        '<p>A small graph of drawing time can be turned on. It separates the processor, the graphics chip, attention and any companion, and marks whatever can’t be measured. It is off by default.</p><p>About shows the scene’s title, maker and version, the app’s version, licences, and credit for every borrowed asset. Copied reports leave out private content.</p>',
+      ) +
+      h3('re-ask', 'Questions it must be able to answer') +
+      ul([
+        'Why is this flower open?',
+        'What contributes to how it looks?',
+        'Which of that was worked out, and which did someone choose?',
+        'What would change if I removed this link?',
+        'Why did that take so long?',
+        'What stops the link I want from working?',
+      ]) +
+      '<p>If almost anything can affect anything else, a scene can become impossible to follow, even with no circles in it. Being able to explain a picture may matter as much as being able to draw it.</p>',
+    decisions('re-mid', decision('re-recover') + decision('re-stall') + decision('re-panic') + decision('re-scene')),
+  ].join(''),
 };

@@ -81,3 +81,10 @@ export const fold = (t: string, h: string) => `<details><summary>${t}</summary>$
 
 export const code = (t: string, c: string) =>
   `<figure><pre tabindex="0"><code>${t}</code></pre><figcaption>${c}</figcaption></figure>`;
+
+/** The two sentences that open a page: the idea, then an example of it. */
+export const lead = (idea: string, example: string): string => `<p class="lead">${idea}</p><p>${example}</p>`;
+
+/** The Decisions section of a page: its heading carries the id that links to the section, and `body` holds decision('id') lines. */
+export const decisions = (id: string, body: string, title = 'Decisions'): string =>
+  `<h3 id="${id}">${title}</h3>${body}`;

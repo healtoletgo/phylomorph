@@ -1,5 +1,5 @@
-// The status of every feature: one row each, shown on its page by status('id') (design/decide.ts) and listed on the
-// Status page. `state` is built, partial or none; `note` holds the rest of the words; `decision` and `demo` link on.
+// The status of every feature: one row each, listed on the Status page under its page (design/build.ts, deriveStatus), and
+// counted in the Today line that ends the page. `state` is built, partial or none; `note` holds the rest of the words; `decision` and `demo` link on.
 import type { Status } from './page.ts';
 
 export const STATUS: Status[] = [

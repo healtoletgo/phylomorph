@@ -5,5 +5,5 @@ export const page: Page = {
   id: 'weak',
   title: 'Weak points',
   summary: 'The weakest part of every page, in one list.',
-  parts: [],
+  body: [].join(''),
 };
