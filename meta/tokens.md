@@ -478,3 +478,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Ghost copy and close icons, checkmark on copy | 65,642 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Zoomed far hills: far cells listed by the sub-blocks the screen shows | 152,167 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Benchmark reruns reuse their pictures; failures use the compact bar | 81,914 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | Error badge on the Messages button; Frame Pressure colour continuous in OKLab | 61,311 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | Copy report carries the loads, frames drawn and how long each view axis has been still | 66,627 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | Zoom round: smooth terrain shading across grid cells, hidden blades culled, benchmark draws light rows x3 | 171,544 | benchmark |
