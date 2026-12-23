@@ -461,3 +461,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Eye cost split, hand-off at 1 blade width, empty walk stops | 75,603 | arising-grass |
 | 2026-12-23 | builder (Sonnet 5.5) | Blade shape, no clipping, soil | 79,773 | arising-grass |
 | 2026-12-23 | builder (Sonnet 5.5) | Walk by cell crossing, exact blade hits | 115,120 | arising-grass |
+| 2026-12-23 | builder (Sonnet 5.5) | Thin by rank (parked on a branch) | 107,497 | arising-grass |
