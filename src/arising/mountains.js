@@ -31,6 +31,10 @@ export function framing(index, aspect) {
   return { yaw, pitch, fov: Math.min(angle, limit, 78) };
 }
 
+/** The name of a picture built with some switches off ('' for all on, the page's own). */
+const pictureName = (moving, waves, filtered) =>
+  moving && waves && filtered ? '' : `${moving ? '' : '-wind'}${waves ? '' : '-waves'}${filtered ? '' : '-filtered'}`;
+
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { inverse = false, direct = false, view = {}, wind = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
@@ -87,8 +91,11 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
       const { windSpeed, windFrom, windGust } = v8.weather;
       model.setWind(windClock.held ?? (performance.now() - opened) / 1000, windSpeed, windFrom, windGust);
     }
-    return model.observe(new Float64Array(args));
+    const values = model.observe(new Float64Array(args));
+    return current ? model.variantUniforms(...current) : values;
   }
+  /** The switches of the picture shown, or null for the page's own (bench only). */
+  let current = /** @type {[boolean, boolean, boolean]|null} */ (null);
   validate(opening);
   const initial = observe(opening, 1, 1);
   const start = performance.now();
@@ -196,8 +203,24 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     stats,
     moving: () => wind && windClock.held === null,
     windClock,
-    /** Bench only: the wind, the sea's waves and the grass mean's taps on or off (both on as normal); read at the next picture. */
-    setSwitches: (moving, waves, filtered) => model.setSwitches(moving, waves, filtered),
+    /**
+     * Bench only: build the picture again without the switches that are false (wind, waves, filtered), before any
+     * timing. Nothing is shared but the terrain and the device. `showPicture` swaps to it (all true is the page's own).
+     */
+    async buildPicture(moving, waves, filtered) {
+      const name = pictureName(moving, waves, filtered);
+      if (name === '') return;
+      model.addVariant(moving, waves, filtered);
+      await target.addPicture(
+        name,
+        model.variantCode(direct, moving, waves, filtered),
+        model.variantUniforms(moving, waves, filtered).length,
+      );
+    },
+    showPicture(moving, waves, filtered) {
+      target.usePicture(pictureName(moving, waves, filtered));
+      current = pictureName(moving, waves, filtered) === '' ? null : [moving, waves, filtered];
+    },
     diagnostics: () => ({ plan: [...model.stats()] }),
     target,
     prepare,

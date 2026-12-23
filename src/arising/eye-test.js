@@ -44,7 +44,7 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 function apply(scene, row) {
   scene.target.showBlades(row.blades);
-  scene.setSwitches(row.wind, row.waves, row.filtered);
+  scene.showPicture(row.wind, row.waves, row.filtered);
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
@@ -86,10 +86,19 @@ async function segment(scene, patch) {
 export async function measure(scene, canvas, view, run = {}) {
   const { signal, progress = () => {} } = run;
   const { stats } = scene;
-  const { revision, pipelineBuilds } = stats;
+  const { revision } = stats;
+  const buildsBefore = stats.pipelineBuilds;
   const { width, height } = canvas;
   const started = performance.now();
   const seconds = () => (performance.now() - started) / 1000;
+  // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
+  const built = performance.now();
+  const wanted = new Set(ROWS.map((row) => `${row.wind}${row.waves}${row.filtered}`));
+  for (const key of wanted) await scene.buildPicture(...[...key.matchAll(/true|false/g)].map(([v]) => v === 'true'));
+  const pipelineBuilds = stats.pipelineBuilds;
+  message(
+    `Built ${wanted.size - 1} extra pictures, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
+  );
   const total = 2 * 2 * ROWS.length + 2;
   const results = [];
   let stopped = null;
@@ -119,7 +128,7 @@ export async function measure(scene, canvas, view, run = {}) {
     }
   } finally {
     scene.target.showBlades(true);
-    scene.setSwitches(true, true, true);
+    scene.showPicture(true, true, true);
   }
   const lines = [`${width} × ${height} · GPU median ms by switch (A forward, B reversed)`];
   // each switch's cost: (all on) - (that one off), averaged over the passes of a view
@@ -204,6 +213,18 @@ export async function measure(scene, canvas, view, run = {}) {
     message(
       `Frame interval median ${ms(percentile(intervals, 0.5))} ms (30 ms or more): the phone may be in Low Power Mode (a 30 fps cap), or its frames take over 30 ms; either way these are not 60 fps numbers.`,
     );
+  const loaded = results.filter((r) => r.gpu && SWITCHES.every((s) => r.row[s]));
+  if (loaded.length && intervals.length) {
+    const gpu = percentile(
+      loaded.map((r) => r.gpu.median),
+      0.5,
+    );
+    const every = percentile(intervals, 0.5);
+    if (every > 2 * gpu)
+      message(
+        `GPU lightly loaded (${ms(gpu)} ms of a ${ms(every)} ms frame): its clock may drop; the phone's numbers are the measure`,
+      );
+  }
   const time = `${took.toFixed(1)} s${over ? ` · over the ${BUDGET_S} s budget` : ''}`;
   message(`Eye benchmark took ${time}`);
   const summary = [

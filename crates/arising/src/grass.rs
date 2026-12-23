@@ -144,7 +144,7 @@ pub(crate) fn stand(
     sunlit: F,
     fill: V,
     warm: V,
-    filtered: F,
+    filtered: bool,
 ) -> Stand {
     let c = |x| a.f(x);
     let reach = reach(a, ray, normal, height);
@@ -157,22 +157,20 @@ pub(crate) fn stand(
     let low = a.mul(c(0.4), a.sub(c(1.), seen));
     let high = a.add(c(0.2), a.mul(c(0.4), seen));
     let mid = a.sub(c(1.), a.add(low, high));
-    // Filtering off (a bench switch) shows one blade, the middle one, with no variance; each branch is only evaluated
-    // when it is the one taken, the other gives zero, so the two add.
-    let zero = (a.v([0., 0., 0.]), a.f(0.));
-    let (taps_mean, taps_variance) = a.when(a.less(c(0.5), filtered), zero, || {
-        let taps = Filtered::over(
+    // a bench's variant without the filtering shows one blade, the middle one, with no variance
+    if !filtered {
+        return Stand {
+            shown: Filtered {
+                mean: blade(0.6),
+                variance: a.f(0.),
+            },
+        };
+    }
+    Stand {
+        shown: Filtered::over(
             a,
             &[(low, blade(0.25)), (mid, blade(0.6)), (high, blade(0.95))],
-        );
-        (taps.mean, taps.variance)
-    });
-    let (one_mean, one_variance) = a.when(a.less(filtered, c(0.5)), zero, || (blade(0.6), a.f(0.)));
-    Stand {
-        shown: Filtered {
-            mean: a.plus(taps_mean, one_mean),
-            variance: a.add(taps_variance, one_variance),
-        },
+        ),
     }
 }
 

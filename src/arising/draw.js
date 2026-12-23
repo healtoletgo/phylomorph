@@ -51,7 +51,12 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
 
   const context = canvas?.getContext('webgpu');
   const format = context ? navigator.gpu.getPreferredCanvasFormat() : 'rgba8unorm';
-  const pipelines = new Map();
+  // The pictures this renderer can show: the one it was made with, and a bench's variants (addPicture), each a map from
+  // target format to pipeline; `pipelines` is the one drawn.
+  const pictures = new Map();
+  let pipelines = new Map();
+  pictures.set('', pipelines);
+  let retained = [null, null];
   let uniformBuffer;
   let lastWidth = 0;
   let lastHeight = 0;
@@ -63,7 +68,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   stats.field = field?.stats ?? null;
 
   function updateBindings(view, sampler) {
-    for (const entry of pipelines.values()) {
+    retained = [view, sampler];
+    for (const entry of pictures.values().flatMap((map) => map.values())) {
       const resources = [{ binding: 0, resource: { buffer: uniformBuffer } }];
       if (view) resources.push({ binding: 1, resource: view });
       if (sampler) resources.push({ binding: 2, resource: sampler });
@@ -76,9 +82,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     lastWidth = 0;
   }
 
-  try {
-    if (canvas && !context) throw new Error('Sky canvas could not open a WebGPU context.');
-    const module = device.createShaderModule({ label: 'Arising sky', code });
+  let mainModule;
+  let compileFor;
+  async function shaderModule(source) {
+    const module = device.createShaderModule({ label: 'Arising sky', code: source });
     const diagnostics = await module.getCompilationInfo();
     const errors = diagnostics.messages.filter(({ type }) => type === 'error');
     if (errors.length) {
@@ -86,6 +93,12 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
         errors.map(({ lineNum, linePos, message }) => `Sky WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
       );
     }
+    return module;
+  }
+
+  try {
+    if (canvas && !context) throw new Error('Sky canvas could not open a WebGPU context.');
+    const module = await shaderModule(code);
 
     uniformBuffer = device.createBuffer({
       size: uniforms.byteLength,
@@ -107,21 +120,23 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
             ],
           })
         : 'auto';
-    async function compile(targetFormat) {
+    async function compile(targetFormat, source = mainModule, into = pipelines) {
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising sky ${targetFormat}`,
         layout,
-        vertex: { module, entryPoint: 'vs' },
-        fragment: { module, entryPoint: 'fs', targets: [{ format: targetFormat }] },
+        vertex: { module: source, entryPoint: 'vs' },
+        fragment: { module: source, entryPoint: 'fs', targets: [{ format: targetFormat }] },
         // the picture writes its depth when blades are drawn over it (the blades are tested against it)
         depthStencil: fieldSpec?.blades
           ? { format: BLADE_DEPTH, depthWriteEnabled: true, depthCompare: 'always' }
           : undefined,
       });
-      pipelines.set(targetFormat, { pipeline, bindings: null });
+      into.set(targetFormat, { pipeline, bindings: null });
       stats.pipelineBuilds++;
     }
 
+    mainModule = module;
+    compileFor = compile;
     await compile('rgba8unorm');
     if (format !== 'rgba8unorm') await compile(format);
     if (field) await field.prepare(fieldSpec);
@@ -238,7 +253,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     timing.destroy();
     target?.destroy();
     uniformBuffer.destroy();
-    pipelines.clear();
+    pictures.clear();
     stats.liveAllocations = 0;
   }
 
@@ -258,6 +273,29 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
     /** Bench only: draw the picture without its blades (what they cost is the difference). */
+    /** Bench only: build another picture (its own shader, the same bindings and resources) before any timing; `usePicture` swaps to it. */
+    async addPicture(name, source, length) {
+      if (length * 4 > uniformBuffer.size)
+        throw new Error(
+          `addPicture: the picture ${JSON.stringify(name)} reads ${length * 4} bytes of values, more than the ${uniformBuffer.size} the buffer holds. Build the biggest picture first.`,
+        );
+      if (!name || pictures.has(name))
+        throw new Error(
+          `addPicture: the name ${JSON.stringify(name)} is empty or taken. Give each picture its own name.`,
+        );
+      const map = new Map();
+      const module = await shaderModule(source);
+      await compileFor('rgba8unorm', module, map);
+      if (format !== 'rgba8unorm') await compileFor(format, module, map);
+      pictures.set(name, map);
+      updateBindings(...retained);
+    },
+    usePicture(name) {
+      const map = pictures.get(name);
+      if (!map) throw new Error(`usePicture: no picture named ${JSON.stringify(name)}. Add it with addPicture first.`);
+      pipelines = map;
+      lastWidth = 0;
+    },
     showBlades(on) {
       bladesOn = on;
       lastWidth = 0;

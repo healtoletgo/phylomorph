@@ -4,10 +4,10 @@
 // variance. Position is metres east and north of the Eye; the wind blows toward -(sin from, cos from).
 // Differences from the GLSL: the noise is Arising's own lattice noise (no per-stream salts: each octave has its own
 // lattice offset), and time is an f32 input, so the carry keeps its bits for minutes, not days.
-use crate::{filtered::Filtered, noise::noise, Arena, B, F, V};
+use crate::{filtered::Filtered, noise::noise, Arena, F, V};
 
-/// The input rows the wind reads: [time (s), mean speed (m/s), bearing it comes from (rad)] [gust amount, grass damping], and [1 as normal, 0 for a bench's calm].
-pub(crate) const ROWS: usize = 3;
+/// The input rows the wind reads: [time (s), mean speed (m/s), bearing it comes from (rad)] and [gust amount].
+pub(crate) const ROWS: usize = 2;
 
 pub(crate) struct Frame {
     pub time: F,
@@ -15,12 +15,17 @@ pub(crate) struct Frame {
     pub toward_x: F,
     pub toward_z: F,
     pub amount: F,
-    /// a bench switch: false leaves the air still, and the wind is not evaluated
-    pub moving: B,
+    /// a bench's variant: no wind is built, the air is still (no velocity, the mean speed, no variance)
+    pub still: bool,
 }
 
 /// What the page tells the kernel once a picture, and everything below that reads nothing else.
 pub(crate) fn frame(a: &Arena, first: usize) -> Frame {
+    frame_with(a, first, false)
+}
+
+/// `still` builds the frame of a bench's variant with no wind.
+pub(crate) fn frame_with(a: &Arena, first: usize, still: bool) -> Frame {
     let own = a.input3(first, "wind: time, mean speed, bearing it comes from");
     let amount = a.input(first + 1, "wind: gust amount");
     let from = a.z(own);
@@ -31,7 +36,7 @@ pub(crate) fn frame(a: &Arena, first: usize) -> Frame {
         toward_x: a.sub(a.f(0.), a.sin(from)),
         toward_z: a.sub(a.f(0.), a.sin(a.add(from, quarter_turn))),
         amount,
-        moving: a.less(a.f(0.5), a.x(a.input3(first + 2, "wind: on"))),
+        still,
     }
 }
 
@@ -54,19 +59,13 @@ const GUSTS: [(f32, f32, f32, f32); 3] = [
 ];
 
 pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
-    // the still air (a bench switch) is no velocity at the mean speed, and the real wind is evaluated only where it moves
-    let (velocity, speed, variance) = a.when(w.moving, (a.v([0., 0., 0.]), w.speed, a.f(0.)), || {
-        let wind = gusty(a, w, at, footprint);
-        (wind.velocity, wind.speed, wind.variance)
-    });
-    Wind {
-        velocity,
-        speed,
-        variance,
+    if w.still {
+        return Wind {
+            velocity: a.v([0., 0., 0.]),
+            speed: w.speed,
+            variance: a.f(0.),
+        };
     }
-}
-
-fn gusty(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
     let c = |x| a.f(x);
     let (x, z) = (a.x(at), a.z(at));
     // the veer: a slow turn of the direction, 125 m cells drifting 0.01 cell a second

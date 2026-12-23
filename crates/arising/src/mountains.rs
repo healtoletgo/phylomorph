@@ -40,7 +40,29 @@ fn patches_at(a: &Arena, p: V, height: F, footprint: F) -> F {
     )
 }
 
-fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass: [f32; 2]) -> V {
+/// Which of the Eye's costs a bench's picture is built with (all true as the page ships it): the wind, the sea's
+/// waves, the grass mean's three taps. A switch off is not built: the branch is not in the code.
+#[derive(Clone, Copy, PartialEq)]
+struct Switches {
+    wind: bool,
+    waves: bool,
+    filtered: bool,
+}
+const ALL: Switches = Switches {
+    wind: true,
+    waves: true,
+    filtered: true,
+};
+
+fn landscape(
+    a: &Arena,
+    palette: &[f32],
+    sea: f32,
+    eye: bool,
+    windy: bool,
+    grass: [f32; 2],
+    on: Switches,
+) -> V {
     let c = |x| a.f(x);
     let (ray, pixel) = if eye {
         let v = lens_ray(a);
@@ -53,23 +75,19 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
     let water = a.less(c(0.), hit);
     let sky_ray = a.when(water, ray, || {
         let calm = reflected(a, ray, pixel);
-        if !windy {
+        if !windy || !on.waves {
             return calm;
         }
         // The Eye's sea takes the wind: the waves at the place the look meets the sea, as far as the footprint
         // resolves them.
-        // Bench switches (the eye-height row's second and third numbers; 1 is as normal): waves off leaves the calm sea.
-        let switches = a.input3(EYE, "eye height, waves on, filtering on");
-        let frame = wind::frame(a, WIND);
+        let frame = wind::frame_with(a, WIND, !on.wind);
         // A look that meets the sea at a grazing angle covers a stretch 1/sin(grazing) longer than it is wide (the
         // sea is flat, so sin(grazing) is the ray's height over its length); a footprint of the width alone lets
         // waves shorter than the stretch alias into rings about the Eye.
         let at = a.scale(ray, distance);
         let stretch = a.div(c(1.), a.clamp(a.abs(a.y(ray)), c(0.01), c(1.)));
         let footprint = a.mul(a.mul(distance, pixel), stretch);
-        a.when(a.less(c(0.5), a.y(switches)), calm, || {
-            waves::turned(a, calm, &waves::slope(a, &frame, at, footprint))
-        })
+        waves::turned(a, calm, &waves::slope(a, &frame, at, footprint))
     });
     let sky = Daylight::new(a, sky_ray);
     let sun = a.input3(4, "sun direction");
@@ -152,12 +170,10 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
                     a.sub(c(1.), a.smooth(c(0.5), c(0.8), slope)),
                 ),
             );
-            let frame = wind::frame(a, WIND);
+            let frame = wind::frame_with(a, WIND, !on.wind);
             let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
-            // bench switch: filtering off takes one blade, not the three taps the footprint's mean is made of
-            let filtered = a.z(a.input3(EYE, "eye height, waves on, filtering on"));
             let sunlit = grass::sunlit(a, [a.y(attr), a.z(attr)], sun);
             let reach = grass::reach(a, ray, n, grass);
             let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
@@ -181,7 +197,20 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             let share = a.mul(stand, rest);
             let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
                 grass::stand(
-                    a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm, filtered,
+                    a,
+                    &frame,
+                    ray,
+                    n,
+                    p,
+                    wide,
+                    grass,
+                    damping,
+                    sun,
+                    day,
+                    sunlit,
+                    fill,
+                    warm,
+                    on.filtered,
                 )
                 .shown
                 .mean
@@ -292,13 +321,13 @@ pub struct Mountains {
     wind: [f32; 4],
     damping: f32,
     eye_height: f32,
-    /// bench switches, 1 as normal: the sea's waves, the footprint filtering
-    switches: [f32; 2],
-    /// bench switch: the picture's wind is not evaluated
-    still: bool,
     grass: [f32; 2],
     /// the Eye's blades, drawn as shapes: `bend_`, `shade_`, `drawn_` and the view's own values
     blades: Option<[Plan; 3]>,
+    /// a bench's variants of the picture (see `Switches`), built by `addVariant`; the page builds none
+    variants: Vec<(Switches, Plan)>,
+    /// what the picture is built from, kept for the variants
+    made: (Vec<f32>, f32, bool, bool),
     blade_view: [[f32; 4]; 6],
     image: Plan,
     rays: Plan,
@@ -361,15 +390,15 @@ impl Mountains {
             wind: [0., 0., 0., 0.],
             damping: 0.,
             eye_height: 0.,
-            switches: [1., 1.],
-            still: false,
             grass: [low, high],
             blades: (eye && windy).then(|| {
                 let (bend, shade, drawn) = blade_plans(&a, palette, sea, [low, high]);
                 [a.compile(bend), a.compile(shade), a.compile(drawn)]
             }),
+            variants: Vec::new(),
+            made: (palette.to_vec(), sea, eye, windy),
             blade_view: [[0.; 4]; 6],
-            image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high])),
+            image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high], ALL)),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
             camera: [[0.; 4]; 4],
         })
@@ -409,12 +438,6 @@ impl Mountains {
         crate::input::check("Mountains.setEyeHeight", &[height], &["eye height"])?;
         self.eye_height = height as f32;
         Ok(())
-    }
-    /// Bench only: switch the wind, the sea's waves and the grass mean's taps of the Eye's picture on or off (both on as normal).
-    #[wasm_bindgen(js_name=setSwitches)]
-    pub fn set_switches(&mut self, wind: bool, waves: bool, filtered: bool) {
-        self.still = !wind;
-        self.switches = [f32::from(waves), f32::from(filtered)];
     }
     /// The WGSL of the blades' pass: `bend_`, `shade_` and `drawn_` (kernel-written, bindings 2, 3 and 4) under the
     /// hand-written stage in blades.wgsl; empty when this scene draws none. Its bindings: 0 the view, 1 the terrain's
@@ -463,6 +486,69 @@ impl Mountains {
         .to_vec()
     }
     /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
+    /// Bench only: compile one more picture without the switches that are false (the wind, the sea's waves, the grass
+    /// mean's three taps), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
+    #[wasm_bindgen(js_name=addVariant)]
+    pub fn add_variant(&mut self, wind: bool, waves: bool, filtered: bool) -> Result<(), JsError> {
+        let on = Switches {
+            wind,
+            waves,
+            filtered,
+        };
+        let (palette, sea, eye, windy) = &self.made;
+        if !(*eye && *windy) {
+            return Err(JsError::new(
+                "Mountains.addVariant: only the Eye's windy picture has switches. Open the Eye scene.",
+            ));
+        }
+        if on == ALL || self.variants.iter().any(|(known, _)| *known == on) {
+            return Ok(());
+        }
+        let a = Arena::default();
+        let plan = a.compile(landscape(&a, palette, *sea, *eye, *windy, self.grass, on));
+        self.variants.push((on, plan));
+        Ok(())
+    }
+    /// The uniform values a variant reads (its own list: the kernel precomputes what its code needs), for the picture
+    /// last observed.
+    #[wasm_bindgen(js_name=variantUniforms)]
+    pub fn variant_uniforms(
+        &self,
+        wind: bool,
+        waves: bool,
+        filtered: bool,
+    ) -> Result<Vec<f32>, JsError> {
+        self.variant(wind, waves, filtered)
+            .map(|plan| plan.uniforms().to_vec())
+    }
+    fn variant(&self, wind: bool, waves: bool, filtered: bool) -> Result<&Plan, JsError> {
+        let on = Switches {
+            wind,
+            waves,
+            filtered,
+        };
+        self.variants
+            .iter()
+            .find(|(known, _)| *known == on)
+            .map(|(_, plan)| plan)
+            .ok_or_else(|| {
+                JsError::new(
+                    "Mountains: that variant was not built. Call addVariant with the same switches first.",
+                )
+            })
+    }
+    /// The WGSL of a variant built by `addVariant` (as `code`, with its picture).
+    #[wasm_bindgen(js_name=variantCode)]
+    pub fn variant_code(
+        &self,
+        direct: bool,
+        wind: bool,
+        waves: bool,
+        filtered: bool,
+    ) -> Result<String, JsError> {
+        let plan = self.variant(wind, waves, filtered)?;
+        Ok(self.code_with(direct, plan))
+    }
     pub fn stats(&self) -> Vec<u32> {
         self.image.stats()
     }
@@ -549,7 +635,6 @@ impl Mountains {
         self.flags = [indexed as f32, logarithmic as f32, 0., 0.];
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; EYE + 1];
-        rows[WIND + 2] = [1., 0., 0., 0.];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
         if self.eye {
             rows[day::INPUTS..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
@@ -565,13 +650,12 @@ impl Mountains {
         rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
         rows[WIND + 1] = [self.wind[3], self.damping, 0., 0.];
-        rows[EYE] = [self.eye_height, self.switches[0], self.switches[1], 0.];
+        rows[EYE] = [self.eye_height, 0., 0., 0.];
         self.rays.update(&self.camera);
-        // the picture's wind may be switched off for a bench (self.still); the blades' own pass keeps it
-        let blade_rows = rows;
-        rows[WIND + 2] = [f32::from(!self.still), 0., 0., 0.];
         self.image.update(&rows);
-        let rows = blade_rows;
+        for (_, plan) in &mut self.variants {
+            plan.update(&rows);
+        }
         if let Some(blades) = &mut self.blades {
             for plan in blades {
                 plan.update(&rows);
@@ -620,6 +704,9 @@ impl Mountains {
         ))
     }
     pub fn code(&self, direct: bool) -> String {
+        self.code_with(direct, &self.image)
+    }
+    fn code_with(&self, direct: bool, image: &Plan) -> String {
         let (source, fetch) = if direct {
             (self.resolve_code(2), "resolve(p)")
         } else {
@@ -647,11 +734,7 @@ impl Mountains {
         }}"
             )
         };
-        format!(
-            "{VERTEX}{}{}{source}{fs}",
-            day::DISPLAY,
-            self.image.function()
-        )
+        format!("{VERTEX}{}{}{source}{fs}", day::DISPLAY, image.function())
     }
     #[wasm_bindgen(js_name=hitsCode)]
     pub fn hits_code(&self) -> String {
