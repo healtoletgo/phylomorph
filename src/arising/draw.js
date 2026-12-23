@@ -305,7 +305,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       lastWidth = 0;
     },
     bladeStats: blades?.stats,
-    setGrid: hits?.setGrid,
+    setGrid(data) {
+      hits.setGrid(data);
+      blades?.setTerrain(data);
+    },
     readHits: hits?.readHits,
   };
 }

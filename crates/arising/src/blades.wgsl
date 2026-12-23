@@ -111,7 +111,9 @@ struct Shown {
     let root = vec3f(xz.x, hg, xz.y);
     let kept = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
     if r.z >= kept.p1 { return out; }
-    let facing = clamp(-hg / max(dist, 0.1), 0.0, 1.0);
+    // how much the ground faces the eye: its normal against the way to the eye (the listing reads the same, blades.js)
+    let toEye = vec3f(-xz.x, -hg, -xz.y);
+    let facing = clamp(dot(vec3f(-surface.y, 1.0, -surface.z), toEye) / (length(vec3f(-surface.y, 1.0, -surface.z)) * max(length(toEye), 0.1)), 0.0, 1.0);
     let share = listed * meadowThin(facing, footprint, DENSITY * listed);
     let keep = share * ringBand;
     if rank >= keep { return out; }
