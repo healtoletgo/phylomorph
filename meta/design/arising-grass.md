@@ -186,28 +186,31 @@ meanwhile.
 
 ### The form
 
-`a.fold(limit, initial, step) -> Folded`. Each part:
+`a.fold(limit, initial: S, step: Fn(&Arena, F, S) -> (S, B)) -> (S, B)`, where `S` is any `Values`: an F, a V, a
+B, or a tuple or array of them. *(Orin)* `when` takes the same trait: `when(test, outside: S, inside: FnOnce() -> S)
+-> S`. So a step can branch on any of its state, a fold's result can be another fold's state, and a step can contain a
+fold. Each part:
 
 - **`limit`**: the most times the step may run, a whole number fixed when the scene is built. It is the graphics chip's
   limit (the territory), not the language's. It is set in one place.
-- **`initial`**: the state the loop starts with. It is any number of values, each an F, a V or a B, held as a Rust
-  tuple or array of handles. A state of one value is not a special case.
+- **`initial`**: the state the loop starts with. It is any `Values`, so a state of one value is not a special case.
 - **`step`**: a Rust closure. It is given the arena, the step's index (an F, 0 to limit − 1) and the current state, and
   it returns the next state and `done`, a B. Once `done` is true for a pixel, that pixel's loop ends and its state is
   final.
-- **`Folded`**: the final state, plus `reached`, a B that is true when the loop ran `limit` times without being done.
-  `reached` is how the step cap is counted, the same way for every loop.
+- **The result** is the final state and the final `done`. *(Orin)* `done` means the same thing inside the step and in
+  the result. A loop that ran `limit` times without being done has `done` false, and that is how the step cap is
+  counted, the same way for every loop. (grass.rs's `capped` becomes `!done`.)
 
 Lowering. The step's nodes are built once, so the graph holds one step, whatever the limit:
 
 ```wgsl
 var s0 = initial0; var s1 = initial1; …
-var reached = true;
+var done = false;
 for (var i = 0u; i < LIMIT; i++) {
   let index = f32(i);
   … the step's nodes …
   s0 = next0; s1 = next1; …
-  if done { reached = false; break; }
+  if next_done { done = true; break; }
 }
 ```
 
@@ -218,13 +221,20 @@ for (var i = 0u; i < LIMIT; i++) {
   rather than adding a case.
 - **Nothing escapes a scope except its result.** A node built inside a step can't be read after the loop. Only the
   final state can. This extends the existing check that a sample can't escape its support scope.
-- **Hoisting.** A node in the step that reads neither the index, nor the state, nor a sample is the same on every
-  step. It is lifted out of the loop, as whole-picture nodes already are.
-- **The processor and the graphics chip agree.** A fold whose inputs are all whole-picture values is worked out on the
-  processor by the same rule (the scalar evaluator runs the same loop). A fold that reads a sample runs on the graphics
-  chip. A cargo test checks that a whole-picture fold gives the same value on both.
-- **Work counts.** "Steps taken" is a value the page can show for each pixel. It is the walk's real cost, and it
-  replaces the cap map's guess.
+- **Scope and level are worked out at compile time.** *(Orin)* `push` can't know whether a fold reads a sample until
+  its step has been built. So `compile` gives each node a **level** (whole-picture, loop or pixel) and its innermost
+  **scope**. `guard: Option<Id>` becomes a scope that knows its parent. Only whole-picture nodes get slots.
+- **Hoisting goes one scope out, never past a `when`.** *(Orin)* A node in a step that reads neither the index nor the
+  state is lifted to just before the loop, inside whatever scope encloses the loop. It is never lifted out of a `when`,
+  which would defeat the guard. A sample node that is the same on every step goes before the loop. It is not a slot.
+- **Storage.** *(Orin)* `Node.args` holds three ids, so a fold's state values and its step's results live in a side
+  table on the fold node.
+- **One CPU evaluator.** *(Orin)* The processor runs every fold by the same rule: `Plan::sample`/`at` in scalar.rs,
+  for folds that read samples (probes), and `update`, for whole-picture folds. In `update`, a fold is one unit. Its
+  inputs are its initial values and the outside values its step reads. Cargo tests check both kinds of fold against the
+  chip.
+- **Steps taken** is not built in. *(Orin)* A counter in the walk's own state gives it, and the page can show it per
+  pixel as the walk's real cost.
 
 ### What the walk becomes
 
@@ -236,14 +246,18 @@ That is the prediction this form is built to test.
 
 ### Language check (the fold)
 
-- **Words.** *fold* is the ordinary word for a loop that carries an accumulator (Rust's `Iterator::fold`, Scheme's
-  fold), and it is what the design already proposed to Shawn. *limit*, *done* and *reached* are plain words, each with
-  one job. *cap* stays as the name of the grass walk's limit in prose.
+- **Words.**
+  - *fold* is the ordinary word for a loop that carries an accumulator (Rust's `Iterator::fold`, Scheme's fold), and it
+    is what the design already proposed to Shawn.
+  - *limit* and *done* each have one job. *cap* stays as the name of the grass walk's limit in prose, and `capped` in
+    the code becomes `!done`.
+  - *Values* names the one trait that `when` and `fold` share. *level* and *scope* are the compiler's own words.
 - **Kinds.** No new value kind: the state is a tuple of the existing F, V and B, held in Rust. A fold is not a value.
   It is a form that builds nodes, as `when` is.
 - **Kernel.** It grows by one Op family: fold, its index, its state reads and its final values, decided by Shawn. Every
   other loop the scene library needs (the wave bands, the gust octaves) can use it later. They stay unrolled until a
   measurement says otherwise.
-- **Second paths.** The step cap's count becomes `reached`, the same for every loop. The flat lowering and the tree
+- **Second paths.** The step cap's count becomes the final `done`, the same for every loop. `when` and `fold` take the
+  same `Values`. The flat lowering and the tree
   lowering become one tree lowering.
 - **Holes.** Closes "scopes cannot nest". Lists stay absent: a fold over an index range needs no list.
