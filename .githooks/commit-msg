@@ -1,0 +1,3 @@
+#!/bin/sh
+# the global quote rule (~/.claude/CLAUDE.md, "Commit messages tell the story"): this repo has its own hooks path, so it calls the check itself
+exec "$HOME/.claude/git-hooks/check-quote" "$1"

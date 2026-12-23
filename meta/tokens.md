@@ -485,3 +485,19 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | CPU round: far blocks' terrain cached between listings; benchmark trimmed to 23 s with probes | 123,823 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Middle-zoom darkening: the mean keeps the stand's cover under the blades; scripts/arising-zoom.ts | 107,885 | benchmark |
 | 2026-12-23 (afternoon) | designer (Opus 5.5, main thread) | Orin's four, Orientation instrument, phone benchmark and Copy report, Eye 15.6 → 9.5 ms on the phone | 31.4k in, 151.3k out, 48.7m cache read, 380.5k cache write ($15.83); session total $29.99 (Sonnet $14.10, Haiku $0.05), API 1h 37m, wall 3h 43m | session |
+| 2026-12-23 | builder (Sonnet 5.5) | Grass mean: calm walk under drawn blades (6736b5ab); height weights by reach, zoom worst 0.246 → 0.121 (23212655) | 96,583 | grass |
+| 2026-12-23 | orin (Opus 5.5) | Review of the Lean and loud code audit: ship with edits (verdict words, sections, one home for code rules) | 34,132 | lean-and-loud |
+| 2026-12-23 | orin (Opus 5.5) ×2 | Lean and loud audit of Arising: JS runtime (95,969) and Rust crate (95,092) | 191,061 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 3: gpu.js compileWGSL and readTexture replace five and two copies (ffa82932) | 61,404 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 7: GPU timing ring made once; update check every 60 s and on visible (05ef68c2) | 55,356 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 1: grass damping, radiusPixels, double clamps, Orient JS copies deleted; one default day (abad7677, −94 lines) | 69,918 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 6a: repeats merge ×N, Messages keeps 500, frames stop on device loss, benchmark nulls (f5f9c397) | 66,336 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 2: one world interface (setMoons, observe, eye()), one Ephemeris, moon and fov errors named (ff0ddb28, +36 lines) | 97,568 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 5: runtime for the compiled scene, View in errors, message/status split, consciousness.js (202183fe) | 71,694 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 8: blades drawn indexed; listing reuses its buffers (8dcc4fbd, gain within desktop noise) | 90,712 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 6b: Rust panic hook to the failure bar (785d0a5a); seven exports used only at home un-exported (7617eb61) | 74,465 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Lean and loud round 4: one lens projection as an Arena expression, named blade outputs, terrain layout from Rust (c18b01d0, +74) | 115,664 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Zoom slowdown check: not reproduced in alternating runs (6.2–6.6 vs 7.0 ms); no change | 55,957 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Shrink pass: dead per-pixel grass walk and unread wind variance removed (55fca097, −289) | 92,682 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Shrink: Arena::fold, built only by its tests, removed across expr, scalar and lower (b4f1fcda, −588) | 87,844 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Shrink: Plan.emitted folded into sample; test-only bool inputs removed (6223f7e7, −30) | 66,962 | lean-and-loud |
