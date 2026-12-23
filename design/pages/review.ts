@@ -113,7 +113,7 @@ export const page: Page = {
         '<b>The fixed Eye.</b> It makes the idea concrete and the drawing fast. Very few ideas do both.',
         '<b>The kernel.</b> Small, exact, and checked against a second calculation.',
         '<b>The quiet screen.</b> Three marks and a landscape.',
-        '<b>Physics as a starting point.</b> The pink snow already shows that it can work.',
+        '<b>Physics as a starting point.</b> An early study, with pink snow and a glowing band, showed that it can work.',
         '<b>The skies.</b> They are beautiful now.',
       ]) +
       h3('rv-second', 'What a later reading changed') +

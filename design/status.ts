@@ -207,8 +207,7 @@ export const STATUS: Status[] = [
   {
     id: 'painting-a-thing-that-ignores',
     feature: 'A thing that ignores its natural cause',
-    state: 'built',
-    note: 'Once: a luminous band on the mountains, on or off, at a height or tied to the snow line',
+    state: 'none',
     page: 'painting',
   },
   {

@@ -25,7 +25,7 @@ function syncControls(view) {
   }
 }
 
-function showSample(canvas, runtime, x, y, change) {
+function showSample(canvas, runtime, x, y) {
   const mountains = !!runtime.study;
   const px = Math.min(canvas.width - 1, Math.max(0, Math.floor(x)));
   const py = Math.min(canvas.height - 1, Math.max(0, Math.floor(y)));
@@ -51,11 +51,6 @@ function showSample(canvas, runtime, x, y, change) {
     const [gpu] = await runtime.api.compareProbe([[px, py]]);
     detail.textContent = hex + ' · GPU ' + hexOf(gpu);
   };
-  if (mountains) {
-    const place = el('place-band');
-    place.hidden = owner !== 'Land';
-    place.onclick = () => change({ band: true, bandHeight: height });
-  }
   const pin = el('coast-pin');
   pin.style.left = `${(x * canvas.clientWidth) / canvas.width}px`;
   pin.style.top = `${(y * canvas.clientHeight) / canvas.height}px`;
@@ -83,36 +78,28 @@ function mountainControls(study, runtime, change, stop, fail) {
     });
     return pending;
   }
-  function syncPaint(next) {
+  function syncSnow(next) {
     el('snowLine').value = next.snowLine;
     output(el('snowLine')).value = `${next.snowLine} m`;
-    el('snowTint').value = hexOf(
-      study
-        .paint(next)
-        .slice(3)
-        .map((c) => Math.round(c * 255)),
-    );
-    for (const key of /** @type {const} */ (['snow', 'band'])) el(key).checked = next[key];
+    el('snow').checked = next.snow;
   }
-  syncPaint(runtime.opening);
+  syncSnow(runtime.opening);
   el('snowLine').oninput = () => change({ snowLine: Number(el('snowLine').value) });
-  el('snowTint').oninput = () => change({ snowTint: el('snowTint').value, snow: true });
   el('snow').onchange = () => change({ snow: el('snow').checked });
   el('natural').hidden = false;
-  el('natural').onclick = () => change({ ...study.snowDefaults, band: false, bandHeight: null });
+  el('natural').onclick = () => change({ ...study.snowDefaults });
   document.body.classList.add('mountains');
-  el('paint').hidden = false;
+  el('mountain').hidden = false;
   el('lift').oninput = () => {
     stop();
     liftTo(Number(el('lift').value)).catch((error) => fail(error, 'Rebuilding the summit'));
   };
-  el('band').onchange = () => change({ band: el('band').checked });
   return {
     get pending() {
       return pending;
     },
     update(next, patch) {
-      if (['snowLine', 'snowTint', 'band', 'snow'].some((key) => key in patch)) syncPaint(next);
+      if ('snowLine' in patch || 'snow' in patch) syncSnow(next);
       if ('lift' in patch && next.lift !== runtime.stats.lift) {
         next.lift = runtime.stats.lift;
         return liftTo(patch.lift);
@@ -358,7 +345,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     if (ui.waking()) return;
     stop();
     if (ui.compact()) ui.close();
-    const owner = showSample(canvas, runtime, x, y, change);
+    const owner = showSample(canvas, runtime, x, y);
     const [az, alt] = angles(direction(view, x, y, canvas.width, canvas.height));
     const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
     const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };

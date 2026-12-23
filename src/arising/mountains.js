@@ -7,19 +7,7 @@ import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radi
 import { createShape, v8 } from './shape.js';
 import { validate } from './validation.js';
 
-// One surface occurrence, whether its inputs come from the V8 preset or an edit.
-export const snowDefaults = { snowLine: v8.materials.snowAt[0], snowTint: null, snow: true };
-/** @returns {[number,number,number,number,number,number]} */
-export function paint(v) {
-  const tint = v.snowTint
-    ? v.snowTint
-        .slice(1)
-        .match(/../g)
-        .map((c) => Number.parseInt(c, 16) / 255)
-    : v8.materials.snow;
-  const [r, g, b] = tint;
-  return [v.snowLine, Number(v.snow), v.bandHeight ?? v.snowLine * 0.55, r, g, b];
-}
+export const snowDefaults = { snowLine: v8.materials.snowAt[0], snow: true };
 export const views = v8.views;
 export function framing(index, aspect) {
   const { pan: yaw, tilt: pitch, fov } = views[index];
@@ -79,9 +67,9 @@ function bladeVariant(code, shade, bend) {
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { view = {}, wind = false } = {}) {
-  const { base, rock, meadow, rockAt, snowAt } = v8.materials;
+  const { base, rock, meadow, snow, rockAt, snowAt } = v8.materials;
   const model = new Mountains(
-    new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]),
+    new Float32Array([...base, ...rock, ...meadow, ...snow, ...rockAt, snowAt[1]]),
     v8.sea,
     wind,
     new Float32Array(v8.meadow.height),
@@ -97,8 +85,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     latitude: 40,
     hour: 10,
     haze: 1,
-    band: false,
-    bandHeight: null,
     lift: 0,
     sun: null,
     ...view,
@@ -106,8 +92,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   function observe(v, w, h) {
     const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
     const sun = sunAngles(v);
-    /** @type {[width:number,height:number,yaw:number,pitch:number,focal:number,hour:number,haze:number,band:number,
-     * ...ReturnType<typeof paint>,lens:number,days:number,lat:number,...typeof sun]} */
+    /** @type {[width:number,height:number,yaw:number,pitch:number,focal:number,hour:number,haze:number,
+     * snowLine:number,snow:number,lens:number,days:number,lat:number,...typeof sun]} */
     const args = [
       w,
       h,
@@ -116,8 +102,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       focal(v, w, h),
       v.hour,
       k,
-      Number(v.band),
-      ...paint(v),
+      v.snowLine,
+      Number(v.snow),
       v.fov ? lenses.indexOf(v.lens) : 0,
       Date.parse(v.date) / 86400000,
       v.latitude,

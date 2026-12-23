@@ -103,8 +103,7 @@
           <strong id="subject"></strong>
           <div id="coast-probe" hidden>
             <output id="coast-sample"></output>
-            <button type="button" id="compare" hidden>Compare</button
-            ><button type="button" id="place-band" hidden>Band here</button>
+            <button type="button" id="compare" hidden>Compare</button>
             <button type="button" id="coast-unpin" aria-label="Clear selection">×</button>
           </div>
 
@@ -118,7 +117,7 @@
               id="glow"
             ></output></label
           >
-          <div id="paint" hidden>
+          <div id="mountain" hidden>
             <label
               >Summit<input id="lift" type="range" min="-800" max="1400" step="25" value="0"><output for="lift"
                 >0 m</output
@@ -129,11 +128,7 @@
                 for="snowLine"
               ></output></label
             >
-            <div class="pigments">
-              <label>Snow<input id="snow" type="checkbox"></label>
-              <input type="color" id="snowTint" aria-label="Snow colour">
-              <label>Luminous band<input id="band" type="checkbox"></label>
-            </div>
+            <label>Snow<input id="snow" type="checkbox"></label>
           </div>
           <label
             >Ridge height<input id="coast-ridge" type="range" min="0.25" max="2" step="0.01"><output
@@ -146,7 +141,7 @@
             ></output></label
           >
 
-          <button type="button" id="natural" hidden>Restore paint</button>
+          <button type="button" id="natural" hidden>Restore snow</button>
         </details>
         <details>
           <summary>Source</summary>

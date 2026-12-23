@@ -924,7 +924,7 @@ export const DECISIONS: Decision[] = [
     page: 'painting',
     id: 'pn-alike',
     title: 'Treat what is placed and what is worked out as the same thing',
-    today: 'The glowing band and pink snow in the mountains already work this way. Nothing else does.',
+    today: 'Nothing works this way. An early study did it once, with a glowing band and pink snow on the mountains.',
     to: 'One kind of halo, one kind of wake, one kind of shadow, whoever or whatever made it.',
     why: 'If the artist’s version is a special case, it will always be the poorer one: missing from reflections, impossible to select, forgotten by new features.',
     alternatives: [
@@ -952,7 +952,7 @@ export const DECISIONS: Decision[] = [
       },
     ],
     title: 'Grow the vocabulary a few words at a time',
-    today: 'Arising has a sky, haze, snow and one glowing band.',
+    today: 'Arising has a sky, haze and snow.',
     to: 'Add a handful of unrelated forms, such as mist, a halo, foam and glow on the peaks. Each must be placeable, adjustable and removable.',
     why: 'If four such different things need no new machinery, the approach works. If each needs its own, it doesn’t.',
     alternatives: [

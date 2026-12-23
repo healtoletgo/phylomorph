@@ -3,8 +3,7 @@
 use crate::{
     coast::{eye_background, ocean, reflected, through, transmission, Ephemeris},
     day::{self, product, Daylight},
-    grass,
-    night,
+    grass, night,
     noise::noise,
     sky::{lens_project, lens_ray},
     waves, wind, Arena, Plan, F, V, VERTEX,
@@ -12,8 +11,8 @@ use crate::{
 use wasm_bindgen::prelude::*;
 
 const WEATHER: usize = night::END;
-// after the weather's three rows: the wind's (time, speed, bearing; gust amount)
-const WIND: usize = WEATHER + 3;
+// after the weather's two rows: the wind's (time, speed, bearing; gust amount)
+const WIND: usize = WEATHER + 2;
 
 // after the weather's rows and the wind's: the Eye's height above the sea (m), for the blades' light and haze
 const EYE: usize = WIND + wind::ROWS;
@@ -81,15 +80,15 @@ fn landscape(
     });
     let sky = Daylight::new(a, sky_ray);
     let sun = a.input3(4, "sun direction");
-    let weather = a.input3(WEATHER, "extinction, luminous band, daylight");
-    let day = a.z(weather);
+    let weather = a.input3(WEATHER, "extinction, daylight");
+    let day = a.y(weather);
     let attr = a.attribute();
     let height = a.sub(a.x(attr), c(sea));
     let zenith = Daylight::new(a, a.v([0., 1., 0.])).air;
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
     let background = eye_background(a, &sky, pixel);
     let surface = a.when(a.less(hit, c(0.)), background, || {
-        let [r, g, b, rr, rg, rb, mr, mg, mb, angle, width, blend] = *palette else {
+        let [r, g, b, rr, rg, rb, mr, mg, mb, sr, sg, sb, angle, width, blend] = *palette else {
             panic!("invalid landscape palette")
         };
         let p = a.scale(ray, distance);
@@ -103,7 +102,7 @@ fn landscape(
         ));
         let slope = a.acos(a.clamp(a.y(n), c(0.), c(1.)));
         let wr = a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope);
-        let paint = a.input3(WEATHER + 1, "snow line, cover, band centre");
+        let paint = a.input3(WEATHER + 1, "snow line, cover");
         let snow = a.x(paint);
         let ws = a.mul(
             a.y(paint),
@@ -121,11 +120,7 @@ fn landscape(
             meadow,
             a.sub(c(1.), a.smooth(c(250.), c(1050.), height)),
         );
-        let colour = a.mix(
-            a.mix(ground, a.v([rr, rg, rb]), wr),
-            a.input3(WEATHER + 2, "snow tint"),
-            ws,
-        );
+        let colour = a.mix(a.mix(ground, a.v([rr, rg, rb]), wr), a.v([sr, sg, sb]), ws);
         let lin = |x| a.pow(x, c(2.2));
         let albedo = a.vec(lin(a.x(colour)), lin(a.y(colour)), lin(a.z(colour)));
         let direct = a.mul(a.clamp(a.dot(n, sun), c(0.), c(1.)), day);
@@ -197,14 +192,7 @@ fn landscape(
         } else {
             lit
         };
-        let band = a.sub(
-            c(1.),
-            a.smooth(c(40.), c(60.), a.abs(a.sub(height, a.z(paint)))),
-        );
-        a.plus(
-            lit,
-            a.scale(a.v([1.6, 0.41, 0.055]), a.mul(band, a.y(weather))),
-        )
+        lit
     });
     let far = a.when(water, surface, || {
         ocean(a, ray, background, day, [0.94, 0.99, 1.])
@@ -240,8 +228,8 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
     let ray = a.norm(root);
     let sky = Daylight::new(a, ray);
     let sun = a.input3(4, "sun direction");
-    let weather = a.input3(WEATHER, "extinction, luminous band, daylight");
-    let day = a.z(weather);
+    let weather = a.input3(WEATHER, "extinction, daylight");
+    let day = a.y(weather);
     let zenith = Daylight::new(a, a.v([0., 1., 0.])).air;
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
     let warm = a.mix(
@@ -268,7 +256,7 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
         unreachable!()
     };
     let wr = a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope);
-    let paint = a.input3(WEATHER + 1, "snow line, cover, band centre");
+    let paint = a.input3(WEATHER + 1, "snow line, cover");
     let snow = a.x(paint);
     let ws = a.mul(
         a.y(paint),
@@ -310,10 +298,10 @@ pub struct Mountains {
 impl Mountains {
     #[wasm_bindgen(constructor)]
     pub fn new(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
-        if palette.len() != 12 {
+        if palette.len() != 15 {
             return Err(crate::input::length(
                 "Mountain palette",
-                "12",
+                "15",
                 palette.len(),
             ));
         }
@@ -330,6 +318,9 @@ impl Mountains {
                 "meadow red",
                 "meadow green",
                 "meadow blue",
+                "snow red",
+                "snow green",
+                "snow blue",
                 "angle",
                 "width",
                 "blend",
@@ -494,12 +485,10 @@ impl Mountains {
         self.ephemeris.body(index)
     }
     pub fn observe(&mut self, values: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
-        let &[w, h, yaw, pitch, fov, hour, k, band, snow, cover, centre, r, g, b, mode, ref settings @ ..] =
-            values
-        else {
+        let &[w, h, yaw, pitch, fov, hour, k, snow, cover, mode, ref settings @ ..] = values else {
             return Err(crate::input::length(
                 "Mountains.observe",
-                "17 or 19",
+                "12 or 14",
                 values.len(),
             ));
         };
@@ -509,7 +498,7 @@ impl Mountains {
             _ => {
                 return Err(crate::input::length(
                     "Mountains.observe",
-                    "17 or 19",
+                    "12 or 14",
                     values.len(),
                 ))
             }
@@ -525,13 +514,8 @@ impl Mountains {
                 "focal",
                 "hour",
                 "haze",
-                "band",
                 "snow line",
                 "snow cover",
-                "band height",
-                "red",
-                "green",
-                "blue",
                 "projection",
                 "days",
                 "latitude",
@@ -546,14 +530,8 @@ impl Mountains {
         let mut rows = [[0.; 4]; EYE + 1];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
         rows[night::BASE..WEATHER].copy_from_slice(&night::inputs(light, 23., 1.));
-        rows[WEATHER] = [
-            k as f32,
-            band as f32,
-            ((light.sun.y + 0.035) * 7.).clamp(0., 1.),
-            0.,
-        ];
-        rows[WEATHER + 1] = [snow as f32, cover as f32, centre as f32, 0.];
-        rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
+        rows[WEATHER] = [k as f32, ((light.sun.y + 0.035) * 7.).clamp(0., 1.), 0., 0.];
+        rows[WEATHER + 1] = [snow as f32, cover as f32, 0., 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
         rows[WIND + 1] = [self.wind[3], 0., 0., 0.];
         rows[EYE] = [self.eye_height, 0., 0., 0.];
@@ -567,12 +545,7 @@ impl Mountains {
                 plan.update(&rows);
             }
             self.blade_view[..4].copy_from_slice(&self.camera);
-            self.blade_view[4] = [
-                0.,
-                self.wind[0],
-                self.grass[0],
-                self.grass[1],
-            ];
+            self.blade_view[4] = [0., self.wind[0], self.grass[0], self.grass[1]];
         }
         Ok(self.image.uniforms().to_vec())
     }

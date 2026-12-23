@@ -25,7 +25,7 @@ pub fn check<T: Copy + Into<f64>>(
             }
             "wind speed" if n < 0. => "0 or more metres per second",
             "gust amount" if !(0. ..=1.).contains(&n) => "0 to 1",
-            "band" | "snow cover" if n != 0. && n != 1. => "0 or 1",
+            "snow cover" if n != 0. && n != 1. => "0 or 1",
             _ => continue,
         };
         return Err(JsError::new(&format!(

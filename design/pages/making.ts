@@ -180,16 +180,12 @@ when a river is noticed      send a pulse of light upstream</pre><p class="cap">
 };
 
 /** What the Status page says under this page's rows (design/pages.ts collects it). */
-export const note: string =
-  `<div class="split"><div>` +
-  table(
-    ['Can be changed', 'How'],
-    [
-      ['Sun, time, date, place on Earth', 'Drag, or the Orient panel'],
-      ['One summit', 'Height slider'],
-      ['Snow', 'Height and colour sliders'],
-      ['A band of light on the land', 'On or off, and attached to the snow line or a height'],
-      ['Haze', 'Slider'],
-    ],
-  ) +
-  `<p>The pink snow and glowing band matter more than they look. They show that an <em>authored</em> value and a <em>natural</em> one can be used in the same way.</p></div><figure><img src="i-paint.jpg" alt="Mountains with bright pink snow and an orange band of light, above a panel of sliders"><figcaption>Pink snow and a luminous band, from the Mountains study.</figcaption></figure></div>`;
+export const note: string = table(
+  ['Can be changed', 'How'],
+  [
+    ['Sun, time, date, place on Earth', 'Drag, or the Orient panel'],
+    ['One summit', 'Height slider'],
+    ['Snow', 'On or off, and a height slider'],
+    ['Haze', 'Slider'],
+  ],
+);

@@ -13,7 +13,6 @@ const ranges = {
   tint: [0, 3],
   lift: [-800, 1400],
   snowLine: [250, 3500],
-  bandHeight: [0, 10000],
 };
 
 export function describe(value) {
@@ -42,7 +41,6 @@ export function validate(v) {
   for (const [key, [min, max]] of Object.entries(ranges)) {
     if (!Object.hasOwn(v, key) && !['yaw', 'pitch', 'fov', 'latitude', 'hour'].includes(key)) continue;
     const n = v[key];
-    if (key === 'bandHeight' && n === null) continue;
     if (key === 'hour' && !(Number.isFinite(n) && n >= 0 && n < 24))
       invalid(key, n, 'an hour from 0 up to, but excluding, 24');
     if (!Number.isFinite(n) || n < min || n > max) invalid(key, n, `a finite number from ${min} to ${max}`);
@@ -56,11 +54,7 @@ export function validate(v) {
   )
     invalid('date', v.date, 'a calendar date in YYYY-MM-DD format');
   validateSun(v.sun);
-  for (const key of ['snow', 'band']) {
-    if (key in v && typeof v[key] !== 'boolean') invalid(key, v[key], 'true or false');
-  }
-  if ('snowTint' in v && v.snowTint !== null && (typeof v.snowTint !== 'string' || !/^#[0-9a-f]{6}$/i.test(v.snowTint)))
-    invalid('snowTint', v.snowTint, 'a colour such as #dceaff or null');
+  if ('snow' in v && typeof v.snow !== 'boolean') invalid('snow', v.snow, 'true or false');
 }
 
 export function validatePatch(patch, opening) {

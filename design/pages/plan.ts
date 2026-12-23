@@ -164,7 +164,7 @@ export const page: Page = {
           [
             'The Painted World',
             'Can unrelated effects be added with no new machinery?',
-            `<b>Partly</b> Snow and a band. ${link('pn-library-first', 'Step 5')}`,
+            `<b>None</b> ${link('pn-library-first', 'Step 5')}`,
           ],
           [
             'The Living Meadow',
