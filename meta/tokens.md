@@ -502,3 +502,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink: Arena::fold, built only by its tests, removed across expr, scalar and lower (b4f1fcda, −588) | 87,844 | lean-and-loud |
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink: Plan.emitted folded into sample; test-only bool inputs removed (6223f7e7, −30) | 66,962 | lean-and-loud |
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink JS: every page reachable; constant parameters and repeated catalogue checks trimmed (5ce388f9, −36) | 76,659 | lean-and-loud |
+| 2026-12-23 | orin (Opus 5.5) | Second lean-and-loud audit, Rust half: two cameras, tuple results with one user, dead exports (~460 lines) | 126,034 | lean-and-loud |
+| 2026-12-23 | orin (Opus 5.5) | Second lean-and-loud audit, JS half: experiment modes, unrun benchmark pages, copied helpers (~100 lines, ~2,500 with decisions) | 124,637 | lean-and-loud |
