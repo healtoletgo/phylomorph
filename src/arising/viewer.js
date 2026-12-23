@@ -532,7 +532,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     return lines.join('\n');
   }
   /** Copy the report. The text is built and written in the click itself: iOS wants the user's gesture, with no await first. */
-  function copyReport() {
+  function copyReport(copied) {
     const text = report();
     const failed = (reason) => {
       message(`Could not copy the report: ${reason}. It is shown in the box to select and copy by hand.`);
@@ -547,6 +547,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     navigator.clipboard.writeText(text).then(
       () => {
         message(`Report copied (${text.length} characters)`);
+        copied?.();
       },
       (error) => failed(error?.message ?? String(error)),
     );
@@ -650,16 +651,26 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   };
   Object.assign(window, { arising: api });
   message(`${definition.title} ready · ${api.build}`);
-  el('copy').onclick = () => copyReport();
+  el('copy').onclick = () => copyReport(() => flashCheck(el('copy'), COPY_ICON));
   el('run-benchmark').onclick = () =>
     showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
   if (query.has('benchmark')) await showBenchmark(api, copyReport);
 }
 const COPY_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>';
+const CHECK_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>';
+/** Show the check in a copy button for 1.5 s, then its own icon again. One timer per button, restarted by a second click. */
+function flashCheck(button, icon) {
+  clearTimeout(button.checkTimer);
+  button.innerHTML = CHECK_ICON;
+  button.checkTimer = setTimeout(() => {
+    button.innerHTML = icon;
+  }, 1500);
+}
 const CLOSE_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>';
-/** @param {string} label @param {string} icon @param {() => void} onclick */
+/** @param {string} label @param {string} icon @param {(event: MouseEvent) => void} onclick */
 function iconButton(label, icon, onclick) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -679,7 +690,12 @@ async function showBenchmark(api, copyReport) {
   text.textContent = result.stopped ? `Benchmark stopped at row ${result.stopped}` : 'Benchmark complete';
   const actions = document.createElement('span');
   actions.className = 'actions';
-  actions.append(iconButton('Copy report', COPY_ICON, () => copyReport()));
+  actions.append(
+    iconButton('Copy report', COPY_ICON, (event) => {
+      const button = event.currentTarget;
+      copyReport(() => flashCheck(button, COPY_ICON));
+    }),
+  );
   const close = iconButton('Close', CLOSE_ICON, () => {
     status.textContent = '';
   });
