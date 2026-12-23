@@ -6,7 +6,7 @@ import { el, instruments } from './instruments.js';
 import { boundedPitch, direction, maxField } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
-import { createPressure, loadPercent, mountRing } from './pressure.js';
+import { createPressure, formatNumbers, loadPercent, mountRing } from './pressure.js';
 import { studio } from './studio.js';
 import { thoughts } from './thoughts.js';
 import { validate, validatePatch } from './validation.js';
@@ -211,6 +211,21 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       drawIfChanged();
     });
   }
+  /**
+   * The one place the view is replaced: each axis whose value differs from the old one gets the time of the change,
+   * for the report's "unchanged for". Fixed storage: one time per axis, nothing scheduled.
+   */
+  const changedAt = {};
+  const born = performance.now();
+  function setView(next) {
+    const now = performance.now();
+    for (const key of new Set([...Object.keys(view), ...Object.keys(next)]))
+      if (!(key in changedAt) || JSON.stringify(view[key]) !== JSON.stringify(next[key])) changedAt[key] = now;
+    view = next;
+  }
+  /** times of the last frames drawn (a ring of 240), for the report's frames in the last 2 s */
+  const drawTimes = new Array(240).fill(-Infinity);
+  let drawCount = 0;
   function change(patch) {
     const next = { ...view, ...patch };
 
@@ -224,7 +239,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       next.pitch = boundedPitch(next, w, h);
     }
     const waiting = controls?.update(next, patch);
-    view = next;
+    setView(next);
     const fields = Object.keys(patch);
     if (fields.length)
       remember(
@@ -277,10 +292,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     const w = Math.round(canvas.clientWidth * devicePixelRatio);
     const h = Math.round(canvas.clientHeight * devicePixelRatio);
     if (!w || !h) return false;
-    if (clock) view = { ...view, ...advance(clock.initial, performance.now() - clock.start, clock.rate), sun: null };
+    if (clock) setView({ ...view, ...advance(clock.initial, performance.now() - clock.start, clock.rate), sun: null });
     if (follow !== null) {
       const [yaw, alt] = body(view, follow);
-      view = { ...view, yaw, pitch: boundedPitch({ ...view, pitch: Math.max(alt, view.fov * 0.12) }, w, h) };
+      setView({ ...view, yaw, pitch: boundedPitch({ ...view, pitch: Math.max(alt, view.fov * 0.12) }, w, h) });
     }
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
@@ -299,6 +314,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       throw error;
     }
     lastDraw = performance.now() - start;
+    drawTimes[drawCount++ % drawTimes.length] = performance.now();
     dirty = false;
     if (submitted) {
       pressure.measure(0, loadPercent(lastDraw));
@@ -498,6 +514,39 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     button.onclick = onclick;
     return button;
   }
+  /** LOAD: Frame Pressure's smoothed loads, latest ms, frames in flight, the renderer's counters, frames drawn lately. */
+  function loadSection() {
+    const now = performance.now();
+    const recent = drawTimes.filter((t) => now - t <= 2000).length;
+    const counters = scene.stats
+      ? ['submissions', 'pipelineBuilds', 'readbacks', 'liveAllocations', 'uploadedBytes']
+          .filter((k) => k in scene.stats)
+          .map((k) => `${k} ${scene.stats[k]}`)
+          .join(' · ')
+      : 'not available: this scene has no renderer counters';
+    return [
+      'LOAD (percent of the 16.7 ms frame budget)',
+      formatNumbers(pressure.snapshot(), flight),
+      `frames drawn in the last 2 s: ${recent}${recent > 0 && !dirty && !clock && !scene.moving?.() ? ' (nothing is changing)' : ''}`,
+      `renderer ${counters}`,
+    ];
+  }
+  /** VIEW, STILL FOR: each axis of the view with the time since it last changed, and since any did. */
+  function stillSection() {
+    const now = performance.now();
+    const since = (key) => ((now - (changedAt[key] ?? born)) / 1000).toFixed(1);
+    const axes = Object.keys(view).map(
+      (key) =>
+        `${key} ${typeof view[key] === 'number' ? Number(view[key].toFixed(2)) : JSON.stringify(view[key])} · unchanged for ${since(key)} s`,
+    );
+    const latest = Math.max(born, ...Object.values(changedAt));
+    return [
+      'VIEW, STILL FOR',
+      ...axes,
+      `view unchanged for ${((now - latest) / 1000).toFixed(1)} s`,
+      clock ? `animation running: ${clock.rate}` : 'no animation running',
+    ];
+  }
   /** The one text of everything: build, device, scene, view, time taken, then every message with its time. */
   function report() {
     const stats = scene.target?.stats;
@@ -520,6 +569,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       '',
       `SCENE ${definition.id} (${definition.title})`,
       JSON.stringify(snapshot(), null, 2),
+      '',
+      ...loadSection(),
+      '',
+      ...stillSection(),
       '',
       'BENCHMARK',
       lastRun
