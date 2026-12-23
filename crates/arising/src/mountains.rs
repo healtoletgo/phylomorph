@@ -35,12 +35,13 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool) -> V 
         // The Eye's sea takes the wind: the waves at the place the look meets the sea, as far as the footprint
         // resolves them.
         let frame = wind::frame(a, WIND);
+        // A look that meets the sea at a grazing angle covers a stretch 1/sin(grazing) longer than it is wide (the
+        // sea is flat, so sin(grazing) is the ray's height over its length); a footprint of the width alone lets
+        // waves shorter than the stretch alias into rings about the Eye.
         let at = a.scale(ray, distance);
-        waves::turned(
-            a,
-            calm,
-            &waves::slope(a, &frame, at, a.mul(distance, pixel)),
-        )
+        let stretch = a.div(c(1.), a.clamp(a.abs(a.y(ray)), c(0.01), c(1.)));
+        let footprint = a.mul(a.mul(distance, pixel), stretch);
+        waves::turned(a, calm, &waves::slope(a, &frame, at, footprint))
     });
     let sky = Daylight::new(a, sky_ray);
     let sun = a.input3(4, "sun direction");
