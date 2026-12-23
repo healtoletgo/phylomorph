@@ -134,7 +134,6 @@ summary:focus-visible,
 }
 .sheet,
 dialog,
-#failure,
 #status {
   position: fixed;
   background: var(--glass);
@@ -396,22 +395,17 @@ summary {
   translate: -50% -50%;
 }
 #description,
-#failure,
 #status {
   width: min(640px, 94%);
   max-height: 85dvh;
   z-index: 20;
 }
-#status,
-#failure {
+#status {
   left: 50%;
   top: 50%;
   translate: -50% -50%;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-#failure {
-  z-index: 21;
 }
 pre {
   white-space: pre-wrap;
@@ -504,7 +498,6 @@ select {
 input[type="text"],
 textarea,
 pre,
-#reason,
 #status,
 #issue,
 .thought-note p,

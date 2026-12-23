@@ -237,6 +237,8 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
       rgb: model.shade(x + 0.5, y + 0.5, hit),
     };
   }
+  /** The bench's variant pictures already added to the target: a second run reuses them. */
+  const built = new Set();
   return {
     model,
     opening,
@@ -252,7 +254,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
      */
     async buildPicture(grass, depth) {
       const name = pictureName(grass, depth);
-      if (name === '') return;
+      if (name === '' || built.has(name)) return;
       let code;
       if (grass) code = model.code(direct);
       else {
@@ -261,6 +263,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
       }
       const length = grass ? initial.length : model.variantUniforms(grass).length;
       await target.addPicture(name, depth ? code : depthless(code), length, depth);
+      built.add(name);
     },
     /** Bench only: the WGSL line counts of the picture as shipped, without its grass code, without its depth output, and of the blades' stage. */
     pictureLines() {

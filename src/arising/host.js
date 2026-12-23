@@ -2,7 +2,7 @@ import init from './arising.js';
 import { message, messages } from './messages.js';
 import { compile } from './runtime.js';
 import { readScene, scenes } from './scenes.js';
-import { startViewer } from './viewer.js';
+import { showFailureBar, startViewer } from './viewer.js';
 
 const el = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas');
@@ -23,7 +23,6 @@ document.addEventListener('keydown', (event) => {
 const status = el('status');
 message(status.textContent);
 let operation = 'Opening Arising';
-const incidents = [];
 function fail(error, action = operation) {
   const seen = new Set();
   const chain = [];
@@ -31,39 +30,35 @@ function fail(error, action = operation) {
     seen.add(cause);
     chain.push(cause.stack || cause.message || String(cause));
   }
-  const context = `${action} · ${document.title} · build BUILD_ID`;
-  const report = [
-    context,
-    new Date().toISOString(),
-    navigator.userAgent,
-    `${innerWidth} × ${innerHeight} at ${devicePixelRatio}×`,
-    chain.join('\nCaused by '),
-  ];
-  incidents.unshift(report.join('\n'));
-  if (incidents.length > 10) incidents.pop();
-  const panel = el('failure');
-  message(`${action} · ${String(error)}`, el('reason'));
-  if (el('headland').hidden) {
-    el('startup-history').hidden = false;
-    el('startup-messages').replaceChildren(
-      ...messages.map(({ label }) => {
-        const row = document.createElement('li');
-        row.textContent = label;
-        return row;
-      }),
-    );
-  }
-  el('trace').textContent = incidents.join('\n\n');
+  // The whole story goes to Messages, which the copied report carries.
+  message(
+    [
+      `${action} failed · ${String(error)}`,
+      `page ${document.title} · build BUILD_ID · ${innerWidth} × ${innerHeight} at ${devicePixelRatio}×`,
+      chain.join('\nCaused by '),
+    ].join('\n'),
+  );
+  const first = String(error?.message ?? error).split(/(?<=[.!?])\s/)[0];
+  const shown = `${action} failed: ${first.length > 160 ? `${first.slice(0, 157)}…` : first}`;
+  const bar = () => showFailureBar(shown, () => startupReport(shown));
+  bar();
   el('forms-toggle').classList.add('problem');
   el('problems').hidden = false;
-  el('problems').onclick = () => {
-    panel.hidden = false;
-  };
-  panel.hidden = false;
+  el('problems').onclick = bar;
 }
-el('dismiss-failure').onclick = () => {
-  el('failure').hidden = true;
-};
+/** A report before the viewer exists: the build, the device and every message. */
+function startupReport(shown) {
+  return [
+    `Arising startup report · ${new Date().toISOString()}`,
+    'build BUILD_ID',
+    `page ${location.href}`,
+    navigator.userAgent,
+    shown,
+    '',
+    `MESSAGES (${messages.length})`,
+    ...messages.map(({ time, label }) => `${new Date(time).toISOString()}  ${label}`),
+  ].join('\n');
+}
 window.addEventListener('unhandledrejection', (event) => fail(event.reason));
 window.addEventListener('error', (event) => fail(event.error ?? event.message));
 

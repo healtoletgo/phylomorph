@@ -531,26 +531,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     ];
     return lines.join('\n');
   }
+  reporter.current = report;
   /** Copy the report. The text is built and written in the click itself: iOS wants the user's gesture, with no await first. */
   function copyReport(copied) {
-    const text = report();
-    const failed = (reason) => {
-      message(`Could not copy the report: ${reason}. It is shown in the box to select and copy by hand.`);
-      const box = document.createElement('textarea');
-      box.readOnly = true;
-      box.rows = 12;
-      box.value = text;
-      status.append(box);
-      box.select();
-    };
-    if (!navigator.clipboard) return failed('this browser has no clipboard');
-    navigator.clipboard.writeText(text).then(
-      () => {
-        message(`Report copied (${text.length} characters)`);
-        copied?.();
-      },
-      (error) => failed(error?.message ?? String(error)),
-    );
+    copyText(report(), status, copied);
   }
   async function benchmark() {
     cancel();
@@ -680,6 +664,49 @@ function iconButton(label, icon, onclick) {
   button.innerHTML = icon;
   button.onclick = onclick;
   return button;
+}
+/** The viewer's `report()`, once it exists: a failure bar copies it. */
+/** @type {{current: (() => string) | null}} */
+export const reporter = { current: null };
+/** Copy `text`; if the browser refuses, say so in Messages and show it in a box in `status` to copy by hand. */
+function copyText(text, status, copied) {
+  const failed = (reason) => {
+    message(`Could not copy the report: ${reason}. It is shown in the box to select and copy by hand.`);
+    const box = document.createElement('textarea');
+    box.readOnly = true;
+    box.rows = 12;
+    box.value = text;
+    status.append(box);
+    box.select();
+  };
+  if (!navigator.clipboard) return failed('this browser has no clipboard');
+  navigator.clipboard.writeText(text).then(
+    () => {
+      message(`Report copied (${text.length} characters)`);
+      copied?.();
+    },
+    (error) => failed(error?.message ?? String(error)),
+  );
+}
+/** The failure bar: one short line, a ghost copy icon (the whole report, Messages included) and a ghost close icon. `fallback` builds the report when the viewer has none yet. */
+export function showFailureBar(line, fallback) {
+  const status = el('status');
+  const text = document.createElement('span');
+  text.textContent = line;
+  const actions = document.createElement('span');
+  actions.className = 'actions';
+  actions.append(
+    iconButton('Copy report', COPY_ICON, (event) => {
+      const button = event.currentTarget;
+      copyText((reporter.current ?? fallback)(), status, () => flashCheck(button, COPY_ICON));
+    }),
+  );
+  const close = iconButton('Close', CLOSE_ICON, () => {
+    status.textContent = '';
+  });
+  close.classList.add('close');
+  status.onclick = null;
+  status.replaceChildren(close, text, ' ', actions);
 }
 async function showBenchmark(api, copyReport) {
   const status = el('status');
