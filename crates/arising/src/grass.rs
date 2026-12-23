@@ -114,7 +114,7 @@ pub(crate) fn stand(
 /// The step cap: how many steps a pixel's walk through the grass layer may take (meta/design/arising-grass.md, "The
 /// step cap"). A limit of the graphics chip, set by measurement, here and nowhere else. A pixel that reaches it with no
 /// opaque blade found is counted (`Near::capped`), never clipped silently.
-pub(crate) const STEPS: usize = 6;
+pub(crate) const STEPS: usize = 24;
 /// the side of a hash cell, metres: about one blade each at the stand's density (1 / 625 m^2)
 const CELL: f32 = 0.04;
 /// the widest a blade is, at its root (populations.ts)
@@ -163,8 +163,8 @@ pub(crate) struct Walk {
 }
 
 /// The walk: from where the ray enters the layer (the tallest blade over the ground's plane), front to back through
-/// `STEPS` steps, each testing the blades rooted in the four hash cells nearest the ray, stopping (by weight) at the
-/// first opaque blade. Unrolled; the kernel has no loop and no early exit, so every step is worked out.
+/// at most `STEPS` steps, each testing the blades rooted in the four hash cells nearest the ray. One fold: a pixel stops
+/// when the blades it has found are opaque or the ground is passed, and pays only for the steps it took.
 pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
     let c = |x| a.f(x);
     let is = |x: F, y: F| a.select(a.less(x, y), c(1.), c(0.));
@@ -212,76 +212,83 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
             a.sub(a.hash(a.floor(a.x(shot)), a.floor(a.y(shot))), c(0.5)),
         ),
     );
-    let mut colour = a.v([0., 0., 0.]);
-    let mut open = c(1.);
-    for step in 0..STEPS {
-        let into = a.mul(a.add(c(step as f32), phase), dt);
-        let reach = a.sub(k.distance, a.sub(path, into));
-        let g = a.mul(a.sub(path, into), down);
-        let above = is(c(0.), g);
-        let (px, pz) = (a.mul(rx, reach), a.mul(rz, reach));
-        // the two cells nearest along each axis: the one it is in, and the neighbour on its nearer side
-        let pair = |p: F| {
-            let f = a.div(p, c(CELL));
-            let i = a.floor(f);
-            let near_left = is(a.sub(f, i), c(0.5));
-            [i, a.sub(a.add(i, c(1.)), a.mul(c(2.), near_left))]
-        };
-        let (is_, js) = (pair(px), pair(pz));
-        let (mut taken, mut hit, mut t, mut tint, mut lx, mut lz) =
-            (c(1.), c(0.), c(0.), c(0.), c(0.), c(0.));
-        for &i in &is_ {
-            for &j in &js {
-                let stream = |n: f32| a.hash(i, a.add(j, c(n * 100003.)));
-                let (rank, keep, ju, jv) = (stream(1.), stream(2.), stream(3.), stream(4.));
-                let (hh, lean_k, facing, colour_k) =
-                    (stream(5.), stream(6.), stream(7.), stream(8.));
-                let height = a.add(c(k.height[0]), a.mul(c(k.height[1] - k.height[0]), hh));
-                let psi = a.mul(c(std::f32::consts::TAU), facing);
-                let (along_x, along_z) = (
-                    a.sin(a.add(psi, c(std::f32::consts::FRAC_PI_2))),
-                    a.sin(psi),
-                );
-                let (nx, nz) = (a.sub(c(0.), along_z), along_x);
-                let own = a.mul(c(SELF_LEAN), a.sub(a.mul(c(2.), lean_k), c(1.)));
-                let (lean_x, lean_z) = (a.add(wx, a.mul(own, nx)), a.add(wz, a.mul(own, nz)));
-                let t_here = a.div(g, height);
-                let bend = a.mul(g, t_here);
-                let rel_x = a.sub(px, a.add(a.mul(a.add(i, ju), c(CELL)), a.mul(bend, lean_x)));
-                let rel_z = a.sub(pz, a.add(a.mul(a.add(j, jv), c(CELL)), a.mul(bend, lean_z)));
-                let across = a.add(a.mul(rel_x, nx), a.mul(rel_z, nz));
-                let along = a.add(a.mul(rel_x, along_x), a.mul(rel_z, along_z));
-                // how far the ray moves across the broad face in a step, counting the blade's own bend
-                let lean_n = a.add(a.mul(lean_x, nx), a.mul(lean_z, nz));
-                let moved = a.sub(
-                    a.add(a.mul(dx, nx), a.mul(dz, nz)),
-                    a.mul(a.mul(c(2.), t_here), a.mul(lean_n, drop)),
-                );
-                // a blade just below the share widens in from nothing
-                let widen = a.clamp(a.mul(c(20.), a.sub(k.share, rank)), c(0.), c(1.));
-                let width = a.mul(a.mul(c(WIDTH), a.sub(c(1.), a.mul(c(0.9), t_here))), widen);
-                let reach_n = a.add(a.mul(c(0.5), a.abs(moved)), a.mul(pix, widen));
-                let reach_w = a.add(a.mul(c(0.5), width), a.mul(pix, widen));
-                let m = a.mul(
-                    a.mul(is(a.abs(across), reach_n), is(a.abs(along), reach_w)),
-                    a.mul(
-                        a.mul(is(rank, k.share), is(keep, k.stand)),
-                        a.mul(is(t_here, c(1.)), above),
-                    ),
-                );
-                let w = a.mul(taken, m);
-                taken = a.sub(taken, w);
-                hit = a.add(hit, w);
-                t = a.add(t, a.mul(w, t_here));
-                tint = a.add(tint, a.mul(w, a.add(c(0.8), a.mul(c(0.4), colour_k))));
-                lx = a.add(lx, a.mul(w, lean_x));
-                lz = a.add(lz, a.mul(w, lean_z));
+    let (shot_walk, done) = a.fold(
+        STEPS as u32,
+        (a.v([0., 0., 0.]), c(1.)),
+        |a, i, (colour, open)| {
+            let into = a.mul(a.add(i, phase), dt);
+            let reach = a.sub(k.distance, a.sub(path, into));
+            let g = a.mul(a.sub(path, into), down);
+            let above = is(c(0.), g);
+            let (px, pz) = (a.mul(rx, reach), a.mul(rz, reach));
+            // the two cells nearest along each axis: the one it is in, and the neighbour on its nearer side
+            let pair = |p: F| {
+                let f = a.div(p, c(CELL));
+                let i = a.floor(f);
+                let near_left = is(a.sub(f, i), c(0.5));
+                [i, a.sub(a.add(i, c(1.)), a.mul(c(2.), near_left))]
+            };
+            let (is_, js) = (pair(px), pair(pz));
+            let (mut taken, mut hit, mut t, mut tint, mut lx, mut lz) =
+                (c(1.), c(0.), c(0.), c(0.), c(0.), c(0.));
+            for &i in &is_ {
+                for &j in &js {
+                    let stream = |n: f32| a.hash(i, a.add(j, c(n * 100003.)));
+                    let (rank, keep, ju, jv) = (stream(1.), stream(2.), stream(3.), stream(4.));
+                    let (hh, lean_k, facing, colour_k) =
+                        (stream(5.), stream(6.), stream(7.), stream(8.));
+                    let height = a.add(c(k.height[0]), a.mul(c(k.height[1] - k.height[0]), hh));
+                    let psi = a.mul(c(std::f32::consts::TAU), facing);
+                    let (along_x, along_z) = (
+                        a.sin(a.add(psi, c(std::f32::consts::FRAC_PI_2))),
+                        a.sin(psi),
+                    );
+                    let (nx, nz) = (a.sub(c(0.), along_z), along_x);
+                    let own = a.mul(c(SELF_LEAN), a.sub(a.mul(c(2.), lean_k), c(1.)));
+                    let (lean_x, lean_z) = (a.add(wx, a.mul(own, nx)), a.add(wz, a.mul(own, nz)));
+                    let t_here = a.div(g, height);
+                    let bend = a.mul(g, t_here);
+                    let rel_x = a.sub(px, a.add(a.mul(a.add(i, ju), c(CELL)), a.mul(bend, lean_x)));
+                    let rel_z = a.sub(pz, a.add(a.mul(a.add(j, jv), c(CELL)), a.mul(bend, lean_z)));
+                    let across = a.add(a.mul(rel_x, nx), a.mul(rel_z, nz));
+                    let along = a.add(a.mul(rel_x, along_x), a.mul(rel_z, along_z));
+                    // how far the ray moves across the broad face in a step, counting the blade's own bend
+                    let lean_n = a.add(a.mul(lean_x, nx), a.mul(lean_z, nz));
+                    let moved = a.sub(
+                        a.add(a.mul(dx, nx), a.mul(dz, nz)),
+                        a.mul(a.mul(c(2.), t_here), a.mul(lean_n, drop)),
+                    );
+                    // a blade just below the share widens in from nothing
+                    let widen = a.clamp(a.mul(c(20.), a.sub(k.share, rank)), c(0.), c(1.));
+                    let width = a.mul(a.mul(c(WIDTH), a.sub(c(1.), a.mul(c(0.9), t_here))), widen);
+                    let reach_n = a.add(a.mul(c(0.5), a.abs(moved)), a.mul(pix, widen));
+                    let reach_w = a.add(a.mul(c(0.5), width), a.mul(pix, widen));
+                    let m = a.mul(
+                        a.mul(is(a.abs(across), reach_n), is(a.abs(along), reach_w)),
+                        a.mul(
+                            a.mul(is(rank, k.share), is(keep, k.stand)),
+                            a.mul(is(t_here, c(1.)), above),
+                        ),
+                    );
+                    let w = a.mul(taken, m);
+                    taken = a.sub(taken, w);
+                    hit = a.add(hit, w);
+                    t = a.add(t, a.mul(w, t_here));
+                    tint = a.add(tint, a.mul(w, a.add(c(0.8), a.mul(c(0.4), colour_k))));
+                    lx = a.add(lx, a.mul(w, lean_x));
+                    lz = a.add(lz, a.mul(w, lean_z));
+                }
             }
-        }
-        let shown = a.scale(shade(t, a.vec(lx, c(0.), lz)), a.mul(tint, k.patches));
-        colour = a.plus(colour, a.scale(shown, a.mul(open, hit)));
-        open = a.mul(open, a.sub(c(1.), hit));
-    }
+            let shown = a.scale(shade(t, a.vec(lx, c(0.), lz)), a.mul(tint, k.patches));
+            let colour = a.plus(colour, a.scale(shown, a.mul(open, hit)));
+            let open = a.mul(open, a.sub(c(1.), hit));
+            // the walk ends where the blades are opaque, or the next step would be past the ground
+            let past = is(path, a.mul(a.add(a.add(i, c(1.)), phase), dt));
+            let done = a.less(c(0.5), a.add(is(open, c(0.01)), past));
+            ((colour, open), done)
+        },
+    );
+    let (colour, open) = shot_walk;
     // the cap was reached when the steps had to be spread: the share of the layer a fine walk would not reach
     let ended_early = is(a.mul(c(STEPS as f32), fine), path);
     let lost = a.clamp(
@@ -294,6 +301,6 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
         colour,
         open,
         lost,
-        capped: a.mul(a.mul(open, ended_early), wanted),
+        capped: a.mul(a.mul(open, a.select(done, ended_early, c(1.))), wanted),
     }
 }
