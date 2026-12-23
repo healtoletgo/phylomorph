@@ -143,26 +143,38 @@ fn terrainFraction(r: f32, radii: vec2f, logarithmic: bool) -> f32 {
   return (r - radii.x) / (radii.y - radii.x);
 }
 
+// The ground's gradient at a stored point (ring m, column c): radial height per metre and angular height per radian,
+// by central differences over the neighbouring rows and columns. The slope between four such points is interpolated, so
+// the shading normal is continuous across the cells' edges (the height itself stays bilinear).
+fn terrainNode(m: u32, c: u32) -> vec2f {
+  let lo = select(m - 1u, 0u, m == 0u);
+  let hi = min(m + 1u, terrainRings);
+  let before = (c + terrainColumns - 1u) % terrainColumns;
+  let after = (c + 1u) % terrainColumns;
+  let radial = (grid[hi * terrainColumns + c] - grid[lo * terrainColumns + c]) / (terrainRadius(hi) - terrainRadius(lo));
+  let angular = (grid[m * terrainColumns + after] - grid[m * terrainColumns + before]) / (2.0 * terrainDu);
+  return vec2f(radial, angular);
+}
+
 fn terrainSurface(r: f32, direction: vec2f, a: TerrainAzimuth, logarithmic: bool) -> vec3f {
   let i = terrainIndex(r);
   let inner = terrainCorners(i, a);
   let h0 = terrainLerp(inner.x, inner.y, a.weight);
   var h = h0;
-  var radialSlope = 0.0;
-  var angularRise = inner.y - inner.x;
+  var t = 0.0;
+  var outerRow = i;
   if (i < terrainRings) {
     let outer = terrainCorners(i + 1u, a);
     let h1 = terrainLerp(outer.x, outer.y, a.weight);
-    let radii = vec2f(terrainRadius(i), terrainRadius(i + 1u));
-    let t = terrainFraction(r, radii, logarithmic);
+    t = terrainFraction(r, vec2f(terrainRadius(i), terrainRadius(i + 1u)), logarithmic);
     h = terrainLerp(h0, h1, t);
-    let spacing = select(radii.y - radii.x, terrainDu * (r + terrainR0), logarithmic);
-    radialSlope = (h1 - h0) / spacing;
-    angularRise = terrainLerp(angularRise, outer.y - outer.x, t);
+    outerRow = i + 1u;
   }
   if (h <= terrainSea) { return vec3f(terrainSea, 0, 0); }
-  let angularSlope = angularRise / (terrainDu * r);
-  return vec3f(h, radialSlope * direction + angularSlope * vec2f(direction.y, -direction.x));
+  let g0 = mix(terrainNode(i, a.first), terrainNode(i, a.next), a.weight);
+  let g1 = mix(terrainNode(outerRow, a.first), terrainNode(outerRow, a.next), a.weight);
+  let g = mix(g0, g1, t);
+  return vec3f(h, g.x * direction + (g.y / max(r, 1.0e-3)) * vec2f(direction.y, -direction.x));
 }
 
 fn terrainHeight(p: vec2f, logarithmic: bool) -> f32 {
