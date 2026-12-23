@@ -15,7 +15,7 @@ The Living Shore look (meta/history/2026-12-22-shore-refinement, meta/design/sho
 jobs have landed (gold is attention, the reading colours stay the hour's, the skip link). This rework changes words and
 structure, not the look.
 
-**State.** Main is clean at e87377e7, pushed, and `npm run quick` passes in about 1.6 s. The design has 27 pages, 83
+**State (start of this handoff).** Main was clean at e87377e7, pushed, and `npm run quick` passes in about 1.6 s. The design has 27 pages, 83
 change cards, 19 open questions and 38,458 words. The public artifact "Phylomorph design" (slug
 91090208-371e-4583-a149-f3dd0e89ef0e, shared **public**: pass shared_live "public" and artifact_title "Phylomorph design")
 is at version 1797980024-aa43. To republish, run `node design/build.ts <scratch folder>`, then publish_files index.html
@@ -61,11 +61,14 @@ taste call, replied to twice).
 
 ## Next, in order (prototype mode; one commit each; republish the artifact after each)
 
-1. **Phase 6, Guide and Library.** Tighten the Guide (experience, thoughts, making, practices) and give the Library pages
-   (light, land, water, plants, views, plus body and painting from Philosophy) one shared layout: what it is, its
-   relationships, how it appears at each size, what exists today. Use the model's words, and follow the essay's one
-   scene where it helps. The Philosophy tab (philosophy, body, painting) likely dissolves into the essay, the Guide and
-   the Library. Decide where each page goes, and say so in the commit.
+1. **Phase 6, Guide and Library: half done** (two commits after 7d18e006, artifact version 1797984353-81b3). The
+   Philosophy tab dissolved: the ordinary-world comparison, "what it makes possible", "it should be fun" and today's
+   panels open and close Using it; felt depth and the round world went to Places and views; the drops-to-flower picture
+   to Becoming; the eight criteria fold into the plan; "three ideas" is answered by the model page. The tabs are now
+   Guide (experience, thoughts, making, practices) and Library (painting, light, land, water, plants, views, body), after
+   Model. Every Library page opens with a form card (a plain table, by convention, not a kind). **Left:** tighten the
+   Guide's four pages (about 5,500 words) and cut prose that now repeats a card or the essay. "Using it as a library"
+   (Internals) shares a word with the Library tab; the plan's title for it is "Using it in an app", not yet applied.
 2. **Front door cleanup.** The design document's first page becomes the essay (or a short link to it), so the overview
    page goes. Its links (#runs and others) must be re-pointed: the build names every broken link. The demo strip becomes
    the Tour. `NO_WEAK_POINT` in build.ts names overview and tour, so update it.

@@ -95,8 +95,11 @@ Each phase builds, passes `npm run quick`, and goes live (site and artifact). Pr
    The function runtime stays its own page, as the worked example (its calculation steps are now nodes); Using it as a
    library and Errors and checks stay. Internals is four pages, not three. The Weak points page now lists every risk a
    page carries, not only its worst.
-6. **Guide and Library.** Tighten each page, library pages in their form, every page following the introduction's scene
-   where it fits.
+6. **Guide and Library.** Partly done 2026-12-22: the Philosophy tab dissolved (its sections moved to Using it, Places
+   and views, Becoming and the plan; its decisions to the pages that use them); the tabs are Guide and Library; every
+   Library page opens with one form card (what it is, how it is written, at each distance, depends on, shapes). Still to
+   do: tighten the Guide's four pages, and cut the prose that now repeats a card (Light's first paragraph does). Was:
+   tighten each page, library pages in their form, every page following the introduction's scene where it fits.
 7. **Read it whole.** Word counts before and after; one fresh reader (critic or orin) on cohesion; fix forward.
 
 Phases 4 to 6 are writing, done on the main thread; 2 is a builder's.
