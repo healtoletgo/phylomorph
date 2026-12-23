@@ -79,3 +79,25 @@ export function project(view, [east, up, north], width, height) {
   const k = d ? (focal(view, width, height) * radius(view.lens, Math.atan2(d, z))) / d : 0;
   return [width / 2 + x * k, height / 2 - y * k];
 }
+
+/**
+ * Whether every ray of the view points above `ceiling` (radians of elevation): the view then holds no land and no sea, so
+ * nothing in it can move with the wind. The frame's whole border is sampled (the lowest ray of any lens is on it).
+ */
+export function aboveGround(view, width, height, ceiling) {
+  if (!view.fov || !(width > 0) || !(height > 0)) return false;
+  const steps = 16;
+  for (let n = 0; n <= steps; n++) {
+    const t = n / steps;
+    for (const [x, y] of [
+      [t * width, 0],
+      [t * width, height],
+      [0, t * height],
+      [width, t * height],
+    ]) {
+      const [, up] = direction(view, x, y, width, height);
+      if (!(Math.asin(Math.max(-1, Math.min(1, up))) > ceiling)) return false;
+    }
+  }
+  return true;
+}

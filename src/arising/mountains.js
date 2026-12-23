@@ -2,8 +2,8 @@
 import { Mountains, Terrain } from './arising.js';
 import { sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
-import { focal, lenses } from './lens.js';
-import { gridBytes, horizonBytes, packGrid, radial } from './radial.js';
+import { aboveGround, focal, lenses } from './lens.js';
+import { columns, du, gridBytes, horizonBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createShape, v8 } from './shape.js';
 import { validate } from './validation.js';
 
@@ -182,6 +182,20 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   stats.setupMs = performance.now() - start;
   let footprint;
   let terrain;
+  // The highest angle above the horizontal at which the terrain is seen from the Eye (radians), never under the sea's own
+  // horizon (0, and a margin): a view whose every ray is above it shows no land and no sea, so the wind moves nothing in it.
+  let ceiling = Math.PI;
+  /** @param {Float32Array} heights */
+  function terrainCeiling(heights, eye) {
+    let top = 0;
+    for (let i = 0; i < rings; i++) {
+      const radius = Math.max(r0 * Math.expm1(i * du), 0.01);
+      let high = -Infinity;
+      for (let c = 0; c < columns; c++) high = Math.max(high, heights[i * columns + c], heights[(i + 1) * columns + c]);
+      if (high > sea) top = Math.max(top, Math.atan2(high - eye, radius));
+    }
+    return top + 0.02;
+  }
   let log = true;
   async function rebuild(lift) {
     if (stats.lift === lift) return;
@@ -193,6 +207,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     terrain?.free();
     terrain = next;
     stats.eye = heights[0] + v8.eyeClearance;
+    ceiling = terrainCeiling(heights, stats.eye);
     model.setEyeHeight(stats.eye);
     stats.lift = lift;
     stats.revision = (stats.revision ?? 0) + 1;
@@ -245,7 +260,8 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     variant,
     samples: () => terrain.samples(),
     stats,
-    moving: () => wind && windClock.held === null,
+    /** The wind moves the grass and the waves: only a view that shows land or sea needs a frame for it. */
+    moving: (v) => wind && windClock.held === null && !(v && aboveGround(v, canvas.width, canvas.height, ceiling)),
     windClock,
     /**
      * Bench only: build the picture again without the grass, wind and waves (grass false) or without its depth output (depth false), and the blades' shader without its

@@ -54,6 +54,19 @@ const VIEWS = [
     rows: ROWS.slice(0, 2),
     patch: (i) => ({ fov: 5, yaw: 74.21656816885464 + 0.02 * i, pitch: 8.980723932513198 }),
   },
+  // Shawn's phone report: staring at the Sun (no ground on screen) and down at his feet were both heavy
+  {
+    name: 'sun (pitch 61)',
+    lens: 'perspective',
+    rows: ROWS.slice(0, 2),
+    patch: (i) => ({ fov: 57, yaw: 114.72508131138646 + 0.02 * i, pitch: 61.15264020640577 }),
+  },
+  {
+    name: 'feet (pitch -80)',
+    lens: 'perspective',
+    rows: ROWS.slice(0, 2),
+    patch: (i) => ({ fov: 57, yaw: 9 + 0.02 * i, pitch: -80 }),
+  },
 ];
 
 const label = (row) =>
@@ -227,6 +240,20 @@ export async function measure(scene, canvas, view, run = {}) {
     message(
       `Zoom on far hill, blades on: ${count(zoom.drawn.instances)} block instances, ${count(zoom.drawn.blades)} blades listed, ${count(zoom.drawn.vertices)} vertices a frame`,
     );
+  for (const [v, { name }] of VIEWS.entries()) {
+    if (v < 3) continue;
+    const on = results.find((r) => r.view === v && r.row.blades);
+    // the viewer draws a frame on each animation frame while `moving` says the wind has something to move in the view
+    const shown = { ...view, lens: VIEWS[v].lens, ...VIEWS[v].patch(0), hour: 10 };
+    let still = 0;
+    for (const end = performance.now() + 1000; performance.now() < end; await nextFrame())
+      if (scene.moving?.(shown)) still++;
+    message(`${name}: frames the viewer would draw while the view is held still for 1 s: ${still}`);
+    if (on?.drawn)
+      message(
+        `${name}, blades on: ${count(on.drawn.instances)} cell instances, ${count(on.drawn.blades)} blades listed, ${count(on.drawn.vertices)} vertices a frame`,
+      );
+  }
   if (everything?.drawn)
     message(
       `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,

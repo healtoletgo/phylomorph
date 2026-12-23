@@ -197,7 +197,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       });
   }
   function settle() {
-    if (flight === 0 && !dirty && !clock && !scene.moving?.()) pressure.idle();
+    if (flight === 0 && !dirty && !clock && !scene.moving?.(view)) pressure.idle();
   }
   function remember(label) {
     clearTimeout(timer);
@@ -285,7 +285,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   }
   function drawIfChanged() {
     if (busy || flight >= 2) return false;
-    if (!dirty && !clock && !scene.moving?.()) {
+    if (!dirty && !clock && !scene.moving?.(view)) {
       settle();
       return false;
     }
@@ -323,7 +323,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       flight++;
       scene.idle().finally(() => {
         flight--;
-        if (dirty || clock || scene.moving?.()) schedule();
+        if (dirty || clock || scene.moving?.(view)) schedule();
         else settle();
       });
     } else if (timed) gpu.cancelTiming();
@@ -527,7 +527,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     return [
       'LOAD (percent of the 16.7 ms frame budget)',
       formatNumbers(pressure.snapshot(), flight),
-      `frames drawn in the last 2 s: ${recent}${recent > 0 && !dirty && !clock && !scene.moving?.() ? ' (nothing is changing)' : ''}`,
+      `frames drawn in the last 2 s: ${recent}${recent > 0 && !dirty && !clock && !scene.moving?.(view) ? ' (nothing is changing)' : ''}`,
       `renderer ${counters}`,
     ];
   }
