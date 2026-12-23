@@ -146,12 +146,47 @@ pub(crate) fn stand(
     warm: V,
     filtered: bool,
 ) -> Stand {
+    let lean = lean(a, w, at, footprint, damping);
+    stand_leaning(a, ray, normal, footprint, height, lean, sun, day, sunlit, fill, warm, filtered)
+}
+
+/// The stand with no wind: where the blades are drawn the mean shows only in their gaps and needs no walk of the wind.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn calm(
+    a: &Arena,
+    ray: V,
+    normal: V,
+    footprint: F,
+    height: [f32; 2],
+    sun: V,
+    day: F,
+    sunlit: F,
+    fill: V,
+    warm: V,
+) -> Stand {
+    let still = a.v([0., 0., 0.]);
+    stand_leaning(a, ray, normal, footprint, height, still, sun, day, sunlit, fill, warm, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn stand_leaning(
+    a: &Arena,
+    ray: V,
+    normal: V,
+    _footprint: F,
+    height: [f32; 2],
+    lean: V,
+    sun: V,
+    day: F,
+    sunlit: F,
+    fill: V,
+    warm: V,
+    filtered: bool,
+) -> Stand {
     let c = |x| a.f(x);
     let reach = reach(a, ray, normal, height);
     // the mean of height squared over what is seen of the blades: much of their length from above, the tips from low
     let seen = a.sub(c(1.), a.div(c(0.70), a.add(c(1.), a.mul(c(0.02), reach))));
-    // the wind at the place, and the lean it gives a blade
-    let lean = lean(a, w, at, footprint, damping);
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
     let blade = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, sunlit, fill, warm);
     let low = a.mul(c(0.4), a.sub(c(1.), seen));
