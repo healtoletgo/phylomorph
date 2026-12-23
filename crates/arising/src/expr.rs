@@ -89,6 +89,8 @@ mod sealed {
     }
 
     pub trait Sealed: Sized {
+        /// true for a lone F, V or B, which a plan returns as itself; a tuple or array is returned as a struct
+        const BARE: bool = false;
         fn parts(&self, out: &mut Vec<Part>);
         fn build(parts: &mut std::vec::IntoIter<Part>) -> Self;
     }
@@ -98,6 +100,7 @@ macro_rules! single_value {
     ($type:ident) => {
         impl Values for $type {}
         impl sealed::Sealed for $type {
+            const BARE: bool = true;
             fn parts(&self, out: &mut Vec<Part>) {
                 out.push(Part::$type(*self));
             }
@@ -715,25 +718,39 @@ impl Arena {
         (result, B(done_final, self.id))
     }
 
+    /// Lower a value to a plan: a V as a vec3f, an F as an f32, a B as a bool, and a tuple or array as a struct with one
+    /// field per part (`p0`, `p1`, ...), in order.
     #[track_caller]
-    pub fn compile(&self, root: V) -> Plan {
-        self.check(root.1);
+    pub fn compile<S: Values>(&self, root: S) -> Plan {
+        let mut parts = Vec::new();
+        root.parts(&mut parts);
+        assert!(
+            !parts.is_empty(),
+            "compile: the value has no parts. Give an F, a V, a B, or a tuple or array of them."
+        );
+        for part in &parts {
+            self.check(part.arena());
+        }
+        let roots: Vec<Id> = parts.iter().map(|part| part.id()).collect();
+        let kinds: Vec<Value> = parts.iter().map(|part| part.zero()).collect();
         let nodes = self.nodes.borrow();
         let scopes = self.scopes.borrow();
         let folds = self.folds.borrow();
-        let root_node = &nodes[root.0];
-        assert!(
-            !(root_node.sample || root_node.looped) || root_node.scope.is_none(),
-            "{}",
-            Self::escape_message(
-                &scopes,
-                root_node
-                    .scope
-                    .expect("a node that escapes its scope was built in one")
-            )
-        );
+        for &id in &roots {
+            let root_node = &nodes[id];
+            assert!(
+                !(root_node.sample || root_node.looped) || root_node.scope.is_none(),
+                "{}",
+                Self::escape_message(
+                    &scopes,
+                    root_node
+                        .scope
+                        .expect("a node that escapes its scope was built in one")
+                )
+            );
+        }
         let mut reachable = vec![false; nodes.len()];
-        let mut pending = vec![root.0];
+        let mut pending = roots.clone();
         while let Some(id) = pending.pop() {
             if !reachable[id] {
                 reachable[id] = true;
@@ -765,7 +782,9 @@ impl Arena {
         let each = |ids: &[Id]| ids.iter().map(|&id| remap(id)).collect::<Vec<_>>();
         let mut plan = Plan {
             arena: self.id,
-            root: indices[root.0],
+            roots: roots.iter().map(|&id| indices[id]).collect(),
+            kinds,
+            bare: S::BARE,
             eliminated: nodes.len() - program.len(),
             changed: vec![false; program.len()],
             values: program.iter().map(|node| node.op.initial_value()).collect(),
@@ -815,7 +834,11 @@ impl Arena {
 pub struct Plan {
     pub(crate) arena: usize,
     pub(crate) nodes: Vec<Node>,
-    pub(crate) root: Id,
+    /// the plan's result: one node per part, and the kind of each
+    pub(crate) roots: Vec<Id>,
+    pub(crate) kinds: Vec<Value>,
+    /// the result is one F, V or B, not a tuple or array
+    pub(crate) bare: bool,
     pub(crate) original_ids: Vec<Id>,
     pub(crate) values: Vec<Value>,
     pub(crate) slots: Vec<Option<usize>>,
@@ -1026,7 +1049,9 @@ impl Plan {
                 }
             }
         }
-        boundaries[self.root] |= !self.emitted[self.root];
+        for &root in &self.roots {
+            boundaries[root] |= !self.emitted[root];
+        }
         let mut next_slot = 0;
         self.slots = boundaries
             .iter()
@@ -1217,6 +1242,52 @@ mod support_tests {
             (a.add(acc, local), a.b(false))
         });
         a.add(local, a.f(1.));
+    }
+
+    #[test]
+    fn compile_takes_an_f_a_b_or_a_tuple() {
+        let a = Arena::default();
+        let x = a.x(a.point());
+        // a lone F lowers as f32, and a lone B as bool
+        let lone = a.compile(a.mul(x, a.f(3.)));
+        let shader = lone.function();
+        assert!(
+            shader.contains("fn evaluate(sample_point: vec3f) -> f32 {"),
+            "{shader}"
+        );
+        assert!(matches!(lone.sample_parts([2., 0., 0.])[..], [Value::F(v)] if v == 6.));
+        let flag = a.compile(a.less(x, a.f(1.)));
+        assert!(flag.function().contains("-> bool {"));
+        assert!(matches!(
+            flag.sample_parts([2., 0., 0.])[..],
+            [Value::B(false)]
+        ));
+        // a tuple lowers as a struct, one field per part, and the CPU returns the parts in the same order
+        let both = a.compile((x, a.scale(a.point(), a.f(2.)), a.less(x, a.f(1.))));
+        let shader = both.function();
+        assert!(
+            shader.contains("struct Result { p0: f32, p1: vec3f, p2: bool }"),
+            "{shader}"
+        );
+        assert!(
+            shader.contains("-> Result {") && shader.contains("return Result("),
+            "{shader}"
+        );
+        let parts = both.sample_parts([2., 4., 6.]);
+        assert!(
+            matches!(parts[..], [Value::F(f), Value::V(v), Value::B(false)] if f == 2. && v == [4., 8., 12.])
+        );
+        // the same plan as a V compiles unchanged: the one vec3f it always had
+        let single = a.compile(a.point());
+        assert!(single.function().contains("-> vec3f {"));
+        assert_eq!(single.sample([1., 2., 3.]), [1., 2., 0.]);
+    }
+
+    #[test]
+    #[should_panic(expected = "compile: the value has no parts")]
+    fn compile_needs_a_part() {
+        let a = Arena::default();
+        a.compile([] as [F; 0]);
     }
 
     #[test]

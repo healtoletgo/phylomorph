@@ -333,7 +333,7 @@ functions through `Attribute`, not `point()`, which keeps `point()` to one job.
 
 Orin also proposed renaming `pixel()` to `point()` and draw.js's `depth` prepass to `hits`, and that `compile` take any
 `Values`. Each was its own decision, put to Shawn separately and decided by him on 2026-12-23. Built, each in its own commit:
-`pixel()` is now `point()` (done); the depth prepass is now `hits` (done; the blades' own depth texture keeps the word depth); `compile` takes any `Values` (pending).
+`pixel()` is now `point()` (done); the depth prepass is now `hits` (done; the blades' own depth texture keeps the word depth); `compile` takes any `Values` (done: an F lowers as f32, a B as bool, a tuple or array as a struct `Result { p0, p1, … }`; `drawn_` is now a tuple).
 
 ### The port, built (2026-12-23)
 

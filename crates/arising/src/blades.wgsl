@@ -97,8 +97,8 @@ struct Shown {
     // how many are listed and how much is seen of each, at this footprint: the kernel's, the mean's own
     let footprint = dist * px;
     let nearby = drawn_evaluate(vec3f(0.0), vec3f(footprint, 0.0, 0.0));
-    let listed = nearby.z;
-    let seen = nearby.x;
+    let listed = nearby.p2;
+    let seen = nearby.p0;
     if rank >= listed * ringBand || seen <= 0.0 { return out; }
     let H = mix(view[4].z, view[4].w, s.y);
     // the ground under the root
@@ -110,7 +110,7 @@ struct Shown {
     let hg = surface.x - eye;
     let root = vec3f(xz.x, hg, xz.y);
     let kept = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
-    if r.z >= kept.y { return out; }
+    if r.z >= kept.p1 { return out; }
     let facing = clamp(-hg / max(dist, 0.1), 0.0, 1.0);
     let share = listed * meadowThin(facing, footprint, DENSITY * listed);
     let keep = share * ringBand;

@@ -206,9 +206,9 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
 
 /// The three kernel functions the blades' hand-written stage calls (blades.wgsl), compiled from the same Arena as the
 /// picture: `bend_` the one wind's lean at a root, `shade_` the lit blade the stand's mean also shows (with the haze and
-/// the exposure), `drawn_` the share drawn as shapes and the stand's share of the ground. The root reaches them through
+/// the exposure), `drawn_` (a struct: p0 the share seen, p1 the stand's share of the ground, p2 the share listed). The root reaches them through
 /// the attribute (metres from the Eye: east, up, north), never through the pixel.
-fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> [V; 3] {
+fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, (F, F, F)) {
     let c = |x| a.f(x);
     let w = wind::frame(a, WIND);
     let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
@@ -273,8 +273,8 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> [V; 3] 
         ),
     );
     let ratio = a.div(footprint, c(0.5 * (grass[0] + grass[1])));
-    let drawn = a.vec(grass::drawn(a, ratio), stand, grass::kept(a, footprint));
-    [bend, shade, drawn]
+    let drawn = (grass::drawn(a, ratio), stand, grass::kept(a, footprint));
+    (bend, shade, drawn)
 }
 
 #[wasm_bindgen]
@@ -352,8 +352,10 @@ impl Mountains {
             damping: 0.,
             eye_height: 0.,
             grass: [low, high],
-            blades: (eye && windy)
-                .then(|| blade_plans(&a, palette, sea, [low, high]).map(|root| a.compile(root))),
+            blades: (eye && windy).then(|| {
+                let (bend, shade, drawn) = blade_plans(&a, palette, sea, [low, high]);
+                [a.compile(bend), a.compile(shade), a.compile(drawn)]
+            }),
             blade_view: [[0.; 4]; 6],
             image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high])),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
