@@ -20,10 +20,6 @@ const BLADE_W_SEEN: f32 = 0.011 * 0.5 * std::f32::consts::FRAC_2_PI;
 pub(crate) struct Stand {
     /// the lit colour the blades show, and its variance
     pub shown: Filtered<V>,
-    /// the share of the ground the blades hide from this angle
-    pub cover: F,
-    /// the full share the blades could hide (before the drawn ones are taken out), as a reach: cover = 1 - exp(-reach)
-    pub reach: F,
 }
 
 /// Landfall's bladeShade at the fraction `t` up a blade bent by `lean` (the broad face leans away from the bend, more
@@ -92,7 +88,23 @@ pub(crate) fn kept(a: &Arena, footprint: F) -> F {
             ),
         )
     };
-    a.div(a.div(c(1.), past(6. * 0.00104, 5. * 0.00104)), past(0.02, 0.02))
+    a.div(
+        a.div(c(1.), past(6. * 0.00104, 5. * 0.00104)),
+        past(0.02, 0.02),
+    )
+}
+
+/// The share of the ground the blades could hide, as a reach (cover = 1 - exp(-reach)): the lower the look over the
+/// ground, the more of the blades one sees through. Cheap, so the picture reads it before deciding to walk the mean.
+pub(crate) fn reach(a: &Arena, ray: V, normal: V, height: [f32; 2]) -> F {
+    let c = |x| a.f(x);
+    let h = 0.5 * (height[0] + height[1]);
+    let sin_e = a.clamp(a.sub(c(0.), a.dot(ray, normal)), c(0.03), c(1.));
+    let tan_e = a.div(
+        sin_e,
+        a.sqrt(a.add(a.sub(c(1.), a.mul(sin_e, sin_e)), c(1e-4))),
+    );
+    a.div(c(BLADES_A_M2 * BLADE_W_SEEN * h), tan_e)
 }
 
 /// The stand `height` (metres: its low and high) seen along `ray` at `at` over ground of normal `normal`, through a
@@ -114,15 +126,7 @@ pub(crate) fn stand(
     warm: V,
 ) -> Stand {
     let c = |x| a.f(x);
-    let h = 0.5 * (height[0] + height[1]);
-    // tan of the look's elevation over the ground: the lower it is, the more of the blades one sees through
-    let sin_e = a.clamp(a.sub(c(0.), a.dot(ray, normal)), c(0.03), c(1.));
-    let tan_e = a.div(
-        sin_e,
-        a.sqrt(a.add(a.sub(c(1.), a.mul(sin_e, sin_e)), c(1e-4))),
-    );
-    let reach = a.div(c(BLADES_A_M2 * BLADE_W_SEEN * h), tan_e);
-    let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
+    let reach = reach(a, ray, normal, height);
     // the mean of height squared over what is seen of the blades: much of their length from above, the tips from low
     let seen = a.sub(c(1.), a.div(c(0.70), a.add(c(1.), a.mul(c(0.02), reach))));
     // the wind at the place, and the lean it gives a blade
@@ -133,12 +137,10 @@ pub(crate) fn stand(
     let high = a.add(c(0.2), a.mul(c(0.4), seen));
     let mid = a.sub(c(1.), a.add(low, high));
     Stand {
-        reach,
         shown: Filtered::over(
             a,
             &[(low, blade(0.25)), (mid, blade(0.6)), (high, blade(0.95))],
         ),
-        cover,
     }
 }
 
@@ -244,8 +246,20 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
             // the ray's speed over the lattice per metre of its length (the sway's change included)
             let g0 = a.mul(a.sub(path, at), down);
             let (vx, vz) = (
-                a.div(a.add(rx, a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wx, c(1. / hmean)))), c(CELL)),
-                a.div(a.add(rz, a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wz, c(1. / hmean)))), c(CELL)),
+                a.div(
+                    a.add(
+                        rx,
+                        a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wx, c(1. / hmean))),
+                    ),
+                    c(CELL),
+                ),
+                a.div(
+                    a.add(
+                        rz,
+                        a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wz, c(1. / hmean))),
+                    ),
+                    c(CELL),
+                ),
             );
             // the length to the cell's far wall along each axis
             let wall = |e: F, v: F| {
@@ -266,7 +280,10 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                 a.select(a.less(c(0.4), a.abs(span)), back, near_side)
             };
             let (side_x, side_z) = (mid(ex, vx), mid(ez, vz));
-            let (lo_u, hi_u) = (a.select(a.less(a.sub(at, margin), c(0.)), c(0.), a.sub(at, margin)), end);
+            let (lo_u, hi_u) = (
+                a.select(a.less(a.sub(at, margin), c(0.)), c(0.), a.sub(at, margin)),
+                end,
+            );
             let pick = |s: F| a.sub(a.mul(c(2.), s), c(1.));
             let cells = [
                 (ci, cj),
@@ -290,9 +307,13 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                         a.sin(psi),
                     );
                     let (nx, nz) = (a.sub(c(0.), al_z), al_x);
-                    let own = a.div(a.mul(c(OWN_REACH), a.sub(a.mul(c(2.), lean_k), c(1.))), height);
+                    let own = a.div(
+                        a.mul(c(OWN_REACH), a.sub(a.mul(c(2.), lean_k), c(1.))),
+                        height,
+                    );
                     let (lean_x, lean_z) = (a.add(wx, a.mul(own, nx)), a.add(wz, a.mul(own, nz)));
-                    let (root_x, root_z) = (a.mul(a.add(i, ju), c(CELL)), a.mul(a.add(j, jv), c(CELL)));
+                    let (root_x, root_z) =
+                        (a.mul(a.add(i, ju), c(CELL)), a.mul(a.add(j, jv), c(CELL)));
                     // where the blade's bent ribbon is, at the ray's distance u into the layer
                     let rel = |u: F| {
                         let g = a.mul(a.sub(path, u), down);
@@ -342,7 +363,10 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                     let widen = a.clamp(a.mul(c(20.), a.sub(k.share, rank)), c(0.), c(1.));
                     // a blade is narrower at the root, widest a tenth up, and tapers to a point over its upper half
                     let taper = a.clamp(a.div(a.sub(c(1.), t_here), c(0.5)), c(0.), c(1.));
-                    let root = a.add(c(0.7), a.mul(c(0.3), a.clamp(a.mul(c(10.), t_here), c(0.), c(1.))));
+                    let root = a.add(
+                        c(0.7),
+                        a.mul(c(0.3), a.clamp(a.mul(c(10.), t_here), c(0.), c(1.))),
+                    );
                     let width = a.mul(a.mul(c(WIDTH), a.mul(taper, root)), widen);
                     let reach_w = a.add(a.mul(c(0.5), width), a.mul(pix, widen));
                     let m = a.mul(
@@ -358,7 +382,14 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                     best = a.add(a.mul(keepit, best), a.mul(nearer, u));
                     t = a.add(a.mul(keepit, t), a.mul(nearer, t_here));
                     // a lighter midrib down the blade
-                    let rib = a.clamp(a.sub(c(1.), a.div(a.abs(along), a.add(a.mul(c(0.15), width), c(0.0003)))), c(0.), c(1.));
+                    let rib = a.clamp(
+                        a.sub(
+                            c(1.),
+                            a.div(a.abs(along), a.add(a.mul(c(0.15), width), c(0.0003))),
+                        ),
+                        c(0.),
+                        c(1.),
+                    );
                     let base = a.add(c(0.8), a.mul(c(0.4), colour_k));
                     let this_tint = a.mul(base, a.add(c(1.), a.mul(c(0.3), rib)));
                     tint = a.add(a.mul(keepit, tint), a.mul(nearer, this_tint));
@@ -372,7 +403,10 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
             let open = a.mul(open, a.sub(c(1.), found));
             // the walk ends where the blades are opaque, or the ground is passed
             let past = is(path, end);
-            let done = a.less(c(0.5), a.add(a.add(is(open, c(OPEN_ENOUGH)), past), a.sub(c(1.), wanted)));
+            let done = a.less(
+                c(0.5),
+                a.add(a.add(is(open, c(OPEN_ENOUGH)), past), a.sub(c(1.), wanted)),
+            );
             ((colour, open, end), done)
         },
     );

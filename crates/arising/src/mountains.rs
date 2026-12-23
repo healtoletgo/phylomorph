@@ -152,15 +152,14 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
-            let blades = grass::stand(
-                a, &frame, ray, n, p, wide, grass, damping, sun, day, fill, warm,
-            );
+            let reach = grass::reach(a, ray, n, grass);
+            let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
             // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen;
             // the mean keeps the rest, whose reach leaves them out. Where they are drawn the ground between them is soil.
             let drawn = grass::drawn(a, a.div(footprint, c(0.5 * (grass[0] + grass[1]))));
             let rest = a.sub(
                 c(1.),
-                a.exp(a.sub(c(0.), a.mul(blades.reach, a.sub(c(1.), drawn)))),
+                a.exp(a.sub(c(0.), a.mul(reach, a.sub(c(1.), drawn)))),
             );
             let light = a.plus(fill, a.scale(warm, a.mul(c(1.5), direct)));
             let soil = product(a, a.v([0.075, 0.048, 0.03]), light);
@@ -169,12 +168,18 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
                 soil,
                 a.mul(a.mul(stand, drawn), grass::kept(a, footprint)),
             );
-            let shaded = a.scale(ground, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, blades.cover))));
-            a.mix(
-                shaded,
-                a.scale(blades.shown.mean, patches),
-                a.mul(stand, rest),
-            )
+            let shaded = a.scale(ground, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, cover))));
+            // the mean's walk (the wind, three lit blades) is paid only where the mean shows: not on rock and snow, nor
+            // where every blade is drawn
+            let share = a.mul(stand, rest);
+            let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
+                grass::stand(
+                    a, &frame, ray, n, p, wide, grass, damping, sun, day, fill, warm,
+                )
+                .shown
+                .mean
+            });
+            a.mix(shaded, a.scale(mean, patches), share)
         } else {
             lit
         };
@@ -232,16 +237,24 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> [V; 3] 
     let lit = a.scale(lit, patches_at(a, root, height, c(0.)));
     let mist = a.div(c(4.5), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
     let path = a.mul(a.sqrt(a.dot(root, root)), a.add(c(1.), mist));
-    let shade = sky.expose(a, through(a, lit, horizon, transmission(a, a.x(weather), path)));
+    let shade = sky.expose(
+        a,
+        through(a, lit, horizon, transmission(a, a.x(weather), path)),
+    );
     // the stand: where the meadow is, as the picture's (above the sea, below the rock and the snow, not too steep)
     let q = a.attribute();
     let (footprint, above, steep) = (a.x(q), a.y(q), a.z(q));
     let slope = a.acos(a.div(c(1.), a.sqrt(a.add(c(1.), a.mul(steep, steep)))));
-    let &[.., angle, width, blend] = palette else { unreachable!() };
+    let &[.., angle, width, blend] = palette else {
+        unreachable!()
+    };
     let wr = a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope);
     let paint = a.input3(WEATHER + 1, "snow line, cover, band centre");
     let snow = a.x(paint);
-    let ws = a.mul(a.y(paint), a.smooth(a.mul(snow, c(1. - blend)), snow, above));
+    let ws = a.mul(
+        a.y(paint),
+        a.smooth(a.mul(snow, c(1. - blend)), snow, above),
+    );
     let stand = a.mul(
         a.mul(
             a.sub(c(1.), a.smooth(c(250.), c(1050.), above)),
@@ -332,7 +345,8 @@ impl Mountains {
             damping: 0.,
             eye_height: 0.,
             grass: [low, high],
-            blades: (eye && windy).then(|| blade_plans(&a, palette, sea, [low, high]).map(|root| a.compile(root))),
+            blades: (eye && windy)
+                .then(|| blade_plans(&a, palette, sea, [low, high]).map(|root| a.compile(root))),
             blade_view: [[0.; 4]; 6],
             image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high])),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
@@ -412,9 +426,14 @@ impl Mountains {
         let Some([bend, shade, drawn]) = &self.blades else {
             return vec![];
         };
-        [24, bend.uniforms().len(), shade.uniforms().len(), drawn.uniforms().len()]
-            .map(|n| n as u32)
-            .to_vec()
+        [
+            24,
+            bend.uniforms().len(),
+            shade.uniforms().len(),
+            drawn.uniforms().len(),
+        ]
+        .map(|n| n as u32)
+        .to_vec()
     }
     /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
     pub fn stats(&self) -> Vec<u32> {
@@ -526,7 +545,12 @@ impl Mountains {
                 plan.update(&rows);
             }
             self.blade_view[..4].copy_from_slice(&self.camera);
-            self.blade_view[4] = [logarithmic as f32, self.wind[0], self.grass[0], self.grass[1]];
+            self.blade_view[4] = [
+                logarithmic as f32,
+                self.wind[0],
+                self.grass[0],
+                self.grass[1],
+            ];
         }
         Ok(self.image.uniforms().to_vec())
     }
