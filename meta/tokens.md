@@ -447,3 +447,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | orin (Opus 5.5) | Phase 7: cohesion read of the reshaped design | 64,830 | site-rework |
 | 2026-12-22 | builder (Sonnet 5.5) | Page becomes id, title, summary, body | 114,252 | site-rework |
 | 2026-12-22 | general-purpose (Opus 5.5) | Persona audit: technical artist and engine programmer | 94,307 | site-rework |
+| 2026-12-22 | orin (Opus 5.5) | Arising grass design review (rejected: wrong scene, grid cells) | 45,483 | arising-grass |
+| 2026-12-22 | orin (Opus 5.5) | Arising grass design, second review (accepted with changes) | 41,851 | arising-grass |
