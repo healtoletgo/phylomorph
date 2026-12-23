@@ -164,3 +164,86 @@ method doesn't need one.
   - The mean-of-results rule is written once, in `filtered`, which the wind, the waves and the grass all call.
 - **Holes.** Lists stay absent, deliberately. Cast shadows are absent, so grass can't yet read a shadow. That waits for
   the next experiment.
+
+## Step 3's result, and the kernel's one new form: a bounded fold (designer, 2026-12-22)
+
+**What step 3 measured** (b7025ee4, desktop, headless Chrome, only time moving):
+
+| step cap | pixel nodes | all nodes | GPU ms, fov 57 (p90) / 15 / 5 | pixels at the cap, fov 57 / 15 / 5 | WGSL compile, cold |
+|---|---|---|---|---|---|
+| 6 | 5,015 | 8,321 | 7.8 (11.7) / 7.9 / 15.1 | 15 / 6 / 27 % | 1.1 s |
+| 12 | 7,865 | 12,347 | 28.4 / 28.0 / 50.4 | 11 / 1 / 11 % | 1.9 s |
+| 24 | 13,565 | 20,399 | 81 (120) / 80 / 142 | 9 / 0.2 / 6.5 % | 4.5 s |
+| 48 | 24,965 | 36,503 | 257 / 255 / 461 | 2 / 0.03 / 0.2 % | (warm 0.36 s) |
+
+The unrolled walk can't stop early, because the kernel can't nest a `when` inside another and has no loop. So every
+land pixel pays for every step, even after it hit an opaque blade, and the cost grows faster than the cap. The graph and
+its compile time grow with the cap as well. At cap 6, the arm's-length view is grain, not single blades. At cap 24 it
+has crisp blades, at ten times the cost.
+
+**Shawn, 2026-12-22: grow the kernel by one form, a bounded loop with an early exit.** The Eye stays live at cap 6
+meanwhile.
+
+### The form
+
+`a.fold(limit, initial, step) -> Folded`. Each part:
+
+- **`limit`**: the most times the step may run, a whole number fixed when the scene is built. It is the graphics chip's
+  limit (the territory), not the language's. It is set in one place.
+- **`initial`**: the state the loop starts with. It is any number of values, each an F, a V or a B, held as a Rust
+  tuple or array of handles. A state of one value is not a special case.
+- **`step`**: a Rust closure. It is given the arena, the step's index (an F, 0 to limit − 1) and the current state, and
+  it returns the next state and `done`, a B. Once `done` is true for a pixel, that pixel's loop ends and its state is
+  final.
+- **`Folded`**: the final state, plus `reached`, a B that is true when the loop ran `limit` times without being done.
+  `reached` is how the step cap is counted, the same way for every loop.
+
+Lowering. The step's nodes are built once, so the graph holds one step, whatever the limit:
+
+```wgsl
+var s0 = initial0; var s1 = initial1; …
+var reached = true;
+for (var i = 0u; i < LIMIT; i++) {
+  let index = f32(i);
+  … the step's nodes …
+  s0 = next0; s1 = next1; …
+  if done { reached = false; break; }
+}
+```
+
+### The rules that keep it one form
+
+- **Scopes nest.** A `when` may sit inside a fold's step, and a fold inside a `when`. Today's rule that support scopes
+  can't nest goes, because the lowering becomes a tree of blocks rather than a flat list. This removes a restriction
+  rather than adding a case.
+- **Nothing escapes a scope except its result.** A node built inside a step can't be read after the loop. Only the
+  final state can. This extends the existing check that a sample can't escape its support scope.
+- **Hoisting.** A node in the step that reads neither the index, nor the state, nor a sample is the same on every
+  step. It is lifted out of the loop, as whole-picture nodes already are.
+- **The processor and the graphics chip agree.** A fold whose inputs are all whole-picture values is worked out on the
+  processor by the same rule (the scalar evaluator runs the same loop). A fold that reads a sample runs on the graphics
+  chip. A cargo test checks that a whole-picture fold gives the same value on both.
+- **Work counts.** "Steps taken" is a value the page can show for each pixel. It is the walk's real cost, and it
+  replaces the cap map's guess.
+
+### What the walk becomes
+
+The grass walk is one fold. Its state is the colour so far, the coverage so far and the distance along the ray. Its
+step tests the blades in the four nearest cells, and `done` is "coverage is opaque" or "past the ground". With the
+graph holding one step, the cap can rise to what the slowest view needs, and a pixel pays only for the steps it takes.
+Dense grass becomes opaque in a few steps, so arm's length should cost about what cap 6 costs now, with cap 24's look.
+That is the prediction this form is built to test.
+
+### Language check (the fold)
+
+- **Words.** *fold* is the ordinary word for a loop that carries an accumulator (Rust's `Iterator::fold`, Scheme's
+  fold), and it is what the design already proposed to Shawn. *limit*, *done* and *reached* are plain words, each with
+  one job. *cap* stays as the name of the grass walk's limit in prose.
+- **Kinds.** No new value kind: the state is a tuple of the existing F, V and B, held in Rust. A fold is not a value.
+  It is a form that builds nodes, as `when` is.
+- **Kernel.** It grows by one Op family: fold, its index, its state reads and its final values, decided by Shawn. Every
+  other loop the scene library needs (the wave bands, the gust octaves) can use it later. They stay unrolled until a
+  measurement says otherwise.
+- **Second paths.** The step cap's count becomes `reached`, the same for every loop. The flat lowering and the tree
+  lowering become one tree lowering.
+- **Holes.** Closes "scopes cannot nest". Lists stay absent: a fold over an index range needs no list.
