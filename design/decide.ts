@@ -61,13 +61,24 @@ export const decision = (id: string): string => {
     problem(`decision "${id}" is shown twice`, `decision('${id}') once, in the page named by its page field`);
   }
   shown.push(c);
+  return `<p class="dline${c.key ? ' key' : ''}" id="dl-${id}"><b>${c.title}</b> ${c.key ? '<b class="tag key">Key</b> ' : ''}<b class="tag yes">Decided</b> ${to} <a href="#${id}">The full card</a></p>`;
+};
+
+/** the full card of a shown decision, written on the Decisions list page: the anchor every link to the decision lands on */
+export const card = (c: Decision): string => {
+  const {
+    today,
+    to,
+    alternatives: alts,
+    step,
+  } = c as Required<Pick<Decision, 'today' | 'to' | 'alternatives' | 'step'>> & Decision;
   const when = `<p class="when"><a href="#ch-${step}">Step ${step}: ${STEPS[step]}</a></p>`;
   const ft = `<div class="ft"><div><b>Today</b> ${today}</div><div><b>Change to</b> ${to}</div></div>`;
   const why = `<p><b>Why.</b> ${c.why}</p>${c.note ? `<p>${c.note}</p>` : ''}`;
-  const back = backlinks(id);
+  const back = backlinks(c.id);
   return c.key
-    ? `<article class="change key">${when}<h3 id="${id}">${c.title}</h3>${ft}${why}<details><summary>Alternatives considered</summary>${alternatives(alts)}</details>${back}</article>`
-    : `<article class="change">${when}<h3 id="${id}">${c.title}</h3><p class="gist">${to}</p><details><summary>Today, why, and alternatives</summary><p><b>Today.</b> ${today}</p>${why}${alternatives(alts)}</details>${back}</article>`;
+    ? `<article class="change key">${when}<h3 id="${c.id}">${c.title}</h3>${ft}${why}<details><summary>Alternatives considered</summary>${alternatives(alts)}</details>${back}</article>`
+    : `<article class="change">${when}<h3 id="${c.id}">${c.title}</h3><p class="gist">${to}</p><details><summary>Today, why, and alternatives</summary><p><b>Today.</b> ${today}</p>${why}${alternatives(alts)}</details>${back}</article>`;
 };
 
 /**

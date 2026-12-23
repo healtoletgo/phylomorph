@@ -97,3 +97,5 @@ table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .status{list-style:none;padding:0;margin:0}.status+.status{margin-top:0}.status li{border-top:var(--fine);padding:6px 0}.status .tag{margin:0 .35em;font-size:.85em;text-transform:uppercase;letter-spacing:.04em}.tag.part{color:var(--dim)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px}.three h4{margin:.4em 0}@media(max-width:640px){.three{grid-template-columns:minmax(0,1fr)}}
 .stat-page h3 a{color:inherit}
+.dline{margin:.6em 0;padding:8px 0 8px 14px;border-left:2px solid var(--fine-c,currentColor);border-left-color:color-mix(in srgb,currentColor 30%,transparent)}.dline.key{border-left-color:var(--coral)}.dline .tag{margin:0 .3em;font-size:.8em;text-transform:uppercase;letter-spacing:.04em}.tag.key{color:var(--coral)}.dline a{white-space:nowrap}
+.cards h2{margin-top:1.6em}

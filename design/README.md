@@ -59,7 +59,7 @@ Write it in `design/decisions.ts`, in `DECISIONS`:
 ```
 
 Then show it inside a part's body (usually the `mid` part of the page named by `page`) with `decision('ex-one')`
-(imported from `../decide.ts`). A decision with `to` is a change and must be shown once; one without `to` is still
+(imported from `../decide.ts`), which shows one line (title, key, decided, a link); the full card is written on the Every change page, grouped by page, at `#<id>`. A decision with `to` is a change and must be shown once; one without `to` is still
 open. An open question is a decision of page `questions` with `why: 'Recommendation: <rec>. <because>'`; the Open
 questions page makes its table from them. The Every change page lists the changes, and the build adds "Mentioned in
 ..." wherever another page links to a change's id.

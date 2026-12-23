@@ -8,7 +8,7 @@
 // reported as `file: what is wrong. Write instead: an example`, every one in a single run, and the build exits 1.
 // design/README.md says how to add a page, a change, a weak point or a word.
 import fs from 'node:fs';
-import { backlinks, shown, statusLine } from './decide.ts';
+import { backlinks, card, shown, statusLine } from './decide.ts';
 import { DECISIONS } from './decisions.ts';
 import { WORDS } from './meta.ts';
 import type { Decision, Page, Problem, Risk } from './page.ts';
@@ -193,7 +193,7 @@ type Registered = { change: Decision; owner: Built };
 const registerChanges = (): Registered[] => {
   const found: (Registered & { at: number; order: number })[] = [];
   for (const c of shown) {
-    const marker = `<h3 id="${c.id}">`;
+    const marker = `id="dl-${c.id}"`;
     const order = built.findIndex((b) => b.html.includes(marker));
     const owner = built[order];
     if (!owner) {
@@ -220,15 +220,22 @@ const deriveChanges = (all: Registered[]): string => {
     .map(([n, name]) => {
       const items = all
         .filter((r) => String(r.change.step) === n)
-        .map(
-          (r) =>
-            `<li><a href="#${r.change.id}">${r.change.title}</a> <span>${r.owner.group === 'Overview' ? '' : r.owner.page.title}</span></li>`,
-        )
+        .map((r) => `<li><a href="#${r.change.id}">${r.change.title}</a> <span>${r.owner.page.title}</span></li>`)
         .join('');
       return `<h3 id="ch-${n}">${n}. ${name}</h3><ul class="chg">${items}</ul>`;
     })
     .join('');
-  return `<section class="part"><h2 id="ch-all">${all.length} changes, in five steps</h2><p>The order within a step is open. The <a href="#pl-steps">steps</a> themselves are not: each depends on the one before.</p>${steps}</section>`;
+  const pages = built
+    .filter((b) => all.some((r) => r.owner === b))
+    .map(
+      (b) =>
+        `<h2 id="chp-${b.page.id}">${named(b)}</h2>${all
+          .filter((r) => r.owner === b)
+          .map((r) => card(r.change))
+          .join('')}`,
+    )
+    .join('');
+  return `<section class="part"><h2 id="ch-all">${all.length} changes, in five steps</h2><p>The order within a step is open. The <a href="#pl-steps">steps</a> themselves are not: each depends on the one before.</p>${steps}</section><section class="part cards">${pages}</section>`;
 };
 
 /** the Status page: every row, grouped by the page that shows it */
@@ -303,7 +310,7 @@ const derive = () => {
           .map((f) => `<a href="#${f.page.id}">${f.group === f.page.title ? f.group : named(f)}</a>`)
           .join(', ')}</p>`
       : '';
-    owner.html = owner.html.replace(backlinks(change.id), mentions);
+    if (changesPage) changesPage.html = changesPage.html.replace(backlinks(change.id), mentions);
   }
   for (const b of built) {
     b.html = tagStatusWords(summaryBox(b.page) + b.html);
@@ -489,6 +496,10 @@ const run = () => {
   const words = stripTags(html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, ' ').replace(/></g, '> <')).split(
     /\s+/,
   ).length;
+  const wordsOf = (h: string) =>
+    stripTags(h.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, ' ').replace(/></g, '> <')).split(/\s+/).length;
+  const skipped = ['changes', 'weak', 'status', 'questions', 'history'];
+  const reading = built.filter((b) => !skipped.includes(b.page.id)).reduce((n, b) => n + wordsOf(b.html), 0);
   process.stdout.write(
     `${JSON.stringify({
       pages: built.length,
@@ -497,6 +508,7 @@ const run = () => {
       svgs: (html.match(/<svg/g) ?? []).length,
       imgs: images.length,
       words,
+      reading,
       bytes: html.length,
     })}\n`,
   );
