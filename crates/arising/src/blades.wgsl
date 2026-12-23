@@ -150,7 +150,7 @@ struct Shown {
     if screen.z == 0.0 { return out; }
     let d = length(p);
     out.at = vec4f(screen.x / view[3].x - 1.0, 1.0 - screen.y / view[3].y, d / (d + 50.0), 1.0);
-    out.colour = shade_evaluate(vec3f(t, 0.0, 0.0), root) * (0.8 + 0.4 * fract(r.w * 61.7));
+    out.colour = shade_evaluate(vec3f(t, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));
     return out;
 }
 

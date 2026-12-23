@@ -25,7 +25,17 @@ pub(crate) struct Stand {
 /// Landfall's bladeShade at the fraction `t` up a blade bent by `lean` (the broad face leans away from the bend, more
 /// so higher up): the colour the stand's mean and every drawn blade share.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn lit_blade(a: &Arena, t: F, lean: V, glow: F, sun: V, day: F, fill: V, warm: V) -> V {
+pub(crate) fn lit_blade(
+    a: &Arena,
+    t: F,
+    lean: V,
+    glow: F,
+    sun: V,
+    day: F,
+    sunlit: F,
+    fill: V,
+    warm: V,
+) -> V {
     let c = |x| a.f(x);
     let albedo = a.scale(
         a.mix(a.v(BASE), a.v(TIP), t),
@@ -40,6 +50,7 @@ pub(crate) fn lit_blade(a: &Arena, t: F, lean: V, glow: F, sun: V, day: F, fill:
         ),
         day,
     );
+    let direct = a.mul(direct, sunlit);
     product(
         a,
         albedo,
@@ -48,6 +59,14 @@ pub(crate) fn lit_blade(a: &Arena, t: F, lean: V, glow: F, sun: V, day: F, fill:
             a.scale(warm, a.mul(c(1.5), direct)),
         ),
     )
+}
+
+/// How much of the sun the ground at a place receives: the land's own light's terminator, from the ground's slope
+/// (`slope` east and north), so a hillside turned from the sun shades its blades as it shades itself. The stand's mean
+/// and every drawn blade read this one function.
+pub(crate) fn sunlit(a: &Arena, slope: [F; 2], sun: V) -> F {
+    let n = a.norm(a.vec(a.sub(a.f(0.), slope[0]), a.f(1.), a.sub(a.f(0.), slope[1])));
+    a.smooth(a.f(0.), a.f(0.15), a.dot(n, sun))
 }
 
 /// The lean the wind gives a blade rooted at `at` (x east, z north): the one wind, for the stand's mean and for every
@@ -122,6 +141,7 @@ pub(crate) fn stand(
     damping: F,
     sun: V,
     day: F,
+    sunlit: F,
     fill: V,
     warm: V,
 ) -> Stand {
@@ -132,7 +152,7 @@ pub(crate) fn stand(
     // the wind at the place, and the lean it gives a blade
     let lean = lean(a, w, at, footprint, damping);
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
-    let blade = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, fill, warm);
+    let blade = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, sunlit, fill, warm);
     let low = a.mul(c(0.4), a.sub(c(1.), seen));
     let high = a.add(c(0.2), a.mul(c(0.4), seen));
     let mid = a.sub(c(1.), a.add(low, high));

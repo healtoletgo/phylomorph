@@ -152,6 +152,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
+            let sunlit = grass::sunlit(a, [a.y(attr), a.z(attr)], sun);
             let reach = grass::reach(a, ray, n, grass);
             let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
             // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen;
@@ -174,7 +175,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             let share = a.mul(stand, rest);
             let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
                 grass::stand(
-                    a, &frame, ray, n, p, wide, grass, damping, sun, day, fill, warm,
+                    a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm,
                 )
                 .shown
                 .mean
@@ -216,6 +217,12 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> [V; 3] 
     // the lit blade at the fraction `t` up it (the pixel's x), rooted at the attribute
     let root = a.attribute();
     let t = a.x(a.pixel());
+    // the ground's slope under the root, which the land's own light reads
+    let sunlit = grass::sunlit(
+        a,
+        [a.y(a.pixel()), a.z(a.pixel())],
+        a.input3(4, "sun direction"),
+    );
     let eye = a.x(a.input3(EYE, "eye height above the sea"));
     let height = a.sub(a.add(eye, a.y(root)), c(sea));
     let ray = a.norm(root);
@@ -233,7 +240,7 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> [V; 3] 
     let fill = a.plus(a.scale(zenith, c(0.35)), a.scale(horizon, c(0.47)));
     let lean = grass::lean(a, &w, root, c(0.), damping);
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
-    let lit = grass::lit_blade(a, t, lean, glow, sun, day, fill, warm);
+    let lit = grass::lit_blade(a, t, lean, glow, sun, day, sunlit, fill, warm);
     let lit = a.scale(lit, patches_at(a, root, height, c(0.)));
     let mist = a.div(c(4.5), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
     let path = a.mul(a.sqrt(a.dot(root, root)), a.add(c(1.), mist));
