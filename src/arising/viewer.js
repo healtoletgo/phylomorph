@@ -231,7 +231,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     schedule();
   }
   function drawIfChanged() {
-    if (busy || flight >= 2 || (!dirty && !clock)) return false;
+    if (busy || flight >= 2 || (!dirty && !clock && !scene.moving?.())) return false;
     const w = Math.round(canvas.clientWidth * devicePixelRatio);
     const h = Math.round(canvas.clientHeight * devicePixelRatio);
     if (!w || !h) return false;
@@ -255,7 +255,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       flight++;
       scene.idle().finally(() => {
         flight--;
-        if (dirty || clock) schedule();
+        if (dirty || clock || scene.moving?.()) schedule();
       });
     }
     if (clock) schedule();

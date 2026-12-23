@@ -7,14 +7,16 @@ use crate::{
     night,
     noise::noise,
     sky::{lens_ray, ray_at, View},
-    Arena, Plan, V, VERTEX,
+    waves, wind, Arena, Plan, V, VERTEX,
 };
 use wasm_bindgen::prelude::*;
 
 const MOONS: usize = day::INPUTS + 4;
 const WEATHER: usize = MOONS + moon::SLOTS;
+// after the weather's three rows: the wind's (time, speed, bearing; gust amount)
+const WIND: usize = WEATHER + 3;
 
-fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool) -> V {
+fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool) -> V {
     let c = |x| a.f(x);
     let (ray, pixel) = if eye {
         let v = lens_ray(a);
@@ -25,7 +27,21 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool) -> V {
     let hit = a.z(a.pixel());
     let distance = a.abs(hit);
     let water = a.less(c(0.), hit);
-    let sky_ray = a.when(water, ray, || reflected(a, ray, pixel));
+    let sky_ray = a.when(water, ray, || {
+        let calm = reflected(a, ray, pixel);
+        if !windy {
+            return calm;
+        }
+        // The Eye's sea takes the wind: the waves at the place the look meets the sea, as far as the footprint
+        // resolves them.
+        let frame = wind::frame(a, WIND);
+        let at = a.scale(ray, distance);
+        waves::turned(
+            a,
+            calm,
+            &waves::slope(a, &frame, at, a.mul(distance, pixel)),
+        )
+    });
     let sky = Daylight::new(a, sky_ray);
     let sun = a.input3(4, "sun direction");
     let weather = a.input3(WEATHER, "extinction, luminous band, daylight");
@@ -132,6 +148,7 @@ pub struct Mountains {
     ephemeris: Ephemeris,
     moons: Moons,
     flags: [f32; 4],
+    wind: [f32; 4],
     image: Plan,
     rays: Plan,
     camera: [[f32; 4]; 4],
@@ -139,7 +156,7 @@ pub struct Mountains {
 #[wasm_bindgen]
 impl Mountains {
     #[wasm_bindgen(constructor)]
-    pub fn new(palette: &[f32], sea: f32, eye: bool) -> Result<Self, JsError> {
+    pub fn new(palette: &[f32], sea: f32, eye: bool, windy: bool) -> Result<Self, JsError> {
         if palette.len() != 12 {
             return Err(crate::input::length(
                 "Mountain palette",
@@ -172,10 +189,32 @@ impl Mountains {
             ephemeris: Ephemeris::default(),
             moons: Moons::default(),
             flags: [1., 1., 0., 0.],
-            image: a.compile(landscape(&a, palette, sea, eye)),
+            wind: [0., 0., 0., 0.],
+            image: a.compile(landscape(&a, palette, sea, eye, windy)),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
             camera: [[0.; 4]; 4],
         })
+    }
+    /// The wind of the next pictures: the clock (s), the mean speed (m/s), the bearing it comes from (degrees clockwise
+    /// from north) and the gust amount (0 to 1). Read by The Eye's sea.
+    #[wasm_bindgen(js_name=setWind)]
+    pub fn set_wind(&mut self, time: f64, speed: f64, from: f64, gust: f64) -> Result<(), JsError> {
+        crate::input::check(
+            "Mountains.setWind",
+            &[time, speed, from, gust],
+            &["time", "wind speed", "wind bearing", "gust amount"],
+        )?;
+        self.wind = [
+            time as f32,
+            speed as f32,
+            from.to_radians() as f32,
+            gust as f32,
+        ];
+        Ok(())
+    }
+    /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
+    pub fn stats(&self) -> Vec<u32> {
+        self.image.stats()
     }
     #[wasm_bindgen(js_name=setMoons)]
     pub fn set_moons(&mut self, records: &[f32]) -> bool {
@@ -259,7 +298,7 @@ impl Mountains {
         self.camera = view.camera();
         self.flags = [indexed as f32, logarithmic as f32, 0., 0.];
         let light = self.ephemeris.light([days, hour, latitude], sun);
-        let mut rows = [[0.; 4]; WEATHER + 3];
+        let mut rows = [[0.; 4]; WIND + wind::ROWS];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
         if self.eye {
             rows[day::INPUTS..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
@@ -273,6 +312,8 @@ impl Mountains {
         ];
         rows[WEATHER + 1] = [snow as f32, cover as f32, centre as f32, 0.];
         rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
+        rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
+        rows[WIND + 1] = [self.wind[3], 0., 0., 0.];
         self.rays.update(&self.camera);
         self.image.update(&rows);
         Ok(self.image.uniforms().to_vec())

@@ -8,7 +8,7 @@ import { unitDirection, validate } from './validation.js';
 // Every renderer owns its compiled plan, observation bindings and probes.
 // The viewer owns scheduling, input, and the editable scene.
 export async function compile(scene, canvas, fail) {
-  const { terrain, direct, view } = scene;
+  const { terrain, direct, view, wind } = scene;
   if (terrain !== undefined && !['coast', 'v8'].includes(terrain))
     throw new RangeError(`Unknown terrain "${terrain}". Choose coast or v8.`);
   if (!terrain && !['orbit', 'light'].includes(scene.sky))
@@ -21,6 +21,7 @@ export async function compile(scene, canvas, fail) {
       inverse: scene.visibility === 'inverse',
       direct,
       view,
+      wind,
     });
     return { ...runtime, study };
   }

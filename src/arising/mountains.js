@@ -31,9 +31,18 @@ export function framing(index, aspect) {
   return { yaw, pitch, fov: Math.min(angle, limit, 78) };
 }
 
-export async function createMountains(canvas, fail, { inverse = false, direct = false, view = {} } = {}) {
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
+export async function createMountains(canvas, fail, { inverse = false, direct = false, view = {}, wind = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
-  const model = new Mountains(new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]), v8.sea, true);
+  const model = new Mountains(
+    new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]),
+    v8.sea,
+    true,
+    wind,
+  );
+  const opened = performance.now();
+  // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).
+  const windClock = { held: /** @type {number|null} */ (null) };
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
@@ -73,6 +82,10 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
       Number(v.indexed),
       Number(v.logarithmic),
     ];
+    if (wind) {
+      const { windSpeed, windFrom, windGust } = v8.weather;
+      model.setWind(windClock.held ?? (performance.now() - opened) / 1000, windSpeed, windFrom, windGust);
+    }
     return model.observe(new Float64Array(args));
   }
   validate(opening);
@@ -176,6 +189,9 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     variant,
     samples: () => terrain.samples(),
     stats,
+    moving: () => wind && windClock.held === null,
+    windClock,
+    diagnostics: () => ({ plan: [...model.stats()] }),
     target,
     prepare,
     probe,

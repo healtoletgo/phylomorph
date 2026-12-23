@@ -109,6 +109,8 @@ async function start() {
   const runtime = await watch(compile(scene, canvas, fail), operation);
   operation = 'Starting the viewer';
   message(operation);
+  // for measurement: the page's scene, its work counts and timings
+  window.arisingScene = runtime;
   await startViewer(canvas, scene, runtime, query, fail);
   operation = 'Running the viewer';
 }

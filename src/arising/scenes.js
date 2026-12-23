@@ -3,7 +3,7 @@
 // and an initial observation. Only the catalogue knows the historical URLs.
 /**
  * @typedef {{title:string, sky?:'light'|'orbit', terrain?:'coast'|'v8', visibility?:'prefix'|'inverse',
- * benchmark:'light'|'edits'|'day'|'coast'|'terrain'|'visibility'|'lens', second?:boolean, daylight?:boolean,
+ * benchmark:'light'|'edits'|'day'|'coast'|'terrain'|'visibility'|'lens', second?:boolean, daylight?:boolean, wind?:boolean,
  * parts?:{id:string,form:'Moon',label:string}[], view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
  * sun?:[number,number],brightness?:number,ridge?:number,haze?:number,tint?:number}}} Scene
  */
@@ -43,7 +43,7 @@ export const scenes = {
   },
   mountains: { title: 'Mountains', terrain: 'v8', visibility: 'prefix', benchmark: 'terrain' },
   invisible: { title: 'Invisible Mountain', terrain: 'v8', visibility: 'inverse', benchmark: 'visibility' },
-  eye: { title: 'The Eye', terrain: 'v8', visibility: 'inverse', benchmark: 'lens', view: { fov: 57 } },
+  eye: { title: 'The Eye', terrain: 'v8', visibility: 'inverse', benchmark: 'lens', wind: true, view: { fov: 57 } },
 };
 
 /** @param {URLSearchParams} query */
