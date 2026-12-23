@@ -36,6 +36,21 @@ fn encode(light: [f32; 3]) -> Vec<u8> {
         .to_vec()
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+extern "C" {
+    /// host.js keeps the text; its failure bar shows it instead of "unreachable".
+    #[wasm_bindgen(js_namespace = window, js_name = arisingPanic)]
+    fn arising_panic(text: &str);
+}
+
+/// A panic is a trap the page sees only as "unreachable"; hand it the panic's own words.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(start)]
+fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| arising_panic(&info.to_string())));
+}
+
 #[wasm_bindgen]
 pub struct Sky {
     view: View,

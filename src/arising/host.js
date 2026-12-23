@@ -24,7 +24,15 @@ const statusLine = el('status');
 message(statusLine.textContent);
 let operation = 'Opening Arising';
 const repeats = new Map();
-function fail(error, action = operation) {
+/** The words of the last Rust panic, set by the panic hook before the wasm traps. */
+let panicText = null;
+window.arisingPanic = (text) => {
+  panicText = text;
+};
+function fail(thrown, action = operation) {
+  const panicked = panicText !== null && thrown instanceof WebAssembly.RuntimeError;
+  const error = panicked ? new Error(`Rust panic: ${panicText}`, { cause: thrown }) : thrown;
+  if (panicked) panicText = null;
   const seen = new Set();
   const chain = [];
   for (let cause = error; cause != null && !seen.has(cause); cause = cause.cause) {
