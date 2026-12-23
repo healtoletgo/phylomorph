@@ -1,5 +1,5 @@
 import init from './arising.js';
-import { message, messages } from './messages.js';
+import { message, messages, status } from './messages.js';
 import { compile } from './runtime.js';
 import { readScene, scenes } from './scenes.js';
 import { showFailureBar, startViewer } from './viewer.js';
@@ -20,8 +20,8 @@ document.addEventListener(
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && ['+', '=', '-', '0'].includes(event.key)) event.preventDefault();
 });
-const status = el('status');
-message(status.textContent);
+const statusLine = el('status');
+message(statusLine.textContent);
 let operation = 'Opening Arising';
 const repeats = new Map();
 function fail(error, action = operation) {
@@ -88,7 +88,7 @@ function studies(scene) {
 
 async function watch(work, action) {
   const timer = setTimeout(() => {
-    message(`${action} is still in progress…`, status);
+    status(statusLine, `${action} is still in progress…`);
   }, 1000);
   try {
     return await work;
@@ -104,16 +104,16 @@ async function start() {
   await watch(init(), operation);
   operation = 'Preparing the scene';
   message(`${operation} · ${scene.title}`);
-  if (scene.terrain === 'v8') message('Shaping the mountains…', status);
+  if (scene.terrain === 'v8') status(statusLine, 'Shaping the mountains…');
   const runtime = await watch(compile(scene, canvas, fail), operation);
   operation = 'Starting the viewer';
   message(operation);
   // for measurement: the page's scene, its work counts and timings
-  window.arisingScene = runtime;
+  window.arisingRuntime = runtime;
   await startViewer(canvas, scene, runtime, query, fail);
   operation = 'Running the viewer';
 }
 start().catch((error) => {
-  status.textContent = '';
+  statusLine.textContent = '';
   fail(error);
 });

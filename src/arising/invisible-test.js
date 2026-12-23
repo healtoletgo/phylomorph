@@ -98,12 +98,12 @@ function summary({ width, height, profile, results, comparison, edited }) {
   ].join('\n');
 }
 
-export async function measure(scene, canvas, view) {
+export async function measure(runtime, canvas, view) {
   const paths = [];
   try {
-    await scene.rebuild(0);
+    await runtime.rebuild(0);
     const start = performance.now();
-    const heights = scene.samples();
+    const heights = runtime.samples();
     const profile = analyze(heights);
     const analysisMs = performance.now() - start;
     for (const [inverse, direct] of [
@@ -111,30 +111,30 @@ export async function measure(scene, canvas, view) {
       [true, false],
       [true, true],
     ]) {
-      const path = await scene.variant(inverse, direct);
+      const path = await runtime.variant(inverse, direct);
       paths.push(path);
       path.load(heights);
     }
-    const base = { ...scene.opening, indexed: true };
-    const revision = scene.stats.revision;
+    const base = { ...runtime.opening, indexed: true };
+    const revision = runtime.stats.revision;
     const comparison = await fidelity(paths, base);
     const results = await runs(paths);
-    if (revision !== scene.stats.revision) throw new Error('Terrain changed during observation');
+    if (revision !== runtime.stats.revision) throw new Error('Terrain changed during observation');
     const editStart = performance.now();
-    await scene.rebuild(950);
+    await runtime.rebuild(950);
     const editMs = performance.now() - editStart;
-    const next = scene.samples();
+    const next = runtime.samples();
     for (const path of paths) path.load(next);
     const edited = await fidelity(paths, base, true);
-    const { retainedBytes, scratchBytes, staticPasses } = scene.stats.shape;
+    const { retainedBytes, scratchBytes, staticPasses } = runtime.stats.shape;
     const report = {
       shape: {
         retainedBytes,
         scratchBytes,
         staticPasses,
-        setupMs: scene.stats.setupMs,
-        initialBakeMs: scene.stats.initialBakeMs,
-        editPackAndQueueMs: scene.stats.packAndQueueMs,
+        setupMs: runtime.stats.setupMs,
+        initialBakeMs: runtime.stats.initialBakeMs,
+        editPackAndQueueMs: runtime.stats.packAndQueueMs,
       },
       width: canvas.width,
       height: canvas.height,
@@ -148,6 +148,6 @@ export async function measure(scene, canvas, view) {
     return { ...report, summary: summary(report) };
   } finally {
     for (const path of paths) path.destroy();
-    await scene.rebuild(view.lift);
+    await runtime.rebuild(view.lift);
   }
 }

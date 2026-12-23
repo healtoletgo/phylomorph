@@ -274,7 +274,7 @@ function recall() {
   };
 }
 
-export function thoughts({ id, current, restore, close, diagnostics, fail }) {
+export function startConsciousness({ id, current, restore, close, diagnostics, fail }) {
   const host = document.querySelector('#thought-content');
   const toggle = document.querySelector('#thoughts-toggle');
   const key = `arising-thoughts:${id}`;

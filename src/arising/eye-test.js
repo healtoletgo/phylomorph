@@ -4,10 +4,10 @@ import { frame, timed } from './mountain-test.js';
 
 // At 0.25° per pixel, crossing north by 8° and tilting up 4° should
 // translate all terrain silhouettes left 32 pixels and down 16 pixels.
-async function checkTranslation(scene, view) {
+async function checkTranslation(runtime, view) {
   const start = { ...view, lens: 'canvas', fov: 80, yaw: 356, pitch: 6, hour: 10 };
-  const a = await frame(scene, start);
-  const b = await frame(scene, { ...start, yaw: 4, pitch: 10 });
+  const a = await frame(runtime, start);
+  const b = await frame(runtime, { ...start, yaw: 4, pitch: 10 });
   let changed = 0;
   for (let y = 0; y < 184; y++)
     for (let x = 32; x < 320; x++) {
@@ -81,19 +81,19 @@ function percentile(values, p) {
 const ms = (n) => (n === null || n === undefined ? 'n/a' : n.toFixed(2));
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
-function apply(scene, row) {
-  scene.target.showBlades(row.blades);
-  scene.showPicture(row.grassCode, row.depthWrite);
+function apply(runtime, row) {
+  runtime.target.showBlades(row.blades);
+  runtime.showPicture(row.grassCode, row.depthWrite);
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
-async function segment(scene, patch, times) {
-  const { target } = scene;
+async function segment(runtime, patch, times) {
+  const { target } = runtime;
   const draw = (i, again) => {
-    if (!scene.draw({ ...scene.opening, ...patch(i) }, again)) throw new Error('Missing benchmark frame');
+    if (!runtime.draw({ ...runtime.opening, ...patch(i) }, again)) throw new Error('Missing benchmark frame');
   };
   draw(-1, 1);
-  await scene.idle();
+  await runtime.idle();
   if (target.timestamp) target.startTiming(FRAMES * times);
   const host = [],
     listing = [],
@@ -108,7 +108,7 @@ async function segment(scene, patch, times) {
     writing.push(target.bladeStats?.writeMs ?? null);
     if (last !== null) interval.push(start - last);
     last = start;
-    await scene.idle();
+    await runtime.idle();
     await nextFrame();
   }
   const measured = target.timestamp ? await target.finishTiming() : null;
@@ -145,9 +145,9 @@ async function segment(scene, patch, times) {
 
 /** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] */
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the benchmark reads as one run
-export async function measure(scene, canvas, view, run = {}) {
+export async function measure(runtime, canvas, view, run = {}) {
   const { signal, progress = () => {} } = run;
-  const { stats } = scene;
+  const { stats } = runtime;
   const { revision } = stats;
   const buildsBefore = stats.pipelineBuilds;
   const { width, height } = canvas;
@@ -156,12 +156,12 @@ export async function measure(scene, canvas, view, run = {}) {
   // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
   const built = performance.now();
   const wanted = new Map(ROWS.map((row) => [`${row.grassCode}/${row.depthWrite}`, row]));
-  for (const row of wanted.values()) await scene.buildPicture(row.grassCode, row.depthWrite);
+  for (const row of wanted.values()) await runtime.buildPicture(row.grassCode, row.depthWrite);
   const pipelineBuilds = stats.pipelineBuilds;
   message(
     `Built ${wanted.size - 1} extra pictures, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
   );
-  const lines0 = scene.pictureLines();
+  const lines0 = runtime.pictureLines();
   message(
     `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code, ${lines0.noDepth} with no depth output (blades' shader ${lines0.blades})`,
   );
@@ -183,11 +183,11 @@ export async function measure(scene, canvas, view, run = {}) {
           break;
         }
         progress(results.length + 1, total);
-        apply(scene, row);
+        apply(runtime, row);
         const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
         const times = row.blades ? 1 : REPEAT;
-        const result = { ...(await segment(scene, patch, times)), row, times, view: v, pass: name, at: seconds() };
-        result.drawn = { ...scene.target.bladeStats };
+        const result = { ...(await segment(runtime, patch, times)), row, times, view: v, pass: name, at: seconds() };
+        result.drawn = { ...runtime.target.bladeStats };
         results.push(result);
         const g = result.gpu;
         if (row.blades)
@@ -203,8 +203,8 @@ export async function measure(scene, canvas, view, run = {}) {
       }
     }
   } finally {
-    scene.target.showBlades(true);
-    scene.showPicture(true, true);
+    runtime.target.showBlades(true);
+    runtime.showPicture(true, true);
   }
   const lines = [
     `${width} × ${height} · GPU median ms by switch, blades off, each frame drawn ×${REPEAT} and timed ÷ ${REPEAT} (A forward, B reversed)`,
@@ -259,7 +259,7 @@ export async function measure(scene, canvas, view, run = {}) {
     const shown = { ...view, lens: VIEWS[v].lens, ...VIEWS[v].patch(0), hour: 10 };
     let still = 0;
     for (const end = performance.now() + 1000; performance.now() < end; await nextFrame())
-      if (scene.moving?.(shown)) still++;
+      if (runtime.moving?.(shown)) still++;
     message(`${name}: frames the viewer would draw while the view is held still for 1 s: ${still}`);
     if (on?.drawn)
       message(
@@ -276,10 +276,10 @@ export async function measure(scene, canvas, view, run = {}) {
   const intervals = results.filter((r) => r.row.blades).map((r) => r.interval);
   if (stopped === null) {
     progress(total - 1, total);
-    scene.draw(view);
-    await scene.idle();
+    runtime.draw(view);
+    await runtime.idle();
     const before = stats.hits.builds;
-    light = await timed(scene, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }));
+    light = await timed(runtime, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }));
     rebuilds = stats.hits.builds - before;
     if (stats.revision !== revision || stats.pipelineBuilds !== pipelineBuilds || rebuilds)
       throw new Error('Unexpected rebuild');
@@ -299,7 +299,7 @@ export async function measure(scene, canvas, view, run = {}) {
     message(`${probeNote}.`);
   } else if (stopped === null) {
     // the CPU probes know the picture and its mean, not the instanced blades: compare with the blades left out
-    scene.target.showBlades(false);
+    runtime.target.showBlades(false);
     try {
       for (const lens of ['perspective', 'canvas']) {
         for (const [fov, pitch] of [
@@ -309,10 +309,10 @@ export async function measure(scene, canvas, view, run = {}) {
         ]) {
           const v = { ...view, lens, fov, pitch, yaw: 9 };
           v.pitch = boundedPitch(v, 320, 200);
-          const image = await frame(scene, v);
+          const image = await frame(runtime, v);
           for (let y = 1; y < 200; y += 22)
             for (let x = 1; x < 320; x += 29) {
-              const p = scene.probe(x, y);
+              const p = runtime.probe(x, y);
               const pixel = project(v, p.ray, 320, 200);
               if (!pixel) throw new Error('Ray behind Eye');
               maxPixelError = Math.max(maxPixelError, Math.hypot(pixel[0] - x - 0.5, pixel[1] - y - 0.5));
@@ -324,9 +324,9 @@ export async function measure(scene, canvas, view, run = {}) {
         }
       }
     } finally {
-      scene.target.showBlades(true);
+      runtime.target.showBlades(true);
     }
-    translation = await checkTranslation(scene, view);
+    translation = await checkTranslation(runtime, view);
     probeNote = `320 × 200 · ${probes} probes · ${ownerErrors} owner errors · canvas shift ${translation.changed} owner changes · projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px · max colour difference ${maxChannel} (blades left out)`;
   }
   const took = seconds();

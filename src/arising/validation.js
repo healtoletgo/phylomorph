@@ -25,7 +25,7 @@ export function describe(value) {
 }
 
 function invalid(field, actual, expected) {
-  throw new RangeError(`Observation ${field} received ${describe(actual)}. Use ${expected}.`);
+  throw new RangeError(`View ${field} received ${describe(actual)}. Use ${expected}.`);
 }
 
 export function validateSun(sun) {
@@ -64,12 +64,11 @@ export function validate(v) {
 }
 
 export function validatePatch(patch, opening) {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch))
-    invalid('patch', patch, 'an object of observation fields');
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) invalid('patch', patch, 'an object of view fields');
   for (const key of Object.keys(patch)) {
     if (!Object.hasOwn(opening, key) && key !== 'elevation' && key !== 'animation')
       throw new RangeError(
-        `Unknown observation field "${key.slice(0, 64)}". Available fields include ${Object.keys(opening).join(', ')}.`,
+        `Unknown view field "${key.slice(0, 64)}". Available fields include ${Object.keys(opening).join(', ')}.`,
       );
   }
   if ('animation' in patch && !Number.isFinite(patch.animation))

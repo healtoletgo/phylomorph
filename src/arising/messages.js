@@ -9,9 +9,13 @@ export function onMessage(render) {
 const KEPT = 500;
 /** label -> its entry, so the same message again counts (×N) instead of adding a row. */
 const seen = new Map();
-/** @param {string} label @param {HTMLElement | null} [output] */
-export function message(label, output) {
-  if (output) output.textContent = label;
+/** Show `label` in `output`, and log it as a message. @param {HTMLElement} output @param {string} label */
+export function status(output, label) {
+  output.textContent = label;
+  message(label);
+}
+/** Log `label`: the same text again counts (×N). @param {string} label */
+export function message(label) {
   if (!label) return;
   const old = seen.get(label);
   if (old) {

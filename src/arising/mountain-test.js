@@ -10,13 +10,13 @@ function owners(hits) {
 }
 const w = 320,
   h = 200;
-export async function frame(scene, v) {
-  const rgba = await scene.target.pixels(scene.prepare(v, w, h), w, h);
-  const hits = await scene.target.readHits();
+export async function frame(runtime, v) {
+  const rgba = await runtime.target.pixels(runtime.prepare(v, w, h), w, h);
+  const hits = await runtime.target.readHits();
   return { rgba, hits, owners: owners(hits) };
 }
 
-export async function capture(scene) {
+export async function capture(runtime) {
   const frames = [];
   const encode = (data) => {
     let s = '';
@@ -24,9 +24,9 @@ export async function capture(scene) {
     return btoa(s);
   };
   for (const i of views.keys()) {
-    const v = { ...scene.opening, ...framing(i, w / h) };
-    const image = await frame(scene, v);
-    const physical = await frame(scene, { ...v, logarithmic: false });
+    const v = { ...runtime.opening, ...framing(i, w / h) };
+    const image = await frame(runtime, v);
+    const physical = await frame(runtime, { ...v, logarithmic: false });
     frames.push({ rgba: encode(image.rgba), owners: encode(image.owners), physical: encode(physical.owners) });
   }
   return frames;
@@ -50,7 +50,7 @@ function checkCourse(stats) {
 }
 
 // Compare whole signed hits, including normals, before testing final colour.
-async function verifyIndex(scene, base) {
+async function verifyIndex(runtime, base) {
   const result = { frames: 0, pixels: 0, ownerErrors: 0, hitErrors: 0, maxChannel: 0 };
   const cases = views.map((_, i) => framing(i, w / h));
   cases.push(
@@ -62,8 +62,8 @@ async function verifyIndex(scene, base) {
   if (base.lift) cases.splice(2);
   for (const patch of cases) {
     const v = { ...base, ...patch };
-    const ref = await frame(scene, { ...v, indexed: false });
-    const test = await frame(scene, { ...v, indexed: true });
+    const ref = await frame(runtime, { ...v, indexed: false });
+    const test = await frame(runtime, { ...v, indexed: true });
     result.frames++;
     result.pixels += w * h;
     for (let i = 0; i < ref.owners.length; i++) {
@@ -79,45 +79,45 @@ async function verifyIndex(scene, base) {
   return result;
 }
 
-export async function timed(scene, count, patch, samples = { host: [], gpu: [] }) {
-  const { target } = scene;
+export async function timed(runtime, count, patch, samples = { host: [], gpu: [] }) {
+  const { target } = runtime;
   if (target.timestamp) target.startTiming(count);
   for (let i = 0; i < count; i++) {
     const start = performance.now();
-    check(scene.draw({ ...scene.opening, ...patch(i) }), 'Missing benchmark frame');
+    check(runtime.draw({ ...runtime.opening, ...patch(i) }), 'Missing benchmark frame');
     samples.host.push(performance.now() - start);
-    if (i % 3 === 2) await scene.idle();
+    if (i % 3 === 2) await runtime.idle();
   }
-  await scene.idle();
+  await runtime.idle();
   if (target.timestamp) samples.gpu.push(...(await target.finishTiming()));
   return { host: distribution(samples.host), gpu: target.timestamp ? distribution(samples.gpu) : null };
 }
 
-async function compareTurns(scene) {
+async function compareTurns(runtime) {
   // Warm both paths and reverse order halfway through the same 12 bearings.
-  for (const indexed of [false, true]) scene.draw({ ...scene.opening, indexed, yaw: 10 });
-  await scene.idle();
+  for (const indexed of [false, true]) runtime.draw({ ...runtime.opening, indexed, yaw: 10 });
+  await runtime.idle();
   const scan = { host: [], gpu: [] },
     index = { host: [], gpu: [] };
-  const sweep = (indexed) => timed(scene, 12, (i) => ({ yaw: 10 + i, indexed }), indexed ? index : scan);
+  const sweep = (indexed) => timed(runtime, 12, (i) => ({ yaw: 10 + i, indexed }), indexed ? index : scan);
   await sweep(false);
   await sweep(true);
   const turn = await sweep(true);
   return [await sweep(false), turn];
 }
 
-export async function measure(scene, canvas, view) {
-  const { stats } = scene;
+export async function measure(runtime, canvas, view) {
+  const { stats } = runtime;
   const { width, height } = canvas;
-  const base = { ...scene.opening, ...framing(0, w / h) };
+  const base = { ...runtime.opening, ...framing(0, w / h) };
   const probes = { count: 0, ownerErrors: 0, depthM: 0, heightM: 0, rootM: 0, colour: 0 };
   try {
-    await scene.rebuild(0);
+    await runtime.rebuild(0);
     for (const index of [0, 2, 4, 11, 12, 18]) {
-      const image = await frame(scene, { ...base, ...framing(index, w / h) });
+      const image = await frame(runtime, { ...base, ...framing(index, w / h) });
       for (let y = 7; y < h; y += 19)
         for (let x = 11; x < w; x += 31) {
-          const p = scene.probe(x, y);
+          const p = runtime.probe(x, y);
           const i = 4 * (x + y * w);
           probes.count++;
           if (p.owner !== ['Sky', 'Land', 'Sea'][image.owners[i / 4]]) {
@@ -133,43 +133,43 @@ export async function measure(scene, canvas, view) {
         }
     }
     checkCourse(stats);
-    const original = await frame(scene, base);
+    const original = await frame(runtime, base);
     const revision = stats.revision;
     const before = stats.hits.builds;
-    const paint = await frame(scene, { ...base, snowTint: '#ea65ff', snowLine: 900, band: true });
-    const auto = await frame(scene, { ...base, band: true });
-    const authored = await frame(scene, { ...base, band: true, bandHeight: base.snowLine * 0.55 });
+    const paint = await frame(runtime, { ...base, snowTint: '#ea65ff', snowLine: 900, band: true });
+    const auto = await frame(runtime, { ...base, band: true });
+    const authored = await frame(runtime, { ...base, band: true, bandHeight: base.snowLine * 0.55 });
     check(
       auto.rgba.every((c, i) => c === authored.rgba[i]) && auto.rgba.some((c, i) => c !== original.rgba[i]),
       'Band attachment mismatch',
     );
-    const bare = await frame(scene, { ...base, snow: false });
-    const restored = await frame(scene, { ...base, ...snowDefaults });
+    const bare = await frame(runtime, { ...base, snow: false });
+    const restored = await frame(runtime, { ...base, ...snowDefaults });
     const changed = paint.rgba.reduce((n, c, i) => n + Number(c !== original.rgba[i]), 0);
     check(changed && bare.rgba.some((c, i) => c !== original.rgba[i]), 'Paint did not change');
     check(
       restored.rgba.every((c, i) => c === original.rgba[i]) && before === stats.hits.builds,
       'Restore changed geometry or colour',
     );
-    const comparison = await verifyIndex(scene, base);
-    const [scan, turn] = await compareTurns(scene);
-    scene.draw(scene.opening);
-    await scene.idle();
+    const comparison = await verifyIndex(runtime, base);
+    const [scan, turn] = await compareTurns(runtime);
+    runtime.draw(runtime.opening);
+    await runtime.idle();
     const retainedBytes = stats.hits.activeBytes;
     const warm = stats.hits.builds;
-    const light = await timed(scene, 60, (i) => ({ hour: 12 + i / 7 }));
+    const light = await timed(runtime, 60, (i) => ({ hour: 12 + i / 7 }));
     const relightBuilds = stats.hits.builds - warm;
     check(!relightBuilds && revision === stats.revision, 'Unexpected rebuild');
-    check(!scene.draw({ ...scene.opening, hour: 12 + 59 / 7 }), 'Redundant submission');
+    check(!runtime.draw({ ...runtime.opening, hour: 12 + 59 / 7 }), 'Redundant submission');
     const start = performance.now();
-    await scene.rebuild(950);
+    await runtime.rebuild(950);
     const editMs = performance.now() - start;
     checkCourse(stats);
 
-    const edit = await frame(scene, { ...base, lift: 950 });
+    const edit = await frame(runtime, { ...base, lift: 950 });
     const silhouette = edit.owners.reduce((n, c, i) => n + Number(c !== original.owners[i]), 0);
     check(silhouette && stats.revision === revision + 1, 'Missing summit edit');
-    const edited = await verifyIndex(scene, { ...base, lift: 950 });
+    const edited = await verifyIndex(runtime, { ...base, lift: 950 });
     const format = (t) => (t.gpu ? [t.gpu.medianMs, t.gpu.p95Ms].map((n) => n.toFixed(2)).join(' / ') : 'unavailable');
     const summary = [
       `${width} × ${height} · GPU median / p95 ms`,
@@ -205,6 +205,6 @@ export async function measure(scene, canvas, view) {
       summary,
     };
   } finally {
-    await scene.rebuild(view.lift);
+    await runtime.rebuild(view.lift);
   }
 }

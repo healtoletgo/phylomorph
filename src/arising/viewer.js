@@ -1,6 +1,7 @@
 // @ts-check
 
 import { advance, angles, body, keys, moment } from './clock.js';
+import { startConsciousness } from './consciousness.js';
 import { eyeControls } from './eye.js';
 import { el, instruments } from './instruments.js';
 import { boundedPitch, direction, maxField } from './lens.js';
@@ -8,7 +9,6 @@ import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { createPressure, formatNumbers, loadPercent, mountRing } from './pressure.js';
 import { studio } from './studio.js';
-import { thoughts } from './thoughts.js';
 import { validate, validatePatch } from './validation.js';
 
 /** @param {HTMLInputElement} input */
@@ -26,11 +26,11 @@ function syncControls(view) {
   }
 }
 
-function showSample(canvas, scene, x, y, change) {
-  const mountains = !!scene.study;
+function showSample(canvas, runtime, x, y, change) {
+  const mountains = !!runtime.study;
   const px = Math.min(canvas.width - 1, Math.max(0, Math.floor(x)));
   const py = Math.min(canvas.height - 1, Math.max(0, Math.floor(y)));
-  const { owner, distance, rgb, transmission, height } = scene.probe(px, py);
+  const { owner, distance, rgb, transmission, height } = runtime.probe(px, py);
   const hex =
     '#' +
     Array.from(rgb, (c) => c.toString(16).padStart(2, '0'))
@@ -51,9 +51,9 @@ function showSample(canvas, scene, x, y, change) {
   );
   el('coast-sample').replaceChildren(name, detail);
   const compare = el('compare');
-  compare.hidden = !scene.api?.compareProbe;
+  compare.hidden = !runtime.api?.compareProbe;
   compare.onclick = async () => {
-    const [gpu] = await scene.api.compareProbe([[px, py]]);
+    const [gpu] = await runtime.api.compareProbe([[px, py]]);
     detail.textContent =
       hex +
       ' · GPU #' +
@@ -76,7 +76,7 @@ function showSample(canvas, scene, x, y, change) {
   return owner;
 }
 
-function mountainControls(study, scene, change, stop, fail) {
+function mountainControls(study, runtime, change, stop, fail) {
   /** @type {Promise<void>|null} */
   let pending = null;
   function liftTo(value) {
@@ -85,9 +85,9 @@ function mountainControls(study, scene, change, stop, fail) {
     pending ??= (async () => {
       do {
         const lift = Number(el('lift').value);
-        await scene.rebuild(lift);
+        await runtime.rebuild(lift);
         change({ lift });
-      } while (Number(el('lift').value) !== scene.stats.lift);
+      } while (Number(el('lift').value) !== runtime.stats.lift);
     })().finally(() => {
       pending = null;
     });
@@ -109,7 +109,7 @@ function mountainControls(study, scene, change, stop, fail) {
         .join('');
     for (const key of /** @type {const} */ (['snow', 'band'])) el(key).checked = next[key];
   }
-  syncPaint(scene.opening);
+  syncPaint(runtime.opening);
   el('snowLine').oninput = () => change({ snowLine: Number(el('snowLine').value) });
   el('snowTint').oninput = () => change({ snowTint: el('snowTint').value, snow: true });
   el('snow').onchange = () => change({ snow: el('snow').checked });
@@ -128,8 +128,8 @@ function mountainControls(study, scene, change, stop, fail) {
     },
     update(next, patch) {
       if (['snowLine', 'snowTint', 'band', 'snow'].some((key) => key in patch)) syncPaint(next);
-      if ('lift' in patch && next.lift !== scene.stats.lift) {
-        next.lift = scene.stats.lift;
+      if ('lift' in patch && next.lift !== runtime.stats.lift) {
+        next.lift = runtime.stats.lift;
         return liftTo(patch.lift);
       }
       return undefined;
@@ -137,8 +137,8 @@ function mountainControls(study, scene, change, stop, fail) {
   };
 }
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental viewer orchestration
-export async function startViewer(canvas, definition, scene, query, fail) {
-  const { opening, study, model } = scene;
+export async function startViewer(canvas, definition, runtime, query, fail) {
+  const { opening, study, model } = runtime;
   const retained = !definition.direct;
   /** @type {number|null} */
   let follow = null;
@@ -158,7 +158,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   function unpin() {
     el('coast-pin').hidden = true;
     el('compare').hidden = true;
-    mind.present(null);
+    consciousness.present(null);
   }
   let lastDraw = 0,
     timer = 0;
@@ -175,15 +175,15 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     visible: () => !document.hidden,
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? pressure.suspend() : pressure.resume()));
-  scene.pressure = pressure; // for measurement, with window.arisingScene
+  runtime.pressure = pressure; // for measurement, with window.arisingRuntime
   // A lost GPU device cannot draw again: stop the frame loop (the failure bar says to reload).
   let deviceLost = false;
-  scene.target?.device?.lost.then(({ reason }) => {
+  runtime.target?.device?.lost.then(({ reason }) => {
     if (reason === 'destroyed') return;
     deviceLost = true;
     pressure.suspend();
   });
-  const gpu = scene.target;
+  const gpu = runtime.target;
   let gpuTimed = Boolean(gpu?.timestamp),
     gpuBusy = false;
   if (!gpuTimed) message('GPU frame timing is unavailable here, so the pressure ring shows CPU work only.');
@@ -193,7 +193,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       .finishTiming()
       .then(([ms]) => {
         pressure.measure(1, loadPercent(ms));
-        mind.numbers();
+        consciousness.numbers();
       })
       .catch((error) => {
         gpuTimed = false;
@@ -204,11 +204,11 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       });
   }
   function settle() {
-    if (flight === 0 && !dirty && !clock && !scene.moving?.(view)) pressure.idle();
+    if (flight === 0 && !dirty && !clock && !runtime.moving?.(view)) pressure.idle();
   }
   function remember(label) {
     clearTimeout(timer);
-    timer = window.setTimeout(() => mind.record(label), 500);
+    timer = window.setTimeout(() => consciousness.record(label), 500);
   }
   function schedule() {
     if (scheduled || busy || deviceLost || flight >= 2) return;
@@ -292,7 +292,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   }
   function drawIfChanged() {
     if (busy || deviceLost || flight >= 2) return false;
-    if (!dirty && !clock && !scene.moving?.(view)) {
+    if (!dirty && !clock && !runtime.moving?.(view)) {
       settle();
       return false;
     }
@@ -315,7 +315,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     const start = performance.now();
     let submitted;
     try {
-      submitted = scene.draw(view);
+      submitted = runtime.draw(view);
     } catch (error) {
       if (timed) gpu.cancelTiming();
       throw error;
@@ -325,12 +325,12 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     dirty = false;
     if (submitted) {
       pressure.measure(0, loadPercent(lastDraw));
-      mind.numbers();
+      consciousness.numbers();
       if (timed) readGpu();
       flight++;
-      scene.idle().finally(() => {
+      runtime.idle().finally(() => {
         flight--;
-        if (dirty || clock || scene.moving?.(view)) schedule();
+        if (dirty || clock || runtime.moving?.(view)) schedule();
         else settle();
       });
     } else if (timed) gpu.cancelTiming();
@@ -347,7 +347,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     follow = null;
     await change(moment(saved));
   };
-  const mind = thoughts({
+  const consciousness = startConsciousness({
     // Day and its two-moon variation have always shared private notes.
     id: definition.second ? 'day' : definition.id,
     current: () => moment(current()),
@@ -391,7 +391,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     stop();
     if (ui.compact()) ui.close();
     editor.focusPart(id);
-    const owner = showSample(canvas, scene, x, y, change);
+    const owner = showSample(canvas, runtime, x, y, change);
     const [az, alt] = angles(direction(view, x, y, canvas.width, canvas.height));
     const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
     const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };
@@ -404,10 +404,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     el('return-to').onclick = async () => {
       await restore(saved);
       ui.close();
-      mind.present(selection);
+      consciousness.present(selection);
     };
     el('reflect').onclick = () => ui.open('thoughts');
-    mind.select(selection);
+    consciousness.select(selection);
   };
   for (const event of ['pointerdown', 'wheel', 'gesturestart'])
     canvas.addEventListener(event, () => {
@@ -466,7 +466,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   el('view-play').onclick = play;
   el('coast-unpin').onclick = () => {
     unpin();
-    mind.select(null);
+    consciousness.select(null);
     el('selection').hidden = true;
   };
   el('coast-ridge').oninput = () => change({ ridge: Number(el('coast-ridge').value) });
@@ -480,7 +480,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   else other.delete('direct');
   mode.href = `?${other}`;
   mode.textContent = retained ? 'Try direct rendering' : 'Try retained rendering';
-  const controls = study ? mountainControls(study, scene, change, stop, fail) : null;
+  const controls = study ? mountainControls(study, runtime, change, stop, fail) : null;
   const syncEye = eyeControls(change, cancel, unpin, current, stop, editor.momentum, {
     study,
     views: definition.views,
@@ -525,16 +525,16 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   function loadSection() {
     const now = performance.now();
     const recent = drawTimes.filter((t) => now - t <= 2000).length;
-    const counters = scene.stats
+    const counters = runtime.stats
       ? ['submissions', 'pipelineBuilds', 'readbacks', 'liveAllocations', 'uploadedBytes']
-          .filter((k) => k in scene.stats)
-          .map((k) => `${k} ${scene.stats[k]}`)
+          .filter((k) => k in runtime.stats)
+          .map((k) => `${k} ${runtime.stats[k]}`)
           .join(' · ')
       : 'not available: this scene has no renderer counters';
     return [
       'LOAD (percent of the 16.7 ms frame budget)',
       formatNumbers(pressure.snapshot(), flight),
-      `frames drawn in the last 2 s: ${recent}${recent > 0 && !dirty && !clock && !scene.moving?.(view) ? ' (nothing is changing)' : ''}`,
+      `frames drawn in the last 2 s: ${recent}${recent > 0 && !dirty && !clock && !runtime.moving?.(view) ? ' (nothing is changing)' : ''}`,
       `renderer ${counters}`,
     ];
   }
@@ -556,7 +556,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   }
   /** The one text of everything: build, device, scene, view, time taken, then every message with its time. */
   function report() {
-    const stats = scene.target?.stats;
+    const stats = runtime.target?.stats;
     const adapter = stats?.adapter;
     const gpuInfo = adapter
       ? ['vendor', 'architecture', 'device', 'description']
@@ -572,7 +572,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       `user agent ${navigator.userAgent}`,
       `screen ${screen.width} × ${screen.height} · devicePixelRatio ${window.devicePixelRatio} · canvas ${canvas.width} × ${canvas.height}`,
       `GPU ${gpuInfo}`,
-      `timestamp-query ${scene.target?.timestamp ? 'available' : 'not available'}`,
+      `timestamp-query ${runtime.target?.timestamp ? 'available' : 'not available'}`,
       '',
       `SCENE ${definition.id} (${definition.title})`,
       JSON.stringify(snapshot(), null, 2),
@@ -602,7 +602,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     stop();
     ui.close();
     unpin();
-    mind.busy(true);
+    consciousness.busy(true);
     busy = true;
     el('headland').inert = true;
     el('reset').disabled = true;
@@ -634,7 +634,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     const started = performance.now();
     try {
       await controls?.pending;
-      await scene.idle();
+      await runtime.idle();
       const bench = await import('./benchmark.js');
       const run = {
         signal: stopper.signal,
@@ -645,7 +645,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       const result = {
         build: 'BUILD_ID',
         scene: definition.id,
-        ...(await bench.benchmark(definition.benchmark, scene, canvas, view, run)),
+        ...(await bench.benchmark(definition.benchmark, runtime, canvas, view, run)),
       };
       lastRun = {
         seconds: (performance.now() - started) / 1000,
@@ -660,7 +660,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       } catch (error) {
         message(`Could not release the screen wake lock: ${error instanceof Error ? error.message : error}`);
       }
-      mind.busy(false);
+      consciousness.busy(false);
       busy = false;
       el('headland').inert = false;
       el('reset').disabled = false;
@@ -679,11 +679,17 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     scene: editor.api,
     study: definition.id,
     snapshot,
-    ...scene.api,
+    ...runtime.api,
     ...(study && retained && query.has('capture')
-      ? { capture: async () => (await import('./mountain-test.js')).capture(scene) }
+      ? { capture: async () => (await import('./mountain-test.js')).capture(runtime) }
       : {}),
-    diagnostics: () => ({ ...scene.stats, ...scene.diagnostics?.(), view: { ...view }, retained, inFlight: flight }),
+    diagnostics: () => ({
+      ...runtime.stats,
+      ...runtime.diagnostics?.(),
+      view: { ...view },
+      retained,
+      inFlight: flight,
+    }),
     setObservation: (patch) => {
       if (busy) throw new Error('Benchmark in progress');
       validatePatch(patch, opening);

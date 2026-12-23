@@ -73,10 +73,10 @@ function patchMean(png: string, fov: number): [number, number, number] {
 }
 const cut =
   'await new Promise((ok, no) => { const t0 = performance.now(); (function w() { ' +
-  '  if (window.arisingScene?.target) ok(); ' +
-  `else if (performance.now() - t0 > 1200) no(new Error('arisingScene is not there')); ` +
+  '  if (window.arisingRuntime?.target) ok(); ' +
+  `else if (performance.now() - t0 > 1200) no(new Error('arisingRuntime is not there')); ` +
   'else setTimeout(w, 30); })(); });' +
-  `const s = window.arisingScene; if (${leave.includes('blades')}) s.target.showBlades(false); ` +
+  `const s = window.arisingRuntime; if (${leave.includes('blades')}) s.target.showBlades(false); ` +
   `if (${leave.includes('mean')}) s.showPicture(false, true);`;
 function shoot(pitch: number, fov: number): string {
   const png = outPrefix ? `${outPrefix}-p${pitch.toFixed(1)}-f${fov}.png` : join(dir, `p${pitch}-f${fov}.png`);
