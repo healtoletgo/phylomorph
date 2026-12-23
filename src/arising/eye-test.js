@@ -36,6 +36,7 @@ const VIEWS = [
   {
     name: 'pan+tilt, perspective 78°',
     lens: 'perspective',
+    rows: ROWS,
     patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
   },
   {
