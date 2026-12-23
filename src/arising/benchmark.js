@@ -8,11 +8,12 @@ export function observe(sky, w, h, v) {
   );
 }
 
-export async function benchmark(kind, scene, canvas, view) {
+/** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] only the Eye's benchmark stops early */
+export async function benchmark(kind, scene, canvas, view, run) {
   const renderer = scene.target;
   switch (kind) {
     case 'lens':
-      return (await import('./eye-test.js')).measure(scene, canvas, view);
+      return (await import('./eye-test.js')).measure(scene, canvas, view, run);
     case 'visibility':
       return (await import('./invisible-test.js')).measure(scene, canvas, view);
     case 'terrain':

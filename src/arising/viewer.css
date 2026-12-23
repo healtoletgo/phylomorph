@@ -239,7 +239,8 @@ body {
     11px ui-monospace,
     monospace;
 }
-#reload {
+#reload,
+#copy {
   display: grid;
   place-items: center;
   flex: none;

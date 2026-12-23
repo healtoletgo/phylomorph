@@ -1,4 +1,5 @@
-import { boundedPitch, lenses, project } from './lens.js';
+import { boundedPitch, project } from './lens.js';
+import { message } from './messages.js';
 import { frame, timed } from './mountain-test.js';
 
 // At 0.25° per pixel, crossing north by 8° and tilting up 4° should
@@ -15,86 +16,207 @@ async function checkTranslation(scene, view) {
   return { pixels: 288 * 184, changed };
 }
 
-export async function measure(scene, canvas, view) {
+const BUDGET_S = 30;
+const FRAMES = 30;
+// Switches are values in one table (true = as normal). `wind: false` holds the wind's clock still.
+const ROWS = [
+  { blades: true, wind: true, waves: true, filtered: true },
+  { blades: false, wind: true, waves: true, filtered: true },
+  { blades: true, wind: false, waves: true, filtered: true },
+  { blades: true, wind: true, waves: false, filtered: true },
+  { blades: true, wind: true, waves: true, filtered: false },
+  { blades: false, wind: false, waves: false, filtered: false },
+];
+const SWITCHES = ['blades', 'wind', 'waves', 'filtered'];
+const VIEWS = [
+  { name: 'pan+tilt, perspective 78°', lens: 'perspective' },
+  { name: 'pan+tilt, canvas 78°', lens: 'canvas' },
+];
+const HELD_WIND_S = 10;
+
+const label = (row) => SWITCHES.map((name) => (row[name] ? name : `-${name}`)).join('·');
+function percentile(values, p) {
+  const sorted = values.toSorted((a, b) => a - b);
+  if (p === 0.5) return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+}
+const ms = (n) => (n === null || n === undefined ? 'n/a' : n.toFixed(2));
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+function apply(scene, row) {
+  scene.target.showBlades(row.blades);
+  scene.windClock.held = row.wind ? null : HELD_WIND_S;
+  scene.setSwitches(row.waves, row.filtered);
+}
+
+/** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
+async function segment(scene, patch) {
+  const { target } = scene;
+  const draw = (i) => {
+    if (!scene.draw({ ...scene.opening, ...patch(i) })) throw new Error('Missing benchmark frame');
+  };
+  draw(-1);
+  await scene.idle();
+  if (target.timestamp) target.startTiming(FRAMES);
+  const host = [],
+    interval = [];
+  let last = null;
+  for (let i = 0; i < FRAMES; i++) {
+    const start = performance.now();
+    draw(i);
+    host.push(performance.now() - start);
+    if (last !== null) interval.push(start - last);
+    last = start;
+    await scene.idle();
+    await nextFrame();
+  }
+  const gpu = target.timestamp ? await target.finishTiming() : null;
+  return {
+    n: FRAMES,
+    gpu: gpu && {
+      median: percentile(gpu, 0.5),
+      p10: percentile(gpu, 0.1),
+      p90: percentile(gpu, 0.9),
+      p95: percentile(gpu, 0.95),
+    },
+    cpu: percentile(host, 0.5),
+    interval: percentile(interval, 0.5),
+  };
+}
+
+/** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] */
+export async function measure(scene, canvas, view, run = {}) {
+  const { signal, progress = () => {} } = run;
   const { stats } = scene;
   const { revision, pipelineBuilds } = stats;
   const { width, height } = canvas;
-  const timings = {};
-  let probes = 0,
-    ownerErrors = 0,
-    maxPixelError = 0,
-    maxChannel = 0;
-  // the CPU probes know the picture and its mean, not the instanced blades: compare with the blades left out
-  scene.target.showBlades(false);
+  const started = performance.now();
+  const seconds = () => (performance.now() - started) / 1000;
+  const total = 2 * 2 * ROWS.length + 2;
+  const heldBefore = scene.windClock.held;
+  const results = [];
+  let stopped = null;
+  const passes = [];
+  for (const v of VIEWS.keys()) passes.push({ v, name: 'A', rows: ROWS }, { v, name: 'B', rows: ROWS.toReversed() });
   try {
-    for (const lens of lenses) {
-      for (const [fov, pitch] of [
-        [50, 8],
-        [78, -20],
-        [120, 53],
-      ]) {
-        const v = { ...view, lens, fov, pitch, yaw: 9 };
-        v.pitch = boundedPitch(v, 320, 200);
-        const image = await frame(scene, v);
-        for (let y = 1; y < 200; y += 22)
-          for (let x = 1; x < 320; x += 29) {
-            const p = scene.probe(x, y);
-            const pixel = project(v, p.ray, 320, 200);
-            if (!pixel) throw new Error('Ray behind Eye');
-            maxPixelError = Math.max(maxPixelError, Math.hypot(pixel[0] - x - 0.5, pixel[1] - y - 0.5));
-            const i = y * 320 + x;
-            if (p.owner !== ['Sky', 'Land', 'Sea'][image.owners[i]]) ownerErrors++;
-            for (let j = 0; j < 3; j++) maxChannel = Math.max(maxChannel, Math.abs(p.rgb[j] - image.rgba[4 * i + j]));
-            probes++;
-          }
+    for (const { v, name, rows } of passes) {
+      const { lens } = VIEWS[v];
+      for (const row of rows) {
+        if (stopped !== null) break;
+        if (signal?.aborted) {
+          stopped = results.length + 1;
+          break;
+        }
+        progress(results.length + 1, total);
+        apply(scene, row);
+        const patch = (i) => ({ ...view, lens, fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
+        const result = { ...(await segment(scene, patch)), row, view: v, pass: name, at: seconds() };
+        results.push(result);
+        const g = result.gpu;
+        message(
+          `${label(row)} · ${VIEWS[v].name} (${name}) · n ${result.n} · GPU ${
+            g ? `${ms(g.median)} / ${ms(g.p10)} / ${ms(g.p90)} / ${ms(g.p95)}` : 'n/a'
+          } ms (median/p10/p90/p95) · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
+        );
       }
     }
   } finally {
     scene.target.showBlades(true);
+    scene.windClock.held = heldBefore;
+    scene.setSwitches(true, true);
   }
-  const translation = await checkTranslation(scene, view);
-  const samples = Object.fromEntries(lenses.map((lens) => [lens, { host: [], gpu: [] }]));
-  for (const lens of [...lenses, ...lenses.toReversed()]) {
-    const patch = (i) => ({ ...view, lens, fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
-    scene.draw(patch(-1));
-    await scene.idle();
-    timings[lens] = await timed(scene, 12, patch, samples[lens]);
-  }
-  // the same pan with the blades left out (the picture and its mean alone): what the blades cost is the difference
-  scene.target.showBlades(false);
-  const off = {};
-  try {
-    for (const lens of [lenses[0], 'canvas']) {
-      const patch = (i) => ({ ...view, lens, fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
-      scene.draw(patch(-1));
-      await scene.idle();
-      off[lens] = await timed(scene, 12, patch);
+  const lines = [`${width} × ${height} · GPU median ms by switch (A forward, B reversed)`];
+  // each switch's cost: (all on) - (that one off), averaged over the passes of a view
+  const costs = [];
+  const value = (r) => r.gpu?.median ?? r.interval;
+  for (const [v, { name }] of VIEWS.entries()) {
+    const of = (test) => results.filter((r) => r.view === v && test(r.row));
+    const mean = (rs) => (rs.length ? rs.reduce((sum, r) => sum + value(r), 0) / rs.length : null);
+    const on = mean(of((row) => SWITCHES.every((s) => row[s])));
+    for (const s of SWITCHES) {
+      const off = mean(of((row) => !row[s] && SWITCHES.every((o) => o === s || row[o])));
+      const cost = on !== null && off !== null ? on - off : null;
+      costs.push({ view: name, switch: s, ms: cost });
+      lines.push(`${name} · ${s} costs ${ms(cost)} ms (all on ${ms(on)}, ${s} off ${ms(off)})`);
     }
-  } finally {
-    scene.target.showBlades(true);
+    lines.push(`${name} · all four off ${ms(mean(of((row) => SWITCHES.every((s) => !row[s]))))} ms`);
   }
-  scene.draw(view);
-  await scene.idle();
-  const before = stats.hits.builds;
-  const light = await timed(scene, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }));
-  const rebuilds = stats.hits.builds - before;
-  if (stats.revision !== revision || stats.pipelineBuilds !== pipelineBuilds || rebuilds)
-    throw new Error('Unexpected rebuild');
-  const walkOff = off[lenses[0]];
-  const time = (t) => (t.gpu ? [t.gpu.medianMs, t.gpu.p95Ms].map((n) => n.toFixed(2)).join(' / ') : 'unavailable');
+  for (const line of lines.slice(1)) message(line);
+  let light = null,
+    rebuilds = 0;
+  const intervals = results.map((r) => r.interval);
+  if (stopped === null) {
+    progress(total - 1, total);
+    scene.draw(view);
+    await scene.idle();
+    const before = stats.hits.builds;
+    light = await timed(scene, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }));
+    rebuilds = stats.hits.builds - before;
+    if (stats.revision !== revision || stats.pipelineBuilds !== pipelineBuilds || rebuilds)
+      throw new Error('Unexpected rebuild');
+    message(
+      `24 h relight · ${light.gpu ? `${ms(light.gpu.medianMs)} / ${ms(light.gpu.p95Ms)} ms GPU median / p95` : 'GPU n/a'} · 0 terrain or pipeline rebuilds`,
+    );
+    progress(total, total);
+  }
+  let probes = 0,
+    ownerErrors = 0,
+    maxPixelError = 0,
+    maxChannel = 0,
+    translation = null;
+  let probeNote = 'Correctness probes not run (stopped)';
+  if (stopped === null && seconds() >= BUDGET_S * 0.8) {
+    probeNote = `Correctness probes skipped: ${seconds().toFixed(1)} s of the ${BUDGET_S} s budget were already used`;
+    message(`${probeNote}.`);
+  } else if (stopped === null) {
+    // the CPU probes know the picture and its mean, not the instanced blades: compare with the blades left out
+    scene.target.showBlades(false);
+    try {
+      for (const lens of ['perspective', 'canvas']) {
+        for (const [fov, pitch] of [
+          [50, 8],
+          [78, -20],
+          [120, 53],
+        ]) {
+          const v = { ...view, lens, fov, pitch, yaw: 9 };
+          v.pitch = boundedPitch(v, 320, 200);
+          const image = await frame(scene, v);
+          for (let y = 1; y < 200; y += 22)
+            for (let x = 1; x < 320; x += 29) {
+              const p = scene.probe(x, y);
+              const pixel = project(v, p.ray, 320, 200);
+              if (!pixel) throw new Error('Ray behind Eye');
+              maxPixelError = Math.max(maxPixelError, Math.hypot(pixel[0] - x - 0.5, pixel[1] - y - 0.5));
+              const i = y * 320 + x;
+              if (p.owner !== ['Sky', 'Land', 'Sea'][image.owners[i]]) ownerErrors++;
+              for (let j = 0; j < 3; j++) maxChannel = Math.max(maxChannel, Math.abs(p.rgb[j] - image.rgba[4 * i + j]));
+              probes++;
+            }
+        }
+      }
+    } finally {
+      scene.target.showBlades(true);
+    }
+    translation = await checkTranslation(scene, view);
+    probeNote = `320 × 200 · ${probes} probes · ${ownerErrors} owner errors · canvas shift ${translation.changed} owner changes · projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px · max colour difference ${maxChannel} (blades left out)`;
+  }
+  const took = seconds();
+  const over = took > BUDGET_S;
+  if (stopped !== null)
+    message(`Benchmark stopped at row ${stopped} of ${total}${signal?.reason ? ` (${signal.reason})` : ''}`);
+  if (intervals.length && percentile(intervals, 0.5) >= 30)
+    message(
+      `Frame interval median ${ms(percentile(intervals, 0.5))} ms (30 ms or more): the phone may be in Low Power Mode (a 30 fps cap), or its frames take over 30 ms; either way these are not 60 fps numbers.`,
+    );
+  const time = `${took.toFixed(1)} s${over ? ` · over the ${BUDGET_S} s budget` : ''}`;
+  message(`Eye benchmark took ${time}`);
   const summary = [
-    `${width} × ${height} · GPU median / p95 ms`,
-    'Pan + tilt at 78°',
-    ...lenses.map((lens) => `${lens} · ${time(timings[lens])}`),
-    `Pan at 78°, blades left out · ${time(walkOff)}`,
-    `Canvas at 78°, blades left out · ${time(off.canvas)}`,
-    `24 h relight · ${time(light)}`,
-    '0 terrain or pipeline rebuilds',
-    `320 × 200 · ${probes} probes`,
-    `${ownerErrors} owner errors`,
-    `Canvas shift · ${translation.changed} owner changes`,
-    `Projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px`,
-    `Max colour difference ${maxChannel} (blades left out)`,
+    ...lines,
+    light
+      ? `24 h relight · ${light.gpu ? ms(light.gpu.medianMs) : 'n/a'} ms · 0 terrain or pipeline rebuilds`
+      : '24 h relight · not run',
+    probeNote,
+    stopped !== null ? `Stopped at row ${stopped} of ${total} · ${time}` : `Took ${time}`,
   ].join('\n');
-  return { summary, timings, walkOff, light, translation, probes, ownerErrors, maxPixelError, maxChannel, rebuilds };
+  return { summary, results, costs, seconds: took, over, stopped, light, translation, probes, ownerErrors, rebuilds };
 }

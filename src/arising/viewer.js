@@ -4,7 +4,7 @@ import { advance, angles, body, keys, moment } from './clock.js';
 import { eyeControls } from './eye.js';
 import { el, instruments } from './instruments.js';
 import { boundedPitch, direction, maxField } from './lens.js';
-import { message } from './messages.js';
+import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { createPressure, loadPercent, mountRing } from './pressure.js';
 import { studio } from './studio.js';
@@ -487,9 +487,74 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     el('description').scrollTop = 0;
     el('description').showModal();
   };
-  async function replay() {
+  /** the last benchmark's time and stop, for the copied report */
+  /** @type {{seconds: number, stopped: number|null}|null} */
+  let lastRun = null;
+  /** @param {string} text @param {() => void} onclick */
+  function statusButton(text, onclick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.onclick = onclick;
+    return button;
+  }
+  /** The one text of everything: build, device, scene, view, time taken, then every message with its time. */
+  function report() {
+    const stats = scene.target?.stats;
+    const adapter = stats?.adapter;
+    const gpuInfo = adapter
+      ? ['vendor', 'architecture', 'device', 'description']
+          .map((key) => `${key} ${adapter[key] || '(none)'}`)
+          .join(' · ')
+      : 'not available: this scene has no GPU target';
+    const lines = [
+      `Arising report · ${new Date().toISOString()}`,
+      `build ${'BUILD_ID'}`,
+      `page ${location.href}`,
+      '',
+      'DEVICE',
+      `user agent ${navigator.userAgent}`,
+      `screen ${screen.width} × ${screen.height} · devicePixelRatio ${window.devicePixelRatio} · canvas ${canvas.width} × ${canvas.height}`,
+      `GPU ${gpuInfo}`,
+      `timestamp-query ${scene.target?.timestamp ? 'available' : 'not available'}`,
+      '',
+      `SCENE ${definition.id} (${definition.title})`,
+      JSON.stringify(snapshot(), null, 2),
+      '',
+      'BENCHMARK',
+      lastRun
+        ? `time taken ${lastRun.seconds.toFixed(1)} s${lastRun.stopped ? ` · stopped at row ${lastRun.stopped}` : ''}`
+        : 'not run in this session',
+      '',
+      `MESSAGES (${messages.length})`,
+      ...messages.map(({ time, label }) => `${new Date(time).toISOString()}  ${label}`),
+    ];
+    return lines.join('\n');
+  }
+  /** Copy the report. The text is built and written in the click itself: iOS wants the user's gesture, with no await first. */
+  function copyReport(button) {
+    const text = report();
+    const failed = (reason) => {
+      message(`Could not copy the report: ${reason}. It is shown in the box to select and copy by hand.`);
+      const box = document.createElement('textarea');
+      box.readOnly = true;
+      box.rows = 12;
+      box.value = text;
+      status.append(box);
+      box.select();
+    };
+    if (!navigator.clipboard) return failed('this browser has no clipboard');
+    navigator.clipboard.writeText(text).then(
+      () => {
+        if (button) button.textContent = 'Copied';
+        message(`Report copied (${text.length} characters)`);
+      },
+      (error) => failed(error?.message ?? String(error)),
+    );
+  }
+  async function benchmark() {
     cancel();
-    if (busy) throw new Error('Replay already running');
+    if (busy) throw new Error('Benchmark already running');
     stop();
     ui.close();
     unpin();
@@ -498,19 +563,59 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     el('headland').inert = true;
     el('reset').disabled = true;
     status.onclick = null;
-    message('Running benchmark…', status);
+    const stopper = new AbortController();
+    const progress = document.createElement('span');
+    progress.textContent = 'Benchmark · starting';
+    status.replaceChildren(
+      progress,
+      ' ',
+      statusButton('Stop', () => stopper.abort('stopped with the Stop button')),
+    );
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') stopper.abort('the page was hidden');
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    /** @type {{release: () => Promise<void>}|null} */
+    let lock = null;
+    if (navigator.wakeLock) {
+      try {
+        lock = await navigator.wakeLock.request('screen');
+      } catch (error) {
+        message(
+          `Screen wake lock refused: ${error instanceof Error ? error.message : error}. Keep the screen awake by hand during the benchmark.`,
+        );
+      }
+    } else
+      message('Screen wake lock is not available in this browser. Keep the screen awake by hand during the benchmark.');
+    const started = performance.now();
     try {
       await controls?.pending;
       await scene.idle();
-      const { benchmark } = await import('./benchmark.js');
-      const report = {
+      const bench = await import('./benchmark.js');
+      const run = {
+        signal: stopper.signal,
+        progress: (row, rows) => {
+          progress.textContent = `Benchmark · row ${row} of ${rows}`;
+        },
+      };
+      const result = {
         build: 'BUILD_ID',
         scene: definition.id,
-        ...(await benchmark(definition.benchmark, scene, canvas, view)),
+        ...(await bench.benchmark(definition.benchmark, scene, canvas, view, run)),
       };
-      message(`${definition.title} · ${report.build}\n${report.summary}`);
-      return report;
+      lastRun = {
+        seconds: (performance.now() - started) / 1000,
+        stopped: 'stopped' in result ? /** @type {number|null} */ (result.stopped) : null,
+      };
+      message(`${definition.title} · ${result.build}\n${result.summary}`);
+      return result;
     } finally {
+      document.removeEventListener('visibilitychange', onHidden);
+      try {
+        await lock?.release();
+      } catch (error) {
+        message(`Could not release the screen wake lock: ${error instanceof Error ? error.message : error}`);
+      }
       mind.busy(false);
       busy = false;
       el('headland').inert = false;
@@ -524,7 +629,8 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   status.textContent = '';
   drawIfChanged();
   const api = {
-    report: /** @type {unknown} */ (undefined),
+    result: /** @type {unknown} */ (undefined),
+    report,
     build: 'BUILD_ID',
     scene: editor.api,
     study: definition.id,
@@ -535,29 +641,42 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       : {}),
     diagnostics: () => ({ ...scene.stats, ...scene.diagnostics?.(), view: { ...view }, retained, inFlight: flight }),
     setObservation: (patch) => {
-      if (busy) throw new Error('Replay in progress');
+      if (busy) throw new Error('Benchmark in progress');
       validatePatch(patch, opening);
       return change(patch);
     },
     drawIfChanged,
-    replay,
+    // the property keeps its old name until Shawn decides
+    replay: benchmark,
     reset,
   };
   Object.assign(window, { arising: api });
   message(`${definition.title} ready · ${api.build}`);
-  el('run-benchmark').onclick = () => showReplay(api).catch((error) => fail(error, 'Running the benchmark'));
-  if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showReplay(api);
+  el('copy').onclick = () => copyReport(null);
+  el('run-benchmark').onclick = () =>
+    showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
+  if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showBenchmark(api, copyReport);
 }
-async function showReplay(api) {
+async function showBenchmark(api, copyReport) {
   const status = el('status');
-  api.report = undefined;
-  const report = await api.replay();
-  api.report = report;
-  status.textContent = `${el('study').textContent} · ${report.build}\n${report.summary}\nTap to close`;
-  status.onclick = () => {
+  api.result = undefined;
+  const result = await api.replay();
+  api.result = result;
+  const text = document.createElement('span');
+  text.textContent = `${el('study').textContent} · ${result.build}\n${result.summary}\n`;
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.textContent = 'Copy report';
+  copy.onclick = () => copyReport(copy);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '×';
+  close.title = 'Dismiss';
+  close.setAttribute('aria-label', 'Dismiss');
+  close.onclick = () => {
     status.textContent = '';
-    status.onclick = null;
   };
+  status.replaceChildren(text, copy, ' ', close);
 }
 
 /** @param {HTMLInputElement} input @param {boolean} show */
