@@ -446,3 +446,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | builder (Sonnet 5.5) | Status kind and decisions as one line (steps 3 and 4) | 108,328 | site-rework |
 | 2026-12-22 | orin (Opus 5.5) | Phase 7: cohesion read of the reshaped design | 64,830 | site-rework |
 | 2026-12-22 | builder (Sonnet 5.5) | Page becomes id, title, summary, body | 114,252 | site-rework |
+| 2026-12-22 | general-purpose (Opus 5.5) | Persona audit: technical artist and engine programmer | 94,307 | site-rework |

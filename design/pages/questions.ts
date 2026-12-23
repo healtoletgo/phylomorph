@@ -14,7 +14,7 @@ export const page: Page = {
     h3('oq-list', 'Questions still open'),
     questionsTable() +
       h3('oq-order', 'When goals conflict') +
-      '<p>Choose in this order: simplicity, familiarity, elegance, beauty, then speed. Accessibility, privacy and honesty about errors are never traded.</p>' +
+      '<p>Choose in this order: simplicity, normalcy, elegance, expressiveness, beauty, then performance. Never traded: the fixed Eye, continuity, the artist over physics, accessibility, privacy and honest errors.</p>' +
       h3('oq-check', 'A one-page checklist') +
       ul([
         'Phylomorph represents experience. Worlds, bodies and thoughts arise in it.',
