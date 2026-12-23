@@ -59,7 +59,16 @@ taste call, replied to twice).
   the plan's three, because the runtime's live kernel walkthrough earns its own page. On the runtime page a calculation
   is a node, while "step" stays for the five stages of the walkthrough and for a step of colour (one in 255).
 
-## Next, in order (prototype mode; one commit each; republish the artifact after each)
+## Done after the handoff was written (same session, 2026-12-22 late)
+
+Every step below is done, and the plan's phases are all marked done in meta/design/site-rework.md. Artifact
+"Phylomorph design" is at version 1797991073-6299. What is left is Shawn's verdict on the new shape, and these
+smaller things orin named that were not fixed: runs still tells the fixed Eye in several places (it is the page that
+explains it, so they were left); the runtime and Using it in an app still describe who writes what alongside runs; the
+leads that open each page (from the old In short) sometimes repeat the page's first paragraph; design/test.js was not
+run in the page. A builder's invented quote passed the commit-msg hook once (caught and amended): the hook needs a look.
+
+## Next, in order (as written; all done) (prototype mode; one commit each; republish the artifact after each)
 
 1. **Phase 6, Guide and Library: half done** (two commits after 7d18e006, artifact version 1797984353-81b3). The
    Philosophy tab dissolved: the ordinary-world comparison, "what it makes possible", "it should be fun" and today's

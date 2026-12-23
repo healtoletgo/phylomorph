@@ -95,11 +95,13 @@ Each phase builds, passes `npm run quick`, and goes live (site and artifact). Pr
    The function runtime stays its own page, as the worked example (its calculation steps are now nodes); Using it as a
    library and Errors and checks stay. Internals is four pages, not three. The Weak points page now lists every risk a
    page carries, not only its worst.
-6. **Guide and Library.** Partly done 2026-12-22: the Philosophy tab dissolved (its sections moved to Using it, Places
-   and views, Becoming and the plan; its decisions to the pages that use them); the tabs are Guide and Library; every
-   Library page opens with one form card (what it is, how it is written, at each distance, depends on, shapes). Still to
-   do: tighten the Guide's four pages, and cut the prose that now repeats a card (Light's first paragraph does). Was:
-   tighten each page, library pages in their form, every page following the introduction's scene where it fits.
-7. **Read it whole.** Word counts before and after; one fresh reader (critic or orin) on cohesion; fix forward.
+6. **Guide and Library.** Done 2026-12-22: Philosophy dissolved into the Guide, Becoming, Views and the plan; the
+   Guide's pages reordered and in the essay's words; every Library page opens with the form card.
+   **Front door** (finishing phase 3): the overview went; the document opens on the Tour, which points to the essay.
+   **Machinery** (finishing phase 2): Status rows in design/status.ts with a generated Status page; decisions show as
+   one line, the full cards on Every change; Page is `{ id, title, summary, body }` (no short, parts or weak box).
+7. **Read it whole.** Done 2026-12-22: orin read the reading path fresh; its findings were fixed (one criteria list,
+   retired words gone, stray overview sections, the runtime's words, the one-line decisions). Reading path 33,495
+   words (with cards and Today sections) to 22,940.
 
 Phases 4 to 6 are writing, done on the main thread; 2 is a builder's.

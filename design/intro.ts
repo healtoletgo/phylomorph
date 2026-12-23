@@ -69,7 +69,7 @@ const h2 = (id: string) => `<h2 id="${id}">${sections.find((s) => s[0] === id)?.
 export const essay = (img: string, doc: string) => {
   const main = `<article class="doc">
 <div class="head"><h1>Phylomorph</h1></div>
-<p class="aside"><b>22 December 2026.</b> The first page of the design, in its new shape: one essay in place of the overview, and one model in place of six lists. The rest of the design is being moved into the same shape.</p>
+<p class="aside"><b>22 December 2026.</b> The first page of the design: one essay in place of the overview, and one model in place of six lists. The rest of the design now follows the same shape.</p>
 <div class="hero"><img src="${img}dusk.jpg" alt="Snowy mountains turned pink by a low Sun, over a dark meadow, drawn live by Arising"></div>
 <p class="lead">A library for building places like dreams. Describe things and how they relate, and it draws them around one fixed point of view, working out only what that view needs.</p>
 
@@ -238,7 +238,7 @@ ${table(
 <p>And six things that are never traded for any of them: the fixed Eye; continuity, so nothing pops or crossfades; the artist over physics, so a painted shadow works exactly like a calculated one; accessibility; privacy; and errors that say what happened.</p>
 
 ${h2('rest')}
-<p>The proposed layout, in which every page has one job. Today’s 32 pages move into it, and nothing is dropped.</p>
+<p>The design document’s layout, in which every page has one job. Its 32 pages moved into it, and nothing was dropped.</p>
 ${table(
   ['Section', 'What it holds'],
   [
@@ -254,7 +254,7 @@ ${table(
     ],
   ],
 )}
-<p>Until then, the whole design is at <a href="${doc}">the design document</a>.</p>
+<p>It is all at <a href="${doc}">the design document</a>.</p>
 
 ${h2('check')}
 <div class="aside">
