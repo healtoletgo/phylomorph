@@ -102,10 +102,6 @@ impl Sky {
     pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
         angles(Vec3::from_array(self.rays.sample([x, y, 0.])))
     }
-    #[wasm_bindgen(js_name = radiusPixels)]
-    pub fn radius_pixels(&self, degrees: f32) -> f32 {
-        self.view.radius_pixels(degrees)
-    }
     pub fn observe(
         &mut self,
         w: f32,

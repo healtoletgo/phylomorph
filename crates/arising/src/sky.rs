@@ -140,9 +140,6 @@ impl View {
             _ => radians,
         }
     }
-    pub fn radius_pixels(&self, degrees: f32) -> f32 {
-        self.focal * self.radius(Radians::degrees(degrees).0)
-    }
     pub fn edge(&self) -> f32 {
         let radius = (0.5 / self.focal).max(5e-9);
         match self.projection {

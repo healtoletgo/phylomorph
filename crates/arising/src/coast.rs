@@ -88,7 +88,7 @@ pub(crate) struct Ephemeris {
 
 impl Default for Ephemeris {
     fn default() -> Self {
-        let key = [20625., 0., 40.];
+        let key = [Self::DAY, 0., Self::LATITUDE];
         Self {
             key,
             natural: orbit(key[0], key[1], key[2]),
@@ -98,6 +98,9 @@ impl Default for Ephemeris {
 }
 
 impl Ephemeris {
+    /// The day (days since 2000 as the orbit counts them) and latitude every page opens on.
+    pub(crate) const DAY: f64 = 20625.;
+    pub(crate) const LATITUDE: f64 = 40.;
     pub(crate) fn body(&self, index: u32) -> Vec<f32> {
         let light = self.manual.as_ref().unwrap_or(&self.natural);
         angles(if index == 0 { light.sun } else { light.moon })
@@ -354,7 +357,7 @@ impl Coast {
                 (mode, days, latitude, Some([bearing, elevation]))
             }
             &[mode, days, latitude] if self.eye => (mode, days, latitude, None),
-            [] if !self.eye => (0., 20625., 40., None),
+            [] if !self.eye => (0., Ephemeris::DAY, Ephemeris::LATITUDE, None),
             _ => {
                 return Err(crate::input::length(
                     "Coast.observe",

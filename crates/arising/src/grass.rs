@@ -71,12 +71,12 @@ pub(crate) fn sunlit(a: &Arena, slope: [F; 2], sun: V) -> F {
 
 /// The lean the wind gives a blade rooted at `at` (x east, z north): the one wind, for the stand's mean and for every
 /// drawn blade (the Eye's `bend_`).
-pub(crate) fn lean(a: &Arena, w: &Frame, at: V, footprint: F, damping: F) -> V {
+pub(crate) fn lean(a: &Arena, w: &Frame, at: V, footprint: F) -> V {
     let c = |x| a.f(x);
     let gale = wind(a, w, at, footprint);
     a.scale(
         a.vec(a.x(gale.velocity), c(0.), a.z(gale.velocity)),
-        a.mul(c(GRASS_LEAN), a.sub(c(1.), damping)),
+        c(GRASS_LEAN),
     )
 }
 
@@ -128,7 +128,7 @@ pub(crate) fn reach(a: &Arena, ray: V, normal: V, height: [f32; 2]) -> F {
 
 /// The stand `height` (metres: its low and high) seen along `ray` at `at` over ground of normal `normal`, through a
 /// footprint of `footprint` metres across; `fill` is the sky's light and `warm` the sun's colour (as the land's own
-/// light, mountains.rs), `damping` 0 to 1 how little the stand answers the wind.
+/// light, mountains.rs).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn stand(
     a: &Arena,
@@ -138,7 +138,6 @@ pub(crate) fn stand(
     at: V,
     footprint: F,
     height: [f32; 2],
-    damping: F,
     sun: V,
     day: F,
     sunlit: F,
@@ -146,7 +145,7 @@ pub(crate) fn stand(
     warm: V,
     filtered: bool,
 ) -> Stand {
-    let lean = lean(a, w, at, footprint, damping);
+    let lean = lean(a, w, at, footprint);
     stand_leaning(
         a, ray, normal, footprint, height, lean, sun, day, sunlit, fill, warm, filtered,
     )

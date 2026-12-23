@@ -176,7 +176,7 @@ pub fn compose(
 fn gradient(a: &Arena, ray: V, sun: V, day: F, sunset: F) -> V {
     let height = a.y(ray);
     let sun_height = a.y(sun);
-    let el = a.asin(a.clamp(height, a.f(-1.), a.f(1.)));
+    let el = a.asin(height);
     let h = unit(a, a.mul(positive(a, el), a.f(2. / std::f32::consts::PI)));
     let zenith = a.mix(a.v([0.010, 0.018, 0.048]), a.v([0.10, 0.34, 0.74]), day);
     let horizon = a.mix(a.v([0.045, 0.065, 0.115]), a.v([0.66, 0.83, 0.96]), day);
@@ -289,7 +289,7 @@ fn solar(a: &Arena, ray: V, sun: V, sunset: F, air: V) -> V {
     let vis = a.mul(a.f(CLEAR), smooth(a, -0.06, 0.06, h));
     let radius_falloff = a.input(SUN_SHAPE, "sun lobe falloff");
     a.when(a.less(a.f(-0.2), h), air, || {
-        let angle = a.acos(a.clamp(a.dot(ray, sun), a.f(-1.), a.f(1.)));
+        let angle = a.acos(a.dot(ray, sun));
         let core = unit(
             a,
             a.mul(

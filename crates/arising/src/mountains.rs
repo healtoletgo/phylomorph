@@ -166,7 +166,6 @@ fn landscape(
                 ),
             );
             let frame = wind::frame(a, WIND);
-            let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
             let sunlit = grass::sunlit(a, [a.y(attr), a.z(attr)], sun);
@@ -196,7 +195,7 @@ fn landscape(
             let walks = a.mul(share, open);
             let mean = a.when(a.less(c(0.01), walks), calm, || {
                 let walked = grass::stand(
-                    a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm, true,
+                    a, &frame, ray, n, p, wide, grass, sun, day, sunlit, fill, warm, true,
                 )
                 .shown
                 .mean;
@@ -233,9 +232,8 @@ fn landscape(
 fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, (F, F, F)) {
     let c = |x| a.f(x);
     let w = wind::frame(a, WIND);
-    let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
     let bend = a.attribute();
-    let bend = grass::lean(a, &w, bend, c(0.), damping);
+    let bend = grass::lean(a, &w, bend, c(0.));
     // the lit blade at the fraction `t` up it (the pixel's x), rooted at the attribute
     let root = a.attribute();
     let t = a.x(a.point());
@@ -260,7 +258,7 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
         a.smooth(c(0.), c(0.42), a.y(sun)),
     );
     let fill = a.plus(a.scale(zenith, c(0.35)), a.scale(horizon, c(0.47)));
-    let lean = grass::lean(a, &w, root, c(0.), damping);
+    let lean = grass::lean(a, &w, root, c(0.));
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
     let lit = grass::lit_blade(a, t, lean, glow, sun, day, sunlit, fill, warm);
     let lit = a.scale(lit, patches_at(a, root, height, c(0.)));
@@ -306,7 +304,6 @@ pub struct Mountains {
     moons: Moons,
     flags: [f32; 4],
     wind: [f32; 4],
-    damping: f32,
     eye_height: f32,
     grass: [f32; 2],
     /// the Eye's blades, drawn as shapes: `bend_`, `shade_`, `drawn_` and the view's own values
@@ -375,7 +372,6 @@ impl Mountains {
             moons: Moons::default(),
             flags: [1., 1., 0., 0.],
             wind: [0., 0., 0., 0.],
-            damping: 0.,
             eye_height: 0.,
             grass: [low, high],
             blades: (eye && windy).then(|| {
@@ -405,18 +401,6 @@ impl Mountains {
             from.to_radians() as f32,
             gust as f32,
         ];
-        Ok(())
-    }
-    /// How little the grass answers the wind (0 as Landfall's grass, 1 not at all). Read by The Eye's far grass.
-    #[wasm_bindgen(js_name=setGrassDamping)]
-    pub fn set_grass_damping(&mut self, damping: f64) -> Result<(), JsError> {
-        crate::input::check("Mountains.setGrassDamping", &[damping], &["damping"])?;
-        if !(0. ..=1.).contains(&damping) {
-            return Err(JsError::new(&format!(
-                "Mountains.setGrassDamping: damping {damping} is outside 0 to 1. Write instead: a number from 0 (as Landfall's grass) to 1 (the grass does not move)."
-            )));
-        }
-        self.damping = damping as f32;
         Ok(())
     }
     /// The Eye's height above the sea (m), which the blades' light and haze read.
@@ -546,7 +530,7 @@ impl Mountains {
             &[days, latitude, indexed, logarithmic] if self.eye => {
                 (days, latitude, None, indexed, logarithmic)
             }
-            [] => (20625., 40., None, 1., 1.),
+            [] => (Ephemeris::DAY, Ephemeris::LATITUDE, None, 1., 1.),
             _ => {
                 return Err(crate::input::length(
                     "Mountains.observe",
@@ -615,7 +599,7 @@ impl Mountains {
         rows[WEATHER + 1] = [snow as f32, cover as f32, centre as f32, 0.];
         rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
-        rows[WIND + 1] = [self.wind[3], self.damping, 0., 0.];
+        rows[WIND + 1] = [self.wind[3], 0., 0., 0.];
         rows[EYE] = [self.eye_height, 0., 0., 0.];
         self.rays.update(&self.camera);
         self.image.update(&rows);
