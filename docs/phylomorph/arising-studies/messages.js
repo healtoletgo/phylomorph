@@ -1,0 +1,41 @@
+// @ts-check
+// Startup can report progress before the viewer and note composer exist.
+/** @type {{time: number, label: string, key?: string, count?: number, dropped?: number}[]} */
+export const messages = [];
+const changes = new EventTarget();
+export function onMessage(render) {
+  changes.addEventListener('message', render);
+}
+const KEPT = 500;
+/** label -> its entry, so the same message again counts (×N) instead of adding a row. */
+const seen = new Map();
+/** Show `label` in `output`, and log it as a message. @param {HTMLElement} output @param {string} label */
+export function status(output, label) {
+  output.textContent = label;
+  message(label);
+}
+/** Log `label`: the same text again counts (×N). @param {string} label */
+export function message(label) {
+  if (!label) return;
+  const old = seen.get(label);
+  if (old) {
+    old.count = (old.count ?? 1) + 1;
+    old.label = `${label} ×${old.count}`;
+  } else {
+    const entry = { time: Date.now(), label, key: label };
+    messages.push(entry);
+    seen.set(label, entry);
+  }
+  if (messages.length > KEPT) {
+    // The oldest go; the first entry says how many, and the copied report carries it.
+    const [first] = messages;
+    const note = first.dropped === undefined ? { time: first.time, label: '', dropped: 0 } : first;
+    if (note !== first) messages.unshift(note);
+    for (const gone of messages.splice(1, messages.length - KEPT)) {
+      seen.delete(gone.key);
+      note.dropped = (note.dropped ?? 0) + (gone.count ?? 1);
+    }
+    note.label = `${note.dropped} earlier messages were dropped; Messages keeps the latest ${KEPT}.`;
+  }
+  changes.dispatchEvent(new Event('message'));
+}

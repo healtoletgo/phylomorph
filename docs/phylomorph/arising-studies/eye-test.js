@@ -1,0 +1,363 @@
+import { boundedPitch, project } from './lens.js?v=1fdb0990';
+import { message } from './messages.js?v=1fdb0990';
+import { frame, timed } from './mountain-test.js?v=1fdb0990';
+
+// At 0.25° per pixel, crossing north by 8° and tilting up 4° should
+// translate all terrain silhouettes left 32 pixels and down 16 pixels.
+async function checkTranslation(runtime, view) {
+  const start = { ...view, lens: 'canvas', fov: 80, yaw: 356, pitch: 6, hour: 10 };
+  const a = await frame(runtime, start);
+  const b = await frame(runtime, { ...start, yaw: 4, pitch: 10 });
+  let changed = 0;
+  for (let y = 0; y < 184; y++)
+    for (let x = 32; x < 320; x++) {
+      if (a.owners[y * 320 + x] !== b.owners[(y + 16) * 320 + x - 32]) changed++;
+    }
+  return { pixels: 288 * 184, changed };
+}
+
+const BUDGET_S = 30;
+const FRAMES = 20;
+// a row with the blades off draws the same frame this many times a frame, so the GPU stays loaded and its clock up; the row
+// reports one draw's cost (the time over this)
+const REPEAT = 3;
+// Every row but the reference is measured with the blades off, so the picture's own cost shows. The switches are values
+// in one table (true = as normal), each compiled out of its shader or its pipeline, never branched on: depthWrite (the
+// picture writes no frag_depth and has no depth attachment) and grassCode (all the Eye's grass, wind and waves left out
+// of the picture: the kernel's nearest to the picture before the grass). The hits pass marches the bare ground (no
+// raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
+const SWITCHES = ['depthWrite', 'grassCode'];
+const ROWS = [
+  { blades: true, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
+  { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
+  ...SWITCHES.map((off) => ({ blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) })),
+  { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, false])) },
+];
+// `rows` are the switches measured in a view. The zoom view is a far hill at fov 5 (a phone's Frame Pressure
+// ring went purple there): the blades' listing is bounded by the screen, so the frame's blades follow its pixels.
+const VIEWS = [
+  {
+    name: 'pan+tilt, perspective 78°',
+    lens: 'perspective',
+    rows: ROWS,
+    patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
+  },
+  {
+    name: 'pan+tilt, canvas 78°',
+    lens: 'canvas',
+    // the canvas lens's picture costs within 0.3 ms of the perspective's: only the blades on and off
+    rows: ROWS.slice(0, 2),
+    patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
+  },
+  {
+    name: 'zoom on far hill, perspective 5°',
+    lens: 'perspective',
+    rows: ROWS.slice(0, 2),
+    patch: (i) => ({ fov: 5, yaw: 74.21656816885464 + 0.02 * i, pitch: 8.980723932513198 }),
+  },
+  // Shawn's phone report: staring at the Sun (no ground on screen) and down at his feet were both heavy
+  {
+    name: 'sun (pitch 61)',
+    lens: 'perspective',
+    rows: ROWS.slice(0, 2),
+    patch: (i) => ({ fov: 57, yaw: 114.72508131138646 + 0.02 * i, pitch: 61.15264020640577 }),
+  },
+  {
+    name: 'feet (pitch -80)',
+    lens: 'perspective',
+    rows: ROWS.slice(0, 2),
+    patch: (i) => ({ fov: 57, yaw: 9 + 0.02 * i, pitch: -80 }),
+  },
+];
+
+const label = (row) =>
+  [row.blades ? 'blades' : '-blades', ...SWITCHES.map((name) => (row[name] ? name : `-${name}`))].join('·');
+function percentile(values, p) {
+  if (values.includes(null)) return null; // not measured on this build: n/a, never a made-up 0
+  const sorted = values.toSorted((a, b) => a - b);
+  if (p === 0.5) return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+}
+const ms = (n) => (n === null || n === undefined ? 'n/a' : n.toFixed(2));
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+function apply(runtime, row) {
+  runtime.target.showBlades(row.blades);
+  runtime.showPicture(row.grassCode, row.depthWrite);
+}
+
+/** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
+async function segment(runtime, patch, times) {
+  const { target } = runtime;
+  const draw = (i, again) => {
+    if (!runtime.draw({ ...runtime.opening, ...patch(i) }, again)) throw new Error('Missing benchmark frame');
+  };
+  draw(-1, 1);
+  await runtime.idle();
+  if (target.timestamp) target.startTiming(FRAMES * times);
+  const host = [],
+    listing = [],
+    writing = [],
+    interval = [];
+  let last = null;
+  for (let i = 0; i < FRAMES; i++) {
+    const start = performance.now();
+    draw(i, times);
+    host.push((performance.now() - start) / times);
+    listing.push(target.bladeStats?.listMs ?? null);
+    writing.push(target.bladeStats?.writeMs ?? null);
+    if (last !== null) interval.push(start - last);
+    last = start;
+    await runtime.idle();
+    await nextFrame();
+  }
+  const measured = target.timestamp ? await target.finishTiming() : null;
+  // a frame drawn `times` times (hits pass included) reports its whole span over `times`, so a row is one draw's cost with
+  // the GPU kept busy; its hits and picture parts are the frame's first draw alone (the later ones queue behind the last)
+  const frames = measured && Array.from({ length: FRAMES }, (_, i) => measured.parts.slice(i * times, (i + 1) * times));
+  const gpu =
+    frames &&
+    Object.assign(
+      frames.map((draws) => (draws.at(-1).end - draws[0].start) / times),
+      { frames },
+    );
+  const parts = (name) =>
+    percentile(
+      gpu.frames.map((draws) => draws[0][name]),
+      0.5,
+    );
+  return {
+    n: FRAMES,
+    gpu: gpu && {
+      median: percentile(gpu, 0.5),
+      p10: percentile(gpu, 0.1),
+      p90: percentile(gpu, 0.9),
+      p95: percentile(gpu, 0.95),
+      hits: parts('hits'),
+      picture: parts('picture'),
+    },
+    cpu: percentile(host, 0.5),
+    listMs: percentile(listing, 0.5),
+    writeMs: percentile(writing, 0.5),
+    interval: percentile(interval, 0.5),
+  };
+}
+
+/** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] */
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the benchmark reads as one run
+export async function measure(runtime, canvas, view, run = {}) {
+  const { signal, progress = () => {} } = run;
+  const { stats } = runtime;
+  const { revision } = stats;
+  const buildsBefore = stats.pipelineBuilds;
+  const { width, height } = canvas;
+  const started = performance.now();
+  const seconds = () => (performance.now() - started) / 1000;
+  // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
+  const built = performance.now();
+  const wanted = new Map(ROWS.map((row) => [`${row.grassCode}/${row.depthWrite}`, row]));
+  for (const row of wanted.values()) await runtime.buildPicture(row.grassCode, row.depthWrite);
+  const pipelineBuilds = stats.pipelineBuilds;
+  message(
+    `Built ${wanted.size - 1} extra pictures, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
+  );
+  const lines0 = runtime.pictureLines();
+  message(
+    `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code, ${lines0.noDepth} with no depth output (blades' shader ${lines0.blades})`,
+  );
+  const total = 2 * VIEWS.reduce((n, v) => n + v.rows.length, 0) + 2;
+  const results = [];
+  let stopped = null;
+  const passes = [];
+  for (const v of VIEWS.keys()) {
+    const rows = VIEWS[v].rows;
+    passes.push({ v, name: 'A', rows }, { v, name: 'B', rows: rows.toReversed() });
+  }
+  try {
+    for (const { v, name, rows } of passes) {
+      const { lens } = VIEWS[v];
+      for (const row of rows) {
+        if (stopped !== null) break;
+        if (signal?.aborted) {
+          stopped = results.length + 1;
+          break;
+        }
+        progress(results.length + 1, total);
+        apply(runtime, row);
+        const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
+        const times = row.blades ? 1 : REPEAT;
+        const result = { ...(await segment(runtime, patch, times)), row, times, view: v, pass: name, at: seconds() };
+        result.drawn = { ...runtime.target.bladeStats };
+        results.push(result);
+        const g = result.gpu;
+        if (row.blades)
+          message(
+            `CPU split · ${VIEWS[v].name} (${name}): listing ${ms(result.listMs)} + buffer writes ${ms(result.writeMs)} + rest ${ms(result.listMs === null || result.writeMs === null ? null : result.cpu - result.listMs - result.writeMs)} = ${ms(result.cpu)} ms`,
+          );
+        const again = times > 1 ? ` · ×${times} per frame, time ÷ ${times}` : '';
+        message(
+          `${label(row)} · ${VIEWS[v].name} (${name}) · n ${result.n} · GPU ${
+            g ? `${ms(g.median)} / ${ms(g.p10)} / ${ms(g.p90)} / ${ms(g.p95)}` : 'n/a'
+          } ms (median/p10/p90/p95)${again}${g ? ` = hits ${ms(g.hits)} + picture ${ms(g.picture)}` : ''} · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
+        );
+      }
+    }
+  } finally {
+    runtime.target.showBlades(true);
+    runtime.showPicture(true, true);
+  }
+  const lines = [
+    `${width} × ${height} · GPU median ms by switch, blades off, each frame drawn ×${REPEAT} and timed ÷ ${REPEAT} (A forward, B reversed)`,
+  ];
+  // each switch's cost: (all on) - (that one off), averaged over the passes of a view; total, hits pass, picture pass
+  const costs = [];
+  const metric = {
+    total: (r) => r.gpu?.median ?? r.interval,
+    hits: (r) => r.gpu?.hits ?? null,
+    picture: (r) => r.gpu?.picture ?? null,
+  };
+  for (const [v, { name }] of VIEWS.entries()) {
+    const of = (test) => results.filter((r) => r.view === v && !r.row.blades && test(r.row));
+    const mean = (rs, get) => {
+      const values = rs.map(get).filter((x) => x !== null);
+      return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    };
+    const show = (rs) =>
+      Object.keys(metric)
+        .map((k) => `${k} ${ms(mean(rs, metric[k]))}`)
+        .join(' · ');
+    const allOn = of((row) => SWITCHES.every((s) => row[s]));
+    lines.push(`${name} · picture all on · ${show(allOn)}`);
+    for (const s of SWITCHES) {
+      const off = of((row) => !row[s] && SWITCHES.every((o) => o === s || row[o]));
+      if (off.length === 0 || allOn.length === 0) {
+        lines.push(`${name} · ${s} off · not run in this view`);
+        continue;
+      }
+      const cost = mean(allOn, metric.total) - mean(off, metric.total);
+      costs.push({ view: name, switch: s, ms: cost });
+      lines.push(`${name} · ${s} off · ${show(off)} · costs ${ms(cost)} ms`);
+    }
+    const none = of((row) => SWITCHES.every((s) => !row[s]));
+    lines.push(`${name} · all off · ${none.length ? show(none) : 'not run in this view'}`);
+    const ref = results.filter((r) => r.view === v && r.row.blades);
+    lines.push(`${name} · blades on (reference) · ${show(ref)}`);
+  }
+  for (const line of lines.slice(1)) message(line);
+  // what the blades are: counted by the draw, for the last frame of the first blades-on row
+  const count = (n) => n.toLocaleString('en-US');
+  const everything = results.find((r) => r.view === 0 && r.row.blades);
+  const zoom = results.find((r) => r.view === 2 && r.row.blades);
+  if (zoom?.drawn)
+    message(
+      `Zoom on far hill, blades on: ${count(zoom.drawn.instances)} block instances, ${count(zoom.drawn.blades)} blades listed, ${count(zoom.drawn.vertices)} vertices a frame`,
+    );
+  for (const [v, { name }] of VIEWS.entries()) {
+    if (v < 3) continue;
+    const on = results.find((r) => r.view === v && r.row.blades);
+    // the viewer draws a frame on each animation frame while `moving` says the wind has something to move in the view
+    const shown = { ...view, lens: VIEWS[v].lens, ...VIEWS[v].patch(0), hour: 10 };
+    let still = 0;
+    for (const end = performance.now() + 1000; performance.now() < end; await nextFrame())
+      if (runtime.moving?.(shown)) still++;
+    message(`${name}: frames the viewer would draw while the view is held still for 1 s: ${still}`);
+    if (on?.drawn)
+      message(
+        `${name}, blades on: ${count(on.drawn.instances)} cell instances, ${count(on.drawn.blades)} blades listed, ${count(on.drawn.vertices)} vertices a frame`,
+      );
+  }
+  if (everything?.drawn)
+    message(
+      `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,
+    );
+  let light = null,
+    rebuilds = 0;
+  // only rows drawn once a frame: the ×3 rows take 30–42 ms by design and would read as a 30 fps cap
+  const intervals = results.filter((r) => r.row.blades).map((r) => r.interval);
+  if (stopped === null) {
+    progress(total - 1, total);
+    runtime.draw(view);
+    await runtime.idle();
+    const before = stats.hits.builds;
+    light = await timed(runtime, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }));
+    rebuilds = stats.hits.builds - before;
+    if (stats.revision !== revision || stats.pipelineBuilds !== pipelineBuilds || rebuilds)
+      throw new Error('Unexpected rebuild');
+    message(
+      `24 h relight · ${light.gpu ? `${ms(light.gpu.medianMs)} / ${ms(light.gpu.p95Ms)} ms GPU median / p95` : 'GPU n/a'} · 0 terrain or pipeline rebuilds`,
+    );
+    progress(total, total);
+  }
+  let probes = 0,
+    ownerErrors = 0,
+    maxPixelError = 0,
+    maxChannel = 0,
+    translation = null;
+  let probeNote = 'Correctness probes not run (stopped)';
+  if (stopped === null && seconds() >= BUDGET_S * 0.8) {
+    probeNote = `Correctness probes skipped: ${seconds().toFixed(1)} s of the ${BUDGET_S} s budget were already used`;
+    message(`${probeNote}.`);
+  } else if (stopped === null) {
+    // the CPU probes know the picture and its mean, not the instanced blades: compare with the blades left out
+    runtime.target.showBlades(false);
+    try {
+      for (const lens of ['perspective', 'canvas']) {
+        for (const [fov, pitch] of [
+          [50, 8],
+          [78, -20],
+          [120, 53],
+        ]) {
+          const v = { ...view, lens, fov, pitch, yaw: 9 };
+          v.pitch = boundedPitch(v, 320, 200);
+          const image = await frame(runtime, v);
+          for (let y = 1; y < 200; y += 22)
+            for (let x = 1; x < 320; x += 29) {
+              const p = runtime.probe(x, y);
+              const pixel = project(v, p.ray, 320, 200);
+              if (!pixel) throw new Error('Ray behind Eye');
+              maxPixelError = Math.max(maxPixelError, Math.hypot(pixel[0] - x - 0.5, pixel[1] - y - 0.5));
+              const i = y * 320 + x;
+              if (p.owner !== ['Sky', 'Land', 'Sea'][image.owners[i]]) ownerErrors++;
+              for (let j = 0; j < 3; j++) maxChannel = Math.max(maxChannel, Math.abs(p.rgb[j] - image.rgba[4 * i + j]));
+              probes++;
+            }
+        }
+      }
+    } finally {
+      runtime.target.showBlades(true);
+    }
+    translation = await checkTranslation(runtime, view);
+    probeNote = `320 × 200 · ${probes} probes · ${ownerErrors} owner errors · canvas shift ${translation.changed} owner changes · projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px · max colour difference ${maxChannel} (blades left out)`;
+  }
+  const took = seconds();
+  const over = took > BUDGET_S;
+  if (stopped !== null)
+    message(`Benchmark stopped at row ${stopped} of ${total}${signal?.reason ? ` (${signal.reason})` : ''}`);
+  if (intervals.length && percentile(intervals, 0.5) >= 30)
+    message(
+      `Frame interval median ${ms(percentile(intervals, 0.5))} ms (30 ms or more): the phone may be in Low Power Mode (a 30 fps cap), or its frames take over 30 ms; either way these are not 60 fps numbers.`,
+    );
+  const loaded = results.filter((r) => r.gpu && r.row.blades);
+  if (loaded.length && intervals.length) {
+    const gpu = percentile(
+      loaded.map((r) => r.gpu.median),
+      0.5,
+    );
+    const every = percentile(intervals, 0.5);
+    if (every > 2 * gpu)
+      message(
+        `GPU lightly loaded (${ms(gpu)} ms of a ${ms(every)} ms frame): its clock may drop; the phone's numbers are the measure`,
+      );
+  }
+  const time = `${took.toFixed(1)} s${over ? ` · over the ${BUDGET_S} s budget` : ''}`;
+  message(`Eye benchmark took ${time}`);
+  const summary = [
+    ...lines,
+    light
+      ? `24 h relight · ${light.gpu ? ms(light.gpu.medianMs) : 'n/a'} ms · 0 terrain or pipeline rebuilds`
+      : '24 h relight · not run',
+    probeNote,
+    stopped !== null ? `Stopped at row ${stopped} of ${total} · ${time}` : `Took ${time}`,
+  ].join('\n');
+  return { summary, results, costs, seconds: took, over, stopped, light, translation, probes, ownerErrors, rebuilds };
+}

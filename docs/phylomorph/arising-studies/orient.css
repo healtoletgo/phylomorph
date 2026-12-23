@@ -1,0 +1,335 @@
+#orient-toggle {
+  background: none;
+  filter: none;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.orientation-instrument {
+  --diameter: 42px;
+  --daily-thickness: 5px;
+  --annual-thickness: 5px;
+  --daily-angle: 0deg;
+  --annual-angle: 0deg;
+  display: block;
+  position: relative;
+  flex: none;
+  width: var(--diameter);
+  height: var(--diameter);
+  border-radius: 50%;
+  background: #080b0d;
+  pointer-events: none;
+}
+.orientation-daily-ring,
+.orientation-annual-ring {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  pointer-events: none;
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+.orientation-daily-ring {
+  inset: 0;
+  background: conic-gradient(
+    in srgb,
+    #9996f5 0deg 60deg,
+    #ffaa85 90deg,
+    #ffe099 112.5deg,
+    #87d6ff 135deg 240deg,
+    #ffaa85 270deg,
+    #dda0e5 292.5deg,
+    #9996f5 315deg 360deg
+  );
+  mask-image:
+    radial-gradient(
+      circle closest-side,
+      transparent calc(100% - var(--daily-thickness)),
+      black calc(100% - var(--daily-thickness))
+    ),
+    conic-gradient(black 0deg var(--daily-angle), transparent var(--daily-angle) 360deg);
+}
+.orientation-annual-ring {
+  inset: var(--daily-thickness);
+  background: conic-gradient(
+    #b8dfff 0deg 77.917808deg,
+    #d0ed9b 77.917808deg 168.657534deg,
+    #72d49a 168.657534deg 261.369863deg,
+    #ffaa85 261.369863deg 350.136986deg,
+    #b8dfff 350.136986deg 360deg
+  );
+  mask-image:
+    radial-gradient(
+      circle closest-side,
+      transparent calc(100% - var(--annual-thickness)),
+      black calc(100% - var(--annual-thickness))
+    ),
+    conic-gradient(black 0deg var(--annual-angle), transparent var(--annual-angle) 360deg);
+}
+.orientation-compass {
+  position: absolute;
+  display: block;
+  inset: calc(var(--daily-thickness) + var(--annual-thickness));
+  border-radius: 50%;
+  overflow: hidden;
+  transform-origin: center;
+}
+.orientation-compass svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.orient-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.axis-picker {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+  width: 48px;
+  height: 44px;
+  flex: none;
+  border-right: 1px solid #fff2;
+}
+.axis-picker::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+}
+.axis-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.axis-picker:focus-within,
+.orient-ruler:focus-within {
+  outline: 1px solid var(--gold);
+  border-radius: 8px;
+}
+.orient-ruler {
+  height: 44px;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+}
+.orient-ruler input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.orient-ruler div {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+}
+.orient-ruler :is(span, strong) {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-size: 0.85em;
+  color: #fffc;
+  font-variant-numeric: tabular-nums;
+}
+.orient-ruler strong {
+  color: #fff8e9;
+  font-size: 0.96em;
+  font-weight: 600;
+}
+.orient-ruler::before,
+.orient-ruler::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--gold);
+  translate: -50%;
+}
+.orient-ruler::after {
+  bottom: 0;
+}
+.orient-ruler:active {
+  cursor: grabbing;
+}
+#rate {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border: 0;
+  padding: 0 0 8px;
+  margin: 0;
+  min-width: 0;
+}
+#rate legend {
+  font-size: 13px;
+  color: var(--gold);
+  margin-left: auto;
+  padding: 0 0 6px;
+}
+#rate button {
+  min-height: 44px;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+#orient :is(#coast-play, #view-play) {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+}
+#orient :is(#coast-play, #view-play) svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+#orient [hidden] {
+  display: none;
+}
+.orient-ruler[data-axis="hour"] {
+  background-image: linear-gradient(
+    90deg,
+    #162239,
+    #273759 17%,
+    #9f573b 25%,
+    #385b77 35%,
+    #487491 50%,
+    #385b77 65%,
+    #9f573b 75%,
+    #273759 83%,
+    #162239
+  );
+}
+.orient-ruler[data-axis="fov"] {
+  background:
+    linear-gradient(
+      to right,
+      #bd38384d calc(50% + var(--near)),
+      transparent calc(50% + var(--near)),
+      transparent calc(50% + var(--far)),
+      #bd38384d calc(50% + var(--far))
+    )
+    center / 100% 100% no-repeat !important;
+}
+.orient-ruler [data-field] {
+  font-weight: 500;
+  cursor: pointer;
+  color: #fff8e9;
+  line-height: 44px;
+}
+.orient-ruler [data-field]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  height: 5px;
+  width: 1px;
+  background: currentColor;
+}
+.orient-ruler .beyond {
+  color: #ff9e90;
+}
+#orient-dimension {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-right: 1px solid #fff2;
+}
+#axis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(102px, 100%), 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
+}
+#axis-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 4px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+#axis-grid small {
+  font-size: 11px;
+  opacity: 0.8;
+}
+#axis-grid svg {
+  color: var(--gold);
+  margin-bottom: 3px;
+}
+#axis-grid button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #f5cf8d18;
+}
+.orient-views {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.orient-views label {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--gold);
+}
+.orient-views select {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  color: #fff8e9;
+  text-overflow: ellipsis;
+}
+@media (max-width: 540px) {
+  #axis-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #axis-grid button:first-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 8px;
+  }
+}
