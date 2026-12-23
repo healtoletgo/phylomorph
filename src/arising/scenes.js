@@ -46,8 +46,28 @@ export const scenes = {
   eye: { title: 'The Eye', terrain: 'v8', visibility: 'inverse', benchmark: 'lens', wind: true, view: { fov: 57 } },
 };
 
-/** @param {URLSearchParams} query */
-export function readScene(query) {
+// A view in the address of The Eye: `#yaw=270&pitch=-10&fov=40` (degrees). A bad value stops the page with a message.
+const limits = { yaw: [0, 360], pitch: [-90, 90], fov: [1, 120] };
+/** @param {string} hash */
+export function readView(hash) {
+  /** @type {Record<string, number>} */
+  const view = {};
+  for (const [name, text] of new URLSearchParams(hash.replace(/^#/, ''))) {
+    const range = limits[/** @type {keyof typeof limits} */ (name)];
+    const value = Number(text);
+    if (!range || text.trim() === '' || !Number.isFinite(value) || value < range[0] || value > range[1])
+      throw new Error(
+        `The view "${name}=${text}" in the address is not valid. Write instead: ${Object.entries(limits)
+          .map(([key, [low, high]]) => `${key}=<${low} to ${high}>`)
+          .join(' and/or ')}, joined by &.`,
+      );
+    view[name] = value;
+  }
+  return view;
+}
+
+/** @param {URLSearchParams} query @param {string} [hash] */
+export function readScene(query, hash = '') {
   const id =
     Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ??
     (query.has('bench') ? 'first' : query.has('replay') ? 'moons' : 'day');
@@ -62,6 +82,7 @@ export function readScene(query) {
     Object.assign(view, { indexed: !query.has('scan') });
   }
   if (query.has('canvas')) Object.assign(view, { lens: 'canvas', fov: 78 });
+  if (id === 'eye') Object.assign(view, readView(hash));
   const views = [
     { name: 'Sun', follow: 0 },
     { name: 'Day in a minute', animation: 'cycle' },

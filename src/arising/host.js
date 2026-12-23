@@ -98,7 +98,7 @@ async function watch(work, action) {
   }
 }
 async function start() {
-  const scene = readScene(query);
+  const scene = readScene(query, location.hash);
   studies(scene);
   operation = 'Loading the Arising runtime';
   message(operation);

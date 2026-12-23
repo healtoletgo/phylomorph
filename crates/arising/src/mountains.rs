@@ -3,6 +3,7 @@
 use crate::{
     coast::{eye_background, ocean, reflected, through, transmission, Ephemeris},
     day::{self, product, Daylight},
+    grass,
     moon::{self, Moons},
     night,
     noise::noise,
@@ -16,7 +17,7 @@ const WEATHER: usize = MOONS + moon::SLOTS;
 // after the weather's three rows: the wind's (time, speed, bearing; gust amount)
 const WIND: usize = WEATHER + 3;
 
-fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool) -> V {
+fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass: [f32; 2]) -> V {
     let c = |x| a.f(x);
     let (ray, pixel) = if eye {
         let v = lens_ray(a);
@@ -86,16 +87,15 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool) -> V 
                 a.add(height, a.mul(c(170.), grain(97., 22.))),
             ),
         );
-        let meadow = a.scale(
-            a.v([1.2 * mr, 1.14 * mg, 1.24 * mb]),
+        // the meadow's patches: broad warmer and cooler stands, which the grass's mean keeps
+        let patches = a.add(
+            c(1.),
             a.add(
-                c(1.),
-                a.add(
-                    a.mul(c(0.29), grain(76., 0.)),
-                    a.mul(c(0.07), grain(1.8, 7.)),
-                ),
+                a.mul(c(0.29), grain(76., 0.)),
+                a.mul(c(0.07), grain(1.8, 7.)),
             ),
         );
+        let meadow = a.scale(a.v([1.2 * mr, 1.14 * mg, 1.24 * mb]), patches);
         let ground = a.mix(
             a.v([r, g, b]),
             meadow,
@@ -123,6 +123,44 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool) -> V 
             albedo,
             a.plus(fill, a.scale(warm, a.mul(c(1.5), direct))),
         );
+        // The Eye's far grass: the blades' mean over the stand's share of the ground. The stand is the meadow the ground
+        // already shows (above the sea, below the rock and the snow), where it is not too steep.
+        let lit = if windy && eye {
+            let stand = a.mul(
+                a.mul(
+                    a.sub(c(1.), a.smooth(c(250.), c(1050.), height)),
+                    a.smooth(c(0.), c(2.), height),
+                ),
+                a.mul(
+                    a.mul(a.sub(c(1.), wr), a.sub(c(1.), ws)),
+                    a.sub(c(1.), a.smooth(c(0.5), c(0.8), slope)),
+                ),
+            );
+            let frame = wind::frame(a, WIND);
+            let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
+            let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
+            let blades = grass::stand(
+                a,
+                &frame,
+                ray,
+                n,
+                p,
+                a.mul(footprint, stretch),
+                grass,
+                damping,
+                sun,
+                day,
+                fill,
+                warm,
+            );
+            a.mix(
+                lit,
+                a.scale(blades.shown.mean, patches),
+                a.mul(stand, blades.cover),
+            )
+        } else {
+            lit
+        };
         let band = a.sub(
             c(1.),
             a.smooth(c(40.), c(60.), a.abs(a.sub(height, a.z(paint)))),
@@ -150,6 +188,7 @@ pub struct Mountains {
     moons: Moons,
     flags: [f32; 4],
     wind: [f32; 4],
+    damping: f32,
     image: Plan,
     rays: Plan,
     camera: [[f32; 4]; 4],
@@ -157,7 +196,13 @@ pub struct Mountains {
 #[wasm_bindgen]
 impl Mountains {
     #[wasm_bindgen(constructor)]
-    pub fn new(palette: &[f32], sea: f32, eye: bool, windy: bool) -> Result<Self, JsError> {
+    pub fn new(
+        palette: &[f32],
+        sea: f32,
+        eye: bool,
+        windy: bool,
+        grass: &[f32],
+    ) -> Result<Self, JsError> {
         if palette.len() != 12 {
             return Err(crate::input::length(
                 "Mountain palette",
@@ -184,6 +229,18 @@ impl Mountains {
             ],
         )?;
         crate::input::check("Mountains", &[sea], &["sea level"])?;
+        let &[low, high] = grass else {
+            return Err(crate::input::length(
+                "Mountains grass height",
+                "2",
+                grass.len(),
+            ));
+        };
+        crate::input::check(
+            "Mountains",
+            &[low, high],
+            &["grass height, low", "grass height, high"],
+        )?;
         let a = Arena::default();
         Ok(Self {
             eye,
@@ -191,7 +248,8 @@ impl Mountains {
             moons: Moons::default(),
             flags: [1., 1., 0., 0.],
             wind: [0., 0., 0., 0.],
-            image: a.compile(landscape(&a, palette, sea, eye, windy)),
+            damping: 0.,
+            image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high])),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
             camera: [[0.; 4]; 4],
         })
@@ -211,6 +269,18 @@ impl Mountains {
             from.to_radians() as f32,
             gust as f32,
         ];
+        Ok(())
+    }
+    /// How little the grass answers the wind (0 as Landfall's grass, 1 not at all). Read by The Eye's far grass.
+    #[wasm_bindgen(js_name=setGrassDamping)]
+    pub fn set_grass_damping(&mut self, damping: f64) -> Result<(), JsError> {
+        crate::input::check("Mountains.setGrassDamping", &[damping], &["damping"])?;
+        if !(0. ..=1.).contains(&damping) {
+            return Err(JsError::new(&format!(
+                "Mountains.setGrassDamping: damping {damping} is outside 0 to 1. Write instead: a number from 0 (as Landfall's grass) to 1 (the grass does not move)."
+            )));
+        }
+        self.damping = damping as f32;
         Ok(())
     }
     /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
@@ -314,7 +384,7 @@ impl Mountains {
         rows[WEATHER + 1] = [snow as f32, cover as f32, centre as f32, 0.];
         rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
-        rows[WIND + 1] = [self.wind[3], 0., 0., 0.];
+        rows[WIND + 1] = [self.wind[3], self.damping, 0., 0.];
         self.rays.update(&self.camera);
         self.image.update(&rows);
         Ok(self.image.uniforms().to_vec())

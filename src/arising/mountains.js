@@ -39,6 +39,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     v8.sea,
     true,
     wind,
+    new Float32Array(v8.meadow.height),
   );
   const opened = performance.now();
   // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).
