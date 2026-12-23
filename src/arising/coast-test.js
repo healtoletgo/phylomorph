@@ -6,7 +6,9 @@ function check(condition, reason) {
   if (!condition) throw new Error(reason);
 }
 const view = (patch) => ({ ...opening, ...patch });
-const builds = (s) => s.stats.hits?.builds ?? 0;
+// null when this scene keeps no hit stats: not measured, never a made-up 0.
+const builds = (s) => s.stats.hits?.builds ?? null;
+const since = (s, initial) => (initial === null ? null : builds(s) - initial);
 
 async function fixtures(parent) {
   const expected = [17, -12, 17, -17, 0, 0];
@@ -60,7 +62,7 @@ async function measure(s, w, h, views) {
   const delta = (k) => s.stats[k] - stats[k];
   const draws = delta('submissions'),
     uploads = delta('uploadedBytes'),
-    prepares = builds(s) - initial;
+    prepares = since(s, initial);
   check(!delta('pipelineBuilds') && !delta('readbacks'), 'Pipeline or readback in ordinary draw');
   const times = timed ? await r.finishTiming() : elapsed;
   return {
@@ -207,7 +209,7 @@ async function offscreenSun(s) {
   const initial = builds(s);
   const after = await sample(20);
   const owners = points.map(([x, y]) => s.probe(x, y).owner);
-  const prepares = builds(s) - initial;
+  const prepares = since(s, initial);
   check(
     owners.join() === 'Land,Sea' && !prepares && before.every((p, i) => p.some((c, j) => c !== after[i][j])),
     'Offscreen relight failed',
@@ -242,7 +244,7 @@ export async function compare(parent, canvas) {
       `${w} × ${h} · ${method} median / p95 ms`,
       `Direct ${line(direct)}`,
       `Retained ${line(retained)}`,
-      `120 frames · ${retained.sunset.prepares} rebuilds`,
+      `120 frames · ${retained.sunset.prepares ?? 'n/a'} rebuilds`,
       `${(retained.stats.hits.activeBytes / 1048576).toFixed(2)} MiB retained`,
       `${frames[0].w} × ${frames[0].h} · ${errors} coverage errors`,
       `Max colour difference ${worst}`,

@@ -23,6 +23,7 @@ document.addEventListener('keydown', (event) => {
 const status = el('status');
 message(status.textContent);
 let operation = 'Opening Arising';
+const repeats = new Map();
 function fail(error, action = operation) {
   const seen = new Set();
   const chain = [];
@@ -39,7 +40,10 @@ function fail(error, action = operation) {
     ].join('\n'),
   );
   const first = String(error?.message ?? error).split(/(?<=[.!?])\s/)[0];
-  const shown = `${action} failed: ${first.length > 160 ? `${first.slice(0, 157)}…` : first}`;
+  const line = `${action} failed: ${first.length > 160 ? `${first.slice(0, 157)}…` : first}`;
+  const times = (repeats.get(line) ?? 0) + 1;
+  repeats.set(line, times);
+  const shown = times > 1 ? `${line} ×${times}` : line;
   const bar = () => showFailureBar(shown, () => startupReport(shown));
   bar();
   el('thoughts-toggle').classList.add('problem');

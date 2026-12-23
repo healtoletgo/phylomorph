@@ -122,19 +122,14 @@ function timeline({ revisit, remove }) {
   // recording survive every other entry that arrives.
   const rowOf = new WeakMap();
   const rowFor = (entry) => {
-    let row = rowOf.get(entry);
-    if (!row) {
-      row = mark(entry);
-      rowOf.set(entry, row);
+    let made = rowOf.get(entry);
+    if (made?.label !== entry.label) {
+      made?.row.remove(); // a repeated or recounted message: draw its row again
+      made = { row: mark(entry), label: entry.label };
+      rowOf.set(entry, made);
     }
-    return row;
+    return made.row;
   };
-  function append(entry) {
-    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
-    list.append(rowFor(entry));
-    if (atEnd) latest();
-    else syncArrow();
-  }
   const update = (notes, events) => {
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
     const entries = [...notes, ...events, ...messages].sort((a, b) => a.time - b.time);
@@ -149,7 +144,7 @@ function timeline({ revisit, remove }) {
     if (atEnd) latest();
     else syncArrow();
   };
-  return { viewport, latest, update, append };
+  return { viewport, latest, update };
 }
 
 function chip(path, removeLabel, remove) {
@@ -397,7 +392,7 @@ export function thoughts({ id, current, restore, close, diagnostics, fail }) {
     history.latest();
   }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   history.update(notes, events);
-  onMessage(() => history.append(messages.at(-1)));
+  onMessage(() => history.update(notes, events));
   function record(label) {
     events.push({ time: Date.now(), label, view: current() });
     if (events.length > eventsKept) events.shift();

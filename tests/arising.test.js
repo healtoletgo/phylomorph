@@ -137,3 +137,13 @@ test('mutual direction references do not form a light dependency cycle', () => {
   apply(scene, set('moon-a.light', light('self.direction')));
   assert.equal(scene.resolve()[0].inputs.light.ref, 'moon-a.direction');
 });
+
+test('the same message again counts instead of adding a row', async () => {
+  const { message, messages } = await import('../src/arising/messages.js');
+  message('probe');
+  message('probe');
+  assert.deepEqual(
+    messages.filter((m) => m.key === 'probe').map((m) => m.label),
+    ['probe ×2'],
+  );
+});

@@ -176,6 +176,13 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? pressure.suspend() : pressure.resume()));
   scene.pressure = pressure; // for measurement, with window.arisingScene
+  // A lost GPU device cannot draw again: stop the frame loop (the failure bar says to reload).
+  let deviceLost = false;
+  scene.target?.device?.lost.then(({ reason }) => {
+    if (reason === 'destroyed') return;
+    deviceLost = true;
+    pressure.suspend();
+  });
   const gpu = scene.target;
   let gpuTimed = Boolean(gpu?.timestamp),
     gpuBusy = false;
@@ -204,7 +211,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     timer = window.setTimeout(() => mind.record(label), 500);
   }
   function schedule() {
-    if (scheduled || busy || flight >= 2) return;
+    if (scheduled || busy || deviceLost || flight >= 2) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
@@ -284,7 +291,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     schedule();
   }
   function drawIfChanged() {
-    if (busy || flight >= 2) return false;
+    if (busy || deviceLost || flight >= 2) return false;
     if (!dirty && !clock && !scene.moving?.(view)) {
       settle();
       return false;

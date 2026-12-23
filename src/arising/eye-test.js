@@ -73,6 +73,7 @@ const VIEWS = [
 const label = (row) =>
   [row.blades ? 'blades' : '-blades', ...SWITCHES.map((name) => (row[name] ? name : `-${name}`))].join('·');
 function percentile(values, p) {
+  if (values.includes(null)) return null; // not measured on this build: n/a, never a made-up 0
   const sorted = values.toSorted((a, b) => a - b);
   if (p === 0.5) return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
@@ -103,8 +104,8 @@ async function segment(scene, patch, times) {
     const start = performance.now();
     draw(i, times);
     host.push((performance.now() - start) / times);
-    listing.push(target.bladeStats?.listMs ?? 0);
-    writing.push(target.bladeStats?.writeMs ?? 0);
+    listing.push(target.bladeStats?.listMs ?? null);
+    writing.push(target.bladeStats?.writeMs ?? null);
     if (last !== null) interval.push(start - last);
     last = start;
     await scene.idle();
@@ -191,7 +192,7 @@ export async function measure(scene, canvas, view, run = {}) {
         const g = result.gpu;
         if (row.blades)
           message(
-            `CPU split · ${VIEWS[v].name} (${name}): listing ${ms(result.listMs)} + buffer writes ${ms(result.writeMs)} + rest ${ms(result.cpu - result.listMs - result.writeMs)} = ${ms(result.cpu)} ms`,
+            `CPU split · ${VIEWS[v].name} (${name}): listing ${ms(result.listMs)} + buffer writes ${ms(result.writeMs)} + rest ${ms(result.listMs === null || result.writeMs === null ? null : result.cpu - result.listMs - result.writeMs)} = ${ms(result.cpu)} ms`,
           );
         const again = times > 1 ? ` · ×${times} per frame, time ÷ ${times}` : '';
         message(
