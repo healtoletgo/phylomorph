@@ -160,12 +160,11 @@ impl Plan {
                         continue;
                     }
                     self.frame_evaluations = self.frame_evaluations.saturating_add(1);
-                    let mut values = std::mem::take(&mut self.values);
+                    let mut values = self.values.clone();
                     self.run_fold(f, &mut values, &Point::none());
-                    self.values = values;
                     let finals = self.folds[f].finals.clone();
                     for done in finals.into_iter().filter(|&x| x != GONE) {
-                        self.commit(done, self.values[done]);
+                        self.commit(done, values[done]);
                     }
                     continue;
                 }

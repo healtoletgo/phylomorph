@@ -575,16 +575,29 @@ impl Arena {
             self.check(part.arena());
             self.see(part.id());
         }
+        // the fold's number is reserved now, so that a fold in its step is numbered after it
         let index_of = self.folds.borrow().len();
         let outer = self.current.get();
         let scope = self.new_scope(ScopeKind::Fold(index_of), GONE);
+        self.folds.borrow_mut().push(FoldInfo {
+            limit,
+            scope,
+            node: GONE,
+            index: GONE,
+            states: Vec::new(),
+            initial: Vec::new(),
+            next: Vec::new(),
+            done: GONE,
+            finals: Vec::new(),
+            varying: false,
+            outer: Vec::new(),
+        });
         let first = self.nodes.borrow().len();
         self.current.set(Some(scope));
         let index = self.push_raw(Op::Index(index_of), &[], Vec::new(), Some((false, true)));
         let states: Vec<Id> = init
             .iter()
-            .enumerate()
-            .map(|(_, part)| {
+            .map(|part| {
                 let sample = self.flags(part.id()).0;
                 self.push_raw(
                     Op::State(index_of, part.zero()),
@@ -676,7 +689,7 @@ impl Arena {
                 .into_iter(),
         );
         let done_final = *finals.last().expect("a fold has its done");
-        self.folds.borrow_mut().push(FoldInfo {
+        self.folds.borrow_mut()[index_of] = FoldInfo {
             limit,
             scope,
             node,
@@ -688,7 +701,7 @@ impl Arena {
             finals,
             varying: false,
             outer: Vec::new(),
-        });
+        };
         (result, B(done_final, self.id))
     }
 
@@ -875,8 +888,8 @@ impl Plan {
             (None, x) | (x, None) => x,
             (Some(x), Some(y)) if Arena::encloses(scopes, Some(x), Some(y)) => Some(y),
             (Some(x), Some(y)) if Arena::encloses(scopes, Some(y), Some(x)) => Some(x),
-            (Some(x), Some(_)) => panic!(
-                "{} (at {}): a value built inside one scope met a value built inside another",
+            (Some(x), Some(y)) => panic!(
+                "{} (at {}): a value built inside scope {x} met a value built inside scope {y}",
                 Arena::escape_message(scopes, x),
                 at.source
             ),
@@ -893,6 +906,7 @@ impl Plan {
         };
         let mut home: Vec<Option<ScopeId>> = vec![None; count];
         let mut outers = vec![Vec::new(); self.folds.len()];
+        #[allow(clippy::needless_range_loop)]
         for id in 0..count {
             let node = &self.nodes[id];
             let mut h = match node.op {
@@ -903,9 +917,7 @@ impl Plan {
                     let mut outer = Vec::new();
                     let reads = node.dependencies().chain(
                         (0..id)
-                            .filter_map(|m| {
-                                Arena::encloses(scopes, step, self.nodes[m].scope).then_some(m)
-                            })
+                            .filter(|&m| Arena::encloses(scopes, step, self.nodes[m].scope))
                             .flat_map(|m| self.nodes[m].dependencies().collect::<Vec<_>>()),
                     );
                     for d in reads {
@@ -968,6 +980,7 @@ impl Plan {
             .collect();
         self.members = vec![Vec::new(); self.scopes.len() + 1];
         self.when_nodes = vec![Vec::new(); self.scopes.len()];
+        #[allow(clippy::needless_range_loop)]
         for id in 0..count {
             self.members[home[id].map_or(0, |s| s + 1)].push(id);
             if let Op::When(s, _) = self.nodes[id].op {
@@ -1083,5 +1096,116 @@ mod support_tests {
         assert_eq!(plan.sample([6., 0., 0.]), [6. * 6. * 36. + 10., 0., 0.]);
         let shader = plan.wgsl();
         assert_eq!(shader.matches("  if ").count(), 2, "{shader}");
+    }
+
+    /// acc grows by `index * rate`; done once it reaches 10. Returns (acc, done).
+    fn whole_fold(a: &Arena, limit: u32) -> V {
+        let rate = a.input(0, "rate");
+        let ((acc, steps), done) = a.fold(limit, (a.f(0.), a.f(0.)), |a, i, (acc, steps)| {
+            let next = a.add(acc, a.mul(i, rate));
+            ((next, a.add(steps, a.f(1.))), a.less(a.f(9.99), next))
+        });
+        a.vec(acc, steps, a.select(done, a.f(1.), a.f(0.)))
+    }
+
+    #[test]
+    fn a_whole_picture_fold_runs_once_per_input_change_and_exits_early() {
+        let a = Arena::default();
+        let mut plan = a.compile(whole_fold(&a, 8));
+        // 0, 1, 3, 6, 10: done at index 4, after 5 steps
+        plan.update(&[[1.; 4]]);
+        assert_eq!(plan.sample([0.; 3]), [10., 5., 1.]);
+        let runs = plan.stats()[2];
+        plan.update(&[[1.; 4]]);
+        assert_eq!(plan.stats()[2], runs, "an unchanged fold is not run again");
+        // 0.1 * (0 + ... + 7) = 2.8: the limit is reached, done is false
+        plan.update(&[[0.1, 0., 0., 0.]]);
+        let [acc, steps, done] = plan.sample([0.; 3]);
+        assert!(
+            (acc - 2.8).abs() < 1e-5 && steps == 8. && done == 0.,
+            "{acc} {steps} {done}"
+        );
+        assert!(plan.stats()[2] > runs);
+        // nothing is emitted for a whole-picture fold: its result is one slot
+        assert!(!plan.wgsl().contains("for ("));
+    }
+
+    /// acc grows by the pixel's x each step; done past 5. Returns (acc, steps, done).
+    fn sample_fold(a: &Arena, limit: u32) -> V {
+        let x = a.x(a.pixel());
+        let ((acc, steps), done) = a.fold(limit, (a.f(0.), a.f(0.)), |a, _, (acc, steps)| {
+            let next = a.add(acc, x);
+            ((next, a.add(steps, a.f(1.))), a.less(a.f(5.), next))
+        });
+        a.vec(acc, steps, a.select(done, a.f(1.), a.f(0.)))
+    }
+
+    #[test]
+    fn a_fold_reading_the_pixel_exits_per_pixel_and_lowers_to_one_loop() {
+        let a = Arena::default();
+        let plan = a.compile(sample_fold(&a, 4));
+        // x = 2: 2, 4, 6 done after 3 steps; x = 100: done at once; x = 0.5: four steps reach 2, done false
+        assert_eq!(plan.sample([2., 0., 0.]), [6., 3., 1.]);
+        assert_eq!(plan.sample([100., 0., 0.]), [100., 1., 1.]);
+        assert_eq!(plan.sample([0.5, 0., 0.]), [2., 4., 0.]);
+        // the same graph whatever the limit: one step's nodes
+        let big = a.compile(sample_fold(&a, 64));
+        assert_eq!(big.stats()[0], plan.stats()[0]);
+        let shader = plan.wgsl();
+        assert_eq!(
+            shader
+                .matches("for (var i0: u32 = 0u; i0 < 4u; i0++)")
+                .count(),
+            1,
+            "{shader}"
+        );
+        assert_eq!(shader.matches("break;").count(), 1);
+        assert_eq!(
+            shader.matches(" + ").count(),
+            2,
+            "one step, not four: {shader}"
+        );
+        assert!(shader.contains("var d0 = false;"));
+    }
+
+    #[test]
+    fn folds_nest_and_carry_whens_and_each_other() {
+        let a = Arena::default();
+        let x = a.x(a.pixel());
+        // an inner fold in the step: adds (outer index * x) three times, so the outer sums 3 * x * (0 + 1 + 2)
+        let (nested, _) = a.fold(3, a.f(0.), |a, i, acc| {
+            let (inner, _) = a.fold(3, a.f(0.), |a, _, s| (a.add(s, a.mul(i, x)), a.b(false)));
+            (a.add(acc, inner), a.b(false))
+        });
+        // a `when` in the step: only the first two steps add x
+        let (guarded, _) = a.fold(5, a.f(0.), |a, i, acc| {
+            let next = a.when(a.less(i, a.f(2.)), acc, || a.add(acc, x));
+            (next, a.b(false))
+        });
+        // a fold's result as another fold's initial state: doubles three times
+        let (doubled, _) = a.fold(3, guarded, |a, _, s| (a.mul(s, a.f(2.)), a.b(false)));
+        let plan = a.compile(a.vec(nested, guarded, doubled));
+        assert_eq!(plan.sample([2., 0., 0.]), [18., 4., 32.]);
+        let shader = plan.wgsl();
+        assert_eq!(shader.matches("for (").count(), 4, "{shader}");
+    }
+
+    #[test]
+    #[should_panic(expected = "fold step node escaped its step")]
+    fn a_step_local_node_cannot_be_read_after_the_loop() {
+        let a = Arena::default();
+        let mut local = a.f(0.);
+        a.fold(3, a.f(0.), |a, i, acc| {
+            local = a.mul(i, a.f(2.));
+            (a.add(acc, local), a.b(false))
+        });
+        a.add(local, a.f(1.));
+    }
+
+    #[test]
+    #[should_panic(expected = "fold: the limit is 0")]
+    fn a_fold_needs_a_limit() {
+        let a = Arena::default();
+        a.fold(0, a.f(0.), |_, _, s| (s, a.b(true)));
     }
 }
