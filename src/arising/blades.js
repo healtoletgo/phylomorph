@@ -95,6 +95,42 @@ const count = (d, px) => {
   return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF)) / (1 + Math.max(0, f - FAR_PX_M) / FAR_PX_M);
 };
 
+const HIDE_FROM = 200;
+const HIDE_HEIGHT = 1;
+const HIDE_MARGIN = 0.004;
+/** A far block is hidden when, at every bearing it spans, the ground nearer the Eye rises above the top of its blades
+ * (the highest angle from the Eye of its ground and the tallest stand over it) by a margin: its blades could not be seen, so
+ * they are not listed. The ground is sampled at 16 distances between 3 m and the block's nearest point (a ridge
+ * between samples only hides more), at the bearings of the block's four corners and its middle. */
+function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
+  let top = -Infinity;
+  for (let b = 0; b <= 4; b++)
+    for (let a = 0; a <= 4; a++) {
+      const x = x0 + ((x1 - x0) * a) / 4;
+      const z = z0 + ((z1 - z0) * b) / 4;
+      top = Math.max(
+        top,
+        Math.atan2(groundAt(heights, x, z, eye, logarithmic).h + HIDE_HEIGHT - eye, Math.hypot(x, z)),
+      );
+    }
+  const xs = [x0, x1, 0.5 * (x0 + x1)];
+  const zs = [z0, z1, 0.5 * (z0 + z1)];
+  const reach = 0.97 * nearest;
+  for (const x of xs)
+    for (const z of zs) {
+      const bearing = Math.atan2(x, z);
+      const sx = Math.sin(bearing);
+      const sz = Math.cos(bearing);
+      let cover = -Infinity;
+      for (let n = 0; n < 16; n++) {
+        const r = 3 * (reach / 3) ** (n / 15);
+        cover = Math.max(cover, Math.atan2(groundAt(heights, r * sx, r * sz, eye, logarithmic).h - eye, r));
+      }
+      if (cover < top + HIDE_MARGIN) return false;
+    }
+  return true;
+}
+
 /** The rings and the cells a view lists. `view` is the camera as the kernel gives it (four rows of four: forward,
  * right and up per pixel, then the centre and lens). */
 export function listCells(view, grass, terrain) {
@@ -203,6 +239,7 @@ export function listCells(view, grass, terrain) {
           }
         if (facing <= 0) return;
         facing = Math.min(1, facing * FACING_MARGIN);
+        if (nearest > HIDE_FROM && hidden(x0, x1, z0, z1, nearest, terrain.heights, eyeHeight, logarithmic)) return;
       }
       let inside = near3;
       if (!(near3 || unseen)) {
