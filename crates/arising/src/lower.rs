@@ -176,7 +176,7 @@ impl Plan {
         code
     }
 
-    /// The nodes of one scope in order, a `when`'s block or a fold's loop where it is first needed.
+    /// The nodes of one scope in order, a `when`'s block where it is first needed.
     fn emit_scope(
         &self,
         code: &mut String,
@@ -196,12 +196,8 @@ impl Plan {
                 }
             } else if self.emitted[id] {
                 match node.op {
-                    Op::Point | Op::Attribute | Op::Index(_) | Op::State(..) => continue,
+                    Op::Point | Op::Attribute => continue,
                     Op::Literal(_) | Op::Input(..) => unreachable!(),
-                    Op::Fold(f) => {
-                        self.emit_fold(code, f, field, prefix, opened);
-                        continue;
-                    }
                     Op::When(s, _) => {
                         if !opened[s] {
                             opened[s] = true;
@@ -209,8 +205,6 @@ impl Plan {
                         }
                         continue;
                     }
-                    Op::Final(f, k, _) => self.symbol(self.folds[f].states[k]),
-                    Op::Done(f) => format!("d{f}"),
                     Op::Component(i) => format!("{}[{}]", arg(0), i),
                     Op::Vector => format!("vec3f({}, {}, {})", arg(0), arg(1), arg(2)),
                     Op::Add | Op::Plus => format!("{} + {}", arg(0), arg(1)),
@@ -289,48 +283,6 @@ impl Plan {
             .unwrap();
         }
         writeln!(code, "  }}").unwrap();
-    }
-
-    /// A bounded loop: the state in variables, the step's nodes in the body, the end where `done` is true.
-    fn emit_fold(
-        &self,
-        code: &mut String,
-        f: usize,
-        field: bool,
-        prefix: &str,
-        opened: &mut Vec<bool>,
-    ) {
-        let fold = &self.folds[f];
-        for (&state, &initial) in fold.states.iter().zip(&fold.initial) {
-            writeln!(
-                code,
-                "  var {} = {};",
-                self.symbol(state),
-                self.symbol(initial)
-            )
-            .unwrap();
-        }
-        writeln!(code, "  var d{f} = false;").unwrap();
-        writeln!(
-            code,
-            "  for (var i{f}: u32 = 0u; i{f} < {}u; i{f}++) {{",
-            fold.limit
-        )
-        .unwrap();
-        writeln!(code, "  let {} = f32(i{f});", self.symbol(fold.index)).unwrap();
-        self.emit_scope(code, Some(fold.scope), field, prefix, opened);
-        for (k, &next) in fold.next.iter().enumerate() {
-            writeln!(code, "  let t{f}_{k} = {};", self.symbol(next)).unwrap();
-        }
-        for (k, &state) in fold.states.iter().enumerate() {
-            writeln!(code, "  {} = t{f}_{k};", self.symbol(state)).unwrap();
-        }
-        writeln!(
-            code,
-            "  if {} {{ d{f} = true; break; }}\n  }}",
-            self.symbol(fold.done)
-        )
-        .unwrap();
     }
 
     pub fn dump(&self) -> String {

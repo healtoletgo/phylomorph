@@ -1,4 +1,4 @@
-use crate::expr::{Id, Op, Plan, ScopeId, Value, GONE, V};
+use crate::expr::{Id, Op, Plan, ScopeId, Value, V};
 
 pub(crate) const MIN_DIVISOR: f32 = 1e-20;
 pub(crate) const MIN_LENGTH_SQUARED: f32 = 1e-20;
@@ -29,9 +29,6 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
     match op {
         Op::Literal(value) => value,
         Op::Input(..) | Op::Point | Op::Attribute => unreachable!("inputs are supplied separately"),
-        Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..) | Op::Done(_) => {
-            unreachable!("a fold's values are supplied by the fold")
-        }
         Op::Component(i) => Value::F(v(0)[i]),
         Op::Vector => Value::V([f(0), f(1), f(2)]),
         Op::Add => Value::F(f(0) + f(1)),
@@ -141,7 +138,7 @@ impl Plan {
             }
             let node = &self.nodes[id];
             let value = match node.op {
-                Op::Literal(_) | Op::Final(..) | Op::Done(_) => continue,
+                Op::Literal(_) => continue,
                 Op::Input(index, _, kind) => {
                     let [x, y, z, _] = inputs[index];
                     match kind {
@@ -150,28 +147,8 @@ impl Plan {
                         Value::B(_) => Value::B(x != 0.),
                     }
                 }
-                Op::Fold(f) => {
-                    // a fold is one unit: it runs again when what it starts from or reads outside its step changes
-                    let fold = &self.folds[f];
-                    if self.initialized && !fold.outer.iter().any(|&d| self.changed[d]) {
-                        for &done in fold.finals.iter().filter(|&&x| x != GONE) {
-                            self.changed[done] = false;
-                        }
-                        continue;
-                    }
-                    self.frame_evaluations = self.frame_evaluations.saturating_add(1);
-                    let mut values = self.values.clone();
-                    self.run_fold(f, &mut values, &Point::none());
-                    let finals = self.folds[f].finals.clone();
-                    for done in finals.into_iter().filter(|&x| x != GONE) {
-                        self.commit(done, values[done]);
-                    }
-                    continue;
-                }
                 op => {
-                    if self.initialized
-                        && !node.dependencies(&self.folds).any(|dep| self.changed[dep])
-                    {
+                    if self.initialized && !node.dependencies().any(|dep| self.changed[dep]) {
                         self.changed[id] = false;
                         continue;
                     }
@@ -262,13 +239,7 @@ impl Plan {
             match node.op {
                 Op::Point => values[id] = Value::V(point.pixel),
                 Op::Attribute => values[id] = Value::V(point.data),
-                Op::Literal(_)
-                | Op::Input(..)
-                | Op::Index(_)
-                | Op::State(..)
-                | Op::Final(..)
-                | Op::Done(_) => {}
-                Op::Fold(f) => self.run_fold(f, values, point),
+                Op::Literal(_) | Op::Input(..) => {}
                 Op::When(s, _) => {
                     if self.first_when[s] == id && matches!(values[node.args[0]], Value::B(true)) {
                         self.run_scope(Some(s), values, point, false);
@@ -277,42 +248,6 @@ impl Plan {
                 }
                 op => values[id] = eval(op, |i| values[node.args[i]]),
             }
-        }
-    }
-
-    /// Run a fold's loop, and leave its final state and `done` in its `Final` nodes.
-    fn run_fold(&self, f: usize, values: &mut [Value], point: &Point) {
-        let fold = &self.folds[f];
-        let mut state: Vec<Value> = fold.initial.iter().map(|&d| values[d]).collect();
-        let mut done = false;
-        for i in 0..fold.limit {
-            values[fold.index] = Value::F(i as f32);
-            for (&node, &value) in fold.states.iter().zip(&state) {
-                values[node] = value;
-            }
-            self.run_scope(Some(fold.scope), values, point, false);
-            for (value, &next) in state.iter_mut().zip(&fold.next) {
-                *value = values[next];
-            }
-            done = matches!(values[fold.done], Value::B(true));
-            if done {
-                break;
-            }
-        }
-        for (k, &node) in fold.finals.iter().enumerate() {
-            if node != GONE {
-                values[node] = state.get(k).copied().unwrap_or(Value::B(done));
-            }
-        }
-    }
-}
-
-impl Point {
-    fn none() -> Self {
-        Self {
-            pixel: [0.; 3],
-            data: [0.; 3],
-            substitution: None,
         }
     }
 }

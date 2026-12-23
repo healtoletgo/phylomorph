@@ -8,6 +8,7 @@ pub(crate) type Id = usize;
 pub(crate) type ScopeId = usize;
 /// What a removed (unreachable) node's id is replaced by in a compiled plan.
 pub(crate) const GONE: Id = usize::MAX;
+const ESCAPED: &str = "sample escaped support scope";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct F(pub(crate) Id, pub(crate) usize);
@@ -40,7 +41,7 @@ impl Value {
     }
 }
 
-/// What `when` and `fold` carry: an F, a V, a B, or a tuple or array of them. It is the one trait both forms share.
+/// What `when` carries: an F, a V, a B, or a tuple or array of them.
 use sealed::Part;
 
 pub trait Values: sealed::Sealed {}
@@ -189,27 +190,12 @@ pub(crate) enum Op {
     Select,
     /// One value of a `when`: its scope, and the kind of value (a zero of it).
     When(ScopeId, Value),
-    /// A fold's step index, as an F.
-    Index(usize),
-    /// The fold's state part `k`, as the step sees it.
-    State(usize, Value),
-    /// The fold itself: the loop. It holds no value; its `Final`s do.
-    Fold(usize),
-    /// The fold's final state part `k`.
-    Final(usize, usize, Value),
-    /// The fold's final `done`: true when the loop finished before its limit.
-    Done(usize),
 }
 
 impl Op {
     pub(crate) fn initial_value(self) -> Value {
         match self {
-            Self::Literal(value)
-            | Self::Input(_, _, value)
-            | Self::When(_, value)
-            | Self::State(_, value)
-            | Self::Final(_, _, value) => value,
-            Self::Done(_) => Value::B(false),
+            Self::Literal(value) | Self::Input(_, _, value) | Self::When(_, value) => value,
             Self::Point
             | Self::Attribute
             | Self::Vector
@@ -232,83 +218,30 @@ pub(crate) struct Node {
     pub(crate) count: usize,
     /// Depends on the pixel or attribute. Final after `compile`; at `push` it is a first guess, enough to check scopes.
     pub(crate) sample: bool,
-    /// Depends on a fold's step index or state.
-    pub(crate) looped: bool,
     /// The scope the node was built in.
     pub(crate) scope: Option<ScopeId>,
     pub(crate) source: &'static Location<'static>,
 }
 
 impl Node {
-    /// What the node reads. A fold node reads what its `FoldInfo` lists (the one table of it), and nothing else does.
-    pub(crate) fn dependencies<'a>(
-        &'a self,
-        folds: &'a [FoldInfo],
-    ) -> impl Iterator<Item = Id> + 'a {
-        let fold = match self.op {
-            Op::Fold(f) => Some(&folds[f]),
-            _ => None,
-        };
-        self.args[..self.count]
-            .iter()
-            .chain(fold.into_iter().flat_map(|f| {
-                f.initial
-                    .iter()
-                    .chain(&f.next)
-                    .chain(std::iter::once(&f.done))
-                    .chain(&f.states)
-                    .chain(std::iter::once(&f.index))
-            }))
-            .copied()
+    /// What the node reads.
+    pub(crate) fn dependencies(&self) -> impl Iterator<Item = Id> + '_ {
+        self.args[..self.count].iter().copied()
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ScopeKind {
-    When,
-    Fold(usize),
-}
-
-/// A region of the program that runs only sometimes (a `when`'s inside) or repeatedly (a fold's step).
+/// A region of the program that runs only sometimes: a `when`'s inside.
 #[derive(Clone, Debug)]
 pub(crate) struct Scope {
-    pub(crate) kind: ScopeKind,
     pub(crate) parent: Option<ScopeId>,
-    /// the `when`'s test (`GONE` for a fold)
+    /// the `when`'s test
     pub(crate) test: Id,
-}
-
-/// Where a value is worked out: once a picture (and read as an input), once a step of a loop, or at every pixel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Level {
-    Whole,
-    Loop,
-    Pixel,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct FoldInfo {
-    pub(crate) limit: u32,
-    pub(crate) scope: ScopeId,
-    pub(crate) node: Id,
-    pub(crate) index: Id,
-    pub(crate) states: Vec<Id>,
-    pub(crate) initial: Vec<Id>,
-    pub(crate) next: Vec<Id>,
-    pub(crate) done: Id,
-    /// the states' finals, then `done`'s
-    pub(crate) finals: Vec<Id>,
-    /// set by `compile`: some pixel can take a different number of steps or end in a different state
-    pub(crate) varying: bool,
-    /// set by `compile`: what the loop reads from outside its step
-    pub(crate) outer: Vec<Id>,
 }
 
 pub struct Arena {
     id: usize,
     nodes: RefCell<Vec<Node>>,
     scopes: RefCell<Vec<Scope>>,
-    folds: RefCell<Vec<FoldInfo>>,
     current: Cell<Option<ScopeId>>,
 }
 
@@ -318,7 +251,6 @@ impl Default for Arena {
             id: NEXT_ARENA.fetch_add(1, Ordering::Relaxed),
             nodes: RefCell::default(),
             scopes: RefCell::default(),
-            folds: RefCell::default(),
             current: Cell::new(None),
         }
     }
@@ -355,30 +287,20 @@ impl Arena {
         false
     }
 
-    pub(crate) fn escape_message(scopes: &[Scope], scope: ScopeId) -> &'static str {
-        match scopes[scope].kind {
-            ScopeKind::When => "sample escaped support scope",
-            ScopeKind::Fold(_) => {
-                "fold step node escaped its step: only a fold's result leaves the loop, so carry the value in its state"
-            }
-        }
-    }
-
     /// A value built inside a scope can be read only inside it. The values that are the same everywhere (neither
-    /// sample nor looped) belong to no scope.
+    /// sample) belong to no scope.
     #[track_caller]
     fn see(&self, id: Id) {
         let nodes = self.nodes.borrow();
         let node = &nodes[id];
-        if !(node.sample || node.looped) {
+        if !node.sample {
             return;
         }
         let scopes = self.scopes.borrow();
         if let Some(scope) = node.scope {
             assert!(
                 Self::encloses(&scopes, Some(scope), self.current.get()),
-                "{}",
-                Self::escape_message(&scopes, scope)
+                "{ESCAPED}"
             );
         }
     }
@@ -388,12 +310,12 @@ impl Arena {
         for &dep in deps {
             self.see(dep);
         }
-        self.push_raw(op, deps, None)
+        self.push_raw(op, deps)
     }
 
-    /// Add a node. `flags` gives (sample, looped) when they are not simply what the dependencies say.
+    /// Add a node.
     #[track_caller]
-    fn push_raw(&self, mut op: Op, deps: &[Id], flags: Option<(bool, bool)>) -> Id {
+    fn push_raw(&self, mut op: Op, deps: &[Id]) -> Id {
         let mut nodes = self.nodes.borrow_mut();
         let mut count = deps.len();
         let mut args = [0; 3];
@@ -409,39 +331,27 @@ impl Arena {
             }));
             count = 0;
         }
-        let (sample, looped) = flags.unwrap_or_else(|| {
-            (
-                matches!(op, Op::Point | Op::Attribute)
-                    || args[..count].iter().any(|&id| nodes[id].sample),
-                args[..count].iter().any(|&id| nodes[id].looped),
-            )
-        });
+        let sample = matches!(op, Op::Point | Op::Attribute)
+            || args[..count].iter().any(|&id| nodes[id].sample);
         let id = nodes.len();
         nodes.push(Node {
             op,
             args,
             count,
             sample,
-            looped,
             scope: self.current.get(),
             source: Location::caller(),
         });
         id
     }
 
-    fn new_scope(&self, kind: ScopeKind, test: Id) -> ScopeId {
+    fn new_scope(&self, test: Id) -> ScopeId {
         let mut scopes = self.scopes.borrow_mut();
         scopes.push(Scope {
-            kind,
             parent: self.current.get(),
             test,
         });
         scopes.len() - 1
-    }
-
-    fn flags(&self, id: Id) -> (bool, bool) {
-        let nodes = self.nodes.borrow();
-        (nodes[id].sample, nodes[id].looped)
     }
 
     #[track_caller]
@@ -528,8 +438,8 @@ impl Arena {
         V(self.push(Op::Lookup(read), &[uv.0]), self.id)
     }
 
-    /// Evaluate `inside` only where `test` is true; elsewhere the value is `outside`. A scope may hold another `when`
-    /// or a `fold`. A node built inside is readable only inside; only the returned value leaves.
+    /// Evaluate `inside` only where `test` is true; elsewhere the value is `outside`. A scope may hold another `when`.
+    /// A node built inside is readable only inside; only the returned value leaves.
     #[track_caller]
     pub fn when<S: Values>(&self, test: B, outside: S, inside: impl FnOnce() -> S) -> S {
         self.check(test.1);
@@ -541,7 +451,7 @@ impl Arena {
             self.see(part.id());
         }
         let parent = self.current.get();
-        let scope = self.new_scope(ScopeKind::When, test.0);
+        let scope = self.new_scope(test.0);
         self.current.set(Some(scope));
         let inner = inside();
         let mut ins = Vec::new();
@@ -569,153 +479,11 @@ impl Arena {
             .iter()
             .zip(&out)
             .map(|(i, o)| {
-                let (is, il) = self.flags(i.id());
-                let (os, ol) = self.flags(o.id());
-                let (ts, tl) = self.flags(test.0);
-                let id = self.push_raw(
-                    Op::When(scope, o.zero()),
-                    &[test.0, i.id(), o.id()],
-                    Some((is || os || ts, il || ol || tl)),
-                );
+                let id = self.push_raw(Op::When(scope, o.zero()), &[test.0, i.id(), o.id()]);
                 o.with(id, self.id)
             })
             .collect();
         S::build(&mut made.into_iter())
-    }
-
-    /// Run `step` up to `limit` times, carrying a state: it is given the step's index (0 to limit - 1) and the state, and
-    /// returns the next state and `done`. When `done` is true the loop ends, with that state. The result is the final
-    /// state and the final `done`, which is false when the loop ran `limit` times without finishing.
-    #[track_caller]
-    pub fn fold<S: Values>(
-        &self,
-        limit: u32,
-        initial: S,
-        step: impl FnOnce(&Arena, F, S) -> (S, B),
-    ) -> (S, B) {
-        assert!(
-            limit >= 1,
-            "fold: the limit is {limit}. Give a limit of at least 1: the most times the step may run."
-        );
-        let mut init = Vec::new();
-        initial.parts(&mut init);
-        for part in &init {
-            self.check(part.arena());
-            self.see(part.id());
-        }
-        // the fold's number is reserved now, so that a fold in its step is numbered after it
-        let index_of = self.folds.borrow().len();
-        let outer = self.current.get();
-        let scope = self.new_scope(ScopeKind::Fold(index_of), GONE);
-        self.folds.borrow_mut().push(FoldInfo {
-            limit,
-            scope,
-            node: GONE,
-            index: GONE,
-            states: Vec::new(),
-            initial: Vec::new(),
-            next: Vec::new(),
-            done: GONE,
-            finals: Vec::new(),
-            varying: false,
-            outer: Vec::new(),
-        });
-        let first = self.nodes.borrow().len();
-        self.current.set(Some(scope));
-        let index = self.push_raw(Op::Index(index_of), &[], Some((false, true)));
-        let states: Vec<Id> = init
-            .iter()
-            .map(|part| {
-                let sample = self.flags(part.id()).0;
-                self.push_raw(Op::State(index_of, part.zero()), &[], Some((sample, true)))
-            })
-            .collect();
-        let state = S::build(
-            &mut init
-                .iter()
-                .zip(&states)
-                .map(|(p, &id)| p.with(id, self.id))
-                .collect::<Vec<_>>()
-                .into_iter(),
-        );
-        let (next, done) = step(self, F(index, self.id), state);
-        self.check(done.1);
-        let mut nx = Vec::new();
-        next.parts(&mut nx);
-        assert_eq!(
-            nx.len(),
-            init.len(),
-            "fold: the step returned {} state values but the initial state has {}. Return the same shape.",
-            nx.len(),
-            init.len()
-        );
-        for (k, (n, i)) in nx.iter().zip(&init).enumerate() {
-            self.check(n.arena());
-            assert_eq!(
-                n.zero().kind(),
-                i.zero().kind(),
-                "fold: state part {k} is a {} in the step's result but a {} initially. Return the same kinds.",
-                n.zero().kind(),
-                i.zero().kind()
-            );
-            self.see(n.id());
-        }
-        self.see(done.0);
-        self.current.set(outer);
-        let last = self.nodes.borrow().len();
-        // the fold is looped when it reads, from outside its step, anything that is
-        let mut looped = init.iter().any(|p| self.flags(p.id()).1);
-        let mut sample = init.iter().any(|p| self.flags(p.id()).0)
-            || nx.iter().any(|p| self.flags(p.id()).0)
-            || self.flags(done.0).0;
-        {
-            let nodes = self.nodes.borrow();
-            let folds = self.folds.borrow();
-            for node in &nodes[first..last] {
-                looped |= node
-                    .dependencies(&folds)
-                    .any(|d| d < first && nodes[d].looped);
-                sample |= node
-                    .dependencies(&folds)
-                    .any(|d| d < first && nodes[d].sample);
-            }
-        }
-        let initial_ids: Vec<Id> = init.iter().map(|p| p.id()).collect();
-        let next_ids: Vec<Id> = nx.iter().map(|p| p.id()).collect();
-        {
-            let mut folds = self.folds.borrow_mut();
-            let info = &mut folds[index_of];
-            info.states = states;
-            info.initial = initial_ids;
-            info.next = next_ids;
-            info.done = done.0;
-            info.index = index;
-        }
-        let node = self.push_raw(Op::Fold(index_of), &[], Some((sample, looped)));
-        let mut finals = Vec::new();
-        for (k, part) in init.iter().enumerate() {
-            finals.push(self.push_raw(
-                Op::Final(index_of, k, part.zero()),
-                &[node],
-                Some((sample, looped)),
-            ));
-        }
-        finals.push(self.push_raw(Op::Done(index_of), &[node], Some((sample, looped))));
-        let result = S::build(
-            &mut init
-                .iter()
-                .zip(&finals)
-                .map(|(p, &id)| p.with(id, self.id))
-                .collect::<Vec<_>>()
-                .into_iter(),
-        );
-        let done_final = *finals.last().expect("a fold has its done");
-        {
-            let mut folds = self.folds.borrow_mut();
-            folds[index_of].node = node;
-            folds[index_of].finals = finals;
-        }
-        (result, B(done_final, self.id))
     }
 
     /// Lower a value to a plan: a V as a vec3f, an F as an f32, a B as a bool, and a tuple or array as a struct with one
@@ -735,26 +503,16 @@ impl Arena {
         let kinds: Vec<Value> = parts.iter().map(|part| part.zero()).collect();
         let nodes = self.nodes.borrow();
         let scopes = self.scopes.borrow();
-        let folds = self.folds.borrow();
         for &id in &roots {
             let root_node = &nodes[id];
-            assert!(
-                !(root_node.sample || root_node.looped) || root_node.scope.is_none(),
-                "{}",
-                Self::escape_message(
-                    &scopes,
-                    root_node
-                        .scope
-                        .expect("a node that escapes its scope was built in one")
-                )
-            );
+            assert!(!root_node.sample || root_node.scope.is_none(), "{ESCAPED}");
         }
         let mut reachable = vec![false; nodes.len()];
         let mut pending = roots.clone();
         while let Some(id) = pending.pop() {
             if !reachable[id] {
                 reachable[id] = true;
-                pending.extend(nodes[id].dependencies(&folds));
+                pending.extend(nodes[id].dependencies());
             }
         }
         let original_ids: Vec<_> = (0..nodes.len()).filter(|&id| reachable[id]).collect();
@@ -779,7 +537,6 @@ impl Arena {
                 node
             })
             .collect();
-        let each = |ids: &[Id]| ids.iter().map(|&id| remap(id)).collect::<Vec<_>>();
         let mut plan = Plan {
             arena: self.id,
             roots: roots.iter().map(|&id| indices[id]).collect(),
@@ -799,29 +556,11 @@ impl Arena {
             scopes: scopes
                 .iter()
                 .map(|s| Scope {
-                    kind: s.kind,
                     parent: s.parent,
                     test: remap(s.test),
                 })
                 .collect(),
-            folds: folds
-                .iter()
-                .map(|f| FoldInfo {
-                    limit: f.limit,
-                    scope: f.scope,
-                    node: remap(f.node),
-                    index: remap(f.index),
-                    states: each(&f.states),
-                    initial: each(&f.initial),
-                    next: each(&f.next),
-                    done: remap(f.done),
-                    finals: each(&f.finals),
-                    varying: false,
-                    outer: Vec::new(),
-                })
-                .collect(),
             home: Vec::new(),
-            level: Vec::new(),
             emitted: Vec::new(),
             members: Vec::new(),
             when_nodes: Vec::new(),
@@ -850,10 +589,8 @@ pub struct Plan {
     pub(crate) changed: Vec<bool>,
     pub(crate) frame_evaluations: u32,
     pub(crate) scopes: Vec<Scope>,
-    pub(crate) folds: Vec<FoldInfo>,
     /// the innermost scope each node is worked out in: its scope, or an outer one when it is the same in every step
     pub(crate) home: Vec<Option<ScopeId>>,
-    pub(crate) level: Vec<Level>,
     /// the node goes into the graphics chip's program (a pixel's, or inside a loop the pixels differ in)
     pub(crate) emitted: Vec<bool>,
     /// the nodes homed in each scope, in order: index 0 is the whole picture, then scope `s` at `s + 1`
@@ -887,143 +624,54 @@ impl Plan {
         ]
     }
 
-    /// Work out, once the graph is whole: which nodes depend on the pixel (a loop that does makes all its state do),
-    /// the scope each node is worked out in, its level, and the values the program reads from the frame.
+    /// Work out, once the graph is whole: which nodes depend on the pixel, the scope each is worked out in, and the
+    /// values the program reads from the frame.
     fn analyze(&mut self) {
         let count = self.nodes.len();
-        for node in &mut self.nodes {
-            node.sample = matches!(node.op, Op::Point | Op::Attribute);
-        }
-        loop {
-            let mut changed = false;
-            for id in 0..count {
-                let node = &self.nodes[id];
-                let sample = match node.op {
-                    Op::Point | Op::Attribute => true,
-                    Op::State(f, _) | Op::Fold(f) => self.folds[f].varying,
-                    _ => node.dependencies(&self.folds).any(|d| self.nodes[d].sample),
-                };
-                if sample && !node.sample {
-                    self.nodes[id].sample = true;
-                    changed = true;
-                }
-            }
-            for f in 0..self.folds.len() {
-                let fold = &self.folds[f];
-                if fold.node == GONE || fold.varying {
-                    continue;
-                }
-                let sample = |&d: &Id| self.nodes[d].sample;
-                if fold.initial.iter().any(sample)
-                    || fold.next.iter().any(sample)
-                    || sample(&fold.done)
-                {
-                    self.folds[f].varying = true;
-                    changed = true;
-                }
-            }
-            if !changed {
-                break;
-            }
+        for id in 0..count {
+            let node = &self.nodes[id];
+            let sample = matches!(node.op, Op::Point | Op::Attribute)
+                || node.dependencies().any(|d| self.nodes[d].sample);
+            self.nodes[id].sample = sample;
         }
 
         let scopes = &self.scopes;
-        let deeper = |a: Option<ScopeId>, b: Option<ScopeId>, at: &Node| match (a, b) {
+        let deeper = |a: Option<ScopeId>, b: Option<ScopeId>, at: &Node| {
+            match (a, b) {
             (None, x) | (x, None) => x,
             (Some(x), Some(y)) if Arena::encloses(scopes, Some(x), Some(y)) => Some(y),
             (Some(x), Some(y)) if Arena::encloses(scopes, Some(y), Some(x)) => Some(x),
             (Some(x), Some(y)) => panic!(
-                "{} (at {}): a value built inside scope {x} met a value built inside scope {y}",
-                Arena::escape_message(scopes, x),
+                "{ESCAPED} (at {}): a value built inside scope {x} met a value built inside scope {y}",
                 at.source
             ),
-        };
-        let pin = |node: &Node| {
-            let mut at = node.scope;
-            while let Some(s) = at {
-                if scopes[s].kind == ScopeKind::When {
-                    return Some(s);
-                }
-                at = scopes[s].parent;
-            }
-            None
+        }
         };
         let mut home: Vec<Option<ScopeId>> = vec![None; count];
-        let mut outers = vec![Vec::new(); self.folds.len()];
         #[allow(clippy::needless_range_loop)]
         for id in 0..count {
             let node = &self.nodes[id];
             let mut h = match node.op {
-                Op::Index(f) | Op::State(f, _) => Some(self.folds[f].scope),
-                Op::Fold(f) => {
-                    let step = Some(self.folds[f].scope);
-                    let mut h = None;
-                    let mut outer = Vec::new();
-                    let reads = node.dependencies(&self.folds).chain(
-                        (0..id)
-                            .filter(|&m| Arena::encloses(scopes, step, self.nodes[m].scope))
-                            .flat_map(|m| {
-                                self.nodes[m].dependencies(&self.folds).collect::<Vec<_>>()
-                            }),
-                    );
-                    for d in reads {
-                        if !Arena::encloses(scopes, step, home[d]) && !outer.contains(&d) {
-                            outer.push(d);
-                            h = deeper(h, home[d], node);
-                        }
-                    }
-                    outers[f] = outer;
-                    h
-                }
                 Op::When(..) => deeper(home[node.args[0]], home[node.args[2]], node),
                 _ => node
-                    .dependencies(&self.folds)
+                    .dependencies()
                     .fold(None, |h, d| deeper(h, home[d], node)),
             };
             h = if node.sample || h.is_some() {
-                deeper(h, pin(node), node)
+                deeper(h, node.scope, node)
             } else {
                 None
             };
             if let Some(s) = h {
                 assert!(
                     Arena::encloses(scopes, Some(s), node.scope),
-                    "{} (at {})",
-                    Arena::escape_message(scopes, s),
+                    "{ESCAPED} (at {})",
                     node.source
                 );
             }
             home[id] = h;
         }
-        for (f, outer) in outers.into_iter().enumerate() {
-            self.folds[f].outer = outer;
-        }
-        let varying_chain = |home: Option<ScopeId>| {
-            let mut at = home;
-            while let Some(s) = at {
-                if let ScopeKind::Fold(f) = self.scopes[s].kind {
-                    if self.folds[f].varying {
-                        return true;
-                    }
-                }
-                at = self.scopes[s].parent;
-            }
-            false
-        };
-        self.emitted = (0..count)
-            .map(|id| self.nodes[id].sample || varying_chain(home[id]))
-            .collect();
-        self.level = (0..count)
-            .map(|id| {
-                if self.nodes[id].sample {
-                    Level::Pixel
-                } else if home[id].is_some() {
-                    Level::Loop
-                } else {
-                    Level::Whole
-                }
-            })
-            .collect();
+        self.emitted = self.nodes.iter().map(|node| node.sample).collect();
         self.members = vec![Vec::new(); self.scopes.len() + 1];
         self.when_nodes = vec![Vec::new(); self.scopes.len()];
         #[allow(clippy::needless_range_loop)]
@@ -1049,11 +697,8 @@ impl Plan {
         let mut boundaries = vec![false; count];
         for (id, node) in self.nodes.iter().enumerate() {
             if self.emitted[id] && !matches!(node.op, Op::Point | Op::Attribute) {
-                self.sample_ops += usize::from(!matches!(
-                    node.op,
-                    Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..) | Op::Done(_)
-                ));
-                for dep in node.dependencies(&self.folds) {
+                self.sample_ops += 1;
+                for dep in node.dependencies() {
                     boundaries[dep] |= !self.emitted[dep];
                 }
             }
@@ -1076,14 +721,7 @@ impl Plan {
             })
             .collect();
         for (id, slot) in self.slots.iter().enumerate() {
-            assert!(
-                slot.is_none() || self.home[id].is_none(),
-                "{}",
-                Arena::escape_message(
-                    &self.scopes,
-                    self.home[id].expect("a slot that fails this check is homed in a scope")
-                )
-            );
+            assert!(slot.is_none() || self.home[id].is_none(), "{ESCAPED}");
         }
         self.uniforms = vec![0.; 4 * next_slot.max(1)];
     }
@@ -1092,9 +730,7 @@ impl Plan {
     pub(crate) fn skipped(&self, id: Id) -> bool {
         let mut at = self.home[id];
         while let Some(s) = at {
-            if self.scopes[s].kind == ScopeKind::When
-                && matches!(self.values[self.scopes[s].test], Value::B(false))
-            {
+            if matches!(self.values[self.scopes[s].test], Value::B(false)) {
                 return true;
             }
             at = self.scopes[s].parent;
@@ -1149,110 +785,6 @@ mod support_tests {
         assert_eq!(shader.matches("  if ").count(), 2, "{shader}");
     }
 
-    /// acc grows by `index * rate`; done once it reaches 10. Returns (acc, done).
-    fn whole_fold(a: &Arena, limit: u32) -> V {
-        let rate = a.input(0, "rate");
-        let ((acc, steps), done) = a.fold(limit, (a.f(0.), a.f(0.)), |a, i, (acc, steps)| {
-            let next = a.add(acc, a.mul(i, rate));
-            ((next, a.add(steps, a.f(1.))), a.less(a.f(9.99), next))
-        });
-        a.vec(acc, steps, a.select(done, a.f(1.), a.f(0.)))
-    }
-
-    #[test]
-    fn a_whole_picture_fold_runs_once_per_input_change_and_exits_early() {
-        let a = Arena::default();
-        let mut plan = a.compile(whole_fold(&a, 8));
-        // 0, 1, 3, 6, 10: done at index 4, after 5 steps
-        plan.update(&[[1.; 4]]);
-        assert_eq!(plan.sample([0.; 3]), [10., 5., 1.]);
-        let runs = plan.stats()[2];
-        plan.update(&[[1.; 4]]);
-        assert_eq!(plan.stats()[2], runs, "an unchanged fold is not run again");
-        // 0.1 * (0 + ... + 7) = 2.8: the limit is reached, done is false
-        plan.update(&[[0.1, 0., 0., 0.]]);
-        let [acc, steps, done] = plan.sample([0.; 3]);
-        assert!(
-            (acc - 2.8).abs() < 1e-5 && steps == 8. && done == 0.,
-            "{acc} {steps} {done}"
-        );
-        assert!(plan.stats()[2] > runs);
-        // nothing is emitted for a whole-picture fold: its result is one slot
-        assert!(!plan.wgsl().contains("for ("));
-    }
-
-    /// acc grows by the pixel's x each step; done past 5. Returns (acc, steps, done).
-    fn sample_fold(a: &Arena, limit: u32) -> V {
-        let x = a.x(a.point());
-        let ((acc, steps), done) = a.fold(limit, (a.f(0.), a.f(0.)), |a, _, (acc, steps)| {
-            let next = a.add(acc, x);
-            ((next, a.add(steps, a.f(1.))), a.less(a.f(5.), next))
-        });
-        a.vec(acc, steps, a.select(done, a.f(1.), a.f(0.)))
-    }
-
-    #[test]
-    fn a_fold_reading_the_pixel_exits_per_pixel_and_lowers_to_one_loop() {
-        let a = Arena::default();
-        let plan = a.compile(sample_fold(&a, 4));
-        // x = 2: 2, 4, 6 done after 3 steps; x = 100: done at once; x = 0.5: four steps reach 2, done false
-        assert_eq!(plan.sample([2., 0., 0.]), [6., 3., 1.]);
-        assert_eq!(plan.sample([100., 0., 0.]), [100., 1., 1.]);
-        assert_eq!(plan.sample([0.5, 0., 0.]), [2., 4., 0.]);
-        // the same graph whatever the limit: one step's nodes
-        let big = a.compile(sample_fold(&a, 64));
-        assert_eq!(big.stats()[0], plan.stats()[0]);
-        let shader = plan.wgsl();
-        assert_eq!(
-            shader
-                .matches("for (var i0: u32 = 0u; i0 < 4u; i0++)")
-                .count(),
-            1,
-            "{shader}"
-        );
-        assert_eq!(shader.matches("break;").count(), 1);
-        assert_eq!(
-            shader.matches(" + ").count(),
-            2,
-            "one step, not four: {shader}"
-        );
-        assert!(shader.contains("var d0 = false;"));
-    }
-
-    #[test]
-    fn folds_nest_and_carry_whens_and_each_other() {
-        let a = Arena::default();
-        let x = a.x(a.point());
-        // an inner fold in the step: adds (outer index * x) three times, so the outer sums 3 * x * (0 + 1 + 2)
-        let (nested, _) = a.fold(3, a.f(0.), |a, i, acc| {
-            let (inner, _) = a.fold(3, a.f(0.), |a, _, s| (a.add(s, a.mul(i, x)), a.b(false)));
-            (a.add(acc, inner), a.b(false))
-        });
-        // a `when` in the step: only the first two steps add x
-        let (guarded, _) = a.fold(5, a.f(0.), |a, i, acc| {
-            let next = a.when(a.less(i, a.f(2.)), acc, || a.add(acc, x));
-            (next, a.b(false))
-        });
-        // a fold's result as another fold's initial state: doubles three times
-        let (doubled, _) = a.fold(3, guarded, |a, _, s| (a.mul(s, a.f(2.)), a.b(false)));
-        let plan = a.compile(a.vec(nested, guarded, doubled));
-        assert_eq!(plan.sample([2., 0., 0.]), [18., 4., 32.]);
-        let shader = plan.wgsl();
-        assert_eq!(shader.matches("for (").count(), 4, "{shader}");
-    }
-
-    #[test]
-    #[should_panic(expected = "fold step node escaped its step")]
-    fn a_step_local_node_cannot_be_read_after_the_loop() {
-        let a = Arena::default();
-        let mut local = a.f(0.);
-        a.fold(3, a.f(0.), |a, i, acc| {
-            local = a.mul(i, a.f(2.));
-            (a.add(acc, local), a.b(false))
-        });
-        a.add(local, a.f(1.));
-    }
-
     #[test]
     fn compile_takes_an_f_a_b_or_a_tuple() {
         let a = Arena::default();
@@ -1297,12 +829,5 @@ mod support_tests {
     fn compile_needs_a_part() {
         let a = Arena::default();
         a.compile([] as [F; 0]);
-    }
-
-    #[test]
-    #[should_panic(expected = "fold: the limit is 0")]
-    fn a_fold_needs_a_limit() {
-        let a = Arena::default();
-        a.fold(0, a.f(0.), |_, _, s| (s, a.b(true)));
     }
 }
