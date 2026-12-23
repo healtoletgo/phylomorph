@@ -35,52 +35,6 @@ export const page: Page = {
         ],
       ) +
       '<p>There is no point where a visitor “becomes” a creator. They get curious about something and follow it.</p>' +
-      h3('rules', 'Four ideas that decide everything else') +
-      `<div class="four">${[
-        [
-          'The Eye is fixed',
-          'The person never walks. Turning brings the world round, and zooming changes how much of it they see. <a href="#dr-eye">Why it matters</a>',
-        ],
-        [
-          'Everything can affect everything',
-          'A shadow can change the grass. A thought can choose where light falls. <a href="#pl-scene">An example</a>',
-        ],
-        [
-          'The artist outranks physics',
-          'Real light and weather are the starting point. Any of it can be overruled. <a href="#ph-physics">Why</a>',
-        ],
-        ['Nothing is lost', 'Every change is saved, and can be undone. <a href="#ux-save">How</a>'],
-      ]
-        .map(([a, b]) => `<div><b>${a}</b><p>${b}</p></div>`)
-        .join('')}</div>` +
-      h3('read', 'Three ways through') +
-      table(
-        ['You want to…', 'Go to'],
-        [
-          ['<b>See it</b><br>5 minutes', '<a href="#tour">Six studies to open and play with</a>'],
-          [
-            '<b>Understand it</b><br>15 minutes',
-            '<a href="#model">The model</a>, <a href="#transform">Becoming</a>, <a href="#runs">How one experience is calculated</a>. The purple box at the top of each page gives the short version',
-          ],
-          [
-            '<b>Build it</b><br>as long as it takes',
-            '<a href="#plan">The order of work</a>, <a href="#changes">every change</a>, <a href="#library">the library</a>, <a href="#language">the language</a>, <a href="#weak">the weak points</a>',
-          ],
-        ],
-      ) +
-      table(
-        ['Tab', 'The question it answers'],
-        [
-          ['<a href="#model">Model</a>', 'What is this really about?'],
-          ['<a href="#experience">Experience</a>', 'What is it like to use?'],
-          ['<a href="#light">Nature</a>', 'What should it look like?'],
-          ['<a href="#language">Language</a>', 'How is a scene written down, and how does writing become a picture?'],
-          ['<a href="#runs">Architecture</a>', 'How does it work underneath?'],
-          ['<a href="#runs">Implementation</a>', 'Is it fast, and does it break?'],
-          ['<a href="#plan">Plan</a>', 'What happens next, and why in that order?'],
-          ['<a href="#review">Review</a>', 'What could be wrong with all this?'],
-        ],
-      ) +
       `
 <p>At rest there is only the scene and three small marks. Everything else appears when asked for, and goes when finished with. Here is one short visit.</p>
 <div class="phones">${[
@@ -275,7 +229,7 @@ export const note: string =
         box(718, 76, 140, 76, 'Messages', 'a list', 'bad') +
         box(564, 172, 294, 76, 'Controls', '', 'bad'),
     ),
-    'The picture honours the philosophy. The panels don’t yet.',
+    'The picture honours the idea. The panels don’t yet.',
   ) +
   `<div class="phones real">${[
     ['p-day', 'At rest', 'Quiet and full-screen. This is right.'],

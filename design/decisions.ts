@@ -68,7 +68,7 @@ export const DECISIONS: Decision[] = [
   {
     page: 'model',
     id: 'ar-relate',
-    title: 'Let any phenomenon refer to another',
+    title: 'Let any form read another',
     today:
       'A moon can be lit by the Sun or by another moon. A loop is refused by name. Nothing else can refer to anything.',
     to: 'Grass can read shadow, a light can follow a thought, and the same check refuses loops.',
@@ -88,7 +88,7 @@ export const DECISIONS: Decision[] = [
     page: 'model',
     id: 'ar-open',
     title: 'Leave the basic operations open for now',
-    today: 'An early list says a phenomenon can emit, hide, dim or transform.',
+    today: 'An early list says a form can emit, hide, dim or transform.',
     to: 'Treat that list as examples. Build <a href="#pl-scene">two connected scenes</a>, then keep the fewest operations that explain both.',
     why: 'Emit, hide and dim suit light. They say little about a mountain becoming a face, or a sound taking on a colour.',
     alternatives: [
@@ -143,7 +143,7 @@ export const DECISIONS: Decision[] = [
     title: 'Start with breath, then one hand',
     today: 'There is no body.',
     to: 'First a breath that can move the light or the land. Then <a href="#bo-hand">one beautiful hand</a>, beside a flower, in the same Sun. Then a whole body.',
-    why: 'Breath is one number that rises and falls. It tests a felt, placeless phenomenon at almost no cost.',
+    why: 'Breath is one number that rises and falls. It tests a felt, placeless form at almost no cost.',
     alternatives: [
       {
         option: 'Begin with a full body',
@@ -510,7 +510,7 @@ export const DECISIONS: Decision[] = [
     today:
       'Browser zoom is blocked. Some buttons are 32 to 38 pixels tall. A screen reader hears one label for the whole scene.',
     to: 'Allow page zoom outside the picture, use 44-pixel targets, and list what is in the scene as text.',
-    why: 'These are constraints, not polish. The text list also gives every phenomenon a keyboard route.',
+    why: 'These are constraints, not polish. The text list also gives every form a keyboard route.',
     alternatives: [{ option: 'Fix it at the end', why: 'Selection and naming would have to be redone.' }],
     step: 2,
   },
@@ -953,7 +953,7 @@ export const DECISIONS: Decision[] = [
     ],
     title: 'Grow the vocabulary a few words at a time',
     today: 'Arising has a sky, haze, snow and one glowing band.',
-    to: 'Add a handful of unrelated phenomena, such as mist, a halo, foam and glow on the peaks. Each must be placeable, adjustable and removable.',
+    to: 'Add a handful of unrelated forms, such as mist, a halo, foam and glow on the peaks. Each must be placeable, adjustable and removable.',
     why: 'If four such different things need no new machinery, the approach works. If each needs its own, it doesn’t.',
     alternatives: [
       { option: 'Write the whole vocabulary first', why: 'A long list with no evidence behind it.' },
@@ -1024,7 +1024,7 @@ export const DECISIONS: Decision[] = [
     id: 'ph-thought',
     title: 'Make a thought part of the experience',
     today: 'A thought is an entry in a panel beside the picture.',
-    to: 'A thought is a phenomenon. It can have a direction and a depth, or no place at all.',
+    to: 'A thought is a form. It can have a direction and a depth, or no place at all.',
     why: 'This is where the software most clearly contradicts its founding statement. If thoughts stay outside, Phylomorph is a landscape viewer with a notebook.',
     alternatives: [
       { option: 'Keep thoughts in the panel', why: 'Simple and accessible, but it gives up the central idea.' },

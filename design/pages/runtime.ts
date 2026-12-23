@@ -59,24 +59,25 @@ export const page: Page = {
       ) +
       ol([
         '<b>Write.</b> Someone describes the scene: “a golden glow around the Sun, stronger when the Sun is high”.',
-        '<b>Build.</b> That description becomes a <em>graph</em>: small nodes such as “multiply”, “mix two colours” or “the angle between two directions”, joined by arrows that say which node uses which answer.',
+        '<b>Build.</b> That description becomes a <em>graph</em>: small nodes such as “multiply”, “mix two colours” or “the angle between two directions”, joined by edges that say which node uses which answer.',
         '<b>Compile.</b> Once, the graph is trimmed and sorted: nodes nobody uses are thrown away, and each remaining node is marked as either the same for the whole picture, or different for every pixel.',
         '<b>Each picture.</b> The computer’s main processor redoes only the whole-picture nodes whose inputs changed, such as the Sun’s height when the hour moves, and sends the answers to the graphics chip.',
         '<b>Draw.</b> The graphics chip runs the per-pixel nodes for every pixel at once, using those answers.',
       ]) +
       h3('rt-words', 'Six words this page uses') +
+      '<p>Node, edge and input are <a href="#model">the model’s words</a>; the others belong to this page’s example.</p>' +
       table(
         ['Word', 'Means', 'In the example'],
         [
           ['<b>Node</b>', 'One small calculation', '“the angle between this pixel’s direction and the Sun”'],
           [
             '<b>Graph</b>',
-            'All the nodes of a scene, with arrows from each answer to the nodes that use it',
+            'All the nodes of a scene, with edges from each answer to the nodes that use it',
             'the Sun’s glow is 17 nodes',
           ],
           [
             '<b>Input</b>',
-            'A value that comes from outside the scene, and can change between pictures',
+            'A node that reads nothing: its value comes from outside the scene, and can change between pictures',
             'where the Sun is; where the Eye looks',
           ],
           [
@@ -127,8 +128,8 @@ export const page: Page = {
           ],
           [
             'A name used elsewhere',
-            'an arrow',
-            '<code>shade.depth</code> in the meadow is an arrow from the shade’s nodes',
+            'an edge',
+            '<code>shade.depth</code> in the meadow is an edge from the shade’s nodes',
           ],
         ],
       ) +
@@ -229,7 +230,7 @@ let colour = a.mix(sky_blue, gold, a.mul(glow, strength));`,
           ],
           [
             '<b>2. Throw away what nobody uses</b>',
-            'Follow the arrows back from the final colour. Every node not reached is dropped',
+            'Follow the edges back from the final colour. Every node not reached is dropped',
             'cloud cover: 18 nodes built, 17 kept',
           ],
           [

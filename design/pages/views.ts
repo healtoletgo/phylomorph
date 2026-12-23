@@ -60,8 +60,7 @@ export const page: Page = {
         ['It&nbsp;shapes', 'Where a visit starts, the saved views, and which picture comes next when you turn.'],
       ],
     ) +
-      `<p class="lead">Because the Eye never moves, a world is really a ring of pictures. Turn a little, and there should be another one worth staying with.</p>
-<p>So a place is composed from where the Eye stands. A map that looks beautiful from above can be dull from inside, and the reverse is common too.</p>` +
+      '<p>Turn a little, and there should be another picture worth staying with. So a place is composed from where the Eye stands. A map that looks beautiful from above can be dull from inside, and the reverse is common too.</p>' +
       h3('vw-coast', 'One coast, sixteen views') +
       fig(
         svg(

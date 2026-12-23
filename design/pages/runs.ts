@@ -318,7 +318,7 @@ valley     mist follows the breath</pre><p>The mountain, the snow and the Sun ex
       table(
         ['Who', 'What they provide'],
         [
-          ['<b>The author of a scene</b>', 'Things, and how they relate'],
+          ['<b>The author of a scene</b>', 'Forms, and how they relate'],
           [
             '<b>The author of a library</b>',
             'What a grass or a mountain is, with hints: how far it can reach, how to find its parts quickly, what it looks like from far away and how wrong that might be',

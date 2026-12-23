@@ -16,7 +16,7 @@ export const page: Page = {
     h3('hi-question', 'The question that came first') +
       `<blockquote>What is the language of dreams?</blockquote>
 <p>Shawn Vincent has been asking this for decades, long before any of the versions below. How do appearances arise, take on meaning through what they are related to, change and dissolve? Buddhist thought on emptiness and dependent arising informs the question. Nobody needs those beliefs, or those words, to enjoy the result.</p>
-<p>It also explains why beauty is one of ${link('ph-criteria', 'the criteria')}. Beauty is a way of testing an idea. If a description seems right on paper and the experience feels dead, the description needs another look.</p>` +
+<p>It also explains why beauty is one of ${link('pl-tests', 'the criteria')}. Beauty is a way of testing an idea. If a description seems right on paper and the experience feels dead, the description needs another look.</p>` +
       h3('hi-lineage', 'Earlier attempts at the question') +
       table(
         ['Project', 'What it explored', 'What it asks of Phylomorph'],

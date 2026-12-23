@@ -110,7 +110,7 @@ export const page: Page = {
       ) +
       h3('rv-strong', 'What survived') +
       ul([
-        '<b>The fixed Eye.</b> It makes the philosophy concrete and the drawing fast. Very few ideas do both.',
+        '<b>The fixed Eye.</b> It makes the idea concrete and the drawing fast. Very few ideas do both.',
         '<b>The kernel.</b> Small, exact, and checked against a second calculation.',
         '<b>The quiet screen.</b> Three marks and a landscape.',
         '<b>Physics as a starting point.</b> The pink snow already shows that it can work.',
@@ -169,7 +169,7 @@ export const page: Page = {
           ['New visitors don’t find that they can touch anything', 'The three marks are too quiet'],
           [
             'Visitors see a pretty landscape and nothing more',
-            'The philosophy isn’t reaching them. Bring <a href="#ph-thought">thoughts into the scene</a> sooner',
+            'The idea isn’t reaching them. Bring <a href="#ph-thought">thoughts into the scene</a> sooner',
           ],
         ],
       ),

@@ -1,5 +1,5 @@
 import { decision } from '../decide.ts';
-import { arr, box, decisions, fig, h3, lead, link, rows, svg, table, ul } from '../lib.ts';
+import { arr, box, decisions, fig, h3, lead, link, rows, svg, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const F = (id: string) => (f: string) => `<a href="#${id}">${f}</a>`;
@@ -139,51 +139,19 @@ export const page: Page = {
         ],
       ) +
       h3('pl-tests', 'How the results will be judged') +
+      '<p>By the introduction’s one ordered list: when two conflict, the earlier wins. Asked of this scene:</p>' +
       table(
         ['Criterion', 'The question to ask'],
         [
           ['Simplicity', 'Did we end with fewer ideas than relationships?'],
+          ['Normalcy', 'Would a newcomer guess how to move the thought, and see what follows?'],
           ['Elegance', 'Do two different relationships share an operation?'],
+          ['Expressiveness', 'Can a fifth relationship be added with nothing new?'],
+          ['Beauty', 'Do people want to keep looking, and keep playing?'],
           ['Performance', 'Does moving the thought redo only what depends on it?'],
-          ['Expressive power', 'Can a fifth relationship be added with nothing new?'],
-          ['Alignment', 'Is the thought part of the scene?'],
-          ['Sovereignty', 'Do a painted and a calculated shadow of equal value give the same grass?'],
-          ['Beauty', 'Do people want to keep looking?'],
-          ['Continuity', 'Filmed closely, does anything jump?'],
         ],
       ) +
-      '<p>One more is for the person: did they want to keep playing? The site’s introduction proposes one ordered list in place of these eight.</p>' +
-      h3('ph-criteria', 'Eight criteria for judging any design') +
-      table(
-        ['Criterion', 'The test', 'So it rules out'],
-        [
-          ['<b>Simplicity</b>', 'Can anything be removed?', 'A new concept for each new feature'],
-          [
-            '<b>Elegance</b>',
-            'Do different things share one mechanism?',
-            'Separate systems for water, light and thought',
-          ],
-          ['<b>Performance</b>', 'Is any work being done that doesn’t show?', 'Making it blurrier to make it faster'],
-          [
-            '<b>Expressive power</b>',
-            'Can old parts combine into something new?',
-            'Effects that only work in one place',
-          ],
-          ['<b>Philosophical alignment</b>', 'Does everything appear around the Eye?', 'A free-flying camera'],
-          [
-            '<b>Artistic sovereignty</b>',
-            'Does a painted shadow work exactly like a calculated one?',
-            'Physics that can’t be overruled',
-          ],
-          [
-            '<b>Beauty</b>',
-            'Do people want to keep looking? If not, is the idea behind it wrong?',
-            '“Correct” but lifeless',
-          ],
-          ['<b>Continuity</b>', 'Does anything jump when filmed closely?', 'Things that pop or crossfade'],
-        ],
-      ) +
-      `<details><summary>The criteria in the project’s own words</summary>${ul(['<b>Radical simplicity.</b> Count concepts and moving parts. Remove each one we can do without.', '<b>Radical elegance.</b> Find the common operation in seemingly different phenomena.', '<b>Radical performance.</b> Eliminate unnecessary work before tuning what remains.', '<b>Radical expressive power.</b> Compose new experiences from existing operations.', '<b>Philosophical alignment.</b> Let phenomena arise relative to the observing Eye.', '<b>Artistic sovereignty.</b> Inference supplies editable defaults. An authored occurrence and an inferred one with identical values have identical semantics.', '<b>Radical beauty.</b> Judge the image, its composition, light, colour and motion alongside the timings.', '<b>Radical continuity.</b> Inspect turns, zoom, edits and transitions in motion. Preserve identity and quality throughout.'])}</details>` +
+      '<p>And what is never traded, checked on the same scene: the thought is part of the scene, seen from the fixed Eye; filmed closely, nothing jumps; a painted and a calculated shadow of equal value give the same grass.</p>' +
       h3('pl-studies', 'The larger tests that follow') +
       '<p>These were set out before this plan. Each asks one question of the approach, and each now has a place in the steps.</p>' +
       table(

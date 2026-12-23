@@ -136,8 +136,8 @@ export const page: Page = {
           ['Its own glow', 'Warm ink', 'A meridian on a body, a thought in the dark'],
         ],
       ) +
-      h3('mf-look', 'Five ways to draw anything') +
-      '<p>Plain ink, silhouette, outline, transparent and glowing. A leaf, a hand and a ring of ink can each be drawn in all five, by day and by night. They are part of how a thing looks, so it can move from one to another without being replaced.</p>' +
+      h3('mf-look', 'Five looks') +
+      '<p>Ink, silhouette, outline, transparent and glowing. A leaf, a hand and a ring of ink can each be drawn in all five, by day and by night. They are part of how a thing looks, so it can move from one to another without being replaced.</p>' +
       h3('mo-retired', 'The lists this replaces') +
       '<p>Earlier versions of this design named the core six different ways. Each maps onto the model above, and the model is the one to use.</p>' +
       table(

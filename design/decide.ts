@@ -61,7 +61,8 @@ export const decision = (id: string): string => {
     problem(`decision "${id}" is shown twice`, `decision('${id}') once, in the page named by its page field`);
   }
   shown.push(c);
-  return `<p class="dline${c.key ? ' key' : ''}" id="dl-${id}"><b>${c.title}</b> ${c.key ? '<b class="tag key">Key</b> ' : ''}<b class="tag yes">Decided</b> ${to} <a href="#${id}">The full card</a></p>`;
+  // the title links to the full card; only a key change is tagged, since every change shown here has a choice
+  return `<p class="dline${c.key ? ' key' : ''}" id="dl-${id}">${c.key ? '<b class="tag key">Key change</b> ' : ''}<a href="#${id}"><b>${c.title}</b></a>. ${to}</p>`;
 };
 
 /** the full card of a shown decision, written on the Decisions list page: the anchor every link to the decision lands on */

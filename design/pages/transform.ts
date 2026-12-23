@@ -128,8 +128,7 @@ export const page: Page = {
         ],
       ) +
       h3('tr-eye', 'Why the fixed Eye makes this possible') +
-      `<p>If you could walk around the mountain, its appearance would never be enough: a step to the left would show a side that wasn’t there. Here nobody can. From a fixed Eye, <em>how a thing looks in every direction</em> is everything there is to see of it.</p>
-<p>So a mountain can be handled as a patch of appearance, with no hidden back to worry about. It has a colour and a distance in each direction. That is already ${link('mo-att', 'the query every pixel makes')}, so a transition is one more way of answering it.</p>` +
+      `<p>As the introduction says, a thing seen from a fixed Eye has no hidden back: how it looks in every direction is all there is to see of it. So a mountain is a patch of appearance, a colour and a distance in each direction. That is already ${link('mo-att', 'the query every pixel makes')}, so a transition is one more way of answering it.</p>` +
       h3('tr-display', 'From the world to the display') +
       '<p>There is one real difficulty. A mountain is held by the <b>world</b>: turn your head, and it slides away. A thought is held by the <b>view</b>: turn, and it stays in front of you. Halfway between, which is it?</p>' +
       fig(

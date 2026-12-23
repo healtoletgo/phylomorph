@@ -68,6 +68,7 @@ export const page: Page = {
         '<b>Say how it answers</b> when it is noticed, or leave that to a sensible default.',
         'Naming, saving, undo, selecting and explaining then come free.',
       ]) +
+      '<p>These are the rows of the form card that opens every page of the <a href="#painting">Library</a>.</p>' +
       h3('lb-where', 'Where it should run') +
       table(
         ['Place', 'How', 'Standing'],

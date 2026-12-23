@@ -32,7 +32,7 @@ part summit = ridge.peak { height = 1150m }</pre>`,
       ],
     ) +
       `
-<p>Random bumps don’t look like land. Real land has a history: it was raised, worn down and drained, and what grows on it follows.</p>` +
+<p>Random bumps don’t look like land, and what grows on land follows its history.</p>` +
       table(
         ['Real land has…', 'So Phylomorph’s land needs…'],
         [

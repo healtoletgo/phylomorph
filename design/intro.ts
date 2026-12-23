@@ -1,5 +1,5 @@
-// A draft of the document's first page: one essay that says what Phylomorph is, follows one scene from the person
-// to the machine, and proposes one model in place of the six lists the document has now. Not yet part of the site.
+// The introduction, the site's home page (design/home.ts renders it): one essay that says what Phylomorph is,
+// follows one scene from the person to the machine, and sets out the model. The canon for the document's words.
 //   node design/intro.ts <folder>      writes <folder>/index.html and the pictures it uses
 import fs from 'node:fs';
 import { arr, B, fig, mid, svg, table, txt } from './lib.ts';
