@@ -506,3 +506,10 @@ pre,
   top: 3px;
   pointer-events: none;
 }
+/* The spec forbids a drop shadow on the ring: the Messages button's shadow moves to its icon alone. */
+#thoughts-toggle {
+  filter: none;
+}
+#thoughts-toggle > :not(.frame-pressure) {
+  filter: drop-shadow(0 1px 2px #000a);
+}
