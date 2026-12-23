@@ -473,3 +473,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Benchmark switches as compile-time pictures; shipped WGSL unchanged | 113,468 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Benchmark split of the blades (shade, bend, far rings) and the grass mean | 103,323 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Blades that draw nothing are no longer listed: 52.9M to 29.0M vertices, same pixels | 118,492 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | Far blades listed by the screen area each cell covers (slope toward the eye); hills above the eye no longer thinned | 126,281 | benchmark |
