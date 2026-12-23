@@ -561,7 +561,7 @@ impl Mountains {
         }
         Ok(self.image.uniforms().to_vec())
     }
-    pub fn depth(&self) -> Vec<f32> {
+    pub fn hits(&self) -> Vec<f32> {
         if self.eye {
             self.rays
                 .uniforms()
@@ -628,8 +628,8 @@ impl Mountains {
             self.image.function()
         )
     }
-    #[wasm_bindgen(js_name=depthCode)]
-    pub fn depth_code(&self) -> String {
+    #[wasm_bindgen(js_name=hitsCode)]
+    pub fn hits_code(&self) -> String {
         let resolve = self.resolve_code(0);
         format!(
             "{VERTEX}{resolve}
@@ -641,11 +641,11 @@ impl Mountains {
             let flags = self.rays.uniforms().len() / 4;
             format!(
                 "{} fn resolve(p:vec4f)->vec4f {{
-                let ray=depth_evaluate(vec3f(p.xy,0.));
-                let flags=depth_bindings[{flags}];
+                let ray=hits_evaluate(vec3f(p.xy,0.));
+                let flags=hits_bindings[{flags}];
                 return encounter(ray*inverseSqrt(dot(ray,ray)),1./length(ray),flags.y>0.,flags.x>0.);
             }}",
-                self.rays.function_with("depth_", binding, 1)
+                self.rays.function_with("hits_", binding, 1)
             )
         } else {
             format!(

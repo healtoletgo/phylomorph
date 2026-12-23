@@ -57,11 +57,11 @@ async function runs(paths) {
     const turn = await timed(path, 12, (i) => ({ yaw: 10 + i, indexed: true, logarithmic }), samples.turn);
     path.draw(camera);
     await path.idle();
-    const start = path.target.stats.depth.builds;
+    const start = path.target.stats.hits.builds;
     const light = await timed(path, 12, (i) => ({ hour: 12 + i * 0.7, indexed: true, logarithmic }), samples.light);
-    const depth = path.target.stats.depth;
-    if (depth.builds !== start) throw new Error('Lighting rebuilt visibility');
-    const bytes = depth.activeBytes;
+    const hits = path.target.stats.hits;
+    if (hits.builds !== start) throw new Error('Lighting rebuilt visibility');
+    const bytes = hits.activeBytes;
     // Retire this full-size comparison image before measuring another path.
     path.target.draw(path.prepare(camera, 1, 1), 1, 1);
     await path.idle();

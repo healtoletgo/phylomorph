@@ -272,8 +272,8 @@ impl Coast {
             self.image.function()
         )
     }
-    #[wasm_bindgen(js_name=depthCode)]
-    pub fn depth_code(&self) -> String {
+    #[wasm_bindgen(js_name=hitsCode)]
+    pub fn hits_code(&self) -> String {
         format!(
             "{VERTEX}{PAIR}{}{TRACE}{VISIBILITY}",
             self.geometry.function()
@@ -418,7 +418,7 @@ impl Coast {
         self.image.update(&rows);
         Ok(self.image.uniforms().to_vec())
     }
-    pub fn depth(&self) -> Vec<f32> {
+    pub fn hits(&self) -> Vec<f32> {
         self.geometry.uniforms().to_vec()
     }
     pub fn stats(&self) -> Vec<u32> {

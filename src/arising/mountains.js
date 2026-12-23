@@ -98,9 +98,9 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     const blades = model.bladeCode();
     const spec = {
       blades: blades ? geometry + blades : null,
-      depth: fused ? null : geometry + model.depthCode(),
+      hits: fused ? null : geometry + model.hitsCode(),
       direct: fused,
-      values: model.depth(),
+      values: model.hits(),
       format: 'rgba32float',
       gridBytes: gridBytes(useBands),
     };
@@ -151,13 +151,13 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   }
   await rebuild(0);
   stats.initialBakeMs = stats.shape.bakeMs;
-  /** @param {{setDepth:(values:Float32Array)=>void,setBlades?:((values:Float32Array,lengths:Uint32Array)=>void)|undefined}} output */
+  /** @param {{setHits:(values:Float32Array)=>void,setBlades?:((values:Float32Array,lengths:Uint32Array)=>void)|undefined}} output */
   function prepare(v, w, h, output = target) {
     const values = observe(v, w, h);
-    const camera = model.depth();
+    const camera = model.hits();
     footprint = Math.hypot(...camera.slice(4, 7));
     log = v.logarithmic;
-    output.setDepth(camera);
+    output.setHits(camera);
     output.setBlades?.(model.bladeValues(), model.bladeLengths());
     return values;
   }

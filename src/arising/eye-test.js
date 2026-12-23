@@ -75,9 +75,9 @@ export async function measure(scene, canvas, view) {
   }
   scene.draw(view);
   await scene.idle();
-  const before = stats.depth.builds;
+  const before = stats.hits.builds;
   const light = await timed(scene, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }));
-  const rebuilds = stats.depth.builds - before;
+  const rebuilds = stats.hits.builds - before;
   if (stats.revision !== revision || stats.pipelineBuilds !== pipelineBuilds || rebuilds)
     throw new Error('Unexpected rebuild');
   const walkOff = off[lenses[0]];

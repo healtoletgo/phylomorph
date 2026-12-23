@@ -6,7 +6,7 @@ function check(condition, reason) {
   if (!condition) throw new Error(reason);
 }
 const view = (patch) => ({ ...opening, ...patch });
-const builds = (s) => s.stats.depth?.builds ?? 0;
+const builds = (s) => s.stats.hits?.builds ?? 0;
 
 async function fixtures(parent) {
   const expected = [17, -12, 17, -17, 0, 0];
@@ -69,8 +69,8 @@ async function measure(s, w, h, views) {
     draws,
     uploads,
     prepares,
-    estimatedIntersections: 2 * w * h * (s.stats.depth ? prepares : draws),
-    estimatedDepthReadBytes: s.stats.depth ? w * h * 8 * draws : 0,
+    estimatedIntersections: 2 * w * h * (s.stats.hits ? prepares : draws),
+    estimatedHitsReadBytes: s.stats.hits ? w * h * 8 * draws : 0,
   };
 }
 
@@ -103,7 +103,7 @@ async function performanceRun(s, w, h) {
   for (let i = 0; i < 12; i++) check(!s.draw(opening, w, h), 'Duplicate draw');
   await new Promise((r) => setTimeout(r, 250));
   const idle = { ms: performance.now() - start, submissions: s.stats.submissions - initial };
-  if (s.stats.depth)
+  if (s.stats.hits)
     check(
       cold.prepares === 1 &&
         !sunset.prepares &&
@@ -112,7 +112,7 @@ async function performanceRun(s, w, h) {
         !haze.prepares &&
         turn.prepares === 24 &&
         ridge.prepares === 2,
-      'Invalid depth reuse',
+      'Invalid hits reuse',
     );
   return {
     cold,
@@ -129,12 +129,8 @@ async function performanceRun(s, w, h) {
 }
 
 function ownerMap(parent, s) {
-  const values = s.model.depth();
-  return parent.offscreen(
-    s.model.coverageCode(),
-    values,
-    s.stats.depth ? { depth: s.model.depthCode(), values } : null,
-  );
+  const values = s.model.hits();
+  return parent.offscreen(s.model.coverageCode(), values, s.stats.hits ? { hits: s.model.hitsCode(), values } : null);
 }
 
 async function compareFrames(parent, pair) {
@@ -157,9 +153,9 @@ async function compareFrames(parent, pair) {
       for (const [i, s] of pair.entries()) {
         const frame = s.prepare(v, w, h);
         rgb.push(await s.target.pixels(frame, w, h));
-        const depth = s.model.depth();
-        maps[i].setDepth?.(depth);
-        tags.push(await maps[i].pixels(depth, w, h));
+        const hits = s.model.hits();
+        maps[i].setHits?.(hits);
+        tags.push(await maps[i].pixels(hits, w, h));
       }
       let maxEdge = 0,
         maxInterior = 0,
@@ -247,7 +243,7 @@ export async function compare(parent, canvas) {
       `Direct ${line(direct)}`,
       `Retained ${line(retained)}`,
       `120 frames · ${retained.sunset.prepares} rebuilds`,
-      `${(retained.stats.depth.activeBytes / 1048576).toFixed(2)} MiB retained`,
+      `${(retained.stats.hits.activeBytes / 1048576).toFixed(2)} MiB retained`,
       `${frames[0].w} × ${frames[0].h} · ${errors} coverage errors`,
       `Max colour difference ${worst}`,
     ].join('\n');

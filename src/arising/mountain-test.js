@@ -12,7 +12,7 @@ const w = 320,
   h = 200;
 export async function frame(scene, v) {
   const rgba = await scene.target.pixels(scene.prepare(v, w, h), w, h);
-  const hits = await scene.target.readDepth();
+  const hits = await scene.target.readHits();
   return { rgba, hits, owners: owners(hits) };
 }
 
@@ -135,7 +135,7 @@ export async function measure(scene, canvas, view) {
     checkCourse(stats);
     const original = await frame(scene, base);
     const revision = stats.revision;
-    const before = stats.depth.builds;
+    const before = stats.hits.builds;
     const paint = await frame(scene, { ...base, snowTint: '#ea65ff', snowLine: 900, band: true });
     const auto = await frame(scene, { ...base, band: true });
     const authored = await frame(scene, { ...base, band: true, bandHeight: base.snowLine * 0.55 });
@@ -148,17 +148,17 @@ export async function measure(scene, canvas, view) {
     const changed = paint.rgba.reduce((n, c, i) => n + Number(c !== original.rgba[i]), 0);
     check(changed && bare.rgba.some((c, i) => c !== original.rgba[i]), 'Paint did not change');
     check(
-      restored.rgba.every((c, i) => c === original.rgba[i]) && before === stats.depth.builds,
+      restored.rgba.every((c, i) => c === original.rgba[i]) && before === stats.hits.builds,
       'Restore changed geometry or colour',
     );
     const comparison = await verifyIndex(scene, base);
     const [scan, turn] = await compareTurns(scene);
     scene.draw(scene.opening);
     await scene.idle();
-    const retainedBytes = stats.depth.activeBytes;
-    const warm = stats.depth.builds;
+    const retainedBytes = stats.hits.activeBytes;
+    const warm = stats.hits.builds;
     const light = await timed(scene, 60, (i) => ({ hour: 12 + i / 7 }));
-    const relightBuilds = stats.depth.builds - warm;
+    const relightBuilds = stats.hits.builds - warm;
     check(!relightBuilds && revision === stats.revision, 'Unexpected rebuild');
     check(!scene.draw({ ...scene.opening, hour: 12 + 59 / 7 }), 'Redundant submission');
     const start = performance.now();

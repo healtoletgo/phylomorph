@@ -317,7 +317,7 @@ answer that keeps "one wind, one light" is the one to take.
 
 The blades are built the way Arising already builds every extra pass. Hand-written WGSL stages call functions the
 kernel writes from the same Arena, as `mountains.rs:485-516` wraps `VERTEX`/`fs` around `image.function()` and
-`rays.function_with("depth_", …)`. The Eye compiles three more Plans:
+`rays.function_with("hits_", …)`. The Eye compiles three more Plans:
 - `bend_`: `wind::wind`, turned into a lean at the blade's root.
 - `shade_`: `lit_blade` (grass.rs), already "the colour the stand's mean and every drawn blade share".
 - `drawn_`: one function of rank and length on screen, whole at 6 px and gone at 3.
@@ -325,7 +325,7 @@ kernel writes from the same Arena, as `mountains.rs:485-516` wraps `VERTEX`/`fs`
 The per-pixel mean reads the complement of `drawn_`. That shared function is what makes the hand-off seamless.
 
 `BLADE`, the stage code, is the blade's shape and placement ported verbatim from Landfall's GLSL to WGSL. draw.js
-gains `createBlades` beside `createDepth`, with an instanced draw. The picture writes its depth, and the blades are
+gains `createBlades` beside `createHits`, with an instanced draw. The picture writes its depth, and the blades are
 tested against it.
 
 The two new words are *blades* (the pass) and the instanced draw. The blade's root and number reach the kernel's
@@ -333,7 +333,7 @@ functions through `Attribute`, not `point()`, which keeps `point()` to one job.
 
 Orin also proposed renaming `pixel()` to `point()` and draw.js's `depth` prepass to `hits`, and that `compile` take any
 `Values`. Each was its own decision, put to Shawn separately and decided by him on 2026-12-23. Built, each in its own commit:
-`pixel()` is now `point()` (done); the depth prepass is now `hits` (pending); `compile` takes any `Values` (pending).
+`pixel()` is now `point()` (done); the depth prepass is now `hits` (done; the blades' own depth texture keeps the word depth); `compile` takes any `Values` (pending).
 
 ### The port, built (2026-12-23)
 

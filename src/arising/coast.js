@@ -23,13 +23,13 @@ function observe(model, w, h, v) {
 export async function createCoast(canvas, fail, retained, parent = null, view = opening) {
   const model = 'lens' in view ? Coast.eye(retained) : new Coast(retained);
   const values = observe(model, 1, 1, view);
-  const spec = retained ? { depth: model.depthCode(), values: model.depth() } : null;
+  const spec = retained ? { hits: model.hitsCode(), values: model.hits() } : null;
   const target = parent
     ? await parent.offscreen(model.code(), values, spec)
     : await createDraw(canvas, model.code(), values, fail, spec);
   function prepare(v, w, h) {
     const frame = observe(model, w, h, v);
-    if (retained) target.setDepth(model.depth());
+    if (retained) target.setHits(model.hits());
     return frame;
   }
   return {

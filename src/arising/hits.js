@@ -1,14 +1,14 @@
-async function compileDepth(device, spec, format, rendererStats) {
-  const module = device.createShaderModule({ label: 'Arising retained depth', code: spec.depth });
+async function compileHits(device, spec, format, rendererStats) {
+  const module = device.createShaderModule({ label: 'Arising retained hits', code: spec.hits });
   const info = await module.getCompilationInfo();
   const errors = info.messages.filter(({ type }) => type === 'error');
   if (errors.length) {
     throw new Error(
-      errors.map(({ lineNum, linePos, message }) => `Depth WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
+      errors.map(({ lineNum, linePos, message }) => `Hits WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
     );
   }
   const pipeline = await device.createRenderPipelineAsync({
-    label: 'Arising depth preparation',
+    label: 'Arising hits preparation',
     layout: 'auto',
     vertex: { module, entryPoint: 'vs' },
     fragment: { module, entryPoint: 'fs', targets: [{ format }] },
@@ -17,14 +17,14 @@ async function compileDepth(device, spec, format, rendererStats) {
   return pipeline;
 }
 
-export async function createDepth(device, spec, rendererStats, updateBindings) {
+export async function createHits(device, spec, rendererStats, updateBindings) {
   const format = spec.format ?? 'rg32float';
   const bytes = format === 'rg32float' ? 8 : 16;
-  const pipeline = spec.direct ? null : await compileDepth(device, spec, format, rendererStats);
+  const pipeline = spec.direct ? null : await compileHits(device, spec, format, rendererStats);
   const values = new Float32Array(spec.values);
   const prepared = new Float32Array(values.length);
   const uniform = device.createBuffer({
-    label: 'Arising depth uniforms',
+    label: 'Arising hits uniforms',
     size: values.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
@@ -63,8 +63,8 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
   let texture;
   let view;
 
-  function setDepth(next) {
-    if (next.length !== values.length) throw new Error('Invalid retained depth uniform count.');
+  function setHits(next) {
+    if (next.length !== values.length) throw new Error('Invalid retained hits uniform count.');
     values.set(next);
   }
 
@@ -88,7 +88,7 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
       if (texture) texture.destroy();
       else rendererStats.liveAllocations++;
       texture = device.createTexture({
-        label: 'Arising retained depth',
+        label: 'Arising retained hits',
         format,
         size: [width, height],
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
@@ -110,7 +110,7 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
   }
 
   // Diagnostic only. Keep signed depths intact, including for grazing rays.
-  async function readDepth() {
+  async function readHits() {
     const { width, height } = texture;
     const bytesPerRow = Math.ceil((width * bytes) / 256) * 256;
     const buffer = device.createBuffer({
@@ -149,5 +149,5 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     stats.activeBytes = 0;
   }
 
-  return { stats, grid, setDepth, setGrid, readDepth, needsBuild, encode, destroy };
+  return { stats, grid, setHits, setGrid, readHits, needsBuild, encode, destroy };
 }
