@@ -68,9 +68,7 @@ export function readView(hash) {
 
 /** @param {URLSearchParams} query @param {string} [hash] */
 export function readScene(query, hash = '') {
-  const id =
-    Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ??
-    (query.has('bench') ? 'first' : query.has('replay') ? 'moons' : 'day');
+  const id = Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ?? 'day';
   const scene = structuredClone(scenes[id]);
   const view = { date: '2026-06-21', latitude: 40, hour: 10, lens: 'perspective', sun: null, ...scene.view };
   if (scene.sky === 'orbit') {

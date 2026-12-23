@@ -452,7 +452,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   const mode = el('coast-mode');
   mode.hidden = !definition.terrain && definition.sky !== 'orbit';
   const other = new URLSearchParams(query);
-  for (const key of ['test', 'bench', 'replay']) other.delete(key);
+  other.delete('benchmark');
   if (retained) other.set('direct', '');
   else other.delete('direct');
   mode.href = `?${other}`;
@@ -532,7 +532,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     return lines.join('\n');
   }
   /** Copy the report. The text is built and written in the click itself: iOS wants the user's gesture, with no await first. */
-  function copyReport(button) {
+  function copyReport() {
     const text = report();
     const failed = (reason) => {
       message(`Could not copy the report: ${reason}. It is shown in the box to select and copy by hand.`);
@@ -546,7 +546,6 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     if (!navigator.clipboard) return failed('this browser has no clipboard');
     navigator.clipboard.writeText(text).then(
       () => {
-        if (button) button.textContent = 'Copied';
         message(`Report copied (${text.length} characters)`);
       },
       (error) => failed(error?.message ?? String(error)),
@@ -646,37 +645,46 @@ export async function startViewer(canvas, definition, scene, query, fail) {
       return change(patch);
     },
     drawIfChanged,
-    // the property keeps its old name until Shawn decides
-    replay: benchmark,
+    benchmark,
     reset,
   };
   Object.assign(window, { arising: api });
   message(`${definition.title} ready · ${api.build}`);
-  el('copy').onclick = () => copyReport(null);
+  el('copy').onclick = () => copyReport();
   el('run-benchmark').onclick = () =>
     showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
-  if (['test', 'bench', 'replay'].some((key) => query.has(key))) await showBenchmark(api, copyReport);
+  if (query.has('benchmark')) await showBenchmark(api, copyReport);
+}
+const COPY_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>';
+const CLOSE_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>';
+/** @param {string} label @param {string} icon @param {() => void} onclick */
+function iconButton(label, icon, onclick) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'icon';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.innerHTML = icon;
+  button.onclick = onclick;
+  return button;
 }
 async function showBenchmark(api, copyReport) {
   const status = el('status');
   api.result = undefined;
-  const result = await api.replay();
+  const result = await api.benchmark();
   api.result = result;
   const text = document.createElement('span');
-  text.textContent = `${el('study').textContent} · ${result.build}\n${result.summary}\n`;
-  const copy = document.createElement('button');
-  copy.type = 'button';
-  copy.textContent = 'Copy report';
-  copy.onclick = () => copyReport(copy);
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.textContent = '×';
-  close.title = 'Dismiss';
-  close.setAttribute('aria-label', 'Dismiss');
-  close.onclick = () => {
+  text.textContent = result.stopped ? `Benchmark stopped at row ${result.stopped}` : 'Benchmark complete';
+  const actions = document.createElement('span');
+  actions.className = 'actions';
+  actions.append(iconButton('Copy report', COPY_ICON, () => copyReport()));
+  const close = iconButton('Close', CLOSE_ICON, () => {
     status.textContent = '';
-  };
-  status.replaceChildren(text, copy, ' ', close);
+  });
+  close.classList.add('close');
+  status.replaceChildren(close, text, ' ', actions);
 }
 
 /** @param {HTMLInputElement} input @param {boolean} show */

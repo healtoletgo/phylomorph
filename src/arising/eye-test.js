@@ -18,7 +18,7 @@ async function checkTranslation(scene, view) {
 
 const BUDGET_S = 30;
 const FRAMES = 30;
-// Switches are values in one table (true = as normal). `wind: false` holds the wind's clock still.
+// Switches are values in one table (true = as normal). `wind: false` leaves the air still: the wind is not evaluated.
 const ROWS = [
   { blades: true, wind: true, waves: true, filtered: true },
   { blades: false, wind: true, waves: true, filtered: true },
@@ -32,7 +32,6 @@ const VIEWS = [
   { name: 'pan+tilt, perspective 78°', lens: 'perspective' },
   { name: 'pan+tilt, canvas 78°', lens: 'canvas' },
 ];
-const HELD_WIND_S = 10;
 
 const label = (row) => SWITCHES.map((name) => (row[name] ? name : `-${name}`)).join('·');
 function percentile(values, p) {
@@ -45,8 +44,7 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 function apply(scene, row) {
   scene.target.showBlades(row.blades);
-  scene.windClock.held = row.wind ? null : HELD_WIND_S;
-  scene.setSwitches(row.waves, row.filtered);
+  scene.setSwitches(row.wind, row.waves, row.filtered);
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
@@ -93,7 +91,6 @@ export async function measure(scene, canvas, view, run = {}) {
   const started = performance.now();
   const seconds = () => (performance.now() - started) / 1000;
   const total = 2 * 2 * ROWS.length + 2;
-  const heldBefore = scene.windClock.held;
   const results = [];
   let stopped = null;
   const passes = [];
@@ -122,8 +119,7 @@ export async function measure(scene, canvas, view, run = {}) {
     }
   } finally {
     scene.target.showBlades(true);
-    scene.windClock.held = heldBefore;
-    scene.setSwitches(true, true);
+    scene.setSwitches(true, true, true);
   }
   const lines = [`${width} × ${height} · GPU median ms by switch (A forward, B reversed)`];
   // each switch's cost: (all on) - (that one off), averaged over the passes of a view

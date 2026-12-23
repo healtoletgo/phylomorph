@@ -196,8 +196,8 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     stats,
     moving: () => wind && windClock.held === null,
     windClock,
-    /** Bench only: the sea's waves and the footprint filtering on or off (both on as normal); read at the next picture. */
-    setSwitches: (waves, filtered) => model.setSwitches(waves, filtered),
+    /** Bench only: the wind, the sea's waves and the grass mean's taps on or off (both on as normal); read at the next picture. */
+    setSwitches: (moving, waves, filtered) => model.setSwitches(moving, waves, filtered),
     diagnostics: () => ({ plan: [...model.stats()] }),
     target,
     prepare,

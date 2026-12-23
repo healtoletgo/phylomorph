@@ -20,11 +20,6 @@ const WIND: usize = WEATHER + 3;
 // after the weather's rows and the wind's: the Eye's height above the sea (m), for the blades' light and haze
 const EYE: usize = WIND + wind::ROWS;
 
-/// The share of the footprint the filters keep: 1 with filtering on, a point (almost) with it off (a bench switch).
-fn unfiltered(a: &Arena, on: F) -> F {
-    a.add(a.f(0.001), a.mul(a.f(0.999), on))
-}
-
 /// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the mean keeps them and every
 /// drawn blade carries them too.
 fn grain_at(a: &Arena, p: V, height: F, footprint: F, size: f32, shift: f32) -> F {
@@ -72,8 +67,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
         let at = a.scale(ray, distance);
         let stretch = a.div(c(1.), a.clamp(a.abs(a.y(ray)), c(0.01), c(1.)));
         let footprint = a.mul(a.mul(distance, pixel), stretch);
-        let footprint = a.mul(footprint, unfiltered(a, a.z(switches)));
-        a.when(a.less(a.y(switches), c(0.5)), calm, || {
+        a.when(a.less(c(0.5), a.y(switches)), calm, || {
             waves::turned(a, calm, &waves::slope(a, &frame, at, footprint))
         })
     });
@@ -161,11 +155,9 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             let frame = wind::frame(a, WIND);
             let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
-            // bench switch: filtering off hands the grass's mean (and the wind in it) a point, not the footprint
-            let wide = a.mul(
-                a.mul(footprint, stretch),
-                unfiltered(a, a.z(a.input3(EYE, "eye height, waves on, filtering on"))),
-            );
+            let wide = a.mul(footprint, stretch);
+            // bench switch: filtering off takes one blade, not the three taps the footprint's mean is made of
+            let filtered = a.z(a.input3(EYE, "eye height, waves on, filtering on"));
             let sunlit = grass::sunlit(a, [a.y(attr), a.z(attr)], sun);
             let reach = grass::reach(a, ray, n, grass);
             let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
@@ -189,7 +181,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             let share = a.mul(stand, rest);
             let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
                 grass::stand(
-                    a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm,
+                    a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm, filtered,
                 )
                 .shown
                 .mean
@@ -302,6 +294,8 @@ pub struct Mountains {
     eye_height: f32,
     /// bench switches, 1 as normal: the sea's waves, the footprint filtering
     switches: [f32; 2],
+    /// bench switch: the picture's wind is not evaluated
+    still: bool,
     grass: [f32; 2],
     /// the Eye's blades, drawn as shapes: `bend_`, `shade_`, `drawn_` and the view's own values
     blades: Option<[Plan; 3]>,
@@ -368,6 +362,7 @@ impl Mountains {
             damping: 0.,
             eye_height: 0.,
             switches: [1., 1.],
+            still: false,
             grass: [low, high],
             blades: (eye && windy).then(|| {
                 let (bend, shade, drawn) = blade_plans(&a, palette, sea, [low, high]);
@@ -415,9 +410,10 @@ impl Mountains {
         self.eye_height = height as f32;
         Ok(())
     }
-    /// Bench only: switch the sea's waves and the footprint filtering of the Eye's picture on or off (both on as normal).
+    /// Bench only: switch the wind, the sea's waves and the grass mean's taps of the Eye's picture on or off (both on as normal).
     #[wasm_bindgen(js_name=setSwitches)]
-    pub fn set_switches(&mut self, waves: bool, filtered: bool) {
+    pub fn set_switches(&mut self, wind: bool, waves: bool, filtered: bool) {
+        self.still = !wind;
         self.switches = [f32::from(waves), f32::from(filtered)];
     }
     /// The WGSL of the blades' pass: `bend_`, `shade_` and `drawn_` (kernel-written, bindings 2, 3 and 4) under the
@@ -553,6 +549,7 @@ impl Mountains {
         self.flags = [indexed as f32, logarithmic as f32, 0., 0.];
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; EYE + 1];
+        rows[WIND + 2] = [1., 0., 0., 0.];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
         if self.eye {
             rows[day::INPUTS..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
@@ -570,7 +567,11 @@ impl Mountains {
         rows[WIND + 1] = [self.wind[3], self.damping, 0., 0.];
         rows[EYE] = [self.eye_height, self.switches[0], self.switches[1], 0.];
         self.rays.update(&self.camera);
+        // the picture's wind may be switched off for a bench (self.still); the blades' own pass keeps it
+        let blade_rows = rows;
+        rows[WIND + 2] = [f32::from(!self.still), 0., 0., 0.];
         self.image.update(&rows);
+        let rows = blade_rows;
         if let Some(blades) = &mut self.blades {
             for plan in blades {
                 plan.update(&rows);
