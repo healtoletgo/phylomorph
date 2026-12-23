@@ -131,8 +131,40 @@ function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
   return true;
 }
 
+/**
+ * Whether a box (metres from the Eye) is wholly outside one side of a perspective view's frustum, `margin` pixels beyond
+ * the canvas: every corner is on the outer side of the same plane through the Eye. Corners behind the Eye are outside
+ * the plane they are behind too, so a box round the Eye is never culled by a plane it straddles.
+ */
+function outsideFrustum(view, [x0, x1], [y0, y1], [z0, z1], margin) {
+  const focal = 1 / Math.hypot(view[4], view[5], view[6]);
+  const [cx, cy] = [view[12], view[13]];
+  const rx = view[4] * focal,
+    ry = view[5] * focal,
+    rz = view[6] * focal;
+  const ux = view[8] * focal,
+    uy = view[9] * focal,
+    uz = view[10] * focal;
+  const planes = [0, 0, 0, 0];
+  const out = [true, true, true, true];
+  for (const x of [x0, x1])
+    for (const y of [y0, y1])
+      for (const z of [z0, z1]) {
+        const a = rx * x + ry * y + rz * z;
+        const b = ux * x + uy * y + uz * z;
+        const c = view[0] * x + view[1] * y + view[2] * z;
+        planes[0] = (cx + margin) * c + focal * a; // left edge: inside while >= 0
+        planes[1] = (cx + margin) * c - focal * a; // right
+        planes[2] = (cy + margin) * c - focal * b; // top
+        planes[3] = (cy + margin) * c + focal * b; // bottom
+        for (let p = 0; p < 4; p++) if (planes[p] >= 0) out[p] = false;
+      }
+  return out.some(Boolean);
+}
+
 /** The rings and the cells a view lists. `view` is the camera as the kernel gives it (four rows of four: forward,
  * right and up per pixel, then the centre and lens). */
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the listing reads as one walk of the rings
 export function listCells(view, grass, terrain) {
   if (!terrain) throw new Error('listCells: give the terrain (setTerrain) before listing the blades.');
   const [fx, fy, fz] = view.slice(0, 3);
@@ -213,12 +245,41 @@ export function listCells(view, grass, terrain) {
       }
       const most = mostSub * w * w;
       const near3 = k < FACING_FROM;
+      // a near cell (no canvas test below) off the canvas of a perspective view lists nothing: its blades, with their
+      // bend, reach this far above the ground and sideways
+      if (near3 && mode < 0.5) {
+        const reachUp = 1.5 * Math.max(grass[0], grass[1]) + 0.1;
+        let floor = Infinity,
+          roof = -Infinity;
+        for (const [x, z] of [
+          [x0, z0],
+          [x1, z0],
+          [x0, z1],
+          [x1, z1],
+        ]) {
+          const h = groundAt(terrain.heights, x, z, eyeHeight, logarithmic).h - eyeHeight;
+          floor = Math.min(floor, h);
+          roof = Math.max(roof, h);
+        }
+        if (
+          outsideFrustum(
+            view,
+            [x0 - reachUp, x1 + reachUp],
+            [floor - 0.3, roof + 0.3 + reachUp],
+            [z0 - reachUp, z1 + reachUp],
+            8,
+          )
+        )
+          return;
+      }
       let facing = near3 ? 1 : 0;
       let minX = Infinity,
         maxX = -Infinity,
         minY = Infinity,
         maxY = -Infinity,
-        unseen = false;
+        unseen = false,
+        low = Infinity,
+        high = -Infinity;
       if (!near3) {
         // the ground at a grid of points of the block: how much it faces the Eye, and where it shows on the canvas
         const n = x1 - x0 > 30 ? 4 : 2;
@@ -228,6 +289,8 @@ export function listCells(view, grass, terrain) {
             const z = z0 + ((z1 - z0) * b) / n;
             const g = groundAt(terrain.heights, x, z, eyeHeight, logarithmic);
             facing = Math.max(facing, g.facing);
+            low = Math.min(low, g.h - eyeHeight);
+            high = Math.max(high, g.h - eyeHeight);
             const at = project(view, x, g.h - eyeHeight, z);
             if (!at) unseen = true;
             else {
@@ -238,6 +301,12 @@ export function listCells(view, grass, terrain) {
             }
           }
         if (facing <= 0) return;
+        // wholly outside a side of the frustum (a perspective view; the block's ground between its points, and the
+        // blades' height and bend, widen the box): nothing of it can show, even where part of it is behind the Eye
+        if (mode < 0.5) {
+          const up = 1.5 * Math.max(grass[0], grass[1]) + 0.1 + 0.25 * (high - low);
+          if (outsideFrustum(view, [x0 - up, x1 + up], [low - up, high + up], [z0 - up, z1 + up], 8)) return;
+        }
         facing = Math.min(1, facing * FACING_MARGIN);
         if (nearest > HIDE_FROM && hidden(x0, x1, z0, z1, nearest, terrain.heights, eyeHeight, logarithmic)) return;
       }
