@@ -4,7 +4,7 @@ import type { Page } from '../page.ts';
 
 export const page: Page = {
   id: 'library',
-  title: 'Using it as a library',
+  title: 'Using it in an app',
   summary: 'How another app shows a Phylomorph scene.',
   short: {
     idea: 'Phylomorph draws a living scene inside somebody else’s app, and leaves the app in charge.',

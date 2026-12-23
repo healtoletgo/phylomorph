@@ -29,44 +29,6 @@ export const page: Page = {
       body:
         `
 <p>At rest there is only the scene and three small marks. Everything else appears when asked for, and goes when finished with. Here is one short visit.</p>
-` +
-        h3('ph-why', 'What one experience makes possible') +
-        fig(
-          svg(
-            900,
-            300,
-            'Left: an ordinary virtual world contains a viewer and has an interface on top. Right: in Phylomorph, one experience contains world, body, thoughts and controls',
-            txt(20, 26, 'An ordinary virtual world', B) +
-              box(20, 44, 390, 46, 'Interface', '') +
-              `<rect x="20" y="104" width="390" height="176" fill="var(--bg)" stroke="currentColor"/>` +
-              txt(38, 130, 'World', B) +
-              box(52, 160, 120, 70, 'Mountain') +
-              box(262, 160, 120, 70, 'Viewer', 'a body with a|camera', 'bad') +
-              arr('M262 195H176', 'looks at', 219, 184) +
-              txt(490, 26, 'Phylomorph', B) +
-              `<rect x="490" y="44" width="390" height="236" rx="26" fill="var(--goodbg)" stroke="var(--good)" stroke-width="2"/>` +
-              txt(512, 72, 'Experience', B) +
-              box(514, 92, 160, 74, 'Mountain') +
-              box(694, 92, 160, 74, 'Thought') +
-              box(514, 184, 160, 74, 'Body') +
-              box(694, 184, 160, 74, 'Controls', 'for changing it'),
-          ),
-          'Left, the viewer is one object in the world, and the interface sits on top of both. Right, nothing sits outside.',
-        ) +
-        table(
-          ['An ordinary virtual world', 'Phylomorph'],
-          [
-            ['A shadow falls away from the Sun, always', 'It can fall toward the Sun, if that is how it feels'],
-            [
-              'A note is stored in another window',
-              'A memory sits beside the mountain it is about, and can change its light',
-            ],
-            ['Warmth is a colour setting', 'Warmth is something present, with no place of its own'],
-            ['The viewer walks to things', 'Things come forward, change and withdraw'],
-            ['A tree is a tree', 'A tree can become a sentence, and the sentence a thousand birds'],
-          ],
-        ) +
-        `
 <div class="phones">${[
           phone('1. Arrive', 'The scene and three quiet marks.', marks),
           phone(
@@ -116,6 +78,42 @@ export const page: Page = {
             `${marks}<circle cx="142" cy="98" r="6" fill="#fff"/>`,
           ),
         ].join('')}</div><p class="cap">Sketches, not finished designs.</p>` +
+        h3('ph-why', 'Why it is one experience') +
+        fig(
+          svg(
+            900,
+            300,
+            'Left: an ordinary virtual world contains a viewer and has an interface on top. Right: in Phylomorph, one experience contains world, body, thoughts and controls',
+            txt(20, 26, 'An ordinary virtual world', B) +
+              box(20, 44, 390, 46, 'Interface', '') +
+              `<rect x="20" y="104" width="390" height="176" fill="var(--bg)" stroke="currentColor"/>` +
+              txt(38, 130, 'World', B) +
+              box(52, 160, 120, 70, 'Mountain') +
+              box(262, 160, 120, 70, 'Viewer', 'a body with a|camera', 'bad') +
+              arr('M262 195H176', 'looks at', 219, 184) +
+              txt(490, 26, 'Phylomorph', B) +
+              `<rect x="490" y="44" width="390" height="236" rx="26" fill="var(--goodbg)" stroke="var(--good)" stroke-width="2"/>` +
+              txt(512, 72, 'Experience', B) +
+              box(514, 92, 160, 74, 'Mountain') +
+              box(694, 92, 160, 74, 'Thought') +
+              box(514, 184, 160, 74, 'Body') +
+              box(694, 184, 160, 74, 'Controls', 'for changing it'),
+          ),
+          'Left, the viewer is one object in the world, and the interface sits on top of both. Right, nothing sits outside.',
+        ) +
+        table(
+          ['An ordinary virtual world', 'Phylomorph'],
+          [
+            ['A shadow falls away from the Sun, always', 'It can fall toward the Sun, if that is how it feels'],
+            [
+              'A note is stored in another window',
+              'A memory sits beside the mountain it is about, and can change its light',
+            ],
+            ['Warmth is a colour setting', 'Warmth is something present, with no place of its own'],
+            ['The viewer walks to things', 'Things come forward, change and withdraw'],
+            ['A tree is a tree', 'A tree can become a sentence, and the sentence a thousand birds'],
+          ],
+        ) +
         h3('ux-corners', 'Three marks, three questions') +
         fig(
           svg(

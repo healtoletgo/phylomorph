@@ -54,61 +54,30 @@ export const page: Page = {
           ),
           'Tapping again narrows the selection, and a wider one is always a tap away. A person can also mark a point, a path, an area or a volume of empty space.',
         ) +
-        h3('mk-form', 'A kind, and one of its kind') +
-        fig(
-          svg(
-            900,
-            230,
-            'One definition of an oak gives three trees; one of them has its own height',
-            box(20, 60, 210, 100, 'The kind: Oak', 'leaf shape, bark,|how it branches', '') +
-              [0, 1, 2].map((i) => arr(`M232 ${95 + i * 10} ${386 + i * 180} ${i ? 70 : 120}`)).join('') +
-              tree(420, 190, 1.1) +
-              tree(600, 190, 1.1) +
-              tree(780, 190, 1.5) +
-              mid(420, 216, 'this oak') +
-              mid(600, 216, 'that oak') +
-              mid(780, 216, 'made taller by hand'),
-          ),
-          'Changing the kind changes all three. Changing one tree changes only that tree. The screen always says which of the two is happening.',
-        ) +
-        h3('mk-relate', 'Say how things belong together') +
-        '<p>“Put these flowers along the river.” “Keep the path clear.” If the river moves, the flowers follow. The relationship is kept, so it can be seen, changed or removed later. <a href="#ar-relate">How this works underneath.</a></p>' +
-        h3('mk-brush', 'Paint it on') +
-        '<p>A brush holds a soft-edged region and a value. What it is applied to decides its effect:</p>' +
+        h3('mk-notice', 'Being noticed') +
+        '<p>When you notice one flower in a meadow, it doesn’t get an orange outline. It becomes more itself: clearer, more particular, a little apart from the rest. Selecting should begin there, and only become an instrument when precision is needed.</p>' +
         table(
-          ['Brush applied to…', 'Gives'],
-          [
-            ['the wind', 'a gust or a sheltered place, felt by grass, water and smoke'],
-            ['the water’s surface', 'a calm patch, while the grass beside it still blows'],
-            ['the grass', 'longer or thicker grass'],
-            ['the ground', 'snow, sand or bare rock'],
-            ['light', 'a pool of light with no visible source'],
-          ],
-        ) +
-        h3('mk-preview', 'The scene is the preview') +
-        ul([
-          'A change is shown for real, marked as not yet kept.',
-          'If something fails, the last working version stays on screen.',
-          'For those who want it, the text behind any part can be opened and edited. Text and controls are two views of one thing.',
-        ]) +
-        h3('mk-journeys', 'Three visits') +
-        table(
-          ['Visit', 'What happens'],
+          ['The person…', 'The thing…', 'It shows'],
           [
             [
-              '<b>Watching a sunset</b>',
-              'They look around for half an hour, change nothing, and leave. That is a complete visit',
+              '<b>notices</b> it',
+              'catches the light, or stirs',
+              'Almost nothing. Just enough to say <em>yes, this</em>',
             ],
             [
-              '<b>Remembering a place</b>',
-              'They attach a photo to a mountain pass. Months later they look at the pass, and the photo is there',
+              '<b>looks closer</b>, so it is in focus',
+              'reveals itself: its veins, its neighbours, the thoughts that belong to it',
+              'More of what it is',
             ],
             [
-              '<b>Making a river</b>',
-              'They draw a line down a valley. Water follows the low ground, the banks turn green, and they drag one bend wider',
+              '<b>selects</b> it, to change it',
+              'stands still for exact work',
+              'Edges, handles and measurements, as in the next section',
             ],
           ],
         ) +
+        `<p>How a thing answers can be written like any other relationship. Noticing is one more value a scene can use:</p><pre>when a flower is noticed     light its veins
+when a river is noticed      send a pulse of light upstream</pre><p class="cap">A sketch, like every line of scene language here.</p><p>Anything that says nothing about it gets a dependable default.</p>` +
         h3('mk-look', 'What a selection looks like') +
         fig(
           svg(
@@ -134,19 +103,42 @@ export const page: Page = {
           ],
         ) +
         '<p>If its edge is gradual, so is the light. Standing <em>inside</em> a selected forest, you see the fence around you through the trees. Handles are shaped by what they do: an arrow moves, an arc turns, a ruler sets a height.</p>' +
-        h3('mk-answers', 'A world that answers') +
-        ul([
-          '<b>Touch something and it responds in itself.</b> It glows, grows, loosens, or sends a wave of light over the land.',
-          '<b>Say so, and it changes.</b> “Make it night.” “Take that mountain away.”',
-          '<b>Things come and go as living things do.</b> A new tree grows. A removed one folds and sinks away.',
-          '<b>The world can be described.</b> What is in view, what was touched and what hour it is can be put into plain words. A companion needs this, and so does anyone who can’t see the picture.',
-        ]) +
-        '<p>There should be a few answers that work on everything, from a flower to the Sun, and never a list of special cases.</p>' +
         h3('mk-edge', 'Changing a boundary') +
         '<p>Once selected, an area can be reshaped in place: move a point, drag an edge, bend a curve, turn it, or change its height or how softly it ends. Turning the view or zooming never alters the selection. A short pulse of light says “selected”, and a still outline says the same for anyone who prefers less motion.</p>' +
         fold(
           'How to test it',
           '<p>Edit the edge of a clearing while standing inside it. Turn past a tree that hides part of the edge, then return with a wider view.</p>',
+        ) +
+        h3('mk-form', 'A kind, and one of its kind') +
+        fig(
+          svg(
+            900,
+            230,
+            'One definition of an oak gives three trees; one of them has its own height',
+            box(20, 60, 210, 100, 'The kind: Oak', 'leaf shape, bark,|how it branches', '') +
+              [0, 1, 2].map((i) => arr(`M232 ${95 + i * 10} ${386 + i * 180} ${i ? 70 : 120}`)).join('') +
+              tree(420, 190, 1.1) +
+              tree(600, 190, 1.1) +
+              tree(780, 190, 1.5) +
+              mid(420, 216, 'this oak') +
+              mid(600, 216, 'that oak') +
+              mid(780, 216, 'made taller by hand'),
+          ),
+          'Changing the kind changes all three. Changing one tree changes only that tree. The screen always says which of the two is happening.',
+        ) +
+        h3('mk-relate', 'Say how things belong together') +
+        '<p>“Put these flowers along the river.” “Keep the path clear.” If the river moves, the flowers follow. The relationship is kept, so it can be seen, changed or removed later, as the meadow keeps reading the summit’s shade. <a href="#ar-relate">How this works underneath.</a></p>' +
+        h3('mk-brush', 'Paint it on') +
+        '<p>A brush holds a soft-edged region and a value. What it is applied to decides its effect:</p>' +
+        table(
+          ['Brush applied to…', 'Gives'],
+          [
+            ['the wind', 'a gust or a sheltered place, felt by grass, water and smoke'],
+            ['the water’s surface', 'a calm patch, while the grass beside it still blows'],
+            ['the grass', 'longer or thicker grass'],
+            ['the ground', 'snow, sand or bare rock'],
+            ['light', 'a pool of light with no visible source'],
+          ],
         ) +
         h3('mk-process', 'Painting an idea') +
         '<p>A brush can carry more than a colour. It can carry shelter, wear or age, and the land decides what that means where it falls.</p>' +
@@ -160,30 +152,38 @@ export const page: Page = {
           ],
         ) +
         '<p>These are artistic answers, and no erosion is being simulated. A brush can also be opened up. Take “ancient riverbank”, remove the reeds, change the stones, and keep it as a brush of your own. Where strokes overlap, the author decides whether they blend or one replaces the other.</p>' +
-        h3('mk-notice', 'Being noticed') +
-        '<p>When you notice one flower in a meadow, it doesn’t get an orange outline. It becomes more itself: clearer, more particular, a little apart from the rest. Selecting should begin there, and only become an instrument when precision is needed.</p>' +
+        h3('mk-preview', 'The scene is the preview') +
+        ul([
+          'A change is shown for real, marked as not yet kept.',
+          'If something fails, the last working version stays on screen.',
+          'For those who want it, the text behind any part can be opened and edited. Text and controls are two views of one thing.',
+        ]) +
+        h3('mk-answers', 'A world that answers') +
+        ul([
+          '<b>Touch something and it responds in itself.</b> It glows, grows, loosens, or sends a wave of light over the land.',
+          '<b>Say so, and it changes.</b> “Make it night.” “Take that mountain away.”',
+          '<b>Things come and go as living things do.</b> A new tree grows. A removed one folds and sinks away.',
+          '<b>The world can be described.</b> What is in view, what was touched and what hour it is can be put into plain words. A companion needs this, and so does anyone who can’t see the picture.',
+        ]) +
+        '<p>There should be a few answers that work on everything, from a flower to the Sun, and never a list of special cases.</p>' +
+        h3('mk-journeys', 'Three visits') +
         table(
-          ['The person…', 'The thing…', 'It shows'],
+          ['Visit', 'What happens'],
           [
             [
-              '<b>notices</b> it',
-              'catches the light, or stirs',
-              'Almost nothing. Just enough to say <em>yes, this</em>',
+              '<b>Watching a sunset</b>',
+              'They look around for half an hour, change nothing, and leave. That is a complete visit',
             ],
             [
-              '<b>looks closer</b>, so it is in focus',
-              'reveals itself: its veins, its neighbours, the thoughts that belong to it',
-              'More of what it is',
+              '<b>Remembering a place</b>',
+              'They attach a photo to a mountain pass. Months later they look at the pass, and the photo is there',
             ],
             [
-              '<b>selects</b> it, to change it',
-              'stands still for exact work',
-              'Edges, handles and measurements, as below',
+              '<b>Making a river</b>',
+              'They draw a line down a valley. Water follows the low ground, the banks turn green, and they drag one bend wider',
             ],
           ],
-        ) +
-        `<p>How a thing answers can be written like any other relationship. Noticing is one more value a scene can use:</p><pre>when a flower is noticed     light its veins
-when a river is noticed      send a pulse of light upstream</pre><p>Anything that says nothing about it gets a dependable default.</p>`,
+        ),
     },
     {
       kind: 'mid',

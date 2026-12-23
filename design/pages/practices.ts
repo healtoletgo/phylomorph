@@ -19,7 +19,7 @@ export const page: Page = {
       id: 'pr-to',
       title: 'Proposed: a scene with a shape in time',
       body:
-        `<p class="lead">Phylomorph grew out of a meditation app, and stillness is still its first use. A practice is a scene with a shape in time: it begins, it asks for a little attention, and it ends.</p>
+        `<p class="lead">Phylomorph’s first use is Bell &amp; Silence, a meditation app, and stillness is what it is for first. A practice is a scene with a shape in time: it begins, it asks for a little attention, and it ends.</p>
 <p>Nothing here needs instructions on screen. A light settles in the left hand, stays, fades, and settles in the right. The person follows. The picture <em>is</em> the instruction.</p>` +
         h3('pr-day', 'A day and a night, in ten minutes') +
         '<p>Choose a length. The marks disappear and only Stop remains. The Sun comes up, and the view turns slowly to follow it across the land. When it sets, the Moon takes over. The practice ends as the next Sun appears. Nothing ever jumps, and either the Sun or the Moon is always in sight.</p>' +
@@ -38,45 +38,65 @@ export const page: Page = {
           'An earlier version did this, and it could be left running on a phone as something to sit with.',
         ) +
         h3('pr-twelve', 'Twelve small practices') +
-        '<p>Each is a page of its own, and each asks something new of the system.</p>' +
+        '<p>Each is a page of its own, and each asks something new of the system: of <a href="#transform">becoming</a>, of <a href="#body">the body</a>, or of the whole Library.</p>' +
         table(
-          ['Practice', 'What the person sees', 'Brings together'],
+          ['Practice', 'What the person sees', 'Asks of'],
           [
             [
               '<b>Ten breaths</b>',
               'A drop swells with each breath and leaves a dot. The tenth closes the circle',
-              'Ink',
+              '<a href="#transform">Becoming</a>',
             ],
-            ['<b>The hand, lit</b>', 'A light moves from fingertip to fingertip', 'Ink, body'],
+            [
+              '<b>The hand, lit</b>',
+              'A light moves from fingertip to fingertip',
+              '<a href="#transform">Becoming</a>, <a href="#body">the body</a>',
+            ],
             [
               '<b>Mudra into ring</b>',
               'Thumb meets finger. The circle they make lifts away as ink, and later returns',
-              'Ink, body',
+              '<a href="#transform">Becoming</a>, <a href="#body">the body</a>',
             ],
-            ['<b>Roots</b>', 'A seated figure’s roots go a little deeper with each out-breath', 'All'],
+            [
+              '<b>Roots</b>',
+              'A seated figure’s roots go a little deeper with each out-breath',
+              'Becoming, the body, the Library',
+            ],
             [
               '<b>Lying under the sky</b>',
               'Tonight’s real stars turn overhead. Clouds form and dissolve with the breath',
-              'All',
+              'Becoming, the body, the Library',
             ],
-            ['<b>Footfalls</b>', 'A slow walker. Each step leaves a mark that soaks away', 'All'],
-            ['<b>Tree pose</b>', 'A figure and a young tree sway in the same air', 'All'],
+            [
+              '<b>Footfalls</b>',
+              'A slow walker. Each step leaves a mark that soaks away',
+              'Becoming, the body, the Library',
+            ],
+            ['<b>Tree pose</b>', 'A figure and a young tree sway in the same air', 'Becoming, the body, the Library'],
             [
               '<b>Widening circles</b>',
               'Light spreads from the chest to someone near, to strangers, to the stars',
-              'All',
+              'Becoming, the body, the Library',
             ],
-            ['<b>One point</b>', 'Touch a point on the hand. Ink runs along its traditional path', 'Ink, body'],
+            [
+              '<b>One point</b>',
+              'Touch a point on the hand. Ink runs along its traditional path',
+              '<a href="#transform">Becoming</a>, <a href="#body">the body</a>',
+            ],
             [
               '<b>Weather in the body</b>',
               'Press where something is felt, and say it in nature’s words: warm like sun, heavy like stone, moving like air',
-              'All',
+              'Becoming, the body, the Library',
             ],
-            ['<b>Salute to the sun</b>', 'A sequence of poses, one for each breath, as the Sun rises', 'All'],
+            [
+              '<b>Salute to the sun</b>',
+              'A sequence of poses, one for each breath, as the Sun rises',
+              'Becoming, the body, the Library',
+            ],
             [
               '<b>Into the sky</b>',
               'With each out-breath a little of the figure drifts among the stars, and returns',
-              'All',
+              'Becoming, the body, the Library',
             ],
           ],
         ) +

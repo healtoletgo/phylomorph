@@ -135,7 +135,7 @@ export const page: Page = {
             ['<b>In focus</b>', 'What the person is engaged with now', 'Its photograph'],
             [
               '<b>Attention</b>',
-              'How much space and emphasis each thing gets',
+              'How much space and emphasis each thing gets: what is asked of the scene, in <a href="#mo-att">the model</a>',
               'The photo is large, and a note is folded',
             ],
           ],
@@ -176,11 +176,11 @@ export const page: Page = {
       kind: 'mid',
       id: 'th-mid',
       body:
-        '<p>The largest change, <a href="#ph-thought">making a thought part of the experience</a>, is argued under Philosophy. These follow from it.</p>' +
+        '<p>The largest change comes first. The others follow from it.</p>' +
+        decision('ph-thought') +
         decision('th-private') +
         decision('th-rules') +
-        decision('th-comp') +
-        decision('ph-thought'),
+        decision('th-comp'),
     },
     {
       kind: 'from',

@@ -75,7 +75,7 @@ export const page: Page = {
               '<b>Art</b>',
               'How beautiful, close and alive can a described world be? <a href="#painting">Painting nature</a>',
             ],
-            ['<b>Use</b>', 'Is this a better way to build apps? <a href="#library">Using it as a library</a>'],
+            ['<b>Use</b>', 'Is this a better way to build apps? <a href="#library">Using it in an app</a>'],
             ['<b>Play</b>', 'Is it fun to be in, and to change? <a href="#ph-fun">It should be</a>'],
           ],
         ) +

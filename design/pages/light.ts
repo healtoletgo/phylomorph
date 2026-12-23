@@ -49,7 +49,7 @@ part glow = moonlight { reaches = memory.site }</pre>`,
           ],
         ) +
         `
-<p>One Sun, one sky and one air light everything in view. When light changes, the mountain, the grass and a hand change together.</p>` +
+<p>When the light changes, the mountain, the grass and a hand change together.</p>` +
         fig(
           svg(
             900,
