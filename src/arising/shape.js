@@ -1,3 +1,4 @@
+import { compileWGSL } from './gpu.js';
 import { shaping } from './shaping-wgsl.js';
 import v8 from './v8.json' with { type: 'json' };
 
@@ -89,11 +90,7 @@ const LEVELS = ${2 * nodes}u;
 
 export async function createShape(device) {
   const { data, code } = shapeInputs();
-  const module = device.createShaderModule({ label: 'V8 terrain shaping', code: code + shaping });
-  const diagnostics = await module.getCompilationInfo();
-  const errors = diagnostics.messages.filter(({ type }) => type === 'error');
-  if (errors.length)
-    throw new Error(errors.map(({ lineNum, message }) => `V8 shaping WGSL ${lineNum}: ${message}`).join('\n'));
+  const module = await compileWGSL(device, 'V8 terrain shaping', code + shaping);
   const layout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },

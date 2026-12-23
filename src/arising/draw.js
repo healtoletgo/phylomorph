@@ -1,5 +1,6 @@
 import { FORMAT as BLADE_DEPTH, createBlades } from './blades.js';
 import { createField } from './field.js';
+import { compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
 
 /** @typedef {{source:string,width:number,height:number,seed:number} |
@@ -86,21 +87,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
 
   let mainModule;
   let compileFor;
-  async function shaderModule(source) {
-    const module = device.createShaderModule({ label: 'Arising sky', code: source });
-    const diagnostics = await module.getCompilationInfo();
-    const errors = diagnostics.messages.filter(({ type }) => type === 'error');
-    if (errors.length) {
-      throw new Error(
-        errors.map(({ lineNum, linePos, message }) => `Sky WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
-      );
-    }
-    return module;
-  }
-
   try {
     if (canvas && !context) throw new Error('Sky canvas could not open a WebGPU context.');
-    const module = await shaderModule(code);
+    const module = await compileWGSL(device, 'Arising sky', code);
 
     uniformBuffer = device.createBuffer({
       size: uniforms.byteLength,
@@ -308,7 +297,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
           `addPicture: the name ${JSON.stringify(name)} is empty or taken. Give each picture its own name.`,
         );
       const map = new Map();
-      const module = await shaderModule(source);
+      const module = await compileWGSL(device, 'Arising sky', source);
       await compileFor('rgba8unorm', module, map, depth);
       if (format !== 'rgba8unorm') await compileFor(format, module, map, depth);
       if (!depth) depthless.add(map);
@@ -340,55 +329,34 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
 }
 
 function createReadback(device, stats, encode, submit) {
-  async function readPixels(values, width, height, read) {
-    const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
+  async function readPixels(values, width, height) {
     const texture = device.createTexture({
       size: [width, height],
       format: 'rgba8unorm',
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    const buffer = device.createBuffer({
-      size: bytesPerRow * height,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-    });
     stats.liveAllocations += 2;
     try {
       const encoder = encode(values, texture.createView(), 'rgba8unorm', width, height);
-      encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
-      submit(encoder);
-      stats.readbacks++;
-      await buffer.mapAsync(GPUMapMode.READ);
-      const bytes = new Uint8Array(buffer.getMappedRange());
-      return read(bytes, bytesPerRow);
+      return await readTexture(device, texture, 4, encoder, (e) => {
+        submit(e);
+        stats.readbacks++;
+      });
     } finally {
-      buffer.destroy();
       texture.destroy();
       stats.liveAllocations -= 2;
     }
   }
 
-  function compare(values, width, height, points) {
-    return readPixels(values, width, height, (bytes, bytesPerRow) =>
-      points.map(([x, y]) => {
-        const offset = y * bytesPerRow + x * 4;
-        return [bytes[offset], bytes[offset + 1], bytes[offset + 2]];
-      }),
-    );
-  }
-
-  function pixels(values, width, height) {
-    return readPixels(values, width, height, (bytes, bytesPerRow) => {
-      const rowSize = width * 4;
-      const packed = new Uint8Array(rowSize * height);
-      for (let y = 0; y < height; y++) {
-        const offset = y * bytesPerRow;
-        packed.set(bytes.subarray(offset, offset + rowSize), y * rowSize);
-      }
-      return packed;
+  async function compare(values, width, height, points) {
+    const bytes = await readPixels(values, width, height);
+    return points.map(([x, y]) => {
+      const offset = (y * width + x) * 4;
+      return [bytes[offset], bytes[offset + 1], bytes[offset + 2]];
     });
   }
 
-  return { compare, pixels };
+  return { compare, pixels: readPixels };
 }
 
 function createTiming(device, stats, submit) {

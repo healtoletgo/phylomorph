@@ -1,3 +1,4 @@
+import { compileWGSL } from './gpu.js';
 // The Eye's near grass as an instanced draw (crates/arising/src/blades.wgsl): one instance is a world cell, its blades are
 // the vertices. Rings of cells, Landfall's (populations.ts RINGS, cells of 0.16 m x 2^k): the cell doubles as the distance
 // does, each ring's blades come in over the last fifth of the one before, and a blade is whole at 6 pixels on screen,
@@ -461,13 +462,7 @@ export function listCells(view, grass, terrain) {
 export async function createBlades(device, code, grid, formats, rendererStats) {
   /** The pipelines of one shader, by target format (a shader that does not compile throws, with its messages). */
   async function build(label, source) {
-    const module = device.createShaderModule({ label, code: source });
-    const info = await module.getCompilationInfo();
-    const errors = info.messages.filter(({ type }) => type === 'error');
-    if (errors.length)
-      throw new Error(
-        errors.map(({ lineNum, linePos, message }) => `Blades WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
-      );
+    const module = await compileWGSL(device, label, source);
     const pipelines = new Map();
     for (const format of formats) {
       pipelines.set(

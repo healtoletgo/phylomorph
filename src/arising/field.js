@@ -1,3 +1,5 @@
+import { compileWGSL } from './gpu.js';
+
 const format = 'rgba16float';
 const devices = new WeakMap();
 let nextDevice = 0;
@@ -53,14 +55,7 @@ export function createField(device, updateBindings) {
       if (active && Object.keys(spec).every((key) => Object.is(spec[key], lastSpec[key]))) return stats.handle;
       const start = performance.now();
       if (compiled?.source !== source) {
-        const module = device.createShaderModule({ label: 'Arising retained field', code: kernel(source) });
-        const info = await module.getCompilationInfo();
-        const errors = info.messages.filter(({ type }) => type === 'error');
-        if (errors.length) {
-          throw new Error(
-            errors.map(({ lineNum, linePos, message }) => `Field WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
-          );
-        }
+        const module = await compileWGSL(device, 'Arising retained field', kernel(source));
         const pipeline = await device.createComputePipelineAsync({
           label: 'Arising field tabulation',
           layout: 'auto',

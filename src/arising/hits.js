@@ -1,12 +1,7 @@
+import { compileWGSL, readTexture } from './gpu.js';
+
 async function compileHits(device, spec, format, rendererStats) {
-  const module = device.createShaderModule({ label: 'Arising retained hits', code: spec.hits });
-  const info = await module.getCompilationInfo();
-  const errors = info.messages.filter(({ type }) => type === 'error');
-  if (errors.length) {
-    throw new Error(
-      errors.map(({ lineNum, linePos, message }) => `Hits WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
-    );
-  }
+  const module = await compileWGSL(device, 'Arising retained hits', spec.hits);
   const pipeline = await device.createRenderPipelineAsync({
     label: 'Arising hits preparation',
     layout: 'auto',
@@ -116,28 +111,10 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
 
   // Diagnostic only. Keep signed depths intact, including for grazing rays.
   async function readHits() {
-    const { width, height } = texture;
-    const bytesPerRow = Math.ceil((width * bytes) / 256) * 256;
-    const buffer = device.createBuffer({
-      size: height * bytesPerRow,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-    });
-    try {
-      const encoder = device.createCommandEncoder();
-      encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
-      device.queue.submit([encoder.finish()]);
-      rendererStats.readbacks++;
-      rendererStats.submissions++;
-      await buffer.mapAsync(GPUMapMode.READ);
-      const src = new Float32Array(buffer.getMappedRange());
-      const stride = (width * bytes) / 4;
-      const packed = new Float32Array(stride * height);
-      for (let i = 0; i < height; i++)
-        packed.set(src.subarray((i * bytesPerRow) / 4, (i * bytesPerRow) / 4 + stride), i * stride);
-      return packed;
-    } finally {
-      buffer.destroy();
-    }
+    const packed = await readTexture(device, texture, bytes);
+    rendererStats.readbacks++;
+    rendererStats.submissions++;
+    return new Float32Array(packed.buffer);
   }
 
   function destroy() {
