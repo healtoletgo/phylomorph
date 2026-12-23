@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { fig, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -119,16 +119,18 @@ export const page: Page = {
     {
       kind: 'from',
       id: 'pr-from',
-      body: table(
-        ['Part', 'Today'],
+      body:
+        '<ul class="status">' +
         [
-          ['A day and a night, with a timer', '<b>Not in Arising</b> Landfall had it. Arising can already play a day'],
-          ['Ten breaths', '<b>Partly</b> Built once, as a separate page'],
-          ['The other eleven', '<b>None</b> Described only'],
-          ['Bells and practice scores', '<b>None</b> in Phylomorph. A sister app, Bell &amp; Silence, has both'],
-          ['Sound of any kind', '<b>None</b> except recordings a person attaches'],
-        ],
-      ),
+          'practices-a-day-and-a',
+          'practices-ten-breaths',
+          'practices-the-other-eleven',
+          'practices-bells-and-practice-scores',
+          'practices-sound-of-any-kind',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>',
     },
   ],
 };

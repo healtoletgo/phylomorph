@@ -93,3 +93,7 @@ table{font-size:16px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .back-all:hover{text-decoration:underline;text-underline-offset:5px}
 .sea-nav.rooted .grp:not(.on){display:none}.js .sea-nav:not(.rooted) .grp:not(.on)>ul{display:none}.js .sea-nav:not(.rooted) .grp.on>.label{display:none}
 .sea-nav.rooted .grp.on .label{font:600 21px/1.25 Alegreya,Georgia,serif;letter-spacing:0;text-transform:none;margin:14px 0 8px}
+
+.status{list-style:none;padding:0;margin:0}.status+.status{margin-top:0}.status li{border-top:var(--fine);padding:6px 0}.status .tag{margin:0 .35em;font-size:.85em;text-transform:uppercase;letter-spacing:.04em}.tag.part{color:var(--dim)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px}.three h4{margin:.4em 0}@media(max-width:640px){.three{grid-template-columns:minmax(0,1fr)}}
+.stat-page h3 a{color:inherit}

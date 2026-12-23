@@ -2,8 +2,9 @@
 // ones as the Open questions table. The build reads `shown` to make the Every change page and the back-links.
 import { DECISIONS } from './decisions.ts';
 import { table } from './lib.ts';
-import type { Decision } from './page.ts';
+import type { Decision, Status } from './page.ts';
 import { problem, STEPS, show } from './page.ts';
+import { STATUS } from './status.ts';
 
 /** every decision shown so far, in the order written */
 export const shown: Decision[] = [];
@@ -86,4 +87,34 @@ export const questionsTable = (): string => {
     return [d.title, d.why.slice('Recommendation: '.length, cut), d.why.slice(cut + 2)];
   });
   return table(['Question', 'Recommendation', 'Because'], rows);
+};
+
+/** every status row shown so far */
+export const shownStatus: Status[] = [];
+
+export const STATE_WORD = { built: 'Built', partial: 'Partly', none: 'Not built' } as const;
+const STATE_CLASS = { built: 'yes', partial: 'part', none: 'none' } as const;
+
+/** one status row as a line: the feature, its state mark, the rest of its words, and the links on */
+export const statusLine = (s: Status, anchor = true): string => {
+  const note = s.note ? ` ${s.note}` : '';
+  const dec = s.decision ? ` <a href="#${s.decision}">The change</a>` : '';
+  const demo = s.demo ? ` <a href="${s.demo}">The demo</a>` : '';
+  return `<li${anchor ? ` id="st-${s.id}"` : ''}><b>${s.feature}</b> <b class="tag ${STATE_CLASS[s.state]}">${STATE_WORD[s.state]}</b>${note}${dec}${demo}</li>`;
+};
+
+/** the status row with this id, shown as one line on a page */
+export const status = (id: string): string => {
+  const s = STATUS.find((x) => x.id === id);
+  if (!s) {
+    problem(
+      `status('${id}') names no row in design/status.ts`,
+      `an id from design/status.ts, or add { id: '${id}', feature: '…', state: 'built', page: '…' } there`,
+    );
+    return '';
+  }
+  if (shownStatus.includes(s))
+    problem(`status "${id}" is shown twice`, `status('${id}') once, in the page named by its page field`);
+  shownStatus.push(s);
+  return `<ul class="status">${statusLine(s)}</ul>`;
 };

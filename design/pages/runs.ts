@@ -1,7 +1,7 @@
 // How it runs: the one page that explains how an experience is worked out. Merged on 2026-12-22 from The approach,
 // The system, How one experience is calculated, How it runs (lazy and settled early), Drawing and Speed, which told
 // the same rule seven ways (meta/design/site-rework.md, phase 5).
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, B, box, fig, fold, h3, link, mid, rows, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -437,26 +437,27 @@ valley     mist follows the breath</pre><p>The mountain, the snow and the Sun ex
       kind: 'from',
       id: 'ru-now',
       body:
-        table(
-          ['Part', 'Today'],
-          [
-            ['The Eye never moves', '<b>Built</b> and relied on everywhere'],
-            ['Hidden land skipped', '<b>Built</b> About two thirds of the mountains are never considered'],
-            ['A still scene costs nothing', '<b>Built</b>'],
-            ['Follow back from the query, and drop the rest', '<b>Built</b> The kernel does it'],
-            ['Settle what can be settled once for each change', '<b>Built</b> The kernel does it'],
-            ['Turn what is left into a program for the graphics chip', '<b>Built</b> The kernel does it'],
-            ['Moving the Sun reuses the land', '<b>Built</b> for mountains and headland'],
-            ['Separate finding a surface from colouring it', '<b>Partly</b> Arranged by hand, in two scenes'],
-            ['Keep a result, and know when it is out of date', '<b>Partly</b> Arranged by hand'],
-            ['Work out which land can ever be seen', '<b>Partly</b> By a method written for land alone'],
-            ['Turning reuses earlier work', '<b>None</b> Both drawing stages repeat'],
-            ['Redo only the part of the picture that changed', '<b>None</b>'],
-            ['Settle by place, by light or by view automatically', '<b>None</b>'],
-            ['Scenes written in a language', '<b>None</b>'],
-            ['Moving things', '<b>None</b> The method is untested on them'],
-          ],
-        ) +
+        '<ul class="status">' +
+        [
+          'runs-the-eye-never-moves',
+          'runs-hidden-land-skipped',
+          'runs-a-still-scene-costs',
+          'runs-follow-back-from-the',
+          'runs-settle-what-can-be',
+          'runs-turn-what-is-left',
+          'runs-moving-the-sun-reuses',
+          'runs-separate-finding-a-surface',
+          'runs-keep-a-result-and',
+          'runs-work-out-which-land',
+          'runs-turning-reuses-earlier-work',
+          'runs-redo-only-the-part',
+          'runs-settle-by-place-by',
+          'runs-scenes-written-in-a',
+          'runs-moving-things',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>' +
         '<p>That difference is the honest measure of progress. The more of this table the kernel does by itself, the closer the idea is to being true.</p>' +
         h3('ru-counts', 'Work, counted') +
         '<p>Counting the nodes in Arising’s own formulas shows how much each idea already saves.</p>' +
@@ -502,16 +503,9 @@ valley     mist follows the breath</pre><p>The mountain, the snow and the Sun ex
           ),
           'Moving the Sun repeats only stage 2. Turning repeats both.',
         ) +
-        table(
-          ['Detail', 'Today'],
-          [
-            ['Graphics', 'WebGPU only. A browser without it sees an explanation'],
-            ['Shapes drawn', 'A single triangle that covers the screen, and the colour of every pixel is calculated'],
-            ['Land', '556 directions by 913 distances around the Eye'],
-            ['Checking', 'The land is computed a second time in Rust, and compared'],
-            ['Lens', 'Ordinary perspective, normally from 5° to a wide view. Others remain for study'],
-          ],
-        ) +
+        '<ul class="status">' +
+        ['runs-graphics', 'runs-shapes-drawn', 'runs-land', 'runs-checking', 'runs-lens'].map(status).join('') +
+        '</ul>' +
         h3('ar-now', 'Four programs on one good core') +
         fig(
           svg(

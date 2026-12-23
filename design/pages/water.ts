@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, B, fig, h3, rows, svg, table, txt } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -119,15 +119,12 @@ export const page: Page = {
     {
       kind: 'from',
       id: 'wa-now',
-      body: table(
-        ['Part', 'Today'],
-        [
-          ['Sea', '<b>Built.</b> A surface with sun glitter, reflecting sky'],
-          ['Rivers and lakes', '<b>None visible</b>'],
-          ['Waves on a shore', '<b>None</b> in Arising'],
-          ['Earlier versions', 'Had streams, rapids, whirlpools, shore waves and land reflections'],
-        ],
-      ),
+      body:
+        '<ul class="status">' +
+        ['water-sea', 'water-rivers-and-lakes', 'water-waves-on-a-shore', 'water-earlier-versions']
+          .map(status)
+          .join('') +
+        '</ul>',
     },
   ],
 };

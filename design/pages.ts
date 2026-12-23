@@ -20,6 +20,7 @@ import { page as questions } from './pages/questions.ts';
 import { page as review } from './pages/review.ts';
 import { page as runs } from './pages/runs.ts';
 import { page as runtime } from './pages/runtime.ts';
+import { page as status } from './pages/status.ts';
 import { page as thoughts } from './pages/thoughts.ts';
 import { page as tour } from './pages/tour.ts';
 import { page as transform } from './pages/transform.ts';
@@ -33,6 +34,6 @@ export const GROUPS: Group[] = [
   { name: 'Model', pages: [model, language, transform] },
   { name: 'Library', pages: [painting, light, land, water, plants, views, body] },
   { name: 'Internals', pages: [runs, runtime, library, errors] },
-  { name: 'Plan', pages: [plan, changes, history] },
-  { name: 'Review', pages: [review, weak, questions] },
+  { name: 'Status', pages: [status] },
+  { name: 'Decisions', pages: [plan, changes, weak, questions, review, history] },
 ];

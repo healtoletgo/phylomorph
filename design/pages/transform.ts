@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, B, box, code, fig, fold, h3, link, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -279,16 +279,17 @@ export const page: Page = {
       kind: 'from',
       id: 'tr-from',
       body:
-        table(
-          ['Part', 'Today'],
-          [
-            ['A thing changing its own values', '<b>Built</b> for the Sun, moons, snow and one summit'],
-            ['Dividing and gathering', '<b>Not in Arising</b> Earlier versions did it with flat ink'],
-            ['One thing becoming another', '<b>None</b>'],
-            ['Something held by the view', '<b>Partly</b> Only panels, which aren’t part of the scene'],
-            ['Felt distance, apart from real distance', '<b>None</b>'],
-          ],
-        ) +
+        '<ul class="status">' +
+        [
+          'transform-a-thing-changing-its',
+          'transform-dividing-and-gathering',
+          'transform-one-thing-becoming-another',
+          'transform-something-held-by-the',
+          'transform-felt-distance-apart-from',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>' +
         '<p>Whether this looks like a dream or like a special effect is unknown. It has not been tried with a fixed Eye.</p>' +
         h3('mf-ink', 'Where ink fits now') +
         `<p>Ink was the first answer to this question. In the early studies everything was made of drops, so anything could become anything by moving them. It gave beautiful transitions, and went too far: mountains, faces and words all had to be made of ink, just in case they might change.</p>

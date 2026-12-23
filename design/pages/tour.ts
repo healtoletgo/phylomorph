@@ -1,4 +1,5 @@
-import { h3, link, table, ul } from '../lib.ts';
+import { status } from '../decide.ts';
+import { h3, link, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const S = 'https://phylomorph.healtoletgo.com/';
@@ -109,31 +110,7 @@ export const page: Page = {
         ]
           .map(([f, c]) => `<figure><img src="${f}.jpg" alt="${c}"><figcaption>${c}</figcaption></figure>`)
           .join('')}</div>` +
-        table(
-          ['Works well', 'Partly there', 'Not there yet'],
-          [
-            [
-              ul([
-                'Skies, sunsets, stars and moons',
-                'Looking around by touch',
-                'Mountains, sea and changing daylight',
-                'Private notes with photos or audio',
-              ]),
-              ul([
-                'Editing: full for moons, a few sliders for land',
-                'Undo: moons only',
-                'Saving: notes and settings only',
-              ]),
-              ul([
-                'Grass, trees, rivers, clouds, cast shadows',
-                'The body, and ambient sound',
-                'Thoughts inside the scene',
-                'Anything turning into anything else',
-                'Other people, or an AI companion',
-              ]),
-            ],
-          ],
-        ) +
+        `<div class="three"><div><h4>Works well</h4>${['tour-skies', 'tour-looking', 'tour-mountains', 'tour-notes'].map(status).join('')}</div><div><h4>Partly there</h4>${['tour-editing', 'tour-undo', 'tour-saving'].map(status).join('')}</div><div><h4>Not there yet</h4>${['tour-grass', 'tour-body', 'tour-thoughts', 'tour-turning', 'tour-people'].map(status).join('')}</div></div>` +
         '<p>Two earlier versions, Landfall and Bedrock, had grass and more scenery. They are frozen, and Arising replaces them with a simpler foundation. <a href="https://phylomorph.healtoletgo.com/#demos">Every earlier version still runs</a> and can be opened.</p>',
     },
   ],

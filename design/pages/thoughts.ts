@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, B, box, fig, fold, h3, link, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -185,20 +185,19 @@ export const page: Page = {
     {
       kind: 'from',
       id: 'th-now',
-      body: table(
-        ['Part', 'Today'],
+      body:
+        '<ul class="status">' +
         [
-          ['Words, photos and audio', '<b>Work.</b> Attachments up to 900 KB, kept on this device'],
-          [
-            'Attached to something',
-            '<b>Partly.</b> To a direction, a time, a moon or the Sun. A note about land uses a rounded compass direction, so it can be missed',
-          ],
-          ['In the scene', '<b>No.</b> They are a list in a panel'],
-          ['History', '<b>Partly.</b> The last 36 events, mixed in with messages'],
-          ['Two browser tabs', '<b>Unsafe.</b> One tab overwrites the other’s notes'],
-          ['Companion, or other people', '<b>None</b>'],
-        ],
-      ),
+          'thoughts-words-photos-and-audio',
+          'thoughts-attached-to-something',
+          'thoughts-in-the-scene',
+          'thoughts-history',
+          'thoughts-two-browser-tabs',
+          'thoughts-companion-or-other-people',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>',
     },
   ],
 };

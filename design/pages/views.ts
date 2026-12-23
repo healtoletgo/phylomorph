@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, B, fig, h3, mid, rows, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -177,15 +177,11 @@ export const page: Page = {
       kind: 'from',
       id: 'vw-from',
       body:
-        table(
-          ['Part', 'Today'],
-          [
-            ['The sixteen-view coast', '<b>Not in Arising</b> Landfall drew most of it'],
-            ['Its mountains', '<b>Built</b> Their shapes were carried into Arising'],
-            ['Saved views to return to', '<b>Partly</b> A scene and view can be chosen. A person can’t save their own'],
-            ['A fixed set for judging', '<b>None</b>'],
-          ],
-        ) +
+        '<ul class="status">' +
+        ['views-the-sixteen-view-coast', 'views-its-mountains', 'views-saved-views-to-return', 'views-a-fixed-set-for']
+          .map(status)
+          .join('') +
+        '</ul>' +
         `<p>The coast can still be explored in its earlier, plainer form at <a href="https://phylomorph.healtoletgo.com/coastal/">phylomorph.healtoletgo.com/coastal</a>.</p>`,
     },
   ],

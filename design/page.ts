@@ -42,6 +42,20 @@ export type Decision = {
  */
 export type Risk = { grade: Grade; text: string; label: string; page?: string; at?: string };
 
+/**
+ * What one feature is today, kept in design/status.ts and shown on the page `page` by status('id'). `note` holds the
+ * rest of the words; `decision` and `demo` link to the change that would move it on and to a demo that shows it.
+ */
+export type Status = {
+  id: string;
+  feature: string;
+  state: 'built' | 'partial' | 'none';
+  note?: string;
+  decision?: string;
+  demo?: string;
+  page: string;
+};
+
 /** The summary at the top of a page. `change` and `now` finish the headings of its 'mid' and 'from' parts. */
 export type Short = { idea: string; example: string; today: string; change?: string; now?: string };
 

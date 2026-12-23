@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { fold, h3, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -77,24 +77,20 @@ export const page: Page = {
     {
       kind: 'from',
       id: 're-now',
-      body: table(
-        ['Part', 'Today'],
+      body:
+        '<ul class="status">' +
         [
-          [
-            'Older versions',
-            '<b>Strong.</b> All of them run. Several are kept as their last working build, because changes made for later versions had quietly broken them',
-          ],
-          [
-            'Reporting',
-            '<b>Strong.</b> Errors carry their cause and location, and problems in graphics code show line numbers',
-          ],
-          ['Bad edits to moons', '<b>Strong.</b> Refused as a whole, with the exact field named'],
-          ['Recovery', '<b>Weak.</b> Most failures end in “reload”'],
-          ['Failed start', '<b>Weak.</b> Closing the message leaves an empty page'],
-          ['Tests', '27 for the viewer and 20 for the kernel, in about 4 seconds, before every update'],
-          ['Size', 'About 11,350 lines: 4,900 of Rust and 6,450 of JavaScript'],
-        ],
-      ),
+          'errors-older-versions',
+          'errors-reporting',
+          'errors-bad-edits-to-moons',
+          'errors-recovery',
+          'errors-failed-start',
+          'errors-tests',
+          'errors-size',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>',
     },
   ],
 };

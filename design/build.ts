@@ -8,7 +8,7 @@
 // reported as `file: what is wrong. Write instead: an example`, every one in a single run, and the build exits 1.
 // design/README.md says how to add a page, a change, a weak point or a word.
 import fs from 'node:fs';
-import { backlinks, shown } from './decide.ts';
+import { backlinks, shown, statusLine } from './decide.ts';
 import { DECISIONS } from './decisions.ts';
 import { WORDS } from './meta.ts';
 import type { Decision, Page, Problem, Risk } from './page.ts';
@@ -16,6 +16,7 @@ import { describe, problem, problems, STEPS, show } from './page.ts';
 import { GROUPS } from './pages.ts';
 import { place } from './refs.ts';
 import { shell } from './shore.ts';
+import { STATUS } from './status.ts';
 import { anchorHeadings, explainTerms, stripTags, tagStatusWords } from './text.ts';
 
 const here = (f: string) => new URL(f, import.meta.url);
@@ -23,9 +24,9 @@ const here = (f: string) => new URL(f, import.meta.url);
 /** pages that have no weak point of their own: the front door, the tour, and the list of open questions */
 const NO_WEAK_POINT = ['tour', 'questions'];
 /** pages the build writes itself, from the decisions: Every change and Weak points */
-const GENERATED = ['changes', 'weak'];
+const GENERATED = ['changes', 'weak', 'status'];
 /** pages that get no explained words and no summary box */
-const PLAIN = ['changes', 'weak'];
+const PLAIN = ['changes', 'weak', 'status'];
 const GRAVE: Record<number, string> = {
   1: 'Could sink the idea',
   2: 'Could hurt the people using it, or the project',
@@ -84,6 +85,27 @@ const validateDecisions = (pages: Set<string>) => {
       );
 };
 
+const validateStatus = (pages: Set<string>) => {
+  const ids = new Set<string>();
+  for (const s of STATUS) {
+    if (ids.has(s.id))
+      problem(`the status id "${s.id}" is used twice`, `a different id, such as "${s.id}-2"`, 'design/status.ts');
+    ids.add(s.id);
+    if (!pages.has(s.page))
+      problem(
+        `status "${s.id}" is on page ${show(s.page)}, and there is no such page`,
+        `page: one of ${[...pages].slice(0, 4).join(', ')}, …`,
+        'design/status.ts',
+      );
+    if (s.decision !== undefined && !DECISIONS.some((d) => d.id === s.decision))
+      problem(
+        `status "${s.id}" links to decision ${show(s.decision)}, and there is no such decision`,
+        'decision: an id from design/decisions.ts, or leave it out',
+        'design/status.ts',
+      );
+  }
+};
+
 const validate = () => {
   const seen = new Set<string>();
   for (const { page } of built) {
@@ -116,6 +138,7 @@ const validate = () => {
     }
   }
   validateDecisions(seen);
+  validateStatus(seen);
   const kinds = ['to', 'mid', 'from'];
   for (const { page } of built) {
     const order = page.parts.map((p) => kinds.indexOf(p.kind));
@@ -208,6 +231,21 @@ const deriveChanges = (all: Registered[]): string => {
   return `<section class="part"><h2 id="ch-all">${all.length} changes, in five steps</h2><p>The order within a step is open. The <a href="#pl-steps">steps</a> themselves are not: each depends on the one before.</p>${steps}</section>`;
 };
 
+/** the Status page: every row, grouped by the page that shows it */
+const deriveStatus = (): string => {
+  const groups = built
+    .filter((b) => STATUS.some((s) => s.page === b.page.id))
+    .map((b) => {
+      const rows = STATUS.filter((s) => s.page === b.page.id)
+        .map((s) => statusLine(s, false).replace('</li>', ` <a class="where" href="#st-${s.id}">On its page</a></li>`))
+        .join('');
+      return `<h3 id="stp-${b.page.id}"><a href="#${b.page.id}">${named(b)}</a></h3><ul class="status">${rows}</ul>`;
+    })
+    .join('');
+  const count = (state: string) => STATUS.filter((s) => s.state === state).length;
+  return `<section class="part stat-page"><h2 id="st-all">What is built, and what is not</h2><p class="lead">${STATUS.length} features: ${count('built')} built, ${count('partial')} partly built, ${count('none')} not built. Each is shown on its own page too.</p>${groups}</section>`;
+};
+
 const summaryBox = (page: Page) => {
   const s = page.short;
   const short = s
@@ -224,6 +262,24 @@ const derive = () => {
   for (const b of built) b.html = renderParts(b.page);
   place(built);
   const pageOf = (id: string) => built.find((b) => b.page.id === id);
+  const statusPage = pageOf('status');
+  if (statusPage) statusPage.html = deriveStatus();
+  for (const row of STATUS) {
+    const marker = `id="st-${row.id}"`;
+    const owners = built.filter((b) => !GENERATED.includes(b.page.id) && b.html.includes(marker));
+    if (owners.length === 0)
+      problem(
+        `status "${row.id}" is written but is in no page's body`,
+        `status('${row.id}') in a part of page "${row.page}", or delete its row from design/status.ts`,
+        'design/status.ts',
+      );
+    else if (owners[0]?.page.id !== row.page)
+      problem(
+        `status "${row.id}" says it is on page "${row.page}", and it is shown on page "${owners[0]?.page.id}"`,
+        `page: '${owners[0]?.page.id}' (in design/status.ts), or move status('${row.id}') to the page "${row.page}"`,
+        'design/status.ts',
+      );
+  }
   const weakPage = pageOf('weak');
   if (weakPage) weakPage.html = deriveWeak();
   // a change with `to` that no page shows is lost

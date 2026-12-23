@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { B, fig, h3, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -80,16 +80,11 @@ part summit = ridge.peak { height = 1150m }</pre>`,
       id: 'la-now',
       body:
         `<div class="split"><div>` +
-        table(
-          ['Part', 'Today'],
-          [
-            ['Mountains', '<b>Built.</b> Two worn mountain ranges, with a river course cut through them'],
-            ['Shape', 'About 507,000 heights, arranged by compass direction and distance from the Eye'],
-            ['Editing', 'One summit can be raised or lowered'],
-            ['Ground', '<b>Smooth.</b> Snow, rock and meadow colours, without grass or stones'],
-            ['A headland and sea', '<b>Built,</b> as a separate scene'],
-          ],
-        ) +
+        '<ul class="status">' +
+        ['land-mountains', 'land-shape', 'land-editing', 'land-ground', 'land-a-headland-and-sea']
+          .map(status)
+          .join('') +
+        '</ul>' +
         `<p>In daylight the smooth ground looks like plastic. At dusk, light and haze hide it.</p></div><figure><img src="i-saddle.jpg" alt="Two snowy ranges with a saddle between them"><figcaption>The Mountains study.</figcaption></figure></div>`,
     },
   ],

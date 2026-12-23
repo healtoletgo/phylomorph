@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, box, fig, h3, svg, table } from '../lib.ts';
 import { WORDS } from '../meta.ts';
 import type { Page } from '../page.ts';
@@ -181,20 +181,18 @@ export const page: Page = {
       kind: 'from',
       id: 'mf-now',
       body:
-        table(
-          ['Part of the model', 'Today'],
-          [
-            [
-              'Expressions, nodes and edges',
-              '<b>Built</b> The kernel, for sky and land. Inputs are still numbered, not named',
-            ],
-            ['Fields', '<b>Built</b>'],
-            ['Edits', '<b>Built</b> For moons'],
-            ['Relationships', '<b>Partly</b> One case: a moon lit by another moon'],
-            ['Forms with a lasting identity', '<b>Not built</b>'],
-            ['Appearance, queried by attention', '<b>Partly</b> For pixels, by the kernel'],
-          ],
-        ) +
+        '<ul class="status">' +
+        [
+          'model-expressions-nodes-and-edges',
+          'model-fields',
+          'model-edits',
+          'model-relationships',
+          'model-forms-with-a-lasting',
+          'model-appearance-queried-by-attention',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>' +
         `<div class="shots">${[
           ['i-ink', 'A ring of ink gathering drops', 'Ink that joins and parts'],
           ['i-plant', 'A leaf lit from behind, with visible veins', 'Light through a leaf'],

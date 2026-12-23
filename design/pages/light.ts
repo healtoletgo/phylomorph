@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, B, box, fig, fold, h3, mid, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -134,17 +134,18 @@ part glow = moonlight { reaches = memory.site }</pre>`,
         ]
           .map(([f, a, c]) => `<figure><img src="${f}.jpg" alt="${a}"><figcaption>${c}</figcaption></figure>`)
           .join('')}</div>` +
-        table(
-          ['Part', 'Today'],
-          [
-            ['Sky colour through the day', '<b>Built.</b> Calculated from the way air scatters light'],
-            ['Sun and Moon positions', '<b>Built,</b> for any date, time and latitude'],
-            ['Stars and Milky Way', '<b>Built,</b> as a generated sky and not yet the true star map'],
-            ['Distance haze', '<b>Built</b>'],
-            ['Light on land', '<b>Partly.</b> Sun and sky light, with no cast shadows'],
-            ['Clouds, rain, aurora', '<b>None.</b> Earlier versions had clouds, rain and snow'],
-          ],
-        ),
+        '<ul class="status">' +
+        [
+          'light-sky-colour-through-the',
+          'light-sun-and-moon-positions',
+          'light-stars-and-milky-way',
+          'light-distance-haze',
+          'light-light-on-land',
+          'light-clouds-rain-aurora',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>',
     },
   ],
 };

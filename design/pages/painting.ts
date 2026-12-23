@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, box, fig, h3, svg, table } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -105,18 +105,16 @@ export const page: Page = {
       kind: 'from',
       id: 'pn-from',
       body:
-        table(
-          ['Idea', 'Today'],
-          [
-            [
-              'A thing that ignores its natural cause',
-              '<b>Built</b> once: a luminous band on the mountains, on or off, at a height or tied to the snow line',
-            ],
-            ['Natural defaults', '<b>Partly</b> Sun, sky, haze and snow'],
-            ['Hide or replace a generated thing', '<b>None</b>'],
-            ['Light kept separate from what it shines on', '<b>Partly</b> For moons only'],
-          ],
-        ) +
+        '<ul class="status">' +
+        [
+          'painting-a-thing-that-ignores',
+          'painting-natural-defaults',
+          'painting-hide-or-replace-a',
+          'painting-light-kept-separate-from',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>' +
         h3('pn-risks', 'How this could go wrong') +
         table(
           ['Risk', 'The guard against it'],

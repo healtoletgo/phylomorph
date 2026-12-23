@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, B, box, card, fig, fold, h3, marks, phone, rows, svg, table, txt, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -287,21 +287,19 @@ export const page: Page = {
           ),
           'The picture honours the philosophy. The panels don’t yet.',
         ) +
-        table(
-          ['Idea', 'Today'],
-          [
-            ['A fixed Eye', '<b>Built.</b> Every scene is seen from one point'],
-            ['Natural beauty without literalism', '<b>Built for skies.</b> Land is still smooth and empty'],
-            ['One space for everything', '<b>Not built.</b> Thoughts are outside'],
-            ['Subjective depth', '<b>Not built.</b> Distance is in metres'],
-            [
-              'One thing becoming another',
-              '<b>Not in Arising.</b> An earlier version divided and gathered ink in two dimensions',
-            ],
-            ['A body', '<b>Not built</b>'],
-            ['More than one person', '<b>Not built</b>, and not planned yet'],
-          ],
-        ) +
+        '<ul class="status">' +
+        [
+          'experience-a-fixed-eye',
+          'experience-natural-beauty-without-literalism',
+          'experience-one-space-for-everything',
+          'experience-subjective-depth',
+          'experience-one-thing-becoming-another',
+          'experience-a-body',
+          'experience-more-than-one-person',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>' +
         `<div class="phones real">${[
           ['p-day', 'At rest', 'Quiet and full-screen. This is right.'],
           ['p-orient', 'Orient', 'The best panel: the scene stays visible.'],

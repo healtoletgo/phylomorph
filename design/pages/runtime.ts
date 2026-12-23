@@ -1,3 +1,4 @@
+import { status } from '../decide.ts';
 import { arr, box, fig, h3, link, svg, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -398,17 +399,18 @@ return n17;                         // this pixel's colour`,
       id: 'rt-from',
       body:
         '<p>The runtime is the most finished part of Arising.</p>' +
-        table(
-          ['Part', 'Today'],
-          [
-            ['Building a graph, compiling it, writing the chip’s program', '<b>Built</b>'],
-            ['Sorting whole-picture from pixel nodes', '<b>Built</b> By itself'],
-            ['Redoing and sending only what changed', '<b>Built</b> A still picture sends nothing'],
-            ['The processor and the chip agreeing', '<b>Built</b> Within one step in 255, checked by hand'],
-            ['Separating a surface from its colour', '<b>Partly</b> By hand, for two scenes'],
-            ['Writing a scene in the language', '<b>None</b> Programmers build graphs in Rust'],
-          ],
-        ) +
+        '<ul class="status">' +
+        [
+          'runtime-building-a-graph-compiling',
+          'runtime-sorting-whole-picture-from',
+          'runtime-redoing-and-sending-only',
+          'runtime-the-processor-and-the',
+          'runtime-separating-a-surface-from',
+          'runtime-writing-a-scene-in',
+        ]
+          .map(status)
+          .join('') +
+        '</ul>' +
         `<p>Nobody but a programmer can write a graph yet. ${link('language', 'Writing a scene')} is where that changes.</p>`,
     },
   ],

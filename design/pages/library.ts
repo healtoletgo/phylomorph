@@ -1,4 +1,4 @@
-import { decision } from '../decide.ts';
+import { decision, status } from '../decide.ts';
 import { arr, box, fig, h3, link, svg, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
@@ -99,16 +99,7 @@ export const page: Page = {
     {
       kind: 'from',
       id: 'lb-from',
-      body: `${table(
-        ['Part', 'Today'],
-        [
-          ['A kernel with no knowledge of the page', '<b>Built</b>'],
-          ['Signals from outside', '<b>None</b>'],
-          ['More than one scene in a page', '<b>None</b>'],
-          ['A scene in part of the screen', '<b>None</b>'],
-          ['Use by another app', '<b>None</b>'],
-        ],
-      )}<p>Nothing here holds up work on beauty. But a library that no app has used is only a hope.</p>`,
+      body: `${`<ul class="status">${['library-a-kernel-with-no', 'library-signals-from-outside', 'library-more-than-one-scene', 'library-a-scene-in-part', 'library-use-by-another-app'].map(status).join('')}</ul>`}<p>Nothing here holds up work on beauty. But a library that no app has used is only a hope.</p>`,
     },
   ],
 };
