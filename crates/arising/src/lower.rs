@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use crate::expr::{Id, Node, Op, Plan, Value};
+use crate::expr::{Id, Node, Op, Plan, ScopeId, Value};
 use crate::scalar::{MIN_DIVISOR, MIN_LENGTH_SQUARED};
 
 fn float(value: f32) -> String {
@@ -66,8 +66,12 @@ impl Plan {
             )
             .unwrap();
         }
-        let needs =
-            |check: fn(Op) -> bool| self.nodes.iter().any(|node| node.sample && check(node.op));
+        let needs = |check: fn(Op) -> bool| {
+            self.nodes
+                .iter()
+                .enumerate()
+                .any(|(id, node)| self.emitted[id] && check(node.op))
+        };
         if needs(|op| matches!(op, Op::Hash)) {
             code.push_str(&format!(
                 "fn {prefix}lattice_hash(x:f32,y:f32)->f32 {{
@@ -128,43 +132,58 @@ impl Plan {
         } else {
             writeln!(code, "fn {prefix}evaluate(sample_point: vec3f) -> vec3f {{").unwrap();
         }
-        let scoped = self.nodes.iter().any(|node| node.guard.is_some());
-        let hoisted = |id: usize| scoped && self.slots[id].is_some();
-        let nodes = self.nodes.iter().enumerate();
-        let mut guard = None;
-        for (id, node) in nodes
-            .clone()
-            .filter(|(id, _)| hoisted(*id))
-            .chain(nodes.filter(|(id, _)| !hoisted(*id)))
-        {
+        let mut opened = vec![false; self.scopes.len()];
+        self.emit_scope(&mut code, None, field, prefix, &mut opened);
+        let output = self.symbol(self.root);
+        if field {
+            writeln!(code, "  return vec4f({output}, 1.0);\n}}").unwrap();
+        } else {
+            writeln!(code, "  return {output};\n}}").unwrap();
+        }
+        code
+    }
+
+    /// The nodes of one scope in order, a `when`'s block or a fold's loop where it is first needed.
+    fn emit_scope(
+        &self,
+        code: &mut String,
+        scope: Option<ScopeId>,
+        field: bool,
+        prefix: &str,
+        opened: &mut Vec<bool>,
+    ) {
+        for &id in &self.members[scope.map_or(0, |s| s + 1)] {
+            let node = &self.nodes[id];
             let arg = |i: usize| self.symbol(node.args[i]);
-            if let Some(next) = node.guard.filter(|&next| Some(next) != guard) {
-                let branch = &self.nodes[next];
-                writeln!(
-                    code,
-                    "  var {} = {};\n  if {} {{",
-                    self.symbol(next),
-                    self.symbol(branch.args[2]),
-                    self.symbol(branch.args[0])
-                )
-                .unwrap();
-                guard = Some(next);
-            }
-            if guard == Some(id) {
-                writeln!(code, "    {} = {};\n  }}", self.symbol(id), arg(1)).unwrap();
-                guard = None;
-                continue;
-            }
             let expression = if let Some(slot) = self.slots[id] {
                 match node.op.initial_value() {
                     Value::F(_) => format!("{prefix}bindings[{slot}].x"),
                     Value::V(_) => format!("{prefix}bindings[{slot}].xyz"),
                     Value::B(_) => format!("{prefix}bindings[{slot}].x != 0.0"),
                 }
-            } else if node.sample {
+            } else if self.emitted[id] {
                 match node.op {
-                    Op::Pixel | Op::Attribute => continue,
+                    Op::Pixel | Op::Attribute | Op::Index(_) | Op::State(..) => continue,
                     Op::Literal(_) | Op::Input(..) => unreachable!(),
+                    Op::Fold(f) => {
+                        self.emit_fold(code, f, field, prefix, opened);
+                        continue;
+                    }
+                    Op::When(s, _) => {
+                        if !opened[s] {
+                            opened[s] = true;
+                            self.emit_when(code, s, field, prefix, opened);
+                        }
+                        continue;
+                    }
+                    Op::Final(f, k, _) => {
+                        let fold = &self.folds[f];
+                        if k == fold.states.len() {
+                            format!("d{f}")
+                        } else {
+                            self.symbol(fold.states[k])
+                        }
+                    }
                     Op::Component(i) => format!("{}[{}]", arg(0), i),
                     Op::Vector => format!("vec3f({}, {}, {})", arg(0), arg(1), arg(2)),
                     Op::Add | Op::Plus => format!("{} + {}", arg(0), arg(1)),
@@ -193,7 +212,7 @@ impl Plan {
                     ),
                     Op::Sqrt => format!("sqrt(max(0.0, {}))", arg(0)),
                     Op::Less => format!("{} < {}", arg(0), arg(1)),
-                    Op::Select | Op::When => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),
+                    Op::Select => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),
                 }
             } else {
                 continue;
@@ -206,13 +225,85 @@ impl Plan {
             )
             .unwrap();
         }
-        let output = self.symbol(self.root);
-        if field {
-            writeln!(code, "  return vec4f({output}, 1.0);\n}}").unwrap();
-        } else {
-            writeln!(code, "  return {output};\n}}").unwrap();
+    }
+
+    /// `var w = outside; if test { the scope; w = inside; }` for every value the `when` makes.
+    fn emit_when(
+        &self,
+        code: &mut String,
+        scope: ScopeId,
+        field: bool,
+        prefix: &str,
+        opened: &mut Vec<bool>,
+    ) {
+        let whens: Vec<_> = self.when_nodes[scope]
+            .iter()
+            .copied()
+            .filter(|&w| self.emitted[w] && self.slots[w].is_none())
+            .collect();
+        for &w in &whens {
+            writeln!(
+                code,
+                "  var {} = {};",
+                self.symbol(w),
+                self.symbol(self.nodes[w].args[2])
+            )
+            .unwrap();
         }
-        code
+        writeln!(code, "  if {} {{", self.symbol(self.scopes[scope].test)).unwrap();
+        self.emit_scope(code, Some(scope), field, prefix, opened);
+        for &w in &whens {
+            writeln!(
+                code,
+                "    {} = {};",
+                self.symbol(w),
+                self.symbol(self.nodes[w].args[1])
+            )
+            .unwrap();
+        }
+        writeln!(code, "  }}").unwrap();
+    }
+
+    /// A bounded loop: the state in variables, the step's nodes in the body, the end where `done` is true.
+    fn emit_fold(
+        &self,
+        code: &mut String,
+        f: usize,
+        field: bool,
+        prefix: &str,
+        opened: &mut Vec<bool>,
+    ) {
+        let fold = &self.folds[f];
+        for (&state, &initial) in fold.states.iter().zip(&fold.initial) {
+            writeln!(
+                code,
+                "  var {} = {};",
+                self.symbol(state),
+                self.symbol(initial)
+            )
+            .unwrap();
+        }
+        writeln!(code, "  var d{f} = false;").unwrap();
+        writeln!(
+            code,
+            "  for (var i{f}: u32 = 0u; i{f} < {}u; i{f}++) {{",
+            fold.limit
+        )
+        .unwrap();
+        writeln!(code, "  let {} = f32(i{f});", self.symbol(fold.index)).unwrap();
+        self.emit_scope(code, Some(fold.scope), field, prefix, opened);
+        for (k, &next) in fold.next.iter().enumerate() {
+            writeln!(code, "  let t{f}_{k} = {};", self.symbol(next)).unwrap();
+        }
+        for (k, &state) in fold.states.iter().enumerate() {
+            writeln!(code, "  {} = t{f}_{k};", self.symbol(state)).unwrap();
+        }
+        writeln!(
+            code,
+            "  if {} {{ d{f} = true; break; }}\n  }}",
+            self.symbol(fold.done)
+        )
+        .unwrap();
     }
 
     pub fn dump(&self) -> String {

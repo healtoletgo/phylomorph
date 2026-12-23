@@ -3,7 +3,7 @@
 // `glow`, `night` and `meadow` live, so a reader can watch what the page describes: steps
 // kept and dropped, what each picture redoes, the slots sent, and the processor and the chip
 // agreeing. No scene uses them.
-use crate::{Arena, Op, Plan, Value, F, V};
+use crate::{Arena, Op, Plan, F, V};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -205,13 +205,9 @@ impl Example {
     /// Pixel steps every pixel skips now, because the test around them is false.
     pub fn skipped(&self) -> u32 {
         let p = &self.plan;
-        p.nodes
-            .iter()
-            .filter(|n| !matches!(n.op, Op::Pixel | Op::Attribute))
-            .filter(|n| {
-                n.guard
-                    .is_some_and(|g| matches!(p.values[p.nodes[g].args[0]], Value::B(false)))
-            })
+        (0..p.nodes.len())
+            .filter(|&id| p.emitted[id] && !matches!(p.nodes[id].op, Op::Pixel | Op::Attribute))
+            .filter(|&id| p.skipped(id))
             .count() as u32
     }
     /// A complete program for the graphics chip.
