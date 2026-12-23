@@ -144,7 +144,7 @@ impl Plan {
                     match kind {
                         Value::F(_) => Value::F(x),
                         Value::V(_) => Value::V([x, y, z]),
-                        Value::B(_) => Value::B(x != 0.),
+                        Value::B(_) => unreachable!("an input is an F or a V"),
                     }
                 }
                 op => {
@@ -203,20 +203,7 @@ impl Plan {
             substitution,
         };
         self.run_scope(None, &mut values, &point, true);
-        values[self.roots[0]].v()
-    }
-
-    /// Evaluate at a pixel and give every part of the result, in the order they were compiled.
-    #[cfg(test)]
-    pub(crate) fn sample_parts(&self, pixel: [f32; 3]) -> Vec<Value> {
-        let mut values = self.values.clone();
-        let point = Point {
-            pixel,
-            data: [0.; 3],
-            substitution: None,
-        };
-        self.run_scope(None, &mut values, &point, true);
-        self.roots.iter().map(|&id| values[id]).collect()
+        values[self.root].v()
     }
 
     /// Work out the nodes of one scope in order. At the whole picture only the pixel's nodes are worked out here.

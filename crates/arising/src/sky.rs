@@ -32,14 +32,6 @@ impl Direction {
     }
 }
 
-pub fn sun_direction(angles: &[f32]) -> Option<Vec3> {
-    match *angles {
-        [] => None,
-        [bearing, elevation] => Some(Direction::degrees(bearing, elevation).0),
-        _ => panic!("invalid Sun direction"),
-    }
-}
-
 pub fn angles(d: Vec3) -> Vec<f32> {
     vec![
         d.x.atan2(d.z).to_degrees(),
@@ -95,18 +87,6 @@ impl View {
                 0.,
             ],
         ]
-    }
-    pub fn turn(&self, dx: f32) -> f32 {
-        (dx / self.focal).to_degrees()
-    }
-    pub fn drag_elevation(&self, y: f32) -> f32 {
-        let tilt = self.forward.y.asin();
-        let bearing_cos = self.right.x;
-        let angle = tilt + ((self.size[1] * 0.5 - y) / self.focal).atan();
-        (angle.tan() * bearing_cos)
-            .atan()
-            .to_degrees()
-            .clamp(-12., 30.)
     }
     /// Where a direction falls on the canvas, in pixels: lens_project's one expression, evaluated here; empty when the lens
     /// does not show it.

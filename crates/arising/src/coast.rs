@@ -7,7 +7,7 @@ use crate::{
     noise::noise,
     orbit::{orbit, Orbit},
     ridge,
-    sky::{angles, lens_ray, ray_at, sun_direction},
+    sky::{angles, lens_ray, ray_at, Direction},
     Arena, Plan, F, V, VERTEX,
 };
 use glam::Vec3;
@@ -15,7 +15,7 @@ use wasm_bindgen::prelude::*;
 
 const RIDGE: usize = day::SKY_INPUTS;
 const OPTICS: usize = RIDGE + 1;
-const MOONS: usize = day::INPUTS + 4;
+const MOONS: usize = night::END;
 const EYE_RIDGE: usize = MOONS + moon::SLOTS;
 const WEST: f32 = 301.;
 const EXTINCTION: f32 = 0.00032;
@@ -108,9 +108,15 @@ impl Ephemeris {
     pub(crate) fn current(&self) -> &Orbit {
         self.manual.as_ref().unwrap_or(&self.natural)
     }
-    pub(crate) fn body(&self, index: u32) -> Vec<f32> {
+    pub(crate) fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let light = self.current();
-        angles(if index == 0 { light.sun } else { light.moon })
+        match index {
+            0 => Ok(angles(light.sun)),
+            1 => Ok(angles(light.moon)),
+            _ => Err(wasm_bindgen::JsError::new(&format!(
+                "body({index}) names no body here. Use 0 for the Sun or 1 for the Moon."
+            ))),
+        }
     }
 
     pub(crate) fn light(&mut self, key: [f64; 3], override_sun: Option<[f64; 2]>) -> &Orbit {
@@ -120,7 +126,7 @@ impl Ephemeris {
             self.key = key;
             self.manual = None;
         }
-        let sun = override_sun.and_then(|[az, alt]| sun_direction(&[az as f32, alt as f32]));
+        let sun = override_sun.map(|[az, alt]| Direction::degrees(az as f32, alt as f32).0);
         if sun != self.manual.as_ref().map(|light| light.sun) {
             self.manual = sun.map(|sun| self.natural.with_sun(sun));
         }
@@ -248,7 +254,7 @@ impl Coast {
             records,
         )
     }
-    pub fn body(&self, index: u32) -> Vec<f32> {
+    pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         self.ephemeris.body(index)
     }
     fn build(retained: bool, eye: bool) -> Self {
@@ -404,7 +410,7 @@ impl Coast {
         let mut rows = [[0.; 4]; EYE_RIDGE + 2];
         let ridge_slot = if self.eye {
             rows[..day::INPUTS].copy_from_slice(&day::inputs(view.camera(), light, view.edge()));
-            rows[day::INPUTS..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
+            rows[night::BASE..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
             rows[MOONS..EYE_RIDGE].copy_from_slice(self.moons.bindings(view.edge(), sun));
             EYE_RIDGE
         } else {

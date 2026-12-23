@@ -117,9 +117,6 @@ impl Sky {
         )?;
         Ok(Direction::degrees(bearing, elevation).0.to_array().to_vec())
     }
-    pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
-        angles(Vec3::from_array(self.rays.sample([x, y, 0.])))
-    }
     /// Observe: `[width, height, yaw, pitch, sun elevation]`; an eye takes
     /// `[width, height, yaw, pitch, focal, projection]` and may add a sun bearing and elevation.
     pub fn observe(&mut self, args: &[f64]) -> Result<Vec<f32>, JsError> {
@@ -213,22 +210,6 @@ impl Sky {
         self.calls.set(self.calls.get() + 1);
         self.plan.at(self.ray, d.to_array())
     }
-    pub fn colour(&self, d: &[f32]) -> Result<Vec<u8>, JsError> {
-        Ok(encode(
-            self.sample_at(crate::input::direction("Sky.colour", d)?),
-        ))
-    }
-    pub fn project(&self, d: &[f32]) -> Result<Vec<f32>, JsError> {
-        Ok(self
-            .view
-            .project(crate::input::direction("Sky.project", d)?))
-    }
-    pub fn elevation(&self, y: f32) -> f32 {
-        self.view.drag_elevation(y)
-    }
-    pub fn turn(&self, dx: f32) -> f32 {
-        self.view.turn(dx)
-    }
     pub fn sun(&self) -> Vec<f32> {
         self.view.project(self.sun)
     }
@@ -253,9 +234,9 @@ mod tests {
         sky.set_moons(&a).unwrap();
         assert_eq!(observer(&mut sky).len(), initial.len());
         assert_eq!(sky.sample(&outside).unwrap(), bare);
-        let crescent = sky.colour(&lower).unwrap();
+        let crescent = encode(sky.sample(&lower).unwrap().try_into().unwrap());
         assert!(crescent[0] > crescent[2] && crescent[0] > 215);
-        assert!(sky.colour(&upper).unwrap()[0] < 50);
+        assert!(encode(sky.sample(&upper).unwrap().try_into().unwrap())[0] < 50);
 
         sky.set_moons(&b).unwrap();
         observer(&mut sky);
@@ -273,10 +254,6 @@ mod tests {
         observer(&mut sky);
         assert_eq!(sky.sample(&lower).unwrap(), top);
         assert_eq!(sky.code(), shader);
-
-        let [x, y] = sky.project(&upper).unwrap().try_into().unwrap();
-        let [bearing, elevation] = sky.angles(x, y).try_into().unwrap();
-        assert!((bearing + 6.).abs() < 1e-4 && (elevation - 23.).abs() < 1e-4);
     }
 
     #[test]
@@ -342,7 +319,6 @@ mod tests {
             } else {
                 assert!((Vec3::from_slice(&ray) - Vec3::X).length() < 1e-6);
                 assert!(sky.sample(&ray).unwrap()[0] < initial[0]);
-                assert!(sky.project(&pinned).unwrap().is_empty());
             }
             assert_eq!(sky.sample(&pinned).unwrap(), initial);
         }

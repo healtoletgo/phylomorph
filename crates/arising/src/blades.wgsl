@@ -88,8 +88,8 @@ struct Shown {
     // how many are kept and how much is drawn of each, at this footprint: the kernel's, the mean's own
     let footprint = dist * px;
     let nearby = drawn_evaluate(vec3f(0.0), vec3f(footprint, 0.0, 0.0));
-    let kept = nearby.kept;
-    let drawn = nearby.drawn;
+    let kept = nearby.z;
+    let drawn = nearby.x;
     if rank >= kept * ringBand || drawn <= 0.0 { return out; }
     let H = mix(view[4].z, view[4].w, s.y);
     // the ground under the root
@@ -101,7 +101,7 @@ struct Shown {
     let hg = surface.x - eye;
     let root = vec3f(xz.x, hg, xz.y);
     let there = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
-    if r.z >= there.stand { return out; }
+    if r.z >= there.y { return out; }
     // how much the ground faces the eye: its normal against the way to the eye (the listing reads the same, blades.js)
     let toEye = vec3f(-xz.x, -hg, -xz.y);
     let facing = clamp(dot(vec3f(-surface.y, 1.0, -surface.z), toEye) / (length(vec3f(-surface.y, 1.0, -surface.z)) * max(length(toEye), 0.1)), 0.0, 1.0);

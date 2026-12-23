@@ -19,14 +19,6 @@ fn literal(value: Value) -> String {
     }
 }
 
-fn wgsl_type(kind: Value) -> &'static str {
-    match kind {
-        Value::F(_) => "f32",
-        Value::V(_) => "vec3f",
-        Value::B(_) => "bool",
-    }
-}
-
 fn describe(node: &Node) -> String {
     match node.op {
         Op::Input(index, label, _) => format!("input[{index}] {label:?} at {}", node.source),
@@ -127,25 +119,6 @@ impl Plan {
             )
             .unwrap();
         }
-        assert!(
-            !field || (self.bare && matches!(self.kinds[0], Value::V(_))),
-            "a field is one V. Compile a V, not an F, a B, a tuple or an array."
-        );
-        let returns = if self.bare {
-            wgsl_type(self.kinds[0]).to_owned()
-        } else {
-            let fields: Vec<String> = self
-                .kinds
-                .iter()
-                .enumerate()
-                .map(|(k, &kind)| match self.names.get(k) {
-                    Some(name) => format!("{name}: {}", wgsl_type(kind)),
-                    None => format!("p{k}: {}", wgsl_type(kind)),
-                })
-                .collect();
-            writeln!(code, "struct {prefix}Result {{ {} }}", fields.join(", ")).unwrap();
-            format!("{prefix}Result")
-        };
         if field {
             code.push_str(
                 "fn field(uv:vec2f, seed:f32)->vec4f {\n let sample_point=vec3f(uv,seed);\n",
@@ -153,25 +126,23 @@ impl Plan {
         } else if needs(|op| matches!(op, Op::Attribute)) {
             writeln!(
                 code,
-                "fn {prefix}evaluate(sample_point:vec3f, sample_data:vec3f)->{returns} {{"
+                "fn {prefix}evaluate(sample_point:vec3f, sample_data:vec3f)->vec3f {{"
             )
             .unwrap();
         } else {
             writeln!(
                 code,
-                "fn {prefix}evaluate(sample_point: vec3f) -> {returns} {{"
+                "fn {prefix}evaluate(sample_point: vec3f) -> vec3f {{"
             )
             .unwrap();
         }
         let mut opened = vec![false; self.scopes.len()];
         self.emit_scope(&mut code, None, field, prefix, &mut opened);
-        let outputs: Vec<String> = self.roots.iter().map(|&id| self.symbol(id)).collect();
+        let output = self.symbol(self.root);
         if field {
-            writeln!(code, "  return vec4f({}, 1.0);\n}}", outputs[0]).unwrap();
-        } else if self.bare {
-            writeln!(code, "  return {};\n}}", outputs[0]).unwrap();
+            writeln!(code, "  return vec4f({output}, 1.0);\n}}").unwrap();
         } else {
-            writeln!(code, "  return {prefix}Result({});\n}}", outputs.join(", ")).unwrap();
+            writeln!(code, "  return {output};\n}}").unwrap();
         }
         code
     }

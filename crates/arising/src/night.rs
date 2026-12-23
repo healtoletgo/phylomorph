@@ -4,6 +4,10 @@ use crate::{day, expr::*};
 use std::f32::consts::{PI, TAU};
 
 use crate::noise::{lerp, noise};
+/// The first of the four input rows night.rs reads: the rows after the day's.
+pub const BASE: usize = day::INPUTS;
+/// The first input row after night's four: where the moons' records begin.
+pub const END: usize = BASE + 4;
 fn max(a: &Arena, x: F, y: F) -> F {
     a.select(a.less(x, y), y, x)
 }
@@ -118,15 +122,15 @@ pub fn light(a: &Arena, ray: V, dx: V, dy: V, direct: bool) -> V {
 }
 pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
     let c = |n| a.f(n);
-    let params = a.input3(14, "night gate, seed, brightness");
+    let params = a.input3(BASE + 3, "night gate, seed, brightness");
     let gain = a.mul(a.x(params), a.z(params));
     let horizon = a.smooth(c(-0.02), c(0.114), a.y(ray));
     let visible = a.mul(gain, horizon);
     a.when(a.less(c(0.), visible), a.v([0.; 3]), || {
         let col = |i, s| a.scale(a.input3(i, "horizon to equatorial"), s);
         let eq = a.plus(
-            a.plus(col(11, a.x(ray)), col(12, a.y(ray))),
-            col(13, a.z(ray)),
+            a.plus(col(BASE, a.x(ray)), col(BASE + 1, a.y(ray))),
+            col(BASE + 2, a.z(ray)),
         );
         let dot = |row| a.dot(eq, a.v(row));
         let lon = a.atan2(

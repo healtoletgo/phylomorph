@@ -7,7 +7,7 @@ use crate::{
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
 
-const MOONS: usize = day::INPUTS + 4;
+const MOONS: usize = night::END;
 
 #[wasm_bindgen]
 pub struct DaySky {
@@ -126,7 +126,7 @@ impl DaySky {
             self.view.edge(),
         ));
         self.rays.update(&inputs);
-        inputs[day::INPUTS..MOONS].copy_from_slice(&night::inputs(
+        inputs[night::BASE..MOONS].copy_from_slice(&night::inputs(
             light,
             seed as f32,
             brightness as f32,
@@ -149,17 +149,23 @@ impl DaySky {
         stats.extend([self.samples.get(), self.ephemeris.evaluations]);
         stats
     }
-    pub fn body(&self, i: u32) -> Vec<f32> {
-        if i < 2 {
-            self.ephemeris.body(i)
-        } else {
-            crate::sky::angles(day::second_moon())
+    pub fn body(&self, i: u32) -> Result<Vec<f32>, JsError> {
+        match i {
+            0 | 1 => self.ephemeris.body(i),
+            2 if self.tint_index.is_some() => Ok(crate::sky::angles(day::second_moon())),
+            2 => Err(JsError::new(
+                "DaySky.body(2): this sky has no second moon. Build it with the second moon, or use 0 or 1.",
+            )),
+            _ => Err(JsError::new(&format!(
+                "DaySky.body({i}) names no body. Use 0 for the Sun, 1 for the Moon or 2 for the second moon."
+            ))),
         }
     }
-    pub fn tint(&self) -> Vec<f32> {
-        self.tint_index
-            .map(|i| self.plan.values[i].slot()[..3].to_vec())
-            .unwrap_or_default()
+    pub fn tint(&self) -> Result<Vec<f32>, JsError> {
+        let i = self.tint_index.ok_or_else(|| {
+            JsError::new("DaySky.tint(): this sky has no second moon, so no tint. Build it with the second moon.")
+        })?;
+        Ok(self.plan.values[i].slot()[..3].to_vec())
     }
     pub fn astronomy(&self) -> Vec<f32> {
         let sky = self.ephemeris.current();
@@ -174,11 +180,6 @@ impl DaySky {
     pub fn direction(&self, x: f32, y: f32) -> Vec<f32> {
         self.rays.sample([x, y, 0.]).to_vec()
     }
-    pub fn project(&self, d: &[f32]) -> Result<Vec<f32>, JsError> {
-        Ok(self
-            .view
-            .project(crate::input::direction("DaySky.project", d)?))
-    }
     pub fn sample(&self, d: &[f32]) -> Result<Vec<f32>, JsError> {
         Ok(self
             .sample_at(crate::input::direction("DaySky.sample", d)?)
@@ -191,11 +192,6 @@ impl DaySky {
     pub fn pixel(&self, x: f32, y: f32) -> Vec<u8> {
         self.samples.set(self.samples.get() + 1);
         encode(self.plan.sample([x + 0.5, y + 0.5, 0.]))
-    }
-    pub fn colour(&self, d: &[f32]) -> Result<Vec<u8>, JsError> {
-        Ok(encode(
-            self.sample_at(crate::input::direction("DaySky.colour", d)?),
-        ))
     }
     pub fn ambient(&self) -> Vec<f32> {
         let mut sum = Vec3::ZERO;

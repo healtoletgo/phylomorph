@@ -7,12 +7,12 @@ use crate::{
     moon::{self, Moons},
     night,
     noise::noise,
-    sky::{lens_project, lens_ray, ray_at},
+    sky::{lens_project, lens_ray},
     waves, wind, Arena, Plan, F, V, VERTEX,
 };
 use wasm_bindgen::prelude::*;
 
-const MOONS: usize = day::INPUTS + 4;
+const MOONS: usize = night::END;
 const WEATHER: usize = MOONS + moon::SLOTS;
 // after the weather's three rows: the wind's (time, speed, bearing; gust amount)
 const WIND: usize = WEATHER + 3;
@@ -53,17 +53,14 @@ fn landscape(
     a: &Arena,
     palette: &[f32],
     sea: f32,
-    eye: bool,
     windy: bool,
     grass: [f32; 2],
     on: Switches,
 ) -> V {
     let c = |x| a.f(x);
-    let (ray, pixel) = if eye {
+    let (ray, pixel) = {
         let v = lens_ray(a);
         (a.norm(v), a.div(c(1.), a.sqrt(a.dot(v, v))))
-    } else {
-        (ray_at(a), a.input(6, "pixel angular width"))
     };
     let hit = a.z(a.point());
     let distance = a.abs(hit);
@@ -92,11 +89,7 @@ fn landscape(
     let height = a.sub(a.x(attr), c(sea));
     let zenith = Daylight::new(a, a.v([0., 1., 0.])).air;
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
-    let background = if eye {
-        eye_background(a, &sky, pixel, MOONS)
-    } else {
-        sky.light
-    };
+    let background = eye_background(a, &sky, pixel, MOONS);
     let surface = a.when(a.less(hit, c(0.)), background, || {
         let [r, g, b, rr, rg, rb, mr, mg, mb, angle, width, blend] = *palette else {
             panic!("invalid landscape palette")
@@ -154,7 +147,7 @@ fn landscape(
         );
         // The Eye's far grass: the blades' mean over the stand's share of the ground. The stand is the meadow the ground
         // already shows (above the sea, below the rock and the snow), where it is not too steep.
-        let lit = if windy && eye && on.grass {
+        let lit = if windy && on.grass {
             let stand = a.mul(
                 a.mul(
                     a.sub(c(1.), a.smooth(c(250.), c(1050.), height)),
@@ -227,9 +220,9 @@ fn landscape(
 
 /// The three kernel functions the blades' hand-written stage calls (blades.wgsl), compiled from the same Arena as the
 /// picture: `bend_` the one wind's lean at a root, `shade_` the lit blade the stand's mean also shows (with the haze and
-/// the exposure), `drawn_` (a struct: `drawn` the share seen, `stand` the stand's share of the ground, `kept` the share listed), and `project_` (the lens, sky.rs lens_project). The root reaches them through
+/// the exposure), `drawn_` (a vec3f: x the share seen, y the stand's share of the ground, z the share listed), and `project_` (the lens, sky.rs lens_project). The root reaches them through
 /// the attribute (metres from the Eye: east, up, north), never through the pixel.
-fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, (F, F, F)) {
+fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, V) {
     let c = |x| a.f(x);
     let w = wind::frame(a, WIND);
     let bend = a.attribute();
@@ -293,13 +286,12 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
         ),
     );
     let ratio = a.div(footprint, c(0.5 * (grass[0] + grass[1])));
-    let drawn = (grass::drawn(a, ratio), stand, grass::kept(a, footprint));
+    let drawn = a.vec(grass::drawn(a, ratio), stand, grass::kept(a, footprint));
     (bend, shade, drawn)
 }
 
 #[wasm_bindgen]
 pub struct Mountains {
-    eye: bool,
     ephemeris: Ephemeris,
     moons: Moons,
     flags: [f32; 4],
@@ -311,7 +303,7 @@ pub struct Mountains {
     /// a bench's variants of the picture (see `Switches`), built by `addVariant`; the page builds none
     variants: Vec<(Switches, Plan)>,
     /// what the picture is built from, kept for the variants
-    made: (Vec<f32>, f32, bool, bool),
+    made: (Vec<f32>, f32, bool),
     blade_view: [[f32; 4]; 6],
     image: Plan,
     rays: Plan,
@@ -319,20 +311,7 @@ pub struct Mountains {
 }
 #[wasm_bindgen]
 impl Mountains {
-    #[wasm_bindgen(constructor)]
-    pub fn new(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
-        Self::build(palette, sea, false, windy, grass)
-    }
     pub fn eye(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
-        Self::build(palette, sea, true, windy, grass)
-    }
-    fn build(
-        palette: &[f32],
-        sea: f32,
-        eye: bool,
-        windy: bool,
-        grass: &[f32],
-    ) -> Result<Self, JsError> {
         if palette.len() != 12 {
             return Err(crate::input::length(
                 "Mountain palette",
@@ -373,27 +352,26 @@ impl Mountains {
         )?;
         let a = Arena::default();
         Ok(Self {
-            eye,
             ephemeris: Ephemeris::default(),
             moons: Moons::default(),
             flags: [1., 1., 0., 0.],
             wind: [0., 0., 0., 0.],
             eye_height: 0.,
             grass: [low, high],
-            blades: (eye && windy).then(|| {
+            blades: windy.then(|| {
                 let (bend, shade, drawn) = blade_plans(&a, palette, sea, [low, high]);
                 [
                     a.compile(bend),
                     a.compile(shade),
-                    a.compile(drawn).named(&["drawn", "stand", "kept"]),
+                    a.compile(drawn),
                     a.compile(lens_project(&a)),
                 ]
             }),
             variants: Vec::new(),
-            made: (palette.to_vec(), sea, eye, windy),
+            made: (palette.to_vec(), sea, windy),
             blade_view: [[0.; 4]; 6],
-            image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high], ALL)),
-            rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
+            image: a.compile(landscape(&a, palette, sea, windy, [low, high], ALL)),
+            rays: a.compile(lens_ray(&a)),
             camera: [[0.; 4]; 4],
         })
     }
@@ -474,8 +452,8 @@ impl Mountains {
     #[wasm_bindgen(js_name=addVariant)]
     pub fn add_variant(&mut self, grass: bool) -> Result<(), JsError> {
         let on = Switches { grass };
-        let (palette, sea, eye, windy) = &self.made;
-        if !(*eye && *windy) {
+        let (palette, sea, windy) = &self.made;
+        if !*windy {
             return Err(JsError::new(
                 "Mountains.addVariant: only the Eye's windy picture has switches. Open the Eye scene.",
             ));
@@ -484,7 +462,7 @@ impl Mountains {
             return Ok(());
         }
         let a = Arena::default();
-        let plan = a.compile(landscape(&a, palette, *sea, *eye, *windy, self.grass, on));
+        let plan = a.compile(landscape(&a, palette, *sea, *windy, self.grass, on));
         self.variants.push((on, plan));
         Ok(())
     }
@@ -518,13 +496,9 @@ impl Mountains {
     }
     #[wasm_bindgen(js_name=setMoons)]
     pub fn set_moons(&mut self, records: &[f32]) -> Result<(), JsError> {
-        crate::moon::set(
-            self.eye.then_some(&mut self.moons),
-            "Mountains.setMoons",
-            records,
-        )
+        crate::moon::set(Some(&mut self.moons), "Mountains.setMoons", records)
     }
-    pub fn body(&self, index: u32) -> Vec<f32> {
+    pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         self.ephemeris.body(index)
     }
     pub fn observe(&mut self, values: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
@@ -533,26 +507,25 @@ impl Mountains {
         else {
             return Err(crate::input::length(
                 "Mountains.observe",
-                if self.eye { "15, 19 or 21" } else { "15" },
+                "15, 19 or 21",
                 values.len(),
             ));
         };
-        let (days, latitude, sun, indexed, logarithmic) = match settings {
-            &[days, latitude, bearing, elevation, indexed, logarithmic] if self.eye => (
+        let (days, latitude, sun, indexed, logarithmic) = match *settings {
+            [days, latitude, bearing, elevation, indexed, logarithmic] => (
                 days,
                 latitude,
                 Some([bearing, elevation]),
                 indexed,
                 logarithmic,
             ),
-            &[days, latitude, indexed, logarithmic] if self.eye => {
+            [days, latitude, indexed, logarithmic] => {
                 (days, latitude, None, indexed, logarithmic)
             }
-            [] => (Ephemeris::DAY, Ephemeris::LATITUDE, None, 1., 1.),
             _ => {
                 return Err(crate::input::length(
                     "Mountains.observe",
-                    if self.eye { "15, 19 or 21" } else { "15" },
+                    "15, 19 or 21",
                     values.len(),
                 ))
             }
@@ -565,7 +538,7 @@ impl Mountains {
                 "height",
                 "yaw",
                 "pitch",
-                crate::input::lens(self.eye),
+                crate::input::lens(true),
                 "hour",
                 "haze",
                 "band",
@@ -588,16 +561,14 @@ impl Mountains {
             &[indexed, logarithmic],
             &["indexed", "logarithmic"],
         )?;
-        let view = crate::input::view(self.eye, [w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
+        let view = crate::input::view(true, [w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
         self.camera = view.camera();
         self.flags = [indexed as f32, logarithmic as f32, 0., 0.];
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; EYE + 1];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
-        if self.eye {
-            rows[day::INPUTS..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
-            rows[MOONS..WEATHER].copy_from_slice(self.moons.bindings(view.edge(), light.sun));
-        }
+        rows[night::BASE..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
+        rows[MOONS..WEATHER].copy_from_slice(self.moons.bindings(view.edge(), light.sun));
         rows[WEATHER] = [
             k as f32,
             band as f32,
@@ -629,24 +600,16 @@ impl Mountains {
         Ok(self.image.uniforms().to_vec())
     }
     pub fn hits(&self) -> Vec<f32> {
-        if self.eye {
-            self.rays
-                .uniforms()
-                .iter()
-                .chain(&self.flags)
-                .copied()
-                .collect()
-        } else {
-            self.camera.concat()
-        }
+        self.rays
+            .uniforms()
+            .iter()
+            .chain(&self.flags)
+            .copied()
+            .collect()
     }
     pub fn ray(&self, x: f32, y: f32) -> Vec<f32> {
         let d = glam::Vec3::from_array(self.rays.sample([x, y, 0.]));
-        if self.eye {
-            d.normalize().extend(1. / d.length()).to_array().to_vec()
-        } else {
-            d.to_array().to_vec()
-        }
+        d.normalize().extend(1. / d.length()).to_array().to_vec()
     }
     pub fn shade(&self, x: f32, y: f32, hit: &[f32]) -> Result<Vec<u8>, JsError> {
         if hit.len() != 4 {
@@ -703,30 +666,18 @@ impl Mountains {
         )
     }
     fn resolve_code(&self, binding: usize) -> String {
-        let sample = if self.eye {
-            let flags = self.rays.uniforms().len() / 4;
-            format!(
-                "{} fn resolve(p:vec4f)->vec4f {{
+        let flags = self.rays.uniforms().len() / 4;
+        let sample = format!(
+            "{} fn resolve(p:vec4f)->vec4f {{
                 let ray=hits_evaluate(vec3f(p.xy,0.));
                 let flags=hits_bindings[{flags}];
                 return encounter(ray*inverseSqrt(dot(ray,ray)),1./length(ray),flags.y>0.,flags.x>0.);
             }}",
-                self.rays.function_with("hits_", binding, 1)
-            )
-        } else {
-            format!(
-                "@group(0) @binding({binding}) var<uniform> camera:array<vec4f,4>;{PERSPECTIVE}"
-            )
-        };
+            self.rays.function_with("hits_", binding, 1)
+        );
         format!("{sample}{RESOLVE}")
     }
 }
-const PERSPECTIVE: &str = "
-fn resolve(p:vec4f)->vec4f {
-            let xy=p.xy-camera[3].xy;
-            let d=normalize(camera[0].xyz+xy.x*camera[1].xyz-xy.y*camera[2].xyz);
-            return encounter(d,length(camera[1].xyz),camera[3].w>0.,camera[3].z>0.);
-}";
 const RESOLVE: &str = "
 fn encounter(d:vec3f,pixel:f32,logRadius:bool,indexed:bool)->vec4f {
             let hit=terrainHit(d,logRadius,indexed);
