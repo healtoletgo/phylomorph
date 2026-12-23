@@ -1,5 +1,6 @@
 import { body, moment as perspective } from './clock.js';
 import { detailField, expansive, maxField } from './lens.js';
+import { annualAngle, compassRotation, dailyAngle, describe } from './orientation.js';
 import { zoomStrip } from './zoom-strip.js';
 
 const el = (id) => document.getElementById(id);
@@ -24,58 +25,26 @@ function clockText(hour) {
   return `${hours % 12 || 12}${detail}${hours < 12 ? 'am' : 'pm'}`;
 }
 
-function astrolabe(button) {
-  button.innerHTML = `<svg class="orient-astrolabe" viewBox="0 0 40 40" aria-hidden="true">
-    <circle class="orient-brass" cx="20" cy="20" r="18"/>
-    <circle class="orient-etch" cx="20" cy="20" r="15.7"/>
-    <circle class="orient-annual" cx="20" cy="20" r="17"/>
-    <circle class="orient-daily" cx="20" cy="20" r="13"/>
-    <g class="orient-needle">
-      <path class="orient-etch" d="M20 4.3v2.3M20 33.4v2.3M4.3 20h2.3m26.8 0h2.3"/>
-      <path d="M20 5.5 18.4 9.6 20 8.7 21.6 9.6Z" fill="currentColor"/>
-    </g>
-    <path class="orient-aperture"/>
-    <circle class="orient-sun" cx="20" cy="7" r="1.9"/>
-  </svg>`;
-  const needle = button.querySelector('.orient-needle');
-  const aperture = button.querySelector('.orient-aperture');
-  const annual = button.querySelector('.orient-annual');
-  const daily = button.querySelector('.orient-daily');
-  const sun = button.querySelector('.orient-sun');
+// The Orientation instrument (meta/design/orientation.md): built once, then only what changed is set.
+function orientation(button) {
+  button.innerHTML = `<span class="orientation-instrument" aria-hidden="true">
+    <span class="orientation-daily-ring"></span>
+    <span class="orientation-annual-ring"></span>
+    <span class="orientation-compass"><svg viewBox="0 0 100 100" focusable="false"><path fill="#FF7777" d="M50 0 L70 43 L30 43 Z"/></svg></span>
+  </span><span id="orientation-description" class="visually-hidden"></span>`;
+  button.setAttribute('aria-describedby', 'orientation-description');
+  const instrument = button.firstElementChild;
+  const compass = instrument.querySelector('.orientation-compass');
+  const description = button.lastElementChild;
   let last;
+  let spoken = '';
   return (v) => {
     if (v === last) return;
-    const bearing = wrap(v.yaw, 360);
-    if (v.date !== last?.date) {
-      const start = Date.parse(`${v.date.slice(0, 4)}-01-01`);
-      const year = new Date(start);
-      year.setUTCFullYear(year.getUTCFullYear() + 1);
-      annual.setAttribute('transform', `rotate(${(360 * (Date.parse(v.date) - start)) / (+year - start)} 20 20)`);
-    }
-    if (v.hour !== last?.hour) daily.setAttribute('transform', `rotate(${v.hour * 15} 20 20)`);
-    if (v.yaw !== last?.yaw) needle.setAttribute('transform', `rotate(${-bearing} 20 20)`);
-    if (v.pitch !== last?.pitch || v.fov !== last?.fov) {
-      const y = 20 - (v.pitch * 7) / 90;
-      const half = 1.5 + (v.fov * 8) / 360;
-      aperture.setAttribute(
-        'd',
-        `M${20 - half} ${y + 3} L20 ${y - 5} L${20 + half} ${y + 3} Q20 ${y} ${20 - half} ${y + 3}Z`,
-      );
-    }
-    if (
-      v.yaw !== last?.yaw ||
-      v.hour !== last?.hour ||
-      v.date !== last?.date ||
-      v.latitude !== last?.latitude ||
-      v.sun !== last?.sun
-    ) {
-      const [azimuth, altitude] = body(v, 0);
-      const angle = ((azimuth - bearing) * Math.PI) / 180;
-      const radius = 13 - (Math.max(0, altitude) * 6) / 90;
-      sun.setAttribute('cx', 20 + Math.sin(angle) * radius);
-      sun.setAttribute('cy', 20 - Math.cos(angle) * radius);
-      sun.toggleAttribute('data-below', altitude < 0);
-    }
+    if (v.yaw !== last?.yaw) compass.style.transform = `rotate(${compassRotation(v.yaw)}deg)`;
+    if (v.hour !== last?.hour) instrument.style.setProperty('--daily-angle', `${dailyAngle(v.hour)}deg`);
+    if (v.date !== last?.date) instrument.style.setProperty('--annual-angle', `${annualAngle(v.date)}deg`);
+    const text = describe(v.yaw, v.hour, v.date);
+    if (text !== spoken) description.textContent = spoken = text;
     last = v;
   };
 }
@@ -406,7 +375,7 @@ function axisGrid(selector, setMode) {
 
 export function eyeControls(change, cancel, unpin, current, stop, momentum, sceneViews) {
   const panel = el('orient');
-  const syncAstrolabe = astrolabe(el('orient-toggle'));
+  const syncOrientation = orientation(el('orient-toggle'));
   const update = (patch) => {
     stop();
     change(patch);
@@ -445,7 +414,7 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
     sync(current());
   };
   function sync(v) {
-    syncAstrolabe(v);
+    syncOrientation(v);
     if (panel.hidden) return;
     const axis = selector.value;
     if (axis === 'fov') {
