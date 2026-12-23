@@ -111,6 +111,21 @@ export function representation(loads, diameter = DIAMETER, thickness = THICKNESS
 }
 
 /**
+ * The numbers behind the ring, as text for the Messages panel: one row each for the processor (CPU, then GPU) with
+ * its fast, medium and slow percent of the frame budget and its latest ms, and one for the frames in flight.
+ * `snapshot` is the controller's: [cpu, gpu], each {loads: [3], ms} or null when not measured (or unavailable).
+ */
+export function formatNumbers(snapshot, flight) {
+  if (!Array.isArray(snapshot) || snapshot.length !== 2)
+    throw new TypeError(`Pressure numbers need a snapshot of [cpu, gpu], got ${JSON.stringify(snapshot)}.`);
+  const row = (name, side) =>
+    side
+      ? `${name} ${side.loads.map((load, i) => `${Math.round(load)}% ${['fast', 'medium', 'slow'][i]}`).join(' · ')} · ${side.ms.toFixed(2)} ms`
+      : `${name} not measured`;
+  return [row('CPU', snapshot[0]), row('GPU', snapshot[1]), `${flight} in flight`].join('\n');
+}
+
+/**
  * The controller. `clock()` is a monotonic time in seconds; `request(fn)` schedules one callback and returns a
  * cancel function; `paint(arcs)` receives the six arcs, only when any differs from the last painted.
  * While every average is converged, nothing is scheduled.
@@ -123,9 +138,9 @@ export function createPressure({
   diameter = DIAMETER,
   thickness = THICKNESS,
 }) {
-  /** @returns {{target: number, anchors: number[], time: number, deadline: number}} */
-  const side = () => ({ target: 0, anchors: [0, 0, 0], time: -1, deadline: 0 });
-  /** @type {{target: number, anchors: number[], time: number, deadline: number}[]} */
+  /** @returns {{target: number, anchors: number[], time: number, deadline: number, ms: number|null}} */
+  const side = () => ({ target: 0, anchors: [0, 0, 0], time: -1, deadline: 0, ms: null });
+  /** @type {{target: number, anchors: number[], time: number, deadline: number, ms: number|null}[]} */
   const sides = [side(), side()]; // cpu, gpu
   /** @type {(() => void) | null} */
   let cancel = null;
@@ -167,6 +182,10 @@ export function createPressure({
   function measure(processor, raw) {
     if (!Number.isFinite(raw) || raw < 0)
       throw new RangeError(`Frame pressure must be a finite percent >= 0, got ${raw}.`);
+    sides[processor].ms = (raw * BUDGET_MS) / 100; // the latest real measurement, which settling to idle does not erase
+    return apply(processor, raw);
+  }
+  function apply(processor, raw) {
     const s = sides[processor];
     const target = displayTarget(raw);
     const now = clock();
@@ -189,7 +208,7 @@ export function createPressure({
     measure,
     /** The scene went idle: pressure settles to zero (only on a side that has been measured). */
     idle() {
-      for (const [i, s] of sides.entries()) if (s.time >= 0) measure(i, 0);
+      for (const [i, s] of sides.entries()) if (s.time >= 0) apply(i, 0);
     },
     /** The ring became visible again: show where it is now, and carry on if it is still moving. */
     resume() {
@@ -201,6 +220,11 @@ export function createPressure({
     suspend() {
       cancel?.();
       cancel = null;
+    },
+    /** The smoothed percents [fast, medium, slow] and the latest measured ms of each processor; null until measured. */
+    snapshot() {
+      const now = clock();
+      return sides.map((s) => (s.time >= 0 ? { loads: values(s, now), ms: s.ms } : null));
     },
     /** Test and diagnostics. */
     get pending() {

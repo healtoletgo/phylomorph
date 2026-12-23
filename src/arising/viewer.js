@@ -184,7 +184,10 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     gpuBusy = true;
     gpu
       .finishTiming()
-      .then(([ms]) => pressure.measure(1, loadPercent(ms)))
+      .then(([ms]) => {
+        pressure.measure(1, loadPercent(ms));
+        mind.numbers();
+      })
       .catch((error) => {
         gpuTimed = false;
         message(`GPU frame timing failed and is off: ${error.message}`);
@@ -299,6 +302,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     dirty = false;
     if (submitted) {
       pressure.measure(0, loadPercent(lastDraw));
+      mind.numbers();
       if (timed) readGpu();
       flight++;
       scene.idle().finally(() => {
@@ -327,7 +331,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     restore,
     close: ui.close,
     fail,
-    diagnostics: () => ({ lastDraw, flight }),
+    diagnostics: () => ({ flight, pressure }),
   });
   const editor = studio(
     { records: (data) => (definition.terrain ? model.setMoons(data) : model.records(data)) },

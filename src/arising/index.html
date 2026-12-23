@@ -217,9 +217,12 @@
       <section id="thoughts" class="sheet drawer" aria-label="Consciousness" hidden>
         <header>
           <h2>Consciousness</h2>
-          <small id="diagnostics" title="CPU time for the most recent draw and frames in flight"></small>
           <button type="button" id="thoughts-close" aria-label="Close Consciousness">×</button>
         </header>
+        <div
+          id="diagnostics"
+          title="Work per frame as a share of the 60 Hz budget, averaged over 0.25 s, 2 s and 8 s, and the latest time"
+        ></div>
         <div id="thought-content"></div>
       </section>
       <section id="orient" class="sheet" aria-label="Orient" hidden>

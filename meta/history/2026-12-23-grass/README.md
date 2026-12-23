@@ -46,7 +46,7 @@ The colour check reads 1, taken with the blades left out.
    - ~~rename `pixel()` to `point()`~~ done 2026-12-23;
    - ~~rename draw.js's `depth` prepass to `hits`~~ done 2026-12-23;
    - ~~let `compile` take any `Values`~~ done 2026-12-23;
-   - Frame Pressure numbers in the Messages panel (step 10 of his spec).
+   - ~~Frame Pressure numbers in the Messages panel (step 10 of his spec)~~ done 2026-12-23.
 7. **Still open from before:**
    - the menu name "World of Forms" vs "Menu";
    - the commit-msg hook that once let an invented quote through;

@@ -6,6 +6,7 @@ import {
   convergenceDeadline,
   createPressure,
   displayTarget,
+  formatNumbers,
   loadColor,
   loadPercent,
   representation,
@@ -273,4 +274,21 @@ test('cleanup: suspending cancels the callback; bad input is named', () => {
   assert.throws(() => h.p.measure(0, Number.NaN), /finite percent/);
   assert.throws(() => loadPercent(-1), /Frame work/);
   near(loadPercent(25), 150, 1e-9);
+});
+
+test('numbers: percents, latest ms, unmeasured sides; settling to idle keeps the last ms', () => {
+  const h = harness();
+  assert.deepEqual(h.p.snapshot(), [null, null]);
+  h.p.measure(0, 150); // 150% of 16.667 ms = 25 ms
+  const [cpu, gpu] = h.p.snapshot();
+  assert.equal(gpu, null);
+  near(cpu.ms, 25, 1e-9);
+  assert.deepEqual(cpu.loads, [150, 150, 150]);
+  h.p.idle();
+  near(h.p.snapshot()[0].ms, 25, 1e-9); // idle is not a measurement
+  assert.equal(
+    formatNumbers([{ loads: [40.4, 35.6, 20], ms: 6.5 }, null], 2),
+    'CPU 40% fast · 36% medium · 20% slow · 6.50 ms\nGPU not measured\n2 in flight',
+  );
+  assert.throws(() => formatNumbers([null], 0), /snapshot of \[cpu, gpu\]/);
 });
