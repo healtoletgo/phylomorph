@@ -138,7 +138,10 @@ impl Plan {
                 .kinds
                 .iter()
                 .enumerate()
-                .map(|(k, &kind)| format!("p{k}: {}", wgsl_type(kind)))
+                .map(|(k, &kind)| match self.names.get(k) {
+                    Some(name) => format!("{name}: {}", wgsl_type(kind)),
+                    None => format!("p{k}: {}", wgsl_type(kind)),
+                })
                 .collect();
             writeln!(code, "struct {prefix}Result {{ {} }}", fields.join(", ")).unwrap();
             format!("{prefix}Result")

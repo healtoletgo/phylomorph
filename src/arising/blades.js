@@ -28,7 +28,9 @@ const FACING_REF = 0.25;
 export const FORMAT = 'depth32float';
 
 // the polar grid's row edges (metres), worked out once: the ground is read at tens of thousands of points a listing
-const rowEdge = Float64Array.from({ length: ringCount + 1 }, (_, i) => radius0 * Math.expm1(i * du));
+let rowEdgeOf;
+const rowEdge = () =>
+  (rowEdgeOf ??= Float64Array.from({ length: ringCount + 1 }, (_, i) => radius0 * Math.expm1(i * du)));
 /** What `groundAt` returns, reused by every call: read it before the next call. */
 const ground = { h: 0, facing: 0 };
 
@@ -53,8 +55,9 @@ function groundAt(heights, x, z, eye, logarithmic, wantFacing = true) {
   const h11 = heights[a1 + c1];
   const h0 = h00 + (h01 - h00) * w;
   const h1 = h10 + (h11 - h10) * w;
-  const lo = rowEdge[i];
-  const hi = rowEdge[i + 1];
+  const edges = rowEdge();
+  const lo = edges[i];
+  const hi = edges[i + 1];
   const t =
     r <= lo ? 0 : r >= hi ? 1 : logarithmic ? Math.log((r + radius0) / (lo + radius0)) / du : (r - lo) / (hi - lo);
   const u = Math.min(1, Math.max(0, t));
@@ -533,7 +536,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   }
 
   function set(values, lengths) {
-    if (lengths.length !== 4) throw new Error(`Blades: expected 4 value blocks, got ${lengths.length}.`);
+    if (lengths.length !== 5) throw new Error(`Blades: expected 5 value blocks, got ${lengths.length}.`);
     if (!buffers) {
       buffers = [...lengths].map((n) => uniform(n * 4));
       rendererStats.liveAllocations += buffers.length + 1;
@@ -607,6 +610,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
         { binding: 3, resource: { buffer: buffers[2] } },
         { binding: 4, resource: { buffer: buffers[3] } },
         { binding: 5, resource: { buffer: ringBuffer } },
+        { binding: 6, resource: { buffer: buffers[4] } },
       ];
       group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
       shader.groups.set(format, group);

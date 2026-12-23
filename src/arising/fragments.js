@@ -1,6 +1,7 @@
 import { clearance, columns, du, r0 as radiusScale, rings, sea } from './radial.js';
 
-const radii = Array.from({ length: rings + 1 }, (_, i) => radiusScale * Math.expm1(i * du));
+let radiiOf;
+const radii = () => (radiiOf ??= Array.from({ length: rings + 1 }, (_, i) => radiusScale * Math.expm1(i * du)));
 
 function shoreline(lo, hi, h0, h1, logarithmic) {
   const fraction = (sea - h0) / (h1 - h0);
@@ -35,10 +36,11 @@ function countBearing(heights, bearing, eye, logarithmic) {
   let horizon = -Infinity;
   let count = 0;
   let h0 = heights[bearing];
+  const edges = radii();
   for (let i = 0; i < rings; i++) {
     const h1 = heights[(i + 1) * columns + bearing];
-    const lo = radii[i];
-    const hi = radii[i + 1];
+    const lo = edges[i];
+    const hi = edges[i + 1];
     if (h0 > sea || h1 > sea) {
       const start = h0 < sea ? shoreline(lo, hi, h0, h1, logarithmic) : lo;
       const end = h1 < sea ? shoreline(lo, hi, h0, h1, logarithmic) : hi;

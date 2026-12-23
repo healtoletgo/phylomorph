@@ -1,5 +1,6 @@
-import init from './arising.js';
+import init, { terrainLayout } from './arising.js';
 import { message, messages, status } from './messages.js';
+import { readLayout } from './radial.js';
 import { compile } from './runtime.js';
 import { readScene, scenes } from './scenes.js';
 import { showFailureBar, startViewer } from './viewer.js';
@@ -110,6 +111,7 @@ async function start() {
   operation = 'Loading the Arising runtime';
   message(operation);
   await watch(init(), operation);
+  readLayout(terrainLayout());
   operation = 'Preparing the scene';
   message(`${operation} · ${scene.title}`);
   if (scene.terrain === 'v8') status(statusLine, 'Shaping the mountains…');

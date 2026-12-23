@@ -784,6 +784,7 @@ impl Arena {
             arena: self.id,
             roots: roots.iter().map(|&id| indices[id]).collect(),
             kinds,
+            names: Vec::new(),
             bare: S::BARE,
             eliminated: nodes.len() - program.len(),
             changed: vec![false; program.len()],
@@ -837,6 +838,8 @@ pub struct Plan {
     /// the plan's result: one node per part, and the kind of each
     pub(crate) roots: Vec<Id>,
     pub(crate) kinds: Vec<Value>,
+    /// the names of the parts, for the WGSL struct (empty: p0, p1, ...)
+    pub(crate) names: Vec<&'static str>,
     /// the result is one F, V or B, not a tuple or array
     pub(crate) bare: bool,
     pub(crate) original_ids: Vec<Id>,
@@ -866,6 +869,12 @@ pub struct Plan {
 impl Plan {
     pub fn uniforms(&self) -> &[f32] {
         &self.uniforms
+    }
+    /// Name the parts of a tuple result: the lowered WGSL struct has these fields instead of p0, p1, ...
+    pub fn named(mut self, names: &[&'static str]) -> Self {
+        assert_eq!(names.len(), self.kinds.len(), "named: a name for each part");
+        self.names = names.to_vec();
+        self
     }
 
     /// Reachable nodes, eliminated nodes, cumulative frame arithmetic, and emitted sample arithmetic.

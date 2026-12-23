@@ -108,36 +108,27 @@ impl View {
             .to_degrees()
             .clamp(-12., 30.)
     }
+    /// Where a direction falls on the canvas, in pixels: lens_project's one expression, evaluated here; empty when the lens
+    /// does not show it.
     pub fn project(&self, d: Vec3) -> Vec<f32> {
         if !self.focal.is_finite() {
             return vec![];
         }
-        let [cx, cy] = self.size.map(|n| n * 0.5);
-        if self.projection == 3 {
-            let azimuth = d.x.atan2(d.z) - self.forward.x.atan2(self.forward.z);
-            let altitude = d.y.atan2(d.x.hypot(d.z));
-            return vec![
-                cx + self.focal * azimuth.sin().atan2(azimuth.cos()),
-                cy + self.focal * (self.forward.y.asin() - altitude),
-            ];
+        thread_local! {
+            static LENS: std::cell::RefCell<Plan> = std::cell::RefCell::new({
+                let a = Arena::default();
+                a.compile(lens_project(&a))
+            });
         }
-        let z = self.forward.dot(d);
-        let x = self.right.dot(d);
-        let y = self.up.dot(d);
-        let radial = x.hypot(y);
-        let scale = match self.projection {
-            0 if z > 0. => self.focal / z,
-            1 | 2 if radial > 0. => self.focal * self.radius(radial.atan2(z)) / radial,
-            1 | 2 if z > 0. => 0.,
-            _ => return vec![],
-        };
-        vec![cx + x * scale, cy - y * scale]
-    }
-    fn radius(&self, radians: f32) -> f32 {
-        match self.projection {
-            0 => radians.tan(),
-            1 => 2. * (0.5 * radians).tan(),
-            _ => radians,
+        let [x, y, shown] = LENS.with(|lens| {
+            let mut lens = lens.borrow_mut();
+            lens.update(&self.camera());
+            lens.surface([0.; 3], d.to_array())
+        });
+        if shown > 0.5 {
+            vec![x, y]
+        } else {
+            vec![]
         }
     }
     pub fn edge(&self) -> f32 {
@@ -220,4 +211,70 @@ pub fn lens_ray(a: &Arena) -> V {
     // At 0° the focal length is infinite. Every pixel asks about the
     // same direction. Keep a finite filter width for the single ray.
     a.scale(ray, a.div(a.f(1.), a.clamp(step, a.f(1e-8), a.f(f32::MAX))))
+}
+
+/// Where a direction (the attribute, metres or unit, from the Eye) falls on the canvas: (x, y, 1) in pixels, or z = 0 where
+/// the lens does not show it. One expression for the CPU (View::project) and the blades' WGSL (`project_`). The near limit
+/// is the one the blades had: a rectilinear lens shows z > 0.05 along the axis; the fisheyes show everything but the point
+/// straight behind. Inputs as lens_ray: forward, right and up per pixel, then the centre and the lens index.
+pub fn lens_project(a: &Arena) -> V {
+    let c = |x| a.f(x);
+    let p = a.attribute();
+    let centre = a.input3(3, "centre and projection");
+    let (cx, cy, mode) = (a.x(centre), a.y(centre), a.z(centre));
+    let axis = a.input3(0, "forward");
+    let right = a.input3(1, "right per pixel");
+    let up = a.input3(2, "up per pixel");
+    let focal = a.div(c(1.), a.sqrt(a.dot(right, right)));
+    let x = a.mul(a.dot(right, p), focal);
+    let y = a.mul(a.dot(up, p), focal);
+    let z = a.dot(axis, p);
+    let radial = a.sqrt(a.add(a.mul(x, x), a.mul(y, y)));
+    let angle = a.atan2(radial, z);
+    let half = a.mul(c(0.5), angle);
+    let radius = a.select(
+        a.less(mode, c(1.5)),
+        a.mul(
+            c(2.),
+            a.div(
+                a.sin(half),
+                a.sin(a.add(half, c(std::f32::consts::FRAC_PI_2))),
+            ),
+        ),
+        angle,
+    );
+    let ahead = a.less(c(0.), z);
+    let scale = a.select(
+        a.less(mode, c(0.5)),
+        a.div(focal, z),
+        a.select(
+            a.less(c(0.), radial),
+            a.div(a.mul(focal, radius), radial),
+            c(0.),
+        ),
+    );
+    let shown = a.select(
+        a.less(mode, c(0.5)),
+        a.select(a.less(c(0.05), z), c(1.), c(0.)),
+        a.select(ahead, c(1.), a.select(a.less(c(0.), radial), c(1.), c(0.))),
+    );
+    let planar = a.vec(
+        a.add(cx, a.mul(x, scale)),
+        a.sub(cy, a.mul(y, scale)),
+        shown,
+    );
+    a.when(a.less(c(2.5), mode), planar, || {
+        let wrap = |az: F| a.atan2(a.sin(az), a.sin(a.add(az, c(std::f32::consts::FRAC_PI_2))));
+        let azimuth = a.sub(a.atan2(a.x(p), a.z(p)), a.atan2(a.x(axis), a.z(axis)));
+        let altitude = a.atan2(
+            a.y(p),
+            a.sqrt(a.add(a.mul(a.x(p), a.x(p)), a.mul(a.z(p), a.z(p)))),
+        );
+        let drop = a.sub(a.asin(a.y(axis)), altitude);
+        a.vec(
+            a.add(cx, a.mul(focal, wrap(azimuth))),
+            a.add(cy, a.mul(focal, drop)),
+            c(1.),
+        )
+    })
 }

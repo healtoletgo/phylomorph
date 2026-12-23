@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyze } from '../src/arising/fragments.js';
+import { readLayout } from '../src/arising/radial.js';
 
 const columns = 556;
 const rings = 912;
+readLayout([columns, rings, 2, -13.65, 1.7]); // the kernel's terrainLayout
 const radius = (ring) => 2 * Math.expm1((ring * 2 * Math.PI) / columns);
 const grid = (height = 0) => new Float32Array(columns * (rings + 1)).fill(height);
 const setRing = (heights, ring, height) => heights.fill(height, ring * columns, (ring + 1) * columns);

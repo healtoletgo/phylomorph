@@ -36,32 +36,10 @@ fn meadowThin(facing: f32, f: f32, n: f32) -> f32 {
     return min(by, PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9));
 }
 
-// where a point (metres from the Eye) is on the canvas, in pixels, and 0 for a point the lens cannot show
+// where a point (metres from the Eye) is on the canvas, in pixels, and 1 if the lens shows it, else 0: the kernel's `project_`,
+// the same Arena expression the CPU's View::project evaluates (sky.rs lens_project)
 fn project(p: vec3f) -> vec3f {
-    let focal = 1.0 / length(view[1].xyz);
-    let right = view[1].xyz * focal;
-    let up = view[2].xyz * focal;
-    let mode = view[3].z;
-    let centre = view[3].xy;
-    let x = dot(right, p);
-    let y = dot(up, p);
-    let z = dot(view[0].xyz, p);
-    if mode > 2.5 {
-        let az = atan2(p.x, p.z) - atan2(view[0].x, view[0].z);
-        let alt = atan2(p.y, length(p.xz));
-        let drop = asin(clamp(view[0].y, -1.0, 1.0)) - alt;
-        return vec3f(centre.x + focal * atan2(sin(az), cos(az)), centre.y + focal * drop, 1.0);
-    }
-    if mode < 0.5 {
-        if z < 0.05 { return vec3f(0.0); }
-        let s = focal / z;
-        return vec3f(centre.x + x * s, centre.y - y * s, 1.0);
-    }
-    let radial = length(vec2f(x, y));
-    let angle = atan2(radial, z);
-    let radius = select(angle, 2.0 * tan(0.5 * angle), mode < 1.5);
-    let s = select(0.0, focal * radius / radial, radial > 0.0);
-    return vec3f(centre.x + x * s, centre.y - y * s, 1.0);
+    return project_evaluate(vec3f(0.0), p);
 }
 
 struct Shown {
@@ -107,12 +85,12 @@ struct Shown {
     let ringBand = select(1.0, smoothstep(band.x, band.y, dist), band.y > 0.0)
         * select(1.0, 1.0 - smoothstep(band.z, band.w, dist), band.w > 0.0);
     let rank = (f32(nth) + r.w) / r1.y;
-    // how many are listed and how much is seen of each, at this footprint: the kernel's, the mean's own
+    // how many are kept and how much is drawn of each, at this footprint: the kernel's, the mean's own
     let footprint = dist * px;
     let nearby = drawn_evaluate(vec3f(0.0), vec3f(footprint, 0.0, 0.0));
-    let listed = nearby.p2;
-    let seen = nearby.p0;
-    if rank >= listed * ringBand || seen <= 0.0 { return out; }
+    let kept = nearby.kept;
+    let drawn = nearby.drawn;
+    if rank >= kept * ringBand || drawn <= 0.0 { return out; }
     let H = mix(view[4].z, view[4].w, s.y);
     // the ground under the root
     let logarithmic = view[4].x > 0.5;
@@ -122,12 +100,12 @@ struct Shown {
     let eye = grid[0] + terrainClearance;
     let hg = surface.x - eye;
     let root = vec3f(xz.x, hg, xz.y);
-    let kept = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
-    if r.z >= kept.p1 { return out; }
+    let there = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
+    if r.z >= there.stand { return out; }
     // how much the ground faces the eye: its normal against the way to the eye (the listing reads the same, blades.js)
     let toEye = vec3f(-xz.x, -hg, -xz.y);
     let facing = clamp(dot(vec3f(-surface.y, 1.0, -surface.z), toEye) / (length(vec3f(-surface.y, 1.0, -surface.z)) * max(length(toEye), 0.1)), 0.0, 1.0);
-    let share = listed * meadowThin(facing, footprint, DENSITY * listed);
+    let share = kept * meadowThin(facing, footprint, DENSITY * kept);
     let keep = share * ringBand;
     if rank >= keep { return out; }
     // the strip's corner: row up the blade and side
@@ -138,7 +116,7 @@ struct Shown {
     let pxm = px * dist;
     var W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);
     W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
-    W *= seen * clamp((keep - rank) / (THIN_BAND * keep), 0.0, 1.0) / (1.0 - 0.5 * THIN_BAND);
+    W *= drawn * clamp((keep - rank) / (THIN_BAND * keep), 0.0, 1.0) / (1.0 - 0.5 * THIN_BAND);
     let a = 6.2831853 * s.x;
     let face = vec2f(cos(a), sin(a));
     let across = vec2f(-face.y, face.x);

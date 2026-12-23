@@ -1,18 +1,20 @@
-export const columns = 556;
-export const rings = 912;
-export const du = (2 * Math.PI) / columns;
-export const r0 = 2;
-export const sea = -13.65;
-export const clearance = 1.7;
+// The terrain's layout is the kernel's (radial.rs terrainLayout): readLayout(terrainLayout()) sets these once the kernel has
+// loaded, before any use.
+export let columns, rings, du, r0, sea, clearance;
 const blockSize = 16;
-const blocks = Math.ceil(rings / blockSize);
-const heightCount = columns * (rings + 1);
-const radiusStart = heightCount;
-const blockStart = radiusStart + rings + 1;
-const sectorStart = blockStart + columns * blocks;
-// the ground's gradient at every stored point, (radial height per metre, angular height per radian), for the shading slope
-const gradientStart = sectorStart + columns;
-const horizonStart = gradientStart + 2 * heightCount;
+let blocks, heightCount, radiusStart, blockStart, sectorStart, gradientStart, horizonStart;
+export function readLayout(layout) {
+  [columns, rings, r0, sea, clearance] = layout;
+  du = (2 * Math.PI) / columns;
+  blocks = Math.ceil(rings / blockSize);
+  heightCount = columns * (rings + 1);
+  radiusStart = heightCount;
+  blockStart = radiusStart + rings + 1;
+  sectorStart = blockStart + columns * blocks;
+  // the ground's gradient at every stored point, (radial height per metre, angular height per radian), for the shading slope
+  gradientStart = sectorStart + columns;
+  horizonStart = gradientStart + 2 * heightCount;
+}
 
 const bins = 512;
 export function horizonBytes(inverse) {

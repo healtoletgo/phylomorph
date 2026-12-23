@@ -7,6 +7,13 @@ const R0: f64 = 2.0;
 const NEAR: f64 = 0.3;
 const FAR: f64 = 60_000.0;
 const SEA: f64 = -13.65;
+const CLEARANCE: f64 = 1.7;
+
+/// The terrain's layout, which radial.js packs and its shaders read: columns, rings, R0, sea level, the Eye's clearance.
+#[wasm_bindgen(js_name=terrainLayout)]
+pub fn terrain_layout() -> Vec<f64> {
+    vec![COLUMNS as f64, RINGS as f64, R0, SEA, CLEARANCE]
+}
 
 #[derive(Clone, Copy)]
 struct Azimuth {
@@ -135,7 +142,7 @@ impl Terrain {
         Ok(Self {
             heights: heights.to_vec(),
             radii: (0..=RINGS).map(|i| R0 * (i as f64 * DU).exp_m1()).collect(),
-            eye: heights[0] as f64 + 1.7,
+            eye: heights[0] as f64 + CLEARANCE,
         })
     }
 

@@ -7,7 +7,7 @@ use crate::{
     moon::{self, Moons},
     night,
     noise::noise,
-    sky::{lens_ray, ray_at},
+    sky::{lens_project, lens_ray, ray_at},
     waves, wind, Arena, Plan, F, V, VERTEX,
 };
 use wasm_bindgen::prelude::*;
@@ -227,7 +227,7 @@ fn landscape(
 
 /// The three kernel functions the blades' hand-written stage calls (blades.wgsl), compiled from the same Arena as the
 /// picture: `bend_` the one wind's lean at a root, `shade_` the lit blade the stand's mean also shows (with the haze and
-/// the exposure), `drawn_` (a struct: p0 the share seen, p1 the stand's share of the ground, p2 the share listed). The root reaches them through
+/// the exposure), `drawn_` (a struct: `drawn` the share seen, `stand` the stand's share of the ground, `kept` the share listed), and `project_` (the lens, sky.rs lens_project). The root reaches them through
 /// the attribute (metres from the Eye: east, up, north), never through the pixel.
 fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, (F, F, F)) {
     let c = |x| a.f(x);
@@ -307,7 +307,7 @@ pub struct Mountains {
     eye_height: f32,
     grass: [f32; 2],
     /// the Eye's blades, drawn as shapes: `bend_`, `shade_`, `drawn_` and the view's own values
-    blades: Option<[Plan; 3]>,
+    blades: Option<[Plan; 4]>,
     /// a bench's variants of the picture (see `Switches`), built by `addVariant`; the page builds none
     variants: Vec<(Switches, Plan)>,
     /// what the picture is built from, kept for the variants
@@ -382,7 +382,12 @@ impl Mountains {
             grass: [low, high],
             blades: (eye && windy).then(|| {
                 let (bend, shade, drawn) = blade_plans(&a, palette, sea, [low, high]);
-                [a.compile(bend), a.compile(shade), a.compile(drawn)]
+                [
+                    a.compile(bend),
+                    a.compile(shade),
+                    a.compile(drawn).named(&["drawn", "stand", "kept"]),
+                    a.compile(lens_project(&a)),
+                ]
             }),
             variants: Vec::new(),
             made: (palette.to_vec(), sea, eye, windy),
@@ -416,19 +421,20 @@ impl Mountains {
         self.eye_height = height as f32;
         Ok(())
     }
-    /// The WGSL of the blades' pass: `bend_`, `shade_` and `drawn_` (kernel-written, bindings 2, 3 and 4) under the
+    /// The WGSL of the blades' pass: `bend_`, `shade_` and `drawn_` (kernel-written, bindings 2, 3, 4 and 6) under the
     /// hand-written stage in blades.wgsl; empty when this scene draws none. Its bindings: 0 the view, 1 the terrain's
     /// grid, 5 the rings.
     #[wasm_bindgen(js_name=bladeCode)]
     pub fn blade_code(&self) -> String {
-        let Some([bend, shade, drawn]) = &self.blades else {
+        let Some([bend, shade, drawn, lens]) = &self.blades else {
             return String::new();
         };
         format!(
-            "{}{}{}{}{}",
+            "{}{}{}{}{}{}",
             bend.function_with("bend_", 2, 0),
             shade.function_with("shade_", 3, 0),
             drawn.function_with("drawn_", 4, 0),
+            lens.function_with("project_", 6, 0),
             day::DISPLAY,
             include_str!("blades.wgsl")
         )
@@ -437,7 +443,7 @@ impl Mountains {
     /// and a spare row), then `bend_`'s, `shade_`'s and `drawn_`'s values; their lengths are `bladeLengths`.
     #[wasm_bindgen(js_name=bladeValues)]
     pub fn blade_values(&self) -> Vec<f32> {
-        let Some([bend, shade, drawn]) = &self.blades else {
+        let Some([bend, shade, drawn, lens]) = &self.blades else {
             return vec![];
         };
         self.blade_view
@@ -446,11 +452,12 @@ impl Mountains {
             .chain(bend.uniforms().iter().copied())
             .chain(shade.uniforms().iter().copied())
             .chain(drawn.uniforms().iter().copied())
+            .chain(lens.uniforms().iter().copied())
             .collect()
     }
     #[wasm_bindgen(js_name=bladeLengths)]
     pub fn blade_lengths(&self) -> Vec<u32> {
-        let Some([bend, shade, drawn]) = &self.blades else {
+        let Some([bend, shade, drawn, lens]) = &self.blades else {
             return vec![];
         };
         [
@@ -458,6 +465,7 @@ impl Mountains {
             bend.uniforms().len(),
             shade.uniforms().len(),
             drawn.uniforms().len(),
+            lens.uniforms().len(),
         ]
         .map(|n| n as u32)
         .to_vec()
