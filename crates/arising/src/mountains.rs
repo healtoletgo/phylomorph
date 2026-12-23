@@ -152,7 +152,11 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
                 c(1.),
                 a.exp(a.sub(c(0.), a.mul(blades.reach, a.sub(c(1.), drawn)))),
             );
-            let shaded = a.scale(lit, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, blades.cover))));
+            // Where the blades are drawn one by one the ground between them is soil, not the meadow's green.
+            let light = a.plus(fill, a.scale(warm, a.mul(c(1.5), direct)));
+            let soil = product(a, a.v([0.075, 0.048, 0.03]), light);
+            let ground = a.mix(lit, soil, a.mul(stand, drawn));
+            let shaded = a.scale(ground, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, blades.cover))));
             let mean = a.mix(
                 shaded,
                 a.scale(blades.shown.mean, patches),

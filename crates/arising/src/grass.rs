@@ -121,8 +121,10 @@ const OPEN_ENOUGH: f32 = 0.01;
 const CELL: f32 = 0.04;
 /// the widest a blade is, at its root (populations.ts)
 const WIDTH: f32 = 0.011;
-/// the most a blade leans of itself (a slope), either way along its broad face's normal
-const SELF_LEAN: f32 = 0.3;
+/// the most a blade's tip curves of itself, metres, either way along its broad face's normal. With the wind's bend
+/// taken out of the lattice (below), this is all the reach a blade needs from the four cells tested: a blade rooted
+/// outside them is at least half a cell (0.02 m) from the ray, so a blade never leans out of them and is never clipped.
+const OWN_REACH: f32 = 0.018;
 
 /// The share of the stand's blades drawn one by one (rank below it) at a footprint: all of them while a pixel is
 /// narrower than a blade, none once it is a blade wide. The rest are in the mean.
@@ -232,7 +234,13 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                 let near_left = is(a.sub(f, i), c(0.5));
                 [i, a.sub(a.add(i, c(1.)), a.mul(c(2.), near_left))]
             };
-            let (is_, js) = (pair(px), pair(pz));
+            // the wind bends every blade the same way at a height, so the lattice is read where the wind has put the
+            // blades (for the stand's mean height); what is left to a blade is its own curve and its height's difference
+            let sway = a.div(a.mul(g, g), c(0.5 * (k.height[0] + k.height[1])));
+            let (is_, js) = (
+                pair(a.sub(px, a.mul(sway, wx))),
+                pair(a.sub(pz, a.mul(sway, wz))),
+            );
             let (mut taken, mut hit, mut t, mut tint, mut lx, mut lz) =
                 (c(1.), c(0.), c(0.), c(0.), c(0.), c(0.));
             for &i in &is_ {
@@ -248,7 +256,7 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                         a.sin(psi),
                     );
                     let (nx, nz) = (a.sub(c(0.), along_z), along_x);
-                    let own = a.mul(c(SELF_LEAN), a.sub(a.mul(c(2.), lean_k), c(1.)));
+                    let own = a.div(a.mul(c(OWN_REACH), a.sub(a.mul(c(2.), lean_k), c(1.))), height);
                     let (lean_x, lean_z) = (a.add(wx, a.mul(own, nx)), a.add(wz, a.mul(own, nz)));
                     let t_here = a.div(g, height);
                     let bend = a.mul(g, t_here);
@@ -264,7 +272,10 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                     );
                     // a blade just below the share widens in from nothing
                     let widen = a.clamp(a.mul(c(20.), a.sub(k.share, rank)), c(0.), c(1.));
-                    let width = a.mul(a.mul(c(WIDTH), a.sub(c(1.), a.mul(c(0.9), t_here))), widen);
+                    // a blade is narrower at the root, widest a tenth up, and tapers to a point over its upper half
+                    let taper = a.clamp(a.div(a.sub(c(1.), t_here), c(0.5)), c(0.), c(1.));
+                    let root = a.add(c(0.7), a.mul(c(0.3), a.clamp(a.mul(c(10.), t_here), c(0.), c(1.))));
+                    let width = a.mul(a.mul(c(WIDTH), a.mul(taper, root)), widen);
                     let reach_n = a.add(a.mul(c(0.5), a.abs(moved)), a.mul(pix, widen));
                     let reach_w = a.add(a.mul(c(0.5), width), a.mul(pix, widen));
                     let m = a.mul(
@@ -278,7 +289,10 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                     taken = a.sub(taken, w);
                     hit = a.add(hit, w);
                     t = a.add(t, a.mul(w, t_here));
-                    tint = a.add(tint, a.mul(w, a.add(c(0.8), a.mul(c(0.4), colour_k))));
+                    // a lighter midrib down the blade
+                    let rib = a.clamp(a.sub(c(1.), a.div(a.abs(along), a.add(a.mul(c(0.15), width), c(0.0003)))), c(0.), c(1.));
+                    let base = a.add(c(0.8), a.mul(c(0.4), colour_k));
+                    tint = a.add(tint, a.mul(w, a.mul(base, a.add(c(1.), a.mul(c(0.3), rib)))));
                     lx = a.add(lx, a.mul(w, lean_x));
                     lz = a.add(lz, a.mul(w, lean_z));
                 }
