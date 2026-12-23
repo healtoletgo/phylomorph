@@ -208,6 +208,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     timestamp: timing.timestamp,
     startTiming: timing.startTiming,
     finishTiming: timing.finishTiming,
+    cancelTiming: timing.cancelTiming,
     destroy,
     prepare: field?.prepare,
     evict: field?.evict,
@@ -281,6 +282,13 @@ function createTiming(device, stats, submit) {
     return true;
   }
 
+  function cancelTiming() {
+    if (!timing) return;
+    timing.queries.destroy();
+    stats.liveAllocations--;
+    timing = undefined;
+  }
+
   async function finishTiming() {
     const { count, queries } = timing;
     timing = undefined;
@@ -320,5 +328,5 @@ function createTiming(device, stats, submit) {
     return timestampWrites;
   }
 
-  return { timestamp, startTiming, finishTiming, writes, destroy: () => timing?.queries.destroy() };
+  return { timestamp, startTiming, finishTiming, cancelTiming, writes, destroy: () => timing?.queries.destroy() };
 }

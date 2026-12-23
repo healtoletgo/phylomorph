@@ -500,3 +500,9 @@ pre,
   -webkit-user-select: text;
   user-select: text;
 }
+.frame-pressure {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  pointer-events: none;
+}

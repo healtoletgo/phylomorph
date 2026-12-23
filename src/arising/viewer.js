@@ -6,6 +6,7 @@ import { el, instruments } from './instruments.js';
 import { boundedPitch, direction, maxField } from './lens.js';
 import { message } from './messages.js';
 import { navigate } from './navigation.js';
+import { createPressure, loadPercent, mountRing } from './pressure.js';
 import { studio } from './studio.js';
 import { thoughts } from './thoughts.js';
 import { validate, validatePatch } from './validation.js';
@@ -161,6 +162,40 @@ export async function startViewer(canvas, definition, scene, query, fail) {
   }
   let lastDraw = 0,
     timer = 0;
+  // Frame pressure: the ring on the Consciousness button. CPU is the frame-producing draw call below; GPU is the
+  // existing timestamp query, one frame at a time, read back asynchronously.
+  const ring = mountRing(el('thoughts-toggle'));
+  const pressure = createPressure({
+    clock: () => performance.now() / 1000,
+    request: (callback) => {
+      const id = requestAnimationFrame(callback);
+      return () => cancelAnimationFrame(id);
+    },
+    paint: ring.paint,
+    visible: () => !document.hidden,
+  });
+  document.addEventListener('visibilitychange', () => (document.hidden ? pressure.suspend() : pressure.resume()));
+  scene.pressure = pressure; // for measurement, with window.arisingScene
+  const gpu = scene.target;
+  let gpuTimed = Boolean(gpu?.timestamp),
+    gpuBusy = false;
+  if (!gpuTimed) message('GPU frame timing is unavailable here, so the pressure ring shows CPU work only.');
+  function readGpu() {
+    gpuBusy = true;
+    gpu
+      .finishTiming()
+      .then(([ms]) => pressure.measure(1, loadPercent(ms)))
+      .catch((error) => {
+        gpuTimed = false;
+        message(`GPU frame timing failed and is off: ${error.message}`);
+      })
+      .finally(() => {
+        gpuBusy = false;
+      });
+  }
+  function settle() {
+    if (flight === 0 && !dirty && !clock && !scene.moving?.()) pressure.idle();
+  }
   function remember(label) {
     clearTimeout(timer);
     timer = window.setTimeout(() => mind.record(label), 500);
@@ -231,7 +266,11 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     schedule();
   }
   function drawIfChanged() {
-    if (busy || flight >= 2 || (!dirty && !clock && !scene.moving?.())) return false;
+    if (busy || flight >= 2) return false;
+    if (!dirty && !clock && !scene.moving?.()) {
+      settle();
+      return false;
+    }
     const w = Math.round(canvas.clientWidth * devicePixelRatio);
     const h = Math.round(canvas.clientHeight * devicePixelRatio);
     if (!w || !h) return false;
@@ -247,17 +286,27 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     syncTime(view);
     editor.upload();
     editor.mark();
+    const timed = gpuTimed && !gpuBusy && gpu.startTiming(1);
     const start = performance.now();
-    const submitted = scene.draw(view);
+    let submitted;
+    try {
+      submitted = scene.draw(view);
+    } catch (error) {
+      if (timed) gpu.cancelTiming();
+      throw error;
+    }
     lastDraw = performance.now() - start;
     dirty = false;
     if (submitted) {
+      pressure.measure(0, loadPercent(lastDraw));
+      if (timed) readGpu();
       flight++;
       scene.idle().finally(() => {
         flight--;
         if (dirty || clock || scene.moving?.()) schedule();
+        else settle();
       });
-    }
+    } else if (timed) gpu.cancelTiming();
     if (clock) schedule();
     return submitted;
   }

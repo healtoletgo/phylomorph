@@ -1,0 +1,249 @@
+// @ts-check
+// Frame Pressure (meta/design/frame-pressure.md): six arcs round the Consciousness button.
+// Small pure functions first; one controller that owns no timer unless a ring is still moving.
+
+export const TOLERANCE = 0.1;
+export const MAX_LOAD = 200;
+export const K = Math.log(MAX_LOAD / TOLERANCE);
+export const SETTLING = [0.25, 2, 8]; // seconds: fast, medium, slow
+export const THICKNESS = [2.5, 1.5, 1]; // CSS px, outside to inside
+export const DIAMETER = 42;
+export const BUDGET_MS = 1000 / 60;
+/** @type {[number, [number, number, number]][]} */
+const STOPS = [
+  [35, [0x50, 0xb8, 0x73]],
+  [65, [0xe6, 0xc5, 0x37]],
+  [100, [0xe7, 0x46, 0x3a]],
+  [200, [0x76, 0x2a, 0xc4]],
+];
+
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+/** Percentage of the frame budget; unbounded. */
+export function loadPercent(workMs, budgetMs = BUDGET_MS) {
+  if (!Number.isFinite(workMs) || workMs < 0)
+    throw new RangeError(`Frame work must be a finite number of ms >= 0, got ${workMs}.`);
+  if (!(budgetMs > 0)) throw new RangeError(`Frame budget must be > 0 ms, got ${budgetMs}.`);
+  return (100 * workMs) / budgetMs;
+}
+
+/** What the ring can express: 0 to 200. */
+export const displayTarget = (raw) => clamp(raw, 0, MAX_LOAD);
+
+/** The average at `now`, from where it was anchored. */
+export function smoothedLoad(anchor, target, anchorTime, settling, now) {
+  const average = target + (anchor - target) * Math.exp((-K * Math.max(0, now - anchorTime)) / settling);
+  return Math.abs(average - target) <= TOLERANCE * (1 + 1e-9) ? target : average;
+}
+
+/** The time at which the average is exactly the target. */
+export function convergenceDeadline(anchor, target, anchorTime, settling) {
+  const delta = Math.abs(anchor - target);
+  return delta <= TOLERANCE ? anchorTime : anchorTime + (settling * Math.log(delta / TOLERANCE)) / K;
+}
+
+/** Centreline radius and width of each band, outermost first. */
+export function bandRadii(diameter = DIAMETER, thickness = THICKNESS, minInterior = 2) {
+  let outer = diameter / 2;
+  const bands = thickness.map((width) => {
+    const radius = outer - width / 2;
+    outer -= width;
+    return { radius, width };
+  });
+  if (!(outer * 2 >= minInterior))
+    throw new RangeError(
+      `Ring diameter ${diameter}px leaves an interior of ${outer * 2}px, under ${minInterior}px. Use a larger diameter or thinner bands.`,
+    );
+  return bands;
+}
+
+/** SVG path for one arc: 'cpu' fills the left, 'gpu' the right, both from the bottom centre. Zero load: ''. */
+export function arcPath(side, diameter, radius, load) {
+  if (!(load > 0)) return '';
+  const c = diameter / 2;
+  const r = radius;
+  const f = (v) => Number(v.toFixed(3));
+  const sign = side === 'cpu' ? -1 : 1;
+  let x = c;
+  let y = c - r;
+  if (load < 100) {
+    const theta = Math.PI * (load / 100);
+    x = c + sign * r * Math.sin(theta);
+    y = c + r * Math.cos(theta);
+  }
+  return `M${f(c)} ${f(c + r)}A${f(r)} ${f(r)} 0 0 ${side === 'cpu' ? 1 : 0} ${f(x)} ${f(y)}`;
+}
+
+/** Colour of a load, piecewise linear in sRGB. */
+export function loadColor(load) {
+  const last = STOPS[STOPS.length - 1];
+  let lower = STOPS[0];
+  let upper = STOPS[0];
+  if (load >= last[0]) lower = upper = last;
+  else if (load > STOPS[0][0])
+    for (let i = 1; i < STOPS.length; i++)
+      if (load <= STOPS[i][0]) {
+        lower = STOPS[i - 1];
+        upper = STOPS[i];
+        break;
+      }
+  const span = upper[0] - lower[0];
+  const t = span ? clamp((load - lower[0]) / span, 0, 1) : 0;
+  const hex = (i) =>
+    Math.round(lower[1][i] + t * (upper[1][i] - lower[1][i]))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${hex(0)}${hex(1)}${hex(2)}`.toUpperCase();
+}
+
+/** Six arcs ({d, stroke, width}; d '' = omitted) from six smoothed loads [cpu fast..slow, gpu fast..slow]; null loads are not drawn. */
+export function representation(loads, diameter = DIAMETER, thickness = THICKNESS) {
+  const bands = bandRadii(diameter, thickness);
+  return loads.map((load, i) => {
+    const band = bands[i % 3];
+    if (load === null) return { d: '', stroke: '', width: band.width };
+    return {
+      d: arcPath(i < 3 ? 'cpu' : 'gpu', diameter, band.radius, load),
+      stroke: loadColor(load),
+      width: band.width,
+    };
+  });
+}
+
+/**
+ * The controller. `clock()` is a monotonic time in seconds; `request(fn)` schedules one callback and returns a
+ * cancel function; `paint(arcs)` receives the six arcs, only when any differs from the last painted.
+ * While every average is converged, nothing is scheduled.
+ */
+export function createPressure({
+  clock,
+  request,
+  paint,
+  visible = () => true,
+  diameter = DIAMETER,
+  thickness = THICKNESS,
+}) {
+  /** @returns {{target: number, anchors: number[], time: number, deadline: number}} */
+  const side = () => ({ target: 0, anchors: [0, 0, 0], time: -1, deadline: 0 });
+  /** @type {{target: number, anchors: number[], time: number, deadline: number}[]} */
+  const sides = [side(), side()]; // cpu, gpu
+  /** @type {(() => void) | null} */
+  let cancel = null;
+  let last = '';
+  let dirty = true;
+  bandRadii(diameter, thickness);
+
+  function values(s, now) {
+    return s.time >= 0
+      ? s.anchors.map((a, i) => (now >= s.deadline ? s.target : smoothedLoad(a, s.target, s.time, SETTLING[i], now)))
+      : [null, null, null];
+  }
+  function render() {
+    if (!dirty || !visible()) return;
+    const now = clock();
+    const arcs = representation([...values(sides[0], now), ...values(sides[1], now)], diameter, thickness);
+    dirty = false;
+    const key = arcs.map((a) => a.d + a.stroke).join('|');
+    if (key !== last) {
+      last = key;
+      paint(arcs);
+    }
+  }
+  function converged(now) {
+    return sides.every((s) => now >= s.deadline);
+  }
+  function tick() {
+    cancel = null;
+    dirty = true;
+    render();
+    if (!converged(clock())) wake();
+  }
+  function wake() {
+    if (cancel || !visible() || converged(clock())) return;
+    cancel = request(tick);
+  }
+
+  /** A measurement: processor 0 (cpu) or 1 (gpu), raw percent of frame budget. Returns true when it changed anything. */
+  function measure(processor, raw) {
+    if (!Number.isFinite(raw) || raw < 0)
+      throw new RangeError(`Frame pressure must be a finite percent >= 0, got ${raw}.`);
+    const s = sides[processor];
+    const target = displayTarget(raw);
+    const now = clock();
+    if (s.time >= 0 && target === s.target) return false;
+    if (s.time >= 0)
+      s.anchors = s.anchors.map((a, i) =>
+        now >= s.deadline ? s.target : smoothedLoad(a, s.target, s.time, SETTLING[i], now),
+      );
+    else s.anchors = [target, target, target];
+    s.target = target;
+    s.time = now;
+    s.deadline = Math.max(...s.anchors.map((a, i) => convergenceDeadline(a, target, now, SETTLING[i])));
+    dirty = true;
+    render();
+    wake();
+    return true;
+  }
+
+  return {
+    measure,
+    /** The scene went idle: pressure settles to zero (only on a side that has been measured). */
+    idle() {
+      for (const [i, s] of sides.entries()) if (s.time >= 0) measure(i, 0);
+    },
+    /** The ring became visible again: show where it is now, and carry on if it is still moving. */
+    resume() {
+      dirty = true;
+      render();
+      wake();
+    },
+    /** Hidden or unmounted: release the callback. State is kept. */
+    suspend() {
+      cancel?.();
+      cancel = null;
+    },
+    /** Test and diagnostics. */
+    get pending() {
+      return cancel !== null;
+    },
+  };
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+
+/** Mount the six arcs in `button`, without changing its layout or behaviour; returns paint(arcs). */
+export function mountRing(button, diameter = DIAMETER, thickness = THICKNESS) {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${diameter} ${diameter}`);
+  svg.setAttribute('width', String(diameter));
+  svg.setAttribute('height', String(diameter));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.classList.add('frame-pressure');
+  const paths = thickness.concat(thickness).map(() => {
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke-linecap', 'butt');
+    path.setAttribute('display', 'none');
+    svg.append(path);
+    return path;
+  });
+  button.append(svg);
+  return {
+    paint(arcs) {
+      arcs.forEach((arc, i) => {
+        const path = paths[i];
+        if (arc.d === '') {
+          if (path.getAttribute('display') !== 'none') path.setAttribute('display', 'none');
+          return;
+        }
+        if (path.getAttribute('d') !== arc.d) path.setAttribute('d', arc.d);
+        if (path.getAttribute('stroke') !== arc.stroke) path.setAttribute('stroke', arc.stroke);
+        if (path.getAttribute('stroke-width') !== String(arc.width))
+          path.setAttribute('stroke-width', String(arc.width));
+        if (path.hasAttribute('display')) path.removeAttribute('display');
+      });
+    },
+    unmount: () => svg.remove(),
+  };
+}
