@@ -1,7 +1,6 @@
-// The one wind, written once: a velocity (m/s) at a place and time, read by the sea now and by the grass later.
+// The one wind, written once: a velocity (m/s) at a place and time, read by the sea and the grass.
 // Ported from Landfall's `wind()` (src/landfall/wind.ts): the mean wind, and gusts, three octaves of frozen turbulence
-// the wind carries along at its own speed, each octave as far as the footprint resolves it. What it drops goes to the
-// variance. Position is metres east and north of the Eye; the wind blows toward -(sin from, cos from).
+// the wind carries along at its own speed, each octave as far as the footprint resolves it. Position is metres east and north of the Eye; the wind blows toward -(sin from, cos from).
 // Differences from the GLSL: the noise is Arising's own lattice noise (no per-stream salts: each octave has its own
 // lattice offset), and time is an f32 input, so the carry keeps its bits for minutes, not days.
 use crate::{filtered::Filtered, noise::noise, Arena, F, V};
@@ -40,15 +39,11 @@ pub(crate) fn frame_with(a: &Arena, first: usize, still: bool) -> Frame {
     }
 }
 
-// the velocity and the variance are read by the grass (step 2 of meta/design/arising-grass.md)
-#[allow(dead_code)]
 pub(crate) struct Wind {
     /// the velocity, east in x and north in z (y is 0)
     pub velocity: V,
     /// the speed in m/s
     pub speed: F,
-    /// the share of the gusts' swing the footprint dropped, as a variance of the unit gust
-    pub variance: F,
 }
 
 // (size along the wind, size across it, lattice offset, weight) as GUSTS in wind.ts
@@ -63,7 +58,6 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
         return Wind {
             velocity: a.v([0., 0., 0.]),
             speed: w.speed,
-            variance: a.f(0.),
         };
     }
     let c = |x| a.f(x);
@@ -91,7 +85,6 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
     let along = a.add(a.mul(x, dx), a.mul(z, dz));
     let across = a.sub(a.mul(x, a.sub(c(0.), dz)), a.mul(z, a.sub(c(0.), dx)));
     let mut gusts = c(0.);
-    let mut variance = c(0.);
     for (i, &(size, wide, k, weight)) in GUSTS.iter().enumerate() {
         let carried = a.div(a.mul(w.speed, w.time), c(size));
         let u = a.sub(a.add(a.div(along, c(size)), c(k)), carried);
@@ -108,7 +101,6 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
             1. / 12.,
         );
         gusts = a.add(gusts, octave.mean);
-        variance = a.add(variance, octave.variance);
     }
     let g = a.clamp(
         a.add(c(0.5), a.mul(c(1.35), a.sub(gusts, c(0.5)))),
@@ -122,6 +114,5 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
     Wind {
         velocity: a.scale(dir, speed),
         speed,
-        variance,
     }
 }
