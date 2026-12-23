@@ -456,3 +456,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | builder (Sonnet 5.5) | Grass step 2: the mean | 110,306 | arising-grass |
 | 2026-12-22 | builder (Sonnet 5.5) | Grass step 3: the walk unrolled | 163,996 | arising-grass |
 | 2026-12-22 | builder (Sonnet 5.5) | Kernel fold, grass walk as one fold | 176,453 | arising-grass |
+| 2026-12-22 | orin (Opus 5.5) | Kernel fold post-build review | 50,395 | arising-grass |
+| 2026-12-22 | builder (Sonnet 5.5) | Fold language fixes (Part sealed, Op::Done) | n/a | arising-grass |
