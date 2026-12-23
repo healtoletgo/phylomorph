@@ -147,7 +147,9 @@ pub(crate) fn stand(
     filtered: bool,
 ) -> Stand {
     let lean = lean(a, w, at, footprint, damping);
-    stand_leaning(a, ray, normal, footprint, height, lean, sun, day, sunlit, fill, warm, filtered)
+    stand_leaning(
+        a, ray, normal, footprint, height, lean, sun, day, sunlit, fill, warm, filtered,
+    )
 }
 
 /// The stand with no wind: where the blades are drawn the mean shows only in their gaps and needs no walk of the wind.
@@ -165,7 +167,9 @@ pub(crate) fn calm(
     warm: V,
 ) -> Stand {
     let still = a.v([0., 0., 0.]);
-    stand_leaning(a, ray, normal, footprint, height, still, sun, day, sunlit, fill, warm, true)
+    stand_leaning(
+        a, ray, normal, footprint, height, still, sun, day, sunlit, fill, warm, true,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -185,12 +189,17 @@ fn stand_leaning(
 ) -> Stand {
     let c = |x| a.f(x);
     let reach = reach(a, ray, normal, height);
-    // the mean of height squared over what is seen of the blades: much of their length from above, the tips from low
-    let seen = a.sub(c(1.), a.div(c(0.70), a.add(c(1.), a.mul(c(0.02), reach))));
+    // where along a blade the first blade a ray meets is hit: the ray loses `reach` of the stand's cover down the whole
+    // height, so the chance it is still unhit at a depth `d` below the tips is exp(-reach * d); the three samples
+    // (t = 0.25, 0.6, 0.95) share what each third of the height holds of that, over all the stand holds. A low look
+    // (a long reach) sees almost only tips; a look from above sees the whole length.
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
     let blade = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, sunlit, fill, warm);
-    let low = a.mul(c(0.4), a.sub(c(1.), seen));
-    let high = a.add(c(0.2), a.mul(c(0.4), seen));
+    let unhit = |depth: f32| a.exp(a.mul(c(-depth), reach));
+    let all = a.sub(c(1.), unhit(1.));
+    let high = a.div(a.sub(c(1.), unhit(0.22)), all);
+    let low = a.div(unhit(0.58), all);
+    let low = a.sub(low, a.div(unhit(1.), all));
     let mid = a.sub(c(1.), a.add(low, high));
     // a bench's variant without the filtering shows one blade, the middle one, with no variance
     if !filtered {

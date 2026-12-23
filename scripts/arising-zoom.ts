@@ -121,7 +121,10 @@ for (const pitch of pitches) {
     const m = means[i] as [number, number, number];
     const share = m.map((v, c) => v / (ref[c] as number));
     worst = Math.max(worst, ...share.map((s) => Math.abs(s - 1)));
-    process.stdout.write(`  fov ${String(f).padStart(5)}: ${share.map((s) => s.toFixed(3)).join(' / ')}\n`);
+    const linear = m.map((v) => v.toFixed(4)).join(' ');
+    process.stdout.write(
+      `  fov ${String(f).padStart(5)}: ${share.map((s) => s.toFixed(3)).join(' / ')}  (linear ${linear})\n`,
+    );
   });
 }
 process.stdout.write(`worst share off 1: ${worst.toFixed(3)} (tolerance ${tol})\n`);
