@@ -207,6 +207,28 @@ const BLOCKS_KEPT = 300000;
 const blocks = new Map();
 let cacheKey = '';
 let cacheTerrain = null;
+// the listing's scratch, kept between listings: the cells as a Float32Array that grows (4 numbers a block), and the blocks of
+// a ring as flat numbers (6 a block: i, j, ax, ay, w, need)
+let cellBuf = new Float32Array(4096);
+let cellCount = 0;
+const mine = [];
+const pushCell = (a, b, c, d) => {
+  if (4 * cellCount + 4 > cellBuf.length) {
+    const grown = new Float32Array(2 * cellBuf.length);
+    grown.set(cellBuf);
+    cellBuf = grown;
+  }
+  cellBuf.set([a, b, c, d], 4 * cellCount++);
+};
+
+/** One line a ring for the benchmark's report, worked out only when asked. */
+function reportOf(listed) {
+  return listed.rings.map((r, k) => {
+    const ringGroups = listed.groups.filter((g) => g.ring === k);
+    const blades = ringGroups.reduce((n, g) => n + g.count * g.slots, 0);
+    return `ring ${k}: ${r.near.toFixed(1)}-${r.end.toFixed(1)} m, ${r.count} blocks of ${r.sub}x${r.sub} sub-cells, ${blades} blades, ${blades * (2 * r.segs - 1) * 3} vertices`;
+  });
+}
 
 /** The rings and the cells a view lists. `view` is the camera as the kernel gives it (four rows of four: forward,
  * right and up per pixel, then the centre and lens). */
@@ -228,14 +250,13 @@ export function listCells(view, grass, terrain) {
   // a blade is gone at a third of its length in pixels: drawn_'s own ratio reads the stand's mean height (BLADE_PX 3)
   const reach = Math.min(ENDS.at(-1), (0.5 * (grass[0] + grass[1])) / (3 * px)) * 1.001;
   const rings = [];
-  const cells = [];
+  cellCount = 0;
   const smooth = (a, b, x) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
   const projectAt = projector(view);
   const outside = frustum(view, 8);
-  const report = [];
   const allGroups = [];
   const logarithmic = view[16] > 0.5;
   const eyeHeight = terrain.heights[0] + clearance;
@@ -273,10 +294,10 @@ export function listCells(view, grass, terrain) {
     }
     const ringShare = Math.min(1, share * 1.02);
     const slotsOf = (most, keep) => Math.min(most, TUFT * Math.ceil((most * Math.min(ringShare, keep * 1.02)) / TUFT));
-    const first = cells.length / 4;
+    const first = cellCount;
     const lo = Math.floor(-last / size) - 1;
     const hi = Math.ceil(last / size) + 1;
-    const mine = [];
+    mine.length = 0;
     // one block of w x w sub-cells at (ax, ay) of cell (i, j): list it, split it, or leave it out
     const visit = (i, j, ax, ay, w) => {
       const x0 = (i + ax / sub) * size;
@@ -304,12 +325,9 @@ export function listCells(view, grass, terrain) {
         const reachUp = 1.5 * Math.max(grass[0], grass[1]) + 0.1;
         let floor = Infinity,
           roof = -Infinity;
-        for (const [x, z] of [
-          [x0, z0],
-          [x1, z0],
-          [x0, z1],
-          [x1, z1],
-        ]) {
+        for (let c = 0; c < 4; c++) {
+          const x = c & 1 ? x1 : x0;
+          const z = c & 2 ? z1 : z0;
           const h = groundAt(terrain.heights, x, z, eyeHeight, logarithmic, false).h - eyeHeight;
           floor = Math.min(floor, h);
           roof = Math.max(roof, h);
@@ -393,13 +411,7 @@ export function listCells(view, grass, terrain) {
       }
       if (!(inside || w === 1)) {
         const h = w / 2;
-        for (const [bx, by] of [
-          [0, 0],
-          [h, 0],
-          [0, h],
-          [h, h],
-        ])
-          visit(i, j, ax + bx, ay + by, h);
+        for (let c = 0; c < 4; c++) visit(i, j, ax + (c & 1 ? h : 0), ay + (c & 2 ? h : 0), h);
         return;
       }
       let need = slotsOf(most, 1);
@@ -410,22 +422,24 @@ export function listCells(view, grass, terrain) {
         for (let n = 0; n <= 6; n++) keep = Math.max(keep, keepAt(k, dLo + ((dHi - dLo) * n) / 6, facing));
         need = slotsOf(most, keep);
       }
-      if (need > 0) mine.push({ i, j, ax, ay, w, need });
+      if (need > 0) mine.push(i, j, ax, ay, w, need);
     };
     for (let j = lo; j <= hi; j++) for (let i = lo; i <= hi; i++) visit(i, j, 0, 0, sub);
     // the blocks that need the same slots draw together: buckets of 3, 6, 12, ... up to the ring's own
     const groups = [];
     const bucket = (n) => Math.min(slotsOf(mostSub * sub * sub, 1), TUFT * 2 ** Math.ceil(Math.log2(n / TUFT)));
-    mine.sort((p, q) => bucket(p.need) - bucket(q.need));
-    for (const c of mine) {
-      const sl = bucket(c.need);
+    const order = Array.from({ length: mine.length / 6 }, (_, n) => n);
+    order.sort((p, q) => bucket(mine[6 * p + 5]) - bucket(mine[6 * q + 5]));
+    for (const n of order) {
+      const at = 6 * n;
+      const sl = bucket(mine[at + 5]);
       if (!groups.length || groups.at(-1).slots !== sl)
-        groups.push({ ring: k, first: cells.length / 4, count: 0, slots: sl, segs: SEGS[k] });
+        groups.push({ ring: k, first: cellCount, count: 0, slots: sl, segs: SEGS[k] });
       groups.at(-1).count++;
-      cells.push(c.i, c.j, k + 16 * Math.log2(c.w), c.ax * 256 + c.ay);
+      pushCell(mine[at], mine[at + 1], k + 16 * Math.log2(mine[at + 4]), mine[at + 2] * 256 + mine[at + 3]);
     }
     allGroups.push(...groups);
-    const count1 = cells.length / 4 - first;
+    const count1 = cellCount - first;
     rings.push({
       first,
       count: count1,
@@ -437,11 +451,6 @@ export function listCells(view, grass, terrain) {
       near,
       end,
     });
-    const blades = groups.reduce((n, g) => n + g.count * g.slots, 0);
-    const verts = (2 * SEGS[k] - 1) * 3;
-    report.push(
-      `ring ${k}: ${near.toFixed(1)}-${end.toFixed(1)} m, ${count1} blocks of ${sub}x${sub} sub-cells, ${blades} blades, ${blades * verts} vertices`,
-    );
     from = end;
   }
   // per ring: (cell, near, end, slots), (segs, most, sub-cells a side), (in from, in to, out from, out to)
@@ -454,7 +463,7 @@ export function listCells(view, grass, terrain) {
     );
     if (next) table.set([0.8 * ENDS[k], ENDS[k]], 12 * k + 10);
   });
-  return { rings, groups: allGroups, cells: new Float32Array(cells), table, report };
+  return { rings, groups: allGroups, cells: cellBuf.subarray(0, 4 * cellCount), table };
 }
 
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
@@ -504,7 +513,10 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   let terrain = null;
   let key = '';
   const stats = {
-    report: [],
+    /** the ring lines, worked out when read (the benchmark's report) */
+    get report() {
+      return reportOf(listed);
+    },
     blades: 0,
     instances: 0,
     rings: 0,
@@ -553,11 +565,34 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     device.queue.writeBuffer(instances, 0, listed.cells);
     device.queue.writeBuffer(ringBuffer, 0, listed.table);
     stats.writeMs = performance.now() - listEnd;
-    stats.report = listed.report;
     stats.instances = listed.cells.length / 4;
     stats.rings = listed.rings.length;
     stats.blades = listed.groups.reduce((n, r) => n + r.count * r.slots, 0);
     stats.vertices = listed.groups.reduce((n, r) => n + r.count * r.slots * (2 * r.segs - 1) * 3, 0);
+  }
+
+  // A blade's triangle strip as an indexed list, so a corner its triangles share is run once: per blade 2 segs + 1 corners
+  // (the shader's v), triangle t taking corners t, t+1, t+2 in alternating order. One buffer a seg count, grown as needed.
+  const indexBuffers = new Map();
+  function indicesFor(segs, slots) {
+    let held = indexBuffers.get(segs);
+    if (held && held.slots >= slots) return held.buffer;
+    const per = 2 * segs + 1;
+    const data = new Uint32Array(slots * (2 * segs - 1) * 3);
+    let n = 0;
+    for (let b = 0; b < slots; b++)
+      for (let tri = 0; tri < 2 * segs - 1; tri++)
+        for (let corner = 0; corner < 3; corner++)
+          data[n++] = b * per + tri + (tri % 2 === 0 ? corner : corner === 0 ? 0 : 3 - corner);
+    const buffer = device.createBuffer({
+      label: 'Arising blade indices',
+      size: data.byteLength,
+      usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(buffer, 0, data);
+    held = { slots, buffer };
+    indexBuffers.set(segs, held);
+    return buffer;
   }
 
   function encode(pass, format) {
@@ -587,7 +622,8 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     stats.drawnVertices = 0;
     for (const r of rings) {
       if (!r.count || !r.slots) continue;
-      pass.draw(r.slots * (2 * r.segs - 1) * 3, r.count, 0, r.first);
+      pass.setIndexBuffer(indicesFor(r.segs, r.slots), 'uint32');
+      pass.drawIndexed(r.slots * (2 * r.segs - 1) * 3, r.count, 0, 0, r.first);
       stats.drawnInstances += r.count;
       stats.drawnVertices += r.count * r.slots * (2 * r.segs - 1) * 3;
     }

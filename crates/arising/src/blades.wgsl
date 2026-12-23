@@ -83,9 +83,10 @@ struct Shown {
     let band = rings[3u * ring + 2u];
     let size = r0.x;
     let segs = u32(r1.x);
-    let corners = (2u * segs - 1u) * 3u;
+    // an indexed draw (blades.js): each blade has 2 segs + 1 corners, shared by its triangles
+    let corners = 2u * segs + 1u;
     let blade = vertex / corners;
-    let k = vertex - blade * corners;
+    let v = vertex - blade * corners;
     let ci = i32(cell.x);
     let cj = i32(cell.y);
     // the blade is the nth of a block: sub-cell n mod w^2 of it, that sub-cell's (n / w^2)th, whatever the block
@@ -130,9 +131,6 @@ struct Shown {
     let keep = share * ringBand;
     if rank >= keep { return out; }
     // the strip's corner: row up the blade and side
-    let tri = k / 3u;
-    let corner = k - tri * 3u;
-    let v = tri + select(select(3u - corner, 0u, corner == 0u), corner, (tri & 1u) == 0u);
     let side = f32(v & 1u);
     let t = f32(v / 2u) / f32(segs);
     let foot = select(select(1.0, 0.6, segs > 1u), 0.3, segs > 2u);
