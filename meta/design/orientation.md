@@ -3,6 +3,10 @@
 Shawn, 2026-12-23: "the orientation widget could be much improved", with the specification below, his, verbatim. It
 replaces the astrolabe drawn by `astrolabe()` in src/arising/eye.js on `#orient-toggle`.
 
+**Decided by Shawn, 2026-12-23:** the button keeps the name **Orient** (as its panel is named), not the spec's
+"Orientation". Built in e5fdcc7c; the sun dot and the pitch/fov aperture of the astrolabe are gone, as the spec shows three
+values only. No explorer page.
+
 ```yaml
 specification:
   name: Phylomorph Orientation Microvisualization
