@@ -456,7 +456,7 @@ mod tests {
     #[test]
     fn sun_fades_through_twilight_while_moon_sets_behind_horizon() {
         let a = Arena::default();
-        let ray = a.norm(a.pixel());
+        let ray = a.norm(a.point());
         let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, None);
         let mut plan = a.compile(root);
         for solar in [true, false] {
@@ -508,7 +508,7 @@ mod tests {
         // Reference pixels from Bedrock c3f410f, 640 × 640, 50° vertical field
         // of view, latitude 40 on 2026-06-21. Dither is a one-code tolerance.
         let a = Arena::default();
-        let ray = a.norm(a.pixel());
+        let ray = a.norm(a.point());
         let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, None);
         let mut plan = a.compile(root);
         let focal = 320. / 25_f32.to_radians().tan();

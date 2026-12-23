@@ -55,7 +55,7 @@ fn distribution(a: &Arena, point: V) -> V {
 }
 fn source() -> Plan {
     let a = Arena::default();
-    a.compile(distribution(&a, a.pixel()))
+    a.compile(distribution(&a, a.point()))
 }
 pub fn kernel() -> String {
     source().field()

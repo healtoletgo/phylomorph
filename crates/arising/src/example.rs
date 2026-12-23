@@ -64,7 +64,7 @@ fn glow(night: bool) -> Example {
     let a = Arena::default();
     let sun = a.input3(0, "sun direction");
     let centre = a.input3(1, "where the Eye looks");
-    let ray = a.norm(a.minus(centre, a.pixel()));
+    let ray = a.norm(a.minus(centre, a.point()));
     let height = a.y(sun);
     let strength = a.mul(a.f(1.6), height);
     let clouds = a.input(2, "cloud cover");
@@ -105,7 +105,7 @@ fn glow(night: bool) -> Example {
 /// The agreement test's fields: two smooth hills, or a soft disc that may move with time.
 fn checkpoint(disc: bool, moving: bool) -> Example {
     let a = Arena::default();
-    let p = a.pixel();
+    let p = a.point();
     let (x, y, time) = (a.x(p), a.y(p), a.z(p));
     let c = |v| a.f(v);
     let square = |v| a.mul(v, v);
@@ -156,7 +156,7 @@ impl Example {
         let depth = if fixed {
             a.f(0.)
         } else {
-            a.mul(a.x(a.pixel()), a.f(1. / 480.))
+            a.mul(a.x(a.point()), a.f(1. / 480.))
         };
         let half = a.mul(a.f(0.5), depth);
         let rest = a.sub(a.f(1.), half);
@@ -206,7 +206,7 @@ impl Example {
     pub fn skipped(&self) -> u32 {
         let p = &self.plan;
         (0..p.nodes.len())
-            .filter(|&id| p.emitted[id] && !matches!(p.nodes[id].op, Op::Pixel | Op::Attribute))
+            .filter(|&id| p.emitted[id] && !matches!(p.nodes[id].op, Op::Point | Op::Attribute))
             .filter(|&id| p.skipped(id))
             .count() as u32
     }

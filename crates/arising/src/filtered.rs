@@ -120,7 +120,7 @@ mod tests {
     fn both(length: f32, footprint: f32, phase: f32) -> ([f32; 2], [f32; 2]) {
         let a = Arena::default();
         let k = std::f32::consts::TAU / length;
-        let at = a.pixel();
+        let at = a.point();
         let wave = |p: V| a.sin(a.add(a.mul(a.x(p), a.f(k)), a.f(phase)));
         let share = a.sub(
             a.f(1.),

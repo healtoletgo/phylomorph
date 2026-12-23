@@ -32,7 +32,7 @@ impl Plan {
         match node.op {
             Op::Literal(value) => literal(value),
             Op::Attribute => "sample_data".to_owned(),
-            Op::Pixel => "sample_point".to_owned(),
+            Op::Point => "sample_point".to_owned(),
             _ => format!("n{}", self.original_ids[id]),
         }
     }
@@ -163,7 +163,7 @@ impl Plan {
                 }
             } else if self.emitted[id] {
                 match node.op {
-                    Op::Pixel | Op::Attribute | Op::Index(_) | Op::State(..) => continue,
+                    Op::Point | Op::Attribute | Op::Index(_) | Op::State(..) => continue,
                     Op::Literal(_) | Op::Input(..) => unreachable!(),
                     Op::Fold(f) => {
                         self.emit_fold(code, f, field, prefix, opened);

@@ -249,7 +249,7 @@ impl Coast {
         let d = ridge::encounter(&a, ray, height);
         let geometry = a.compile(a.vec(d.0, a.f(0.), a.f(0.)));
         let hit = if retained {
-            ridge::Encounter(a.z(a.pixel()))
+            ridge::Encounter(a.z(a.point()))
         } else {
             d
         };
@@ -443,7 +443,7 @@ impl Coast {
 
 fn fixture() -> Plan {
     let a = Arena::default();
-    let index = a.floor(a.x(a.pixel()));
+    let index = a.floor(a.x(a.point()));
     let hit = ridge::fixture(&a, index);
     let k = a.input(0, "extinction");
     let t = transmission(&a, k, index);
@@ -472,8 +472,8 @@ mod tests {
     #[test]
     fn segments_compose() {
         let a = Arena::default();
-        let k = a.x(a.pixel());
-        let d = a.y(a.pixel());
+        let k = a.x(a.point());
+        let d = a.y(a.point());
         let apply = |l, d| through(&a, l, a.v([0.12, 0.32, 0.73]), transmission(&a, k, d));
         let black = a.v([0.; 3]);
         let whole = a.compile(apply(black, d));

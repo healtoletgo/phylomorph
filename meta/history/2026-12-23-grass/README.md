@@ -43,7 +43,7 @@ The colour check reads 1, taken with the blades left out.
    away from the sun. Blades and mean now share `grass::sunlit`, and on such a slope the brightness held within 2%
    across zooms. Ask him for the view and hour if he still sees it.
 6. **Decisions held back for Shawn, one at a time** (orin's proposals):
-   - rename `pixel()` to `point()`;
+   - ~~rename `pixel()` to `point()`~~ done 2026-12-23;
    - rename draw.js's `depth` prepass to `hits`;
    - let `compile` take any `Values`;
    - Frame Pressure numbers in the Messages panel (step 10 of his spec).

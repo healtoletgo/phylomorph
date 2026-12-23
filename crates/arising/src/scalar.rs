@@ -28,7 +28,7 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
     let v = |i| arg(i).v();
     match op {
         Op::Literal(value) => value,
-        Op::Input(..) | Op::Pixel | Op::Attribute => unreachable!("inputs are supplied separately"),
+        Op::Input(..) | Op::Point | Op::Attribute => unreachable!("inputs are supplied separately"),
         Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..) | Op::Done(_) => {
             unreachable!("a fold's values are supplied by the fold")
         }
@@ -247,7 +247,7 @@ impl Plan {
                 continue;
             }
             match node.op {
-                Op::Pixel => values[id] = Value::V(point.pixel),
+                Op::Point => values[id] = Value::V(point.pixel),
                 Op::Attribute => values[id] = Value::V(point.data),
                 Op::Literal(_)
                 | Op::Input(..)
@@ -312,7 +312,7 @@ mod tests {
     fn reuses_frame_arithmetic_and_shares_sample_values() {
         let arena = Arena::default();
         let frame = arena.scale(arena.input3(0, "vector"), arena.input(1, "scale"));
-        let pixel = arena.pixel();
+        let pixel = arena.point();
         let shared = arena.plus(pixel, frame);
         let root = arena.plus(shared, shared);
         let _unused = arena.input(2, "unreachable");
@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(folded.stats()[0], 1);
         assert_eq!(folded.stats()[3], 0);
 
-        let pixel = arena.pixel();
+        let pixel = arena.point();
         let predicate = arena.input_bool(0, "include");
         let root = arena.scale(
             arena.norm(pixel),
@@ -372,6 +372,6 @@ mod tests {
     fn rejects_handles_from_another_arena() {
         let first = Arena::default();
         let second = Arena::default();
-        second.norm(first.pixel());
+        second.norm(first.point());
     }
 }

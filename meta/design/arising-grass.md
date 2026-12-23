@@ -329,10 +329,11 @@ gains `createBlades` beside `createDepth`, with an instanced draw. The picture w
 tested against it.
 
 The two new words are *blades* (the pass) and the instanced draw. The blade's root and number reach the kernel's
-functions through `Attribute`, not `pixel()`, which keeps `pixel()` to one job.
+functions through `Attribute`, not `point()`, which keeps `point()` to one job.
 
 Orin also proposed renaming `pixel()` to `point()` and draw.js's `depth` prepass to `hits`, and that `compile` take any
-`Values`. Each is its own decision, put to Shawn separately and not bundled with the port.
+`Values`. Each was its own decision, put to Shawn separately and decided by him on 2026-12-23. Built, each in its own commit:
+`pixel()` is now `point()` (done); the depth prepass is now `hits` (pending); `compile` takes any `Values` (pending).
 
 ### The port, built (2026-12-23)
 
@@ -343,7 +344,7 @@ pass; the picture writes `d / (d + 50)` as its depth and the blades test against
 of blades listed), and the mean reads the first and third, so the hand-off is one function. Soil shows only where blades
 are listed in full (`kept` is 1); past that the stand's own mean fills the gaps.
 
-Deviations from the form above: `shade_` takes the fraction up the blade through `pixel().x` (the attribute holds the
+Deviations from the form above: `shade_` takes the fraction up the blade through `point().x` (the attribute holds the
 root's three numbers and has no room for a fourth); `drawn_`'s attribute is (footprint, height above the sea, steepness),
 and it also carries the stand and `kept` (one more output, no new function). A blade's colour is the lit blade at its
 height times its own number's tone (0.8 to 1.2); Landfall's seed heads, rush, flowers and growth are not in this port.

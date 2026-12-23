@@ -155,7 +155,7 @@ tuple_values!(A, B2, C, D, E, G);
 pub(crate) enum Op {
     Literal(Value),
     Input(usize, &'static str, Value),
-    Pixel,
+    Point,
     Attribute,
     Component(usize),
     Vector,
@@ -207,7 +207,7 @@ impl Op {
             | Self::State(_, value)
             | Self::Final(_, _, value) => value,
             Self::Done(_) => Value::B(false),
-            Self::Pixel
+            Self::Point
             | Self::Attribute
             | Self::Vector
             | Self::Plus
@@ -408,7 +408,7 @@ impl Arena {
         }
         let (sample, looped) = flags.unwrap_or_else(|| {
             (
-                matches!(op, Op::Pixel | Op::Attribute)
+                matches!(op, Op::Point | Op::Attribute)
                     || args[..count].iter().any(|&id| nodes[id].sample),
                 args[..count].iter().any(|&id| nodes[id].looped),
             )
@@ -470,8 +470,8 @@ impl Arena {
         V(self.push(Op::Attribute, &[]), self.id)
     }
     #[track_caller]
-    pub fn pixel(&self) -> V {
-        V(self.push(Op::Pixel, &[]), self.id)
+    pub fn point(&self) -> V {
+        V(self.push(Op::Point, &[]), self.id)
     }
 
     #[track_caller]
@@ -860,14 +860,14 @@ impl Plan {
     fn analyze(&mut self) {
         let count = self.nodes.len();
         for node in &mut self.nodes {
-            node.sample = matches!(node.op, Op::Pixel | Op::Attribute);
+            node.sample = matches!(node.op, Op::Point | Op::Attribute);
         }
         loop {
             let mut changed = false;
             for id in 0..count {
                 let node = &self.nodes[id];
                 let sample = match node.op {
-                    Op::Pixel | Op::Attribute => true,
+                    Op::Point | Op::Attribute => true,
                     Op::State(f, _) | Op::Fold(f) => self.folds[f].varying,
                     _ => node.dependencies(&self.folds).any(|d| self.nodes[d].sample),
                 };
@@ -1016,7 +1016,7 @@ impl Plan {
 
         let mut boundaries = vec![false; count];
         for (id, node) in self.nodes.iter().enumerate() {
-            if self.emitted[id] && !matches!(node.op, Op::Pixel | Op::Attribute) {
+            if self.emitted[id] && !matches!(node.op, Op::Point | Op::Attribute) {
                 self.sample_ops += usize::from(!matches!(
                     node.op,
                     Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..) | Op::Done(_)
@@ -1077,7 +1077,7 @@ mod support_tests {
     #[should_panic(expected = "sample escaped support scope")]
     fn guarded_local_cannot_escape() {
         let a = Arena::default();
-        let p = a.pixel();
+        let p = a.point();
         let mut local = p;
         a.when(a.b(false), p, || {
             local = a.plus(p, p);
@@ -1089,7 +1089,7 @@ mod support_tests {
     #[test]
     fn scopes_nest_and_a_when_carries_any_values() {
         let a = Arena::default();
-        let p = a.pixel();
+        let p = a.point();
         let x = a.x(p);
         let (f, v, b) = a.when(
             a.less(a.f(0.), x),
@@ -1149,7 +1149,7 @@ mod support_tests {
 
     /// acc grows by the pixel's x each step; done past 5. Returns (acc, steps, done).
     fn sample_fold(a: &Arena, limit: u32) -> V {
-        let x = a.x(a.pixel());
+        let x = a.x(a.point());
         let ((acc, steps), done) = a.fold(limit, (a.f(0.), a.f(0.)), |a, _, (acc, steps)| {
             let next = a.add(acc, x);
             ((next, a.add(steps, a.f(1.))), a.less(a.f(5.), next))
@@ -1188,7 +1188,7 @@ mod support_tests {
     #[test]
     fn folds_nest_and_carry_whens_and_each_other() {
         let a = Arena::default();
-        let x = a.x(a.pixel());
+        let x = a.x(a.point());
         // an inner fold in the step: adds (outer index * x) three times, so the outer sums 3 * x * (0 + 1 + 2)
         let (nested, _) = a.fold(3, a.f(0.), |a, i, acc| {
             let (inner, _) = a.fold(3, a.f(0.), |a, _, s| (a.add(s, a.mul(i, x)), a.b(false)));

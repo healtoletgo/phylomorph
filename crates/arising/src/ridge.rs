@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn nearest_fixture() {
         let a = Arena::default();
-        let mut plan = a.compile(fixture(&a, a.x(a.pixel())));
+        let mut plan = a.compile(fixture(&a, a.x(a.point())));
         plan.update(&[]);
         for (index, expected) in [17., -12., 17., -17., 0., 0.].into_iter().enumerate() {
             let actual = plan.sample([index as f32 + 0.5, 0., 0.])[0];

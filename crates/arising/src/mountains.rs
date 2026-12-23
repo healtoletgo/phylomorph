@@ -48,7 +48,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
     } else {
         (ray_at(a), a.input(6, "pixel angular width"))
     };
-    let hit = a.z(a.pixel());
+    let hit = a.z(a.point());
     let distance = a.abs(hit);
     let water = a.less(c(0.), hit);
     let sky_ray = a.when(water, ray, || {
@@ -216,11 +216,11 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> [V; 3] 
     let bend = grass::lean(a, &w, bend, c(0.), damping);
     // the lit blade at the fraction `t` up it (the pixel's x), rooted at the attribute
     let root = a.attribute();
-    let t = a.x(a.pixel());
+    let t = a.x(a.point());
     // the ground's slope under the root, which the land's own light reads
     let sunlit = grass::sunlit(
         a,
-        [a.y(a.pixel()), a.z(a.pixel())],
+        [a.y(a.point()), a.z(a.point())],
         a.input3(4, "sun direction"),
     );
     let eye = a.x(a.input3(EYE, "eye height above the sea"));

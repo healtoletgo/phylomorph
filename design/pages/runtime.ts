@@ -167,7 +167,7 @@ export const page: Page = {
       pre(
         `let sun    = a.input3(0, "sun direction");     // where the Sun is
 let centre = a.input3(1, "where the Eye looks");
-let ray    = a.norm(a.minus(centre, a.pixel())); // this pixel's direction
+let ray    = a.norm(a.minus(centre, a.point())); // this point's direction
 let angle  = a.acos(a.dot(ray, sun));          // angle to the Sun
 let glow   = a.exp(a.mul(a.f(-4.), angle));    // 1 at the Sun, then fading
 let strength = a.mul(a.f(1.6), a.y(sun));     // more when the Sun is high

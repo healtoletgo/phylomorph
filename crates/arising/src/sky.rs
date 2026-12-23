@@ -170,7 +170,7 @@ pub fn disc_coverage(a: &Arena, inner: F, outer: F, distance: F) -> F {
 }
 
 pub fn ray_at(a: &Arena) -> V {
-    let p = a.pixel();
+    let p = a.point();
     let centre = a.input3(3, "centre");
     let offset = a.minus(p, centre);
     let east = a.scale(a.input3(1, "right per pixel"), a.x(offset));
@@ -184,7 +184,7 @@ pub fn ray_at(a: &Arena) -> V {
 // This one graph feeds terrain visibility, colour and scalar probes.
 pub fn lens_ray(a: &Arena) -> V {
     let centre = a.input3(3, "centre and projection");
-    let offset = a.minus(a.pixel(), centre);
+    let offset = a.minus(a.point(), centre);
     let mode = a.z(centre);
     let right = a.input3(1, "right per pixel");
     let q = a.minus(
