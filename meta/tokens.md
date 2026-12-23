@@ -484,3 +484,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Sun round: no frames when no land is in view; blades culled to the frustum (near rings had no test); readbacks found | 119,048 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | CPU round: far blocks' terrain cached between listings; benchmark trimmed to 23 s with probes | 123,823 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Middle-zoom darkening: the mean keeps the stand's cover under the blades; scripts/arising-zoom.ts | 107,885 | benchmark |
+| 2026-12-23 (afternoon) | designer (Opus 5.5, main thread) | Orin's four, Orientation instrument, phone benchmark and Copy report, Eye 15.6 → 9.5 ms on the phone | 31.4k in, 151.3k out, 48.7m cache read, 380.5k cache write ($15.83); session total $29.99 (Sonnet $14.10, Haiku $0.05), API 1h 37m, wall 3h 43m | session |
