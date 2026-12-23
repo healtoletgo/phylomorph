@@ -163,7 +163,6 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
                 a.mul(stand, rest),
             );
             let glow = blades.glow;
-            let lean = blades.lean;
             let found = grass::near(
                 a,
                 &grass::Walk {
@@ -172,7 +171,8 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
                     distance,
                     footprint,
                     height: grass,
-                    lean,
+                    wind: &frame,
+                    lean_per_ms: a.mul(c(grass::GRASS_LEAN), a.sub(c(1.), damping)),
                     stand,
                     share: drawn,
                     patches,

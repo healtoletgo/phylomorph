@@ -11,7 +11,7 @@ use crate::{
     Arena, F, V,
 };
 
-const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
+pub(crate) const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
 const BASE: [f32; 3] = [0.034, 0.064, 0.011]; // linear, before the light
 const TIP: [f32; 3] = [0.15, 0.22, 0.038];
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
@@ -24,8 +24,6 @@ pub(crate) struct Stand {
     pub cover: F,
     /// the full share the blades could hide (before the drawn ones are taken out), as a reach: cover = 1 - exp(-reach)
     pub reach: F,
-    /// the lean the wind gives a blade (x east, z north)
-    pub lean: V,
     /// the glow where the light is behind a blade
     pub glow: F,
 }
@@ -100,7 +98,6 @@ pub(crate) fn stand(
     let high = a.add(c(0.2), a.mul(c(0.4), seen));
     let mid = a.sub(c(1.), a.add(low, high));
     Stand {
-        lean,
         glow,
         reach,
         shown: Filtered::over(
@@ -120,6 +117,8 @@ const OPEN_ENOUGH: f32 = 0.01;
 /// the side of a hash cell, metres: `PER_CELL` blades each give the stand's density (625 / m^2)
 const PER_CELL: usize = 2;
 const CELL: f32 = 0.0566;
+/// the ground run (in fine cells) after which the walk's cell doubles; after three times it, it doubles again
+const LEVEL_AT: f32 = 10.;
 /// the widest a blade is, at its root (populations.ts)
 const WIDTH: f32 = 0.011;
 /// the most a blade's tip curves of itself, metres, either way along its broad face's normal. With the wind's bend
@@ -147,7 +146,11 @@ pub(crate) struct Near {
 }
 
 /// What a ray needs to be walked through a stand's layer.
-pub(crate) struct Walk {
+pub(crate) struct Walk<'a> {
+    /// the one wind, read at the blades
+    pub wind: &'a Frame,
+    /// lean per m/s of wind (GRASS_LEAN, less the stand's damping)
+    pub lean_per_ms: F,
     pub ray: V,
     /// the ground's normal where the ray meets it
     pub normal: V,
@@ -157,8 +160,6 @@ pub(crate) struct Walk {
     pub footprint: F,
     /// the stand's height, low and high (metres)
     pub height: [f32; 2],
-    /// the lean the wind gives a blade (x east, z north, as `Stand::lean`)
-    pub lean: V,
     /// the stand's share of the ground (a blade exists where a hash of its own is below it)
     pub stand: F,
     /// `share` at this footprint
@@ -173,7 +174,7 @@ pub(crate) struct Walk {
 /// so these are all a ray in the cell can meet), is met by solving the ray's crossing of its ribbon, exactly, then
 /// tested against the blade's outline there. Nothing is sampled, so no blade is cut into pieces. One fold: a pixel stops
 /// when the blades it has found are opaque or the ground is passed, and pays only for the cells it crossed.
-pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
+pub(crate) fn near(a: &Arena, k: &Walk<'_>, shade: &dyn Fn(F, V) -> V) -> Near {
     let c = |x| a.f(x);
     let is = |x: F, y: F| a.select(a.less(x, y), c(1.), c(0.));
     let low = |x: F, y: F| a.select(a.less(x, y), x, y);
@@ -192,15 +193,29 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
     );
     let path = a.div(c(top), down);
     let pix = a.mul(c(0.5), k.footprint);
-    let (wx, wz) = (a.x(k.lean), a.z(k.lean));
     // no blade here is drawn one by one (no stand, or the footprint is past the share): nothing to find, so one step only
     let wanted = a.mul(is(c(0.5), k.stand), is(c(0.02), k.share));
-    // how far along the ray a blade's lean can put it out of its cell
-    let margin = a.div(c(0.022), hz);
     let ((colour, open, at), done) = a.fold(
         STEPS as u32,
         (a.v([0., 0., 0.]), c(1.), c(0.)),
         |a, _i, (colour, open, at)| {
+            // thin by rank: the cell grows by powers of two with how far the ray has run over the ground inside the layer,
+            // so a grazing ray crosses a few cells at each size. A coarser cell keeps the 2 lowest-ranked of the 4^level
+            // fine blades it covers, and widens them 4^level times, so the stand's share of the ground is the same.
+            let run = a.mul(at, hz);
+            let lvl = a.add(is(c(LEVEL_AT * CELL), run), is(c(3. * LEVEL_AT * CELL), run));
+            let ws = a.select(a.less(c(1.5), lvl), c(16.), a.select(a.less(c(0.5), lvl), c(4.), c(1.)));
+            let cs = a.mul(c(CELL), a.select(a.less(c(1.5), lvl), c(4.), a.select(a.less(c(0.5), lvl), c(2.), c(1.))));
+            let salt = a.mul(lvl, c(1_000_003.));
+            let margin = a.div(a.add(c(0.022), a.mul(c(0.5 * WIDTH), a.sub(ws, c(1.)))), hz);
+            // the wind at the step's place only picks which cells to test (the lattice is swayed to find the blades);
+            // each blade's own bend is its root's wind, below
+            let reach0 = a.add(a.sub(k.distance, path), at);
+            let gale = wind(a, k.wind, a.vec(a.mul(rx, reach0), c(0.), a.mul(rz, reach0)), c(0.5));
+            let (wx, wz) = (
+                a.mul(a.x(gale.velocity), k.lean_per_ms),
+                a.mul(a.z(gale.velocity), k.lean_per_ms),
+            );
             // the ground track's cell at the step's start, in the lattice the wind has swayed (as the mean height does)
             let place = |u: F| {
                 let g = a.mul(a.sub(path, u), down);
@@ -212,14 +227,14 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                 )
             };
             let (qx, qz) = place(at);
-            let (fx, fz) = (a.div(qx, c(CELL)), a.div(qz, c(CELL)));
+            let (fx, fz) = (a.div(qx, cs), a.div(qz, cs));
             let (ci, cj) = (a.floor(fx), a.floor(fz));
             let (ex, ez) = (a.sub(fx, ci), a.sub(fz, cj));
             // the ray's speed over the lattice per metre of its length (the sway's change included)
             let g0 = a.mul(a.sub(path, at), down);
             let (vx, vz) = (
-                a.div(a.add(rx, a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wx, c(1. / hmean)))), c(CELL)),
-                a.div(a.add(rz, a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wz, c(1. / hmean)))), c(CELL)),
+                a.div(a.add(rx, a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wx, c(1. / hmean)))), cs),
+                a.div(a.add(rz, a.mul(a.mul(c(2.), a.mul(g0, down)), a.mul(wz, c(1. / hmean)))), cs),
             );
             // the length to the cell's far wall along each axis
             let wall = |e: F, v: F| {
@@ -252,8 +267,19 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
             let (mut best, mut t, mut tint, mut lx, mut lz) = (c(1e9), c(0.), c(0.), c(0.), c(0.));
             let mut found = c(0.);
             for &(i, j) in &cells {
+                // each blade bends by the wind at its own root: the same for every pixel that meets it
+                let here = wind(
+                    a,
+                    k.wind,
+                    a.vec(a.mul(a.add(i, c(0.5)), cs), c(0.), a.mul(a.add(j, c(0.5)), cs)),
+                    c(0.5),
+                );
+                let (cwx, cwz) = (
+                    a.mul(a.x(here.velocity), k.lean_per_ms),
+                    a.mul(a.z(here.velocity), k.lean_per_ms),
+                );
                 for b in 0..PER_CELL {
-                    let stream = |n: f32| a.hash(i, a.add(j, c((n + 16. * b as f32) * 100003.)));
+                    let stream = |n: f32| a.hash(i, a.add(a.add(j, c((n + 16. * b as f32) * 100003.)), salt));
                     let (rank, keep, ju, jv) = (stream(1.), stream(2.), stream(3.), stream(4.));
                     let (hh, lean_k, facing, colour_k) =
                         (stream(5.), stream(6.), stream(7.), stream(8.));
@@ -265,8 +291,8 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                     );
                     let (nx, nz) = (a.sub(c(0.), al_z), al_x);
                     let own = a.div(a.mul(c(OWN_REACH), a.sub(a.mul(c(2.), lean_k), c(1.))), height);
-                    let (lean_x, lean_z) = (a.add(wx, a.mul(own, nx)), a.add(wz, a.mul(own, nz)));
-                    let (root_x, root_z) = (a.mul(a.add(i, ju), c(CELL)), a.mul(a.add(j, jv), c(CELL)));
+                    let (lean_x, lean_z) = (a.add(cwx, a.mul(own, nx)), a.add(cwz, a.mul(own, nz)));
+                    let (root_x, root_z) = (a.mul(a.add(i, ju), cs), a.mul(a.add(j, jv), cs));
                     // where the blade's bent ribbon is, at the ray's distance u into the layer
                     let rel = |u: F| {
                         let g = a.mul(a.sub(path, u), down);
@@ -317,7 +343,7 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
                     // a blade is narrower at the root, widest a tenth up, and tapers to a point over its upper half
                     let taper = a.clamp(a.div(a.sub(c(1.), t_here), c(0.5)), c(0.), c(1.));
                     let root = a.add(c(0.7), a.mul(c(0.3), a.clamp(a.mul(c(10.), t_here), c(0.), c(1.))));
-                    let width = a.mul(a.mul(c(WIDTH), a.mul(taper, root)), widen);
+                    let width = a.mul(a.mul(a.mul(c(WIDTH), ws), a.mul(taper, root)), widen);
                     let reach_w = a.add(a.mul(c(0.5), width), a.mul(pix, widen));
                     let m = a.mul(
                         a.mul(crosses, is(a.abs(along), reach_w)),
