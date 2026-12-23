@@ -52,6 +52,25 @@ export const page: Page = {
       id: 'vw-to',
       title: 'Proposed: a ring of pictures worth staying with',
       body:
+        table(
+          ['The&nbsp;form', ''],
+          [
+            [
+              'What&nbsp;it&nbsp;is',
+              'The ring of pictures around the Eye: what is seen in each direction, and the order a visit meets them in.',
+            ],
+            [
+              'How&nbsp;it&nbsp;is&nbsp;written',
+              '<pre>part saddle = view { toward = @NE  holds = ridge, meadow }</pre>',
+            ],
+            [
+              'At&nbsp;each&nbsp;distance',
+              'Something at every distance, from grass at your feet to far ranges at 50 km, with felt distance running from awareness to infinity.',
+            ],
+            ['It&nbsp;depends&nbsp;on', 'Every form in that direction.'],
+            ['It&nbsp;shapes', 'Where a visit starts, the saved views, and which picture comes next when you turn.'],
+          ],
+        ) +
         `<p class="lead">Because the Eye never moves, a world is really a ring of pictures. Turn a little, and there should be another one worth staying with.</p>
 <p>So a place is composed from where the Eye stands. A map that looks beautiful from above can be dull from inside, and the reverse is common too.</p>` +
         h3('vw-coast', 'One coast, sixteen views') +

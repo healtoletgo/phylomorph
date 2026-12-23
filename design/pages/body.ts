@@ -22,6 +22,25 @@ export const page: Page = {
       id: 'bo-to',
       title: 'Proposed: the body at the centre',
       body:
+        table(
+          ['The&nbsp;form', ''],
+          [
+            [
+              'What&nbsp;it&nbsp;is',
+              'The part of experience that is always there: breath, hands, a face, the body as it is felt.',
+            ],
+            ['How&nbsp;it&nbsp;is&nbsp;written', '<pre>part hush = light { brightness = 1 - 0.2 * breath.out }</pre>'],
+            [
+              'At&nbsp;each&nbsp;distance',
+              'The hands closest of all, and given the most care; the face, seen in mirrors; the rest mostly felt, and drawn simply.',
+            ],
+            ['It&nbsp;depends&nbsp;on', 'The person: breath and touch are inputs, nodes that read nothing.'],
+            [
+              'It&nbsp;shapes',
+              `The nearest scale of the scene, and, when a scene asks, its <a href="#light">light</a>.`,
+            ],
+          ],
+        ) +
         `
 <p>In real experience the body is always there: hands at the edge of sight, breath, warmth, the weight of sitting. Phylomorph should have it too, as one more thing that appears.</p>` +
         h3('bo-near', 'What is closest gets the most care') +

@@ -25,6 +25,25 @@ export const page: Page = {
       id: 'wa-to',
       title: 'Proposed: water made from its own movements',
       body:
+        table(
+          ['The&nbsp;form', ''],
+          [
+            [
+              'What&nbsp;it&nbsp;is',
+              'Rivers and seas, made of a few movements an artist can place: flow, the surface’s shape, ripples and light.',
+            ],
+            ['How&nbsp;it&nbsp;is&nbsp;written', '<pre>part swell = wave { behind = boulder }</pre>'],
+            [
+              'At&nbsp;each&nbsp;distance',
+              'Near: ripples, and what shows through. Between: waves and the shape of the surface. Far: a reflection of the sky and the land, and a colour.',
+            ],
+            [
+              'It&nbsp;depends&nbsp;on',
+              `The <a href="#land">land</a> (low ground, banks, rocks), the wind, and the movements placed by hand.`,
+            ],
+            ['It&nbsp;shapes', 'What the sky and the land look like mirrored, and the green of its banks.'],
+          ],
+        ) +
         `
 <p>Water’s beauty is in its shape, and its shape comes from what it meets. A rock splits a stream, and an eddy turns behind it. Phylomorph describes those movements directly, so an artist can place one wave and leave the rest calm.</p>` +
         h3('wa-layers', 'Four layers') +

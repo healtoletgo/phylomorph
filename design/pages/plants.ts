@@ -31,6 +31,26 @@ export const page: Page = {
       id: 'pa-to',
       title: 'Proposed: one wind through living things',
       body:
+        table(
+          ['The&nbsp;form', ''],
+          [
+            ['What&nbsp;it&nbsp;is', 'Grass, flowers and trees, each one itself, and the one wind that moves them.'],
+            [
+              'How&nbsp;it&nbsp;is&nbsp;written',
+              `<pre>part meadow = grass { where = @*/2m..300m
+                      height = 30cm * (1 - 0.5 * shade.depth) }</pre>`,
+            ],
+            [
+              'At&nbsp;each&nbsp;distance',
+              'At arm’s length, single blades lit from behind; across a meadow, tufts; on a hillside, a sheen the wind moves; on a far range, a colour. All four must agree where they meet.',
+            ],
+            [
+              'It&nbsp;depends&nbsp;on',
+              `The <a href="#land">land</a> (slope and wetness), the <a href="#light">light</a> (shade), and the wind.`,
+            ],
+            ['It&nbsp;shapes', 'The shadows on the ground, and most of what is within reach.'],
+          ],
+        ) +
         `
 <p>Wind crosses the grass, then the trees, then the water, and each answers in its own way. That shared movement is what makes a place feel alive.</p>` +
         fig(

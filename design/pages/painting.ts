@@ -20,6 +20,7 @@ export const page: Page = {
       title: 'Proposed: evoke nature, don’t simulate it',
       body:
         `<blockquote>A painter doesn’t simulate the ocean. A painter understands the ocean well enough to evoke it.</blockquote>
+<p class="aside">This page is the Library’s idea. Each page after it describes one form of nature in the same order: what it is, how it is written, how it appears at each distance, what it depends on and what it shapes. The lines of scene language are sketches, as in the introduction: the spelling is not settled, and none of them runs yet.</p>
 <p>There are two ways to make a convincing river. One calculates how water behaves and hopes that beauty comes out. The other knows what rivers <em>look like</em>: smooth where they run deep, folded behind a rock, white where they fall. Then it places those things where they belong. Phylomorph does the second.</p>` +
         table(
           ['Approach', 'The question it asks', 'Its place here'],

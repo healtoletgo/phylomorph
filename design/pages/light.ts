@@ -22,6 +22,32 @@ export const page: Page = {
       id: 'li-to',
       title: 'Proposed: one light for everything',
       body:
+        table(
+          ['The&nbsp;form', ''],
+          [
+            [
+              'What&nbsp;it&nbsp;is',
+              'The Sun, the Moon, the sky and the air: one light that every form in view answers to.',
+            ],
+            [
+              'How&nbsp;it&nbsp;is&nbsp;written',
+              `<pre>part shade = shadow { of = summit  toward = sun }
+part glow = moonlight { reaches = memory.site }</pre>`,
+            ],
+            [
+              'At&nbsp;each&nbsp;distance',
+              'One light at every distance. Near, it is colour and shadow on each surface; far, the air takes over, and each layer is paler and bluer than the one in front.',
+            ],
+            [
+              'It&nbsp;depends&nbsp;on',
+              'The hour, the date and the place (true positions from the ephemeris), and any light an artist places or overrules.',
+            ],
+            [
+              'It&nbsp;shapes',
+              `The colour of every surface, the shadows the <a href="#plants">grass</a> reads, and the haze that carries <a href="#land">distance</a>.`,
+            ],
+          ],
+        ) +
         `
 <p>One Sun, one sky and one air light everything in view. When light changes, the mountain, the grass and a hand change together.</p>` +
         fig(

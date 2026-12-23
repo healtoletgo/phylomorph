@@ -19,6 +19,26 @@ export const page: Page = {
       id: 'la-to',
       title: 'Proposed: land that looks shaped by time',
       body:
+        table(
+          ['The&nbsp;form', ''],
+          [
+            ['What&nbsp;it&nbsp;is', 'Mountains and ground that look raised, worn down and drained.'],
+            [
+              'How&nbsp;it&nbsp;is&nbsp;written',
+              `<pre>let ridge = mountain { where = @NE/4km..9km  height = 900m..1200m }
+part summit = ridge.peak { height = 1150m }</pre>`,
+            ],
+            [
+              'At&nbsp;each&nbsp;distance',
+              'Near: earth and stones. Between: slopes, with rock where they are steep and green where water would run. Far: pale, blue layers, drawn simply, because no one can reach them.',
+            ],
+            ['It&nbsp;depends&nbsp;on', 'Its own number, and any summit the artist raises or lowers.'],
+            [
+              'It&nbsp;shapes',
+              `Where <a href="#water">water</a> runs, where <a href="#plants">plants</a> grow, what casts a <a href="#light">shadow</a>, and what the Eye can see at all.`,
+            ],
+          ],
+        ) +
         `
 <p>Random bumps don’t look like land. Real land has a history: it was raised, worn down and drained, and what grows on it follows.</p>` +
         table(
