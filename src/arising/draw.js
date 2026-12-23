@@ -363,36 +363,59 @@ function createTiming(device, stats, submit) {
   const timestamp = device.features.has('timestamp-query');
   let timing;
 
+  // Two slots, allocated once (grown only for a larger count), reused: a slot still mapping is skipped, never queued.
+  const ring = [{}, {}];
+
+  function claim(count) {
+    const slot = ring.find((s) => !s.busy);
+    if (!slot) return undefined;
+    if (!slot.queries || slot.capacity < count * 4) {
+      if (slot.queries) {
+        slot.queries.destroy();
+        slot.resolved.destroy();
+        slot.readback.destroy();
+        stats.liveAllocations -= 3;
+      }
+      const size = count * 32;
+      slot.capacity = count * 4;
+      slot.queries = device.createQuerySet({ type: 'timestamp', count: slot.capacity });
+      slot.resolved = device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+      slot.readback = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      stats.liveAllocations += 3;
+    }
+    return slot;
+  }
+
   function startTiming(count) {
     if (!timestamp) return false;
     if (timing) throw new Error('Sky timing is already active.');
-    timing = { count: 0, hitsRan: [], queries: device.createQuerySet({ type: 'timestamp', count: count * 4 }) };
-    stats.liveAllocations++;
+    const slot = claim(count);
+    if (!slot) return false;
+    slot.busy = true;
+    timing = { count: 0, hitsRan: [], limit: count * 4, slot };
     return true;
   }
 
   function cancelTiming() {
     if (!timing) return;
-    timing.queries.destroy();
-    stats.liveAllocations--;
+    timing.slot.busy = false;
     timing = undefined;
   }
 
   async function finishTiming() {
-    const { count, queries, hitsRan } = timing;
+    if (!timing) throw new Error('Sky timing was not started (every slot of the timing ring was in use).');
+    const { count, hitsRan, slot } = timing;
+    const { queries, resolved, readback } = slot;
     timing = undefined;
     const size = count * 32;
-    const resolved = device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
-    const readback = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-    stats.liveAllocations += 2;
     try {
       const encoder = device.createCommandEncoder();
       encoder.resolveQuerySet(queries, 0, count * 4, resolved, 0);
       encoder.copyBufferToBuffer(resolved, 0, readback, 0, size);
       submit(encoder);
       stats.readbacks++;
-      await readback.mapAsync(GPUMapMode.READ);
-      const times = new BigUint64Array(readback.getMappedRange());
+      await readback.mapAsync(GPUMapMode.READ, 0, size);
+      const times = new BigUint64Array(readback.getMappedRange(0, size));
       const ms = (from, to) => Number(times[to] - times[from]) / 1e6;
       // the hits pass is only encoded when the view changed; `parts` is each frame's hits pass and picture pass alone
       const parts = Array.from({ length: count }, (_, i) => ({
@@ -407,10 +430,8 @@ function createTiming(device, stats, submit) {
       const totals = Array.from({ length: count }, (_, i) => (hitsRan[i] ? ms(i * 4, i * 4 + 3) : parts[i].picture));
       return Object.assign(totals, { parts });
     } finally {
-      resolved.destroy();
-      readback.destroy();
-      queries.destroy();
-      stats.liveAllocations -= 3;
+      if (readback.mapState === 'mapped') readback.unmap();
+      slot.busy = false;
     }
   }
 
@@ -418,8 +439,8 @@ function createTiming(device, stats, submit) {
     let timestampWrites;
     if (timing) {
       const index = timing.count * 4;
-      if (index >= timing.queries.count) throw new Error('Sky timing sample count exceeded.');
-      timestampWrites = { querySet: timing.queries, index };
+      if (index >= timing.limit) throw new Error('Sky timing sample count exceeded.');
+      timestampWrites = { querySet: timing.slot.queries, index };
       timing.hitsRan.push(false);
       timestampWrites.record = (ran) => {
         timing.hitsRan[index / 4] = ran;
@@ -429,5 +450,18 @@ function createTiming(device, stats, submit) {
     return timestampWrites;
   }
 
-  return { timestamp, startTiming, finishTiming, cancelTiming, writes, destroy: () => timing?.queries.destroy() };
+  return {
+    timestamp,
+    startTiming,
+    finishTiming,
+    cancelTiming,
+    writes,
+    destroy() {
+      for (const s of ring) {
+        s.queries?.destroy();
+        s.resolved?.destroy();
+        s.readback?.destroy();
+      }
+    },
+  };
 }

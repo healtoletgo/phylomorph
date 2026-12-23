@@ -168,7 +168,9 @@ function watchBuild() {
       checking = false;
     }
   }
-  setInterval(check, 5000);
-  document.addEventListener('visibilitychange', check);
+  setInterval(check, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void check();
+  });
   void check();
 }
