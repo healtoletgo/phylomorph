@@ -199,7 +199,8 @@ fold. Each part:
   final.
 - **The result** is the final state and the final `done`. *(Orin)* `done` means the same thing inside the step and in
   the result. A loop that ran `limit` times without being done has `done` false, and that is how the step cap is
-  counted, the same way for every loop. (grass.rs's `capped` becomes `!done`.)
+  counted, the same way for every loop. (A walk that spreads its steps over a long layer always ends by the last step,
+  so it counts the spreading as its cap: grass.rs counts "spread or not done". Orin, after the build.)
 
 Lowering. The step's nodes are built once, so the graph holds one step, whatever the limit:
 
