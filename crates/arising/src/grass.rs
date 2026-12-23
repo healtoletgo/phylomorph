@@ -22,6 +22,40 @@ pub(crate) struct Stand {
     pub shown: Filtered<V>,
     /// the share of the ground the blades hide from this angle
     pub cover: F,
+    /// the full share the blades could hide (before the drawn ones are taken out), as a reach: cover = 1 - exp(-reach)
+    pub reach: F,
+    /// the lean the wind gives a blade (x east, z north)
+    pub lean: V,
+    /// the glow where the light is behind a blade
+    pub glow: F,
+}
+
+/// Landfall's bladeShade at the fraction `t` up a blade bent by `lean` (the broad face leans away from the bend, more
+/// so higher up): the colour the stand's mean and every drawn blade share.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn lit_blade(a: &Arena, t: F, lean: V, glow: F, sun: V, day: F, fill: V, warm: V) -> V {
+    let c = |x| a.f(x);
+    let albedo = a.scale(
+        a.mix(a.v(BASE), a.v(TIP), t),
+        a.add(c(1.), a.mul(a.mul(t, t), a.mul(t, t))),
+    );
+    let n = a.norm(a.plus(a.v([0., 1., 0.]), a.scale(lean, a.mul(c(-2.), t))));
+    let half = a.add(c(0.5), a.mul(c(0.5), t));
+    let direct = a.mul(
+        a.mul(
+            a.add(a.clamp(a.dot(n, sun), c(0.), c(1.)), a.mul(glow, t)),
+            half,
+        ),
+        day,
+    );
+    product(
+        a,
+        albedo,
+        a.plus(
+            a.scale(fill, a.add(c(0.4), a.mul(c(0.6), t))),
+            a.scale(warm, a.mul(c(1.5), direct)),
+        ),
+    )
 }
 
 /// The stand `height` (metres: its low and high) seen along `ray` at `at` over ground of normal `normal`, through a
@@ -61,34 +95,205 @@ pub(crate) fn stand(
         a.mul(c(GRASS_LEAN), a.sub(c(1.), damping)),
     );
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
-    let blade = |t: f32| {
-        let albedo = a.scale(a.mix(a.v(BASE), a.v(TIP), c(t)), c(1. + t * t * t * t));
-        // the broad face leans away from the way the blade is bent; the more so higher up
-        let n = a.norm(a.plus(a.v([0., 1., 0.]), a.scale(lean, c(-2. * t))));
-        let direct = a.mul(
-            a.mul(
-                a.add(a.clamp(a.dot(n, sun), c(0.), c(1.)), a.mul(glow, c(t))),
-                c(0.5 + 0.5 * t),
-            ),
-            day,
-        );
-        product(
-            a,
-            albedo,
-            a.plus(
-                a.scale(fill, c(0.4 + 0.6 * t)),
-                a.scale(warm, a.mul(c(1.5), direct)),
-            ),
-        )
-    };
+    let blade = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, fill, warm);
     let low = a.mul(c(0.4), a.sub(c(1.), seen));
     let high = a.add(c(0.2), a.mul(c(0.4), seen));
     let mid = a.sub(c(1.), a.add(low, high));
     Stand {
+        lean,
+        glow,
+        reach,
         shown: Filtered::over(
             a,
             &[(low, blade(0.25)), (mid, blade(0.6)), (high, blade(0.95))],
         ),
         cover,
+    }
+}
+
+/// The step cap: how many steps a pixel's walk through the grass layer may take (meta/design/arising-grass.md, "The
+/// step cap"). A limit of the graphics chip, set by measurement, here and nowhere else. A pixel that reaches it with no
+/// opaque blade found is counted (`Near::capped`), never clipped silently.
+pub(crate) const STEPS: usize = 6;
+/// the side of a hash cell, metres: about one blade each at the stand's density (1 / 625 m^2)
+const CELL: f32 = 0.04;
+/// the widest a blade is, at its root (populations.ts)
+const WIDTH: f32 = 0.011;
+/// the most a blade leans of itself (a slope), either way along its broad face's normal
+const SELF_LEAN: f32 = 0.3;
+
+/// The share of the stand's blades drawn one by one (rank below it) at a footprint: all of them while a pixel is
+/// narrower than a blade, none once it is several blades wide. The rest are in the mean.
+pub(crate) fn share(a: &Arena, footprint: F) -> F {
+    a.sub(
+        a.f(1.),
+        a.smooth(a.f(0.5 * WIDTH), a.f(2.5 * WIDTH), footprint),
+    )
+}
+
+/// What the walk through the layer found: the colour of the blades it hit (already weighted by what they cover),
+/// how much of the pixel is left open behind them, and 1 where the cap made the walk coarse and found nothing.
+pub(crate) struct Near {
+    pub colour: V,
+    pub open: F,
+    /// the share of the layer the cap kept a fine walk from (the steps were spread over it, coarser)
+    pub lost: F,
+    pub capped: F,
+}
+
+/// What a ray needs to be walked through a stand's layer.
+pub(crate) struct Walk {
+    pub ray: V,
+    /// the ground's normal where the ray meets it
+    pub normal: V,
+    /// the distance along the ray to the ground
+    pub distance: F,
+    /// metres across a pixel there
+    pub footprint: F,
+    /// the stand's height, low and high (metres)
+    pub height: [f32; 2],
+    /// the lean the wind gives a blade (x east, z north, as `Stand::lean`)
+    pub lean: V,
+    /// the stand's share of the ground (a blade exists where a hash of its own is below it)
+    pub stand: F,
+    /// `share` at this footprint
+    pub share: F,
+    /// the broad colour patches the mean carries, which every blade carries too
+    pub patches: F,
+}
+
+/// The walk: from where the ray enters the layer (the tallest blade over the ground's plane), front to back through
+/// `STEPS` steps, each testing the blades rooted in the four hash cells nearest the ray, stopping (by weight) at the
+/// first opaque blade. Unrolled; the kernel has no loop and no early exit, so every step is worked out.
+pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
+    let c = |x| a.f(x);
+    let is = |x: F, y: F| a.select(a.less(x, y), c(1.), c(0.));
+    let low = |x: F, y: F| a.select(a.less(x, y), x, y);
+    let top = k.height[1];
+    let (rx, rz) = (a.x(k.ray), a.z(k.ray));
+    let hz = a.clamp(a.sqrt(a.add(a.mul(rx, rx), a.mul(rz, rz))), c(0.05), c(1.));
+    // how fast the ray drops toward the ground's plane, per metre of its length
+    let down = a.clamp(
+        a.div(
+            a.sub(c(0.), a.dot(k.ray, k.normal)),
+            a.clamp(a.y(k.normal), c(0.2), c(1.)),
+        ),
+        c(0.02),
+        c(10.),
+    );
+    let path = a.div(c(top), down);
+    // a step is one cell across the ground and a fifth of the tallest blade down
+    let fine = low(a.div(c(CELL), hz), a.div(c(0.2 * top), down));
+    // a layer that takes more than the cap's steps is walked in steps spread over all of it, never cut short
+    let dt = a.select(
+        a.less(a.mul(c(STEPS as f32), fine), path),
+        a.div(path, c(STEPS as f32)),
+        fine,
+    );
+    let (dx, dz) = (a.mul(rx, dt), a.mul(rz, dt));
+    let drop = a.mul(down, dt);
+    let pix = a.mul(c(0.5), k.footprint);
+    let (wx, wz) = (a.x(k.lean), a.z(k.lean));
+    // each pixel starts its steps a different part of a step in, so that where the steps are spread the lattice of
+    // steps shows as grain, not as rings
+    let shot = a.pixel();
+    let late = a.clamp(
+        a.mul(
+            c(4.),
+            a.sub(c(1.), a.div(a.mul(c(STEPS as f32), fine), path)),
+        ),
+        c(0.),
+        c(1.),
+    );
+    let phase = a.add(
+        c(0.5),
+        a.mul(
+            late,
+            a.sub(a.hash(a.floor(a.x(shot)), a.floor(a.y(shot))), c(0.5)),
+        ),
+    );
+    let mut colour = a.v([0., 0., 0.]);
+    let mut open = c(1.);
+    for step in 0..STEPS {
+        let into = a.mul(a.add(c(step as f32), phase), dt);
+        let reach = a.sub(k.distance, a.sub(path, into));
+        let g = a.mul(a.sub(path, into), down);
+        let above = is(c(0.), g);
+        let (px, pz) = (a.mul(rx, reach), a.mul(rz, reach));
+        // the two cells nearest along each axis: the one it is in, and the neighbour on its nearer side
+        let pair = |p: F| {
+            let f = a.div(p, c(CELL));
+            let i = a.floor(f);
+            let near_left = is(a.sub(f, i), c(0.5));
+            [i, a.sub(a.add(i, c(1.)), a.mul(c(2.), near_left))]
+        };
+        let (is_, js) = (pair(px), pair(pz));
+        let (mut taken, mut hit, mut t, mut tint, mut lx, mut lz) =
+            (c(1.), c(0.), c(0.), c(0.), c(0.), c(0.));
+        for &i in &is_ {
+            for &j in &js {
+                let stream = |n: f32| a.hash(i, a.add(j, c(n * 100003.)));
+                let (rank, keep, ju, jv) = (stream(1.), stream(2.), stream(3.), stream(4.));
+                let (hh, lean_k, facing, colour_k) =
+                    (stream(5.), stream(6.), stream(7.), stream(8.));
+                let height = a.add(c(k.height[0]), a.mul(c(k.height[1] - k.height[0]), hh));
+                let psi = a.mul(c(std::f32::consts::TAU), facing);
+                let (along_x, along_z) = (
+                    a.sin(a.add(psi, c(std::f32::consts::FRAC_PI_2))),
+                    a.sin(psi),
+                );
+                let (nx, nz) = (a.sub(c(0.), along_z), along_x);
+                let own = a.mul(c(SELF_LEAN), a.sub(a.mul(c(2.), lean_k), c(1.)));
+                let (lean_x, lean_z) = (a.add(wx, a.mul(own, nx)), a.add(wz, a.mul(own, nz)));
+                let t_here = a.div(g, height);
+                let bend = a.mul(g, t_here);
+                let rel_x = a.sub(px, a.add(a.mul(a.add(i, ju), c(CELL)), a.mul(bend, lean_x)));
+                let rel_z = a.sub(pz, a.add(a.mul(a.add(j, jv), c(CELL)), a.mul(bend, lean_z)));
+                let across = a.add(a.mul(rel_x, nx), a.mul(rel_z, nz));
+                let along = a.add(a.mul(rel_x, along_x), a.mul(rel_z, along_z));
+                // how far the ray moves across the broad face in a step, counting the blade's own bend
+                let lean_n = a.add(a.mul(lean_x, nx), a.mul(lean_z, nz));
+                let moved = a.sub(
+                    a.add(a.mul(dx, nx), a.mul(dz, nz)),
+                    a.mul(a.mul(c(2.), t_here), a.mul(lean_n, drop)),
+                );
+                // a blade just below the share widens in from nothing
+                let widen = a.clamp(a.mul(c(20.), a.sub(k.share, rank)), c(0.), c(1.));
+                let width = a.mul(a.mul(c(WIDTH), a.sub(c(1.), a.mul(c(0.9), t_here))), widen);
+                let reach_n = a.add(a.mul(c(0.5), a.abs(moved)), a.mul(pix, widen));
+                let reach_w = a.add(a.mul(c(0.5), width), a.mul(pix, widen));
+                let m = a.mul(
+                    a.mul(is(a.abs(across), reach_n), is(a.abs(along), reach_w)),
+                    a.mul(
+                        a.mul(is(rank, k.share), is(keep, k.stand)),
+                        a.mul(is(t_here, c(1.)), above),
+                    ),
+                );
+                let w = a.mul(taken, m);
+                taken = a.sub(taken, w);
+                hit = a.add(hit, w);
+                t = a.add(t, a.mul(w, t_here));
+                tint = a.add(tint, a.mul(w, a.add(c(0.8), a.mul(c(0.4), colour_k))));
+                lx = a.add(lx, a.mul(w, lean_x));
+                lz = a.add(lz, a.mul(w, lean_z));
+            }
+        }
+        let shown = a.scale(shade(t, a.vec(lx, c(0.), lz)), a.mul(tint, k.patches));
+        colour = a.plus(colour, a.scale(shown, a.mul(open, hit)));
+        open = a.mul(open, a.sub(c(1.), hit));
+    }
+    // the cap was reached when the steps had to be spread: the share of the layer a fine walk would not reach
+    let ended_early = is(a.mul(c(STEPS as f32), fine), path);
+    let lost = a.clamp(
+        a.sub(c(1.), a.div(a.mul(c(STEPS as f32), fine), path)),
+        c(0.),
+        c(1.),
+    );
+    let wanted = a.mul(is(c(0.5), k.stand), is(c(0.02), k.share));
+    Near {
+        colour,
+        open,
+        lost,
+        capped: a.mul(a.mul(open, ended_early), wanted),
     }
 }

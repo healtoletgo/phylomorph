@@ -139,24 +139,53 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             let frame = wind::frame(a, WIND);
             let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
+            let wide = a.mul(footprint, stretch);
             let blades = grass::stand(
-                a,
-                &frame,
-                ray,
-                n,
-                p,
-                a.mul(footprint, stretch),
-                grass,
-                damping,
-                sun,
-                day,
-                fill,
-                warm,
+                a, &frame, ray, n, p, wide, grass, damping, sun, day, fill, warm,
             );
-            a.mix(
-                lit,
+            // Blades whose rank is below the share are drawn one by one; the rest stay in the mean, whose reach
+            // leaves them out. The ground under the grass is in its shade.
+            let drawn = grass::share(a, footprint);
+            let rest = a.sub(
+                c(1.),
+                a.exp(a.sub(c(0.), a.mul(blades.reach, a.sub(c(1.), drawn)))),
+            );
+            let shaded = a.scale(lit, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, blades.cover))));
+            let mean = a.mix(
+                shaded,
+                a.scale(blades.shown.mean, patches),
+                a.mul(stand, rest),
+            );
+            let glow = blades.glow;
+            let lean = blades.lean;
+            let found = grass::near(
+                a,
+                &grass::Walk {
+                    ray,
+                    normal: a.norm(a.vec(a.sub(c(0.), a.y(attr)), c(1.), a.sub(c(0.), a.z(attr)))),
+                    distance,
+                    footprint,
+                    height: grass,
+                    lean,
+                    stand,
+                    share: drawn,
+                    patches,
+                },
+                &|t, bent| grass::lit_blade(a, t, bent, glow, sun, day, fill, warm),
+            );
+            let debug = a.z(a.input3(WIND + 1, "grass damping"));
+            // where the cap spread the steps, the blades the walk could not see one by one are in the mean again
+            let full = a.mix(
+                shaded,
                 a.scale(blades.shown.mean, patches),
                 a.mul(stand, blades.cover),
+            );
+            let behind = a.mix(mean, full, found.lost);
+            let painted = a.plus(found.colour, a.scale(behind, found.open));
+            a.mix(
+                painted,
+                a.v([40., 0., 40.]),
+                a.mul(a.mul(debug, found.capped), c(1.)),
             )
         } else {
             lit
@@ -189,6 +218,7 @@ pub struct Mountains {
     flags: [f32; 4],
     wind: [f32; 4],
     damping: f32,
+    cap_map: f32,
     image: Plan,
     rays: Plan,
     camera: [[f32; 4]; 4],
@@ -249,6 +279,7 @@ impl Mountains {
             flags: [1., 1., 0., 0.],
             wind: [0., 0., 0., 0.],
             damping: 0.,
+            cap_map: 0.,
             image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high])),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
             camera: [[0.; 4]; 4],
@@ -282,6 +313,12 @@ impl Mountains {
         }
         self.damping = damping as f32;
         Ok(())
+    }
+    /// Paint the pixels whose walk through the grass reached the step cap with nothing found (magenta), so a page can
+    /// count them (the count is shown with the timings; they are never clipped silently).
+    #[wasm_bindgen(js_name=setCapMap)]
+    pub fn set_cap_map(&mut self, on: bool) {
+        self.cap_map = f32::from(u8::from(on));
     }
     /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
     pub fn stats(&self) -> Vec<u32> {
@@ -384,7 +421,7 @@ impl Mountains {
         rows[WEATHER + 1] = [snow as f32, cover as f32, centre as f32, 0.];
         rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
-        rows[WIND + 1] = [self.wind[3], self.damping, 0., 0.];
+        rows[WIND + 1] = [self.wind[3], self.damping, self.cap_map, 0.];
         self.rays.update(&self.camera);
         self.image.update(&rows);
         Ok(self.image.uniforms().to_vec())
