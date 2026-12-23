@@ -312,3 +312,24 @@ answer that keeps "one wind, one light" is the one to take.
 - Straight down, soil shows between whole blades. At any slant the grass fills in at once.
 - No marbling, and no line where the blades hand off to the mean (measured by bands).
 - On Shawn's iPhone, the Eye's bench pan is under 16.7 ms GPU median, sustained.
+
+### The form (orin, 2026-12-23): no kernel growth
+
+The blades are built the way Arising already builds every extra pass. Hand-written WGSL stages call functions the
+kernel writes from the same Arena, as `mountains.rs:485-516` wraps `VERTEX`/`fs` around `image.function()` and
+`rays.function_with("depth_", …)`. The Eye compiles three more Plans:
+- `bend_`: `wind::wind`, turned into a lean at the blade's root.
+- `shade_`: `lit_blade` (grass.rs), already "the colour the stand's mean and every drawn blade share".
+- `drawn_`: one function of rank and length on screen, whole at 6 px and gone at 3.
+
+The per-pixel mean reads the complement of `drawn_`. That shared function is what makes the hand-off seamless.
+
+`BLADE`, the stage code, is the blade's shape and placement ported verbatim from Landfall's GLSL to WGSL. draw.js
+gains `createBlades` beside `createDepth`, with an instanced draw. The picture writes its depth, and the blades are
+tested against it.
+
+The two new words are *blades* (the pass) and the instanced draw. The blade's root and number reach the kernel's
+functions through `Attribute`, not `pixel()`, which keeps `pixel()` to one job.
+
+Orin also proposed renaming `pixel()` to `point()` and draw.js's `depth` prepass to `hits`, and that `compile` take any
+`Values`. Each is its own decision, put to Shawn separately and not bundled with the port.
