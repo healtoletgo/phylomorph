@@ -60,3 +60,14 @@ The colour check reads 1, taken with the blades left out.
   inventing.
 - **Look at the phone's own numbers.** Desktop ratios misled twice.
 - **Parked:** branch `grass-thin-by-rank-wip` holds the last per-pixel attempt.
+
+## The session's cost (Shawn's /usage, 2026-12-23)
+
+- Total: $40.19, API time 2 h 9 m, wall time 12 h 50 m.
+- Opus (designer): $25.27. Sonnet (builders): $14.87. Haiku: $0.05.
+- 98% of input tokens came from the prompt cache.
+- Shawn is out of usage credits. Fast mode draws on credits, so leave it off.
+- The designer's row is in meta/tokens.md.
+
+**Next session:** read this file, then item 1 under "Next". Make the phone's bench the measure: add the split switches,
+and have Shawn run it before choosing a fix.
