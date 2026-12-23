@@ -227,7 +227,14 @@ test('each lens stops short of folding and can zoom back out from a single ray',
         [w - 0.5, h - 0.5],
         [w / 2, h / 2],
       ]) {
-        const [u, t] = project(v, direction(v, x, y, w, h), w, h);
+        const ray = direction(v, x, y, w, h);
+        const shown = project(v, ray, w, h);
+        // A rectilinear lens hides a ray within 0.05 of its edge-on plane (the corners of a 179 degree view; lens.js).
+        if (!shown) {
+          assert.equal(lens, 'perspective');
+          continue;
+        }
+        const [u, t] = shown;
         assert.ok(Math.hypot(x - u, y - t) < 1e-6, lens);
       }
       const zero = { ...v, fov: 0 };

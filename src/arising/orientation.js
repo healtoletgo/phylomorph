@@ -1,4 +1,5 @@
 // The Orientation instrument's pure parts (meta/design/orientation.md): phases, and the spoken description. No DOM here.
+import { wrap } from './lens.js';
 
 const DIRECTIONS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 const MONTHS = [
@@ -15,8 +16,6 @@ const MONTHS = [
   'November',
   'December',
 ];
-
-const wrap = (x, n) => ((x % n) + n) % n;
 
 /** Degrees the compass face turns so that its triangle points to north: -heading. */
 export function compassRotation(heading) {

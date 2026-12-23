@@ -1,11 +1,9 @@
 import { body, moment as perspective } from './clock.js';
-import { detailField, expansive, maxField } from './lens.js';
+import { el } from './instruments.js';
+import { clamp, detailField, expansive, maxField, wrap } from './lens.js';
 import { annualAngle, compassRotation, dailyAngle, describe } from './orientation.js';
 import { zoomStrip } from './zoom-strip.js';
 
-const el = (id) => document.getElementById(id);
-const wrap = (value, period) => ((value % period) + period) % period;
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const day = 86400000;
 const firstDay = Date.parse('1000-01-01');
 const lastDay = Date.parse('9999-12-31');

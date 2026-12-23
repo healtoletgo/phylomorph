@@ -1,8 +1,7 @@
-import { detailField, direction, expansive, focal, project, zoom } from './lens.js';
+import { clamp, detailField, direction, expansive, focal, project, zoom } from './lens.js';
 
 const RAD = Math.PI / 180;
 const COAST_MS = 325;
-const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
 const near = (angle, reference) => angle - 360 * Math.round((angle - reference) / 360);
 
 // Solve the pitch from the ray's height, then yaw from its bearing. This works

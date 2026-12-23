@@ -7,7 +7,7 @@ import { el, instruments } from './instruments.js';
 import { boundedPitch, direction, maxField } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
-import { createPressure, formatNumbers, loadPercent, mountRing } from './pressure.js';
+import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
 import { studio } from './studio.js';
 import { validate, validatePatch } from './validation.js';
 
@@ -31,11 +31,7 @@ function showSample(canvas, runtime, x, y, change) {
   const px = Math.min(canvas.width - 1, Math.max(0, Math.floor(x)));
   const py = Math.min(canvas.height - 1, Math.max(0, Math.floor(y)));
   const { owner, distance, rgb, transmission, height } = runtime.probe(px, py);
-  const hex =
-    '#' +
-    Array.from(rgb, (c) => c.toString(16).padStart(2, '0'))
-      .join('')
-      .toUpperCase();
+  const hex = hexOf(rgb);
   const name = document.createElement('strong');
   name.textContent = distance > 0 ? `${owner} · ${distance.toFixed(1)} m` : owner;
   const detail = document.createElement('span');
@@ -54,12 +50,7 @@ function showSample(canvas, runtime, x, y, change) {
   compare.hidden = !runtime.api?.compareProbe;
   compare.onclick = async () => {
     const [gpu] = await runtime.api.compareProbe([[px, py]]);
-    detail.textContent =
-      hex +
-      ' · GPU #' +
-      Array.from(gpu, (c) => c.toString(16).padStart(2, '0'))
-        .join('')
-        .toUpperCase();
+    detail.textContent = hex + ' · GPU ' + hexOf(gpu);
   };
   if (mountains) {
     const place = el('place-band');
@@ -96,17 +87,12 @@ function mountainControls(study, runtime, change, stop, fail) {
   function syncPaint(next) {
     el('snowLine').value = next.snowLine;
     output(el('snowLine')).value = `${next.snowLine} m`;
-    el('snowTint').value =
-      '#' +
+    el('snowTint').value = hexOf(
       study
         .paint(next)
         .slice(3)
-        .map((c) =>
-          Math.round(c * 255)
-            .toString(16)
-            .padStart(2, '0'),
-        )
-        .join('');
+        .map((c) => Math.round(c * 255)),
+    );
     for (const key of /** @type {const} */ (['snow', 'band'])) el(key).checked = next[key];
   }
   syncPaint(runtime.opening);
@@ -757,6 +743,11 @@ function copyText(text, status, copied) {
 /** The failure bar: one short line, a ghost copy icon (the whole report, Messages included) and a ghost close icon. `fallback` builds the report when the viewer has none yet. */
 export function showFailureBar(line, fallback) {
   const status = el('status');
+  status.onclick = null;
+  fillStatusBar(status, line, (done) => copyText((reporter.current ?? fallback)(), status, done));
+}
+/** The status bar's one shape: a ghost close icon, one short line and a ghost copy icon; `copy(done)` copies and calls `done` on success. */
+function fillStatusBar(status, line, copy) {
   const text = document.createElement('span');
   text.textContent = line;
   const actions = document.createElement('span');
@@ -764,14 +755,13 @@ export function showFailureBar(line, fallback) {
   actions.append(
     iconButton('Copy report', COPY_ICON, (event) => {
       const button = event.currentTarget;
-      copyText((reporter.current ?? fallback)(), status, () => flashCheck(button, COPY_ICON));
+      copy(() => flashCheck(button, COPY_ICON));
     }),
   );
   const close = iconButton('Close', CLOSE_ICON, () => {
     status.textContent = '';
   });
   close.classList.add('close');
-  status.onclick = null;
   status.replaceChildren(close, text, ' ', actions);
 }
 async function showBenchmark(api, copyReport) {
@@ -779,21 +769,11 @@ async function showBenchmark(api, copyReport) {
   api.result = undefined;
   const result = await api.benchmark();
   api.result = result;
-  const text = document.createElement('span');
-  text.textContent = result.stopped ? `Benchmark stopped at row ${result.stopped}` : 'Benchmark complete';
-  const actions = document.createElement('span');
-  actions.className = 'actions';
-  actions.append(
-    iconButton('Copy report', COPY_ICON, (event) => {
-      const button = event.currentTarget;
-      copyReport(() => flashCheck(button, COPY_ICON));
-    }),
+  fillStatusBar(
+    status,
+    result.stopped ? `Benchmark stopped at row ${result.stopped}` : 'Benchmark complete',
+    copyReport,
   );
-  const close = iconButton('Close', CLOSE_ICON, () => {
-    status.textContent = '';
-  });
-  close.classList.add('close');
-  status.replaceChildren(close, text, ' ', actions);
 }
 
 /** @param {HTMLInputElement} input @param {boolean} show */

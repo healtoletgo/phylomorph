@@ -1,6 +1,6 @@
 import { FORMAT as BLADE_DEPTH, createBlades } from './blades.js';
 import { createField } from './field.js';
-import { compileWGSL, readTexture } from './gpu.js';
+import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
 
 /** @typedef {{source:string,width:number,height:number,seed:number} |
@@ -49,6 +49,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     readbacks: 0,
     liveAllocations: 0,
   };
+  const gpu = allocator(device, stats);
 
   const context = canvas?.getContext('webgpu');
   const format = context ? navigator.gpu.getPreferredCanvasFormat() : 'rgba8unorm';
@@ -91,11 +92,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     if (canvas && !context) throw new Error('Sky canvas could not open a WebGPU context.');
     const module = await compileWGSL(device, 'Arising sky', code);
 
-    uniformBuffer = device.createBuffer({
+    uniformBuffer = gpu.buffer({
       size: uniforms.byteLength,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    stats.liveAllocations++;
 
     // The retained image supports exact texel loads and needs no filtering feature.
     const layout =
@@ -182,8 +182,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     let depthStencilAttachment;
     if (blades && depthAttached) {
       if (bladeDepth?.width !== width || bladeDepth?.height !== height) {
-        bladeDepth?.destroy();
-        bladeDepth = device.createTexture({
+        if (bladeDepth) gpu.free(bladeDepth);
+        bladeDepth = gpu.texture({
           label: 'Arising blades depth',
           size: [width, height],
           format: BLADE_DEPTH,
@@ -237,9 +237,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
     if (!resized && !hitsChanged && values.every((value, index) => value === last[index])) return false;
     if (!context && (width !== targetWidth || height !== targetHeight)) {
-      if (target) target.destroy();
-      else stats.liveAllocations++;
-      target = device.createTexture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+      if (target) gpu.free(target);
+      target = gpu.texture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
       targetView = target.createView();
       targetWidth = width;
       targetHeight = height;
@@ -261,13 +260,12 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     field?.destroy();
     hits?.destroy();
     blades?.destroy();
-    bladeDepth?.destroy();
+    if (bladeDepth) gpu.free(bladeDepth);
     context?.unconfigure();
     timing.destroy();
-    target?.destroy();
-    uniformBuffer.destroy();
+    if (target) gpu.free(target);
+    gpu.free(uniformBuffer);
     pictures.clear();
-    stats.liveAllocations = 0;
   }
 
   return {
@@ -285,7 +283,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     setHits: hits?.setHits,
     /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
-    /** Bench only: draw the picture without its blades (what they cost is the difference). */
     /** Bench only: build another picture (its own shader, the same bindings and resources) before any timing; `usePicture` swaps to it. */
     async addPicture(name, source, length, depth = true) {
       if (length * 4 > uniformBuffer.size)
@@ -329,13 +326,13 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
 }
 
 function createReadback(device, stats, encode, submit) {
+  const gpu = allocator(device, stats);
   async function readPixels(values, width, height) {
-    const texture = device.createTexture({
+    const texture = gpu.texture({
       size: [width, height],
       format: 'rgba8unorm',
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    stats.liveAllocations += 2;
     try {
       const encoder = encode(values, texture.createView(), 'rgba8unorm', width, height);
       return await readTexture(device, texture, 4, encoder, (e) => {
@@ -343,8 +340,7 @@ function createReadback(device, stats, encode, submit) {
         stats.readbacks++;
       });
     } finally {
-      texture.destroy();
-      stats.liveAllocations -= 2;
+      gpu.free(texture);
     }
   }
 
@@ -360,6 +356,7 @@ function createReadback(device, stats, encode, submit) {
 }
 
 function createTiming(device, stats, submit) {
+  const gpu = allocator(device, stats);
   const timestamp = device.features.has('timestamp-query');
   let timing;
 
@@ -371,17 +368,15 @@ function createTiming(device, stats, submit) {
     if (!slot) return undefined;
     if (!slot.queries || slot.capacity < count * 4) {
       if (slot.queries) {
-        slot.queries.destroy();
-        slot.resolved.destroy();
-        slot.readback.destroy();
-        stats.liveAllocations -= 3;
+        gpu.free(slot.queries);
+        gpu.free(slot.resolved);
+        gpu.free(slot.readback);
       }
       const size = count * 32;
       slot.capacity = count * 4;
-      slot.queries = device.createQuerySet({ type: 'timestamp', count: slot.capacity });
-      slot.resolved = device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
-      slot.readback = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-      stats.liveAllocations += 3;
+      slot.queries = gpu.querySet({ type: 'timestamp', count: slot.capacity });
+      slot.resolved = gpu.buffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+      slot.readback = gpu.buffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     }
     return slot;
   }
@@ -458,9 +453,9 @@ function createTiming(device, stats, submit) {
     writes,
     destroy() {
       for (const s of ring) {
-        s.queries?.destroy();
-        s.resolved?.destroy();
-        s.readback?.destroy();
+        if (s.queries) gpu.free(s.queries);
+        if (s.resolved) gpu.free(s.resolved);
+        if (s.readback) gpu.free(s.readback);
       }
     },
   };

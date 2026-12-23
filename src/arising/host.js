@@ -1,11 +1,11 @@
 import init, { terrainLayout } from './arising.js';
+import { el } from './instruments.js';
 import { message, messages, status } from './messages.js';
 import { readLayout } from './radial.js';
 import { compile } from './runtime.js';
 import { readScene, scenes } from './scenes.js';
 import { showFailureBar, startViewer } from './viewer.js';
 
-const el = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas');
 // The canvas handles its own pinch before these events bubble to the page.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {

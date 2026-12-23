@@ -1,4 +1,4 @@
-import { compileWGSL } from './gpu.js';
+import { allocator, compileWGSL } from './gpu.js';
 // The Eye's near grass as an instanced draw (crates/arising/src/blades.wgsl): one instance is a world cell, its blades are
 // the vertices. Rings of cells, Landfall's (populations.ts RINGS, cells of 0.16 m x 2^k): the cell doubles as the distance
 // does, each ring's blades come in over the last fifth of the one before, and a blade is whole at 6 pixels on screen,
@@ -13,7 +13,7 @@ const SEGS = [3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 // A far cell is split into SUBS x SUBS sub-cells, each with its own blades (a blade belongs to one sub-cell, whatever the
 // zoom), so a cell larger than the screen lists only the sub-blocks it shows: the frame's blades follow its pixels.
 const SUBS = [1, 1, 1, 1, 1, 1, 1, 2, 4, 8, 16, 16, 16, 16];
-export const RING_MAX = ENDS.length;
+const RING_MAX = ENDS.length;
 const DENSITY = 195 * 3.2; // blades a square metre (populations.ts GRASS_DENSITY)
 const PX_REF = 0.00104;
 const FAR_PX_M = 0.02;
@@ -236,7 +236,7 @@ function reportOf(listed) {
 /** The rings and the cells a view lists. `view` is the camera as the kernel gives it (four rows of four: forward,
  * right and up per pixel, then the centre and lens). */
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the listing reads as one walk of the rings
-export function listCells(view, grass, terrain) {
+function listCells(view, grass, terrain) {
   if (!terrain) throw new Error('listCells: give the terrain (setTerrain) before listing the blades.');
   const [fx, fy, fz] = view.slice(0, 3);
   const px = Math.hypot(view[4], view[5], view[6]);
@@ -506,8 +506,9 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   const shaders = new Map([['', { pipelines: await build('Arising blades', code), groups: new Map() }]]);
   let shader = shaders.get('');
   let ringShare = 1;
+  const gpu = allocator(device, rendererStats);
   const uniform = (size) =>
-    device.createBuffer({ label: 'Arising blades', size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    gpu.buffer({ label: 'Arising blades', size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const ringBuffer = uniform(3 * RING_MAX * 16);
   let buffers = null;
   let instances = null;
@@ -537,10 +538,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
 
   function set(values, lengths) {
     if (lengths.length !== 5) throw new Error(`Blades: expected 5 value blocks, got ${lengths.length}.`);
-    if (!buffers) {
-      buffers = [...lengths].map((n) => uniform(n * 4));
-      rendererStats.liveAllocations += buffers.length + 1;
-    }
+    buffers ??= [...lengths].map((n) => uniform(n * 4));
     let at = 0;
     lengths.forEach((n, i) => {
       device.queue.writeBuffer(buffers[i], 0, values, at, n);
@@ -557,9 +555,9 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     const listEnd = performance.now();
     stats.listMs = listEnd - listStart;
     if (listed.cells.byteLength > instanceBytes) {
-      instances?.destroy();
+      if (instances) gpu.free(instances);
       instanceBytes = Math.max(listed.cells.byteLength, 1024) * 2;
-      instances = device.createBuffer({
+      instances = gpu.buffer({
         label: 'Arising blade cells',
         size: instanceBytes,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -577,6 +575,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   // A blade's triangle strip as an indexed list, so a corner its triangles share is run once: per blade 2 segs + 1 corners
   // (the shader's v), triangle t taking corners t, t+1, t+2 in alternating order. One buffer a seg count, grown as needed.
   const indexBuffers = new Map();
+  const retired = [];
   function indicesFor(segs, slots) {
     let held = indexBuffers.get(segs);
     if (held && held.slots >= slots) return held.buffer;
@@ -587,7 +586,9 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
       for (let tri = 0; tri < 2 * segs - 1; tri++)
         for (let corner = 0; corner < 3; corner++)
           data[n++] = b * per + tri + (tri % 2 === 0 ? corner : corner === 0 ? 0 : 3 - corner);
-    const buffer = device.createBuffer({
+    // The frame's earlier rings may already have drawn with the old buffer: keep it until `destroy`.
+    if (held) retired.push(held.buffer);
+    const buffer = gpu.buffer({
       label: 'Arising blade indices',
       size: data.byteLength,
       usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
@@ -653,9 +654,11 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   }
 
   function destroy() {
-    for (const b of buffers ?? []) b.destroy();
-    instances?.destroy();
-    ringBuffer.destroy();
+    for (const b of buffers ?? []) gpu.free(b);
+    for (const { buffer } of indexBuffers.values()) gpu.free(buffer);
+    for (const buffer of retired) gpu.free(buffer);
+    if (instances) gpu.free(instances);
+    gpu.free(ringBuffer);
   }
   return { set, setTerrain, encode, destroy, stats, addVariant, use, limitRings };
 }

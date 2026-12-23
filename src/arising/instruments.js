@@ -132,7 +132,6 @@ function watchBuild() {
   const menu = el('forms-toggle');
   const current = el('build').textContent;
   let checking = false,
-    reported = false,
     available = '';
   reload.onclick = () => {
     if (!available) return location.reload();
@@ -151,7 +150,6 @@ function watchBuild() {
       if (!response.ok) throw new Error(`built.txt returned HTTP ${response.status}`);
       const id = (await response.text()).trim();
       if (!/^[0-9a-f]{8,40}$/.test(id)) throw new Error('Invalid Arising build ID');
-      reported = false;
       if (id === current || id === available) return;
       available = id;
       reload.classList.add('newer');
@@ -162,8 +160,7 @@ function watchBuild() {
       reload.setAttribute('aria-label', reload.title);
       message(`Arising ${id} is available. Reload from the menu to update.`);
     } catch (error) {
-      if (!reported) message(`Could not check for updates. ${String(error)}. Will retry.`);
-      reported = true;
+      message(`Could not check for updates. ${String(error)}. Will retry.`);
     } finally {
       checking = false;
     }

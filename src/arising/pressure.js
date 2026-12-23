@@ -1,6 +1,7 @@
 // @ts-check
 // Frame Pressure (meta/design/frame-pressure.md): six arcs round the Consciousness button.
 // Small pure functions first; one controller that owns no timer unless a ring is still moving.
+import { clamp } from './lens.js';
 
 const TOLERANCE = 0.1;
 const MAX_LOAD = 200;
@@ -52,8 +53,6 @@ function fromLab([L, a, b]) {
 }
 /** @type {[number, number[]][]} */
 const LABS = STOPS.map(([at, rgb]) => [at, toLab(rgb)]);
-
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 /** Percentage of the frame budget; unbounded. */
 export function loadPercent(workMs) {
@@ -117,7 +116,8 @@ export function loadColor(load) {
   if (t === 1) return hexOf(STOPS[i][1]);
   return hexOf(fromLab([0, 1, 2].map((k) => lab0[k] + t * (lab1[k] - lab0[k]))));
 }
-const hexOf = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+/** '#RRGGBB' from three 0-255 channels. */
+export const hexOf = (rgb) => `#${Array.from(rgb, (v) => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
 /** Six arcs ({d, stroke, width}; d '' = omitted) from six smoothed loads [cpu fast..slow, gpu fast..slow]; null loads are not drawn. */
 export function representation(loads) {

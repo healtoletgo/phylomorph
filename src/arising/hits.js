@@ -1,4 +1,4 @@
-import { compileWGSL, readTexture } from './gpu.js';
+import { allocator, compileWGSL, readTexture } from './gpu.js';
 
 async function compileHits(device, spec, format, rendererStats) {
   const module = await compileWGSL(device, 'Arising retained hits', spec.hits);
@@ -18,14 +18,14 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
   const pipeline = spec.direct ? null : await compileHits(device, spec, format, rendererStats);
   const values = new Float32Array(spec.values);
   const prepared = new Float32Array(values.length);
-  const uniform = device.createBuffer({
+  const gpu = allocator(device, rendererStats);
+  const uniform = gpu.buffer({
     label: 'Arising hits uniforms',
     size: values.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  rendererStats.liveAllocations++;
   const grid = spec.gridBytes
-    ? device.createBuffer({
+    ? gpu.buffer({
         label: 'Arising height samples and bounds',
         size: spec.gridBytes,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -34,7 +34,6 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
   const entries = [{ binding: 0, resource: { buffer: uniform } }];
   if (grid) {
     entries.push({ binding: 1, resource: { buffer: grid } });
-    rendererStats.liveAllocations++;
   }
   let changed = false;
   function setGrid(data) {
@@ -85,9 +84,8 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
     rendererStats.uploadedBytes += values.byteLength;
     if (!pipeline) return false;
     if (resized(width, height)) {
-      if (texture) texture.destroy();
-      else rendererStats.liveAllocations++;
-      texture = device.createTexture({
+      if (texture) gpu.free(texture);
+      texture = gpu.texture({
         label: 'Arising retained hits',
         format,
         size: [width, height],
@@ -118,16 +116,9 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
   }
 
   function destroy() {
-    if (grid) {
-      grid.destroy();
-      rendererStats.liveAllocations--;
-    }
-    if (texture) {
-      texture.destroy();
-      rendererStats.liveAllocations--;
-    }
-    uniform.destroy();
-    rendererStats.liveAllocations--;
+    if (grid) gpu.free(grid);
+    if (texture) gpu.free(texture);
+    gpu.free(uniform);
     stats.activeBytes = 0;
   }
 

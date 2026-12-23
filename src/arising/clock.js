@@ -1,10 +1,10 @@
 // @ts-check
 
 import { moon_direction, sun_direction } from './arising.js';
+import { clamp } from './lens.js';
 import { validateSun } from './validation.js';
 
 const dayMs = 86400000;
-const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 // A saved perspective must not roll back subsequent edits to the landscape.
 export function moment({ yaw, pitch, fov, lens, date, hour, latitude, sun }) {

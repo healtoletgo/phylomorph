@@ -1,5 +1,9 @@
 // The field spans the longer edge, as in Landfall. Radii are in focal lengths.
 const rad = Math.PI / 180;
+/** A rectilinear lens shows a point only where z > this: the same near limit as `lens_project` in crates/arising/src/sky.rs. */
+const RECTILINEAR_MIN_Z = 0.05;
+export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+export const wrap = (value, period) => ((value % period) + period) % period;
 export const lenses = ['perspective', 'stereographic', 'equidistant', 'canvas'];
 export const detailField = 5;
 export const windowField = globalThis.matchMedia?.('(pointer: coarse)').matches ? 23 : 32;
@@ -74,7 +78,11 @@ export function project(view, [east, up, north], width, height) {
   const h = east * Math.sin(yaw) + north * Math.cos(yaw);
   const y = up * Math.cos(pitch) - h * Math.sin(pitch);
   const z = up * Math.sin(pitch) + h * Math.cos(pitch);
-  if (z <= 0 && (view.lens === 'perspective' || (x === 0 && y === 0))) return null;
+  if (
+    z <= (view.lens === 'perspective' ? RECTILINEAR_MIN_Z : 0) &&
+    (view.lens === 'perspective' || (x === 0 && y === 0))
+  )
+    return null;
   const d = Math.hypot(x, y);
   const k = d ? (focal(view, width, height) * radius(view.lens, Math.atan2(d, z))) / d : 0;
   return [width / 2 + x * k, height / 2 - y * k];
