@@ -464,4 +464,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Thin by rank (parked on a branch) | 107,497 | arising-grass |
 | 2026-12-23 | orin (Opus 5.5) | Instanced blades form review | 48,135 | arising-grass |
 | 2026-12-23 | builder (Sonnet 5.5) | Landfall's blades ported to Arising as an instanced pass | 217,158 | arising-grass |
-| 2026-12-23 | builder (Sonnet 5.5) | Eye bench check, canvas listing, mean only where it shows, blades take the slope's shade | n/a | arising-grass |
+| 2026-12-23 | builder (Sonnet 5.5) | Eye bench check, canvas listing, mean only where it shows, blades take the slope's shade | 124,650 | arising-grass |
