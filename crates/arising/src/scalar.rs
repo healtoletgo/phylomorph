@@ -29,7 +29,7 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
     match op {
         Op::Literal(value) => value,
         Op::Input(..) | Op::Pixel | Op::Attribute => unreachable!("inputs are supplied separately"),
-        Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..) => {
+        Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..) | Op::Done(_) => {
             unreachable!("a fold's values are supplied by the fold")
         }
         Op::Component(i) => Value::F(v(0)[i]),
@@ -141,7 +141,7 @@ impl Plan {
             }
             let node = &self.nodes[id];
             let value = match node.op {
-                Op::Literal(_) | Op::Final(..) => continue,
+                Op::Literal(_) | Op::Final(..) | Op::Done(_) => continue,
                 Op::Input(index, _, kind) => {
                     let [x, y, z, _] = inputs[index];
                     match kind {
@@ -169,7 +169,9 @@ impl Plan {
                     continue;
                 }
                 op => {
-                    if self.initialized && !node.dependencies().any(|dep| self.changed[dep]) {
+                    if self.initialized
+                        && !node.dependencies(&self.folds).any(|dep| self.changed[dep])
+                    {
                         self.changed[id] = false;
                         continue;
                     }
@@ -247,7 +249,12 @@ impl Plan {
             match node.op {
                 Op::Pixel => values[id] = Value::V(point.pixel),
                 Op::Attribute => values[id] = Value::V(point.data),
-                Op::Literal(_) | Op::Input(..) | Op::Index(_) | Op::State(..) | Op::Final(..) => {}
+                Op::Literal(_)
+                | Op::Input(..)
+                | Op::Index(_)
+                | Op::State(..)
+                | Op::Final(..)
+                | Op::Done(_) => {}
                 Op::Fold(f) => self.run_fold(f, values, point),
                 Op::When(s, _) => {
                     if self.first_when[s] == id && matches!(values[node.args[0]], Value::B(true)) {

@@ -176,14 +176,8 @@ impl Plan {
                         }
                         continue;
                     }
-                    Op::Final(f, k, _) => {
-                        let fold = &self.folds[f];
-                        if k == fold.states.len() {
-                            format!("d{f}")
-                        } else {
-                            self.symbol(fold.states[k])
-                        }
-                    }
+                    Op::Final(f, k, _) => self.symbol(self.folds[f].states[k]),
+                    Op::Done(f) => format!("d{f}"),
                     Op::Component(i) => format!("{}[{}]", arg(0), i),
                     Op::Vector => format!("vec3f({}, {}, {})", arg(0), arg(1), arg(2)),
                     Op::Add | Op::Plus => format!("{} + {}", arg(0), arg(1)),

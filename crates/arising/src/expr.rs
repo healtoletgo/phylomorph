@@ -40,54 +40,64 @@ impl Value {
     }
 }
 
-/// One value of a `Values` bundle, with its handle.
-#[derive(Clone, Copy, Debug)]
-pub enum Part {
-    F(F),
-    V(V),
-    B(B),
-}
-
-impl Part {
-    fn id(self) -> Id {
-        match self {
-            Self::F(x) => x.0,
-            Self::V(x) => x.0,
-            Self::B(x) => x.0,
-        }
-    }
-    fn arena(self) -> usize {
-        match self {
-            Self::F(x) => x.1,
-            Self::V(x) => x.1,
-            Self::B(x) => x.1,
-        }
-    }
-    fn zero(self) -> Value {
-        match self {
-            Self::F(_) => Value::F(0.),
-            Self::V(_) => Value::V([0.; 3]),
-            Self::B(_) => Value::B(false),
-        }
-    }
-    fn with(self, id: Id, arena: usize) -> Self {
-        match self {
-            Self::F(_) => Self::F(F(id, arena)),
-            Self::V(_) => Self::V(V(id, arena)),
-            Self::B(_) => Self::B(B(id, arena)),
-        }
-    }
-}
-
 /// What `when` and `fold` carry: an F, a V, a B, or a tuple or array of them. It is the one trait both forms share.
-pub trait Values: Sized {
-    fn parts(&self, out: &mut Vec<Part>);
-    fn build(parts: &mut std::vec::IntoIter<Part>) -> Self;
+use sealed::Part;
+
+pub trait Values: sealed::Sealed {}
+
+/// The way a value is taken apart and put back is the crate's, not a caller's: only F, V, B and their tuples and arrays are `Values`.
+mod sealed {
+    use super::{Id, Value, B, F, V};
+
+    /// One value of a `Values` bundle, with its handle.
+    #[derive(Clone, Copy, Debug)]
+    pub enum Part {
+        F(F),
+        V(V),
+        B(B),
+    }
+
+    impl Part {
+        pub(super) fn id(self) -> Id {
+            match self {
+                Self::F(x) => x.0,
+                Self::V(x) => x.0,
+                Self::B(x) => x.0,
+            }
+        }
+        pub(super) fn arena(self) -> usize {
+            match self {
+                Self::F(x) => x.1,
+                Self::V(x) => x.1,
+                Self::B(x) => x.1,
+            }
+        }
+        pub(super) fn zero(self) -> Value {
+            match self {
+                Self::F(_) => Value::F(0.),
+                Self::V(_) => Value::V([0.; 3]),
+                Self::B(_) => Value::B(false),
+            }
+        }
+        pub(super) fn with(self, id: Id, arena: usize) -> Self {
+            match self {
+                Self::F(_) => Self::F(F(id, arena)),
+                Self::V(_) => Self::V(V(id, arena)),
+                Self::B(_) => Self::B(B(id, arena)),
+            }
+        }
+    }
+
+    pub trait Sealed: Sized {
+        fn parts(&self, out: &mut Vec<Part>);
+        fn build(parts: &mut std::vec::IntoIter<Part>) -> Self;
+    }
 }
 
 macro_rules! single_value {
     ($type:ident) => {
-        impl Values for $type {
+        impl Values for $type {}
+        impl sealed::Sealed for $type {
             fn parts(&self, out: &mut Vec<Part>) {
                 out.push(Part::$type(*self));
             }
@@ -107,7 +117,8 @@ single_value!(F);
 single_value!(V);
 single_value!(B);
 
-impl<T: Values, const N: usize> Values for [T; N] {
+impl<T: Values, const N: usize> Values for [T; N] {}
+impl<T: Values, const N: usize> sealed::Sealed for [T; N] {
     fn parts(&self, out: &mut Vec<Part>) {
         for item in self {
             item.parts(out);
@@ -120,7 +131,8 @@ impl<T: Values, const N: usize> Values for [T; N] {
 
 macro_rules! tuple_values {
     ($($name:ident),+) => {
-        impl<$($name: Values),+> Values for ($($name,)+) {
+        impl<$($name: Values),+> Values for ($($name,)+) {}
+        impl<$($name: Values),+> sealed::Sealed for ($($name,)+) {
             #[allow(non_snake_case)]
             fn parts(&self, out: &mut Vec<Part>) {
                 let ($($name,)+) = self;
@@ -180,8 +192,10 @@ pub(crate) enum Op {
     State(usize, Value),
     /// The fold itself: the loop. It holds no value; its `Final`s do.
     Fold(usize),
-    /// The fold's final state part `k` (the last, one past the state, is `done`).
+    /// The fold's final state part `k`.
     Final(usize, usize, Value),
+    /// The fold's final `done`: true when the loop finished before its limit.
+    Done(usize),
 }
 
 impl Op {
@@ -192,6 +206,7 @@ impl Op {
             | Self::When(_, value)
             | Self::State(_, value)
             | Self::Final(_, _, value) => value,
+            Self::Done(_) => Value::B(false),
             Self::Pixel
             | Self::Attribute
             | Self::Vector
@@ -212,8 +227,6 @@ pub(crate) struct Node {
     pub(crate) op: Op,
     pub(crate) args: [Id; 3],
     pub(crate) count: usize,
-    /// Further dependencies of a fold, which has more than three.
-    pub(crate) more: Vec<Id>,
     /// Depends on the pixel or attribute. Final after `compile`; at `push` it is a first guess, enough to check scopes.
     pub(crate) sample: bool,
     /// Depends on a fold's step index or state.
@@ -224,10 +237,25 @@ pub(crate) struct Node {
 }
 
 impl Node {
-    pub(crate) fn dependencies(&self) -> impl Iterator<Item = Id> + '_ {
+    /// What the node reads. A fold node reads what its `FoldInfo` lists (the one table of it), and nothing else does.
+    pub(crate) fn dependencies<'a>(
+        &'a self,
+        folds: &'a [FoldInfo],
+    ) -> impl Iterator<Item = Id> + 'a {
+        let fold = match self.op {
+            Op::Fold(f) => Some(&folds[f]),
+            _ => None,
+        };
         self.args[..self.count]
             .iter()
-            .chain(self.more.iter())
+            .chain(fold.into_iter().flat_map(|f| {
+                f.initial
+                    .iter()
+                    .chain(&f.next)
+                    .chain(std::iter::once(&f.done))
+                    .chain(&f.states)
+                    .chain(std::iter::once(&f.index))
+            }))
             .copied()
     }
 }
@@ -357,18 +385,17 @@ impl Arena {
         for &dep in deps {
             self.see(dep);
         }
-        self.push_raw(op, deps, Vec::new(), None)
+        self.push_raw(op, deps, None)
     }
 
     /// Add a node. `flags` gives (sample, looped) when they are not simply what the dependencies say.
     #[track_caller]
-    fn push_raw(&self, mut op: Op, deps: &[Id], more: Vec<Id>, flags: Option<(bool, bool)>) -> Id {
+    fn push_raw(&self, mut op: Op, deps: &[Id], flags: Option<(bool, bool)>) -> Id {
         let mut nodes = self.nodes.borrow_mut();
         let mut count = deps.len();
         let mut args = [0; 3];
         args[..count].copy_from_slice(deps);
         if count > 0
-            && more.is_empty()
             && deps
                 .iter()
                 .all(|&id| matches!(nodes[id].op, Op::Literal(_)))
@@ -391,7 +418,6 @@ impl Arena {
             op,
             args,
             count,
-            more,
             sample,
             looped,
             scope: self.current.get(),
@@ -546,7 +572,6 @@ impl Arena {
                 let id = self.push_raw(
                     Op::When(scope, o.zero()),
                     &[test.0, i.id(), o.id()],
-                    Vec::new(),
                     Some((is || os || ts, il || ol || tl)),
                 );
                 o.with(id, self.id)
@@ -594,17 +619,12 @@ impl Arena {
         });
         let first = self.nodes.borrow().len();
         self.current.set(Some(scope));
-        let index = self.push_raw(Op::Index(index_of), &[], Vec::new(), Some((false, true)));
+        let index = self.push_raw(Op::Index(index_of), &[], Some((false, true)));
         let states: Vec<Id> = init
             .iter()
             .map(|part| {
                 let sample = self.flags(part.id()).0;
-                self.push_raw(
-                    Op::State(index_of, part.zero()),
-                    &[],
-                    Vec::new(),
-                    Some((sample, true)),
-                )
+                self.push_raw(Op::State(index_of, part.zero()), &[], Some((sample, true)))
             })
             .collect();
         let state = S::build(
@@ -647,39 +667,37 @@ impl Arena {
             || self.flags(done.0).0;
         {
             let nodes = self.nodes.borrow();
+            let folds = self.folds.borrow();
             for node in &nodes[first..last] {
-                looped |= node.dependencies().any(|d| d < first && nodes[d].looped);
-                sample |= node.dependencies().any(|d| d < first && nodes[d].sample);
+                looped |= node
+                    .dependencies(&folds)
+                    .any(|d| d < first && nodes[d].looped);
+                sample |= node
+                    .dependencies(&folds)
+                    .any(|d| d < first && nodes[d].sample);
             }
         }
         let initial_ids: Vec<Id> = init.iter().map(|p| p.id()).collect();
         let next_ids: Vec<Id> = nx.iter().map(|p| p.id()).collect();
-        let mut dependencies = initial_ids.clone();
-        dependencies.extend(&next_ids);
-        dependencies.push(done.0);
-        dependencies.extend(&states);
-        dependencies.push(index);
-        let node = self.push_raw(
-            Op::Fold(index_of),
-            &[],
-            dependencies,
-            Some((sample, looped)),
-        );
+        {
+            let mut folds = self.folds.borrow_mut();
+            let info = &mut folds[index_of];
+            info.states = states;
+            info.initial = initial_ids;
+            info.next = next_ids;
+            info.done = done.0;
+            info.index = index;
+        }
+        let node = self.push_raw(Op::Fold(index_of), &[], Some((sample, looped)));
         let mut finals = Vec::new();
         for (k, part) in init.iter().enumerate() {
             finals.push(self.push_raw(
                 Op::Final(index_of, k, part.zero()),
                 &[node],
-                Vec::new(),
                 Some((sample, looped)),
             ));
         }
-        finals.push(self.push_raw(
-            Op::Final(index_of, init.len(), Value::B(false)),
-            &[node],
-            Vec::new(),
-            Some((sample, looped)),
-        ));
+        finals.push(self.push_raw(Op::Done(index_of), &[node], Some((sample, looped))));
         let result = S::build(
             &mut init
                 .iter()
@@ -689,19 +707,11 @@ impl Arena {
                 .into_iter(),
         );
         let done_final = *finals.last().expect("a fold has its done");
-        self.folds.borrow_mut()[index_of] = FoldInfo {
-            limit,
-            scope,
-            node,
-            index,
-            states,
-            initial: initial_ids,
-            next: next_ids,
-            done: done.0,
-            finals,
-            varying: false,
-            outer: Vec::new(),
-        };
+        {
+            let mut folds = self.folds.borrow_mut();
+            folds[index_of].node = node;
+            folds[index_of].finals = finals;
+        }
         (result, B(done_final, self.id))
     }
 
@@ -715,14 +725,19 @@ impl Arena {
         assert!(
             !(root_node.sample || root_node.looped) || root_node.scope.is_none(),
             "{}",
-            Self::escape_message(&scopes, root_node.scope.unwrap_or(0))
+            Self::escape_message(
+                &scopes,
+                root_node
+                    .scope
+                    .expect("a node that escapes its scope was built in one")
+            )
         );
         let mut reachable = vec![false; nodes.len()];
         let mut pending = vec![root.0];
         while let Some(id) = pending.pop() {
             if !reachable[id] {
                 reachable[id] = true;
-                pending.extend(nodes[id].dependencies());
+                pending.extend(nodes[id].dependencies(&folds));
             }
         }
         let original_ids: Vec<_> = (0..nodes.len()).filter(|&id| reachable[id]).collect();
@@ -742,9 +757,6 @@ impl Arena {
             .map(|&id| {
                 let mut node = nodes[id].clone();
                 for dep in &mut node.args[..node.count] {
-                    *dep = indices[*dep];
-                }
-                for dep in &mut node.more {
                     *dep = indices[*dep];
                 }
                 node
@@ -857,7 +869,7 @@ impl Plan {
                 let sample = match node.op {
                     Op::Pixel | Op::Attribute => true,
                     Op::State(f, _) | Op::Fold(f) => self.folds[f].varying,
-                    _ => node.dependencies().any(|d| self.nodes[d].sample),
+                    _ => node.dependencies(&self.folds).any(|d| self.nodes[d].sample),
                 };
                 if sample && !node.sample {
                     self.nodes[id].sample = true;
@@ -915,10 +927,12 @@ impl Plan {
                     let step = Some(self.folds[f].scope);
                     let mut h = None;
                     let mut outer = Vec::new();
-                    let reads = node.dependencies().chain(
+                    let reads = node.dependencies(&self.folds).chain(
                         (0..id)
                             .filter(|&m| Arena::encloses(scopes, step, self.nodes[m].scope))
-                            .flat_map(|m| self.nodes[m].dependencies().collect::<Vec<_>>()),
+                            .flat_map(|m| {
+                                self.nodes[m].dependencies(&self.folds).collect::<Vec<_>>()
+                            }),
                     );
                     for d in reads {
                         if !Arena::encloses(scopes, step, home[d]) && !outer.contains(&d) {
@@ -931,7 +945,7 @@ impl Plan {
                 }
                 Op::When(..) => deeper(home[node.args[0]], home[node.args[2]], node),
                 _ => node
-                    .dependencies()
+                    .dependencies(&self.folds)
                     .fold(None, |h, d| deeper(h, home[d], node)),
             };
             h = if node.sample || h.is_some() {
@@ -1005,9 +1019,9 @@ impl Plan {
             if self.emitted[id] && !matches!(node.op, Op::Pixel | Op::Attribute) {
                 self.sample_ops += usize::from(!matches!(
                     node.op,
-                    Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..)
+                    Op::Index(_) | Op::State(..) | Op::Fold(_) | Op::Final(..) | Op::Done(_)
                 ));
-                for dep in node.dependencies() {
+                for dep in node.dependencies(&self.folds) {
                     boundaries[dep] |= !self.emitted[dep];
                 }
             }
@@ -1031,7 +1045,10 @@ impl Plan {
             assert!(
                 slot.is_none() || self.home[id].is_none(),
                 "{}",
-                Arena::escape_message(&self.scopes, self.home[id].unwrap_or(0))
+                Arena::escape_message(
+                    &self.scopes,
+                    self.home[id].expect("a slot that fails this check is homed in a scope")
+                )
             );
         }
         self.uniforms = vec![0.; 4 * next_slot.max(1)];

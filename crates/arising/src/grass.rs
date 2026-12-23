@@ -15,7 +15,7 @@ const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (popu
 const BASE: [f32; 3] = [0.034, 0.064, 0.011]; // linear, before the light
 const TIP: [f32; 3] = [0.15, 0.22, 0.038];
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
-const BLADE_W_SEEN: f32 = 0.011 * 0.5 * 0.6366;
+const BLADE_W_SEEN: f32 = 0.011 * 0.5 * std::f32::consts::FRAC_2_PI;
 
 pub(crate) struct Stand {
     /// the lit colour the blades show, and its variance
@@ -115,6 +115,8 @@ pub(crate) fn stand(
 /// step cap"). A limit of the graphics chip, set by measurement, here and nowhere else. A pixel that reaches it with no
 /// opaque blade found is counted (`Near::capped`), never clipped silently.
 pub(crate) const STEPS: usize = 24;
+/// A pixel's walk is done when no more than this share of the view through the blades is still open.
+const OPEN_ENOUGH: f32 = 0.01;
 /// the side of a hash cell, metres: about one blade each at the stand's density (1 / 625 m^2)
 const CELL: f32 = 0.04;
 /// the widest a blade is, at its root (populations.ts)
@@ -284,7 +286,7 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
             let open = a.mul(open, a.sub(c(1.), hit));
             // the walk ends where the blades are opaque, or the next step would be past the ground
             let past = is(path, a.mul(a.add(a.add(i, c(1.)), phase), dt));
-            let done = a.less(c(0.5), a.add(is(open, c(0.01)), past));
+            let done = a.less(c(0.5), a.add(is(open, c(OPEN_ENOUGH)), past));
             ((colour, open), done)
         },
     );
