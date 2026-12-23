@@ -24,10 +24,6 @@ pub(crate) struct Stand {
     pub cover: F,
     /// the full share the blades could hide (before the drawn ones are taken out), as a reach: cover = 1 - exp(-reach)
     pub reach: F,
-    /// the lean the wind gives a blade (x east, z north)
-    pub lean: V,
-    /// the glow where the light is behind a blade
-    pub glow: F,
 }
 
 /// Landfall's bladeShade at the fraction `t` up a blade bent by `lean` (the broad face leans away from the bend, more
@@ -55,6 +51,30 @@ pub(crate) fn lit_blade(a: &Arena, t: F, lean: V, glow: F, sun: V, day: F, fill:
             a.scale(fill, a.add(c(0.4), a.mul(c(0.6), t))),
             a.scale(warm, a.mul(c(1.5), direct)),
         ),
+    )
+}
+
+/// The lean the wind gives a blade rooted at `at` (x east, z north): the one wind, for the stand's mean and for every
+/// drawn blade (the Eye's `bend_`).
+pub(crate) fn lean(a: &Arena, w: &Frame, at: V, footprint: F, damping: F) -> V {
+    let c = |x| a.f(x);
+    let gale = wind(a, w, at, footprint);
+    a.scale(
+        a.vec(a.x(gale.velocity), c(0.), a.z(gale.velocity)),
+        a.mul(c(GRASS_LEAN), a.sub(c(1.), damping)),
+    )
+}
+
+/// A blade is lost when its length spans this many pixels, whole at twice that (populations.ts BLADE_PX).
+const BLADE_PX: f32 = 3.;
+
+/// The share of a stand that is drawn blade by blade, at `ratio` metres a pixel over the blade's height: whole at 6
+/// pixels on screen, gone at 3 (populations.ts `resolved(H / BLADE_PX, d * px)`). The blades' own width reads it, and the
+/// per-pixel mean reads its complement, so the hand-off is one function.
+pub(crate) fn drawn(a: &Arena, ratio: F) -> F {
+    a.sub(
+        a.f(1.),
+        a.smooth(a.f(0.5), a.f(1.), a.mul(a.f(BLADE_PX), ratio)),
     )
 }
 
@@ -89,19 +109,13 @@ pub(crate) fn stand(
     // the mean of height squared over what is seen of the blades: much of their length from above, the tips from low
     let seen = a.sub(c(1.), a.div(c(0.70), a.add(c(1.), a.mul(c(0.02), reach))));
     // the wind at the place, and the lean it gives a blade
-    let gale = wind(a, w, at, footprint);
-    let lean = a.scale(
-        a.vec(a.x(gale.velocity), c(0.), a.z(gale.velocity)),
-        a.mul(c(GRASS_LEAN), a.sub(c(1.), damping)),
-    );
+    let lean = lean(a, w, at, footprint, damping);
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
     let blade = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, fill, warm);
     let low = a.mul(c(0.4), a.sub(c(1.), seen));
     let high = a.add(c(0.2), a.mul(c(0.4), seen));
     let mid = a.sub(c(1.), a.add(low, high));
     Stand {
-        lean,
-        glow,
         reach,
         shown: Filtered::over(
             a,
@@ -114,6 +128,7 @@ pub(crate) fn stand(
 /// The step cap: how many steps a pixel's walk through the grass layer may take (meta/design/arising-grass.md, "The
 /// step cap"). A limit of the graphics chip, set by measurement, here and nowhere else. A pixel that reaches it with no
 /// opaque blade found is counted (`Near::capped`), never clipped silently.
+#[allow(dead_code)]
 pub(crate) const STEPS: usize = 24;
 /// A pixel's walk is done when no more than this share of the view through the blades is still open.
 const OPEN_ENOUGH: f32 = 0.01;
@@ -127,17 +142,9 @@ const WIDTH: f32 = 0.011;
 /// outside them is at least half a cell (0.02 m) from the ray, so a blade never leans out of them and is never clipped.
 const OWN_REACH: f32 = 0.018;
 
-/// The share of the stand's blades drawn one by one (rank below it) at a footprint: all of them while a pixel is
-/// narrower than a blade, none once it is a blade wide. The rest are in the mean.
-pub(crate) fn share(a: &Arena, footprint: F) -> F {
-    a.sub(
-        a.f(1.),
-        a.smooth(a.f(0.5 * WIDTH), a.f(1.0 * WIDTH), footprint),
-    )
-}
-
 /// What the walk through the layer found: the colour of the blades it hit (already weighted by what they cover),
 /// how much of the pixel is left open behind them, and 1 where the cap made the walk coarse and found nothing.
+#[allow(dead_code)]
 pub(crate) struct Near {
     pub colour: V,
     pub open: F,
@@ -147,6 +154,7 @@ pub(crate) struct Near {
 }
 
 /// What a ray needs to be walked through a stand's layer.
+#[allow(dead_code)]
 pub(crate) struct Walk {
     pub ray: V,
     /// the ground's normal where the ray meets it
@@ -173,6 +181,7 @@ pub(crate) struct Walk {
 /// so these are all a ray in the cell can meet), is met by solving the ray's crossing of its ribbon, exactly, then
 /// tested against the blade's outline there. Nothing is sampled, so no blade is cut into pieces. One fold: a pixel stops
 /// when the blades it has found are opaque or the ground is passed, and pays only for the cells it crossed.
+#[allow(dead_code)]
 pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
     let c = |x| a.f(x);
     let is = |x: F, y: F| a.select(a.less(x, y), c(1.), c(0.));

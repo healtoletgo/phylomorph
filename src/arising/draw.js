@@ -1,3 +1,4 @@
+import { FORMAT as BLADE_DEPTH, createBlades } from './blades.js';
 import { createDepth } from './depth.js';
 import { createField } from './field.js';
 
@@ -37,6 +38,7 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
   }
 }
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the renderer's pipelines, depth and blades are built together
 async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   const stats = {
     adapter: info,
@@ -56,6 +58,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   const depthSpec = fieldSpec?.depth || fieldSpec?.direct ? fieldSpec : null;
   const field = fieldSpec && !depthSpec ? createField(device, updateBindings) : null;
   let depth;
+  let blades = null;
+  let bladeDepth = null;
   stats.field = field?.stats ?? null;
 
   function updateBindings(view, sampler) {
@@ -109,6 +113,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
         layout,
         vertex: { module, entryPoint: 'vs' },
         fragment: { module, entryPoint: 'fs', targets: [{ format: targetFormat }] },
+        // the picture writes its depth when blades are drawn over it (the blades are tested against it)
+        depthStencil: fieldSpec?.blades
+          ? { format: BLADE_DEPTH, depthWriteEnabled: true, depthCompare: 'always' }
+          : undefined,
       });
       pipelines.set(targetFormat, { pipeline, bindings: null });
       stats.pipelineBuilds++;
@@ -119,11 +127,22 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     if (field) await field.prepare(fieldSpec);
     else if (depthSpec) depth = await createDepth(device, depthSpec, stats, updateBindings);
     else updateBindings(null, null);
+    if (fieldSpec?.blades) {
+      if (!depth?.grid) throw new Error('Blades need the terrain grid: give the draw a depth spec with gridBytes.');
+      blades = await createBlades(
+        device,
+        fieldSpec.blades,
+        depth.grid,
+        format === 'rgba8unorm' ? ['rgba8unorm'] : ['rgba8unorm', format],
+        stats,
+      );
+    }
     stats.depth = depth?.stats ?? null;
     context?.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
     field?.destroy();
     depth?.destroy();
+    blades?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
@@ -141,13 +160,33 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
+    let depthStencilAttachment;
+    if (blades) {
+      if (bladeDepth?.width !== width || bladeDepth?.height !== height) {
+        bladeDepth?.destroy();
+        bladeDepth = device.createTexture({
+          label: 'Arising blades depth',
+          size: [width, height],
+          format: BLADE_DEPTH,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+      }
+      depthStencilAttachment = {
+        view: bladeDepth.createView(),
+        depthClearValue: 1,
+        depthLoadOp: 'clear',
+        depthStoreOp: 'discard',
+      };
+    }
     const pass = encoder.beginRenderPass({
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+      depthStencilAttachment,
       timestampWrites,
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
     pass.draw(3);
+    if (blades && bladesOn) blades.encode(pass, targetFormat);
     pass.end();
     return encoder;
   }
@@ -163,6 +202,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let targetHeight = 0;
   let targetView;
   let lastDepthBuild;
+  let bladesOn = true;
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
@@ -192,6 +232,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   function destroy() {
     field?.destroy();
     depth?.destroy();
+    blades?.destroy();
+    bladeDepth?.destroy();
     context?.unconfigure();
     timing.destroy();
     target?.destroy();
@@ -213,6 +255,14 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     prepare: field?.prepare,
     evict: field?.evict,
     setDepth: depth?.setDepth,
+    /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
+    setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
+    /** Bench only: draw the picture without its blades (what they cost is the difference). */
+    showBlades(on) {
+      bladesOn = on;
+      lastWidth = 0;
+    },
+    bladeStats: blades?.stats,
     setGrid: depth?.setGrid,
     readDepth: depth?.readDepth,
   };

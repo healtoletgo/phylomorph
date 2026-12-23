@@ -149,5 +149,5 @@ export async function createDepth(device, spec, rendererStats, updateBindings) {
     stats.activeBytes = 0;
   }
 
-  return { stats, setDepth, setGrid, readDepth, needsBuild, encode, destroy };
+  return { stats, grid, setDepth, setGrid, readDepth, needsBuild, encode, destroy };
 }

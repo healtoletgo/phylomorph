@@ -1,0 +1,189 @@
+// The Eye's near grass as an instanced draw (crates/arising/src/blades.wgsl): one instance is a world cell, its blades are
+// the vertices. Rings of cells, Landfall's (populations.ts RINGS, cells of 0.16 m x 2^k): the cell doubles as the distance
+// does, each ring's blades come in over the last fifth of the one before, and a blade is whole at 6 pixels on screen,
+// gone at 3. Which cells are listed is the view's wedge on the ground; the blade's own rank thins the rest.
+const CELL0 = 0.16;
+const ENDS = [3, 6, 12, 24, 48, 64, 128, 256, 512, 1024];
+const SEGS = [3, 2, 1, 1, 1, 1, 1, 1, 1, 1];
+const DENSITY = 195 * 3.2; // blades a square metre (populations.ts GRASS_DENSITY)
+const PX_REF = 0.00104;
+const FAR_PX_M = 0.02;
+const TUFT = 3;
+export const FORMAT = 'depth32float';
+
+// populations.ts meadowCount, at distance d for a pixel of px radians
+const count = (d, px) => {
+  const f = d * px;
+  return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF)) / (1 + Math.max(0, f - FAR_PX_M) / FAR_PX_M);
+};
+
+/** The rings and the cells a view lists. `view` is the camera as the kernel gives it (four rows of four: forward,
+ * right and up per pixel, then the centre and lens). */
+export function listCells(view, grass) {
+  const [fx, fy, fz] = view.slice(0, 3);
+  const px = Math.hypot(view[4], view[5], view[6]);
+  const focal = 1 / px;
+  const [cx, cy, mode] = view.slice(12, 15);
+  const bearing = Math.atan2(fx, fz);
+  const tilt = Math.asin(Math.max(-1, Math.min(1, fy)));
+  const corner = Math.hypot(cx, cy) / focal;
+  const half = mode === 0 ? Math.atan(corner) : mode === 1 ? 2 * Math.atan(corner / 2) : corner;
+  const all = mode > 2.5 || Math.abs(tilt) + half >= Math.PI / 2;
+  const spread = all ? Math.PI : Math.asin(Math.min(1, Math.sin(half) / Math.cos(tilt)));
+  // a blade is gone at a third of its length in pixels: its own tallest, over three pixels
+  const reach = Math.min(ENDS.at(-1), grass[1] / (3 * px));
+  const rings = [];
+  const cells = [];
+  let from = 0;
+  for (let k = 0; k < ENDS.length && from < reach; k++) {
+    const end = Math.min(ENDS[k], reach * 1.25);
+    const size = CELL0 * 2 ** k;
+    const near = k > 0 ? 0.8 * ENDS[k - 1] : 0;
+    // the cell's most blades, in tufts; the draw lists the share the ring's near edge keeps
+    const most = TUFT * Math.ceil((DENSITY * size * size) / TUFT);
+    const edge = Math.max(near, 0.1);
+    const thin = Math.min(1, (0.5 * 1) / Math.max(DENSITY * count(edge, px) * (edge * px) ** 2, 1e-9));
+    const slots = Math.min(most, TUFT * Math.ceil((most * count(edge, px) * thin) / TUFT) + TUFT);
+    const first = cells.length / 4;
+    const lo = Math.floor(-end / size) - 1;
+    const hi = Math.ceil(end / size) + 1;
+    for (let j = lo; j <= hi; j++) {
+      for (let i = lo; i <= hi; i++) {
+        const x = (i + 0.5) * size;
+        const z = (j + 0.5) * size;
+        const d = Math.hypot(x, z);
+        const slack = 0.75 * size * Math.SQRT2 + 1;
+        if (d - slack > end || d + slack < near) continue;
+        if (!all && d > 3 * size) {
+          let off = Math.abs(Math.atan2(x, z) - bearing);
+          off = Math.min(off, 2 * Math.PI - off);
+          if (off > spread + Math.asin(Math.min(1, slack / d))) continue;
+        }
+        cells.push(i, j, k, 0);
+      }
+    }
+    rings.push({ first, count: cells.length / 4 - first, segs: SEGS[k], slots, most, size, near, end });
+    from = end;
+  }
+  // per ring: (cell, near, end, slots), (segs, most, in from, in to), (out from, out to)
+  const table = new Float32Array(144);
+  rings.forEach((r, k) => {
+    const next = rings[k + 1];
+    table.set(
+      [r.size, r.near, r.end, r.slots, r.segs, r.most, 0, 0, k ? 0.8 * ENDS[k - 1] : 0, k ? ENDS[k - 1] : 0, 0, 0],
+      12 * k,
+    );
+    if (next) table.set([0.8 * ENDS[k], ENDS[k]], 12 * k + 10);
+  });
+  return { rings, cells: new Float32Array(cells), table };
+}
+
+/** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
+ * `set` what a picture needs and `encode` into the picture's pass. `grid` is the terrain's height buffer. */
+export async function createBlades(device, code, grid, formats, rendererStats) {
+  const module = device.createShaderModule({ label: 'Arising blades', code });
+  const info = await module.getCompilationInfo();
+  const errors = info.messages.filter(({ type }) => type === 'error');
+  if (errors.length)
+    throw new Error(
+      errors.map(({ lineNum, linePos, message }) => `Blades WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
+    );
+  const pipelines = new Map();
+  for (const format of formats) {
+    pipelines.set(
+      format,
+      await device.createRenderPipelineAsync({
+        label: `Arising blades ${format}`,
+        layout: 'auto',
+        vertex: {
+          module,
+          entryPoint: 'blade_vs',
+          buffers: [
+            {
+              arrayStride: 16,
+              stepMode: 'instance',
+              attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
+            },
+          ],
+        },
+        fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
+        primitive: { cullMode: 'none' },
+        depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
+      }),
+    );
+    rendererStats.pipelineBuilds++;
+  }
+  const uniform = (size) =>
+    device.createBuffer({ label: 'Arising blades', size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const ringBuffer = uniform(36 * 16);
+  let buffers = null;
+  let instances = null;
+  let instanceBytes = 0;
+  let listed = { rings: [] };
+  let key = '';
+  const groups = new Map();
+  const stats = { blades: 0, instances: 0, rings: 0 };
+
+  function set(values, lengths) {
+    if (lengths.length !== 4) throw new Error(`Blades: expected 4 value blocks, got ${lengths.length}.`);
+    if (!buffers) {
+      buffers = [...lengths].map((n) => uniform(n * 4));
+      rendererStats.liveAllocations += buffers.length + 1;
+    }
+    let at = 0;
+    lengths.forEach((n, i) => {
+      device.queue.writeBuffer(buffers[i], 0, values, at, n);
+      at += n;
+    });
+    const view = values.subarray(0, 24);
+    const next = `${Array.from(view.subarray(0, 16)).join()}/${view[18]}/${view[19]}`;
+    if (next === key) return;
+    key = next;
+    listed = listCells(view, [view[18], view[19]]);
+    if (listed.cells.byteLength > instanceBytes) {
+      instances?.destroy();
+      instanceBytes = Math.max(listed.cells.byteLength, 1024) * 2;
+      instances = device.createBuffer({
+        label: 'Arising blade cells',
+        size: instanceBytes,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+      });
+    }
+    device.queue.writeBuffer(instances, 0, listed.cells);
+    device.queue.writeBuffer(ringBuffer, 0, listed.table);
+    stats.instances = listed.cells.length / 4;
+    stats.rings = listed.rings.length;
+    stats.blades = listed.rings.reduce((n, r) => n + r.count * r.slots, 0);
+  }
+
+  function encode(pass, format) {
+    if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
+    const pipeline = pipelines.get(format);
+    let group = groups.get(format);
+    if (!group) {
+      const entries = [
+        { binding: 0, resource: { buffer: buffers[0] } },
+        { binding: 1, resource: { buffer: grid } },
+        { binding: 2, resource: { buffer: buffers[1] } },
+        { binding: 3, resource: { buffer: buffers[2] } },
+        { binding: 4, resource: { buffer: buffers[3] } },
+        { binding: 5, resource: { buffer: ringBuffer } },
+      ];
+      group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
+      groups.set(format, group);
+    }
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.setVertexBuffer(0, instances);
+    for (const r of listed.rings) {
+      if (r.count) pass.draw(r.slots * (2 * r.segs - 1) * 3, r.count, 0, r.first);
+    }
+  }
+
+  function destroy() {
+    for (const b of buffers ?? []) b.destroy();
+    instances?.destroy();
+    ringBuffer.destroy();
+  }
+  return { set, encode, destroy, stats };
+}

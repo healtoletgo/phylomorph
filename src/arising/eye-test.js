@@ -54,8 +54,8 @@ export async function measure(scene, canvas, view) {
     await scene.idle();
     timings[lens] = await timed(scene, 12, patch, samples[lens]);
   }
-  // the same pan with the grass walk left out (the far grass's mean alone): what the walk costs is the difference
-  scene.model.setGrassWalkOff(true);
+  // the same pan with the blades left out (the picture and its mean alone): what the blades cost is the difference
+  scene.target.showBlades(false);
   const patch = (i) => ({ ...view, lens: lenses[0], fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
   scene.draw(patch(-1));
   await scene.idle();
@@ -63,7 +63,7 @@ export async function measure(scene, canvas, view) {
   try {
     walkOff = await timed(scene, 12, patch);
   } finally {
-    scene.model.setGrassWalkOff(false);
+    scene.target.showBlades(true);
   }
   scene.draw(view);
   await scene.idle();
@@ -77,7 +77,7 @@ export async function measure(scene, canvas, view) {
     `${width} × ${height} · GPU median / p95 ms`,
     'Pan + tilt at 78°',
     ...lenses.map((lens) => `${lens} · ${time(timings[lens])}`),
-    `Pan at 78°, grass walk off · ${time(walkOff)}`,
+    `Pan at 78°, blades left out · ${time(walkOff)}`,
     `24 h relight · ${time(light)}`,
     '0 terrain or pipeline rebuilds',
     `320 × 200 · ${probes} probes`,
