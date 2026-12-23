@@ -3,7 +3,7 @@ const on=()=>document.querySelector('.page.on').id;const cl=s=>document.querySel
 ok('one page shown',document.querySelectorAll('.page.on').length===1);
 cl('.grp a.label[data-t="Internals"]');await w(150);ok('part opens',on()==="runs");
 cl('.grp.on a[href="#runtime"]');await w(150);ok('page opens',on()==="runtime");
-const land=document.querySelector('.shore').offsetTop;scrollTo({top:land+700,behavior:'instant'});await w(150);cl('.grp a.label[data-t="Plan"]');await w(150);ok('starts at the top of the land '+scrollY,Math.abs(scrollY-land)<3);
+const land=document.querySelector('.shore').offsetTop;scrollTo({top:land+700,behavior:'instant'});await w(150);cl('.grp a.label[data-t="Decisions"]');await w(150);ok('starts at the top of the land '+scrollY,Math.abs(scrollY-land)<3);
 cl('.grp a.label[data-t="Internals"]');await w(200);ok('returns to page and scroll '+scrollY,on()==="runtime"&&Math.abs(scrollY-land-700)<3);
 const bad=[];for(const id of new Set([...document.querySelectorAll('main a[href^="#"]')].map(a=>a.hash.slice(1)))){location.hash=id;await w(62);const e=document.getElementById(id),pg=e.closest('.page');const t=e.getBoundingClientRect().top-pg.getBoundingClientRect().top;const end=pg.scrollTop+pg.clientHeight>=pg.scrollHeight-3;if(!pg.classList.contains('on')||(e!==pg&&!(t>-5&&t<90)&&!(end&&t<pg.clientHeight)))bad.push(id+':'+Math.round(t))}ok('every link lands '+bad.join(' '),!bad.length);
 await w(9000);history.back();await w(200);ok('back works',document.querySelectorAll('.page.on').length===1);

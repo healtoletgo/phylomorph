@@ -12,9 +12,7 @@ export const page: Page = {
       'Should grass answer a shadow at once, or slowly? At once, so that the link itself can be judged.',
     ),
     h3('oq-list', 'Questions still open'),
-    `
-<p>Each has a recommendation, so work can go on until someone decides otherwise.</p>` +
-      questionsTable() +
+    questionsTable() +
       h3('oq-order', 'When goals conflict') +
       '<p>Choose in this order: simplicity, familiarity, elegance, beauty, then speed. Accessibility, privacy and honesty about errors are never traded.</p>' +
       h3('oq-check', 'A one-page checklist') +

@@ -11,8 +11,7 @@ export const page: Page = {
       'Phylomorph draws a living scene inside somebody else’s app, and leaves the app in charge.',
       'Bell &amp; Silence rings a bell. In the scene, a wave of light crosses the valley.',
     ),
-    `<p class="lead">Phylomorph is a library. Another program uses it to show a living scene, and stays in charge of everything else.</p>` +
-      h3('lb-first', 'The first program to use it') +
+    h3('lb-first', 'The first program to use it') +
       `<p><a href="https://bell.healtoletgo.com/">Bell &amp; Silence</a> is a meditation app. It already plays practices as scores, with bells, breath and words. What it shows is a drawn sky and small pictures of the breath: a pond, a blossom, a wave. Phylomorph will give it a whole place, worth looking at for forty minutes.</p>` +
       fig(
         svg(

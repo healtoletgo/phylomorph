@@ -24,7 +24,7 @@ export const page: Page = {
       'Draw a line down a valley. Water follows it, and the banks turn green.',
     ),
     `
-<p>Making begins with pointing. Select something, change it, and see the result in place. Nobody has to learn a structure first.</p>` +
+<p>Making begins with pointing. Nobody has to learn a structure first.</p>` +
       h3('mk-select', 'Point at any scale') +
       fig(
         svg(

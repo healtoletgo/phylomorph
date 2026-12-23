@@ -14,7 +14,7 @@ export const page: Page = {
       'A scene is a short piece of writing. The picture, the controls and the text are three views of it.',
       'One line says the grass is shorter where the mountain’s shadow falls. Move the mountain, and it stays true.',
     ),
-    `<p class="lead">Every scene should be a short piece of writing. The picture, the sliders and the text are three views of that one piece of writing, and changing any of them changes the others.</p>
+    `<p>Changing any of the three views changes the others.</p>
 <p>Why a language, and not a list of settings? Because a list can say how tall a mountain is, but not that the grass is shorter wherever the mountain’s shadow falls. Languages are made for saying how things relate, and in Phylomorph the relationships are the point.</p>` +
       fig(
         svg(

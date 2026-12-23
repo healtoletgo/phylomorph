@@ -13,28 +13,26 @@ export const page: Page = {
       'Make it safe, connect a few things, learn from that, and only then build a big world.',
       'Before planting a forest, make one flower that belongs to its valley.',
     ),
-    `
-<p>Make it safe first. Then learn from two small scenes what the design needs. Only then build a large world on it.</p>` +
-      fig(
-        svg(
-          900,
-          120,
-          'Five steps in order',
-          rows([
-            ['1. Protect', 'nothing gets lost', 'good'],
-            ['2. Clear', 'remove what is|in the way', ''],
-            ['3. Connect', 'two small scenes', 'open'],
-            ['4. Extract', 'keep what both|scenes used', ''],
-            ['5. Grow', 'a whole world', ''],
-          ])
-            .map(
-              ([t, b, c], i) =>
-                box(6 + i * 180, 18, 154, 84, t, b, c) + (i < 4 ? arr(`M${162 + i * 180} 60H${184 + i * 180}`) : ''),
-            )
-            .join(''),
-        ),
-        'Each step has a way to know that it is finished.',
-      ) +
+    fig(
+      svg(
+        900,
+        120,
+        'Five steps in order',
+        rows([
+          ['1. Protect', 'nothing gets lost', 'good'],
+          ['2. Clear', 'remove what is|in the way', ''],
+          ['3. Connect', 'two small scenes', 'open'],
+          ['4. Extract', 'keep what both|scenes used', ''],
+          ['5. Grow', 'a whole world', ''],
+        ])
+          .map(
+            ([t, b, c], i) =>
+              box(6 + i * 180, 18, 154, 84, t, b, c) + (i < 4 ? arr(`M${162 + i * 180} 60H${184 + i * 180}`) : ''),
+          )
+          .join(''),
+      ),
+      'Each step has a way to know that it is finished.',
+    ) +
       h3('pl-steps', 'The steps') +
       table(
         ['Step', 'What is done', 'Finished when'],

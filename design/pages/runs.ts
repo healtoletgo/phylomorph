@@ -313,18 +313,8 @@ valley     mist follows the breath</pre><p>The mountain, the snow and the Sun ex
           ['The finished picture', 'Almost nothing', 'Large, and wrong after any change'],
         ],
       ) +
-      h3('ev-jobs', 'Two kinds of author') +
-      '<p>The program can’t discover every shortcut from a formula alone. So two people share the work.</p>' +
-      table(
-        ['Who', 'What they provide'],
-        [
-          ['<b>The author of a scene</b>', 'Forms, and how they relate'],
-          [
-            '<b>The author of a library</b>',
-            'What a grass or a mountain is, with hints: how far it can reach, how to find its parts quickly, what it looks like from far away and how wrong that might be',
-          ],
-        ],
-      ) +
+      h3('ev-jobs', 'Hints from the author of a form') +
+      '<p>The program can’t discover every shortcut from a formula alone. So whoever writes a form, such as a grass or a mountain, adds hints: how far it can reach, how to find its parts quickly, what it looks like from far away and how wrong that might be. The author of a scene writes only forms and how they relate. <a href="#lb-who">Who does what</a> has the whole division of work.</p>' +
       '<p>The program chooses between the valid ways to answer. The scene’s author never sees the hints.</p>' +
       fold(
         'Questions this has to answer',

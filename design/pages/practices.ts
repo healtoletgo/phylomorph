@@ -11,8 +11,8 @@ export const page: Page = {
       'A practice is a scene with a shape in time. The picture itself is the guide.',
       'A light rests in your left palm, fades, and settles in your right. You follow it.',
     ),
-    `<p class="lead">Phylomorph’s first use is Bell &amp; Silence, a meditation app, and stillness is what it is for first. A practice is a scene with a shape in time: it begins, it asks for a little attention, and it ends.</p>
-<p>Nothing here needs instructions on screen. A light settles in the left hand, stays, fades, and settles in the right. The person follows. The picture <em>is</em> the instruction.</p>` +
+    `<p>Phylomorph’s first use is Bell &amp; Silence, a meditation app, and stillness is what it is for first. A practice begins, asks for a little attention, and ends.</p>
+<p>Nothing here needs instructions on screen: the person follows the light. The picture <em>is</em> the instruction.</p>` +
       h3('pr-day', 'A day and a night, in ten minutes') +
       '<p>Choose a length. The marks disappear and only Stop remains. The Sun comes up, and the view turns slowly to follow it across the land. When it sets, the Moon takes over. The practice ends as the next Sun appears. Nothing ever jumps, and either the Sun or the Moon is always in sight.</p>' +
       fig(

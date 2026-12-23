@@ -13,7 +13,7 @@ export const page: Page = {
       'The grass is shorter in the shade: a relationship to the person, an expression to the author, an edge to the machine.',
     ),
     h3('mo-to', 'One model, three readers'),
-    '<p>The person in the scene, the author who writes it, and the machine that works it out each see the same few things. Each reader sees the one before, written down.</p>' +
+    '<p>All three see the same few things. Each reader sees the one before, written down.</p>' +
       table(
         ['The person meets', 'The author writes', 'The machine runs'],
         [
