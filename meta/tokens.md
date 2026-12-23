@@ -482,3 +482,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Copy report carries the loads, frames drawn and how long each view axis has been still | 66,627 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Zoom round: smooth terrain shading across grid cells, hidden blades culled, benchmark draws light rows x3 | 171,544 | benchmark |
 | 2026-12-23 | builder (Sonnet 5.5) | Sun round: no frames when no land is in view; blades culled to the frustum (near rings had no test); readbacks found | 119,048 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | CPU round: far blocks' terrain cached between listings; benchmark trimmed to 23 s with probes | 123,823 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | Middle-zoom darkening: the mean keeps the stand's cover under the blades; scripts/arising-zoom.ts | (count in the next session's first row) | benchmark |
