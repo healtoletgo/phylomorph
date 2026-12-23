@@ -459,3 +459,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | orin (Opus 5.5) | Kernel fold post-build review | 50,395 | arising-grass |
 | 2026-12-22 | builder (Sonnet 5.5) | Fold language fixes (Part sealed, Op::Done) | 73,796 | arising-grass |
 | 2026-12-23 | builder (Sonnet 5.5) | Eye cost split, hand-off at 1 blade width, empty walk stops | 75,603 | arising-grass |
+| 2026-12-23 | builder (Sonnet 5.5) | Blade shape, no clipping, soil | 79,773 | arising-grass |
