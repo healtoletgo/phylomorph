@@ -140,7 +140,7 @@ fn landscape(
         );
         // The Eye's far grass: the blades' mean over the stand's share of the ground. The stand is the meadow the ground
         // already shows (above the sea, below the rock and the snow), where it is not too steep.
-        let lit = if windy && on.grass {
+        if windy && on.grass {
             let stand = a.mul(
                 a.mul(
                     a.sub(c(1.), a.smooth(c(250.), c(1050.), height)),
@@ -175,10 +175,11 @@ fn landscape(
             // not under drawn blades, where it shows in a few gaps: there the same lit blades in the wind's mean
             let share = a.mul(stand, cover);
             let open = a.sub(c(1.), drawn);
-            let steady =
-                grass::steady(a, &frame, ray, n, distance, grass, sun, day, sunlit, fill, warm)
-                    .shown
-                    .mean;
+            let steady = grass::steady(
+                a, &frame, ray, n, distance, grass, sun, day, sunlit, fill, warm,
+            )
+            .shown
+            .mean;
             let walks = a.mul(share, open);
             let mean = a.when(a.less(c(0.01), walks), steady, || {
                 let walked = grass::stand(
@@ -191,8 +192,7 @@ fn landscape(
             a.mix(shaded, a.scale(mean, patches), share)
         } else {
             lit
-        };
-        lit
+        }
     });
     let far = a.when(water, surface, || {
         ocean(a, ray, background, day, [0.94, 0.99, 1.])
