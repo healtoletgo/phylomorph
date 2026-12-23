@@ -296,6 +296,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       pipelines = map;
       lastWidth = 0;
     },
+    /** Bench only: another shader for the blades' pass (addVariant), swapped in by `useBlades`; `limitRings` draws the nearest share. */
+    addBlades: (name, source) => blades.addVariant(name, source),
+    useBlades: (name) => blades.use(name),
+    limitRings: (share) => blades.limitRings(share),
     showBlades(on) {
       bladesOn = on;
       lastWidth = 0;

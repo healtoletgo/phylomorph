@@ -83,38 +83,46 @@ export function listCells(view, grass) {
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
  * `set` what a picture needs and `encode` into the picture's pass. `grid` is the terrain's height buffer. */
 export async function createBlades(device, code, grid, formats, rendererStats) {
-  const module = device.createShaderModule({ label: 'Arising blades', code });
-  const info = await module.getCompilationInfo();
-  const errors = info.messages.filter(({ type }) => type === 'error');
-  if (errors.length)
-    throw new Error(
-      errors.map(({ lineNum, linePos, message }) => `Blades WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
-    );
-  const pipelines = new Map();
-  for (const format of formats) {
-    pipelines.set(
-      format,
-      await device.createRenderPipelineAsync({
-        label: `Arising blades ${format}`,
-        layout: 'auto',
-        vertex: {
-          module,
-          entryPoint: 'blade_vs',
-          buffers: [
-            {
-              arrayStride: 16,
-              stepMode: 'instance',
-              attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
-            },
-          ],
-        },
-        fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
-        primitive: { cullMode: 'none' },
-        depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
-      }),
-    );
-    rendererStats.pipelineBuilds++;
+  /** The pipelines of one shader, by target format (a shader that does not compile throws, with its messages). */
+  async function build(label, source) {
+    const module = device.createShaderModule({ label, code: source });
+    const info = await module.getCompilationInfo();
+    const errors = info.messages.filter(({ type }) => type === 'error');
+    if (errors.length)
+      throw new Error(
+        errors.map(({ lineNum, linePos, message }) => `Blades WGSL ${lineNum}:${linePos}: ${message}`).join('\n'),
+      );
+    const pipelines = new Map();
+    for (const format of formats) {
+      pipelines.set(
+        format,
+        await device.createRenderPipelineAsync({
+          label: `${label} ${format}`,
+          layout: 'auto',
+          vertex: {
+            module,
+            entryPoint: 'blade_vs',
+            buffers: [
+              {
+                arrayStride: 16,
+                stepMode: 'instance',
+                attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
+              },
+            ],
+          },
+          fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
+          primitive: { cullMode: 'none' },
+          depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
+        }),
+      );
+      rendererStats.pipelineBuilds++;
+    }
+    return pipelines;
   }
+  // The shaders this pass can draw: the page's own, and a bench's variants (addVariant), each with its own bind groups.
+  const shaders = new Map([['', { pipelines: await build('Arising blades', code), groups: new Map() }]]);
+  let shader = shaders.get('');
+  let ringShare = 1;
   const uniform = (size) =>
     device.createBuffer({ label: 'Arising blades', size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const ringBuffer = uniform(36 * 16);
@@ -123,8 +131,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   let instanceBytes = 0;
   let listed = { rings: [] };
   let key = '';
-  const groups = new Map();
-  const stats = { blades: 0, instances: 0, rings: 0 };
+  const stats = { blades: 0, instances: 0, rings: 0, vertices: 0, drawnInstances: 0, drawnVertices: 0, drawnRings: 0 };
 
   function set(values, lengths) {
     if (lengths.length !== 4) throw new Error(`Blades: expected 4 value blocks, got ${lengths.length}.`);
@@ -156,12 +163,13 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     stats.instances = listed.cells.length / 4;
     stats.rings = listed.rings.length;
     stats.blades = listed.rings.reduce((n, r) => n + r.count * r.slots, 0);
+    stats.vertices = listed.rings.reduce((n, r) => n + r.count * r.slots * (2 * r.segs - 1) * 3, 0);
   }
 
   function encode(pass, format) {
     if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
-    const pipeline = pipelines.get(format);
-    let group = groups.get(format);
+    const pipeline = shader.pipelines.get(format);
+    let group = shader.groups.get(format);
     if (!group) {
       const entries = [
         { binding: 0, resource: { buffer: buffers[0] } },
@@ -172,14 +180,41 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
         { binding: 5, resource: { buffer: ringBuffer } },
       ];
       group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
-      groups.set(format, group);
+      shader.groups.set(format, group);
     }
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
     pass.setVertexBuffer(0, instances);
-    for (const r of listed.rings) {
-      if (r.count) pass.draw(r.slots * (2 * r.segs - 1) * 3, r.count, 0, r.first);
+    // a bench may draw only the nearest rings (ringShare under 1)
+    const rings = listed.rings.slice(0, Math.max(1, Math.ceil(listed.rings.length * ringShare)));
+    stats.drawnRings = rings.length;
+    stats.drawnInstances = 0;
+    stats.drawnVertices = 0;
+    for (const r of rings) {
+      if (!r.count) continue;
+      pass.draw(r.slots * (2 * r.segs - 1) * 3, r.count, 0, r.first);
+      stats.drawnInstances += r.count;
+      stats.drawnVertices += r.count * r.slots * (2 * r.segs - 1) * 3;
     }
+  }
+
+  /** Bench only: build another shader for this pass (before any timing); `use` swaps to it. */
+  async function addVariant(name, source) {
+    if (!name || shaders.has(name))
+      throw new Error(
+        `Blades.addVariant: the name ${JSON.stringify(name)} is empty or taken. Give each variant its own name.`,
+      );
+    shaders.set(name, { pipelines: await build(`Arising blades ${name}`, source), groups: new Map() });
+  }
+  function use(name) {
+    const next = shaders.get(name);
+    if (!next) throw new Error(`Blades.use: no variant named ${JSON.stringify(name)}. Add it with addVariant first.`);
+    shader = next;
+  }
+  /** Bench only: draw the nearest share (0 to 1) of the rings by distance. */
+  function limitRings(share) {
+    if (!(share > 0 && share <= 1)) throw new Error(`Blades.limitRings: ${share} is not a share above 0 and up to 1.`);
+    ringShare = share;
   }
 
   function destroy() {
@@ -187,5 +222,5 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     instances?.destroy();
     ringBuffer.destroy();
   }
-  return { set, encode, destroy, stats };
+  return { set, encode, destroy, stats, addVariant, use, limitRings };
 }

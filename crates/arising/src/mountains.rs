@@ -40,19 +40,13 @@ fn patches_at(a: &Arena, p: V, height: F, footprint: F) -> F {
     )
 }
 
-/// Which of the Eye's costs a bench's picture is built with (all true as the page ships it): the wind, the sea's
-/// waves, the grass mean's three taps. A switch off is not built: the branch is not in the code.
+/// Which of the Eye's costs a bench's picture is built with (true as the page ships it): the grass mean inside the
+/// picture. A switch off is not built: the branch is not in the code.
 #[derive(Clone, Copy, PartialEq)]
 struct Switches {
-    wind: bool,
-    waves: bool,
-    filtered: bool,
+    mean: bool,
 }
-const ALL: Switches = Switches {
-    wind: true,
-    waves: true,
-    filtered: true,
-};
+const ALL: Switches = Switches { mean: true };
 
 fn landscape(
     a: &Arena,
@@ -75,12 +69,12 @@ fn landscape(
     let water = a.less(c(0.), hit);
     let sky_ray = a.when(water, ray, || {
         let calm = reflected(a, ray, pixel);
-        if !windy || !on.waves {
+        if !windy {
             return calm;
         }
         // The Eye's sea takes the wind: the waves at the place the look meets the sea, as far as the footprint
         // resolves them.
-        let frame = wind::frame_with(a, WIND, !on.wind);
+        let frame = wind::frame(a, WIND);
         // A look that meets the sea at a grazing angle covers a stretch 1/sin(grazing) longer than it is wide (the
         // sea is flat, so sin(grazing) is the ray's height over its length); a footprint of the width alone lets
         // waves shorter than the stretch alias into rings about the Eye.
@@ -170,7 +164,7 @@ fn landscape(
                     a.sub(c(1.), a.smooth(c(0.5), c(0.8), slope)),
                 ),
             );
-            let frame = wind::frame_with(a, WIND, !on.wind);
+            let frame = wind::frame(a, WIND);
             let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
@@ -195,27 +189,20 @@ fn landscape(
             // the mean's walk (the wind, three lit blades) is paid only where the mean shows: not on rock and snow, nor
             // where every blade is drawn
             let share = a.mul(stand, rest);
-            let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
-                grass::stand(
-                    a,
-                    &frame,
-                    ray,
-                    n,
-                    p,
-                    wide,
-                    grass,
-                    damping,
-                    sun,
-                    day,
-                    sunlit,
-                    fill,
-                    warm,
-                    on.filtered,
-                )
-                .shown
-                .mean
-            });
-            a.mix(shaded, a.scale(mean, patches), share)
+            // a bench's variant without the mean shows the ground where the stand would be
+            if !on.mean {
+                ground
+            } else {
+                let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
+                    grass::stand(
+                        a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm,
+                        true,
+                    )
+                    .shown
+                    .mean
+                });
+                a.mix(shaded, a.scale(mean, patches), share)
+            }
         } else {
             lit
         };
@@ -485,16 +472,10 @@ impl Mountains {
         .map(|n| n as u32)
         .to_vec()
     }
-    /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
-    /// Bench only: compile one more picture without the switches that are false (the wind, the sea's waves, the grass
-    /// mean's three taps), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
+    /// Bench only: compile one more picture without the grass mean (when false), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
     #[wasm_bindgen(js_name=addVariant)]
-    pub fn add_variant(&mut self, wind: bool, waves: bool, filtered: bool) -> Result<(), JsError> {
-        let on = Switches {
-            wind,
-            waves,
-            filtered,
-        };
+    pub fn add_variant(&mut self, mean: bool) -> Result<(), JsError> {
+        let on = Switches { mean };
         let (palette, sea, eye, windy) = &self.made;
         if !(*eye && *windy) {
             return Err(JsError::new(
@@ -512,21 +493,11 @@ impl Mountains {
     /// The uniform values a variant reads (its own list: the kernel precomputes what its code needs), for the picture
     /// last observed.
     #[wasm_bindgen(js_name=variantUniforms)]
-    pub fn variant_uniforms(
-        &self,
-        wind: bool,
-        waves: bool,
-        filtered: bool,
-    ) -> Result<Vec<f32>, JsError> {
-        self.variant(wind, waves, filtered)
-            .map(|plan| plan.uniforms().to_vec())
+    pub fn variant_uniforms(&self, mean: bool) -> Result<Vec<f32>, JsError> {
+        self.variant(mean).map(|plan| plan.uniforms().to_vec())
     }
-    fn variant(&self, wind: bool, waves: bool, filtered: bool) -> Result<&Plan, JsError> {
-        let on = Switches {
-            wind,
-            waves,
-            filtered,
-        };
+    fn variant(&self, mean: bool) -> Result<&Plan, JsError> {
+        let on = Switches { mean };
         self.variants
             .iter()
             .find(|(known, _)| *known == on)
@@ -539,16 +510,11 @@ impl Mountains {
     }
     /// The WGSL of a variant built by `addVariant` (as `code`, with its picture).
     #[wasm_bindgen(js_name=variantCode)]
-    pub fn variant_code(
-        &self,
-        direct: bool,
-        wind: bool,
-        waves: bool,
-        filtered: bool,
-    ) -> Result<String, JsError> {
-        let plan = self.variant(wind, waves, filtered)?;
+    pub fn variant_code(&self, direct: bool, mean: bool) -> Result<String, JsError> {
+        let plan = self.variant(mean)?;
         Ok(self.code_with(direct, plan))
     }
+    /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
     pub fn stats(&self) -> Vec<u32> {
         self.image.stats()
     }

@@ -32,8 +32,39 @@ export function framing(index, aspect) {
 }
 
 /** The name of a picture built with some switches off ('' for all on, the page's own). */
-const pictureName = (moving, waves, filtered) =>
-  moving && waves && filtered ? '' : `${moving ? '' : '-wind'}${waves ? '' : '-waves'}${filtered ? '' : '-filtered'}`;
+const pictureName = (mean) => (mean ? '' : '-mean');
+/** The name of the blades' shader built with some switches off. */
+const bladesName = (shade, bend) => (shade && bend ? '' : `${shade ? '' : '-shade'}${bend ? '' : '-bend'}`);
+
+/**
+ * The blades' stage with parts left out, made from the shipped WGSL by replacing the text of a call: the shipped source
+ * is untouched. A call stays behind a constant false so the bindings it reads stay in the shader's layout.
+ */
+function bladeVariant(code, shade, bend) {
+  const swap = (source, from, to) => {
+    if (!source.includes(from))
+      throw new Error(
+        `bladeVariant: blades.wgsl no longer holds \`${from}\`. Update the bench's replacement in mountains.js.`,
+      );
+    return source.replace(from, to);
+  };
+  let out = swap(code, '@vertex fn blade_vs(', 'const NEVER = false;\n@vertex fn blade_vs(');
+  if (!bend)
+    out = swap(
+      out,
+      'let bend = bend_evaluate(vec3f(0.0), root).xz;',
+      'var bend = vec2f(0.0);\n    if NEVER { bend = bend_evaluate(vec3f(0.0), root).xz; }',
+    );
+  if (!shade) {
+    out = swap(
+      out,
+      'out.colour = shade_evaluate(vec3f(t, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));',
+      'out.colour = vec3f(0.12, 0.2, 0.05);\n    if NEVER { out.colour = shade_evaluate(vec3f(t, surface.y, surface.z), root); }',
+    );
+    out = swap(out, 'return vec4f(display(colour), 1.0);', 'return vec4f(colour, 1.0);');
+  }
+  return out;
+}
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { inverse = false, direct = false, view = {}, wind = false } = {}) {
@@ -95,7 +126,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     return current ? model.variantUniforms(...current) : values;
   }
   /** The switches of the picture shown, or null for the page's own (bench only). */
-  let current = /** @type {[boolean, boolean, boolean]|null} */ (null);
+  let current = /** @type {[boolean]|null} */ (null);
   validate(opening);
   const initial = observe(opening, 1, 1);
   const start = performance.now();
@@ -204,22 +235,26 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     moving: () => wind && windClock.held === null,
     windClock,
     /**
-     * Bench only: build the picture again without the switches that are false (wind, waves, filtered), before any
-     * timing. Nothing is shared but the terrain and the device. `showPicture` swaps to it (all true is the page's own).
+     * Bench only: build the picture again without the grass mean (mean false), and the blades' shader without its
+     * shading or bend, before any timing. Nothing is shared but the terrain and the device. `showPicture` and
+     * `showBladeShader` swap to them (all true is the page's own).
      */
-    async buildPicture(moving, waves, filtered) {
-      const name = pictureName(moving, waves, filtered);
+    async buildPicture(mean) {
+      const name = pictureName(mean);
       if (name === '') return;
-      model.addVariant(moving, waves, filtered);
-      await target.addPicture(
-        name,
-        model.variantCode(direct, moving, waves, filtered),
-        model.variantUniforms(moving, waves, filtered).length,
-      );
+      model.addVariant(mean);
+      await target.addPicture(name, model.variantCode(direct, mean), model.variantUniforms(mean).length);
     },
-    showPicture(moving, waves, filtered) {
-      target.usePicture(pictureName(moving, waves, filtered));
-      current = pictureName(moving, waves, filtered) === '' ? null : [moving, waves, filtered];
+    showPicture(mean) {
+      target.usePicture(pictureName(mean));
+      current = mean ? null : [mean];
+    },
+    async buildBlades(shade, bend) {
+      const name = bladesName(shade, bend);
+      if (name !== '') await target.addBlades(name, bladeVariant(spec.blades, shade, bend));
+    },
+    showBladeShader(shade, bend) {
+      target.useBlades(bladesName(shade, bend));
     },
     diagnostics: () => ({ plan: [...model.stats()] }),
     target,

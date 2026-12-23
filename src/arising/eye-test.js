@@ -18,16 +18,17 @@ async function checkTranslation(scene, view) {
 
 const BUDGET_S = 30;
 const FRAMES = 30;
-// Switches are values in one table (true = as normal). `wind: false` leaves the air still: the wind is not evaluated.
+// Switches are values in one table (true = as normal), each one compiled out of its shader, never branched on:
+// blades (not drawn), bladeShade (the blade's stage writes one flat colour: no `shade_`, no lighting), bladeBend (the
+// vertex stage skips `bend_`: no wind lean), farRings (only the nearest third of the rings of cells are listed) and
+// mean (the picture's grass mean is left out: bare ground where the stand would be).
+const SWITCHES = ['blades', 'bladeShade', 'bladeBend', 'farRings', 'mean'];
+const FAR_SHARE = 1 / 3;
 const ROWS = [
-  { blades: true, wind: true, waves: true, filtered: true },
-  { blades: false, wind: true, waves: true, filtered: true },
-  { blades: true, wind: false, waves: true, filtered: true },
-  { blades: true, wind: true, waves: false, filtered: true },
-  { blades: true, wind: true, waves: true, filtered: false },
-  { blades: false, wind: false, waves: false, filtered: false },
+  Object.fromEntries(SWITCHES.map((s) => [s, true])),
+  ...SWITCHES.map((off) => Object.fromEntries(SWITCHES.map((s) => [s, s !== off]))),
+  Object.fromEntries(SWITCHES.map((s) => [s, false])),
 ];
-const SWITCHES = ['blades', 'wind', 'waves', 'filtered'];
 const VIEWS = [
   { name: 'pan+tilt, perspective 78°', lens: 'perspective' },
   { name: 'pan+tilt, canvas 78°', lens: 'canvas' },
@@ -44,7 +45,9 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 function apply(scene, row) {
   scene.target.showBlades(row.blades);
-  scene.showPicture(row.wind, row.waves, row.filtered);
+  scene.showBladeShader(row.bladeShade, row.bladeBend);
+  scene.target.limitRings(row.farRings ? 1 : FAR_SHARE);
+  scene.showPicture(row.mean);
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
@@ -93,11 +96,14 @@ export async function measure(scene, canvas, view, run = {}) {
   const seconds = () => (performance.now() - started) / 1000;
   // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
   const built = performance.now();
-  const wanted = new Set(ROWS.map((row) => `${row.wind}${row.waves}${row.filtered}`));
-  for (const key of wanted) await scene.buildPicture(...[...key.matchAll(/true|false/g)].map(([v]) => v === 'true'));
+  const wantedPictures = new Set(ROWS.map((row) => row.mean));
+  const wantedBlades = new Set(ROWS.map((row) => `${row.bladeShade}/${row.bladeBend}`));
+  for (const mean of wantedPictures) await scene.buildPicture(mean);
+  for (const key of wantedBlades) await scene.buildBlades(...key.split('/').map((v) => v === 'true'));
+  const wanted = { size: wantedPictures.size + wantedBlades.size };
   const pipelineBuilds = stats.pipelineBuilds;
   message(
-    `Built ${wanted.size - 1} extra pictures, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
+    `Built ${wanted.size - 2} extra shaders, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
   );
   const total = 2 * 2 * ROWS.length + 2;
   const results = [];
@@ -117,6 +123,7 @@ export async function measure(scene, canvas, view, run = {}) {
         apply(scene, row);
         const patch = (i) => ({ ...view, lens, fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
         const result = { ...(await segment(scene, patch)), row, view: v, pass: name, at: seconds() };
+        result.drawn = { ...scene.target.bladeStats };
         results.push(result);
         const g = result.gpu;
         message(
@@ -128,7 +135,9 @@ export async function measure(scene, canvas, view, run = {}) {
     }
   } finally {
     scene.target.showBlades(true);
-    scene.showPicture(true, true, true);
+    scene.showBladeShader(true, true);
+    scene.target.limitRings(1);
+    scene.showPicture(true);
   }
   const lines = [`${width} × ${height} · GPU median ms by switch (A forward, B reversed)`];
   // each switch's cost: (all on) - (that one off), averaged over the passes of a view
@@ -144,9 +153,22 @@ export async function measure(scene, canvas, view, run = {}) {
       costs.push({ view: name, switch: s, ms: cost });
       lines.push(`${name} · ${s} costs ${ms(cost)} ms (all on ${ms(on)}, ${s} off ${ms(off)})`);
     }
-    lines.push(`${name} · all four off ${ms(mean(of((row) => SWITCHES.every((s) => !row[s]))))} ms`);
+    lines.push(`${name} · all off ${ms(mean(of((row) => SWITCHES.every((s) => !row[s]))))} ms`);
   }
   for (const line of lines.slice(1)) message(line);
+  // what the blades are: counted by the draw, for the last frame of the first all-on row and of the farRings-off row
+  const count = (n) => n.toLocaleString('en-US');
+  const first = (test) => results.find((r) => r.view === 0 && r.row.blades && test(r.row));
+  const everything = first((row) => SWITCHES.every((s) => row[s]));
+  const nearest = first((row) => !row.farRings && SWITCHES.every((s) => s === 'farRings' || row[s]));
+  if (everything?.drawn)
+    message(
+      `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).`,
+    );
+  if (nearest?.drawn)
+    message(
+      `Blades farRings off (nearest ${nearest.drawn.drawnRings} of ${nearest.drawn.rings} rings): ${count(nearest.drawn.drawnInstances)} instances, ${count(nearest.drawn.drawnVertices)} vertices (${count(nearest.drawn.drawnVertices / 3)} triangles) a frame`,
+    );
   let light = null,
     rebuilds = 0;
   const intervals = results.map((r) => r.interval);
