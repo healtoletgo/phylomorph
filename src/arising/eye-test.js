@@ -271,7 +271,8 @@ export async function measure(scene, canvas, view, run = {}) {
     );
   let light = null,
     rebuilds = 0;
-  const intervals = results.map((r) => r.interval);
+  // only rows drawn once a frame: the ×3 rows take 30–42 ms by design and would read as a 30 fps cap
+  const intervals = results.filter((r) => r.row.blades).map((r) => r.interval);
   if (stopped === null) {
     progress(total - 1, total);
     scene.draw(view);
