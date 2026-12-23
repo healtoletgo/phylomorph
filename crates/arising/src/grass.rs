@@ -125,11 +125,11 @@ const WIDTH: f32 = 0.011;
 const SELF_LEAN: f32 = 0.3;
 
 /// The share of the stand's blades drawn one by one (rank below it) at a footprint: all of them while a pixel is
-/// narrower than a blade, none once it is several blades wide. The rest are in the mean.
+/// narrower than a blade, none once it is a blade wide. The rest are in the mean.
 pub(crate) fn share(a: &Arena, footprint: F) -> F {
     a.sub(
         a.f(1.),
-        a.smooth(a.f(0.5 * WIDTH), a.f(2.5 * WIDTH), footprint),
+        a.smooth(a.f(0.5 * WIDTH), a.f(1.0 * WIDTH), footprint),
     )
 }
 
@@ -214,6 +214,8 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
             a.sub(a.hash(a.floor(a.x(shot)), a.floor(a.y(shot))), c(0.5)),
         ),
     );
+    // no blade here is drawn one by one (no stand, or the footprint is past the share): nothing to find, so one step only
+    let wanted = a.mul(is(c(0.5), k.stand), is(c(0.02), k.share));
     let (shot_walk, done) = a.fold(
         STEPS as u32,
         (a.v([0., 0., 0.]), c(1.)),
@@ -286,7 +288,7 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
             let open = a.mul(open, a.sub(c(1.), hit));
             // the walk ends where the blades are opaque, or the next step would be past the ground
             let past = is(path, a.mul(a.add(a.add(i, c(1.)), phase), dt));
-            let done = a.less(c(0.5), a.add(is(open, c(OPEN_ENOUGH)), past));
+            let done = a.less(c(0.5), a.add(a.add(is(open, c(OPEN_ENOUGH)), past), a.sub(c(1.), wanted)));
             ((colour, open), done)
         },
     );
@@ -298,7 +300,6 @@ pub(crate) fn near(a: &Arena, k: &Walk, shade: &dyn Fn(F, V) -> V) -> Near {
         c(0.),
         c(1.),
     );
-    let wanted = a.mul(is(c(0.5), k.stand), is(c(0.02), k.share));
     Near {
         colour,
         open,

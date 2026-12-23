@@ -54,6 +54,17 @@ export async function measure(scene, canvas, view) {
     await scene.idle();
     timings[lens] = await timed(scene, 12, patch, samples[lens]);
   }
+  // the same pan with the grass walk left out (the far grass's mean alone): what the walk costs is the difference
+  scene.model.setGrassWalkOff(true);
+  const patch = (i) => ({ ...view, lens: lenses[0], fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
+  scene.draw(patch(-1));
+  await scene.idle();
+  let walkOff;
+  try {
+    walkOff = await timed(scene, 12, patch);
+  } finally {
+    scene.model.setGrassWalkOff(false);
+  }
   scene.draw(view);
   await scene.idle();
   const before = stats.depth.builds;
@@ -66,6 +77,7 @@ export async function measure(scene, canvas, view) {
     `${width} × ${height} · GPU median / p95 ms`,
     'Pan + tilt at 78°',
     ...lenses.map((lens) => `${lens} · ${time(timings[lens])}`),
+    `Pan at 78°, grass walk off · ${time(walkOff)}`,
     `24 h relight · ${time(light)}`,
     '0 terrain or pipeline rebuilds',
     `320 × 200 · ${probes} probes`,
@@ -74,5 +86,5 @@ export async function measure(scene, canvas, view) {
     `Projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px`,
     `Max colour difference ${maxChannel}`,
   ].join('\n');
-  return { summary, timings, light, translation, probes, ownerErrors, maxPixelError, maxChannel, rebuilds };
+  return { summary, timings, walkOff, light, translation, probes, ownerErrors, maxPixelError, maxChannel, rebuilds };
 }

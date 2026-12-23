@@ -145,7 +145,9 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             );
             // Blades whose rank is below the share are drawn one by one; the rest stay in the mean, whose reach
             // leaves them out. The ground under the grass is in its shade.
-            let drawn = grass::share(a, footprint);
+            let mode = a.z(a.input3(WIND + 1, "grass debug"));
+            let walk_off = a.select(a.less(c(1.5), mode), c(1.), c(0.));
+            let drawn = a.mul(grass::share(a, footprint), a.sub(c(1.), walk_off));
             let rest = a.sub(
                 c(1.),
                 a.exp(a.sub(c(0.), a.mul(blades.reach, a.sub(c(1.), drawn)))),
@@ -173,7 +175,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
                 },
                 &|t, bent| grass::lit_blade(a, t, bent, glow, sun, day, fill, warm),
             );
-            let debug = a.z(a.input3(WIND + 1, "grass damping"));
+            let debug = a.select(a.less(mode, c(1.5)), mode, c(0.));
             // where the cap spread the steps, the blades the walk could not see one by one are in the mean again
             let full = a.mix(
                 shaded,
@@ -219,6 +221,7 @@ pub struct Mountains {
     wind: [f32; 4],
     damping: f32,
     cap_map: f32,
+    walk_off: f32,
     image: Plan,
     rays: Plan,
     camera: [[f32; 4]; 4],
@@ -280,6 +283,7 @@ impl Mountains {
             wind: [0., 0., 0., 0.],
             damping: 0.,
             cap_map: 0.,
+            walk_off: 0.,
             image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high])),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
             camera: [[0.; 4]; 4],
@@ -319,6 +323,12 @@ impl Mountains {
     #[wasm_bindgen(js_name=setCapMap)]
     pub fn set_cap_map(&mut self, on: bool) {
         self.cap_map = f32::from(u8::from(on));
+    }
+    /// Bench only: leave the grass walk out, so the far grass's mean alone is drawn and timed (what the walk costs is the
+    /// difference). Takes the place of the cap map while on.
+    #[wasm_bindgen(js_name=setGrassWalkOff)]
+    pub fn set_grass_walk_off(&mut self, off: bool) {
+        self.walk_off = f32::from(u8::from(off));
     }
     /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
     pub fn stats(&self) -> Vec<u32> {
@@ -421,7 +431,7 @@ impl Mountains {
         rows[WEATHER + 1] = [snow as f32, cover as f32, centre as f32, 0.];
         rows[WEATHER + 2] = [r as f32, g as f32, b as f32, 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
-        rows[WIND + 1] = [self.wind[3], self.damping, self.cap_map, 0.];
+        rows[WIND + 1] = [self.wind[3], self.damping, if self.walk_off > 0. { 2. } else { self.cap_map }, 0.];
         self.rays.update(&self.camera);
         self.image.update(&rows);
         Ok(self.image.uniforms().to_vec())
