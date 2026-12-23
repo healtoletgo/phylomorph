@@ -49,7 +49,7 @@ export const scenes = {
 // A view in the address of The Eye: `#yaw=270&pitch=-10&fov=40` (degrees). A bad value stops the page with a message.
 const limits = { yaw: [0, 360], pitch: [-90, 90], fov: [1, 120] };
 /** @param {string} hash */
-export function readView(hash) {
+function readView(hash) {
   /** @type {Record<string, number>} */
   const view = {};
   for (const [name, text] of new URLSearchParams(hash.replace(/^#/, ''))) {

@@ -733,7 +733,7 @@ function iconButton(label, icon, onclick) {
 }
 /** The viewer's `report()`, once it exists: a failure bar copies it. */
 /** @type {{current: (() => string) | null}} */
-export const reporter = { current: null };
+const reporter = { current: null };
 /** Copy `text`; if the browser refuses, say so in Messages and show it in a box in `status` to copy by hand. */
 function copyText(text, status, copied) {
   const failed = (reason) => {

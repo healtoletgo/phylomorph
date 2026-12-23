@@ -2,12 +2,12 @@
 // Frame Pressure (meta/design/frame-pressure.md): six arcs round the Consciousness button.
 // Small pure functions first; one controller that owns no timer unless a ring is still moving.
 
-export const TOLERANCE = 0.1;
-export const MAX_LOAD = 200;
+const TOLERANCE = 0.1;
+const MAX_LOAD = 200;
 export const K = Math.log(MAX_LOAD / TOLERANCE);
 export const SETTLING = [0.25, 2, 8]; // seconds: fast, medium, slow
-export const THICKNESS = [2.5, 1.5, 1]; // CSS px, outside to inside
-export const DIAMETER = 42;
+const THICKNESS = [2.5, 1.5, 1]; // CSS px, outside to inside
+const DIAMETER = 42;
 export const BUDGET_MS = 1000 / 60;
 /** @type {[number, [number, number, number]][]} */
 const STOPS = [
