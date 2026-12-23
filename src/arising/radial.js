@@ -10,7 +10,9 @@ const heightCount = columns * (rings + 1);
 const radiusStart = heightCount;
 const blockStart = radiusStart + rings + 1;
 const sectorStart = blockStart + columns * blocks;
-const horizonStart = sectorStart + columns;
+// the ground's gradient at every stored point, (radial height per metre, angular height per radian), for the shading slope
+const gradientStart = sectorStart + columns;
+const horizonStart = gradientStart + 2 * heightCount;
 
 const bins = 512;
 export function horizonBytes(inverse) {
@@ -36,6 +38,19 @@ export function packGrid(heights, inverse = false) {
   const packed = new Float32Array(gridBytes(inverse) / Float32Array.BYTES_PER_ELEMENT);
   packed.set(heights);
   for (let i = 0; i <= rings; i++) packed[radiusStart + i] = r0 * Math.expm1(i * du);
+  // central differences over the neighbouring rows and columns: the slope between four such points is interpolated, so
+  // the shading normal is continuous across the cells' edges (the height itself stays bilinear)
+  for (let m = 0; m <= rings; m++) {
+    const lo = Math.max(m - 1, 0);
+    const hi = Math.min(m + 1, rings);
+    const span = packed[radiusStart + hi] - packed[radiusStart + lo];
+    for (let c = 0; c < columns; c++) {
+      const at = gradientStart + 2 * (m * columns + c);
+      packed[at] = (packed[hi * columns + c] - packed[lo * columns + c]) / span;
+      packed[at + 1] =
+        (packed[m * columns + ((c + 1) % columns)] - packed[m * columns + ((c + columns - 1) % columns)]) / (2 * du);
+    }
+  }
 
   // Both interpolants stay below the largest of the four corner heights.
   // Use the nearer radius for a positive rise and the farther one for a drop.
@@ -98,6 +113,7 @@ const terrainBlocks = ${blocks}u;
 const terrainRadiusStart = ${radiusStart}u;
 const terrainBlockStart = ${blockStart}u;
 const terrainSectorStart = ${sectorStart}u;
+const terrainGradientStart = ${gradientStart}u;
 
 struct TerrainAzimuth { first: u32, next: u32, weight: f32 }
 
@@ -143,17 +159,10 @@ fn terrainFraction(r: f32, radii: vec2f, logarithmic: bool) -> f32 {
   return (r - radii.x) / (radii.y - radii.x);
 }
 
-// The ground's gradient at a stored point (ring m, column c): radial height per metre and angular height per radian,
-// by central differences over the neighbouring rows and columns. The slope between four such points is interpolated, so
-// the shading normal is continuous across the cells' edges (the height itself stays bilinear).
+// The ground's gradient at a stored point (ring m, column c), made once by packGrid.
 fn terrainNode(m: u32, c: u32) -> vec2f {
-  let lo = select(m - 1u, 0u, m == 0u);
-  let hi = min(m + 1u, terrainRings);
-  let before = (c + terrainColumns - 1u) % terrainColumns;
-  let after = (c + 1u) % terrainColumns;
-  let radial = (grid[hi * terrainColumns + c] - grid[lo * terrainColumns + c]) / (terrainRadius(hi) - terrainRadius(lo));
-  let angular = (grid[m * terrainColumns + after] - grid[m * terrainColumns + before]) / (2.0 * terrainDu);
-  return vec2f(radial, angular);
+  let at = terrainGradientStart + 2u * (m * terrainColumns + c);
+  return vec2f(grid[at], grid[at + 1u]);
 }
 
 fn terrainSurface(r: f32, direction: vec2f, a: TerrainAzimuth, logarithmic: bool) -> vec3f {
