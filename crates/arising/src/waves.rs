@@ -45,8 +45,7 @@ pub(crate) fn slope(a: &Arena, w: &Frame, at: V, footprint: F) -> Filtered<V> {
         c(0.3),
         c(1.8),
     );
-    let mut total = a.v([0., 0., 0.]);
-    let mut variance = c(0.);
+    let mut sum: Option<Filtered<V>> = None;
     for (i, &(length, angle)) in BANDS.iter().enumerate() {
         let k = std::f32::consts::TAU / length;
         let omega = (GRAVITY * k + TENSION * k * k * k).sqrt();
@@ -79,18 +78,20 @@ pub(crate) fn slope(a: &Arena, w: &Frame, at: V, footprint: F) -> Filtered<V> {
             c(1.),
             a.smooth(c(0.12 * length), c(0.45 * length), footprint),
         );
-        total = a.plus(
-            total,
-            a.scale(a.vec(dx, c(0.), dz), a.mul(a.mul(amp, share), shape)),
+        let band = Filtered::band(
+            a,
+            a.v([0., 0., 0.]),
+            a.scale(a.vec(dx, c(0.), dz), a.mul(amp, shape)),
+            share,
+            amp,
+            0.5,
         );
-        // the mean square of the slope it drops
-        let lost = a.mul(amp, a.sub(c(1.), share));
-        variance = a.add(variance, a.mul(c(0.5), a.mul(lost, lost)));
+        sum = Some(match sum {
+            None => band,
+            Some(s) => s.plus(a, band),
+        });
     }
-    Filtered {
-        mean: total,
-        variance,
-    }
+    sum.expect("the waves have bands")
 }
 
 /// The direction the sea turns a look back, from the calm direction `r` (up, already perturbed) through the waves'

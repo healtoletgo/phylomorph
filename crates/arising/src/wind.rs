@@ -4,11 +4,7 @@
 // variance. Position is metres east and north of the Eye; the wind blows toward -(sin from, cos from).
 // Differences from the GLSL: the noise is Arising's own lattice noise (no per-stream salts: each octave has its own
 // lattice offset), and time is an f32 input, so the carry keeps its bits for minutes, not days.
-use crate::{
-    filtered::{filtered, Filtered},
-    noise::noise,
-    Arena, F, V,
-};
+use crate::{filtered::Filtered, noise::noise, Arena, F, V};
 
 /// The input rows the wind reads: [time (s), mean speed (m/s), bearing it comes from (rad)] and [gust amount].
 pub(crate) const ROWS: usize = 2;
@@ -63,7 +59,9 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
         let v = a.add(a.mul(a.z(p), c(0.008)), c(41.));
         a.mul(c(0.8), a.sub(noise(a, u, v), c(0.5)))
     };
-    let veer = filtered(a, veer_at, at, footprint).mean;
+    // the veer's cells are 125 m: a footprint under a few tens of metres sees all of it
+    let veer_share = a.sub(c(1.), a.smooth(c(30.), c(125.), footprint));
+    let veer = Filtered::band(a, c(0.), veer_at(at), veer_share, c(0.8), 1. / 12.).mean;
     let (cv, sv) = (
         a.sin(a.add(veer, c(std::f32::consts::FRAC_PI_2))),
         a.sin(veer),
@@ -86,13 +84,14 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
         let n = noise(a, u, v);
         let fade = |len: f32| a.sub(c(1.), a.smooth(c(0.5), c(1.), a.div(footprint, c(len))));
         let share = a.mul(fade(size), fade(wide));
-        let octave = Filtered {
-            mean: a.mul(c(weight), a.add(c(0.5), a.mul(share, a.sub(n, c(0.5))))),
-            variance: {
-                let lost = a.mul(c(weight), a.sub(c(1.), share));
-                a.div(a.mul(lost, lost), c(12.))
-            },
-        };
+        let octave = Filtered::band(
+            a,
+            c(0.5 * weight),
+            a.mul(c(weight), a.sub(n, c(0.5))),
+            share,
+            c(weight),
+            1. / 12.,
+        );
         gusts = a.add(gusts, octave.mean);
         variance = a.add(variance, octave.variance);
     }
