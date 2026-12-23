@@ -261,3 +261,17 @@ That is the prediction this form is built to test.
   same `Values`. The flat lowering and the tree
   lowering become one tree lowering.
 - **Holes.** Closes "scopes cannot nest". Lists stay absent: a fold over an index range needs no list.
+
+### The fold, measured (e90fc2a8, desktop headless, only time moving)
+
+| | pixel nodes | all nodes | GPU ms fov 57 (p90) / 15 / 5 | pixels at the cap 57 / 15 / 5 | compile, cold |
+|---|---|---|---|---|---|
+| unrolled, cap 24 | 13,565 | 20,399 | 81 (120) / 80 / 142 | 9 / 0.2 / 6.5 % | 4.5 s |
+| fold, cap 24 (live) | 2,650 | 4,990 | 9.2 (13.8) / 9.2 / 16.1 | 8.6 / 0.16 / 6.5 % | 0.55 s |
+| fold, cap 48 | 2,650 | 4,990 | 14.1 (21.4) / 15.7 / 24.3 | 1.9 / 0.03 / 0.22 % | same |
+
+The prediction held: cap 24's look at about the unrolled cap 6's cost, and the graph no longer grows with the cap.
+At arm's length (yaw 270, pitch −45, fov 40) the near third has crisp single blades. The middle band is long
+vertical streaks, which read as stretched rather than as blades. There is a hard horizontal line where the walk
+hands off to the mean, which breaks the seamless hand-off rule. Those two are the next defects, and the phone is
+not yet timed.

@@ -451,3 +451,8 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22 | orin (Opus 5.5) | Arising grass design, second review (accepted with changes) | 41,851 | arising-grass |
 | 2026-12-22 | orin (Opus 5.5) | Kernel fold review (accepted with changes) | 49,323 | arising-grass |
 | 2026-12-22 | builder (Sonnet 5.5) | Frame Pressure ring | 112,038 | arising |
+| 2026-12-22 | builder (Sonnet 5.5) | Grass step 1: wind and waves | 143,836 | arising-grass |
+| 2026-12-22 | builder (Sonnet 5.5) | Sea rings fix (grazing footprint) | 90,979 | arising-grass |
+| 2026-12-22 | builder (Sonnet 5.5) | Grass step 2: the mean | 110,306 | arising-grass |
+| 2026-12-22 | builder (Sonnet 5.5) | Grass step 3: the walk unrolled | 163,996 | arising-grass |
+| 2026-12-22 | builder (Sonnet 5.5) | Kernel fold, grass walk as one fold | 176,453 | arising-grass |
