@@ -276,3 +276,39 @@ At arm's length (yaw 270, pitch −45, fov 40) the near third has crisp single b
 vertical streaks, which read as stretched rather than as blades. There is a hard horizontal line where the walk
 hands off to the mean, which breaks the seamless hand-off rule. Those two are the next defects, and the phone is
 not yet timed.
+
+## Shawn, 2026-12-23: port Landfall's blades; the per-pixel walk ends
+
+**What happened.** Seven rounds drew grass per pixel: the unrolled walk, the fold, the hand-off at one blade width, the
+blade's shape, the cell crossing with exact hits, and thin by rank (left on branch `grass-thin-by-rank-wip`, never on
+main). None gave grass Shawn calls grass. His phone showed marbled, mirrored zig-zags ("this isn't grass"). The near
+walk costs 17 ms on desktop at fov 57, about 8× that on his iPhone, against a 16.7 ms frame. His phone bench at 3933aa36
+gave 79 ms where the scene had cost 2.9 ms. Thin by rank cost more, not less (20.7 ms). The swirls remain with the
+wind at zero, so the wind is not their only cause.
+
+**Decision (Shawn, 2026-12-23, recommended):** port Landfall's near blades into Arising, drawn as shapes, from its own
+code, never approximated. Landfall's foreground was loved and ran on his phone (memory: "natural far grass",
+"foreground loved, keep it"). The averaged far grass (`grass.rs` `mean`, the blades' own mean) stays per pixel. This
+reverses the per-pixel choice of 2026-12-22.
+
+**The source to port** (frozen TypeScript Landfall, WebGL2):
+- `src/landfall/populations.ts`: instances placed by world cell and drawn over the ground. A blade's rank is its index
+  and its own number over a cell's most blades, never the zoom. A blade is seen by its length on screen: whole at 6
+  pixels, gone at 3, and it comes and goes by narrowing to nothing. Also the meadow's bend (`MEADOW_BEND`, the one
+  wind), its colour (`MEADOW`) and `BLADE_LIGHT`.
+- `src/landfall/bladepool.ts`: the blade table's pool, one block of rows per subcell.
+- `src/landfall/scene.ts` around 500-560: the instanced draw.
+- `src/landfall/strips.ts` holds the side-view pictures for the middle distance. It is not part of this port unless the
+  hand-off needs it.
+
+**What it asks of Arising.** Today Arising draws one full-screen triangle whose shader the kernel writes (draw.js:150).
+Blades as shapes need a second kind of draw: instances, with their own vertex stage, over the per-pixel picture and
+tested against its depth. That is a new form in the runtime, so orin reviews it before it is built (the language-design
+rule). The question to settle: is an instanced draw a kernel form (its vertex positions written as expressions, the
+fold's way) or a hand-written WGSL pass that the kernel only feeds (wind, light, the meadow's growth)? The simplest
+answer that keeps "one wind, one light" is the one to take.
+
+**Done when:**
+- Straight down, soil shows between whole blades. At any slant the grass fills in at once.
+- No marbling, and no line where the blades hand off to the mean (measured by bands).
+- On Shawn's iPhone, the Eye's bench pan is under 16.7 ms GPU median, sustained.
