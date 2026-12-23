@@ -61,7 +61,7 @@ function readView(hash) {
 }
 
 /** Retired scenes and methods: their last working build is frozen in arising-studies/, where their addresses now go. */
-export const retired = ['invisible', 'prefix', 'scan'];
+export const retired = ['invisible', 'prefix', 'scan', 'direct'];
 
 /** @param {URLSearchParams} query @param {string} [hash] */
 export function readScene(query, hash = '') {
@@ -83,5 +83,5 @@ export function readScene(query, hash = '') {
       ? [{ name: 'Midnight', observation: { hour: 0, yaw: 175, pitch: 37, fov: 52 } }]
       : []),
   ];
-  return { id, parts: [], ...scene, view, views, direct: query.has('direct') };
+  return { id, parts: [], ...scene, view, views };
 }

@@ -125,7 +125,6 @@ function mountainControls(study, runtime, change, stop, fail) {
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental viewer orchestration
 export async function startViewer(canvas, definition, runtime, query, fail) {
   const { opening, study, model } = runtime;
-  const retained = !definition.direct;
   /** @type {number|null} */
   let follow = null;
   let view = { ...opening };
@@ -458,14 +457,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   el('coast-ridge').oninput = () => change({ ridge: Number(el('coast-ridge').value) });
   el('coast-haze').oninput = () => change({ haze: Number(el('coast-haze').value) });
   for (const name of /** @type {const} */ (['ridge', 'haze'])) showSetting(el(`coast-${name}`), name in view);
-  const mode = el('coast-mode');
-  mode.hidden = !definition.terrain && definition.sky !== 'orbit';
-  const other = new URLSearchParams(query);
-  other.delete('benchmark');
-  if (retained) other.set('direct', '');
-  else other.delete('direct');
-  mode.href = `?${other}`;
-  mode.textContent = retained ? 'Try direct rendering' : 'Try retained rendering';
   const controls = study ? mountainControls(study, runtime, change, stop, fail) : null;
   const syncEye = eyeControls(change, cancel, unpin, current, stop, editor.momentum, {
     study,
@@ -670,7 +661,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       ...runtime.stats,
       ...runtime.diagnostics?.(),
       view: { ...view },
-      retained,
       inFlight: flight,
     }),
     setObservation: (patch) => {

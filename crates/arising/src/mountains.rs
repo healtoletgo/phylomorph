@@ -484,9 +484,9 @@ impl Mountains {
     }
     /// The WGSL of a variant built by `addVariant` (as `code`, with its picture).
     #[wasm_bindgen(js_name=variantCode)]
-    pub fn variant_code(&self, direct: bool, grass: bool) -> Result<String, JsError> {
+    pub fn variant_code(&self, grass: bool) -> Result<String, JsError> {
         let plan = self.variant(grass)?;
-        Ok(self.code_with(direct, plan))
+        Ok(self.code_with(plan))
     }
     /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.
     pub fn stats(&self) -> Vec<u32> {
@@ -603,56 +603,41 @@ impl Mountains {
             self.image.surface([x, y, hit[0]], [hit[1], hit[2], hit[3]]),
         ))
     }
-    pub fn code(&self, direct: bool) -> String {
-        self.code_with(direct, &self.image)
+    pub fn code(&self) -> String {
+        self.code_with(&self.image)
     }
-    fn code_with(&self, direct: bool, image: &Plan) -> String {
-        let (source, fetch) = if direct {
-            (self.resolve_code(2), "resolve(p)")
-        } else {
-            (
-                "@group(0) @binding(1) var saved:texture_2d<f32>;".to_owned(),
-                "textureLoad(saved,vec2i(p.xy),0)",
-            )
-        };
+    fn code_with(&self, image: &Plan) -> String {
         // with blades drawn over it the picture also writes its depth (the distance, d / (d + 50): 1 for the sky), which
         // the blades are tested against
         let fs = if self.blades.is_some() {
-            format!(
-                "struct Shown {{ @location(0) colour:vec4f, @builtin(frag_depth) depth:f32 }}
-        @fragment fn fs(@builtin(position) p:vec4f)->Shown {{
-            let h={fetch};
+            "struct Shown { @location(0) colour:vec4f, @builtin(frag_depth) depth:f32 }
+        @fragment fn fs(@builtin(position) p:vec4f)->Shown {
+            let h=textureLoad(saved,vec2i(p.xy),0);
             let d=abs(h.x);
             return Shown(vec4f(display(evaluate(vec3f(p.xy,h.x),h.yzw)),1.),select(d/(d+50.),1.,h.x==0.));
-        }}"
-            )
+        }"
         } else {
-            format!(
-                "@fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{
-            let h={fetch};
+            "@fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {
+            let h=textureLoad(saved,vec2i(p.xy),0);
             return vec4f(display(evaluate(vec3f(p.xy,h.x),h.yzw)),1.);
-        }}"
-            )
+        }"
         };
-        format!("{VERTEX}{}{}{source}{fs}", day::DISPLAY, image.function())
+        format!(
+            "{VERTEX}{}{}@group(0) @binding(1) var saved:texture_2d<f32>;{fs}",
+            day::DISPLAY,
+            image.function()
+        )
     }
     #[wasm_bindgen(js_name=hitsCode)]
     pub fn hits_code(&self) -> String {
-        let resolve = self.resolve_code(0);
         format!(
-            "{VERTEX}{resolve}
-        @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{return resolve(p);}}"
+            "{VERTEX}{}{RESOLVE}
+        @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{
+            let ray=hits_evaluate(vec3f(p.xy,0.));
+            return encounter(ray*inverseSqrt(dot(ray,ray)),1./length(ray));
+        }}",
+            self.rays.function_with("hits_", 0)
         )
-    }
-    fn resolve_code(&self, binding: usize) -> String {
-        let sample = format!(
-            "{} fn resolve(p:vec4f)->vec4f {{
-                let ray=hits_evaluate(vec3f(p.xy,0.));
-                return encounter(ray*inverseSqrt(dot(ray,ray)),1./length(ray));
-            }}",
-            self.rays.function_with("hits_", binding)
-        );
-        format!("{sample}{RESOLVE}")
     }
 }
 const RESOLVE: &str = "

@@ -4,7 +4,7 @@ import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
 
 /** @typedef {{source:string,width:number,height:number,seed:number} |
- * {hits:string|null,values:Float32Array,direct?:boolean,format?:string,gridBytes?:number}} DrawSpec */
+ * {hits:string,values:Float32Array,format?:string,gridBytes?:number}} DrawSpec */
 /** @param {DrawSpec|null} fieldSpec */
 export async function createDraw(canvas, code, uniforms, fail = (error) => reportError(error), fieldSpec = null) {
   if (!navigator.gpu) throw new Error('Sky draw requires WebGPU.');
@@ -62,7 +62,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let uniformBuffer;
   let lastWidth = 0;
   let lastHeight = 0;
-  const hitsSpec = fieldSpec?.hits || fieldSpec?.direct ? fieldSpec : null;
+  const hitsSpec = fieldSpec?.hits ? fieldSpec : null;
   const field = fieldSpec && !hitsSpec ? createField(device, updateBindings) : null;
   let hits;
   let blades = null;
@@ -96,19 +96,18 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     });
 
     // The retained image supports exact texel loads and needs no filtering feature.
-    const layout =
-      hitsSpec && !hitsSpec.direct
-        ? device.createPipelineLayout({
-            bindGroupLayouts: [
-              device.createBindGroupLayout({
-                entries: [
-                  { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
-                  { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
-                ],
-              }),
-            ],
-          })
-        : 'auto';
+    const layout = hitsSpec
+      ? device.createPipelineLayout({
+          bindGroupLayouts: [
+            device.createBindGroupLayout({
+              entries: [
+                { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
+                { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
+              ],
+            }),
+          ],
+        })
+      : 'auto';
     async function compile(targetFormat, source = mainModule, into = pipelines, depth = true) {
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising sky ${targetFormat}`,

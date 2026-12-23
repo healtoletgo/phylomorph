@@ -260,7 +260,7 @@ mod tests {
     fn same_sun_from_dawn_to_day_across_all_three_studies() {
         let mut first = Sky::new();
         let mut moons = Sky::moons();
-        let mut day = observation::DaySky::new(false, false, false);
+        let mut day = observation::DaySky::new(false, false);
         // Turn to the rising Sun. The manual studies keep it at bearing zero.
         for hour in [4.3, 4.5, 4.6, 4.7, 5., 6., 7.] {
             let sun = orbit::orbit(20625., hour, 40.).sun;

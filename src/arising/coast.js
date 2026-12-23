@@ -19,14 +19,14 @@ function observe(model, w, h, v) {
 }
 
 /** @param {typeof opening | {lens:string}} view */
-export async function createCoast(canvas, fail, retained, view = opening) {
-  const model = 'lens' in view ? Coast.eye(retained) : new Coast(retained);
+export async function createCoast(canvas, fail, view = opening) {
+  const model = 'lens' in view ? Coast.eye() : new Coast();
   const values = observe(model, 1, 1, view);
-  const spec = retained ? { hits: model.hitsCode(), values: model.hits() } : null;
+  const spec = { hits: model.hitsCode(), values: model.hits() };
   const target = await createDraw(canvas, model.code(), values, fail, spec);
   function prepare(v, w, h) {
     const frame = observe(model, w, h, v);
-    if (retained) target.setHits(model.hits());
+    target.setHits(model.hits());
     return frame;
   }
   return {

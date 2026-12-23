@@ -8,11 +8,10 @@ import { unitDirection, validate } from './validation.js';
 // Every renderer owns its compiled plan, observation bindings and probes.
 // The viewer owns scheduling, input, and the editable scene.
 export async function compile(scene, canvas, fail) {
-  const { terrain, direct, view, wind } = scene;
+  const { terrain, view, wind } = scene;
   if (terrain === 'v8') {
     const study = await import('./mountains.js');
     const runtime = await study.createMountains(canvas, fail, {
-      direct,
       view,
       wind,
     });
@@ -21,10 +20,10 @@ export async function compile(scene, canvas, fail) {
   validate(view);
   if (terrain === 'coast') {
     const { createCoast } = await import('./coast.js');
-    return createCoast(canvas, fail, !direct, view);
+    return createCoast(canvas, fail, view);
   }
   const orbit = scene.sky === 'orbit';
-  const model = orbit ? DaySky.eye(scene.second, direct, scene.daylight) : Sky.eye();
+  const model = orbit ? DaySky.eye(scene.second, scene.daylight) : Sky.eye();
   function observe(v, w, h) {
     /** @type {[number,number,number,number,number,number]} */
     const camera = [w, h, v.yaw, v.pitch, focal(v, w, h), v.fov ? lenses.indexOf(v.lens) : 0];
@@ -37,7 +36,7 @@ export async function compile(scene, canvas, fail) {
   let uniforms = observe(view, 1, 1);
   /** @type {import('./draw.js').DrawSpec|null} */
   let spec = null;
-  if (orbit && !direct && !scene.daylight) {
+  if (orbit && !scene.daylight) {
     const [width, height] = DaySky.resolution();
     spec = { source: DaySky.field(), width, height, seed: 23 };
   }

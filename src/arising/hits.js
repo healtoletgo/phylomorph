@@ -15,7 +15,7 @@ async function compileHits(device, spec, format, rendererStats) {
 export async function createHits(device, spec, rendererStats, updateBindings) {
   const format = spec.format ?? 'rg32float';
   const bytes = format === 'rg32float' ? 8 : 16;
-  const pipeline = spec.direct ? null : await compileHits(device, spec, format, rendererStats);
+  const pipeline = await compileHits(device, spec, format, rendererStats);
   const values = new Float32Array(spec.values);
   const prepared = new Float32Array(values.length);
   const gpu = allocator(device, rendererStats);
@@ -43,17 +43,8 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
     stats.uploadedBytes += data.byteLength;
     changed = true;
   }
-  const bindings =
-    pipeline &&
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries,
-    });
+  const bindings = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
   const stats = { builds: 0, activeBytes: 0, uploadedBytes: 0 };
-  if (spec.direct) {
-    updateBindings({ buffer: grid }, { buffer: uniform });
-    stats.activeBytes = grid.size;
-  }
   let texture;
   let view;
 
@@ -67,7 +58,7 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
   }
 
   function needsBuild(width, height) {
-    return changed || (pipeline && resized(width, height)) || values.some((value, i) => !Object.is(value, prepared[i]));
+    return changed || resized(width, height) || values.some((value, i) => !Object.is(value, prepared[i]));
   }
 
   /** Bench only: run the pass again on the next draw although nothing changed. */
@@ -82,7 +73,6 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
     changed = false;
     stats.uploadedBytes += values.byteLength;
     rendererStats.uploadedBytes += values.byteLength;
-    if (!pipeline) return false;
     if (resized(width, height)) {
       if (texture) gpu.free(texture);
       texture = gpu.texture({

@@ -24,15 +24,15 @@ pub struct DaySky {
 #[wasm_bindgen]
 impl DaySky {
     #[wasm_bindgen(constructor)]
-    pub fn new(second: bool, direct: bool, daylight: bool) -> Self {
-        Self::build(second, direct, daylight, false)
+    pub fn new(second: bool, daylight: bool) -> Self {
+        Self::build(second, daylight, false)
     }
 
-    pub fn eye(second: bool, direct: bool, daylight: bool) -> Self {
-        Self::build(second, direct, daylight, true)
+    pub fn eye(second: bool, daylight: bool) -> Self {
+        Self::build(second, daylight, true)
     }
 
-    fn build(second: bool, direct: bool, daylight: bool, eye: bool) -> Self {
+    fn build(second: bool, daylight: bool, eye: bool) -> Self {
         let a = Arena::default();
         let lens = eye.then(|| lens_ray(&a));
         let ray = lens.map_or_else(|| ray_at(&a), |v| a.norm(v));
@@ -41,7 +41,7 @@ impl DaySky {
                 return a.v([0.; 3]);
             }
             if let Some(v) = lens {
-                return night::sample(&a, d, a.div(a.f(1.), a.sqrt(a.dot(v, v))), direct);
+                return night::sample(&a, d, a.div(a.f(1.), a.sqrt(a.dot(v, v))), false);
             }
             // A pixel step in each raster axis, projected back onto the unit sphere.
             let z = a.dot(d, a.input3(0, "forward"));
@@ -52,7 +52,7 @@ impl DaySky {
                 a.norm(a.minus(d, a.scale(a.input3(2, "vertical step"), z))),
                 d,
             );
-            night::light(&a, d, dx, dy, direct)
+            night::light(&a, d, dx, dy)
         };
         let (light, tint) = day::compose(&a, ray, night, second, eye.then_some(MOONS));
         let plan = a.compile(light);

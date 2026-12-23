@@ -78,7 +78,7 @@ function bladeVariant(code, shade, bend) {
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
-export async function createMountains(canvas, fail, { direct = false, view = {}, wind = false } = {}) {
+export async function createMountains(canvas, fail, { view = {}, wind = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
   const model = Mountains.eye(
     new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]),
@@ -136,12 +136,11 @@ export async function createMountains(canvas, fail, { direct = false, view = {},
   const initial = observe(opening, 1, 1);
   const start = performance.now();
   const geometry = radial();
-  const shader = (direct ? geometry : '') + model.code(direct);
+  const shader = model.code();
   const blades = model.bladeCode();
   const spec = {
     blades: blades ? geometry + blades : null,
-    hits: direct ? null : geometry + model.hitsCode(),
-    direct,
+    hits: geometry + model.hitsCode(),
     values: model.hits(),
     format: 'rgba32float',
     gridBytes: gridBytes(),
@@ -149,7 +148,6 @@ export async function createMountains(canvas, fail, { direct = false, view = {},
   const target = await createDraw(canvas, shader, initial, fail, spec);
   const shape = await createShape(target.device);
   const stats = target.stats;
-  stats.direct = direct;
   stats.setupMs = performance.now() - start;
   let footprint;
   let terrain;
@@ -238,10 +236,10 @@ export async function createMountains(canvas, fail, { direct = false, view = {},
       const name = pictureName(grass, depth);
       if (name === '' || built.has(name)) return;
       let code;
-      if (grass) code = model.code(direct);
+      if (grass) code = model.code();
       else {
         model.addVariant(grass);
-        code = model.variantCode(direct, grass);
+        code = model.variantCode(grass);
       }
       const length = grass ? initial.length : model.variantUniforms(grass).length;
       await target.addPicture(name, depth ? code : depthless(code), length, depth);
@@ -252,9 +250,9 @@ export async function createMountains(canvas, fail, { direct = false, view = {},
       const lines = (code) => code.split('\n').length;
       model.addVariant(false);
       return {
-        shipped: lines(model.code(direct)),
-        noGrass: lines(model.variantCode(direct, false)),
-        noDepth: lines(depthless(model.code(direct))),
+        shipped: lines(model.code()),
+        noGrass: lines(model.variantCode(false)),
+        noDepth: lines(depthless(model.code())),
         blades: lines(spec.blades ?? ''),
       };
     },

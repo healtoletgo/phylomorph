@@ -116,10 +116,11 @@ fn grain(a: &Arena, coords: (F, F, F), width: F, n: f32, density: F) -> V {
     let tint = a.mix(a.v([0.67, 0.78, 1.]), a.v([1., 0.85, 0.7]), hash(13.));
     a.scale(tint, a.mul(disc, a.mul(sq(a, mag), density)))
 }
-pub fn light(a: &Arena, ray: V, dx: V, dy: V, direct: bool) -> V {
+pub fn light(a: &Arena, ray: V, dx: V, dy: V) -> V {
     let footprint = a.sqrt(max(a, a.dot(dx, dx), a.dot(dy, dy)));
-    sample(a, ray, footprint, direct)
+    sample(a, ray, footprint, false)
 }
+/// `direct` works the galaxy out at every pixel, for the scenes that hold no picture of it.
 pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
     let c = |n| a.f(n);
     let params = a.input3(BASE + 3, "night gate, seed, brightness");

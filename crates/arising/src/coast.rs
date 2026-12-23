@@ -224,13 +224,11 @@ const SHADE: &str = "
 const LOAD: &str = "
 @group(0) @binding(1) var saved:texture_2d<f32>;
 fn fetch(p:vec2i)->vec2f{return textureLoad(saved,p,0).xy;}";
-const DIRECT: &str = "fn fetch(p:vec2i)->vec2f{return vec2f(0.);}";
 
 #[wasm_bindgen]
 pub struct Coast {
     geometry: Plan,
     image: Plan,
-    retained: bool,
     eye: bool,
     ephemeris: Ephemeris,
     moons: Moons,
@@ -240,11 +238,11 @@ pub struct Coast {
 #[wasm_bindgen]
 impl Coast {
     #[wasm_bindgen(constructor)]
-    pub fn new(retained: bool) -> Self {
-        Self::build(retained, false)
+    pub fn new() -> Self {
+        Self::build(false)
     }
-    pub fn eye(retained: bool) -> Self {
-        Self::build(retained, true)
+    pub fn eye() -> Self {
+        Self::build(true)
     }
     #[wasm_bindgen(js_name=setMoons)]
     pub fn set_moons(&mut self, records: &[f32]) -> Result<(), wasm_bindgen::JsError> {
@@ -257,7 +255,7 @@ impl Coast {
     pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         self.ephemeris.body(index)
     }
-    fn build(retained: bool, eye: bool) -> Self {
+    fn build(eye: bool) -> Self {
         let a = Arena::default();
         let (ray, pixel) = if eye {
             let v = lens_ray(&a);
@@ -269,16 +267,11 @@ impl Coast {
         let height = a.input(if eye { EYE_RIDGE } else { RIDGE }, "ridge height");
         let d = ridge::encounter(&a, ray, height);
         let geometry = a.compile(a.vec(d.0, a.f(0.), a.f(0.)));
-        let hit = if retained {
-            ridge::Encounter(a.z(a.point()))
-        } else {
-            d
-        };
+        let hit = ridge::Encounter(a.z(a.point()));
         let image = a.compile(appearance(&a, ray, height, hit, pixel, eye));
         Self {
             geometry,
             image,
-            retained,
             eye,
             ephemeris: Ephemeris::default(),
             moons: Moons::default(),
@@ -286,9 +279,8 @@ impl Coast {
         }
     }
     pub fn code(&self) -> String {
-        let fetch = if self.retained { LOAD } else { DIRECT };
         format!(
-            "{VERTEX}{}{PAIR}{fetch}{}{SHADE}",
+            "{VERTEX}{}{PAIR}{LOAD}{}{SHADE}",
             day::DISPLAY,
             self.image.function()
         )
