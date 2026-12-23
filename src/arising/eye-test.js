@@ -17,7 +17,7 @@ async function checkTranslation(scene, view) {
 }
 
 const BUDGET_S = 30;
-const FRAMES = 30;
+const FRAMES = 20;
 // a row with the blades off draws the same frame this many times a frame, so the GPU stays loaded and its clock up; the row
 // reports one draw's cost (the time over this)
 const REPEAT = 3;
@@ -45,7 +45,8 @@ const VIEWS = [
   {
     name: 'pan+tilt, canvas 78°',
     lens: 'canvas',
-    rows: ROWS,
+    // the canvas lens's picture costs within 0.3 ms of the perspective's: only the blades on and off
+    rows: ROWS.slice(0, 2),
     patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
   },
   {
@@ -94,12 +95,16 @@ async function segment(scene, patch, times) {
   await scene.idle();
   if (target.timestamp) target.startTiming(FRAMES * times);
   const host = [],
+    listing = [],
+    writing = [],
     interval = [];
   let last = null;
   for (let i = 0; i < FRAMES; i++) {
     const start = performance.now();
     draw(i, times);
     host.push((performance.now() - start) / times);
+    listing.push(target.bladeStats?.listMs ?? 0);
+    writing.push(target.bladeStats?.writeMs ?? 0);
     if (last !== null) interval.push(start - last);
     last = start;
     await scene.idle();
@@ -131,6 +136,8 @@ async function segment(scene, patch, times) {
       picture: parts('picture'),
     },
     cpu: percentile(host, 0.5),
+    listMs: percentile(listing, 0.5),
+    writeMs: percentile(writing, 0.5),
     interval: percentile(interval, 0.5),
   };
 }
@@ -182,6 +189,10 @@ export async function measure(scene, canvas, view, run = {}) {
         result.drawn = { ...scene.target.bladeStats };
         results.push(result);
         const g = result.gpu;
+        if (row.blades)
+          message(
+            `CPU split · ${VIEWS[v].name} (${name}): listing ${ms(result.listMs)} + buffer writes ${ms(result.writeMs)} + rest ${ms(result.cpu - result.listMs - result.writeMs)} = ${ms(result.cpu)} ms`,
+          );
         const again = times > 1 ? ` · ×${times} per frame, time ÷ ${times}` : '';
         message(
           `${label(row)} · ${VIEWS[v].name} (${name}) · n ${result.n} · GPU ${
