@@ -5,8 +5,14 @@
 import { clearance, columns, du, r0 as radius0, rings as ringCount, sea } from './radial.js';
 
 const CELL0 = 0.16;
-const ENDS = [3, 6, 12, 24, 48, 64, 128, 256, 512, 1024];
-const SEGS = [3, 2, 1, 1, 1, 1, 1, 1, 1, 1];
+// The rings reach as far as a blade is seen at all (a blade is gone at 3 pixels, so 16 km at the narrowest zoom): past the
+// last ring the stand's mean alone is drawn, and `drawn_` has said so there.
+const ENDS = [3, 6, 12, 24, 48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384];
+const SEGS = [3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+// A far cell is split into SUBS x SUBS sub-cells, each with its own blades (a blade belongs to one sub-cell, whatever the
+// zoom), so a cell larger than the screen lists only the sub-blocks it shows: the frame's blades follow its pixels.
+const SUBS = [1, 1, 1, 1, 1, 1, 1, 2, 4, 8, 16, 16, 16, 16];
+export const RING_MAX = ENDS.length;
 const DENSITY = 195 * 3.2; // blades a square metre (populations.ts GRASS_DENSITY)
 const PX_REF = 0.00104;
 const FAR_PX_M = 0.02;
@@ -20,9 +26,9 @@ const FAR_PX_M2 = 0.02;
 const FACING_REF = 0.25;
 export const FORMAT = 'depth32float';
 
-/** How much the ground at (x, z) metres from the Eye faces it (the shader's `facing`: the ground's normal against the
+/** The ground's height and how much it faces the Eye at (x, z) metres from the Eye faces it (the shader's `facing`: the ground's normal against the
  * way to the eye), 0 under the sea. The polar height grid read as terrainSurface reads it. */
-function facingAt(heights, x, z, eye, logarithmic) {
+function groundAt(heights, x, z, eye, logarithmic) {
   const r = Math.max(Math.hypot(x, z), 1e-3);
   const dx = x / r;
   const dz = z / r;
@@ -40,7 +46,7 @@ function facingAt(heights, x, z, eye, logarithmic) {
   const t =
     r <= lo ? 0 : r >= hi ? 1 : logarithmic ? Math.log((r + radius0) / (lo + radius0)) / du : (r - lo) / (hi - lo);
   const h = lerp(h0, h1, Math.min(1, Math.max(0, t)));
-  if (h <= sea) return 0;
+  if (h <= sea) return { h: sea, facing: 0 };
   const radial = (h1 - h0) / (logarithmic ? du * (r + radius0) : hi - lo);
   const angular = lerp(at(i, c1) - at(i, c0), at(i + 1, c1) - at(i + 1, c0), t) / (du * r);
   const gx = radial * dx + angular * dz;
@@ -48,7 +54,39 @@ function facingAt(heights, x, z, eye, logarithmic) {
   const hg = h - eye;
   // n = (-gx, 1, -gz) / |n|, towards the eye (-x, -hg, -z) / |.|
   const dot = (gx * x - hg + gz * z) / (Math.hypot(gx, 1, gz) * Math.hypot(x, hg, z));
-  return Math.min(1, Math.max(0, dot));
+  return { h, facing: Math.min(1, Math.max(0, dot)) };
+}
+
+/** Where a point (metres from the Eye) is on the canvas, in pixels: the blades' shader's `project`, or null for a point the lens
+ * cannot show. */
+function project(view, x, y, z) {
+  const focal = 1 / Math.hypot(view[4], view[5], view[6]);
+  const rx = view[4] * focal,
+    ry = view[5] * focal,
+    rz = view[6] * focal;
+  const ux = view[8] * focal,
+    uy = view[9] * focal,
+    uz = view[10] * focal;
+  const [cx, cy, mode] = [view[12], view[13], view[14]];
+  const a = rx * x + ry * y + rz * z;
+  const b = ux * x + uy * y + uz * z;
+  const c = view[0] * x + view[1] * y + view[2] * z;
+  if (mode > 2.5) {
+    const az = Math.atan2(x, z) - Math.atan2(view[0], view[2]);
+    const alt = Math.atan2(y, Math.hypot(x, z));
+    const drop = Math.asin(Math.max(-1, Math.min(1, view[1]))) - alt;
+    return [cx + focal * Math.atan2(Math.sin(az), Math.cos(az)), cy + focal * drop];
+  }
+  if (mode < 0.5) {
+    if (c < 0.05) return null;
+    const k = focal / c;
+    return [cx + a * k, cy - b * k];
+  }
+  const radial = Math.hypot(a, b);
+  const angle = Math.atan2(radial, c);
+  const radius = mode < 1.5 ? 2 * Math.tan(0.5 * angle) : angle;
+  const k = radial > 0 ? (focal * radius) / radial : 0;
+  return [cx + a * k, cy - b * k];
 }
 
 // populations.ts meadowCount, at distance d for a pixel of px radians
@@ -75,16 +113,12 @@ export function listCells(view, grass, terrain) {
   const spread = all ? Math.PI : canvas ? cx * px : Math.asin(Math.min(1, Math.sin(half) / Math.cos(tilt)));
   // a blade is gone at a third of its length in pixels: drawn_'s own ratio reads the stand's mean height (BLADE_PX 3)
   const reach = Math.min(ENDS.at(-1), (0.5 * (grass[0] + grass[1])) / (3 * px)) * 1.001;
-  // the earlier, looser reach (the tallest blade) and slots, counted only to report what the exact ones cut
-  const reachOld = Math.min(ENDS.at(-1), grass[1] / (3 * px));
   const rings = [];
   const cells = [];
   const smooth = (a, b, x) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
-  // a flat ground's pixels in a ring (the eye about 1.7 m up): the wedge's azimuth times height over distance squared
-  const pixelsOf = (a, b) => (2 * spread * 1.7 * (1 / a - 1 / b)) / (px * px);
   const report = [];
   const allGroups = [];
   const logarithmic = view[16] > 0.5;
@@ -98,109 +132,145 @@ export function listCells(view, grass, terrain) {
     const by = 1 + (Math.min(1, Math.max(0.1, facing / FACING_REF)) - 1) * smooth(FAR_PX_M2, 2 * FAR_PX_M2, f);
     return bandsAt(k, d) * Math.min(count(d, px) * by, (0.5 * Math.max(facing, 0.02)) / (DENSITY * f * f));
   };
-  // the slots a cell needs: the keep, at the most-facing of 9 roots in it, over the distances the cell spans
-  const cellSlots = (i, j, size, nearest, farthest, near, k, most, ringSlots) => {
-    let facing = 0;
-    for (let b = 0; b < 3; b++)
-      for (let a = 0; a < 3; a++)
-        facing = Math.max(
-          facing,
-          facingAt(terrain.heights, (i + a / 2) * size, (j + b / 2) * size, eyeHeight, logarithmic),
-        );
-    if (facing <= 0) return 0;
-    facing = Math.min(1, facing * FACING_MARGIN);
-    let keep = 0;
-    const lo = Math.max(nearest, near, 0.01);
-    const hi = Math.max(farthest, lo);
-    for (let n = 0; n <= 6; n++) keep = Math.max(keep, keepAt(k, lo + ((hi - lo) * n) / 6, facing));
-    return Math.min(ringSlots, TUFT * Math.ceil((most * Math.min(1, keep * 1.02)) / TUFT));
-  };
   let from = 0;
   for (let k = 0; k < ENDS.length && from < reach; k++) {
     const end = Math.min(ENDS[k], reach);
     const size = CELL0 * 2 ** k;
+    const sub = SUBS[k];
+    const subSize = size / sub;
     const near = k > 0 ? 0.8 * ENDS[k - 1] : 0;
-    // the cell's most blades, in tufts; the draw lists the share the ring's near edge keeps
-    const most = TUFT * Math.ceil((DENSITY * size * size) / TUFT);
-    const edge = Math.max(near, 0.1);
-    const thin = Math.min(1, (0.5 * 1) / Math.max(DENSITY * count(edge, px) * (edge * px) ** 2, 1e-9));
-    const slotsOld = Math.min(most, TUFT * Math.ceil((most * count(edge, px) * thin) / TUFT) + TUFT);
+    // a sub-cell's most blades, in tufts; a block of w x w sub-cells draws them round the sub-cells (blade n is sub-cell
+    // n mod w^2, its (n / w^2)th), so any prefix of a block is an even thinning of every sub-cell in it
+    const mostSub = TUFT * Math.ceil((DENSITY * subSize * subSize) / TUFT);
     // the most a slot's rank can be under, over the ring: the share listed (and thinned, facing the eye) times the
     // ring's own bands, the largest of 48 distances with 2% over (the shader's keep, at facing 1)
     let share = 0;
     const last = Math.max(end, near + 1e-3);
     for (let n = 0; n <= 48; n++) {
       const d = Math.max(0.01, near + ((last - near) * n) / 48);
-      const bands =
-        (k > 0 ? smooth(0.8 * ENDS[k - 1], ENDS[k - 1], d) : 1) *
-        (k < ENDS.length - 1 ? 1 - smooth(0.8 * ENDS[k], ENDS[k], d) : 1);
-      share = Math.max(share, bands * Math.min(count(d, px), 0.5 / (DENSITY * (d * px) ** 2)));
+      share = Math.max(share, bandsAt(k, d) * Math.min(count(d, px), 0.5 / (DENSITY * (d * px) ** 2)));
     }
-    const slots = Math.min(most, TUFT * Math.ceil((most * Math.min(1, share * 1.02)) / TUFT));
+    const ringShare = Math.min(1, share * 1.02);
+    const slotsOf = (most, keep) => Math.min(most, TUFT * Math.ceil((most * Math.min(ringShare, keep * 1.02)) / TUFT));
     const first = cells.length / 4;
     const lo = Math.floor(-last / size) - 1;
     const hi = Math.ceil(last / size) + 1;
-    const lo0 = Math.floor(-Math.min(ENDS[k], reachOld * 1.25) / size) - 1;
-    const hi0 = Math.ceil(Math.min(ENDS[k], reachOld * 1.25) / size) + 1;
-    let before = 0;
     const mine = [];
-    for (let j = Math.min(lo, lo0); j <= Math.max(hi, hi0); j++) {
-      for (let i = Math.min(lo, lo0); i <= Math.max(hi, hi0); i++) {
-        const x = (i + 0.5) * size;
-        const z = (j + 0.5) * size;
-        const d = Math.hypot(x, z);
-        const slack = 0.75 * size * Math.SQRT2 + 1;
-        const endOld = Math.min(ENDS[k], reachOld * 1.25);
-        const wedge = (() => {
-          if (all || d <= 3 * size) return true;
-          let off = Math.abs(Math.atan2(x, z) - bearing);
-          off = Math.min(off, 2 * Math.PI - off);
-          return off <= spread + Math.asin(Math.min(1, slack / d));
-        })();
-        if (!wedge) continue;
-        if (!(d - slack > endOld || d + slack < near)) before++;
-        // the cell holds roots in [i, i+1) cells, and a root may stray 6 mm: its nearest and its farthest point
-        const gap = (a) => Math.max(0, a * size, -(a + 1) * size);
-        const reachX = Math.max(Math.abs(i * size), Math.abs((i + 1) * size));
-        const reachZ = Math.max(Math.abs(j * size), Math.abs((j + 1) * size));
-        const nearest = Math.hypot(gap(i), gap(j)) - 0.01;
-        const farthest = Math.hypot(reachX, reachZ) + 0.01;
-        if (nearest >= end || farthest <= near) continue;
-        // rings 0 to 2 are near, small and facing the eye whatever the ground: they keep the ring's slots
-        const need = k < FACING_FROM ? slots : cellSlots(i, j, size, nearest, farthest, near, k, most, slots);
-        if (need > 0) mine.push({ i, j, need });
+    // one block of w x w sub-cells at (ax, ay) of cell (i, j): list it, split it, or leave it out
+    const visit = (i, j, ax, ay, w) => {
+      const x0 = (i + ax / sub) * size;
+      const x1 = (i + (ax + w) / sub) * size;
+      const z0 = (j + ay / sub) * size;
+      const z1 = (j + (ay + w) / sub) * size;
+      // the block holds roots in [x0, x1) and a root may stray 6 mm: its nearest and its farthest point
+      const nearest = Math.hypot(Math.max(0, x0, -x1), Math.max(0, z0, -z1)) - 0.01;
+      const farthest = Math.hypot(Math.max(Math.abs(x0), Math.abs(x1)), Math.max(Math.abs(z0), Math.abs(z1))) + 0.01;
+      if (nearest >= end || farthest <= near) return;
+      const xc = 0.5 * (x0 + x1);
+      const zc = 0.5 * (z0 + z1);
+      const radius = 0.5 * Math.hypot(x1 - x0, z1 - z0) + 0.01;
+      const d = Math.hypot(xc, zc);
+      if (!all && d > radius) {
+        let off = Math.abs(Math.atan2(xc, zc) - bearing);
+        off = Math.min(off, 2 * Math.PI - off);
+        if (off > spread + Math.asin(Math.min(1, radius / d))) return;
       }
-    }
-    // the cells that need the same slots draw together: buckets of 3, 6, 12, ... up to the ring's own
+      const most = mostSub * w * w;
+      const near3 = k < FACING_FROM;
+      let facing = near3 ? 1 : 0;
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity,
+        unseen = false;
+      if (!near3) {
+        // the ground at a grid of points of the block: how much it faces the Eye, and where it shows on the canvas
+        const n = x1 - x0 > 30 ? 4 : 2;
+        for (let b = 0; b <= n; b++)
+          for (let a = 0; a <= n; a++) {
+            const x = x0 + ((x1 - x0) * a) / n;
+            const z = z0 + ((z1 - z0) * b) / n;
+            const g = groundAt(terrain.heights, x, z, eyeHeight, logarithmic);
+            facing = Math.max(facing, g.facing);
+            const at = project(view, x, g.h - eyeHeight, z);
+            if (!at) unseen = true;
+            else {
+              minX = Math.min(minX, at[0]);
+              maxX = Math.max(maxX, at[0]);
+              minY = Math.min(minY, at[1]);
+              maxY = Math.max(maxY, at[1]);
+            }
+          }
+        if (facing <= 0) return;
+        facing = Math.min(1, facing * FACING_MARGIN);
+      }
+      let inside = near3;
+      if (!(near3 || unseen)) {
+        // the grid's box, widened for the ground between its points and for a blade's height: wholly off the canvas, or
+        // wholly on it, or neither (split it, down to one sub-cell)
+        const m = 0.25 * Math.max(maxX - minX, maxY - minY) + 8;
+        if (maxX + m < 0 || minX - m > 2 * cx || maxY + m < 0 || minY - m > 2 * cy) return;
+        inside = minX - m >= 0 && maxX + m <= 2 * cx && minY - m >= 0 && maxY + m <= 2 * cy;
+      }
+      if (!(inside || w === 1)) {
+        const h = w / 2;
+        for (const [bx, by] of [
+          [0, 0],
+          [h, 0],
+          [0, h],
+          [h, h],
+        ])
+          visit(i, j, ax + bx, ay + by, h);
+        return;
+      }
+      let need = slotsOf(most, 1);
+      if (!near3) {
+        let keep = 0;
+        const dLo = Math.max(nearest, near, 0.01);
+        const dHi = Math.max(farthest, dLo);
+        for (let n = 0; n <= 6; n++) keep = Math.max(keep, keepAt(k, dLo + ((dHi - dLo) * n) / 6, facing));
+        need = slotsOf(most, keep);
+      }
+      if (need > 0) mine.push({ i, j, ax, ay, w, need });
+    };
+    for (let j = lo; j <= hi; j++) for (let i = lo; i <= hi; i++) visit(i, j, 0, 0, sub);
+    // the blocks that need the same slots draw together: buckets of 3, 6, 12, ... up to the ring's own
     const groups = [];
-    const bucket = (n) => Math.min(slots, TUFT * 2 ** Math.ceil(Math.log2(n / TUFT)));
-    mine.sort((a, b) => bucket(a.need) - bucket(b.need));
+    const bucket = (n) => Math.min(slotsOf(mostSub * sub * sub, 1), TUFT * 2 ** Math.ceil(Math.log2(n / TUFT)));
+    mine.sort((p, q) => bucket(p.need) - bucket(q.need));
     for (const c of mine) {
-      const s = bucket(c.need);
-      if (!groups.length || groups.at(-1).slots !== s)
-        groups.push({ ring: k, first: cells.length / 4, count: 0, slots: s, segs: SEGS[k] });
+      const sl = bucket(c.need);
+      if (!groups.length || groups.at(-1).slots !== sl)
+        groups.push({ ring: k, first: cells.length / 4, count: 0, slots: sl, segs: SEGS[k] });
       groups.at(-1).count++;
-      cells.push(c.i, c.j, k, 0);
+      cells.push(c.i, c.j, k + 16 * Math.log2(c.w), c.ax * 256 + c.ay);
     }
     allGroups.push(...groups);
     const count1 = cells.length / 4 - first;
-    rings.push({ first, count: count1, segs: SEGS[k], slots, most, size, near, end });
+    rings.push({
+      first,
+      count: count1,
+      segs: SEGS[k],
+      slots: slotsOf(mostSub * sub * sub, 1),
+      most: mostSub,
+      sub,
+      size,
+      near,
+      end,
+    });
     const blades = groups.reduce((n, g) => n + g.count * g.slots, 0);
-    const cutA = Math.max(0, before - count1) * slotsOld;
-    const cutB = count1 * (slotsOld - slots);
     const verts = (2 * SEGS[k] - 1) * 3;
-    const pixels = pixelsOf(Math.max(near, 0.5), Math.max(end, near + 1e-3));
     report.push(
-      `ring ${k}: ${near.toFixed(1)}-${end.toFixed(1)} m, ${count1} cells, ${slots} slots, ${blades} blades, ${blades * verts} vertices; cut ${cutA} by reach (a), ${cutB} by rank (b); ~${Math.round(pixels)} pixels of flat ground (c)`,
+      `ring ${k}: ${near.toFixed(1)}-${end.toFixed(1)} m, ${count1} blocks of ${sub}x${sub} sub-cells, ${blades} blades, ${blades * verts} vertices`,
     );
     from = end;
   }
-  // per ring: (cell, near, end, slots), (segs, most, in from, in to), (out from, out to)
-  const table = new Float32Array(144);
+  // per ring: (cell, near, end, slots), (segs, most, sub-cells a side), (in from, in to, out from, out to)
+  const table = new Float32Array(12 * RING_MAX);
   rings.forEach((r, k) => {
     const next = rings[k + 1];
     table.set(
-      [r.size, r.near, r.end, r.slots, r.segs, r.most, 0, 0, k ? 0.8 * ENDS[k - 1] : 0, k ? ENDS[k - 1] : 0, 0, 0],
+      [r.size, r.near, r.end, r.slots, r.segs, r.most, r.sub, 0, k ? 0.8 * ENDS[k - 1] : 0, k ? ENDS[k - 1] : 0, 0, 0],
       12 * k,
     );
     if (next) table.set([0.8 * ENDS[k], ENDS[k]], 12 * k + 10);
@@ -253,7 +323,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   let ringShare = 1;
   const uniform = (size) =>
     device.createBuffer({ label: 'Arising blades', size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const ringBuffer = uniform(36 * 16);
+  const ringBuffer = uniform(3 * RING_MAX * 16);
   let buffers = null;
   let instances = null;
   let instanceBytes = 0;

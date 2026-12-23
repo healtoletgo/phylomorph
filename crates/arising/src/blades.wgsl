@@ -5,7 +5,7 @@
 // (`shade_`), both written by the kernel from the picture's Arena. This stage holds only the blade's shape and place.
 // Bindings: 0 the view, 1 the terrain's grid, 2 to 4 the kernel functions' values, 5 the rings.
 @group(0) @binding(0) var<uniform> view: array<vec4f, 6>;
-@group(0) @binding(5) var<uniform> rings: array<vec4f, 36>;
+@group(0) @binding(5) var<uniform> rings: array<vec4f, 42>;
 
 const TUFT = 3u;
 const FAR_PX_M = 0.02;
@@ -73,7 +73,11 @@ struct Shown {
     var out: Shown;
     out.at = DEAD;
     out.colour = vec3f(0.0);
-    let ring = u32(cell.z);
+    // a block of w x w sub-cells of a cell (blades.js): its ring and size in z, its corner in w
+    let packed = u32(cell.z);
+    let ring = packed % 16u;
+    let across_ = 1u << (packed / 16u);
+    let corner_ = u32(cell.w);
     let r0 = rings[3u * ring];
     let r1 = rings[3u * ring + 1u];
     let band = rings[3u * ring + 2u];
@@ -84,16 +88,24 @@ struct Shown {
     let k = vertex - blade * corners;
     let ci = i32(cell.x);
     let cj = i32(cell.y);
+    // the blade is the nth of a block: sub-cell n mod w^2 of it, that sub-cell's (n / w^2)th, whatever the block
+    let subs = u32(r1.z);
+    let least = across_ * across_;
+    let local = blade % least;
+    let sx = corner_ / 256u + local % across_;
+    let sy = corner_ % 256u + local / across_;
+    let nth = blade / least;
+    let key = (sy * subs + sx) * u32(r1.y) + nth;
     // the blade's own numbers: r (jitter, cover, rank), s (facing, height, lean, width), and its root in its tuft
-    let r = rand4(ci, cj, blade, 1u);
-    let s = rand4(ci, cj, blade, 2u);
-    let tu = rand4(ci, cj, blade / TUFT, 3u);
-    let xz = (vec2f(f32(ci), f32(cj)) + tu.xy) * size + (r.xy - 0.5) * 0.012;
+    let r = rand4(ci, cj, key, 1u);
+    let s = rand4(ci, cj, key, 2u);
+    let tu = rand4(ci, cj, key / TUFT, 3u);
+    let xz = (vec2f(f32(ci), f32(cj)) + (vec2f(f32(sx), f32(sy)) + tu.xy) / f32(subs)) * size + (r.xy - 0.5) * 0.012;
     let dist = length(xz);
     let px = length(view[1].xyz);
     let ringBand = select(1.0, smoothstep(band.x, band.y, dist), band.y > 0.0)
         * select(1.0, 1.0 - smoothstep(band.z, band.w, dist), band.w > 0.0);
-    let rank = (f32(blade) + r.w) / r1.y;
+    let rank = (f32(nth) + r.w) / r1.y;
     // how many are listed and how much is seen of each, at this footprint: the kernel's, the mean's own
     let footprint = dist * px;
     let nearby = drawn_evaluate(vec3f(0.0), vec3f(footprint, 0.0, 0.0));

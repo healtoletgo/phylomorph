@@ -30,9 +30,26 @@ const ROWS = [
   ...SWITCHES.map((off) => ({ blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) })),
   { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, false])) },
 ];
+// `rows` are the switches measured in a view. The zoom view is a far hill at fov 5 (a phone's Frame Pressure
+// ring went purple there): the blades' listing is bounded by the screen, so the frame's blades follow its pixels.
 const VIEWS = [
-  { name: 'pan+tilt, perspective 78°', lens: 'perspective' },
-  { name: 'pan+tilt, canvas 78°', lens: 'canvas' },
+  {
+    name: 'pan+tilt, perspective 78°',
+    lens: 'perspective',
+    patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
+  },
+  {
+    name: 'pan+tilt, canvas 78°',
+    lens: 'canvas',
+    rows: ROWS,
+    patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
+  },
+  {
+    name: 'zoom on far hill, perspective 5°',
+    lens: 'perspective',
+    rows: ROWS.slice(0, 2),
+    patch: (i) => ({ fov: 5, yaw: 74.21656816885464 + 0.02 * i, pitch: 8.980723932513198 }),
+  },
 ];
 
 const label = (row) =>
@@ -114,11 +131,14 @@ export async function measure(scene, canvas, view, run = {}) {
   message(
     `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code, ${lines0.noDepth} with no depth output (blades' shader ${lines0.blades})`,
   );
-  const total = 2 * 2 * ROWS.length + 2;
+  const total = 2 * VIEWS.reduce((n, v) => n + v.rows.length, 0) + 2;
   const results = [];
   let stopped = null;
   const passes = [];
-  for (const v of VIEWS.keys()) passes.push({ v, name: 'A', rows: ROWS }, { v, name: 'B', rows: ROWS.toReversed() });
+  for (const v of VIEWS.keys()) {
+    const rows = VIEWS[v].rows;
+    passes.push({ v, name: 'A', rows }, { v, name: 'B', rows: rows.toReversed() });
+  }
   try {
     for (const { v, name, rows } of passes) {
       const { lens } = VIEWS[v];
@@ -130,7 +150,7 @@ export async function measure(scene, canvas, view, run = {}) {
         }
         progress(results.length + 1, total);
         apply(scene, row);
-        const patch = (i) => ({ ...view, lens, fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
+        const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
         const result = { ...(await segment(scene, patch)), row, view: v, pass: name, at: seconds() };
         result.drawn = { ...scene.target.bladeStats };
         results.push(result);
@@ -180,6 +200,11 @@ export async function measure(scene, canvas, view, run = {}) {
   // what the blades are: counted by the draw, for the last frame of the first blades-on row
   const count = (n) => n.toLocaleString('en-US');
   const everything = results.find((r) => r.view === 0 && r.row.blades);
+  const zoom = results.find((r) => r.view === 2 && r.row.blades);
+  if (zoom?.drawn)
+    message(
+      `Zoom on far hill, blades on: ${count(zoom.drawn.instances)} block instances, ${count(zoom.drawn.blades)} blades listed, ${count(zoom.drawn.vertices)} vertices a frame`,
+    );
   if (everything?.drawn)
     message(
       `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,
