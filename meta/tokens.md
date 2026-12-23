@@ -504,3 +504,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink JS: every page reachable; constant parameters and repeated catalogue checks trimmed (5ce388f9, −36) | 76,659 | lean-and-loud |
 | 2026-12-23 | orin (Opus 5.5) | Second lean-and-loud audit, Rust half: two cameras, tuple results with one user, dead exports (~460 lines) | 126,034 | lean-and-loud |
 | 2026-12-23 | orin (Opus 5.5) | Second lean-and-loud audit, JS half: experiment modes, unrun benchmark pages, copied helpers (~100 lines, ~2,500 with decisions) | 124,637 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Shrink JS round: one allocation count, one lens rule, copied helpers merged (44af62bc, −5) | 84,391 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Shrink Rust round: bodies fail loudly, dead exports, narrowed result type (eb91c4fe, −364) | 106,912 | lean-and-loud |

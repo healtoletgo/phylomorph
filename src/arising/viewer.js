@@ -621,7 +621,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     try {
       await controls?.pending;
       await runtime.idle();
-      const bench = await import('./benchmark.js');
+      const bench = await import('./eye-test.js');
       const run = {
         signal: stopper.signal,
         progress: (row, rows) => {
@@ -631,7 +631,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       const result = {
         build: 'BUILD_ID',
         scene: definition.id,
-        ...(await bench.benchmark(definition.benchmark, runtime, canvas, view, run)),
+        ...(await bench.measure(runtime, canvas, view, run)),
       };
       lastRun = {
         seconds: (performance.now() - started) / 1000,
@@ -666,9 +666,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     study: definition.id,
     snapshot,
     ...runtime.api,
-    ...(study && retained && query.has('capture')
-      ? { capture: async () => (await import('./mountain-test.js')).capture(runtime) }
-      : {}),
     diagnostics: () => ({
       ...runtime.stats,
       ...runtime.diagnostics?.(),
@@ -688,9 +685,14 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   Object.assign(window, { arising: api });
   message(`${definition.title} ready · ${api.build}`);
   el('copy').onclick = () => copyReport(() => flashCheck(el('copy'), COPY_ICON));
-  el('run-benchmark').onclick = () =>
-    showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
-  if (query.has('benchmark')) await showBenchmark(api, copyReport);
+  if (!definition.benchmark) el('run-benchmark').hidden = true;
+  else
+    el('run-benchmark').onclick = () =>
+      showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
+  if (query.has('benchmark')) {
+    if (definition.benchmark) await showBenchmark(api, copyReport);
+    else message(`${definition.title} has no benchmark. Open ?eye&benchmark: only The Eye has one.`);
+  }
 }
 const COPY_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>';

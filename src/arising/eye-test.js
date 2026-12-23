@@ -1,6 +1,40 @@
 import { boundedPitch, project } from './lens.js';
 import { message } from './messages.js';
-import { frame, timed } from './mountain-test.js';
+
+const w = 320,
+  h = 200;
+function check(ok, text) {
+  if (!ok) throw new Error(text);
+}
+function owners(hits) {
+  return Uint8Array.from({ length: hits.length / 4 }, (_, i) => (hits[4 * i] < 0 ? 1 : hits[4 * i] > 0 ? 2 : 0));
+}
+function distribution(times) {
+  const sorted = times.toSorted((a, b) => a - b);
+  return {
+    medianMs: (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2,
+    p95Ms: sorted[Math.ceil(sorted.length * 0.95) - 1],
+    samples: sorted.length,
+  };
+}
+async function frame(runtime, v) {
+  const rgba = await runtime.target.pixels(runtime.prepare(v, w, h), w, h);
+  const hits = await runtime.target.readHits();
+  return { rgba, hits, owners: owners(hits) };
+}
+async function timed(runtime, count, patch, samples = { host: [], gpu: [] }) {
+  const { target } = runtime;
+  if (target.timestamp) target.startTiming(count);
+  for (let i = 0; i < count; i++) {
+    const start = performance.now();
+    check(runtime.draw({ ...runtime.opening, ...patch(i) }), 'Missing benchmark frame');
+    samples.host.push(performance.now() - start);
+    if (i % 3 === 2) await runtime.idle();
+  }
+  await runtime.idle();
+  if (target.timestamp) samples.gpu.push(...(await target.finishTiming()));
+  return { host: distribution(samples.host), gpu: target.timestamp ? distribution(samples.gpu) : null };
+}
 
 // At 0.25° per pixel, crossing north by 8° and tilting up 4° should
 // translate all terrain silhouettes left 32 pixels and down 16 pixels.

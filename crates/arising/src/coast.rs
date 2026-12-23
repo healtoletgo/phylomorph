@@ -300,21 +300,6 @@ impl Coast {
             self.geometry.function()
         )
     }
-    #[wasm_bindgen(js_name=coverageCode)]
-    pub fn coverage_code(&self) -> String {
-        let (source, read) = if self.retained {
-            (LOAD.to_owned(), "fetch(vec2i(p.xy))")
-        } else {
-            (self.geometry.function() + TRACE, "trace(p)")
-        };
-        format!(
-            "{VERTEX}{PAIR}{source}
-        @fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {{
-            let d={read};
-            return vec4f(0.5+0.5*sign(d),0.,1.);
-        }}"
-        )
-    }
     // Independent demand without an astronomy update, material or display.
     pub fn locate(&mut self, camera: &[f32], x: f32, y: f32) -> Result<f32, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, fov, height, ref settings @ ..] = *camera else {
@@ -451,31 +436,6 @@ impl Coast {
         answer.extend(crate::encode(light.to_array()).into_iter().map(f32::from));
         answer
     }
-}
-
-fn fixture() -> Plan {
-    let a = Arena::default();
-    let index = a.floor(a.x(a.point()));
-    let hit = ridge::fixture(&a, index);
-    let k = a.input(0, "extinction");
-    let t = transmission(&a, k, index);
-    let black = through(&a, a.v([0.; 3]), a.v([1.; 3]), t);
-    a.compile(a.vec(a.div(a.add(a.f(32.), a.x(hit)), a.f(255.)), t, a.x(black)))
-}
-#[wasm_bindgen]
-pub fn fixture_code() -> String {
-    format!(
-        "{VERTEX}fn display(rgb:vec3f)->vec3f{{return rgb;}}{}",
-        fixture().wgsl()
-    )
-}
-#[wasm_bindgen]
-pub fn fixture_samples() -> Vec<f32> {
-    let mut plan = fixture();
-    plan.update(&[[0.4, 0., 0., 0.]]);
-    (0..6)
-        .flat_map(|x| plan.sample([x as f32 + 0.5, 0.5, 0.]))
-        .collect()
 }
 
 #[cfg(test)]

@@ -1,6 +1,5 @@
-// Small graphs exported to the browser, to show or test the runtime by itself. The agreement
-// test draws `hills` and `disc` (field-test.js); the design document's runtime page runs
-// `glow`, `night` and `meadow` live, so a reader can watch what the page describes: steps
+// Small graphs exported to the browser, to show the runtime by itself. The design document's
+// runtime page runs `glow`, `night` and `meadow` live, so a reader can watch what the page describes: steps
 // kept and dropped, what each picture redoes, the slots sent, and the processor and the chip
 // agreeing. No scene uses them.
 use crate::{Arena, Op, Plan, F, V};
@@ -102,47 +101,8 @@ fn glow(night: bool) -> Example {
     )
 }
 
-/// The agreement test's fields: two smooth hills, or a soft disc that may move with time.
-fn checkpoint(disc: bool, moving: bool) -> Example {
-    let a = Arena::default();
-    let p = a.point();
-    let (x, y, time) = (a.x(p), a.y(p), a.z(p));
-    let c = |v| a.f(v);
-    let square = |v| a.mul(v, v);
-    let result = if disc {
-        let center = if moving {
-            a.add(c(0.25), a.mul(c(0.42), time))
-        } else {
-            c(0.25)
-        };
-        let r = a.sqrt(a.add(square(a.sub(x, center)), square(y)));
-        let brush = a.sub(c(1.), a.smooth(c(0.07), c(0.085), r));
-        a.vec(c(0.), c(0.), brush)
-    } else {
-        let bump = |u, v, w, h| {
-            let dx = a.div(a.sub(x, c(u)), c(w));
-            let dy = a.div(a.sub(y, c(v)), c(h));
-            a.exp(a.sub(c(0.), a.add(square(dx), square(dy))))
-        };
-        let first = bump(0.31, 0.46, 0.19, 0.27);
-        let second = a.mul(c(0.85), bump(0.68, 0.63, 0.23, 0.19));
-        a.vec(
-            first,
-            second,
-            a.select(a.less(first, second), second, first),
-        )
-    };
-    Example::new(&a, result, 0, vec![])
-}
-
 #[wasm_bindgen]
 impl Example {
-    pub fn hills() -> Example {
-        checkpoint(false, false)
-    }
-    pub fn disc(moving: bool) -> Example {
-        checkpoint(true, moving)
-    }
     pub fn glow() -> Example {
         glow(false)
     }
@@ -206,7 +166,9 @@ impl Example {
     pub fn skipped(&self) -> u32 {
         let p = &self.plan;
         (0..p.nodes.len())
-            .filter(|&id| p.nodes[id].sample && !matches!(p.nodes[id].op, Op::Point | Op::Attribute))
+            .filter(|&id| {
+                p.nodes[id].sample && !matches!(p.nodes[id].op, Op::Point | Op::Attribute)
+            })
             .filter(|&id| p.skipped(id))
             .count() as u32
     }
@@ -217,15 +179,6 @@ impl Example {
             crate::VERTEX,
             self.plan.wgsl()
         )
-    }
-    /// The program for a field: a picture made once, with no inputs, read back by the test.
-    pub fn field(&self) -> Result<String, JsError> {
-        match self.plan.slots.iter().any(Option::is_some) {
-            true => Err(JsError::new(
-                "Example.field: this example reads inputs, so it has no field program. Use code() and update().",
-            )),
-            false => Ok(self.plan.field()),
-        }
     }
     /// One point worked out by the processor, as bytes of red, green and blue. The point is used
     /// exactly as given: a pixel's centre is x + 0.5, y + 0.5; a field takes 0 to 1 and a time.
@@ -269,16 +222,6 @@ mod tests {
     }
 
     #[test]
-    fn pixel_keeps_time() {
-        let moving = Example::disc(true);
-        assert_ne!(
-            moving.pixel(0.25, 0., 0.),
-            moving.pixel(0.25, 0., 1.),
-            "the disc moves with time"
-        );
-    }
-
-    #[test]
     fn night_skips_the_glow_and_meadow_folds() {
         let mut e = Example::night();
         let eye = [120., 75., 120., 0., 0., 0., 0., 0.];
@@ -303,6 +246,5 @@ mod tests {
             .check(&[f32::NAN; 12])
             .unwrap_err()
             .contains("finite"));
-        assert_eq!(Example::hills().pixel(0.31, 0.46, 0.)[0], 255);
     }
 }

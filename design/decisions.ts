@@ -1598,7 +1598,7 @@ export const DECISIONS: Decision[] = [
     risks: [
       {
         grade: 3,
-        text: 'The processor and the chip are checked to agree only when someone runs the benchmark, on the devices they have. A new operation could disagree on a phone, and nothing would say so.',
+        text: 'The processor and the chip are checked to agree only when a reader presses the Runtime page’s button, on the device they have. A new operation could disagree on a phone, and nothing would say so.',
         label: 'what gets checked',
         at: 're-checks',
       },

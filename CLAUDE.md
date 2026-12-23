@@ -10,7 +10,7 @@
 
 **2026-12-19.** Arising is active in crates/arising and src/arising. Build with `npm run arising`. Bedrock is frozen and remains published. Its unfinished grass shader is preserved on branch `bedrock-grass-wip`.
 
-See [the design criteria and experiment sequence](meta/design/arising.md). Arising studies are views of one evolving system. Carry improvements back to every study that uses the same phenomenon. All skies share `Daylight` in `crates/arising/src/day.rs`. The controls supply the Sun's direction manually or from the ephemeris. The independent shader in `replay.js` is a benchmark control only. Historical versions remain available through tags.
+See [the design criteria and experiment sequence](meta/design/arising.md). Arising studies are views of one evolving system. Carry improvements back to every study that uses the same phenomenon. All skies share `Daylight` in `crates/arising/src/day.rs`. The controls supply the Sun's direction manually or from the ephemeris. Historical versions remain available through tags.
 
 One language of ink and light (plants, landscape, human form), drawn in the browser. Node >= 22.18, TypeScript run directly.
 

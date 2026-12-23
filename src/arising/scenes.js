@@ -3,7 +3,7 @@
 // and an initial observation. Only the catalogue knows the historical URLs.
 /**
  * @typedef {{title:string, sky?:'light'|'orbit', terrain?:'coast'|'v8', visibility?:'prefix'|'inverse',
- * benchmark:'light'|'edits'|'day'|'coast'|'terrain'|'visibility'|'lens', second?:boolean, daylight?:boolean, wind?:boolean,
+ * benchmark?:'lens', second?:boolean, daylight?:boolean, wind?:boolean,
  * parts?:{id:string,form:'Moon',label:string}[], view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
  * sun?:[number,number],brightness?:number,ridge?:number,haze?:number,tint?:number}}} Scene
  */
@@ -12,37 +12,32 @@ export const scenes = {
   first: {
     title: 'First light',
     sky: 'light',
-    benchmark: 'light',
     view: { yaw: 0, pitch: 10, fov: 60, hour: 6.12, sun: [0, 1.8] },
   },
   moons: {
     title: 'Two moons',
     sky: 'light',
-    benchmark: 'edits',
     view: { yaw: 0, pitch: 10, fov: 60, hour: 5.6, sun: [0, -6] },
     parts: [{ id: 'moon-a', form: 'Moon', label: 'Moon A' }],
   },
   day: {
     title: 'Day & night',
     sky: 'orbit',
-    benchmark: 'day',
     view: { yaw: 299, pitch: 12, fov: 52, hour: 19.1, brightness: 1 },
   },
   pair: {
     title: 'Day & night · Two moons',
     sky: 'orbit',
-    benchmark: 'day',
     second: true,
     view: { yaw: 210, pitch: 30, fov: 52, hour: 19.5, brightness: 1 },
   },
   headland: {
     title: 'The Headland',
     terrain: 'coast',
-    benchmark: 'coast',
     view: { yaw: 301, pitch: 4, fov: 38, hour: 19.18, ridge: 1, haze: 1, tint: 1 },
   },
-  mountains: { title: 'Mountains', terrain: 'v8', visibility: 'prefix', benchmark: 'terrain' },
-  invisible: { title: 'Invisible Mountain', terrain: 'v8', visibility: 'inverse', benchmark: 'visibility' },
+  mountains: { title: 'Mountains', terrain: 'v8', visibility: 'prefix' },
+  invisible: { title: 'Invisible Mountain', terrain: 'v8', visibility: 'inverse' },
   eye: { title: 'The Eye', terrain: 'v8', visibility: 'inverse', benchmark: 'lens', wind: true, view: { fov: 57 } },
 };
 

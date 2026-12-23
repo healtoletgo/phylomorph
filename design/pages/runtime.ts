@@ -5,7 +5,7 @@ import type { Page } from '../page.ts';
 // numbers, compile drops, sorts and gives slots); each picture: scalar.rs (update); the chip's program:
 // lower.rs; the Sun's glow: day.rs solar(). The numbers for the glow were measured by compiling the
 // trimmed example below through the kernel (17 nodes kept, 1 dropped, 2 on the processor, 8 on the chip).
-// Agreement: src/arising/field-test.js (max8Bit <= 1).
+// Agreement: the `agree` box in design/live.js, run by the reader (within 1 step in 255).
 const ol = (a: string[]) => `<ol>${a.map((x) => `<li>${x}</li>`).join('')}</ol>`;
 
 const pre = (t: string, c: string) =>
@@ -353,15 +353,15 @@ return n17;                         // this pixel's colour`,
       ) +
       '<p>The kernel can also work out a single pixel by itself, without the chip. It does that to turn a touch on the screen into a direction in the world, and to check the chip’s work.</p>' +
       h3('rt-agree', 'Checking the processor and the chip agree') +
-      '<p>The chip’s program and the processor’s nodes come from one graph, so they should give the same colours. A test makes sure:</p>' +
+      '<p>The chip’s program and the processor’s nodes come from one graph, so they should give the same colours. The button below checks:</p>' +
       fig(
         svg(
           900,
           230,
-          'The chip draws, 32 points are read back, Rust works out the same 32 points, and each colour must match within one step in 255',
+          'The chip draws a picture, its pixels are read back, Rust works out the same pixels, and each colour must match within one step in 255',
           box(20, 20, 300, 70, 'The graphics chip', 'draws a test picture', 'half') +
-            box(20, 140, 300, 70, 'The kernel, in Rust', 'works out the same 32 points', 'good') +
-            arr('M320 55 556 100', '32 points read back', 440, 60) +
+            box(20, 140, 300, 70, 'The kernel, in Rust', 'works out the same pixels', 'good') +
+            arr('M320 55 556 100', 'pixels read back', 440, 60) +
             arr('M320 175 556 135') +
             box(560, 80, 320, 80, 'Compare', 'every colour within|1 step in 255', 'bad'),
         ),
@@ -371,12 +371,12 @@ return n17;                         // this pixel's colour`,
         'agree',
         `<div class="pics">${pic('cpu', 'The processor')}${pic('gpu', 'The graphics chip')}</div>${slider('el', 'The Sun’s height', -15, 30, 12)}<p><button type="button" data-k="compare">Compare every pixel</button></p>`,
       ) +
-      '<p>A second check moves a brush across a strip of 256 points, and compares them at three moments. The test runs from a scene’s benchmark, on whatever device the page is open on. It is not part of the check that runs on every change.</p>',
+      '<p>The comparison runs only when a reader presses the button, on whatever device the page is open on. It is not part of the check that runs on every change.</p>',
     decisions(
       'rt-mid',
       '<p>The machine above is built, and checks itself when asked. Four things about it are open. None blocks the work that is done.</p>' +
         ul([
-          '<b>The agreement is checked by hand.</b> It runs when someone opens the benchmark, on the devices they have. A new node could disagree on a phone, and nothing would say so until then.',
+          '<b>The agreement is checked by hand.</b> It runs when a reader presses the button above, on the device they have. A new node could disagree on a phone, and nothing would say so until then.',
           `<b>A larger split is still made by hand.</b> The kernel sorts whole-picture from pixel nodes by itself. But finding a surface once and colouring it many times, as the land does when its heights are baked into a picture, was arranged by hand for two scenes. Whether a program can find that split is ${link('ev-stage', 'still a hope')}.`,
           '<b>A new graph needs a new program.</b> It is built in the background, so nothing freezes, but how long that takes on a warm phone hasn’t been measured.',
           '<b>Only three kinds of value.</b> There are no lists, and no pictures as values. The land’s picture of heights is read through one special node.',

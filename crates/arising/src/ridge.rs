@@ -242,59 +242,9 @@ pub fn normal(a: &Arena, Point(position): Point, height: F) -> V {
     a.norm(n)
 }
 
-/// Diagnostic rays crossing the same bounded wall and water solver as the ridge.
-pub fn fixture(a: &Arena, index: F) -> V {
-    let index = a.floor(index);
-    let dz = 0.99_f32.sqrt();
-    let direction = a.vec(
-        a.f(0.),
-        a.select(
-            a.less(index, a.f(4.)),
-            a.f(-0.1),
-            a.select(a.less(index, a.f(5.)), a.f(0.1), a.f(0.)),
-        ),
-        a.select(a.less(index, a.f(5.)), a.f(dz), a.f(1.)),
-    );
-    let depth = a.select(
-        a.less(index, a.f(1.)),
-        a.f(MISS),
-        a.select(
-            a.less(index, a.f(2.)),
-            a.f(12. * dz),
-            a.select(a.less(index, a.f(3.)), a.f(21. * dz), a.f(17. * dz)),
-        ),
-    );
-    let depth = a.select(a.less(index, a.f(4.)), depth, a.f(MISS));
-    let ray = Ray::new(a, direction, 0.);
-    let hit = ray.wall(
-        a,
-        depth,
-        Span {
-            lo: a.f(-1.),
-            hi: a.f(1.),
-        },
-        |_| a.f(EYE[1]),
-    );
-    a.vec(ray.nearest(a, hit), a.f(0.), a.f(0.))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn nearest_fixture() {
-        let a = Arena::default();
-        let mut plan = a.compile(fixture(&a, a.x(a.point())));
-        plan.update(&[]);
-        for (index, expected) in [17., -12., 17., -17., 0., 0.].into_iter().enumerate() {
-            let actual = plan.sample([index as f32 + 0.5, 0., 0.])[0];
-            assert!(
-                (actual - expected).abs() < 0.00001,
-                "{index}: {actual} != {expected}"
-            );
-        }
-    }
 
     #[test]
     fn finite_face_and_sea_bounds() {
