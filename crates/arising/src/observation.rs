@@ -1,13 +1,11 @@
 use crate::{
     coast::Ephemeris,
-    day, encode, input, moon, night,
+    day, encode, input, night,
     sky::{lens_ray, View},
     Arena, Plan, V, VERTEX,
 };
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
-
-const MOONS: usize = night::END;
 
 #[wasm_bindgen]
 pub struct DaySky {
@@ -17,7 +15,6 @@ pub struct DaySky {
     plan: Plan,
     tint_index: Option<usize>,
     ephemeris: Ephemeris,
-    moons: moon::Moons,
     samples: std::cell::Cell<u32>,
 }
 #[wasm_bindgen]
@@ -33,7 +30,7 @@ impl DaySky {
             }
             night::sample(&a, d, a.div(a.f(1.), a.sqrt(a.dot(lens, lens))), false)
         };
-        let (light, tint) = day::compose(&a, ray, night, second, MOONS);
+        let (light, tint) = day::compose(&a, ray, night, second);
         let plan = a.compile(light);
         let tint_index = tint.map(|v| plan.original_ids.binary_search(&v.0).unwrap());
         Self {
@@ -43,7 +40,6 @@ impl DaySky {
             plan,
             tint_index,
             ephemeris: Ephemeris::default(),
-            moons: moon::Moons::default(),
             samples: Default::default(),
         }
     }
@@ -91,25 +87,20 @@ impl DaySky {
         )?;
         self.view = input::view([w, h, yaw, pitch, focal, mode]);
         let light = self.ephemeris.light([days, hour, lat], sun);
-        let mut inputs = [[0.; 4]; MOONS + moon::SLOTS];
+        let mut inputs = [[0.; 4]; night::END];
         inputs[..day::INPUTS].copy_from_slice(&day::inputs(
             self.view.camera(),
             light,
             self.view.edge(),
         ));
         self.rays.update(&inputs);
-        inputs[night::BASE..MOONS].copy_from_slice(&night::inputs(
+        inputs[night::BASE..].copy_from_slice(&night::inputs(
             light,
             seed as f32,
             brightness as f32,
         ));
-        inputs[MOONS..].copy_from_slice(self.moons.bindings(self.view.edge(), light.sun));
         self.plan.update(&inputs);
         Ok(self.plan.uniforms().to_vec())
-    }
-    #[wasm_bindgen(js_name=setMoons)]
-    pub fn set_moons(&mut self, data: &[f32]) -> Result<(), JsError> {
-        moon::set(&mut self.moons, "DaySky.setMoons", data)
     }
     pub fn stats(&self) -> Vec<u32> {
         let mut stats = self.plan.stats();
@@ -175,7 +166,6 @@ impl DaySky {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sky::Direction;
 
     const FOCAL: f64 = 779.422_863_4;
     /// A view at a yaw and pitch, with the Sun due north at an elevation.
@@ -184,43 +174,6 @@ mod tests {
             w, h, yaw, pitch, FOCAL, 0., 20625., 12., 40., 1., 23., 0., sun,
         ])
         .unwrap()
-    }
-
-    #[test]
-    fn moon_support_and_order_survive_record_edits() {
-        let mut sky = DaySky::new(false, false);
-        let observer = |sky: &mut DaySky| look(sky, [1400., 900.], [0., 10.], -6.);
-        let at = |elevation| Direction::degrees(-6., elevation).0;
-        let (upper, lower, outside) = (at(23.), at(19.65), at(18.5));
-        let shader = sky.code();
-        let initial = observer(&mut sky);
-        let bare = sky.sample_at(outside);
-        let a = [-6., 23., 3.5, 1., 0.82, 0.58, -1.];
-        let b = [-6., 23., 3.5, 0.58, 0.76, 1., -1.];
-
-        sky.set_moons(&a).unwrap();
-        assert_eq!(observer(&mut sky).len(), initial.len());
-        assert_eq!(sky.sample_at(outside), bare);
-        let crescent = encode(sky.sample_at(lower));
-        assert!(crescent[0] > crescent[2] && crescent[0] > 215);
-        assert!(encode(sky.sample_at(upper))[0] < 50);
-
-        sky.set_moons(&b).unwrap();
-        observer(&mut sky);
-        let top = sky.sample_at(lower);
-        sky.set_moons(&[a, b].concat()).unwrap();
-        observer(&mut sky);
-        assert_eq!(sky.sample_at(lower), top);
-
-        for count in 3..=8 {
-            sky.set_moons(&b.repeat(count)).unwrap();
-            assert_eq!(observer(&mut sky).len(), initial.len());
-            assert_eq!(sky.sample_at(lower), top);
-        }
-        assert!(sky.moons.replace(&a.repeat(9)).is_err());
-        observer(&mut sky);
-        assert_eq!(sky.sample_at(lower), top);
-        assert_eq!(sky.code(), shader);
     }
 
     #[test]

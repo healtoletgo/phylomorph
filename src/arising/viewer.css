@@ -112,16 +112,6 @@ summary:focus-visible,
   left: var(--left);
   top: var(--top);
 }
-#forms-toggle.edited::after {
-  content: "";
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--gold);
-}
 /* The error badge: a red disc ringed white then near-black, so it reads against a red or purple pressure arc. */
 #thoughts-toggle.problem::after {
   content: "";
@@ -295,9 +285,6 @@ body {
   bottom: 4px;
 }
 
-#studio {
-  scroll-margin-top: 84px;
-}
 .forms-open #forms-toggle,
 .thoughts-open #thoughts-toggle {
   visibility: hidden;
@@ -324,7 +311,6 @@ body {
 }
 header,
 .pigments,
-#parts,
 #coast-probe {
   display: flex;
   align-items: center;
@@ -373,12 +359,6 @@ summary {
 }
 #forms input[type="color"] {
   width: 44px;
-}
-#scene-edits svg {
-  stroke: currentColor;
-  fill: none;
-  vertical-align: middle;
-  margin-right: 4px;
 }
 #coast-sample {
   display: grid;
@@ -473,9 +453,6 @@ pre {
     padding-inline: 5px;
   }
 }
-body:not(.forms-open) #chosen {
-  display: none;
-}
 .asleep #coast-pin {
   opacity: 0;
   transition: opacity 1s;
@@ -512,7 +489,6 @@ input[type="text"],
 textarea,
 pre,
 #status,
-#issue,
 .thought-note p,
 .thought-message,
 .thought-recall p,

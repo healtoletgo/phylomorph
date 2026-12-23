@@ -185,7 +185,6 @@ export const note: string =
   table(
     ['Can be changed', 'How'],
     [
-      ['Moons', 'Add, remove, move, recolour, relight, undo'],
       ['Sun, time, date, place on Earth', 'Drag, or the Orient panel'],
       ['One summit', 'Height slider'],
       ['Snow', 'Height and colour sliders'],

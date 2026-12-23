@@ -4,7 +4,6 @@ use crate::{
     coast::{eye_background, ocean, reflected, through, transmission, Ephemeris},
     day::{self, product, Daylight},
     grass,
-    moon::{self, Moons},
     night,
     noise::noise,
     sky::{lens_project, lens_ray},
@@ -12,8 +11,7 @@ use crate::{
 };
 use wasm_bindgen::prelude::*;
 
-const MOONS: usize = night::END;
-const WEATHER: usize = MOONS + moon::SLOTS;
+const WEATHER: usize = night::END;
 // after the weather's three rows: the wind's (time, speed, bearing; gust amount)
 const WIND: usize = WEATHER + 3;
 
@@ -89,7 +87,7 @@ fn landscape(
     let height = a.sub(a.x(attr), c(sea));
     let zenith = Daylight::new(a, a.v([0., 1., 0.])).air;
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
-    let background = eye_background(a, &sky, pixel, MOONS);
+    let background = eye_background(a, &sky, pixel);
     let surface = a.when(a.less(hit, c(0.)), background, || {
         let [r, g, b, rr, rg, rb, mr, mg, mb, angle, width, blend] = *palette else {
             panic!("invalid landscape palette")
@@ -293,7 +291,6 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
 #[wasm_bindgen]
 pub struct Mountains {
     ephemeris: Ephemeris,
-    moons: Moons,
     wind: [f32; 4],
     eye_height: f32,
     grass: [f32; 2],
@@ -353,7 +350,6 @@ impl Mountains {
         let a = Arena::default();
         Ok(Self {
             ephemeris: Ephemeris::default(),
-            moons: Moons::default(),
             wind: [0., 0., 0., 0.],
             eye_height: 0.,
             grass: [low, high],
@@ -493,10 +489,6 @@ impl Mountains {
     pub fn stats(&self) -> Vec<u32> {
         self.image.stats()
     }
-    #[wasm_bindgen(js_name=setMoons)]
-    pub fn set_moons(&mut self, records: &[f32]) -> Result<(), JsError> {
-        crate::moon::set(&mut self.moons, "Mountains.setMoons", records)
-    }
     pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         self.ephemeris.body(index)
     }
@@ -552,8 +544,7 @@ impl Mountains {
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; EYE + 1];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
-        rows[night::BASE..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
-        rows[MOONS..WEATHER].copy_from_slice(self.moons.bindings(view.edge(), light.sun));
+        rows[night::BASE..WEATHER].copy_from_slice(&night::inputs(light, 23., 1.));
         rows[WEATHER] = [
             k as f32,
             band as f32,

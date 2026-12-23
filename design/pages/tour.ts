@@ -97,7 +97,6 @@ export const page: Page = {
       h3('now', 'Where it is today') +
       `<p>The current version is called <b>Arising</b>. It is live at <a href="https://phylomorph.healtoletgo.com/arising/">phylomorph.healtoletgo.com/arising</a> and needs a browser with WebGPU, the modern way for web pages to use graphics hardware. These are real pictures from it.</p>
 <div class="shots">${[
-        ['moons', 'A moon lit by the Sun'],
         ['head', 'The Headland'],
         ['eye', 'The Eye, by day'],
         ['night', 'Day and night, at midnight'],
@@ -105,7 +104,7 @@ export const page: Page = {
       ]
         .map(([f, c]) => `<figure><img src="${f}.jpg" alt="${c}"><figcaption>${c}</figcaption></figure>`)
         .join('')}</div>` +
-      `<div class="three"><div><h4>Works well</h4>${['tour-skies', 'tour-looking', 'tour-mountains', 'tour-notes'].map(status).join('')}</div><div><h4>Partly there</h4>${['tour-editing', 'tour-undo', 'tour-saving'].map(status).join('')}</div><div><h4>Not there yet</h4>${['tour-grass', 'tour-body', 'tour-thoughts', 'tour-turning', 'tour-people'].map(status).join('')}</div></div>` +
+      `<div class="three"><div><h4>Works well</h4>${['tour-skies', 'tour-looking', 'tour-mountains', 'tour-notes'].map(status).join('')}</div><div><h4>Partly there</h4>${['tour-editing', 'tour-saving'].map(status).join('')}</div><div><h4>Not there yet</h4>${['tour-undo', 'tour-grass', 'tour-body', 'tour-thoughts', 'tour-turning', 'tour-people'].map(status).join('')}</div></div>` +
       '<p>Two earlier versions, Landfall and Bedrock, had grass and more scenery. They are frozen, and Arising replaces them with a simpler foundation. <a href="https://phylomorph.healtoletgo.com/#demos">Every earlier version still runs</a> and can be opened.</p>',
   ].join(''),
 };

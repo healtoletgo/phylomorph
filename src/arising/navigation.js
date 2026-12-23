@@ -42,8 +42,21 @@ const middle = ([x, y], [a, b]) => [(x + a) / 2, (y + b) / 2];
 const distance = ([x, y], [a, b]) => Math.hypot(x - a, y - b);
 const sight = (view, [x, y], { width, height }) => direction(view, x, y, width, height);
 
-/** Attach Eye gestures. Cancel the active gesture when another control takes over. */
-export function navigate(canvas, current, change, pin, locked = () => false, editor) {
+/**
+ * Attach Eye gestures. Cancel the active gesture when another control takes over. `sun` is the Sun a finger can drag:
+ * `at()` its direction, `move(direction)` where it is dragged to. `momentum()` false stops a flick from coasting.
+ */
+export function navigate(
+  canvas,
+  current,
+  change,
+  pin,
+  locked = () => false,
+  /** @type {{sun?: {at: () => number[], move: (direction: number[]) => void}, momentum?: () => boolean}} */ {
+    sun,
+    momentum = () => true,
+  } = {},
+) {
   const pointers = new Map();
   let tap;
   let body;
@@ -78,11 +91,8 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
   };
   const pixels = ([x, y], box) => [(x * canvas.width) / box.width, (y * canvas.height) / box.height];
   const bodyAt = (p, box) => {
-    if (!editor || !current().fov) return;
-    const moon = editor.hit(...pixels(p, box));
-    if (moon) return { moon, p };
-    const sun = editor.sun?.();
-    const centre = sun && project(current(), sun, box.width, box.height);
+    if (!sun || !current().fov) return;
+    const centre = project(current(), sun.at(), box.width, box.height);
     if (centre && distance(p, centre) <= 24) return { centre, p };
   };
   const remember = (view, at) => {
@@ -139,13 +149,9 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
     const view = current();
     if (body) {
       if (tap) return;
-      const dx = p[0] - body.p[0];
-      const dy = p[1] - body.p[1];
-      if (body.moon) editor.move(body.moon, ...pixels([dx, dy], box), body);
-      else {
-        const [x, y] = body.centre;
-        editor.moveSun(sight(view, [clamp(x + dx, 0, box.width), clamp(y + dy, 0, box.height)], box));
-      }
+      const x = clamp(body.centre[0] + p[0] - body.p[0], 0, box.width);
+      const y = clamp(body.centre[1] + p[1] - body.p[1], 0, box.height);
+      sun.move(sight(view, [x, y], box));
     } else if (pointers.size === 1 && !tap) {
       const next = keepUnder(view, grab, p, box);
       change(next);
@@ -163,9 +169,9 @@ export function navigate(canvas, current, change, pin, locked = () => false, edi
     if (e.type === 'pointerup' && pointers.size === 0) {
       const p = point(e, box);
       if (tap?.id === e.pointerId && distance(tap.p, p) <= 6) {
-        if (body) pin(...pixels(p, box), body.moon?.id ?? 'Sun');
+        if (body) pin(...pixels(p, box), 'Sun');
         else pin(...pixels(p, box));
-      } else if (!body && editor?.momentum?.() !== false) {
+      } else if (!body && momentum()) {
         fling(e.timeStamp, box);
       }
     }

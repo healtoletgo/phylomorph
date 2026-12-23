@@ -232,8 +232,8 @@ export const note: string =
         'Written by programmers. An author can’t see them',
       ],
       [
-        '<b>Arising’s edits</b><br>running now, for moons',
-        'A change is checked as a whole, refused by name, and can be undone',
+        '<b>Arising’s edits</b><br>ran for moons, now retired',
+        'A change was checked as a whole, refused by name, and could be undone',
         'Moons only',
       ],
     ],

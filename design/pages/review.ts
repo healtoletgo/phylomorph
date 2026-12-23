@@ -53,7 +53,7 @@ export const page: Page = {
           ],
           [
             '<b>“You can make anything” is false today</b>',
-            'True. A person can add a moon',
+            'True. A person can move a few sliders',
             '<a href="#mk-forms">A library of kinds</a>, then new ones',
           ],
           [

@@ -47,7 +47,7 @@ const concept = svg(
 
 const here = (p: string) => new URL(p, import.meta.url).pathname;
 /** the pictures the essay shows, from design/img/ */
-export const IMAGES = ['dusk.jpg', 'eye.jpg', 'head.jpg', 'moons.jpg'];
+export const IMAGES = ['dusk.jpg', 'eye.jpg', 'head.jpg', 'night.jpg'];
 
 const sections: [id: string, title: string][] = [
   ['question', 'The question'],
@@ -179,15 +179,15 @@ ${h2('today')}
 <div class="shots">
 <figure><img src="${img}eye.jpg" alt="A mountain valley seen from the Eye by day"><figcaption>The Eye, by day</figcaption></figure>
 <figure><img src="${img}head.jpg" alt="A headland and sea against a low Sun"><figcaption>The Headland</figcaption></figure>
-<figure><img src="${img}moons.jpg" alt="A moon lit by the Sun in a dusk sky"><figcaption>A moon lit by the Sun</figcaption></figure>
+<figure><img src="${img}night.jpg" alt="Stars and the Milky Way at midnight"><figcaption>Day and night, at midnight</figcaption></figure>
 </div>
 ${table(
   ['Works well', 'Partly there', 'Not there yet'],
   [
     [
       'Skies, sunsets, stars and moons<br>Mountains, sea and changing daylight<br>Looking around by touch<br>Private notes with photos or audio',
-      'Editing: full for moons, a few sliders for land<br>Undo: moons only<br>Saving: notes and settings only',
-      'Cast shadows, grass, trees, rivers, clouds<br>The body, and sound<br>Thoughts inside the scene<br>Anything becoming anything else<br>Use by another app',
+      'Editing: a few sliders<br>Saving: notes and settings only',
+      'Undo<br>Cast shadows, grass, trees, rivers, clouds<br>The body, and sound<br>Thoughts inside the scene<br>Anything becoming anything else<br>Use by another app',
     ],
   ],
 )}

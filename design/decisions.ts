@@ -438,7 +438,7 @@ export const DECISIONS: Decision[] = [
     page: 'experience',
     id: 'ux-undo',
     title: 'Undo everything',
-    today: 'Undo works for moons only. The Home key erases every change <em>and</em> the undo history, without asking.',
+    today: 'There is no undo. The Home key erases every change without asking.',
     to: 'Every change is one undoable step. Home only resets the view. Moving through places is <a href="#th-history">Back, not Undo</a>.',
     why: 'People experiment only when it is safe to.',
     alternatives: [
@@ -849,14 +849,14 @@ export const DECISIONS: Decision[] = [
     risks: [
       {
         grade: 3,
-        text: '“You can make anything” is a promise. Today a person can add a moon.',
+        text: '“You can make anything” is a promise. Today a person can move a few sliders.',
         label: 'a small library of kinds',
       },
     ],
     title: 'Let people make new kinds of thing',
-    today: 'Moon is the only thing that can be added, up to eight. New kinds must be written in Rust by a programmer.',
+    today: 'Nothing can be added. New kinds must be written in Rust by a programmer.',
     to: 'First, a small library of kinds to vary. Later, new kinds described inside the saved scene.',
-    why: '“Make something” is one of the four promises, and today it means adding a moon.',
+    why: '“Make something” is one of the four promises, and today it means moving a few sliders.',
     alternatives: [
       {
         option: 'Let people write new kinds straight away',

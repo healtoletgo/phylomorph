@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 use crate::noise::{lerp, noise};
 /// The first of the four input rows night.rs reads: the rows after the day's.
 pub const BASE: usize = day::INPUTS;
-/// The first input row after night's four: where the moons' records begin.
+/// The first input row after night's four: where each scene's own rows begin.
 pub const END: usize = BASE + 4;
 fn max(a: &Arena, x: F, y: F) -> F {
     a.select(a.less(x, y), y, x)

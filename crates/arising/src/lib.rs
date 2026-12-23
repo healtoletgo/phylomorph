@@ -6,7 +6,6 @@ mod filtered;
 mod grass;
 mod input;
 mod lower;
-mod moon;
 mod mountains;
 mod night;
 mod noise;

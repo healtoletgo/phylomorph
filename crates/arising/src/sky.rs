@@ -8,9 +8,6 @@ impl Radians {
         assert!(d.is_finite());
         Self(d.to_radians())
     }
-    fn chord(self) -> f32 {
-        4.0 * (self.0 * 0.5).sin().powi(2)
-    }
 }
 
 pub(crate) struct Direction(pub(crate) Vec3);
@@ -92,20 +89,9 @@ impl View {
     }
 }
 
-pub fn disc_edges(radius: f32, edge: f32) -> [f32; 2] {
-    [
-        Radians((radius - edge).max(0.)).chord(),
-        Radians(radius + edge).chord(),
-    ]
-}
-
 pub fn disc_distance(a: &Arena, ray: V, centre: V) -> F {
     let delta = a.minus(ray, centre);
     a.dot(delta, delta)
-}
-
-pub fn disc_coverage(a: &Arena, inner: F, outer: F, distance: F) -> F {
-    a.sub(a.f(1.), a.smooth(inner, outer, distance))
 }
 
 // The Eye uses pixel offsets in focal lengths. Return an unnormalised ray

@@ -9,7 +9,6 @@
     <meta name="theme-color" content="#101d38">
     <title>Day &amp; night · Arising</title>
     <link rel="stylesheet" href="viewer.css?v=BUILD_ID">
-    <link rel="stylesheet" href="studio.css?v=BUILD_ID">
     <link rel="stylesheet" href="orient.css?v=BUILD_ID">
     <link rel="stylesheet" href="thoughts.css?v=BUILD_ID">
   </head>
@@ -109,61 +108,11 @@
             <button type="button" id="coast-unpin" aria-label="Clear selection">×</button>
           </div>
 
-          <button type="button" id="edit-subject" hidden>Edit moon</button
-          ><button type="button" id="return-to">Return to view</button
+          <button type="button" id="return-to">Return to view</button
           ><button type="button" id="reflect">Add thought</button>
         </div>
         <details open>
-          <summary>Forms and parts</summary>
-          <div id="parts"></div>
-          <p id="tip">Drag the crescent or tap it to edit</p>
-          <nav id="scene-edits" aria-label="Scene edits">
-            <button id="add" type="button">
-              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14" /></svg>Add a moon
-            </button>
-            <button id="undo" type="button">
-              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2 8l5 5M3 8h8a6 6 0 0 1 6 6v2" /></svg>Undo
-            </button>
-            <button id="json" type="button" aria-label="Edit moon patch" title="Edit moon patch" aria-expanded="false">
-              { }
-            </button>
-          </nav>
-
-          <section id="studio" hidden aria-label="Moon controls">
-            <div id="edit" hidden>
-              <div class="line">
-                <select id="which" aria-label="Selected moon"></select>
-                <button type="button" id="remove">Delete</button>
-                <button type="button" class="plain" id="done">Done</button>
-              </div>
-              <label class="line" for="size"
-                >Radius<input id="size" type="range" min="0.1" max="10" step="0.1"><output
-                  id="degrees"
-                  for="size"
-                ></output></label
-              >
-              <div class="line">
-                Tint
-                <div id="tints"></div>
-              </div>
-              <label class="line" for="light">Light<select id="light"></select></label>
-            </div>
-            <div id="drawer" hidden>
-              <div class="line">
-                <label for="patch">Moon patch · JSON</label><button type="button" id="fresh">Example</button
-                ><button type="button" id="apply">Apply</button>
-              </div>
-              <textarea
-                id="patch"
-                spellcheck="false"
-                autocapitalize="off"
-                autocomplete="off"
-                autocorrect="off"
-              ></textarea>
-            </div>
-            <output id="issue" role="alert"></output>
-          </section>
-
+          <summary>Forms</summary>
           <label
             >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output
               id="glow"
@@ -326,7 +275,6 @@
       </section>
     </main>
     <div id="coast-pin" hidden aria-hidden="true"></div>
-    <div id="chosen" hidden aria-hidden="true"></div>
     <dialog id="description" aria-labelledby="scene-name">
       <form method="dialog"><strong id="scene-name"></strong><button type="submit">Done</button></form>
       <pre id="source"></pre>

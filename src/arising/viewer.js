@@ -8,7 +8,6 @@ import { boundedPitch, direction, maxField } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
-import { studio } from './studio.js';
 import { validate, validatePatch } from './validation.js';
 
 /** @param {HTMLInputElement} input */
@@ -124,7 +123,7 @@ function mountainControls(study, runtime, change, stop, fail) {
 }
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental viewer orchestration
 export async function startViewer(canvas, definition, runtime, query, fail) {
-  const { opening, study, model } = runtime;
+  const { opening, study } = runtime;
   /** @type {number|null} */
   let follow = null;
   let view = { ...opening };
@@ -294,8 +293,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     syncControls(view);
     syncEye(view);
     syncTime(view);
-    editor.upload();
-    editor.mark();
     const timed = gpuTimed && !gpuBusy && gpu.startTiming(1);
     const start = performance.now();
     let submitted;
@@ -341,40 +338,26 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     fail,
     diagnostics: () => ({ flight, pressure }),
   });
-  const editor = studio(
-    model,
-    canvas,
-    () => {
-      if (!el('headland').hidden) remember('Edited moon forms');
-      unpin();
-      dirty = true;
-      schedule();
-    },
-    current,
-  );
   const close = () => {
     ui.close();
     unpin();
   };
-  editor.onOpen = () => {
-    ui.open('forms');
-    el('studio').scrollIntoView({ block: 'nearest' });
-  };
-  editor.momentum = () => el('momentum').checked && !el('still').checked;
-  editor.sun = () => {
-    const [az, alt] = body(view, 0).map((n) => (n * Math.PI) / 180);
-    return [Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)];
-  };
-  editor.moveSun = (vector) => {
-    stop();
-    follow = null;
-    void change({ sun: angles(vector) });
+  const momentum = () => el('momentum').checked && !el('still').checked;
+  const sun = {
+    at() {
+      const [az, alt] = body(view, 0).map((n) => (n * Math.PI) / 180);
+      return [Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)];
+    },
+    move(vector) {
+      stop();
+      follow = null;
+      void change({ sun: angles(vector) });
+    },
   };
   const pin = (x, y, id) => {
     if (ui.waking()) return;
     stop();
     if (ui.compact()) ui.close();
-    editor.focusPart(id);
     const owner = showSample(canvas, runtime, x, y, change);
     const [az, alt] = angles(direction(view, x, y, canvas.width, canvas.height));
     const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
@@ -382,9 +365,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     el('selection').hidden = false;
     el('subject').textContent = label;
     const saved = moment(view);
-    const edit = el('edit-subject');
-    edit.hidden = !editor.api.current.parts.some((part) => part.id === id);
-    edit.onclick = () => editor.select(id);
     el('return-to').onclick = async () => {
       await restore(saved);
       ui.close();
@@ -397,20 +377,16 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     canvas.addEventListener(event, () => {
       follow = null;
     });
-  const cancel = navigate(canvas, current, change, pin, locked, editor);
+  const cancel = navigate(canvas, current, change, pin, locked, { sun, momentum });
   keys(current, change, locked, {
     play,
-    close: () => {
-      close();
-      editor.dismiss();
-    },
+    close,
   });
   function reset() {
     cancel();
     stop();
     close();
     el('coast-unpin').click();
-    editor.reset();
     rate = '1000';
     return change(opening);
   }
@@ -457,7 +433,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   el('coast-haze').oninput = () => change({ haze: Number(el('coast-haze').value) });
   for (const name of /** @type {const} */ (['ridge', 'haze'])) showSetting(el(`coast-${name}`), name in view);
   const controls = study ? mountainControls(study, runtime, change, stop, fail) : null;
-  const syncEye = eyeControls(change, cancel, unpin, current, stop, editor.momentum, {
+  const syncEye = eyeControls(change, cancel, unpin, current, stop, momentum, {
     study,
     views: definition.views,
     following: () => follow,
@@ -478,7 +454,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   });
   const syncTime = timeControls(definition, change);
   setPlaying(false);
-  const snapshot = () => ({ ...definition, view: { ...view }, parts: editor.api.current.parts });
+  const snapshot = () => ({ ...definition, view: { ...view } });
   el('inspect').onclick = () => {
     const active = snapshot();
     el('scene-name').textContent = `${active.title} · Scene JSON`;
@@ -652,7 +628,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     result: /** @type {unknown} */ (undefined),
     report,
     build: 'BUILD_ID',
-    scene: editor.api,
     study: definition.id,
     snapshot,
     ...runtime.api,

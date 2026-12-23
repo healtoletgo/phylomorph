@@ -2,7 +2,6 @@
 use crate::{
     day::{self, product, Daylight},
     input,
-    moon::{self, Moons},
     night,
     noise::noise,
     orbit::{orbit, Orbit},
@@ -13,8 +12,7 @@ use crate::{
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
 
-const MOONS: usize = night::END;
-const RIDGE: usize = MOONS + moon::SLOTS;
+const RIDGE: usize = night::END;
 const WEST: f32 = 301.;
 const EXTINCTION: f32 = 0.00032;
 
@@ -67,16 +65,15 @@ fn world_direction(a: &Arena, ray: V) -> V {
     )
 }
 
-pub(crate) fn eye_background(a: &Arena, env: &Daylight, pixel: F, base: usize) -> V {
+pub(crate) fn eye_background(a: &Arena, env: &Daylight, pixel: F) -> V {
     let stars = night::sample(a, env.ray, pixel, true);
     let sky = env.moonlight(a, a.plus(env.light, stars));
-    let bodies = moon::overlay(a, env.ray, env.light, sky, base);
     let above = a.clamp(
         a.add(a.f(0.5), a.div(a.y(env.ray), pixel)),
         a.f(0.),
         a.f(1.),
     );
-    a.mix(env.light, bodies, above)
+    a.mix(env.light, sky, above)
 }
 
 pub(crate) struct Ephemeris {
@@ -150,7 +147,7 @@ fn appearance(
     let properties = a.input3(RIDGE + 1, "extinction, land albedo scale, daylight");
     let sky_ray = a.when(water, ray, || reflected(a, ray, pixel));
     let env = Daylight::new(a, world_direction(a, sky_ray));
-    let background = eye_background(a, &env, pixel, MOONS);
+    let background = eye_background(a, &env, pixel);
     let sun = a.input3(4, "sun direction");
     let daylight = a.z(properties);
     // Directional Sun at infinity, unshadowed Lambert receiver and a fixed
@@ -212,7 +209,6 @@ pub struct Coast {
     geometry: Plan,
     image: Plan,
     ephemeris: Ephemeris,
-    moons: Moons,
     k: f32,
 }
 
@@ -233,13 +229,8 @@ impl Coast {
             geometry,
             image,
             ephemeris: Ephemeris::default(),
-            moons: Moons::default(),
             k: 0.,
         }
-    }
-    #[wasm_bindgen(js_name=setMoons)]
-    pub fn set_moons(&mut self, records: &[f32]) -> Result<(), wasm_bindgen::JsError> {
-        moon::set(&mut self.moons, "Coast.setMoons", records)
     }
     pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         self.ephemeris.body(index)
@@ -319,8 +310,7 @@ impl Coast {
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; RIDGE + 2];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(view.camera(), light, view.edge()));
-        rows[night::BASE..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
-        rows[MOONS..RIDGE].copy_from_slice(self.moons.bindings(view.edge(), light.sun));
+        rows[night::BASE..RIDGE].copy_from_slice(&night::inputs(light, 23., 1.));
         rows[RIDGE][0] = ridge as f32;
         self.k = haze as f32 * EXTINCTION;
         let daylight = ((light.sun.y + 0.12) * 4.).clamp(0., 1.);

@@ -117,7 +117,6 @@ part glow = moonlight { reaches = memory.site }</pre>`,
 export const note: string = `<div class="shots">${[
   ['dusk-s', 'Mountains pink at dusk', 'Dusk on the mountains'],
   ['night', 'Stars and the Milky Way', 'Midnight'],
-  ['moons', 'A thin lit moon', 'A moon with its own light'],
 ]
   .map(([f, a, c]) => `<figure><img src="${f}.jpg" alt="${a}"><figcaption>${c}</figcaption></figure>`)
   .join('')}</div>`;

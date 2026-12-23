@@ -472,19 +472,17 @@ export const note: string =
         box(10, 150, 872, 66, 'Shared kernel', 'expressions, written in Rust, that also become graphics code', 'good') +
         txt(10, 254, 'And beside them:', B) +
         rows([
-          ['Moons', 'undo, not saved'],
           ['Land sliders', 'no undo, not saved'],
           ['Thoughts', 'saved'],
           ['Settings', 'saved'],
         ])
-          .map(([t, s], i) => box(10 + i * 222, 268, 206, 66, t, s, i > 1 ? 'good' : 'bad'))
+          .map(([t, s], i) => box(10 + i * 296, 268, 280, 66, t, s, i > 0 ? 'good' : 'bad'))
           .join(''),
     ),
     'Orange marks what the changes above address. Each program has its own inputs, its own lists of numbers and its own drawing code.',
   ) +
   ul([
     '<b>Good:</b> the kernel is small and clear, and its formulas mean the same thing on the processor and the graphics chip.',
-    '<b>Good:</b> an edit to a moon is all or nothing, and an error names the exact field.',
     '<b>Weak:</b> adding a kind of form means editing a large function.',
   ]) +
   h3('ev-lesson', 'A lesson worth keeping') +
