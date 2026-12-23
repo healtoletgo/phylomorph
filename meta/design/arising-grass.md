@@ -333,3 +333,19 @@ functions through `Attribute`, not `pixel()`, which keeps `pixel()` to one job.
 
 Orin also proposed renaming `pixel()` to `point()` and draw.js's `depth` prepass to `hits`, and that `compile` take any
 `Values`. Each is its own decision, put to Shawn separately and not bundled with the port.
+
+### The port, built (2026-12-23)
+
+`crates/arising/src/blades.wgsl` (the blade's shape and place, GRASS_VS ported), `src/arising/blades.js` (Landfall's rings
+of cells, listed by the view's wedge, one instanced draw a ring), `draw.js` (the blades are drawn in the picture's own
+pass; the picture writes `d / (d + 50)` as its depth and the blades test against it). The kernel's `bend_`, `shade_` and
+`drawn_` come from the picture's Arena (`mountains.rs` `blade_plans`); `drawn_` returns (share seen, the stand, the share
+of blades listed), and the mean reads the first and third, so the hand-off is one function. Soil shows only where blades
+are listed in full (`kept` is 1); past that the stand's own mean fills the gaps.
+
+Deviations from the form above: `shade_` takes the fraction up the blade through `pixel().x` (the attribute holds the
+root's three numbers and has no room for a fourth); `drawn_`'s attribute is (footprint, height above the sea, steepness),
+and it also carries the stand and `kept` (one more output, no new function). A blade's colour is the lit blade at its
+height times its own number's tone (0.8 to 1.2); Landfall's seed heads, rush, flowers and growth are not in this port.
+Measured (desktop headless, 1400 x 900, GPU median): fov 57 straight down 8.4 ms, at -60 8.2, at -30 4.1; fov 15 8.4;
+fov 5 18.0; the horizon (fov 78) 2.9 (the walk: 17.2, 28.3, 48.6 at fov 57, 15 and 5). The picture alone is 2.1 to 2.6.

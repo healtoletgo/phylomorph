@@ -8,7 +8,6 @@
 @group(0) @binding(5) var<uniform> rings: array<vec4f, 36>;
 
 const TUFT = 3u;
-const PX_REF = 0.00104;
 const FAR_PX_M = 0.02;
 const PIXEL_BLADES = 0.5;
 const FACING_REF = 0.25;
@@ -32,10 +31,6 @@ fn rand4(i: i32, j: i32, n: u32, stream: u32) -> vec4f {
     return r;
 }
 
-fn meadowCount(d: f32, px: f32) -> f32 {
-    let f = d * px;
-    return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)) / (1.0 + max(0.0, f - FAR_PX_M) / FAR_PX_M);
-}
 fn meadowThin(facing: f32, f: f32, n: f32) -> f32 {
     let by = mix(1.0, clamp(facing / FACING_REF, 0.1, 1.0), smoothstep(FAR_PX_M, 2.0 * FAR_PX_M, f));
     return min(by, PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9));
@@ -99,12 +94,13 @@ struct Shown {
     let ringBand = select(1.0, smoothstep(band.x, band.y, dist), band.y > 0.0)
         * select(1.0, 1.0 - smoothstep(band.z, band.w, dist), band.w > 0.0);
     let rank = (f32(blade) + r.w) / r1.y;
-    let count = meadowCount(dist, px) * ringBand;
-    if rank >= count { return out; }
+    // how many are listed and how much is seen of each, at this footprint: the kernel's, the mean's own
+    let footprint = dist * px;
+    let nearby = drawn_evaluate(vec3f(0.0), vec3f(footprint, 0.0, 0.0));
+    let listed = nearby.z;
+    let seen = nearby.x;
+    if rank >= listed * ringBand || seen <= 0.0 { return out; }
     let H = mix(view[4].z, view[4].w, s.y);
-    let ratio = dist * px / H;
-    let seen = drawn_evaluate(vec3f(0.0), vec3f(ratio, 0.0, 0.0)).x;
-    if seen <= 0.0 { return out; }
     // the ground under the root
     let logarithmic = view[4].x > 0.5;
     let radius = max(length(xz), 1e-3);
@@ -113,10 +109,10 @@ struct Shown {
     let eye = grid[0] + terrainClearance;
     let hg = surface.x - eye;
     let root = vec3f(xz.x, hg, xz.y);
-    let kept = drawn_evaluate(vec3f(0.0), vec3f(ratio, surface.x - terrainSea, length(surface.yz)));
+    let kept = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
     if r.z >= kept.y { return out; }
     let facing = clamp(-hg / max(dist, 0.1), 0.0, 1.0);
-    let share = meadowCount(dist, px) * meadowThin(facing, dist * px, DENSITY * meadowCount(dist, px));
+    let share = listed * meadowThin(facing, footprint, DENSITY * listed);
     let keep = share * ringBand;
     if rank >= keep { return out; }
     // the strip's corner: row up the blade and side

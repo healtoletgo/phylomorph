@@ -78,6 +78,23 @@ pub(crate) fn drawn(a: &Arena, ratio: F) -> F {
     )
 }
 
+/// The share of a stand's blades that are listed at a footprint of `footprint` metres a pixel (populations.ts
+/// `meadowCount`): all of them up to six reference pixels, thinning past it; each kept blade widens to keep the cover.
+/// Where it is under 1 the blades leave gaps the stand's own mean fills, not soil.
+pub(crate) fn kept(a: &Arena, footprint: F) -> F {
+    let c = |x| a.f(x);
+    let past = |from: f32, scale: f32| {
+        a.add(
+            c(1.),
+            a.div(
+                a.select(a.less(c(from), footprint), a.sub(footprint, c(from)), c(0.)),
+                c(scale),
+            ),
+        )
+    };
+    a.div(a.div(c(1.), past(6. * 0.00104, 5. * 0.00104)), past(0.02, 0.02))
+}
+
 /// The stand `height` (metres: its low and high) seen along `ray` at `at` over ground of normal `normal`, through a
 /// footprint of `footprint` metres across; `fill` is the sky's light and `warm` the sun's colour (as the land's own
 /// light, mountains.rs), `damping` 0 to 1 how little the stand answers the wind.

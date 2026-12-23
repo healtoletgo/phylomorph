@@ -164,7 +164,11 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
             );
             let light = a.plus(fill, a.scale(warm, a.mul(c(1.5), direct)));
             let soil = product(a, a.v([0.075, 0.048, 0.03]), light);
-            let ground = a.mix(lit, soil, a.mul(stand, drawn));
+            let ground = a.mix(
+                lit,
+                soil,
+                a.mul(a.mul(stand, drawn), grass::kept(a, footprint)),
+            );
             let shaded = a.scale(ground, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, blades.cover))));
             a.mix(
                 shaded,
@@ -198,7 +202,7 @@ fn landscape(a: &Arena, palette: &[f32], sea: f32, eye: bool, windy: bool, grass
 /// picture: `bend_` the one wind's lean at a root, `shade_` the lit blade the stand's mean also shows (with the haze and
 /// the exposure), `drawn_` the share drawn as shapes and the stand's share of the ground. The root reaches them through
 /// the attribute (metres from the Eye: east, up, north), never through the pixel.
-fn blade_plans(a: &Arena, palette: &[f32], sea: f32) -> [V; 3] {
+fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> [V; 3] {
     let c = |x| a.f(x);
     let w = wind::frame(a, WIND);
     let damping = a.clamp(a.y(a.input3(WIND + 1, "grass damping")), c(0.), c(1.));
@@ -231,7 +235,7 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32) -> [V; 3] {
     let shade = sky.expose(a, through(a, lit, horizon, transmission(a, a.x(weather), path)));
     // the stand: where the meadow is, as the picture's (above the sea, below the rock and the snow, not too steep)
     let q = a.attribute();
-    let (ratio, above, steep) = (a.x(q), a.y(q), a.z(q));
+    let (footprint, above, steep) = (a.x(q), a.y(q), a.z(q));
     let slope = a.acos(a.div(c(1.), a.sqrt(a.add(c(1.), a.mul(steep, steep)))));
     let &[.., angle, width, blend] = palette else { unreachable!() };
     let wr = a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope);
@@ -248,7 +252,8 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32) -> [V; 3] {
             a.sub(c(1.), a.smooth(c(0.5), c(0.8), slope)),
         ),
     );
-    let drawn = a.vec(grass::drawn(a, ratio), stand, c(0.));
+    let ratio = a.div(footprint, c(0.5 * (grass[0] + grass[1])));
+    let drawn = a.vec(grass::drawn(a, ratio), stand, grass::kept(a, footprint));
     [bend, shade, drawn]
 }
 
@@ -327,7 +332,7 @@ impl Mountains {
             damping: 0.,
             eye_height: 0.,
             grass: [low, high],
-            blades: (eye && windy).then(|| blade_plans(&a, palette, sea).map(|root| a.compile(root))),
+            blades: (eye && windy).then(|| blade_plans(&a, palette, sea, [low, high]).map(|root| a.compile(root))),
             blade_view: [[0.; 4]; 6],
             image: a.compile(landscape(&a, palette, sea, eye, windy, [low, high])),
             rays: a.compile(if eye { lens_ray(&a) } else { ray_at(&a) }),
