@@ -62,6 +62,7 @@ export function instruments(canvas) {
     item.panel.hidden = !visible;
     item.button.setAttribute('aria-expanded', String(visible));
     root.classList.toggle(`${item.name}-open`, visible);
+    if (visible && item.name === 'thoughts') item.button.classList.remove('problem');
     wake();
   }
   function close() {

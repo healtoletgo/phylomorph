@@ -112,7 +112,7 @@ summary:focus-visible,
   left: var(--left);
   top: var(--top);
 }
-#forms-toggle:is(.edited, .problem)::after {
+#forms-toggle.edited::after {
   content: "";
   position: absolute;
   right: 4px;
@@ -122,8 +122,21 @@ summary:focus-visible,
   border-radius: 50%;
   background: var(--gold);
 }
-#forms-toggle.problem::after {
-  background: #ff846a;
+/* The error badge: a red disc ringed white then near-black, so it reads against a red or purple pressure arc. */
+#thoughts-toggle.problem::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  z-index: 2;
+  box-sizing: content-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e7463a;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px #080b0d;
+  pointer-events: none;
 }
 #orient-toggle {
   bottom: var(--bottom);

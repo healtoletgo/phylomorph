@@ -96,12 +96,14 @@ test('geometry: absolute thickness and valid interior', () => {
 });
 
 test('color: stops, beyond purple, independence, continuity', () => {
-  assert.equal(loadColor(35), '#50B873');
-  assert.equal(loadColor(65), '#E6C537');
+  assert.equal(loadColor(0), '#50B873');
+  assert.equal(loadColor(50), '#E6C537');
+  assert.equal(loadColor(75), '#F08A3C');
+  assert.equal(loadColor(150), '#B04FD0');
   assert.equal(loadColor(100), '#E7463A');
   assert.equal(loadColor(200), '#762AC4');
   assert.equal(loadColor(displayTarget(400)), '#762AC4');
-  assert.equal(loadColor(1), '#50B873');
+  assert.notEqual(loadColor(1), '#50B873');
   assert.notEqual(loadColor(150), loadColor(160));
   const arcs = representation([10, 50, 90, 10, 50, 90]);
   assert.equal(new Set(arcs.slice(0, 3).map((a) => a.stroke)).size, 3);

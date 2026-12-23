@@ -11,11 +11,47 @@ export const DIAMETER = 42;
 export const BUDGET_MS = 1000 / 60;
 /** @type {[number, [number, number, number]][]} */
 const STOPS = [
-  [35, [0x50, 0xb8, 0x73]],
-  [65, [0xe6, 0xc5, 0x37]],
+  [0, [0x50, 0xb8, 0x73]],
+  [50, [0xe6, 0xc5, 0x37]],
+  [75, [0xf0, 0x8a, 0x3c]],
   [100, [0xe7, 0x46, 0x3a]],
+  [150, [0xb0, 0x4f, 0xd0]],
   [200, [0x76, 0x2a, 0xc4]],
 ];
+
+const toLinear = (v) => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const fromLinear = (c) => {
+  const v = c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+  return clamp(Math.round(v * 255), 0, 255);
+};
+/** sRGB bytes to OKLab (Ottosson). */
+function toLab([r, g, b]) {
+  const [R, G, B] = [toLinear(r), toLinear(g), toLinear(b)];
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+/** @param {number[]} lab */
+function fromLab([L, a, b]) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map(fromLinear);
+}
+/** @type {[number, number[]][]} */
+const LABS = STOPS.map(([at, rgb]) => [at, toLab(rgb)]);
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
@@ -74,27 +110,20 @@ export function arcPath(side, diameter, radius, load) {
   return `M${f(c)} ${f(c + r)}A${f(r)} ${f(r)} 0 0 ${side === 'cpu' ? 1 : 0} ${f(x)} ${f(y)}`;
 }
 
-/** Colour of a load, piecewise linear in sRGB. */
+/** Colour of a load: continuous over 0-200 in OKLab, capped at 200. */
 export function loadColor(load) {
-  const last = STOPS[STOPS.length - 1];
-  let lower = STOPS[0];
-  let upper = STOPS[0];
-  if (load >= last[0]) lower = upper = last;
-  else if (load > STOPS[0][0])
-    for (let i = 1; i < STOPS.length; i++)
-      if (load <= STOPS[i][0]) {
-        lower = STOPS[i - 1];
-        upper = STOPS[i];
-        break;
-      }
-  const span = upper[0] - lower[0];
-  const t = span ? clamp((load - lower[0]) / span, 0, 1) : 0;
-  const hex = (i) =>
-    Math.round(lower[1][i] + t * (upper[1][i] - lower[1][i]))
-      .toString(16)
-      .padStart(2, '0');
-  return `#${hex(0)}${hex(1)}${hex(2)}`.toUpperCase();
+  const last = STOPS.length - 1;
+  if (!(load > 0)) return hexOf(STOPS[0][1]);
+  if (load >= STOPS[last][0]) return hexOf(STOPS[last][1]);
+  let i = 1;
+  while (load > STOPS[i][0]) i++;
+  const [a0, lab0] = LABS[i - 1];
+  const [a1, lab1] = LABS[i];
+  const t = (load - a0) / (a1 - a0);
+  if (t === 1) return hexOf(STOPS[i][1]);
+  return hexOf(fromLab([0, 1, 2].map((k) => lab0[k] + t * (lab1[k] - lab0[k]))));
 }
+const hexOf = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
 /** Six arcs ({d, stroke, width}; d '' = omitted) from six smoothed loads [cpu fast..slow, gpu fast..slow]; null loads are not drawn. */
 export function representation(loads, diameter = DIAMETER, thickness = THICKNESS) {

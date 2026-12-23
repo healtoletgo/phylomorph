@@ -1,5 +1,7 @@
 # Frame Pressure: computational pressure on Arising's Messages button
 
+Shawn, 2026-12-23: the colour is continuous over 0–200 through green, yellow, orange, red, light purple, deep purple, in OKLab, capped at 200.
+
 Shawn, 2026-12-22, pasted as the handoff for this feature. His framing, verbatim:
 
 > I think the Messages button is a natural home for this. In Phylomorph, it is already evolving into something broader

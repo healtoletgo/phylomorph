@@ -42,7 +42,7 @@ function fail(error, action = operation) {
   const shown = `${action} failed: ${first.length > 160 ? `${first.slice(0, 157)}…` : first}`;
   const bar = () => showFailureBar(shown, () => startupReport(shown));
   bar();
-  el('forms-toggle').classList.add('problem');
+  el('thoughts-toggle').classList.add('problem');
   el('problems').hidden = false;
   el('problems').onclick = bar;
 }
