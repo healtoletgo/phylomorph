@@ -54,6 +54,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   // The pictures this renderer can show: the one it was made with, and a bench's variants (addPicture), each a map from
   // target format to pipeline; `pipelines` is the one drawn.
   const pictures = new Map();
+  // the pictures built with no depth attachment and no frag_depth (a bench's depthWrite off)
+  const depthless = new Set();
   let pipelines = new Map();
   pictures.set('', pipelines);
   let retained = [null, null];
@@ -120,16 +122,17 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
             ],
           })
         : 'auto';
-    async function compile(targetFormat, source = mainModule, into = pipelines) {
+    async function compile(targetFormat, source = mainModule, into = pipelines, depth = true) {
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising sky ${targetFormat}`,
         layout,
         vertex: { module: source, entryPoint: 'vs' },
         fragment: { module: source, entryPoint: 'fs', targets: [{ format: targetFormat }] },
         // the picture writes its depth when blades are drawn over it (the blades are tested against it)
-        depthStencil: fieldSpec?.blades
-          ? { format: BLADE_DEPTH, depthWriteEnabled: true, depthCompare: 'always' }
-          : undefined,
+        depthStencil:
+          fieldSpec?.blades && depth
+            ? { format: BLADE_DEPTH, depthWriteEnabled: true, depthCompare: 'always' }
+            : undefined,
       });
       into.set(targetFormat, { pipeline, bindings: null });
       stats.pipelineBuilds++;
@@ -163,20 +166,32 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   }
 
   function encode(values, view, targetFormat, width, height, writes) {
-    let timestampWrites = writes;
+    // four timestamps a frame: the hits pass's begin and end, the picture pass's begin and end (`writes.index` is the first)
+    let timestampWrites;
     const encoder = device.createCommandEncoder();
+    if (writes) {
+      const { querySet, index } = writes;
+      timestampWrites = { querySet, beginningOfPassWriteIndex: index + 2, endOfPassWriteIndex: index + 3 };
+    }
     if (hits) {
-      const { querySet, beginningOfPassWriteIndex, endOfPassWriteIndex } = timestampWrites ?? {};
-      const prepared = hits.encode(encoder, width, height, timestampWrites && { querySet, beginningOfPassWriteIndex });
-      // A cold frame measures the full GPU interval from preparation through shading.
-      if (prepared && timestampWrites) timestampWrites = { querySet, endOfPassWriteIndex };
+      const prepared = hits.encode(
+        encoder,
+        width,
+        height,
+        writes && {
+          querySet: writes.querySet,
+          beginningOfPassWriteIndex: writes.index,
+          endOfPassWriteIndex: writes.index + 1,
+        },
+      );
+      if (writes) writes.record(prepared);
     }
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
     let depthStencilAttachment;
-    if (blades) {
+    if (blades && depthAttached) {
       if (bladeDepth?.width !== width || bladeDepth?.height !== height) {
         bladeDepth?.destroy();
         bladeDepth = device.createTexture({
@@ -201,7 +216,11 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
     pass.draw(3);
-    if (blades && bladesOn) blades.encode(pass, targetFormat);
+    if (blades && bladesOn) {
+      if (!depthAttached)
+        throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
+      blades.encode(pass, targetFormat);
+    }
     pass.end();
     return encoder;
   }
@@ -218,6 +237,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let targetView;
   let lastHitsBuild;
   let bladesOn = true;
+  let depthAttached = true;
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
@@ -274,7 +294,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
     /** Bench only: draw the picture without its blades (what they cost is the difference). */
     /** Bench only: build another picture (its own shader, the same bindings and resources) before any timing; `usePicture` swaps to it. */
-    async addPicture(name, source, length) {
+    async addPicture(name, source, length, depth = true) {
       if (length * 4 > uniformBuffer.size)
         throw new Error(
           `addPicture: the picture ${JSON.stringify(name)} reads ${length * 4} bytes of values, more than the ${uniformBuffer.size} the buffer holds. Build the biggest picture first.`,
@@ -285,8 +305,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
         );
       const map = new Map();
       const module = await shaderModule(source);
-      await compileFor('rgba8unorm', module, map);
-      if (format !== 'rgba8unorm') await compileFor(format, module, map);
+      await compileFor('rgba8unorm', module, map, depth);
+      if (format !== 'rgba8unorm') await compileFor(format, module, map, depth);
+      if (!depth) depthless.add(map);
       pictures.set(name, map);
       updateBindings(...retained);
     },
@@ -294,6 +315,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       const map = pictures.get(name);
       if (!map) throw new Error(`usePicture: no picture named ${JSON.stringify(name)}. Add it with addPicture first.`);
       pipelines = map;
+      depthAttached = !depthless.has(map);
       lastWidth = 0;
     },
     /** Bench only: another shader for the blades' pass (addVariant), swapped in by `useBlades`; `limitRings` draws the nearest share. */
@@ -372,7 +394,7 @@ function createTiming(device, stats, submit) {
   function startTiming(count) {
     if (!timestamp) return false;
     if (timing) throw new Error('Sky timing is already active.');
-    timing = { count: 0, queries: device.createQuerySet({ type: 'timestamp', count: count * 2 }) };
+    timing = { count: 0, hitsRan: [], queries: device.createQuerySet({ type: 'timestamp', count: count * 4 }) };
     stats.liveAllocations++;
     return true;
   }
@@ -385,21 +407,28 @@ function createTiming(device, stats, submit) {
   }
 
   async function finishTiming() {
-    const { count, queries } = timing;
+    const { count, queries, hitsRan } = timing;
     timing = undefined;
-    const size = count * 16;
+    const size = count * 32;
     const resolved = device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
     const readback = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     stats.liveAllocations += 2;
     try {
       const encoder = device.createCommandEncoder();
-      encoder.resolveQuerySet(queries, 0, count * 2, resolved, 0);
+      encoder.resolveQuerySet(queries, 0, count * 4, resolved, 0);
       encoder.copyBufferToBuffer(resolved, 0, readback, 0, size);
       submit(encoder);
       stats.readbacks++;
       await readback.mapAsync(GPUMapMode.READ);
       const times = new BigUint64Array(readback.getMappedRange());
-      return Array.from({ length: count }, (_, i) => Number(times[i * 2 + 1] - times[i * 2]) / 1e6);
+      const ms = (from, to) => Number(times[to] - times[from]) / 1e6;
+      // the hits pass is only encoded when the view changed; `parts` is each frame's hits pass and picture pass alone
+      const parts = Array.from({ length: count }, (_, i) => ({
+        hits: hitsRan[i] ? ms(i * 4, i * 4 + 1) : 0,
+        picture: ms(i * 4 + 2, i * 4 + 3),
+      }));
+      const totals = Array.from({ length: count }, (_, i) => (hitsRan[i] ? ms(i * 4, i * 4 + 3) : parts[i].picture));
+      return Object.assign(totals, { parts });
     } finally {
       resolved.destroy();
       readback.destroy();
@@ -411,12 +440,12 @@ function createTiming(device, stats, submit) {
   function writes() {
     let timestampWrites;
     if (timing) {
-      const index = timing.count * 2;
+      const index = timing.count * 4;
       if (index >= timing.queries.count) throw new Error('Sky timing sample count exceeded.');
-      timestampWrites = {
-        querySet: timing.queries,
-        beginningOfPassWriteIndex: index,
-        endOfPassWriteIndex: index + 1,
+      timestampWrites = { querySet: timing.queries, index };
+      timing.hitsRan.push(false);
+      timestampWrites.record = (ran) => {
+        timing.hitsRan[index / 4] = ran;
       };
       timing.count++;
     }

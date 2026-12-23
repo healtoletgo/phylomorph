@@ -40,13 +40,14 @@ fn patches_at(a: &Arena, p: V, height: F, footprint: F) -> F {
     )
 }
 
-/// Which of the Eye's costs a bench's picture is built with (true as the page ships it): the grass mean inside the
-/// picture. A switch off is not built: the branch is not in the code.
+/// What a bench's picture is built with (true as the page ships it): `grass` is all of the Eye's grass, wind and waves
+/// (the stand's mean, its wind, light and hand-off to the blades, and the sea's waves). Off is not built: the code is
+/// not there, which is as near as the kernel gets to the picture before the grass.
 #[derive(Clone, Copy, PartialEq)]
 struct Switches {
-    mean: bool,
+    grass: bool,
 }
-const ALL: Switches = Switches { mean: true };
+const ALL: Switches = Switches { grass: true };
 
 fn landscape(
     a: &Arena,
@@ -69,7 +70,7 @@ fn landscape(
     let water = a.less(c(0.), hit);
     let sky_ray = a.when(water, ray, || {
         let calm = reflected(a, ray, pixel);
-        if !windy {
+        if !windy || !on.grass {
             return calm;
         }
         // The Eye's sea takes the wind: the waves at the place the look meets the sea, as far as the footprint
@@ -153,7 +154,7 @@ fn landscape(
         );
         // The Eye's far grass: the blades' mean over the stand's share of the ground. The stand is the meadow the ground
         // already shows (above the sea, below the rock and the snow), where it is not too steep.
-        let lit = if windy && eye {
+        let lit = if windy && eye && on.grass {
             let stand = a.mul(
                 a.mul(
                     a.sub(c(1.), a.smooth(c(250.), c(1050.), height)),
@@ -189,20 +190,14 @@ fn landscape(
             // the mean's walk (the wind, three lit blades) is paid only where the mean shows: not on rock and snow, nor
             // where every blade is drawn
             let share = a.mul(stand, rest);
-            // a bench's variant without the mean shows the ground where the stand would be
-            if !on.mean {
-                ground
-            } else {
-                let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
-                    grass::stand(
-                        a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm,
-                        true,
-                    )
-                    .shown
-                    .mean
-                });
-                a.mix(shaded, a.scale(mean, patches), share)
-            }
+            let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
+                grass::stand(
+                    a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm, true,
+                )
+                .shown
+                .mean
+            });
+            a.mix(shaded, a.scale(mean, patches), share)
         } else {
             lit
         };
@@ -472,10 +467,10 @@ impl Mountains {
         .map(|n| n as u32)
         .to_vec()
     }
-    /// Bench only: compile one more picture without the grass mean (when false), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
+    /// Bench only: compile one more picture without the grass, wind and waves (when false), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
     #[wasm_bindgen(js_name=addVariant)]
-    pub fn add_variant(&mut self, mean: bool) -> Result<(), JsError> {
-        let on = Switches { mean };
+    pub fn add_variant(&mut self, grass: bool) -> Result<(), JsError> {
+        let on = Switches { grass };
         let (palette, sea, eye, windy) = &self.made;
         if !(*eye && *windy) {
             return Err(JsError::new(
@@ -493,11 +488,11 @@ impl Mountains {
     /// The uniform values a variant reads (its own list: the kernel precomputes what its code needs), for the picture
     /// last observed.
     #[wasm_bindgen(js_name=variantUniforms)]
-    pub fn variant_uniforms(&self, mean: bool) -> Result<Vec<f32>, JsError> {
-        self.variant(mean).map(|plan| plan.uniforms().to_vec())
+    pub fn variant_uniforms(&self, grass: bool) -> Result<Vec<f32>, JsError> {
+        self.variant(grass).map(|plan| plan.uniforms().to_vec())
     }
-    fn variant(&self, mean: bool) -> Result<&Plan, JsError> {
-        let on = Switches { mean };
+    fn variant(&self, grass: bool) -> Result<&Plan, JsError> {
+        let on = Switches { grass };
         self.variants
             .iter()
             .find(|(known, _)| *known == on)
@@ -510,8 +505,8 @@ impl Mountains {
     }
     /// The WGSL of a variant built by `addVariant` (as `code`, with its picture).
     #[wasm_bindgen(js_name=variantCode)]
-    pub fn variant_code(&self, direct: bool, mean: bool) -> Result<String, JsError> {
-        let plan = self.variant(mean)?;
+    pub fn variant_code(&self, direct: bool, grass: bool) -> Result<String, JsError> {
+        let plan = self.variant(grass)?;
         Ok(self.code_with(direct, plan))
     }
     /// Reachable nodes, eliminated nodes, cumulative frame evaluations and sample arithmetic of the picture.

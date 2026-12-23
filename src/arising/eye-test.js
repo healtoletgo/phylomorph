@@ -18,23 +18,25 @@ async function checkTranslation(scene, view) {
 
 const BUDGET_S = 30;
 const FRAMES = 30;
-// Switches are values in one table (true = as normal), each one compiled out of its shader, never branched on:
-// blades (not drawn), bladeShade (the blade's stage writes one flat colour: no `shade_`, no lighting), bladeBend (the
-// vertex stage skips `bend_`: no wind lean), farRings (only the nearest third of the rings of cells are listed) and
-// mean (the picture's grass mean is left out: bare ground where the stand would be).
-const SWITCHES = ['blades', 'bladeShade', 'bladeBend', 'farRings', 'mean'];
-const FAR_SHARE = 1 / 3;
+// Every row but the reference is measured with the blades off, so the picture's own cost shows. The switches are values
+// in one table (true = as normal), each compiled out of its shader or its pipeline, never branched on: depthWrite (the
+// picture writes no frag_depth and has no depth attachment) and grassCode (all the Eye's grass, wind and waves left out
+// of the picture: the kernel's nearest to the picture before the grass). The hits pass marches the bare ground (no
+// raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
+const SWITCHES = ['depthWrite', 'grassCode'];
 const ROWS = [
-  Object.fromEntries(SWITCHES.map((s) => [s, true])),
-  ...SWITCHES.map((off) => Object.fromEntries(SWITCHES.map((s) => [s, s !== off]))),
-  Object.fromEntries(SWITCHES.map((s) => [s, false])),
+  { blades: true, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
+  { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
+  ...SWITCHES.map((off) => ({ blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) })),
+  { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, false])) },
 ];
 const VIEWS = [
   { name: 'pan+tilt, perspective 78°', lens: 'perspective' },
   { name: 'pan+tilt, canvas 78°', lens: 'canvas' },
 ];
 
-const label = (row) => SWITCHES.map((name) => (row[name] ? name : `-${name}`)).join('·');
+const label = (row) =>
+  [row.blades ? 'blades' : '-blades', ...SWITCHES.map((name) => (row[name] ? name : `-${name}`))].join('·');
 function percentile(values, p) {
   const sorted = values.toSorted((a, b) => a - b);
   if (p === 0.5) return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
@@ -45,9 +47,7 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 function apply(scene, row) {
   scene.target.showBlades(row.blades);
-  scene.showBladeShader(row.bladeShade, row.bladeBend);
-  scene.target.limitRings(row.farRings ? 1 : FAR_SHARE);
-  scene.showPicture(row.mean);
+  scene.showPicture(row.grassCode, row.depthWrite);
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
@@ -72,6 +72,11 @@ async function segment(scene, patch) {
     await nextFrame();
   }
   const gpu = target.timestamp ? await target.finishTiming() : null;
+  const parts = (name) =>
+    percentile(
+      gpu.parts.map((part) => part[name]),
+      0.5,
+    );
   return {
     n: FRAMES,
     gpu: gpu && {
@@ -79,6 +84,8 @@ async function segment(scene, patch) {
       p10: percentile(gpu, 0.1),
       p90: percentile(gpu, 0.9),
       p95: percentile(gpu, 0.95),
+      hits: parts('hits'),
+      picture: parts('picture'),
     },
     cpu: percentile(host, 0.5),
     interval: percentile(interval, 0.5),
@@ -86,6 +93,7 @@ async function segment(scene, patch) {
 }
 
 /** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] */
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the benchmark reads as one run
 export async function measure(scene, canvas, view, run = {}) {
   const { signal, progress = () => {} } = run;
   const { stats } = scene;
@@ -96,14 +104,15 @@ export async function measure(scene, canvas, view, run = {}) {
   const seconds = () => (performance.now() - started) / 1000;
   // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
   const built = performance.now();
-  const wantedPictures = new Set(ROWS.map((row) => row.mean));
-  const wantedBlades = new Set(ROWS.map((row) => `${row.bladeShade}/${row.bladeBend}`));
-  for (const mean of wantedPictures) await scene.buildPicture(mean);
-  for (const key of wantedBlades) await scene.buildBlades(...key.split('/').map((v) => v === 'true'));
-  const wanted = { size: wantedPictures.size + wantedBlades.size };
+  const wanted = new Map(ROWS.map((row) => [`${row.grassCode}/${row.depthWrite}`, row]));
+  for (const row of wanted.values()) await scene.buildPicture(row.grassCode, row.depthWrite);
   const pipelineBuilds = stats.pipelineBuilds;
   message(
-    `Built ${wanted.size - 2} extra shaders, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
+    `Built ${wanted.size - 1} extra pictures, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
+  );
+  const lines0 = scene.pictureLines();
+  message(
+    `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code, ${lines0.noDepth} with no depth output (blades' shader ${lines0.blades})`,
   );
   const total = 2 * 2 * ROWS.length + 2;
   const results = [];
@@ -129,45 +138,51 @@ export async function measure(scene, canvas, view, run = {}) {
         message(
           `${label(row)} · ${VIEWS[v].name} (${name}) · n ${result.n} · GPU ${
             g ? `${ms(g.median)} / ${ms(g.p10)} / ${ms(g.p90)} / ${ms(g.p95)}` : 'n/a'
-          } ms (median/p10/p90/p95) · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
+          } ms (median/p10/p90/p95)${g ? ` = hits ${ms(g.hits)} + picture ${ms(g.picture)}` : ''} · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
         );
       }
     }
   } finally {
     scene.target.showBlades(true);
-    scene.showBladeShader(true, true);
-    scene.target.limitRings(1);
-    scene.showPicture(true);
+    scene.showPicture(true, true);
   }
-  const lines = [`${width} × ${height} · GPU median ms by switch (A forward, B reversed)`];
-  // each switch's cost: (all on) - (that one off), averaged over the passes of a view
+  const lines = [`${width} × ${height} · GPU median ms by switch, blades off (A forward, B reversed)`];
+  // each switch's cost: (all on) - (that one off), averaged over the passes of a view; total, hits pass, picture pass
   const costs = [];
-  const value = (r) => r.gpu?.median ?? r.interval;
+  const metric = {
+    total: (r) => r.gpu?.median ?? r.interval,
+    hits: (r) => r.gpu?.hits ?? null,
+    picture: (r) => r.gpu?.picture ?? null,
+  };
   for (const [v, { name }] of VIEWS.entries()) {
-    const of = (test) => results.filter((r) => r.view === v && test(r.row));
-    const mean = (rs) => (rs.length ? rs.reduce((sum, r) => sum + value(r), 0) / rs.length : null);
-    const on = mean(of((row) => SWITCHES.every((s) => row[s])));
+    const of = (test) => results.filter((r) => r.view === v && !r.row.blades && test(r.row));
+    const mean = (rs, get) => {
+      const values = rs.map(get).filter((x) => x !== null);
+      return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    };
+    const show = (rs) =>
+      Object.keys(metric)
+        .map((k) => `${k} ${ms(mean(rs, metric[k]))}`)
+        .join(' · ');
+    const allOn = of((row) => SWITCHES.every((s) => row[s]));
+    lines.push(`${name} · picture all on · ${show(allOn)}`);
     for (const s of SWITCHES) {
-      const off = mean(of((row) => !row[s] && SWITCHES.every((o) => o === s || row[o])));
-      const cost = on !== null && off !== null ? on - off : null;
+      const off = of((row) => !row[s] && SWITCHES.every((o) => o === s || row[o]));
+      const cost = mean(allOn, metric.total) - mean(off, metric.total);
       costs.push({ view: name, switch: s, ms: cost });
-      lines.push(`${name} · ${s} costs ${ms(cost)} ms (all on ${ms(on)}, ${s} off ${ms(off)})`);
+      lines.push(`${name} · ${s} off · ${show(off)} · costs ${ms(cost)} ms`);
     }
-    lines.push(`${name} · all off ${ms(mean(of((row) => SWITCHES.every((s) => !row[s]))))} ms`);
+    lines.push(`${name} · all off · ${show(of((row) => SWITCHES.every((s) => !row[s])))}`);
+    const ref = results.filter((r) => r.view === v && r.row.blades);
+    lines.push(`${name} · blades on (reference) · ${show(ref)}`);
   }
   for (const line of lines.slice(1)) message(line);
-  // what the blades are: counted by the draw, for the last frame of the first all-on row and of the farRings-off row
+  // what the blades are: counted by the draw, for the last frame of the first blades-on row
   const count = (n) => n.toLocaleString('en-US');
-  const first = (test) => results.find((r) => r.view === 0 && r.row.blades && test(r.row));
-  const everything = first((row) => SWITCHES.every((s) => row[s]));
-  const nearest = first((row) => !row.farRings && SWITCHES.every((s) => s === 'farRings' || row[s]));
+  const everything = results.find((r) => r.view === 0 && r.row.blades);
   if (everything?.drawn)
     message(
       `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,
-    );
-  if (nearest?.drawn)
-    message(
-      `Blades farRings off (nearest ${nearest.drawn.drawnRings} of ${nearest.drawn.rings} rings): ${count(nearest.drawn.drawnInstances)} instances, ${count(nearest.drawn.drawnVertices)} vertices (${count(nearest.drawn.drawnVertices / 3)} triangles) a frame`,
     );
   let light = null,
     rebuilds = 0;
@@ -235,7 +250,7 @@ export async function measure(scene, canvas, view, run = {}) {
     message(
       `Frame interval median ${ms(percentile(intervals, 0.5))} ms (30 ms or more): the phone may be in Low Power Mode (a 30 fps cap), or its frames take over 30 ms; either way these are not 60 fps numbers.`,
     );
-  const loaded = results.filter((r) => r.gpu && SWITCHES.every((s) => r.row[s]));
+  const loaded = results.filter((r) => r.gpu && r.row.blades);
   if (loaded.length && intervals.length) {
     const gpu = percentile(
       loaded.map((r) => r.gpu.median),

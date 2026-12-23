@@ -32,7 +32,18 @@ export function framing(index, aspect) {
 }
 
 /** The name of a picture built with some switches off ('' for all on, the page's own). */
-const pictureName = (mean) => (mean ? '' : '-mean');
+const pictureName = (grass, depth) => `${grass ? '' : '-grass'}${depth ? '' : '-depth'}`;
+
+/** The picture's WGSL without its depth output (a bench's depthWrite off): the shipped text with the frag_depth removed. */
+function depthless(code) {
+  const struct = '@builtin(frag_depth) depth:f32';
+  const result = 'select(d/(d+50.),1.,h.x==0.)';
+  if (!code.includes(struct) || !code.includes(result))
+    throw new Error(
+      'depthless: the picture no longer writes frag_depth as expected. Update the bench in mountains.js.',
+    );
+  return code.replace(`, ${struct}`, '').replace(`,${result})`, ')').replace('let d=abs(h.x);', '');
+}
 /** The name of the blades' shader built with some switches off. */
 const bladesName = (shade, bend) => (shade && bend ? '' : `${shade ? '' : '-shade'}${bend ? '' : '-bend'}`);
 
@@ -235,19 +246,37 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     moving: () => wind && windClock.held === null,
     windClock,
     /**
-     * Bench only: build the picture again without the grass mean (mean false), and the blades' shader without its
+     * Bench only: build the picture again without the grass, wind and waves (grass false) or without its depth output (depth false), and the blades' shader without its
      * shading or bend, before any timing. Nothing is shared but the terrain and the device. `showPicture` and
      * `showBladeShader` swap to them (all true is the page's own).
      */
-    async buildPicture(mean) {
-      const name = pictureName(mean);
+    async buildPicture(grass, depth) {
+      const name = pictureName(grass, depth);
       if (name === '') return;
-      model.addVariant(mean);
-      await target.addPicture(name, model.variantCode(direct, mean), model.variantUniforms(mean).length);
+      let code;
+      if (grass) code = model.code(direct);
+      else {
+        model.addVariant(grass);
+        code = model.variantCode(direct, grass);
+      }
+      const length = grass ? initial.length : model.variantUniforms(grass).length;
+      await target.addPicture(name, depth ? code : depthless(code), length, depth);
     },
-    showPicture(mean) {
-      target.usePicture(pictureName(mean));
-      current = mean ? null : [mean];
+    /** Bench only: the WGSL line counts of the picture as shipped, without its grass code, without its depth output, and of the blades' stage. */
+    pictureLines() {
+      const lines = (code) => code.split('\n').length;
+      model.addVariant(false);
+      return {
+        shipped: lines(model.code(direct)),
+        noGrass: lines(model.variantCode(direct, false)),
+        noDepth: lines(depthless(model.code(direct))),
+        blades: lines(spec.blades ?? ''),
+      };
+    },
+    /** Bench only: the picture of `buildPicture(grass, depth)`'s switches. */
+    showPicture(grass, depth) {
+      target.usePicture(pictureName(grass, depth));
+      current = grass ? null : [grass];
     },
     async buildBlades(shade, bend) {
       const name = bladesName(shade, bend);
