@@ -26,40 +26,60 @@ const FAR_PX_M2 = 0.02;
 const FACING_REF = 0.25;
 export const FORMAT = 'depth32float';
 
+// the polar grid's row edges (metres), worked out once: the ground is read at tens of thousands of points a listing
+const rowEdge = Float64Array.from({ length: ringCount + 1 }, (_, i) => radius0 * Math.expm1(i * du));
+/** What `groundAt` returns, reused by every call: read it before the next call. */
+const ground = { h: 0, facing: 0 };
+
 /** The ground's height and how much it faces the Eye at (x, z) metres from the Eye faces it (the shader's `facing`: the ground's normal against the
- * way to the eye), 0 under the sea. The polar height grid read as terrainSurface reads it. */
-function groundAt(heights, x, z, eye, logarithmic) {
-  const r = Math.max(Math.hypot(x, z), 1e-3);
+ * way to the eye), 0 under the sea. The polar height grid read as terrainSurface reads it. `wantFacing` false skips the
+ * facing (left as 0). Returns the shared `ground`, valid until the next call. */
+function groundAt(heights, x, z, eye, logarithmic, wantFacing = true) {
+  const r = Math.max(Math.sqrt(x * x + z * z), 1e-3);
   const dx = x / r;
   const dz = z / r;
   const i = Math.min(ringCount - 1, Math.floor(Math.log1p(r / radius0) / du));
   const column = Math.atan2(-dz, dx) / du;
-  const c0 = ((Math.floor(column) % columns) + columns) % columns;
+  const fc = Math.floor(column);
+  const c0 = ((fc % columns) + columns) % columns;
   const c1 = (c0 + 1) % columns;
-  const w = column - Math.floor(column);
-  const at = (row, c) => heights[row * columns + c];
-  const lerp = (p, q, u) => p + (q - p) * u;
-  const h0 = lerp(at(i, c0), at(i, c1), w);
-  const h1 = lerp(at(i + 1, c0), at(i + 1, c1), w);
-  const lo = radius0 * Math.expm1(i * du);
-  const hi = radius0 * Math.expm1((i + 1) * du);
+  const w = column - fc;
+  const a0 = i * columns;
+  const a1 = a0 + columns;
+  const h00 = heights[a0 + c0];
+  const h01 = heights[a0 + c1];
+  const h10 = heights[a1 + c0];
+  const h11 = heights[a1 + c1];
+  const h0 = h00 + (h01 - h00) * w;
+  const h1 = h10 + (h11 - h10) * w;
+  const lo = rowEdge[i];
+  const hi = rowEdge[i + 1];
   const t =
     r <= lo ? 0 : r >= hi ? 1 : logarithmic ? Math.log((r + radius0) / (lo + radius0)) / du : (r - lo) / (hi - lo);
-  const h = lerp(h0, h1, Math.min(1, Math.max(0, t)));
-  if (h <= sea) return { h: sea, facing: 0 };
+  const u = Math.min(1, Math.max(0, t));
+  const h = h0 + (h1 - h0) * u;
+  if (h <= sea) {
+    ground.h = sea;
+    ground.facing = 0;
+    return ground;
+  }
+  ground.h = h;
+  if (!wantFacing) return ground;
   const radial = (h1 - h0) / (logarithmic ? du * (r + radius0) : hi - lo);
-  const angular = lerp(at(i, c1) - at(i, c0), at(i + 1, c1) - at(i + 1, c0), t) / (du * r);
+  const dc0 = h01 - h00;
+  const angular = (dc0 + (h11 - h10 - dc0) * t) / (du * r);
   const gx = radial * dx + angular * dz;
   const gz = radial * dz - angular * dx;
   const hg = h - eye;
   // n = (-gx, 1, -gz) / |n|, towards the eye (-x, -hg, -z) / |.|
-  const dot = (gx * x - hg + gz * z) / (Math.hypot(gx, 1, gz) * Math.hypot(x, hg, z));
-  return { h, facing: Math.min(1, Math.max(0, dot)) };
+  const dot = (gx * x - hg + gz * z) / (Math.sqrt(gx * gx + 1 + gz * gz) * Math.sqrt(x * x + hg * hg + z * z));
+  ground.facing = Math.min(1, Math.max(0, dot));
+  return ground;
 }
 
-/** Where a point (metres from the Eye) is on the canvas, in pixels: the blades' shader's `project`, or null for a point the lens
- * cannot show. */
-function project(view, x, y, z) {
+/** The view's lens as a function: where a point (metres from the Eye) is on the canvas, in pixels (the blades' shader's
+ * `project`), as a shared [x, y] valid until the next call, or null for a point the lens cannot show. */
+function projector(view) {
   const focal = 1 / Math.hypot(view[4], view[5], view[6]);
   const rx = view[4] * focal,
     ry = view[5] * focal,
@@ -68,25 +88,34 @@ function project(view, x, y, z) {
     uy = view[9] * focal,
     uz = view[10] * focal;
   const [cx, cy, mode] = [view[12], view[13], view[14]];
-  const a = rx * x + ry * y + rz * z;
-  const b = ux * x + uy * y + uz * z;
-  const c = view[0] * x + view[1] * y + view[2] * z;
-  if (mode > 2.5) {
-    const az = Math.atan2(x, z) - Math.atan2(view[0], view[2]);
-    const alt = Math.atan2(y, Math.hypot(x, z));
-    const drop = Math.asin(Math.max(-1, Math.min(1, view[1]))) - alt;
-    return [cx + focal * Math.atan2(Math.sin(az), Math.cos(az)), cy + focal * drop];
-  }
-  if (mode < 0.5) {
-    if (c < 0.05) return null;
-    const k = focal / c;
-    return [cx + a * k, cy - b * k];
-  }
-  const radial = Math.hypot(a, b);
-  const angle = Math.atan2(radial, c);
-  const radius = mode < 1.5 ? 2 * Math.tan(0.5 * angle) : angle;
-  const k = radial > 0 ? (focal * radius) / radial : 0;
-  return [cx + a * k, cy - b * k];
+  const at = [0, 0];
+  return (x, y, z) => {
+    const a = rx * x + ry * y + rz * z;
+    const b = ux * x + uy * y + uz * z;
+    const c = view[0] * x + view[1] * y + view[2] * z;
+    if (mode > 2.5) {
+      const az = Math.atan2(x, z) - Math.atan2(view[0], view[2]);
+      const alt = Math.atan2(y, Math.hypot(x, z));
+      const drop = Math.asin(Math.max(-1, Math.min(1, view[1]))) - alt;
+      at[0] = cx + focal * Math.atan2(Math.sin(az), Math.cos(az));
+      at[1] = cy + focal * drop;
+      return at;
+    }
+    if (mode < 0.5) {
+      if (c < 0.05) return null;
+      const k = focal / c;
+      at[0] = cx + a * k;
+      at[1] = cy - b * k;
+      return at;
+    }
+    const radial = Math.hypot(a, b);
+    const angle = Math.atan2(radial, c);
+    const radius = mode < 1.5 ? 2 * Math.tan(0.5 * angle) : angle;
+    const k = radial > 0 ? (focal * radius) / radial : 0;
+    at[0] = cx + a * k;
+    at[1] = cy - b * k;
+    return at;
+  };
 }
 
 // populations.ts meadowCount, at distance d for a pixel of px radians
@@ -110,7 +139,7 @@ function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
       const z = z0 + ((z1 - z0) * b) / 4;
       top = Math.max(
         top,
-        Math.atan2(groundAt(heights, x, z, eye, logarithmic).h + HIDE_HEIGHT - eye, Math.hypot(x, z)),
+        Math.atan2(groundAt(heights, x, z, eye, logarithmic, false).h + HIDE_HEIGHT - eye, Math.sqrt(x * x + z * z)),
       );
     }
   const xs = [x0, x1, 0.5 * (x0 + x1)];
@@ -124,7 +153,8 @@ function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
       let cover = -Infinity;
       for (let n = 0; n < 16; n++) {
         const r = 3 * (reach / 3) ** (n / 15);
-        cover = Math.max(cover, Math.atan2(groundAt(heights, r * sx, r * sz, eye, logarithmic).h - eye, r));
+        cover = Math.max(cover, Math.atan2(groundAt(heights, r * sx, r * sz, eye, logarithmic, false).h - eye, r));
+        if (cover >= top + HIDE_MARGIN) break; // this bearing is already hidden: the rest can only raise `cover`
       }
       if (cover < top + HIDE_MARGIN) return false;
     }
@@ -132,35 +162,50 @@ function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
 }
 
 /**
- * Whether a box (metres from the Eye) is wholly outside one side of a perspective view's frustum, `margin` pixels beyond
- * the canvas: every corner is on the outer side of the same plane through the Eye. Corners behind the Eye are outside
- * the plane they are behind too, so a box round the Eye is never culled by a plane it straddles.
+ * A test of whether a box (metres from the Eye) is wholly outside one side of a perspective view's frustum, `margin`
+ * pixels beyond the canvas: every corner is on the outer side of the same plane through the Eye. Corners behind the Eye
+ * are outside the plane they are behind too, so a box round the Eye is never culled by a plane it straddles.
  */
-function outsideFrustum(view, [x0, x1], [y0, y1], [z0, z1], margin) {
+function frustum(view, margin) {
   const focal = 1 / Math.hypot(view[4], view[5], view[6]);
-  const [cx, cy] = [view[12], view[13]];
+  const cx = view[12] + margin;
+  const cy = view[13] + margin;
   const rx = view[4] * focal,
     ry = view[5] * focal,
     rz = view[6] * focal;
   const ux = view[8] * focal,
     uy = view[9] * focal,
     uz = view[10] * focal;
-  const planes = [0, 0, 0, 0];
-  const out = [true, true, true, true];
-  for (const x of [x0, x1])
-    for (const y of [y0, y1])
-      for (const z of [z0, z1]) {
-        const a = rx * x + ry * y + rz * z;
-        const b = ux * x + uy * y + uz * z;
-        const c = view[0] * x + view[1] * y + view[2] * z;
-        planes[0] = (cx + margin) * c + focal * a; // left edge: inside while >= 0
-        planes[1] = (cx + margin) * c - focal * a; // right
-        planes[2] = (cy + margin) * c - focal * b; // top
-        planes[3] = (cy + margin) * c + focal * b; // bottom
-        for (let p = 0; p < 4; p++) if (planes[p] >= 0) out[p] = false;
-      }
-  return out.some(Boolean);
+  const [f0, f1, f2] = view;
+  return (x0, x1, y0, y1, z0, z1) => {
+    let left = true,
+      right = true,
+      top = true,
+      bottom = true;
+    for (let n = 0; n < 8; n++) {
+      const x = n & 1 ? x1 : x0;
+      const y = n & 2 ? y1 : y0;
+      const z = n & 4 ? z1 : z0;
+      const a = focal * (rx * x + ry * y + rz * z);
+      const b = focal * (ux * x + uy * y + uz * z);
+      const c = f0 * x + f1 * y + f2 * z;
+      if (cx * c + a >= 0) left = false;
+      if (cx * c - a >= 0) right = false;
+      if (cy * c - b >= 0) top = false;
+      if (cy * c + b >= 0) bottom = false;
+      if (!(left || right || top || bottom)) return false;
+    }
+    return true;
+  };
 }
+
+// What a far block's ground is does not change with the view: its grid's heights, how much it faces the Eye, its lowest
+// and highest, and whether a ridge hides it. They are kept between listings (until the terrain or the lens's
+// logarithmic flag changes, or this many are kept), so a moving view works out only what it projects.
+const BLOCKS_KEPT = 300000;
+const blocks = new Map();
+let cacheKey = '';
+let cacheTerrain = null;
 
 /** The rings and the cells a view lists. `view` is the camera as the kernel gives it (four rows of four: forward,
  * right and up per pixel, then the centre and lens). */
@@ -187,10 +232,17 @@ export function listCells(view, grass, terrain) {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
+  const projectAt = projector(view);
+  const outside = frustum(view, 8);
   const report = [];
   const allGroups = [];
   const logarithmic = view[16] > 0.5;
   const eyeHeight = terrain.heights[0] + clearance;
+  if (cacheKey !== `${logarithmic}/${eyeHeight}` || cacheTerrain !== terrain) {
+    blocks.clear();
+    cacheKey = `${logarithmic}/${eyeHeight}`;
+    cacheTerrain = terrain;
+  }
   // the shader's own keep at distance d (the ring's bands included) on ground that faces the eye by `facing`
   const bandsAt = (k, d) =>
     (k > 0 ? smooth(0.8 * ENDS[k - 1], ENDS[k - 1], d) : 1) *
@@ -257,20 +309,11 @@ export function listCells(view, grass, terrain) {
           [x0, z1],
           [x1, z1],
         ]) {
-          const h = groundAt(terrain.heights, x, z, eyeHeight, logarithmic).h - eyeHeight;
+          const h = groundAt(terrain.heights, x, z, eyeHeight, logarithmic, false).h - eyeHeight;
           floor = Math.min(floor, h);
           roof = Math.max(roof, h);
         }
-        if (
-          outsideFrustum(
-            view,
-            [x0 - reachUp, x1 + reachUp],
-            [floor - 0.3, roof + 0.3 + reachUp],
-            [z0 - reachUp, z1 + reachUp],
-            8,
-          )
-        )
-          return;
+        if (outside(x0 - reachUp, x1 + reachUp, floor - 0.3, roof + 0.3 + reachUp, z0 - reachUp, z1 + reachUp)) return;
       }
       let facing = near3 ? 1 : 0;
       let minX = Infinity,
@@ -281,17 +324,55 @@ export function listCells(view, grass, terrain) {
         low = Infinity,
         high = -Infinity;
       if (!near3) {
-        // the ground at a grid of points of the block: how much it faces the Eye, and where it shows on the canvas
-        const n = x1 - x0 > 30 ? 4 : 2;
+        // the ground at a grid of points of the block (the terrain's alone, so kept between listings): how much it
+        // faces the Eye, its lowest and highest, and where it shows on the canvas
+        const id = ((((k * 128 + i + 64) * 128 + j + 64) * 16 + ax) * 16 + ay) * 8 + Math.log2(w);
+        let block = blocks.get(id);
+        if (!block) {
+          const n = x1 - x0 > 30 ? 4 : 2;
+          block = {
+            n,
+            height: new Float64Array((n + 1) * (n + 1)),
+            facing: 0,
+            low: Infinity,
+            high: -Infinity,
+            hidden: null,
+          };
+          for (let b = 0; b <= n; b++)
+            for (let a = 0; a <= n; a++) {
+              const g = groundAt(
+                terrain.heights,
+                x0 + ((x1 - x0) * a) / n,
+                z0 + ((z1 - z0) * b) / n,
+                eyeHeight,
+                logarithmic,
+              );
+              const up = g.h - eyeHeight;
+              block.height[b * (n + 1) + a] = up;
+              block.facing = Math.max(block.facing, g.facing);
+              block.low = Math.min(block.low, up);
+              block.high = Math.max(block.high, up);
+            }
+          if (blocks.size >= BLOCKS_KEPT) blocks.clear();
+          blocks.set(id, block);
+        }
+        if (block.facing <= 0) return;
+        ({ low, high } = block);
+        // wholly outside a side of the frustum (a perspective view; the block's ground between its points, and the
+        // blades' height and bend, widen the box): nothing of it can show, even where part of it is behind the Eye
+        if (mode < 0.5) {
+          const up = 1.5 * Math.max(grass[0], grass[1]) + 0.1 + 0.25 * (high - low);
+          if (outside(x0 - up, x1 + up, low - up, high + up, z0 - up, z1 + up)) return;
+        }
+        facing = Math.min(1, block.facing * FACING_MARGIN);
+        if (nearest > HIDE_FROM) {
+          block.hidden ??= hidden(x0, x1, z0, z1, nearest, terrain.heights, eyeHeight, logarithmic);
+          if (block.hidden) return;
+        }
+        const { n } = block;
         for (let b = 0; b <= n; b++)
           for (let a = 0; a <= n; a++) {
-            const x = x0 + ((x1 - x0) * a) / n;
-            const z = z0 + ((z1 - z0) * b) / n;
-            const g = groundAt(terrain.heights, x, z, eyeHeight, logarithmic);
-            facing = Math.max(facing, g.facing);
-            low = Math.min(low, g.h - eyeHeight);
-            high = Math.max(high, g.h - eyeHeight);
-            const at = project(view, x, g.h - eyeHeight, z);
+            const at = projectAt(x0 + ((x1 - x0) * a) / n, block.height[b * (n + 1) + a], z0 + ((z1 - z0) * b) / n);
             if (!at) unseen = true;
             else {
               minX = Math.min(minX, at[0]);
@@ -300,15 +381,6 @@ export function listCells(view, grass, terrain) {
               maxY = Math.max(maxY, at[1]);
             }
           }
-        if (facing <= 0) return;
-        // wholly outside a side of the frustum (a perspective view; the block's ground between its points, and the
-        // blades' height and bend, widen the box): nothing of it can show, even where part of it is behind the Eye
-        if (mode < 0.5) {
-          const up = 1.5 * Math.max(grass[0], grass[1]) + 0.1 + 0.25 * (high - low);
-          if (outsideFrustum(view, [x0 - up, x1 + up], [low - up, high + up], [z0 - up, z1 + up], 8)) return;
-        }
-        facing = Math.min(1, facing * FACING_MARGIN);
-        if (nearest > HIDE_FROM && hidden(x0, x1, z0, z1, nearest, terrain.heights, eyeHeight, logarithmic)) return;
       }
       let inside = near3;
       if (!(near3 || unseen)) {
@@ -465,10 +537,15 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
       at += n;
     });
     const view = values.subarray(0, 24);
+    stats.listMs = 0;
+    stats.writeMs = 0;
     const next = `${Array.from(view.subarray(0, 16)).join()}/${view[18]}/${view[19]}`;
     if (next === key) return;
     key = next;
+    const listStart = performance.now();
     listed = listCells(view, [view[18], view[19]], terrain);
+    const listEnd = performance.now();
+    stats.listMs = listEnd - listStart;
     if (listed.cells.byteLength > instanceBytes) {
       instances?.destroy();
       instanceBytes = Math.max(listed.cells.byteLength, 1024) * 2;
@@ -480,6 +557,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     }
     device.queue.writeBuffer(instances, 0, listed.cells);
     device.queue.writeBuffer(ringBuffer, 0, listed.table);
+    stats.writeMs = performance.now() - listEnd;
     stats.report = listed.report;
     stats.instances = listed.cells.length / 4;
     stats.rings = listed.rings.length;
