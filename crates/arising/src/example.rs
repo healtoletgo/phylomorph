@@ -206,7 +206,7 @@ impl Example {
     pub fn skipped(&self) -> u32 {
         let p = &self.plan;
         (0..p.nodes.len())
-            .filter(|&id| p.emitted[id] && !matches!(p.nodes[id].op, Op::Point | Op::Attribute))
+            .filter(|&id| p.nodes[id].sample && !matches!(p.nodes[id].op, Op::Point | Op::Attribute))
             .filter(|&id| p.skipped(id))
             .count() as u32
     }

@@ -371,14 +371,6 @@ impl Arena {
     }
 
     #[track_caller]
-    pub fn input_bool(&self, index: usize, label: &'static str) -> B {
-        B(
-            self.push(Op::Input(index, label, Value::B(false)), &[]),
-            self.id,
-        )
-    }
-
-    #[track_caller]
     pub(crate) fn attribute(&self) -> V {
         V(self.push(Op::Attribute, &[]), self.id)
     }
@@ -395,11 +387,6 @@ impl Arena {
     #[track_caller]
     pub fn v(&self, x: [f32; 3]) -> V {
         V(self.push(Op::Literal(Value::V(x)), &[]), self.id)
-    }
-
-    #[track_caller]
-    pub fn b(&self, x: bool) -> B {
-        B(self.push(Op::Literal(Value::B(x)), &[]), self.id)
     }
 
     operations! {
@@ -561,7 +548,6 @@ impl Arena {
                 })
                 .collect(),
             home: Vec::new(),
-            emitted: Vec::new(),
             members: Vec::new(),
             when_nodes: Vec::new(),
             first_when: Vec::new(),
@@ -591,8 +577,6 @@ pub struct Plan {
     pub(crate) scopes: Vec<Scope>,
     /// the innermost scope each node is worked out in: its scope, or an outer one when it is the same in every step
     pub(crate) home: Vec<Option<ScopeId>>,
-    /// the node goes into the graphics chip's program (a pixel's, or inside a loop the pixels differ in)
-    pub(crate) emitted: Vec<bool>,
     /// the nodes homed in each scope, in order: index 0 is the whole picture, then scope `s` at `s + 1`
     pub(crate) members: Vec<Vec<Id>>,
     /// the `When` nodes of each scope
@@ -671,7 +655,6 @@ impl Plan {
             }
             home[id] = h;
         }
-        self.emitted = self.nodes.iter().map(|node| node.sample).collect();
         self.members = vec![Vec::new(); self.scopes.len() + 1];
         self.when_nodes = vec![Vec::new(); self.scopes.len()];
         #[allow(clippy::needless_range_loop)]
@@ -687,7 +670,7 @@ impl Plan {
             .map(|ids| {
                 ids.iter()
                     .copied()
-                    .find(|&id| self.emitted[id])
+                    .find(|&id| self.nodes[id].sample)
                     .or(ids.first().copied())
                     .unwrap_or(GONE)
             })
@@ -696,15 +679,15 @@ impl Plan {
 
         let mut boundaries = vec![false; count];
         for (id, node) in self.nodes.iter().enumerate() {
-            if self.emitted[id] && !matches!(node.op, Op::Point | Op::Attribute) {
+            if self.nodes[id].sample && !matches!(node.op, Op::Point | Op::Attribute) {
                 self.sample_ops += 1;
                 for dep in node.dependencies() {
-                    boundaries[dep] |= !self.emitted[dep];
+                    boundaries[dep] |= !self.nodes[dep].sample;
                 }
             }
         }
         for &root in &self.roots {
-            boundaries[root] |= !self.emitted[root];
+            boundaries[root] |= !self.nodes[root].sample;
         }
         let mut next_slot = 0;
         self.slots = boundaries
@@ -749,7 +732,7 @@ mod support_tests {
         let a = Arena::default();
         let p = a.point();
         let mut local = p;
-        a.when(a.b(false), p, || {
+        a.when(a.less(a.f(1.), a.f(0.)), p, || {
             local = a.plus(p, p);
             local
         });
@@ -763,11 +746,11 @@ mod support_tests {
         let x = a.x(p);
         let (f, v, b) = a.when(
             a.less(a.f(0.), x),
-            (a.f(1.), a.v([1., 2., 3.]), a.b(false)),
+            (a.f(1.), a.v([1., 2., 3.]), a.less(a.f(1.), a.f(0.))),
             || {
                 a.when(
                     a.less(a.f(5.), x),
-                    (a.f(2.), a.v([4., 5., 6.]), a.b(false)),
+                    (a.f(2.), a.v([4., 5., 6.]), a.less(a.f(1.), a.f(0.))),
                     || (a.mul(x, x), a.scale(p, x), a.less(x, a.f(100.))),
                 )
             },

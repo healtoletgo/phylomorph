@@ -133,7 +133,7 @@ impl Plan {
             }
         }
         for id in 0..self.nodes.len() {
-            if self.emitted[id] || self.home[id].is_some() {
+            if self.nodes[id].sample || self.home[id].is_some() {
                 continue;
             }
             let node = &self.nodes[id];
@@ -228,7 +228,7 @@ impl Plan {
         pixel_only: bool,
     ) {
         for &id in &self.members[scope.map_or(0, |s| s + 1)] {
-            if pixel_only && !self.emitted[id] {
+            if pixel_only && !self.nodes[id].sample {
                 continue;
             }
             let node = &self.nodes[id];
@@ -300,19 +300,6 @@ mod tests {
         assert_eq!(folded.sample([0.; 3]), [0., 1., 1.]);
         assert_eq!(folded.stats()[0], 1);
         assert_eq!(folded.stats()[3], 0);
-
-        let pixel = arena.point();
-        let predicate = arena.input_bool(0, "include");
-        let root = arena.scale(
-            arena.norm(pixel),
-            arena.select(predicate, one, arena.select(arena.b(false), one, zero)),
-        );
-        let mut plan = arena.compile(root);
-        plan.update(&[[1.; 4]]);
-        assert_eq!(plan.sample([0.; 3]), [0.; 3]);
-        assert_eq!(plan.sample([0., 2., 0.]), [0., 1., 0.]);
-        plan.update(&[[0.; 4]]);
-        assert_eq!(plan.sample([0., 2., 0.]), [0.; 3]);
     }
 
     #[test]

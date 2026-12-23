@@ -78,7 +78,7 @@ impl Plan {
             self.nodes
                 .iter()
                 .enumerate()
-                .any(|(id, node)| self.emitted[id] && check(node.op))
+                .any(|(id, node)| self.nodes[id].sample && check(node.op))
         };
         if needs(|op| matches!(op, Op::Hash)) {
             code.push_str(&format!(
@@ -194,7 +194,7 @@ impl Plan {
                     Value::V(_) => format!("{prefix}bindings[{slot}].xyz"),
                     Value::B(_) => format!("{prefix}bindings[{slot}].x != 0.0"),
                 }
-            } else if self.emitted[id] {
+            } else if self.nodes[id].sample {
                 match node.op {
                     Op::Point | Op::Attribute => continue,
                     Op::Literal(_) | Op::Input(..) => unreachable!(),
@@ -260,7 +260,7 @@ impl Plan {
         let whens: Vec<_> = self.when_nodes[scope]
             .iter()
             .copied()
-            .filter(|&w| self.emitted[w] && self.slots[w].is_none())
+            .filter(|&w| self.nodes[w].sample && self.slots[w].is_none())
             .collect();
         for &w in &whens {
             writeln!(
