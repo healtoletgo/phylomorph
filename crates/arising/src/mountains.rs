@@ -172,13 +172,12 @@ fn landscape(
             let sunlit = grass::sunlit(a, [a.y(attr), a.z(attr)], sun);
             let reach = grass::reach(a, ray, n, grass);
             let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
-            // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen;
-            // the mean keeps the rest, whose reach leaves them out. Where they are drawn the ground between them is soil.
+            // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen. They
+            // are listed by the screen's pixels (about half a blade a pixel, thinned by the ground's foreshortening, cut
+            // by reach, rank and frustum), so they leave gaps this function cannot know: the mean stays under them at the
+            // stand's whole cover, never a share of it, and the gaps show the same grass at every zoom (the blades are lit
+            // as the mean is). Taking `drawn` off the mean left dark ground between the blades at the middle zoom.
             let drawn = grass::drawn(a, a.div(footprint, c(0.5 * (grass[0] + grass[1]))));
-            let rest = a.sub(
-                c(1.),
-                a.exp(a.sub(c(0.), a.mul(reach, a.sub(c(1.), drawn)))),
-            );
             let light = a.plus(fill, a.scale(warm, a.mul(c(1.5), direct)));
             let soil = product(a, a.v([0.075, 0.048, 0.03]), light);
             let ground = a.mix(
@@ -187,9 +186,8 @@ fn landscape(
                 a.mul(a.mul(stand, drawn), grass::kept(a, footprint)),
             );
             let shaded = a.scale(ground, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, cover))));
-            // the mean's walk (the wind, three lit blades) is paid only where the mean shows: not on rock and snow, nor
-            // where every blade is drawn
-            let share = a.mul(stand, rest);
+            // the mean's walk (the wind, three lit blades) is paid only where the mean shows: not on rock and snow
+            let share = a.mul(stand, cover);
             let mean = a.when(a.less(c(0.002), share), a.v([0., 0., 0.]), || {
                 grass::stand(
                     a, &frame, ray, n, p, wide, grass, damping, sun, day, sunlit, fill, warm, true,
