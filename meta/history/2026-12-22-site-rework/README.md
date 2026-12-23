@@ -62,11 +62,10 @@ taste call, replied to twice).
 ## Done after the handoff was written (same session, 2026-12-22 late)
 
 Every step below is done, and the plan's phases are all marked done in meta/design/site-rework.md. Artifact
-"Phylomorph design" is at version 1797991073-6299. What is left is Shawn's verdict on the new shape, and these
-smaller things orin named that were not fixed: runs still tells the fixed Eye in several places (it is the page that
-explains it, so they were left); the runtime and Using it in an app still describe who writes what alongside runs; the
-leads that open each page (from the old In short) sometimes repeat the page's first paragraph; design/test.js was not
-run in the page. A builder's invented quote passed the commit-msg hook once (caught and amended): the hook needs a look.
+"Phylomorph design" is at version 1797991073-6299. Shawn accepted the new shape ("yeah that is good, i like that"). The loose ends are done too: the self-test passes in
+the page, leads no longer repeat their next paragraph, and who writes what is told once (Using it in an app). Still
+open: the menu's name ("World of Forms" or "Menu", question ux-names, Shawn's call), and the commit-msg hook, which
+once let an invented quote through. Next is Arising's week 1 (meta/backlog.md).
 
 ## Next, in order (as written; all done) (prototype mode; one commit each; republish the artifact after each)
 
