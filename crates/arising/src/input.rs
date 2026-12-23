@@ -17,6 +17,7 @@ pub fn check<T: Copy + Into<f64>>(
         let rule = match field {
             // A zero-degree field deliberately uses infinite focal length.
             "focal" if n == f64::INFINITY => continue,
+            "fov" if !(n > 0. && n < 180.) => "degrees above 0 and below 180",
             _ if !(n as f32).is_finite() => "a finite number",
             "width" | "height" | "focal" if n as f32 <= 0. => "a positive number",
             "projection" if ![0., 1., 2., 3.].contains(&n) => "a lens index from 0 to 3",
@@ -33,6 +34,27 @@ pub fn check<T: Copy + Into<f64>>(
         )));
     }
     Ok(())
+}
+
+/// The view every class shares: size, yaw and pitch, then a field of view in degrees
+/// (`eye` false) or a focal length in pixels and a lens index (`eye` true).
+pub fn view(eye: bool, [w, h, yaw, pitch, lens, mode]: [f64; 6]) -> crate::sky::View {
+    let mut view = crate::sky::View::new(w as f32, h as f32, yaw as f32, pitch as f32);
+    if eye {
+        view.eye(lens as f32, mode as f32);
+    } else {
+        view.lens(lens as f32);
+    }
+    view
+}
+
+/// The label of the lens number: a field of view in degrees or an eye's focal length in pixels.
+pub fn lens(eye: bool) -> &'static str {
+    if eye {
+        "focal"
+    } else {
+        "fov"
+    }
 }
 
 pub fn sun(operation: &str, angles: &[f64]) -> Result<(), JsError> {

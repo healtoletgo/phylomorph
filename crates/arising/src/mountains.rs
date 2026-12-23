@@ -7,7 +7,7 @@ use crate::{
     moon::{self, Moons},
     night,
     noise::noise,
-    sky::{lens_ray, ray_at, View},
+    sky::{lens_ray, ray_at},
     waves, wind, Arena, Plan, F, V, VERTEX,
 };
 use wasm_bindgen::prelude::*;
@@ -320,7 +320,13 @@ pub struct Mountains {
 #[wasm_bindgen]
 impl Mountains {
     #[wasm_bindgen(constructor)]
-    pub fn new(
+    pub fn new(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
+        Self::build(palette, sea, false, windy, grass)
+    }
+    pub fn eye(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
+        Self::build(palette, sea, true, windy, grass)
+    }
+    fn build(
         palette: &[f32],
         sea: f32,
         eye: bool,
@@ -503,8 +509,12 @@ impl Mountains {
         self.image.stats()
     }
     #[wasm_bindgen(js_name=setMoons)]
-    pub fn set_moons(&mut self, records: &[f32]) -> bool {
-        self.moons.replace(records)
+    pub fn set_moons(&mut self, records: &[f32]) -> Result<(), JsError> {
+        crate::moon::set(
+            self.eye.then_some(&mut self.moons),
+            "Mountains.setMoons",
+            records,
+        )
     }
     pub fn body(&self, index: u32) -> Vec<f32> {
         self.ephemeris.body(index)
@@ -547,7 +557,7 @@ impl Mountains {
                 "height",
                 "yaw",
                 "pitch",
-                "focal",
+                crate::input::lens(self.eye),
                 "hour",
                 "haze",
                 "band",
@@ -570,17 +580,7 @@ impl Mountains {
             &[indexed, logarithmic],
             &["indexed", "logarithmic"],
         )?;
-        let mut view = View::new(
-            w as f32,
-            h as f32,
-            yaw.rem_euclid(360.) as f32,
-            pitch as f32,
-        );
-        if self.eye {
-            view.eye(fov as f32, mode as f32);
-        } else {
-            view.lens(fov as f32);
-        }
+        let view = crate::input::view(self.eye, [w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
         self.camera = view.camera();
         self.flags = [indexed as f32, logarithmic as f32, 0., 0.];
         let light = self.ephemeris.light([days, hour, latitude], sun);

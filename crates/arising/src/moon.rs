@@ -40,25 +40,69 @@ impl Default for Moons {
     }
 }
 
+/// `setMoons` for every class: a sky built without moons says so; a bad record says which.
+pub fn set(
+    moons: Option<&mut Moons>,
+    operation: &str,
+    data: &[f32],
+) -> Result<(), wasm_bindgen::JsError> {
+    let Some(moons) = moons else {
+        return Err(wasm_bindgen::JsError::new(&format!(
+            "{operation} was built without moons. Build it with its moons or eye constructor."
+        )));
+    };
+    moons
+        .replace(data)
+        .map_err(|e| wasm_bindgen::JsError::new(&format!("{operation}: {e}")))
+}
+
 impl Moons {
-    pub fn replace(&mut self, data: &[f32]) -> bool {
+    /// Replace every moon record; on a bad record nothing changes and the error says which and why.
+    pub fn replace(&mut self, data: &[f32]) -> Result<(), String> {
+        const FIX: &str = "Send records of [bearing, elevation, radius, red, green, blue, source].";
         let (records_input, remainder) = data.as_chunks::<RECORD_WIDTH>();
         let count = records_input.len();
         if count > CAPACITY || !remainder.is_empty() {
-            return false;
+            return Err(format!(
+                "moon records hold {} numbers; expected a multiple of {RECORD_WIDTH} making at most {CAPACITY} moons. {FIX}",
+                data.len()
+            ));
         }
         let mut records = Vec::with_capacity(count);
         for (index, record) in records_input.iter().enumerate() {
             let [bearing, elevation, radius, r, g, b, source] = *record;
             let tint = Vec3::new(r, g, b);
-            if !record.iter().all(|x| x.is_finite())
-                || radius <= 0.
-                || radius >= 90.
-                || tint.min_element() < 0.
-                || (source != -1.
-                    && (source.fract() != 0. || source < 0. || source >= count as f32))
+            let bad = |field: &str, rule: &str, value: f32| {
+                Err(format!(
+                    "moon record {index}: {field} = {value}, expected {rule}. {FIX}"
+                ))
+            };
+            for (field, value) in [
+                "bearing",
+                "elevation",
+                "radius",
+                "red",
+                "green",
+                "blue",
+                "source",
+            ]
+            .into_iter()
+            .zip(*record)
             {
-                return false;
+                if !value.is_finite() {
+                    return bad(field, "a finite number", value);
+                }
+            }
+            if radius <= 0. || radius >= 90. {
+                return bad("radius", "degrees above 0 and below 90", radius);
+            }
+            for (field, value) in [("red", r), ("green", g), ("blue", b)] {
+                if value < 0. {
+                    return bad(field, "0 or more", value);
+                }
+            }
+            if source != -1. && (source.fract() != 0. || source < 0. || source >= count as f32) {
+                return bad("source", "-1 or the index of another record", source);
             }
             let previous = self.records.get(index);
             let same_basis =
@@ -80,7 +124,11 @@ impl Moons {
             let inverse_scale =
                 same_radius.map_or_else(|| radius.sin().recip(), |old| old.inverse_scale);
             if !inverse_scale.is_finite() {
-                return false;
+                return bad(
+                    "radius",
+                    "a radius whose sine is finite",
+                    radius.to_degrees(),
+                );
             }
             records.push(Moon {
                 bearing,
@@ -98,7 +146,7 @@ impl Moons {
         }
         self.records = records;
         self.observation = None;
-        true
+        Ok(())
     }
 
     pub fn bindings(&mut self, edge: f32, sun: Vec3) -> &[[f32; 4]] {
@@ -197,10 +245,10 @@ mod tests {
         let edge = crate::sky::View::new(1179., 2013., 0., 10.).edge();
         let dusk = Direction::degrees(0., -6.).0;
         let dawn = Direction::degrees(0., 10.).0;
-        assert!(moons.replace(&records));
+        moons.replace(&records).unwrap();
         let original = moons.bindings(edge, dusk).to_vec();
         records[10] = 0.25;
-        assert!(moons.replace(&records));
+        moons.replace(&records).unwrap();
         let tinted = moons.bindings(edge, dusk).to_vec();
         let changes = |left: &[[f32; 4]], right: &[[f32; 4]]| {
             left.iter()

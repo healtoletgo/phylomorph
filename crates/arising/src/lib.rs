@@ -44,6 +44,7 @@ pub struct Sky {
     ray: V,
     rays: Plan,
     calls: std::cell::Cell<u32>,
+    eye: bool,
     moons: Option<moon::Moons>,
 }
 impl Default for Sky {
@@ -72,6 +73,7 @@ impl Sky {
             ray: s.ray,
             rays: a.compile(s.ray),
             calls: Default::default(),
+            eye,
             moons,
         }
     }
@@ -88,8 +90,9 @@ impl Sky {
     pub fn eye() -> Self {
         Self::build(Some(moon::Moons::default()), true)
     }
-    pub fn records(&mut self, data: &[f32]) -> bool {
-        self.moons.as_mut().is_some_and(|moons| moons.replace(data))
+    #[wasm_bindgen(js_name=setMoons)]
+    pub fn set_moons(&mut self, data: &[f32]) -> Result<(), JsError> {
+        moon::set(self.moons.as_mut(), "Sky.setMoons", data)
     }
     pub fn bearing(&self, bearing: f32, elevation: f32) -> Result<Vec<f32>, JsError> {
         input::check(
@@ -102,36 +105,20 @@ impl Sky {
     pub fn angles(&self, x: f32, y: f32) -> Vec<f32> {
         angles(Vec3::from_array(self.rays.sample([x, y, 0.])))
     }
-    pub fn observe(
-        &mut self,
-        w: f32,
-        h: f32,
-        yaw: f32,
-        pitch: f32,
-        e: f32,
-    ) -> Result<Vec<f32>, JsError> {
-        input::check(
-            "Sky.observe",
-            &[w, h, yaw, pitch, e],
-            &["width", "height", "yaw", "pitch", "sun elevation"],
-        )?;
-        Ok(self.observe_view(View::new(w, h, yaw, pitch), Direction::degrees(0., e).0))
-    }
-    pub fn observe_eye(&mut self, args: &[f32]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
-        let [w, h, yaw, pitch, focal, projection, ref sun @ ..] = *args else {
-            return Err(crate::input::length(
-                "Sky.observe_eye",
-                "6 or 8",
+    /// Observe: `[width, height, yaw, pitch, sun elevation]`; an eye takes
+    /// `[width, height, yaw, pitch, focal, projection]` and may add a sun bearing and elevation.
+    pub fn observe(&mut self, args: &[f64]) -> Result<Vec<f32>, JsError> {
+        const OP: &str = "Sky.observe";
+        let base = if self.eye { 6 } else { 5 };
+        if args.len() != base && !(self.eye && args.len() == base + 2) {
+            return Err(input::length(
+                OP,
+                if self.eye { "6 or 8" } else { "5" },
                 args.len(),
             ));
-        };
-        if !matches!(sun.len(), 0 | 2) {
-            return Err(input::length("Sky.observe_eye", "6 or 8", args.len()));
         }
-        crate::input::check(
-            "Sky.observe_eye",
-            args,
-            &[
+        let fields = if self.eye {
+            [
                 "width",
                 "height",
                 "yaw",
@@ -140,11 +127,32 @@ impl Sky {
                 "projection",
                 "sun bearing",
                 "sun elevation",
-            ],
-        )?;
-        let mut view = View::new(w, h, yaw, pitch);
-        view.eye(focal, projection);
-        Ok(self.observe_view(view, sun_direction(sun).unwrap_or(Vec3::Z)))
+            ]
+        } else {
+            [
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "sun elevation",
+                "",
+                "",
+                "",
+            ]
+        };
+        input::check(OP, args, &fields)?;
+        if !self.eye {
+            let view = View::new(
+                args[0] as f32,
+                args[1] as f32,
+                args[2] as f32,
+                args[3] as f32,
+            );
+            return Ok(self.observe_view(view, Direction::degrees(0., args[4] as f32).0));
+        }
+        let view = input::view(true, [args[0], args[1], args[2], args[3], args[4], args[5]]);
+        let sun = (args.len() == 8).then(|| Direction::degrees(args[6] as f32, args[7] as f32).0);
+        Ok(self.observe_view(view, sun.unwrap_or(Vec3::Z)))
     }
     fn observe_view(&mut self, view: View, sun: Vec3) -> Vec<f32> {
         self.view = view;
@@ -217,7 +225,7 @@ mod tests {
     #[test]
     fn moon_support_and_order_survive_record_edits() {
         let mut sky = Sky::moons();
-        let observer = |sky: &mut Sky| sky.observe(1400., 900., 0., 10., -6.).unwrap();
+        let observer = |sky: &mut Sky| sky.observe(&[1400., 900., 0., 10., -6.]).unwrap();
         let upper = sky.bearing(-6., 23.).unwrap();
         let lower = sky.bearing(-6., 19.65).unwrap();
         let outside = sky.bearing(-6., 18.5).unwrap();
@@ -227,26 +235,26 @@ mod tests {
         let a = [-6., 23., 3.5, 1., 0.82, 0.58, -1.];
         let b = [-6., 23., 3.5, 0.58, 0.76, 1., -1.];
 
-        assert!(sky.records(&a));
+        sky.set_moons(&a).unwrap();
         assert_eq!(observer(&mut sky).len(), initial.len());
         assert_eq!(sky.sample(&outside).unwrap(), bare);
         let crescent = sky.colour(&lower).unwrap();
         assert!(crescent[0] > crescent[2] && crescent[0] > 215);
         assert!(sky.colour(&upper).unwrap()[0] < 50);
 
-        assert!(sky.records(&b));
+        sky.set_moons(&b).unwrap();
         observer(&mut sky);
         let top = sky.sample(&lower).unwrap();
-        assert!(sky.records(&[a, b].concat()));
+        sky.set_moons(&[a, b].concat()).unwrap();
         observer(&mut sky);
         assert_eq!(sky.sample(&lower).unwrap(), top);
 
         for count in 3..=8 {
-            assert!(sky.records(&b.repeat(count)));
+            sky.set_moons(&b.repeat(count)).unwrap();
             assert_eq!(observer(&mut sky).len(), initial.len());
             assert_eq!(sky.sample(&lower).unwrap(), top);
         }
-        assert!(!sky.records(&a.repeat(9)));
+        assert!(sky.moons.as_mut().unwrap().replace(&a.repeat(9)).is_err());
         observer(&mut sky);
         assert_eq!(sky.sample(&lower).unwrap(), top);
         assert_eq!(sky.code(), shader);
@@ -266,8 +274,12 @@ mod tests {
             let sun = orbit::orbit(20625., hour, 40.).sun;
             let yaw = sun.x.atan2(sun.z).to_degrees();
             let elevation = sun.y.atan2(sun.x.hypot(sun.z)).to_degrees();
-            first.observe(513., 513., 0., elevation, elevation).unwrap();
-            moons.observe(513., 513., 0., elevation, elevation).unwrap();
+            first
+                .observe(&[513., 513., 0., elevation.into(), elevation.into()])
+                .unwrap();
+            moons
+                .observe(&[513., 513., 0., elevation.into(), elevation.into()])
+                .unwrap();
             day.observe(&[
                 513.,
                 513.,
@@ -306,7 +318,7 @@ mod tests {
         let mut pinned = vec![];
         let mut initial = vec![];
         for yaw in [0., 90.] {
-            sky.observe(513., 513., yaw, 0., 0.).unwrap();
+            sky.observe(&[513., 513., yaw, 0., 0.]).unwrap();
             let ray = sky.direction(256.5, 256.5);
             if yaw == 0. {
                 assert_eq!(ray, [0., 0., 1.]);

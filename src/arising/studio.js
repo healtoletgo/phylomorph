@@ -333,7 +333,7 @@ export function studio(model, canvas, queue, view, initialParts) {
     select,
     upload() {
       if (uploaded === records) return;
-      if (!model.records(new Float32Array(records))) throw new Error('The renderer rejected the moon records.');
+      model.setMoons(new Float32Array(records));
       uploaded = records;
     },
     move({ id, cx, cy }, dx, dy, key) {

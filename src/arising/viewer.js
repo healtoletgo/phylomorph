@@ -357,7 +357,7 @@ export async function startViewer(canvas, definition, scene, query, fail) {
     diagnostics: () => ({ flight, pressure }),
   });
   const editor = studio(
-    { records: (data) => (definition.terrain ? model.setMoons(data) : model.records(data)) },
+    model,
     canvas,
     () => {
       if (!el('headland').hidden) remember('Edited moon forms');

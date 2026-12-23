@@ -35,11 +35,11 @@ export async function compile(scene, canvas, fail) {
   function observe(v, w, h) {
     /** @type {[number,number,number,number,number,number]} */
     const camera = [w, h, v.yaw, v.pitch, focal(v, w, h), v.fov ? lenses.indexOf(v.lens) : 0];
-    if (model instanceof Sky) return model.observe_eye(new Float32Array([...camera, ...body(v, 0)]));
+    if (model instanceof Sky) return model.observe(new Float64Array([...camera, ...body(v, 0)]));
     const sun = sunAngles(v);
     /** @type {[...typeof camera,days:number,hour:number,latitude:number,brightness:number,seed:number,...typeof sun]} */
     const args = [...camera, Date.parse(v.date) / 86400000, v.hour, v.latitude, v.brightness, 23, ...sun];
-    return model.observe_eye(new Float64Array(args));
+    return model.observe(new Float64Array(args));
   }
   let uniforms = observe(view, 1, 1);
   /** @type {import('./draw.js').DrawSpec|null} */

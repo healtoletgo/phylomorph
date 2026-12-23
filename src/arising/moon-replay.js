@@ -14,9 +14,11 @@ async function measure(sky, target, scene, { width, height }) {
   function draw(i) {
     if (count) {
       inputs[0] = -6 + Math.sin(i * 0.12) * 4;
-      check(sky.records(inputs), 'Rejected timing inputs');
+      sky.setMoons(inputs);
     }
-    const values = sky.observe(width, height, Math.sin(i * 0.05) * 6, 10, -6 + Math.sin(i * 0.1) * 8);
+    const values = sky.observe(
+      new Float64Array([width, height, Math.sin(i * 0.05) * 6, 10, -6 + Math.sin(i * 0.1) * 8]),
+    );
     check(target.draw(values, width, height), 'Missed timing frame');
   }
   for (let i = -8; i < 0; i++) draw(i);
@@ -55,8 +57,8 @@ export async function replay(sky, renderer, canvas) {
   const apply = (...ops) => scene.apply({ base: scene.current.revision, ops });
   const set = (key, value) => apply({ set: key, value });
   function frame(e = -6) {
-    check(sky.records(new Float32Array(pack(scene))), 'Moon benchmark rejected the scene records');
-    return sky.observe(size, size, 0, 10, e);
+    sky.setMoons(new Float32Array(pack(scene)));
+    return sky.observe(new Float64Array([size, size, 0, 10, e]));
   }
   const target = await renderer.offscreen(sky.code(), frame());
   const points = [];
@@ -149,7 +151,7 @@ export async function replay(sky, renderer, canvas) {
     set('moon-b.bearing', { deg: -4 });
     set('moon-b.elevation', { deg: 22 });
     frame();
-    await sample(sky.observe(size, size, 3, 11, 9));
+    await sample(sky.observe(new Float64Array([size, size, 3, 11, 9])));
     const pipelines = target.stats.pipelineBuilds - initial.pipelineBuilds;
     check(maxError <= 2 && pipelines === 0, `GPU mismatch ${maxError}, pipeline builds ${pipelines}`);
     return {

@@ -1,12 +1,13 @@
 // West coast, local +Z points towards the June sunset. Distances in metres.
 use crate::{
     day::{self, product, Daylight},
+    input,
     moon::{self, Moons},
     night,
     noise::noise,
     orbit::{orbit, Orbit},
     ridge,
-    sky::{angles, lens_ray, ray_at, sun_direction, View},
+    sky::{angles, lens_ray, ray_at, sun_direction},
     Arena, Plan, F, V, VERTEX,
 };
 use glam::Vec3;
@@ -84,6 +85,8 @@ pub(crate) struct Ephemeris {
     key: [f64; 3],
     natural: Orbit,
     manual: Option<Orbit>,
+    /// how many times the orbit was worked out afresh
+    pub(crate) evaluations: u32,
 }
 
 impl Default for Ephemeris {
@@ -93,6 +96,7 @@ impl Default for Ephemeris {
             key,
             natural: orbit(key[0], key[1], key[2]),
             manual: None,
+            evaluations: 0,
         }
     }
 }
@@ -101,14 +105,18 @@ impl Ephemeris {
     /// The day (days since 2000 as the orbit counts them) and latitude every page opens on.
     pub(crate) const DAY: f64 = 20625.;
     pub(crate) const LATITUDE: f64 = 40.;
+    pub(crate) fn current(&self) -> &Orbit {
+        self.manual.as_ref().unwrap_or(&self.natural)
+    }
     pub(crate) fn body(&self, index: u32) -> Vec<f32> {
-        let light = self.manual.as_ref().unwrap_or(&self.natural);
+        let light = self.current();
         angles(if index == 0 { light.sun } else { light.moon })
     }
 
     pub(crate) fn light(&mut self, key: [f64; 3], override_sun: Option<[f64; 2]>) -> &Orbit {
         if key != self.key {
             self.natural = orbit(key[0], key[1], key[2]);
+            self.evaluations += 1;
             self.key = key;
             self.manual = None;
         }
@@ -233,8 +241,12 @@ impl Coast {
         Self::build(retained, true)
     }
     #[wasm_bindgen(js_name=setMoons)]
-    pub fn set_moons(&mut self, records: &[f32]) -> bool {
-        self.moons.replace(records)
+    pub fn set_moons(&mut self, records: &[f32]) -> Result<(), wasm_bindgen::JsError> {
+        moon::set(
+            self.eye.then_some(&mut self.moons),
+            "Coast.setMoons",
+            records,
+        )
     }
     pub fn body(&self, index: u32) -> Vec<f32> {
         self.ephemeris.body(index)
@@ -300,14 +312,14 @@ impl Coast {
     // Independent demand without an astronomy update, material or display.
     pub fn locate(&mut self, camera: &[f32], x: f32, y: f32) -> Result<f32, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, fov, height, ref settings @ ..] = *camera else {
-            return Err(crate::input::length(
+            return Err(input::length(
                 "Coast.locate",
                 if self.eye { "7" } else { "6" },
                 camera.len(),
             ));
         };
         let mut rows = [[0.; 4]; EYE_RIDGE + 1];
-        crate::input::check(
+        input::check(
             "Coast.locate",
             camera,
             &[
@@ -315,24 +327,22 @@ impl Coast {
                 "height",
                 "yaw",
                 "pitch",
-                "focal",
+                input::lens(self.eye),
                 "ridge",
                 "projection",
             ],
         )?;
         let (view, ridge_slot) = match settings {
-            [mode] if self.eye => {
-                let mut view = View::new(w, h, yaw - WEST, pitch);
-                view.eye(fov, *mode);
-                (view, EYE_RIDGE)
-            }
-            [] if !self.eye => {
-                let mut view = View::new(w, h, yaw, pitch);
-                view.lens(fov);
-                (view, RIDGE)
-            }
+            [mode] if self.eye => (
+                input::view(true, [w, h, yaw - WEST, pitch, fov, *mode].map(f64::from)),
+                EYE_RIDGE,
+            ),
+            [] if !self.eye => (
+                input::view(false, [w, h, yaw, pitch, fov, 0.].map(f64::from)),
+                RIDGE,
+            ),
             _ => {
-                return Err(crate::input::length(
+                return Err(input::length(
                     "Coast.locate",
                     if self.eye { "7" } else { "6" },
                     camera.len(),
@@ -346,7 +356,7 @@ impl Coast {
     }
     pub fn observe(&mut self, values: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, fov, hour, ridge, haze, tint, ref settings @ ..] = *values else {
-            return Err(crate::input::length(
+            return Err(input::length(
                 "Coast.observe",
                 if self.eye { "12 or 14" } else { "9" },
                 values.len(),
@@ -359,14 +369,14 @@ impl Coast {
             &[mode, days, latitude] if self.eye => (mode, days, latitude, None),
             [] if !self.eye => (0., Ephemeris::DAY, Ephemeris::LATITUDE, None),
             _ => {
-                return Err(crate::input::length(
+                return Err(input::length(
                     "Coast.observe",
                     if self.eye { "12 or 14" } else { "9" },
                     values.len(),
                 ))
             }
         };
-        crate::input::check(
+        input::check(
             "Coast.observe",
             values,
             &[
@@ -374,7 +384,7 @@ impl Coast {
                 "height",
                 "yaw",
                 "pitch",
-                "focal",
+                input::lens(self.eye),
                 "hour",
                 "ridge",
                 "haze",
@@ -385,26 +395,19 @@ impl Coast {
             ],
         )?;
         if let Some(angles) = sun {
-            crate::input::sun("Coast.observe", &angles)?;
+            input::sun("Coast.observe", &angles)?;
         }
         let yaw = if self.eye { yaw - f64::from(WEST) } else { yaw };
-        let mut view = View::new(
-            w as f32,
-            h as f32,
-            yaw.rem_euclid(360.) as f32,
-            pitch as f32,
-        );
+        let view = input::view(self.eye, [w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut sun = light.sun;
         let mut rows = [[0.; 4]; EYE_RIDGE + 2];
         let ridge_slot = if self.eye {
-            view.eye(fov as f32, mode as f32);
             rows[..day::INPUTS].copy_from_slice(&day::inputs(view.camera(), light, view.edge()));
             rows[day::INPUTS..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
             rows[MOONS..EYE_RIDGE].copy_from_slice(self.moons.bindings(view.edge(), sun));
             EYE_RIDGE
         } else {
-            view.lens(fov as f32);
             sun = glam::Quat::from_rotation_y(-WEST.to_radians()) * sun;
             rows[..RIDGE].copy_from_slice(&day::sky_inputs(
                 view.camera(),

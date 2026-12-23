@@ -1,7 +1,7 @@
 use crate::{
-    day, encode, moon, night,
-    orbit::{orbit, Orbit},
-    sky::{angles, lens_ray, ray_at, sun_direction, View},
+    coast::Ephemeris,
+    day, encode, input, moon, night,
+    sky::{lens_ray, ray_at, View},
     Arena, Plan, V, VERTEX,
 };
 use glam::Vec3;
@@ -16,11 +16,9 @@ pub struct DaySky {
     rays: Plan,
     plan: Plan,
     tint_index: Option<usize>,
-    key: [f64; 3],
-    sky: Orbit,
-    manual: Option<Orbit>,
+    eye: bool,
+    ephemeris: Ephemeris,
     moons: Option<moon::Moons>,
-    evaluations: u32,
     samples: std::cell::Cell<u32>,
 }
 #[wasm_bindgen]
@@ -59,18 +57,15 @@ impl DaySky {
         let (light, tint) = day::compose(&a, ray, night, second, eye.then_some(MOONS));
         let plan = a.compile(light);
         let tint_index = tint.map(|v| plan.original_ids.binary_search(&v.0).unwrap());
-        let key = [0., 0., 0.];
         Self {
             view: View::new(1., 1., 0., 0.),
             ray,
             rays: a.compile(ray),
             plan,
             tint_index,
-            key,
-            sky: orbit(0., 0., 0.),
-            manual: None,
+            eye,
+            ephemeris: Ephemeris::default(),
             moons: eye.then(moon::Moons::default),
-            evaluations: 0,
             samples: Default::default(),
         }
     }
@@ -83,130 +78,83 @@ impl DaySky {
     pub fn code(&self) -> String {
         format!("{VERTEX}{}{}", day::DISPLAY, self.plan.wgsl())
     }
-    pub fn observe(&mut self, args: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
-        let [w, h, yaw, pitch, fov, days, hour, lat, brightness, seed] = *args else {
-            return Err(crate::input::length("DaySky.observe", "10", args.len()));
-        };
-        crate::input::check(
-            "DaySky.observe",
-            args,
-            &[
-                "width",
-                "height",
-                "yaw",
-                "pitch",
-                "fov",
-                "days",
-                "hour",
-                "latitude",
-                "brightness",
-                "seed",
-            ],
-        )?;
-        let mut view = View::new(w as f32, h as f32, yaw as f32, pitch as f32);
-        view.lens(fov as f32);
-        Ok(self.observe_view(
-            view,
-            [days, hour, lat],
-            brightness as f32,
-            seed as f32,
-            None,
-        ))
-    }
-    pub fn records(&mut self, data: &[f32]) -> bool {
-        self.moons.as_mut().is_some_and(|moons| moons.replace(data))
-    }
-    pub fn observe_eye(&mut self, args: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
-        let [w, h, yaw, pitch, focal, projection, days, hour, lat, brightness, seed, ref sun @ ..] =
-            *args
-        else {
-            return Err(crate::input::length(
-                "DaySky.observe_eye",
-                "11 or 13",
-                args.len(),
-            ));
-        };
-        crate::input::check(
-            "DaySky.observe_eye",
-            args,
-            &[
-                "width",
-                "height",
-                "yaw",
-                "pitch",
-                "focal",
-                "projection",
-                "days",
-                "hour",
-                "latitude",
-                "brightness",
-                "seed",
-                "sun bearing",
-                "sun elevation",
-            ],
-        )?;
-        let mut view = View::new(w as f32, h as f32, yaw as f32, pitch as f32);
-        view.eye(focal as f32, projection as f32);
-        let sun = match sun {
-            [] => None,
-            [bearing, elevation] => sun_direction(&[*bearing as f32, *elevation as f32]),
-            _ => {
-                return Err(crate::input::length(
-                    "DaySky.observe_eye",
-                    "11 or 13",
-                    args.len(),
-                ))
-            }
-        };
-        Ok(self.observe_view(view, [days, hour, lat], brightness as f32, seed as f32, sun))
-    }
-    fn observe_view(
-        &mut self,
-        view: View,
-        key: [f64; 3],
-        brightness: f32,
-        seed: f32,
-        sun: Option<Vec3>,
-    ) -> Vec<f32> {
-        if key != self.key {
-            let [days, hour, lat] = key;
-            self.sky = orbit(days, hour, lat);
-            self.evaluations += 1;
-            self.key = key;
+    /// Observe: `[width, height, yaw, pitch, fov, days, hour, latitude, brightness, seed]`;
+    /// an eye's `fov` is a focal length in pixels, followed by a lens index, and may end with a sun bearing and elevation.
+    pub fn observe(&mut self, args: &[f64]) -> Result<Vec<f32>, JsError> {
+        const OP: &str = "DaySky.observe";
+        let base = 10 + usize::from(self.eye);
+        if args.len() != base && !(self.eye && args.len() == base + 2) {
+            let expected = if self.eye { "11 or 13" } else { "10" };
+            return Err(input::length(OP, expected, args.len()));
         }
-        self.manual = sun.map(|sun| self.sky.with_sun(sun));
-        let sky = self.manual.as_ref().unwrap_or(&self.sky);
+        let mut fields = vec!["width", "height", "yaw", "pitch", input::lens(self.eye)];
+        if self.eye {
+            fields.push("projection");
+        }
+        fields.extend([
+            "days",
+            "hour",
+            "latitude",
+            "brightness",
+            "seed",
+            "sun bearing",
+            "sun elevation",
+        ]);
+        input::check(OP, args, &fields)?;
+        let (mode, rest) = if self.eye {
+            (args[5], &args[6..])
+        } else {
+            (0., &args[5..])
+        };
+        let [days, hour, lat, brightness, seed, ref sun @ ..] = *rest else {
+            unreachable!("the length was checked")
+        };
+        let [w, h, yaw, pitch, fov] = args[..5] else {
+            unreachable!()
+        };
+        let view = input::view(self.eye, [w, h, yaw, pitch, fov, mode]);
+        let sun = match *sun {
+            [bearing, elevation] => Some([bearing, elevation]),
+            _ => None,
+        };
+        let light = self.ephemeris.light([days, hour, lat], sun);
         self.view = view;
         let mut inputs = [[0.; 4]; MOONS + moon::SLOTS];
         inputs[..day::INPUTS].copy_from_slice(&day::inputs(
             self.view.camera(),
-            sky,
+            light,
             self.view.edge(),
         ));
         self.rays.update(&inputs);
-        inputs[day::INPUTS..MOONS].copy_from_slice(&night::inputs(sky, seed, brightness));
+        inputs[day::INPUTS..MOONS].copy_from_slice(&night::inputs(
+            light,
+            seed as f32,
+            brightness as f32,
+        ));
         let inputs = if let Some(moons) = &mut self.moons {
-            inputs[MOONS..].copy_from_slice(moons.bindings(self.view.edge(), sky.sun));
+            inputs[MOONS..].copy_from_slice(moons.bindings(self.view.edge(), light.sun));
             &inputs[..]
         } else {
             &inputs[..MOONS]
         };
         self.plan.update(inputs);
-        self.plan.uniforms().to_vec()
+        Ok(self.plan.uniforms().to_vec())
+    }
+    #[wasm_bindgen(js_name=setMoons)]
+    pub fn set_moons(&mut self, data: &[f32]) -> Result<(), JsError> {
+        moon::set(self.moons.as_mut(), "DaySky.setMoons", data)
     }
     pub fn stats(&self) -> Vec<u32> {
         let mut stats = self.plan.stats();
-        stats.extend([self.samples.get(), self.evaluations]);
+        stats.extend([self.samples.get(), self.ephemeris.evaluations]);
         stats
     }
     pub fn body(&self, i: u32) -> Vec<f32> {
-        let sky = self.manual.as_ref().unwrap_or(&self.sky);
-        let d = match i {
-            0 => sky.sun,
-            1 => sky.moon,
-            _ => day::second_moon(),
-        };
-        angles(d)
+        if i < 2 {
+            self.ephemeris.body(i)
+        } else {
+            crate::sky::angles(day::second_moon())
+        }
     }
     pub fn tint(&self) -> Vec<f32> {
         self.tint_index
@@ -214,7 +162,7 @@ impl DaySky {
             .unwrap_or_default()
     }
     pub fn astronomy(&self) -> Vec<f32> {
-        let sky = self.manual.as_ref().unwrap_or(&self.sky);
+        let sky = self.ephemeris.current();
         vec![
             sky.sun_radius,
             sky.moon_radius,
