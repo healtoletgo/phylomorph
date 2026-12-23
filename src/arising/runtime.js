@@ -1,6 +1,6 @@
 // @ts-check
-import { DaySky, Sky } from './arising.js';
-import { body, sunAngles } from './clock.js';
+import { DaySky } from './arising.js';
+import { sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { focal, lenses } from './lens.js';
 import { unitDirection, validate } from './validation.js';
@@ -22,12 +22,10 @@ export async function compile(scene, canvas, fail) {
     const { createCoast } = await import('./coast.js');
     return createCoast(canvas, fail, view);
   }
-  const orbit = scene.sky === 'orbit';
-  const model = orbit ? DaySky.eye(scene.second, scene.daylight) : Sky.eye();
+  const model = new DaySky(scene.second, scene.daylight);
   function observe(v, w, h) {
     /** @type {[number,number,number,number,number,number]} */
     const camera = [w, h, v.yaw, v.pitch, focal(v, w, h), v.fov ? lenses.indexOf(v.lens) : 0];
-    if (model instanceof Sky) return model.observe(new Float64Array([...camera, ...body(v, 0)]));
     const sun = sunAngles(v);
     /** @type {[...typeof camera,days:number,hour:number,latitude:number,brightness:number,seed:number,...typeof sun]} */
     const args = [...camera, Date.parse(v.date) / 86400000, v.hour, v.latitude, v.brightness, 23, ...sun];
@@ -36,7 +34,7 @@ export async function compile(scene, canvas, fail) {
   let uniforms = observe(view, 1, 1);
   /** @type {import('./draw.js').DrawSpec|null} */
   let spec = null;
-  if (orbit && !scene.daylight) {
+  if (!scene.daylight) {
     const [width, height] = DaySky.resolution();
     spec = { source: DaySky.field(), width, height, seed: 23 };
   }
@@ -56,13 +54,9 @@ export async function compile(scene, canvas, fail) {
     api: {
       compareProbe,
       sample: (d) => model.sample(unitDirection(d)),
-      ...(model instanceof DaySky && { ambient: () => model.ambient(), body: (i) => model.body(i) }),
+      ambient: () => model.ambient(),
+      body: (i) => model.body(i),
     },
-    diagnostics: () => ({
-      stats: [...model.stats()],
-      ...(model instanceof DaySky
-        ? { astronomy: [...model.astronomy()] }
-        : { plan: model.dump(), sun: [...model.sun()] }),
-    }),
+    diagnostics: () => ({ stats: [...model.stats()], astronomy: [...model.astronomy()] }),
   };
 }

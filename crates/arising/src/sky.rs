@@ -64,15 +64,9 @@ impl View {
             projection: 0,
         }
     }
-    pub fn lens(&mut self, fov: f32) {
-        self.focal = self.size[1] * 0.5 / (fov.to_radians() * 0.5).tan();
-    }
-    pub fn set_focal(&mut self, focal: f32) {
-        self.focal = focal;
-    }
     pub fn eye(&mut self, focal: f32, projection: f32) {
         assert!(focal > 0. && [0., 1., 2., 3.].contains(&projection));
-        self.set_focal(focal);
+        self.focal = focal;
         self.projection = projection as u8;
     }
     pub fn camera(&self) -> [[f32; 4]; 4] {
@@ -87,29 +81,6 @@ impl View {
                 0.,
             ],
         ]
-    }
-    /// Where a direction falls on the canvas, in pixels: lens_project's one expression, evaluated here; empty when the lens
-    /// does not show it.
-    pub fn project(&self, d: Vec3) -> Vec<f32> {
-        if !self.focal.is_finite() {
-            return vec![];
-        }
-        thread_local! {
-            static LENS: std::cell::RefCell<Plan> = std::cell::RefCell::new({
-                let a = Arena::default();
-                a.compile(lens_project(&a))
-            });
-        }
-        let [x, y, shown] = LENS.with(|lens| {
-            let mut lens = lens.borrow_mut();
-            lens.update(&self.camera());
-            lens.surface([0.; 3], d.to_array())
-        });
-        if shown > 0.5 {
-            vec![x, y]
-        } else {
-            vec![]
-        }
     }
     pub fn edge(&self) -> f32 {
         let radius = (0.5 / self.focal).max(5e-9);
@@ -135,16 +106,6 @@ pub fn disc_distance(a: &Arena, ray: V, centre: V) -> F {
 
 pub fn disc_coverage(a: &Arena, inner: F, outer: F, distance: F) -> F {
     a.sub(a.f(1.), a.smooth(inner, outer, distance))
-}
-
-pub fn ray_at(a: &Arena) -> V {
-    let p = a.point();
-    let centre = a.input3(3, "centre");
-    let offset = a.minus(p, centre);
-    let east = a.scale(a.input3(1, "right per pixel"), a.x(offset));
-    let north = a.input3(0, "forward");
-    let up = a.scale(a.input3(2, "up per pixel"), a.y(offset));
-    a.norm(a.minus(a.plus(north, east), up))
 }
 
 // The Eye uses pixel offsets in focal lengths. Return an unnormalised ray
@@ -194,7 +155,7 @@ pub fn lens_ray(a: &Arena) -> V {
 }
 
 /// Where a direction (the attribute, metres or unit, from the Eye) falls on the canvas: (x, y, 1) in pixels, or z = 0 where
-/// the lens does not show it. One expression for the CPU (View::project) and the blades' WGSL (`project_`). The near limit
+/// the lens does not show it. The blades' WGSL calls it as `project_`. The near limit
 /// is the one the blades had: a rectilinear lens shows z > 0.05 along the axis; the fisheyes show everything but the point
 /// straight behind. Inputs as lens_ray: forward, right and up per pixel, then the centre and the lens index.
 pub fn lens_project(a: &Arena) -> V {

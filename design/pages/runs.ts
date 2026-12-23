@@ -418,7 +418,7 @@ export const note: string =
   steps('The same, once the surface is known', 621, 1652, 'good') +
   `<p class="cap">Nodes for each pixel.</p>` +
   table(
-    ['In First light, the simplest scene', 'Nodes'],
+    ['In First light, the first and simplest scene, since retired', 'Nodes'],
     [
       ['In the whole formula', '474'],
       ['Found to be useless, and dropped', '40'],
@@ -456,19 +456,18 @@ export const note: string =
     ),
     'Moving the Sun repeats only stage 2. Turning repeats both.',
   ) +
-  h3('ar-now', 'Four programs on one good core') +
+  h3('ar-now', 'Three programs on one good core') +
   fig(
     svg(
       900,
       350,
-      'Four separate programs sit on one shared kernel; edits, notes and settings are stored separately',
+      'Three separate programs sit on one shared kernel; edits, notes and settings are stored separately',
       rows([
-        ['Simple sky', 'First light, Two moons'],
         ['Day and night', 'real Sun, Moon, stars'],
         ['Headland', 'land and sea'],
         ['Mountains', 'two ranges, the Eye'],
       ])
-        .map(([t, s], i) => box(10 + i * 222, 20, 206, 76, t, s, 'bad') + arr(`M${113 + i * 222} 98V146`))
+        .map(([t, s], i) => box(10 + i * 296, 20, 280, 76, t, s, 'bad') + arr(`M${150 + i * 296} 98V146`))
         .join('') +
         box(10, 150, 872, 66, 'Shared kernel', 'expressions, written in Rust, that also become graphics code', 'good') +
         txt(10, 254, 'And beside them:', B) +

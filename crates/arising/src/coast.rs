@@ -7,16 +7,14 @@ use crate::{
     noise::noise,
     orbit::{orbit, Orbit},
     ridge,
-    sky::{angles, lens_ray, ray_at, Direction},
+    sky::{angles, lens_ray, Direction},
     Arena, Plan, F, V, VERTEX,
 };
 use glam::Vec3;
 use wasm_bindgen::prelude::*;
 
-const RIDGE: usize = day::SKY_INPUTS;
-const OPTICS: usize = RIDGE + 1;
 const MOONS: usize = night::END;
-const EYE_RIDGE: usize = MOONS + moon::SLOTS;
+const RIDGE: usize = MOONS + moon::SLOTS;
 const WEST: f32 = 301.;
 const EXTINCTION: f32 = 0.00032;
 
@@ -140,7 +138,6 @@ fn appearance(
     height: F,
     encounter: ridge::Encounter,
     pixel: F,
-    eye: bool,
 ) -> V {
     let ray = direction.0;
     let hit = encounter.0;
@@ -150,31 +147,16 @@ fn appearance(
     let distance = a.abs(hit);
     let point = encounter.position(a, direction);
     let p = point.0;
-    let properties = a.input3(
-        if eye { EYE_RIDGE + 1 } else { OPTICS },
-        "extinction, land albedo scale, daylight",
-    );
+    let properties = a.input3(RIDGE + 1, "extinction, land albedo scale, daylight");
     let sky_ray = a.when(water, ray, || reflected(a, ray, pixel));
-    let env = Daylight::new(
-        a,
-        if eye {
-            world_direction(a, sky_ray)
-        } else {
-            sky_ray
-        },
-    );
-    let background = if eye {
-        eye_background(a, &env, pixel, MOONS)
-    } else {
-        env.light
-    };
+    let env = Daylight::new(a, world_direction(a, sky_ray));
+    let background = eye_background(a, &env, pixel, MOONS);
     let sun = a.input3(4, "sun direction");
     let daylight = a.z(properties);
     // Directional Sun at infinity, unshadowed Lambert receiver and a fixed
     // hemisphere fill. The Eye's visibility never modulates illumination.
     let surface = a.when(land, background, || {
-        let n = ridge::normal(a, point, height);
-        let n = if eye { world_direction(a, n) } else { n };
+        let n = world_direction(a, ridge::normal(a, point, height));
         let cosine = a.clamp(a.dot(n, sun), c(0.), c(1.));
         let key = a.scale(a.v([1., 0.59, 0.34]), a.mul(cosine, daylight));
         let fill = a.scale(
@@ -229,7 +211,6 @@ fn fetch(p:vec2i)->vec2f{return textureLoad(saved,p,0).xy;}";
 pub struct Coast {
     geometry: Plan,
     image: Plan,
-    eye: bool,
     ephemeris: Ephemeris,
     moons: Moons,
     k: f32,
@@ -239,44 +220,29 @@ pub struct Coast {
 impl Coast {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
-        Self::build(false)
-    }
-    pub fn eye() -> Self {
-        Self::build(true)
-    }
-    #[wasm_bindgen(js_name=setMoons)]
-    pub fn set_moons(&mut self, records: &[f32]) -> Result<(), wasm_bindgen::JsError> {
-        moon::set(
-            self.eye.then_some(&mut self.moons),
-            "Coast.setMoons",
-            records,
-        )
-    }
-    pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
-        self.ephemeris.body(index)
-    }
-    fn build(eye: bool) -> Self {
         let a = Arena::default();
-        let (ray, pixel) = if eye {
-            let v = lens_ray(&a);
-            (a.norm(v), a.div(a.f(1.), a.sqrt(a.dot(v, v))))
-        } else {
-            (ray_at(&a), a.input(6, "pixel angular width"))
-        };
-        let ray = ridge::UnitDirection(ray);
-        let height = a.input(if eye { EYE_RIDGE } else { RIDGE }, "ridge height");
+        let v = lens_ray(&a);
+        let ray = ridge::UnitDirection(a.norm(v));
+        let pixel = a.div(a.f(1.), a.sqrt(a.dot(v, v)));
+        let height = a.input(RIDGE, "ridge height");
         let d = ridge::encounter(&a, ray, height);
         let geometry = a.compile(a.vec(d.0, a.f(0.), a.f(0.)));
         let hit = ridge::Encounter(a.z(a.point()));
-        let image = a.compile(appearance(&a, ray, height, hit, pixel, eye));
+        let image = a.compile(appearance(&a, ray, height, hit, pixel));
         Self {
             geometry,
             image,
-            eye,
             ephemeris: Ephemeris::default(),
             moons: Moons::default(),
             k: 0.,
         }
+    }
+    #[wasm_bindgen(js_name=setMoons)]
+    pub fn set_moons(&mut self, records: &[f32]) -> Result<(), wasm_bindgen::JsError> {
+        moon::set(&mut self.moons, "Coast.setMoons", records)
+    }
+    pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
+        self.ephemeris.body(index)
     }
     pub fn code(&self) -> String {
         format!(
@@ -294,14 +260,9 @@ impl Coast {
     }
     // Independent demand without an astronomy update, material or display.
     pub fn locate(&mut self, camera: &[f32], x: f32, y: f32) -> Result<f32, wasm_bindgen::JsError> {
-        let [w, h, yaw, pitch, fov, height, ref settings @ ..] = *camera else {
-            return Err(input::length(
-                "Coast.locate",
-                if self.eye { "7" } else { "6" },
-                camera.len(),
-            ));
+        let [w, h, yaw, pitch, focal, height, mode] = *camera else {
+            return Err(input::length("Coast.locate", "7", camera.len()));
         };
-        let mut rows = [[0.; 4]; EYE_RIDGE + 1];
         input::check(
             "Coast.locate",
             camera,
@@ -310,54 +271,28 @@ impl Coast {
                 "height",
                 "yaw",
                 "pitch",
-                input::lens(self.eye),
+                "focal",
                 "ridge",
                 "projection",
             ],
         )?;
-        let (view, ridge_slot) = match settings {
-            [mode] if self.eye => (
-                input::view(true, [w, h, yaw - WEST, pitch, fov, *mode].map(f64::from)),
-                EYE_RIDGE,
-            ),
-            [] if !self.eye => (
-                input::view(false, [w, h, yaw, pitch, fov, 0.].map(f64::from)),
-                RIDGE,
-            ),
-            _ => {
-                return Err(input::length(
-                    "Coast.locate",
-                    if self.eye { "7" } else { "6" },
-                    camera.len(),
-                ))
-            }
-        };
+        let view = input::view([w, h, yaw - WEST, pitch, focal, mode].map(f64::from));
+        let mut rows = [[0.; 4]; RIDGE + 1];
         rows[..4].copy_from_slice(&view.camera());
-        rows[ridge_slot][0] = height;
+        rows[RIDGE][0] = height;
         self.geometry.update(&rows);
         Ok(self.hit(x, y))
     }
     pub fn observe(&mut self, values: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
-        let [w, h, yaw, pitch, fov, hour, ridge, haze, tint, ref settings @ ..] = *values else {
-            return Err(input::length(
-                "Coast.observe",
-                if self.eye { "12 or 14" } else { "9" },
-                values.len(),
-            ));
+        let [w, h, yaw, pitch, focal, hour, ridge, haze, tint, mode, days, latitude, ref sun @ ..] =
+            *values
+        else {
+            return Err(input::length("Coast.observe", "12 or 14", values.len()));
         };
-        let (mode, days, latitude, sun) = match settings {
-            &[mode, days, latitude, bearing, elevation] if self.eye => {
-                (mode, days, latitude, Some([bearing, elevation]))
-            }
-            &[mode, days, latitude] if self.eye => (mode, days, latitude, None),
-            [] if !self.eye => (0., Ephemeris::DAY, Ephemeris::LATITUDE, None),
-            _ => {
-                return Err(input::length(
-                    "Coast.observe",
-                    if self.eye { "12 or 14" } else { "9" },
-                    values.len(),
-                ))
-            }
+        let sun = match *sun {
+            [] => None,
+            [bearing, elevation] => Some([bearing, elevation]),
+            _ => return Err(input::length("Coast.observe", "12 or 14", values.len())),
         };
         input::check(
             "Coast.observe",
@@ -367,7 +302,7 @@ impl Coast {
                 "height",
                 "yaw",
                 "pitch",
-                input::lens(self.eye),
+                "focal",
                 "hour",
                 "ridge",
                 "haze",
@@ -375,34 +310,21 @@ impl Coast {
                 "projection",
                 "days",
                 "latitude",
+                "sun bearing",
+                "sun elevation",
             ],
         )?;
-        if let Some(angles) = sun {
-            input::sun("Coast.observe", &angles)?;
-        }
-        let yaw = if self.eye { yaw - f64::from(WEST) } else { yaw };
-        let view = input::view(self.eye, [w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
+        let yaw = (yaw - f64::from(WEST)).rem_euclid(360.);
+        let view = input::view([w, h, yaw, pitch, focal, mode]);
         let light = self.ephemeris.light([days, hour, latitude], sun);
-        let mut sun = light.sun;
-        let mut rows = [[0.; 4]; EYE_RIDGE + 2];
-        let ridge_slot = if self.eye {
-            rows[..day::INPUTS].copy_from_slice(&day::inputs(view.camera(), light, view.edge()));
-            rows[night::BASE..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
-            rows[MOONS..EYE_RIDGE].copy_from_slice(self.moons.bindings(view.edge(), sun));
-            EYE_RIDGE
-        } else {
-            sun = glam::Quat::from_rotation_y(-WEST.to_radians()) * sun;
-            rows[..RIDGE].copy_from_slice(&day::sky_inputs(
-                view.camera(),
-                sun,
-                light.sun_core,
-                view.edge(),
-            ));
-            RIDGE
-        };
-        rows[ridge_slot][0] = ridge as f32;
+        let mut rows = [[0.; 4]; RIDGE + 2];
+        rows[..day::INPUTS].copy_from_slice(&day::inputs(view.camera(), light, view.edge()));
+        rows[night::BASE..MOONS].copy_from_slice(&night::inputs(light, 23., 1.));
+        rows[MOONS..RIDGE].copy_from_slice(self.moons.bindings(view.edge(), light.sun));
+        rows[RIDGE][0] = ridge as f32;
         self.k = haze as f32 * EXTINCTION;
-        rows[ridge_slot + 1] = [self.k, tint as f32, ((sun.y + 0.12) * 4.).clamp(0., 1.), 0.];
+        let daylight = ((light.sun.y + 0.12) * 4.).clamp(0., 1.);
+        rows[RIDGE + 1] = [self.k, tint as f32, daylight, 0.];
         self.geometry.update(&rows);
         self.image.update(&rows);
         Ok(self.image.uniforms().to_vec())

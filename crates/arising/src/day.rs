@@ -20,18 +20,13 @@ const SECOND_SHAPE: usize = 10;
 const COOL_TINT: [f32; 3] = [0.58, 0.76, 1.];
 const WARM_TINT: [f32; 3] = [1., 0.47, 0.21];
 pub const INPUTS: usize = SECOND_SHAPE + 1;
-pub const SKY_INPUTS: usize = PIXEL + 1;
+const SKY_INPUTS: usize = PIXEL + 1;
 
 pub fn second_moon() -> Vec3 {
     crate::sky::Direction::degrees(208., 27.).0
 }
 
-pub fn sky_inputs(
-    camera: [[f32; 4]; 4],
-    sun: Vec3,
-    core: f32,
-    edge: f32,
-) -> [[f32; 4]; SKY_INPUTS] {
+fn sky_inputs(camera: [[f32; 4]; 4], sun: Vec3, core: f32, edge: f32) -> [[f32; 4]; SKY_INPUTS] {
     let mut rows = [[0.; 4]; SKY_INPUTS];
     rows[..SUN].copy_from_slice(&camera);
     rows[SUN] = sun.extend(0.).to_array();
@@ -141,7 +136,7 @@ pub fn compose(
     ray: V,
     night: impl FnOnce(V) -> V,
     second: bool,
-    moons: Option<usize>,
+    moons: usize,
 ) -> (V, Option<V>) {
     let sky = Daylight::new(a, ray);
     let Daylight {
@@ -167,9 +162,7 @@ pub fn compose(
     } else {
         light
     };
-    let light = moons.map_or(light, |base| {
-        crate::moon::overlay(a, ray, sky.light, light, base)
-    });
+    let light = crate::moon::overlay(a, ray, sky.light, light, moons);
     (sky.finish(a, light), second_tint)
 }
 
@@ -453,11 +446,20 @@ mod tests {
     use crate::orbit::orbit;
     use crate::sky::Direction;
 
+    /// The day's rows, then night's and the moons' left at zero: no stars and no moon records.
+    fn without_moons(
+        day: [[f32; 4]; INPUTS],
+    ) -> [[f32; 4]; crate::night::END + crate::moon::SLOTS] {
+        let mut rows = [[0.; 4]; crate::night::END + crate::moon::SLOTS];
+        rows[..INPUTS].copy_from_slice(&day);
+        rows
+    }
+
     #[test]
     fn sun_fades_through_twilight_while_moon_sets_behind_horizon() {
         let a = Arena::default();
         let ray = a.norm(a.point());
-        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, None);
+        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, crate::night::END);
         let mut plan = a.compile(root);
         for solar in [true, false] {
             let mut state = orbit(20625., if solar { 19.5 } else { 0. }, 40.);
@@ -471,7 +473,7 @@ mod tests {
                 state.eclipse = 0.;
                 state.moon_visible = 0.;
             }
-            let mut rows = inputs([[0.; 4]; 4], &state, 0.0005);
+            let mut rows = without_moons(inputs([[0.; 4]; 4], &state, 0.0005));
             plan.update(&rows);
             let sample = |plan: &crate::Plan, pitch| {
                 plan.at(ray, Direction::degrees(0., pitch).0.to_array())[0]
@@ -509,7 +511,7 @@ mod tests {
         // of view, latitude 40 on 2026-06-21. Dither is a one-code tolerance.
         let a = Arena::default();
         let ray = a.norm(a.point());
-        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, None);
+        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false, crate::night::END);
         let mut plan = a.compile(root);
         let focal = 320. / 25_f32.to_radians().tan();
         for (hour, yaw, pitch, y, expected) in [
@@ -519,7 +521,7 @@ mod tests {
             (19.5, 301., 18., 320, [212, 133, 70]),
         ] {
             let state = orbit(20625., hour, 40.);
-            let rows = inputs([[0.; 4]; 4], &state, (0.5_f32 / focal).atan());
+            let rows = without_moons(inputs([[0.; 4]; 4], &state, (0.5_f32 / focal).atan()));
             plan.update(&rows);
             let forward = Direction::degrees(yaw, pitch).0;
             let (sin, cos) = yaw.to_radians().sin_cos();

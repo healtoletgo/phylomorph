@@ -2,32 +2,19 @@
 // A scene chooses contributions, an execution strategy, editable occurrences
 // and an initial observation. Only the catalogue knows the historical URLs.
 /**
- * @typedef {{title:string, sky?:'light'|'orbit', terrain?:'coast'|'v8',
+ * @typedef {{title:string, terrain?:'coast'|'v8',
  * benchmark?:'lens', second?:boolean, daylight?:boolean, wind?:boolean,
- * parts?:{id:string,form:'Moon',label:string}[], view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
+ * view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
  * sun?:[number,number],brightness?:number,ridge?:number,haze?:number,tint?:number}}} Scene
  */
 /** @type {Record<string,Scene>} */
 export const scenes = {
-  first: {
-    title: 'First light',
-    sky: 'light',
-    view: { yaw: 0, pitch: 10, fov: 60, hour: 6.12, sun: [0, 1.8] },
-  },
-  moons: {
-    title: 'Two moons',
-    sky: 'light',
-    view: { yaw: 0, pitch: 10, fov: 60, hour: 5.6, sun: [0, -6] },
-    parts: [{ id: 'moon-a', form: 'Moon', label: 'Moon A' }],
-  },
   day: {
     title: 'Day & night',
-    sky: 'orbit',
     view: { yaw: 299, pitch: 12, fov: 52, hour: 19.1, brightness: 1 },
   },
   pair: {
     title: 'Day & night · Two moons',
-    sky: 'orbit',
     second: true,
     view: { yaw: 210, pitch: 30, fov: 52, hour: 19.5, brightness: 1 },
   },
@@ -60,15 +47,15 @@ function readView(hash) {
   return view;
 }
 
-/** Retired scenes and methods: their last working build is frozen in arising-studies/, where their addresses now go. */
-export const retired = ['invisible', 'prefix', 'scan', 'direct'];
+/** Retired scenes and methods, so that an old address says why it shows something else. */
+export const retired = ['invisible', 'prefix', 'scan', 'direct', 'first', 'moons'];
 
 /** @param {URLSearchParams} query @param {string} [hash] */
 export function readScene(query, hash = '') {
   const id = Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ?? 'day';
   const scene = structuredClone(scenes[id]);
   const view = { date: '2026-06-21', latitude: 40, hour: 10, lens: 'perspective', sun: null, ...scene.view };
-  if (scene.sky === 'orbit') {
+  if (!scene.terrain) {
     scene.second ??= false;
     scene.daylight = query.has('daylight');
   }
@@ -78,10 +65,10 @@ export function readScene(query, hash = '') {
     { name: 'Sun', follow: 0 },
     { name: 'Day in a minute', animation: 'cycle' },
     { name: 'Sun sweep', animation: 'sweep', follow: 0 },
-    ...(scene.sky === 'light' ? [] : [{ name: 'Moon', follow: 1 }]),
-    ...(scene.sky === 'orbit' || scene.terrain === 'v8'
+    { name: 'Moon', follow: 1 },
+    ...(scene.terrain !== 'coast'
       ? [{ name: 'Midnight', observation: { hour: 0, yaw: 175, pitch: 37, fov: 52 } }]
       : []),
   ];
-  return { id, parts: [], ...scene, view, views };
+  return { id, ...scene, view, views };
 }

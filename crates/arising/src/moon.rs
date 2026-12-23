@@ -1,4 +1,3 @@
-use crate::day::{Daylight, SKY_INPUTS};
 use crate::expr::*;
 use crate::sky::{disc_coverage, disc_distance, disc_edges, Direction};
 use glam::Vec3;
@@ -7,7 +6,6 @@ const CAPACITY: usize = 8;
 const RECORD_WIDTH: usize = 7;
 const BINDINGS: usize = 6;
 pub const SLOTS: usize = CAPACITY * BINDINGS;
-pub const INPUTS: usize = SKY_INPUTS + SLOTS;
 
 #[derive(Clone, Copy)]
 struct Moon {
@@ -40,17 +38,8 @@ impl Default for Moons {
     }
 }
 
-/// `setMoons` for every class: a sky built without moons says so; a bad record says which.
-pub fn set(
-    moons: Option<&mut Moons>,
-    operation: &str,
-    data: &[f32],
-) -> Result<(), wasm_bindgen::JsError> {
-    let Some(moons) = moons else {
-        return Err(wasm_bindgen::JsError::new(&format!(
-            "{operation} was built without moons. Build it with its moons or eye constructor."
-        )));
-    };
+/// `setMoons` for every class: a bad record says which.
+pub fn set(moons: &mut Moons, operation: &str, data: &[f32]) -> Result<(), wasm_bindgen::JsError> {
     moons
         .replace(data)
         .map_err(|e| wasm_bindgen::JsError::new(&format!("{operation}: {e}")))
@@ -192,10 +181,6 @@ impl Moons {
         }
         &self.cached
     }
-}
-
-pub fn compose(a: &Arena, study: &Daylight) -> V {
-    overlay(a, study.ray, study.light, study.light, SKY_INPUTS)
 }
 
 pub fn overlay(a: &Arena, ray: V, air: V, behind: V, base: usize) -> V {

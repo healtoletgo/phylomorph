@@ -106,14 +106,10 @@ async function watch(work, action) {
   }
 }
 async function start() {
-  const old = retired.find((name) => query.has(name));
-  if (old) {
-    status(statusLine, `“${old}” is retired. Opening its last working build…`);
-    location.replace(`../arising-studies/index.html${location.search}${location.hash}`);
-    return;
-  }
   const scene = readScene(query, location.hash);
   studies(scene);
+  const old = retired.filter((name) => query.has(name));
+  if (old.length) message(`${old.join(', ')} in the address is retired. Showing ${scene.title}.`);
   operation = 'Loading the Arising runtime';
   message(operation);
   await watch(init(), operation);

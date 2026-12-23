@@ -80,7 +80,7 @@ function bladeVariant(code, shade, bend) {
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { view = {}, wind = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
-  const model = Mountains.eye(
+  const model = new Mountains(
     new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]),
     v8.sea,
     wind,

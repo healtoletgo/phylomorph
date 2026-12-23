@@ -97,7 +97,6 @@ export const page: Page = {
       h3('now', 'Where it is today') +
       `<p>The current version is called <b>Arising</b>. It is live at <a href="https://phylomorph.healtoletgo.com/arising/">phylomorph.healtoletgo.com/arising</a> and needs a browser with WebGPU, the modern way for web pages to use graphics hardware. These are real pictures from it.</p>
 <div class="shots">${[
-        ['first', 'First light'],
         ['moons', 'A moon lit by the Sun'],
         ['head', 'The Headland'],
         ['eye', 'The Eye, by day'],

@@ -310,7 +310,8 @@ pub struct Mountains {
 }
 #[wasm_bindgen]
 impl Mountains {
-    pub fn eye(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
+    #[wasm_bindgen(constructor)]
+    pub fn new(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
         if palette.len() != 12 {
             return Err(crate::input::length(
                 "Mountain palette",
@@ -494,7 +495,7 @@ impl Mountains {
     }
     #[wasm_bindgen(js_name=setMoons)]
     pub fn set_moons(&mut self, records: &[f32]) -> Result<(), JsError> {
-        crate::moon::set(Some(&mut self.moons), "Mountains.setMoons", records)
+        crate::moon::set(&mut self.moons, "Mountains.setMoons", records)
     }
     pub fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         self.ephemeris.body(index)
@@ -528,7 +529,7 @@ impl Mountains {
                 "height",
                 "yaw",
                 "pitch",
-                crate::input::lens(true),
+                "focal",
                 "hour",
                 "haze",
                 "band",
@@ -546,7 +547,7 @@ impl Mountains {
         if let Some(angles) = sun {
             crate::input::sun("Mountains.observe", &angles)?;
         }
-        let view = crate::input::view(true, [w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
+        let view = crate::input::view([w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
         self.camera = view.camera();
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; EYE + 1];

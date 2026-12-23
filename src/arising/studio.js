@@ -177,8 +177,8 @@ function listParts(parts, select) {
     );
   }
 }
-export function studio(model, canvas, queue, view, initialParts) {
-  const scene = createScene(initialParts);
+export function studio(model, canvas, queue, view) {
+  const scene = createScene([]);
   let selected, mode, records, uploaded;
   const parts = () => scene.current.parts;
   const part = () => parts().find((p) => p.id === selected);

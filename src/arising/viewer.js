@@ -351,7 +351,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       schedule();
     },
     current,
-    definition.parts,
   );
   const close = () => {
     ui.close();
@@ -775,7 +774,7 @@ function showSetting(input, show) {
 }
 /** @param {import('./scenes.js').Scene} scene */
 function timeControls(scene, change) {
-  const orbit = scene.sky === 'orbit';
+  const orbit = !scene.terrain;
   showSetting(el('brightness'), orbit);
   el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });
   el('orbit').onclick = () => change({ sun: null });

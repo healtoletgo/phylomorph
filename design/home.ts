@@ -15,9 +15,7 @@ const DEMOS: Row[] = [
       ['arising/', 'day', 'Day and night', 'Drag time from noon to stars'],
       ['arising/?headland', 'headland', 'The Headland', 'A coast against the setting Sun'],
       ['arising/?pair', 'pair', 'A pair of moons', 'Two moons over one day'],
-      ['arising-studies/?moons', 'two-moons', 'Two moons', 'Add, move and light a moon'],
       ['arising/?mountains', 'mountains', 'Mountains', 'The land by itself'],
-      ['arising-studies/?first', 'first-light', 'First light', 'A single sunrise'],
     ],
   ],
   [

@@ -1,7 +1,7 @@
 use crate::{
     coast::Ephemeris,
     day, encode, input, moon, night,
-    sky::{lens_ray, ray_at, View},
+    sky::{lens_ray, View},
     Arena, Plan, V, VERTEX,
 };
 use glam::Vec3;
@@ -16,45 +16,24 @@ pub struct DaySky {
     rays: Plan,
     plan: Plan,
     tint_index: Option<usize>,
-    eye: bool,
     ephemeris: Ephemeris,
-    moons: Option<moon::Moons>,
+    moons: moon::Moons,
     samples: std::cell::Cell<u32>,
 }
 #[wasm_bindgen]
 impl DaySky {
     #[wasm_bindgen(constructor)]
     pub fn new(second: bool, daylight: bool) -> Self {
-        Self::build(second, daylight, false)
-    }
-
-    pub fn eye(second: bool, daylight: bool) -> Self {
-        Self::build(second, daylight, true)
-    }
-
-    fn build(second: bool, daylight: bool, eye: bool) -> Self {
         let a = Arena::default();
-        let lens = eye.then(|| lens_ray(&a));
-        let ray = lens.map_or_else(|| ray_at(&a), |v| a.norm(v));
+        let lens = lens_ray(&a);
+        let ray = a.norm(lens);
         let night = |d| {
             if daylight {
                 return a.v([0.; 3]);
             }
-            if let Some(v) = lens {
-                return night::sample(&a, d, a.div(a.f(1.), a.sqrt(a.dot(v, v))), false);
-            }
-            // A pixel step in each raster axis, projected back onto the unit sphere.
-            let z = a.dot(d, a.input3(0, "forward"));
-            let differential =
-                |i| a.minus(a.norm(a.plus(d, a.scale(a.input3(i, "pixel step"), z))), d);
-            let dx = differential(1);
-            let dy = a.minus(
-                a.norm(a.minus(d, a.scale(a.input3(2, "vertical step"), z))),
-                d,
-            );
-            night::light(&a, d, dx, dy)
+            night::sample(&a, d, a.div(a.f(1.), a.sqrt(a.dot(lens, lens))), false)
         };
-        let (light, tint) = day::compose(&a, ray, night, second, eye.then_some(MOONS));
+        let (light, tint) = day::compose(&a, ray, night, second, MOONS);
         let plan = a.compile(light);
         let tint_index = tint.map(|v| plan.original_ids.binary_search(&v.0).unwrap());
         Self {
@@ -63,9 +42,8 @@ impl DaySky {
             rays: a.compile(ray),
             plan,
             tint_index,
-            eye,
             ephemeris: Ephemeris::default(),
-            moons: eye.then(moon::Moons::default),
+            moons: moon::Moons::default(),
             samples: Default::default(),
         }
     }
@@ -78,47 +56,41 @@ impl DaySky {
     pub fn code(&self) -> String {
         format!("{VERTEX}{}{}", day::DISPLAY, self.plan.wgsl())
     }
-    /// Observe: `[width, height, yaw, pitch, fov, days, hour, latitude, brightness, seed]`;
-    /// an eye's `fov` is a focal length in pixels, followed by a lens index, and may end with a sun bearing and elevation.
+    /// Observe: `[width, height, yaw, pitch, focal, lens index, days, hour, latitude, brightness, seed]`, the focal length
+    /// in pixels; a sun bearing and elevation may follow.
     pub fn observe(&mut self, args: &[f64]) -> Result<Vec<f32>, JsError> {
         const OP: &str = "DaySky.observe";
-        let base = 10 + usize::from(self.eye);
-        if args.len() != base && !(self.eye && args.len() == base + 2) {
-            let expected = if self.eye { "11 or 13" } else { "10" };
-            return Err(input::length(OP, expected, args.len()));
-        }
-        let mut fields = vec!["width", "height", "yaw", "pitch", input::lens(self.eye)];
-        if self.eye {
-            fields.push("projection");
-        }
-        fields.extend([
-            "days",
-            "hour",
-            "latitude",
-            "brightness",
-            "seed",
-            "sun bearing",
-            "sun elevation",
-        ]);
-        input::check(OP, args, &fields)?;
-        let (mode, rest) = if self.eye {
-            (args[5], &args[6..])
-        } else {
-            (0., &args[5..])
+        let &[w, h, yaw, pitch, focal, mode, days, hour, lat, brightness, seed, ref sun @ ..] =
+            args
+        else {
+            return Err(input::length(OP, "11 or 13", args.len()));
         };
-        let [days, hour, lat, brightness, seed, ref sun @ ..] = *rest else {
-            unreachable!("the length was checked")
-        };
-        let [w, h, yaw, pitch, fov] = args[..5] else {
-            unreachable!()
-        };
-        let view = input::view(self.eye, [w, h, yaw, pitch, fov, mode]);
         let sun = match *sun {
+            [] => None,
             [bearing, elevation] => Some([bearing, elevation]),
-            _ => None,
+            _ => return Err(input::length(OP, "11 or 13", args.len())),
         };
+        input::check(
+            OP,
+            args,
+            &[
+                "width",
+                "height",
+                "yaw",
+                "pitch",
+                "focal",
+                "projection",
+                "days",
+                "hour",
+                "latitude",
+                "brightness",
+                "seed",
+                "sun bearing",
+                "sun elevation",
+            ],
+        )?;
+        self.view = input::view([w, h, yaw, pitch, focal, mode]);
         let light = self.ephemeris.light([days, hour, lat], sun);
-        self.view = view;
         let mut inputs = [[0.; 4]; MOONS + moon::SLOTS];
         inputs[..day::INPUTS].copy_from_slice(&day::inputs(
             self.view.camera(),
@@ -131,18 +103,13 @@ impl DaySky {
             seed as f32,
             brightness as f32,
         ));
-        let inputs = if let Some(moons) = &mut self.moons {
-            inputs[MOONS..].copy_from_slice(moons.bindings(self.view.edge(), light.sun));
-            &inputs[..]
-        } else {
-            &inputs[..MOONS]
-        };
-        self.plan.update(inputs);
+        inputs[MOONS..].copy_from_slice(self.moons.bindings(self.view.edge(), light.sun));
+        self.plan.update(&inputs);
         Ok(self.plan.uniforms().to_vec())
     }
     #[wasm_bindgen(js_name=setMoons)]
     pub fn set_moons(&mut self, data: &[f32]) -> Result<(), JsError> {
-        moon::set(self.moons.as_mut(), "DaySky.setMoons", data)
+        moon::set(&mut self.moons, "DaySky.setMoons", data)
     }
     pub fn stats(&self) -> Vec<u32> {
         let mut stats = self.plan.stats();
@@ -202,5 +169,70 @@ impl DaySky {
             sum += Vec3::from_array(self.sample_at(Vec3::new(s * r, h, c * r).normalize()));
         }
         (sum / 16.).to_array().to_vec()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sky::Direction;
+
+    const FOCAL: f64 = 779.422_863_4;
+    /// A view at a yaw and pitch, with the Sun due north at an elevation.
+    fn look(sky: &mut DaySky, [w, h]: [f64; 2], [yaw, pitch]: [f64; 2], sun: f64) -> Vec<f32> {
+        sky.observe(&[
+            w, h, yaw, pitch, FOCAL, 0., 20625., 12., 40., 1., 23., 0., sun,
+        ])
+        .unwrap()
+    }
+
+    #[test]
+    fn moon_support_and_order_survive_record_edits() {
+        let mut sky = DaySky::new(false, false);
+        let observer = |sky: &mut DaySky| look(sky, [1400., 900.], [0., 10.], -6.);
+        let at = |elevation| Direction::degrees(-6., elevation).0;
+        let (upper, lower, outside) = (at(23.), at(19.65), at(18.5));
+        let shader = sky.code();
+        let initial = observer(&mut sky);
+        let bare = sky.sample_at(outside);
+        let a = [-6., 23., 3.5, 1., 0.82, 0.58, -1.];
+        let b = [-6., 23., 3.5, 0.58, 0.76, 1., -1.];
+
+        sky.set_moons(&a).unwrap();
+        assert_eq!(observer(&mut sky).len(), initial.len());
+        assert_eq!(sky.sample_at(outside), bare);
+        let crescent = encode(sky.sample_at(lower));
+        assert!(crescent[0] > crescent[2] && crescent[0] > 215);
+        assert!(encode(sky.sample_at(upper))[0] < 50);
+
+        sky.set_moons(&b).unwrap();
+        observer(&mut sky);
+        let top = sky.sample_at(lower);
+        sky.set_moons(&[a, b].concat()).unwrap();
+        observer(&mut sky);
+        assert_eq!(sky.sample_at(lower), top);
+
+        for count in 3..=8 {
+            sky.set_moons(&b.repeat(count)).unwrap();
+            assert_eq!(observer(&mut sky).len(), initial.len());
+            assert_eq!(sky.sample_at(lower), top);
+        }
+        assert!(sky.moons.replace(&a.repeat(9)).is_err());
+        observer(&mut sky);
+        assert_eq!(sky.sample_at(lower), top);
+        assert_eq!(sky.code(), shader);
+    }
+
+    #[test]
+    fn north_then_east() {
+        let mut sky = DaySky::new(false, false);
+        look(&mut sky, [513., 513.], [0., 0.], 0.);
+        assert_eq!(sky.direction(256.5, 256.5), [0., 0., 1.]);
+        let initial = sky.sample_at(Vec3::Z);
+        look(&mut sky, [513., 513.], [90., 0.], 0.);
+        let ray = Vec3::from_slice(&sky.direction(256.5, 256.5));
+        assert!((ray - Vec3::X).length() < 1e-6);
+        assert!(sky.sample_at(ray)[0] < initial[0]);
+        assert_eq!(sky.sample_at(Vec3::Z), initial);
     }
 }
