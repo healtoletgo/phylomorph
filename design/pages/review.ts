@@ -129,7 +129,7 @@ export const page: Page = {
           [
             [
               'Say what this is, and why anyone would want it, on the first page',
-              `<b>Yes</b> ${link('overview', 'The overview')} was rewritten`,
+              `<b>Yes</b> ${link('tour', 'The overview')} was rewritten, and later replaced by the introduction and the tour`,
             ],
             ['Drop matter as a foundation', `<b>Yes</b> ${link('model', 'The model')} replaced it`],
             [

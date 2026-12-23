@@ -12,7 +12,6 @@ import { page as library } from './pages/library.ts';
 import { page as light } from './pages/light.ts';
 import { page as making } from './pages/making.ts';
 import { page as model } from './pages/model.ts';
-import { page as overview } from './pages/overview.ts';
 import { page as painting } from './pages/painting.ts';
 import { page as plan } from './pages/plan.ts';
 import { page as plants } from './pages/plants.ts';
@@ -29,7 +28,7 @@ import { page as water } from './pages/water.ts';
 import { page as weak } from './pages/weak.ts';
 
 export const GROUPS: Group[] = [
-  { name: 'Overview', pages: [overview, tour] },
+  { name: 'Tour', pages: [tour] },
   { name: 'Guide', pages: [experience, thoughts, making, practices] },
   { name: 'Model', pages: [model, language, transform] },
   { name: 'Library', pages: [painting, light, land, water, plants, views, body] },

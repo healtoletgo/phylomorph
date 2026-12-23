@@ -21,11 +21,11 @@ import { anchorHeadings, explainTerms, stripTags, tagStatusWords } from './text.
 const here = (f: string) => new URL(f, import.meta.url);
 
 /** pages that have no weak point of their own: the front door, the tour, and the list of open questions */
-const NO_WEAK_POINT = ['overview', 'tour', 'questions'];
+const NO_WEAK_POINT = ['tour', 'questions'];
 /** pages the build writes itself, from the decisions: Every change and Weak points */
 const GENERATED = ['changes', 'weak'];
 /** pages that get no explained words and no summary box */
-const PLAIN = ['changes', 'overview', 'weak'];
+const PLAIN = ['changes', 'weak'];
 const GRAVE: Record<number, string> = {
   1: 'Could sink the idea',
   2: 'Could hurt the people using it, or the project',
@@ -226,16 +226,6 @@ const derive = () => {
   const pageOf = (id: string) => built.find((b) => b.page.id === id);
   const weakPage = pageOf('weak');
   if (weakPage) weakPage.html = deriveWeak();
-  const overview = pageOf('overview');
-  if (overview)
-    overview.html = overview.html.replace(
-      '<!--WEAK3-->',
-      `<ul class="weaks">${['language', 'plants', 'experience']
-        .map((id) => weakOf(id))
-        .filter((c) => c !== undefined)
-        .map(weakRow)
-        .join('')}</ul><p><a href="#weak">Every page has one.</a></p>`,
-    );
   // a change with `to` that no page shows is lost
   const registered = registerChanges();
   for (const d of DECISIONS)
@@ -254,10 +244,7 @@ const derive = () => {
     );
     const mentions = from.length
       ? `<p class="back">Mentioned in ${from
-          .map(
-            (f) =>
-              `<a href="#${f.page.id}">${f.group === f.page.title || f.page.id === 'overview' ? 'Overview' : named(f)}</a>`,
-          )
+          .map((f) => `<a href="#${f.page.id}">${f.group === f.page.title ? f.group : named(f)}</a>`)
           .join(', ')}</p>`
       : '';
     owner.html = owner.html.replace(backlinks(change.id), mentions);
@@ -281,8 +268,7 @@ const render = (site: boolean) => {
       b.page.id,
       headings.filter((h) => h.level === '2').map((h) => [h.id, h.text]),
     );
-    for (const h of headings)
-      index.push([h.text, b.page.id === 'overview' ? 'Overview' : `${b.group} › ${b.page.title}`, h.id]);
+    for (const h of headings) index.push([h.text, `${b.group} › ${b.page.title}`, h.id]);
   }
   const nextLink = (i: number) => {
     const n = built[i + 1];
@@ -319,7 +305,7 @@ const render = (site: boolean) => {
     head: site
       ? '<link rel="icon" href="../img/mark.svg" type="image/svg+xml"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">'
       : '<meta name="claude:search" content="The complete design document for Phylomorph.">',
-    home: site ? ['../', 'Phylomorph, home'] : ['#overview', 'Phylomorph, overview'],
+    home: site ? ['../', 'Phylomorph, home'] : ['#tour', 'Phylomorph, the tour'],
     nav,
     main: `${pages}\n${words}`,
     style: css,

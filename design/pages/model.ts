@@ -1,5 +1,6 @@
 import { decision } from '../decide.ts';
 import { arr, box, fig, h3, svg, table } from '../lib.ts';
+import { WORDS } from '../meta.ts';
 import type { Page } from '../page.ts';
 
 export const page: Page = {
@@ -164,6 +165,11 @@ export const page: Page = {
             ['Phenomenon', 'form. One word for one meaning'],
             ['Step, in the runtime', 'node, as the kernel’s code already says. Step means a stage of the plan'],
           ],
+        ) +
+        h3('words', 'Words used in this document') +
+        table(
+          ['Word', 'Meaning here'],
+          WORDS.map(({ term, meaning }) => [`<b>${term}</b>`, meaning]),
         ),
     },
     {

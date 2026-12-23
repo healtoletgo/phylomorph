@@ -2,9 +2,48 @@
 // to the machine, and proposes one model in place of the six lists the document has now. Not yet part of the site.
 //   node design/intro.ts <folder>      writes <folder>/index.html and the pictures it uses
 import fs from 'node:fs';
-import { fig, table } from './lib.ts';
-import { concept } from './pages/overview.ts';
+import { arr, B, fig, mid, svg, table, txt } from './lib.ts';
 import { shell } from './shore.ts';
+
+const ring = (r: number, o: number) =>
+  `<path d="M${450 - r} 440A${r} ${r} 0 0 1 ${450 + r} 440" fill="none" stroke="currentColor" stroke-width="1.3" opacity="${o}"/>`;
+
+const concept = svg(
+  900,
+  480,
+  'The Eye at the centre, with thoughts and breath closest, body and grass further out, mountains beyond, and the Sun and stars at infinity',
+  `<path d="M30 440A420 420 0 0 1 870 440Z" fill="var(--dusk)"/>` +
+    ring(420, 0.5) +
+    ring(300, 0.5) +
+    ring(180, 0.5) +
+    `<circle cx="450" cy="428" r="34" fill="var(--violet)"/>` +
+    mid(450, 434, 'The Eye', `${B} style="fill:var(--bg);font-size:14px"`) +
+    `<path d="M322 318h96v40h-62l-14 13v-13h-20z" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>` +
+    mid(370, 344, 'a thought') +
+    `<path d="M494 352q14-18 28 0t28 0 28 0" fill="none" stroke="var(--violet)" stroke-width="4"/>` +
+    mid(536, 334, 'a breath') +
+    `<path d="M212 392q-10-30-22-40M216 392q0-34 4-50M221 392q8-26 24-38" fill="none" stroke="var(--good)" stroke-width="5" stroke-linecap="round"/>` +
+    mid(218, 418, 'grass') +
+    `<g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M668 412v-32q0-9 7-9t7 9v-22q0-8 7-8t7 8v24q0-8 7-8t7 8v22q0 22-20 22t-22-14z"/></g>` +
+    mid(690, 336, 'a hand') +
+    `<path d="M250 268 310 178 338 214 366 170 424 268Z" fill="var(--violet)" opacity=".55"/><path d="M310 178 338 214 366 170 424 268H330Z" fill="var(--violet)" opacity=".5"/>` +
+    mid(336, 292, 'a mountain') +
+    `<circle cx="585" cy="128" r="38" fill="#f0934f"/>` +
+    mid(585, 190, 'the Sun') +
+    [
+      [410, 64],
+      [455, 44],
+      [430, 96],
+      [486, 78],
+      [508, 50],
+    ]
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="currentColor"/>`)
+      .join('') +
+    mid(452, 122, 'stars') +
+    txt(642, 466, 'near') +
+    arr('M680 461H824') +
+    txt(832, 466, 'infinite'),
+);
 
 const here = (p: string) => new URL(p, import.meta.url).pathname;
 /** the pictures the essay shows, from design/img/ */

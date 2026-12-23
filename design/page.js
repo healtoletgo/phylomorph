@@ -5,8 +5,8 @@ const pages=[...document.querySelectorAll('.page')],at={},last={};
 const coast=document.querySelector('.shore');
 let now;
 const nav=document.querySelector('.sea-nav');
-// every state of the menu is a page: the first part (Overview) is the top of the tree, so Contents shows the
-// overview and every part; any other part's page shows only that part, under a Contents link back to the overview
+// every state of the menu is a page: the first part (the Tour) is the top of the tree, so Contents shows the
+// first page and every part; any other part's page shows only that part, under a Contents link back to the first page
 const home=nav.querySelector('.grp')?.dataset.t;
 const back=document.createElement('a');back.className='back-all';back.href='#'+pages[0].id;back.innerHTML='<span aria-hidden="true">‹</span> Contents';
 nav.querySelector('.grp')?.before(back);
@@ -16,9 +16,10 @@ const mark=()=>{nav.classList.toggle('rooted',now.dataset.t!==home);
 };
 function show(id){
   let el=null;
-  try{el=document.getElementById(decodeURIComponent(id))}catch(e){tell(`The address ends in a part that can't be read (#${id}), so this opens the overview: ${e.message}`)}
+  try{el=document.getElementById(decodeURIComponent(id))}catch(e){tell(`The address ends in a part that can't be read (#${id}), so this opens the first page: ${e.message}`)}
   if(!el&&id==='matter')el=document.getElementById('forms');
-  if(!el&&id&&id!=='overview')tell(`No section is called “${id}”; this is the overview. Try Find a section.`);
+  if(!el&&id==='overview')el=pages[0]; // the overview page went on 2026-12-22; its old address opens the first page
+  if(!el&&id)tell(`No section is called “${id}”; this is the first page. Try Find a section.`);
   const page=el?.closest('.page')||pages[0],same=page===now;
   if(!same){
     if(now)at[now.id]=scrollY;
@@ -49,7 +50,7 @@ document.addEventListener('click',e=>{
     if(location.hash==='#'+id)show(id);else location.hash=id;
   }else if(!e.target.closest('.find'))hits.hidden=true;
 });
-addEventListener('hashchange',()=>show(location.hash.slice(1)||'overview'));
+addEventListener('hashchange',()=>show(location.hash.slice(1)||pages[0].id));
 const find=document.getElementById('find'),hits=document.getElementById('hits');
 // Search, as in mkdocs: every page's sections, by heading and by text; each result names its page and
 // section and shows the words found in place.
@@ -85,7 +86,7 @@ calc.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   const s=document.createElement('span');s.textContent=n?` Sent to the graphics chip: ${n==='Nothing'?'nothing':n}.`:'';calc.querySelector('.says').replaceChildren(t,s)});
 // The live boxes start when first seen, and load the kernel only then.
 {const boxes=document.querySelectorAll('.live');const seen=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){seen.unobserve(e.target);import('./live.js').then(m=>m.start(e.target),err=>{console.error(err);const o=e.target.querySelector('.live-out');o.classList.add('bad');o.textContent='Loading the live example failed. '+err.message})}},{rootMargin:'200px'});boxes.forEach(b=>seen.observe(b))}
-show(location.hash.slice(1)||'overview');
+show(location.hash.slice(1)||pages[0].id);
 
 // a search begun on the home page arrives as ?q=
 {const q=new URLSearchParams(location.search).get('q');if(q){window.shoreSearch();find.value=q;find.dispatchEvent(new Event('input'))}}

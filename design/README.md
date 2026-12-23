@@ -67,7 +67,7 @@ questions page makes its table from them. The Every change page lists the change
 ## Add a weak point, or a word
 
 - A weak point is a `risk` on the decision that would settle it: `risks: [{ grade, text, label }]`, where `label` says
-  what would settle it. Every page needs one except `overview`, `tour` and `questions`. Put `page: '<page>'` in the
+  what would settle it. Every page needs one except `tour` and `questions`. Put `page: '<page>'` in the
   risk when the page that carries it is not the decision's own, and `at: '<section id>'` when a section, and not the
   decision, settles it (then add an open decision `<page>-settle` to hold it). `grade` is 1 (could sink the idea), 2
   (could hurt people or the project) or 3 (needs work, the way is known). The page's weak box, the Weak points page

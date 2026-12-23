@@ -27,6 +27,68 @@ export const page: Page = {
       id: 'ux-to',
       title: 'Proposed: look first, then touch anything',
       body:
+        h3('want', 'The experience we want') +
+        `<p>A flower is unfolding near your hand. The last light on the peaks shines through its petals. You touch it, and can see how it is made.</p>
+<p>“Make the mountains open like these petals,” you say. They begin to. “Let the light in the flower fill the valley.” It does. “What was I thinking about, last time I was here?” A photograph is there beside the river, with a few words, and the valley takes on that evening’s light.</p>
+<p>You look down. The same light is in the veins of your hand. You close your eyes. A bell sounds. When you open them, it is night.</p>
+<p class="aside"><b>How much of that is real today?</b> The mountains, the light and private notes. The rest is what this document plans. <a href="#tour">Six studies</a> already show separate pieces of it.</p>` +
+        h3('who', 'Who it is for') +
+        table(
+          ['Someone who wants to…', 'Can…'],
+          [
+            ['be somewhere quiet', 'watch a sunset, and never learn that anything can be changed'],
+            ['remember', 'attach a private thought or a photograph to a mountain, and find it there later'],
+            ['make something', 'reshape a mountain, add a moon, or let moonlight fall on one tree only'],
+            ['understand', 'open any part, see how it is made, and change it'],
+          ],
+        ) +
+        '<p>There is no point where a visitor “becomes” a creator. They get curious about something and follow it.</p>' +
+        h3('rules', 'Four ideas that decide everything else') +
+        `<div class="four">${[
+          [
+            'The Eye is fixed',
+            'The person never walks. Turning brings the world round, and zooming changes how much of it they see. <a href="#dr-eye">Why it matters</a>',
+          ],
+          [
+            'Everything can affect everything',
+            'A shadow can change the grass. A thought can choose where light falls. <a href="#pl-scene">An example</a>',
+          ],
+          [
+            'The artist outranks physics',
+            'Real light and weather are the starting point. Any of it can be overruled. <a href="#ph-physics">Why</a>',
+          ],
+          ['Nothing is lost', 'Every change is saved, and can be undone. <a href="#ux-save">How</a>'],
+        ]
+          .map(([a, b]) => `<div><b>${a}</b><p>${b}</p></div>`)
+          .join('')}</div>` +
+        h3('read', 'Three ways through') +
+        table(
+          ['You want to…', 'Go to'],
+          [
+            ['<b>See it</b><br>5 minutes', '<a href="#tour">Six studies to open and play with</a>'],
+            [
+              '<b>Understand it</b><br>15 minutes',
+              '<a href="#model">The model</a>, <a href="#transform">Becoming</a>, <a href="#runs">How one experience is calculated</a>. The purple box at the top of each page gives the short version',
+            ],
+            [
+              '<b>Build it</b><br>as long as it takes',
+              '<a href="#plan">The order of work</a>, <a href="#changes">every change</a>, <a href="#library">the library</a>, <a href="#language">the language</a>, <a href="#weak">the weak points</a>',
+            ],
+          ],
+        ) +
+        table(
+          ['Tab', 'The question it answers'],
+          [
+            ['<a href="#model">Model</a>', 'What is this really about?'],
+            ['<a href="#experience">Experience</a>', 'What is it like to use?'],
+            ['<a href="#light">Nature</a>', 'What should it look like?'],
+            ['<a href="#language">Language</a>', 'How is a scene written down, and how does writing become a picture?'],
+            ['<a href="#runs">Architecture</a>', 'How does it work underneath?'],
+            ['<a href="#runs">Implementation</a>', 'Is it fast, and does it break?'],
+            ['<a href="#plan">Plan</a>', 'What happens next, and why in that order?'],
+            ['<a href="#review">Review</a>', 'What could be wrong with all this?'],
+          ],
+        ) +
         `
 <p>At rest there is only the scene and three small marks. Everything else appears when asked for, and goes when finished with. Here is one short visit.</p>
 <div class="phones">${[

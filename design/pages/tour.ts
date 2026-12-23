@@ -1,4 +1,4 @@
-import { h3, link, table } from '../lib.ts';
+import { h3, link, table, ul } from '../lib.ts';
 import type { Page } from '../page.ts';
 
 const S = 'https://phylomorph.healtoletgo.com/';
@@ -17,7 +17,8 @@ export const page: Page = {
       id: 'to-six',
       title: 'Six discoveries',
       body:
-        `<p class="lead">Each of these runs in the browser, and each found something the finished work needs. No single one has them all.</p>
+        `<p class="aside"><b>New here?</b> Start with <a href="${S}">the introduction</a>: what Phylomorph is, the one scene this document follows, and the model. Then open these.</p>
+<p class="lead">Each of these runs in the browser, and each found something the finished work needs. No single one has them all.</p>
 <ol class="tour">${[
           stop(
             1,
@@ -95,7 +96,45 @@ export const page: Page = {
             ['Human form', 'A body that can be posed', 'Warmth, grace'],
           ],
         ) +
-        `<p>All the demos, old and new, are on <a href="${S}#demos">the home page</a>.</p>`,
+        `<p>All the demos, old and new, are on <a href="${S}#demos">the home page</a>.</p>` +
+        h3('now', 'Where it is today') +
+        `<p>The current version is called <b>Arising</b>. It is live at <a href="https://phylomorph.healtoletgo.com/arising/">phylomorph.healtoletgo.com/arising</a> and needs a browser with WebGPU, the modern way for web pages to use graphics hardware. These are real pictures from it.</p>
+<div class="shots">${[
+          ['first', 'First light'],
+          ['moons', 'A moon lit by the Sun'],
+          ['head', 'The Headland'],
+          ['eye', 'The Eye, by day'],
+          ['night', 'Day and night, at midnight'],
+          ['dusk-s', 'The Eye, at dusk'],
+        ]
+          .map(([f, c]) => `<figure><img src="${f}.jpg" alt="${c}"><figcaption>${c}</figcaption></figure>`)
+          .join('')}</div>` +
+        table(
+          ['Works well', 'Partly there', 'Not there yet'],
+          [
+            [
+              ul([
+                'Skies, sunsets, stars and moons',
+                'Looking around by touch',
+                'Mountains, sea and changing daylight',
+                'Private notes with photos or audio',
+              ]),
+              ul([
+                'Editing: full for moons, a few sliders for land',
+                'Undo: moons only',
+                'Saving: notes and settings only',
+              ]),
+              ul([
+                'Grass, trees, rivers, clouds, cast shadows',
+                'The body, and ambient sound',
+                'Thoughts inside the scene',
+                'Anything turning into anything else',
+                'Other people, or an AI companion',
+              ]),
+            ],
+          ],
+        ) +
+        '<p>Two earlier versions, Landfall and Bedrock, had grass and more scenery. They are frozen, and Arising replaces them with a simpler foundation. <a href="https://phylomorph.healtoletgo.com/#demos">Every earlier version still runs</a> and can be opened.</p>',
     },
   ],
 };
