@@ -294,8 +294,8 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     probe,
     rebuild,
     idle: target.idle,
-    draw(v) {
-      return target.draw(prepare(v, canvas.width, canvas.height));
+    draw(v, times = 1) {
+      return target.draw(prepare(v, canvas.width, canvas.height), undefined, undefined, times);
     },
     destroy() {
       terrain.free();

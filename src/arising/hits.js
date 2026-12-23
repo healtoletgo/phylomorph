@@ -76,6 +76,11 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
     return changed || (pipeline && resized(width, height)) || values.some((value, i) => !Object.is(value, prepared[i]));
   }
 
+  /** Bench only: run the pass again on the next draw although nothing changed. */
+  function again() {
+    changed = true;
+  }
+
   function encode(encoder, width, height, timestampWrites) {
     if (!needsBuild(width, height)) return false;
     device.queue.writeBuffer(uniform, 0, values);
@@ -149,5 +154,5 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
     stats.activeBytes = 0;
   }
 
-  return { stats, grid, setHits, setGrid, readHits, needsBuild, encode, destroy };
+  return { stats, grid, setHits, setGrid, readHits, needsBuild, again, encode, destroy };
 }

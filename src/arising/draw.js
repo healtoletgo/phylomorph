@@ -241,7 +241,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
-  function draw(values, width = canvas?.width, height = canvas?.height) {
+  /** `times` above 1 (bench only) draws the same frame again, hits pass included, each with its own timestamps. */
+  function draw(values, width = canvas?.width, height = canvas?.height, times = 1) {
     if (field && !field.stats.handle) return false;
     const resized = width !== lastWidth || height !== lastHeight;
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
@@ -256,7 +257,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     }
 
     const view = context ? context.getCurrentTexture().createView() : targetView;
-    submit(encode(values, view, format, width, height, timing.writes()));
+    for (let n = 0; n < times; n++) {
+      if (n > 0) hits?.again();
+      submit(encode(values, view, format, width, height, timing.writes()));
+    }
     last.set(values);
     lastWidth = width;
     lastHeight = height;
@@ -425,7 +429,12 @@ function createTiming(device, stats, submit) {
       // the hits pass is only encoded when the view changed; `parts` is each frame's hits pass and picture pass alone
       const parts = Array.from({ length: count }, (_, i) => ({
         hits: hitsRan[i] ? ms(i * 4, i * 4 + 1) : 0,
-        picture: ms(i * 4 + 2, i * 4 + 3),
+        // the passes overlap on the GPU (the picture's own begin comes before the hits pass has ended): the picture is counted
+        // from the hits pass's end, so the two never overlap and sum to the frame
+        picture: hitsRan[i] ? ms(i * 4 + 1, i * 4 + 3) : ms(i * 4 + 2, i * 4 + 3),
+        // the draw's first and last timestamps, absolute (ms), for a frame drawn more than once
+        start: Number(times[i * 4 + (hitsRan[i] ? 0 : 2)]) / 1e6,
+        end: Number(times[i * 4 + 3]) / 1e6,
       }));
       const totals = Array.from({ length: count }, (_, i) => (hitsRan[i] ? ms(i * 4, i * 4 + 3) : parts[i].picture));
       return Object.assign(totals, { parts });

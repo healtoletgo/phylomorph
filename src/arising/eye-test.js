@@ -18,6 +18,9 @@ async function checkTranslation(scene, view) {
 
 const BUDGET_S = 30;
 const FRAMES = 30;
+// a row with the blades off draws the same frame this many times a frame, so the GPU stays loaded and its clock up; the row
+// reports one draw's cost (the time over this)
+const REPEAT = 3;
 // Every row but the reference is measured with the blades off, so the picture's own cost shows. The switches are values
 // in one table (true = as normal), each compiled out of its shader or its pipeline, never branched on: depthWrite (the
 // picture writes no frag_depth and has no depth attachment) and grassCode (all the Eye's grass, wind and waves left out
@@ -69,30 +72,39 @@ function apply(scene, row) {
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
-async function segment(scene, patch) {
+async function segment(scene, patch, times) {
   const { target } = scene;
-  const draw = (i) => {
-    if (!scene.draw({ ...scene.opening, ...patch(i) })) throw new Error('Missing benchmark frame');
+  const draw = (i, again) => {
+    if (!scene.draw({ ...scene.opening, ...patch(i) }, again)) throw new Error('Missing benchmark frame');
   };
-  draw(-1);
+  draw(-1, 1);
   await scene.idle();
-  if (target.timestamp) target.startTiming(FRAMES);
+  if (target.timestamp) target.startTiming(FRAMES * times);
   const host = [],
     interval = [];
   let last = null;
   for (let i = 0; i < FRAMES; i++) {
     const start = performance.now();
-    draw(i);
-    host.push(performance.now() - start);
+    draw(i, times);
+    host.push((performance.now() - start) / times);
     if (last !== null) interval.push(start - last);
     last = start;
     await scene.idle();
     await nextFrame();
   }
-  const gpu = target.timestamp ? await target.finishTiming() : null;
+  const measured = target.timestamp ? await target.finishTiming() : null;
+  // a frame drawn `times` times (hits pass included) reports its whole span over `times`, so a row is one draw's cost with
+  // the GPU kept busy; its hits and picture parts are the frame's first draw alone (the later ones queue behind the last)
+  const frames = measured && Array.from({ length: FRAMES }, (_, i) => measured.parts.slice(i * times, (i + 1) * times));
+  const gpu =
+    frames &&
+    Object.assign(
+      frames.map((draws) => (draws.at(-1).end - draws[0].start) / times),
+      { frames },
+    );
   const parts = (name) =>
     percentile(
-      gpu.parts.map((part) => part[name]),
+      gpu.frames.map((draws) => draws[0][name]),
       0.5,
     );
   return {
@@ -152,14 +164,16 @@ export async function measure(scene, canvas, view, run = {}) {
         progress(results.length + 1, total);
         apply(scene, row);
         const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
-        const result = { ...(await segment(scene, patch)), row, view: v, pass: name, at: seconds() };
+        const times = row.blades ? 1 : REPEAT;
+        const result = { ...(await segment(scene, patch, times)), row, times, view: v, pass: name, at: seconds() };
         result.drawn = { ...scene.target.bladeStats };
         results.push(result);
         const g = result.gpu;
+        const again = times > 1 ? ` · ×${times} per frame, time ÷ ${times}` : '';
         message(
           `${label(row)} · ${VIEWS[v].name} (${name}) · n ${result.n} · GPU ${
             g ? `${ms(g.median)} / ${ms(g.p10)} / ${ms(g.p90)} / ${ms(g.p95)}` : 'n/a'
-          } ms (median/p10/p90/p95)${g ? ` = hits ${ms(g.hits)} + picture ${ms(g.picture)}` : ''} · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
+          } ms (median/p10/p90/p95)${again}${g ? ` = hits ${ms(g.hits)} + picture ${ms(g.picture)}` : ''} · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
         );
       }
     }
@@ -167,7 +181,9 @@ export async function measure(scene, canvas, view, run = {}) {
     scene.target.showBlades(true);
     scene.showPicture(true, true);
   }
-  const lines = [`${width} × ${height} · GPU median ms by switch, blades off (A forward, B reversed)`];
+  const lines = [
+    `${width} × ${height} · GPU median ms by switch, blades off, each frame drawn ×${REPEAT} and timed ÷ ${REPEAT} (A forward, B reversed)`,
+  ];
   // each switch's cost: (all on) - (that one off), averaged over the passes of a view; total, hits pass, picture pass
   const costs = [];
   const metric = {
@@ -189,11 +205,16 @@ export async function measure(scene, canvas, view, run = {}) {
     lines.push(`${name} · picture all on · ${show(allOn)}`);
     for (const s of SWITCHES) {
       const off = of((row) => !row[s] && SWITCHES.every((o) => o === s || row[o]));
+      if (off.length === 0 || allOn.length === 0) {
+        lines.push(`${name} · ${s} off · not run in this view`);
+        continue;
+      }
       const cost = mean(allOn, metric.total) - mean(off, metric.total);
       costs.push({ view: name, switch: s, ms: cost });
       lines.push(`${name} · ${s} off · ${show(off)} · costs ${ms(cost)} ms`);
     }
-    lines.push(`${name} · all off · ${show(of((row) => SWITCHES.every((s) => !row[s])))}`);
+    const none = of((row) => SWITCHES.every((s) => !row[s]));
+    lines.push(`${name} · all off · ${none.length ? show(none) : 'not run in this view'}`);
     const ref = results.filter((r) => r.view === v && r.row.blades);
     lines.push(`${name} · blades on (reference) · ${show(ref)}`);
   }
