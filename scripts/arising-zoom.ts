@@ -7,7 +7,7 @@
 //   node scripts/arising-zoom.ts [--yaw 58.66] [--pitches 7.04] [--fovs 4,6,9,12.2,15,25,40,78] [--size 1000x700]
 //   [--dpr 1] [--tol 0.08] [--out /abs/prefix] [--query eye&blades=off]
 // Exit 1 when any share is further from 1 than --tol. Build first (npm run arising, npm run build).
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -77,44 +77,52 @@ const cut =
   `else if (performance.now() - t0 > 1200) no(new Error('arisingRuntime is not there')); ` +
   'else setTimeout(w, 30); })(); });' +
   `const s = window.arisingRuntime; if (${leave.includes('blades')}) s.target.showBlades(false); ` +
-  `if (${leave.includes('mean')}) s.showPicture(false, true);`;
-function shoot(pitch: number, fov: number): string {
+  `if (${leave.includes('mean')}) { await s.buildPicture(false, true); s.showPicture(false, true); }`;
+/** shot.ts once: its exit code and what it said */
+const shot = (words: string[]): Promise<{ status: number | null; said: string }> =>
+  new Promise((done, no) => {
+    const child = spawn('npm', ['run', '-s', 'shot', '--', ...words], {
+      env: { ...process.env, SHOT_FLAGS: flags },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let said = '';
+    child.stderr.setEncoding('utf8').on('data', (text: string) => {
+      said += text;
+    });
+    child.on('error', no);
+    child.on('close', (status) => done({ status, said }));
+  });
+async function shoot(pitch: number, fov: number): Promise<string> {
   const png = outPrefix ? `${outPrefix}-p${pitch.toFixed(1)}-f${fov}.png` : join(dir, `p${pitch}-f${fov}.png`);
   const page = `arising/index.html?${query}#yaw=${yaw}&pitch=${pitch}&fov=${fov}`;
   for (const attempt of [1, 2]) {
-    const r = spawnSync(
-      'npm',
-      [
-        'run',
-        '-s',
-        'shot',
-        '--',
-        page,
-        '--out',
-        png,
-        '--size',
-        size,
-        '--dpr',
-        dpr,
-        '--wait',
-        '4000',
-        '--timeout',
-        '60000',
-        ...(leave[0] ? ['--js', cut] : []),
-      ],
-      { encoding: 'utf8', env: { ...process.env, SHOT_FLAGS: flags } },
-    );
+    const r = await shot([
+      page,
+      ...['--out', png, '--size', size, '--dpr', dpr, '--wait', '4000', '--timeout', '60000'],
+      ...(leave[0] ? ['--js', cut] : []),
+    ]);
     if (r.status === 0) return png;
     process.stderr.write(
-      `arising-zoom: shot at pitch ${pitch}, ${fov}° failed (attempt ${attempt}): ${(r.stderr || '').slice(-300)}\n`,
+      `arising-zoom: shot at pitch ${pitch}, ${fov}° failed (attempt ${attempt}): ${r.said.slice(-300)}\n`,
     );
   }
   return fail(`shot at pitch ${pitch}, ${fov}° failed twice`);
 }
 
+// a few Chromes at once: the pictures are judged by colour, which load cannot change
+const AT_ONCE = 4;
+const views = pitches.flatMap((pitch) => fovs.map((fov) => ({ pitch, fov })));
+const pictures = new Map<string, string>();
+const queue = [...views];
+await Promise.all(
+  Array.from({ length: AT_ONCE }, async () => {
+    for (let v = queue.shift(); v; v = queue.shift()) pictures.set(`${v.pitch}/${v.fov}`, await shoot(v.pitch, v.fov));
+  }),
+);
+
 let worst = 0;
 for (const pitch of pitches) {
-  const means = fovs.map((f) => patchMean(shoot(pitch, f), f));
+  const means = fovs.map((f) => patchMean(pictures.get(`${pitch}/${f}`) as string, f));
   const ref = means[0] as [number, number, number];
   process.stdout.write(`pitch ${pitch.toFixed(2)} (share of the ${fovs[0]}° patch, linear R/G/B):\n`);
   fovs.forEach((f, i) => {

@@ -137,6 +137,7 @@ pub(crate) fn stand(
     normal: V,
     at: V,
     footprint: F,
+    distance: F,
     height: [f32; 2],
     sun: V,
     day: F,
@@ -147,17 +148,20 @@ pub(crate) fn stand(
 ) -> Stand {
     let lean = lean(a, w, at, footprint);
     stand_leaning(
-        a, ray, normal, footprint, height, lean, sun, day, sunlit, fill, warm, filtered,
+        a, ray, normal, distance, height, lean, sun, day, sunlit, fill, warm, filtered,
     )
 }
 
-/// The stand with no wind: where the blades are drawn the mean shows only in their gaps and needs no walk of the wind.
+/// The stand in the wind's mean, without its gusts: where the blades are drawn the mean shows only in their gaps and
+/// needs no walk of the wind. The mean lean stays, because it turns the blades' faces to or from the sun: a stand lit as
+/// if the air were still is another colour.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn calm(
+pub(crate) fn steady(
     a: &Arena,
+    w: &Frame,
     ray: V,
     normal: V,
-    footprint: F,
+    distance: F,
     height: [f32; 2],
     sun: V,
     day: F,
@@ -165,9 +169,12 @@ pub(crate) fn calm(
     fill: V,
     warm: V,
 ) -> Stand {
-    let still = a.v([0., 0., 0.]);
+    let lean = a.scale(
+        a.vec(w.toward_x, a.f(0.), w.toward_z),
+        a.mul(w.speed, a.f(GRASS_LEAN)),
+    );
     stand_leaning(
-        a, ray, normal, footprint, height, still, sun, day, sunlit, fill, warm, true,
+        a, ray, normal, distance, height, lean, sun, day, sunlit, fill, warm, true,
     )
 }
 
@@ -176,7 +183,7 @@ fn stand_leaning(
     a: &Arena,
     ray: V,
     normal: V,
-    _footprint: F,
+    distance: F,
     height: [f32; 2],
     lean: V,
     sun: V,
@@ -193,7 +200,19 @@ fn stand_leaning(
     // (t = 0.25, 0.6, 0.95) share what each third of the height holds of that, over all the stand holds. A low look
     // (a long reach) sees almost only tips; a look from above sees the whole length.
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
-    let blade = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, sunlit, fill, warm);
+    // A drawn blade is lit at its corners and its colour runs straight between them (blades.wgsl), so the mean's does
+    // too: two pieces near the Eye, one from the ring that starts at 6 m (blades.js SEGS, its blades in from 4.8 m).
+    let lit = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, sunlit, fill, warm);
+    let (root, tip) = (lit(0.), lit(1.));
+    let one_piece = a.smooth(c(4.8), c(6.), distance);
+    let middle = a.mix(lit(0.5), a.mix(root, tip, c(0.5)), one_piece);
+    let blade = |t: f32| {
+        if t < 0.5 {
+            a.mix(root, middle, c(2. * t))
+        } else {
+            a.mix(middle, tip, c(2. * t - 1.))
+        }
+    };
     let unhit = |depth: f32| a.exp(a.mul(c(-depth), reach));
     let all = a.sub(c(1.), unhit(1.));
     let high = a.div(a.sub(c(1.), unhit(0.22)), all);

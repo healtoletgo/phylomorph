@@ -177,20 +177,21 @@ fn landscape(
             );
             let shaded = a.scale(ground, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, cover))));
             // the mean's walk (the wind, three lit blades) is paid only where the mean shows: not on rock and snow, and
-            // not under drawn blades, where it shows in a few gaps: there the same lit blades without the wind
+            // not under drawn blades, where it shows in a few gaps: there the same lit blades in the wind's mean
             let share = a.mul(stand, cover);
             let open = a.sub(c(1.), drawn);
-            let calm = grass::calm(a, ray, n, wide, grass, sun, day, sunlit, fill, warm)
-                .shown
-                .mean;
+            let steady =
+                grass::steady(a, &frame, ray, n, distance, grass, sun, day, sunlit, fill, warm)
+                    .shown
+                    .mean;
             let walks = a.mul(share, open);
-            let mean = a.when(a.less(c(0.01), walks), calm, || {
+            let mean = a.when(a.less(c(0.01), walks), steady, || {
                 let walked = grass::stand(
-                    a, &frame, ray, n, p, wide, grass, sun, day, sunlit, fill, warm, true,
+                    a, &frame, ray, n, p, wide, distance, grass, sun, day, sunlit, fill, warm, true,
                 )
                 .shown
                 .mean;
-                a.mix(calm, walked, open)
+                a.mix(steady, walked, open)
             });
             a.mix(shaded, a.scale(mean, patches), share)
         } else {
