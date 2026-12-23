@@ -468,3 +468,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-22/23 | designer (Opus 5.5, main thread) | Site rework end, persona audit, Frame Pressure, kernel fold, grass to Landfall's blades | 24.3k in, 229.0k out, 59.7m cache read, 1.2m cache write ($25.27); session total $40.19, API 2h 9m, wall 12h 50m | session |
 | 2026-12-23 | builder (Sonnet 5.5) | Orin's four: pixel() to point(), depth prepass to hits, compile takes any Values, Frame Pressure numbers in Messages | 132,941 | orin-proposals |
 | 2026-12-23 | builder (Sonnet 5.5) | Orientation instrument on the Orient button (Shawn's spec) | 80,978 | orientation |
+| 2026-12-23 | orin (Opus 5.5) | Copy report and the benchmark's end surface: no new kind, #status, one report(), "benchmark" one word | 34,909 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | 30 s Eye benchmark, switches, Copy report, ?benchmark, status icons (two rounds) | 166,432 | benchmark |
+| 2026-12-23 | builder (Sonnet 5.5) | Benchmark switches as compile-time pictures; shipped WGSL unchanged | 113,468 | benchmark |
