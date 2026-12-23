@@ -501,3 +501,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink pass: dead per-pixel grass walk and unread wind variance removed (55fca097, −289) | 92,682 | lean-and-loud |
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink: Arena::fold, built only by its tests, removed across expr, scalar and lower (b4f1fcda, −588) | 87,844 | lean-and-loud |
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink: Plan.emitted folded into sample; test-only bool inputs removed (6223f7e7, −30) | 66,962 | lean-and-loud |
+| 2026-12-23 | builder (Sonnet 5.5) | Shrink JS: every page reachable; constant parameters and repeated catalogue checks trimmed (5ce388f9, −36) | 76,659 | lean-and-loud |
