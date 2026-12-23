@@ -32,39 +32,82 @@ export function listCells(view, grass) {
   const canvas = mode > 2.5;
   const all = canvas ? cx * px >= Math.PI : Math.abs(tilt) + half >= Math.PI / 2;
   const spread = all ? Math.PI : canvas ? cx * px : Math.asin(Math.min(1, Math.sin(half) / Math.cos(tilt)));
-  // a blade is gone at a third of its length in pixels: its own tallest, over three pixels
-  const reach = Math.min(ENDS.at(-1), grass[1] / (3 * px));
+  // a blade is gone at a third of its length in pixels: drawn_'s own ratio reads the stand's mean height (BLADE_PX 3)
+  const reach = Math.min(ENDS.at(-1), (0.5 * (grass[0] + grass[1])) / (3 * px)) * 1.001;
+  // the earlier, looser reach (the tallest blade) and slots, counted only to report what the exact ones cut
+  const reachOld = Math.min(ENDS.at(-1), grass[1] / (3 * px));
   const rings = [];
   const cells = [];
+  const smooth = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  // a flat ground's pixels in a ring (the eye about 1.7 m up): the wedge's azimuth times height over distance squared
+  const pixelsOf = (a, b) => (2 * spread * 1.7 * (1 / a - 1 / b)) / (px * px);
+  const report = [];
   let from = 0;
   for (let k = 0; k < ENDS.length && from < reach; k++) {
-    const end = Math.min(ENDS[k], reach * 1.25);
+    const end = Math.min(ENDS[k], reach);
     const size = CELL0 * 2 ** k;
     const near = k > 0 ? 0.8 * ENDS[k - 1] : 0;
     // the cell's most blades, in tufts; the draw lists the share the ring's near edge keeps
     const most = TUFT * Math.ceil((DENSITY * size * size) / TUFT);
     const edge = Math.max(near, 0.1);
     const thin = Math.min(1, (0.5 * 1) / Math.max(DENSITY * count(edge, px) * (edge * px) ** 2, 1e-9));
-    const slots = Math.min(most, TUFT * Math.ceil((most * count(edge, px) * thin) / TUFT) + TUFT);
+    const slotsOld = Math.min(most, TUFT * Math.ceil((most * count(edge, px) * thin) / TUFT) + TUFT);
+    // the most a slot's rank can be under, over the ring: the share listed (and thinned, facing the eye) times the
+    // ring's own bands, the largest of 48 distances with 2% over (the shader's keep, at facing 1)
+    let share = 0;
+    const last = Math.max(end, near + 1e-3);
+    for (let n = 0; n <= 48; n++) {
+      const d = Math.max(0.01, near + ((last - near) * n) / 48);
+      const bands =
+        (k > 0 ? smooth(0.8 * ENDS[k - 1], ENDS[k - 1], d) : 1) *
+        (k < ENDS.length - 1 ? 1 - smooth(0.8 * ENDS[k], ENDS[k], d) : 1);
+      share = Math.max(share, bands * Math.min(count(d, px), 0.5 / (DENSITY * (d * px) ** 2)));
+    }
+    const slots = Math.min(most, TUFT * Math.ceil((most * Math.min(1, share * 1.02)) / TUFT));
     const first = cells.length / 4;
-    const lo = Math.floor(-end / size) - 1;
-    const hi = Math.ceil(end / size) + 1;
-    for (let j = lo; j <= hi; j++) {
-      for (let i = lo; i <= hi; i++) {
+    const lo = Math.floor(-last / size) - 1;
+    const hi = Math.ceil(last / size) + 1;
+    const lo0 = Math.floor(-Math.min(ENDS[k], reachOld * 1.25) / size) - 1;
+    const hi0 = Math.ceil(Math.min(ENDS[k], reachOld * 1.25) / size) + 1;
+    let before = 0;
+    for (let j = Math.min(lo, lo0); j <= Math.max(hi, hi0); j++) {
+      for (let i = Math.min(lo, lo0); i <= Math.max(hi, hi0); i++) {
         const x = (i + 0.5) * size;
         const z = (j + 0.5) * size;
         const d = Math.hypot(x, z);
         const slack = 0.75 * size * Math.SQRT2 + 1;
-        if (d - slack > end || d + slack < near) continue;
-        if (!all && d > 3 * size) {
+        const endOld = Math.min(ENDS[k], reachOld * 1.25);
+        const wedge = (() => {
+          if (all || d <= 3 * size) return true;
           let off = Math.abs(Math.atan2(x, z) - bearing);
           off = Math.min(off, 2 * Math.PI - off);
-          if (off > spread + Math.asin(Math.min(1, slack / d))) continue;
-        }
+          return off <= spread + Math.asin(Math.min(1, slack / d));
+        })();
+        if (!wedge) continue;
+        if (!(d - slack > endOld || d + slack < near)) before++;
+        // the cell holds roots in [i, i+1) cells, and a root may stray 6 mm: its nearest and its farthest point
+        const gap = (a) => Math.max(0, a * size, -(a + 1) * size);
+        const reachX = Math.max(Math.abs(i * size), Math.abs((i + 1) * size));
+        const reachZ = Math.max(Math.abs(j * size), Math.abs((j + 1) * size));
+        const nearest = Math.hypot(gap(i), gap(j)) - 0.01;
+        const farthest = Math.hypot(reachX, reachZ) + 0.01;
+        if (nearest >= end || farthest <= near) continue;
         cells.push(i, j, k, 0);
       }
     }
-    rings.push({ first, count: cells.length / 4 - first, segs: SEGS[k], slots, most, size, near, end });
+    const count1 = cells.length / 4 - first;
+    rings.push({ first, count: count1, segs: SEGS[k], slots, most, size, near, end });
+    const blades = count1 * slots;
+    const cutA = Math.max(0, before - count1) * slotsOld;
+    const cutB = count1 * (slotsOld - slots);
+    const verts = (2 * SEGS[k] - 1) * 3;
+    const pixels = pixelsOf(Math.max(near, 0.5), Math.max(end, near + 1e-3));
+    report.push(
+      `ring ${k}: ${near.toFixed(1)}-${end.toFixed(1)} m, ${count1} cells, ${slots} slots, ${blades} blades, ${blades * verts} vertices; cut ${cutA} by reach (a), ${cutB} by rank (b); ~${Math.round(pixels)} pixels of flat ground (c)`,
+    );
     from = end;
   }
   // per ring: (cell, near, end, slots), (segs, most, in from, in to), (out from, out to)
@@ -77,7 +120,7 @@ export function listCells(view, grass) {
     );
     if (next) table.set([0.8 * ENDS[k], ENDS[k]], 12 * k + 10);
   });
-  return { rings, cells: new Float32Array(cells), table };
+  return { rings, cells: new Float32Array(cells), table, report };
 }
 
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
@@ -131,7 +174,16 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
   let instanceBytes = 0;
   let listed = { rings: [] };
   let key = '';
-  const stats = { blades: 0, instances: 0, rings: 0, vertices: 0, drawnInstances: 0, drawnVertices: 0, drawnRings: 0 };
+  const stats = {
+    report: [],
+    blades: 0,
+    instances: 0,
+    rings: 0,
+    vertices: 0,
+    drawnInstances: 0,
+    drawnVertices: 0,
+    drawnRings: 0,
+  };
 
   function set(values, lengths) {
     if (lengths.length !== 4) throw new Error(`Blades: expected 4 value blocks, got ${lengths.length}.`);
@@ -160,6 +212,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     }
     device.queue.writeBuffer(instances, 0, listed.cells);
     device.queue.writeBuffer(ringBuffer, 0, listed.table);
+    stats.report = listed.report;
     stats.instances = listed.cells.length / 4;
     stats.rings = listed.rings.length;
     stats.blades = listed.rings.reduce((n, r) => n + r.count * r.slots, 0);
@@ -191,7 +244,7 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
     stats.drawnInstances = 0;
     stats.drawnVertices = 0;
     for (const r of rings) {
-      if (!r.count) continue;
+      if (!r.count || !r.slots) continue;
       pass.draw(r.slots * (2 * r.segs - 1) * 3, r.count, 0, r.first);
       stats.drawnInstances += r.count;
       stats.drawnVertices += r.count * r.slots * (2 * r.segs - 1) * 3;

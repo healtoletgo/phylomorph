@@ -163,7 +163,7 @@ export async function measure(scene, canvas, view, run = {}) {
   const nearest = first((row) => !row.farRings && SWITCHES.every((s) => s === 'farRings' || row[s]));
   if (everything?.drawn)
     message(
-      `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).`,
+      `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,
     );
   if (nearest?.drawn)
     message(
