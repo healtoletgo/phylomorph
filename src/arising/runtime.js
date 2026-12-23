@@ -9,13 +9,7 @@ import { unitDirection, validate } from './validation.js';
 // The viewer owns scheduling, input, and the editable scene.
 export async function compile(scene, canvas, fail) {
   const { terrain, direct, view, wind } = scene;
-  if (terrain !== undefined && !['coast', 'v8'].includes(terrain))
-    throw new RangeError(`Unknown terrain "${terrain}". Choose coast or v8.`);
-  if (!terrain && !['orbit', 'light'].includes(scene.sky))
-    throw new RangeError(`Unknown sky "${scene.sky}". Choose orbit or light.`);
   if (terrain === 'v8') {
-    if (!['prefix', 'inverse'].includes(scene.visibility))
-      throw new RangeError(`Unknown visibility "${scene.visibility}". Choose prefix or inverse.`);
     const study = await import('./mountains.js');
     const runtime = await study.createMountains(canvas, fail, {
       inverse: scene.visibility === 'inverse',

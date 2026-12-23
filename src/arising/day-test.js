@@ -1,6 +1,14 @@
 import { DaySky, moon_direction } from './arising.js';
+import { advance } from './clock.js';
 import { checkFields } from './field-test.js';
 import { distribution } from './replay.js';
+
+const dayMs = 86400000;
+function observe(sky, w, h, v) {
+  return sky.observe(
+    new Float64Array([w, h, v.yaw, v.pitch, v.fov, Date.parse(v.date) / dayMs, v.hour, v.latitude, v.brightness, 23]),
+  );
+}
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -8,7 +16,7 @@ function check(ok, message) {
 
 const base = { yaw: 208, pitch: 27, fov: 52, date: '2026-06-21', hour: 0, latitude: 40, brightness: 1, animation: 0 };
 
-async function compare(target, sky, observe) {
+async function compare(target, sky) {
   const points = Array.from({ length: 256 }, (_, i) => [20 + 40 * (i % 16), 20 + 40 * Math.floor(i / 16)]);
   points.push([320, 320]);
   const results = [];
@@ -73,7 +81,7 @@ async function scrub(target, sky, values, w, h) {
   };
 }
 
-export async function replay(renderer, canvas, observe, advance) {
+export async function replay(renderer, canvas) {
   const { width: w, height: h } = canvas;
   const rollover = advance({ ...base, hour: 23.5 }, 60000, '60');
   check(
@@ -109,7 +117,7 @@ export async function replay(renderer, canvas, observe, advance) {
       d[1] = -d[1];
       check(sky.sample(d).every(Number.isFinite), 'Invalid reflection');
     }
-    const comparisons = await compare(target, sky, observe);
+    const comparisons = await compare(target, sky);
     const daylight = new DaySky(false, false, true);
     const code = daylight.code();
     check(!code.includes('textureSample'), 'Daylight uses night field');

@@ -1,12 +1,4 @@
 import { Sky } from './arising.js';
-import { advance } from './clock.js';
-
-const dayMs = 86400000;
-export function observe(sky, w, h, v) {
-  return sky.observe(
-    new Float64Array([w, h, v.yaw, v.pitch, v.fov, Date.parse(v.date) / dayMs, v.hour, v.latitude, v.brightness, 23]),
-  );
-}
 
 /** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] only the Eye's benchmark stops early */
 export async function benchmark(kind, runtime, canvas, view, run) {
@@ -21,7 +13,7 @@ export async function benchmark(kind, runtime, canvas, view, run) {
     case 'coast':
       return (await import('./coast-test.js')).compare(renderer, canvas);
     case 'day': {
-      const r = await (await import('./day-test.js')).replay(renderer, canvas, observe, advance);
+      const r = await (await import('./day-test.js')).replay(renderer, canvas);
       return {
         ...r,
         summary: [

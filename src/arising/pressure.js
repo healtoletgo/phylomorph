@@ -56,11 +56,10 @@ const LABS = STOPS.map(([at, rgb]) => [at, toLab(rgb)]);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 /** Percentage of the frame budget; unbounded. */
-export function loadPercent(workMs, budgetMs = BUDGET_MS) {
+export function loadPercent(workMs) {
   if (!Number.isFinite(workMs) || workMs < 0)
     throw new RangeError(`Frame work must be a finite number of ms >= 0, got ${workMs}.`);
-  if (!(budgetMs > 0)) throw new RangeError(`Frame budget must be > 0 ms, got ${budgetMs}.`);
-  return (100 * workMs) / budgetMs;
+  return (100 * workMs) / BUDGET_MS;
 }
 
 /** What the ring can express: 0 to 200. */
@@ -79,24 +78,19 @@ export function convergenceDeadline(anchor, target, anchorTime, settling) {
 }
 
 /** Centreline radius and width of each band, outermost first. */
-export function bandRadii(diameter = DIAMETER, thickness = THICKNESS, minInterior = 2) {
-  let outer = diameter / 2;
-  const bands = thickness.map((width) => {
+const BANDS = (() => {
+  let outer = DIAMETER / 2;
+  return THICKNESS.map((width) => {
     const radius = outer - width / 2;
     outer -= width;
     return { radius, width };
   });
-  if (!(outer * 2 >= minInterior))
-    throw new RangeError(
-      `Ring diameter ${diameter}px leaves an interior of ${outer * 2}px, under ${minInterior}px. Use a larger diameter or thinner bands.`,
-    );
-  return bands;
-}
+})();
 
 /** SVG path for one arc: 'cpu' fills the left, 'gpu' the right, both from the bottom centre. Zero load: ''. */
-export function arcPath(side, diameter, radius, load) {
+export function arcPath(side, radius, load) {
   if (!(load > 0)) return '';
-  const c = diameter / 2;
+  const c = DIAMETER / 2;
   const r = radius;
   const f = (v) => Number(v.toFixed(3));
   const sign = side === 'cpu' ? -1 : 1;
@@ -126,13 +120,12 @@ export function loadColor(load) {
 const hexOf = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
 /** Six arcs ({d, stroke, width}; d '' = omitted) from six smoothed loads [cpu fast..slow, gpu fast..slow]; null loads are not drawn. */
-export function representation(loads, diameter = DIAMETER, thickness = THICKNESS) {
-  const bands = bandRadii(diameter, thickness);
+export function representation(loads) {
   return loads.map((load, i) => {
-    const band = bands[i % 3];
+    const band = BANDS[i % 3];
     if (load === null) return { d: '', stroke: '', width: band.width };
     return {
-      d: arcPath(i < 3 ? 'cpu' : 'gpu', diameter, band.radius, load),
+      d: arcPath(i < 3 ? 'cpu' : 'gpu', band.radius, load),
       stroke: loadColor(load),
       width: band.width,
     };
@@ -159,14 +152,7 @@ export function formatNumbers(snapshot, flight) {
  * cancel function; `paint(arcs)` receives the six arcs, only when any differs from the last painted.
  * While every average is converged, nothing is scheduled.
  */
-export function createPressure({
-  clock,
-  request,
-  paint,
-  visible = () => true,
-  diameter = DIAMETER,
-  thickness = THICKNESS,
-}) {
+export function createPressure({ clock, request, paint, visible = () => true }) {
   /** @returns {{target: number, anchors: number[], time: number, deadline: number, ms: number|null}} */
   const side = () => ({ target: 0, anchors: [0, 0, 0], time: -1, deadline: 0, ms: null });
   /** @type {{target: number, anchors: number[], time: number, deadline: number, ms: number|null}[]} */
@@ -175,7 +161,6 @@ export function createPressure({
   let cancel = null;
   let last = '';
   let dirty = true;
-  bandRadii(diameter, thickness);
 
   function values(s, now) {
     return s.time >= 0
@@ -185,7 +170,7 @@ export function createPressure({
   function render() {
     if (!dirty || !visible()) return;
     const now = clock();
-    const arcs = representation([...values(sides[0], now), ...values(sides[1], now)], diameter, thickness);
+    const arcs = representation([...values(sides[0], now), ...values(sides[1], now)]);
     dirty = false;
     const key = arcs.map((a) => a.d + a.stroke).join('|');
     if (key !== last) {
@@ -265,15 +250,15 @@ export function createPressure({
 const NS = 'http://www.w3.org/2000/svg';
 
 /** Mount the six arcs in `button`, without changing its layout or behaviour; returns paint(arcs). */
-export function mountRing(button, diameter = DIAMETER, thickness = THICKNESS) {
+export function mountRing(button) {
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${diameter} ${diameter}`);
-  svg.setAttribute('width', String(diameter));
-  svg.setAttribute('height', String(diameter));
+  svg.setAttribute('viewBox', `0 0 ${DIAMETER} ${DIAMETER}`);
+  svg.setAttribute('width', String(DIAMETER));
+  svg.setAttribute('height', String(DIAMETER));
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
   svg.classList.add('frame-pressure');
-  const paths = thickness.concat(thickness).map(() => {
+  const paths = THICKNESS.concat(THICKNESS).map(() => {
     const path = document.createElementNS(NS, 'path');
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke-linecap', 'butt');

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   arcPath,
-  bandRadii,
   convergenceDeadline,
   createPressure,
   displayTarget,
@@ -63,34 +62,20 @@ test('geometry: hemispheres and presets', () => {
 });
 
 test('geometry: exact semicircle, sweep flags, no hemisphere crossing', () => {
-  assert.equal(arcPath('cpu', 42, 19.75, 100), 'M21 40.75A19.75 19.75 0 0 1 21 1.25');
-  assert.equal(arcPath('gpu', 42, 19.75, 400), 'M21 40.75A19.75 19.75 0 0 0 21 1.25');
-  assert.equal(arcPath('cpu', 42, 19.75, 0), '');
+  assert.equal(arcPath('cpu', 19.75, 100), 'M21 40.75A19.75 19.75 0 0 1 21 1.25');
+  assert.equal(arcPath('gpu', 19.75, 400), 'M21 40.75A19.75 19.75 0 0 0 21 1.25');
+  assert.equal(arcPath('cpu', 19.75, 0), '');
   for (const load of [1, 25, 50, 75, 99.9, 100, 150, 200, 1000]) {
-    const cpu = arcPath('cpu', 42, 19.75, load).match(/ ([\d.]+) ([\d.]+)$/);
-    const gpu = arcPath('gpu', 42, 19.75, load).match(/ ([\d.]+) ([\d.]+)$/);
+    const cpu = arcPath('cpu', 19.75, load).match(/ ([\d.]+) ([\d.]+)$/);
+    const gpu = arcPath('gpu', 19.75, load).match(/ ([\d.]+) ([\d.]+)$/);
     assert.ok(Number(cpu[1]) <= 21 && Number(gpu[1]) >= 21, `load ${load}`);
   }
-  near(Number(arcPath('cpu', 42, 19.75, 25).match(/ ([\d.]+) [\d.]+$/)[1]), 21 - 19.75 * Math.sin(Math.PI / 4), 0.001);
+  near(Number(arcPath('cpu', 19.75, 25).match(/ ([\d.]+) [\d.]+$/)[1]), 21 - 19.75 * Math.sin(Math.PI / 4), 0.001);
 });
 
-test('geometry: absolute thickness and valid interior', () => {
-  for (const d of [16, 42, 64]) {
-    const bands = bandRadii(d);
-    assert.deepEqual(
-      bands.map((b) => b.width),
-      [2.5, 1.5, 1],
-    );
-    assert.ok(bands.every((b) => b.radius > 0));
-    near(bands.at(-1).radius - 0.5, d / 2 - 5, 1e-9);
-  }
+test('geometry: absolute thickness', () => {
   assert.deepEqual(
-    bandRadii(42).map((b) => b.radius),
-    [19.75, 17.75, 16.5],
-  );
-  assert.throws(() => bandRadii(11), /interior/);
-  assert.deepEqual(
-    representation([1, 1, 1, 1, 1, 1], 64).map((a) => a.width),
+    representation([1, 1, 1, 1, 1, 1]).map((a) => a.width),
     [2.5, 1.5, 1, 2.5, 1.5, 1],
   );
 });
