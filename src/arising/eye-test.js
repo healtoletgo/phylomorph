@@ -62,12 +62,14 @@ export async function measure(scene, canvas, view) {
   }
   // the same pan with the blades left out (the picture and its mean alone): what the blades cost is the difference
   scene.target.showBlades(false);
-  const patch = (i) => ({ ...view, lens: lenses[0], fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
-  scene.draw(patch(-1));
-  await scene.idle();
-  let walkOff;
+  const off = {};
   try {
-    walkOff = await timed(scene, 12, patch);
+    for (const lens of [lenses[0], 'canvas']) {
+      const patch = (i) => ({ ...view, lens, fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i, hour: 10 });
+      scene.draw(patch(-1));
+      await scene.idle();
+      off[lens] = await timed(scene, 12, patch);
+    }
   } finally {
     scene.target.showBlades(true);
   }
@@ -78,12 +80,14 @@ export async function measure(scene, canvas, view) {
   const rebuilds = stats.depth.builds - before;
   if (stats.revision !== revision || stats.pipelineBuilds !== pipelineBuilds || rebuilds)
     throw new Error('Unexpected rebuild');
+  const walkOff = off[lenses[0]];
   const time = (t) => (t.gpu ? [t.gpu.medianMs, t.gpu.p95Ms].map((n) => n.toFixed(2)).join(' / ') : 'unavailable');
   const summary = [
     `${width} × ${height} · GPU median / p95 ms`,
     'Pan + tilt at 78°',
     ...lenses.map((lens) => `${lens} · ${time(timings[lens])}`),
     `Pan at 78°, blades left out · ${time(walkOff)}`,
+    `Canvas at 78°, blades left out · ${time(off.canvas)}`,
     `24 h relight · ${time(light)}`,
     '0 terrain or pipeline rebuilds',
     `320 × 200 · ${probes} probes`,

@@ -28,8 +28,10 @@ export function listCells(view, grass) {
   const tilt = Math.asin(Math.max(-1, Math.min(1, fy)));
   const corner = Math.hypot(cx, cy) / focal;
   const half = mode === 0 ? Math.atan(corner) : mode === 1 ? 2 * Math.atan(corner / 2) : corner;
-  const all = mode > 2.5 || Math.abs(tilt) + half >= Math.PI / 2;
-  const spread = all ? Math.PI : Math.asin(Math.min(1, Math.sin(half) / Math.cos(tilt)));
+  // canvas is a longitude/latitude map: a pixel's azimuth is the centre's plus its offset, whatever the tilt
+  const canvas = mode > 2.5;
+  const all = canvas ? cx * px >= Math.PI : Math.abs(tilt) + half >= Math.PI / 2;
+  const spread = all ? Math.PI : canvas ? cx * px : Math.asin(Math.min(1, Math.sin(half) / Math.cos(tilt)));
   // a blade is gone at a third of its length in pixels: its own tallest, over three pixels
   const reach = Math.min(ENDS.at(-1), grass[1] / (3 * px));
   const rings = [];
