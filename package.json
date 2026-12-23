@@ -16,7 +16,7 @@
     "lint": "biome check --error-on-warnings . && node scripts/widths.ts && node scripts/arising-controls.ts",
     "format": "biome check --write --error-on-warnings .",
     "test": "node --test \"tests/landfall*.test.ts\"",
-    "test:arising": "node --test tests/arising.test.js tests/pressure.test.js tests/fragments.test.js tests/navigation.test.js tests/orientation.test.js",
+    "test:arising": "node --test tests/arising.test.js tests/pressure.test.js tests/navigation.test.js tests/orientation.test.js",
     "test:kernel": "cargo test --locked --quiet -p arising",
     "test:demos": "node --test \"tests/!(landfall*).test.ts\"",
     "test:quick": "node --test \"tests/*.test.ts\"",

@@ -2,7 +2,7 @@
 // A scene chooses contributions, an execution strategy, editable occurrences
 // and an initial observation. Only the catalogue knows the historical URLs.
 /**
- * @typedef {{title:string, sky?:'light'|'orbit', terrain?:'coast'|'v8', visibility?:'prefix'|'inverse',
+ * @typedef {{title:string, sky?:'light'|'orbit', terrain?:'coast'|'v8',
  * benchmark?:'lens', second?:boolean, daylight?:boolean, wind?:boolean,
  * parts?:{id:string,form:'Moon',label:string}[], view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
  * sun?:[number,number],brightness?:number,ridge?:number,haze?:number,tint?:number}}} Scene
@@ -36,9 +36,8 @@ export const scenes = {
     terrain: 'coast',
     view: { yaw: 301, pitch: 4, fov: 38, hour: 19.18, ridge: 1, haze: 1, tint: 1 },
   },
-  mountains: { title: 'Mountains', terrain: 'v8', visibility: 'prefix' },
-  invisible: { title: 'Invisible Mountain', terrain: 'v8', visibility: 'inverse' },
-  eye: { title: 'The Eye', terrain: 'v8', visibility: 'inverse', benchmark: 'lens', wind: true, view: { fov: 57 } },
+  mountains: { title: 'Mountains', terrain: 'v8' },
+  eye: { title: 'The Eye', terrain: 'v8', benchmark: 'lens', wind: true, view: { fov: 57 } },
 };
 
 // A view in the address of The Eye: `#yaw=270&pitch=-10&fov=40` (degrees). A bad value stops the page with a message.
@@ -61,6 +60,9 @@ function readView(hash) {
   return view;
 }
 
+/** Retired scenes and methods: their last working build is frozen in arising-studies/, where their addresses now go. */
+export const retired = ['invisible', 'prefix', 'scan'];
+
 /** @param {URLSearchParams} query @param {string} [hash] */
 export function readScene(query, hash = '') {
   const id = Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ?? 'day';
@@ -70,10 +72,6 @@ export function readScene(query, hash = '') {
     scene.second ??= false;
     scene.daylight = query.has('daylight');
   }
-  if (scene.visibility) {
-    if (query.has('prefix')) scene.visibility = 'prefix';
-    Object.assign(view, { indexed: !query.has('scan') });
-  }
   if (query.has('canvas')) Object.assign(view, { lens: 'canvas', fov: 78 });
   if (id === 'eye') Object.assign(view, readView(hash));
   const views = [
@@ -81,7 +79,7 @@ export function readScene(query, hash = '') {
     { name: 'Day in a minute', animation: 'cycle' },
     { name: 'Sun sweep', animation: 'sweep', follow: 0 },
     ...(scene.sky === 'light' ? [] : [{ name: 'Moon', follow: 1 }]),
-    ...(scene.sky === 'orbit' || scene.visibility
+    ...(scene.sky === 'orbit' || scene.terrain === 'v8'
       ? [{ name: 'Midnight', observation: { hour: 0, yaw: 175, pitch: 37, fov: 52 } }]
       : []),
   ];

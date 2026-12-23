@@ -93,9 +93,8 @@ struct Shown {
     if rank >= kept * ringBand || drawn <= 0.0 { return out; }
     let H = mix(view[4].z, view[4].w, s.y);
     // the ground under the root
-    let logarithmic = view[4].x > 0.5;
     let radius = max(length(xz), 1e-3);
-    let surface = terrainSurface(radius, xz / radius, terrainAzimuth(xz), logarithmic);
+    let surface = terrainSurface(radius, xz / radius, terrainAzimuth(xz));
     if surface.x <= terrainSea { return out; }
     let eye = grid[0] + terrainClearance;
     let hg = surface.x - eye;

@@ -47,22 +47,22 @@ impl Plan {
 
     /// Let a caller choose the sample lattice, reduction and output representation.
     pub(crate) fn function(&self) -> String {
-        self.emit(false, "", 0, 0)
+        self.emit(false, "", 0)
     }
-    pub(crate) fn function_with(&self, prefix: &str, binding: usize, extra: usize) -> String {
-        self.emit(false, prefix, binding, extra)
+    pub(crate) fn function_with(&self, prefix: &str, binding: usize) -> String {
+        self.emit(false, prefix, binding)
     }
     pub(crate) fn field(&self) -> String {
         assert!(self.slots.iter().all(Option::is_none));
-        self.emit(true, "", 0, 0)
+        self.emit(true, "", 0)
     }
-    fn emit(&self, field: bool, prefix: &str, binding: usize, extra: usize) -> String {
+    fn emit(&self, field: bool, prefix: &str, binding: usize) -> String {
         let mut code = String::new();
         if !field {
             writeln!(
                 code,
                 "@group(0) @binding({binding}) var<uniform> {prefix}bindings: array<vec4f, {}>;",
-                self.uniforms.len() / 4 + extra
+                self.uniforms.len() / 4
             )
             .unwrap();
         }

@@ -17,12 +17,7 @@ export function readLayout(layout) {
 }
 
 const bins = 512;
-export function horizonBytes(inverse) {
-  return columns * (inverse ? bins : rings) * 4;
-}
-export function gridBytes(inverse) {
-  return 4 * horizonStart + horizonBytes(inverse);
-}
+export const gridBytes = () => 4 * (horizonStart + columns * bins);
 // Map all sightline slopes to a finite interval. More bands near level.
 // Each band starts at the earliest radial cell that could reach its lower edge.
 const thresholds = Float64Array.from({ length: bins }, (_, i) => {
@@ -30,14 +25,14 @@ const thresholds = Float64Array.from({ length: bins }, (_, i) => {
   return (0.25 * x) / (1 - Math.abs(x));
 });
 
-// At each bearing, remember the highest slope seen so far from the fixed Eye.
+// At each bearing, remember the first radial cell that could reach each slope from the fixed Eye.
 // Bound the whole cell using the higher endpoint and the more favourable
 // radius. This covers the log interpolant even when its steepest sightline
 // is inside the cell. Interpolating two running maxima gives an upper bound
 // on the maximum of the angular interpolation, even across occlusions.
-export function packGrid(heights, inverse = false) {
+export function packGrid(heights) {
   if (heights.length !== heightCount) throw new Error('Unexpected terrain grid dimensions');
-  const packed = new Float32Array(gridBytes(inverse) / Float32Array.BYTES_PER_ELEMENT);
+  const packed = new Float32Array(gridBytes() / Float32Array.BYTES_PER_ELEMENT);
   packed.set(heights);
   for (let i = 0; i <= rings; i++) packed[radiusStart + i] = r0 * Math.expm1(i * du);
   // central differences over the neighbouring rows and columns: the slope between four such points is interpolated, so
@@ -66,7 +61,6 @@ export function packGrid(heights, inverse = false) {
     const next = (j + 1) % columns;
     let bin = 0;
     const offset = horizonStart + j * bins;
-    let horizon = -Infinity;
     let sector = -Infinity;
     let block = -Infinity;
     let low = Math.max(packed[j], packed[next]);
@@ -74,13 +68,7 @@ export function packGrid(heights, inverse = false) {
       const row = (i + 1) * columns;
       const high = Math.max(packed[row + j], packed[row + next]);
       const upper = upperSlope(i, Math.max(low, high));
-      if (inverse) {
-        while (bin < bins && thresholds[bin] <= upper) packed[offset + bin++] = i;
-      } else {
-        const top = Math.max(packed[row + j], packed[row + j - columns]);
-        horizon = Math.max(horizon, upperSlope(i, top));
-        packed[horizonStart + i * columns + j] = horizon;
-      }
+      while (bin < bins && thresholds[bin] <= upper) packed[offset + bin++] = i;
       block = Math.max(block, upper);
       low = high;
       if ((i + 1) % blockSize === 0 || i + 1 === rings) {
@@ -89,7 +77,7 @@ export function packGrid(heights, inverse = false) {
         block = -Infinity;
       }
     }
-    if (inverse) packed.fill(rings, offset + bin, offset + bins);
+    packed.fill(rings, offset + bin, offset + bins);
     // The outer edge is held flat. Bounding it at both endpoints also covers
     // the below-eye case, where the slope approaches zero farther out.
     const tail = low - eye;
@@ -98,7 +86,7 @@ export function packGrid(heights, inverse = false) {
   return packed;
 }
 
-export function radial(inverse) {
+export function radial() {
   return `
 @group(0) @binding(1) var<storage, read> grid: array<f32>;
 
@@ -152,13 +140,10 @@ fn terrainIndex(r: f32) -> u32 {
   return i;
 }
 
-fn terrainFraction(r: f32, radii: vec2f, logarithmic: bool) -> f32 {
+fn terrainFraction(r: f32, radii: vec2f) -> f32 {
   if (r <= radii.x) { return 0.0; }
   if (r >= radii.y) { return 1.0; }
-  if (logarithmic) {
-    return clamp(log((r + terrainR0) / (radii.x + terrainR0)) / terrainDu, 0.0, 1.0);
-  }
-  return (r - radii.x) / (radii.y - radii.x);
+  return clamp(log((r + terrainR0) / (radii.x + terrainR0)) / terrainDu, 0.0, 1.0);
 }
 
 // The ground's gradient at a stored point (ring m, column c), made once by packGrid.
@@ -167,7 +152,7 @@ fn terrainNode(m: u32, c: u32) -> vec2f {
   return vec2f(grid[at], grid[at + 1u]);
 }
 
-fn terrainSurface(r: f32, direction: vec2f, a: TerrainAzimuth, logarithmic: bool) -> vec3f {
+fn terrainSurface(r: f32, direction: vec2f, a: TerrainAzimuth) -> vec3f {
   let i = terrainIndex(r);
   let inner = terrainCorners(i, a);
   let h0 = terrainLerp(inner.x, inner.y, a.weight);
@@ -177,7 +162,7 @@ fn terrainSurface(r: f32, direction: vec2f, a: TerrainAzimuth, logarithmic: bool
   if (i < terrainRings) {
     let outer = terrainCorners(i + 1u, a);
     let h1 = terrainLerp(outer.x, outer.y, a.weight);
-    t = terrainFraction(r, vec2f(terrainRadius(i), terrainRadius(i + 1u)), logarithmic);
+    t = terrainFraction(r, vec2f(terrainRadius(i), terrainRadius(i + 1u)));
     h = terrainLerp(h0, h1, t);
     outerRow = i + 1u;
   }
@@ -188,10 +173,10 @@ fn terrainSurface(r: f32, direction: vec2f, a: TerrainAzimuth, logarithmic: bool
   return vec3f(h, g.x * direction + (g.y / max(r, 1.0e-3)) * vec2f(direction.y, -direction.x));
 }
 
-fn terrainHeight(p: vec2f, logarithmic: bool) -> f32 {
+fn terrainHeight(p: vec2f) -> f32 {
   let r = length(p);
   if (r == 0.0) { return max(grid[0], terrainSea); }
-  return terrainSurface(r, p / r, terrainAzimuth(p), logarithmic).x;
+  return terrainSurface(r, p / r, terrainAzimuth(p)).x;
 }
 
 fn terrainFlat(eye: f32, slope: f32, h: f32, lo: f32, hi: f32) -> f32 {
@@ -203,31 +188,25 @@ fn terrainFlat(eye: f32, slope: f32, h: f32, lo: f32, hi: f32) -> f32 {
   return -1.0;
 }
 
-fn terrainGap(line: vec2f, r: f32, radii: vec2f, h: vec2f, logarithmic: bool) -> f32 {
-  return fma(line.y, r, fma(h.x - h.y, terrainFraction(r, radii, logarithmic), line.x - h.x));
+fn terrainGap(line: vec2f, r: f32, radii: vec2f, h: vec2f) -> f32 {
+  return fma(line.y, r, fma(h.x - h.y, terrainFraction(r, radii), line.x - h.x));
 }
 
-fn terrainCell(line: vec2f, radii: vec2f, h: vec2f, start: f32, end: f32,
-               logarithmic: bool) -> f32 {
-  let gap0 = terrainGap(line, start, radii, h, logarithmic);
+fn terrainCell(line: vec2f, radii: vec2f, h: vec2f, start: f32, end: f32) -> f32 {
+  let gap0 = terrainGap(line, start, radii, h);
   if (gap0 <= 0.0) { return start; }
-  let gap1 = terrainGap(line, end, radii, h, logarithmic);
-  if (!logarithmic) {
-    if (gap1 <= 0.0) { return terrainLerp(start, end, gap0 / (gap0 - gap1)); }
-    return -1.0;
-  }
-
+  let gap1 = terrainGap(line, end, radii, h);
   var hi = end;
   if (gap1 > 0.0) {
     let rise = h.y - h.x;
     if (rise <= 0.0 || line.y <= 0.0) { return -1.0; }
     hi = rise / (terrainDu * line.y) - terrainR0;
-    if (hi <= start || hi >= end || terrainGap(line, hi, radii, h, true) > 0.0) { return -1.0; }
+    if (hi <= start || hi >= end || terrainGap(line, hi, radii, h) > 0.0) { return -1.0; }
   }
   var lo = start;
   for (var i = 0u; i < 16u; i++) {
     let middle = 0.5 * (lo + hi);
-    if (terrainGap(line, middle, radii, h, true) <= 0.0) { hi = middle; } else { lo = middle; }
+    if (terrainGap(line, middle, radii, h) <= 0.0) { hi = middle; } else { lo = middle; }
   }
   return hi;
 }
@@ -237,27 +216,12 @@ fn terrainRecord(distance: f32, surface: vec3f) -> vec4f {
 }
 
 fn firstPossible(a: TerrainAzimuth, bound: f32) -> u32 {
-${
-  inverse
-    ? `
   let x = bound / (0.25 + abs(bound));
   let bin = min(u32((1. + x)*${bins / 2}.0 - 0.001),${bins - 1}u);
-  return u32(grid[${horizonStart}u + a.first*${bins}u + bin]);`
-    : `
-  var lo = 0u;
-  var hi = terrainRings;
-  while (lo < hi) {
-    let mid = (lo + hi) / 2u;
-    let row = ${horizonStart}u + mid * terrainColumns;
-    let horizon = terrainLerp(grid[row + a.first], grid[row + a.next], a.weight);
-    if (horizon < bound) { lo = mid + 1u; } else { hi = mid; }
-  }
-  return lo;`
+  return u32(grid[${horizonStart}u + a.first*${bins}u + bin]);
 }
 
-}
-
-fn terrainHit(d: vec3f, logarithmic: bool, indexed: bool) -> vec4f {
+fn terrainHit(d: vec3f) -> vec4f {
   let norm = length(d);
   if (norm == 0.0) { return vec4f(0); }
   let ray = d / norm;
@@ -279,8 +243,7 @@ fn terrainHit(d: vec3f, logarithmic: bool, indexed: bool) -> vec4f {
   let limit = select(far, water, water >= 0.0);
   let bound = slope - max(abs(slope) * 2.0e-6, 2.0e-6);
   if (grid[terrainSectorStart + a.first] >= bound) {
-    var base = terrainIndex(near);
-    if (indexed) { base = max(base, firstPossible(a, bound)); }
+    var base = max(terrainIndex(near), firstPossible(a, bound));
     let line = vec2f(eye, slope);
     while (base < terrainRings) {
       let block = base / terrainBlockSize;
@@ -292,8 +255,8 @@ fn terrainHit(d: vec3f, logarithmic: bool, indexed: bool) -> vec4f {
           if (r0 > limit) { break; }
           let r1 = terrainRadius(i + 1u);
           let h1 = terrainRing(i + 1u, a);
-          let r = terrainCell(line, vec2f(r0, r1), vec2f(h0, h1), max(near, r0), min(limit, r1), logarithmic);
-          if (r >= 0.0) { return terrainRecord(r / horizontal, terrainSurface(r, direction, a, logarithmic)); }
+          let r = terrainCell(line, vec2f(r0, r1), vec2f(h0, h1), max(near, r0), min(limit, r1));
+          if (r >= 0.0) { return terrainRecord(r / horizontal, terrainSurface(r, direction, a)); }
           r0 = r1;
           h0 = h1;
         }
@@ -305,7 +268,7 @@ fn terrainHit(d: vec3f, logarithmic: bool, indexed: bool) -> vec4f {
     let edge = max(near, terrainRadius(terrainRings));
     if (edge <= limit) {
       let r = terrainFlat(eye, slope, terrainRing(terrainRings, a), edge, limit);
-      if (r >= 0.0) { return terrainRecord(r / horizontal, terrainSurface(r, direction, a, logarithmic)); }
+      if (r >= 0.0) { return terrainRecord(r / horizontal, terrainSurface(r, direction, a)); }
     }
   }
   if (water >= 0.0) { return vec4f(water / horizontal, terrainSea, 0, 0); }

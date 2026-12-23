@@ -56,7 +56,7 @@ export function validate(v) {
   )
     invalid('date', v.date, 'a calendar date in YYYY-MM-DD format');
   validateSun(v.sun);
-  for (const key of ['snow', 'band', 'indexed', 'logarithmic']) {
+  for (const key of ['snow', 'band']) {
     if (key in v && typeof v[key] !== 'boolean') invalid(key, v[key], 'true or false');
   }
   if ('snowTint' in v && v.snowTint !== null && (typeof v.snowTint !== 'string' || !/^#[0-9a-f]{6}$/i.test(v.snowTint)))

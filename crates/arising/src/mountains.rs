@@ -294,7 +294,6 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
 pub struct Mountains {
     ephemeris: Ephemeris,
     moons: Moons,
-    flags: [f32; 4],
     wind: [f32; 4],
     eye_height: f32,
     grass: [f32; 2],
@@ -354,7 +353,6 @@ impl Mountains {
         Ok(Self {
             ephemeris: Ephemeris::default(),
             moons: Moons::default(),
-            flags: [1., 1., 0., 0.],
             wind: [0., 0., 0., 0.],
             eye_height: 0.,
             grass: [low, high],
@@ -409,15 +407,15 @@ impl Mountains {
         };
         format!(
             "{}{}{}{}{}{}",
-            bend.function_with("bend_", 2, 0),
-            shade.function_with("shade_", 3, 0),
-            drawn.function_with("drawn_", 4, 0),
-            lens.function_with("project_", 6, 0),
+            bend.function_with("bend_", 2),
+            shade.function_with("shade_", 3),
+            drawn.function_with("drawn_", 4),
+            lens.function_with("project_", 6),
             day::DISPLAY,
             include_str!("blades.wgsl")
         )
     }
-    /// What the blades' pass reads this picture: the view (camera, then [logarithmic, clock, grass height low, high]
+    /// What the blades' pass reads this picture: the view (camera, then [spare, clock, grass height low, high]
     /// and a spare row), then `bend_`'s, `shade_`'s and `drawn_`'s values; their lengths are `bladeLengths`.
     #[wasm_bindgen(js_name=bladeValues)]
     pub fn blade_values(&self) -> Vec<f32> {
@@ -507,25 +505,17 @@ impl Mountains {
         else {
             return Err(crate::input::length(
                 "Mountains.observe",
-                "15, 19 or 21",
+                "17 or 19",
                 values.len(),
             ));
         };
-        let (days, latitude, sun, indexed, logarithmic) = match *settings {
-            [days, latitude, bearing, elevation, indexed, logarithmic] => (
-                days,
-                latitude,
-                Some([bearing, elevation]),
-                indexed,
-                logarithmic,
-            ),
-            [days, latitude, indexed, logarithmic] => {
-                (days, latitude, None, indexed, logarithmic)
-            }
+        let (days, latitude, sun) = match *settings {
+            [days, latitude, bearing, elevation] => (days, latitude, Some([bearing, elevation])),
+            [days, latitude] => (days, latitude, None),
             _ => {
                 return Err(crate::input::length(
                     "Mountains.observe",
-                    "15, 19 or 21",
+                    "17 or 19",
                     values.len(),
                 ))
             }
@@ -556,14 +546,8 @@ impl Mountains {
         if let Some(angles) = sun {
             crate::input::sun("Mountains.observe", &angles)?;
         }
-        crate::input::check(
-            "Mountains.observe",
-            &[indexed, logarithmic],
-            &["indexed", "logarithmic"],
-        )?;
         let view = crate::input::view(true, [w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
         self.camera = view.camera();
-        self.flags = [indexed as f32, logarithmic as f32, 0., 0.];
         let light = self.ephemeris.light([days, hour, latitude], sun);
         let mut rows = [[0.; 4]; EYE + 1];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
@@ -591,7 +575,7 @@ impl Mountains {
             }
             self.blade_view[..4].copy_from_slice(&self.camera);
             self.blade_view[4] = [
-                logarithmic as f32,
+                0.,
                 self.wind[0],
                 self.grass[0],
                 self.grass[1],
@@ -600,12 +584,7 @@ impl Mountains {
         Ok(self.image.uniforms().to_vec())
     }
     pub fn hits(&self) -> Vec<f32> {
-        self.rays
-            .uniforms()
-            .iter()
-            .chain(&self.flags)
-            .copied()
-            .collect()
+        self.rays.uniforms().to_vec()
     }
     pub fn ray(&self, x: f32, y: f32) -> Vec<f32> {
         let d = glam::Vec3::from_array(self.rays.sample([x, y, 0.]));
@@ -666,26 +645,24 @@ impl Mountains {
         )
     }
     fn resolve_code(&self, binding: usize) -> String {
-        let flags = self.rays.uniforms().len() / 4;
         let sample = format!(
             "{} fn resolve(p:vec4f)->vec4f {{
                 let ray=hits_evaluate(vec3f(p.xy,0.));
-                let flags=hits_bindings[{flags}];
-                return encounter(ray*inverseSqrt(dot(ray,ray)),1./length(ray),flags.y>0.,flags.x>0.);
+                return encounter(ray*inverseSqrt(dot(ray,ray)),1./length(ray));
             }}",
-            self.rays.function_with("hits_", binding, 1)
+            self.rays.function_with("hits_", binding)
         );
         format!("{sample}{RESOLVE}")
     }
 }
 const RESOLVE: &str = "
-fn encounter(d:vec3f,pixel:f32,logRadius:bool,indexed:bool)->vec4f {
-            let hit=terrainHit(d,logRadius,indexed);
+fn encounter(d:vec3f,pixel:f32)->vec4f {
+            let hit=terrainHit(d);
             if hit.x>=0. {return hit;}
             let q=d.xz*(-hit.x);
             let w=max(-hit.x*pixel*1.5,0.9*(length(q)+terrainR0)*terrainDu);
             let dx=vec2f(w,0.);
-            let sx=terrainHeight(q+dx,logRadius)-terrainHeight(q-dx,logRadius);
-            let sz=terrainHeight(q+dx.yx,logRadius)-terrainHeight(q-dx.yx,logRadius);
+            let sx=terrainHeight(q+dx)-terrainHeight(q-dx);
+            let sz=terrainHeight(q+dx.yx)-terrainHeight(q-dx.yx);
             return vec4f(hit.xy,vec2f(sx,sz)/(2.*w));
 }";

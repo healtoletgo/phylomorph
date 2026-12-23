@@ -37,7 +37,7 @@ const ground = { h: 0, facing: 0 };
 /** The ground's height and how much it faces the Eye at (x, z) metres from the Eye faces it (the shader's `facing`: the ground's normal against the
  * way to the eye), 0 under the sea. The polar height grid read as terrainSurface reads it. `wantFacing` false skips the
  * facing (left as 0). Returns the shared `ground`, valid until the next call. */
-function groundAt(heights, x, z, eye, logarithmic, wantFacing = true) {
+function groundAt(heights, x, z, eye, wantFacing = true) {
   const r = Math.max(Math.sqrt(x * x + z * z), 1e-3);
   const dx = x / r;
   const dz = z / r;
@@ -58,8 +58,7 @@ function groundAt(heights, x, z, eye, logarithmic, wantFacing = true) {
   const edges = rowEdge();
   const lo = edges[i];
   const hi = edges[i + 1];
-  const t =
-    r <= lo ? 0 : r >= hi ? 1 : logarithmic ? Math.log((r + radius0) / (lo + radius0)) / du : (r - lo) / (hi - lo);
+  const t = r <= lo ? 0 : r >= hi ? 1 : Math.log((r + radius0) / (lo + radius0)) / du;
   const u = Math.min(1, Math.max(0, t));
   const h = h0 + (h1 - h0) * u;
   if (h <= sea) {
@@ -69,7 +68,7 @@ function groundAt(heights, x, z, eye, logarithmic, wantFacing = true) {
   }
   ground.h = h;
   if (!wantFacing) return ground;
-  const radial = (h1 - h0) / (logarithmic ? du * (r + radius0) : hi - lo);
+  const radial = (h1 - h0) / (du * (r + radius0));
   const dc0 = h01 - h00;
   const angular = (dc0 + (h11 - h10 - dc0) * t) / (du * r);
   const gx = radial * dx + angular * dz;
@@ -135,7 +134,7 @@ const HIDE_MARGIN = 0.004;
  * (the highest angle from the Eye of its ground and the tallest stand over it) by a margin: its blades could not be seen, so
  * they are not listed. The ground is sampled at 16 distances between 3 m and the block's nearest point (a ridge
  * between samples only hides more), at the bearings of the block's four corners and its middle. */
-function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
+function hidden(x0, x1, z0, z1, nearest, heights, eye) {
   let top = -Infinity;
   for (let b = 0; b <= 4; b++)
     for (let a = 0; a <= 4; a++) {
@@ -143,7 +142,7 @@ function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
       const z = z0 + ((z1 - z0) * b) / 4;
       top = Math.max(
         top,
-        Math.atan2(groundAt(heights, x, z, eye, logarithmic, false).h + HIDE_HEIGHT - eye, Math.sqrt(x * x + z * z)),
+        Math.atan2(groundAt(heights, x, z, eye, false).h + HIDE_HEIGHT - eye, Math.sqrt(x * x + z * z)),
       );
     }
   const xs = [x0, x1, 0.5 * (x0 + x1)];
@@ -157,7 +156,7 @@ function hidden(x0, x1, z0, z1, nearest, heights, eye, logarithmic) {
       let cover = -Infinity;
       for (let n = 0; n < 16; n++) {
         const r = 3 * (reach / 3) ** (n / 15);
-        cover = Math.max(cover, Math.atan2(groundAt(heights, r * sx, r * sz, eye, logarithmic, false).h - eye, r));
+        cover = Math.max(cover, Math.atan2(groundAt(heights, r * sx, r * sz, eye, false).h - eye, r));
         if (cover >= top + HIDE_MARGIN) break; // this bearing is already hidden: the rest can only raise `cover`
       }
       if (cover < top + HIDE_MARGIN) return false;
@@ -204,11 +203,10 @@ function frustum(view, margin) {
 }
 
 // What a far block's ground is does not change with the view: its grid's heights, how much it faces the Eye, its lowest
-// and highest, and whether a ridge hides it. They are kept between listings (until the terrain or the lens's
-// logarithmic flag changes, or this many are kept), so a moving view works out only what it projects.
+// and highest, and whether a ridge hides it. They are kept between listings (until the terrain changes, or this many are kept), so a moving view works out only what it projects.
 const BLOCKS_KEPT = 300000;
 const blocks = new Map();
-let cacheKey = '';
+let cacheEye = Number.NaN;
 let cacheTerrain = null;
 // the listing's scratch, kept between listings: the cells as a Float32Array that grows (4 numbers a block), and the blocks of
 // a ring as flat numbers (6 a block: i, j, ax, ay, w, need)
@@ -261,11 +259,10 @@ function listCells(view, grass, terrain) {
   const projectAt = projector(view);
   const outside = frustum(view, 8);
   const allGroups = [];
-  const logarithmic = view[16] > 0.5;
   const eyeHeight = terrain.heights[0] + clearance;
-  if (cacheKey !== `${logarithmic}/${eyeHeight}` || cacheTerrain !== terrain) {
+  if (cacheEye !== eyeHeight || cacheTerrain !== terrain) {
     blocks.clear();
-    cacheKey = `${logarithmic}/${eyeHeight}`;
+    cacheEye = eyeHeight;
     cacheTerrain = terrain;
   }
   // the shader's own keep at distance d (the ring's bands included) on ground that faces the eye by `facing`
@@ -331,7 +328,7 @@ function listCells(view, grass, terrain) {
         for (let c = 0; c < 4; c++) {
           const x = c & 1 ? x1 : x0;
           const z = c & 2 ? z1 : z0;
-          const h = groundAt(terrain.heights, x, z, eyeHeight, logarithmic, false).h - eyeHeight;
+          const h = groundAt(terrain.heights, x, z, eyeHeight, false).h - eyeHeight;
           floor = Math.min(floor, h);
           roof = Math.max(roof, h);
         }
@@ -362,13 +359,7 @@ function listCells(view, grass, terrain) {
           };
           for (let b = 0; b <= n; b++)
             for (let a = 0; a <= n; a++) {
-              const g = groundAt(
-                terrain.heights,
-                x0 + ((x1 - x0) * a) / n,
-                z0 + ((z1 - z0) * b) / n,
-                eyeHeight,
-                logarithmic,
-              );
+              const g = groundAt(terrain.heights, x0 + ((x1 - x0) * a) / n, z0 + ((z1 - z0) * b) / n, eyeHeight);
               const up = g.h - eyeHeight;
               block.height[b * (n + 1) + a] = up;
               block.facing = Math.max(block.facing, g.facing);
@@ -388,7 +379,7 @@ function listCells(view, grass, terrain) {
         }
         facing = Math.min(1, block.facing * FACING_MARGIN);
         if (nearest > HIDE_FROM) {
-          block.hidden ??= hidden(x0, x1, z0, z1, nearest, terrain.heights, eyeHeight, logarithmic);
+          block.hidden ??= hidden(x0, x1, z0, z1, nearest, terrain.heights, eyeHeight);
           if (block.hidden) return;
         }
         const { n } = block;

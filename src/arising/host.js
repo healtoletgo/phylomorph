@@ -3,7 +3,7 @@ import { el } from './instruments.js';
 import { message, messages, status } from './messages.js';
 import { readLayout } from './radial.js';
 import { compile } from './runtime.js';
-import { readScene, scenes } from './scenes.js';
+import { readScene, retired, scenes } from './scenes.js';
 import { showFailureBar, startViewer } from './viewer.js';
 
 const canvas = document.querySelector('canvas');
@@ -106,6 +106,12 @@ async function watch(work, action) {
   }
 }
 async function start() {
+  const old = retired.find((name) => query.has(name));
+  if (old) {
+    status(statusLine, `“${old}” is retired. Opening its last working build…`);
+    location.replace(`../arising-studies/index.html${location.search}${location.hash}`);
+    return;
+  }
   const scene = readScene(query, location.hash);
   studies(scene);
   operation = 'Loading the Arising runtime';

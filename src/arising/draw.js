@@ -26,8 +26,6 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
     return {
       ...renderer,
       device,
-      /** @param {DrawSpec|null} spec */
-      offscreen: (source, values, spec = null) => setup(device, info, null, source, values, spec),
       destroy() {
         renderer.destroy();
         device.destroy();
@@ -51,8 +49,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   };
   const gpu = allocator(device, stats);
 
-  const context = canvas?.getContext('webgpu');
-  const format = context ? navigator.gpu.getPreferredCanvasFormat() : 'rgba8unorm';
+  const context = canvas.getContext('webgpu');
+  const format = navigator.gpu.getPreferredCanvasFormat();
   // The pictures this renderer can show: the one it was made with, and a bench's variants (addPicture), each a map from
   // target format to pipeline; `pipelines` is the one drawn.
   const pictures = new Map();
@@ -89,7 +87,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let mainModule;
   let compileFor;
   try {
-    if (canvas && !context) throw new Error('Sky canvas could not open a WebGPU context.');
+    if (!context) throw new Error('Sky canvas could not open a WebGPU context.');
     const module = await compileWGSL(device, 'Arising sky', code);
 
     uniformBuffer = gpu.buffer({
@@ -145,7 +143,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       );
     }
     stats.hits = hits?.stats ?? null;
-    context?.configure({ device, format, alphaMode: 'opaque' });
+    context.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
     field?.destroy();
     hits?.destroy();
@@ -220,10 +218,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   }
 
   const last = new Float32Array(uniforms.length);
-  let target;
-  let targetWidth = 0;
-  let targetHeight = 0;
-  let targetView;
   let lastHitsBuild;
   let bladesOn = true;
   let depthAttached = true;
@@ -231,20 +225,12 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   const idle = () => device.queue.onSubmittedWorkDone();
 
   /** `times` above 1 (bench only) draws the same frame again, hits pass included, each with its own timestamps. */
-  function draw(values, width = canvas?.width, height = canvas?.height, times = 1) {
+  function draw(values, width = canvas.width, height = canvas.height, times = 1) {
     if (field && !field.stats.handle) return false;
     const resized = width !== lastWidth || height !== lastHeight;
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
     if (!resized && !hitsChanged && values.every((value, index) => value === last[index])) return false;
-    if (!context && (width !== targetWidth || height !== targetHeight)) {
-      if (target) gpu.free(target);
-      target = gpu.texture({ size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
-      targetView = target.createView();
-      targetWidth = width;
-      targetHeight = height;
-    }
-
-    const view = context ? context.getCurrentTexture().createView() : targetView;
+    const view = context.getCurrentTexture().createView();
     for (let n = 0; n < times; n++) {
       if (n > 0) hits?.again();
       submit(encode(values, view, format, width, height, timing.writes()));
@@ -263,7 +249,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     if (bladeDepth) gpu.free(bladeDepth);
     context?.unconfigure();
     timing.destroy();
-    if (target) gpu.free(target);
     gpu.free(uniformBuffer);
     pictures.clear();
   }

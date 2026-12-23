@@ -3,7 +3,7 @@ import { Mountains, Terrain } from './arising.js';
 import { sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { aboveGround, focal, lenses } from './lens.js';
-import { columns, du, gridBytes, horizonBytes, packGrid, r0, radial, rings, sea } from './radial.js';
+import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createShape, v8 } from './shape.js';
 import { validate } from './validation.js';
 
@@ -78,7 +78,7 @@ function bladeVariant(code, shade, bend) {
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
-export async function createMountains(canvas, fail, { inverse = false, direct = false, view = {}, wind = false } = {}) {
+export async function createMountains(canvas, fail, { direct = false, view = {}, wind = false } = {}) {
   const { base, rock, meadow, rockAt, snowAt } = v8.materials;
   const model = Mountains.eye(
     new Float32Array([...base, ...rock, ...meadow, ...rockAt, snowAt[1]]),
@@ -100,8 +100,6 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     band: false,
     bandHeight: null,
     lift: 0,
-    logarithmic: true,
-    indexed: true,
     sun: null,
     ...view,
   };
@@ -109,8 +107,7 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
     const sun = sunAngles(v);
     /** @type {[width:number,height:number,yaw:number,pitch:number,focal:number,hour:number,haze:number,band:number,
-     * ...ReturnType<typeof paint>,lens:number,days:number,lat:number,...typeof sun,
-     * indexed:number,logarithmic:number]} */
+     * ...ReturnType<typeof paint>,lens:number,days:number,lat:number,...typeof sun]} */
     const args = [
       w,
       h,
@@ -125,8 +122,6 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
       Date.parse(v.date) / 86400000,
       v.latitude,
       ...sun,
-      Number(v.indexed),
-      Number(v.logarithmic),
     ];
     if (wind) {
       const { windSpeed, windFrom, windGust } = v8.weather;
@@ -140,44 +135,21 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   validate(opening);
   const initial = observe(opening, 1, 1);
   const start = performance.now();
-  function program(useBands, fused) {
-    const geometry = radial(useBands);
-    const shader = (fused ? geometry : '') + model.code(fused);
-    const blades = model.bladeCode();
-    const spec = {
-      blades: blades ? geometry + blades : null,
-      hits: fused ? null : geometry + model.hitsCode(),
-      direct: fused,
-      values: model.hits(),
-      format: 'rgba32float',
-      gridBytes: gridBytes(useBands),
-    };
-    return { shader, spec };
-  }
-  const { shader, spec } = program(inverse, direct);
+  const geometry = radial();
+  const shader = (direct ? geometry : '') + model.code(direct);
+  const blades = model.bladeCode();
+  const spec = {
+    blades: blades ? geometry + blades : null,
+    hits: direct ? null : geometry + model.hitsCode(),
+    direct,
+    values: model.hits(),
+    format: 'rgba32float',
+    gridBytes: gridBytes(),
+  };
   const target = await createDraw(canvas, shader, initial, fail, spec);
-  async function variant(useBands, fused) {
-    const alt = program(useBands, fused);
-    const output = await target.offscreen(alt.shader, initial, alt.spec);
-    return {
-      target: output,
-      load(heights) {
-        output.setGrid(packGrid(heights, useBands));
-      },
-      prepare: (v, w, h) => prepare(v, w, h, output),
-      draw(v) {
-        return output.draw(prepare(v, canvas.width, canvas.height, output), canvas.width, canvas.height);
-      },
-      idle: output.idle,
-      opening,
-      destroy: output.destroy,
-    };
-  }
   const shape = await createShape(target.device);
   const stats = target.stats;
-  stats.horizonBytes = horizonBytes(inverse);
   stats.direct = direct;
-  stats.inverse = inverse;
   stats.setupMs = performance.now() - start;
   let footprint;
   let terrain;
@@ -195,13 +167,12 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
     }
     return top + 0.02;
   }
-  let log = true;
   async function rebuild(lift) {
     if (stats.lift === lift) return;
     const heights = await shape.bake(lift);
     const next = new Terrain(heights);
     const startPack = performance.now();
-    target.setGrid(packGrid(heights, inverse));
+    target.setGrid(packGrid(heights));
     stats.packAndQueueMs = performance.now() - startPack;
     terrain?.free();
     terrain = next;
@@ -214,24 +185,22 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   }
   await rebuild(0);
   stats.initialBakeMs = stats.shape.bakeMs;
-  /** @param {{setHits:(values:Float32Array)=>void,setBlades?:((values:Float32Array,lengths:Uint32Array)=>void)|undefined}} output */
-  function prepare(v, w, h, output = target) {
+  function prepare(v, w, h) {
     const values = observe(v, w, h);
     const camera = model.hits();
     footprint = Math.hypot(...camera.slice(4, 7));
-    log = v.logarithmic;
-    output.setHits(camera);
-    output.setBlades?.(model.bladeValues(), model.bladeLengths());
+    target.setHits(camera);
+    target.setBlades?.(model.bladeValues(), model.bladeLengths());
     return values;
   }
   function probe(x, y) {
     const sample = model.ray(x + 0.5, y + 0.5);
     const ray = sample.subarray(0, 3);
-    const hit = terrain.hit(ray, log);
+    const hit = terrain.hit(ray);
     const distance = Math.abs(hit[0]);
     const east = ray[0] * distance,
       north = ray[2] * distance;
-    const h = (u, z) => terrain.height(u, z, log);
+    const h = (u, z) => terrain.height(u, z);
     const root = h(east, north);
     if (hit[0] < 0) {
       const w = Math.max(
@@ -256,8 +225,6 @@ export async function createMountains(canvas, fail, { inverse = false, direct = 
   return {
     model,
     opening,
-    variant,
-    samples: () => terrain.samples(),
     stats,
     /** The wind moves the grass and the waves: only a view that shows land or sea needs a frame for it. */
     moving: (v) => wind && windClock.held === null && !(v && aboveGround(v, canvas.width, canvas.height, ceiling)),

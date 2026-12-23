@@ -12,7 +12,6 @@ export async function compile(scene, canvas, fail) {
   if (terrain === 'v8') {
     const study = await import('./mountains.js');
     const runtime = await study.createMountains(canvas, fail, {
-      inverse: scene.visibility === 'inverse',
       direct,
       view,
       wind,
@@ -22,7 +21,7 @@ export async function compile(scene, canvas, fail) {
   validate(view);
   if (terrain === 'coast') {
     const { createCoast } = await import('./coast.js');
-    return createCoast(canvas, fail, !direct, null, view);
+    return createCoast(canvas, fail, !direct, view);
   }
   const orbit = scene.sky === 'orbit';
   const model = orbit ? DaySky.eye(scene.second, direct, scene.daylight) : Sky.eye();
