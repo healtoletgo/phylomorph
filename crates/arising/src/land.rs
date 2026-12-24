@@ -60,8 +60,8 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3], ungrown: f32) -> Land {
         let north = -slope.y / slope.length().max(1e-3) * smooth(0.1, 0.6, tilt);
         let lies = place.y - line - 420. * hollow + 170. * north;
         let high = ((place.y - line) / 1400.).clamp(0., 1.);
-        let holds = 1. - smooth(1.08, 1.38, tilt + 0.3 * hollow - 0.17 * high);
-        line + 7. * lies.min(-260. + 960. * holds)
+        let holds = 1. - smooth(0.98, 1.3, tilt + 0.3 * hollow - 0.17 * high);
+        line + 3. * lies.min(-260. + 960. * holds)
     };
     let steep = smooth(of.at[0] * (1. - of.at[1]), of.at[0] * (1. + of.at[1]), tilt);
     let white = snow[1] * smooth(snow[0] * (1. - of.blend), snow[0], above);
@@ -92,9 +92,9 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3], ungrown: f32) -> Land {
     let bare = steep * (1. - white);
     if bare > 0.01 {
         let rock = Vec3::from(of.rock);
-        let tone = Vec3::new(0.72, 0.64, 0.55).lerp(Vec3::new(1.18, 1.16, 1.12), 0.5);
-        let lichen = 0.75 * smooth(0.5, 0.58, 0.5 + 0.16 * (facing.y - 0.45));
-        let stone = (rock * tone).lerp(rock * Vec3::new(1.55, 1.62, 1.28), lichen);
+        let tone = Vec3::new(0.66, 0.63, 0.59).lerp(Vec3::new(1.14, 1.15, 1.16), 0.5);
+        let lichen = 0.45 * smooth(0.48, 0.66, 0.5 + 0.16 * (facing.y - 0.45));
+        let stone = (rock * tone).lerp(rock * Vec3::new(1.45, 1.52, 1.28), lichen);
         land.colour = land.colour.lerp(stone, bare);
     }
     // the season's snow lies wherever it is not too steep for it

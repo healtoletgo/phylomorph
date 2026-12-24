@@ -95,31 +95,79 @@ fn bareGround(land: ptr<function, Land>, m: vec3f, drawn: f32, fp: f32, share: f
     (*land).facing = normalize(n - share * (g - n * dot(g, n)));
 }
 
-fn landRock(land: ptr<function, Land>, m: vec3f, fp: f32) {
+// streaks down the slope: noise drawn out along y, each size turned its own way so no lattice shows through them
+fn streaks(m: vec3f, size: f32, fp: f32, salt: u32) -> vec4f {
+    let seen = resolved(size, fp);
+    if seen <= 0.0 { return LAND_NONE; }
+    let c = cos(size * 1.7);
+    let s = sin(size * 1.7);
+    let v = vnoise3Grad(vec3f(c * m.x - s * m.z, 0.13 * m.y + 0.31 * m.x, s * m.x + c * m.z) / size, salt);
+    return mix(LAND_NONE, vec4f(c * v.x + s * v.z + 0.31 * v.y, 0.13 * v.y, c * v.z - s * v.x, v.w), seen);
+}
+// a crease along the middle of a noise, a little rounded: near 1 on it, 0 far from it, with its slope
+fn creased(v: vec4f) -> vec4f {
+    let side = 2.0 * v.w - 1.0;
+    let off = sqrt(side * side + 0.02);
+    return vec4f(-2.0 * side / off * v.xyz, 1.0 - off);
+}
+// What water and ice have cut down the face, each size between the ribs of the one before. The rock is shaped by it, and
+// the snow lies in it.
+struct Gullies {
+    slope: vec3f,
+    deep: f32,  // over 0 in a gully, under it on a rib; 0 on the whole
+    bend: f32,  // metres the beds are bent by
+    broad: f32, // the two widest alone, from 0 to 1
+}
+fn gulliesAt(m: vec3f, fp: f32) -> Gullies {
     let salt = streamSalt(LAND_SEED, S_ROCK_SHAPE);
-    var q = LIE * m;
-    var tilt = vec3f(0.0);
-    var size = 60.0;
-    var open = 1.0;
-    var slow = 0.0;
-    var all_ = 0.0;
+    var cut = Gullies(vec3f(0.0), 0.0, 0.0, 0.5);
+    var size = 260.0;
     for (var k = 0; k < 4; k++) {
-        let share = resolved(size, 4.0 * fp);
-        if share > 0.0 {
-            let c = cellAt(q / (size * vec3f(1.3, 0.7, 1.1)) + 17.3 * f32(k), salt);
-            tilt += share * select(0.55, 0.8, k < 3) * c.xyz;
-            let joint = 1.0 - smoothstep(0.0, 0.07 + 2.0 * fp / size, c.w);
-            open *= 1.0 - share * (0.5 - 0.09 * f32(k)) * joint * smoothstep(0.0, 0.3, c.y);
-            slow += share * (c.x + c.z);
-            all_ += share;
-        }
+        let seen = resolved(size, 1.5 * fp);
+        if seen <= 0.0 { break; }
+        let v = streaks(m + 53.0 * f32(k), size, 0.0, salt);
+        let fold = creased(v);
+        cut.slope += seen * (0.7 - 0.1 * f32(k)) * fold.xyz;
+        cut.deep += seen * (0.55 - 0.13 * f32(k)) * (fold.w - 0.62);
+        cut.bend += seen * 0.2 * size * (v.w - 0.5);
+        if k < 2 { cut.broad += 0.7 * seen * (v.w - 0.5); }
+        size *= 0.31;
+    }
+    return cut;
+}
+// Rock from far to near: gullies the water cut down the face, the beds it was laid in, which stand out as ledges and run
+// on from one rib to the next, and, near, blocks broken along planes.
+fn landRock(land: ptr<function, Land>, cut: Gullies, m: vec3f, fp: f32) {
+    let salt = streamSalt(LAND_SEED, S_ROCK_SHAPE);
+    // the beds: thin across, long along
+    let lie = LIE * m + vec3f(0.0, cut.bend, 0.0);
+    var bed = vec4f(0.0);
+    var layer = 34.0;
+    for (var k = 0; k < 2; k++) {
+        let seen = resolved(layer, 1.7 * fp);
+        if seen <= 0.0 { break; }
+        let v = vnoise3Grad(lie / (layer * vec3f(4.5, 1.0, 4.5)) + 9.7 * f32(k), salt);
+        bed += seen * vec4f(0.22 * v.x, v.y, 0.22 * v.z, v.w - 0.5);
+        layer *= 0.2;
+    }
+    let bedded = smoothstep(0.3, 0.7, cut.broad); // massive in one place, well bedded in another
+    var tilt = -(cut.slope + mix(0.15, 0.5, bedded) * (bed.xyz * LIE));
+    var open = 1.0 - 0.6 * cut.deep;
+    var slow = 0.0;
+    var q = (LIE * m).yzx;
+    var size = 2.6;
+    for (var k = 0; k < 2; k++) {
+        let seen = resolved(size, 4.0 * fp);
+        if seen <= 0.0 { break; }
+        let c = cellAt(q / (size * vec3f(1.3, 0.7, 1.1)) + 17.3 * f32(k), salt);
+        tilt += seen * select(0.55, 0.8, k == 0) * c.xyz;
+        let joint = 1.0 - smoothstep(0.0, 0.07 + 2.0 * fp / size, c.w);
+        open *= 1.0 - seen * (0.32 - 0.09 * f32(k)) * joint * smoothstep(0.0, 0.3, c.y);
+        slow += 0.12 * seen * (c.x + c.z);
         size *= 0.21;
         q = q.zxy;
     }
-    let seen = resolved(4.0, fp);
-    var tone = 0.5;
-    if seen > 0.0 { tone = mix(0.5, vnoise3(m / 4.0, salt), seen); }
-    slow = clamp(0.5 + 0.9 * (tone - 0.5) + 0.22 * slow / max(all_, 1.0), 0.0, 1.0);
+    slow = clamp(0.5 + mix(0.25, 0.6, bedded) * bed.w - 0.45 * cut.deep + slow, 0.0, 1.0);
     let n = (*land).facing;
     let facing = normalize(n + tilt - n * dot(tilt, n));
     // the skin of bare rock, a boulder's (rocks.js, rockSkin)
@@ -133,44 +181,29 @@ fn landRock(land: ptr<function, Land>, m: vec3f, fp: f32) {
     if a > 0.0 { mid = mix(LAND_NONE, vnoise3Grad(m * 6.0, speck), a); }
     if b > 0.0 { fine = mix(LAND_NONE, vnoise3Grad(m * 34.0, speck), b); }
     if c > 0.0 { grain = mix(LAND_NONE, vnoise3Grad(m * 130.0, speck), c); }
-    var col = LAND_ROCK * mix(vec3f(0.72, 0.64, 0.55), vec3f(1.18, 1.16, 1.12), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
+    var col = LAND_ROCK * mix(vec3f(0.66, 0.63, 0.59), vec3f(1.14, 1.15, 1.16), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
     let spots = 0.45 * slow + 0.35 * mid.w + 0.2 * fine.w;
-    col = mix(col, LAND_ROCK * vec3f(1.55, 1.62, 1.28), 0.75 * smoothstep(0.5, 0.58, spots + 0.16 * (facing.y - 0.45)));
+    col = mix(col, LAND_ROCK * vec3f(1.45, 1.52, 1.28), 0.45 * smoothstep(0.48, 0.66, spots + 0.16 * (facing.y - 0.45)));
     (*land).colour = col * (0.8 + 0.4 * fine.w) * (0.8 + 0.4 * grain.w) * open;
     (*land).facing = turned(facing, 0.22 * mid.xyz + 0.2 * fine.xyz + 0.16 * grain.xyz);
     (*land).hollow -= 0.5 * (1.0 - open);
 }
 
-// streaks down the slope: noise drawn out along y, each size turned its own way so no lattice shows through them
-fn streaks(m: vec3f, size: f32, fp: f32, salt: u32) -> vec4f {
-    let seen = resolved(size, fp);
-    if seen <= 0.0 { return LAND_NONE; }
-    let c = cos(size * 1.7);
-    let s = sin(size * 1.7);
-    let v = vnoise3Grad(vec3f(c * m.x - s * m.z, 0.22 * m.y + 0.31 * m.x, s * m.x + c * m.z) / size, salt);
-    return mix(LAND_NONE, vec4f(c * v.x + s * v.z + 0.31 * v.y, 0.22 * v.y, c * v.z - s * v.x, v.w), seen);
-}
 // the height the snow is read at, in place of the ground's: its own height there. g: the slope (z south)
-fn snowHeight(g: vec2f, above: f32, line: f32, hollow: f32, m: vec3f, fp: f32) -> f32 {
-    if above < 0.35 * line { return above; }
-    let salt = streamSalt(LAND_SEED, S_SNOW);
+fn snowHeight(g: vec2f, above: f32, line: f32, hollow: f32, deep: f32) -> f32 {
     let steep = atan(length(g));
     let north = g.y / max(length(g), 1e-3) * smoothstep(0.1, 0.6, steep); // 1: it faces north
-    let broken = 1.1 * (streaks(m, 420.0, fp, salt).w - 0.5) + (streaks(m + 91.0, 130.0, fp, salt).w - 0.5)
-        + 0.65 * (streaks(m + 37.0, 38.0, fp, salt).w - 0.5) + 0.4 * (streaks(m + 11.0, 11.0, fp, salt).w - 0.5);
+    let broken = 1.5 * deep;
     let lies = above - line + 620.0 * broken - 420.0 * hollow + 170.0 * north;
     // off the steep it slides, whatever the height: the faces stay rock, and ledges and clefts in them hold some
     let high = clamp((above - line) / 1400.0, 0.0, 1.0);
-    let holds = 1.0 - smoothstep(1.08, 1.38, steep - 0.42 * broken + 0.3 * hollow - 0.17 * high);
-    return line + 7.0 * min(lies, mix(-260.0, 700.0, holds));
+    let holds = 1.0 - smoothstep(0.98, 1.3, steep - 0.55 * broken + 0.3 * hollow - 0.17 * high);
+    return line + 3.0 * min(lies, mix(-260.0, 700.0, holds));
 }
-fn landSnow(land: ptr<function, Land>, g: vec2f, m: vec3f, fp: f32) {
+fn landSnow(land: ptr<function, Land>, cut: Gullies, g: vec2f, m: vec3f, fp: f32) {
     let salt = streamSalt(LAND_SEED, S_SNOW);
     let steep = smoothstep(0.45, 1.0, atan(length(g)));
-    // flutes down the steep, drifts across the wind on the level
-    let a = streaks(m + 5.0, 90.0, fp, salt);
-    let b = streaks(m + 23.0, 27.0, fp, salt);
-    let c = streaks(m + 71.0, 8.0, fp, salt);
+    // it fills the gullies and softens them; drifts across the wind on the level
     let w = LAND_WIND;
     let seen = resolved(9.0, fp);
     var drift = LAND_NONE;
@@ -179,10 +212,10 @@ fn landSnow(land: ptr<function, Land>, g: vec2f, m: vec3f, fp: f32) {
         drift = mix(LAND_NONE, vnoise3Grad(over, salt), seen);
     }
     let across = vec3f(drift.x * w.x - drift.z * w.y, 0.0, drift.x * w.y + drift.z * w.x);
-    let bump = steep * (0.5 * a.xyz + 0.42 * b.xyz + 0.25 * c.xyz) + (1.0 - steep) * 0.22 * across;
+    let bump = steep * -0.45 * cut.slope + (1.0 - steep) * 0.22 * across;
     (*land).facing = turned((*land).facing, bump);
     // 0 in a flute, 1 on its rib; on the level there are none
-    let low = mix(0.5 + 0.35 * (drift.w - 0.5), 0.5 * a.w + 0.3 * b.w + 0.2 * c.w, steep);
+    let low = mix(0.5 + 0.35 * (drift.w - 0.5), 0.5 - 0.7 * cut.deep, steep);
     // packed and shaded snow is bluer and darker, the wind's crust warm and bright
     (*land).colour = LAND_SNOW * mix(vec3f(0.70, 0.79, 0.90), vec3f(1.03, 1.02, 1.0), smoothstep(0.25, 0.65, low));
     (*land).hollow -= 0.5 * (0.5 - low);
@@ -200,8 +233,13 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f, ungrown: f32) -> Land {
     let m = vec3f(at.x, at.y + terrainSea, -at.z);
     let hollow = cover.w * 2.0 - 1.0;
     let line = snow.x * (1.0 - 0.5 * LAND_BLEND);
-    let above = snowHeight(g, at.y, line, hollow, m, fp * max(1.0, 0.5 * length(g)));
-    let steep = smoothstep(LAND_AT.x * (1.0 - LAND_AT.y), LAND_AT.x * (1.0 + LAND_AT.y), atan(length(g)));
+    let tilt = atan(length(g));
+    let high = at.y >= 0.35 * line;
+    var cut = Gullies(vec3f(0.0), 0.0, 0.0, 0.5);
+    if high || tilt > LAND_AT.x * (1.0 - LAND_AT.y) { cut = gulliesAt(m, fp * max(1.0, 0.5 * length(g))); }
+    var above = at.y;
+    if high { above = snowHeight(g, at.y, line, hollow, cut.deep); }
+    let steep = smoothstep(LAND_AT.x * (1.0 - LAND_AT.y), LAND_AT.x * (1.0 + LAND_AT.y), tilt);
     let white = snow.y * smoothstep(snow.x * (1.0 - LAND_BLEND), snow.x, above);
     let grassy = (1.0 - steep) * (1.0 - white) * smoothstep(0.0, 0.1, at.y);
     let thick = cover.x * grassy;
@@ -226,12 +264,12 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f, ungrown: f32) -> Land {
     let bare = steep * (1.0 - white);
     if bare > 0.01 {
         var rock = land;
-        landRock(&rock, m, fp);
+        landRock(&rock, cut, m, fp);
         land = Land(mix(land.colour, rock.colour, bare), normalize(mix(land.facing, rock.facing, bare)),
             mix(land.hollow, rock.hollow, bare), land.stand);
     }
     // the season's snow lies wherever it is not too steep for it, in patches while it is coming or going
-    var fallen = snow.z * (1.0 - smoothstep(0.6, 1.0, atan(length(g)))) * smoothstep(0.0, 0.4, at.y);
+    var fallen = snow.z * (1.0 - smoothstep(0.6, 1.0, tilt)) * smoothstep(0.0, 0.4, at.y);
     if fallen > 0.0 && fallen < 1.0 {
         let patch_ = mix(0.5, vnoise(m.xz * 0.9, 77u), resolved(1.1, fp));
         fallen = smoothstep(0.7 * patch_, 0.7 * patch_ + 0.3, fallen);
@@ -239,7 +277,7 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f, ungrown: f32) -> Land {
     let lies = max(snow.y * smoothstep(0.0, 1.0, (above - line) / 200.0), fallen);
     if lies > 0.01 {
         var white_ = land;
-        landSnow(&white_, g, m, fp);
+        landSnow(&white_, cut, g, m, fp);
         land = Land(mix(land.colour, white_.colour, lies), normalize(mix(land.facing, white_.facing, lies)),
             mix(land.hollow, white_.hollow, lies), land.stand);
     }
