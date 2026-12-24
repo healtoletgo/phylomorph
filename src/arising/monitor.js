@@ -1,4 +1,5 @@
 // The monitor belongs to the page. A frame or a GPU timestamp may never come back.
+import { message } from './messages.js';
 import { createPressure, formatNumbers, loadPercent, mountRing } from './pressure.js';
 
 export function monitor(button, panel, readout) {
@@ -16,13 +17,16 @@ export function monitor(button, panel, readout) {
   let startup = null;
   let since = performance.now();
   let flight = 0;
+  let preparing = null;
+  let lastTick = 0;
   let timer = 0;
   const sampled = [0, 0];
 
   function refresh() {
     const now = performance.now();
-    const waiting = stage || (flight && now - since >= 1000 ? 'Waiting for frame' : '');
-    const seconds = (now - since) / 1000;
+    const frameLate = flight && now - since >= 1000;
+    const waiting = stage || (frameLate ? 'Waiting for frame' : preparing ? 'Preparing scene layers' : '');
+    const seconds = (now - (stage || frameLate ? since : preparing)) / 1000;
     // Old timings cannot say how much work is happening during a wait.
     for (const [i, at] of sampled.entries()) {
       if (at && now - at >= 1000) {
@@ -45,8 +49,20 @@ export function monitor(button, panel, readout) {
       if (readout.textContent !== text + detail) readout.textContent = text + detail;
     }
     const active =
-      !document.hidden && (stage || flight || sampled.some(Boolean) || (!panel.hidden && pressure.pending));
-    if (active && !timer) timer = window.setInterval(refresh, 250);
+      !document.hidden &&
+      (stage || preparing || flight || sampled.some(Boolean) || (!panel.hidden && pressure.pending));
+    if (active && !timer) {
+      lastTick = now;
+      timer = window.setInterval(() => {
+        const elapsed = performance.now() - lastTick;
+        lastTick += elapsed;
+        if (!document.hidden && elapsed > 1250)
+          message(
+            `The page took ${(elapsed / 1000).toFixed(1)} s between monitor updates during ${stage || (preparing ? 'scene preparation' : 'rendering')}.`,
+          );
+        refresh();
+      }, 250);
+    }
     if (!active && timer) {
       clearInterval(timer);
       timer = 0;
@@ -64,6 +80,10 @@ export function monitor(button, panel, readout) {
       startup = line;
       stage = name;
       since = performance.now();
+      refresh();
+    },
+    preparing(active) {
+      preparing = active ? performance.now() : null;
       refresh();
     },
     frames(count) {

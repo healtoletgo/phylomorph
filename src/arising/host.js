@@ -1,6 +1,6 @@
 import init, { terrainLayout } from './arising.js';
 import { el, instruments } from './instruments.js';
-import { message, messages, status } from './messages.js';
+import { message, messages, status, waitFor } from './messages.js';
 import { readLayout } from './radial.js';
 import { compile } from './runtime.js';
 import { readScene, retired, scenes } from './scenes.js';
@@ -116,13 +116,13 @@ async function openScene(scene, ui) {
   operation = 'Loading the Arising runtime';
   status(statusLine, 'Loading Arising…');
   ui.monitor.stage(operation, statusLine);
-  await init();
+  await waitFor('the Arising runtime', init());
   readLayout(terrainLayout());
   operation = 'Preparing the scene';
   message(`${operation} · ${scene.title}`);
   statusLine.textContent = `Preparing ${scene.title}…`;
   ui.monitor.stage(operation, statusLine);
-  const runtime = await compile(scene, canvas, fail);
+  const runtime = await waitFor('the scene renderer', compile(scene, canvas, fail), 60);
   operation = 'Starting the viewer';
   message(operation);
   // for measurement: the page's scene, its work counts and timings

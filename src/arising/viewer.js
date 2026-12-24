@@ -11,7 +11,7 @@ import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { createOwners } from './owners.js';
 import { createPlay } from './play.js';
-import { formatNumbers, hexOf } from './pressure.js';
+import { formatNumbers, hexOf, loadPercent, smoothedLoad } from './pressure.js';
 import { reconnect, reconnected } from './reconnect.js';
 import { openScene } from './scene-sheet.js';
 import { validate, validatePatch } from './validation.js';
@@ -198,20 +198,36 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   let gpuTimed = Boolean(gpu?.timestamp),
     gpuBusy = false;
   if (!gpuTimed) message('GPU frame timing is unavailable here, so the pressure ring shows CPU work only.');
-  function readGpu() {
+  // Scheduling uses the last timely GPU measurements. A benchmark or a UI refresh cannot change it.
+  let timedAt = -Infinity;
+  let gpuLoad = 0;
+  async function readGpu() {
     gpuBusy = true;
-    gpu
-      .finishTiming()
-      .then(([ms]) => {
-        if (!deviceLost) monitor.sample(1, ms);
-      })
-      .catch((error) => {
-        gpuTimed = false;
-        message(`GPU frame timing failed and is off: ${error.message}`);
-      })
-      .finally(() => {
-        gpuBusy = false;
-      });
+    const started = performance.now();
+    // Retire a slow read without reusing its buffer. startTiming can only claim a free slot.
+    let retired = false;
+    const late = setTimeout(() => {
+      retired = true;
+      gpuBusy = false;
+      pressure.clear(1);
+      message('Waiting over a second for GPU timing. Drawing continues without it.');
+    }, 1000);
+    try {
+      const [ms] = await gpu.finishTiming();
+      const now = performance.now();
+      if (deviceLost || retired || now - started >= 1000) return;
+      const load = loadPercent(ms);
+      gpuLoad = now - timedAt >= 1000 ? load : smoothedLoad(gpuLoad, load, timedAt / 1000, 2, now / 1000);
+      timedAt = now;
+      monitor.sample(1, ms);
+    } catch (error) {
+      gpuTimed = false;
+      pressure.clear(1);
+      message(`GPU frame timing failed and is off: ${String(error)}`);
+    } finally {
+      clearTimeout(late);
+      if (!retired) gpuBusy = false;
+    }
   }
   /** whether another picture is wanted now */
   const moves = () => dirty || play.passing.moves() || runtime.moving?.(view);
@@ -287,8 +303,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
    * had room, 2026-12-24). Without room to spare each picture waits for the last, so that the GPU is never kept full.
    */
   function roomAhead() {
-    const [, measured] = pressure.snapshot();
-    return measured !== null && measured.loads[1] < 80;
+    return gpuTimed && performance.now() - timedAt < 1000 && gpuLoad < 80;
   }
   function drawIfChanged() {
     if (busy || draining || deviceLost || flight >= 2) return false;
@@ -327,7 +342,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       firstAt ??= performance.now();
       choices?.drawn();
       monitor.sample(0, lastDraw);
-      if (timed) readGpu();
+      if (timed) void readGpu();
       monitor.frames(++flight);
       runtime.idle().finally(() => {
         flight--;
@@ -341,7 +356,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     return submitted;
   }
 
-  // What stands on the land arrives after it; a failure is not caught here, so the page shows it (host.js).
+  // What stands on the land arrives after it.
   /** @type {ReturnType<typeof import('./choices.js').createChoices>|null} */
   let choices = null;
   const current = () => view;
@@ -378,7 +393,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     },
     ...{ unpin: () => el('coast-unpin').click(), fail, told },
   });
-  runtime.furnished?.then(() => {
+  function furnished() {
     if (runtime.seeds?.length)
       choices = createChoices({
         ...{ canvas, seeds: runtime.seeds, within: runtime.within(), play },
@@ -390,7 +405,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     const shown = runtime.shownAt?.();
     if (firstAt === null || shown == null) return;
     message(openedWhen(firstAt, shown, runtime));
-  });
+  }
 
   const close = () => {
     ui.close();
@@ -749,7 +764,19 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     validatePatch(kept, opening);
     void change(kept);
   });
-  message(`${definition.title} ready · ${api.build}`);
+  const ready = () => message(`${definition.title} ready · ${api.build}`);
+  if (runtime.furnished) {
+    message('Controls available. Preparing scene layers…');
+    monitor.preparing(true);
+    runtime.furnished
+      .then(() => {
+        if (deviceLost) return;
+        furnished();
+        ready();
+      })
+      .catch((error) => fail(error, 'Preparing scene layers'))
+      .finally(() => monitor.preparing(false));
+  } else ready();
   enableReport(report);
   if (!definition.benchmark) el('run-benchmark').hidden = true;
   else

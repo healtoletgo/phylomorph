@@ -25,3 +25,12 @@ The original device freeze has no confirmed single cause. The review probes use 
 
 - 908b0a50 contains the note and module fixes. Finding 4 follows. Stop now releases controls during setup and while waiting for GPU work. The renderer waits for an interrupted run to restore its switches and drain before drawing. A hung GPU remains visible in diagnostics, with manual reload available.
 - In Chrome, holding things.json and pressing Stop restored the menu and Reset by the 52 ms check. Holding a timed read during a row produced zero new submissions during quarantine and 37 after release. Abort fixtures covered setup, animation frame, observation and probe. The entry code must leave the monitor stage alone after a successful auto-run.
+
+### Score playback, readiness and GPU timing (Bardo, taking over from Codex in the evening)
+
+- Codex stopped at 17:37 on its usage limit with findings 2, 3, 6 and 7 uncommitted. All ten findings are now in.
+- 2 and 6. The gate had refused the score work for unbounded steps; the rewrite after that was never checked. It holds: up to 2,000 parts a round and four hours asleep, no step over 1 ms (Node). tests/score-day.test.js plays both midnight fixtures through play.js, in motion and still, and the four-hour sleep. On a1a90755 it fails as the review said: 17:00 for midnight, the stars told 12, and the stack overflowing.
+- 3. In Chrome: things.json held gives "Still waiting for things.json", 290 pictures drawn and no "ready" until it came; a 503 is named in the problems; four plant workers that never answer are ended at 30 s and named, with the menu usable.
+- 7. One timing read held: 181 further pictures, 24 reads, the wait named, and a 1.45 s block told afterwards.
+- `waitFor` counts seconds the page was awake, not the clock: a phone locked during a load would have come back to a false "Timed out".
+- Still open: the freeze on the phone that began this has no confirmed cause, and none of it has been tried on the phone.

@@ -47,3 +47,23 @@ function told() {
   }
   changes.dispatchEvent(new Event('message'));
 }
+
+/** Name slow work while it is pending, and give up on it after so many seconds. The caller cleans up what it began.
+ * The seconds are counted one at a time while the page runs: a phone that slept through a load comes back to it, not to an error.
+ * @template T @param {string} name @param {Promise<T>} work @param {number} limit seconds @returns {Promise<T>} */
+export async function waitFor(name, work, limit = 30) {
+  let waited = 0;
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setInterval(() => {
+      waited++;
+      if (waited === 1) message(`Still waiting for ${name}.`);
+      if (waited >= limit) reject(new Error(`Timed out waiting for ${name} after ${limit} s. Reload the scene.`));
+    }, 1000);
+  });
+  try {
+    return await Promise.race([work, deadline]);
+  } finally {
+    clearInterval(timer);
+  }
+}

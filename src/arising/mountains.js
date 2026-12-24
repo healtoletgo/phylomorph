@@ -9,7 +9,7 @@ import { createDraw } from './draw.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
 import { aboveGround, focal, lenses } from './lens.js';
-import { message } from './messages.js';
+import { message, waitFor } from './messages.js';
 import { NOISE } from './noise.js';
 import { createOwners } from './owners.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
@@ -70,14 +70,26 @@ function bladeVariant(code, shade, bend) {
 }
 
 /** What stands on the estuary, in Landfall's coordinates (scripts/arising.ts writes it from Landfall's scene). */
-async function load(name) {
-  const response = await fetch(new URL(`./${name}?v=BUILD_ID`, import.meta.url));
-  if (!response.ok) throw new Error(`${name}: the server answered ${response.status}. Reload the page.`);
-  return response;
+/** @template T @param {string} name @param {(response: Response) => Promise<T>} read */
+async function load(name, read) {
+  const controller = new AbortController();
+  const request = fetch(new URL(`./${name}?v=BUILD_ID`, import.meta.url), { signal: controller.signal });
+  try {
+    return await waitFor(
+      name,
+      request.then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return read(response);
+      }),
+    );
+  } catch (cause) {
+    controller.abort();
+    throw new Error(`Could not load ${name}: ${cause}. Reload the scene.`, { cause });
+  }
 }
 /** A .bin's bytes: it is stored gzipped, for the site sends it as it is. */
 async function unpacked(name) {
-  const packed = await (await load(name)).blob();
+  const packed = await load(name, (answer) => answer.blob());
   try {
     return await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   } catch (cause) {
@@ -86,7 +98,7 @@ async function unpacked(name) {
 }
 async function loadThings() {
   const [things, bodies, cover] = await Promise.all([
-    load('things.json').then((answer) => answer.json()),
+    load('things.json', (answer) => answer.json()),
     ...['people.bin', 'cover.bin'].map(unpacked),
   ]);
   return { ...things, bodies, cover: readCover(things.cover, cover) };
@@ -115,7 +127,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     throw new Error(
       `bellstone-estuary.form says eyeHeight = ${estuary.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
     );
-  const coming = wind ? loadThings() : null; // (asked for first, and used once the land stands)
+  // Downloads overlap compilation. Observe rejection immediately even if the land is still being made.
+  const coming = wind
+    ? loadThings().then(
+        (things) => ({ things }),
+        (error) => ({ error }),
+      )
+    : null;
   const { base, rock, meadow, snow, soil, pebbles, rockAt, snowAt } = estuary.materials;
   const model = new Mountains(
     new Float32Array([...base, ...rock, ...meadow, ...snow, ...soil, ...pebbles, ...rockAt, snowAt[1]]),
@@ -274,7 +292,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const state = () => stateOf(observed);
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
-    const things = await coming;
+    const result = await coming;
+    if (!result) return;
+    if ('error' in result) throw result.error;
+    const { things } = result;
     world = things;
     const river = waterOf({
       ...{ sections: estuary.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
@@ -298,7 +319,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       far: (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]),
       ...{ load: unpacked, layer: layers.layer },
     };
-    await layers.shown(scene);
+    await waitFor('the visible layers', layers.shown(scene), 60);
     stats.plants = made.plants.stats;
     standing = made.plants.ceiling;
     leafAlong = made.plants.leafAlong;
@@ -319,11 +340,11 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         target.redraw();
       })
       .catch((error) => fail(error, 'Picturing the trees in the water, which goes on showing the land without them'));
-    await layers.after(scene);
+    await waitFor('the practice layers', layers.after(scene), 60);
     becoming = made.becoming;
     // (a heart draws nothing, so it is no layer)
     kinds = { ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)), heart };
-    await Promise.all([mirrored, trees]);
+    await waitFor('reflections', Promise.all([mirrored, trees]), 60);
   }
   stats.initialBakeMs = stats.shape.bakeMs;
   function prepare(v, w, h) {
@@ -464,7 +485,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     },
     diagnostics: () => ({ plan: [...model.stats()] }),
     /** the scene as its author wrote it, comments and all (scripts/arising.ts publishes it) */
-    written: { file: estuary.provenance.source, read: async () => (await load('scene.form')).text() },
+    written: { file: estuary.provenance.source, read: () => load('scene.form', (answer) => answer.text()) },
     target,
     prepare,
     probe,
