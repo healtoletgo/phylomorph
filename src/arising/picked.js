@@ -26,6 +26,7 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
       { binding: 1, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 2, visibility: COMPUTE, buffer: { type: 'storage' } },
       { binding, visibility: COMPUTE, buffer: { type: 'storage' } },
+      { binding: 9, visibility: COMPUTE, texture: { sampleType: 'unfilterable-float' } },
     ],
   });
   const drawn = device.createBindGroupLayout({
@@ -40,7 +41,7 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
   /** how many of each shape stood at the last pick read back */
   let stood = [0, 0, 0];
 
-  function grow(cells) {
+  function grow(cells, hits) {
     if (held) for (const buffer of [held.jobs, held.stand, held.draws]) gpu.free(buffer);
     const { STORAGE, INDIRECT, COPY_DST, COPY_SRC } = GPUBufferUsage;
     const make = (part, length, usage) => gpu.buffer({ label: `Arising ${label} ${part}`, size: length, usage });
@@ -55,12 +56,19 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
     const entry = (at, buffer, length) => ({ binding: at, resource: { buffer, size: length } });
     held = {
       cells,
+      hits,
       jobs,
       stand,
       draws,
       pick: device.createBindGroup({
         layout: picks,
-        entries: [entry(0, jobs), entry(1, cells), entry(2, draws), entry(binding, stand)],
+        entries: [
+          entry(0, jobs),
+          entry(1, cells),
+          entry(2, draws),
+          entry(binding, stand),
+          { binding: 9, resource: hits },
+        ],
       }),
       drawn: device.createBindGroup({ layout: drawn, entries: [entry(binding + 1, stand)] }),
     };
@@ -114,16 +122,16 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
     }
   }
 
-  /** Find the ones that show of a listing whose blocks are in the buffer `cells`.
+  /** Find the ones that show of a listing whose blocks are in the buffer `cells`, over the land as `hits` has it.
    * @param {Job[]} work */
-  function pick(encoder, pipeline, shared, cells, work) {
+  function pick(encoder, pipeline, shared, cells, work, hits) {
     const need = corners.map((_, shape) => {
       const listed = work.reduce((n, job) => (job.shape === shape ? n + job.count * job.many : n), 0);
       return Math.min(listed, limits[shape]);
     });
-    if (held?.cells !== cells || need.some((n, shape) => n > room[shape])) {
+    if (held?.cells !== cells || held.hits !== hits || need.some((n, shape) => n > room[shape])) {
       room = need.map((n, shape) => Math.max(256, room[shape], Math.min(limits[shape], Math.ceil(1.25 * n))));
-      grow(cells);
+      grow(cells, hits);
     }
     // each shape's lie together, so one draw shows them, and are counted together
     const from = [0, room[0], room[0] + room[1]];

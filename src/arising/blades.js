@@ -696,7 +696,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   const shownRings = () => Math.max(1, Math.ceil(listed.rings.length * ringShare));
 
   /** Find what stands, when the listing, the ground or the shader has changed since last time. */
-  function pick(encoder) {
+  function pick(encoder, hits) {
     if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
     const now = `${key}/${rule}/${terrainCount}/${cover.version}/${shaderName}/${ringShare}`;
     if (now === picked) return;
@@ -706,7 +706,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     const groups = listed.groups.filter((g) => g.ring < shown && g.count && g.slots);
     KINDS.forEach(({ jobOf }, i) => {
       const work = groups.map((g) => jobOf(g, listed)).filter((job) => job !== null);
-      standing[i].pick(encoder, picks[i], shared(), instances, work);
+      standing[i].pick(encoder, picks[i], shared(), instances, work, hits);
     });
     // of the listing: how many of these stand is known only on the GPU
     stats.drawnRings = Math.min(shown, listed.rings.length);

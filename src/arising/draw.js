@@ -211,7 +211,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       if (writes) writes.record(prepared);
     }
     const standing = drawn;
-    if (blades && bladesOn) blades.pick(encoder);
+    if (blades && bladesOn) blades.pick(encoder, retained[0]);
     for (const layer of standing) layer.prepare?.(encoder);
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
