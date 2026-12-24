@@ -787,6 +787,12 @@ impl Mountains {
             self.image.surface([x, y, hit[0]], [hit[1], hit[2], hit[3]]),
         ))
     }
+    /// The land's own colours in WGSL (land.wgsl, meadow.wgsl), for the picture and for what mirrors it (mirror.js). It wants
+    /// noise.js, the rock's skin and cover.wgsl beside it.
+    #[wasm_bindgen(js_name=landCode)]
+    pub fn land_code(&self) -> String {
+        land::code(&self.ground) + &land::meadow_code(self.ground.seed)
+    }
     pub fn code(&self) -> String {
         self.code_with(&self.image)
     }
@@ -802,8 +808,7 @@ impl Mountains {
             if self.blades.is_some() {
                 shadow_code(2)
                     + &cover::code(4, self.ground.seed)
-                    + &land::code(&self.ground)
-                    + &land::meadow_code(self.ground.seed)
+                    + &self.land_code()
                     + include_str!("land_picture.wgsl")
             } else {
                 String::new()

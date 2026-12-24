@@ -164,10 +164,13 @@ pub(crate) fn flowers(a: &Arena, place: V, how: V) -> (V, V) {
     let colour = a.lookup("flowersAt", &[place, how], |_| [0.; 3]);
     (colour, a.lookup("flowersShare", &[colour], |_| [0.; 3]))
 }
-/// meadow.wgsl with the meadow's number.
+/// meadow.wgsl with the meadow's number and its blades' colours (grass.rs).
 pub(crate) fn meadow_code(seed: u32) -> String {
+    use crate::grass::{BASE, THROUGH, TIP};
+    let v = |c: [f32; 3]| format!("vec3f({:?}, {:?}, {:?})", c[0], c[1], c[2]);
     format!(
-        "const MEADOW_SEED = {seed}u;\n{}",
+        "const MEADOW_SEED = {seed}u;\nconst MEADOW_ROOT = {};\nconst MEADOW_TIP = {};\nconst MEADOW_THROUGH = {THROUGH:?};\n{}",
+        v(BASE), v(TIP),
         include_str!("meadow.wgsl")
     )
 }

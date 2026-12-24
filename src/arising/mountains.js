@@ -16,6 +16,7 @@ import { createDraw } from './draw.js';
 import { createFalling } from './falling.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { createLook } from './look.js';
+import { createMirror } from './mirror.js';
 import { createMist } from './mist.js';
 import { createMoons } from './moons.js';
 import { createNight } from './night.js';
@@ -135,7 +136,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const clock = () => windClock.held ?? (performance.now() - opened) / 1000;
   let becoming = /** @type {Awaited<ReturnType<typeof createBecoming>>|null} */ (null);
   /** the view last observed */
-  let observed = { ...estuary.weather, layers: /** @type {string[]} */ ([]), look: 'none', moons: estuary.moons };
+  let observed = {
+    ...estuary.weather,
+    ...snowDefaults,
+    layers: /** @type {string[]} */ ([]),
+    look: 'none',
+    moons: estuary.moons,
+  };
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
@@ -347,6 +354,17 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     shownAt = performance.now();
     // From here on, what does not show as the scene opens, or hardly: a program the browser has not kept takes a phone
     // seconds to build, and all that shows comes first.
+    // (the water shows the sky alone until this is made, and if it cannot be)
+    const mirrored = createMirror(target.light, {
+      land: NOISE + ROCK_SKIN + model.landCode(),
+      snow: () => [observed.snowLine, Number(observed.snow)],
+    })
+      .then((made) => {
+        if (gone) return;
+        water?.setMirror(made);
+        target.redraw();
+      })
+      .catch((error) => fail(error, 'Making what the water mirrors of the land'));
     // What hangs in the air is laid over what stands on the land, the nearest the Eye last.
     const air = Promise.all([
       createFalling(target.light, { plants: things.plants, seed: estuary.meadow.seed, weather: () => observed }),
@@ -391,6 +409,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     await add(looking);
     breathing = breath;
     becoming = become;
+    await mirrored;
   }
   stats.initialBakeMs = stats.shape.bakeMs;
   function prepare(v, w, h) {

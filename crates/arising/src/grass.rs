@@ -9,9 +9,11 @@ use crate::{
 };
 
 const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
-const BASE: [f32; 3] = [0.034, 0.064, 0.011]; // linear, before the light (blades.wgsl has both too)
-const TIP: [f32; 3] = [0.15, 0.22, 0.038];
-const THROUGH: f32 = 0.9; // the most of the sun that comes through a thin blade or petal (blades.wgsl has it too)
+/// a blade at its root and its tip, linear, before the light (MEADOW_ROOT and MEADOW_TIP in the WGSL)
+pub(crate) const BASE: [f32; 3] = [0.034, 0.064, 0.011];
+pub(crate) const TIP: [f32; 3] = [0.15, 0.22, 0.038];
+/// the most of the sun that comes through a thin blade or petal (MEADOW_THROUGH)
+pub(crate) const THROUGH: f32 = 0.9;
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
 /// the share of the blades still drawn where the mean begins to take over: `kept` at 0.07 m a pixel, 6 pixels to a blade
 /// of 0.4 m

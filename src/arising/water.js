@@ -1,4 +1,5 @@
 import { allocator, compileWGSL } from './gpu.js';
+import { MIRROR_LAYERS } from './mirror.js';
 import { columns, rings, sea } from './radial.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 
@@ -57,11 +58,46 @@ function touchOf(land, way, distance) {
   };
 }
 
+const array = (texture) => texture.createView({ dimension: '2d-array' });
+const entries = (...resources) => resources.map((resource, binding) => ({ binding, resource }));
+
+/** What each program of the water reads. @param {GPUDevice} device */
+function layoutsOf(device) {
+  const { COMPUTE, FRAGMENT } = GPUShaderStage;
+  const unfiltered = { sampleType: 'unfilterable-float' };
+  const written = { format: PICTURE, viewDimension: '2d-array' };
+  const placedLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: COMPUTE, texture: unfiltered },
+      { binding: 1, visibility: COMPUTE, texture: {} },
+      { binding: 2, visibility: COMPUTE, sampler: {} },
+      { binding: 3, visibility: COMPUTE, storageTexture: written },
+      { binding: 4, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const surfaceLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: FRAGMENT, texture: unfiltered },
+      { binding: 1, visibility: FRAGMENT, texture: {} },
+      { binding: 2, visibility: FRAGMENT, sampler: {} },
+      { binding: 3, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+      { binding: 4, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+      { binding: 5, visibility: FRAGMENT, sampler: {} },
+      { binding: 6, visibility: FRAGMENT, buffer: {} },
+      { binding: 7, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+    ],
+  });
+  const hitsLayout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: FRAGMENT, texture: unfiltered }],
+  });
+  return { placedLayout, surfaceLayout, hitsLayout };
+}
+
 /**
  * @param {import('./light.js').LayerContext} context
  * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], seed: number, still: () => boolean, wind: () => {windFrom: number, windSpeed: number}}} asked
  *   things.json's water and rocks, its level (water-store.js), the river's store (water-store.js), the world's number and the weather
- * @returns {Promise<import('./light.js').Layer & {touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
+ * @returns {Promise<import('./light.js').Layer & {setMirror: (make: Awaited<ReturnType<typeof import('./mirror.js').createMirror>>) => void, touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
  *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
  */
 export async function createWater(context, { water, store, rocks, seed, wind, still }) {
@@ -97,32 +133,7 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
     compileWGSL(device, 'Arising placed waves', code + PLACED()),
     compileWGSL(device, 'Arising water', code + SURFACE()),
   ]);
-  const { COMPUTE, FRAGMENT } = GPUShaderStage;
-  const unfiltered = { sampleType: 'unfilterable-float' };
-  const written = { format: PICTURE, viewDimension: '2d-array' };
-  const placedLayout = device.createBindGroupLayout({
-    entries: [
-      { binding: 0, visibility: COMPUTE, texture: unfiltered },
-      { binding: 1, visibility: COMPUTE, texture: {} },
-      { binding: 2, visibility: COMPUTE, sampler: {} },
-      { binding: 3, visibility: COMPUTE, storageTexture: written },
-      { binding: 4, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
-    ],
-  });
-  const surfaceLayout = device.createBindGroupLayout({
-    entries: [
-      { binding: 0, visibility: FRAGMENT, texture: unfiltered },
-      { binding: 1, visibility: FRAGMENT, texture: {} },
-      { binding: 2, visibility: FRAGMENT, sampler: {} },
-      { binding: 3, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
-      { binding: 4, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
-      { binding: 5, visibility: FRAGMENT, sampler: {} },
-      { binding: 6, visibility: FRAGMENT, buffer: {} },
-    ],
-  });
-  const hitsLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: FRAGMENT, texture: unfiltered }],
-  });
+  const { placedLayout, surfaceLayout, hitsLayout } = layoutsOf(device);
   const compute = (label, module, entryPoint, from) =>
     device.createComputePipelineAsync({ label, layout: from, compute: { module, entryPoint } });
   const placing = device.createPipelineLayout({ bindGroupLayouts: [layout, placedLayout] });
@@ -144,8 +155,6 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
   stats.pipelineBuilds += 4 + surfaces.length;
   const pipelines = new Map(formats.map((format, i) => [format, surfaces[i]]));
 
-  const array = (texture) => texture.createView({ dimension: '2d-array' });
-  const entries = (...resources) => resources.map((resource, binding) => ({ binding, resource }));
   const [riverView, bedView] = [river.createView(), bed.createView()];
   // (a picture cannot be read while it is written: the bed is made with the waves in its place)
   const blank = picture('Arising no bed', [1, 1]);
@@ -156,10 +165,18 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
     });
   const bedGroup = placedGroup(blank.createView(), bed);
   const wavesGroup = placedGroup(bedView, placed);
-  const surfaceGroup = device.createBindGroup({
-    layout: surfaceLayout,
-    entries: entries(riverView, bedView, smoothly, array(placed), array(waves), repeating, { buffer: uniform }),
-  });
+  // (until the mirror is made it is one empty point: no land ahead anywhere)
+  const noMirror = picture('Arising no mirror', [1, 1, MIRROR_LAYERS]);
+  let mirror = /** @type {ReturnType<Awaited<ReturnType<typeof import('./mirror.js').createMirror>>>|null} */ (null);
+  const surfaceWith = (mirrored) =>
+    device.createBindGroup({
+      layout: surfaceLayout,
+      entries: entries(
+        ...[riverView, bedView, smoothly, array(placed), array(waves), repeating, { buffer: uniform }],
+        array(mirrored),
+      ),
+    });
+  let surfaceGroup = surfaceWith(noMirror);
   const level = (baseMipLevel) => waves.createView({ dimension: '2d-array', baseMipLevel, mipLevelCount: 1 });
   const first = device.createBindGroup({
     layout: makeWaves.getBindGroupLayout(0),
@@ -214,10 +231,12 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
       land = given;
       eye = given.eye;
       fresh = true;
+      mirror?.setLand();
     },
     prepare(encoder) {
       if (eye === null) return;
       if (fresh) place(encoder);
+      mirror?.prepare(encoder);
       const now = view()[17];
       const air = blowing(wind());
       if (now === time && air.join() === was.join() && !fresh) return;
@@ -253,8 +272,14 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
       if (now && !still()) touched = { place: now.place, long: now.long, at: view()[17] };
       return now?.there ?? null;
     },
+    /** The land shows in the water from the next picture on. @param {Awaited<ReturnType<typeof import('./mirror.js').createMirror>>} make */
+    setMirror(make) {
+      mirror = make(river);
+      surfaceGroup = surfaceWith(mirror.texture);
+    },
     destroy() {
-      for (const held of [river, bed, placed, waves, blank, waveBuffer, rockBuffer, uniform]) gpu.free(held);
+      mirror?.destroy();
+      for (const held of [river, bed, placed, waves, blank, noMirror, waveBuffer, rockBuffer, uniform]) gpu.free(held);
     },
   };
 }

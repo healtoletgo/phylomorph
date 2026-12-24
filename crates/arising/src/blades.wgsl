@@ -17,10 +17,6 @@ const STRAW = 0.07;
 const CLUMP = 0.45; // metres
 const STRAW_TINT = vec3f(1.9, 1.45, 1.4);
 const THIN_BAND = 0.25;
-// a blade at its root and its tip, linear, before the light (grass.rs, BASE and TIP)
-const MEADOW_ROOT = vec3f(0.034, 0.064, 0.011);
-const MEADOW_TIP = vec3f(0.15, 0.22, 0.038);
-const MEADOW_THROUGH = 0.9; // the most of the sun that comes through a thin blade or petal (grass.rs)
 const DEAD = vec4f(2.0, 2.0, 2.0, 1.0);
 
 fn pcg(v: u32) -> u32 {

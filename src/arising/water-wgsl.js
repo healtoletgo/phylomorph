@@ -1,5 +1,6 @@
 // The water's WGSL: Landfall's own (src/landfall/water.ts, waters.ts, waves.ts), ported line for line. Its places are
 // Landfall's, metres from the Eye with x east and z south; `north` turns them to the Eye's where the light is asked.
+import { MIRRORED } from './mirror.js';
 import { NOISE } from './noise.js';
 import { clearance, columns, du, r0, rings, sea } from './radial.js';
 
@@ -202,6 +203,7 @@ struct Water {
 @group(1) @binding(4) var waves: texture_2d_array<f32>;
 @group(1) @binding(5) var repeating: sampler;
 @group(1) @binding(6) var<uniform> water: Water;
+@group(1) @binding(7) var mirror: texture_2d_array<f32>;   // the land it mirrors (mirror.js)
 @group(2) @binding(0) var hits: texture_2d<f32>;
 ${grid()}
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
@@ -342,6 +344,7 @@ fn caustics(p: vec2f, t: f32, depth: f32, fp: f32) -> f32 {
   let web = max(1.0 - abs(a - b) * 2.6, 0.0);
   return 1.0 + seen * (2.6 * web * web * web * web - 0.75);
 }
+${MIRRORED()}
 /** the ground's own colour on the bed, until the kernel gives the land's (light.rs) */
 const BED = vec3f(0.078, 0.127, 0.0176);
 
@@ -350,7 +353,7 @@ const BED = vec3f(0.078, 0.127, 0.0176);
  * pixel's steps on it; fp: its footprint (metres); flow: the current there; albedo: the water's own colour; clear: its
  * transmission; wrough: its matter's roughness; past: the share of the direct light that reaches the surface.
  * What comes up from it: the bed, where the bent ray meets it, its light filtered by the water both ways, under the
- * water's own scattered light; what it turns back: the sky and the sun.
+ * water's own scattered light; what it turns back: the land, the sky and the sun.
  */
 fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, flow: vec2f, albedo: vec3f,
     clear: f32, wrough: f32, past: f32, painted: f32) -> vec3f {
@@ -372,9 +375,11 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   // the waves too small to see: those that face the eye show most, and they look higher
   r.y = abs(r.y) + sd * exp(-v.y / (sd + 0.02));
   r = normalize(r);
+  let land = landMirrored(xz, level, r, sd);
   var mir = skyAt(north(r));
   // a narrow direct image, never a flash wider than its light: the land's shadow on the water hides it there
   mir += past * sunSeen() * bodySeen(r, north(sunWay()), sunFalloff(), rough, v.y);
+  mir = mix(mir, land.rgb, land.a);
   // Schlick's mirror share for water (0.02 looking straight down), less at a grazing look where waves are unseen
   let fres = 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * sd)) / (1.0 + 4.0 * pow(sd, 1.5));
 
