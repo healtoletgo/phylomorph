@@ -1384,6 +1384,7 @@ export type Leaf =
   | { name: string; look: { style: string } }
   | { name: string; bell: { count: number; interval: number } }
   | { name: string; walking: { count: number; interval: number } }
+  | { name: string; passing: { rate: number } }
   | { name: string; attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { name: string; breathing: { count: number; inhale: number; exhale: number } }
   | { name: string; leaves: Leaf[] };
@@ -1464,6 +1465,7 @@ const LEAVES = [
   'walking',
   'bell',
   'attending',
+  'passing',
   'shoot',
 ] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
@@ -1691,6 +1693,12 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
     if (leaf === 'walking' || leaf === 'bell') {
       const each = { count: wholeOf(item, 'count', 1, at, own), interval: secondsOf(item, 'interval', at, own) };
       return leaf === 'bell' ? { name, bell: each } : { name, walking: each };
+    }
+    if (leaf === 'passing') {
+      const rate = given(item, 'rate', at);
+      if (rate?.t !== 'num' || rate.dim !== 'none' || !Number.isFinite(rate.v) || rate.v === 0)
+        return own('rate', '"rate" to be a number that is not 0: seconds of the day for each second', 'rate = 1000');
+      return { name, passing: { rate: rate.v } };
     }
     if (leaf === 'attending') {
       const written = given(item, 'on', at);

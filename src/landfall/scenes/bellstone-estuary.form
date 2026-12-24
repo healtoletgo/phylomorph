@@ -477,7 +477,8 @@ world {
         moment { name = "Dawn"; hour = 4.8 },
         moment { name = "Noon"; hour = 12 },
         moment { name = "Evening"; hour = 18.6 },
-        moment { name = "Midnight"; hour = 0 }] },
+        moment { name = "Midnight"; hour = 0 },
+        passing { name = "A day in a minute"; rate = 1440 }] },
       shoot { name = "The year"; leaves = [
         moment { name = "Spring"; date = "2026-05-08" },
         moment { name = "Midsummer"; date = "2026-06-21" },

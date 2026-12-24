@@ -5,17 +5,9 @@ import { clamp } from './lens.js';
 import { validateSun } from './validation.js';
 
 const dayMs = 86400000;
-const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 // A saved perspective must not roll back subsequent edits to the landscape.
 export function moment({ yaw, pitch, fov, lens, date, hour, latitude, sun }) {
   return { yaw, pitch, fov, lens, date, hour, latitude, sun };
-}
-export function advance(initial, elapsed, rate) {
-  const animation = initial.animation + elapsed / 1000;
-  if (rate === 'sweep') return { animation, hour: 12 - 6 * Math.cos((elapsed * Math.PI) / 12000) };
-  const total = initial.hour + (elapsed * (rate === 'cycle' ? 1440 : Number(rate))) / 3600000;
-  const days = Math.floor(total / 24);
-  return { animation, date: iso(Date.parse(initial.date) + days * dayMs), hour: total - days * 24 };
 }
 export function keys(current, change, locked, shortcuts) {
   window.addEventListener('keydown', (e) => {

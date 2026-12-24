@@ -185,6 +185,6 @@ export async function createWalking(context, { rocks, still }) {
       };
     },
     /** Whether one is going on. */
-    moving: () => now !== null,
+    moving: () => now !== null && !now.time.paused(),
   };
 }

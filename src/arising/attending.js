@@ -183,6 +183,6 @@ export function createAttending({ attention, people, bodies, still, far, sound, 
         // (no press is on it: a press is a selection, and takes the light)
       };
     },
-    moving: () => now !== null,
+    moving: () => now !== null && !now.time.paused(),
   };
 }

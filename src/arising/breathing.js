@@ -201,7 +201,7 @@ export async function createBreathing(
     name: 'breathing',
     /** what one takes when it begins (processes.js) */
     ...{ needs: ['breath'], uses: [] },
-    moving: () => Boolean(stage()),
+    moving: () => Boolean(stage()) && !now?.time.paused(),
     prepare: () => (now ? now.alone(prepare) : end()),
     blended(pass, format) {
       if (!now) return;

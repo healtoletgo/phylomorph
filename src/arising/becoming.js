@@ -487,7 +487,7 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
       };
     },
     /** Whether one is going on. */
-    moving: () => now !== null || shows,
+    moving: () => (now ? !now.time.paused() : shows),
     /** Whether a person is becoming something, or something them: they stop for it. @param {number} person */
     stops: (person) => [now, next].some((one) => one?.from.person === person || one?.to.person === person),
     /** How much of a thing has left it, 0 to 1: `sun`, `moon`, or a person by their number. @param {string|number} name */

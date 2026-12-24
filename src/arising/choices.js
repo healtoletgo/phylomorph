@@ -2,11 +2,7 @@
 // What the leaves of a seed do, and the page's side of them: a press on the picture, the real buttons laid over the
 // leaves for a keyboard or a screen reader, the turn of the gaze and the running on of the day (meta/design/seed.md).
 
-import { createWords } from './breathing-words.js';
 import { body } from './clock.js';
-import { createMotion } from './motion.js';
-import { createRows } from './process-rows.js';
-import { createProcesses } from './processes.js';
 
 /** seconds a turn of the gaze takes, and the day's run to another hour */
 const TURN = 1.8;
@@ -42,27 +38,12 @@ function buttonsIn(box) {
 }
 
 /**
- * @param {{canvas: HTMLCanvasElement, kinds: Record<string, import('./processes.js').Kind>, owners: ReturnType<typeof import('./owners.js').createOwners>, clock: () => number, unpin: () => void, fail: (error: unknown, action: string) => void, rows: HTMLElement, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
- *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
- *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
+ * @param {{canvas: HTMLCanvasElement, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>,
+ *   seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[], play: ReturnType<typeof import('./play.js').createPlay>,
+ *   current: () => any, change: (patch: any) => unknown, busy: () => boolean}} given
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
  */
-export function createChoices({
-  canvas,
-  seeds,
-  kinds,
-  owners,
-  clock,
-  fail,
-  rows,
-  within,
-  current,
-  change,
-  stop,
-  still,
-  busy,
-  unpin,
-}) {
+export function createChoices({ canvas, seeds, within, play, current, change, busy }) {
   const box = document.createElement('div');
   box.className = 'choices';
   const back = Object.assign(document.createElement('button'), {
@@ -73,7 +54,8 @@ export function createChoices({
   back.textContent = 'Back to the leaves';
   document.body.append(box, back);
 
-  const { glide, turn, grow, weather, halt } = createMotion({ current, change, stop, still, busy });
+  const { processes, words } = play;
+  const { glide, grow, weather, halt } = play.motion;
   /** the view a seed was opened from, to return to */
   let before = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
   let open = /** @type {typeof seeds[number]|null} */ (null);
@@ -100,17 +82,10 @@ export function createChoices({
       before = null;
     }
   }
-  const words = createWords({
-    leaves: seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))),
-    begin: (leaf, seed) => processes.begin(leaf, current(), seed.home),
-    processes: () => processes,
-  });
-  const processes = createProcesses({
-    ...{ kinds, clock, owners, current, unpin, fail, ...words },
-    turn: (gaze) => glide(gaze, TURN * 1.4),
-    lead: (gaze, first) => turn(gaze, TURN * 1.4, first),
-  });
-  const shownRows = createRows(rows, processes);
+  words.offer(
+    seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))),
+    (leaf, seed) => processes.begin(leaf, current(), seed.home),
+  );
   function give(seed, shown) {
     const { leaf } = shown;
     if (leaf.leaves) {
@@ -142,6 +117,7 @@ export function createChoices({
         back.hidden = false;
       }
     } else glide(leaf.moment, leaf.moment?.hour === undefined ? 0 : RUN);
+    play.update();
     lay();
   }
   back.onclick = () => open && toPlant(open);
@@ -150,8 +126,6 @@ export function createChoices({
   const { buttons, button } = buttonsIn(box);
   /** Lay each button over what it presses, and take away those whose leaf has gone. */
   function lay() {
-    words.tell();
-    shownRows.update();
     if (busy()) return;
     const [w, h] = [canvas.width, canvas.height];
     const scale = canvas.clientWidth / w || 1;
@@ -217,25 +191,18 @@ export function createChoices({
     canvas.style.cursor = hit ? 'pointer' : '';
   });
   for (const type of ['pointerdown', 'wheel', 'gesturestart']) canvas.addEventListener(type, halt);
-  // (first of all, for the clock's keys take Escape too; an open panel or dialog keeps its own)
-  const onEscape = (event) => {
-    if (event.key !== 'Escape') return;
-    if (document.querySelector('dialog[open], body > :not(.choices) [aria-expanded="true"]')) return;
-    // the first stop what goes on, the newest first; the next goes back to the leaves, the last closes the plant
-    const stopped = processes.stopNewest();
-    if (!stopped && !open) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (stopped) return;
-    if (!back.hidden) back.click();
-    else {
-      const seed = open;
-      toggle(seed);
-      buttons.get(seed)?.focus({ preventScroll: true });
-    }
-  };
-  window.addEventListener('keydown', onEscape, { capture: true });
   return {
+    /** Escape, with nothing going on: back to the leaves, and then the plant closes. Whether there was one open. */
+    escape() {
+      if (!open) return false;
+      const seed = open;
+      if (!back.hidden) back.click();
+      else {
+        toggle(seed);
+        buttons.get(seed)?.focus({ preventScroll: true });
+      }
+      return true;
+    },
     press(x, y) {
       const hit = find(x, y);
       // (a leaf stands before the drops, which may be all over the meadow)

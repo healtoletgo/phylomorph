@@ -3,7 +3,7 @@
 /**
  * A thing there is one of, and what goes on that may have it. `needs` and `uses` are the things it takes: without one it needs
  * it ends, and without one it uses it goes on.
- * @typedef {'breath' | 'light' | 'steps' | 'drops'} Thing
+ * @typedef {'breath' | 'light' | 'steps' | 'drops' | 'hour'} Thing
  * @typedef {{needs: readonly Thing[], uses: readonly Thing[], lost: (thing: Thing, to: string) => void, name: string}} Owner
  */
 
@@ -29,6 +29,8 @@ export function createOwners() {
     },
     /** Someone acts, and takes a thing from whatever has it. They keep it from none that begins later. @param {Thing} thing */
     act: (thing) => lose(thing, 'you'),
+    /** Whether any process has it. */
+    taken: (/** @type {Thing} */ thing) => held.has(thing),
     has: (/** @type {Thing} */ thing, /** @type {Owner} */ owner) => held.get(thing) === owner,
     /** What one had is no one's, when it has ended. @param {Owner} owner */
     release(owner) {

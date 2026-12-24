@@ -269,11 +269,11 @@ function aimBody(index, view, update, aim) {
   aim(index);
 }
 
-function viewControls({ study, views, aim, following, choose, playbackRate }, current, update) {
+function viewControls({ study, views, aim, following, choose, passingRate }, current, update) {
   const selector = el('views');
   const opening = perspective(current());
   selector.add(new Option('Opening', 'opening'));
-  for (const view of views) selector.add(new Option(view.animation ? `▶ ${view.name}` : view.name, view.name));
+  for (const view of views) selector.add(new Option(view.passing ? `▶ ${view.name}` : view.name, view.name));
   if (study) {
     const group = document.createElement('optgroup');
     group.label = 'Perspectives';
@@ -284,9 +284,9 @@ function viewControls({ study, views, aim, following, choose, playbackRate }, cu
   selector.onchange = () => {
     const named = views.find((item) => item.name === selector.value);
     choose(named);
-    el('view-play').hidden = !named?.animation;
+    el('view-play').hidden = !named?.passing;
     if (named) {
-      if (named.animation) return;
+      if (named.passing) return;
       if (named.observation) update(named.observation);
       else aimBody(named.follow, current(), update, aim);
       return;
@@ -299,17 +299,17 @@ function viewControls({ study, views, aim, following, choose, playbackRate }, cu
     update(opening);
   };
   return (view) => {
-    const rate = playbackRate();
-    const animation = views.find((item) => item.animation === rate);
-    el('view-play').hidden = !animation;
-    if (animation) {
-      selector.value = animation.name;
+    const rate = passingRate();
+    const passes = views.find((item) => item.passing && item.passing.rate === rate);
+    el('view-play').hidden = !passes;
+    if (passes) {
+      selector.value = passes.name;
       return;
     }
     const named = views.find((item) =>
       item.observation
         ? Object.entries(item.observation).every(([k, v]) => view[k] === v)
-        : !item.animation && item.follow === following(),
+        : !item.passing && item.follow === following(),
     );
     if (named) {
       selector.value = named.name;
@@ -416,13 +416,10 @@ function slideTo(stage, side, change) {
   old.animate([by(0), by(-1)], how).onfinish = () => old.remove();
 }
 
-export function eyeControls(change, cancel, unpin, current, stop, momentum, sceneViews) {
+export function eyeControls(change, cancel, unpin, current, momentum, sceneViews) {
   const panel = el('orient');
   const syncOrientation = orientation(el('orient-toggle'));
-  const update = (patch) => {
-    stop();
-    change(patch);
-  };
+  const update = (patch) => void change(patch);
   const selector = el('orient-dimension');
 
   const views = panel.querySelector('.orient-views');

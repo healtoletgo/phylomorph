@@ -1,7 +1,7 @@
 // @ts-check
 
 import { createChoices } from './choices.js';
-import { advance, angles, body, keys, moment } from './clock.js';
+import { angles, body, keys, moment } from './clock.js';
 import { startConsciousness } from './consciousness.js';
 import { eyeControls } from './eye.js';
 import { el, instruments } from './instruments.js';
@@ -9,10 +9,16 @@ import { boundedPitch, direction, maxField } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { drawnOver, leaveOpening } from './opening.js';
+import { createOwners } from './owners.js';
+import { RATES, rateName } from './passing.js';
+import { createPlay } from './play.js';
 import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
 import { reconnect, reconnected } from './reconnect.js';
 import { openScene } from './scene-sheet.js';
 import { validate, validatePatch } from './validation.js';
+
+/** what is open over the picture, and closes by its own Escape */
+const OPEN = 'dialog[open], body > :not(.choices) [aria-expanded="true"]:not(#orient-toggle)';
 
 /** @param {HTMLInputElement} input */
 function output(input) {
@@ -68,7 +74,7 @@ async function showSample(canvas, runtime, x, y, way) {
   return { owner, distance };
 }
 
-function mountainControls(study, runtime, change, stop, fail) {
+function mountainControls(study, runtime, change, fail) {
   /** @type {Promise<void>|null} */
   let pending = null;
   function liftTo(value) {
@@ -117,7 +123,6 @@ function mountainControls(study, runtime, change, stop, fail) {
   document.body.classList.add('mountains');
   el('mountain').hidden = false;
   el('lift').oninput = () => {
-    stop();
     liftTo(Number(el('lift').value)).catch((error) => fail(error, 'Rebuilding the summit'));
   };
   return {
@@ -145,10 +150,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     dirty = true,
     busy = false,
     flight = 0;
-  /** @type {{initial:typeof view,start:number,rate:string}|null} */
-  let clock = null;
-  let sweepElapsed = 0;
-  let rate = '1000';
+  /** who has each thing there is one of */
+  const owners = runtime.owners ?? createOwners();
   const status = el('status');
   const playButton = el('coast-play');
   const ui = instruments(canvas);
@@ -202,8 +205,10 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
         gpuBusy = false;
       });
   }
+  /** whether another picture is wanted now */
+  const moves = () => dirty || play.passing.moves() || runtime.moving?.(view);
   function settle() {
-    if (flight === 0 && !dirty && !clock && !runtime.moving?.(view)) pressure.idle();
+    if (flight === 0 && !moves()) pressure.idle();
   }
   function remember(label) {
     clearTimeout(timer);
@@ -243,6 +248,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     if (!('sun' in patch) && ['hour', 'date', 'latitude'].some((k) => k in patch)) next.sun = null;
     if ('elevation' in patch) next.sun = [body(view, 0)[0], patch.elevation];
     validate(next);
+    if (['hour', 'date', 'sun', 'elevation'].some((k) => k in patch)) owners.act('hour');
     if ('yaw' in patch || 'pitch' in patch) follow = null;
     {
       const { clientWidth: w, clientHeight: h } = canvas;
@@ -263,47 +269,35 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     schedule();
     return waiting;
   }
-  function setPlaying(playing) {
-    const viewPlay = el('view-play');
-    viewPlay.setAttribute('aria-label', playing ? 'Pause animation' : 'Play animation');
-    closeSpeeds();
-    playButton.setAttribute('aria-label', playing ? 'Pause day' : 'Choose playback speed');
-    for (const button of [playButton, viewPlay])
-      button.querySelector('path')?.setAttribute('d', playing ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
-  }
-  function stop() {
-    sweepElapsed = 0;
-    if (['sweep', 'cycle'].includes(rate)) rate = '1000';
-    clock = null;
-    setPlaying(false);
-  }
-  function play() {
-    if (busy) return;
-    if (clock) {
-      if (clock.rate === 'sweep') sweepElapsed = performance.now() - clock.start;
-      clock = null;
-      setPlaying(false);
-      return;
+  /** the day's passing as the page last showed it */
+  let dayShown = '';
+  /** What goes on has been told: draw if it moves anything, and show on the page how the day passes. */
+  function told() {
+    const paused = play.day();
+    const now = `${paused} ${play.passing.rate()}`;
+    if (now !== dayShown) {
+      dayShown = now;
+      dirty = true; // (the list of views follows it)
+      const passes = paused === false;
+      const does = passes ? 'Pause the day' : 'Let the day go on';
+      el('view-play').setAttribute('aria-label', paused === null ? 'Let the day pass' : does);
+      playButton.setAttribute('aria-label', paused === null ? 'Let the day pass: choose a speed' : does);
+      for (const button of [playButton, el('view-play')])
+        button.querySelector('path')?.setAttribute('d', passes ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
     }
-    clock = {
-      initial: { ...view, animation: 0 },
-      start: performance.now() - (rate === 'sweep' ? sweepElapsed : 0),
-      rate,
-    };
-    unpin();
-    setPlaying(true);
-    schedule();
+    if (moves()) schedule();
   }
   function drawIfChanged() {
     if (busy || deviceLost || flight >= 2) return false;
-    if (!dirty && !clock && !runtime.moving?.(view)) {
+    if (!moves()) {
       settle();
       return false;
     }
     const w = Math.round(canvas.clientWidth * devicePixelRatio);
     const h = Math.round(canvas.clientHeight * devicePixelRatio);
     if (!w || !h) return false;
-    if (clock) setView({ ...view, ...advance(clock.initial, performance.now() - clock.start, clock.rate), sun: null });
+    const passed = play.passing.at();
+    if (passed) setView({ ...view, ...passed, sun: null });
     if (follow !== null) {
       const [yaw, alt] = body(view, follow);
       setView({ ...view, yaw, pitch: boundedPitch({ ...view, pitch: Math.max(alt, view.fov * 0.12) }, w, h) });
@@ -335,11 +329,11 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       runtime.idle().finally(() => {
         flight--;
         drawnOver(whole);
-        if (dirty || clock || runtime.moving?.(view)) schedule();
+        if (moves()) schedule();
         else settle();
       });
     } else if (timed) gpu.cancelTiming();
-    if (clock) schedule();
+    if (play.passing.moves()) schedule();
     return submitted;
   }
 
@@ -349,22 +343,10 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   runtime.furnished?.then(() => {
     if (runtime.seeds?.length)
       choices = createChoices({
-        ...{
-          canvas,
-          seeds: runtime.seeds,
-          within: runtime.within(),
-          kinds: runtime.kinds(),
-          ...{ owners: runtime.owners, clock: runtime.clock, fail, rows: consciousness.going },
-          current,
-          stop,
-        },
-        ...{ still: runtime.still, busy: () => busy, unpin: () => el('coast-unpin').click() },
-        change(patch) {
-          // (what grows meanwhile does not end the following of a body)
-          if (['yaw', 'pitch', 'fov'].some((field) => field in patch)) follow = null;
-          void change(patch);
-        },
+        ...{ canvas, seeds: runtime.seeds, within: runtime.within(), play },
+        ...{ current, change: moveOn, busy: () => busy },
       });
+    play.add(runtime.kinds?.() ?? {});
     dirty = true;
     schedule();
     const shown = runtime.shownAt?.();
@@ -378,7 +360,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   const restore = async (saved) => {
     validatePatch(saved, opening);
     cancel();
-    stop();
     follow = null;
     await change(moment(saved));
   };
@@ -391,6 +372,16 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     fail,
     diagnostics: () => ({ flight, pressure }),
   });
+  /** A change that comes by itself: what grows meanwhile does not end the following of a body. */
+  const moveOn = (patch) => {
+    if (['yaw', 'pitch', 'fov'].some((field) => field in patch)) follow = null;
+    void change(patch);
+  };
+  const play = createPlay({
+    ...{ owners, rows: consciousness.going, clock: runtime.clock ?? (() => performance.now() / 1000) },
+    ...{ current, change: moveOn, still: runtime.still ?? (() => el('still').checked), busy: () => busy },
+    ...{ unpin: () => el('coast-unpin').click(), fail, told },
+  });
   const close = () => {
     ui.close();
     unpin();
@@ -402,7 +393,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       return [Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)];
     },
     move(vector) {
-      stop();
       follow = null;
       void change({ sun: angles(vector) });
     },
@@ -410,7 +400,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   const select = async (x, y, id) => {
     if (ui.waking()) return;
     if (id === undefined && choices?.press(x, y)) return;
-    stop();
     if (ui.compact()) ui.close();
     const way = direction(view, x, y, canvas.width, canvas.height);
     dirty = true;
@@ -441,15 +430,13 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     });
   const cancel = navigate(canvas, current, change, pin, locked, { sun, momentum });
   keys(current, change, locked, {
-    play,
+    play: play.toggleDay,
     close,
   });
   function reset() {
     cancel();
-    stop();
     close();
     el('coast-unpin').click();
-    rate = '1000';
     return change(opening);
   }
   el('reset').onclick = reset;
@@ -460,19 +447,20 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     playButton.setAttribute('aria-expanded', 'false');
   }
   playButton.onclick = () => {
-    if (clock) return play();
+    if (play.day() !== null) return play.toggleDay();
     if (!speeds.hidden) return closeSpeeds();
     speeds.hidden = false;
     playButton.setAttribute('aria-expanded', 'true');
     speeds.querySelector('button')?.focus({ preventScroll: true });
   };
-  for (const button of speeds.querySelectorAll('button')) {
+  for (const rate of RATES) {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: rateName(rate) });
     button.onclick = () => {
-      stop();
-      rate = button.value;
-      play();
+      play.pass(rate);
+      closeSpeeds();
       playButton.focus({ preventScroll: true });
     };
+    speeds.append(button);
   }
   document.addEventListener(
     'pointerdown',
@@ -482,10 +470,20 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     },
     true,
   );
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeSpeeds();
-  });
-  el('view-play').onclick = play;
+  // Escape, before anything else that takes it: an open dialog, list or panel keeps its own; then it stops the newest that goes on;
+  // then it leads back out of the seed's leaves. (The bar of the axes is always there, and is no such panel.)
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape') return;
+      if (!speeds.hidden) closeSpeeds();
+      else if (document.querySelector(OPEN) || !(play.processes.stopNewest() || choices?.escape())) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    { capture: true },
+  );
+  el('view-play').onclick = play.toggleDay;
   el('coast-unpin').onclick = () => {
     unpin();
     runtime.unselect?.();
@@ -495,20 +493,15 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   el('coast-ridge').oninput = () => change({ ridge: Number(el('coast-ridge').value) });
   el('coast-haze').oninput = () => change({ haze: Number(el('coast-haze').value) });
   for (const name of /** @type {const} */ (['ridge', 'haze'])) showSetting(el(`coast-${name}`), name in view);
-  const controls = study ? mountainControls(study, runtime, change, stop, fail) : null;
-  const syncEye = eyeControls(change, cancel, unpin, current, stop, momentum, {
+  const controls = study ? mountainControls(study, runtime, change, fail) : null;
+  const syncEye = eyeControls(change, cancel, unpin, current, momentum, {
     study,
     views: definition.views,
     following: () => follow,
-    playbackRate: () => rate,
+    passingRate: play.passing.rate,
     choose(item) {
-      stop();
       follow = null;
-      if (item?.animation) {
-        rate = item.animation;
-        follow = item.follow ?? null;
-        play();
-      }
+      if (item?.passing) play.pass(item.passing.rate);
     },
     aim(index) {
       follow = index;
@@ -516,7 +509,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     },
   });
   const syncTime = timeControls(definition, change);
-  setPlaying(false);
   const snapshot = () => ({ ...definition, view: { ...view } });
   el('inspect').onclick = () => openScene(definition, view, runtime.written, fail);
   /** the last benchmark's time and stop, for the copied report */
@@ -543,7 +535,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     return [
       'LOAD (percent of the 16.7 ms frame budget)',
       formatNumbers(pressure.snapshot(), flight),
-      `frames drawn in the last 2 s: ${recent}${recent > 0 && !dirty && !clock && !runtime.moving?.(view) ? ' (nothing is changing)' : ''}`,
+      `frames drawn in the last 2 s: ${recent}${recent > 0 && !moves() ? ' (nothing is changing)' : ''}`,
       `renderer ${counters}`,
     ];
   }
@@ -560,7 +552,12 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       'VIEW, STILL FOR',
       ...axes,
       `view unchanged for ${((now - latest) / 1000).toFixed(1)} s`,
-      clock ? `animation running: ${clock.rate}` : 'no animation running',
+      `going on: ${
+        play.processes
+          .going()
+          .map(({ name, time }) => name + (time.paused() ? ' (paused)' : ''))
+          .join(', ') || 'nothing'
+      }`,
     ];
   }
   /** The one text of everything: build, device, scene, view, time taken, then every message with its time. */
@@ -608,7 +605,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   async function benchmark() {
     cancel();
     if (busy) throw new Error('Benchmark already running');
-    stop();
+    owners.act('hour');
     ui.close();
     unpin();
     consciousness.busy(true);

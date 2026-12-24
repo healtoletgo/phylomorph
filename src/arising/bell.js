@@ -80,6 +80,8 @@ export function createBell({ attention, clock, still, touch, sounds, volume }) {
     }
     const one = {
       sound,
+      /** whether its light may change the picture: a paused one's last stroke still fades */
+      moves: () => !time.paused() || (struck >= 0 && clock() < struckAt + RING.long),
       prepare: () => alone(step),
       progress: () => (count > 1 && struck >= 0 ? `stroke ${struck + 1} of ${count}` : ''),
       end,
@@ -125,6 +127,6 @@ export function createBell({ attention, clock, still, touch, sounds, volume }) {
         resume: one.sound.resume,
       };
     },
-    moving: () => bells.size > 0,
+    moving: () => [...bells].some((one) => one.moves()),
   };
 }

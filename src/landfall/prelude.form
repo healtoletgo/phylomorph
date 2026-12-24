@@ -270,6 +270,11 @@ let walking = object {
   input count: Number = 12
   input interval: Time = 1.2s
 }
+// The day passing: so many seconds of it for each second; below 0 it runs back.
+let passing = object {
+  input name: Text
+  input rate: Number = 1000
+}
 // A bell: so many strokes, one each interval. The seed's stone sounds, and a ring of light runs out over the land.
 let bell = object {
   input name: Text

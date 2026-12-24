@@ -75,13 +75,11 @@ export function validate(v) {
 export function validatePatch(patch, opening) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) invalid('patch', patch, 'an object of view fields');
   for (const key of Object.keys(patch)) {
-    if (!Object.hasOwn(opening, key) && key !== 'elevation' && key !== 'animation')
+    if (!Object.hasOwn(opening, key) && key !== 'elevation')
       throw new RangeError(
         `Unknown view field "${key.slice(0, 64)}". Available fields include ${Object.keys(opening).join(', ')}.`,
       );
   }
-  if ('animation' in patch && !Number.isFinite(patch.animation))
-    invalid('animation', patch.animation, 'finite elapsed seconds');
 }
 
 export function unitDirection(d) {

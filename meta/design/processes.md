@@ -56,6 +56,7 @@ Two new leaves:
 - A process ends when its length is over and no ring or `passing` of its own remains. So a bell last rings out, and `[silence { duration = 5s }, passing {}]` waits, then passes until it is stopped.
 - A bell's ring and the last footprints hold nothing up and own nothing. Drops sent home early hurry, and a new becoming's drops wait for them.
 - A `passing` goes on beside the parts after it, until another `passing` begins. With a part that has a length after it in its score, it ends at that score's length: `[passing {}, silence { duration = 5s }, bell {}]` passes for 5 s, and the bell rings on. Otherwise it ends with the score around it, or when stopped.
+- A `heart` (heart.md) has the same rule as a `passing`: a kind that goes on beside later parts says so, and neither is a special case.
 - A repeat whose round takes no time is refused. (A round is one time through a score that repeats.)
 - **What a state sets is true at once.** The glide there, five seconds for an hour, is only the picture catching up: it delays no part and ends no process. The glide follows the value as it now is, a passing hour included. When you take a thing in mid-glide, it goes on from where the picture is.
 - A part whose thing is out of sight (the sun at night) passes as silence of its length, and Messages says so. A score left with nothing but parts passed over ends.
@@ -139,7 +140,7 @@ The page's `view` loses the date, hour, weather and the rest to the scene's `sta
 2. Practices are given their time. Pause works underneath; nothing looks different.
 3. Processes and owners, in place of `practices.js`. Several may go on at once.
 4. The rows in Messages, with Pause and Stop.
-5. `passing` replaces the page's own playing.
+5. `passing` replaces the page's own playing. Done 2026-12-24: `passing.js`, and `play.js`, which gives every scene its processes and rows; the leaf "A day in a minute" is on the seed.
 6. `state` leaves `view`, and `gaze` becomes `view`, with `pan` and `tilt` for `yaw` and `pitch`; views and addresses saved with the old names still open; saved views lose their hour. "Sun sweep" has gone by step 5.
 7. `score`, `silence`, `scores` and the menu; the bell's `count` and `interval` go, and any bell written with them becomes a score.
 

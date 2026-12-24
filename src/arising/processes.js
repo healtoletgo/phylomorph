@@ -6,10 +6,10 @@ import { createTime } from './time.js';
 
 /** @typedef {import('./owners.js').Thing} Thing
  * @typedef {{yaw: number, pitch: number, fov: number}} Gaze
- * What a kind gives for one that begins: where to look; `stop`, gracefully, or `end` at once; and while it goes on, `moving`.
- * `progress` says how far it is, and `controls` are the page's own that change it.
- * @typedef {{gaze: Gaze, passed?: string, says?: string, moving: () => boolean, stop: () => void, end: () => void,
- *   pause?: () => void, resume?: () => void, stage?: () => any, progress?: () => string, controls?: HTMLInputElement[],
+ * What a kind gives for one that begins: where to look, if anywhere; `stop`, gracefully, or `end` at once; and while it goes on, `moving`.
+ * `progress` says how far it is, and `controls` are what changes it, each with its label.
+ * @typedef {{gaze?: Gaze, passed?: string, says?: string, moving: () => boolean, stop: () => void, end: () => void,
+ *   pause?: () => void, resume?: () => void, stage?: () => any, progress?: () => string, controls?: (HTMLInputElement | HTMLSelectElement)[],
  *   find?: (v: any, w: number, h: number, x: number, y: number, finger: number) => boolean}} Playing
  * @typedef {{time: import('./time.js').Time, lit: () => boolean, alone: (work: () => void) => void,
  *   lead: (gaze: Gaze) => void, say: (text: string) => void, home: () => number[]}} With what one that begins is given: its
@@ -125,8 +125,8 @@ export function createProcesses({ kinds, clock, owners, current, turn, lead, unp
       owners.take(one);
       all = [...all, one];
       if (owners.has('light', one)) unpin();
-      if (kind === 'attending') lead(playing.gaze, true);
-      else turn(playing.gaze);
+      if (kind === 'attending' && playing.gaze) lead(playing.gaze, true);
+      else if (playing.gaze) turn(playing.gaze);
       return true;
     },
     /** Stop the newest that is not stopped yet. Whether there was one. */

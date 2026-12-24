@@ -40,6 +40,8 @@ test('leaves that say what they may', () => {
     'sky { name = "A"; moons = 0 }',
     'look { name = "A"; style = "none" }',
     'walking { name = "A"; count = 1 }',
+    'passing { name = "A" }',
+    'passing { name = "A"; rate = -0.5 }',
     'bell { name = "A"; count = 108; interval = 3s }',
     'becoming { name = "A"; from = words { text = "this" }; to = words { text = "that" } }',
     'becoming { name = "A"; from = someone; to = words { text = "no\\none" } }',
@@ -68,6 +70,7 @@ test('a sky, a look and a walking say what they need', () => {
   refused('sky { name = "A"; zenith = color(0.5, 0.1, 20°, 1) }', /zenith of its own/);
   refused('look { name = "A"; style = "cubist" }', /"ink"/);
   refused('walking { name = "A"; interval = 0s }', /"interval" to be a time over 0/);
+  refused('passing { name = "A"; rate = 0 }', /"rate" to be a number that is not 0/);
 });
 
 test('a person goes through a list of poses, and holds each', () => {

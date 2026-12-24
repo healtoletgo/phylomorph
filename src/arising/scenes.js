@@ -65,8 +65,7 @@ export function readScene(query, hash = '') {
   if (id === 'eye') Object.assign(view, readView(hash));
   const views = [
     { name: 'Sun', follow: 0 },
-    { name: 'Day in a minute', animation: 'cycle' },
-    { name: 'Sun sweep', animation: 'sweep', follow: 0 },
+    { name: 'A day in a minute', passing: { rate: 1440 } },
     { name: 'Moon', follow: 1 },
     ...(scene.terrain !== 'coast'
       ? [{ name: 'Midnight', observation: { hour: 0, yaw: 175, pitch: 37, fov: 52 } }]

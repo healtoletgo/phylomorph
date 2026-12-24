@@ -1,5 +1,5 @@
 // @ts-check
-// How the view comes to something by itself: a turn of the gaze, the running on of the day, a change of weather, the
+// How the view comes to something by itself: a turn of the gaze, the run to another hour, a change of weather, the
 // growth of everything living.
 // With nothing allowed to move by itself, each is simply there.
 import { wrap } from './lens.js';
@@ -11,9 +11,9 @@ const GROW = 16;
 
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
 
-/** @param {{current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
- *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself */
-export function createMotion({ current, change, stop, still, busy }) {
+/** @param {{current: () => any, change: (patch: any) => unknown, hour: {take: () => void, taken: () => boolean}, still: () => boolean, busy: () => boolean}} given
+ *   `hour.take` ends what moves the hour, and `hour.taken` says that something new does; `still` says that nothing may move by itself */
+export function createMotion({ current, change, hour: day, still, busy }) {
   let frame = 0;
   let turning = 0;
   /** the gaze as a practice's last turn left it, or null once another hand has moved it */
@@ -25,10 +25,12 @@ export function createMotion({ current, change, stop, still, busy }) {
     cancelAnimationFrame(turning);
     turned = null;
   }
-  /** Move to a view, to an hour, or both; any other hand on the view ends it. */
+  /** Move to a view, to an hour, or both; any other hand on what it moves ends it. */
   function glide(patch, seconds) {
     halt();
-    stop();
+    // (before the first step, for a passing hour would be moved by then)
+    const moves = patch.hour !== undefined || Boolean(patch.date);
+    if (moves) day.take();
     const from = current();
     if (patch.date && patch.date !== from.date) change({ date: patch.date });
     const start = current();
@@ -51,6 +53,7 @@ export function createMotion({ current, change, stop, still, busy }) {
     let expected = start;
     const step = (now) => {
       if (moved.some((field) => current()[field] !== expected[field]) || busy()) return;
+      if (moves && day.taken()) return;
       const t = Math.min(1, (now - began) / 1000 / seconds);
       change(at(ease(Math.max(0, t))));
       expected = current();
@@ -58,7 +61,7 @@ export function createMotion({ current, change, stop, still, busy }) {
     };
     frame = requestAnimationFrame(step);
   }
-  /** Turn the gaze for a practice, beside whatever else goes on, the day's running too: at once for its `first` turn, and
+  /** Turn the gaze for a practice, beside whatever else goes on, the day's passing too: at once for its `first` turn, and
    * then only while the gaze is as the last one left it, so whoever looks elsewhere keeps their own. */
   function turn(gaze, seconds, first) {
     cancelAnimationFrame(turning);
@@ -147,7 +150,7 @@ export function createMotion({ current, change, stop, still, busy }) {
     turn,
     grow,
     weather,
-    /** end the turn, or the running of the day; the weather and what grows go on */
+    /** end the turn, or the run to another hour; the weather and what grows go on */
     halt,
   };
 }

@@ -4,16 +4,18 @@
 
 /** @typedef {import('./processes.js').Process} Process */
 
-/** A control of the page's own, again in a row: moving either moves both. @param {HTMLInputElement} own */
+/** A control that has its label elsewhere, again in a row: moving either moves both. @param {HTMLInputElement | HTMLSelectElement} own */
 function mirrored(own) {
   const label = document.createElement('label');
-  const input = /** @type {HTMLInputElement} */ (own.cloneNode());
+  const input = /** @type {typeof own} */ (own.cloneNode(true));
   input.removeAttribute('id');
-  const [words, shown] = [own.labels?.[0]?.firstChild?.textContent?.trim(), document.createElement('output')];
+  // (one that is not in the page is in its label)
+  const named = own.labels?.[0] ?? own.closest('label');
+  const [words, shown] = [named?.firstChild?.textContent?.trim(), document.createElement('output')];
   if (!words) throw new Error(`The control "${own.id}" has no label, so a row cannot name it.`);
   const follow = () => {
     input.value = own.value;
-    shown.value = own.labels?.[0]?.querySelector('output')?.value ?? '';
+    shown.value = named?.querySelector('output')?.value ?? '';
   };
   follow();
   input.oninput = () => {
