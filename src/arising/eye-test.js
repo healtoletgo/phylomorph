@@ -52,6 +52,7 @@ async function checkTranslation(runtime, view) {
 
 const BUDGET_S = 30;
 const FRAMES = 20;
+const WARM = 6;
 // a row with the blades off is compared with others, so the GPU must run at one speed for all of them: waiting for each
 // frame let its clock fall, the lighter the row the lower (2026-12-24: one picture read 0.95 and 2.20 ms). Its frames are
 // all queued at once, and the row is the whole span over their number; a first lot, not counted, brings the clock up.
@@ -124,23 +125,23 @@ function apply(runtime, row) {
   runtime.target.leaveOut(LAYERS.find((name) => !row[name]) ?? null);
 }
 
-/** A row's cost with the GPU kept busy: FRAMES frames queued at once, twice, the second lot timed as one span. */
+/** A row's cost with the GPU kept busy: WARM frames, then FRAMES frames queued at once and timed as one span. */
 async function load(runtime, patch) {
   const { target } = runtime;
   let cpu = 0;
   let span = null;
-  for (const lot of [0, 1]) {
-    if (target.timestamp) target.startTiming(FRAMES);
+  for (const [lot, frames] of [WARM, FRAMES].entries()) {
+    if (target.timestamp) target.startTiming(frames);
     const start = performance.now();
-    for (let i = 0; i < FRAMES; i++)
+    for (let i = 0; i < frames; i++)
       if (!runtime.draw({ ...runtime.opening, ...patch(i + 0.01 * lot) })) throw new Error('Missing benchmark frame');
-    cpu = (performance.now() - start) / FRAMES;
+    cpu = (performance.now() - start) / frames;
     if (target.timestamp) {
       const { parts } = await target.finishTiming();
-      span = (parts.at(-1).end - parts[0].start) / FRAMES;
+      span = (parts.at(-1).end - parts[0].start) / frames;
     } else {
       await runtime.idle();
-      span = (performance.now() - start) / FRAMES;
+      span = (performance.now() - start) / frames;
     }
     await nextFrame();
   }

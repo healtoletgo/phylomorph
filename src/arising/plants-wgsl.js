@@ -464,7 +464,7 @@ fn woodSeen(v: Seen, skin: vec4f, closer: vec4f) -> vec3f {
   return col * (v.sun * max(dot(n, sunward), 0.0) + v.sky * (0.85 + 0.25 * n.y));
 }
 struct Skin { skin: vec4f, closer: vec4f }
-fn skinOf(v: Seen) -> Skin {
+@diagnostic(off, derivative_uniformity) fn skinOf(v: Seen) -> Skin {
   let q = vec2f(asin(clamp(v.uv.x / max(v.widths.x, 1e-6), -1.0, 1.0)) * v.widths.x, v.uv.y);
   let at = q / vec2f(${BARK_M[0]}, ${BARK_M[1]}) + v.skin.xy;
   let which = i32(v.skin.z);
@@ -478,23 +478,26 @@ fn finished(v: Seen, col: vec3f) -> vec3f { return shown(byNight(col) + v.air); 
   if woodShare(v) <= 0.99 { discard; }
   return vec4f(finished(v, woodSeen(v, s.skin, s.closer)), 1.0);
 }
-@fragment fn blended(c: Corner) -> @location(0) vec4f {
-  let v = seenAt(c);
-  let leaf = v.picture >= 0;
-  // (both read before any branch: a derivative needs its neighbours)
-  let texel = textureSample(foliage, smoothly, v.uv, max(v.picture, 0));
-  let s = skinOf(v);
+// (it blends and writes no depth, so a pixel with nothing to show gives nothing and stops there: a good part of a leaf's
+// square is empty. Leaf or wood is the same over a whole piece, so a texture read behind that branch has its neighbours)
+@fragment @diagnostic(off, derivative_uniformity) fn blended(c: Corner) -> @location(0) vec4f {
+  let picture = i32(lit[c.piece].which & 15u) - 2;
   var col: vec3f;
   var share: f32;
-  if leaf {
+  if picture >= 0 {
+    let texel = textureSample(foliage, smoothly, c.at.xy, picture);
+    if texel.a < 0.004 { return vec4f(0.0); }
+    let v = seenAt(c);
     let seen = leafSeen(v, texel);
     share = seen.a;
-    if share < 0.004 { discard; }
-    col = seen.rgb;
+    if share < 0.004 { return vec4f(0.0); }
+    col = finished(v, seen.rgb);
   } else {
+    let v = seenAt(c);
+    let s = skinOf(v);
     share = woodShare(v);
-    if share > 0.99 || share < 0.004 { discard; }
-    col = woodSeen(v, s.skin, s.closer);
+    if share > 0.99 || share < 0.004 { return vec4f(0.0); }
+    col = finished(v, woodSeen(v, s.skin, s.closer));
   }
-  return vec4f(finished(v, col) * share, share);
+  return vec4f(col * share, share);
 }`;
