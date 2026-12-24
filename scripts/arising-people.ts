@@ -99,8 +99,13 @@ function bare(from: Body): Uint16Array {
       if (!edges.delete(key)) edges.set(key, [a, b]);
     }
   const [skin, over] = [from.skin.pos, from.clothes.pos];
-  const apart = (a: Float32Array, v: number, b: Float32Array, c: number): number =>
-    Math.hypot(...[0, 1, 2].map((k) => (a[3 * v + k] as number) - (b[3 * c + k] as number)));
+  // how far apart, squared (tens of millions are asked for: no arrays, no roots)
+  const apart = (a: Float32Array, v: number, b: Float32Array, c: number): number => {
+    const x = (a[3 * v] as number) - (b[3 * c] as number);
+    const y = (a[3 * v + 1] as number) - (b[3 * c + 1] as number);
+    const z = (a[3 * v + 2] as number) - (b[3 * c + 2] as number);
+    return x * x + y * y + z * z;
+  };
   // each garment is one joined piece; where one's edge lies on another (a shirt over trousers) no skin shows
   const piece = Array.from({ length: over.length / 3 }, (_, i) => i);
   const root = (i: number): number => {
@@ -112,15 +117,18 @@ function bare(from: Body): Uint16Array {
     for (const k of [1, 2]) piece[root(cloth[t + k] as number)] = root(cloth[t] as number);
   const garment = piece.map((_, i) => root(i));
   const edge = [...new Set([...edges.values()].flat())];
-  const hems = new Set(edge.filter((h) => !garment.some((g, c) => g !== garment[h] && apart(over, h, over, c) < 0.05)));
+  const hems = new Set(
+    edge.filter((h) => !garment.some((g, c) => g !== garment[h] && apart(over, h, over, c) < 0.05 ** 2)),
+  );
+  const isHem = Uint8Array.from(garment, (_, c) => Number(hems.has(c)));
   const under = Array.from({ length: skin.length / 3 }, (_, v) => {
     let [near, hem] = [Infinity, Infinity];
     for (let c = 0; c < over.length / 3; c++) {
       const away = apart(skin, v, over, c);
-      near = Math.min(near, away);
-      if (hems.has(c)) hem = Math.min(hem, away);
+      if (away < near) near = away;
+      if (isHem[c] && away < hem) hem = away;
     }
-    return near < 0.03 && hem > 0.03;
+    return near < 0.03 ** 2 && hem > 0.03 ** 2;
   });
   const shows: number[] = [];
   for (let t = 0; t < from.triangles.length; t += 3) {
@@ -129,6 +137,7 @@ function bare(from: Body): Uint16Array {
   }
   return Uint16Array.from(shows);
 }
+type Spot = [number, number, number];
 /** which boxes of space the surface passes through */
 function volume(at: Float32Array, triangles: Uint16Array): (x: number, y: number, z: number) => boolean | undefined {
   const lo = [0, 1, 2].map((k) => at.reduce((m, v, i) => (i % 3 === k ? Math.min(m, v) : m), Infinity) - BOX);
@@ -139,15 +148,19 @@ function volume(at: Float32Array, triangles: Uint16Array): (x: number, y: number
     number,
   ];
   const full = new Uint8Array(w * h * d);
+  const [left, low, back] = lo as [number, number, number];
+  // (asked for at every step of every way: no arrays)
   const box = (x: number, y: number, z: number): number | undefined => {
-    const [i, j, k] = [x, y, z].map((v, a) => Math.floor((v - (lo[a] as number)) / BOX)) as [number, number, number];
+    const i = Math.floor((x - left) / BOX);
+    const j = Math.floor((y - low) / BOX);
+    const k = Math.floor((z - back) / BOX);
     return i < 0 || j < 0 || k < 0 || i >= w || j >= h || k >= d ? undefined : (k * h + j) * w + i;
   };
   for (let t = 0; t < triangles.length; t += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => {
       const v = 3 * (triangles[t + k] as number);
-      return [at[v], at[v + 1], at[v + 2]] as number[];
-    }) as [number[], number[], number[]];
+      return [at[v], at[v + 1], at[v + 2]] as [number, number, number];
+    }) as [Spot, Spot, Spot];
     const long = Math.max(
       ...[0, 1, 2].map((k) =>
         Math.max(Math.abs((b[k] as number) - (a[k] as number)), Math.abs((c[k] as number) - (a[k] as number))),
@@ -156,12 +169,8 @@ function volume(at: Float32Array, triangles: Uint16Array): (x: number, y: number
     const steps = Math.max(1, Math.ceil((2 * long) / BOX));
     for (let i = 0; i <= steps; i++)
       for (let j = 0; j <= steps - i; j++) {
-        const p = [0, 1, 2].map(
-          (k) =>
-            (a[k] as number) +
-            (((b[k] as number) - (a[k] as number)) * i + ((c[k] as number) - (a[k] as number)) * j) / steps,
-        );
-        const here = box(p[0] as number, p[1] as number, p[2] as number);
+        const on = (k: 0 | 1 | 2) => a[k] + ((b[k] - a[k]) * i + (c[k] - a[k]) * j) / steps;
+        const here = box(on(0), on(1), on(2));
         if (here !== undefined) full[here] = 1;
       }
   }
@@ -213,9 +222,7 @@ export function people(given: readonly Person[]): { ways: number; shown: Shown[]
         const toward = way[0] * n[0] + way[1] * n[1] + way[2] * n[2];
         let hit: boolean | undefined = toward <= 0;
         for (let s = 0; hit === false; s += BOX)
-          hit = inside(
-            ...(p.map((x, k) => x + n[k as 0] * OFF + (way[k as 0] as number) * s) as [number, number, number]),
-          );
+          hit = inside(p[0] + n[0] * OFF + way[0] * s, p[1] + n[1] * OFF + way[1] * s, p[2] + n[2] * OFF + way[2] * s);
         if (toward > 0) all += toward;
         if (hit) continue; // (undefined: it left the body's box, so nothing hides it)
         open += toward;
