@@ -461,17 +461,15 @@ async function smokePage(name: string): Promise<Result> {
     };`;
     await evaluate(`${problem} new Promise((ok,no)=>{
       const start=performance.now();
-      function check(){
+      const check=()=>{try{look()}catch(error){no(error)}};
+      function look(){
         const wrong=problem();
         if(wrong)return no(wrong);
         if(window.arising?.diagnostics().submissions>0){
           const expected=location.search.slice(1)||'day';
           const menu=document.getElementById('studies');
-          document.getElementById('inspect').click();
-          const scene=JSON.parse(document.getElementById('source').textContent);
-          document.getElementById('description').close();
-          if(scene.id!==expected||menu.value!==expected||scene.title!==menu.selectedOptions[0].text)
-            return no(new Error('Scene JSON mismatch for '+expected+' · '+scene.id+' / '+menu.value));
+          if(window.arising.study!==expected||menu.value!==expected)
+            return no(new Error('the page opened '+window.arising.study+' / '+menu.value+', not '+expected));
           return ok();
         }
         if(performance.now()-start>4500)return no(new Error(document.getElementById('status').textContent));
@@ -479,6 +477,15 @@ async function smokePage(name: string): Promise<Result> {
       }
       check();
     }).then(async()=>{
+      // the Scene sheet: the scene as it is written, or the settings of a study that has no scene file
+      const sheet=document.getElementById('description'),source=document.getElementById('source');
+      const {written}=window.arisingRuntime;
+      document.getElementById('inspect').click();
+      const whole=()=>written?/^world \\{$/m.test(source.textContent):source.textContent.includes('"title"');
+      for(let i=0;i<60&&!whole();i++)await new Promise((r)=>setTimeout(r,30));
+      const [shown,rows]=[source.textContent,sheet.querySelectorAll('dt').length];
+      sheet.close();
+      if(!whole()||!rows)throw new Error('the Scene sheet has '+rows+' rows, and shows: '+shown.slice(0,200));
       // what stands on the land comes after the first picture: it must be made, and drawn once, without a failure
       await window.arisingRuntime.furnished;
       await new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(r)));

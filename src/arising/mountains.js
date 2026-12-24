@@ -509,6 +509,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       target.useBlades(bladesName(shade, bend));
     },
     diagnostics: () => ({ plan: [...model.stats()] }),
+    /** the scene as its author wrote it, comments and all (scripts/arising.ts publishes it) */
+    written: { file: v8.provenance.source, read: async () => (await load('scene.form')).text() },
     target,
     prepare,
     probe,

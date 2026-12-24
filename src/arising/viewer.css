@@ -414,6 +414,18 @@ pre {
 #description button {
   background: var(--ink);
 }
+#description p {
+  margin: 0 0 8px;
+}
+#description dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+#description dd {
+  margin: 0;
+}
 .contrast {
   --glass: #050c11;
   color: white;

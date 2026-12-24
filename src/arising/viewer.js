@@ -10,6 +10,7 @@ import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
 import { reconnect, reconnected } from './reconnect.js';
+import { openScene } from './scene-sheet.js';
 import { validate, validatePatch } from './validation.js';
 
 /** @param {HTMLInputElement} input */
@@ -504,13 +505,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   const syncTime = timeControls(definition, change);
   setPlaying(false);
   const snapshot = () => ({ ...definition, view: { ...view } });
-  el('inspect').onclick = () => {
-    const active = snapshot();
-    el('scene-name').textContent = `${active.title} · Scene JSON`;
-    el('source').textContent = JSON.stringify(active, null, 2);
-    el('description').scrollTop = 0;
-    el('description').showModal();
-  };
+  el('inspect').onclick = () => openScene(definition, view, runtime.written, fail);
   /** the last benchmark's time and stop, for the copied report */
   /** @type {{seconds: number, stopped: number|null}|null} */
   let lastRun = null;

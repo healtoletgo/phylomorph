@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { type BuildOptions, build, type Plugin } from 'esbuild';
-import { landText } from './arising-land.ts';
+import { landText, source } from './arising-land.ts';
 
 const out = 'docs/phylomorph/arising';
 mkdirSync(out, { recursive: true });
@@ -17,6 +17,7 @@ execFileSync(
 );
 execFileSync(process.execPath, ['scripts/arising-controls.ts', '--generate'], { stdio: 'inherit' });
 writeFileSync('src/arising/v8.json', landText); // the scene's land, from v8.form
+copyFileSync(source, `${out}/scene.form`); // the scene as it is written, for the page to show
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
 const glue = `${out}/arising.js`;
 writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));

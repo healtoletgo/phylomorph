@@ -7,7 +7,7 @@ import { lookup, type Obj, read, worldOf } from '../src/landfall/form/eval.ts';
 import { DU, NT, NU, R0 } from '../src/landfall/grid.ts';
 import { sceneOf } from '../src/landfall/world.ts';
 
-const source = 'src/landfall/scenes/v8.form';
+export const source = 'src/landfall/scenes/v8.form';
 const prelude = 'src/landfall/prelude.form';
 const scene = sceneOf(readFileSync(source, 'utf8'), readFileSync(prelude, 'utf8'));
 const world = worldOf(scene);

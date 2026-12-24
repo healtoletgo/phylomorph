@@ -166,7 +166,7 @@
         </details>
         <details>
           <summary>Source</summary>
-          <button type="button" id="inspect">Scene JSON</button>
+          <button type="button" id="inspect">Scene</button>
         </details>
         <details>
           <summary>Settings</summary>
@@ -312,7 +312,21 @@
     <div id="coast-pin" hidden aria-hidden="true"></div>
     <dialog id="description" aria-labelledby="scene-name">
       <form method="dialog"><strong id="scene-name"></strong><button type="submit">Done</button></form>
-      <pre id="source"></pre>
+      <details>
+        <summary>The view</summary>
+        <p>Where you face now, and how wide you see.</p>
+        <dl id="scene-view"></dl>
+      </details>
+      <details>
+        <summary>The scene’s state</summary>
+        <p>How the scene stands now. It opens as it is written, and changes when you or a practice change it.</p>
+        <dl id="scene-state"></dl>
+      </details>
+      <details open>
+        <summary>The scene, as written</summary>
+        <p id="scene-file"></p>
+        <pre id="source"></pre>
+      </details>
     </dialog>
     <div id="status" role="status">Opening the sky…</div>
     <script type="module" src="host.js"></script>
