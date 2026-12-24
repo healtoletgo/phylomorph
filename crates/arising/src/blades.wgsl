@@ -11,6 +11,11 @@
 @group(0) @binding(10) var stones: texture_2d<f32>; // x, z (south), half width (under 0: inside a rock; 0: none), height
 
 const TUFT = 3u;
+// the share of the blades that are last year's straw, and what multiplies their colour; the rest are greener by as much,
+// so the stand's mean is the same (grass.rs)
+const STRAW = 0.07;
+const CLUMP = 0.45; // metres
+const STRAW_TINT = vec3f(1.9, 1.45, 1.4);
 const THIN_BAND = 0.25;
 // a blade at its root and its tip, linear, before the light (grass.rs, BASE and TIP)
 const MEADOW_ROOT = vec3f(0.034, 0.064, 0.011);
@@ -126,6 +131,7 @@ struct Standing {
     rank: f32,
     r: vec4f,       // its own numbers: jitter, cover, rank; facing, height, lean, width
     s: vec4f,
+    clump: f32,     // -1 in a dip between the clumps to 1 in one, 0 where none can be told
 }
 /** the blade `blade` of a listed block: blades go round its sub-cells, that sub-cell's (n / w^2)th */
 fn standingAt(blade: u32, cell: vec4f) -> Standing {
@@ -178,7 +184,16 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     it.share = kept * meadowThin(it.facing, it.footprint, DENSITY * kept);
     it.keep = it.share * ringBand;
     it.alive = it.rank < it.keep;
-    if it.alive { it.s = numbers(ci, cj, it.key, 2u); }
+    if it.alive {
+        it.s = numbers(ci, cj, it.key, 2u);
+        // grass grows in clumps: the blades of one stand taller together and take the light, over the dips between
+        let clump = resolved(CLUMP, 4.0 * it.footprint);
+        if clump > 0.0 {
+            let v = vnoise(vec2f(it.root.x, -it.root.z) / CLUMP + 0.35 * tu.zw, streamSalt(MEADOW_SEED, S_MEADOW_PATCH));
+            it.clump = clump * (2.0 * smoothstep(0.2, 0.8, v) - 1.1); // (the tall hide the short: so the mean stays)
+            it.tall *= 1.0 + 0.4 * it.clump;
+        }
+    }
     return it;
 }
 
@@ -345,7 +360,9 @@ fn alongCurve(root: vec3f, c: Curve, t: f32) -> vec3f {
     let reach = neighbours(it, H);
     let t0 = seenFrom(it, reach);
     let square = 1.0 - 0.7 / (1.0 + 0.02 * reach);
-    let tone = (0.8 + 0.4 * fract(it.r.w * 61.7)) * meadowTint(meadowGrain(place.xz, 0.0)) * view[7].xyz;
+    let straw = fract(it.r.w * 23.9) < STRAW;
+    let tone = (0.8 + 0.4 * fract(it.r.w * 61.7)) * (1.0 + 0.3 * it.clump) * select((1.0 - STRAW * STRAW_TINT) / (1.0 - STRAW), STRAW_TINT, straw)
+        * meadowTint(meadowGrain(place.xz, 0.0)) * view[7].xyz;
     // the flowers too far to draw colour the grass they stand in
     var flowers = 0u;
     if it.cover.z <= 0.05 {
