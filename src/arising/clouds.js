@@ -204,7 +204,7 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
           layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, hitsLayout] }),
           vertex: { module, entryPoint: 'clouds_vs' },
           fragment: { module, entryPoint: 'clouds_fs', targets: [{ format, blend: { color: over, alpha: keep } }] },
-          depthStencil: { format: depth, depthWriteEnabled: false, depthCompare: 'always' },
+          depthStencil: depth.behind,
         });
         return /** @type {const} */ ([format, pipeline]);
       }),

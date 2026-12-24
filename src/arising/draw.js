@@ -1,5 +1,6 @@
-import { FORMAT as BLADE_DEPTH, createBlades } from './blades.js';
+import { createBlades } from './blades.js';
 import { createCover } from './cover.js';
+import { createFloor, DEPTH, drawBehind, drawSolid, FORMAT } from './depth.js';
 import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
@@ -59,7 +60,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   // The pictures this renderer can show: the one it was made with, and a bench's variants (addPicture), each a map from
   // target format to pipeline; `pipelines` is the one drawn.
   const pictures = new Map();
-  // the pictures built with no depth attachment and no frag_depth (a bench's depthWrite off)
+  // the pictures built with no depth attachment (a bench's depthWrite off)
   const depthless = new Set();
   let pipelines = new Map();
   pictures.set('', pipelines);
@@ -96,7 +97,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     lastWidth = 0;
   }
 
-  let mainModule;
+  let mainModule, floor;
   let compileFor;
   try {
     if (!context) throw new Error('Sky canvas could not open a WebGPU context.');
@@ -138,11 +139,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         layout,
         vertex: { module: source, entryPoint: 'vs' },
         fragment: { module: source, entryPoint: 'fs', targets: [{ format: targetFormat }] },
-        // the picture writes its depth when blades are drawn over it (the blades are tested against it)
-        depthStencil:
-          fieldSpec?.blades && depth
-            ? { format: BLADE_DEPTH, depthWriteEnabled: true, depthCompare: 'always' }
-            : undefined,
+        // the land, the sea and the sky are drawn only where nothing solid stands before them (depth.js)
+        depthStencil: fieldSpec?.blades && depth ? DEPTH.behind : undefined,
       });
       into.set(targetFormat, { pipeline, bindings: null });
       stats.pipelineBuilds++;
@@ -160,6 +158,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     else if (hitsSpec) hits = await createHits(device, hitsSpec, stats, updateBindings);
     else updateBindings(null, null);
     if (fieldSpec?.blades) {
+      floor = await createFloor(device, formats, stats);
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
       blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
         fail(error, 'Drawing the meadow'),
@@ -216,7 +215,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         bladeDepth = gpu.texture({
           label: 'Arising blades depth',
           size: [width, height],
-          format: BLADE_DEPTH,
+          format: FORMAT,
           usage: GPUTextureUsage.RENDER_ATTACHMENT,
         });
       }
@@ -225,6 +224,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         depthClearValue: 1,
         depthLoadOp: 'clear',
         depthStoreOp: 'discard',
+        stencilClearValue: 0,
+        stencilLoadOp: 'clear',
+        stencilStoreOp: 'discard',
       };
     }
     const pass = encoder.beginRenderPass({
@@ -232,16 +234,19 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       depthStencilAttachment,
       timestampWrites,
     });
+    if (blades && bladesOn && !depthAttached)
+      throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
+    if (depthStencilAttachment) {
+      floor(pass, targetFormat, retained[0]);
+      drawSolid(pass);
+      if (bladesOn) blades.encode(pass, targetFormat);
+      for (const layer of standing) layer.solid?.(pass, targetFormat);
+      drawBehind(pass);
+    }
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
     pass.draw(3);
     for (const layer of standing) layer.surface?.(pass, targetFormat);
-    if (blades && bladesOn) {
-      if (!depthAttached)
-        throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
-      blades.encode(pass, targetFormat);
-    }
-    for (const layer of standing) layer.solid?.(pass, targetFormat);
     for (const layer of standing) layer.blended?.(pass, targetFormat);
     pass.end();
     return encoder;
@@ -316,7 +321,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
           shadow.setSun(values.subarray(24, 27)); // (the view's last row: the way to the light on the land)
         }
       : undefined,
-    /** Draw this layer from now on: its surface under the blades, its solid part after them, its blended part after every solid one.
+    /** Draw this layer from now on: its solid part after the blades, its surface where nothing solid stands, its blended part last.
      * @param {import('./light.js').Layer} layer */
     addLayer(layer) {
       layers.push(layer);

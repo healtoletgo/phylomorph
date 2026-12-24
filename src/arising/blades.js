@@ -1,3 +1,4 @@
+import { DEPTH } from './depth.js';
 import { FLOWERS, flowersOf } from './flowers.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { createPicked } from './picked.js';
@@ -27,7 +28,6 @@ const FACING_FROM = 3; // rings 0 to 2 are under 12 m: every cell keeps its ring
 const FACING_MARGIN = 1.2;
 const FAR_PX_M2 = 0.02;
 const FACING_REF = 0.25;
-export const FORMAT = 'depth32float';
 
 // the polar grid's row edges (metres), worked out once: the ground is read at tens of thousands of points a listing
 let rowEdgeOf;
@@ -500,7 +500,7 @@ function bladeShaders(device, formats, rendererStats, blades, flowers) {
         vertex: { module, entryPoint },
         fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
         primitive: { cullMode: 'none' },
-        depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
+        depthStencil: DEPTH.solid,
       });
     for (const format of formats) {
       const [blade, flower] = await Promise.all([make(format, 'blade_vs', blades), make(format, 'flower_vs', flowers)]);

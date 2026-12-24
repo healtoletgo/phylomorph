@@ -282,7 +282,7 @@ export async function createPlants(context, asked) {
               targets: [{ format, blend: entryPoint === 'blended' ? { color: over, alpha: over } : undefined }],
             },
             primitive: { topology: 'triangle-strip' },
-            depthStencil: { format: depth, depthWriteEnabled: entryPoint === 'solid', depthCompare: 'less' },
+            depthStencil: depth[entryPoint],
           });
           context.stats.pipelineBuilds++;
           pipelines[entryPoint].set(format, pipeline);

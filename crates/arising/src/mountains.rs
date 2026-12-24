@@ -702,21 +702,10 @@ impl Mountains {
         self.code_with(&self.image)
     }
     fn code_with(&self, image: &Plan) -> String {
-        // with blades drawn over it the picture also writes its depth (the distance, d / (d + 50): 1 for the sky), which
-        // the blades are tested against
-        let fs = if self.blades.is_some() {
-            "struct Shown { @location(0) colour:vec4f, @builtin(frag_depth) depth:f32 }
-        @fragment fn fs(@builtin(position) p:vec4f)->Shown {
-            let h=textureLoad(saved,vec2i(p.xy),0);
-            let d=abs(h.x);
-            return Shown(vec4f(display(evaluate(vec3f(p.xy,h.x),h.yzw)),1.),select(d/(d+50.),1.,h.x==0.));
-        }"
-        } else {
-            "@fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {
+        let fs = "@fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {
             let h=textureLoad(saved,vec2i(p.xy),0);
             return vec4f(display(evaluate(vec3f(p.xy,h.x),h.yzw)),1.);
-        }"
-        };
+        }";
         format!(
             "{VERTEX}{}{}{}@group(0) @binding(1) var saved:texture_2d<f32>;{fs}",
             day::DISPLAY,

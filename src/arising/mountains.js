@@ -30,16 +30,6 @@ export function framing(index, aspect) {
 /** The name of a picture built with some switches off ('' for all on, the page's own). */
 const pictureName = (grass, depth) => `${grass ? '' : '-grass'}${depth ? '' : '-depth'}`;
 
-/** The picture's WGSL without its depth output (a bench's depthWrite off): the shipped text with the frag_depth removed. */
-function depthless(code) {
-  const struct = '@builtin(frag_depth) depth:f32';
-  const result = 'select(d/(d+50.),1.,h.x==0.)';
-  if (!code.includes(struct) || !code.includes(result))
-    throw new Error(
-      'depthless: the picture no longer writes frag_depth as expected. Update the bench in mountains.js.',
-    );
-  return code.replace(`, ${struct}`, '').replace(`,${result})`, ')').replace('let d=abs(h.x);', '');
-}
 /** The name of the blades' shader built with some switches off. */
 const bladesName = (shade, bend) => (shade && bend ? '' : `${shade ? '' : '-shade'}${bend ? '' : '-bend'}`);
 
@@ -299,17 +289,16 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
         code = picture(model.variantCode(grass));
       }
       const length = grass ? initial.length : model.variantUniforms(grass).length;
-      await target.addPicture(name, depth ? code : depthless(code), length, depth);
+      await target.addPicture(name, code, length, depth);
       built.add(name);
     },
-    /** Bench only: the WGSL line counts of the picture as shipped, without its grass code, without its depth output, and of the blades' stage. */
+    /** Bench only: the WGSL line counts of the picture as shipped, without its grass code, and of the blades' stage. */
     pictureLines() {
       const lines = (code) => code.split('\n').length;
       model.addVariant(false);
       return {
         shipped: lines(shader),
         noGrass: lines(picture(model.variantCode(false))),
-        noDepth: lines(depthless(shader)),
         blades: lines(spec.blades ?? ''),
       };
     },

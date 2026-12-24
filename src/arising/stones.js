@@ -117,7 +117,7 @@ export async function createStones({ device, code, layout, group, formats, depth
         },
         fragment: { module, entryPoint: 'stone_fs', targets: [{ format }] },
         primitive: { cullMode: 'none' },
-        depthStencil: { format: depth, depthWriteEnabled: true, depthCompare: 'less' },
+        depthStencil: depth.solid,
       }),
     );
     stats.pipelineBuilds++;

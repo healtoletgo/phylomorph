@@ -57,7 +57,7 @@ const FRAMES = 20;
 // all queued at once, and the row is the whole span over their number; a first lot, not counted, brings the clock up.
 // Every row but the reference is measured with the blades off, so the picture's own cost shows. The switches are values
 // in one table (true = as normal), each compiled out of its shader or its pipeline, never branched on: depthWrite (the
-// picture writes no frag_depth and has no depth attachment) and grassCode (all the Eye's grass, wind and waves left out
+// picture has no depth attachment) and grassCode (all the Eye's grass, wind and waves left out
 // of the picture: the kernel's nearest to the picture before the grass). The hits pass marches the bare ground (no
 // raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
 // The layers (water, plants, rocks, stones, clouds) are switched by leaving one's draws out; with depthWrite off there is no depth
@@ -216,7 +216,7 @@ export async function measure(runtime, canvas, view, run = {}) {
   );
   const lines0 = runtime.pictureLines();
   message(
-    `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code, ${lines0.noDepth} with no depth output (blades' shader ${lines0.blades})`,
+    `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code (blades' shader ${lines0.blades})`,
   );
   const total = VIEWS.reduce((n, v) => n + v.rows.length, 0) + 2;
   const results = [];

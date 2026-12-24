@@ -100,7 +100,7 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
         layout: device.createPipelineLayout({ bindGroupLayouts: [layout, surfaceLayout, hitsLayout] }),
         vertex: { module: surfaceCode, entryPoint: 'water_vs' },
         fragment: { module: surfaceCode, entryPoint: 'water_fs', targets: [{ format }] },
-        depthStencil: { format: depth, depthWriteEnabled: false, depthCompare: 'always' },
+        depthStencil: depth.behind,
       }),
     ),
   ]);

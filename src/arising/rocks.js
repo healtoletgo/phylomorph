@@ -420,7 +420,7 @@ export async function createRocks(
         },
         fragment: { module, entryPoint: 'rock_fs', targets: [{ format }] },
         primitive: { cullMode: 'none' },
-        depthStencil: { format: depth, depthWriteEnabled: true, depthCompare: 'less' },
+        depthStencil: depth.solid,
       }),
     );
     stats.pipelineBuilds++;

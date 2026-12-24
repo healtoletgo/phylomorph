@@ -1,11 +1,11 @@
-import { FORMAT } from './blades.js';
+import { DEPTH } from './depth.js';
 import { allocator } from './gpu.js';
 
 /**
  * What stands on the land and is drawn over the picture, in the picture's own pass, tested against its depth.
- * `surface` is drawn first, on the land and the sea themselves, before the grass: it tests and writes no depth, so what
- * stands there is tested against the ground under it.
- * `solid` writes depth. `blended` is drawn after every layer's solid part, premultiplied, and writes none.
+ * `solid` is drawn first: it writes depth, and marks its pixels (depth.js). `surface` is drawn next, on the land and the sea
+ * themselves, only where nothing solid stands: it tests and writes no depth. `blended` is drawn last, premultiplied, and
+ * writes none.
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
@@ -22,7 +22,7 @@ import { allocator } from './gpu.js';
  * the kernel gives it (rows of four: forward, right and up per pixel, then the centre and the lens). `hits()` is where
  * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes.
  * @typedef {{device: GPUDevice, code: string, layout: GPUBindGroupLayout, group: GPUBindGroup,
- *   formats: GPUTextureFormat[], depth: GPUTextureFormat, shade: import('./shadow.js').ShadeContext, stats: any, view: () => Float32Array,
+ *   formats: GPUTextureFormat[], depth: typeof DEPTH, shade: import('./shadow.js').ShadeContext, stats: any, view: () => Float32Array,
  *   hits: () => GPUTextureView | null}} LayerContext
  */
 
@@ -77,7 +77,7 @@ export function createLight(device, { code, lengths }, grid, shadow, hits, forma
     layout,
     group,
     formats,
-    depth: FORMAT,
+    depth: DEPTH,
     shade: shadow.context,
     stats,
     view: () => view,
