@@ -1,6 +1,7 @@
 import init, { terrainLayout } from './arising.js';
 import { el } from './instruments.js';
-import { message, messages, status } from './messages.js';
+import { message, messages } from './messages.js';
+import { progress, removeOpening, showOpening } from './opening.js';
 import { readLayout } from './radial.js';
 import { compile } from './runtime.js';
 import { readScene, retired, scenes } from './scenes.js';
@@ -33,6 +34,8 @@ window.arisingPanic = (text) => {
   panicText = text;
 };
 function fail(thrown, action = operation) {
+  // (it would hide the fault)
+  removeOpening();
   const panicked = panicText !== null && thrown instanceof WebAssembly.RuntimeError;
   const error = panicked ? new Error(`Rust panic: ${panicText}`, { cause: thrown }) : thrown;
   if (panicked) panicText = null;
@@ -99,7 +102,7 @@ function studies(scene) {
 
 async function watch(work, action) {
   const timer = setTimeout(() => {
-    status(statusLine, `${action} is still in progress…`);
+    progress(statusLine, `${action} is still in progress…`);
   }, 1000);
   try {
     return await work;
@@ -110,6 +113,7 @@ async function watch(work, action) {
 async function start() {
   const scene = readScene(query, location.hash);
   studies(scene);
+  showOpening(scene, query, canvas, statusLine);
   const old = retired.filter((name) => query.has(name));
   if (old.length) message(`${old.join(', ')} in the address is retired. Showing ${scene.title}.`);
   operation = 'Loading the Arising runtime';
@@ -118,7 +122,7 @@ async function start() {
   readLayout(terrainLayout());
   operation = 'Preparing the scene';
   message(`${operation} · ${scene.title}`);
-  if (scene.terrain === 'estuary') status(statusLine, 'Shaping the mountains…');
+  if (scene.terrain === 'estuary') progress(statusLine, 'Shaping the mountains…');
   const runtime = await watch(compile(scene, canvas, fail), operation);
   operation = 'Starting the viewer';
   message(operation);

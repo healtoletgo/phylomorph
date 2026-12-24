@@ -40,3 +40,25 @@ A result is compiled when sending it takes less time than working it out. So: th
 - Kernel: unchanged. No new command: `npm run arising` is the compile step.
 - Second paths: closes one (the cover was decided at each load). Opens one, stated above (heights).
 - Holes: `lift` (the summit slider) moves the land under a cover made for no lift, as today.
+
+## The opening picture
+
+Shawn, 2026-12-24: on the phone the scene takes a long time to open, "loading should be near instant".
+
+**What was measured** (Safari on this Mac, programs the browser had never seen): the first picture came at 4.7 s and everything at 13.3 s; with the programs kept from an earlier visit, 0.4 s and 1.5 s. The difference is the browser building the GPU's programs. It does so after every new version, and a page cannot send built ones. Building each once, side by side, and what shows first, made it 1.9 s and 6.7 s (1cdb04e8). A phone takes longer.
+
+**The design** (reviewed by Orin, 2026-12-24). The Eye opens on one view, at one hour, and never moves from its place. So what it opens on can be compiled too: as a picture.
+
+1. **`src/arising/bellstone-estuary-opening.webp`** is kept in git beside the heights: the opening view of `?eye`, everything drawn, square, 1,600 pixels a side, about 350 kB.
+2. **`npm run opening`** makes it: it builds Arising, draws the opening in headless Chrome with the wind held, reads the pixels from the GPU (never the page, where the picture itself lies over the canvas), writes the file and builds again.
+3. **The page shows it at once** (`opening.js`), over the canvas and under the controls. The field of view is measured along the longer side of the screen, so a square picture that covers the screen lies in register at any shape of screen. The grass is a little denser or thinner in the live one, which draws for the screen's own pixels.
+4. **It goes all at once**, with no fade: when a live picture that holds everything has been drawn; or, once the view has changed in any way or the scene has been pressed, with the next live picture. It does not show when the address asks for another view, lens or scene, for the benchmark, or when a view was kept over a lost GPU.
+5. While it stands, progress is told in Messages only. A failure takes it away, since it would hide the fault. If it does not load, Messages says so and progress shows as before.
+6. **`npm run check` draws the opening again** and compares it with the file in 32 x 32 tiles, so that one tree moved is not lost in the mean. The same scene drawn again differs by at most 1.6 of 255, a quarter of an hour by 35, one degree by 84; past 6 the step fails and says to run `npm run opening`. The check blocks no publish: an old picture is a softer fault than a late one.
+
+**Language check**
+- Words: none new. `opening` is already the scene's word for the moment it opens on (`part opening`, `runtime.opening`); the picture is always `the opening picture`.
+- Kinds: a third generated file kept in git, the first that is a picture. It is an output of the scene, like the heights, and cannot be combined or passed.
+- Kernel: unchanged. One new command, apart from `npm run arising` because that runs in the quick check and on the build server, and the picture needs its output.
+- Second paths: the opening is drawn in two places, the file and the live scene; 6 holds them together.
+- Holes: a scene other than `?eye` has none. A world that opens at the visitor's own hour could not have one.

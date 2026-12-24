@@ -20,6 +20,12 @@ const scene = await compiledScene();
 // the scene as it is written, for the page to show
 copyFileSync(JSON.parse(scene.land).provenance.source, `${out}/scene.form`);
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
+const opening = 'bellstone-estuary-opening.webp';
+if (!existsSync(`src/arising/${opening}`))
+  throw new Error(
+    `src/arising/${opening} is missing. Bring it back from git, then run npm run opening to draw it anew.`,
+  );
+copyFileSync(`src/arising/${opening}`, `${out}/${opening}`);
 const glue = `${out}/arising.js`;
 writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));
 // The scripts of an earlier build are taken away: the page loads the few named below, joined, and not a file a module

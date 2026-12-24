@@ -20,6 +20,8 @@ const fast: Step[] = [
   { name: 'clippy', cmd: 'cargo clippy --locked --quiet -p arising --all-targets -- -D warnings' },
   // typecheck builds Arising, whose pages the smoke opens; the Rust steps would slow the pages past their waits
   { name: 'smoke', cmd: 'node scripts/smoke.ts --budget 60000', after: ['build', 'typecheck', 'kernel', 'clippy'] },
+  // (one page at a time on the GPU)
+  { name: 'opening', cmd: 'node scripts/opening.ts --check', after: ['smoke'] },
 ];
 const a = await runSteps(fast, null);
 const outcomes = a.outcomes;

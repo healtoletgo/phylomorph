@@ -228,6 +228,11 @@ try {
     await sleep(1500); // a canvas draws only once it is on screen (IntersectionObserver): give it time to wake
     shot['clip'] = { ...r, scale: 1 };
   }
+  if (await evaluate("!!document.querySelector('img.opening')"))
+    fail(
+      "this is Arising's stored opening picture, not the live scene. Add --js 'while " +
+        "(!window.arisingRuntime) await new Promise((r) => setTimeout(r, 20)); await arisingRuntime.furnished'.",
+    );
   const png = (await send('Page.captureScreenshot', shot)).result?.data;
   if (!png) fail('no screenshot');
   writeFileSync(out, Buffer.from(png as string, 'base64'));

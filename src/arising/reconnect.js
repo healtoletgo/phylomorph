@@ -30,15 +30,26 @@ export function reconnect(view, why) {
   return true;
 }
 
+/** Whether a view is kept for this scene. */
+export function kept() {
+  try {
+    const { view, scene } = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
+    return Boolean(view) && scene === location.search;
+  } catch (error) {
+    message(`Could not look for the view from before the GPU was lost. ${String(error)}`);
+    return false;
+  }
+}
+
 /** Give the view kept over the reload, once, to `open`. @param {(view: any) => void} open */
 export function reconnected(open) {
   try {
-    const { view, ...kept } = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
+    const { view, ...rest } = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
     if (!view) return;
     // (its time stays, for the least time between two)
-    sessionStorage.setItem(KEY, JSON.stringify({ at: kept.at }));
-    if (kept.scene !== location.search) return;
-    message(`The GPU was lost at ${new Date(kept.at).toISOString()}, and the scene was opened again. ${kept.why}`);
+    sessionStorage.setItem(KEY, JSON.stringify({ at: rest.at }));
+    if (rest.scene !== location.search) return;
+    message(`The GPU was lost at ${new Date(rest.at).toISOString()}, and the scene was opened again. ${rest.why}`);
     open(view);
   } catch (error) {
     message(`Could not bring back the view from before the GPU was lost. ${String(error)}`);

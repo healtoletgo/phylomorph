@@ -8,6 +8,7 @@ import { el, instruments } from './instruments.js';
 import { boundedPitch, direction, maxField } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
+import { drawnOver, leaveOpening } from './opening.js';
 import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
 import { reconnect, reconnected } from './reconnect.js';
 import { openScene } from './scene-sheet.js';
@@ -224,8 +225,11 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   const born = performance.now();
   function setView(next) {
     const now = performance.now();
-    for (const key of new Set([...Object.keys(view), ...Object.keys(next)]))
-      if (!(key in changedAt) || JSON.stringify(view[key]) !== JSON.stringify(next[key])) changedAt[key] = now;
+    for (const key of new Set([...Object.keys(view), ...Object.keys(next)])) {
+      const same = JSON.stringify(view[key]) === JSON.stringify(next[key]);
+      if (!same) leaveOpening();
+      if (!same || !(key in changedAt)) changedAt[key] = now;
+    }
     view = next;
   }
   /** times of the last frames drawn (a ring of 240), for the report's frames in the last 2 s */
@@ -327,8 +331,10 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       consciousness.numbers();
       if (timed) readGpu();
       flight++;
+      const whole = !runtime.shownAt || runtime.shownAt() !== null;
       runtime.idle().finally(() => {
         flight--;
+        drawnOver(whole);
         if (dirty || clock || runtime.moving?.(view)) schedule();
         else settle();
       });
