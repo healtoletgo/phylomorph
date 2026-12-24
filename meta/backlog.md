@@ -36,7 +36,7 @@ Each week has a question about how it works and something beautiful to show for 
 - [ ] The water mirrors only the sky and the sun: the land and the trees in it, the bed's own ground colour, and the moon come next. Its bed is one colour until the kernel gives the land's.
 - [ ] Grass still stands in the river until the blades read the meadow's map (Tulku).
 - [ ] Clouds and weather.
-- [ ] **The plants are the dearest layer.** The iPhone (afaaaa12, 2026-12-24, GPU median, pan and tilt at 78°) takes 20.8 ms a frame with blades and 15.7 without; with the depth output and every layer out as well it takes 7.0. The bench did not yet tell the layers apart; on the desktop, where it now does, the plants are 1.6 ms of the 2.0. A still view took 26.8 ms. Bring them down without losing detail.
+- [ ] **The plants are the dearest layer.** The iPhone (afaaaa12, 2026-12-24, GPU median, pan and tilt at 78°) takes 20.8 ms a frame with blades and 15.7 without; with the depth output and every layer out as well it takes 7.0. The bench did not yet tell the layers apart; on the desktop, where it now does, the plants are 1.6 ms of the 2.0. A still view took 26.8 ms. (Those rows let the GPU's clock fall, so read them as rough; the bench now keeps it busy.) Each limb's swing is worked out once instead of at every corner of every piece: a fifth to a quarter less on the desktop (looking over the meadow 3.65 to 2.75 ms). Next: their light, worked out four times a piece.
 
 ## Waiting on Shawn
 - [x] **A phone bench after the blade-pool changes.** The later LRU fix (a43f90f) brought the worst work on arrival down to 7–20 ms per view. [H]

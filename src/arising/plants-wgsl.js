@@ -4,6 +4,9 @@
 import { BARK_M } from './bark-wgsl.js';
 import { NOISE } from './noise.js';
 
+/** a limb no plant in sight has */
+export const NOBODY = 0xffffffff;
+
 const PLANT = /* wgsl */ `
 struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f }   // the crown: its middle over the foot, its radii, its leaves; the stem: its radius, 1 if it is drawn
 fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
@@ -65,13 +68,61 @@ struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) pla
   return vec4f(past);
 }`;
 
-export const PLANTS_WGSL = /* wgsl */ `${NOISE}${PLANT}
+// How the wind moves the plants now, worked out once a limb and once a plant (trees.ts, carry): the trunk leans and sways,
+// held by the ground; a limb turns about its base, more the farther out, and goes with what it grows from, down to the
+// trunk. A short limb turns farther and beats faster than a long one.
+const SWAY = /* wgsl */ `
+struct Swing { by: vec4f, turn: vec4f }   // how far what it grows from carries its base, and how high (y) its trunk holds it; its own turn
+`;
+export const SWAY_WGSL = /* wgsl */ `${PLANT}${SWAY}
+@group(1) @binding(0) var<storage, read> plants: array<Plant>;
+@group(1) @binding(1) var<storage, read> limbs: array<vec4f>;    // its base; 64 x (limbs back to its parent) + length
+@group(1) @binding(2) var<storage, read> owners: array<u32>;     // each limb's plant; ${NOBODY}: nothing shows it
+@group(1) @binding(3) var<storage, read_write> winds: array<vec2f>;
+@group(1) @binding(4) var<storage, read_write> swings: array<Swing>;
+fn bends(long_: f32, phase: f32, w: vec2f) -> vec3f {
+  let beat = clock() * 5.0 * pow(long_, -0.6) + phase;
+  let rise = 0.6 + 0.4 * sin(0.31 * beat + 2.0 * phase);
+  let swing = vec3f(sin(beat), 0.8 * sin(beat * 0.77 + 1.0), sin(beat * 0.91 + 2.0));
+  return 0.0065 * pow(long_, -0.7) * (0.6 * vec3f(w.y, 0.0, -w.x) + 0.8 * length(w) * rise * swing);
+}
+@compute @workgroup_size(64) fn winds_cs(@builtin(global_invocation_id) id: vec3u) {
+  if id.x >= arrayLength(&plants) { return; }
+  let blown = windAt(turned(plants[id.x].foot), 2.0);
+  winds[id.x] = vec2f(blown.x, -blown.z);
+}
+fn turnOf(limb: i32, plant: u32) -> vec3f {
+  let l = limbs[limb].w;
+  return bends(l - 64.0 * floor(l / 64.0), fract(f32(limb) * 0.618034) * 6.283, winds[plant]);
+}
+@compute @workgroup_size(64) fn swings_cs(@builtin(global_invocation_id) id: vec3u) {
+  if id.x >= arrayLength(&owners) { return; }
+  let plant = owners[id.x];
+  if plant == ${NOBODY}u { return; }
+  var limb = i32(id.x);
+  var p = limbs[limb].xyz;
+  var back = i32(floor(limbs[limb].w / 64.0));
+  var by = vec3f(0.0);
+  for (var i = 1; i < 12 && back > 0; i++) {
+    limb -= back;
+    let l = limbs[limb];
+    back = i32(floor(l.w / 64.0));
+    let r = p - l.xyz;
+    by += cross(turnOf(limb, plant), r) * min(length(r) / (l.w - 64.0 * f32(back)), 1.5);
+    p = l.xyz;
+  }
+  swings[id.x] = Swing(vec4f(by, p.y), vec4f(turnOf(i32(id.x), plant), 0.0));
+}`;
+
+export const PLANTS_WGSL = /* wgsl */ `${NOISE}${PLANT}${SWAY}
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
 @group(1) @binding(1) var<storage, read> limbs: array<vec4f>;   // its base; 64 x (limbs back to its parent) + length
 @group(1) @binding(2) var foliage: texture_2d_array<f32>;
 @group(1) @binding(3) var bark: texture_2d_array<f32>;
 @group(1) @binding(4) var smoothly: sampler;
 @group(1) @binding(5) var repeating: sampler;
+@group(1) @binding(6) var<storage, read> winds: array<vec2f>;     // at each plant's foot (sway, above)
+@group(1) @binding(7) var<storage, read> swings: array<Swing>;
 
 struct Piece {
   @location(0) at: vec3f,      // where it starts, from the Eye
@@ -108,43 +159,26 @@ fn unpacked(n: f32) -> vec3f {
   }
   return normalize(d);
 }
-// How far the wind w carries two points of one limb, a and b. The trunk leans and sways, held by the ground; a limb
-// turns about its base, more the farther out, and goes with what it grows from, down to the trunk. A short limb turns
-// farther and beats faster than a long one.
-fn bends(long_: f32, phase: f32, w: vec2f) -> vec3f {
-  let beat = clock() * 5.0 * pow(long_, -0.6) + phase;
-  let rise = 0.6 + 0.4 * sin(0.31 * beat + 2.0 * phase);
-  let swing = vec3f(sin(beat), 0.8 * sin(beat * 0.77 + 1.0), sin(beat * 0.91 + 2.0));
-  return 0.0065 * pow(long_, -0.7) * (0.6 * vec3f(w.y, 0.0, -w.x) + 0.8 * length(w) * rise * swing);
-}
-fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, start: i32, foot: vec3f, tall: f32, w: vec2f, number: f32) {
-  var p = *a;
-  var q = *b;
-  var by = vec3f(0.0);
-  var limb = start;
-  for (var i = 0; i < 12 && limb >= 0; i++) {
+// carries two points of one limb, a and b, as the wind w has its plant and the limb now
+fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, limb: i32, foot: vec3f, tall: f32, w: vec2f, number: f32) {
+  var high = vec2f((*a).y, (*b).y);
+  if limb >= 0 {
     let l = limbs[limb];
-    let back = i32(floor(l.w / 64.0));
-    let long_ = l.w - 64.0 * f32(back);
-    let turn = bends(long_, fract(f32(limb) * 0.618034) * 6.283, w);
-    var r = p - l.xyz;
-    let swung = cross(turn, r) * min(length(r) / long_, 1.5);
-    if i == 0 {
-      r = q - l.xyz;
-      *b += cross(turn, r) * min(length(r) / long_, 1.5);
-      *a += swung;
-    } else { by += swung; }
-    p = l.xyz;
-    q = l.xyz;
-    limb = select(-1, limb - back, back > 0);
+    let swing = swings[limb];
+    let long_ = l.w - 64.0 * floor(l.w / 64.0);
+    let r = *a - l.xyz;
+    let s = *b - l.xyz;
+    high = vec2f(swing.by.w);
+    *a += cross(swing.turn.xyz, r) * min(length(r) / long_, 1.5) + swing.by.xyz;
+    *b += cross(swing.turn.xyz, s) * min(length(s) / long_, 1.5) + swing.by.xyz;
   }
-  let up = clamp((vec2f(p.y, q.y) - foot.y) / tall, vec2f(0.0), vec2f(1.0));
+  let up = clamp((high - foot.y) / tall, vec2f(0.0), vec2f(1.0));
   // the trunk: it gives to the wind and rocks in it, the taller the slower, a little across it too
   let rock = clock() * 6.5 / sqrt(max(tall, 1.0)) + number;
   let lean = (vec3f(w.x, 0.0, w.y) * (1.0 + 0.5 * sin(rock)) + vec3f(-w.y, 0.0, w.x) * 0.22 * sin(0.83 * rock + 1.7))
     * 0.0055 * tall;
-  *a += by + lean * up.x * up.x;
-  *b += by + lean * up.y * up.y;
+  *a += lean * up.x * up.x;
+  *b += lean * up.y * up.y;
 }
 @vertex fn vs(@builtin(vertex_index) id: u32, piece: Piece) -> Seen {
   var o: Seen;
@@ -157,8 +191,7 @@ fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, start: i32, foot: vec
   let foot = plant.foot;
   let crown = plant.crown;
   let beat = fract(tree * 0.618) * 6.283;
-  let blown = windAt(turned(foot), 2.0);
-  let w = vec2f(blown.x, -blown.z);
+  let w = winds[number];
   var a = piece.at;
   var b = piece.at + piece.way;
   carry(&a, &b, limb, foot, plant.height, w, beat);

@@ -3,11 +3,90 @@ import { BARK, BARK_SIDE } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { ground } from './ground.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { PLANTS_WGSL, SHADE_WGSL } from './plants-wgsl.js';
+import { NOBODY, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
 import { ask } from './worker.js';
 
 const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
+
+/**
+ * How the wind moves the plants, made anew when the clock has moved: the wind at each plant, and each limb's swing.
+ * @param {import('./light.js').LayerContext} context
+ */
+async function createSway({ device, code, layout, group, stats, view }, { table, limbs, owners, plants }) {
+  const gpu = allocator(device, stats);
+  const module = await compileWGSL(device, "Arising plants' sway", code + SWAY_WGSL);
+  const { COMPUTE } = GPUShaderStage;
+  const own = device.createBindGroupLayout({
+    label: "Arising plants' sway",
+    entries: ['read-only-storage', 'read-only-storage', 'read-only-storage', 'storage', 'storage'].map(
+      (type, binding) => ({ binding, visibility: COMPUTE, buffer: { type } }),
+    ),
+  });
+  const pipelines = await Promise.all(
+    ['winds_cs', 'swings_cs'].map((entryPoint) =>
+      device.createComputePipelineAsync({
+        label: `Arising plants, ${entryPoint}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+        compute: { module, entryPoint },
+      }),
+    ),
+  );
+  stats.pipelineBuilds += pipelines.length;
+  const made = (label, size) => gpu.buffer({ label, size, usage: GPUBufferUsage.STORAGE });
+  const winds = made("Arising plants' winds", 8 * plants);
+  const swings = made("Arising limbs' swings", 32 * owners.length);
+  const held = gpu.buffer({
+    label: "Arising limbs' plants",
+    size: owners.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(held, 0, owners);
+  const bindings = device.createBindGroup({
+    layout: own,
+    entries: [table, limbs, held, winds, swings].map((buffer, binding) => ({ binding, resource: { buffer } })),
+  });
+  const counts = [plants, owners.length].map((n) => Math.ceil(n / 64));
+  let time = Number.NaN;
+  return {
+    winds,
+    swings,
+    prepare(encoder) {
+      const now = view()[17];
+      if (now === time) return;
+      time = now;
+      const pass = encoder.beginComputePass({ label: "Arising plants' sway" });
+      pass.setBindGroup(0, group);
+      pass.setBindGroup(1, bindings);
+      for (const [i, pipeline] of pipelines.entries()) {
+        pass.setPipeline(pipeline);
+        pass.dispatchWorkgroups(counts[i]);
+      }
+      pass.end();
+    },
+    destroy() {
+      for (const buffer of [winds, swings, held]) gpu.free(buffer);
+    },
+  };
+}
+
+/** Which plants nearer land hides whole, from the fixed Eye and so in every view, and the highest the others stand (radians). */
+function hiding(laid, land) {
+  const count = laid.first.length - 1;
+  const behind = new Uint8Array(count);
+  let ceiling = 0;
+  for (let i = 0; i < count; i++) {
+    if (laid.first[i + 1] === laid.first[i]) continue;
+    const [x, y, z] = laid.plants.subarray(i * PLANT, i * PLANT + 3);
+    const [out, up] = laid.reach.subarray(2 * i, 2 * i + 2);
+    // (with room for the wind)
+    const sway = 0.02 * laid.plants[i * PLANT + 3];
+    behind[i] = land.hides(x, -z, out + sway, y + up + sway) ? 1 : 0;
+    if (behind[i]) continue;
+    ceiling = Math.max(ceiling, Math.atan2(y + 1.05 * up, Math.max(Math.hypot(x, z) - out, 0.01)));
+  }
+  return { behind, ceiling };
+}
 
 /**
  * Which plants a view can show, as runs [from, to) of their order. A plant is a ball round its middle: against the four
@@ -74,6 +153,7 @@ export async function createPlants(context, asked) {
       ...[0, 1].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' } })),
       ...[2, 3].map((binding) => ({ binding, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } })),
       ...[4, 5].map((binding) => ({ binding, visibility: FRAGMENT, sampler: {} })),
+      ...[6, 7].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' } })),
     ],
   });
   const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
@@ -154,6 +234,10 @@ export async function createPlants(context, asked) {
   const wood = buffer('Arising plant wood', laid.wood, GPUBufferUsage.VERTEX);
   const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
   const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
+  const { behind, ceiling } = hiding(laid, ground(asked.heights, asked.eye));
+  // (a limb out of sight need not swing)
+  const owners = laid.owners.map((plant) => (behind[plant] ? NOBODY : plant));
+  const sway = await createSway(context, { table, limbs, owners, plants: stats.plants });
   const side = shoots[0].width;
   const leaves = pictures(gpu, 'Arising foliage', side, shoots.length);
   for (const [layer, source] of shoots.entries()) {
@@ -174,6 +258,8 @@ export async function createPlants(context, asked) {
       { binding: 3, resource: bark.createView({ dimension: '2d-array' }) },
       { binding: 4, resource: device.createSampler(linear) },
       { binding: 5, resource: device.createSampler({ ...linear, addressModeU: 'repeat', addressModeV: 'repeat' }) },
+      { binding: 6, resource: { buffer: sway.winds } },
+      { binding: 7, resource: { buffer: sway.swings } },
     ],
   });
   const shadeGroup = device.createBindGroup({
@@ -196,24 +282,11 @@ export async function createPlants(context, asked) {
     }
     return drawn;
   }
-  const land = ground(asked.heights, asked.eye);
-  // the highest any of it stands above the Eye's horizon (radians), with room for the wind
-  let ceiling = 0;
-  // nearer land hides these whole, from the fixed Eye and so in every view (asked of what each came out as)
-  const behind = new Uint8Array(stats.plants);
-  for (let i = 0; i < stats.plants; i++) {
-    if (laid.first[i + 1] === laid.first[i]) continue;
-    const [x, y, z] = laid.plants.subarray(i * PLANT, i * PLANT + 3);
-    const [out, up] = laid.reach.subarray(2 * i, 2 * i + 2);
-    const sway = 0.02 * laid.plants[i * PLANT + 3];
-    behind[i] = land.hides(x, -z, out + sway, y + up + sway) ? 1 : 0;
-    if (behind[i]) continue;
-    ceiling = Math.max(ceiling, Math.atan2(y + 1.05 * up, Math.max(Math.hypot(x, z) - out, 0.01)));
-  }
   return {
     name: 'plants',
     stats,
     ceiling,
+    prepare: sway.prepare,
     solid(pass, format) {
       runs = visible(context.view(), laid.plants, laid.reach, laid.first, behind);
       draw(pass, pipelines.solid.get(format), wood, laid.firstWood);
@@ -227,6 +300,7 @@ export async function createPlants(context, asked) {
       drawBoxes(pass, stats.plants);
     },
     destroy() {
+      sway.destroy();
       for (const held of [pieces, wood, table, limbs, leaves, bark]) gpu.free(held);
     },
   };

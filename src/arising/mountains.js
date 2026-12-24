@@ -328,8 +328,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     probe,
     rebuild,
     idle: target.idle,
-    draw(v, times = 1) {
-      return target.draw(prepare(v, canvas.width, canvas.height), undefined, undefined, times);
+    draw(v) {
+      return target.draw(prepare(v, canvas.width, canvas.height));
     },
     destroy() {
       gone = true;

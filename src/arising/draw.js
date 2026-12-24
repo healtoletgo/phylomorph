@@ -260,17 +260,13 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
-  /** `times` above 1 (bench only) draws the same frame again, hits pass included, each with its own timestamps. */
-  function draw(values, width = canvas.width, height = canvas.height, times = 1) {
+  function draw(values, width = canvas.width, height = canvas.height) {
     if (field && !field.stats.handle) return false;
     const resized = width !== lastWidth || height !== lastHeight;
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
     if (!resized && !hitsChanged && values.every((value, index) => value === last[index])) return false;
     const view = context.getCurrentTexture().createView();
-    for (let n = 0; n < times; n++) {
-      if (n > 0) hits?.again();
-      submit(encode(values, view, format, width, height, timing.writes()));
-    }
+    submit(encode(values, view, format, width, height, timing.writes()));
     last.set(values);
     lastWidth = width;
     lastHeight = height;
@@ -484,7 +480,7 @@ function createTiming(device, stats, submit) {
         // the passes overlap on the GPU (the picture's own begin comes before the hits pass has ended): the picture is counted
         // from the hits pass's end, so the two never overlap and sum to the frame
         picture: hitsRan[i] ? ms(i * 4 + 1, i * 4 + 3) : ms(i * 4 + 2, i * 4 + 3),
-        // the draw's first and last timestamps, absolute (ms), for a frame drawn more than once
+        // the draw's first and last timestamps, absolute (ms), for a span of many frames
         start: Number(times[i * 4 + (hitsRan[i] ? 0 : 2)]) / 1e6,
         end: Number(times[i * 4 + 3]) / 1e6,
       }));

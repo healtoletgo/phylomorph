@@ -16,6 +16,8 @@ import {
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 // @ts-expect-error (the same)
+import { NOBODY } from './plants-wgsl.js';
+// @ts-expect-error (the same)
 import { readLayout } from './radial.js';
 import { type Ground, standing } from './standing.ts';
 
@@ -29,6 +31,8 @@ export interface Laid {
   firstWood: Uint32Array;
   /** 4 numbers a limb: its base; 64 x how many limbs back what it grows from is, plus its length */
   limbs: Float32Array<ArrayBuffer>;
+  /** the plant each limb is of */
+  owners: Uint32Array<ArrayBuffer>;
   /** each plant's foot and height; its crown's middle over the foot, radii and leaves; its trunk's radius, whether it is
    * drawn, and two spare */
   plants: Float32Array<ArrayBuffer>;
@@ -55,6 +59,21 @@ function packed(from: Float32Array, first: Uint32Array): { data: Float32Array<Ar
   return { data: data.slice(0, n * PIECE_FLOATS), first: kept };
 }
 
+/** Each limb's plant, from the pieces on it and on the limbs that grow from it (NOBODY: none are left). */
+function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<ArrayBuffer> {
+  const owners = new Uint32Array(Math.max(1, limbs.length / 4)).fill(NOBODY);
+  for (let at = 0; at < pieces.length; at += PIECE_FLOATS) {
+    const limb = pieces[at + 11] as number;
+    if (limb >= 0) owners[limb] = pieces[at + 10] as number;
+  }
+  // (what a limb grows from comes before it)
+  for (let limb = owners.length - 1; limb > 0; limb--) {
+    const back = Math.floor((limbs[4 * limb + 3] ?? 0) / 64);
+    if (back > 0 && owners[limb] !== NOBODY) owners[limb - back] = owners[limb] as number;
+  }
+  return owners;
+}
+
 /** Every plant that stands on this land. */
 function layPlants(plants: readonly Plant[], land: Ground): Laid {
   let hidden = 0;
@@ -72,6 +91,7 @@ function layPlants(plants: readonly Plant[], land: Ground): Laid {
     wood: wood.data,
     firstWood: wood.first,
     limbs: made.limbs.length ? new Float32Array(made.limbs) : new Float32Array(4),
+    owners: ownersOf(made.limbs, pieces.data),
     plants: Float32Array.from(
       made.order.flatMap((t, i) => {
         const drawn = made.first[i] === made.first[i + 1] ? 0 : 1;
@@ -115,6 +135,6 @@ self.onmessage = (event: MessageEvent<Asked>) => {
   const laid = layPlants(plants, ground(heights, eye, water));
   const leaves = foliage();
   const answer: Answer = { laid, leaves, ms: performance.now() - start };
-  const arrays = [laid.pieces, laid.first, laid.wood, laid.firstWood, laid.limbs, laid.plants, laid.reach];
+  const arrays = [laid.pieces, laid.first, laid.wood, laid.firstWood, laid.limbs, laid.owners, laid.plants, laid.reach];
   self.postMessage(answer, { transfer: [...arrays.map((a) => a.buffer as ArrayBuffer), ...leaves] });
 };
