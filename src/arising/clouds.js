@@ -2,7 +2,6 @@
 import { CLOUD_FALL, CLOUD_SHADE, CLOUDS } from './clouds-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 
-const LATTICE = 256;
 /** @type {GPUTextureFormat} */
 const BROAD = 'rgba16float';
 /** the pictures of what is smooth of them (clouds-wgsl.js, Broad) */
@@ -10,23 +9,6 @@ const BROADLY = ['base', 'climb', 'lumps', 'detail'];
 /** where their drift and their change begin, and how fast each goes by itself and by the wind (skystate.ts) */
 const DRIFT = [41.7, 6e-3, 0.22];
 const CHANGE = [7.3, 0.07, 0.09];
-
-/** The clouds' noise, a random byte a point of a square that repeats (Landfall's sky/noise.ts, to the bit). */
-export function lattice() {
-  const f = Math.fround;
-  const part = (x) => f(x - Math.floor(x));
-  const data = new Uint8Array(LATTICE * LATTICE);
-  for (let y = 0; y < LATTICE; y++)
-    for (let x = 0; x < LATTICE; x++) {
-      const a = part(f(x * f(0.1031)));
-      const b = part(f(y * f(0.1031)));
-      const c = f(33.33);
-      const d = f(f(f(a * f(b + c)) + f(b * f(a + c))) + f(a * f(a + c)));
-      const sum = f(f(a + d) + f(b + d));
-      data[y * LATTICE + x] = Math.round(part(f(sum * f(a + d))) * 255);
-    }
-  return data;
-}
 
 /** metres across the square of land their shadows are made for, and its two pictures' sides (shadow.ts) */
 const SIDE = 60_000;
@@ -224,29 +206,18 @@ export async function createClouds(context, { weather }) {
     fragment: { module, entryPoint: 'broad_fs', targets: BROADLY.map(() => ({ format: BROAD })) },
   });
   stats.pipelineBuilds += pipelines.size + 1;
-  const noise = gpu.texture({
-    label: 'Arising clouds noise',
-    format: 'r8unorm',
-    size: [LATTICE, LATTICE],
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  const layoutOf = { bytesPerRow: LATTICE };
-  device.queue.writeTexture({ texture: noise }, lattice(), layoutOf, [LATTICE, LATTICE]);
   const values = new Float32Array(8);
   const uniform = gpu.buffer({
     label: 'Arising clouds',
     size: values.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  const smoothly = device.createSampler({
-    ...{ minFilter: 'linear', magFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' },
-  });
   const bindings = device.createBindGroup({
     layout: own,
     entries: [
       { binding: 0, resource: { buffer: uniform } },
-      { binding: 1, resource: noise.createView() },
-      { binding: 2, resource: smoothly },
+      { binding: 1, resource: context.lattice.view },
+      { binding: 2, resource: context.lattice.filter },
     ],
   });
   const shades = await createShade(context, { own, bindings });
@@ -328,7 +299,6 @@ export async function createClouds(context, { weather }) {
     destroy() {
       shades.destroy();
       for (const made of broad) gpu.free(made);
-      gpu.free(noise);
       gpu.free(uniform);
     },
   };

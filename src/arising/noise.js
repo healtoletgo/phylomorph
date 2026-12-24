@@ -86,3 +86,44 @@ fn vnoise3Grad(p: vec3f, salt: u32) -> vec4f {
 // the share of a feature \`size\` metres wide that a sample \`footprint\` wide shows: whole at two footprints, none at one
 fn resolved(size: f32, footprint: f32) -> f32 { return 1.0 - smoothstep(0.5, 1.0, footprint / size); }
 `;
+
+const LATTICE = 256;
+/** A random byte a point of a square that repeats (Landfall's sky/noise.ts, to the bit). */
+export function lattice() {
+  const f = Math.fround;
+  const part = (x) => f(x - Math.floor(x));
+  const data = new Uint8Array(LATTICE * LATTICE);
+  for (let y = 0; y < LATTICE; y++)
+    for (let x = 0; x < LATTICE; x++) {
+      const a = part(f(x * f(0.1031)));
+      const b = part(f(y * f(0.1031)));
+      const c = f(33.33);
+      const d = f(f(f(a * f(b + c)) + f(b * f(a + c))) + f(a * f(a + c)));
+      const sum = f(f(a + d) + f(b + d));
+      data[y * LATTICE + x] = Math.round(part(f(sum * f(a + d))) * 255);
+    }
+  return data;
+}
+
+/** The lattice as the layers read it (LUMP), one for all of them. */
+export function createLattice(gpu, device) {
+  const texture = gpu.texture({
+    label: 'Arising lattice',
+    format: 'r8unorm',
+    size: [LATTICE, LATTICE],
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture({ texture }, lattice(), { bytesPerRow: LATTICE }, [LATTICE, LATTICE]);
+  const linear = /** @type {const} */ ({ minFilter: 'linear', magFilter: 'linear' });
+  const filter = device.createSampler({ ...linear, addressModeU: 'repeat', addressModeV: 'repeat' });
+  return { texture, view: texture.createView(), filter };
+}
+
+/** Value noise read from the lattice, one look in place of four hashes. It wants `lattice` and `smoothly` bound. */
+export const LUMP = /* wgsl */ `
+fn lump(p: vec2f) -> f32 {
+  let i = floor(p);
+  var f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return textureSampleLevel(lattice, smoothly, (i + f + 0.5) / ${LATTICE}.0, 0.0).r;
+}`;

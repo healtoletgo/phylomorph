@@ -78,16 +78,21 @@ const LIT_BYTES = 72; // a piece as it is drawn (plants-wgsl.js, Lit)
  * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
  * @param {import('./light.js').LayerContext} context
  */
-async function createLit({ device, code, layout, group, stats }, { table, limbs, sway, pieces }) {
+async function createLit({ device, code, layout, group, stats, lattice }, { table, limbs, sway, pieces }) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, "Arising plants' light", code + LIT_WGSL);
+  const visibility = GPUShaderStage.COMPUTE;
   const own = device.createBindGroupLayout({
     label: "Arising plants' light",
-    entries: Array.from({ length: 7 }, (_, binding) => ({
-      binding,
-      visibility: GPUShaderStage.COMPUTE,
-      buffer: { type: /** @type {GPUBufferBindingType} */ (binding < 6 ? 'read-only-storage' : 'storage') },
-    })),
+    entries: [
+      ...Array.from({ length: 7 }, (_, binding) => ({
+        binding,
+        visibility,
+        buffer: { type: /** @type {GPUBufferBindingType} */ (binding < 6 ? 'read-only-storage' : 'storage') },
+      })),
+      { binding: 7, visibility, texture: {} },
+      { binding: 8, visibility, sampler: {} },
+    ],
   });
   const pipeline = await device.createComputePipelineAsync({
     label: "Arising plants' light",
@@ -110,10 +115,11 @@ async function createLit({ device, code, layout, group, stats }, { table, limbs,
     lit = grown(lit, 'Arising plant pieces, lit', LIT_BYTES, ofPieces, STORAGE);
     bindings = device.createBindGroup({
       layout: own,
-      entries: [table, limbs, sway.winds, sway.swings, pieces, runs, lit].map((buffer, binding) => ({
-        binding,
-        resource: { buffer },
-      })),
+      entries: [
+        ...[table, limbs, sway.winds, sway.swings, pieces, runs, lit].map((buffer) => ({ buffer })),
+        lattice.view,
+        lattice.filter,
+      ].map((resource, binding) => ({ binding, resource })),
     });
     return true;
   }

@@ -1,5 +1,6 @@
 import { DEPTH } from './depth.js';
 import { allocator } from './gpu.js';
+import { createLattice } from './noise.js';
 
 /**
  * What stands on the land and is drawn over the picture, in the picture's own pass, tested against its depth.
@@ -20,10 +21,11 @@ import { allocator } from './gpu.js';
  * shadow.wgsl: landPast, groundPast; cover.wgsl: coverAt);
  * `layout` and `group` are bind group 0, which it holds; a layer's own resources are group 1. `view()` is the camera as
  * the kernel gives it (rows of four: forward, right and up per pixel, then the centre and the lens). `hits()` is where
- * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes.
+ * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes. `lattice` is the noise
+ * the soft things read (noise.js, LUMP).
  * @typedef {{device: GPUDevice, code: string, layout: GPUBindGroupLayout, group: GPUBindGroup,
  *   formats: GPUTextureFormat[], depth: typeof DEPTH, shade: import('./shadow.js').ShadeContext, stats: any, view: () => Float32Array,
- *   hits: () => GPUTextureView | null}} LayerContext
+ *   hits: () => GPUTextureView | null, lattice: {view: GPUTextureView, filter: GPUSampler}}} LayerContext
  */
 
 /** The light, the lens and the wind the layers share: one bind group, filled once a picture. */
@@ -62,6 +64,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, hits
       { binding: last + 3, resource: cover.map },
     ],
   });
+  const lattice = createLattice(gpu, device);
   let view = new Float32Array(lengths[0]);
 
   function set(values) {
@@ -84,12 +87,13 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, hits
     stats,
     view: () => view,
     hits,
+    lattice,
   };
   return {
     context,
     set,
     destroy() {
-      for (const buffer of buffers) gpu.free(buffer);
+      for (const made of [...buffers, lattice.texture]) gpu.free(made);
     },
   };
 }

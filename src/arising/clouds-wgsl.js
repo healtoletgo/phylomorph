@@ -4,6 +4,8 @@
 // rain and the lightning bring are nothing here and left out. Its colours are the screen's, as there: a cloud is laid over
 // the picture as the screen shows it.
 
+import { LUMP } from './noise.js';
+
 /** the fair-weather cumulus as a field over the sky's plane: what the sky and the shadows both read */
 const FIELD = /* wgsl */ `
 struct Air { drift: f32, change: f32, wind: f32, cover: f32, cumulus: f32, haze: f32, spare: vec2f }
@@ -34,12 +36,7 @@ fn step_(a: f32, b: f32, x: f32) -> f32 {
   let t = clamp((x - a) / (b - a), 0.0, 1.0);
   return t * t * (3.0 - 2.0 * t);
 }
-fn lump(p: vec2f) -> f32 {
-  let i = floor(p);
-  var f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  return textureSampleLevel(lattice, smoothly, (i + f + 0.5) / 256.0, 0.0).r;
-}
+${LUMP}
 // the same, blended here (the sampler's few steps would rule a fibre with terraces)
 fn fine(p: vec2f) -> f32 {
   let i = floor(p);

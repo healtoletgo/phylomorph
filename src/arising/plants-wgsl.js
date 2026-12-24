@@ -175,6 +175,8 @@ export const LIT_WGSL = /* wgsl */ `${NOISE}${MIST}${PLANT}${SWAY}${LIT}
 @group(1) @binding(4) var<storage, read> pieces: array<Piece>;
 @group(1) @binding(5) var<storage, read> runs: array<vec2u>;     // how many runs, how many pieces; then each run's first place among the lit, and its first piece
 @group(1) @binding(6) var<storage, read_write> lit: array<Lit>;
+@group(1) @binding(7) var lattice: texture_2d<f32>;
+@group(1) @binding(8) var smoothly: sampler;
 struct Piece {
   at_way: vec4f,       // where it starts, from the Eye; the way it goes, x
   way_width: vec4f,    // y and z; half its width at each end
