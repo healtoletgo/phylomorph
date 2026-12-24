@@ -93,7 +93,7 @@ struct Flower {
         t = up;
     } else {
         // the head: it looks up, a little its own way, and toward the sun
-        let sun = view[5].xyz;
+        let sun = view[6].xyz;
         let axis = normalize(vec3f(lean.x, 1.0, lean.y) + 1.1 * vec3f(face.x, 0.0, face.y) * by.s.y
             + 0.5 * sun * smoothstep(0.0, 0.25, sun.y));
         let ax = normalize(cross(axis, vec3f(face.y, 0.0, -face.x)));

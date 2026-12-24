@@ -6,7 +6,7 @@
 // Which blades stand is worked out once a view (blade_cs), and only those are drawn (blade_vs).
 // Bindings: 0 the view, 1 the terrain's grid, 2 to 4 and 11 to 14 the kernel functions' values, 5 the rings,
 // 7 and 8 the shadows, 9 the cover map, 10 the stones.
-@group(0) @binding(0) var<uniform> view: array<vec4f, 6>;
+@group(0) @binding(0) var<uniform> view: array<vec4f, 7>;
 @group(0) @binding(5) var<uniform> rings: array<vec4f, 42>;
 @group(0) @binding(10) var stones: texture_2d<f32>; // x, z (south), half width (under 0: inside a rock; 0: none), height
 
@@ -81,14 +81,14 @@ fn unpackLight(word: u32) -> vec3f {
 /** Light a vertex of the meadow: height t up its own blade, facing n, `above` the ground at its root, on ground of the
  * slope `slope`; `first`: it is the first corner of a triangle. */
 fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec3f, above: f32, slope: vec2f) {
-    let sun = view[5].xyz;
+    let sun = view[6].xyz;
     (*out).colour.w = groundPast(root, above);
     (*out).how = vec3f(t, dot(n, sun), 0.5 * pow(max(dot(normalize(root), sun), 0.0), 3.0));
     if !first { return; }
     let ground = smoothstep(0.0, 0.15, dot(normalize(vec3f(-slope.x, 1.0, -slope.y)), sun));
     let air = air_evaluate(vec3f(0.0), root);
     let clear = air_evaluate(vec3f(1.0), root) - air;
-    (*out).light = vec4u(packLight(clear * fill_evaluate(n, root)), packLight(clear * direct_evaluate(vec3f(0.0)) * ground),
+    (*out).light = vec4u(packLight(clear * fill_evaluate(n)), packLight(clear * direct_evaluate(vec3f(0.0)) * ground),
         packLight(air), (*out).light.w);
 }
 @fragment fn blade_fs(in: Shown) -> @location(0) vec4f {
@@ -99,7 +99,7 @@ fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec
     let flowers = unpack4x8unorm(in.light.w); // (its colour's square root)
     let colour = mix(in.colour.rgb, flowers.rgb * flowers.rgb / (tip * root), flowers.w);
     let light = unpackLight(in.light.x) * mix(0.4, 1.0, t) + unpackLight(in.light.y) * ((max(in.how.y, 0.0) + in.how.z * t) * root * in.colour.w);
-    return vec4f(display(expose_evaluate(unpackLight(in.light.z) + tip * colour * light)), 1.0);
+    return vec4f(display(expose_evaluate(unpackLight(in.light.z) + byNight(tip * colour * light))), 1.0);
 }
 
 // the share of a blade the neighbours in front of it hide, `reach` of them between (populations.ts hidden)

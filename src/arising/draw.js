@@ -310,7 +310,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     setLight: light
       ? (values) => {
           light.set(values);
-          shadow.setSun(values.subarray(20, 23)); // (the view's last row)
+          shadow.setSun(values.subarray(24, 27)); // (the view's last row: the way to the light on the land)
         }
       : undefined,
     /** Draw this layer from now on: its surface under the blades, its solid part after them, its blended part after every solid one.

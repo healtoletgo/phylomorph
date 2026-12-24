@@ -193,7 +193,7 @@ fn litRough(n: vec3f, l: vec3f, v: vec3f, variance: f32) -> f32 {
 }
 // a rough solid surface at a place from the Eye: past, the share of the sun that reaches it; cavity, over 0 where it stands open and under it where it is sheltered
 fn shadeRough(albedo: vec3f, n: vec3f, v: vec3f, variance: f32, cavity: f32, past: f32, at: vec3f) -> vec3f {
-  return albedo * lightOn(n, past * litRough(n, sunWay(), v, variance), 0.75 + 0.35 * cavity, at) * (0.85 + 0.25 * cavity);
+  return albedo * lightOn(n, past * litRough(n, lightWay(), v, variance), 0.75 + 0.35 * cavity, at) * (0.85 + 0.25 * cavity);
 }
 `;
 

@@ -186,7 +186,7 @@ fn lightAt(at: vec3f, plant: Plant, leaf: bool, on: vec3f, shoot: f32) -> Light 
   let radii = vec3f(crown.y, crown.z, crown.y);
   let from_ = at - foot - vec3f(0.0, crown.x, 0.0);
   let e = from_ / radii;
-  let sunward = turned(sunWay());
+  let sunward = turned(lightWay());
   let deep = crownAhead(from_, sunward, radii) * select(0.6, 0.6 + 0.8 * shoot, leaf);
   let land = landPast(turned(at), at.y - foot.y);
   var past = land * exp(-crownTakes(radii) * deep);
@@ -245,7 +245,7 @@ fn pieceOf(place: u32) -> u32 {
   let far = length(mid);
   let px = pixelSize() * far;
   let toEye = -mid / far;
-  let sunward = turned(sunWay());
+  let sunward = turned(lightWay());
   let pine = crown.w < 0.5;
   let own = fract(tree * 0.754877);
   var tint: vec3f;
@@ -379,7 +379,7 @@ fn seenAt(c: Corner) -> Seen {
 fn leafSeen(v: Seen, texel: vec4f) -> vec4f {
   let t = vec4f(texel.rgb / max(texel.a, 1e-4), texel.a);
   let f = t.gb * 2.0 - 1.0;
-  let sunward = turned(sunWay());
+  let sunward = turned(lightWay());
   let n = normalize(0.8 * (v.side * f.x + v.up * f.y) + 0.45 * v.toEye + 0.7 * v.round);
   let face = dot(n, sunward);
   let own = v.tint * (0.45 + 0.9 * t.r);
@@ -397,7 +397,7 @@ fn woodShare(v: Seen) -> f32 {
   return clamp((rim - abs(v.uv.x)) / v.widths.y + 0.5, 0.0, 1.0) * v.widths.z;
 }
 fn woodSeen(v: Seen, skin: vec4f, closer: vec4f) -> vec3f {
-  let sunward = turned(sunWay());
+  let sunward = turned(lightWay());
   let x = clamp(v.uv.x / v.widths.x, -1.0, 1.0);
   let round_ = sqrt(max(1.0 - x * x, 0.0));
   var n = normalize(normalize(v.side) * x + normalize(v.toEye) * round_);
@@ -436,7 +436,7 @@ fn skinOf(v: Seen) -> Skin {
   let which = i32(v.skin.z);
   return Skin(textureSampleBias(bark, repeating, at, which, -0.7), textureSample(bark, repeating, at * 3.3 + 0.37, which));
 }
-fn finished(v: Seen, col: vec3f) -> vec3f { return shown(col + v.air); }
+fn finished(v: Seen, col: vec3f) -> vec3f { return shown(byNight(col) + v.air); }
 // the solid wood, which hides what is behind it; its edges and its thin twigs are blended after
 @fragment fn solid(c: Corner) -> @location(0) vec4f {
   let v = seenAt(c);

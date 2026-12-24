@@ -1,14 +1,16 @@
 // What every layer that stands on the land may call. Places are metres from the Eye: east, up, north.
 // Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 9 the kernel functions' values (light.rs), 10 and 11 the
 // shadows (shadow.wgsl: landPast, groundPast).
-@group(0) @binding(0) var<uniform> view: array<vec4f, 6>;
+@group(0) @binding(0) var<uniform> view: array<vec4f, 7>;
 
-/** the way to the sun */
+/** the way to the sun, as the sky shows it */
 fn sunWay() -> vec3f { return view[5].xyz; }
-/** the light arriving at a surface that faces n: `sun` the share of the direct light it takes (its angle, its shadow),
+/** the way to the light on the land: the sun and the moon as one (light.rs) */
+fn lightWay() -> vec3f { return view[6].xyz; }
+/** the light arriving at a surface that faces n: `lit` the share of the direct light it takes (its angle, its shadow),
  * `open` the share of the sky it sees */
-fn lightOn(n: vec3f, sun: f32, open: f32, at: vec3f) -> vec3f {
-    return direct_evaluate(vec3f(0.0)) * sun + fill_evaluate(n, at) * open;
+fn lightOn(n: vec3f, lit: f32, open: f32, at: vec3f) -> vec3f {
+    return direct_evaluate(vec3f(0.0)) * lit + fill_evaluate(n) * open;
 }
 /** the way a pixel looks */
 fn rayOf(pixel: vec2f) -> vec3f { return normalize(ray_evaluate(vec3f(pixel, 0.0))); }
@@ -16,8 +18,9 @@ fn rayOf(pixel: vec2f) -> vec3f { return normalize(ray_evaluate(vec3f(pixel, 0.0
 fn skyAt(way: vec3f) -> vec3f { return sky_evaluate(way); }
 /** how fast the sun's drawn disc falls off with the angle from its middle, squared (day.rs) */
 fn sunFalloff() -> f32 { return view[5].w; }
-/** a colour at a place, seen through the air between (linear in the colour) */
-fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(colour, at); }
+/** a colour at a place as the eye has it by night (light.rs byNight), seen through the air between. Of 0 it is the air's own
+ * light, and of 1 that and the share the air lets by: a stage that works those out for each vertex calls byNight itself */
+fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(byNight(colour), at); }
 /** the last step of a fragment: the eye's exposure and the screen's curve */
 fn shown(colour: vec3f) -> vec3f { return display(expose_evaluate(colour)); }
 /** the wind's velocity (m/s), as far as a footprint (m) resolves its gusts */

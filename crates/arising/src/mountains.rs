@@ -17,6 +17,10 @@ const WIND: usize = WEATHER + 2;
 
 // after the weather's rows and the wind's: the Eye's height above the sea (m), for the blades' light and haze
 const EYE: usize = WIND + wind::ROWS;
+// after the Eye's: the light on the land (light.rs)
+const LIGHT: usize = EYE + 1;
+/// the rows of the view the stages read (light.wgsl, blades.wgsl)
+const VIEW_ROWS: usize = 7;
 
 /// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the coast's, where no
 /// blade is drawn.
@@ -90,12 +94,12 @@ fn landscape(
         waves::turned(a, calm, &waves::slope(a, &frame, at, footprint))
     });
     let sky = Daylight::new(a, sky_ray);
-    let sun = a.input3(4, "sun direction");
+    let arriving = light::Arriving::new(a, LIGHT);
+    let (way, direct) = (arriving.way, arriving.direct);
     let weather = a.input3(WEATHER, "extinction, daylight");
     let day = a.y(weather);
     let attr = a.attribute();
     let height = a.sub(a.x(attr), c(sea));
-    let zenith = Daylight::new(a, a.v([0., 1., 0.])).air;
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
     let background = eye_background(a, &sky, pixel);
     let surface = a.when(a.less(hit, c(0.)), background, || {
@@ -115,7 +119,7 @@ fn landscape(
                 a.vec(a.x(p), height, a.z(p)),
                 a.vec(a.y(attr), a.z(attr), seen),
                 a.vec(a.x(paint), a.y(paint), c(0.)),
-                sun,
+                way,
             );
             (land.colour, land.facing, land.open)
         } else {
@@ -156,27 +160,16 @@ fn landscape(
             true => a.x(a.lookup("shadowed", &[a.vec(a.x(p), c(above), a.z(p))], unshadowed)),
             false => c(1.),
         };
-        let direct = a.mul(a.mul(a.clamp(a.dot(n, sun), c(0.), c(1.)), day), past(0.));
-        let direct = a.mul(direct, a.z(open));
-        let warm = a.mix(
-            a.v([1., 0.4, 0.16]),
-            a.v([1., 0.97, 0.92]),
-            a.smooth(c(0.), c(0.42), a.y(sun)),
-        );
-        let fill = a.plus(
-            a.scale(zenith, c(0.35)),
-            a.scale(horizon, a.add(c(0.35), a.mul(c(0.12), a.y(n)))),
-        );
+        let lit = a.mul(a.clamp(a.dot(n, way), c(0.), c(1.)), past(0.));
+        let lit = a.mul(lit, a.z(open));
+        let fill = arriving.fill(a, n);
         let lit = product(
             a,
             albedo,
-            a.plus(
-                a.scale(fill, a.x(open)),
-                a.scale(warm, a.mul(c(1.5), direct)),
-            ),
+            a.plus(a.scale(fill, a.x(open)), a.scale(direct, lit)),
         );
         // The Eye's far grass: the blades' mean over the stand's share of the ground.
-        if windy && on.grass {
+        let seen = if windy && on.grass {
             let stand = a.y(open);
             // (the stand stands on the ground's slope, not on its crumbs)
             let n = a.norm(a.vec(a.sub(c(0.), a.y(attr)), c(1.), a.sub(c(0.), a.z(attr))));
@@ -184,7 +177,7 @@ fn landscape(
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
             let sunlit = a.mul(
-                grass::sunlit(a, [a.y(attr), a.z(attr)], sun),
+                grass::sunlit(a, [a.y(attr), a.z(attr)], way),
                 past(0.25 * (grass[0] + grass[1])),
             );
             let reach = grass::reach(a, ray, n, grass);
@@ -210,8 +203,7 @@ fn landscape(
             let plain = a.y(a.input3(EYE, "eye height above the sea; 1: the ground's means alone"));
             let seen = a.add(footprint, a.mul(plain, c(1e6)));
             let tint = land::tint(a, p, seen);
-            let shown =
-                |lean| grass::stand(a, ray, reach, lean, tint, sun, day, sunlit, fill, warm);
+            let shown = |lean| grass::stand(a, ray, reach, lean, tint, way, sunlit, fill, direct);
             let steady = shown(grass::steady(a, &frame));
             let walks = a.mul(share, open);
             let mean = a.when(a.less(c(0.01), walks), steady, || {
@@ -228,19 +220,17 @@ fn landscape(
                         a.sub(c(1.), plain),
                     ),
                 );
-                let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
-                let high = a.add(a.clamp(a.y(sun), c(0.), c(1.)), glow);
-                let light = a.plus(
-                    fill,
-                    a.scale(warm, a.mul(c(1.5), a.mul(day, a.mul(sunlit, high)))),
-                );
+                let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, way), c(0.), c(1.)), c(3.)));
+                let high = a.add(a.clamp(a.y(way), c(0.), c(1.)), glow);
+                let light = a.plus(fill, a.scale(direct, a.mul(sunlit, high)));
 
                 a.scale(a.minus(product(a, colour, light), mean), a.x(part))
             });
             a.mix(shaded, a.plus(mean, bloom), share)
         } else {
             lit
-        }
+        };
+        arriving.by_night(a, seen)
     });
     let far = a.when(water, surface, || {
         ocean(a, ray, background, day, [0.94, 0.99, 1.])
@@ -316,7 +306,9 @@ pub struct Mountains {
     variants: Vec<(Switches, Plan)>,
     /// what the picture is built from, kept for the variants
     made: (Vec<f32>, f32, bool),
-    blade_view: [[f32; 4]; 6],
+    /// the light on the land, worked out when the sun or the moon has moved
+    lamp: light::Lamp,
+    blade_view: [[f32; 4]; VIEW_ROWS],
     /// what stands on the land is lit by (light.rs), in the order of light::NAMES; the Eye's only
     lights: Vec<Plan>,
     image: Plan,
@@ -410,12 +402,13 @@ impl Mountains {
             }),
             variants: Vec::new(),
             made: (palette.to_vec(), sea, windy),
-            blade_view: [[0.; 4]; 6],
+            blade_view: [[0.; 4]; VIEW_ROWS],
             lights: if windy {
                 let rows = light::Rows {
                     weather: WEATHER,
                     wind: WIND,
                     eye: EYE,
+                    light: LIGHT,
                 };
                 light::plans(&a, &rows, sea).map(|v| a.compile(v)).into()
             } else {
@@ -423,6 +416,7 @@ impl Mountains {
             },
             image: a.compile(landscape(&a, palette, sea, windy, [low, high], ALL)),
             rays: a.compile(lens_ray(&a)),
+            lamp: light::Lamp::new(&a),
             camera: [[0.; 4]; 4],
         })
     }
@@ -475,7 +469,7 @@ impl Mountains {
             bend.function_with("bend_", 2),
             drawn.function_with("drawn_", 3),
             lens.function_with("project_", 4),
-            day::DISPLAY,
+            [day::DISPLAY, light::BY_NIGHT].concat(),
             land::meadow_code(self.ground.seed),
             concat!(
                 include_str!("blades.wgsl"),
@@ -490,7 +484,7 @@ impl Mountains {
             .filter(|(_, name)| ["direct_", "fill_", "air_", "expose_"].contains(name))
     }
     /// What the blades' pass reads this picture: the view (camera, then [spare, clock, grass height low, high]
-    /// and the way to the sun), then `bend_`'s, `drawn_`'s, the lens's and the meadow's light's values; their lengths are `bladeLengths`.
+    /// the way to the sun, and the way to the light on the land), then `bend_`'s, `drawn_`'s, the lens's and the meadow's light's values; their lengths are `bladeLengths`.
     #[wasm_bindgen(js_name=bladeValues)]
     pub fn blade_values(&self) -> Vec<f32> {
         let Some([bend, drawn, lens]) = &self.blades else {
@@ -514,7 +508,7 @@ impl Mountains {
             return vec![];
         };
         [
-            24,
+            4 * VIEW_ROWS,
             bend.uniforms().len(),
             drawn.uniforms().len(),
             lens.uniforms().len(),
@@ -535,7 +529,11 @@ impl Mountains {
             .zip(self.lights.iter().zip(light::NAMES))
             .map(|(binding, (plan, name))| plan.function_with(name, binding))
             .collect();
-        functions + &shadow_code(2 + light::NAMES.len()) + day::DISPLAY + include_str!("light.wgsl")
+        functions
+            + &shadow_code(2 + light::NAMES.len())
+            + day::DISPLAY
+            + light::BY_NIGHT
+            + include_str!("light.wgsl")
     }
     /// What `lightCode` reads this picture: the view, then each function's values, one block a binding.
     #[wasm_bindgen(js_name=lightValues)]
@@ -548,7 +546,7 @@ impl Mountains {
     }
     #[wasm_bindgen(js_name=lightLengths)]
     pub fn light_lengths(&self) -> Vec<u32> {
-        std::iter::once(24)
+        std::iter::once(4 * VIEW_ROWS as u32)
             .chain(self.lights.iter().map(|plan| plan.uniforms().len() as u32))
             .collect()
     }
@@ -644,7 +642,7 @@ impl Mountains {
         let view = crate::input::view([w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
         self.camera = view.camera();
         let light = self.ephemeris.light([days, hour, latitude], sun);
-        let mut rows = [[0.; 4]; EYE + 1];
+        let mut rows = [[0.; 4]; LIGHT + light::ROWS];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
         rows[night::BASE..WEATHER].copy_from_slice(&night::inputs(light, 23., 1.));
         rows[WEATHER] = [k as f32, ((light.sun.y + 0.035) * 7.).clamp(0., 1.), 0., 0.];
@@ -652,6 +650,8 @@ impl Mountains {
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
         rows[WIND + 1] = [self.wind[3], 0., 0., 0.];
         rows[EYE] = [self.eye_height, f32::from(!self.detail), 0., 0.];
+        let arriving = self.lamp.rows(light, &rows);
+        rows[LIGHT..].copy_from_slice(&arriving);
         self.rays.update(&self.camera);
         self.image.update(&rows);
         for (_, plan) in &mut self.variants {
@@ -671,6 +671,9 @@ impl Mountains {
                 light.sun.z,
                 rows[day::SUN_SHAPE][0],
             ];
+            // the way to the light, and how far the eye sees by night
+            self.blade_view[6] = rows[LIGHT];
+            self.blade_view[6][3] = rows[LIGHT + light::ROWS - 1][0];
             self.blade_view[4] = [0., self.wind[0], self.grass[0], self.grass[1]];
         }
         Ok(self.image.uniforms().to_vec())

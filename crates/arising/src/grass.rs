@@ -120,11 +120,10 @@ pub(crate) fn stand(
     reach: F,
     lean: V,
     tint: V,
-    sun: V,
-    day: F,
+    way: V,
     sunlit: F,
     fill: V,
-    warm: V,
+    direct: V,
 ) -> V {
     let c = |x| a.f(x);
     let square = a.sub(c(1.), a.div(c(0.7), a.add(c(1.), a.mul(c(0.02), reach))));
@@ -137,7 +136,7 @@ pub(crate) fn stand(
         )
     };
     let hidden = a.sub(hides(reach), hides(a.mul(reach, c(HANDED_ON))));
-    let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
+    let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, way), c(0.), c(1.)), c(3.)));
     // Blades face every way, each seen from its lit or its dark side: on the mean toward the Eye by 2/pi. Bent by the
     // wind they face up a little too, more so higher up.
     let level = a.norm(a.vec(a.sub(c(0.), a.x(ray)), c(0.), a.sub(c(0.), a.z(ray))));
@@ -153,19 +152,19 @@ pub(crate) fn stand(
         );
         let n = a.plus(a.v([0., 0.6, 0.]), a.scale(face, c(0.4)));
         let long = a.sqrt(a.add(c(0.52), a.mul(c(0.48), a.y(face))));
-        let faced = a.clamp(a.div(a.dot(n, sun), long), c(0.), c(1.));
+        let faced = a.clamp(a.div(a.dot(n, way), long), c(0.), c(1.));
         let t = a.add(hidden, a.mul(a.sub(c(1.), hidden), c(t)));
-        let direct = a.mul(
+        let lit = a.mul(
             a.mul(
                 a.add(faced, a.mul(glow, t)),
                 a.add(c(0.5), a.mul(c(0.5), t)),
             ),
-            a.mul(day, sunlit),
+            sunlit,
         );
         a.scale(
             a.plus(
                 a.scale(fill, a.add(c(0.4), a.mul(c(0.6), t))),
-                a.scale(warm, a.mul(c(1.5), direct)),
+                a.scale(direct, lit),
             ),
             a.add(c(1.), a.mul(a.mul(t, t), a.mul(t, t))),
         )
