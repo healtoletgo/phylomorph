@@ -9,6 +9,7 @@ import { boundedPitch, direction, maxField } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
+import { reconnect, reconnected } from './reconnect.js';
 import { validate, validatePatch } from './validation.js';
 
 /** @param {HTMLInputElement} input */
@@ -171,12 +172,13 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? pressure.suspend() : pressure.resume()));
   runtime.pressure = pressure; // for measurement, with window.arisingRuntime
-  // A lost GPU device cannot draw again: stop the frame loop (the failure bar says to reload).
+  // A lost GPU device cannot draw again: stop the frame loop, and open the scene again as it was.
   let deviceLost = false;
-  runtime.target?.device?.lost.then(({ reason }) => {
+  runtime.target?.device?.lost.then(({ reason, message: words }) => {
     if (reason === 'destroyed') return;
     deviceLost = true;
     pressure.suspend();
+    reconnect(view, words);
   });
   const gpu = runtime.target;
   let gpuTimed = Boolean(gpu?.timestamp),
@@ -698,6 +700,10 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     reset,
   };
   Object.assign(window, { arising: api });
+  reconnected((kept) => {
+    validatePatch(kept, opening);
+    void change(kept);
+  });
   message(`${definition.title} ready · ${api.build}`);
   el('copy').onclick = () => copyReport(() => flashCheck(el('copy'), COPY_ICON));
   if (!definition.benchmark) el('run-benchmark').hidden = true;

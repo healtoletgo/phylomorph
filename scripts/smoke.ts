@@ -868,7 +868,9 @@ const smoke = (p: string): Promise<Result> =>
 // and then, with nothing wrong in them.
 const LANES = 8;
 const TOUR = 'terrain/index.html';
-const WORLDS = ['landfall/index.html', 'arising/index.html?eye'];
+// (land.html too: in four checks of 2026-12-23 and 24 the GPU hung and was reset while it was open among seven others,
+// it was the only page to fail, and the reset took the GPU from every other program on the Mac)
+const WORLDS = ['landfall/index.html', 'arising/index.html?eye', 'land.html'];
 const results: Result[] = [];
 const inLanes = (names: string[], lanes = LANES) =>
   Promise.all(
