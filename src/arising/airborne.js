@@ -1,3 +1,4 @@
+import { smooth } from './curves.js';
 import { compileWGSL } from './gpu.js';
 import { NOISE } from './noise.js';
 
@@ -9,10 +10,6 @@ const EACH = 3; // of each kind to a cell
 const COUNT = 2 * EACH * SIDE * SIDE;
 
 /** The share of each kind that is about with the sun there (its way: east, up), as the shader has it. */
-const smooth = (a, b, x) => {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-};
 const seedsAt = (up) => smooth(-0.09, 0.07, up);
 const firefliesAt = (east, up) =>
   smooth(-0.27, -0.13, up) * (1 - smooth(-0.09, 0.01, up)) * (1 - smooth(-0.06, 0, east));

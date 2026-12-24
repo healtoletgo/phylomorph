@@ -1,5 +1,6 @@
 // The clouds of the estuary's sky, as Landfall draws them, laid over the picture's sky.
 import { CLOUD_FALL, CLOUD_SHADE, CLOUDS, EVERY } from './clouds-wgsl.js';
+import { smooth } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 
 /** @type {GPUTextureFormat} */
@@ -16,10 +17,6 @@ const POINT = 256;
 const DISC = 128;
 /** metres the shadows go for one unit of the clouds' drift */
 const SLIDE = 1500 / ((0.95 * 2.5) / 2) / 2;
-const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * The clouds' shadows on the land: the light they let by, made anew when they have changed their shape or the sun has

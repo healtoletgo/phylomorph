@@ -1,3 +1,4 @@
+import { smooth } from './curves.js';
 import { DEPTH } from './depth.js';
 import { allocator } from './gpu.js';
 import { createLattice } from './noise.js';
@@ -14,7 +15,7 @@ import { RING_NUMBERS } from './ring.js';
  * then drawn over what is solid, before anything is blended.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `moving` says whether it changes by itself now, so that a view without any land needs pictures; none: it does not.
- * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
+ * `setLand` is given the land (ground.js), the same one for every layer, each time it changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
@@ -23,8 +24,14 @@ import { RING_NUMBERS } from './ring.js';
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
  *     timestampWrites?: GPURenderPassTimestampWrites) => void,
  *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
- *   moving?: () => boolean, setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
+ *   moving?: () => boolean, setLand?: (land: import('./ground.js').Ground) => void, destroy: () => void}} Layer
  */
+/** how high the sun is, in a picture's values (light.wgsl): the upward part of the way to it, 1 overhead, under 0 when it is
+ * down @param {ArrayLike<number>} view */
+export const sunUp = (view) => /** @type {number} */ (view[21]);
+/** how dark it is, 0 to 1, for what shines by itself: full a little after sunset (the stars and the meteors wait for more,
+ * night.js) @param {ArrayLike<number>} view */
+export const darkness = (view) => 1 - smooth(-0.06, 0.1, sunUp(view));
 /**
  * What a layer is made with. `code` goes before its own WGSL (light.wgsl: lightOn, weathered, shown, windAt, clipOf;
  * shadow.wgsl: landPast, groundPast; cover.wgsl: coverAt);

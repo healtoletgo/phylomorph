@@ -1,4 +1,6 @@
 // @ts-check
+import { smooth } from './curves.js';
+
 // How a seed's plant stands at a moment: its stem, the shoots out of its side, and each leaf's place, how far it has
 // unrolled, and what is written on it. seed.js draws what is worked out here, and a press is tried against the same leaves.
 // Leaves stand to the two sides of the stem and face the Eye, so that they can be read. Metres; the plant's own axes are
@@ -23,10 +25,6 @@ const UNROLLS = 0.42;
 /** how far the leaf stays unrolled that a shoot grows from: a curl at its foot, to press again */
 const CURLED = 0.1;
 
-const smooth = (from, to, x) => {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
 /** the x at which smooth(0, 1, x) is y */
 const unsmooth = (y) => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);
 /** a number to a share in [0, 1): each leaf's own small differences */

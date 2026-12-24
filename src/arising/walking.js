@@ -1,7 +1,7 @@
+import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
 import { project } from './lens.js';
-import { clearance, columns, rings } from './radial.js';
+import { darkness } from './light.js';
 
 // Footfalls: prints of light laid one after another, left and right, on the land before the Eye. Each is light and not a
 // thing: it is added to what is there, warm by day and by night, and it goes out after a while.
@@ -44,17 +44,12 @@ fn oval(p: vec2f, middle: vec2f, size: vec2f) -> f32 {
   return vec4f(vec3f(1.0, 0.82, 0.52) * lit * mix(0.42, 0.62, s.how.w), 0.0);
 }`;
 
-const ease = (x) => {
-  const t = Math.min(1, Math.max(0, x));
-  return t * t * (3 - 2 * t);
-};
-
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{rocks: {x: number, z: number, width: number}[], levels: Float32Array, still: () => boolean}} given `rocks` as things.json
- *   has them, `levels` the river's (water-store.js)
+ * @param {{rocks: {x: number, z: number, width: number}[], still: () => boolean}} given `rocks` as things.json
+ *   has them
  */
-export async function createWalking(context, { rocks, levels, still }) {
+export async function createWalking(context, { rocks, still }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const own = device.createBindGroupLayout({
@@ -114,7 +109,7 @@ export async function createWalking(context, { rocks, levels, still }) {
       seen = picture;
       bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: picture }] });
     }
-    const dark = 1 - ease((view()[21] + 0.08) / 0.2);
+    const dark = darkness(view());
     const values = prints.flatMap((one) => [...one.at, lit(one, at), ...one.way, one.side, dark]);
     device.queue.writeBuffer(held, 0, Float32Array.from(values));
   }
@@ -131,8 +126,8 @@ export async function createWalking(context, { rocks, levels, still }) {
       pass.setVertexBuffer(0, held);
       pass.draw(4, prints.length);
     },
-    setTerrain(packed) {
-      land = ground(packed.slice(0, columns * (rings + 1)), packed[0] + clearance, levels);
+    setLand(given) {
+      land = given;
     },
     destroy() {
       if (held) gpu.free(held);
@@ -140,7 +135,7 @@ export async function createWalking(context, { rocks, levels, still }) {
     /** Walk along the bearing of `gaze`. @param {{count: number, interval: number}} of @param {any} _view
      * @param {{yaw: number, pitch: number, fov: number}} gaze @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
     begin({ count, interval }, _view, gaze, { time, alone }) {
-      if (!land) throw new Error('Walking: set the terrain (setTerrain) before it starts.');
+      if (!land) throw new Error('Walking: set the land (setLand) before it starts.');
       const { height, water, eye } = land;
       const way = [Math.sin(gaze.yaw * rad), Math.cos(gaze.yaw * rad)];
       // (a long rock's end is farther out than half its width: rocks.js)

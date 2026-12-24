@@ -1,8 +1,7 @@
 import { frustum } from './blades.js';
 import { BODY_LAYERS } from './body-layers.js';
+import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
-import { clearance, columns, rings } from './radial.js';
 
 // What is within the people: their bones, the meridians with light running along them, the chakras, and roots of light
 // that go out over the ground from their place in the scene (scripts/arising-within.ts laid the first three out). Each comes by
@@ -162,7 +161,6 @@ const KINDS = {
   },
 };
 
-const ease = (t) => t * t * (3 - 2 * t);
 /** a run of chance of its own, the same every time */
 function chance(seed) {
   let s = seed >>> 0;
@@ -392,8 +390,8 @@ export async function createWithin(context, { people, bodies, load, layers, stil
           pass.draw(4, within.chakras.length, 0, first);
         });
     },
-    setTerrain(packed) {
-      land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
+    setLand(given) {
+      land = given;
       for (const one of shown) {
         const { x, z, height } = one.person;
         const up = land.height(x, -z) - land.eye;

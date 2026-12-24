@@ -2,8 +2,10 @@
 // on each breath out it lays its share of a circle. When the last is laid the circle closes, turns once, gathers back into
 // the drop, and the drop goes home (meta/design/brought-forward.md; docs/explorers/ten-breaths.html).
 import { BREATHING, FLIGHT } from './breathing-wgsl.js';
+import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { focal, project } from './lens.js';
+import { darkness } from './light.js';
 
 /** metres before the Eye, the circle's radius, and the drop's at rest and with all its ink */
 export const AWAY = 3.2;
@@ -19,10 +21,6 @@ const GAP = 0.42;
 const START = 0.16;
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
-const ease = (x) => {
-  const t = clamp(x);
-  return t * t * (3 - 2 * t);
-};
 /** a place on the circle at a share of it, right and up from its middle (breathing-wgsl.js, stroke) */
 export const onCircle = (u) => {
   const a = START + u * (2 * Math.PI - GAP);
@@ -170,7 +168,7 @@ export async function createBreathing(
     drop = now.at.map((x, i) => now.home[i] + (x - now.home[i]) * along + (i === 1 ? lift : 0));
     size = Math.max(DROP.small, Math.sqrt(ink)) * (1 + 0.32 * (quiet ? 0 : swell)) * (0.2 + 0.8 * way);
     drawn = { laid, way, turn, warm, swell };
-    const night = 1 - clamp((view()[21] + 0.06) / 0.16);
+    const night = darkness(view());
 
     values.fill(0);
     values.set([...drop, size, ...now.right, night, ...now.up, swell]);

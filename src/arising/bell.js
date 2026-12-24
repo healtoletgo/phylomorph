@@ -1,6 +1,4 @@
 import { createBellSound } from './bell-sound.js';
-import { ground } from './ground.js';
-import { clearance, columns, rings } from './radial.js';
 
 // The bell: the seed's stone sounds, a light blooms on it, and one ring of light runs out over the land; where the ring
 // meets the water, rings go out there. The sound is a bell of Bell & Silence, worked out from its
@@ -28,11 +26,11 @@ const toward = (place) => {
 };
 
 /**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, still: () => boolean, levels: Float32Array,
+ * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, still: () => boolean,
  *   clock: () => number, touch: (way: number[], distance: number) => unknown, sounds: ReturnType<typeof import('./sounds.js').createSounds>, volume: HTMLInputElement}} given
- *   `clock` is the scene's, seconds; `touch` sends rings over the water from a place; `levels`: the water's
+ *   `clock` is the scene's, seconds; `touch` sends rings over the water from a place
  */
-export function createBell({ attention, clock, still, levels, touch, sounds, volume }) {
+export function createBell({ attention, clock, still, touch, sounds, volume }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** the bells going on, each by itself @type {Set<ReturnType<typeof ringing>>} */
   const bells = new Set();
@@ -100,8 +98,8 @@ export function createBell({ attention, clock, still, levels, touch, sounds, vol
     prepare() {
       for (const one of bells) one.prepare();
     },
-    setTerrain(packed) {
-      land = ground(packed.slice(0, columns * (rings + 1)), packed[0] + clearance, levels);
+    setLand(given) {
+      land = given;
     },
     destroy() {
       for (const one of bells) one.end();

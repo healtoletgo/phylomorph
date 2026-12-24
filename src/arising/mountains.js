@@ -14,7 +14,6 @@ import { createClouds } from './clouds.js';
 import { readCover } from './cover.js';
 import { createDraw } from './draw.js';
 import { createFalling } from './falling.js';
-import { ground } from './ground.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { createLook } from './look.js';
 import { createMist } from './mist.js';
@@ -291,7 +290,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ...{ people: things.people, bin: things.bodies, still },
       stopped: (person) => becoming?.stops(person) ?? false,
     });
-    people.setLand(ground(landHeights, stats.eye));
+    people.setLand(target.setLevels(levels));
     bodies = people;
     if (gone) return;
     target.setCover(things.cover);
@@ -320,7 +319,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ).then(([, made]) => made),
       add(
         createWater(target.light, {
-          ...{ water: things.water, rocks: things.rocks, store, levels },
+          ...{ water: things.water, rocks: things.rocks, store },
           ...{ seed: estuary.meadow.seed, wind: () => observed, still },
         }),
       ).then((made) => {
@@ -359,7 +358,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       }),
     ]);
     const light = createAttention(target.light, { still, clock });
-    const steps = createWalking(target.light, { rocks: things.rocks, levels, still });
+    const steps = createWalking(target.light, { rocks: things.rocks, still });
     const looking = createLook(target.light, () => observed.look);
     within = await add(
       createWithin(target.light, {
@@ -376,7 +375,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
           attention: made,
           people: things.people,
           bodies: people,
-          levels,
           still,
           far,
           sound: breathSound,
@@ -385,9 +383,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ),
     );
     const touch = (way, distance) => (still() ? null : water?.touch(way, distance));
-    bell = await add(
-      light.then((made) => createBell({ attention: made, clock, still, levels, touch, sounds, volume })),
-    );
+    bell = await add(light.then((made) => createBell({ attention: made, clock, still, touch, sounds, volume })));
     attention = await add(light);
     walking = await add(steps);
     const [falling, airborne, breath, become] = await air;

@@ -1,7 +1,5 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
-import { clearance, columns, rings } from './radial.js';
 
 // The other people: the Human Form's body as a finished surface (scripts/arising-people.ts), in the light everything else
 // is in, laid over its bones in every picture (bodies.js). The light sees them first, in a small picture of its own: how
@@ -281,10 +279,7 @@ export async function createPeople(context, { people, bin, bodies }) {
         lay(pass, i);
       });
     },
-    /** @param {Float32Array} packed */
-    setTerrain(packed) {
-      bodies.setLand(ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance));
-    },
+    setLand: (given) => bodies.setLand(given),
     /** How much of them is glass, 0 to 1: what is within shows (within.js). @param {number} share */
     glass(share) {
       for (const { constants } of shown) device.queue.writeBuffer(constants, 12, Float32Array.of(share));

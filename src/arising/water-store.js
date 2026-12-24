@@ -2,6 +2,7 @@
 // Where the river is: at each point of the terrain's grid its level, its current and the whitewater painted on it.
 // Landfall's water store (src/landfall/waters.ts, waterProgram; field.ts, the trench's TW and TF), worked out once a
 // terrain. Metres and metres a second in Landfall's frame (x east, z south).
+import { smooth } from './curves.js';
 import { columns, du, r0, rings } from './radial.js';
 
 /** the level where there is no river */
@@ -15,10 +16,6 @@ const GRAVITY_FEED = 0.0005; // the least fall a river is given, metres a metre
 
 const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ t) => a + (b - a) * t;
 const clamp01 = (/** @type {number} */ x) => Math.min(1, Math.max(0, x));
-const smooth = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ x) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
 
 /** Every point of the grid within `reach` metres of a place, by its ring and column.
  * @param {number} x @param {number} z @param {number} reach @param {(ring: number, column: number) => void} each */

@@ -1,4 +1,6 @@
+import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { darkness } from './light.js';
 import { RING } from './ring.js';
 
 // Where attention rests: a soft light on what is selected, the land or the sky, for as long as it is selected. It is light
@@ -54,8 +56,6 @@ const WAVES = /* wgsl */ `${RING}
   if much < 0.002 { discard; return vec4f(0.0); }
   return vec4f(ringLight(much, ring), 0.0);
 }`;
-
-const ease = (x) => x * x * (3 - 2 * x);
 
 /** @param {import('./light.js').LayerContext} context @param {{still: () => boolean, clock: () => number}} given `clock` is the scene's, seconds */
 export async function createAttention(context, { still, clock }) {
@@ -129,7 +129,7 @@ export async function createAttention(context, { still, clock }) {
       share = Math.min(1, Math.max(0, share + (wanted ? step : -step)));
       const t = Math.max(0, now - wave.began) / wave.long;
       strong = t < 1 && !still() ? Math.sin(Math.PI * Math.sqrt(t)) : 0;
-      const dark = 1 - ease(Math.min(1, Math.max(0, (view()[21] + 0.08) / 0.2)));
+      const dark = darkness(view());
       if (strong > 0 || ringing) {
         const { from, far, size } = wave;
         const wide = size ? 0.07 * size + 0.05 * far * t : 0.05 * Math.hypot(...from) + 0.1 * far * t;

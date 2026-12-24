@@ -1,9 +1,9 @@
 import { AWAY, brush, onCircle } from './breathing.js';
 import { body } from './clock.js';
+import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
 import { project } from './lens.js';
-import { clearance, columns, rings } from './radial.js';
+import { darkness } from './light.js';
 
 // One thing becoming another: it gives itself up as drops, which leave it from their places on it, travel, and settle at
 // places on the other; after a while they go home and it is whole again (meta/design/brought-forward.md). A thing takes
@@ -84,10 +84,16 @@ fn chance(n: f32) -> f32 { return fract(sin(n * 12.9898) * 43758.5453); }
 }
 `;
 
-const ease = (x) => {
-  const t = Math.min(1, Math.max(0, x));
-  return t * t * (3 - 2 * t);
-};
+/** The first place on dry land of the dozen `draw` gives; with none of them dry (one looks over the water), the last is
+ * brought toward the Eye until it is ashore.
+ * @param {() => number[]} draw @param {import('./ground.js').Ground} land */
+function dryPlace(draw, land) {
+  const dry = ([east, north]) => land.height(east, north) > land.water(east, north) + 0.05;
+  let place = draw();
+  for (let i = 0; i < 12 && !dry(place); i++) place = draw();
+  while (!dry(place) && Math.hypot(...place) > 1) place = place.map((x) => 0.8 * x);
+  return place;
+}
 /** a run of chance, the same every time */
 function chanceFrom(seed) {
   let s = seed >>> 0;
@@ -168,9 +174,12 @@ const THINGS = {
     places(_, gaze, land, chance) {
       return Array.from({ length: DROPS }, () => {
         // (as many to a piece of what one sees, not of the ground)
-        const away = 3.2 + 26 * chance() ** 1.7;
-        const yaw = (gaze.yaw + 74 * (chance() - 0.5)) * rad;
-        const [east, north] = [away * Math.sin(yaw), away * Math.cos(yaw)];
+        const [east, north] = dryPlace(() => {
+          const away = 3.2 + 26 * chance() ** 1.7;
+          const yaw = (gaze.yaw + 74 * (chance() - 0.5)) * rad;
+          return [away * Math.sin(yaw), away * Math.cos(yaw)];
+        }, land);
+        const away = Math.hypot(east, north);
         const [r, g, b, petals] = PETALS[Math.floor(chance() ** 1.3 * PETALS.length)];
         const up = land.height(east, north) - land.eye + 0.34 + 0.4 * chance();
         return [east, up, north, 0.022 + 0.022 * chance() + 0.0012 * away, r, g, b, petals];
@@ -408,7 +417,7 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
     const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
     left = ease(share / LATE);
     if (now.from.person !== undefined) leave(now.from.person, left);
-    const night = 1 - ease((view()[21] + 0.06) / 0.16);
+    const night = darkness(view());
     device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
   }
   /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
@@ -438,8 +447,8 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
       pass.setVertexBuffer(0, drops);
       pass.draw(4, DROPS);
     },
-    setTerrain(packed) {
-      land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
+    setLand(given) {
+      land = given;
     },
     destroy() {
       for (const one of [drops, uniform]) gpu.free(one);
@@ -447,7 +456,7 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
     /** Begin. @param {{from: any, to: any}} of @param {any} v the view @param {{yaw: number, pitch: number, fov: number}} gaze
      *   where one looked before @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
     begin({ from, to }, v, gaze, { time, alone }) {
-      if (!land) throw new Error('Becoming: set the terrain (setTerrain) before it starts.');
+      if (!land) throw new Error('Becoming: set the land (setLand) before it starts.');
       const [a, b] = [thing(from), thing(to)];
       const hidden = a.hidden?.(v) ?? b.hidden?.(v);
       if (hidden) return { hidden };

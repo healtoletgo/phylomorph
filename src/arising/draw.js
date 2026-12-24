@@ -3,8 +3,10 @@ import { createCover } from './cover.js';
 import { createFloor, createMask, createReach, DEPTH, FORMAT } from './depth.js';
 import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
+import { ground } from './ground.js';
 import { createHits } from './hits.js';
 import { createLight } from './light.js';
+import { clearance, columns, rings } from './radial.js';
 import { createShadow } from './shadow.js';
 
 /** @typedef {{source:string,width:number,height:number,seed:number} |
@@ -309,8 +311,18 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
 
   const last = new Float32Array(uniforms.length);
   let lastHitsBuild;
-  /** The terrain's packed grid (radial.js packGrid), kept for a layer added later. */
-  let terrain = null;
+  /** the heights now in the grid, the river's levels once they are known, and the land they make (ground.js), one for
+   * every layer and kept for a layer added later */
+  let heights = /** @type {Float32Array | null} */ (null);
+  let levels = /** @type {Float32Array | undefined} */ (undefined);
+  let land = /** @type {import('./ground.js').Ground | null} */ (null);
+  function setLand() {
+    if (!heights) throw new Error('setLevels: set the grid (setGrid) before the water that lies on it.');
+    const made = ground(heights, heights[0] + clearance, levels);
+    land = made;
+    for (const layer of layers) layer.setLand?.(made);
+    return made;
+  }
   let bladesOn = true;
   /** the layers drawn: every one of them, but what a bench leaves out */
   let drawn = [];
@@ -376,7 +388,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     addLayer(layer) {
       layers.push(layer);
       if (layersOn) drawn.push(layer);
-      if (terrain) layer.setTerrain?.(terrain);
+      if (land) layer.setLand?.(land);
       shadow.renew();
       lastWidth = 0;
     },
@@ -435,11 +447,17 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       lastWidth = 0;
     },
     setGrid(data) {
-      terrain = data;
       hits.setGrid(data);
       shadow?.setTerrain(hits.grid);
       blades?.setTerrain(data);
-      for (const layer of layers) layer.setTerrain?.(data);
+      heights = data.subarray(0, columns * (rings + 1));
+      setLand();
+    },
+    /** The river's levels (water-store.js), as the heights are laid. Gives the land, with its water.
+     * @param {Float32Array} given */
+    setLevels(given) {
+      levels = given;
+      return setLand();
     },
     readHits: hits?.readHits,
     /** Metres to what shows at a pixel, whatever stands there; the next picture answers. */

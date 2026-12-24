@@ -1,4 +1,5 @@
 import { allocator, compileWGSL } from './gpu.js';
+import { darkness } from './light.js';
 import { LOOKS } from './looks.js';
 import { NOISE } from './noise.js';
 // biome-ignore lint/correctness/useImportExtensions: the page loads the built file (scripts/arising.ts)
@@ -183,8 +184,7 @@ export async function createLook(context, current) {
     over(encoder, to, format, timestampWrites) {
       const far = hits();
       if (!whole || !far) throw new Error('Look: there is no picture to draw from. Call under before over.');
-      const t = Math.min(1, Math.max(0, (view()[21] + 0.1) / 0.18));
-      const dark = 1 - t * t * (3 - 2 * t);
+      const dark = darkness(view());
       device.queue.writeBuffer(uniform, 0, Float32Array.of(LOOKS.indexOf(/** @type {any} */ (current())), dark, 0, 0));
       const bound = device.createBindGroup({
         layout: own,

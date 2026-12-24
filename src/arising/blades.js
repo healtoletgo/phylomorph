@@ -1,3 +1,4 @@
+import { smooth } from './curves.js';
 import { DEPTH } from './depth.js';
 import { FLOWERS, flowersOf } from './flowers.js';
 import { allocator, compileWGSL } from './gpu.js';
@@ -267,10 +268,6 @@ function listCells(view, grass, terrain) {
     Math.cos(spread),
     Math.sin(spread),
   ];
-  const smooth = (a, b, x) => {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
   const projectAt = projector(view);
   const outside = frustum(view, 8);
   const allGroups = [];

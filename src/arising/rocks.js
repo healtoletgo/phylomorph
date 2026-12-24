@@ -1,8 +1,6 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
 import { NOISE, STREAM } from './noise.js';
-import { clearance, columns, rings } from './radial.js';
 import { drawBoxes } from './shadow.js';
 
 // The boulders, Landfall's (src/landfall/populations.ts "rocks", shaders.ts ROCK_SKIN): each a ball broken along flat
@@ -501,7 +499,7 @@ export async function createRocks(
   let standing = null;
 
   /** Work out every rock's shape on the terrain now in the grid. */
-  function setTerrain(packed) {
+  function setLand(land) {
     const encoder = device.createCommandEncoder({ label: 'Arising rock shapes' });
     const pass = encoder.beginComputePass();
     pass.setPipeline(bake);
@@ -529,7 +527,6 @@ export async function createRocks(
     pass.end();
     device.queue.submit([encoder.finish()]);
     for (const buffer of held) gpu.free(buffer);
-    const land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
     let instance = 0;
     standing = meshes.flatMap((m) =>
       m.rocks.flatMap((r, k) => {
@@ -545,7 +542,7 @@ export async function createRocks(
     );
   }
   function solid(pass, format) {
-    if (!standing) throw new Error('Rocks: set the terrain (setTerrain) before drawing them.');
+    if (!standing) throw new Error('Rocks: set the land (setLand) before drawing them.');
     pass.setPipeline(pipelines.get(format));
     pass.setBindGroup(0, group);
     pass.setBindGroup(1, seedGroup);
@@ -568,7 +565,7 @@ export async function createRocks(
       pass.setVertexBuffer(0, instances);
       drawBoxes(pass, rocks.length);
     },
-    setTerrain,
+    setLand,
     destroy,
   };
 }

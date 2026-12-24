@@ -1,7 +1,6 @@
+import { smooth } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
 import { NOISE } from './noise.js';
-import { clearance, columns, rings } from './radial.js';
 
 // What the year lets fall: the turned leaves of the trees that shed them, while they are shedding, and snow, in the cold
 // under thick cloud. Both are worked out for each moment from the clock, so nothing is simulated.
@@ -11,10 +10,6 @@ const BOXES = [7, 22, 70]; // metres across the cubes of flakes about the Eye, o
 const FLAKES = 2600; // in each
 const SINKS = 1.05; // metres a second a flake comes down
 
-const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 /** the share of the most that falls, of leaves, for the season's row (light.wgsl, Season): little until they have turned,
  * the most when half are down, and none after the last */
 const shedding = (leaf, turned) => turned * Math.min(1, 0.22 * leaf + 4 * leaf * (1 - leaf));
@@ -208,8 +203,7 @@ export async function createFalling(context, { plants, seed, weather }) {
       device.queue.writeBuffer(uniform, 0, values);
       stats.uploadedBytes += values.byteLength;
     },
-    setTerrain(packed) {
-      const land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
+    setLand(land) {
       for (const [i, { x, z, height, crownWidth, crownBase, habit, number }] of shed.entries()) {
         const up = land.height(x, -z) - land.eye;
         rows.set([x, up, -z, height, crownWidth, crownBase, Number(habit === 'paper birch')], 8 * i);

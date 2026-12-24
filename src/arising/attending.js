@@ -1,7 +1,6 @@
 import { outOfSight } from './becoming.js';
 import { body } from './clock.js';
-import { ground } from './ground.js';
-import { clearance, columns, rings } from './radial.js';
+import { ease } from './curves.js';
 
 // Attending: the light of attention (attention.js) rests on one thing after another, so many breaths on each. It
 // brightens on each breath in and softens on each breath out, and on the last of them a ring of light runs out from the
@@ -11,7 +10,6 @@ const rad = Math.PI / 180;
 const LEAST = 0.3; // how strong the light is at the end of a breath out, of 1
 const MEADOW = [17, 12, 8, 5, 3]; // metres to where the flowers' light may be: the first that is not in the water
 const GOES = 1.2; // seconds to go out, let go early
-const ease = (x) => x * x * (3 - 2 * x);
 const wayOf = (yaw, pitch) => [
   Math.sin(yaw * rad) * Math.cos(pitch * rad),
   Math.sin(pitch * rad),
@@ -29,11 +27,11 @@ const toward = (place) => {
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
 /**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement,
- *   far: (way: number[]) => number}} given `people` are things.json's, `levels` the water's; `far`: metres to the land or the sea along a way, 0
+ * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, still: () => boolean, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement,
+ *   far: (way: number[]) => number}} given `people` are things.json's; `far`: metres to the land or the sea along a way, 0
  *   for the sky
  */
-export function createAttending({ attention, people, bodies, levels, still, far, sound, volume }) {
+export function createAttending({ attention, people, bodies, still, far, sound, volume }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, with_: import('./processes.js').With, time: import('./time.js').Time}|null} */
   let now = null;
@@ -44,7 +42,7 @@ export function createAttending({ attention, people, bodies, levels, still, far,
 
   /** @param {any} thing the scene's own @param {any} v the view @param {Gaze} gaze @returns {Seen | {hidden: string}} */
   function find(thing, v, gaze) {
-    if (!land) throw new Error('Attending: set the terrain (setTerrain) before it starts.');
+    if (!land) throw new Error('Attending: set the land (setLand) before it starts.');
     if (thing === 'sun' || thing === 'moon') {
       const light = thing === 'sun' ? 0 : 1;
       const hidden = outOfSight(v, light);
@@ -134,8 +132,8 @@ export function createAttending({ attention, people, bodies, levels, still, far,
     /** what one takes when it begins (processes.js) */
     ...{ needs: ['light', 'breath'], uses: [] },
     prepare: () => now?.with_.alone(prepare),
-    setTerrain(packed) {
-      land = ground(packed.slice(0, columns * (rings + 1)), packed[0] + clearance, levels);
+    setLand(given) {
+      land = given;
     },
     destroy: end,
     /** Begin. @param {{on: any[], breaths: number, inhale: number, exhale: number}} of @param {any} v the view

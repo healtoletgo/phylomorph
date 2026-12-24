@@ -1,8 +1,7 @@
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
 import { createGrowth, RISEN, SHOOT } from './growth.js';
 import { focal, project } from './lens.js';
-import { clearance, columns, rings } from './radial.js';
+import { darkness } from './light.js';
 
 // A seed: a stone that glows on the ground and, pressed, grows a stem whose leaves are choices, each with its name in it.
 // The leaves are those of the early studies (docs/vegetation/study.html, docs/ink/guide.html): they unroll base first and
@@ -528,8 +527,7 @@ export async function createSeed({ device, code, layout, group, formats, depth, 
     const shown = growth.shown();
     leafCount = shown.length;
     stemCount = stems.length;
-    const sun = /** @type {number} */ (view()[21]);
-    const night = 1 - Math.min(1, Math.max(0, (sun + 0.06) / 0.16));
+    const night = darkness(view());
     // the plant comes to rest under a pointer, and stirs again after it, within a third of a second
     const passed = Math.min(0.1, (now - then) / 1000);
     then = now;
@@ -575,8 +573,7 @@ export async function createSeed({ device, code, layout, group, formats, depth, 
       pass.setBindGroup(1, bound);
       pass.draw(4);
     },
-    setTerrain(packed) {
-      const land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
+    setLand(land) {
       up = land.height(east, north) - land.eye;
       hidden = land.hides(east, north, 0.7, up + 2.2);
     },

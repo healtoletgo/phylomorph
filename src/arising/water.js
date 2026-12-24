@@ -1,6 +1,5 @@
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
-import { clearance, columns, rings, sea } from './radial.js';
+import { columns, rings, sea } from './radial.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 
 // The water, Landfall's (src/landfall/water.ts): one surface, the sea at its level and the river at its own, a pass over
@@ -60,12 +59,12 @@ function touchOf(land, way, distance) {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], levels: Float32Array, seed: number, still: () => boolean, wind: () => {windFrom: number, windSpeed: number}}} asked
+ * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], seed: number, still: () => boolean, wind: () => {windFrom: number, windSpeed: number}}} asked
  *   things.json's water and rocks, its level (water-store.js), the river's store (water-store.js), the world's number and the weather
  * @returns {Promise<import('./light.js').Layer & {touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
  *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
  */
-export async function createWater(context, { water, store, rocks, levels, seed, wind, still }) {
+export async function createWater(context, { water, store, rocks, seed, wind, still }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
@@ -211,9 +210,9 @@ export async function createWater(context, { water, store, rocks, levels, seed, 
   }
   return {
     name: 'water',
-    setTerrain(packed) {
-      land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance, levels);
-      eye = packed[0] + clearance;
+    setLand(given) {
+      land = given;
+      eye = given.eye;
       fresh = true;
     },
     prepare(encoder) {

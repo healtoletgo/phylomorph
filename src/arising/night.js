@@ -1,4 +1,6 @@
+import { smooth } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { sunUp } from './light.js';
 import { NOISE } from './noise.js';
 
 // The lights of the upper air on a dark night, from Landfall's sky (src/landfall/sky/sky/aurora.glsl, its sheets made
@@ -131,10 +133,6 @@ fn streak(m: Meteor, rd: vec3f) -> vec3f {
 
 const part = (x) => x - Math.floor(x);
 const hash = (n) => part(Math.sin(n * 127.1 + 311.7) * 43758.5453123);
-const smooth = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 const mix = (a, b, t) => a + (b - a) * t;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (a) => a.map((x) => x / Math.hypot(...a));
@@ -256,7 +254,7 @@ export async function createNight(
     prepare(encoder) {
       const now = view();
       const { aurora, cover } = amounts();
-      const dark = (1 - smooth(-0.26, -0.12, now[21])) * Math.max(0, 1 - 1.2 * cover);
+      const dark = (1 - smooth(-0.26, -0.12, sunUp(now))) * Math.max(0, 1 - 1.2 * cover);
       // (with Still no meteor falls)
       const falling =
         dark > 0 && !still() ? Array.from({ length: STREAMS }, (_, i) => meteorAt(now[17] + 0.31 * i, i)) : [];
