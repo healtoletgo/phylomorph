@@ -4,6 +4,7 @@ import { allocator, compileWGSL } from './gpu.js';
 // and not a veil: what is there is brightened, and nothing is laid over it (meta/design/brought-forward.md).
 
 const WIDE = 0.075; // how far it reaches, as a share of the distance to the place: about as wide as a hand held out
+const HAND = 0.16; // metres, on a person: as wide as a hand laid there
 const LEAST = 0.35; // metres, and at least so far
 const SKY = 1000; // metres to a place in the sky: any distance, since the sky is measured by direction
 // The land answers a touch: one ring of light runs out over it from the place.
@@ -26,7 +27,7 @@ struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32, ring
   let way = rayOf(pixel.xy);
   let far = abs(textureLoad(ground, vec2i(pixel.xy), 0).x);
   let middle = resting.place.xyz / resting.away;
-  // on the land it is as round as the land lets it be; in the sky it is round
+  // on the land it is as round as the land lets it be; in the sky, and on a person, it is round
   let across = length(way - middle) * resting.away;
   let on = length(way * far - resting.place.xyz);
   let off = select(on, across, resting.sky > 0.5 || far == 0.0) / resting.reach;
@@ -95,6 +96,8 @@ export async function createAttention(context, { still }) {
   let seen = /** @type {GPUTextureView|null} */ (null);
   /** where it rests: the way there, and metres (0: the sky) @type {{way: number[], distance: number}|null} */
   let place = null;
+  /** how far the light reaches on a person, metres; 0: it is elsewhere */
+  let reach = 0;
   let wanted = false;
   let share = 0;
   let at = 0;
@@ -123,7 +126,8 @@ export async function createAttention(context, { still }) {
       const away = place.distance || SKY;
       const dark = 1 - ease(Math.min(1, Math.max(0, (view()[21] + 0.08) / 0.2)));
       const values = [...place.way.map((x) => x * away), dark];
-      values.push(ease(share), away, Math.max(LEAST, WIDE * away), Number(place.distance === 0));
+      values.push(ease(share), away, reach || Math.max(LEAST, WIDE * away));
+      values.push(Number(reach > 0 || place.distance === 0));
       values.push(Math.min(WAVE.fast * WAVE.long * t, WAVE.far) * away, strong, 0, 0);
       device.queue.writeBuffer(uniform, 0, Float32Array.from(values));
     },
@@ -149,9 +153,15 @@ export async function createAttention(context, { still }) {
     rest(way, distance, waves) {
       // (it comes anew in the new place, as a glance does)
       place = { way, distance };
+      reach = 0;
       share = 0;
       wanted = true;
       touched = waves ? performance.now() / 1000 : -Infinity;
+    },
+    /** Rest on a place of a person's body, as a hand would. */
+    feel(way, distance) {
+      this.rest(way, distance, false);
+      reach = HAND;
     },
     /** Nothing is selected now. */
     clear() {

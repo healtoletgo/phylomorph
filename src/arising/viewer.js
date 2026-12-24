@@ -26,11 +26,12 @@ function syncControls(view) {
   }
 }
 
-function showSample(canvas, runtime, x, y) {
+function showSample(canvas, runtime, x, y, way) {
   const mountains = !!runtime.study;
   const px = Math.min(canvas.width - 1, Math.max(0, Math.floor(x)));
   const py = Math.min(canvas.height - 1, Math.max(0, Math.floor(y)));
-  const { owner, distance, rgb, transmission, height } = runtime.probe(px, py);
+  const { rgb, transmission, height, ...land } = runtime.probe(px, py);
+  const { owner, distance } = runtime.select?.(way, land.distance) ?? land;
   const hex = hexOf(rgb);
   const name = document.createElement('strong');
   name.textContent = distance > 0 ? `${owner} · ${distance.toFixed(1)} m` : owner;
@@ -394,9 +395,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     if (id === undefined && choices?.press(x, y)) return;
     stop();
     if (ui.compact()) ui.close();
-    const { owner, distance } = showSample(canvas, runtime, x, y);
     const way = direction(view, x, y, canvas.width, canvas.height);
-    runtime.select?.(way, distance);
+    const { owner } = showSample(canvas, runtime, x, y, way);
     const [az, alt] = angles(way);
     const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
     const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };

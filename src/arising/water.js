@@ -51,17 +51,21 @@ function touchOf(land, way, distance) {
   const level = land.water(east, north) - land.eye;
   if (up > level + 0.02) return null;
   const at = way[1] < 0 ? Math.min(1, level / up) : 1;
-  return { place: [east * at, -north * at], long: LONG * distance * at };
+  return {
+    place: [east * at, -north * at],
+    long: LONG * distance * at,
+    there: { owner: level + land.eye > sea ? 'River' : 'Sea', distance: distance * at },
+  };
 }
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], levels: Float32Array, seed: number, wind: () => {windFrom: number, windSpeed: number}}} asked
+ * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], levels: Float32Array, seed: number, still: () => boolean, wind: () => {windFrom: number, windSpeed: number}}} asked
  *   things.json's water and rocks, its level (water-store.js), the river's store (water-store.js), the world's number and the weather
- * @returns {Promise<import('./light.js').Layer & {touch: (way: number[], distance: number) => boolean}>} `touch` sends rings
- *   out from the place so far along a way (east, up, north), if it is water, and says whether it is
+ * @returns {Promise<import('./light.js').Layer & {touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
+ *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
  */
-export async function createWater(context, { water, store, rocks, levels, seed, wind }) {
+export async function createWater(context, { water, store, rocks, levels, seed, wind, still }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
@@ -247,8 +251,8 @@ export async function createWater(context, { water, store, rocks, levels, seed, 
     },
     touch(way, distance) {
       const now = land && touchOf(land, way, distance);
-      if (now) touched = { ...now, at: view()[17] };
-      return Boolean(now);
+      if (now && !still()) touched = { place: now.place, long: now.long, at: view()[17] };
+      return now?.there ?? null;
     },
     destroy() {
       for (const held of [river, bed, placed, waves, blank, waveBuffer, rockBuffer, uniform]) gpu.free(held);

@@ -13,7 +13,7 @@ Shawn, 2026-12-23: "dig through all of the previous demos and all the cool thing
 | Weather you can change | terrain, landfall | a `weather` leaf, below | done |
 | Mist and low fog in the valley | landfall's opening, terrain | a `weather` leaf and a slider: low air of its own that lies on the land | done |
 | Ten breaths, one ensō | ten breaths, evening | a `breathing` leaf, below | done |
-| The hand, lit; a felt place | guide, human form | a light resting on a place of the person's body | |
+| The hand, lit; a felt place | guide, human form | touch the person, and a light as wide as a hand rests where they are touched | done |
 | Chakras, meridians, points, bones | human form | the person seen within: lines and lights in the body | done |
 | A person becoming a meadow | matter R11, evening | a `becoming` leaf, below | done |
 | Ensō of petals | matter R11 | a `becoming` leaf: the meadow's flowers and the circle | done |
@@ -49,7 +49,7 @@ It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest i
 `weather` has a sixth input, `aurora`, 0 to 1: Landfall's curtains of light in the north, seen when it is dark and clear. The scene has some, and the page has a slider. Meteors are part of any dark sky, some hundreds an hour over the whole of it, and have no word.
 
 ## Attention, resting
-A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. The land answers too: one ring of light runs out over it from the place, once. Water answers as water does: rings go out over its surface, and the sky bends in them. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
+A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. The land answers too: one ring of light runs out over it from the place, once. Water answers as water does: rings go out over its surface, and the sky bends in them. On a person the light is as wide as a hand, and stays where they are touched. The page names what was touched: Someone, River, Sea, Land or Sky. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
 
 ## Mist
 `weather` has a seventh input, `mist`, 0 to 1: low fog that lies on the land, deepest in the hollows and over the water, and thins with height. It is not the haze, which `visibility` says: the sky and the peaks stay clear above it. It drifts with the wind. The scene has none, the leaf Mist has 0.7 with little wind, and the page has a slider.

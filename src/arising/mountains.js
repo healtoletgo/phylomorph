@@ -234,6 +234,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let night = /** @type {Awaited<ReturnType<typeof createNight>>|null} */ (null);
   let walking = /** @type {Awaited<ReturnType<typeof createWalking>>|null} */ (null);
   let water = /** @type {Awaited<ReturnType<typeof createWater>>|null} */ (null);
+  let people = /** @type {Awaited<ReturnType<typeof createPeople>>|null} */ (null);
   let attention = /** @type {Awaited<ReturnType<typeof createAttention>>|null} */ (null);
   /** tells the people's layer how much of one of them has left, once it is made @type {(person: number, share: number) => void} */
   let leave = () => {
@@ -290,7 +291,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       add(
         createWater(target.light, {
           ...{ water: things.water, rocks: things.rocks, store, levels },
-          ...{ seed: v8.meadow.seed, wind: () => observed },
+          ...{ seed: v8.meadow.seed, wind: () => observed, still },
         }),
       ).then((made) => {
         water = made;
@@ -305,6 +306,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
       add(createPeople(target.light, { people: things.people, ways: things.ways, bin: things.bodies })).then(
         async (made) => {
+          people = made;
           leave = made.leave;
           const { glass } = made;
           within = await add(
@@ -377,11 +379,18 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     seeds,
     /** the practice of breathing, or null until it is made */
     breathing: () => breathing,
-    /** What is selected answers in itself: water with rings, land with a ring of light, and a light rests there.
+    /** What is selected answers in itself: water with rings, land with a ring of light, a person with a light where they
+     * are touched. It says what is there, where that is more than the land's probe can tell.
      * @param {number[]} way there, east, up and north @param {number} distance metres, 0 for the sky */
     select(way, distance) {
-      const wet = !still() && water?.touch(way, distance);
-      attention?.rest(way, distance, !wet);
+      const met = people?.meet(way);
+      if (met && (met < distance || distance === 0)) {
+        attention?.feel(way, met);
+        return { owner: 'Someone', distance: met };
+      }
+      const wet = water?.touch(way, distance) ?? null;
+      attention?.rest(way, distance, wet === null);
+      return wet;
     },
     /** Nothing is selected now. */
     unselect: () => attention?.clear(),
