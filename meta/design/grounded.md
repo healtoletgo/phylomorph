@@ -52,7 +52,11 @@ solved. Flesh may be 1 cm off the ground where it bears (1.8 cm on rough ground)
 
 ## What is not reached
 What a pose cannot reach is said, by the build and in the page's messages, over 1 cm: on the scene's ground, nothing; on a
-40° slope the dog's feet float 30 cm. No stance is narrowed or shortened to make up for it. Rocks and water are not part
+40° slope the dog's feet float 30 cm. No stance is narrowed or shortened to make up for it. Of the 90 moves
+between two of the ten poses, ten make a joint jump (over 0.4 m in a tenth of a second), as a leg folds so tight that its
+knee has no one way to point: fold to warrior, triangle or lotus; cobra to warrior, triangle or tree; lotus to or from
+dog or plank. The build refuses a round with one and
+names the two poses. Rocks and water are not part
 of the ground: the page says when a person stands in either.
 
 ## What it does not do

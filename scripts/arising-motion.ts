@@ -3,7 +3,7 @@
 // land's heights, the body or the solver. A change anywhere else in the scene costs nothing here.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { movesOf, type Rig } from '../src/arising/moves.ts';
+import { movesOf, type Rig, smooth } from '../src/arising/moves.ts';
 import { bake, bodySum, type Made, PLACES } from '../src/arising/playback.ts';
 import type { Body } from '../src/phylomorph/body.ts';
 
@@ -43,6 +43,7 @@ function solved(from: Body, person: Mover, middle: readonly [number, number], he
   };
   const flesh = { ...from.skin, fit: (pose: string) => from.fits.skin.get(pose) };
   const moves = movesOf(from as Rig, flesh, person.poses, person.hold, stands, surface);
+  smooth(moves, person.poses);
   const frame = { rest: from.rest, parents: from.h.parents };
   return { whole: bake(frame, moves, made), opens: bake(frame, moves, made, true) };
 }

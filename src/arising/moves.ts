@@ -199,3 +199,29 @@ export function movesOf(
     },
   };
 }
+
+/** metres that a joint may go in a tenth of a second: past that it is not moving but jumping */
+const JUMP = 0.4;
+/** Refuse a round in which something jumps: between some poses a leg folds so tight that its knee has no one way to point.
+ * @param poses the names in the order they were given to `movesOf` */
+export function smooth(moves: Solved, poses: readonly string[]): void {
+  const worst = new Map<string, number>();
+  let began = 0;
+  let before = moves.at(0).bones.wp;
+  for (const { long, from, to, route } of moves.stretches) {
+    const looks = Math.ceil(long * 10);
+    for (let i = 1; i <= looks; i++) {
+      const now = moves.at(began + (long * i) / looks).bones.wp;
+      const far = Math.max(...now.map((at, k) => Math.hypot(...at.map((x, axis) => x - (before[k]?.[axis] ?? x)))));
+      const move = `"${poses[from]}" to "${poses[to]}"`;
+      if (route && far > JUMP) worst.set(move, Math.max(far, worst.get(move) ?? 0));
+      before = now;
+    }
+    began += long;
+  }
+  if (!worst.size) return;
+  const said = [...worst].map(([move, far]) => `from ${move} a joint jumps ${far.toFixed(2)} m in a tenth of a second`);
+  throw new Error(
+    `These poses cannot follow each other: ${said.join('; ')}. Write another pose between them, such as "standing".`,
+  );
+}

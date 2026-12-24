@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { movesOf } from '../src/arising/moves.ts';
+import { movesOf, smooth } from '../src/arising/moves.ts';
 import { readBody } from '../src/phylomorph/body.ts';
 
 const file = readFileSync('scripts/phylomorph-body/body.bin');
@@ -16,8 +16,8 @@ test('a person never jumps, and is where they began after each time round', () =
   for (const poses of [
     ['lotus', 'reach', 'dog', 'warrior', 'triangle'],
     ['standing', 'reach', 'fold', 'plank', 'cobra', 'dog', 'fold', 'reach', 'standing', 'tree', 'warrior'],
-    ['dog', 'standing', 'lotus'],
-    ['dog', 'dog', 'standing', 'lotus'],
+    ['dog', 'standing', 'lotus', 'standing'],
+    ['dog', 'dog', 'standing', 'lotus', 'standing'],
   ]) {
     const moves = movesOf(body, { ...body.skin, fit: () => undefined }, poses, 2, { yaw: 1, x: 0.3, z: -0.2 });
     // (each time is made once: a whole making of a body is what takes the time)
@@ -46,4 +46,12 @@ test('a pose the body does not know is refused by name', () => {
     /"handstand".*standing/s,
   );
   assert.throws(() => movesOf(body, { ...body.skin, fit: () => undefined }, [], 3), /none/);
+});
+test('poses that cannot follow each other without a jump are refused by name', () => {
+  const round = (...poses) => smooth(movesOf(body, { ...body.skin, fit: () => undefined }, poses, 1), poses);
+  assert.throws(
+    () => round('lotus', 'dog', 'standing'),
+    /from "lotus" to "dog" a joint jumps .*Write another pose between/,
+  );
+  round('lotus', 'standing', 'dog', 'standing');
 });
