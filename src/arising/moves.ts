@@ -4,7 +4,6 @@
 import {
   type Body,
   type Clip,
-  fk,
   framesOf,
   hasClip,
   type Pose,
@@ -12,16 +11,11 @@ import {
   type Skeleton,
   skinned,
 } from '../phylomorph/body.ts';
-import { anchored, chainsOf, FINE, SHIFTS } from './anchored.ts';
+import { bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
+import { type Flesh, shapesOf } from './flesh.ts';
+import { type Key, keyOf, type Maker, made, type Surface } from './grounded.ts';
 
 export { skinned };
-/** what keeps them on the ground (scripts/arising-anchors.ts): SHIFTS numbers for each of `count` moments of the whole round */
-export interface Anchors {
-  /** each limb's three joints, by number (anchored.ts) */
-  limbs: number[][];
-  count: number;
-  shifts: Int16Array;
-}
 /** what of a body its moves need */
 export type Rig = Pick<Body, 'rest' | 'still' | 'clips' | 'lift'> & {
   h: Pick<Body['h'], 'bones' | 'parents' | 'moving' | 'poses' | 'fps'>;
@@ -68,34 +62,11 @@ function turnFrom(a: Float32Array, b: Float32Array): number {
   const [bx, by, bz, bw] = b as unknown as [number, number, number, number];
   return 2 * Math.atan2(by * aw - bw * ay - bz * ax + bx * az, bw * aw + bx * ax + by * ay + bz * az);
 }
-/** how far the body and each limb's end are moved, so far through the round, for one who stands turned by `yaw` */
-function shiftsAt({ count, shifts }: Anchors, share: number, yaw: number): Float64Array {
-  const at = (share - Math.floor(share)) * count;
-  const [i, u] = [Math.floor(at) % count, at - Math.floor(at)];
-  const next = (i + 1) % count;
-  const by = Float64Array.from({ length: SHIFTS }, (_, k) => {
-    const [a, b] = [shifts[SHIFTS * i + k] as number, shifts[SHIFTS * next + k] as number];
-    return FINE * (a + (b - a) * u);
-  });
-  for (let k = 0; k < SHIFTS; k += 3) [by[k], by[k + 2]] = about(yaw, by[k] as number, by[k + 2] as number);
-  return by;
-}
 /** a turn, by the shorter way about */
 const short = (yaw: number): number => yaw - 2 * Math.PI * Math.round(yaw / (2 * Math.PI));
 
-/** @param poses the names of the poses, in turn @param hold seconds each is held @param stands where their first pose is
- * @param anchors what keeps them on the ground; without them the routes are as they were made, and float and slide a little */
-export function movesOf(
-  rig: Rig,
-  poses: readonly string[],
-  hold: number,
-  stands: Place = { yaw: 0, x: 0, z: 0 },
-  anchors?: Anchors,
-): { long: number; at: (t: number) => Now } {
-  const body = rig as unknown as Body;
-  for (const name of poses)
-    if (!rig.h.poses.includes(name))
-      throw new Error(`No body here holds the pose "${name}". Write one of ${rig.h.poses.join(', ')}.`);
+/** the parts of the round, each pose held and then the way to the next, and where each is played */
+function partsOf(body: Body, rig: Rig, poses: readonly string[], hold: number) {
   const parts: Part[] = [];
   let place: Place = { yaw: 0, x: 0, z: 0 };
   let after: Clip | null = null;
@@ -120,64 +91,118 @@ export function movesOf(
     place = then({ yaw, x: ends.p[0] - x, z: ends.p[2] - z }, place);
     after = clip;
   });
+  return { parts, after, place };
+}
+/** a pose part way to another, each bone by its shorter way */
+function between(a: Pose, b: Pose, share: number): Pose {
+  const q = new Float32Array(a.q.length);
+  for (let i = 0; i < q.length; i += 4) {
+    let dot = 0;
+    for (let k = 0; k < 4; k++) dot += (a.q[i + k] as number) * (b.q[i + k] as number);
+    const s = dot < 0 ? -1 : 1;
+    let l = 0;
+    for (let k = 0; k < 4; k++) {
+      const v = s * (a.q[i + k] as number) * (1 - share) + (b.q[i + k] as number) * share;
+      q[i + k] = v;
+      l += v * v;
+    }
+    for (let k = 0; k < 4; k++) q[i + k] = (q[i + k] as number) / Math.sqrt(l || 1);
+  }
+  return { p: b.p, q };
+}
+/** whether a move from one pose to another lifts every foot and hand that bore */
+const liftsAll = (from: string, to: string): boolean => {
+  const [a, b] = [stanceOf(from), stanceOf(to)];
+  return !LIMB_NAMES.some((limb) => bearerOf(a, limb) && bearerOf(b, limb));
+};
+/** where the loop does not close by itself, what it leaves over is undone as they move: while nothing of their feet and
+ * hands stays down, where there is such a move */
+function closing(parts: readonly Part[], poses: readonly string[], place: Place) {
+  const routes = parts.filter((one) => one.clip.kind === 'route');
+  const free = routes.filter((one) => liftsAll(poses[one.from] as string, poses[one.to] as string));
+  const over_ = new Set(free.length ? free : routes);
+  const moving = [...over_].reduce((sum, one) => sum + one.long, 0);
+  const over = short(place.yaw);
+  const [backX, backZ] = about(-over, place.x, place.z);
+  return {
+    /** how far through the undoing a part is, having been `within` it seconds */
+    share(part: Part, within: number): number {
+      let gone = 0;
+      for (const one of parts) {
+        if (one === part) break;
+        if (over_.has(one)) gone += one.long;
+      }
+      return moving ? (gone + (over_.has(part) ? Math.min(within, part.long) : 0)) / moving : 0;
+    },
+    undone: (share: number): Place => ({ yaw: -share * over, x: -share * backX, z: -share * backZ }),
+  };
+}
+
+/** @param flesh the body's skin at rest @param poses the names of the poses, in turn @param hold seconds each is held
+ * @param stands where their first pose is @param surface the ground they are on, in the body's own place */
+export function movesOf(
+  rig: Rig,
+  flesh: Flesh,
+  poses: readonly string[],
+  hold: number,
+  stands: Place = { yaw: 0, x: 0, z: 0 },
+  surface: Surface = () => 0,
+): { long: number; at: (t: number) => Now } {
+  const body = rig as unknown as Body;
+  for (const name of poses)
+    if (!rig.h.poses.includes(name))
+      throw new Error(`No body here holds the pose "${name}". Write one of ${rig.h.poses.join(', ')}.`);
+  const { parts, after, place } = partsOf(body, rig, poses, hold);
   const [first] = parts;
   if (!first) throw new Error('A person goes through one pose or more, and was given none.');
   first.after = after;
   const long = parts.reduce((sum, one) => sum + one.long, 0);
-  const moving = parts.reduce((sum, one) => sum + (one.clip.kind === 'route' ? one.long : 0), 0);
-  // What the loop leaves over, undone a little at a time as they move
-  const over = short(place.yaw);
-  const [backX, backZ] = about(-over, place.x, place.z);
-  const undone = (share: number): Place => ({ yaw: -share * over, x: -share * backX, z: -share * backZ });
-
-  const chains = anchors && chainsOf(anchors.limbs, rig.h.parents);
-  /** between two poses of the bones, each by its shorter way */
-  function between(a: Pose, b: Pose, share: number): Pose {
-    const q = new Float32Array(a.q.length);
-    for (let i = 0; i < q.length; i += 4) {
-      let dot = 0;
-      for (let k = 0; k < 4; k++) dot += (a.q[i + k] as number) * (b.q[i + k] as number);
-      const s = dot < 0 ? -1 : 1;
-      let l = 0;
-      for (let k = 0; k < 4; k++) {
-        const v = s * (a.q[i + k] as number) * (1 - share) + (b.q[i + k] as number) * share;
-        q[i + k] = v;
-        l += v * v;
-      }
-      for (let k = 0; k < 4; k++) q[i + k] = (q[i + k] as number) / Math.sqrt(l || 1);
-    }
-    return { p: b.p, q };
-  }
+  const { share, undone } = closing(parts, poses, place);
+  const make: Maker = { body, surface, shapes: shapesOf(body, flesh, LIMB_NAMES) };
+  const keys: Key[] = [];
+  poses.forEach((name, i) => {
+    const part = parts.find((one) => one.from === i) as Part;
+    const where = then(then(part.place, undone(share(part, 0))), stands);
+    const still = poseOf(body, { kind: 'pose', key: name }, 0);
+    keys.push({ ...keyOf(make, stanceOf(name), still, where, keys[i - 1] ?? null), fit: flesh.fit(name) });
+  });
+  /** a pose held still is made once: nothing of it changes while it is held */
+  const held = new Map<Part, Skeleton>();
   return {
     long,
     /** t: seconds since they began the first pose */
     at(t) {
       let left = t - long * Math.floor(t / long);
-      let moved = 0;
       let part = first;
       for (const one of parts) {
         part = one;
         if (left < one.long) break;
         left -= one.long;
-        if (one.clip.kind === 'route') moved += one.long;
       }
       const route = part.clip.kind === 'route';
       const frame = route ? Math.min(left, part.long) * rig.h.fps : 0;
       let pose = poseOf(body, part.clip, frame);
       if (part.after && left < SETTLES) {
-        const share = left / SETTLES;
+        const settled = left / SETTLES;
         // (the root keeps to the pose: the route ended turned and moved, which `place` says)
         const root = pose.q.slice(0, 4);
-        pose = between(poseOf(body, part.after, framesOf(body, part.after) - 1), pose, share * share * (3 - 2 * share));
+        pose = between(
+          poseOf(body, part.after, framesOf(body, part.after) - 1),
+          pose,
+          settled * settled * (3 - 2 * settled),
+        );
         pose.q.set(root);
       }
-      const share = moving ? (moved + (route ? Math.min(left, part.long) : 0)) / moving : 0;
-      const at = then(then(part.place, undone(share)), stands);
-      const bones = fk(body, pose, at.yaw, [at.x, at.z]);
+      const at = then(then(part.place, undone(share(part, route ? left : 0))), stands);
+      const amount = route && part.long ? Math.min(1, left / part.long) : 0;
+      const [a, b] = [keys[part.from] as Key, keys[part.to] as Key];
+      const still = !route && !(part.after && left < SETTLES);
+      const kept = still ? held.get(part) : undefined;
+      const bones = kept ?? made(make, { pose, ...at, from: a, to: b, share: amount });
+      if (still) held.set(part, bones);
       return {
-        bones: chains && anchors ? anchored(body, chains, bones, shiftsAt(anchors, t / long, stands.yaw)) : bones,
-        ...{ from: part.from, to: part.to },
-        amount: route && part.long ? Math.min(1, left / part.long) : 0,
+        bones,
+        ...{ from: part.from, to: part.to, amount },
       };
     },
   };

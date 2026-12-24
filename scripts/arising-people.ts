@@ -2,12 +2,9 @@
 // MakeHuman's, CC0) at an age, at rest, with the shape each of their poses gives it, its bones, and its routes between
 // those poses, read by the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones
 // for every picture (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { limbsOf, SHIFTS } from '../src/arising/anchored.ts';
-import { type Anchors, FLESH, movesOf, type Rig } from '../src/arising/moves.ts';
+import { readFileSync } from 'node:fs';
+import { FLESH, movesOf, type Rig } from '../src/arising/moves.ts';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
-import { anchorsOf } from './arising-anchors.ts';
 import type { Within } from './arising-within.ts';
 
 /** the ways of the sky a corner is asked about, spread evenly over the half of it above */
@@ -25,44 +22,6 @@ const OFF = 0.022;
 const TUCK = 0.006;
 /** what a point of the head is, in the body's own numbers (the bake's `face`) */
 const EYE = 1;
-
-/** what the anchors are worked out from, besides the person: they take 3 s, so they are kept till one changes */
-const ANCHORED_BY = [
-  'scripts/phylomorph-body/body.bin',
-  'scripts/arising-anchors.ts',
-  'src/arising/anchored.ts',
-  'src/arising/moves.ts',
-  'src/phylomorph/body.ts',
-];
-const KEPT = 'node_modules/.cache/arising-anchors';
-/** a person's anchors as they were last worked out, if from the very same things; else worked out now, and kept */
-function keptAnchors({ poses, hold, age }: Person, from: Body, make: () => Anchors): Anchors {
-  const hash = createHash('sha256').update(JSON.stringify({ poses, hold, age }));
-  for (const name of ANCHORED_BY) hash.update(readFileSync(name));
-  const file = `${KEPT}/${hash.digest('hex')}.bin`;
-  const missing = (error: unknown): null => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  };
-  let bytes: Uint8Array | null = null;
-  try {
-    bytes = Uint8Array.from(readFileSync(file));
-  } catch (error) {
-    bytes = missing(error);
-  }
-  if (bytes) {
-    if (!bytes.length || bytes.length % (2 * SHIFTS))
-      throw new Error(`${file} is not a person's anchors: ${bytes.length} bytes. Delete it, and it is made again.`);
-    const shifts = new Int16Array(bytes.buffer);
-    return { limbs: limbsOf(from.h.bones), count: shifts.length / SHIFTS, shifts };
-  }
-  const made = make();
-  mkdirSync(KEPT, { recursive: true });
-  // (whole or not at all: two builds may run at once)
-  writeFileSync(`${file}.${process.pid}`, new Uint8Array(made.shifts.buffer));
-  renameSync(`${file}.${process.pid}`, file);
-  return made;
-}
 
 export interface Person {
   x: number;
@@ -99,6 +58,7 @@ export interface Shown {
   runs: Record<'places' | 'facings' | 'joints' | 'shares' | 'breath' | 'shapes' | 'triangles', Run>;
   rig: {
     fps: number;
+    bones: string[];
     parents: number[];
     moving: number[];
     poses: string[];
@@ -107,8 +67,6 @@ export interface Shown {
     still: Run;
     clips: Record<string, { p: Run; q: Run }>;
   };
-  /** what keeps them on the ground (moves.ts, Anchors) */
-  anchors: { limbs: number[][]; count: number; shifts: Run };
   within?: Within;
 }
 
@@ -314,9 +272,8 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
   const shown = given.map((person): Shown => {
     const { h } = body();
     const from = atAge(body(), person.age);
-    const free = movesOf(from as Rig, person.poses, person.hold);
-    const anchors = keptAnchors(person, from, () => anchorsOf(from, free, person.poses));
-    const moves = movesOf(from as Rig, person.poses, person.hold, undefined, anchors);
+    const flesh = { ...from.skin, fit: (pose: string) => from.fits.skin.get(pose) };
+    const moves = movesOf(from as Rig, flesh, person.poses, person.hold);
     bodies.push(from);
     const { skin, clothes } = from;
     const count = skin.pos.length / 3;
@@ -373,7 +330,6 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
       ...{ skin: [...person.skin.color], clothes: [...person.clothes.color] },
       ...{ poses: person.poses, hold: person.hold, shapes: person.poses.map((name) => names.indexOf(name)) },
       corners,
-      anchors: { ...anchors, shifts: put(anchors.shifts) },
       runs: {
         places: put(places),
         facings: put(
@@ -388,7 +344,7 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
         triangles: put(triangles),
       },
       rig: {
-        ...{ fps: h.fps, parents: h.parents, moving: h.moving, poses: h.poses, lift: from.lift },
+        ...{ fps: h.fps, bones: h.bones, parents: h.parents, moving: h.moving, poses: h.poses, lift: from.lift },
         ...{ rest: put(from.rest), still: put(from.still) },
         clips: Object.fromEntries(
           [...clips].map((key) => {
