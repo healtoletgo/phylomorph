@@ -231,6 +231,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   /** times of the last frames drawn (a ring of 240), for the report's frames in the last 2 s */
   const drawTimes = new Array(240).fill(-Infinity);
   let drawCount = 0;
+  /** when the first picture was drawn, ms from the page's start @type {number|null} */
+  let firstAt = null;
   function change(patch) {
     const next = { ...view, ...patch };
 
@@ -320,6 +322,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     drawTimes[drawCount++ % drawTimes.length] = performance.now();
     dirty = false;
     if (submitted) {
+      firstAt ??= performance.now();
       pressure.measure(0, loadPercent(lastDraw));
       consciousness.numbers();
       if (timed) readGpu();
@@ -358,6 +361,10 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       });
     dirty = true;
     schedule();
+    const shown = runtime.shownAt?.();
+    if (firstAt === null || shown == null) return;
+    const [first, all, every] = [firstAt, shown, performance.now()].map((ms) => `${(ms / 1000).toFixed(1)} s`);
+    message(`Opened: the first picture after ${first}, all that shows after ${all}, everything after ${every}`);
   });
 
   const current = () => view;

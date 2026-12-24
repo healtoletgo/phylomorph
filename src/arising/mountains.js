@@ -254,6 +254,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   }
   await rebuild(0);
   let gone = false;
+  /** when the page had drawn all that shows as the scene opens, ms from its start @type {number|null} */
+  let shownAt = null;
   let attending = /** @type {ReturnType<typeof createAttending>|null} */ (null);
   /** how far along a way it meets a leaf, once there are plants @type {(way: number[]) => number} */
   let leafAlong = () => Infinity;
@@ -343,6 +345,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     stats.plants = plants.stats;
     standing = plants.ceiling;
     leafAlong = plants.leafAlong;
+    shownAt = performance.now();
     // From here on, what does not show as the scene opens, or hardly: a program the browser has not kept takes a phone
     // seconds to build, and all that shows comes first.
     // What hangs in the air is laid over what stands on the land, the nearest the Eye last.
@@ -480,6 +483,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     stats,
     /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */
     furnished: wind ? furnish() : Promise.resolve(),
+    shownAt: () => shownAt,
     /** The wind moves the grass and the waves: a view that shows neither land nor sea needs a frame for it only while
      * something is in the air. */
     moving: (v) =>
