@@ -107,7 +107,7 @@ const lerp = (a: V3, b: V3, t: number): V3 => add(a, sub(b, a), t);
 export const PIECE = 20; // floats: 3 + 3 + 2 + 1 + 1, the tree's row, its limb, 3, 4, 1
 /** `on`: where it sits on its tuft, from the tuft's middle (0) to its outside (1): a tuft is lit as a round thing */
 /** (wood has no tuft and no phase: `on` is the way it runs where it starts, `phase` where it ends, as `packed`) */
-type Piece = {
+export type Piece = {
   at: V3;
   way: V3;
   w0: number;
@@ -129,7 +129,7 @@ const BLADE = -2;
  * A limb: what the wind bends as one. It is held at its base, where it leaves what it grows from (`from`: another limb,
  * or the trunk), and all that grows on it goes with it. The trunk is held by the ground, and its roots are the trunk's.
  */
-type Limb = { base: V3; long: number; from: number };
+export type Limb = { base: V3; long: number; from: number };
 const TRUNK = -1;
 /** what grows out from the foot with the trunk's girth: the roots */
 const ROOTED = -2;
@@ -1045,12 +1045,14 @@ function stemOf(t: Standing<Tree>, far: number, pen: Pen, apart: readonly [numbe
   return way.grow(t, hand);
 }
 
-function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
+/** `grown`: without what a grown one has shed, for a page that never shows it younger than its leaves say */
+function build(t: Standing, grown: boolean): { pieces: Piece[]; limbs: Limb[] } {
   const out: Piece[] = [];
   const limbs: Limb[] = [];
   const limb = (base: V3, long: number, from: number): number => limbs.push({ base, long, from }) - 1;
   const far = Math.hypot(...t.foot);
   const strand = (knots: readonly Knot[], own: number, when: Growing, picture = WOOD): void => {
+    if (grown && when.shed !== undefined) return;
     const thick = Math.max(...knots.map((k) => k[1]));
     if (own >= 0 && 2 * thick < FINEST * far) return;
     const line = curved(knots, thick > 0.002 * far ? 4 : thick > 0.0005 * far ? 2 : 1);
@@ -1093,6 +1095,12 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
       when,
     );
   const foliage = (at: V3, dir: V3, length: number, next: () => number, on: V3, own: number, when: Growing): void => {
+    if (grown && when.shed !== undefined) {
+      // (what comes after it in the sequence is as it would be)
+      next();
+      next();
+      return;
+    }
     // one that points at the eye would be seen as a line: it is turned half aside
     const sight = unit(at);
     const d = unit(add(unit(dir), sight, -0.6 * dot(unit(dir), sight)));
@@ -1163,11 +1171,58 @@ export interface Made {
   limbs: Float32Array;
   reach: Float32Array;
 }
+/**
+ * One plant's pieces, the farthest first, its limbs, how many of the pieces are wood, and how far it comes: out from
+ * its foot to either side, and up.
+ */
+export interface Built {
+  pieces: Piece[];
+  limbs: Limb[];
+  woody: number;
+  out: number;
+  up: number;
+}
+export function plantOf(t: Standing, grown = false): Built {
+  const { pieces, limbs } = build(t, grown);
+  let [woody, out, up] = [0, 0, 0];
+  const [fx, fy, fz] = t.foot;
+  // (a quarter of a million pieces: no arrays made on the way, and no Math.hypot, which is several times slower)
+  for (const p of pieces) {
+    const [ax, ay, az] = p.at;
+    const [wx, wy, wz] = p.way;
+    const [mx, my, mz] = [ax + 0.5 * wx, ay + 0.5 * wy, az + 0.5 * wz];
+    p.away = Math.sqrt(mx * mx + my * my + mz * mz);
+    if (p.picture < 0) woody++;
+    const wide = Math.max(p.w0, p.w1);
+    const [x, y, z] = [ax - fx, ay - fy, az - fz];
+    const [ex, ez] = [x + wx, z + wz];
+    out = Math.max(out, Math.sqrt(x * x + z * z) + wide, Math.sqrt(ex * ex + ez * ez) + wide);
+    up = Math.max(up, y + wide, y + wy + wide);
+  }
+  pieces.sort((a, b) => b.away - a.away);
+  return { pieces, limbs, woody, out, up };
+}
+/** The farthest first. */
+export const byDistance = (trees: readonly Standing[]): Standing[] =>
+  trees
+    .map((t) => ({ t, far: Math.hypot(...t.foot) }))
+    .sort((a, b) => b.far - a.far)
+    .map(({ t }) => t);
+/**
+ * A plant's limbs after those in `into`, four numbers each: its base; and how many limbs back what it grows from is
+ * (0: the trunk), and its length.
+ */
+export function addLimbs(into: number[], limbs: readonly Limb[]): void {
+  for (const [k, l] of limbs.entries())
+    into.push(...l.base, 64 * (l.from === TRUNK ? 0 : k - l.from) + Math.min(63, Math.max(0.1, l.long)));
+}
 /** a forest takes a while: it stops for the page to draw each time it has been at it so many milliseconds */
 const TURN = 6;
+/** one that is unseen */
+const NOTHING: Built = { pieces: [], limbs: [], woody: 0, out: 0, up: 0 };
 function* making(trees: readonly Standing[], unseen: (t: Standing) => boolean): Generator<'more', Made> {
   let t0 = performance.now();
-  const order = [...trees].sort((a, b) => Math.hypot(...b.foot) - Math.hypot(...a.foot));
+  const order = byDistance(trees);
   const first = new Uint32Array(order.length + 1);
   const firstWood = new Uint32Array(order.length + 1);
   const reach = new Float32Array(order.length * 2);
@@ -1178,30 +1233,12 @@ function* making(trees: readonly Standing[], unseen: (t: Standing) => boolean): 
       yield 'more';
       t0 = performance.now();
     }
-    const built = unseen(t) ? { pieces: [], limbs: [] } : build(t);
+    const { pieces, limbs: own, woody, out, up } = unseen(t) ? NOTHING : plantOf(t);
     const base = limbs.length / 4;
-    // a limb in four numbers: its base; and how many limbs back what it grows from is (0: the trunk), and its length
-    for (const [k, l] of built.limbs.entries())
-      limbs.push(...l.base, 64 * (l.from === TRUNK ? 0 : k - l.from) + Math.min(63, Math.max(0.1, l.long)));
-    // (a quarter of a million pieces: no arrays made on the way, and no Math.hypot, which is several times slower)
-    let woody = 0;
-    for (const p of built.pieces) {
-      const [x, y, z] = [p.at[0] + 0.5 * p.way[0], p.at[1] + 0.5 * p.way[1], p.at[2] + 0.5 * p.way[2]];
-      p.away = Math.sqrt(x * x + y * y + z * z);
-      if (p.limb >= 0) p.limb += base;
-      if (p.picture < 0) woody++;
-    }
-    const pieces = built.pieces.sort((a, b) => b.away - a.away);
+    addLimbs(limbs, own);
+    if (base > 0) for (const p of pieces) if (p.limb >= 0) p.limb += base;
     first[i + 1] = (first[i] as number) + pieces.length;
     firstWood[i + 1] = (firstWood[i] as number) + woody;
-    let [out, up] = [0, 0];
-    for (const p of pieces) {
-      const wide = Math.max(p.w0, p.w1);
-      const [x, y, z] = [p.at[0] - t.foot[0], p.at[1] - t.foot[1], p.at[2] - t.foot[2]];
-      const [ex, ez] = [x + p.way[0], z + p.way[2]];
-      out = Math.max(out, Math.sqrt(x * x + z * z) + wide, Math.sqrt(ex * ex + ez * ez) + wide);
-      up = Math.max(up, y + wide, y + p.way[1] + wide);
-    }
     reach.set([out, up], i * 2);
     all.push(pieces);
   }

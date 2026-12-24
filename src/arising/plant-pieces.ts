@@ -2,13 +2,15 @@
 // Eye, sorted once, the farthest first. This is a worker: a forest takes seconds. plants.js sends it the plants and the
 // land's heights; it answers with the pieces laid out for the shader, and the leaves' pictures.
 import {
+  addLimbs,
+  byDistance,
   crownOf,
   drawPicture,
   leavesOf,
   PICTURES,
-  PIECE,
+  type Piece,
   type Plant,
-  piecesOf,
+  plantOf,
   SIDE,
   sizeAt,
   startsOf,
@@ -50,28 +52,41 @@ export interface Laid {
   hidden: number;
 }
 
-/** a plant's pieces without what a grown one has shed, as plants.js reads them */
-function packed(from: Float32Array, first: Uint32Array): { data: Float32Array<ArrayBuffer>; first: Uint32Array } {
-  const kept = new Uint32Array(first.length);
-  const data = new Float32Array((from.length / PIECE) * PIECE_FLOATS);
+/** Room for pieces as plants.js reads them, that grows as they come. */
+class Packed {
+  data = new Float32Array(PIECE_FLOATS * 65536);
   // (the picture's number, and when the piece starts and is done, share one word: plants-wgsl.js, bornAt)
-  const words = new Uint32Array(data.buffer);
-  const age = (at: number): number => Math.round(Math.min(1, Math.max(0, from[at] as number)) * AGES);
-  let n = 0;
-  for (let plant = 0; plant + 1 < first.length; plant++) {
-    for (let i = first[plant] as number; i < (first[plant + 1] as number); i++) {
-      const at = i * PIECE;
-      if ((from[at + 17] as number) < 2) continue;
-      for (let k = 0; k < 15; k++) data[n * PIECE_FLOATS + k] = from[at + k] as number;
-      data[n * PIECE_FLOATS + 15] = from[at + 19] as number;
-      words[n * PIECE_FLOATS + 8] =
-        ((from[at + 8] as number) + 2 + 32 * age(at + 15) + 32 * (AGES + 1) * age(at + 16)) >>> 0;
-      n++;
+  words = new Uint32Array(this.data.buffer);
+  count = 0;
+  /** @param plant its number @param limb the number of the first of its plant's limbs */
+  add(p: Piece, plant: number, limb: number): void {
+    const k = PIECE_FLOATS * this.count++;
+    if (k === this.data.length) {
+      const more = new Float32Array(2 * k);
+      more.set(this.data);
+      this.data = more;
+      this.words = new Uint32Array(more.buffer);
     }
-    kept[plant + 1] = n;
+    const { data } = this;
+    const { at, way, on, grows } = p;
+    for (let n = 0; n < 3; n++) {
+      data[k + n] = at[n] as number;
+      data[k + 3 + n] = way[n] as number;
+      data[k + 12 + n] = on[n] as number;
+    }
+    data[k + 6] = p.w0;
+    data[k + 7] = p.w1;
+    this.words[k + 8] = (p.picture + 2 + 32 * age(grows[0]) + 32 * (AGES + 1) * age(grows[1])) >>> 0;
+    data[k + 9] = p.phase;
+    data[k + 10] = plant;
+    data[k + 11] = p.limb >= 0 ? p.limb + limb : p.limb;
+    data[k + 15] = p.along;
   }
-  return { data: data.slice(0, n * PIECE_FLOATS), first: kept };
+  whole(): Float32Array<ArrayBuffer> {
+    return this.data.slice(0, PIECE_FLOATS * this.count);
+  }
 }
+const age = (share: number): number => Math.round(Math.min(1, Math.max(0, Math.fround(share))) * AGES);
 
 /** Each limb's plant, from the pieces on it and on the limbs that grow from it (NOBODY: none are left). */
 function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<ArrayBuffer> {
@@ -91,31 +106,45 @@ function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<A
 /** The plants that stand on this land, those of one share with their pieces. */
 function layPlants(plants: readonly Plant[], land: Ground, { at, of }: Asked['share']): Laid {
   let [hidden, turn] = [0, 0];
-  // (asked of each plant once, in the order they are laid)
-  const made = piecesOf(standing(plants, land), (t) => {
-    if (turn++ % of !== at) return true;
-    const wide = 0.6 * (t.kind === 'tree' ? t.crownWidth : t.width) + 0.15 * t.height;
-    const gone = !tallEnough(t) && land.hides(t.foot[0], -t.foot[2], wide, t.foot[1] + 1.1 * t.height);
-    if (gone) hidden++;
-    return gone;
-  });
-  const pieces = packed(made.pieces, made.first);
-  const wood = packed(made.wood, made.firstWood);
-  const starts = startsOf(made.order);
+  const order = byDistance(standing(plants, land));
+  const [first, firstWood] = [new Uint32Array(order.length + 1), new Uint32Array(order.length + 1)];
+  const reach = new Float32Array(2 * order.length);
+  const [pieces, wood] = [new Packed(), new Packed()];
+  const limbs: number[] = [];
+  for (const [i, t] of order.entries()) {
+    if (turn++ % of === at) {
+      const wide = 0.6 * (t.kind === 'tree' ? t.crownWidth : t.width) + 0.15 * t.height;
+      if (!tallEnough(t) && land.hides(t.foot[0], -t.foot[2], wide, t.foot[1] + 1.1 * t.height)) hidden++;
+      else {
+        const built = plantOf(t, true);
+        const base = limbs.length / 4;
+        addLimbs(limbs, built.limbs);
+        for (const p of built.pieces) {
+          pieces.add(p, i, base);
+          if (p.picture < 0) wood.add(p, i, base);
+        }
+        reach.set([built.out, built.up], 2 * i);
+      }
+    }
+    first[i + 1] = pieces.count;
+    firstWood[i + 1] = wood.count;
+  }
+  const data = pieces.whole();
+  const starts = startsOf(order);
   return {
-    pieces: pieces.data,
-    first: pieces.first,
-    wood: wood.data,
-    firstWood: wood.first,
-    limbs: made.limbs.length ? new Float32Array(made.limbs) : new Float32Array(4),
-    owners: ownersOf(made.limbs, pieces.data),
+    pieces: data,
+    first,
+    wood: wood.whole(),
+    firstWood,
+    limbs: limbs.length ? new Float32Array(limbs) : new Float32Array(4),
+    owners: ownersOf(limbs, data),
     plants: Float32Array.from(
-      made.order.flatMap((t, i) => {
-        const drawn = made.first[i] === made.first[i + 1] ? 0 : 1;
+      order.flatMap((t, i) => {
+        const drawn = first[i] === first[i + 1] ? 0 : 1;
         return [...t.foot, t.height, ...crownOf(t), leavesOf(t), trunkOf(t), drawn, 1, 1];
       }),
     ),
-    reach: made.reach,
+    reach,
     starts,
     late: starts.reduce((most, x) => Math.max(most, x), 0),
     sizes: Float32Array.from({ length: 4097 }, (_, i) => sizeAt(i / 4096)),
