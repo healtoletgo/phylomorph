@@ -1,8 +1,9 @@
 // @ts-check
-import { Mountains, Terrain } from './arising.js';
+import { Mountains, Terrain, terrainLayout } from './arising.js';
 import { sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { aboveGround, focal, lenses } from './lens.js';
+import { createPlants } from './plants.js';
 import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createShape, v8 } from './shape.js';
 import { validate } from './validation.js';
@@ -63,6 +64,13 @@ function bladeVariant(code, shade, bend) {
     out = swap(out, 'return vec4f(display(colour), 1.0);', 'return vec4f(colour, 1.0);');
   }
   return out;
+}
+
+/** What stands on the V8 land, in Landfall's coordinates (scripts/arising.ts writes it from Landfall's scene). */
+async function loadThings() {
+  const response = await fetch(new URL('./things.json?v=BUILD_ID', import.meta.url));
+  if (!response.ok) throw new Error(`things.json: the server answered ${response.status}. Reload the page.`);
+  return response.json();
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
@@ -126,6 +134,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   const blades = model.bladeCode();
   const spec = {
     blades: blades ? geometry + blades : null,
+    light: blades ? { code: geometry + model.lightCode(), lengths: model.lightLengths() } : null,
     hits: geometry + model.hitsCode(),
     values: model.hits(),
     format: 'rgba32float',
@@ -137,9 +146,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   stats.setupMs = performance.now() - start;
   let footprint;
   let terrain;
+  /** the land's heights at the grid's nodes (shape.js) */
+  let landHeights;
   // The highest angle above the horizontal at which the terrain is seen from the Eye (radians), never under the sea's own
   // horizon (0, and a margin): a view whose every ray is above it shows no land and no sea, so the wind moves nothing in it.
   let ceiling = Math.PI;
+  /** the same for what stands on the land */
+  let standing = 0;
   /** @param {Float32Array} heights */
   function terrainCeiling(heights, eye) {
     let top = 0;
@@ -163,11 +176,23 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     stats.eye = heights[0] + v8.eyeClearance;
     ceiling = terrainCeiling(heights, stats.eye);
     model.setEyeHeight(stats.eye);
+    landHeights = heights;
     stats.lift = lift;
     stats.revision = (stats.revision ?? 0) + 1;
     stats.shape = structuredClone(shape.stats);
   }
   await rebuild(0);
+  let gone = false;
+  /** What stands on the land comes when it is made, seconds after the land itself. */
+  async function furnish() {
+    const things = await loadThings();
+    const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye };
+    const plants = await createPlants(target.light, { plants: things.plants, ...land });
+    if (gone) return plants.destroy();
+    target.addLayer(plants);
+    stats.plants = plants.stats;
+    standing = plants.ceiling;
+  }
   stats.initialBakeMs = stats.shape.bakeMs;
   function prepare(v, w, h) {
     const values = observe(v, w, h);
@@ -175,6 +200,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     footprint = Math.hypot(...camera.slice(4, 7));
     target.setHits(camera);
     target.setBlades?.(model.bladeValues(), model.bladeLengths());
+    target.setLight?.(model.lightValues());
     return values;
   }
   function probe(x, y) {
@@ -210,8 +236,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     model,
     opening,
     stats,
+    /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */
+    furnished: wind ? furnish() : Promise.resolve(),
     /** The wind moves the grass and the waves: only a view that shows land or sea needs a frame for it. */
-    moving: (v) => wind && windClock.held === null && !(v && aboveGround(v, canvas.width, canvas.height, ceiling)),
+    moving: (v) =>
+      wind &&
+      windClock.held === null &&
+      !(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))),
     windClock,
     /**
      * Bench only: build the picture again without the grass, wind and waves (grass false) or without its depth output (depth false), and the blades' shader without its
@@ -264,6 +295,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       return target.draw(prepare(v, canvas.width, canvas.height), undefined, undefined, times);
     },
     destroy() {
+      gone = true;
       terrain.free();
       model.free();
       shape.destroy();

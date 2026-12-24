@@ -64,7 +64,7 @@ export const PLANTS = ['tree', 'fern', 'shrub', 'reed'] as const satisfies reado
 const feathered = (t: Plant): boolean =>
   t.kind === 'fern' || t.kind === 'reed' || (t.kind === 'tree' && t.habit === 'pine');
 /** which leaves and wood it has, for the shader: needles and fronds, broad leaves, a shrub's, a reed's */
-const leavesOf = (t: Plant): number => {
+export const leavesOf = (t: Plant): number => {
   switch (t.kind) {
     case 'fern':
       return 0;
@@ -141,7 +141,7 @@ const LEAST = 0.0035;
 /** a limb's wood is left out where it is thinner than this share of its distance: 2/3 of a pixel at the most zoom */
 const FINEST = 0.00006;
 /** the pictures: two of each, shoot then bough, the pine's then the broad leaf's */
-const PICTURES = 8;
+export const PICTURES = 8;
 const pictureOf = (feathery: boolean, length: number, which: number): number =>
   (feathery ? 0 : 4) + (length > BOUGH ? 2 : 0) + (which < 0.5 ? 0 : 1);
 
@@ -899,7 +899,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
  * own, for the pass that draws nothing else; their limbs, 4 floats each; and how far each tree comes: out from its
  * foot to either side, and up. One that is `unseen` keeps its place in the order and has no pieces
  */
-interface Made {
+export interface Made {
   order: Standing[];
   pieces: Float32Array;
   first: Uint32Array;
@@ -1019,13 +1019,13 @@ export function startsOf(trees: readonly Plant[]): Float32Array {
 }
 
 // ---- the pictures ----
-const SIDE = 512;
+export const SIDE = 512;
 /**
  * The foliage, drawn once: each picture a shoot that grows up from the middle of its bottom edge. red: the leaf's tint;
  * green, blue: the way it faces, across the picture and along it; alpha: coverage (premultiplied, so a smaller copy
  * holds the true share of the pixel that is leaf).
  */
-function drawPicture(c: OffscreenCanvasRenderingContext2D, layer: number): void {
+export function drawPicture(c: OffscreenCanvasRenderingContext2D, layer: number): void {
   const broad = layer >= 4;
   const r = draws(layer + 1, 9);
   const ink = (tint: number, nx: number, ny: number): string => {
@@ -1505,7 +1505,7 @@ export const STANDS = 3;
 const SEEN_SIDE = 128;
 /** a tree is pictured for the water where it stands at least this tall to the eye (height over distance) */
 const SEEN_FROM = 0.04;
-const tallEnough = (t: Standing): boolean => t.height > SEEN_FROM * Math.hypot(...t.foot);
+export const tallEnough = (t: Standing): boolean => t.height > SEEN_FROM * Math.hypot(...t.foot);
 /**
  * A tree as the water turns it back: its own pieces, still and full grown, seen level from the eye's side. Its colour
  * before the light (the light is the frame's, mirror.ts), and the share of each pixel it covers.
@@ -1611,7 +1611,7 @@ void main() {
 });
 
 /** its crown's middle over its foot, and its radii, when it has this share of its height */
-const crownOf = (t: Plant, share = 1): [number, number, number] => {
+export const crownOf = (t: Plant, share = 1): [number, number, number] => {
   const top = share * t.height;
   if (t.kind !== 'tree') return [top / 2, Math.max(0.05, 0.5 * share * t.width), Math.max(0.05, top / 2)];
   // what it starts at, low on a young tree; and how far it has spread for its depth

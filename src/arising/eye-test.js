@@ -332,8 +332,9 @@ export async function measure(runtime, canvas, view, run = {}) {
     probeNote = `Correctness probes skipped: ${seconds().toFixed(1)} s of the ${BUDGET_S} s budget were already used`;
     message(`${probeNote}.`);
   } else if (stopped === null) {
-    // the CPU probes know the picture and its mean, not the instanced blades: compare with the blades left out
+    // the CPU probes know the picture and its mean, not what is drawn over it: compare without the blades and the layers
     runtime.target.showBlades(false);
+    runtime.target.showLayers(false);
     try {
       for (const lens of ['perspective', 'canvas']) {
         for (const [fov, pitch] of [
@@ -359,9 +360,10 @@ export async function measure(runtime, canvas, view, run = {}) {
       }
     } finally {
       runtime.target.showBlades(true);
+      runtime.target.showLayers(true);
     }
     translation = await checkTranslation(runtime, view);
-    probeNote = `320 × 200 · ${probes} probes · ${ownerErrors} owner errors · canvas shift ${translation.changed} owner changes · projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px · max colour difference ${maxChannel} (blades left out)`;
+    probeNote = `320 × 200 · ${probes} probes · ${ownerErrors} owner errors · canvas shift ${translation.changed} owner changes · projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px · max colour difference ${maxChannel} (blades and layers left out)`;
   }
   const took = seconds();
   const over = took > BUDGET_S;

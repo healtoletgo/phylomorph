@@ -1,0 +1,218 @@
+// The plants of the V8 land: trees, ferns and shrubs, as Landfall makes and draws them.
+import { BARK, BARK_SIDE } from './bark-wgsl.js';
+import { allocator, compileWGSL } from './gpu.js';
+import { ground } from './ground.js';
+import { paint, pictures, shrink } from './pictures.js';
+import { PLANTS_WGSL } from './plants-wgsl.js';
+
+const PLANT = 8; // numbers a plant in the table: its foot, height, crown
+
+/**
+ * Which plants a view can show, as runs [from, to) of their order. A plant is a ball round its middle: against the four
+ * sides of a perspective view, and for the other lenses against the cone round the canvas's corners.
+ */
+export function visible(view, plants, reach, first, behind) {
+  const count = first.length - 1;
+  const [f, r, u] = [0, 4, 8].map((i) => [view[i], view[i + 1], view[i + 2]]);
+  const flat = view[14] < 0.5;
+  // the sides' inward normals: forward x half the canvas in pixels, each way across and up (right and up are per pixel)
+  const px = Math.hypot(r[0], r[1], r[2]);
+  const sides = [
+    [r, view[12]],
+    [r, -view[12]],
+    [u, view[13]],
+    [u, -view[13]],
+  ].map(([way, half]) => {
+    const s = Math.sign(half);
+    const n = [0, 1, 2].map((k) => f[k] * Math.abs(half) * px + (s * way[k]) / px);
+    const long = Math.hypot(...n);
+    return n.map((x) => x / long);
+  });
+  // how far from the view's middle a corner is, as an angle (the widest any lens but the perspective one shows)
+  const corner = Math.hypot(view[12], view[13]) * px;
+  const widest = view[14] < 1.5 ? 2 * Math.atan(corner / 2) : corner;
+  const runs = [];
+  let from = -1;
+  for (let i = 0; i < count; i++) {
+    let seen = first[i + 1] > first[i] && !behind[i];
+    if (seen) {
+      const [out, up] = [reach[2 * i], reach[2 * i + 1]];
+      const [x, y, z] = [plants[i * PLANT], plants[i * PLANT + 1] + up / 2, -plants[i * PLANT + 2]];
+      const ball = 1.1 * Math.hypot(out, up / 2) + 0.3;
+      if (flat) seen = sides.every((n) => n[0] * x + n[1] * y + n[2] * z > -ball);
+      else {
+        const far = Math.hypot(x, y, z);
+        const off = Math.acos(Math.max(-1, Math.min(1, (f[0] * x + f[1] * y + f[2] * z) / far)));
+        seen = far <= ball || off - Math.asin(ball / far) < widest;
+      }
+    }
+    if (seen && from < 0) from = i;
+    if (!seen && from >= 0) {
+      runs.push([from, i]);
+      from = -1;
+    }
+  }
+  if (from >= 0) runs.push([from, count]);
+  return runs;
+}
+
+/** The plants' pieces and pictures, made in a worker (plant-pieces.ts, Answer): seconds of work the page does not wait on. */
+function lay(asked) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./plant-pieces.js?v=BUILD_ID', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      worker.terminate();
+      resolve(data);
+    };
+    worker.onerror = (event) => {
+      worker.terminate();
+      const why = event.message || 'plant-pieces.js did not load';
+      reject(
+        new Error(`Laying out the plants: ${why} (${event.filename ?? ''}:${event.lineno ?? ''}). Reload the page.`),
+      );
+    };
+    worker.postMessage(asked);
+  });
+}
+
+/**
+ * @param {import('./light.js').LayerContext} context
+ * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number}} asked things.json's plants and
+ *   the land they stand on @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number}>}
+ */
+export async function createPlants(context, asked) {
+  const { device, code, layout, group, formats, depth } = context;
+  const gpu = allocator(device, context.stats);
+  const start = performance.now();
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const own = device.createBindGroupLayout({
+    label: 'Arising plants',
+    entries: [
+      ...[0, 1].map((binding) => ({ binding, visibility: VERTEX, buffer: { type: 'read-only-storage' } })),
+      ...[2, 3].map((binding) => ({ binding, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } })),
+      ...[4, 5].map((binding) => ({ binding, visibility: FRAGMENT, sampler: {} })),
+    ],
+  });
+  const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
+  const attributes = [];
+  let offset = 0;
+  for (const [shaderLocation, n] of [3, 3, 4, 2, 3, 1].entries()) {
+    attributes.push({ shaderLocation, offset, format: n === 1 ? 'float32' : `float32x${n}` });
+    offset += 4 * n;
+  }
+  const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
+  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
+  /** the two ways a piece is drawn, for each target format */
+  const pipelines = { solid: new Map(), blended: new Map() };
+  const bark = pictures(gpu, 'Arising bark', BARK_SIDE, 2);
+  async function skin() {
+    await paint(device, 'Arising bark', bark, BARK);
+    await shrink(device, bark);
+  }
+  async function build() {
+    const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL);
+    await Promise.all(
+      formats.flatMap((format) =>
+        /** @type {const} */ (['solid', 'blended']).map(async (entryPoint) => {
+          const pipeline = await device.createRenderPipelineAsync({
+            label: `Arising plants, ${entryPoint}, ${format}`,
+            layout: pipelineLayout,
+            vertex: { module, entryPoint: 'vs', buffers: [{ arrayStride: offset, stepMode: 'instance', attributes }] },
+            fragment: {
+              module,
+              entryPoint,
+              targets: [{ format, blend: entryPoint === 'blended' ? { color: over, alpha: over } : undefined }],
+            },
+            primitive: { topology: 'triangle-strip' },
+            depthStencil: { format: depth, depthWriteEnabled: entryPoint === 'solid', depthCompare: 'less' },
+          });
+          context.stats.pipelineBuilds++;
+          pipelines[entryPoint].set(format, pipeline);
+        }),
+      ),
+    );
+  }
+  const [{ laid, leaves: shoots, ms }] = await Promise.all([lay(asked), build(), skin()]);
+  const stats = {
+    layMs: ms,
+    plants: laid.first.length - 1,
+    hidden: laid.hidden,
+    pieces: laid.first[laid.first.length - 1],
+    drawn: 0,
+  };
+  const buffer = (label, data, usage) => {
+    const made = gpu.buffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(made, 0, data);
+    return made;
+  };
+  const pieces = buffer('Arising plant pieces', laid.pieces, GPUBufferUsage.VERTEX);
+  const wood = buffer('Arising plant wood', laid.wood, GPUBufferUsage.VERTEX);
+  const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
+  const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
+  const side = shoots[0].width;
+  const leaves = pictures(gpu, 'Arising foliage', side, shoots.length);
+  for (const [layer, source] of shoots.entries()) {
+    device.queue.copyExternalImageToTexture(
+      { source },
+      { texture: leaves, origin: [0, 0, layer], premultipliedAlpha: true },
+      [side, side],
+    );
+    source.close();
+  }
+  await shrink(device, leaves);
+  const bindings = device.createBindGroup({
+    layout: own,
+    entries: [
+      { binding: 0, resource: { buffer: table } },
+      { binding: 1, resource: { buffer: limbs } },
+      { binding: 2, resource: leaves.createView({ dimension: '2d-array' }) },
+      { binding: 3, resource: bark.createView({ dimension: '2d-array' }) },
+      { binding: 4, resource: device.createSampler(linear) },
+      { binding: 5, resource: device.createSampler({ ...linear, addressModeU: 'repeat', addressModeV: 'repeat' }) },
+    ],
+  });
+  stats.readyMs = performance.now() - start;
+
+  let runs = [];
+  function draw(pass, pipeline, from, first) {
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.setBindGroup(1, bindings);
+    pass.setVertexBuffer(0, from);
+    let drawn = 0;
+    for (const [a, b] of runs) {
+      const count = first[b] - first[a];
+      if (count) pass.draw(4, count, 0, first[a]);
+      drawn += count;
+    }
+    return drawn;
+  }
+  const land = ground(asked.heights, asked.eye);
+  // the highest any of it stands above the Eye's horizon (radians), with room for the wind
+  let ceiling = 0;
+  // nearer land hides these whole, from the fixed Eye and so in every view (asked of what each came out as)
+  const behind = new Uint8Array(stats.plants);
+  for (let i = 0; i < stats.plants; i++) {
+    if (laid.first[i + 1] === laid.first[i]) continue;
+    const [x, y, z] = laid.plants.subarray(i * PLANT, i * PLANT + 3);
+    const [out, up] = laid.reach.subarray(2 * i, 2 * i + 2);
+    const sway = 0.02 * laid.plants[i * PLANT + 3];
+    behind[i] = land.hides(x, -z, out + sway, y + up + sway) ? 1 : 0;
+    if (behind[i]) continue;
+    ceiling = Math.max(ceiling, Math.atan2(y + 1.05 * up, Math.max(Math.hypot(x, z) - out, 0.01)));
+  }
+  return {
+    stats,
+    ceiling,
+    solid(pass, format) {
+      runs = visible(context.view(), laid.plants, laid.reach, laid.first, behind);
+      draw(pass, pipelines.solid.get(format), wood, laid.firstWood);
+    },
+    blended(pass, format) {
+      stats.drawn = draw(pass, pipelines.blended.get(format), pieces, laid.first);
+    },
+    destroy() {
+      for (const held of [pieces, wood, table, limbs, leaves, bark]) gpu.free(held);
+    },
+  };
+}

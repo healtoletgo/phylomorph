@@ -307,6 +307,12 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     return submitted;
   }
 
+  // What stands on the land arrives after it; a failure is not caught here, so the page shows it (host.js).
+  runtime.furnished?.then(() => {
+    dirty = true;
+    schedule();
+  });
+
   const current = () => view;
   const locked = () => busy;
   const restore = async (saved) => {
@@ -573,6 +579,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     const started = performance.now();
     try {
       await controls?.pending;
+      await runtime.furnished;
       await runtime.idle();
       const bench = await import('./eye-test.js');
       const run = {

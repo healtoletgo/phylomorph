@@ -5,6 +5,7 @@ mod expr;
 mod filtered;
 mod grass;
 mod input;
+mod light;
 mod lower;
 mod mountains;
 mod night;

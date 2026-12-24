@@ -2,6 +2,7 @@ import { FORMAT as BLADE_DEPTH, createBlades } from './blades.js';
 import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
+import { createLight } from './light.js';
 
 /** @typedef {{source:string,width:number,height:number,seed:number} |
  * {hits:string,values:Float32Array,format?:string,gridBytes?:number}} DrawSpec */
@@ -51,6 +52,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
 
   const context = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
+  const formats = format === 'rgba8unorm' ? ['rgba8unorm'] : ['rgba8unorm', format];
   // The pictures this renderer can show: the one it was made with, and a bench's variants (addPicture), each a map from
   // target format to pipeline; `pipelines` is the one drawn.
   const pictures = new Map();
@@ -66,6 +68,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   const field = fieldSpec && !hitsSpec ? createField(device, updateBindings) : null;
   let hits;
   let blades = null;
+  let light = null;
+  /** What stands on the land (light.js, Layer), in the order it was added. */
+  const layers = [];
   let bladeDepth = null;
   stats.field = field?.stats ?? null;
 
@@ -133,20 +138,16 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     else updateBindings(null, null);
     if (fieldSpec?.blades) {
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
-      blades = await createBlades(
-        device,
-        fieldSpec.blades,
-        hits.grid,
-        format === 'rgba8unorm' ? ['rgba8unorm'] : ['rgba8unorm', format],
-        stats,
-      );
+      blades = await createBlades(device, fieldSpec.blades, hits.grid, formats, stats);
     }
+    if (fieldSpec?.light) light = createLight(device, fieldSpec.light, hits.grid, formats, stats);
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
     field?.destroy();
     hits?.destroy();
     blades?.destroy();
+    light?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
@@ -207,6 +208,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
         throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
       blades.encode(pass, targetFormat);
     }
+    if (layersOn && depthAttached) {
+      for (const layer of layers) layer.solid(pass, targetFormat);
+      for (const layer of layers) layer.blended?.(pass, targetFormat);
+    }
     pass.end();
     return encoder;
   }
@@ -218,7 +223,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
 
   const last = new Float32Array(uniforms.length);
   let lastHitsBuild;
+  /** The terrain's packed grid (radial.js packGrid), kept for a layer added later. */
+  let terrain = null;
   let bladesOn = true;
+  let layersOn = true;
   let depthAttached = true;
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
@@ -245,6 +253,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     field?.destroy();
     hits?.destroy();
     blades?.destroy();
+    for (const layer of layers) layer.destroy();
+    light?.destroy();
     if (bladeDepth) gpu.free(bladeDepth);
     context?.unconfigure();
     timing.destroy();
@@ -267,6 +277,21 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     setHits: hits?.setHits,
     /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
+    /** What a layer is made with (light.js), and the light's values for the next picture (Mountains.lightValues). */
+    light: light?.context,
+    setLight: light ? (values) => light.set(values) : undefined,
+    /** Draw this layer from now on: its solid part after the blades, its blended part after every solid one.
+     * @param {import('./light.js').Layer} layer */
+    addLayer(layer) {
+      layers.push(layer);
+      if (terrain) layer.setTerrain?.(terrain);
+      lastWidth = 0;
+    },
+    /** Bench only: leave the layers out of the picture. */
+    showLayers(on) {
+      layersOn = on;
+      lastWidth = 0;
+    },
     /** Bench only: build another picture (its own shader, the same bindings and resources) before any timing; `usePicture` swaps to it. */
     async addPicture(name, source, length, depth = true) {
       if (length * 4 > uniformBuffer.size)
@@ -302,8 +327,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     },
     bladeStats: blades?.stats,
     setGrid(data) {
+      terrain = data;
       hits.setGrid(data);
       blades?.setTerrain(data);
+      for (const layer of layers) layer.setTerrain?.(data);
     },
     readHits: hits?.readHits,
   };

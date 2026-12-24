@@ -22,6 +22,18 @@ Each week has a question about how it works and something beautiful to show for 
 - [ ] **3. The answering world.** A thought tied to the plant, one transition, breath and a bell, a companion. To see: speak to the flower, and the landscape answers. Answers: can nature, words and controls take part in one experience without special machinery?
 - [ ] **4. A meditation.** One whole practice in Bell & Silence, on a phone, through pause, lock and failure. To see: a place to sit with, better than what the app has now. Answers: does the library improve the app it was made for?
 
+## Arising: everything Landfall shows (Shawn, 2026-12-23)
+
+"Visual feature parity with Landfall, all object types, textures, looks." Landfall's own code is ported, never approximated. A thing is done when the Eye and Landfall look the same side by side at one bearing, field of view and hour. No new controls come with it. What stands on the land is a layer (src/arising/light.js).
+
+- [x] Trees, ferns and shrubs, with their bark and leaves (plants.js). The land's shade does not fall on them yet.
+- [ ] Rocks and boulders (Tulku), then small stones, meadow flowers, and the ground's looks: soil, thin turf, broken rock faces, snow.
+- [ ] Shadows: the land's, the trees' and the rocks', on everything.
+- [ ] The river, its waves and foam; then the reeds at its edge, and the stones in it.
+- [ ] Clouds and weather.
+- [ ] The plants cost the desktop about 1 to 4 ms of GPU a frame where they are in view (`npm run bench`, one run each). The phone is not measured.
+- [ ] The full smoke starts all 46 pages at once, and a slow run can pass a page's 5 s limit (Landfall did once in four runs, 2026-12-23). Give the heavy pages room without loosening the limit.
+
 ## Waiting on Shawn
 - [x] **A phone bench after the blade-pool changes.** The later LRU fix (a43f90f) brought the worst work on arrival down to 7–20 ms per view. [H]
 - [ ] **If the phone hang recurs, capture the new trail report.** The first report (a3910a3) stopped at “drawing the ground” on frame 779. The last completed frame took 45 ms. That leaves a GPU stall and an iOS tab kill open. Since 58f4f79 the report names the ground draw step and records GPU bytes by owner. [H]

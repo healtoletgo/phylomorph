@@ -3,7 +3,7 @@
 use crate::{
     coast::{eye_background, ocean, reflected, through, transmission, Ephemeris},
     day::{self, product, Daylight},
-    grass, night,
+    grass, light, night,
     noise::noise,
     sky::{lens_project, lens_ray},
     waves, wind, Arena, Plan, F, V, VERTEX,
@@ -290,6 +290,8 @@ pub struct Mountains {
     /// what the picture is built from, kept for the variants
     made: (Vec<f32>, f32, bool),
     blade_view: [[f32; 4]; 6],
+    /// what stands on the land is lit by (light.rs), in the order of light::NAMES; the Eye's only
+    lights: Vec<Plan>,
     image: Plan,
     rays: Plan,
     camera: [[f32; 4]; 4],
@@ -357,6 +359,16 @@ impl Mountains {
             variants: Vec::new(),
             made: (palette.to_vec(), sea, windy),
             blade_view: [[0.; 4]; 6],
+            lights: if windy {
+                let rows = light::Rows {
+                    weather: WEATHER,
+                    wind: WIND,
+                    eye: EYE,
+                };
+                light::plans(&a, &rows, sea).map(|v| a.compile(v)).into()
+            } else {
+                Vec::new()
+            },
             image: a.compile(landscape(&a, palette, sea, windy, [low, high], ALL)),
             rays: a.compile(lens_ray(&a)),
             camera: [[0.; 4]; 4],
@@ -434,6 +446,34 @@ impl Mountains {
         ]
         .map(|n| n as u32)
         .to_vec()
+    }
+    /// The WGSL a layer that stands on the land is written on (light.wgsl), over the kernel's functions; empty when the
+    /// scene has none. Its bindings, in group 0: 0 the view, 1 the terrain's grid, from 2 the functions' values.
+    #[wasm_bindgen(js_name=lightCode)]
+    pub fn light_code(&self) -> String {
+        if self.lights.is_empty() {
+            return String::new();
+        }
+        let functions: String = (2..)
+            .zip(self.lights.iter().zip(light::NAMES))
+            .map(|(binding, (plan, name))| plan.function_with(name, binding))
+            .collect();
+        functions + day::DISPLAY + include_str!("light.wgsl")
+    }
+    /// What `lightCode` reads this picture: the view, then each function's values, one block a binding.
+    #[wasm_bindgen(js_name=lightValues)]
+    pub fn light_values(&self) -> Vec<f32> {
+        let mut values = self.blade_view.concat();
+        for plan in &self.lights {
+            values.extend_from_slice(plan.uniforms());
+        }
+        values
+    }
+    #[wasm_bindgen(js_name=lightLengths)]
+    pub fn light_lengths(&self) -> Vec<u32> {
+        std::iter::once(24)
+            .chain(self.lights.iter().map(|plan| plan.uniforms().len() as u32))
+            .collect()
     }
     /// Bench only: compile one more picture without the grass, wind and waves (when false), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
     #[wasm_bindgen(js_name=addVariant)]
@@ -538,6 +578,9 @@ impl Mountains {
         self.rays.update(&self.camera);
         self.image.update(&rows);
         for (_, plan) in &mut self.variants {
+            plan.update(&rows);
+        }
+        for plan in &mut self.lights {
             plan.update(&rows);
         }
         if let Some(blades) = &mut self.blades {
