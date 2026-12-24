@@ -18,6 +18,9 @@ input it could float a body from.
    stays down does not move. A sole or palm is turned to lie along the slope; the height is found from the skin's own shape.
 3. **Between poses** what bears in both stays planted; what moves goes over the ground and comes down onto it, one foot and
    then the other. The trunk follows, settling on the seat or hips when the pose says so.
+   A hand may lie on a knee (`rests`, in `bearing.ts`): it goes where that knee goes, down to the ground with it in the
+   lotus, and further up the thigh if the arm is too short. The explorer's default body sits with its knees 30 cm up and
+   its hands on them; our knees were brought down, and the hands had stayed in the air.
 4. **The limbs reach** from the trunk to those ends. A knee or elbow is one number, its swivel round the line from root to
    end, taken part way between the two poses'. One place decides it and nothing after it chooses again.
 5. **Nothing under.** The skin, carried as it is drawn, is measured against the ground: a hand or foot goes up by what would
@@ -68,7 +71,7 @@ Joint limits are the poses' own, not enforced; a stance that hovers is refused b
 pose uses it. A new pose with a new kind of support needs a new word here.
 
 Language check
-- Words: `bears`, `hovers`, `sole`, `ball`, `instep`, `palm`, `knee`, `seat`, `hips`: ordinary anatomy, one meaning each.
+- Words: `rests` (what lies on another part of the body, where `bears` is on the ground), `bears`, `hovers`, `sole`, `ball`, `instep`, `palm`, `knee`, `seat`, `hips`: ordinary anatomy, one meaning each.
   No registry has them; no scene file writes them yet (they are in `bearing.ts`, beside the poses' names).
 - Kinds: a stance, one per pose: what bears, or a height. Nothing else gained or lost a kind.
 - Kernel: none; poses, moves and the ground's height, which the scene already has.

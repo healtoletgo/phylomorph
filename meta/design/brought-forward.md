@@ -30,7 +30,8 @@ Shawn, 2026-12-23: "dig through all of the previous demos and all the cool thing
 | Widening circles; a scan of the body | guide | an `attending` leaf, below | done |
 | Words in the world, as thoughts | intention 3 and 6, a world that answers | `words`, a thing a becoming may take, below | done |
 | A bell: a bloom, one wave, rings on water | ink guide, natural world | a `bell` leaf, below | done |
-| Tree pose, a salute to the sun, mudra into ensō, one point | guide | the first three need a person who moves, the last a hand close up: neither yet | |
+| Tree pose, a salute to the sun | guide | the person goes through both, below | done |
+| Mudra into ensō, one point | guide | the first needs hands that make a mudra, the second a hand close up | not yet |
 
 ## Growing, and back
 In the workshops a plant grew where real plants grow, from nothing, and could be run back. Here the whole meadow does it, by the rule Landfall's trees had. `growth { name; grown }` says how much of its growth everything living has: 0 is bare earth, 1 is as it stands. A world may have one, beside its `weather` and its `opening`; without it all is full grown. It is its own form because it is not a time: a moment stays a day and an hour.

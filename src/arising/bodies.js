@@ -64,7 +64,9 @@ function said(person, floating, given, surface, rocks) {
   const { x, z, width } = person;
   const who = `The person at ${x.toFixed(1)} m east, ${(-z).toFixed(1)} m north`;
   for (const { pose, bearer, gap } of floating)
-    message(`${who}: in ${pose} their ${bearer} is ${(100 * gap).toFixed(1)} cm off the ground.`);
+    message(
+      `${who}: in ${pose} their ${bearer} is ${(100 * gap).toFixed(1)} cm off ${bearer.startsWith('hand') ? 'their knee' : 'the ground'}.`,
+    );
   const rock = rocks.find((r) => Math.hypot(r.x - x, r.z - z) < (width + r.width) / 2);
   if (rock)
     message(

@@ -4,7 +4,7 @@
 import { type Body, type Clip, framesOf, hasClip, type Pose, poseOf, type Skeleton } from '../phylomorph/body.ts';
 import { bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
 import { type Flesh, shapesOf } from './flesh.ts';
-import { gapsOf, type Key, keyOf, knelt, type Maker, made, type Surface } from './grounded.ts';
+import { gapsOf, type Key, keyOf, knelt, laidOnKnees, type Maker, made, type Surface } from './grounded.ts';
 import type { Floating, Solved } from './playback.ts';
 
 /** what of a body its moves need */
@@ -150,10 +150,12 @@ export function movesOf(
     const where = then(then(part.place, undone(share(part, 0))), stands);
     const still = poseOf(body, { kind: 'pose', key: name }, 0);
     const key = { ...keyOf(make, stanceOf(name), still, where, keys[i - 1] ?? null), fit: flesh.fit(name) };
-    knelt(make, { pose: still, ...where, from: key, to: key, share: 0 }, key);
+    const moment = { pose: still, ...where, from: key, to: key, share: 0 };
+    knelt(make, moment, key);
+    const hands = laidOnKnees(make, moment, key);
     keys.push(key);
     // (a limb that cannot reach, or a body the passes could not settle, is said, not hidden)
-    for (const { bearer, gap } of gapsOf(make, { pose: still, ...where, from: key, to: key, share: 0 }))
+    for (const { bearer, gap } of [...gapsOf(make, moment), ...hands])
       if (gap > FLOATS) floating.push({ pose: name, bearer, gap });
   });
   /** a pose held still is made once: nothing of it changes while it is held */

@@ -5,7 +5,10 @@ export const LIMB_NAMES = ['foot.L', 'foot.R', 'hand.L', 'hand.R'] as const;
 /** the words for what is on the ground: a limb's end (`sole`, `ball`, `instep`, `palm`) or a `knee`, with its side, and
  * the trunk's `seat` and `hips` */
 export type Bearer = `${'sole' | 'ball' | 'instep' | 'palm' | 'knee'}.${'L' | 'R'}` | 'seat' | 'hips';
-export type Stance = { bears: readonly Bearer[] } | { hovers: number };
+/** hands that lie on a knee, each with the knee it lies on: they go where that knee goes */
+export type Hand = 'hand.L' | 'hand.R';
+export type Rests = Partial<Record<Hand, 'knee.L' | 'knee.R'>>;
+export type Stance = { bears: readonly Bearer[]; rests?: Rests } | { hovers: number };
 
 const both = (word: 'sole' | 'ball' | 'instep' | 'palm' | 'knee'): Bearer[] => [`${word}.L`, `${word}.R`];
 const feet = both('sole');
@@ -19,7 +22,7 @@ export const STANCES: Readonly<Record<string, Stance>> = {
   tree: { bears: ['sole.L'] },
   warrior: { bears: feet },
   triangle: { bears: feet },
-  lotus: { bears: ['seat', ...both('knee')] },
+  lotus: { bears: ['seat', ...both('knee')], rests: { 'hand.L': 'knee.L', 'hand.R': 'knee.R' } },
 };
 
 export function stanceOf(pose: string): Stance {

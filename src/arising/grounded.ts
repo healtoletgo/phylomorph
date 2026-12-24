@@ -3,7 +3,7 @@
 // scene is built and by the tests; the page blends between the moments kept of it (playback.ts) and nothing there moves
 // the flesh but its bones.
 import { type Body, fk, type Pose, type Skeleton } from '../phylomorph/body.ts';
-import { type Bearer, bearerOf, type Stance } from './bearing.ts';
+import { type Bearer, bearerOf, type Hand, type Stance } from './bearing.ts';
 import type { LimbShape, Points, Shapes } from './flesh.ts';
 import { bend, kneeling, STRAIGHT } from './limbs.ts';
 import {
@@ -32,6 +32,10 @@ import {
 export type Surface = (x: number, z: number) => number;
 /** metres the flesh gives where it rests */
 const GIVE = { end: 0.004, trunk: 0.012 };
+/** the share of its length an arm that lies on a knee may use: it stays a little bent */
+const REACHES = 0.96;
+/** metres a thigh is thicker at the hip than at the knee, over its bone */
+const THICKER = 0.05;
 /** metres from the knee's joint to the ground it rests on */
 const KNEE = 0.055;
 /** and how much further a thigh's flesh gives under someone sitting */
@@ -50,7 +54,7 @@ export interface Key {
   fit: Int16Array | undefined;
   /** how far the body is moved over the ground so that what stays down does not move */
   shift: [number, number];
-  limbs: { down: Placed | null; swivel: number; rel: Q; own: Q; near: number }[];
+  limbs: { down: Placed | null; swivel: number; rel: Q; own: Q; near: number; moved: V }[];
 }
 export interface Maker {
   body: Body;
@@ -459,7 +463,9 @@ export function made(make: Maker, moment: Moment): Skeleton {
   const carry = qmul(sk.wq[0] as Q, undo(clip.wq[0] as Q));
   const ends = make.shapes.limbs.map((limb, i) => {
     const joint = limb.bones[3];
-    const at = plus(sk.wp[0] as V, turned(carry, less(clip.wp[joint] as V, clip.wp[0] as V)));
+    const [a, b] = [moment.from.limbs[i]?.moved as V, moment.to.limbs[i]?.moved as V];
+    const by = turned(sk.wq[0] as Q, mix(a, b, ease(0, 1, moment.share)));
+    const at = plus(plus(sk.wp[0] as V, turned(carry, less(clip.wp[joint] as V, clip.wp[0] as V))), by);
     const q = qmul(carry, clip.wq[joint] as Q);
     at[1] = Math.max(at[1], resting(make.surface, limb, q, null, 0, at[0], at[2]));
     return endOf(make, limb, i, moment, { at, q, weight: 0, toes: null, toed: 0 });
@@ -577,6 +583,38 @@ export function knelt(make: Maker, held: Moment, key: Key): void {
   }
 }
 
+/** a held pose's hands that lie on its knees, moved as those knees were from where the pose has them: down to the ground,
+ * by `knelt`. An arm too short for that lies further up the thigh. Returns the hands that reach none of it, and by how much. */
+export function laidOnKnees(make: Maker, held: Moment, key: Key): { bearer: Hand; gap: number }[] {
+  const { stance } = key;
+  const rests = 'rests' in stance && stance.rests ? Object.entries(stance.rests) : [];
+  const short = new Map<Hand, number>();
+  const { limbs } = make.shapes;
+  const clip = fk(make.body, held.pose, held.yaw, [held.x, held.z]);
+  // (twice: the body itself may settle as the arms are laid)
+  for (let pass = 0; pass < 2; pass++) {
+    const sk = made(make, held);
+    const carry = qmul(sk.wq[0] as Q, undo(clip.wq[0] as Q));
+    for (const [hand, knee] of rests) {
+      const i = limbs.findIndex(({ name }) => name === hand);
+      const arm = limbs[i] as LimbShape;
+      const [hip, joint] = (limbs.find(({ name }) => name === `foot.${knee.slice(-1)}`) as LimbShape).bones;
+      const [shoulder, , , wrist] = arm.bones;
+      const off = turned(carry, less(clip.wp[wrist] as V, clip.wp[joint] as V));
+      const reach = REACHES * (arm.lengths[0] + arm.lengths[1]);
+      let up = 0;
+      const wanted = (): V => plus(plus(mix(sk.wp[joint] as V, sk.wp[hip] as V, up), off), UP, THICKER * up);
+      const beyond = (): number => long(less(wanted(), sk.wp[shoulder] as V)) - reach;
+      while (up < 0.6 && beyond() > 0) up += 0.02;
+      short.set(hand as Hand, Math.max(beyond(), 0));
+      const by = turned(undo(sk.wq[0] as Q), less(wanted(), sk.wp[wrist] as V));
+      const one = key.limbs[i] as Key['limbs'][number];
+      one.moved = plus(one.moved, by);
+    }
+  }
+  return [...short].map(([bearer, gap]) => ({ bearer, gap }));
+}
+
 /** how a limb is bent and its end turned in a pose */
 function shapeOfPose(sk: Skeleton, limb: LimbShape, i: number, yaw: number) {
   const [up, low, , tip] = limb.bones;
@@ -594,5 +632,6 @@ function shapeOfPose(sk: Skeleton, limb: LimbShape, i: number, yaw: number) {
   const rel = local(lower, sk.wq[tip] as Q);
   // the end's own turn, as if the pose faced along z
   const own = qmul(about(-yaw), sk.wq[tip] as Q);
-  return { swivel, rel, own, near: long(less(end, root)) };
+  // (`moved`: how far the end goes from where the pose has it, in the trunk's own frame: a hand with its knee, laidOnKnees)
+  return { swivel, rel, own, near: long(less(end, root)), moved: [0, 0, 0] as V };
 }

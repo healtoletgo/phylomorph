@@ -3,7 +3,7 @@
 // the length of the words, the words (JSON), then for the moments kept their times, where the root is, and each moving
 // joint's turn, a channel after the other, each moment as its step from the one before, which packs small.
 import { fk, type Skeleton } from '../phylomorph/body.ts';
-import type { Bearer } from './bearing.ts';
+import type { Bearer, Hand } from './bearing.ts';
 
 export { skinned } from '../phylomorph/body.ts';
 
@@ -27,7 +27,8 @@ export interface Now {
 /** a part that should bear a pose and stands off the ground, metres */
 export interface Floating {
   pose: string;
-  bearer: Bearer;
+  /** (or a hand that should lie on a knee) */
+  bearer: Bearer | Hand;
   gap: number;
 }
 /** a stretch of the round: seconds, the poses it is between, and whether it moves from one to the other */

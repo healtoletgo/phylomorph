@@ -11,7 +11,8 @@ const HOLD = 2;
 const OFF = 0.01;
 const LOOP = 'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle'.split(' ');
 const file = readFileSync('scripts/phylomorph-body/body.bin');
-const body = atAge(readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer), 45);
+const raw = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+const body = atAge(raw, 45);
 const flesh = { ...body.skin, fit: (pose: string) => body.fits.skin.get(pose) };
 
 test('a knee that bears brings the body down to it', () => {
@@ -39,4 +40,44 @@ test('what a held pose cannot reach is said, and on level ground nothing is', ()
   assert.deepEqual(movesOf(body, flesh, LOOP, HOLD).floating, []);
   const steep = movesOf(body, flesh, ['dog'], HOLD, undefined, (_, z) => Math.tan((40 * Math.PI) / 180) * z);
   assert.ok(steep.floating.some(({ pose, bearer, gap }) => pose === 'dog' && bearer.startsWith('ball') && gap > 0.05));
+});
+
+test('hands that lie on the knees go where the knees go, on any ground and at any age', () => {
+  const tilted = (_: number, z: number) => Math.tan((20 * Math.PI) / 180) * z;
+  for (const years of [6, 25, 45, 90])
+    for (const surface of [() => 0, tilted]) {
+      const one = atAge(raw, years);
+      const moves = movesOf(
+        one,
+        { ...one.skin, fit: (pose) => one.fits.skin.get(pose) },
+        ['lotus'],
+        HOLD,
+        undefined,
+        surface,
+      );
+      assert.deepEqual(
+        moves.floating.filter(({ bearer }) => bearer.startsWith('hand')),
+        [],
+      );
+      const { wp } = moves.at(0).bones;
+      const at = (bone: string) => wp[one.h.bones.indexOf(bone)] as number[];
+      for (const side of ['L', 'R']) {
+        const [knee, hip, wrist] = [`lowerleg01.${side}`, `upperleg01.${side}`, `wrist.${side}`].map(at) as [
+          number[],
+          number[],
+          number[],
+        ];
+        // how far the wrist is from the nearest place on the thigh
+        const along = hip.map((x, k) => x - (knee[k] as number));
+        const share =
+          along.reduce((sum, x, k) => sum + x * ((wrist[k] as number) - (knee[k] as number)), 0) /
+          along.reduce((sum, x) => sum + x * x, 0);
+        const near = Math.min(Math.max(share, 0), 1);
+        const off = Math.hypot(...wrist.map((x, k) => x - (knee[k] as number) - near * (along[k] as number)));
+        assert.ok(
+          off < 0.14 && near < 0.6,
+          `${years} years: ${side} is ${off.toFixed(3)} m off the thigh, ${near.toFixed(2)} up it`,
+        );
+      }
+    }
 });
