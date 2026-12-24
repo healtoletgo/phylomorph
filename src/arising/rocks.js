@@ -157,6 +157,7 @@ fn groundH(w: vec2f) -> f32 {
 /** Landfall's skin of bare rock, on a boulder or a cliff, and its rough surface under the sun (shaders.ts rockSkin, lit, shade). */
 export const ROCK_SKIN = /* wgsl */ `
 struct Skin { colour: vec3f, facing: vec3f }
+const ASKEW = mat3x3f(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // a turn, no axis near another
 // m: the place, metres, z south; slow: the stone's tone, 0 to 1; open: 1, less in a cleft; low: 0 at the damp ground, to 1
 fn rockSkin(stone_: vec3f, facing: vec3f, m: vec3f, slow: f32, open: f32, low: f32, fp: f32, seed: u32) -> Skin {
   let salt = streamSalt(seed, S_ROCK_SPECK);
@@ -168,12 +169,15 @@ fn rockSkin(stone_: vec3f, facing: vec3f, m: vec3f, slow: f32, open: f32, low: f
   let b = resolved(0.03, fp);
   let c = resolved(0.008, fp);
   if (a > 0.0) { mid = mix(none, vnoise3Grad(m * 6.0, salt), a); }
-  if (b > 0.0) { fine = mix(none, vnoise3Grad(m * 34.0, salt), b); }
-  if (c > 0.0) { grain = mix(none, vnoise3Grad(m * 130.0, salt), c); }
+  // (each size lies its own way, and the fine is bent by the one before it: on the same axes their squares show)
+  if (b > 0.0) { fine = mix(none, vnoise3Grad(ASKEW * m * 34.0 + 1.2 * mid.xyz, salt), b); }
+  if (c > 0.0) { grain = mix(none, vnoise3Grad(m * ASKEW * 130.0, salt), c); }
+  fine = vec4f(fine.xyz * ASKEW, fine.w);
+  grain = vec4f(ASKEW * grain.xyz, grain.w);
   var alb = stone_ * mix(vec3f(0.72, 0.64, 0.55), vec3f(1.18, 1.16, 1.12), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
   let spots = 0.45 * slow + 0.35 * mid.w + 0.2 * fine.w;
-  let lichen = smoothstep(0.5, 0.58, spots + 0.16 * (facing.y - 0.45)) * smoothstep(0.3, 0.9, low);
-  alb = mix(alb, stone_ * vec3f(1.55, 1.62, 1.28), 0.75 * lichen);
+  let lichen = smoothstep(0.47, 0.64, spots + 0.16 * (facing.y - 0.45)) * smoothstep(0.3, 0.9, low);
+  alb = mix(alb, stone_ * vec3f(1.45, 1.52, 1.28), 0.6 * lichen);
   alb *= (0.8 + 0.4 * fine.w) * (0.8 + 0.4 * grain.w) * open * mix(0.6, 1.0, low);
   let g = 0.22 * mid.xyz + 0.2 * fine.xyz + 0.16 * grain.xyz;
   return Skin(alb, normalize(facing - g + facing * dot(g, facing)));

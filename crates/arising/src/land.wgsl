@@ -179,8 +179,11 @@ fn landRock(land: ptr<function, Land>, cut: Gullies, m: vec3f, fp: f32) {
     var fine = LAND_NONE;
     var grain = LAND_NONE;
     if a > 0.0 { mid = mix(LAND_NONE, vnoise3Grad(m * 6.0, speck), a); }
-    if b > 0.0 { fine = mix(LAND_NONE, vnoise3Grad(m * 34.0, speck), b); }
-    if c > 0.0 { grain = mix(LAND_NONE, vnoise3Grad(m * 130.0, speck), c); }
+    // (each size lies its own way: rocks.js, rockSkin)
+    if b > 0.0 { fine = mix(LAND_NONE, vnoise3Grad(LIE * m * 34.0 + 1.2 * mid.xyz, speck), b); }
+    if c > 0.0 { grain = mix(LAND_NONE, vnoise3Grad(m * LIE * 130.0, speck), c); }
+    fine = vec4f(fine.xyz * LIE, fine.w);
+    grain = vec4f(LIE * grain.xyz, grain.w);
     var col = LAND_ROCK * mix(vec3f(0.66, 0.63, 0.59), vec3f(1.14, 1.15, 1.16), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
     let spots = 0.45 * slow + 0.35 * mid.w + 0.2 * fine.w;
     col = mix(col, LAND_ROCK * vec3f(1.45, 1.52, 1.28), 0.45 * smoothstep(0.48, 0.66, spots + 0.16 * (facing.y - 0.45)));
@@ -268,8 +271,9 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f, ungrown: f32) -> Land {
         land = Land(mix(land.colour, rock.colour, bare), normalize(mix(land.facing, rock.facing, bare)),
             mix(land.hollow, rock.hollow, bare), land.stand);
     }
-    // the season's snow lies wherever it is not too steep for it, in patches while it is coming or going
-    var fallen = snow.z * (1.0 - smoothstep(0.6, 1.0, tilt)) * smoothstep(0.0, 0.4, at.y);
+    // the season's snow lies wherever it is not too steep for it, the gullies of a face holding some; in patches while it
+    // is coming or going
+    var fallen = snow.z * (1.0 - smoothstep(0.6, 1.0, tilt - 0.9 * cut.deep)) * smoothstep(0.0, 0.4, at.y);
     if fallen > 0.0 && fallen < 1.0 {
         let patch_ = mix(0.5, vnoise(m.xz * 0.9, 77u), resolved(1.1, fp));
         fallen = smoothstep(0.7 * patch_, 0.7 * patch_ + 0.3, fallen);
