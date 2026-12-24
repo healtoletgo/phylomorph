@@ -19,47 +19,38 @@ export function createBellSound(sounds) {
     long = sound.duration;
     return sound;
   }
-  /** The sound of one bell. Each stroke is given to the sound's own clock well before it is due, so a picture that falls behind
-   * never holds it up. @param {{count: number, interval: number}} of @param {number} began by its own time
-   * @param {import('./processes.js').With} with_ */
-  function begin({ count, interval }, began, with_) {
+  /** The sound of one stroke. It is given to the sound's own clock well before it is due, so a picture that falls behind never holds
+   * it up. @param {number} struck when it is due, by its own time @param {import('./processes.js').With} with_ */
+  function begin(struck, with_) {
     const { time, alone } = with_;
     let on = /** @type {{context: AudioContext, sound: AudioBuffer, out: GainNode}|null} */ (null);
-    /** the next stroke to give, and the timer that gives them */
-    let next = 0;
     let timer = 0;
-    /** those given, and when each sounds, by the sound's clock */
-    let given = /** @type {{i: number, at: number, source: AudioBufferSourceNode}[]} */ ([]);
-    /** Give the sound's clock the strokes that are due soon. */
+    /** the stroke, once given, and when it sounds, by the sound's clock */
+    let given = /** @type {{at: number, source: AudioBufferSourceNode}|null} */ (null);
     function give() {
-      if (!on || time.paused() || on.context.state !== 'running') return;
+      if (!on || given || time.paused() || on.context.state !== 'running') return;
       const { context, sound, out } = on;
-      for (; next < count; next++) {
-        const due = began + next * interval - time.now();
-        if (due > AHEAD) return;
-        if (due < -LATE) continue;
-        const source = new AudioBufferSourceNode(context, { buffer: sound });
-        source.connect(out);
-        const at = context.currentTime + Math.max(0, due);
-        source.start(at);
-        given.push({ i: next, at, source });
-      }
+      const due = struck - time.now();
+      if (due > AHEAD) return;
       clearInterval(timer);
+      if (due < -LATE) return;
+      const source = new AudioBufferSourceNode(context, { buffer: sound });
+      source.connect(out);
+      const at = context.currentTime + Math.max(0, due);
+      source.start(at);
+      given = { at, source };
     }
     function giveOn() {
       clearInterval(timer);
       timer = window.setInterval(() => alone(give), (1000 * AHEAD) / 4);
       give();
     }
-    /** The strokes that have not sounded are taken back, and one that is ringing rings out. */
+    /** A stroke that has not sounded is taken back, and one that is ringing rings out. */
     function pause() {
       clearInterval(timer);
-      if (!on) return;
-      const { currentTime } = on.context;
-      const back = given.filter(({ at }) => at > currentTime);
-      for (const { source } of back) source.stop();
-      if (back[0]) next = back[0].i;
-      given = [];
+      if (!on || !given || given.at <= on.context.currentTime) return;
+      given.source.stop();
+      given = null;
     }
     const again = () => {
       pause();
@@ -73,7 +64,7 @@ export function createBellSound(sounds) {
     return {
       pause,
       resume: () => on && giveOn(),
-      /** Fade what sounds, and give it no more strokes. */
+      /** Fade what sounds. */
       end() {
         clearInterval(timer);
         on = null;

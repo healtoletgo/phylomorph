@@ -20,7 +20,7 @@ import { validate } from './validation.js';
 import { waterOf } from './water-store.js';
 
 export const snowDefaults = { snowLine: estuary.materials.snowAt[0], snow: true };
-export const views = estuary.views;
+export const { views, scores } = estuary;
 export function framing(index, aspect) {
   const { pan: yaw, tilt: pitch, fov } = views[index];
   // Keep the reference's 50° landscape limit. In portrait give the

@@ -50,13 +50,14 @@ const rust = linesOf(/\.rs$/, 'Rust');
 const wgsl = linesOf(/\.wgsl$/, 'WGSL');
 const script = linesOf(/\.[jt]s$/, 'JavaScript and TypeScript');
 
-const scripts = (JSON.parse(read('package.json')) as { scripts?: Record<string, string> }).scripts;
-const viewerFiles = scripts?.['test:arising']?.match(/\S+\.test\.[jt]s\b/g);
-if (!viewerFiles)
-  fail('package.json', 'the script "test:arising" names no test files', '"node --test tests/a.test.js"');
+/** Arising's own: every tests/*.test.js, as "test:arising" runs them */
+const viewerFiles = fs
+  .readdirSync(new URL('tests/', root))
+  .filter((name) => name.endsWith('.test.js'))
+  .map((name) => `tests/${name}`);
 
 /** tests as written: one made in a loop counts once */
-const viewer = (viewerFiles ?? []).reduce(
+const viewer = viewerFiles.reduce(
   (n, f) => n + atLeastOne(read(f).match(/^\s*(?:test|it)\(/gm)?.length ?? 0, `tests in ${f}`),
   0,
 );

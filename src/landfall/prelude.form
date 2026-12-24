@@ -275,6 +275,18 @@ let passing = object {
   input name: Text
   input rate: Number = 1000
 }
+// A silence: nothing begins for so long.
+let silence = object {
+  input name: Text
+  input duration: Time
+}
+// A score: leaves played in order, all of them so many times over; forever is until it is stopped.
+let forever = 1/0
+let score = object {
+  input name: Text
+  input contents: List
+  input repeat: Number = 1
+}
 // A heart that beats, and is only heard: from one beat to the next on average, how far one differs
 // from the next, and how much of that follows the breath.
 let heart = object {
@@ -283,11 +295,9 @@ let heart = object {
   input variability: Time = 0.06s
   input coherence: Number = 0.9
 }
-// A bell: so many strokes, one each interval. The seed's stone sounds, and a ring of light runs out over the land.
+// A bell: one stroke. The seed's stone sounds, and a ring of light runs out over the land. (A score has more of them.)
 let bell = object {
   input name: Text
-  input count: Number = 1
-  input interval: Time = 12s
 }
 // An attending: attention rests on one thing after another, so many breaths on each. on: people, the sun, the moon, the
 // stars, the flowers, and views the world lists.
@@ -342,3 +352,14 @@ let world = object {
   input views: List = []
   input matter: Matter = plain
 }
+
+// What any world can begin from the page's own menu; a world adds its own with scores = [...].
+let scores = [
+  passing { name = "Time as it is"; rate = 1 },
+  passing { name = "A minute each second"; rate = 60 },
+  passing { name = "A day in a minute"; rate = 1440 },
+  passing { name = "Time running back"; rate = -1000 },
+  breathing { name = "Ten breaths" },
+  bell { name = "The bell" },
+  score { name = "A bell now and then"; repeat = forever; contents = [bell {}, silence { duration = 600s }] }
+]

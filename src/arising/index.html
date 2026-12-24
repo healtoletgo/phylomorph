@@ -219,8 +219,8 @@
             <button type="button" id="orbit">Release Sun</button>
           </div>
           <div id="axis-grid" hidden></div>
-          <fieldset id="rate" hidden>
-            <legend>Speed</legend>
+          <fieldset id="scores" hidden>
+            <legend>Begin</legend>
           </fieldset>
         </div>
         <div class="orient-main">
@@ -255,9 +255,6 @@
                     <option disabled value="">Custom</option>
                   </select></label
                 >
-                <button type="button" class="orient-play" id="view-play" hidden aria-label="Pause animation">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
-                </button>
               </div>
               <div class="axis-picker lens-picker" hidden>
                 <svg
@@ -294,8 +291,8 @@
                 class="orient-play"
                 id="coast-play"
                 hidden
-                aria-label="Choose playback speed"
-                aria-controls="rate"
+                aria-label="Begin something"
+                aria-controls="scores"
                 aria-expanded="false"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>

@@ -11,55 +11,79 @@ const GROW = 16;
 
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
 
-/** @param {{current: () => any, change: (patch: any) => unknown, hour: {take: () => void, taken: () => boolean}, still: () => boolean, busy: () => boolean}} given
+/** Whose act a motion is: `change` moves things in their name, `take` ends what else moves the hour, and `taken` says that something
+ * else does. @typedef {{change: (patch: any) => unknown, take: () => void, taken: () => boolean}} Hand */
+
+/** @param {{current: () => any, change: (patch: any) => unknown, hour: Pick<Hand, 'take' | 'taken'>, still: () => boolean, busy: () => boolean}} given
  *   `hour.take` ends what moves the hour, and `hour.taken` says that something new does; `still` says that nothing may move by itself */
 export function createMotion({ current, change, hour: day, still, busy }) {
   let frame = 0;
   let turning = 0;
+  let running = 0;
   /** the gaze as a practice's last turn left it, or null once another hand has moved it */
   let turned = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
   let growing = 0;
   let changing = 0;
+  /** the hour a run is on its way to */
+  let toward = /** @type {number|null} */ (null);
+  /** End the turn of the gaze; the day's run, the weather and what grows go on. */
   function halt() {
     cancelAnimationFrame(frame);
     cancelAnimationFrame(turning);
     turned = null;
   }
-  /** Move to a view, to an hour, or both; any other hand on what it moves ends it. */
-  function glide(patch, seconds) {
-    halt();
-    // (before the first step, for a passing hour would be moved by then)
-    const moves = patch.hour !== undefined || Boolean(patch.date);
-    if (moves) day.take();
-    const from = current();
-    if (patch.date && patch.date !== from.date) change({ date: patch.date });
-    const start = current();
-    const { yaw, pitch, fov, hour } = { ...start, ...patch };
-    // the shorter way round, and always onward through the day
-    const round = wrap(yaw - start.yaw + 180, 360) - 180;
-    const onward = wrap(hour - start.hour, 24);
-    const at = (t) => ({
-      ...(patch.yaw !== undefined && {
-        yaw: start.yaw + round * t,
-        pitch: start.pitch + (pitch - start.pitch) * t,
-        fov: start.fov * (fov / start.fov) ** t,
-      }),
-      ...(patch.hour !== undefined && { hour: wrap(start.hour + onward * t, 24) }),
-    });
-    if (still()) return void change(at(1));
+  const person = { change, ...day };
+  /** Bring some fields to where they go in so many seconds: any other hand on them ends it, as does `ended`. `keep` is given each
+   * frame asked for, to end it by. */
+  function bring(fields, at, seconds, move, keep, ended = () => false, over = () => {}) {
     const began = performance.now();
     // (what else changes meanwhile, such as the growth, is not its business)
-    const moved = Object.keys(at(0));
-    let expected = start;
+    let expected = current();
     const step = (now) => {
-      if (moved.some((field) => current()[field] !== expected[field]) || busy()) return;
-      if (moves && day.taken()) return;
+      if (fields.some((field) => current()[field] !== expected[field]) || busy() || ended()) return over();
       const t = Math.min(1, (now - began) / 1000 / seconds);
-      change(at(ease(Math.max(0, t))));
+      move(at(ease(Math.max(0, t))));
       expected = current();
-      if (t < 1) frame = requestAnimationFrame(step);
+      if (t < 1) keep(requestAnimationFrame(step));
+      else over();
     };
-    frame = requestAnimationFrame(step);
+    keep(requestAnimationFrame(step));
+  }
+  /** Run to a date and an hour, always onward through the day. @param {{date?: string, hour?: number}} to @param {number} seconds */
+  function run(to, seconds, hand = person) {
+    cancelAnimationFrame(running);
+    toward = null;
+    // (before the first step, for a passing hour would be moved by then)
+    hand.take();
+    if (to.date && to.date !== current().date) hand.change({ date: to.date });
+    if (to.hour === undefined) return;
+    const { hour } = current();
+    const onward = wrap(to.hour - hour, 24);
+    const at = (t) => ({ hour: wrap(hour + onward * t, 24) });
+    if (still()) return void hand.change(at(1));
+    toward = to.hour;
+    const keep = (id) => {
+      running = id;
+    };
+    bring(['hour'], at, seconds, hand.change, keep, hand.taken, () => {
+      toward = null;
+    });
+  }
+  /** Turn to a view, the shorter way round. @param {{yaw?: number, pitch?: number, fov?: number}} to @param {number} seconds */
+  function glide(to, seconds) {
+    halt();
+    const start = current();
+    const { yaw, pitch, fov } = { ...start, ...to };
+    const round = wrap(yaw - start.yaw + 180, 360) - 180;
+    const at = (t) => ({
+      yaw: start.yaw + round * t,
+      pitch: start.pitch + (pitch - start.pitch) * t,
+      fov: start.fov * (fov / start.fov) ** t,
+    });
+    if (still()) return void change(at(1));
+    bring(['yaw', 'pitch', 'fov'], at, seconds, change, (id) => {
+      frame = id;
+    });
   }
   /** Turn the gaze for a practice, beside whatever else goes on, the day's passing too: at once for its `first` turn, and
    * then only while the gaze is as the last one left it, so whoever looks elsewhere keeps their own. */
@@ -147,10 +171,12 @@ export function createMotion({ current, change, hour: day, still, busy }) {
   }
   return {
     glide,
+    run,
+    /** the hour that a run is still on its way to, as `aim` */
+    aim: () => /** @type {{aim?: number}} */ (toward === null ? {} : { aim: toward }),
     turn,
     grow,
     weather,
-    /** end the turn, or the run to another hour; the weather and what grows go on */
     halt,
   };
 }

@@ -78,7 +78,6 @@ export async function createWalking(context, { things: { rocks }, still }) {
   let prints = [];
   /** the walk they are of @type {{time: import('./time.js').Time, alone: (work: () => void) => void}|null} */
   let now = null;
-  let began = 0;
   let long = 0;
   /** when it was let go, seconds (Infinity: it was not) */
   let gone = Infinity;
@@ -87,7 +86,7 @@ export async function createWalking(context, { things: { rocks }, still }) {
   let seen = /** @type {GPUTextureView|null} */ (null);
   /** the share of a print that is lit */
   function lit({ falls }, at) {
-    const t = at - began;
+    const t = at;
     if (still()) return Number(at < gone && t < long);
     const last = 1 - ease((at - gone) / 1.2);
     return ease((t - falls) / COMES) * (1 - ease((t - falls - COMES - STAYS) / GOES)) * last;
@@ -99,7 +98,7 @@ export async function createWalking(context, { things: { rocks }, still }) {
   function prepare() {
     if (!now || !held) return;
     const at = now.time.now();
-    if (at - began > long || at > gone + 1.2) return end();
+    if (at > long || at > gone + 1.2) return end();
     const picture = hits();
     if (picture && picture !== seen) {
       seen = picture;
@@ -156,7 +155,6 @@ export async function createWalking(context, { things: { rocks }, still }) {
       }
       const mine = { time, alone };
       now = mine;
-      began = time.now();
       long = (count - 1) * interval + COMES + STAYS + GOES;
       gone = Infinity;
       const middle = prints[Math.floor(prints.length / 2)].at;
@@ -164,7 +162,7 @@ export async function createWalking(context, { things: { rocks }, still }) {
       return {
         gaze: { yaw: gaze.yaw, pitch, fov: Math.max(46, gaze.fov) },
         moving: () => now === mine,
-        progress: () => `step ${Math.min(count, Math.floor((time.now() - began) / interval) + 1)} of ${count}`,
+        progress: () => `step ${Math.min(count, Math.floor(time.now() / interval) + 1)} of ${count}`,
         /** (they are put out early) */
         stop() {
           if (now === mine && gone === Infinity) gone = time.now();

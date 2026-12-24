@@ -1,11 +1,12 @@
 // What stands on the estuary: Landfall's own scene (src/landfall/scenes/bellstone-estuary.form), evaluated once at
 // build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
-import type { Leaf, Seed } from '../src/landfall/form/eval.ts';
+import type { Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { type Cover, cover } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
+import { forPage } from './arising-leaves.ts';
 import { people, type Shown } from './arising-people.ts';
 import { type Within, within } from './arising-within.ts';
 
@@ -27,13 +28,6 @@ interface Matter {
   clear: number;
 }
 
-/** the page tells how far one sees in kilometres, as bellstone-estuary.json does */
-const inKilometres = (leaf: Leaf): Leaf => {
-  if ('leaves' in leaf) return { ...leaf, leaves: leaf.leaves.map(inKilometres) };
-  if (!('weather' in leaf)) return leaf;
-  return { ...leaf, weather: { ...leaf.weather, visibility: leaf.weather.visibility / 1000 } };
-};
-
 export async function things(): Promise<{
   json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; water: Water; cover: Cover };
   /** by the name of the file each is */
@@ -50,7 +44,7 @@ export async function things(): Promise<{
   const { shown, bin, bodies } = people(w.people);
   const { runs, bin: inside } = await within(bodies);
   const json = {
-    seeds: w.seeds.map((one) => ({ ...one, leaves: one.leaves.map(inKilometres) })),
+    seeds: w.seeds.map((one) => ({ ...one, leaves: one.leaves.map(forPage) })),
     ...{ people: shown.map((one, i) => ({ ...one, within: runs[i] as Within })) },
     water: {
       ...{ river: water(w.river), sea: water(w.ocean) },

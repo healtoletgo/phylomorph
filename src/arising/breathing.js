@@ -4,16 +4,16 @@
 import { BREATHING, FLIGHT } from './breathing-wgsl.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { DROP as BREATHING_DROP } from './lengths.js';
 import { focal, project } from './lens.js';
 import { darkness } from './light.js';
 
+const { comes: COMES, home: GOES_HOME } = BREATHING_DROP;
 /** metres before the Eye, the circle's radius, and the drop's at rest and with all its ink */
 export const AWAY = 3.2;
 const RADIUS = 0.5;
 const DROP = { small: 0.045, full: 0.1 };
 /** seconds it takes to come, to go home, and to gather when it is let go early */
-const COME = 3;
-const HOME = 2.6;
 const EARLY = 1.6;
 /** what a breath out adds to the wind, and a breath in takes from it, m/s */
 const AIR = { out: 3.2, in: 1.2 };
@@ -36,9 +36,9 @@ export const brush = (u) => 0.42 + 0.58 * Math.max(0, Math.sin(Math.PI * Math.mi
  */
 /** @param {Breathing} of @param {number} time @returns {Stage} */
 export function stageAt({ count, inhale, exhale }, time) {
-  if (time < COME) return { doing: 'coming', breath: 0, share: time / COME };
+  if (time < COMES) return { doing: 'coming', breath: 0, share: time / COMES };
   const each = inhale + exhale;
-  const t = time - COME;
+  const t = time - COMES;
   const breath = Math.floor(t / each);
   const into = t - breath * each;
   if (breath < count)
@@ -48,7 +48,7 @@ export function stageAt({ count, inhale, exhale }, time) {
   const after = t - count * each;
   if (after < each) return { doing: 'closed', breath: count, share: after / each };
   if (after < each + exhale) return { doing: 'gathering', breath: count, share: (after - each) / exhale };
-  const home = (after - each - exhale) / HOME;
+  const home = (after - each - exhale) / GOES_HOME;
   return home < 1 ? { doing: 'home', breath: count, share: home } : { doing: 'over', breath: count, share: 1 };
 }
 
@@ -88,8 +88,8 @@ export async function createBreathing(
   });
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
 
-  /** the one going on: when it began (s), what it is, where it hangs and where its stone is
-   * @type {{began: number, of: Breathing, at: number[], right: number[], up: number[], home: number[],
+  /** the one going on: what it is, where it hangs and where its stone is
+   * @type {{of: Breathing, at: number[], right: number[], up: number[], home: number[],
    *   let: ({at: number} & typeof drawn) | null, time: import('./time.js').Time, sound: import('./breath-sound.js').Sounding, alone: (work: () => void) => void} | null} */
   let now = null;
   let drop = /** @type {number[]|null} */ (null);
@@ -103,12 +103,12 @@ export async function createBreathing(
   /** the stage, when it may have been let go early */
   function stage() {
     if (!now) return null;
-    if (!now.let) return stageAt(now.of, now.time.now() - now.began);
+    if (!now.let) return stageAt(now.of, now.time.now());
     // (with nothing laid there is nothing to gather)
     const gathers = now.let.laid > 0 ? EARLY : 0;
     const t = now.time.now() - now.let.at;
     if (t < gathers) return { doing: /** @type {const} */ ('gathering'), breath: 0, share: t / gathers };
-    const home = (t - gathers) / HOME;
+    const home = (t - gathers) / GOES_HOME;
     return { doing: /** @type {'home' | 'over'} */ (home < 1 ? 'home' : 'over'), breath: 0, share: home };
   }
   function laidAt({ doing, breath, share }) {
@@ -197,7 +197,7 @@ export async function createBreathing(
   return {
     name: 'breathing',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: ['breath'], uses: [] },
+    ...{ needs: ['breath'], uses: [], controls: [volume] },
     moving: () => Boolean(stage()) && !now?.time.paused(),
     prepare: () => (now ? now.alone(prepare) : end()),
     blended(pass, format) {
@@ -217,8 +217,8 @@ export async function createBreathing(
       const [a, b] = [gaze.yaw, gaze.pitch].map((x) => (x * Math.PI) / 180);
       const ahead = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
       const mine = {
-        ...{ time, alone, began: time.now(), of, at: ahead.map((x) => AWAY * x), home: home(), let: null },
-        sound: breathSound.begin(of, time.now() + COME, with_),
+        ...{ time, alone, of, at: ahead.map((x) => AWAY * x), home: home(), let: null },
+        sound: breathSound.begin(of, COMES, with_),
         right: [Math.cos(a), 0, -Math.sin(a)],
         up: [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)],
       };
@@ -244,7 +244,6 @@ export async function createBreathing(
         },
         pause: mine.sound.pause,
         resume: mine.sound.resume,
-        controls: [volume],
         stage: going,
         progress() {
           const at = going();

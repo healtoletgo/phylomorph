@@ -523,7 +523,9 @@ world {
         attending { name = "Widening"; on = [someone, flowers, hillside, summit, stars] },
         attending { name = "Body scan"; on = [someone]; breaths = 6 },
         attending { name = "The lights"; on = [sun, moon, stars] }] },
-      bell { name = "The bell"; count = 3 },
+      score { name = "The bell"; repeat = 3; contents = [bell {}, silence { duration = 12s }] },
+      score { name = "Settling"; contents = [
+        hillside, bell {}, silence { duration = 20s }, breathing { name = "Six breaths"; count = 6 }, bell {}] },
       walking { name = "Footfalls" },
       breathing { name = "Ten breaths" },
       heart { name = "A calm heart"; interval = 1.07s }

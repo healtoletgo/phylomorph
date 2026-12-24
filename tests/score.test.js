@@ -6,7 +6,9 @@ const silence = (duration) => ({ silence: { duration } });
 const bell = { bell: {} };
 const passing = (rate) => ({ passing: { rate } });
 const score = (contents, repeat) => ({ score: { contents, ...(repeat && { repeat }) } });
-const lengthOf = (leaf) => leaf.silence?.duration ?? leaf.breathing?.lasts ?? 0;
+const heart = { heart: {} };
+const lengthOf = (leaf) =>
+  leaf.passing || leaf.heart ? 'beside' : (leaf.silence?.duration ?? leaf.breathing?.lasts ?? 0);
 const clock = (leaf) => clockOf(leaf, lengthOf);
 const kind = ({ leaf }) => Object.keys(leaf)[0];
 const begins = (of, from, to) => [...clock(of).between(from, to)].map((part) => [part.began, kind(part)]);
@@ -38,7 +40,7 @@ test('a leaf by itself is a score of one part', () => {
   assert.deepEqual(begins(bell, 0, 1), [[0, 'bell']]);
 });
 test('a score that goes on forever begins its parts again and again', () => {
-  const now = score([bell, silence(600)], Infinity);
+  const now = score([bell, silence(600)], 'forever');
   assert.equal(clock(now).length, Infinity);
   assert.deepEqual(begins(now, 6e6, 6e6 + 600), [
     [6e6, 'bell'],
@@ -96,7 +98,7 @@ test('a passing with nothing of any length after it goes on until it is stopped'
   assert.deepEqual(on(followed, 10), []);
 });
 test('what could never be played is refused, by name', () => {
-  const forever = score([silence(1)], Infinity);
+  const forever = score([silence(1)], 'forever');
   assert.throws(() => clock(score([])), /no contents/);
   assert.throws(() => clock(score([forever, { name: 'Last', bell: {} }])), /"Last" comes after/);
   assert.throws(() => clock(score([silence(1), forever], 2)), /never comes round/);
@@ -124,4 +126,25 @@ test('what is no leaf, or no length, is refused by its place', () => {
   assert.throws(() => clock(score([{ name: 'More', leaves: [bell] }])), /"More" is a shoot/);
   for (const length of ['5', 1e-7, -1])
     assert.throws(() => clock(score([silence(length)])), /part 1 is .* seconds long/);
+});
+test('a heart goes on beside a passing, each until another of its own kind', () => {
+  const fast = passing(1000);
+  const both = score([heart, passing(1), silence(10), fast, silence(10)]);
+  assert.deepEqual(on(both, 5), [both.score.contents[2], heart, passing(1)]);
+  assert.deepEqual(on(both, 15), [both.score.contents[4], heart, fast]);
+  assert.deepEqual(on(both, 20), []);
+});
+test('what may still begin', () => {
+  const left = (of, time) =>
+    clock(of)
+      .left(time)
+      .map((leaf) => Object.keys(leaf)[0]);
+  assert.deepEqual(left(settling, 0), ['view', 'bell', 'silence', 'breathing']);
+  assert.deepEqual(left(settling, 30.1), ['bell']);
+  assert.deepEqual(left(settling, 91), []);
+  const forever = score([breathing, score([bell, silence(5)], 'forever')]);
+  assert.deepEqual(left(forever, 1e6), ['bell', 'silence']);
+  const twice = score([bell, silence(5)], 2);
+  assert.deepEqual(left(twice, 3), ['bell', 'silence']);
+  assert.deepEqual(left(twice, 8), []);
 });

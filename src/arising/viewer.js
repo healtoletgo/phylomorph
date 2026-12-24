@@ -1,5 +1,6 @@
 // @ts-check
 
+import estuary from './bellstone-estuary.json' with { type: 'json' };
 import { createChoices } from './choices.js';
 import { angles, body, keys, moment } from './clock.js';
 import { startConsciousness } from './consciousness.js';
@@ -10,7 +11,6 @@ import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { drawnOver, leaveOpening } from './opening.js';
 import { createOwners } from './owners.js';
-import { RATES, rateName } from './passing.js';
 import { createPlay } from './play.js';
 import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
 import { reconnect, reconnected } from './reconnect.js';
@@ -242,13 +242,17 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   let drawCount = 0;
   /** when the first picture was drawn, ms from the page's start @type {number|null} */
   let firstAt = null;
+  /** Someone changes something, and takes it from what else moves it. */
   function change(patch) {
+    if (['hour', 'date', 'sun', 'elevation'].some((k) => k in patch)) owners.act('hour');
+    return move(patch);
+  }
+  function move(patch) {
     const next = { ...view, ...patch };
 
     if (!('sun' in patch) && ['hour', 'date', 'latitude'].some((k) => k in patch)) next.sun = null;
     if ('elevation' in patch) next.sun = [body(view, 0)[0], patch.elevation];
     validate(next);
-    if (['hour', 'date', 'sun', 'elevation'].some((k) => k in patch)) owners.act('hour');
     if ('yaw' in patch || 'pitch' in patch) follow = null;
     {
       const { clientWidth: w, clientHeight: h } = canvas;
@@ -269,22 +273,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     schedule();
     return waiting;
   }
-  /** the day's passing as the page last showed it */
-  let dayShown = '';
-  /** What goes on has been told: draw if it moves anything, and show on the page how the day passes. */
+  /** What goes on has been told: draw if it moves anything. */
   function told() {
-    const paused = play.day();
-    const now = `${paused} ${play.passing.rate()}`;
-    if (now !== dayShown) {
-      dayShown = now;
-      dirty = true; // (the list of views follows it)
-      const passes = paused === false;
-      const does = passes ? 'Pause the day' : 'Let the day go on';
-      el('view-play').setAttribute('aria-label', paused === null ? 'Let the day pass' : does);
-      playButton.setAttribute('aria-label', paused === null ? 'Let the day pass: choose a speed' : does);
-      for (const button of [playButton, el('view-play')])
-        button.querySelector('path')?.setAttribute('d', passes ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M7 4 20 12 7 20Z');
-    }
     if (moves()) schedule();
   }
   function drawIfChanged() {
@@ -373,6 +363,12 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     fail,
     diagnostics: () => ({ flight, pressure }),
   });
+  /** The day has passed to an hour, which may not have been drawn. */
+  const arrive = (day) => {
+    setView({ ...view, ...day, sun: null });
+    dirty = true;
+    schedule();
+  };
   /** A change that comes by itself: what grows meanwhile does not end the following of a body. */
   const moveOn = (patch) => {
     if (['yaw', 'pitch', 'fov'].some((field) => field in patch)) follow = null;
@@ -380,7 +376,14 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   };
   const play = createPlay({
     ...{ owners, rows: consciousness.going, clock: runtime.clock ?? (() => performance.now() / 1000) },
-    ...{ current, change: moveOn, still: runtime.still ?? (() => el('still').checked), busy: () => busy },
+    ...{
+      current,
+      change: moveOn,
+      move: (patch) => void move(patch),
+      arrive,
+      still: runtime.still ?? (() => el('still').checked),
+      busy: () => busy,
+    },
     ...{ unpin: () => el('coast-unpin').click(), fail, told },
   });
   const close = () => {
@@ -442,32 +445,43 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   }
   el('reset').onclick = reset;
   window.addEventListener('resize', () => change({}));
-  const speeds = el('rate');
-  function closeSpeeds() {
-    speeds.hidden = true;
+  const menu = el('scores');
+  function closeMenu() {
+    menu.hidden = true;
     playButton.setAttribute('aria-expanded', 'false');
   }
-  playButton.onclick = () => {
-    if (play.day() !== null) return play.toggleDay();
-    if (!speeds.hidden) return closeSpeeds();
-    speeds.hidden = false;
-    playButton.setAttribute('aria-expanded', 'true');
-    speeds.querySelector('button')?.focus({ preventScroll: true });
-  };
-  for (const rate of RATES) {
-    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: rateName(rate) });
+  /** One of the menu's buttons. @param {string} name @param {() => void} run */
+  function choice(name, run) {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
     button.onclick = () => {
-      play.pass(rate);
-      closeSpeeds();
+      run();
+      closeMenu();
       playButton.focus({ preventScroll: true });
     };
-    speeds.append(button);
+    return button;
   }
+  /** where the nearest seed's stone is, for what begins from one */
+  const home = () => {
+    const homes = (runtime.seeds ?? []).map((seed) => seed.home());
+    return homes.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0] ?? [0, 0, 0];
+  };
+  playButton.onclick = () => {
+    if (!menu.hidden) return closeMenu();
+    const paused = play.day();
+    const day = paused === null ? [] : [choice(paused ? 'Let the day go on' : 'Pause the day', play.toggleDay)];
+    // (some wait for what plays them to be made)
+    const scores = [...estuary.scores.anywhere, ...(study?.scores.here ?? [])].filter(play.can);
+    const legend = /** @type {Element} */ (menu.querySelector('legend'));
+    menu.replaceChildren(legend, ...day, ...scores.map((leaf) => choice(leaf.name, () => play.begin(leaf, home))));
+    menu.hidden = false;
+    playButton.setAttribute('aria-expanded', 'true');
+    menu.querySelector('button')?.focus({ preventScroll: true });
+  };
   document.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.target instanceof Node && !speeds.contains(event.target) && !playButton.contains(event.target))
-        closeSpeeds();
+      if (event.target instanceof Node && !menu.contains(event.target) && !playButton.contains(event.target))
+        closeMenu();
     },
     true,
   );
@@ -477,14 +491,13 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     'keydown',
     (event) => {
       if (event.key !== 'Escape') return;
-      if (!speeds.hidden) closeSpeeds();
+      if (!menu.hidden) closeMenu();
       else if (document.querySelector(OPEN) || !(play.processes.stopNewest() || choices?.escape())) return;
       event.preventDefault();
       event.stopPropagation();
     },
     { capture: true },
   );
-  el('view-play').onclick = play.toggleDay;
   el('coast-unpin').onclick = () => {
     unpin();
     runtime.unselect?.();
@@ -499,10 +512,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     study,
     views: definition.views,
     following: () => follow,
-    passingRate: play.passing.rate,
-    choose(item) {
+    choose() {
       follow = null;
-      if (item?.passing) play.pass(item.passing.rate);
     },
     aim(index) {
       follow = index;

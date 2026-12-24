@@ -7,6 +7,7 @@ import type { Node } from '../src/landfall/field.ts';
 import { lookup, type Obj, read, worldOf } from '../src/landfall/form/eval.ts';
 import { DU, NT, NU, R0 } from '../src/landfall/grid.ts';
 import { sceneOf } from '../src/landfall/world.ts';
+import { forPage } from './arising-leaves.ts';
 
 const source = 'src/landfall/scenes/bellstone-estuary.form';
 const prelude = 'src/landfall/prelude.form';
@@ -140,6 +141,7 @@ const fixture = {
   growth,
   moons,
   views: world.views,
+  scores: { anywhere: world.scores.anywhere.map(forPage), here: world.scores.here.map(forPage) },
   materials: {
     base: world.matter.color,
     rock: rock.matter.color,

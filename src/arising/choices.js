@@ -4,9 +4,8 @@
 
 import { body } from './clock.js';
 
-/** seconds a turn of the gaze takes, and the day's run to another hour */
+/** seconds a turn of the gaze takes */
 const TURN = 1.8;
-const RUN = 5;
 /** the least reach of a finger, points */
 const FINGER = 26;
 
@@ -40,10 +39,10 @@ function buttonsIn(box) {
 /**
  * @param {{canvas: HTMLCanvasElement, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>,
  *   seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[], play: ReturnType<typeof import('./play.js').createPlay>,
- *   current: () => any, change: (patch: any) => unknown, busy: () => boolean}} given
+ *   current: () => any, busy: () => boolean}} given
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
  */
-export function createChoices({ canvas, seeds, within, play, current, change, busy }) {
+export function createChoices({ canvas, seeds, within, play, current, busy }) {
   const box = document.createElement('div');
   box.className = 'choices';
   const back = Object.assign(document.createElement('button'), {
@@ -55,7 +54,7 @@ export function createChoices({ canvas, seeds, within, play, current, change, bu
   document.body.append(box, back);
 
   const { processes, words } = play;
-  const { glide, grow, weather, halt } = play.motion;
+  const { glide, halt } = play.motion;
   /** the view a seed was opened from, to return to */
   let before = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
   let open = /** @type {typeof seeds[number]|null} */ (null);
@@ -96,28 +95,26 @@ export function createChoices({ canvas, seeds, within, play, current, change, bu
       glide({ yaw: leaf.view.pan, pitch: leaf.view.tilt, fov: leaf.view.fov }, TURN * 1.4);
       back.hidden = false;
     } else if (leaf.body) {
-      change({ layers: leaf.body.layers });
+      play.states.set(leaf);
       const gaze = within.frame(canvas.width, canvas.height);
       if (gaze) glide(gaze, TURN * 1.4);
       back.hidden = false;
     } else if (processes.kindOf(leaf)) {
       if (processes.begin(leaf, before ?? current(), seed.home)) back.hidden = before === null;
     } else if (leaf.sky) {
-      change({ moons: leaf.sky.moons });
+      play.states.set(leaf);
       const there = leaf.sky.moons > 0 ? moonFrom(current()) : before;
       if (leaf.sky.moons > 0 && !there) words.say('The moon is under the horizon now.');
       glide(there ?? before ?? {}, TURN * 1.4);
       back.hidden = false;
     } else if (leaf.growth || leaf.weather || leaf.look) {
       // these are seen from where one was
-      if (leaf.growth) grow(leaf.growth.grown);
-      if (leaf.weather) weather(leaf.weather);
-      if (leaf.look) change({ look: leaf.look.style });
+      play.states.set(leaf);
       if (before) {
         glide(before, TURN * 1.4);
         back.hidden = false;
       }
-    } else glide(leaf.moment, leaf.moment?.hour === undefined ? 0 : RUN);
+    } else play.states.set(leaf);
     play.update();
     lay();
   }

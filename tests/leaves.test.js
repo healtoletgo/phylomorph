@@ -44,7 +44,10 @@ test('leaves that say what they may', () => {
     'heart { name = "A" }',
     'heart { name = "A"; variability = 0s; coherence = 0 }',
     'passing { name = "A"; rate = -0.5 }',
-    'bell { name = "A"; count = 108; interval = 3s }',
+    'bell { name = "A" }',
+    'silence { name = "A"; duration = 1s }',
+    'score { name = "A"; contents = [north, bell {}, silence { duration = 3s }, score { contents = [breathing {}]; repeat = 2 }] }',
+    'score { name = "A"; repeat = forever; contents = [bell { name = "B" }, silence { duration = 3s }] }',
     'becoming { name = "A"; from = words { text = "this" }; to = words { text = "that" } }',
     'becoming { name = "A"; from = someone; to = words { text = "no\\none" } }',
   ])
@@ -62,7 +65,7 @@ test('words say something, and a becoming changes something', () => {
   refused('becoming { name = "A"; from = words { text = "a" }; to = words { text = "a" } }', /become what it is/);
   refused('becoming { name = "A"; from = someone; to = someone }', /become what it is/);
   refused('attending { name = "A"; on = [words { text = "a" }] }', /a list of one thing or more/);
-  refused('bell { name = "A"; count = 0 }', /"count" to be a whole number/);
+  refused('bell { name = "A"; count = 3 }', /no input "count"/);
 });
 test('a view leaf is one of the views, by its name too', () => {
   refused('north { name = "Another" }', /does not list/);
@@ -75,6 +78,30 @@ test('a sky, a look and a walking say what they need', () => {
   refused('passing { name = "A"; rate = 0 }', /"rate" to be a number that is not 0/);
   refused('heart { name = "A"; interval = 0.45s }', /"interval" to be a time from 0.5 to 1.5 s/);
   refused('heart { name = "A"; coherence = 2 }', /"coherence" to be a number from 0 to 1/);
+});
+test('a score plays leaves, over and over, and never a menu', () => {
+  refused('score { name = "A"; contents = [] }', /one leaf or more/);
+  refused('score { contents = [bell {}] }', /a name for each leaf/);
+  refused('score { name = "A"; contents = [bell {}]; repeat = 0 }', /"repeat" to be a whole number/);
+  refused(
+    'score { name = "A"; contents = [shoot { name = "B"; leaves = [bell { name = "C" }] }] }',
+    /a shoot is a menu/,
+  );
+  refused('score { name = "A"; contents = [silence {}] }', /duration/);
+  refused('score { name = "A"; contents = [view { pan = 3°; tilt = 0°; fov = 20° }] }', /does not list/);
+  const [leaf] = withLeaf('score { name = "A"; repeat = forever; contents = [north, bell {}] }').seeds[0].leaves;
+  assert.deepEqual(leaf, {
+    name: 'A',
+    score: {
+      contents: [{ name: 'North', view: { pan: 0, tilt: 0, fov: 40 } }, { bell: {} }],
+      repeat: 'forever',
+    },
+  });
+});
+test("the prelude's scores can be begun in any world", () => {
+  const { scores } = withLeaf('north');
+  assert.ok(scores.anywhere.some((leaf) => 'score' in leaf && leaf.score.repeat === 'forever'));
+  assert.deepEqual(scores.here, []);
 });
 
 test('a person goes through a list of poses, and holds each', () => {

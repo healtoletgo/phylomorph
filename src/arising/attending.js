@@ -29,7 +29,7 @@ const toward = (place) => {
 /** @param {import('./light.js').LayerContext} _context @param {import('./layers.js').Scene} scene */
 export function createAttending(_context, { things: { people }, bodies, still, far, breathSound, volume, layer }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
-  /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, with_: import('./processes.js').With, time: import('./time.js').Time}|null} */
+  /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, with_: import('./processes.js').With, time: import('./time.js').Time}|null} */
   let now = null;
   /** when it was let go, seconds (Infinity: it was not) */
   let gone = Infinity;
@@ -91,7 +91,7 @@ export function createAttending(_context, { things: { people }, bodies, still, f
     // (a selection takes the light at once)
     if (!now.with_.lit()) return end();
     const { seen, breaths, inhale, exhale } = now;
-    const [t, breath] = [now.time.now() - now.began, inhale + exhale];
+    const [t, breath] = [now.time.now(), inhale + exhale];
     const each = breaths * breath;
     if (t >= each * seen.length || now.time.now() > gone + GOES) {
       now = null;
@@ -126,7 +126,7 @@ export function createAttending(_context, { things: { people }, bodies, still, f
   return {
     name: 'attending',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: ['light', 'breath'], uses: [] },
+    ...{ needs: ['light', 'breath'], uses: [], controls: [volume], leads: true },
     prepare: () => now?.with_.alone(prepare),
     setLand(given) {
       land = given;
@@ -140,15 +140,15 @@ export function createAttending(_context, { things: { people }, bodies, still, f
       const passed = [...new Set(all.map((one) => ('hidden' in one ? one.hidden : '')))].join(' ').trim();
       if (!seen.length) return { hidden: passed };
       const { time } = with_;
-      const mine = { seen, breaths, inhale, exhale, began: time.now(), with_, time };
-      const breath = breathSound.begin({ count: breaths * seen.length, inhale, exhale }, mine.began, with_);
+      const mine = { seen, breaths, inhale, exhale, with_, time };
+      const breath = breathSound.begin({ count: breaths * seen.length, inhale, exhale }, 0, with_);
       now = mine;
       [index, sent, gone] = [-1, -1, Infinity];
       /** Which breath it is, as the breathing tells it, or null. */
       function stage() {
         if (now !== mine || gone < Infinity) return null;
         const each = inhale + exhale;
-        const t = time.now() - mine.began;
+        const t = time.now();
         const doing = t % each < inhale ? 'in' : 'out';
         return { doing, breath: Math.floor(t / each), count: breaths * seen.length };
       }
@@ -169,7 +169,6 @@ export function createAttending(_context, { things: { people }, bodies, still, f
         stage,
         pause: breath.pause,
         resume: breath.resume,
-        controls: [volume],
         progress() {
           const at = stage();
           return at ? `breath ${at.breath + 1} of ${at.count}` : '';

@@ -1,6 +1,6 @@
 # Processes: what is going on
 
-Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Shawn answered its four questions the same day. Steps 1 to 4 are built (src/arising/score.js, time.js, processes.js, owners.js, process-rows.js); the view's owner is still motion.js's, until step 6.
+Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Shawn answered its four questions the same day. All but step 6 is built (src/arising/score.js, lengths.js, score-playing.js, time.js, processes.js, owners.js, process-rows.js, states.js); the view's owner is still motion.js's, until step 6.
 
 Decided by Shawn, 2026-12-24: a **score** is what is written and a **process** is what is running, and there is no *script*; several processes may run at once, with one owner for each thing they move; a view is where you face, and does not keep its hour; the word for it is `view` everywhere; a bell is one stroke; your own act takes only what you touched; "Sun sweep" goes.
 
@@ -57,6 +57,7 @@ Two new leaves:
 - A bell's ring and the last footprints hold nothing up and own nothing. Drops sent home early hurry, and a new becoming's drops wait for them.
 - A `passing` goes on beside the parts after it, until another `passing` begins. With a part that has a length after it in its score, it ends at that score's length: `[passing {}, silence { duration = 5s }, bell {}]` passes for 5 s, and the bell rings on. Otherwise it ends with the score around it, or when stopped.
 - A `heart` (heart.md) has the same rule as a `passing`: a kind that goes on beside later parts says so, and neither is a special case.
+- What goes on beside others gives way to the next of its own kind: a second `passing` ends the first, and a `heart` goes on.
 - A repeat whose round takes no time is refused. (A round is one time through a score that repeats.)
 - **What a state sets is true at once.** The glide there, five seconds for an hour, is only the picture catching up: it delays no part and ends no process. The glide follows the value as it now is, a passing hour included. When you take a thing in mid-glide, it goes on from where the picture is.
 - A part whose thing is out of sight (the sun at night) passes as silence of its length, and Messages says so. A score left with nothing but parts passed over ends.
@@ -142,6 +143,6 @@ The page's `view` loses the date, hour, weather and the rest to the scene's `sta
 4. The rows in Messages, with Pause and Stop.
 5. `passing` replaces the page's own playing. Done 2026-12-24: `passing.js`, and `play.js`, which gives every scene its processes and rows; the leaf "A day in a minute" is on the seed.
 6. `state` leaves `view`, and `gaze` becomes `view`, with `pan` and `tilt` for `yaw` and `pitch`; views and addresses saved with the old names still open; saved views lose their hour. "Sun sweep" has gone by step 5.
-7. `score`, `silence`, `scores` and the menu; the bell's `count` and `interval` go, and any bell written with them becomes a score.
+7. `score`, `silence`, `scores` and the menu; the bell's `count` and `interval` go, and any bell written with them becomes a score. Done 2026-12-24, before step 6: the play button opens the menu, whose first line pauses the day when it passes. The build plays every score against its clock and stops at one that cannot be played. A `passing` in a score keeps the rate written there: its row has no control for it. A part begun out of step 6 leads the gaze only while no one else has turned it.
 
 Done when: a breathing, a passing and a repeated bell go on together; the bell leaves an attending's light alone; each pauses, resumes and stops from Messages; a paused bell stays silent; and an error raised in one leaves the others going.

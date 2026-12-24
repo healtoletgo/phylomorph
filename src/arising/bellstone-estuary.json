@@ -39,6 +39,21 @@
     { "name": "Stream rocks and water", "pan": 157.5, "tilt": -8.7, "fov": 10 },
     { "name": "Headland rock face", "pan": 287, "tilt": -1, "fov": 19 }
   ],
+  "scores": {
+    "anywhere": [
+      { "name": "Time as it is", "passing": { "rate": 1 } },
+      { "name": "A minute each second", "passing": { "rate": 60 } },
+      { "name": "A day in a minute", "passing": { "rate": 1440 } },
+      { "name": "Time running back", "passing": { "rate": -1000 } },
+      { "name": "Ten breaths", "breathing": { "count": 10, "inhale": 4, "exhale": 6 } },
+      { "name": "The bell", "bell": {} },
+      {
+        "name": "A bell now and then",
+        "score": { "contents": [{ "bell": {} }, { "silence": { "duration": 600 } }], "repeat": "forever" }
+      }
+    ],
+    "here": []
+  },
   "materials": {
     "base": [0.3140830650917517, 0.39064294512971115, 0.15937952968794689],
     "rock": [0.4686390719940227, 0.4276089361416342, 0.36615676782501305],

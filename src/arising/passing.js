@@ -1,6 +1,9 @@
 // @ts-check
 // The day passing: the hour runs on by itself, at so many seconds for each second, or back (meta/design/processes.md).
 
+import { ease } from './curves.js';
+import { wrap } from './lens.js';
+
 /** the rates the page offers: 1,440 is a day in a minute */
 export const RATES = [-1000, 1, 60, 1000, 1440];
 const DAY = 86400000; // ms
@@ -25,33 +28,49 @@ function rateControl(rate, set) {
   return select;
 }
 
-/** What plays a `passing`. The page asks `at` before each picture what the day and the hour now are. */
-export function createPassing() {
+/** seconds the picture takes to catch up with an hour it was still on its way to */
+const CATCH = 5;
+
+/** @typedef {{date: string, hour: number}} Day */
+/** What plays a `passing`. `leave` is told the hour one ends at, for no picture may have been drawn since it was due to.
+ * The page asks `at` before each picture what the day and the hour now are. */
+export function createPassing(
+  /** @type {() => boolean} */ still = () => false,
+  leave = (/** @type {Day} */ _at) => {},
+) {
   /** the one there is: where it last set out from, and when by its own time
-   * @type {{from: {date: string, hour: number}, since: number, rate: number, with_: import('./processes.js').With}|null} */
+   * @type {{from: {date: string, hour: number}, since: number, rate: number, behind: number, caught: number, with_: import('./processes.js').With}|null} */
   let now = null;
   let last = 1000;
   const reached = (/** @type {NonNullable<typeof now>} */ { from, since, rate, with_ }) =>
     advance(from, with_.time.now() - since, rate);
+  /** what the picture shows: where the day has reached, less what is still to be caught up */
+  const shown = (/** @type {NonNullable<typeof now>} */ one) => {
+    const left = still() ? 0 : one.behind * (1 - ease((one.with_.time.now() - one.caught) / CATCH));
+    return left > 0 ? advance(reached(one), -3600 * left, 1) : reached(one);
+  };
   return {
     needs: /** @type {import('./owners.js').Thing[]} */ (['hour']),
     uses: /** @type {import('./owners.js').Thing[]} */ ([]),
-    /** @param {{rate: number}} of @param {{date: string, hour: number}} state the scene's, as it begins @param {unknown} _gaze
+    /** @param {{rate: number}} of @param {{date: string, hour: number, aim?: number}} state the scene's, as it begins; `aim`: the hour it is
+     *   still on its way to, and passes from @param {unknown} _gaze
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
-    begin({ rate }, { date, hour }, _gaze, with_) {
+    begin({ rate }, { date, hour, aim = hour }, _gaze, with_) {
       if (!Number.isFinite(rate) || rate === 0)
         throw new RangeError(`The day passes at a rate that is not 0, as passing { rate = 1000 }, and not at ${rate}.`);
-      const mine = { from: { date, hour }, since: with_.time.now(), rate, with_ };
+      const mine = { from: { date, hour: aim }, since: 0, rate, behind: wrap(aim - hour, 24), caught: 0, with_ };
       now = mine;
       last = rate;
       const end = () => {
-        if (now === mine) now = null;
+        if (now !== mine) return;
+        now = null;
+        leave(shown(mine));
       };
-      const control = rateControl(rate, (to) => {
+      const set = (/** @type {number} */ to) => {
         Object.assign(mine, { from: reached(mine), since: with_.time.now(), rate: to });
         last = to;
-      });
-      return { moving: () => now === mine, stop: end, end, controls: [control] };
+      };
+      return { moving: () => now === mine, stop: end, end, controls: [rateControl(rate, set)] };
     },
     /** whether it changes the picture now */
     moves: () => now !== null && !now.with_.time.paused(),
@@ -60,12 +79,22 @@ export function createPassing() {
       let is = /** @type {{date: string, hour: number}|null} */ (null);
       const one = now;
       one?.with_.alone(() => {
-        is = reached(one);
+        is = shown(one);
       });
       return is;
     },
-    /** its rate, or null when none goes on */
-    rate: () => now?.rate ?? null,
+    /** Set the one going on to another date or hour, to pass from there. @param {Partial<Day>} to */
+    set(to) {
+      if (!now) return;
+      const at = shown(now);
+      const from = { ...at, ...to };
+      Object.assign(now, {
+        from,
+        since: now.with_.time.now(),
+        behind: wrap(from.hour - at.hour, 24),
+        caught: now.with_.time.now(),
+      });
+    },
     /** the last rate asked for, to begin at again */
     last: () => last,
   };

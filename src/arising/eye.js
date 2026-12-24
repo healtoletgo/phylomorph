@@ -269,11 +269,11 @@ function aimBody(index, view, update, aim) {
   aim(index);
 }
 
-function viewControls({ study, views, aim, following, choose, passingRate }, current, update) {
+function viewControls({ study, views, aim, following, choose }, current, update) {
   const selector = el('views');
   const opening = perspective(current());
   selector.add(new Option('Opening', 'opening'));
-  for (const view of views) selector.add(new Option(view.passing ? `▶ ${view.name}` : view.name, view.name));
+  for (const view of views) selector.add(new Option(view.name, view.name));
   if (study) {
     const group = document.createElement('optgroup');
     group.label = 'Perspectives';
@@ -283,10 +283,8 @@ function viewControls({ study, views, aim, following, choose, passingRate }, cur
   }
   selector.onchange = () => {
     const named = views.find((item) => item.name === selector.value);
-    choose(named);
-    el('view-play').hidden = !named?.passing;
+    choose();
     if (named) {
-      if (named.passing) return;
       if (named.observation) update(named.observation);
       else aimBody(named.follow, current(), update, aim);
       return;
@@ -299,17 +297,10 @@ function viewControls({ study, views, aim, following, choose, passingRate }, cur
     update(opening);
   };
   return (view) => {
-    const rate = passingRate();
-    const passes = views.find((item) => item.passing && item.passing.rate === rate);
-    el('view-play').hidden = !passes;
-    if (passes) {
-      selector.value = passes.name;
-      return;
-    }
     const named = views.find((item) =>
       item.observation
         ? Object.entries(item.observation).every(([k, v]) => view[k] === v)
-        : !item.passing && item.follow === following(),
+        : item.follow === following(),
     );
     if (named) {
       selector.value = named.name;

@@ -15,25 +15,25 @@ export function createHeart({ sounds, volume, air }) {
   return {
     needs: /** @type {import('./owners.js').Thing[]} */ (['heart']),
     uses: /** @type {import('./owners.js').Thing[]} */ ([]),
+    controls: [volume],
     /** @param {import('../sound/heart.ts').Heart} of @param {unknown} _view @param {unknown} _gaze
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
     begin(of, _view, _gaze, with_) {
       const { time, alone } = with_;
-      const began = time.now();
       let on = /** @type {{context: AudioContext, sound: ReturnType<typeof chest>}|null} */ (null);
       let going = true;
       let timer = 0;
       let followed = air.written();
-      const beats = heartbeat(of, (t) => air.at(began + t - time.now()), followed);
+      const beats = heartbeat(of, (t) => air.at(t - time.now()), followed);
       /** those told and not yet heard, and what takes each back @type {{beat: import('../sound/heart.ts').Beat, back: () => void}[]} */
       let told = [];
       /** @param {import('../sound/heart.ts').Beat} beat */
       function give(beat) {
         const { context, sound } = /** @type {NonNullable<typeof on>} */ (on);
-        const at = context.currentTime + began + beat.t - time.now();
+        const at = context.currentTime + beat.t - time.now();
         return { beat, back: at < context.currentTime + 0.005 ? () => {} : sound(beat, at) };
       }
-      const ahead = () => told.filter(({ beat }) => beat.t > time.now() - began);
+      const ahead = () => told.filter(({ beat }) => beat.t > time.now());
       function tell() {
         if (!on || time.paused() || on.context.state !== 'running') return;
         const breaths = air.written();
@@ -41,7 +41,7 @@ export function createHeart({ sounds, volume, air }) {
           followed = breaths;
           beats.follow(breaths);
         }
-        told = [...ahead(), ...beats.until(time.now() - began + AHEAD).map(give)];
+        told = [...ahead(), ...beats.until(time.now() + AHEAD).map(give)];
       }
       function goOn() {
         clearInterval(timer);
@@ -78,7 +78,7 @@ export function createHeart({ sounds, volume, air }) {
       }
       const rate = `${Math.round(60 / of.interval)} a minute`;
       return {
-        ...{ moving: () => going, progress: () => rate, controls: [volume] },
+        ...{ moving: () => going, progress: () => rate },
         ...{ stop: end, end, pause: hold, resume: () => on && goOn() },
       };
     },

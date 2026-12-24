@@ -4,6 +4,10 @@ import { createBellSound } from './bell-sound.js';
 // meets the water, rings go out there. The sound is a bell of Bell & Silence, worked out from its
 // resonances with no recording (src/sound; meta/design/brought-forward.md).
 
+/** seconds after it begins that it is struck: time enough to give it to the sound's clock */
+const STRUCK = 0.05;
+/** seconds after it is due that a ring is still sent */
+const LATE = 1;
 const RING = { far: 170, long: 11 }; // metres the light runs, and in how many seconds
 
 /** the water nearest the stone, and when the ring gets there, seconds after the stroke
@@ -33,58 +37,53 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
   const bellSound = createBellSound(sounds);
   /** seconds a stroke goes on: as long as it rings, or, with no sound, as its light runs */
   const long = () => bellSound.long() ?? RING.long;
-  /** One bell, going on. @param {{count: number, interval: number}} of @param {number[]} stone
-   * @param {import('./processes.js').With} with_ */
-  function ringing(of, stone, with_) {
+  /** the last struck of those that have the light */
+  const ringingLast = () => [...bells].findLast((one) => one.lights());
+  /** One bell, going on. @param {number[]} stone @param {import('./processes.js').With} with_ */
+  function ringing(stone, with_) {
     const { time, lit, alone } = with_;
-    const { count, interval } = of;
-    const began = time.now() + 0.05;
-    const sound = bellSound.begin(of, began, with_);
+    const sound = bellSound.begin(STRUCK, with_);
     const shore = shoreOf(land, stone);
     const { way, distance } = toward(stone);
-    let stopped = false;
-    let struck = -1; // the last stroke whose light was sent
-    let struckAt = 0; // when it was struck, and when the rings still running meet the water, by the scene's clock
-    let meets = /** @type {number[]} */ ([]);
+    /** when it was struck, by the scene's clock: it rings out by that, though the bell is paused */
+    let struckAt = Infinity;
+    /** whether its ring has still to meet the water */
+    let meets = shore !== null;
     function step() {
-      const t = time.now() - began;
-      const rung = struck < 0 || clock() > struckAt + long();
-      if (stopped ? rung : t > (count - 1) * interval + long()) return end();
-      if (t < 0) return;
-      const i = Math.min(count - 1, Math.floor(t / interval));
-      if (i > struck && !stopped) {
-        struck = i;
-        // (what is struck rings out by the scene's clock, though the bell is paused)
-        struckAt = clock() - (t - i * interval);
-        if (shore) meets.push(struckAt + shore.after);
-        if (!still() && lit()) layer('attention').runOut(way, distance, RING.far, RING.long);
+      const late = time.now() - STRUCK;
+      if (struckAt === Infinity) {
+        if (late < 0) return;
+        struckAt = clock() - late;
+        // (one struck while the page was out of sight has rung, and its ring has gone)
+        if (late < LATE && !still() && lit()) layer('attention').runOut(way, distance, RING.far, RING.long);
       }
-      const met = meets.filter((at) => at <= clock());
-      if (shore && met.length) {
-        meets = meets.slice(met.length);
+      const since = clock() - struckAt;
+      if (since > long()) return end();
+      if (shore && meets && since >= shore.after) {
+        meets = false;
         const to = toward(shore.place);
-        if (!still()) layer('water').touch(to.way, to.distance);
+        if (since < shore.after + LATE && !still()) layer('water').touch(to.way, to.distance);
       }
-      const since = Math.max(0, clock() - struckAt);
       const bloom = Math.min(1, since / 0.12) * Math.exp(-since / 2.6);
-      if (lit()) layer('attention').lead({ way, distance, wide: 1.1, onPerson: false }, bloom);
+      // (of bells that ring at once, the light is on the last struck)
+      if (lit() && ringingLast() === one) layer('attention').lead({ way, distance, wide: 1.1, onPerson: false }, bloom);
     }
     function end() {
       bells.delete(one);
       sound.end();
-      if (lit()) layer('attention').clear();
+      if (lit() && !ringingLast()) layer('attention').clear();
     }
     const one = {
       sound,
-      /** whether its light may change the picture: a paused one's last stroke still fades */
-      moves: () => !time.paused() || (struck >= 0 && clock() < struckAt + RING.long),
+      /** whether its light may change the picture: a paused one still fades, and one to come has none yet */
+      moves: () => time.now() >= 0 && (struckAt === Infinity ? !time.paused() : clock() < struckAt + RING.long),
+      lights: () => struckAt < Infinity && lit(),
       prepare: () => alone(step),
-      progress: () => (count > 1 && struck >= 0 ? `stroke ${struck + 1} of ${count}` : ''),
       end,
       /** (what is ringing rings out) */
       stop() {
-        stopped = true;
         sound.pause();
+        if (struckAt === Infinity) end();
       },
     };
     return one;
@@ -92,7 +91,7 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
   return {
     name: 'bell',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: [], uses: ['light'] },
+    ...{ needs: [], uses: ['light'], controls: [volume], ahead: true },
     prepare() {
       for (const one of bells) one.prepare();
     },
@@ -102,11 +101,11 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
     destroy() {
       for (const one of bells) one.end();
     },
-    /** Ring it. @param {{count: number, interval: number}} of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
+    /** Ring it once. @param {unknown} _of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
-    begin(of, _view, gaze, with_) {
+    begin(_of, _view, gaze, with_) {
       const stone = with_.home();
-      const one = ringing(of, stone, with_);
+      const one = ringing(stone, with_);
       bells.add(one);
       // (one looks its way, with the stone low in the picture and the land it lights before one)
       const degrees = 180 / Math.PI;
@@ -115,8 +114,7 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
       return {
         gaze: { yaw: Math.atan2(stone[0], stone[2]) * degrees, pitch: down + 0.24 * fov, fov },
         moving: () => bells.has(one),
-        progress: one.progress,
-        controls: [volume],
+        step: one.prepare,
         stop: one.stop,
         end: one.end,
         pause: one.sound.pause,

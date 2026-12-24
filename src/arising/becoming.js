@@ -2,6 +2,7 @@ import { AWAY, brush, onCircle } from './breathing.js';
 import { body } from './clock.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { DROPS as DROPS_LAST } from './lengths.js';
 import { project } from './lens.js';
 import { darkness } from './light.js';
 
@@ -11,10 +12,7 @@ import { darkness } from './light.js';
 
 const DROPS = 2200;
 const ROW = 8; // numbers a drop: its place from the Eye (east, up, north) and radius, metres; its colour and its petals
-const OUT = 4; // seconds: to go out (and to come home), and to stay
-const STAY = 8;
-const GROWS = 0.6; // seconds for what is laid to grow where it starts, and to go there at the end
-const READ = 2.6; // seconds words stay before they leave, to be read
+const { out: OUT, stay: STAY, read: READ, grows: GROWS } = DROPS_LAST;
 const LATE = 0.45; // the share of the going that the last drop waits before it leaves
 const FAR = 60; // metres to where the things of the sky are laid: past what stands near, before the land beyond
 const rad = Math.PI / 180;
