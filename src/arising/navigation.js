@@ -35,6 +35,12 @@ function zoomed(view, scale) {
   return { ...view, fov: clamp(fov, Math.min(detailField, view.fov), Math.max(expansive, view.fov)) };
 }
 
+// A mouse's wheel turns by notches: whole lines, or 120 of wheelDelta whatever deltaY says. A trackpad's wheelDelta
+// is always three times its deltaY. Anything uncertain is a trackpad, since a scroll must never zoom.
+const notched = (e) =>
+  e.deltaMode !== 0 ||
+  (!e.deltaX && !!e.wheelDeltaY && e.wheelDeltaY % 120 === 0 && Math.abs(e.wheelDeltaY + 3 * e.deltaY) > 1);
+
 // Avoid a single wheel notch spinning past the scene at the pinhole limit.
 const motionFocal = (v, box) => focal({ ...v, fov: Math.min(v.fov, 120) }, box.width, box.height);
 const point = (e, box) => [e.clientX - box.left, e.clientY - box.top];
@@ -65,6 +71,9 @@ export function navigate(
   let frame = null;
   let safariScale;
   let cursor;
+  // One scroll is one thing from start to end, its inertia included: its first event says whether a mouse's wheel made it.
+  let scrolled = -Infinity;
+  let mouse = false;
 
   const stop = () => {
     if (frame !== null) cancelAnimationFrame(frame);
@@ -191,11 +200,13 @@ export function navigate(
     'wheel',
     (e) => {
       e.preventDefault();
+      if (e.timeStamp - scrolled > 200) mouse = notched(e);
+      scrolled = e.timeStamp;
       if (!ready() || pointers.size || safariScale !== undefined) return;
       stop();
       const box = canvas.getBoundingClientRect();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.height : 1;
-      if (e.ctrlKey || e.deltaMode || !e.deltaX) {
+      if (e.ctrlKey || mouse) {
         magnify(e, Math.exp(-0.01 * clamp(e.deltaY * unit, -25, 25)));
       } else {
         // Landfall's scroll gain, with bounded yaw near the poles. Native

@@ -134,6 +134,29 @@ test('plain wheel carries the view horizontally and vertically', () => {
   assert.equal(current().fov, start.fov);
 });
 
+test('two fingers on a trackpad never zoom, however straight they go; a mouse wheel does', () => {
+  const { emit, current } = setup('perspective');
+  const { fov, pitch } = current();
+  // straight up, then sideways, then a step that happens to look like a notch in the middle of the scroll
+  const steps = [
+    [0, -2, 6],
+    [0, -9, 27],
+    [3, -8, 24],
+    [0, -32, 120],
+    [0, -4, 12],
+  ];
+  for (const [i, [deltaX, deltaY, wheelDeltaY]] of steps.entries())
+    emit('wheel', 100, 200, { deltaMode: 0, deltaX, deltaY, wheelDeltaY, at: 1000 + 16 * i });
+  assert.equal(current().fov, fov);
+  assert.ok(current().pitch > pitch);
+  const looked = current().fov;
+  emit('wheel', 100, 200, { deltaMode: 0, deltaX: 0, deltaY: -4, wheelDeltaY: 120, at: 3000 });
+  assert.ok(current().fov < looked, 'a notch of a mouse wheel zooms in');
+  const closer = current().fov;
+  emit('wheel', 100, 200, { deltaMode: 1, deltaX: 0, deltaY: -1, wheelDeltaY: 0, at: 5000 });
+  assert.ok(current().fov < closer, 'a wheel that counts lines zooms in');
+});
+
 test('a flick coasts after release and another press catches it without pinning', (t) => {
   let lastId = 0;
   const frames = new Map();
