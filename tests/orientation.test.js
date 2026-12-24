@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { annualAngle, compassRotation, dailyAngle, describe } from '../src/arising/orientation.js';
+import { annualAngle, compassRotation, dailyAngle, daysIn, describe } from '../src/arising/orientation.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
 
@@ -29,6 +29,8 @@ test('annual ring is day of year over days in the year', () => {
   near(annualAngle('2024-07-02'), (360 * 183) / 366);
   assert.throws(() => annualAngle('soon'), /ISO date/);
 });
+
+test('a leap year has a day more', () => assert.deepEqual([daysIn('2026-12-24'), daysIn('2028-01-01')], [365, 366]));
 
 test('description reads heading, time and date', () => {
   assert.equal(describe(35, 14, '2026-08-14'), 'Heading northeast, 35 degrees. Time 14:00. August 14.');

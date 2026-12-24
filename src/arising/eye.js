@@ -1,7 +1,7 @@
 import { body, moment as perspective } from './clock.js';
 import { el } from './instruments.js';
 import { clamp, detailField, expansive, maxField, wrap } from './lens.js';
-import { annualAngle, compassRotation, dailyAngle, describe } from './orientation.js';
+import { annualAngle, compassRotation, dailyAngle, daysIn, describe } from './orientation.js';
 import { zoomStrip } from './zoom-strip.js';
 
 const day = 86400000;
@@ -16,6 +16,8 @@ const ranges = {
   hour: ['Time', 0, 24, 1 / 60, 1 / 20],
 };
 const dimensions = Object.keys(ranges);
+/** as the grid of axes lays them */
+const order = ['views', ...dimensions];
 function clockText(hour) {
   const minutes = Math.floor(wrap(hour, 24) * 60 + 1e-7) % 1440;
   const hours = Math.floor(minutes / 60);
@@ -157,6 +159,7 @@ const icons = {
 };
 const winds = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const monthName = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
+const dayName = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 // Locate the labels using the same pixels per unit as the drag gesture.
 function labels(axis, v, width) {
@@ -173,9 +176,8 @@ function labels(axis, v, width) {
       const start = Date.UTC(year, at.getUTCMonth() + m, 1);
       const next = Date.UTC(year, at.getUTCMonth() + m + 1, 1);
       if (start < min || start > max) continue;
-      const jan = new Date(start).getUTCMonth() === 0;
       add((start - value) / gain, '│');
-      add(((start + next) / 2 - value) / gain, jan ? new Date(start).getUTCFullYear() : monthName.format(start), true);
+      add(((start + next) / 2 - value) / gain, monthName.format(start), true);
     }
   } else {
     const interval = axis === 'yaw' ? 45 : axis === 'hour' ? 3 : 15;
@@ -232,10 +234,12 @@ function scaleStrip(ruler, getStrip) {
       ruler.style.setProperty('--near', `${strip.low - offset}px`);
       ruler.style.setProperty('--far', `${strip.high - offset}px`);
     }
-    if (axis === 'hour') {
-      const cycle = 24 / gain;
+    if (axis === 'hour' || axis === 'date') {
+      // (its colours are laid from midnight, or from New Year, to the next)
+      const share = (axis === 'hour' ? dailyAngle(value) : annualAngle(v.date)) / 360;
+      const cycle = (axis === 'hour' ? 24 : daysIn(v.date) * day) / gain;
       ruler.style.backgroundSize = `${cycle}px 100%`;
-      ruler.style.backgroundPosition = `calc(50% + ${cycle / 2 - offset}px) 0`;
+      ruler.style.backgroundPosition = `${width / 2 - share * cycle}px 0`;
     }
     input.value = value;
     input.setAttribute(
@@ -335,7 +339,7 @@ function axisGrid(selector, setMode) {
     grid.hidden = !open;
     selector.setAttribute('aria-expanded', String(open));
   }
-  for (const axis of ['views', ...dimensions]) {
+  for (const axis of order) {
     const button = document.createElement('button');
     button.type = 'button';
     const icon = selector.querySelector('svg').cloneNode(true);
@@ -371,6 +375,47 @@ function axisGrid(selector, setMode) {
   };
 }
 
+/** The day and the time each show over the other's slider, and take one there. */
+function otherControl(setMode) {
+  const other = el('orient-other');
+  const year = el('orient-year');
+  other.onclick = () => setMode(other.value);
+  const says = (element, text) => {
+    if (element.textContent !== text) element.textContent = text;
+  };
+  return (axis, v) => {
+    const shows = axis === 'hour' || axis === 'date';
+    other.hidden = !shows;
+    year.hidden = axis !== 'date';
+    if (!shows) return;
+    other.value = axis === 'hour' ? 'date' : 'hour';
+    says(other, axis === 'hour' ? dayName.format(Date.parse(v.date)) : clockText(v.hour));
+    other.title = `Go to the ${ranges[other.value][0].toLowerCase()} slider`;
+    says(year, String(Number(v.date.slice(0, 4))));
+  };
+}
+
+/** Make a change to what the bar holds: what it held goes out to one side as the new comes in from the other. */
+function slideTo(stage, side, change) {
+  const page = stage.firstElementChild;
+  for (const old of [...stage.children].slice(1)) old.remove();
+  if (!side || !stage.clientWidth || el('still').checked) return change();
+  const old = page.cloneNode(true);
+  old.inert = true;
+  old.setAttribute('aria-hidden', 'true');
+  for (const node of old.querySelectorAll('[id]')) node.removeAttribute('id');
+  const lists = old.querySelectorAll('select');
+  page.querySelectorAll('select').forEach((list, i) => {
+    lists[i].selectedIndex = list.selectedIndex;
+  });
+  change();
+  stage.append(old);
+  const how = { duration: 260, easing: 'ease-out' };
+  const by = (share) => ({ translate: `${100 * share * side}% 0` });
+  page.animate([by(1), by(0)], how);
+  old.animate([by(0), by(-1)], how).onfinish = () => old.remove();
+}
+
 export function eyeControls(change, cancel, unpin, current, stop, momentum, sceneViews) {
   const panel = el('orient');
   const syncOrientation = orientation(el('orient-toggle'));
@@ -399,7 +444,12 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
     return cached.strip;
   }
   const drawScale = scaleStrip(ruler, getStrip);
+  const stage = panel.querySelector('.orient-stage');
   const setMode = (axis) => {
+    const [from, to] = [selector.value, axis].map((name) => order.indexOf(name));
+    slideTo(stage, from < 0 ? 0 : Math.sign(to - from), () => showMode(axis));
+  };
+  const showMode = (axis) => {
     selector.value = axis;
     icon.setAttribute('d', icons[axis]);
     highlight(axis);
@@ -420,6 +470,7 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
       lens.title = lens.selectedOptions[0].textContent;
     }
     if (axis === 'views') syncViews(v);
+    syncOther(axis, v);
     if (!(axis in ranges)) return;
     drawScale(axis, v, fieldLimit());
   }
@@ -439,8 +490,14 @@ export function eyeControls(change, cancel, unpin, current, stop, momentum, scen
     cancel();
     unpin();
   });
+  const syncOther = otherControl(setMode);
+  // (what the picture moves up by: orient.css)
+  const push = () => document.body.style.setProperty('--bar', `${panel.hidden ? 0 : panel.offsetHeight}px`);
+  new MutationObserver(push).observe(panel, { attributeFilter: ['hidden'] });
   new ResizeObserver(() => {
-    if (!panel.hidden) sync(current());
+    if (panel.hidden) return;
+    push();
+    sync(current());
   }).observe(panel);
   const highlight = axisGrid(selector, setMode);
   bindScrub(ruler, current, () => selector.value, update, getStrip, momentum);

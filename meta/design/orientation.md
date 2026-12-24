@@ -2489,3 +2489,18 @@ final_directive: >
   Do not build a system when a few static elements
   and three changing values will suffice.
 ```
+
+## The bar the button opens
+
+Shawn, 2026-12-24: the sliders "should be attached to the edge of the screen, not floating above the icons; they should push the screen in, and slide in and out"; from one to another "they should slide left and right"; the year in the ring's colours, and the day in the same ones; the date over the day's slider, the year and the time over the date's, each a way to the other; the axis button round.
+
+- The bar lies along the bottom edge. The icons ride up with it by its height and the picture by half of that, so that its middle stays in the middle of what shows. The picture is moved, never drawn anew for it.
+- Another axis comes in from the side it lies on in the grid of axes, as the last one goes out at the other. With Still it is there at once.
+- The day's colours and the year's are said once (orient.css, `--day-colours`, `--year-colours`), from one midnight, or New Year, to the next: the rings and the sliders both read them.
+- Over the day's slider, at its right end, is the date; over the date's, the year at the left and the time at the right. Pressing the date goes to the date's slider and the time to the day's: the grid of axes does the same.
+
+Language check
+- Words: none new. Date and time are the axes' own names.
+- Kinds: none. The small date and time are buttons for an axis, as the grid's are.
+- Second paths: the date and the time are a second way to select an axis, asked for by Shawn; both call the one `setMode`.
+- Holes: January's label was the year; it is "Jan" now that the year is always there.

@@ -1,3 +1,12 @@
+/* The day's colours and the year's, from one midnight and one New Year to the next: the rings of the icon and the sliders. */
+:root {
+  --day-colours:
+    #9996f5 0% 16.6667%, #ffaa85 25%, #ffe099 31.25%, #87d6ff 37.5% 66.6667%, #ffaa85 75%, #dda0e5 81.25%,
+    #9996f5 87.5% 100%;
+  --year-colours:
+    #b8dfff 0% 21.6438%, #d0ed9b 21.6438% 46.8493%, #72d49a 46.8493% 72.6027%, #ffaa85 72.6027% 97.2603%,
+    #b8dfff 97.2603% 100%;
+}
 #orient-toggle {
   background: none;
   filter: none;
@@ -31,16 +40,7 @@
 }
 .orientation-daily-ring {
   inset: 0;
-  background: conic-gradient(
-    in srgb,
-    #9996f5 0deg 60deg,
-    #ffaa85 90deg,
-    #ffe099 112.5deg,
-    #87d6ff 135deg 240deg,
-    #ffaa85 270deg,
-    #dda0e5 292.5deg,
-    #9996f5 315deg 360deg
-  );
+  background: conic-gradient(in srgb, var(--day-colours));
   mask-image:
     radial-gradient(
       circle closest-side,
@@ -51,13 +51,7 @@
 }
 .orientation-annual-ring {
   inset: var(--daily-thickness);
-  background: conic-gradient(
-    #b8dfff 0deg 77.917808deg,
-    #d0ed9b 77.917808deg 168.657534deg,
-    #72d49a 168.657534deg 261.369863deg,
-    #ffaa85 261.369863deg 350.136986deg,
-    #b8dfff 350.136986deg 360deg
-  );
+  background: conic-gradient(var(--year-colours));
   mask-image:
     radial-gradient(
       circle closest-side,
@@ -90,24 +84,141 @@
   white-space: nowrap;
   border: 0;
 }
+/* The bar lies along the bottom edge and pushes the picture up, with all that floats on it (body's --bar is how tall it
+   is, 0 while it is away: eye.js). The picture goes up by half of that, so that its middle stays in the middle of what
+   shows; it is moved and never drawn anew for it. */
+.bar {
+  position: fixed;
+  z-index: 11; /* (over the icons, which what opens from it covers; under the drawers) */
+  bottom: 0;
+  background: var(--ink);
+  border-top: 1px solid #fff3;
+  padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+.bar[hidden] {
+  translate: 0 100%;
+}
+@starting-style {
+  .bar {
+    translate: 0 100%;
+  }
+}
+.bar,
+canvas,
+.choices,
+.breathing-words,
+.choices-back,
+#coast-pin,
+#orient-toggle,
+#thoughts-toggle {
+  transition:
+    translate 0.24s ease-out,
+    opacity 0.15s,
+    display 0.24s allow-discrete;
+}
+.asleep :is(#orient-toggle, #thoughts-toggle):not(:focus-visible) {
+  transition:
+    translate 0.24s ease-out,
+    opacity 2.5s;
+}
+:is(canvas, .choices, .breathing-words) {
+  translate: 0 calc(var(--bar, 0px) / -2);
+}
+#coast-pin {
+  translate: -50% calc(-50% - var(--bar, 0px) / 2);
+}
+:is(#orient-toggle, #thoughts-toggle, .choices-back) {
+  translate: 0 calc(var(--bar, 0px) * -1);
+}
+/* what opens from the bar stands on it */
+.orient-opened {
+  position: absolute;
+  inset: auto 8px calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 8px;
+  pointer-events: none;
+}
+.orient-opened > * {
+  pointer-events: auto;
+  background: var(--glass);
+  border: 1px solid #fff3;
+  border-radius: 16px;
+  padding: 9px;
+}
+#axis-grid {
+  align-self: stretch;
+}
 .orient-main {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-inline-size: 0;
 }
+/* what the axis selected needs: another one slides in where this one was (eye.js, slideTo) */
+.orient-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 58px;
+  overflow: hidden;
+}
+.orient-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* the other of the day and the time, small over the slider's end, and the year at the other */
+.orient-other {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  height: 20px;
+  min-height: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.orient-scale {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+}
+.orient-year {
+  left: 0;
+}
+.orient-to {
+  right: 0;
+  outline-offset: -2px !important; /* (nothing shows past the stage's edge) */
+}
+/* (a finger needs more than the text: to either side, and over the top of the slider) */
+.orient-to::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -14px -44px;
+}
 
 .axis-picker {
   position: relative;
   display: flex;
-  gap: 5px;
+  gap: 3px;
   align-items: center;
   justify-content: center;
   color: var(--gold);
-  width: 48px;
+  width: 44px;
   height: 44px;
   flex: none;
-  border-right: 1px solid #fff2;
+  border-radius: 50%;
 }
 .axis-picker::after {
   content: "";
@@ -127,10 +238,11 @@
 .axis-picker:focus-within,
 .orient-ruler:focus-within {
   outline: 1px solid var(--gold);
-  border-radius: 8px;
+  outline-offset: -1px;
 }
 .orient-ruler {
-  height: 44px;
+  height: 100%;
+  border-radius: 8px;
   flex: 1;
   min-width: 0;
   position: relative;
@@ -138,7 +250,10 @@
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
-  mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+}
+.orient-ruler:is([data-axis="hour"], [data-axis="date"]) {
+  align-self: end;
+  height: 36px;
 }
 .orient-ruler input {
   position: absolute;
@@ -190,15 +305,15 @@
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
-  border: 0;
-  padding: 0 0 8px;
   margin: 0;
   min-width: 0;
 }
 #rate legend {
+  float: left; /* (inside its panel's edge, not across it) */
+  width: 100%;
+  text-align: right;
   font-size: 13px;
   color: var(--gold);
-  margin-left: auto;
   padding: 0 0 6px;
 }
 #rate button {
@@ -206,7 +321,7 @@
   min-width: 48px;
   font-variant-numeric: tabular-nums;
 }
-#orient :is(#coast-play, #view-play) {
+.orient-play {
   flex: none;
   width: 44px;
   height: 44px;
@@ -215,27 +330,30 @@
   display: inline-grid;
   place-items: center;
 }
-#orient :is(#coast-play, #view-play) svg {
+.orient-play svg {
   width: 18px;
   height: 18px;
   fill: currentColor;
 }
-#orient [hidden] {
+#orient [hidden],
+#sun-controls:has(#orbit[hidden]) {
   display: none;
 }
 .orient-ruler[data-axis="hour"] {
-  background-image: linear-gradient(
-    90deg,
-    #162239,
-    #273759 17%,
-    #9f573b 25%,
-    #385b77 35%,
-    #487491 50%,
-    #385b77 65%,
-    #9f573b 75%,
-    #273759 83%,
-    #162239
-  );
+  background-image: linear-gradient(90deg, var(--day-colours));
+}
+.orient-ruler[data-axis="date"] {
+  background-image: linear-gradient(90deg, var(--year-colours));
+}
+/* (dark on the rings' bright colours) */
+.orient-ruler:is([data-axis="hour"], [data-axis="date"]) {
+  & :is(span, strong) {
+    color: #0d1620;
+  }
+  &::before,
+  &::after {
+    background: #0d1620;
+  }
 }
 .orient-ruler[data-axis="fov"] {
   background:
@@ -252,7 +370,7 @@
   font-weight: 500;
   cursor: pointer;
   color: #fff8e9;
-  line-height: 44px;
+  line-height: 58px;
 }
 .orient-ruler [data-field]::before {
   content: "";
@@ -270,14 +388,11 @@
   padding: 0;
   background: none;
   border: 0;
-  border-radius: 0;
-  border-right: 1px solid #fff2;
 }
 #axis-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(102px, 100%), 1fr));
   gap: 5px;
-  margin-bottom: 8px;
 }
 #axis-grid button {
   display: flex;

@@ -213,15 +213,20 @@
         ></div>
         <div id="thought-content"></div>
       </section>
-      <section id="orient" class="sheet" aria-label="Orient" hidden>
-        <div id="axis-grid" hidden></div>
-        <fieldset id="rate" hidden>
-          <legend>Playback speed</legend>
-          <button type="button" value="-1000">−1,000×</button>
-          <button type="button" value="1">1×</button>
-          <button type="button" value="60">60×</button>
-          <button type="button" value="1000">1,000×</button>
-        </fieldset>
+      <section id="orient" class="bar" aria-label="Orient" hidden>
+        <div class="orient-opened">
+          <div id="sun-controls" hidden>
+            <button type="button" id="orbit">Release Sun</button>
+          </div>
+          <div id="axis-grid" hidden></div>
+          <fieldset id="rate" hidden>
+            <legend>Playback speed</legend>
+            <button type="button" value="-1000">−1,000×</button>
+            <button type="button" value="1">1×</button>
+            <button type="button" value="60">60×</button>
+            <button type="button" value="1000">1,000×</button>
+          </fieldset>
+        </div>
         <div class="orient-main">
           <button
             type="button"
@@ -245,56 +250,62 @@
               <path />
             </svg>
           </button>
-          <div class="orient-views" hidden>
-            <label>Scene<select id="studies" autocomplete="off"></select></label>
-            <label
-              >View<select id="views">
-                <option disabled value="">Custom</option>
-              </select></label
-            >
-            <button type="button" id="view-play" hidden aria-label="Pause animation">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
-            </button>
+          <div class="orient-stage">
+            <div class="orient-page">
+              <div class="orient-views" hidden>
+                <label>Scene<select id="studies" autocomplete="off"></select></label>
+                <label
+                  >View<select id="views">
+                    <option disabled value="">Custom</option>
+                  </select></label
+                >
+                <button type="button" class="orient-play" id="view-play" hidden aria-label="Pause animation">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+                </button>
+              </div>
+              <div class="axis-picker lens-picker" hidden>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="23"
+                  height="23"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <path
+                    d="M9 2.46 16 12M2.24 9.82 14 8.54M5.24 19.36 10 8.54M15 21.54 8 12M21.76 14.18 10 15.46M18.76 4.64 14 15.46"
+                  />
+                </svg>
+                <select id="lens" aria-label="Projection">
+                  <option value="perspective">Rectilinear</option>
+                  <option value="stereographic">Stereographic</option>
+                  <option value="equidistant">Equidistant</option>
+                  <option value="canvas">Canvas</option>
+                </select>
+              </div>
+              <div class="orient-scale">
+                <span class="orient-other orient-year" id="orient-year"></span>
+                <button type="button" class="orient-other orient-to" id="orient-other"></button>
+                <div class="orient-ruler">
+                  <div aria-hidden="true"></div>
+                  <input type="range" aria-label="Direction">
+                </div>
+              </div>
+              <button
+                type="button"
+                class="orient-play"
+                id="coast-play"
+                hidden
+                aria-label="Choose playback speed"
+                aria-controls="rate"
+                aria-expanded="false"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
+              </button>
+            </div>
           </div>
-          <div class="axis-picker lens-picker" hidden>
-            <svg
-              viewBox="0 0 24 24"
-              width="23"
-              height="23"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path
-                d="M9 2.46 16 12M2.24 9.82 14 8.54M5.24 19.36 10 8.54M15 21.54 8 12M21.76 14.18 10 15.46M18.76 4.64 14 15.46"
-              />
-            </svg>
-            <select id="lens" aria-label="Projection">
-              <option value="perspective">Rectilinear</option>
-              <option value="stereographic">Stereographic</option>
-              <option value="equidistant">Equidistant</option>
-              <option value="canvas">Canvas</option>
-            </select>
-          </div>
-          <div class="orient-ruler">
-            <div aria-hidden="true"></div>
-            <input type="range" aria-label="Direction">
-          </div>
-          <button
-            type="button"
-            id="coast-play"
-            hidden
-            aria-label="Choose playback speed"
-            aria-controls="rate"
-            aria-expanded="false"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z" /></svg>
-          </button>
-        </div>
-        <div id="sun-controls" hidden>
-          <button type="button" id="orbit">Release Sun</button>
         </div>
       </section>
     </main>

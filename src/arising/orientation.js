@@ -27,14 +27,17 @@ export function dailyAngle(hour) {
   return (hour / 24) * 360;
 }
 
+/** How many days the year of an ISO date has. */
+export function daysIn(date) {
+  const year = Number(date.slice(0, 4));
+  return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 864e5;
+}
+
 /** Elapsed share of the year, as degrees of the annual ring, from an ISO date. */
 export function annualAngle(date) {
-  const year = Number(date.slice(0, 4));
-  const start = Date.UTC(year, 0, 1);
-  const days = (Date.UTC(year + 1, 0, 1) - start) / 864e5;
-  const day = (Date.parse(date) - start) / 864e5;
+  const day = (Date.parse(date) - Date.UTC(Number(date.slice(0, 4)), 0, 1)) / 864e5;
   if (!Number.isFinite(day)) throw new Error(`orientation: date "${date}" is not an ISO date. Write YYYY-MM-DD.`);
-  return (360 * day) / days;
+  return (360 * day) / daysIn(date);
 }
 
 /** "Heading northeast, 35 degrees. Time 14:00. August 14." */
