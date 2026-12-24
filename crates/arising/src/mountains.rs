@@ -23,7 +23,7 @@ const LIGHT: usize = SEASON + season::ROWS;
 /// the rows of the view the stages read (light.wgsl, blades.wgsl)
 /// the camera and the lights (7 rows), the season, and the moon
 const VIEW_MOON: usize = 7 + season::ROWS;
-const VIEW_ROWS: usize = VIEW_MOON + 2;
+const VIEW_ROWS: usize = VIEW_MOON + 3;
 
 /// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the coast's, where no
 /// blade is drawn.
@@ -728,6 +728,11 @@ impl Mountains {
         let falloff = rows[day::SUN_SHAPE][0];
         rows[day::SUN_SHAPE][0] /= sun_disc * sun_disc;
         rows[day::MOON_SHAPE][0] *= moon_disc;
+        let moon_radius = rows[day::MOON_SHAPE][0];
+        if self.blades.is_some() {
+            // (the Eye's moon has its face, and is a layer: moons.js)
+            rows[day::MOON_SHAPE][..2].fill(0.);
+        }
         rows[night::BASE..WEATHER].copy_from_slice(&night::inputs(light, 23., 1.));
         rows[WEATHER] = [k as f32, ((light.sun.y + 0.035) * 7.).clamp(0., 1.), 0., 0.];
         rows[WEATHER + 1] = [snow as f32, cover as f32, 0., 0.];
@@ -766,7 +771,8 @@ impl Mountains {
             self.blade_view[7][3] = self.mist;
             let lit = light.phase * (1. - 0.9 * light.eclipse);
             self.blade_view[VIEW_MOON] = light.moon.extend(lit).to_array();
-            self.blade_view[VIEW_MOON + 1][0] = rows[day::MOON_SHAPE][0];
+            self.blade_view[VIEW_MOON + 1][0] = moon_radius;
+            self.blade_view[VIEW_MOON + 2] = light.moon_pole.extend(light.eclipse).to_array();
             let high = season[2][2].max(0.01);
             self.blade_view[4] = [self.wind[4], self.wind[0], high * self.grass[0], high * self.grass[1]];
         }

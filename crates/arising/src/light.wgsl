@@ -1,7 +1,7 @@
 // What every layer that stands on the land may call. Places are metres from the Eye: east, up, north.
 // Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 9 the kernel functions' values (light.rs), 10 and 11 the
 // shadows (shadow.wgsl: landPast, groundPast), 12 what covers the ground (cover.wgsl: coverAt).
-@group(0) @binding(0) var<uniform> view: array<vec4f, 12>;
+@group(0) @binding(0) var<uniform> view: array<vec4f, 13>;
 
 /** the way to the sun, as the sky shows it */
 fn sunWay() -> vec3f { return view[5].xyz; }
@@ -26,6 +26,9 @@ fn moonWay() -> vec3f { return view[10].xyz; }
 fn moonPhase() -> f32 { return view[10].w; }
 /** how wide the moon is drawn: its radius, radians */
 fn moonRadius() -> f32 { return view[11].x; }
+/** the way of the moon's north pole, by which its face turns; and how much of it is in the earth's shadow, 0 to 1 */
+fn moonPole() -> vec3f { return view[12].xyz; }
+fn moonEclipse() -> f32 { return view[12].w; }
 /** a colour at a place as the eye has it by night (light.rs byNight), seen through the air between. Of 0 it is the air's own
  * light, and of 1 that and the share the air lets by: a stage that works those out for each vertex calls byNight itself */
 fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(byNight(colour), at); }

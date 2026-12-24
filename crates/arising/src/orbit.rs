@@ -15,6 +15,8 @@ pub struct Orbit {
     /// Unit directions in east, up, north axes.
     pub sun: Vec3,
     pub moon: Vec3,
+    /// The way of the Moon's north pole, which lies within 1.5 degrees of the ecliptic's: its face turns with it.
+    pub moon_pole: Vec3,
     /// Drawn angular radii in radians, including Bedrock's magnification.
     pub sun_radius: f32,
     pub moon_radius: f32,
@@ -391,6 +393,10 @@ pub fn orbit(unix_days: f64, hour: f64, latitude: f64) -> Orbit {
     Orbit {
         sun: vec3(sun),
         moon: vec3(moon),
+        moon_pole: vec3(place(&Ecliptic {
+            latitude: PI / 2.,
+            ..moon_body
+        })),
         sun_radius,
         moon_radius: moon_radius as f32,
         phase: phase as f32,

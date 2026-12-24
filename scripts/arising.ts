@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { type BuildOptions, build, type Plugin } from 'esbuild';
 import { compiledScene } from './arising-scene.ts';
 
@@ -63,5 +64,7 @@ await Promise.all([
   build({ ...joined, entryPoints: ['src/arising/plant-pieces.ts', 'src/arising/draw.js'] }),
 ]);
 writeFileSync(`${out}/things.json`, scene.things);
+// the moon's face, Landfall's (its moon.ts says where it is from), packed as the scene's own files are
+writeFileSync(`${out}/moon.bin`, gzipSync(readFileSync('src/phylomorph/terrain/moon.bin')));
 for (const [name, bin] of Object.entries(scene.bins)) writeFileSync(`${out}/${name}.bin`, bin);
 writeFileSync(`${out}/built.txt`, `${id}\n`);

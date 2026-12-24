@@ -6,7 +6,7 @@
 // Which blades stand is worked out once a view (blade_cs), and only those are drawn (blade_vs).
 // Bindings: 0 the view, 1 the terrain's grid, 2 to 4 and 11 to 14 the kernel functions' values, 5 the rings,
 // 7 and 8 the shadows, 9 the cover map, 10 the stones.
-@group(0) @binding(0) var<uniform> view: array<vec4f, 12>;
+@group(0) @binding(0) var<uniform> view: array<vec4f, 13>;
 @group(0) @binding(5) var<uniform> rings: array<vec4f, 42>;
 @group(0) @binding(10) var stones: texture_2d<f32>; // x, z (south), half width (under 0: inside a rock; 0: none), height
 

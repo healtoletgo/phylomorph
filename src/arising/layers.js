@@ -42,8 +42,8 @@ const SHOWN = [
   // (the mist lies behind the leaves, which mix in what is before them)
   [createMist, createPlants],
   [createWater],
-  // (the clouds are nearer than the lights of the upper air)
-  [createNight, createMoons, createClouds],
+  // (the lights of the upper air are nearer than the moon, and the clouds than they)
+  [createMoons, createNight, createClouds],
   [createRocks],
   [createStones],
   [createPeople],
