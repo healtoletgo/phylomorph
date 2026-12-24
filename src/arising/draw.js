@@ -1,6 +1,6 @@
 import { createBlades } from './blades.js';
 import { createCover } from './cover.js';
-import { createFloor, DEPTH, FORMAT } from './depth.js';
+import { createFloor, createMask, DEPTH, FORMAT } from './depth.js';
 import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
@@ -60,8 +60,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   // The pictures this renderer can show: the one it was made with, and a bench's variants (addPicture), each a map from
   // target format to pipeline; `pipelines` is the one drawn.
   const pictures = new Map();
-  // the pictures built with no depth attachment (a bench's depthWrite off)
-  const depthless = new Set();
   let pipelines = new Map();
   pictures.set('', pipelines);
   let retained = [null, null];
@@ -77,7 +75,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   let cover = null;
   /** What stands on the land (light.js, Layer), in the order it was added. */
   const layers = [];
-  let bladeDepth = null;
+  /** the picture's depth, and the mask's (depth.js) */
+  const depths = new Map();
+  let mask = null;
+  let builtMask = null;
   stats.field = field?.stats ?? null;
 
   function updateBindings(view, sampler) {
@@ -133,13 +134,13 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
           ],
         })
       : 'auto';
-    async function compile(targetFormat, source = mainModule, into = pipelines, depth = true) {
+    async function compile(targetFormat, source = mainModule, into = pipelines) {
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising sky ${targetFormat}`,
         layout,
         vertex: { module: source, entryPoint: 'vs' },
         fragment: { module: source, entryPoint: 'fs', targets: [{ format: targetFormat }] },
-        depthStencil: fieldSpec?.blades && depth ? DEPTH.behind : undefined,
+        depthStencil: fieldSpec?.blades ? DEPTH.behind : undefined,
       });
       into.set(targetFormat, { pipeline, bindings: null });
       stats.pipelineBuilds++;
@@ -178,14 +179,23 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     throw error;
   }
 
+  function depthFor(name, width, height) {
+    let held = depths.get(name);
+    if (held?.width === width && held.height === height) return held;
+    if (held) gpu.free(held);
+    held = gpu.texture({
+      label: `Arising ${name} depth`,
+      size: [width, height],
+      format: FORMAT,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    depths.set(name, held);
+    return held;
+  }
+
   function encode(values, view, targetFormat, width, height, writes) {
-    // four timestamps a frame: the hits pass's begin and end, the picture pass's begin and end (`writes.index` is the first)
-    let timestampWrites;
+    // four timestamps a frame: the hits pass's begin and end, the picture's begin and end (`writes.index` is the first)
     const encoder = device.createCommandEncoder();
-    if (writes) {
-      const { querySet, index } = writes;
-      timestampWrites = { querySet, beginningOfPassWriteIndex: index + 2, endOfPassWriteIndex: index + 3 };
-    }
     shadow?.encode(encoder, layers);
     if (hits) {
       const prepared = hits.encode(
@@ -200,45 +210,56 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       );
       if (writes) writes.record(prepared);
     }
-    const standing = depthAttached ? drawn : [];
+    const standing = drawn;
     if (blades && bladesOn) blades.pick(encoder);
     for (const layer of standing) layer.prepare?.(encoder);
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
-    let depthStencilAttachment;
-    if (blades && depthAttached) {
-      if (bladeDepth?.width !== width || bladeDepth?.height !== height) {
-        if (bladeDepth) gpu.free(bladeDepth);
-        bladeDepth = gpu.texture({
-          label: 'Arising blades depth',
-          size: [width, height],
-          format: FORMAT,
-          usage: GPUTextureUsage.RENDER_ATTACHMENT,
-        });
-      }
-      depthStencilAttachment = {
-        view: bladeDepth.createView(),
-        depthClearValue: 1,
-        depthLoadOp: 'clear',
-        depthStoreOp: 'discard',
-      };
+    let pass;
+    const begin = (opens, closes, held) =>
+      encoder.beginRenderPass({
+        colorAttachments: [{ view, loadOp: opens ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+        depthStencilAttachment: held && {
+          view: held.createView(),
+          depthClearValue: 1,
+          depthLoadOp: 'clear',
+          depthStoreOp: closes ? 'discard' : 'store',
+        },
+        timestampWrites: writes && {
+          querySet: writes.querySet,
+          ...(opens && { beginningOfPassWriteIndex: writes.index + 2 }),
+          ...(closes && { endOfPassWriteIndex: writes.index + 3 }),
+        },
+      });
+    const land = () => {
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, bindings);
+      pass.draw(3);
+      for (const layer of standing) layer.surface?.(pass, targetFormat);
+    };
+    const solids = () => {
+      if (blades && bladesOn) blades.encode(pass, targetFormat);
+      for (const layer of standing) layer.solid?.(pass, targetFormat);
+    };
+    const depth = blades ? depthFor('picture', width, height) : undefined;
+    if (mask && depth) {
+      pass = begin(true, false, depth);
+      floor(pass, targetFormat, retained[0]);
+      solids();
+      pass.end();
+      pass = begin(false, true, depthFor('mask', width, height));
+      const held = depth.createView();
+      mask(pass, targetFormat, 'mask', retained[0], held);
+      land();
+      mask(pass, targetFormat, 'again', retained[0], held);
+    } else {
+      pass = begin(true, true, depth);
+      if (depth) floor(pass, targetFormat, retained[0]);
+      land();
+      solids();
     }
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-      depthStencilAttachment,
-      timestampWrites,
-    });
-    if (blades && bladesOn && !depthAttached)
-      throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
-    if (depthStencilAttachment) floor(pass, targetFormat, retained[0]);
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(0, bindings);
-    pass.draw(3);
-    for (const layer of standing) layer.surface?.(pass, targetFormat);
-    if (blades && bladesOn) blades.encode(pass, targetFormat);
-    for (const layer of standing) layer.solid?.(pass, targetFormat);
     for (const layer of standing) layer.blended?.(pass, targetFormat);
     pass.end();
     return encoder;
@@ -257,7 +278,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   /** the layers drawn: every one of them, but what a bench leaves out */
   let drawn = [];
   let layersOn = true;
-  let depthAttached = true;
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
@@ -283,7 +303,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     light?.destroy();
     shadow?.destroy();
     cover?.destroy();
-    if (bladeDepth) gpu.free(bladeDepth);
+    for (const held of depths.values()) gpu.free(held);
     context?.unconfigure();
     timing.destroy();
     gpu.free(uniformBuffer);
@@ -329,6 +349,12 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       shadow?.show(on);
       lastWidth = 0;
     },
+    /** Bench only: draw what is solid first and the land only where it shows (depth.js), or the page's own order. */
+    async coverFirst(on) {
+      if (on && !builtMask) builtMask = await createMask(device, formats, stats);
+      mask = on ? builtMask : null;
+      lastWidth = 0;
+    },
     /** Bench only: leave this one layer out of the picture (its shadow stays), or none (null). */
     leaveOut(name) {
       if (name !== null && !layers.some((layer) => layer.name === name))
@@ -339,7 +365,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       lastWidth = 0;
     },
     /** Bench only: build another picture (its own shader, the same bindings and resources) before any timing; `usePicture` swaps to it. */
-    async addPicture(name, source, length, depth = true) {
+    async addPicture(name, source, length) {
       if (length * 4 > uniformBuffer.size)
         throw new Error(
           `addPicture: the picture ${JSON.stringify(name)} reads ${length * 4} bytes of values, more than the ${uniformBuffer.size} the buffer holds. Build the biggest picture first.`,
@@ -350,9 +376,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         );
       const map = new Map();
       const module = await compileWGSL(device, 'Arising sky', source);
-      await compileFor('rgba8unorm', module, map, depth);
-      if (format !== 'rgba8unorm') await compileFor(format, module, map, depth);
-      if (!depth) depthless.add(map);
+      await compileFor('rgba8unorm', module, map);
+      if (format !== 'rgba8unorm') await compileFor(format, module, map);
       pictures.set(name, map);
       updateBindings(...retained);
     },
@@ -360,7 +385,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       const map = pictures.get(name);
       if (!map) throw new Error(`usePicture: no picture named ${JSON.stringify(name)}. Add it with addPicture first.`);
       pipelines = map;
-      depthAttached = !depthless.has(map);
       lastWidth = 0;
     },
     /** Bench only: another shader for the blades' pass (addVariant), swapped in by `useBlades`; `limitRings` draws the nearest share. */

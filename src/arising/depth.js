@@ -12,8 +12,8 @@ export const FORMAT = 'depth32float';
 export const DEPTH = {
   /** hides what is farther */
   solid: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
-  /** the land, the sea, the sky and what lies on them, whose distances are there already */
-  behind: { format: FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
+  /** the land, the sea, the sky and what lies on them: drawn at 0 over the whole canvas, so everywhere but on a 0 (createMask) */
+  behind: { format: FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
   /** over all of them, where nothing nearer hides it */
   blended: { format: FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
 };
@@ -60,6 +60,68 @@ export async function createFloor(device, formats, stats) {
     }
     pass.setPipeline(pipelines.get(format));
     pass.setBindGroup(0, group);
+    pass.draw(3);
+  };
+}
+
+// The other order (draw.js, coverFirst; the benchmark's alone until a phone has shown it right): what is solid first, in a
+// pass of its own that keeps its depth. Then a mask, 0 where something solid is before the land, so that the land there is
+// turned away before it is lit; and after the land the depths themselves again, for what is blended.
+const MASK = /* wgsl */ `
+@group(0) @binding(0) var hits: texture_2d<f32>;
+@group(0) @binding(1) var solids: texture_depth_2d;
+@vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return vec4f(xy[i], 0, 1);
+}
+struct Laid { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
+@fragment fn mask_fs(@builtin(position) p: vec4f) -> Laid {
+  let d = abs(textureLoad(hits, vec2i(p.xy), 0).x);
+  let floor_ = select(d / (d + 50.0), 1.0, d == 0.0);
+  // (two of a float's steps: the floor's own depth, worked out again, may differ by one)
+  return Laid(vec4f(0.0), select(1.0, 0.0, textureLoad(solids, vec2i(p.xy), 0) < floor_ - 1.2e-7));
+}
+@fragment fn again_fs(@builtin(position) p: vec4f) -> Laid {
+  return Laid(vec4f(0.0), textureLoad(solids, vec2i(p.xy), 0));
+}`;
+
+/** Lays down the mask (`mask`), and after the land the depths of what is solid (`again`). @param {GPUDevice} device */
+export async function createMask(device, formats, stats) {
+  const module = await compileWGSL(device, 'Arising mask', MASK);
+  const visibility = GPUShaderStage.FRAGMENT;
+  const layout = device.createBindGroupLayout({
+    label: 'Arising mask',
+    entries: [
+      { binding: 0, visibility, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 1, visibility, texture: { sampleType: 'depth' } },
+    ],
+  });
+  const pipelines = new Map();
+  for (const format of formats)
+    for (const step of ['mask', 'again']) {
+      const pipeline = await device.createRenderPipelineAsync({
+        label: `Arising ${step} ${format}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+        vertex: { module, entryPoint: 'whole' },
+        fragment: { module, entryPoint: `${step}_fs`, targets: [{ format, writeMask: 0 }] },
+        depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
+      });
+      pipelines.set(step + format, pipeline);
+      stats.pipelineBuilds++;
+    }
+  /** @param {GPURenderPassEncoder} pass @param {'mask' | 'again'} step */
+  return (pass, format, step, hits, solids) => {
+    pass.setPipeline(pipelines.get(step + format));
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout,
+        entries: [
+          { binding: 0, resource: hits },
+          { binding: 1, resource: solids },
+        ],
+      }),
+    );
     pass.draw(3);
   };
 }

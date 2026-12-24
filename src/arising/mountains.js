@@ -31,7 +31,7 @@ export function framing(index, aspect) {
 }
 
 /** The name of a picture built with some switches off ('' for all on, the page's own). */
-const pictureName = (grass, depth) => `${grass ? '' : '-grass'}${depth ? '' : '-depth'}`;
+const pictureName = (grass) => (grass ? '' : '-grass');
 
 /** The name of the blades' shader built with some switches off. */
 const bladesName = (shade, bend) => (shade && bend ? '' : `${shade ? '' : '-shade'}${bend ? '' : '-bend'}`);
@@ -286,12 +286,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       !(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))),
     windClock,
     /**
-     * Bench only: build the picture again without the grass, wind and waves (grass false) or without its depth output (depth false), and the blades' shader without its
+     * Bench only: build the picture again without the grass, wind and waves (grass false), and the blades' shader without its
      * shading or bend, before any timing. Nothing is shared but the terrain and the device. `showPicture` and
      * `showBladeShader` swap to them (all true is the page's own).
      */
-    async buildPicture(grass, depth) {
-      const name = pictureName(grass, depth);
+    async buildPicture(grass) {
+      const name = pictureName(grass);
       if (name === '' || built.has(name)) return;
       let code;
       if (grass) code = shader;
@@ -300,7 +300,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
         code = picture(model.variantCode(grass));
       }
       const length = grass ? initial.length : model.variantUniforms(grass).length;
-      await target.addPicture(name, code, length, depth);
+      await target.addPicture(name, code, length);
       built.add(name);
     },
     /** Bench only: the WGSL line counts of the picture as shipped, without its grass code, and of the blades' stage. */
@@ -313,9 +313,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
         blades: lines(spec.blades ?? ''),
       };
     },
-    /** Bench only: the picture of `buildPicture(grass, depth)`'s switches. */
-    showPicture(grass, depth) {
-      target.usePicture(pictureName(grass, depth));
+    /** Bench only: the picture of `buildPicture(grass)`'s switches. */
+    showPicture(grass) {
+      target.usePicture(pictureName(grass));
       current = grass ? null : [grass];
     },
     async buildBlades(shade, bend) {
