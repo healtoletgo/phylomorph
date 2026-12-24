@@ -2,7 +2,7 @@
 import { smooth } from './curves.js';
 
 // How a seed's plant stands at a moment: its stem, the shoots out of its side, and each leaf's place, how far it has
-// unrolled, and what is written on it. seed.js draws what is worked out here, and a press is tried against the same leaves.
+// unrolled, and how much of its name is written. seed.js draws what is worked out here, and a press is tried against the same leaves.
 // Leaves stand to the two sides of the stem and face the Eye, so that they can be read. Metres; the plant's own axes are
 // the Eye's right (`right`), up, and toward the Eye.
 
@@ -22,6 +22,8 @@ const STEM_TIME = { grows: 2.6, back: 1.1 };
 const SHOOT_TIME = { grows: 2.2, back: 0.9 };
 /** the share of a stem's time a leaf takes to unroll */
 const UNROLLS = 0.42;
+/** the share of a leaf's unrolling by which its name begins to be written; it is whole when the leaf is */
+const WRITES = 0.4;
 /** how far the leaf stays unrolled that a shoot grows from: a curl at its foot, to press again */
 const CURLED = 0.1;
 
@@ -44,7 +46,7 @@ const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(
  *   `foot` is where it starts, right and up, before it strays; `side` the way it runs out, 0 for straight up; `long` its
  *   length; `grown` 0 to 1; `open` the leaf a shoot has grown from (-1: none)
  * @typedef {{leaf: Leaf, stem: Stem, index: number, row: number, at: number[], side: number, lift: number, turn: number,
- *   unrolled: number, length: number, width: number, own: number, open: boolean, wanted: boolean}} Shown
+ *   unrolled: number, written: number, length: number, width: number, own: number, open: boolean, wanted: boolean}} Shown
  */
 
 /** How far along a stem its leaf stands. @param {Stem} stem @param {number} index */
@@ -142,6 +144,8 @@ export function createGrowth(leaves) {
         // it unrolls once the stem's end has come by, and curls in while a shoot stands in its place
         const start = RISEN * unsmooth(node / stem.long);
         const over = stems.find((one) => one.under === stem && one.from === leaf);
+        const end = Math.min(1, start + UNROLLS);
+        const begun = start + WRITES * (end - start);
         const curl = over ? 1 - (1 - CURLED) * smooth(0, 0.35, over.grown) : 1;
         return {
           ...{ leaf, stem, index, row, open: stem.open === index, wanted: stem.wanted, own: own(row, 3) },
@@ -149,7 +153,8 @@ export function createGrowth(leaves) {
           side: sideOf(index),
           lift: LEAF.lift + 0.1 * (own(row, 1) - 0.5),
           turn: 0.3 * (own(row, 2) - 0.35),
-          unrolled: smooth(start, Math.min(1, start + UNROLLS), stem.grown) * curl,
+          unrolled: smooth(start, end, stem.grown) * curl,
+          written: Math.min(1, Math.max(0, (stem.grown - begun) / (end - begun))) * smooth(0.5, 1, curl),
           length: LEAF.length * (0.94 + 0.12 * own(row, 4)),
           width: LEAF.width,
         };

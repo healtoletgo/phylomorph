@@ -38,7 +38,7 @@ struct Plant {
 }
 struct Leaf {
   at: vec3f, side: f32,
-  lift: f32, turn: f32, unrolled: f32, spare: f32,
+  lift: f32, turn: f32, unrolled: f32, written: f32,
   long: f32, wide: f32, row: f32, own: f32,
   lit: f32, open: f32, spare2: vec2f,
 }
@@ -144,7 +144,10 @@ fn line(away: f32, half_: f32, px: f32) -> f32 {
   let down = 0.5 - across / strip;
   let place = vec2f(one.row % ${COLUMNS}.0, floor(one.row / ${COLUMNS}.0)) + clamp(vec2f(read, down), vec2f(0.0), vec2f(1.0));
   let ink = textureSample(names, fine, place * vec2f(${ROW[0]}.0, ${ROW[1]}.0) / vec2f(textureDimensions(names)));
-  let on = step(0.0, read) * step(read, 1.0) * step(abs(down - 0.5), 0.5) * smoothstep(0.75, 1.0, one.unrolled);
+  // it is written from its first letter to its last as the leaf opens, brightest where the light is writing
+  let front = 1.1 * one.written;
+  let on = step(0.0, read) * step(read, 1.0) * step(abs(down - 0.5), 0.5) * (1.0 - smoothstep(front - 0.08, front, read));
+  let pen = exp(-pow((read - front + 0.06) / 0.06, 2.0)) * smoothstep(0.0, 0.1, 1.0 - one.written);
   let name = ink.r * on;
   let thrown = ink.b * on;
 
@@ -186,7 +189,7 @@ fn line(away: f32, half_: f32, px: f32) -> f32 {
   let fed = midrib * (1.0 - 0.9 * ink.g * on) * (1.0 - smoothstep(0.1, 0.5, u));
   colour *= (1.0 - 0.8 * ink.g * on) * (1.0 - 0.45 * thrown) * (1.0 - name);
   var own = night * vec3f(0.05, 0.12, 0.03) * thin * (1.0 - name);
-  own += breath * (name * vec3f(2.6, 1.95, 0.95) + (0.26 * thrown * (1.0 - name) + 0.7 * fed) * vec3f(1.0, 0.63, 0.2));
+  own += breath * (name * (1.0 + 2.0 * pen) * vec3f(2.6, 1.95, 0.95) + ((0.26 + 1.2 * pen) * thrown * (1.0 - name) + 0.7 * fed) * vec3f(1.0, 0.63, 0.2));
   own += (0.5 * one.lit + 0.22 * one.open) * vec3f(0.16, 0.2, 0.03) * (0.5 + thin) * (1.0 - name);
   return glowing(colour, b.at, own);
 }
@@ -538,7 +541,7 @@ export async function createSeed({ device, code, layout, group, formats, depth, 
     for (const [i, s] of shown.entries())
       leafValues.set(
         [
-          ...[...s.at, s.side, s.lift, s.turn, s.unrolled, 0, s.length, s.width, s.row, s.own],
+          ...[...s.at, s.side, s.lift, s.turn, s.unrolled, s.written, s.length, s.width, s.row, s.own],
           ...[Number(s.leaf === held), Number(s.open)],
         ],
         i * EACH,
