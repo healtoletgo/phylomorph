@@ -1,13 +1,13 @@
 # What says the scene
 
-Shawn, 2026-12-23: drive V8 from an authored source, not from values in code, and say what I think of it. (Tulku)
+Shawn, 2026-12-23: drive V8 (Bellstone Estuary since 2026-12-24) from an authored source, not from values in code, and say what I think of it. (Tulku)
 
 ## In short
 
-The scene already has a real language, and it is better than JSON would be. What was wrong is that the Eye did not read it: it read `v8.json`, a copy made from it once on 19 December, and a good deal of what one sees is said by neither. So:
+The scene already has a real language, and it is better than JSON would be. What was wrong is that the Eye did not read it: it read `bellstone-estuary.json`, a copy made from it once on 19 December, and a good deal of what one sees is said by neither. So:
 
-- **`src/landfall/scenes/v8.form` is the source.** People and programs write that.
-- **JSON is what it compiles to** (`v8.json`, `things.json`), made on every build, never edited.
+- **`src/landfall/scenes/bellstone-estuary.form` is the source.** People and programs write that.
+- **JSON is what it compiles to** (`bellstone-estuary.json`, `things.json`), made on every build, never edited.
 - What is still said in code moves into the scene or the prelude, a piece at a time, each with no change to the picture.
 
 ## What it looks like
@@ -33,16 +33,16 @@ The Form has units, bearings from the Eye, names, defaults, comments, one thing 
 
 | Said by | What |
 |---|---|
-| The scene (v8.form) | the coast, the ground and its summits, the river, the sea's level, every rock, tree, shrub and reed, the meadow's edge, the whitewater, the 20 views |
+| The scene (bellstone-estuary.form) | the coast, the ground and its summits, the river, the sea's level, every rock, tree, shrub and reed, the meadow's edge, the whitewater, the 20 views |
 | The prelude | what each kind of thing takes, and its defaults |
 | Code until step 2, now the scene | the weather, the Eye's height over the ground, the day, hour and latitude it opens at |
-| The scene, but nothing listens | the sea's and sky's colours in v8.json's `materials` (things.json carries the water's) |
+| The scene, but nothing listens | the sea's and sky's colours in bellstone-estuary.json's `materials` (things.json carries the water's) |
 | Code, and should be the prelude's | what a kind looks like: leaf, bark, flower, grass, soil and stone colours; which flowers grow; each habit's girth, lean and roots; seeds and fireflies |
 | Code, and right there | how light, air, water and wind work; how a shape is drawn; what the GPU can hold |
 
 ## Step 1: one source (no new words)
 
-`npm run arising` makes `v8.json` from the scene each time. Re-deriving it gave the file in use exactly, so the picture is the same.
+`npm run arising` makes `bellstone-estuary.json` from the scene each time. Re-deriving it gave the file in use exactly, so the picture is the same.
 
 ## Step 2: the weather and the opening
 

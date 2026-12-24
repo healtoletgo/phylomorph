@@ -1,4 +1,5 @@
-// The V8 land as the Eye's shaders read it (src/arising/v8.json), from the authored scene, src/landfall/scenes/v8.form.
+// The estuary as the Eye's shaders read it (src/arising/bellstone-estuary.json), from the authored scene,
+// src/landfall/scenes/bellstone-estuary.form.
 // `npm run arising` writes it anew each time: change the scene, never the JSON. Parameters and control geometry only.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { lookup, type Obj, read, worldOf } from '../src/landfall/form/eval.ts';
 import { DU, NT, NU, R0 } from '../src/landfall/grid.ts';
 import { sceneOf } from '../src/landfall/world.ts';
 
-export const source = 'src/landfall/scenes/v8.form';
+export const source = 'src/landfall/scenes/bellstone-estuary.form';
 const prelude = 'src/landfall/prelude.form';
 const scene = sceneOf(readFileSync(source, 'utf8'), readFileSync(prelude, 'utf8'));
 const world = worldOf(scene);
@@ -180,8 +181,12 @@ const fixture = {
     authored: course(object(scene, 'river')),
   },
 };
-/** v8.json's text */
-export const landText = execFileSync('npx', ['biome', 'format', '--stdin-file-path=src/arising/v8.json'], {
-  input: JSON.stringify(fixture),
-  encoding: 'utf8',
-});
+/** bellstone-estuary.json's text */
+export const landText = execFileSync(
+  'npx',
+  ['biome', 'format', '--stdin-file-path=src/arising/bellstone-estuary.json'],
+  {
+    input: JSON.stringify(fixture),
+    encoding: 'utf8',
+  },
+);

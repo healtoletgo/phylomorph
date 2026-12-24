@@ -4,7 +4,7 @@ Shawn, 2026-12-24: the page should load a compiled scene, made and checked whene
 
 ## What there is
 
-`npm run arising` compiles `src/landfall/scenes/v8.form`: it checks it (each error names its place) and writes what the page loads: `v8.json` (the land's numbers), `things.json` (what stands there, and where each run of a `.bin` lies), `people.bin`, `within.bin`. The rest is worked out from those at every load.
+`npm run arising` compiles `src/landfall/scenes/bellstone-estuary.form`: it checks it (each error names its place) and writes what the page loads: `bellstone-estuary.json` (the land's numbers), `things.json` (what stands there, and where each run of a `.bin` lies), `people.bin`, `within.bin`. The rest is worked out from those at every load.
 
 ## What was measured (this Mac; a phone takes several times as long)
 
@@ -24,8 +24,8 @@ A result is compiled when sending it takes less time than working it out. So: th
 2. Every `.bin` is stored gzipped, since GitHub Pages sends them as they are, and the page unpacks it (DecompressionStream). `people.bin` goes from 1.58 to 0.70 MB.
 3. **Stamp.** `cover.bin` starts with a hash of the rest, and `things.json` holds the same hash. The page compares them, so a file from another build is an error that names it, not a wrong meadow.
 4. `ground-cover.ts` becomes a plain function run by the build, and everything it is asked moves there from `furnish()`: the rocks and plants, the people's widths, the seeds' 0.55 m, the grid's layout, the river's levels. The page's worker for it goes.
-5. **`src/arising/v8-heights.bin`**, committed: the heights and the river's levels as the page's own shaping (`shape.js`) makes them, because the build server has no GPU. It is for the build alone. It starts with the hash of what the shaping was given: `shapeInputs()`'s answer, `shaping-wgsl.js` and `shape.js`.
-6. `npm run arising` compares that hash. If it differs: with a GPU it makes the heights again, in headless Chrome, and says so; on the build server it stops: `v8-heights.bin is older than the land. Run npm run arising on a machine with a GPU, and commit it.`
+5. **`src/arising/bellstone-estuary-heights.bin`**, committed: the heights and the river's levels as the page's own shaping (`shape.js`) makes them, because the build server has no GPU. It is for the build alone. It starts with the hash of what the shaping was given: `shapeInputs()`'s answer, `shaping-wgsl.js` and `shape.js`.
+6. `npm run arising` compares that hash. If it differs: with a GPU it makes the heights again, in headless Chrome, and says so; on the build server it stops: `bellstone-estuary-heights.bin is older than the land. Run npm run arising on a machine with a GPU, and commit it.`
 
 **The heights are made twice, on purpose**: on the device for the picture, and once for the build. Both run the same shader on the same numbers, and the hash holds them to it; what may differ is a float's last bits.
 
@@ -34,7 +34,7 @@ A result is compiled when sending it takes less time than working it out. So: th
 ## Language check
 
 - Words: none new to the scene's language. "cover" is the page's word already (`cover.js`, `setCover`); "heights" is `shape.js`'s.
-- Kinds: `.bin` with runs in `things.json` exists (`people.bin`). `v8-heights.bin` is a second generated file kept in git beside `v8.json`.
+- Kinds: `.bin` with runs in `things.json` exists (`people.bin`). `bellstone-estuary-heights.bin` is a second generated file kept in git beside `bellstone-estuary.json`.
 - Kernel: unchanged. No new command: `npm run arising` is the compile step.
 - Second paths: closes one (the cover was decided at each load). Opens one, stated above (heights).
 - Holes: `lift` (the summit slider) moves the land under a cover made for no lift, as today.

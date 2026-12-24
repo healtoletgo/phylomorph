@@ -1,4 +1,4 @@
-// V8's spatial operations, ported from Landfall field.ts and evaluated on the Bedrock grid.
+// The estuary's spatial operations, ported from Landfall field.ts and evaluated on the Bedrock grid.
 // The fixture holds authored controls and numeric inputs. Each neighbourhood operation reads
 // a complete previous grid. Blur reads the continuous cone field within its radius. Gullies
 // read 20 m out, and each spherical morphology pass reads up to its own radius.

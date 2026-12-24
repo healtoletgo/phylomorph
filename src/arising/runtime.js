@@ -9,7 +9,7 @@ import { unitDirection, validate } from './validation.js';
 // The viewer owns scheduling, input, and the editable scene.
 export async function compile(scene, canvas, fail) {
   const { terrain, view, wind } = scene;
-  if (terrain === 'v8') {
+  if (terrain === 'estuary') {
     const study = await import('./mountains.js');
     const still = () =>
       /** @type {HTMLInputElement|null} */ (document.getElementById('still'))?.checked === true ||

@@ -27,7 +27,7 @@ import { createPlants } from './plants.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createRocks } from './rocks.js';
 import { createSeed } from './seed.js';
-import { createShape, v8 } from './shape.js';
+import { createShape, estuary } from './shape.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
 import { amountsOf } from './sky-amounts.js';
 import { createSounds } from './sounds.js';
@@ -39,8 +39,8 @@ import { createWater } from './water.js';
 import { waterOf } from './water-store.js';
 import { createWithin } from './within.js';
 
-export const snowDefaults = { snowLine: v8.materials.snowAt[0], snow: true };
-export const views = v8.views;
+export const snowDefaults = { snowLine: estuary.materials.snowAt[0], snow: true };
+export const views = estuary.views;
 export function framing(index, aspect) {
   const { pan: yaw, tilt: pitch, fov } = views[index];
   // Keep the reference's 50° landscape limit. In portrait give the
@@ -88,7 +88,7 @@ function bladeVariant(code, shade, bend) {
   return out;
 }
 
-/** What stands on the V8 land, in Landfall's coordinates (scripts/arising.ts writes it from Landfall's scene). */
+/** What stands on the estuary, in Landfall's coordinates (scripts/arising.ts writes it from Landfall's scene). */
 async function load(name) {
   const response = await fetch(new URL(`./${name}?v=BUILD_ID`, import.meta.url));
   if (!response.ok) throw new Error(`${name}: the server answered ${response.status}. Reload the page.`);
@@ -113,18 +113,18 @@ async function loadThings() {
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { view = {}, wind = false, still = () => Boolean(false) } = {}) {
-  if (v8.eyeHeight !== clearance)
+  if (estuary.eyeHeight !== clearance)
     throw new Error(
-      `v8.form says eyeHeight = ${v8.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
+      `bellstone-estuary.form says eyeHeight = ${estuary.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
     );
   const coming = wind ? loadThings() : null; // (asked for first, and used once the land stands)
-  const { base, rock, meadow, snow, rockAt, snowAt } = v8.materials;
+  const { base, rock, meadow, snow, rockAt, snowAt } = estuary.materials;
   const model = new Mountains(
     new Float32Array([...base, ...rock, ...meadow, ...snow, ...rockAt, snowAt[1]]),
-    v8.sea,
+    estuary.sea,
     wind,
-    new Float32Array(v8.meadow.height),
-    v8.meadow.seed,
+    new Float32Array(estuary.meadow.height),
+    estuary.meadow.seed,
   );
   const opened = performance.now();
   // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).
@@ -136,21 +136,21 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const clock = () => windClock.held ?? (performance.now() - opened) / 1000;
   let becoming = /** @type {Awaited<ReturnType<typeof createBecoming>>|null} */ (null);
   /** the view last observed */
-  let observed = { ...v8.weather, layers: /** @type {string[]} */ ([]), look: 'none', moons: v8.moons };
+  let observed = { ...estuary.weather, layers: /** @type {string[]} */ ([]), look: 'none', moons: estuary.moons };
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
     lens: 'perspective',
-    ...v8.opening,
-    ...v8.weather,
+    ...estuary.opening,
+    ...estuary.weather,
     /** what the people's bodies show of what is within them (within.js) */
     layers: /** @type {string[]} */ ([]),
     /** how the whole picture is drawn (look.js) */
     look: 'none',
-    moons: v8.moons,
-    latitude: v8.latitude,
+    moons: estuary.moons,
+    latitude: estuary.latitude,
     haze: 1,
-    grown: v8.growth.grown,
+    grown: estuary.growth.grown,
     lift: 0,
     sun: null,
     ...view,
@@ -244,7 +244,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     stats.packAndQueueMs = performance.now() - startPack;
     terrain?.free();
     terrain = next;
-    stats.eye = heights[0] + v8.eyeHeight;
+    stats.eye = heights[0] + estuary.eyeHeight;
     ceiling = terrainCeiling(heights, stats.eye);
     model.setEyeHeight(stats.eye);
     landHeights = heights;
@@ -282,7 +282,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const things = await coming;
     world = things;
     const { store, levels } = waterOf({
-      ...{ sections: v8.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
+      ...{ sections: estuary.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye, water: levels };
     const people = createBodies(target.light, {
@@ -303,8 +303,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     };
     // What hangs in the air is laid over what stands on the land, the nearest the Eye last.
     const air = Promise.all([
-      createFalling(target.light, { plants: things.plants, seed: v8.meadow.seed, weather: () => observed }),
-      createAirborne(target.light, { seed: v8.meadow.seed }),
+      createFalling(target.light, { plants: things.plants, seed: estuary.meadow.seed, weather: () => observed }),
+      createAirborne(target.light, { seed: estuary.meadow.seed }),
       createBreathing(target.light, { still, wind: windClock, sound: breathSound, volume }),
       createBecoming(target.light, {
         ...{ people: things.people, bodies: people, still },
@@ -320,7 +320,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       add(
         createWater(target.light, {
           ...{ water: things.water, rocks: things.rocks, store, levels },
-          ...{ seed: v8.meadow.seed, wind: () => observed, still },
+          ...{ seed: estuary.meadow.seed, wind: () => observed, still },
         }),
       ).then((made) => {
         water = made;
@@ -330,8 +330,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         await add(createMoons(target.light, () => observed));
         return add(createClouds(target.light, { weather: () => amountsOf(observed) }));
       }),
-      add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
-      add(createStones(target.light, { stones: things.cover.stones, seed: v8.meadow.seed })),
+      add(createRocks(target.light, { rocks: things.rocks, seed: estuary.meadow.seed, water: levels })),
+      add(createStones(target.light, { stones: things.cover.stones, seed: estuary.meadow.seed })),
       add(createPeople(target.light, { people: things.people, bin: things.bodies, bodies: people })).then(
         async (made) => {
           leave = made.leave;
@@ -404,7 +404,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     if (hit[0] < 0) {
       const w = Math.max(
         distance * (sample[3] ?? footprint) * 1.5,
-        0.9 * (Math.hypot(east, north) + v8.grid.radialScale) * v8.grid.step,
+        0.9 * (Math.hypot(east, north) + estuary.grid.radialScale) * estuary.grid.step,
       );
       hit[2] = (h(east + w, north) - h(east - w, north)) / (2 * w);
       hit[3] = (h(east, north + w) - h(east, north - w)) / (2 * w);
@@ -413,7 +413,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       owner: hit[0] < 0 ? 'Land' : hit[0] > 0 ? 'Sea' : 'Sky',
       distance,
       root,
-      height: hit[1] - v8.sea,
+      height: hit[1] - estuary.sea,
       elevation: hit[1],
       ray: Array.from(ray),
       rgb: model.shade(x + 0.5, y + 0.5, hit),
@@ -518,7 +518,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     },
     diagnostics: () => ({ plan: [...model.stats()] }),
     /** the scene as its author wrote it, comments and all (scripts/arising.ts publishes it) */
-    written: { file: v8.provenance.source, read: async () => (await load('scene.form')).text() },
+    written: { file: estuary.provenance.source, read: async () => (await load('scene.form')).text() },
     target,
     prepare,
     probe,

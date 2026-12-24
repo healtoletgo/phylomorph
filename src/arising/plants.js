@@ -1,4 +1,4 @@
-// The plants of the V8 land: trees, ferns and shrubs, as Landfall makes and draws them.
+// The plants of the estuary: trees, ferns and shrubs, as Landfall makes and draws them.
 import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { paint, pictures, shrink } from './pictures.js';

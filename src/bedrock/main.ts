@@ -53,7 +53,7 @@ addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: fal
 
 type SceneView = { name: string; pan: number; tilt: number; fov: number };
 
-/** V8's views (scripts/bedrock-land.ts writes them from v8.form): `#view=Name` picks one, else the scene's first */
+/** The estuary's views (scripts/bedrock-land.ts writes them from bellstone-estuary.form): `#view=Name` picks one, else the scene's first */
 async function chosenView(): Promise<SceneView | undefined> {
   const landUrl = new URL(`land.json?v=${BUILD_TIME}`, import.meta.url); // ?v: never a cached older build's
   const landReply = await fetch(landUrl);

@@ -6,7 +6,7 @@ import { anchored, chainsOf, FINE, limbsOf, SHIFTS } from '../src/arising/anchor
 import { movesOf } from '../src/arising/moves.ts';
 import { atAge, readBody } from '../src/phylomorph/body.ts';
 
-// (the person of src/landfall/scenes/v8.form)
+// (the person of src/landfall/scenes/bellstone-estuary.form)
 const POSES = 'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle'.split(' ');
 /** metres each part's flesh gives under it, as the page flattens it: feet, hands, shins, seat, trunk */
 const GIVES = [0, 0, 0.004, 0.004, 0.004, 0.004, 0.022, 0.012];

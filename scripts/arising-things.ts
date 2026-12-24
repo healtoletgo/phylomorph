@@ -1,5 +1,5 @@
-// What stands on the V8 land: Landfall's own scene (src/landfall/scenes/v8.form), evaluated once at build time, in
-// Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
+// What stands on the estuary: Landfall's own scene (src/landfall/scenes/bellstone-estuary.form), evaluated once at
+// build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
 import type { Leaf, Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
@@ -9,7 +9,7 @@ import { type Cover, cover } from './arising-cover.ts';
 import { people, type Shown } from './arising-people.ts';
 import { type Within, within } from './arising-within.ts';
 
-const v8 = JSON.parse(readFileSync('src/arising/v8.json', 'utf8'));
+const estuary = JSON.parse(readFileSync('src/arising/bellstone-estuary.json', 'utf8'));
 
 const cm = (n: number): number => Math.round(n * 100) / 100;
 
@@ -27,7 +27,7 @@ interface Matter {
   clear: number;
 }
 
-/** the page tells how far one sees in kilometres, as v8.json does */
+/** the page tells how far one sees in kilometres, as bellstone-estuary.json does */
 const inKilometres = (leaf: Leaf): Leaf => {
   if ('leaves' in leaf) return { ...leaf, leaves: leaf.leaves.map(inKilometres) };
   if (!('weather' in leaf)) return leaf;
@@ -40,15 +40,15 @@ export async function things(): Promise<{
   bins: Record<'people' | 'within' | 'cover', Uint8Array>;
 }> {
   const w = world(
-    readFileSync('src/landfall/scenes/v8.form', 'utf8'),
+    readFileSync('src/landfall/scenes/bellstone-estuary.form', 'utf8'),
     readFileSync('src/landfall/prelude.form', 'utf8'),
-    'v8.form',
+    'bellstone-estuary.form',
   );
   const rounded = (thing: object): Record<string, unknown> =>
     Object.fromEntries(
       Object.entries(thing).map(([key, value]) => [key, typeof value === 'number' ? cm(value) : value]),
     );
-  if (!w.river) throw new Error('v8.form: the scene has no river.');
+  if (!w.river) throw new Error('bellstone-estuary.form: the scene has no river.');
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
@@ -60,7 +60,7 @@ export async function things(): Promise<{
     water: {
       ...{ river: water(w.river), sea: water(w.ocean) },
       strokes: w.whitewater,
-      waves: WAVE_TILES.map((_, tile) => wavesOf(tile, v8.weather.windSpeed)),
+      waves: WAVE_TILES.map((_, tile) => wavesOf(tile, estuary.weather.windSpeed)),
     },
     // (those the scene places one by one stand whatever the ground: standing.ts)
     plants: [...w.plants.map((p) => ({ ...p, written: true })), ...w.populations.flatMap((p) => p.plants)].map(rounded),

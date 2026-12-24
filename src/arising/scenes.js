@@ -2,7 +2,7 @@
 // A scene chooses contributions, an execution strategy, editable occurrences
 // and an initial observation. Only the catalogue knows the historical URLs.
 /**
- * @typedef {{title:string, terrain?:'coast'|'v8',
+ * @typedef {{title:string, terrain?:'coast'|'estuary',
  * benchmark?:'lens', second?:boolean, daylight?:boolean, wind?:boolean,
  * view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
  * sun?:[number,number],brightness?:number,ridge?:number,haze?:number,tint?:number}}} Scene
@@ -23,8 +23,8 @@ export const scenes = {
     terrain: 'coast',
     view: { yaw: 301, pitch: 4, fov: 38, hour: 19.18, ridge: 1, haze: 1, tint: 1 },
   },
-  mountains: { title: 'Mountains', terrain: 'v8' },
-  eye: { title: 'The Eye', terrain: 'v8', benchmark: 'lens', wind: true, view: { fov: 57 } },
+  mountains: { title: 'Mountains', terrain: 'estuary' },
+  eye: { title: 'Bellstone Estuary', terrain: 'estuary', benchmark: 'lens', wind: true, view: { fov: 57 } },
 };
 
 // A view in the address of The Eye: `#yaw=270&pitch=-10&fov=40` (degrees). A bad value stops the page with a message.
@@ -54,8 +54,8 @@ export const retired = ['invisible', 'prefix', 'scan', 'direct', 'first', 'moons
 export function readScene(query, hash = '') {
   const id = Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ?? 'day';
   const scene = structuredClone(scenes[id]);
-  // (V8 opens when and where its own scene says: mountains.js)
-  const when = scene.terrain === 'v8' ? {} : { date: '2026-06-21', latitude: 40, hour: 10 };
+  // (the estuary opens when and where its own scene says: mountains.js)
+  const when = scene.terrain === 'estuary' ? {} : { date: '2026-06-21', latitude: 40, hour: 10 };
   const view = { ...when, lens: 'perspective', sun: null, ...scene.view };
   if (!scene.terrain) {
     scene.second ??= false;

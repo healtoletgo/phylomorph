@@ -704,7 +704,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
   if (query.has('benchmark')) {
     if (definition.benchmark) await showBenchmark(api, copyReport);
-    else message(`${definition.title} has no benchmark. Open ?eye&benchmark: only The Eye has one.`);
+    else message(`${definition.title} has no benchmark. Open ?eye&benchmark: only that scene has one.`);
   }
 }
 const COPY_ICON =

@@ -14,7 +14,7 @@ import { loadingPicture } from './loading.ts';
 import { hold, info, messages, note, onMessage, problem, release, report, setReady } from './log.ts';
 import prelude from './prelude.form';
 import { type FramePart, type Plants, Spine } from './scene.ts';
-import source from './scenes/v8.form';
+import source from './scenes/bellstone-estuary.form';
 import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, placedOf, planeAt } from './select.ts';
 import { startTrail, frame as trailFrame, step as trailStep } from './trail.ts';
 import { createCompass } from './ui/compass.ts';

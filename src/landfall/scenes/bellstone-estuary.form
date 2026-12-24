@@ -1,10 +1,9 @@
-// Landfall's V8 ground in the new words: the coast, the summits and hills as pins, the sea, the sky.
-// Bearings are degrees clockwise from
-// north, a place stands on the ground when it writes no height, and there is no Form suffix.
-// Round 4 of meta/design/landfall-next.md: the river and all of today's
-// v8.form; the rocks and the grass are drawn (round 5); the trees since 2026-12-15.
-// The masses under the summits are hand-placed cones (the old range scattered them at random):
-// the pins hold the heights.
+// Bellstone Estuary: a river runs from the mountains, through a meadow, into a bay. Someone practises yoga here,
+// beside a stone that glows, rings like a bell, and opens into leaves.
+// Bearings are degrees clockwise from north. A place that writes no height stands on the ground. Summits and hills are
+// pins, which hold the ground to their heights. What a form leaves out is in ../prelude.form.
+// (The land came from the eighth version of an earlier world, V8, kept in docs/phylomorph/coastal/v8. This file was
+// v8.form until 2026-12-24.)
 let streamMatter = matter(color(0.55, 0.086, 225°, 1), 0.035, 0.39)
 // (views that are also leaves of the seed)
 let summit = view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° }

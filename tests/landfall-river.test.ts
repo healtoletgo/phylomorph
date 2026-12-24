@@ -1,4 +1,4 @@
-// Round 4 of Landfall: a course with values at its knots, the trench's lowering, a written level against the ground's running minimum, and the v8 scene whole.
+// Round 4 of Landfall: a course with values at its knots, the trench's lowering, a written level against the ground's running minimum, and the estuary scene whole.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -111,8 +111,8 @@ test('a trench lowers to one program: no pass when the levels are written, a pas
   assert.match(lower(land).glsl, /F_water\(vec2 p, float s\) \{ return -1e5; \}/);
 });
 
-test('the whole v8 scene: its river is cut into the ground, its views are written, the rocks and the meadow are drawn, the trees too', () => {
-  const w = world(file('scenes/v8.form'), prelude, 'v8.form');
+test('the whole estuary scene: its river is cut into the ground, its views are written, the rocks and the meadow are drawn, the trees too', () => {
+  const w = world(file('scenes/bellstone-estuary.form'), prelude, 'bellstone-estuary.form');
   assert.equal(w.views.length, 20);
   const v = w.views.find((x) => x.name === 'River valley');
   assert.deepEqual([v?.pan, v?.tilt, v?.fov], [146, -2, 27]);
@@ -133,16 +133,19 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   const habits = new Set(w.plants.flatMap((t) => (t.kind === 'tree' ? [t.habit] : [])));
   assert.deepEqual([...habits].sort(), ['deciduous', 'paper birch', 'pine', 'white cedar']);
   const clump = 'stems = 3';
-  assert.ok(file('scenes/v8.form').includes(clump));
-  assert.throws(() => world(file('scenes/v8.form').replace(clump, 'stems = 2.5'), prelude), /a whole number of stems/);
+  assert.ok(file('scenes/bellstone-estuary.form').includes(clump));
+  assert.throws(
+    () => world(file('scenes/bellstone-estuary.form').replace(clump, 'stems = 2.5'), prelude),
+    /a whole number of stems/,
+  );
   // a plant is told by the form it is made from: a reed and a shrub both write their stems
   const kinds = new Set(w.populations.flatMap((p) => p.plants.map((t) => t.kind)));
   assert.deepEqual([...kinds].sort(), ['reed', 'shrub', 'tree']);
   // and a form made from neither a rock nor a plant is neither, whatever it writes
   const reeds = 'of = reed { height = 1.9m; width = 1m }';
-  const v8 = file('scenes/v8.form');
-  assert.ok(v8.includes(reeds));
-  const own = v8.replace(reeds, 'of = object { input height: Length = 1.9m; input width: Length = 1m }');
+  const estuary = file('scenes/bellstone-estuary.form');
+  assert.ok(estuary.includes(reeds));
+  const own = estuary.replace(reeds, 'of = object { input height: Length = 1.9m; input width: Length = 1m }');
   assert.throws(() => world(own, prelude), /a rock, a tree, a fern, a shrub or a reed/);
   assert.ok(w.rocks.length > 83, 'the rocks it writes and those of the banks');
   assert.ok(w.meadow, 'the meadow is drawn');

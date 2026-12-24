@@ -24,7 +24,7 @@ export const CHANNELS = 4;
 export interface Asked {
   heights: Float32Array;
   eye: number;
-  /** v8.json's meadow: where it stands (Landfall's field), and its number */
+  /** bellstone-estuary.json's meadow: where it stands (Landfall's field), and its number */
   where: Node;
   seed: number;
   /** in Landfall's coordinates (z south) */

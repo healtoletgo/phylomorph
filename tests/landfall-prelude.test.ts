@@ -1,4 +1,4 @@
-// Round 3 of Landfall: places, ranges, a pass native's lowering, the prelude, and the v8 ground.
+// Round 3 of Landfall: places, ranges, a pass native's lowering, the prelude, and the estuary ground.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -21,7 +21,7 @@ import { world } from '../src/landfall/world.ts';
 
 const file = (p: string) => readFileSync(new URL(`../src/landfall/${p}`, import.meta.url), 'utf8');
 const prelude = file('prelude.form');
-const v8 = file('scenes/v8.form');
+const estuary = file('scenes/bellstone-estuary.form');
 const read = (src: string, name = 'out'): Value => {
   const o = evaluate(src);
   assert.ok(lookup(o, name), `no member ${name}`);
@@ -107,8 +107,8 @@ test('the coast: the sea lies on the left of travel; a closed course is an islan
   assert.ok(evalField(f, [20, -500]) < 30 && evalField(f, [20, -500]) > 0, 'on the bank it comes down');
   assert.ok(evalField(f, [-100, -500]) < -30, 'under the sea');
 });
-test('the prelude and the v8 ground: pins hold their heights, the sea is where the coast puts it', () => {
-  const w = world(v8, prelude, 'v8.form');
+test('the prelude and the estuary ground: pins hold their heights, the sea is where the coast puts it', () => {
+  const w = world(estuary, prelude, 'bellstone-estuary.form');
   const at = (bearing: number, distance: number) =>
     [distance * Math.sin(bearing), -distance * Math.cos(bearing)] as [number, number];
   const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -125,14 +125,14 @@ test('the prelude and the v8 ground: pins hold their heights, the sea is where t
   assert.equal(w.sea, -13.65);
 });
 test('editing a pin changes the value hash and not the shape; adding a pin changes neither shape', () => {
-  const a = world(v8, prelude, 'v8.form');
-  const b = world(v8.replace('/2914.743m', '/3000m'), prelude, 'v8.form');
+  const a = world(estuary, prelude, 'bellstone-estuary.form');
+  const b = world(estuary.replace('/2914.743m', '/3000m'), prelude, 'bellstone-estuary.form');
   assert.equal(shapeHash(a.height), shapeHash(b.height));
   assert.notEqual(valueHash(a.height), valueHash(b.height));
   const c = world(
-    v8.replace('    part saddle', '    part extra = pin { where = @S/300m/10m }\n    part saddle'),
+    estuary.replace('    part saddle', '    part extra = pin { where = @S/300m/10m }\n    part saddle'),
     prelude,
-    'v8.form',
+    'bellstone-estuary.form',
   );
   assert.equal(shapeHash(a.height), shapeHash(c.height));
 });

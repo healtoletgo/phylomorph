@@ -37,7 +37,7 @@ pub(crate) fn set(ground: Ground) {
 pub(crate) fn code(ground: &Ground) -> String {
     let v = |c: [f32; 3]| format!("vec3f({:?}, {:?}, {:?})", c[0], c[1], c[2]);
     format!(
-        "const LAND_MEADOW = {};\nconst LAND_ROCK = {};\nconst LAND_SNOW = {};\nconst LAND_AT = vec2f({:?}, {:?});\nconst LAND_BLEND = {:?};\nconst LAND_SEED = {}u;\nconst LAND_WIND = vec2f(-0.989, 0.148); // the snow's drifts lie across the wind (v8.json, from 81.5 degrees)\n{}",
+        "const LAND_MEADOW = {};\nconst LAND_ROCK = {};\nconst LAND_SNOW = {};\nconst LAND_AT = vec2f({:?}, {:?});\nconst LAND_BLEND = {:?};\nconst LAND_SEED = {}u;\nconst LAND_WIND = vec2f(-0.989, 0.148); // the snow's drifts lie across the wind (bellstone-estuary.json, from 81.5 degrees)\n{}",
         v(ground.meadow), v(ground.rock), v(ground.snow), ground.at[0], ground.at[1], ground.blend, ground.seed,
         include_str!("land.wgsl")
     )

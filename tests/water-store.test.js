@@ -6,9 +6,9 @@ import { columns, du, r0, readLayout, rings } from '../src/arising/radial.js';
 import { NO_WATER, waterOf } from '../src/arising/water-store.js';
 import { riverLevelAt } from '../src/landfall/field.ts';
 
-const v8 = JSON.parse(readFileSync('src/arising/v8.json', 'utf8'));
-readLayout([556, 912, 2, v8.sea, 1.7]);
-const { sections } = v8.river;
+const estuary = JSON.parse(readFileSync('src/arising/bellstone-estuary.json', 'utf8'));
+readLayout([556, 912, 2, estuary.sea, 1.7]);
+const { sections } = estuary.river;
 const levels = sections.map((_, i) => -i / 10);
 const stroke = { from: [15, 36], to: [12, 36], width: 2, bend: 0, cover: 0.9 };
 const { store, levels: flat } = waterOf({ sections, levels, strokes: [stroke] });

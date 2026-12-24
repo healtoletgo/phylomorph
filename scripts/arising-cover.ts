@@ -1,7 +1,7 @@
 // What covers the ground (src/arising/ground-cover.ts), worked out once when the scene is compiled and not at every
 // load: cover.bin, whose runs are in things.json. It needs the land's heights, which the page's own shaping makes
-// on a GPU (src/arising/shape.js); the build server has none, so they are kept in src/arising/v8-heights.bin with
-// the hash of what they were made from (meta/design/compiled-scene.md).
+// on a GPU (src/arising/shape.js); the build server has none, so they are kept in
+// src/arising/bellstone-estuary-heights.bin with the hash of what they were made from (meta/design/compiled-scene.md).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { type Asked, groundCover, type Stones } from '../src/arising/ground-cove
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { columns, readLayout, rings } from '../src/arising/radial.js';
 // @ts-expect-error (the same)
-import { shapeInputs, v8 } from '../src/arising/shape.js';
+import { estuary, shapeInputs } from '../src/arising/shape.js';
 // @ts-expect-error (the same)
 import { shaping } from '../src/arising/shaping-wgsl.js';
 // @ts-expect-error (the same)
@@ -21,7 +21,7 @@ import { waterOf } from '../src/arising/water-store.js';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 
 const OUT = 'docs/phylomorph/arising';
-const HEIGHTS = 'src/arising/v8-heights.bin';
+const HEIGHTS = 'src/arising/bellstone-estuary-heights.bin';
 /** a hash's bytes, which each of these files starts with */
 const HASH = 32;
 /** metres kept clear of grass round a stone that opens into leaves */
@@ -83,7 +83,7 @@ interface Land {
 /** The heights and levels after the hash, once they are seen to be a land's. */
 function numbersOf(kept: Buffer): Land {
   const nodes = columns * (rings + 1);
-  const count = nodes + v8.river.sections.length;
+  const count = nodes + estuary.river.sections.length;
   if (kept.length !== HASH + 4 * count)
     throw new Error(`${HEIGHTS} holds ${kept.length} bytes; the land's grid and river need ${HASH + 4 * count}.`);
   const all = new Float32Array(Uint8Array.from(kept.subarray(HASH)).buffer);
@@ -122,10 +122,10 @@ export async function cover(given: {
   kernel.initSync({ module: readFileSync(`${OUT}/arising_bg.wasm`) });
   readLayout(kernel.terrainLayout());
   const { heights, courseLevels } = land();
-  const { levels } = waterOf({ sections: v8.river.sections, levels: [...courseLevels], strokes: given.strokes });
+  const { levels } = waterOf({ sections: estuary.river.sections, levels: [...courseLevels], strokes: given.strokes });
   const { map, stones, table } = groundCover({
-    ...{ heights, eye: (heights[0] as number) + v8.eyeHeight, water: levels },
-    ...{ where: v8.meadow.where, seed: v8.meadow.seed },
+    ...{ heights, eye: (heights[0] as number) + estuary.eyeHeight, water: levels },
+    ...{ where: estuary.meadow.where, seed: estuary.meadow.seed },
     ...{ rocks: given.rocks as Asked['rocks'], plants: given.plants as Asked['plants'] },
     // (they clear as much as they go over)
     people: [

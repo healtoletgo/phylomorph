@@ -1,13 +1,13 @@
+import estuary from './bellstone-estuary.json' with { type: 'json' };
 import { compileWGSL } from './gpu.js';
 import { shaping } from './shaping-wgsl.js';
-import v8 from './v8.json' with { type: 'json' };
 
-export { v8 };
+export { estuary };
 
-const { columns, rows, radialScale, step } = v8.grid;
+const { columns, rows, radialScale, step } = estuary.grid;
 const nodes = columns * rows;
 const heightBytes = nodes * Float32Array.BYTES_PER_ELEMENT;
-const levelCount = v8.river.sections.length;
+const levelCount = estuary.river.sections.length;
 const levelBytes = 2 * levelCount * Float32Array.BYTES_PER_ELEMENT;
 const workgroups = Math.ceil(nodes / 64);
 
@@ -29,15 +29,15 @@ export function shapeInputs() {
     );
   };
 
-  const ranges = v8.ranges;
+  const ranges = estuary.ranges;
   const coneOffsets = ranges.map(({ cones }) => pack(cones));
   const crests = ranges.map(({ crest }) => packCourse(crest.points));
-  const pins = pack(v8.pins.map(({ x, z, correction, radius }) => [x, z, correction, radius]));
-  const primary = v8.pins.findIndex((pin) => pin.name === v8.primarySummit);
-  if (primary < 0) throw new Error('V8 primary summit is missing');
-  const coast = packCourse(v8.shore.points);
-  const river = packCourse(v8.river.sections);
-  const riverSection = pack(v8.river.sections.map((section) => section.slice(2)));
+  const pins = pack(estuary.pins.map(({ x, z, correction, radius }) => [x, z, correction, radius]));
+  const primary = estuary.pins.findIndex((pin) => pin.name === estuary.primarySummit);
+  if (primary < 0) throw new Error('Estuary primary summit is missing');
+  const coast = packCourse(estuary.shore.points);
+  const river = packCourse(estuary.river.sections);
+  const riverSection = pack(estuary.river.sections.map((section) => section.slice(2)));
   const f32 = (n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
   const floatArray = (a) => `array(${a.map(f32).join(', ')})`;
   const uintArray = (a) => `array(${a.map((n) => `${n}u`).join(', ')})`;
@@ -65,25 +65,25 @@ const CREST = ${uintArray(crests)};
 const CREST_COUNT = ${uintArray(ranges.map(({ crest }) => crest.points.length))};
 const CREST_FORM = ${vectorArray(ranges.map(({ crest: a }) => [a.radius, a.height, a.falloff]))};
 const PIN_OFFSET = ${pins}u;
-const PIN_COUNT = ${v8.pins.length}u;
+const PIN_COUNT = ${estuary.pins.length}u;
 const PRIMARY_SUMMIT = ${primary}u;
-const GROUND_AT_EYE = ${f32(v8.groundAtEye)};
-const DETAIL_WAVELENGTH = ${f32(v8.detail.wavelength)};
-const DETAIL_HEIGHT = ${f32(v8.detail.height)};
-const DETAIL_OCTAVES = ${v8.detail.octaves}u;
-const DETAIL_SEED = ${v8.detail.seed}u;
-const SEA = ${f32(v8.sea)};
-const BANK = ${f32(v8.shore.bank)};
-const BEACH = ${f32(v8.shore.beach)};
-const LIP = ${f32(v8.shore.lip)};
-const OCEAN_DEPTH = ${f32(v8.shore.depth)};
+const GROUND_AT_EYE = ${f32(estuary.groundAtEye)};
+const DETAIL_WAVELENGTH = ${f32(estuary.detail.wavelength)};
+const DETAIL_HEIGHT = ${f32(estuary.detail.height)};
+const DETAIL_OCTAVES = ${estuary.detail.octaves}u;
+const DETAIL_SEED = ${estuary.detail.seed}u;
+const SEA = ${f32(estuary.sea)};
+const BANK = ${f32(estuary.shore.bank)};
+const BEACH = ${f32(estuary.shore.beach)};
+const LIP = ${f32(estuary.shore.lip)};
+const OCEAN_DEPTH = ${f32(estuary.shore.depth)};
 const COAST = ${coast}u;
-const COAST_COUNT = ${v8.shore.points.length}u;
-const COAST_CLOSED = ${v8.shore.closed};
+const COAST_COUNT = ${estuary.shore.points.length}u;
+const COAST_CLOSED = ${estuary.shore.closed};
 const RIVER = ${river}u;
 const RIVER_COUNT = ${levelCount}u;
 const RIVER_SECTION = ${riverSection}u;
-const RIVER_IMPLICIT = ${v8.river.implicit};
+const RIVER_IMPLICIT = ${estuary.river.implicit};
 const LEVELS = ${2 * nodes}u;
 `;
   return { data: new Float32Array(control), code };
@@ -91,7 +91,7 @@ const LEVELS = ${2 * nodes}u;
 
 export async function createShape(device) {
   const { data, code } = shapeInputs();
-  const module = await compileWGSL(device, 'V8 terrain shaping', code + shaping);
+  const module = await compileWGSL(device, 'Estuary terrain shaping', code + shaping);
   const layout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
@@ -107,7 +107,7 @@ export async function createShape(device) {
   // Range 0 retains slot 2. Range 1 can reuse the two scratch slots and retains slot 1.
   // Once the range passes finish, the final height field reuses slot 0.
   const rangePasses = ['blur', 'gullies', 'erosion', 'dilation'];
-  const ranges = v8.ranges.flatMap(({ name }, rangeIndex) => {
+  const ranges = estuary.ranges.flatMap(({ name }, rangeIndex) => {
     const sources = [0, 0, 1, 0];
     const destinations = [0, 1, 0, rangeIndex === 0 ? 2 : 1];
     return rangePasses.map((pass, operation) =>
@@ -120,23 +120,23 @@ export async function createShape(device) {
     );
   });
   const [levels, land, ...staticPasses] = await Promise.all([
-    compilePipeline('V8 running minimum', 'levels'),
-    compilePipeline('V8 final height', 'land'),
+    compilePipeline('Estuary running minimum', 'levels'),
+    compilePipeline('Estuary final height', 'land'),
     ...ranges,
   ]);
 
   const control = device.createBuffer({
-    label: 'V8 terrain controls',
+    label: 'Estuary terrain controls',
     size: data.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   const grid = device.createBuffer({
-    label: 'V8 range grids and levels',
+    label: 'Estuary range grids and levels',
     size: 2 * heightBytes + levelBytes,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
   });
   const edit = device.createBuffer({
-    label: 'V8 summit offset',
+    label: 'Estuary summit offset',
     size: 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
@@ -155,16 +155,16 @@ export async function createShape(device) {
   return {
     stats,
     async bake(liftMetres = 0) {
-      if (destroyed) throw new Error('V8 terrain shaping has been destroyed');
-      if (!Number.isFinite(Math.fround(liftMetres))) throw new Error('V8 summit offset must be finite');
+      if (destroyed) throw new Error('Estuary terrain shaping has been destroyed');
+      if (!Number.isFinite(Math.fround(liftMetres))) throw new Error('Estuary summit offset must be finite');
       const start = performance.now();
       const read = device.createBuffer({
-        label: 'V8 terrain readback',
+        label: 'Estuary terrain readback',
         size: heightBytes + levelBytes,
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
       });
       const scratch = device.createBuffer({
-        label: 'V8 temporary range and final heights',
+        label: 'Estuary temporary range and final heights',
         size: heightBytes,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
       });
@@ -180,7 +180,7 @@ export async function createShape(device) {
         });
 
         device.queue.writeBuffer(edit, 0, new Float32Array([liftMetres]));
-        const encoder = device.createCommandEncoder({ label: 'V8 terrain bake' });
+        const encoder = device.createCommandEncoder({ label: 'Estuary terrain bake' });
         const dispatch = (pipeline, groups) => {
           const pass = encoder.beginComputePass({ label: pipeline.label });
           pass.setPipeline(pipeline);

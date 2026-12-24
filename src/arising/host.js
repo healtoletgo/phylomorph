@@ -118,7 +118,7 @@ async function start() {
   readLayout(terrainLayout());
   operation = 'Preparing the scene';
   message(`${operation} · ${scene.title}`);
-  if (scene.terrain === 'v8') status(statusLine, 'Shaping the mountains…');
+  if (scene.terrain === 'estuary') status(statusLine, 'Shaping the mountains…');
   const runtime = await watch(compile(scene, canvas, fail), operation);
   operation = 'Starting the viewer';
   message(operation);

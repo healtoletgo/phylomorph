@@ -6,7 +6,7 @@ import { columns, du, r0, rings } from './radial.js';
 
 /** the level where there is no river */
 export const NO_WATER = -1e5;
-/** a section of the river's course (v8.json): x, z, half the bed's width, the water's depth, the valley's radius
+/** a section of the river's course (bellstone-estuary.json): x, z, half the bed's width, the water's depth, the valley's radius
  * @typedef {number[]} Section */
 /** @typedef {{from: number[], to: number[], width: number, bend: number, cover: number}} Stroke */
 /** how far past its mouth the river's current is followed out to sea, metres: it is under 6 cm/s before that */

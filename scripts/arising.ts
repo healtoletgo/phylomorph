@@ -16,7 +16,7 @@ execFileSync(
   { stdio: 'inherit' },
 );
 execFileSync(process.execPath, ['scripts/arising-controls.ts', '--generate'], { stdio: 'inherit' });
-writeFileSync('src/arising/v8.json', landText); // the scene's land, from v8.form
+writeFileSync('src/arising/bellstone-estuary.json', landText); // the scene's land, from bellstone-estuary.form
 copyFileSync(source, `${out}/scene.form`); // the scene as it is written, for the page to show
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
 const glue = `${out}/arising.js`;
@@ -55,7 +55,7 @@ await Promise.all([
   // the worker (worker.js)
   build({ ...joined, entryPoints: ['src/arising/plant-pieces.ts'] }),
 ]);
-const { things } = await import('./arising-things.ts'); // (it reads the v8.json written above)
+const { things } = await import('./arising-things.ts'); // (it reads the bellstone-estuary.json written above)
 const { json, bins } = await things();
 writeFileSync(`${out}/things.json`, JSON.stringify(json));
 // (GitHub Pages sends a .bin as it is, so each is stored gzipped: mountains.js, unpacked)

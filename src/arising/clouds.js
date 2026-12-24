@@ -1,4 +1,4 @@
-// The clouds of the V8 sky, as Landfall draws them, laid over the picture's sky.
+// The clouds of the estuary's sky, as Landfall draws them, laid over the picture's sky.
 import { CLOUD_FALL, CLOUD_SHADE, CLOUDS, EVERY } from './clouds-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 
