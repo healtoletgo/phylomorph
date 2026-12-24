@@ -33,7 +33,7 @@ struct Land {
 pub(crate) fn set(ground: Ground) {
     GROUND.set(ground);
 }
-/// The land's WGSL with the scene's numbers; it needs noise.js, the terrain's constants and cover.wgsl beside it.
+/// The land's WGSL with the scene's numbers; it needs noise.js, the rock's skin (rocks.js), the terrain's constants and cover.wgsl beside it.
 pub(crate) fn code(ground: &Ground) -> String {
     let v = |c: [f32; 3]| format!("vec3f({:?}, {:?}, {:?})", c[0], c[1], c[2]);
     format!(

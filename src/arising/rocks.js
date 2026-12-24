@@ -154,7 +154,7 @@ fn groundH(w: vec2f) -> f32 {
 }
 `;
 
-/** Landfall's skin of bare rock, on a boulder or a cliff, and its rough surface under the sun (shaders.ts rockSkin, lit, shade). */
+/** Landfall's skin of bare rock, on a boulder, a stone or the land's own (land.wgsl, landRock) (shaders.ts rockSkin). */
 export const ROCK_SKIN = /* wgsl */ `
 struct Skin { colour: vec3f, facing: vec3f }
 const ASKEW = mat3x3f(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // a turn, no axis near another
@@ -174,14 +174,18 @@ fn rockSkin(stone_: vec3f, facing: vec3f, m: vec3f, slow: f32, open: f32, low: f
   if (c > 0.0) { grain = mix(none, vnoise3Grad(m * ASKEW * 130.0, salt), c); }
   fine = vec4f(fine.xyz * ASKEW, fine.w);
   grain = vec4f(ASKEW * grain.xyz, grain.w);
-  var alb = stone_ * mix(vec3f(0.72, 0.64, 0.55), vec3f(1.18, 1.16, 1.12), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
+  var alb = stone_ * mix(vec3f(0.66, 0.63, 0.59), vec3f(1.14, 1.15, 1.16), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
   let spots = 0.45 * slow + 0.35 * mid.w + 0.2 * fine.w;
-  let lichen = smoothstep(0.47, 0.64, spots + 0.16 * (facing.y - 0.45)) * smoothstep(0.3, 0.9, low);
-  alb = mix(alb, stone_ * vec3f(1.45, 1.52, 1.28), 0.6 * lichen);
+  let lichen = smoothstep(0.48, 0.66, spots + 0.16 * (facing.y - 0.45)) * smoothstep(0.3, 0.9, low);
+  alb = mix(alb, stone_ * vec3f(1.45, 1.52, 1.28), 0.45 * lichen);
   alb *= (0.8 + 0.4 * fine.w) * (0.8 + 0.4 * grain.w) * open * mix(0.6, 1.0, low);
   let g = 0.22 * mid.xyz + 0.2 * fine.xyz + 0.16 * grain.xyz;
   return Skin(alb, normalize(facing - g + facing * dot(g, facing)));
 }
+`;
+
+/** How a boulder's or a stone's rough surface takes the light (shaders.ts lit, shade). */
+export const ROCK_LIT = /* wgsl */ `
 // the sun on a face whose bumps (slope variance) are too small to draw: Oren-Nayar's diffuse and the bumps' own shadow
 fn litRough(n: vec3f, l: vec3f, v: vec3f, variance: f32) -> f32 {
   let ci = dot(n, l);
@@ -392,7 +396,7 @@ export async function createRocks(
 ) {
   const gpu = allocator(device, stats);
   const [module, baker, shadeModule] = await Promise.all([
-    compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + DRAW),
+    compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + ROCK_LIT + DRAW),
     compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE),
     compileWGSL(device, "Arising rocks' shadows", shade.code + ROCK_SHADE),
   ]);

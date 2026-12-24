@@ -33,4 +33,3 @@ land's shader, for little to see. Tufts of three that lean together: not visible
 - Bare islands in the snow are round when seen at under 7 degrees.
 - In winter the far hills are brown and grey, not white: the grass's mean stands over the snow.
 - The far pines have much the same outline.
-- The skin of rock is written twice, in `land.wgsl` and `rocks.js`.

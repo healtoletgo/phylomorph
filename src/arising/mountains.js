@@ -25,7 +25,7 @@ import { createOwners } from './owners.js';
 import { createPeople } from './people.js';
 import { createPlants } from './plants.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
-import { createRocks } from './rocks.js';
+import { createRocks, ROCK_SKIN } from './rocks.js';
 import { createSeed } from './seed.js';
 import { createShape, estuary } from './shape.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
@@ -199,8 +199,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const initial = observe(opening, 1, 1);
   const start = performance.now();
   const geometry = radial();
-  // the Eye's ground is made from Landfall's noise (land.wgsl)
-  const picture = (code) => (wind ? geometry + NOISE + code : code);
+  // the Eye's ground is made from Landfall's noise, and its rock has the boulders' skin (land.wgsl)
+  const picture = (code) => (wind ? geometry + NOISE + ROCK_SKIN + code : code);
   const shader = picture(model.code());
   const blades = model.bladeCode();
   const spec = {

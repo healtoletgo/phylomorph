@@ -1,7 +1,7 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE } from './noise.js';
-import { ROCK_SKIN } from './rocks.js';
+import { ROCK_LIT, ROCK_SKIN } from './rocks.js';
 
 // The small stones that lie on bare ground, and under the grass at one's feet, Landfall's (src/landfall/stones.ts): a ball
 // cut by planes, turned, laid on the ground's slope and given the rocks' skin. ground-cover.ts places and shapes them.
@@ -73,7 +73,7 @@ fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
  */
 export async function createStones({ device, code, layout, group, formats, depth, stats, view }, { stones, seed }) {
   const gpu = allocator(device, stats);
-  const module = await compileWGSL(device, 'Arising small stones', code + NOISE + ROCK_SKIN + DRAW);
+  const module = await compileWGSL(device, 'Arising small stones', code + NOISE + ROCK_SKIN + ROCK_LIT + DRAW);
   const made = (label, data, usage) => {
     const buffer = gpu.buffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
