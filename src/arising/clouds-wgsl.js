@@ -52,55 +52,73 @@ fn fine(p: vec2f) -> f32 {
   let e = textureLoad(lattice, (c + vec2i(1, 1)) & vec2i(255), 0).r;
   return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
 }
-// the sum of the first octaves, and in y its three coarsest alone, the third at twice its weight
-fn sums(at: vec2f, octaves: i32) -> vec2f {
+fn finer(p: vec2f) -> vec2f { return p * 2.03 + vec2f(17.3, 9.1); }
+// the sum of the first octaves
+fn sum(at: vec2f, octaves: i32) -> f32 {
   var p = at;
   var v = 0.0;
-  var coarse = 0.0;
   var a = 0.5;
   for (var i = 0; i < octaves; i++) {
-    let n = lump(p);
-    v += a * n;
-    if (i == 1) { coarse = v; }
-    if (i == 2) { coarse += 2.0 * a * n; }
-    p = p * 2.03 + vec2f(17.3, 9.1);
+    v += a * lump(p);
+    p = finer(p);
     a *= 0.5;
   }
-  return vec2f(v, coarse);
+  return v;
 }
-fn fbm(p: vec2f) -> f32 { return sums(p, 5).x; }
-fn fbm4(p: vec2f) -> f32 { return sums(p, 4).x; }
+fn fbm(p: vec2f) -> f32 { return sum(p, 5); }
+fn fbm4(p: vec2f) -> f32 { return sum(p, 4); }
+// the same five in two parts: the three coarsest (and in y the same with the third at twice its weight), and the other two
+fn coarse3(a: vec2f) -> vec2f {
+  let b = finer(a);
+  let v = 0.5 * lump(a) + 0.25 * lump(b);
+  let n = lump(finer(b));
+  return vec2f(v + 0.125 * n, v + 0.25 * n);
+}
+fn fine2(a: vec2f) -> f32 {
+  let p = finer(finer(finer(a)));
+  return 0.0625 * lump(p) + 0.03125 * lump(finer(p));
+}
 fn fbm2(p: vec2f) -> f32 { return lump(p) * 0.667 + lump(p * 2.03 + vec2f(17.3, 9.1)) * 0.333; }
 fn drifting() -> vec2f { return vec2f(air.change * 0.33, -air.change * 0.21); }
 
 fn cuLump(q: vec2f) -> f32 { return 0.28 + step_(0.35, 0.80, lump(q * 0.9 + 31.7)) * 0.85; }
-struct Field { d: vec4f, q: vec2f, form: f32 }   // the field with its lumps, how lit, its detail, the field without them
-/** a cloud's broad shape at a place of its plane: how far the place is pushed, and the noise it is pushed to */
-fn cuBroad(cuv: vec2f, churn: f32) -> vec3f {
+/** what is smooth of a cloud at a place of one of its planes: how far the place is pushed, the noise it is pushed to, its
+ * lump, its detail's three coarsest octaves (coarse3); and nearer the sun the noise, the lump and the detail again */
+struct Plane { push: vec2f, base: f32, top: f32, detail: vec2f, toward: f32, topL: f32, detailL: f32 }
+fn detailAt(q: vec2f) -> vec2f { return q * 3.3 + 17.0 + drifting(); }
+// the most the field can come to there, whatever its detail
+fn mostOf(base: f32, top: f32) -> f32 { return mix((base * 0.64 + FBM_MAX * 0.36 - 0.5) * 2.2 + 0.5, top, CU_ENV); }
+fn planeAt(cuv: vec2f, churn: f32, ldir: vec2f, clear: f32, lit: bool) -> Plane {
   let push = (0.30 + churn * 0.34) * vec2f(fbm4(cuv * 1.6 + air.change), fbm4(cuv * 1.6 - air.change * 0.8));
-  return vec3f(push, fbm(cuv + push));
+  let q = cuv + push;
+  var p = Plane(push, fbm(q), cuLump(q), vec2f(0.0), 0.0, 0.0, 0.0);
+  if (mostOf(p.base, p.top) <= clear) { return p; }
+  p.detail = coarse3(detailAt(q));
+  if (lit) {
+    let ql = q + ldir * 0.16;
+    p.toward = fbm(ql);
+    p.topL = cuLump(ql);
+    p.detailL = coarse3(detailAt(ql)).x;
+  }
+  return p;
 }
-fn cuField(cuv: vec2f, broad: vec3f, ldir: vec2f, edge: f32, clear: f32, lit: bool) -> Field {
-  let q = cuv + broad.xy;
-  let top = cuLump(q);
-  let base = broad.z;
-  let middle = (base * 0.64 + 0.47 * 0.36 - 0.5) * 2.2 + 0.5;
-  let most = mix((base * 0.64 + FBM_MAX * 0.36 - 0.5) * 2.2 + 0.5, top, CU_ENV);
+struct Field { d: vec4f, q: vec2f, form: f32 }   // the field with its lumps, how lit, its detail, the field without them
+fn cuField(cuv: vec2f, p: Plane, ldir: vec2f, edge: f32, clear: f32, lit: bool) -> Field {
+  let q = cuv + p.push;
+  let middle = (p.base * 0.64 + 0.47 * 0.36 - 0.5) * 2.2 + 0.5;
+  let most = mostOf(p.base, p.top);
   if (most <= clear) { return Field(vec4f(most, 0.0, 0.47, middle), q, 0.0); }
-  let inner = step_(edge + 0.08, edge + 0.30, mix(middle, top, CU_ENV)) * 0.8;
-  let drift = drifting();
-  let detail = sums(q * 3.3 + 17.0 + drift, 5);
-  let own = base * 0.64 + mix(detail.x, 0.47, inner) * 0.36;
+  let inner = step_(edge + 0.08, edge + 0.30, mix(middle, p.top, CU_ENV)) * 0.8;
+  let detail = p.detail.x + fine2(detailAt(q));
+  let own = p.base * 0.64 + mix(detail, 0.47, inner) * 0.36;
   let field = (own - 0.5) * 2.2 + 0.5;
-  let whole = mix(field, top, CU_ENV);
+  let whole = mix(field, p.top, CU_ENV);
   // (without its lumps it comes to what a field left early says, or a cloud would be cut off along that line)
   let bare = mix(middle, field, step_(clear, clear + 0.12, most));
-  if (!lit || whole <= clear) { return Field(vec4f(whole, 0.0, detail.x, bare), q, 0.0); }
-  let ql = q + ldir * 0.16;
-  let toward = fbm(ql) * 0.64 + mix(fbm(ql * 3.3 + 17.0 + drift), 0.47, inner) * 0.36;
-  let topL = cuLump(ql);
-  let sunlit = clamp(mix((own - toward) * 2.2, top - topL, CU_ENV) * 1.2, -1.0, 1.0);
-  return Field(vec4f(whole, sunlit, detail.x, bare), q, (detail.y - 0.5) * 2.3 + (top - topL) * 0.8);
+  if (!lit || whole <= clear) { return Field(vec4f(whole, 0.0, detail, bare), q, 0.0); }
+  let toward = p.toward * 0.64 + mix(p.detailL + fine2(detailAt(q + ldir * 0.16)), 0.47, inner) * 0.36;
+  let sunlit = clamp(mix((own - toward) * 2.2, p.top - p.topL, CU_ENV) * 1.2, -1.0, 1.0);
+  return Field(vec4f(whole, sunlit, detail, bare), q, (p.detail.y - 0.5) * 2.3 + (p.top - p.topL) * 0.8);
 }
 // how full the sky is there: lumps begin over it
 fn edgeAt(plane: vec2f) -> f32 {
@@ -134,8 +152,10 @@ fn planeOver(land: vec2f, high: f32, alt: f32, wind: f32) -> vec2f {
   let cuv = planeOver(land, HIGH, CU_ALT, air.drift / CU_L) * stretch;
   let tuv = (planeOver(land, HIGH * (1.0 + CU_K), CU_ALT * (1.0 + CU_K), air.drift / CU_L)
     + vec2f(CU_LEAN * CU_K * CU_ALT, 0.0)) * stretch;
-  let below = cuField(cuv, cuBroad(cuv, churn), vec2f(0.0, 1.0), edge, edge - CU_M - 0.01, false);
-  let over = cuField(tuv, cuBroad(tuv, churn), vec2f(0.0, 1.0), edge, edge - CU_SOFT - 0.05, false);
+  let clear = edge - vec2f(CU_M + 0.01, CU_SOFT + 0.05);
+  let up = vec2f(0.0, 1.0);
+  let below = cuField(cuv, planeAt(cuv, churn, up, clear.x, false), up, edge, clear.x, false);
+  let over = cuField(tuv, planeAt(tuv, churn, up, clear.y, false), up, edge, clear.y, false);
   var hmax = max(below.d.x, edge - CU_M) - edge;
   for (var k = 1; k < 4; k++) {
     let u = f32(k) / 3.0;
@@ -182,8 +202,10 @@ struct Fall { sun: vec4f, disc: vec4f, at: vec4f }
 
 export const CLOUDS = /* wgsl */ `${FIELD}
 @group(2) @binding(0) var hits: texture_2d<f32>;
-@group(2) @binding(1) var broadLow: texture_2d<f32>;
-@group(2) @binding(2) var broadHigh: texture_2d<f32>;
+@group(2) @binding(1) var broad0: texture_2d<f32>;   // (Broad, as broad_fs left it)
+@group(2) @binding(2) var broad1: texture_2d<f32>;
+@group(2) @binding(3) var broad2: texture_2d<f32>;
+@group(2) @binding(4) var broad3: texture_2d<f32>;
 // one of a fibre's three grains: turned, sheared, and gone where the picture cannot hold it
 fn grain(p: vec2f, turn: vec2f, scale: vec2f, seed: vec2f) -> f32 {
   let r = vec2f(turn.x * p.x - turn.y * p.y, turn.y * p.x + turn.x * p.y) * scale;
@@ -304,23 +326,47 @@ fn slabToward(rd: vec3f, up: f32) -> Slab {
   return Slab((planeUV(rd, up, CU_ALT, air.drift / CU_L) + wob) * stretch,
     (planeUV(rd, up, CU_ALT * (1.0 + k), air.drift / CU_L) + wob + lean) * stretch, k);
 }
-// The broad shape is smooth: where its smallest lump is BROAD_PIXELS wide or more it is worked out at every second pixel
-// each way (broad_fs) and blended between them; nearer the horizon, where the lumps are finer, at each pixel.
-const BROAD_FINEST = 17.0;   // lumps a unit of the plane, the last octave
+// Most of a cloud is smooth: where its smallest lump is BROAD_PIXELS wide or more it is worked out at every second pixel
+// each way (broad_fs) and blended between them, and a pixel adds only its two finest octaves; nearer the horizon, where the
+// lumps are finer, all of it is worked out at each pixel.
+const BROAD_FINEST = 17.0;   // lumps a unit of the plane, the last octave of its noise (its detail's third has 14)
 const BROAD_PIXELS = 6.0;
 fn broadWidth(rd: vec3f, up: f32) -> f32 {
   let foot = planeFoot(rd, up, CU_ALT * 2.0);
   return 1.0 / (BROAD_FINEST * max(foot.x, foot.y));
 }
-struct Broad { @location(0) low: vec4f, @location(1) high: vec4f }
+/** what is smooth of the clouds toward a way: the base's plane, the climb's, and what is between them */
+struct Broad {
+  @location(0) low: vec4f,     // the base's push, its noise; how full the sky is there
+  @location(1) high: vec4f,    // the climb's push, its noise, and that nearer the sun
+  @location(2) lumps: vec4f,   // the base's, the climb's, that nearer the sun, and a third of the way up
+  @location(3) detail: vec4f,  // the base's, the climb's two (coarse3), and that nearer the sun
+}
+/** spare: how far under what shows the detail is still worked out, for the pixels blended from it */
+fn broadAt(rd: vec3f, up: f32, slab: Slab, ldir: vec2f, spare: f32) -> Broad {
+  let churn = clamp(air.wind * 0.9, 0.0, 1.0);
+  let edge = edgeAt(planeUV(rd, up, ALT_LOW * 2.5, air.drift * 0.7));
+  let b = planeAt(slab.base, churn, ldir, edge - CU_M - 0.01 - spare, false);
+  let t = planeAt(slab.high, churn, ldir, edge - CU_SOFT - 0.05 - spare, true);
+  let third = cuLump(mix(slab.base + b.push, slab.high + t.push, 1.0 / 3.0));
+  return Broad(vec4f(b.push, b.base, edge), vec4f(t.push, t.base, t.toward), vec4f(b.top, t.top, t.topL, third),
+    vec4f(b.detail.x, t.detail, t.detailL));
+}
+fn sunSide(sun: vec3f) -> vec2f { return normalize(sun.xz + vec2f(1e-4)); }
 @fragment fn broad_fs(@builtin(position) p: vec4f) -> Broad {
   let rd = rayOf(p.xy * 2.0);
   let up = max(rd.y, 0.03);
   // (some way past the line, for the pixels that blend across it)
-  if (rd.y <= 0.0 || broadWidth(rd, up) < BROAD_PIXELS * 0.8) { discard; }
-  let churn = clamp(air.wind * 0.9, 0.0, 1.0);
-  let slab = slabToward(rd, up);
-  return Broad(vec4f(cuBroad(slab.base, churn), 1.0), vec4f(cuBroad(slab.high, churn), 1.0));
+  if (rd.y <= 0.0 || broadWidth(rd, up) < BROAD_PIXELS * 0.8) { discard; return Broad(); }
+  // where land is before every pixel that blends it, nothing
+  let first = 2 * vec2i(p.xy) - 1;
+  let last = vec2i(textureDimensions(hits)) - 1;
+  var sky = false;
+  for (var i = 0; i < 16 && !sky; i++) {
+    sky = textureLoad(hits, clamp(first + vec2i(i & 3, i >> 2), vec2i(0), last), 0).x == 0.0;
+  }
+  if (!sky) { discard; return Broad(); }
+  return broadAt(rd, up, slabToward(rd, up), sunSide(sunWay()), 0.15);
 }
 
 /** the clouds toward rd (x east, y up, z north): their colour, times what they cover, and the share of the sky they let by */
@@ -332,40 +378,41 @@ fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f, pixel: vec2f) -> vec4f {
   if (rd.y <= 0.0 || cu <= 0.02) { return vec4f(cC, cT); }
   let l = litBy(rd, sun);
   let churn = clamp(air.wind * 0.9, 0.0, 1.0);
-  let ldir = normalize(sun.xz + vec2f(1e-4));
+  let ldir = sunSide(sun);
   let solid = step_(0.02, 0.30, cu);
   let ramp = (0.08 + 0.14 * (1.0 - up) + 0.14) * 0.6;
-  let edge = edgeAt(planeUV(rd, up, ALT_LOW * 2.5, air.drift * 0.7));
   // a slab: its base, and the climb above it
   let slab = slabToward(rd, up);
   let cuK = slab.climb;
   let cuv = slab.base;
   let tuv = slab.high;
-  var broadB: vec3f;
-  var broadT: vec3f;
+  var broad: Broad;
   if (broadWidth(rd, up) >= BROAD_PIXELS) {
-    let size = vec2f(textureDimensions(broadLow));
+    let size = vec2f(textureDimensions(broad0));
     let at = clamp(pixel * 0.5, vec2f(0.5), size - 0.5) / size;   // (the sampler repeats)
-    broadB = textureSampleLevel(broadLow, smoothly, at, 0.0).xyz;
-    broadT = textureSampleLevel(broadHigh, smoothly, at, 0.0).xyz;
+    broad = Broad(textureSampleLevel(broad0, smoothly, at, 0.0), textureSampleLevel(broad1, smoothly, at, 0.0),
+      textureSampleLevel(broad2, smoothly, at, 0.0), textureSampleLevel(broad3, smoothly, at, 0.0));
   } else {
-    broadB = cuBroad(cuv, churn);
-    broadT = cuBroad(tuv, churn);
+    broad = broadAt(rd, up, slab, ldir, 0.0);
   }
-  let below = cuField(cuv, broadB, ldir, edge, edge - CU_M - 0.01, false);
-  let over = cuField(tuv, broadT, ldir, edge, edge - CU_SOFT - 0.05, true);
+  let edge = broad.low.w;
+  let lumps = broad.lumps;
+  let detail = broad.detail;
+  let below = cuField(cuv, Plane(broad.low.xy, broad.low.z, lumps.x, detail.xx, 0.0, 0.0, 0.0), ldir, edge,
+    edge - CU_M - 0.01, false);
+  let over = cuField(tuv, Plane(broad.high.xy, broad.high.z, lumps.y, detail.yz, broad.high.w, lumps.z, detail.w), ldir, edge,
+    edge - CU_SOFT - 0.05, true);
   let low = max(below.d.x, edge - CU_M);
   let tl = over.d;
   let h0 = low - edge;
   var hmax = h0;
-  var lm = 0.0;
-  var lt = 0.0;
-  for (var k = 1; k < 4; k++) {
-    let u = f32(k) / 3.0;
-    let lk = cuLump(mix(below.q, over.q, u));
-    if (k == 1) { lm = lk; }
-    lt = lk;
-    hmax = max(hmax, mix(mix(below.d.w, tl.w, u), lk, CU_ENV) - edge - CU_W * u * u);
+  // its lump a third of the way up, two thirds, and at the top
+  let lm = lumps.w;
+  let lt = lumps.y;
+  let climb = vec3f(lm, cuLump(mix(below.q, over.q, 2.0 / 3.0)), lt);
+  for (var k = 0; k < 3; k++) {
+    let u = f32(k + 1) / 3.0;
+    hmax = max(hmax, mix(mix(below.d.w, tl.w, u), climb[k], CU_ENV) - edge - CU_W * u * u);
   }
   if (hmax <= -CU_FR - 0.05) { return vec4f(cC, cT); }
   let uHit = clamp(-h0 / max(hmax - h0, 0.02), 0.0, 1.0);
@@ -491,12 +538,12 @@ fn blaze(rd: vec3f, sun: vec3f) -> f32 {
   return max(encoded(vec3f(disc)).x - 1.0, 0.0);
 }
 @fragment fn clouds_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0) { discard; }
   let way = rayOf(pixel.xy);
-  if (way.y <= 0.0) { discard; }
+  // (a discard alone does not end the work: the pixel goes on to its return and is thrown away there)
+  if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0 || way.y <= 0.0) { discard; return vec4f(0.0); }
   let seen = cloudsToward(way, sunWay(), shown(skyAt(way)), pixel.xy);
   let covered = 1.0 - seen.a;
-  if (covered < 0.002) { discard; }
+  if (covered < 0.002) { discard; return vec4f(0.0); }
   let own = eased(seen.rgb / covered) * covered;
   return vec4f(own + blaze(way, sunWay()) * seen.a, seen.a);
 }`;

@@ -433,7 +433,8 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
 }
 @fragment fn water_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   let hit = textureLoad(hits, vec2i(pixel.xy), 0).x;   // under 0 the land's distance, over 0 the sea's, 0 the sky
-  if (hit == 0.0) { discard; }
+  // (a discard alone does not end the work: the pixel goes on to its return and is thrown away there)
+  if (hit == 0.0) { discard; return vec4f(0.0); }
   let ray = north(rayOf(pixel.xy));
   let met = ray * abs(hit);
   let ocean = water.clear.z;
@@ -443,10 +444,13 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   if (inRiver) {
     let q = polarOf(met.xz);
     // (far from the river, one reading tells)
-    if (storeAt(i32(round(q.x / DU)), i32(round(q.y / DU))).x < -1e4) { discard; }
+    if (storeAt(i32(round(q.x / DU)), i32(round(q.y / DU))).x < -1e4) {
+      discard;
+      return vec4f(0.0);
+    }
     level = waterAt(q).x - water.clear.w;
     over = level - met.y;
-    if (over <= 0.0 || level < -1e4) { discard; }
+    if (over <= 0.0 || level < -1e4) { discard; return vec4f(0.0); }
   }
   // where the ray meets the surface, never past the ground it is over
   let t = select(abs(hit), clamp(level / ray.y, 0.0, abs(hit)), ray.y < -1e-4);

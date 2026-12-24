@@ -213,13 +213,13 @@ struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) roc
   let to = vec2f(v.rock.x, -v.rock.y) - ground.xz;
   let along = dot(to, ray.way);
   let aside = abs(dot(to, vec2f(-ray.way.y, ray.way.x))) / half_;
-  if aside >= 1.0 || along < -half_ { discard; }
+  if aside >= 1.0 || along < -half_ { discard; return Caster(); }
   // over the slice of it the ray crosses, the grazing ray's height
   let cut = sqrt(1.0 - aside * aside);
   let tall = v.rock.z * cut * clamp(half_ / size, 0.0, 1.0);   // under a texel it sinks away
   let deep = half_ * cut;
   let k = deep * ray.rise / max(tall, 1e-4);
-  if along < deep * k / sqrt(1.0 + k * k) { discard; }   // on the lit side of the line the light grazes
+  if along < deep * k / sqrt(1.0 + k * k) { discard; return Caster(); }   // on the lit side of the line the light grazes
   let over = heightAt(ground.xz + to) + sqrt(tall * tall + deep * deep * ray.rise * ray.rise) - along * ray.rise - h;
   return caster(over, along * DISC + 0.5 * size * ray.rise + abs(h) / 1024.0 + 0.1 * tall);
 }
@@ -268,7 +268,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   return out;
 }
 @fragment fn rock_fs(p: Corner) -> @location(0) vec4f {
-  if (p.dry < 0.0) { discard; }
+  if (p.dry < 0.0) { discard; return vec4f(0.0); }
   let v = normalize(-p.at);
   let low = smoothstep(-0.05, 0.35, p.over);
   let open = 1.0 - 0.55 * p.cleft_;

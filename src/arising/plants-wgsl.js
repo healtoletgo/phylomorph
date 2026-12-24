@@ -603,7 +603,7 @@ fn finished(v: Seen, col: vec3f) -> vec3f { return shown(byNight(col) + v.air); 
 @fragment fn solid(c: Corner) -> @location(0) vec4f {
   let v = seenAt(c);
   let s = skinOf(v);
-  if woodShare(v) <= 0.99 { discard; }
+  if woodShare(v) <= 0.99 { discard; return vec4f(0.0); }
   return vec4f(finished(v, woodSeen(v, s.skin, s.closer)), 1.0);
 }
 // (it blends and writes no depth, so a pixel with nothing to show gives nothing and stops there: a good part of a leaf's

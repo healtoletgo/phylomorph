@@ -5,6 +5,8 @@ import { allocator, compileWGSL } from './gpu.js';
 const LATTICE = 256;
 /** @type {GPUTextureFormat} */
 const BROAD = 'rgba16float';
+/** the pictures of what is smooth of them (clouds-wgsl.js, Broad) */
+const BROADLY = ['base', 'climb', 'lumps', 'detail'];
 /** where their drift and their change begin, and how fast each goes by itself and by the wind (skystate.ts) */
 const DRIFT = [41.7, 6e-3, 0.22];
 const CHANGE = [7.3, 0.07, 0.09];
@@ -191,9 +193,11 @@ export async function createClouds(context, { weather }) {
   const hitsLayout = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
-      { binding: 1, visibility: FRAGMENT, texture: {} },
-      { binding: 2, visibility: FRAGMENT, texture: {} },
+      ...BROADLY.map((_, i) => ({ binding: i + 1, visibility: FRAGMENT, texture: {} })),
     ],
+  });
+  const landLayout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
   });
   const module = await compileWGSL(device, 'Arising clouds', code + CLOUDS);
   // their own colour, already times what they cover, and the picture's behind by the share they let by
@@ -215,9 +219,9 @@ export async function createClouds(context, { weather }) {
   );
   const broadly = await device.createRenderPipelineAsync({
     label: "Arising clouds' broad shape",
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, landLayout] }),
     vertex: { module, entryPoint: 'clouds_vs' },
-    fragment: { module, entryPoint: 'broad_fs', targets: [{ format: BROAD }, { format: BROAD }] },
+    fragment: { module, entryPoint: 'broad_fs', targets: BROADLY.map(() => ({ format: BROAD })) },
   });
   stats.pipelineBuilds += pipelines.size + 1;
   const noise = gpu.texture({
@@ -246,18 +250,32 @@ export async function createClouds(context, { weather }) {
     ],
   });
   const shades = await createShade(context, { own, bindings });
-  let hitsGroup, hitsView;
-  /** the clouds' broad shape at every second pixel each way: their base's and their climb's @type {GPUTexture[]} */
+  let hitsGroup, landGroup, hitsView;
+  /** what is smooth of the clouds at every second pixel each way (BROADLY) @type {GPUTexture[]} */
   let broad = [];
   function fitBroad() {
     const size = [view()[12], view()[13]].map(Math.ceil); // (half the canvas)
     if (broad.length && broad[0].width === size[0] && broad[0].height === size[1]) return;
     for (const old of broad) gpu.free(old);
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
-    broad = ['base', 'climb'].map((what) =>
+    broad = BROADLY.map((what) =>
       gpu.texture({ label: `Arising clouds' ${what}, broadly`, format: BROAD, size, usage }),
     );
     hitsView = undefined;
+  }
+  /** The bindings of what each pixel's way meets, made again when that is. Whether there is any yet. */
+  function fitHits() {
+    const now = hits();
+    if (now && now !== hitsView) {
+      hitsView = now;
+      const views = [now, ...broad.map((made) => made.createView())];
+      hitsGroup = device.createBindGroup({
+        layout: hitsLayout,
+        entries: views.map((resource, binding) => ({ binding, resource })),
+      });
+      landGroup = device.createBindGroup({ layout: landLayout, entries: [{ binding: 0, resource: now }] });
+    }
+    return Boolean(now);
   }
   /** the scene's clock when they last moved; how far they have gone, and how far their shapes have turned. Added up picture
    * by picture, so that a change of wind moves them on from where they are. */
@@ -287,6 +305,7 @@ export async function createClouds(context, { weather }) {
       if (cumulus > 0 || before.cumulus > 0) shades.encode(encoder, gone.drift, gone.change, sky);
       if (cumulus <= 0) return;
       fitBroad();
+      if (!fitHits()) return;
       const pass = encoder.beginRenderPass({
         label: "Arising clouds' broad shape",
         colorAttachments: broad.map((made) => ({ view: made.createView(), loadOp: 'clear', storeOp: 'store' })),
@@ -294,19 +313,12 @@ export async function createClouds(context, { weather }) {
       pass.setPipeline(broadly);
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bindings);
+      pass.setBindGroup(2, landGroup);
       pass.draw(3);
       pass.end();
     },
     surface(pass, format) {
-      const now = hits();
-      if (!now || sky.cumulus <= 0) return;
-      if (now !== hitsView) {
-        hitsView = now;
-        hitsGroup = device.createBindGroup({
-          layout: hitsLayout,
-          entries: [now, ...broad.map((made) => made.createView())].map((resource, binding) => ({ binding, resource })),
-        });
-      }
+      if (sky.cumulus <= 0 || !fitHits()) return;
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bindings);
