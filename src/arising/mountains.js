@@ -11,6 +11,7 @@ import { createPeople } from './people.js';
 import { createPlants } from './plants.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createRocks } from './rocks.js';
+import { createSeed } from './seed.js';
 import { createShape, v8 } from './shape.js';
 import { createStones } from './stones.js';
 import { validate } from './validation.js';
@@ -79,7 +80,7 @@ async function loadThings() {
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
-export async function createMountains(canvas, fail, { view = {}, wind = false } = {}) {
+export async function createMountains(canvas, fail, { view = {}, wind = false, still = () => Boolean(false) } = {}) {
   if (v8.eyeHeight !== clearance)
     throw new Error(
       `v8.form says eyeHeight = ${v8.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
@@ -194,6 +195,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   }
   await rebuild(0);
   let gone = false;
+  /** the stones that open into leaves (seed.js), once they lie there */
+  const seeds = /** @type {Awaited<ReturnType<typeof createSeed>>[]} */ ([]);
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
     const things = await loadThings();
@@ -202,7 +205,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     });
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye, water: levels };
     const cover = ask('ground-cover', 'Laying out the ground', {
-      ...{ rocks: things.rocks, plants: things.plants, people: things.people, ...land },
+      ...{
+        rocks: things.rocks,
+        plants: things.plants,
+        people: [...things.people, ...things.seeds.map(({ x, z }) => ({ x, z, width: 0.55 }))],
+        ...land,
+      },
       ...{ where: v8.meadow.where, seed: v8.meadow.seed },
     });
     const covered = cover.then((made) => {
@@ -229,6 +237,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
       add(createPeople(target.light, { people: things.people, ways: things.ways, bin: things.bodies })),
+      ...things.seeds.map(async (seed) => {
+        seeds.push(await add(createSeed(target.light, { seed, still: () => still() || windClock.held !== null })));
+      }),
       covered.then(() => add(createAirborne(target.light, { seed: v8.meadow.seed }))),
     ]);
     stats.plants = plants.stats;
@@ -275,6 +286,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   const built = new Set();
   return {
     model,
+    seeds,
     opening,
     stats,
     /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */

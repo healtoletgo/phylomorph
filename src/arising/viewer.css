@@ -530,3 +530,43 @@ pre,
 #status:has(.close) {
   padding-right: 104px;
 }
+
+/* The buttons over a seed's leaves (choices.js): the picture takes a pointer's press, so these are for a keyboard and a
+   screen reader, and are seen only when they have the focus. */
+.choices {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.choices button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: transparent;
+  overflow: hidden;
+}
+.choices button:focus-visible {
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 4px rgb(0 0 0 / 55%);
+}
+.choices-back {
+  position: fixed;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  left: 50%;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(18 26 18 / 55%);
+  color: #f2f5ea;
+  font: inherit;
+  transform: translateX(-50%);
+}
+.choices-back[hidden] {
+  display: none;
+}

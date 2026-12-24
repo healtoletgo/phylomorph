@@ -1,6 +1,7 @@
 // What stands on the V8 land: Landfall's own scene (src/landfall/scenes/v8.form), evaluated once at build time, in
 // Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
+import type { Seed } from '../src/landfall/form/eval.ts';
 import { resolveWeather } from '../src/landfall/sky/sky/weather.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
@@ -38,7 +39,7 @@ const skyOf = ({ cumulus, ...weather }: { cumulus: number }): Sky => {
 };
 
 export function things(): {
-  json: { plants: unknown[]; rocks: unknown[]; people: Shown[]; ways: number; water: Water; sky: Sky };
+  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; ways: number; water: Water; sky: Sky };
   bin: Uint8Array;
 } {
   const w = world(
@@ -56,6 +57,7 @@ export function things(): {
   });
   const { ways, shown, bin } = people(w.people);
   const json = {
+    seeds: w.seeds,
     ...{ people: shown, ways },
     sky: skyOf(v8.weather),
     water: {

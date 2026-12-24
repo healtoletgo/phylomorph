@@ -213,9 +213,22 @@ let weather = object {
   input visibility: Length = 40km
 }
 // A moment: a day, and the Sun's hour of it.
+// (on a leaf of a seed it has a name, and what it leaves out stays as it is; a world's opening needs both)
 let moment = object {
+  input name: Text
   input date: Text
   input hour: Number
+}
+// A seed: a stone on the ground that glows and, when pressed, grows a stem with these leaves. A leaf is what it gives:
+// a view (one of the world's), a moment, or a shoot.
+let seed = object {
+  input where: Place
+  input leaves: List
+}
+// A shoot: a leaf from which the stem grows on, with leaves of its own.
+let shoot = object {
+  input name: Text
+  input leaves: List
 }
 // A person: where they are, the bearing they face, how they hold themselves and their age in years, 1 to 90, which
 // their height follows. They keep still. pose: "standing", "seated", "warrior", "triangle", "dog", "reach", "supine" or

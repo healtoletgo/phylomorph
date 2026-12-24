@@ -11,11 +11,11 @@ export async function compile(scene, canvas, fail) {
   const { terrain, view, wind } = scene;
   if (terrain === 'v8') {
     const study = await import('./mountains.js');
-    const runtime = await study.createMountains(canvas, fail, {
-      view,
-      wind,
-    });
-    return { ...runtime, study };
+    const still = () =>
+      /** @type {HTMLInputElement|null} */ (document.getElementById('still'))?.checked === true ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const runtime = await study.createMountains(canvas, fail, { view, wind, still });
+    return { ...runtime, study, still };
   }
   validate(view);
   if (terrain === 'coast') {

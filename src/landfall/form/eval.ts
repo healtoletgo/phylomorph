@@ -1265,6 +1265,8 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
         env.vars?.set(l.name, v);
         const kind = THINGS.find((k) => k === l.name);
         if (kind && v.t === 'obj') thingForms.set(v, kind);
+        const leaf = LEAVES.find((k) => k === l.name);
+        if (leaf && v.t === 'obj') leafForms.set(v, leaf);
       }
     } catch (e) {
       if (e instanceof DiagError) throw new Error(`prelude.form ${formatDiagnostic(e.diag)}`, { cause: e });
@@ -1315,8 +1317,9 @@ export interface World {
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
   whitewater: WhitewaterStroke[];
-  /** the people the scene writes */
+  /** the people the scene writes, and the seeds that open into leaves */
   people: Person[];
+  seeds: Seed[];
   /** how high the Eye stands over the ground, metres, and how far north (degrees) the world lies */
   eyeHeight: number;
   latitude: number;
@@ -1353,6 +1356,16 @@ export interface Person {
   age: number;
   skin: Matter;
   clothes: Matter;
+}
+/** a leaf is what it gives when pressed: a view, a moment (what it leaves out stays as it is), or more leaves */
+export type Leaf =
+  | { name: string; view: { pan: number; tilt: number; fov: number } }
+  | { name: string; moment: { date?: string; hour?: number } }
+  | { name: string; leaves: Leaf[] };
+export interface Seed {
+  x: number;
+  z: number;
+  leaves: Leaf[];
 }
 /** one grass stand: `where`, `damping` and `lean` are shares (0..1) painted over the ground, none reading time */
 export interface Stand {
@@ -1410,8 +1423,11 @@ const wrongIn =
 /** what a form gives for a member; nothing where an input is declared and nobody gave it a value */
 const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
 /** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
-const THINGS = ['rock', 'person', ...PLANTS] as const;
+const THINGS = ['rock', 'person', 'seed', ...PLANTS] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
+/** the prelude's forms a seed's leaf may be, by the form itself */
+const LEAVES = ['view', 'moment', 'shoot'] as const;
+const leafForms = new WeakMap<Obj, (typeof LEAVES)[number]>();
 const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   for (let l: Obj | null = v; l; l = l.base) {
     const kind = thingForms.get(l);
@@ -1429,7 +1445,7 @@ function thingOf(
   path: string,
   at: Span,
   spot?: Spot,
-): { plant: Plant } | { rock: Omit<Rock, 'matter'> } | { person: Person } | undefined {
+): { plant: Plant } | { rock: Omit<Rock, 'matter'> } | { person: Person } | { seed: Seed } | undefined {
   const kind = kindOf(v);
   if (!kind) return undefined;
   const wrong = wrongIn(v, kind, path, at);
@@ -1452,6 +1468,7 @@ function thingOf(
   };
   const { x, z } = stands();
   if (kind === 'person') return { person: personOf(v, x, z, at, wrong) };
+  if (kind === 'seed') return { seed: { x, z, leaves: leavesOf(v, 'seed', path, at) } };
   const number = numberOf(v, path, at);
   const height = metres('height', 'height = 1m');
   if (kind === 'fern' || kind === 'shrub' || kind === 'reed') {
@@ -1515,8 +1532,12 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Om
     if (lookup(of, n)?.expr)
       wrong('of', `to give each its own ${n}, so what it is of may not write one`, `no ${n} in it`);
   const thing = thingOf(of, `${path}.of`, v.members.get('of')?.span ?? at, { x: 0, z: 0 });
-  if (thing && 'person' in thing)
-    return wrong('of', `${written}; each person is written on their own`, 'part someone = person { ... } for each');
+  if (thing && ('person' in thing || 'seed' in thing))
+    return wrong(
+      'of',
+      `${written}; a person or a seed is written on its own`,
+      'part someone = person { ... } for each',
+    );
   if (!thing) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   const where = given(v, 'where', at);
   if (where?.t !== 'field') return wrong('where', 'a field to stand in', 'where = within(@N/100m, 30m)');
@@ -1551,6 +1572,58 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Om
     ? { of, rocks: [], plants: laid.map((l) => grown(thing.plant, l)) }
     : { of, plants: [], rocks: laid.map((l) => grown(thing.rock, l)) };
 }
+const dayOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): string => {
+  const date = given(v, 'date', at);
+  const day = date?.t === 'str' && /^\d{4}-\d{2}-\d{2}$/.test(date.v) ? Date.parse(date.v) : Number.NaN;
+  if (date?.t !== 'str' || !Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date.v)
+    return wrong('date', 'a day of the calendar', 'date = "2026-06-21"');
+  return date.v;
+};
+const hourOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): number =>
+  between(v, 'hour', [0, 24], 'none', at, wrong, 'hour = 10');
+/** the leaves of a seed or a shoot */
+function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[] {
+  const list = given(v, 'leaves', at);
+  const wrong = wrongIn(v, kind, path, at);
+  const eg = 'leaves = [view { name = "North"; pan = 0° }]';
+  if (list?.t !== 'list' || !list.items.length) return wrong('leaves', 'one leaf or more', eg);
+  return list.items.map((item): Leaf => {
+    let leaf: (typeof LEAVES)[number] | undefined;
+    for (let l: Obj | null = item.t === 'obj' ? item : null; l && !leaf; l = l.base) leaf = leafForms.get(l);
+    if (item.t !== 'obj' || !leaf) return wrong('leaves', 'each leaf to be a view, a moment or a shoot', eg);
+    const said = given(item, 'name', at);
+    if (said?.t !== 'str' || !said.v.trim()) return wrong('leaves', `a name for each leaf (a ${leaf} has none)`, eg);
+    const name = said.v;
+    const own = wrongIn(item, leaf, `${path}: ${name}`, at);
+    if (leaf === 'shoot') return { name, leaves: leavesOf(item, 'shoot', `${path}: ${name}`, at) };
+    if (leaf === 'view') {
+      const angle = (n: string, most: number): number =>
+        between(item, n, [-most, most], 'angle', at, own, `${n} = 10°`);
+      return { name, view: { pan: angle('pan', 360), tilt: angle('tilt', 90), fov: angle('fov', 179) } };
+    }
+    const [day, hour] = [given(item, 'date', at), given(item, 'hour', at)];
+    if (!day && !hour) return own('hour', 'a date, an hour or both', 'hour = 12');
+    return {
+      name,
+      moment: { ...(day && { date: dayOf(item, at, own) }), ...(hour && { hour: hourOf(item, at, own) }) },
+    };
+  });
+}
+/** a leaf's view is one the page lists too, so nothing is reached by a leaf alone */
+function listed(leaves: Leaf[], views: World['views'], at: Span): void {
+  for (const leaf of leaves) {
+    if ('leaves' in leaf) listed(leaf.leaves, views, at);
+    if (!('view' in leaf)) continue;
+    const { pan, tilt, fov } = leaf.view;
+    if (!views.some((v) => v.name === leaf.name && v.pan === pan && v.tilt === tilt && v.fov === fov))
+      fail(
+        'type-mismatch',
+        at,
+        `The leaf "${leaf.name}" is a view the world does not list.`,
+        'Write it once with let, and put it in views too.',
+      );
+  }
+}
 function weatherOf(v: Obj, at: Span): Weather {
   const wrong = wrongIn(v, 'weather', 'weather', at);
   const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 0.3`);
@@ -1563,11 +1636,7 @@ function weatherOf(v: Obj, at: Span): Weather {
 }
 function openingOf(v: Obj, at: Span): { date: string; hour: number } {
   const wrong = wrongIn(v, 'moment', 'opening', at);
-  const date = given(v, 'date', at);
-  const day = date?.t === 'str' && /^\d{4}-\d{2}-\d{2}$/.test(date.v) ? Date.parse(date.v) : Number.NaN;
-  if (date?.t !== 'str' || !Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date.v)
-    return wrong('date', 'a day of the calendar', 'date = "2026-06-21"');
-  return { date: date.v, hour: between(v, 'hour', [0, 24], 'none', at, wrong, 'hour = 10') };
+  return { date: dayOf(v, at, wrong), hour: hourOf(v, at, wrong) };
 }
 /** the world's own numbers beside its parts: the Eye's height and latitude, its weather and when it opens */
 function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
@@ -1613,6 +1682,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const rocks: World['rocks'] = [];
   const whitewater: World['whitewater'] = [];
   const people: Person[] = [];
+  const seeds: Seed[] = [];
   const plants: Plant[] = [];
   const populations: World['populations'] = [];
   const matterOf = (v: Obj): Matter => {
@@ -1689,6 +1759,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       if (thing) {
         if ('plant' in thing) plants.push(thing.plant);
         else if ('person' in thing) people.push(thing.person);
+        else if ('seed' in thing) seeds.push(thing.seed);
         else rocks.push({ ...thing.rock, matter: matterOf(v) });
         continue;
       }
@@ -1728,12 +1799,14 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     if (nm?.t !== 'str') fail('unbound-input', vat, 'A view has no name.', 'Write name = "..." in the view.');
     return { name: nm.v, pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
   });
+  for (const one of seeds) listed(one.leaves, views, at);
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? (read(first, 'matter', at) as Matter) : undefined,
     notDrawn,
     rocks,
     whitewater,
     people,
+    seeds,
     ...standsIn(scene, part, at),
     plants,
     populations,

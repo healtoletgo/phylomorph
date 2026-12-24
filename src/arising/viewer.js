@@ -1,5 +1,6 @@
 // @ts-check
 
+import { createChoices } from './choices.js';
 import { advance, angles, body, keys, moment } from './clock.js';
 import { startConsciousness } from './consciousness.js';
 import { eyeControls } from './eye.js';
@@ -308,7 +309,17 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   }
 
   // What stands on the land arrives after it; a failure is not caught here, so the page shows it (host.js).
+  /** @type {ReturnType<typeof import('./choices.js').createChoices>|null} */
+  let choices = null;
   runtime.furnished?.then(() => {
+    if (runtime.seeds?.length)
+      choices = createChoices({
+        ...{ canvas, seeds: runtime.seeds, current, stop, still: runtime.still, busy: () => busy },
+        change(patch) {
+          follow = null;
+          void change(patch);
+        },
+      });
     dirty = true;
     schedule();
   });
@@ -349,6 +360,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   };
   const pin = (x, y, id) => {
     if (ui.waking()) return;
+    if (id === undefined && choices?.press(x, y)) return;
     stop();
     if (ui.compact()) ui.close();
     const owner = showSample(canvas, runtime, x, y);

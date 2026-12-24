@@ -512,3 +512,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | orin (Opus) | Design review of the scene's source: weather, opening and eyeHeight move into v8.form | 57,401 | scene source |
 | 2026-12-24 | orin (Opus) | Design review of `person`: another human being, still, in the scene | 43,926 | person |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the scene source and `person`: the page ignored the scene's opening | 75,374 | person |
+| 2026-12-24 | orin (Opus) | Design review of the seed, whose leaves are choices | 41,845 | seed |
+| 2026-12-24 | orin (Opus) | Pre-merge review of the seed: Escape, a closing plant's presses, any number of leaves | 75,778 | seed |
