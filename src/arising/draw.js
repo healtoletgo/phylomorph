@@ -200,7 +200,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       if (writes) writes.record(prepared);
     }
     const standing = depthAttached ? drawn : [];
-    if (blades && bladesOn) blades.pickFlowers(encoder);
+    if (blades && bladesOn) blades.pick(encoder);
     for (const layer of standing) layer.prepare?.(encoder);
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');

@@ -1,5 +1,6 @@
-import { createFlowers } from './flowers.js';
+import { FLOWERS, flowersOf } from './flowers.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { createPicked } from './picked.js';
 // The Eye's near grass as an instanced draw (crates/arising/src/blades.wgsl): one instance is a world cell, its blades are
 // the vertices. Rings of cells, Landfall's (populations.ts RINGS, cells of 0.16 m x 2^k): the cell doubles as the distance
 // does, each ring's blades come in over the last fifth of the one before, and a blade is whole at 6 pixels on screen,
@@ -461,15 +462,10 @@ function listCells(view, grass, terrain) {
   return { px, rings, groups: allGroups, cells: cellBuf.subarray(0, 4 * cellCount), table };
 }
 
-const CELLS = [
-  {
-    arrayStride: 16,
-    stepMode: 'instance',
-    attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
-  },
-];
+/** A blade as blade_cs leaves it (blades.wgsl), and the corners of one of 3, 2 and 1 lengths. */
+const BLADES = { label: 'blades', bytes: 36, corners: [15, 9, 3], binding: 3 };
 /** The bindings the blades and the flowers read, and `build`, which makes the pipelines of a shader. */
-function bladeShaders(device, formats, rendererStats, { picks, drawn }) {
+function bladeShaders(device, formats, rendererStats, blades, flowers) {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const uniforms = [0, 2, 3, 4, 5, 11, 12, 13, 14];
   // the blades and the flowers read one set of bindings (blades.wgsl)
@@ -489,31 +485,26 @@ function bladeShaders(device, formats, rendererStats, { picks, drawn }) {
   async function build(label, source) {
     const module = await compileWGSL(device, label, source);
     const pipelines = new Map();
-    const pick = await device.createComputePipelineAsync({
-      label: `${label} flower_cs`,
-      layout: layoutOf(bindings, picks),
-      compute: { module, entryPoint: 'flower_cs' },
-    });
-    rendererStats.pipelineBuilds++;
-    const make = (format, entryPoint, layout, buffers) =>
+    const picker = (entryPoint, { picks }) =>
+      device.createComputePipelineAsync({
+        label: `${label} ${entryPoint}`,
+        layout: layoutOf(bindings, picks),
+        compute: { module, entryPoint },
+      });
+    const [bladePick, flowerPick] = await Promise.all([picker('blade_cs', blades), picker('flower_cs', flowers)]);
+    rendererStats.pipelineBuilds += 2;
+    const make = (format, entryPoint, { drawn }) =>
       device.createRenderPipelineAsync({
         label: `${label} ${entryPoint} ${format}`,
-        layout,
-        vertex: {
-          module,
-          entryPoint,
-          buffers,
-        },
+        layout: layoutOf(bindings, drawn),
+        vertex: { module, entryPoint },
         fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
         primitive: { cullMode: 'none' },
         depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
       });
     for (const format of formats) {
-      const [blade, flower] = await Promise.all([
-        make(format, 'blade_vs', layoutOf(bindings), CELLS),
-        make(format, 'flower_vs', layoutOf(bindings, drawn), []),
-      ]);
-      pipelines.set(format, { blade, flower, pick });
+      const [blade, flower] = await Promise.all([make(format, 'blade_vs', blades), make(format, 'flower_vs', flowers)]);
+      pipelines.set(format, { blade, flower, bladePick, flowerPick });
       rendererStats.pipelineBuilds += 2;
     }
     return pipelines;
@@ -524,8 +515,9 @@ function bladeShaders(device, formats, rendererStats, { picks, drawn }) {
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
  * `set` what a picture needs and `encode` into the picture's pass. `grid` is the terrain's height buffer. */
 export async function createBlades(device, code, grid, shadow, cover, formats, rendererStats) {
-  const flowers = createFlowers(device, rendererStats);
-  const { bindings, build } = bladeShaders(device, formats, rendererStats, flowers.layouts);
+  const standing = createPicked(device, rendererStats, BLADES);
+  const flowers = createPicked(device, rendererStats, FLOWERS);
+  const { bindings, build } = bladeShaders(device, formats, rendererStats, standing.layouts, flowers.layouts);
   // The shaders this pass can draw: the page's own, and a bench's variants (addVariant).
   const shaders = new Map([['', await build('Arising blades', code)]]);
   let shader = shaders.get('');
@@ -542,7 +534,8 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   let listed = { rings: [], groups: [] };
   let terrain = null;
   let terrainCount = 0;
-  let picked = ''; // the listing, the ground and the shader the flowers were worked out for
+  let picked = ''; // the listing, the ground and the shader the blades and flowers were picked for
+  let rule = ''; // the values the blades stand by (`drawn_` and `project_`)
   let key = '';
   const stats = {
     /** the ring lines, worked out when read (the benchmark's report) */
@@ -569,8 +562,10 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     if (lengths.length !== 8) throw new Error(`Blades: expected 8 value blocks, got ${lengths.length}.`);
     buffers ??= [...lengths].map((n) => uniform(n * 4));
     let at = 0;
+    rule = '';
     lengths.forEach((n, i) => {
       device.queue.writeBuffer(buffers[i], 0, values, at, n);
+      if (i === 2 || i === 3) rule += `/${values.subarray(at, at + n).join()}`;
       at += n;
     });
     const view = values.subarray(0, 24);
@@ -589,7 +584,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
       instances = gpu.buffer({
         label: 'Arising blade cells',
         size: instanceBytes,
-        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       });
     }
     device.queue.writeBuffer(instances, 0, listed.cells);
@@ -599,33 +594,6 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     stats.rings = listed.rings.length;
     stats.blades = listed.groups.reduce((n, r) => n + r.count * r.slots, 0);
     stats.vertices = listed.groups.reduce((n, r) => n + r.count * r.slots * (2 * r.segs - 1) * 3, 0);
-  }
-
-  // A blade's triangle strip as an indexed list, so a corner its triangles share is run once: per blade 2 segs + 1 corners
-  // (the shader's v), triangle t taking corners t, t+1, t+2 in alternating order. One buffer a seg count, grown as needed.
-  const indexBuffers = new Map();
-  const retired = [];
-  function indicesFor(segs, slots) {
-    let held = indexBuffers.get(segs);
-    if (held && held.slots >= slots) return held.buffer;
-    const per = 2 * segs + 1;
-    const data = new Uint32Array(slots * (2 * segs - 1) * 3);
-    let n = 0;
-    for (let b = 0; b < slots; b++)
-      for (let tri = 0; tri < 2 * segs - 1; tri++)
-        for (let corner = 0; corner < 3; corner++)
-          data[n++] = b * per + tri + (tri % 2 === 0 ? corner : corner === 0 ? 0 : 3 - corner);
-    // The frame's earlier rings may already have drawn with the old buffer: keep it until `destroy`.
-    if (held) retired.push(held.buffer);
-    const buffer = gpu.buffer({
-      label: 'Arising blade indices',
-      size: data.byteLength,
-      usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
-    });
-    device.queue.writeBuffer(buffer, 0, data);
-    held = { slots, buffer };
-    indexBuffers.set(segs, held);
-    return buffer;
   }
 
   /** What both passes read. */
@@ -650,34 +618,29 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   // a bench may draw only the nearest rings (ringShare under 1)
   const shownRings = () => Math.max(1, Math.ceil(listed.rings.length * ringShare));
 
-  /** Work out which flowers stand, when the listing or the ground has changed since the last time. */
-  function pickFlowers(encoder) {
+  /** Find the blades and the flowers that stand, when the listing, the ground or the shader has changed since last time. */
+  function pick(encoder) {
     if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
-    const now = `${key}/${terrainCount}/${cover.version}/${shaderName}/${ringShare}`;
+    const now = `${key}/${rule}/${terrainCount}/${cover.version}/${shaderName}/${ringShare}`;
     if (now === picked) return;
     picked = now;
-    const { pick } = shader.values().next().value;
-    flowers.pick(encoder, pick, shared(), instances, listed, shownRings());
+    const { bladePick, flowerPick } = shader.values().next().value;
+    const shown = shownRings();
+    const groups = listed.groups.filter((g) => g.ring < shown && g.count && g.slots);
+    const work = groups.map((g) => ({ first: g.first, count: g.count, many: g.slots, shape: 3 - g.segs }));
+    standing.pick(encoder, bladePick, shared(), instances, work);
+    const flowering = groups.map((g) => flowersOf(g, listed)).filter((job) => job !== null);
+    flowers.pick(encoder, flowerPick, shared(), instances, flowering);
+    // of the listing: how many of these stand is known only on the GPU
+    stats.drawnRings = Math.min(shown, listed.rings.length);
+    stats.drawnInstances = groups.reduce((n, g) => n + g.count, 0);
+    stats.drawnVertices = groups.reduce((n, g) => n + g.count * g.slots * (2 * g.segs - 1) * 3, 0);
   }
 
   function encode(pass, format) {
-    if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
     const pipeline = shader.get(format);
-    pass.setPipeline(pipeline.blade);
     pass.setBindGroup(0, shared());
-    pass.setVertexBuffer(0, instances);
-    const shown = shownRings();
-    const rings = listed.groups.filter((g) => g.ring < shown);
-    stats.drawnRings = Math.min(shown, listed.rings.length);
-    stats.drawnInstances = 0;
-    stats.drawnVertices = 0;
-    for (const r of rings) {
-      if (!r.count || !r.slots) continue;
-      pass.setIndexBuffer(indicesFor(r.segs, r.slots), 'uint32');
-      pass.drawIndexed(r.slots * (2 * r.segs - 1) * 3, r.count, 0, 0, r.first);
-      stats.drawnInstances += r.count;
-      stats.drawnVertices += r.count * r.slots * (2 * r.segs - 1) * 3;
-    }
+    standing.draw(pass, pipeline.blade);
     flowers.draw(pass, pipeline.flower);
   }
 
@@ -703,11 +666,10 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
 
   function destroy() {
     for (const b of buffers ?? []) gpu.free(b);
-    for (const { buffer } of indexBuffers.values()) gpu.free(buffer);
-    for (const buffer of retired) gpu.free(buffer);
     if (instances) gpu.free(instances);
+    standing.destroy();
     flowers.destroy();
     gpu.free(ringBuffer);
   }
-  return { set, setTerrain, pickFlowers, encode, destroy, stats, addVariant, use, limitRings };
+  return { set, setTerrain, pick, encode, destroy, stats, addVariant, use, limitRings };
 }

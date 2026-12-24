@@ -17,14 +17,8 @@ struct Flower {
     s: vec2f,       // sway, tilt
     lean: f32,
 }
-/** One group of the blades' listing: its first block, its blocks, the flowers a block may hold, and where they are kept. */
-struct Job { first: u32, blocks: u32, many: u32, level: u32, base: u32 }
-struct Draw { vertices: atomic<u32>, instances: u32, first: u32, from_: u32 }
-@group(1) @binding(0) var<uniform> job: Job;
-@group(1) @binding(1) var<storage, read> listed: array<vec4f>;
-@group(1) @binding(2) var<storage, read_write> stand: array<Flower>;
-@group(1) @binding(3) var<storage, read_write> draws: array<Draw, 3>;
-@group(1) @binding(4) var<storage, read> flowers: array<Flower>;
+@group(1) @binding(5) var<storage, read_write> flowersPicked: array<Flower>;
+@group(1) @binding(6) var<storage, read> flowers: array<Flower>;
 
 @compute @workgroup_size(64) fn flower_cs(@builtin(global_invocation_id) id: vec3u) {
     if id.x >= job.blocks * job.many { return; }
@@ -42,14 +36,11 @@ struct Draw { vertices: atomic<u32>, instances: u32, first: u32, from_: u32 }
     if by.rank >= most { return; }
     let seen = flowerSeen(by.footprint) * clamp((most - by.rank) / (THIN_BAND * most), 0.0, 1.0);
     if seen <= 0.0 { return; }
-    // off the canvas, by more than it can reach: nothing of it shows
-    let screen = project(by.root);
-    let reach = 1.2 / by.footprint;
-    if screen.z != 0.0 && (any(screen.xy < vec2f(-reach)) || any(screen.xy > 2.0 * view[3].xy + reach)) { return; }
+    if !mayShow(by.root, by.footprint, 0.8) { return; }
     let own = numbers(i32(cell.x), i32(cell.y), by.key, 4u);
-    let corners = FLOWER_CORNERS[job.level];
-    let at = job.base + atomicAdd(&draws[job.level].vertices, corners) / corners;
-    stand[at] = Flower(by.root, by.surface.x, by.surface.yz, by.tall, seen, u32(flowerKind(place, own.y)), by.footprint,
+    let corners = FLOWER_CORNERS[job.shape];
+    let at = job.base + atomicAdd(&draws[job.shape].vertices, corners) / corners;
+    flowersPicked[at] = Flower(by.root, by.surface.x, by.surface.yz, by.tall, seen, u32(flowerKind(place, own.y)), by.footprint,
         own.zw, by.r.xy, by.s.xy, by.s.z);
 }
 

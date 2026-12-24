@@ -304,7 +304,7 @@ export async function measure(runtime, canvas, view, run = {}) {
   const zoom = results.find((r) => r.view === 2 && r.row.blades);
   if (zoom?.drawn)
     message(
-      `Zoom on far hill, blades on: ${count(zoom.drawn.instances)} block instances, ${count(zoom.drawn.blades)} blades listed, ${count(zoom.drawn.vertices)} vertices a frame`,
+      `Zoom on far hill, blades on: ${count(zoom.drawn.instances)} block instances, ${count(zoom.drawn.blades)} blades listed, ${count(zoom.drawn.vertices)} vertices if all stood`,
     );
   for (const [v, { name }] of VIEWS.entries()) {
     if (v < 3) continue;
@@ -317,12 +317,12 @@ export async function measure(runtime, canvas, view, run = {}) {
     message(`${name}: frames the viewer would draw while the view is held still for 1 s: ${still}`);
     if (on?.drawn)
       message(
-        `${name}, blades on: ${count(on.drawn.instances)} cell instances, ${count(on.drawn.blades)} blades listed, ${count(on.drawn.vertices)} vertices a frame`,
+        `${name}, blades on: ${count(on.drawn.instances)} cell instances, ${count(on.drawn.blades)} blades listed, ${count(on.drawn.vertices)} vertices if all stood`,
       );
   }
   if (everything?.drawn)
     message(
-      `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) a frame; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,
+      `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) if all stood; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,
     );
   let light = null,
     rebuilds = 0;
