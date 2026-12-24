@@ -163,7 +163,9 @@ pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
 
         let g = grid(a, eq);
         let crowd = a.smooth(c(0.02), c(0.25), density);
-        let broad = grain(a, g, footprint, 158., a.mul(crowd, a.add(c(0.6), density)));
+        // (the band is crowded, but no part of the sky is without stars)
+        let many = a.add(c(0.45), a.mul(crowd, a.add(c(0.15), density)));
+        let broad = grain(a, g, footprint, 158., many);
         let sand = grain(
             a,
             g,
