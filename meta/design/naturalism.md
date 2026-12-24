@@ -17,8 +17,10 @@ what changed, what was tried and dropped, and what is left. Costs are GPU millis
 **Cost.** Wide pan 5.30 before and 5.32 after with the blades, 4.62 and 4.64 without. The dearest views: the bank before
 a low sun, 4.34 to 4.56, and the sea cliff, 3.13 to 3.25. No pass, store or loop was added.
 
-**Held to.** The same colour at every zoom from 60 to 4 degrees, blades and far mean alike; no more change from one
-picture to the next in a slow pan than before; the CPU's means follow the land's (`land.rs`).
+**Held to.** The mountains keep their colour from 57 to 4 degrees, and moved no more from one picture to the next in a slow
+pan than before (measured after the rock, not again since). The meadow keeps its colour at noon to about 7 percent; before
+a low sun it is a fifth to a quarter darker at 6 degrees than at 48, as it was before this round. The CPU's means follow
+the land's (`land.rs`).
 
 **Not physical, on purpose.** The mist is taken from the far place's height alone, not along the path. The air's light is
 the horizon's, whatever the distance. Clear air is as clear as before (300 km).
