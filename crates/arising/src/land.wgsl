@@ -50,14 +50,9 @@ fn bareGround(land: ptr<function, Land>, m: vec3f, drawn: f32, fp: f32, share: f
     let turf = mix(0.5, smoothstep(0.38, 0.62, 0.5 * wide.w + 0.35 * mid.w + 0.15 * fine.w), max(a, b));
     var col = mix(vec3f(0.2, 0.15, 0.085), vec3f(0.125, 0.13, 0.05), turf) * (0.7 + 0.6 * fine.w) * (0.8 + 0.4 * mid.w);
     if litter > 0.0 {
-        // Moss on the hummocks, ochre needles in between. Two crossed grains catch the light.
+        // Moss on the hummocks, the ochre of old needles in between: a colour only, never lines drawn on the ground.
         let moss = smoothstep(0.32, 0.71, 0.7 * mid.w + 0.3 * fine.w);
-        var duff = mix(vec3f(0.138, 0.069, 0.026), vec3f(0.065, 0.106, 0.019), moss);
-        if fp < 0.012 {
-            let q = mat2x2f(0.8, 0.6, -0.6, 0.8) * m.xz;
-            let leaf = max(vnoise(q * vec2f(14.0, 210.0), salt), vnoise(q * vec2f(165.0, 17.0), salt));
-            duff *= 1.0 + resolved(0.012, fp) * (smoothstep(0.69, 0.89, leaf) - 0.23);
-        }
+        let duff = mix(vec3f(0.138, 0.069, 0.026), vec3f(0.065, 0.106, 0.019), moss);
         col = mix(col, duff * (0.52 + 0.85 * fine.w), litter);
     }
     var g = 0.12 * mid.xyz + 0.18 * fine.xyz;
