@@ -75,10 +75,15 @@ fn drifting() -> vec2f { return vec2f(air.change * 0.33, -air.change * 0.21); }
 
 fn cuLump(q: vec2f) -> f32 { return 0.28 + step_(0.35, 0.80, lump(q * 0.9 + 31.7)) * 0.85; }
 struct Field { d: vec4f, q: vec2f, form: f32 }   // the field with its lumps, how lit, its detail, the field without them
-fn cuField(cuv: vec2f, churn: f32, ldir: vec2f, edge: f32, clear: f32, lit: bool) -> Field {
-  let q = cuv + (0.30 + churn * 0.34) * vec2f(fbm4(cuv * 1.6 + air.change), fbm4(cuv * 1.6 - air.change * 0.8));
+/** a cloud's broad shape at a place of its plane: how far the place is pushed, and the noise it is pushed to */
+fn cuBroad(cuv: vec2f, churn: f32) -> vec3f {
+  let push = (0.30 + churn * 0.34) * vec2f(fbm4(cuv * 1.6 + air.change), fbm4(cuv * 1.6 - air.change * 0.8));
+  return vec3f(push, fbm(cuv + push));
+}
+fn cuField(cuv: vec2f, broad: vec3f, ldir: vec2f, edge: f32, clear: f32, lit: bool) -> Field {
+  let q = cuv + broad.xy;
   let top = cuLump(q);
-  let base = fbm(q);
+  let base = broad.z;
   let middle = (base * 0.64 + 0.47 * 0.36 - 0.5) * 2.2 + 0.5;
   let most = mix((base * 0.64 + FBM_MAX * 0.36 - 0.5) * 2.2 + 0.5, top, CU_ENV);
   if (most <= clear) { return Field(vec4f(most, 0.0, 0.47, middle), q, 0.0); }
@@ -129,8 +134,8 @@ fn planeOver(land: vec2f, high: f32, alt: f32, wind: f32) -> vec2f {
   let cuv = planeOver(land, HIGH, CU_ALT, air.drift / CU_L) * stretch;
   let tuv = (planeOver(land, HIGH * (1.0 + CU_K), CU_ALT * (1.0 + CU_K), air.drift / CU_L)
     + vec2f(CU_LEAN * CU_K * CU_ALT, 0.0)) * stretch;
-  let below = cuField(cuv, churn, vec2f(0.0, 1.0), edge, edge - CU_M - 0.01, false);
-  let over = cuField(tuv, churn, vec2f(0.0, 1.0), edge, edge - CU_SOFT - 0.05, false);
+  let below = cuField(cuv, cuBroad(cuv, churn), vec2f(0.0, 1.0), edge, edge - CU_M - 0.01, false);
+  let over = cuField(tuv, cuBroad(tuv, churn), vec2f(0.0, 1.0), edge, edge - CU_SOFT - 0.05, false);
   var hmax = max(below.d.x, edge - CU_M) - edge;
   for (var k = 1; k < 4; k++) {
     let u = f32(k) / 3.0;
@@ -177,6 +182,8 @@ struct Fall { sun: vec4f, disc: vec4f, at: vec4f }
 
 export const CLOUDS = /* wgsl */ `${FIELD}
 @group(2) @binding(0) var hits: texture_2d<f32>;
+@group(2) @binding(1) var broadLow: texture_2d<f32>;
+@group(2) @binding(2) var broadHigh: texture_2d<f32>;
 // one of a fibre's three grains: turned, sheared, and gone where the picture cannot hold it
 fn grain(p: vec2f, turn: vec2f, scale: vec2f, seed: vec2f) -> f32 {
   let r = vec2f(turn.x * p.x - turn.y * p.y, turn.y * p.x + turn.x * p.y) * scale;
@@ -287,8 +294,37 @@ fn cloudColor(l: Lit, den: f32, lit: f32, thick: f32) -> vec3f {
   return mix(c, vec3f(0.09, 0.10, 0.12) + vec3f(0.10) * l.day, l.gloom * 0.85);
 }
 
+/** where a way meets the cumulus: the plane of its base, and the one its climb reaches */
+struct Slab { base: vec2f, high: vec2f, climb: f32 }
+fn slabToward(rd: vec3f, up: f32) -> Slab {
+  let wob = air.wind * 0.01 * vec2f(sin(air.drift * 10.0 + rd.y * 8.0), cos(air.drift * 7.4 + rd.x * 6.0));
+  let stretch = vec2f(1.0 / CU_STR, 1.0);
+  let k = min(CU_K, CU_KF / max(length(rd.xz) / up * CU_ALT, 1e-3));
+  let lean = vec2f(CU_LEAN * k * CU_ALT, 0.0);
+  return Slab((planeUV(rd, up, CU_ALT, air.drift / CU_L) + wob) * stretch,
+    (planeUV(rd, up, CU_ALT * (1.0 + k), air.drift / CU_L) + wob + lean) * stretch, k);
+}
+// The broad shape is smooth: where its smallest lump is BROAD_PIXELS wide or more it is worked out at every second pixel
+// each way (broad_fs) and blended between them; nearer the horizon, where the lumps are finer, at each pixel.
+const BROAD_FINEST = 17.0;   // lumps a unit of the plane, the last octave
+const BROAD_PIXELS = 6.0;
+fn broadWidth(rd: vec3f, up: f32) -> f32 {
+  let foot = planeFoot(rd, up, CU_ALT * 2.0);
+  return 1.0 / (BROAD_FINEST * max(foot.x, foot.y));
+}
+struct Broad { @location(0) low: vec4f, @location(1) high: vec4f }
+@fragment fn broad_fs(@builtin(position) p: vec4f) -> Broad {
+  let rd = rayOf(p.xy * 2.0);
+  let up = max(rd.y, 0.03);
+  // (some way past the line, for the pixels that blend across it)
+  if (rd.y <= 0.0 || broadWidth(rd, up) < BROAD_PIXELS * 0.8) { discard; }
+  let churn = clamp(air.wind * 0.9, 0.0, 1.0);
+  let slab = slabToward(rd, up);
+  return Broad(vec4f(cuBroad(slab.base, churn), 1.0), vec4f(cuBroad(slab.high, churn), 1.0));
+}
+
 /** the clouds toward rd (x east, y up, z north): their colour, times what they cover, and the share of the sky they let by */
-fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f) -> vec4f {
+fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f, pixel: vec2f) -> vec4f {
   var cC = vec3f(0.0);
   var cT = 1.0;
   let up = max(rd.y, 0.03);
@@ -297,17 +333,27 @@ fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f) -> vec4f {
   let l = litBy(rd, sun);
   let churn = clamp(air.wind * 0.9, 0.0, 1.0);
   let ldir = normalize(sun.xz + vec2f(1e-4));
-  let wob = air.wind * 0.01 * vec2f(sin(air.drift * 10.0 + rd.y * 8.0), cos(air.drift * 7.4 + rd.x * 6.0));
   let solid = step_(0.02, 0.30, cu);
   let ramp = (0.08 + 0.14 * (1.0 - up) + 0.14) * 0.6;
   let edge = edgeAt(planeUV(rd, up, ALT_LOW * 2.5, air.drift * 0.7));
   // a slab: its base, and the climb above it
-  let stretch = vec2f(1.0 / CU_STR, 1.0);
-  let cuK = min(CU_K, CU_KF / max(length(rd.xz) / up * CU_ALT, 1e-3));
-  let cuv = (planeUV(rd, up, CU_ALT, air.drift / CU_L) + wob) * stretch;
-  let tuv = (planeUV(rd, up, CU_ALT * (1.0 + cuK), air.drift / CU_L) + wob + vec2f(CU_LEAN * cuK * CU_ALT, 0.0)) * stretch;
-  let below = cuField(cuv, churn, ldir, edge, edge - CU_M - 0.01, false);
-  let over = cuField(tuv, churn, ldir, edge, edge - CU_SOFT - 0.05, true);
+  let slab = slabToward(rd, up);
+  let cuK = slab.climb;
+  let cuv = slab.base;
+  let tuv = slab.high;
+  var broadB: vec3f;
+  var broadT: vec3f;
+  if (broadWidth(rd, up) >= BROAD_PIXELS) {
+    let size = vec2f(textureDimensions(broadLow));
+    let at = clamp(pixel * 0.5, vec2f(0.5), size - 0.5) / size;   // (the sampler repeats)
+    broadB = textureSampleLevel(broadLow, smoothly, at, 0.0).xyz;
+    broadT = textureSampleLevel(broadHigh, smoothly, at, 0.0).xyz;
+  } else {
+    broadB = cuBroad(cuv, churn);
+    broadT = cuBroad(tuv, churn);
+  }
+  let below = cuField(cuv, broadB, ldir, edge, edge - CU_M - 0.01, false);
+  let over = cuField(tuv, broadT, ldir, edge, edge - CU_SOFT - 0.05, true);
   let low = max(below.d.x, edge - CU_M);
   let tl = over.d;
   let h0 = low - edge;
@@ -448,7 +494,7 @@ fn blaze(rd: vec3f, sun: vec3f) -> f32 {
   if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0) { discard; }
   let way = rayOf(pixel.xy);
   if (way.y <= 0.0) { discard; }
-  let seen = cloudsToward(way, sunWay(), shown(skyAt(way)));
+  let seen = cloudsToward(way, sunWay(), shown(skyAt(way)), pixel.xy);
   let covered = 1.0 - seen.a;
   if (covered < 0.002) { discard; }
   let own = eased(seen.rgb / covered) * covered;

@@ -3,6 +3,8 @@ import { CLOUD_FALL, CLOUD_SHADE, CLOUDS } from './clouds-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 
 const LATTICE = 256;
+/** @type {GPUTextureFormat} */
+const BROAD = 'rgba16float';
 /** where their drift and their change begin, and how fast each goes by itself and by the wind (skystate.ts) */
 const DRIFT = [41.7, 6e-3, 0.22];
 const CHANGE = [7.3, 0.07, 0.09];
@@ -190,7 +192,11 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
     ],
   });
   const hitsLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
+    entries: [
+      { binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 1, visibility: FRAGMENT, texture: {} },
+      { binding: 2, visibility: FRAGMENT, texture: {} },
+    ],
   });
   const module = await compileWGSL(device, 'Arising clouds', code + CLOUDS);
   // their own colour, already times what they cover, and the picture's behind by the share they let by
@@ -210,7 +216,13 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
       }),
     ),
   );
-  stats.pipelineBuilds += pipelines.size;
+  const broadly = await device.createRenderPipelineAsync({
+    label: "Arising clouds' broad shape",
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+    vertex: { module, entryPoint: 'clouds_vs' },
+    fragment: { module, entryPoint: 'broad_fs', targets: [{ format: BROAD }, { format: BROAD }] },
+  });
+  stats.pipelineBuilds += pipelines.size + 1;
   const noise = gpu.texture({
     label: 'Arising clouds noise',
     format: 'r8unorm',
@@ -238,6 +250,18 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
   });
   const shades = await createShade(context, { own, bindings, cover });
   let hitsGroup, hitsView;
+  /** the clouds' broad shape at every second pixel each way: their base's and their climb's @type {GPUTexture[]} */
+  let broad = [];
+  function fitBroad() {
+    const size = [view()[12], view()[13]].map(Math.ceil); // (half the canvas)
+    if (broad.length && broad[0].width === size[0] && broad[0].height === size[1]) return;
+    for (const old of broad) gpu.free(old);
+    const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
+    broad = ['base', 'climb'].map((what) =>
+      gpu.texture({ label: `Arising clouds' ${what}, broadly`, format: BROAD, size, usage }),
+    );
+    hitsView = undefined;
+  }
   let time = Number.NaN;
   const at = ([from, still, blown], t) => from + (still + blown * wind) * t;
   return {
@@ -246,18 +270,33 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
       const now = view()[17];
       // (the shadow map may have been made anew for another sun although the clock is held)
       if (clouds.cumulus > 0) shades.encode(encoder, at(DRIFT, now), at(CHANGE, now));
-      if (now === time) return;
-      time = now;
-      values.set([at(DRIFT, now), at(CHANGE, now), wind, cover, clouds.cumulus, haze]);
-      device.queue.writeBuffer(uniform, 0, values);
-      stats.uploadedBytes += values.byteLength;
+      if (now !== time) {
+        time = now;
+        values.set([at(DRIFT, now), at(CHANGE, now), wind, cover, clouds.cumulus, haze]);
+        device.queue.writeBuffer(uniform, 0, values);
+        stats.uploadedBytes += values.byteLength;
+      }
+      if (clouds.cumulus <= 0) return;
+      fitBroad();
+      const pass = encoder.beginRenderPass({
+        label: "Arising clouds' broad shape",
+        colorAttachments: broad.map((made) => ({ view: made.createView(), loadOp: 'clear', storeOp: 'store' })),
+      });
+      pass.setPipeline(broadly);
+      pass.setBindGroup(0, group);
+      pass.setBindGroup(1, bindings);
+      pass.draw(3);
+      pass.end();
     },
     surface(pass, format) {
       const now = hits();
       if (!now || clouds.cumulus <= 0) return;
       if (now !== hitsView) {
         hitsView = now;
-        hitsGroup = device.createBindGroup({ layout: hitsLayout, entries: [{ binding: 0, resource: now }] });
+        hitsGroup = device.createBindGroup({
+          layout: hitsLayout,
+          entries: [now, ...broad.map((made) => made.createView())].map((resource, binding) => ({ binding, resource })),
+        });
       }
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);
@@ -267,6 +306,7 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
     },
     destroy() {
       shades.destroy();
+      for (const made of broad) gpu.free(made);
       gpu.free(noise);
       gpu.free(uniform);
     },
