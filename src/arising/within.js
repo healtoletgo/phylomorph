@@ -214,8 +214,8 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }, bodi
   const module = await compileWGSL(device, 'Arising within', code + bodies.code + WITHIN);
   const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = { bone: new Map(), line: new Map(), wheel: new Map() };
-  for (const format of formats)
-    for (const [kind, buffer] of Object.entries(KINDS)) {
+  const building = formats.flatMap((format) =>
+    Object.entries(KINDS).map(async ([kind, buffer]) => {
       const solid = kind === 'bone';
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising within ${kind} ${format}`,
@@ -230,7 +230,9 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }, bodi
       });
       pipelines[kind].set(format, pipeline);
       stats.pipelineBuilds++;
-    }
+    }),
+  );
+  await Promise.all(building);
   return { own, pipelines };
 }
 

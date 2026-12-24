@@ -550,7 +550,7 @@ function bladeShaders(device, formats, rendererStats, people, layouts) {
   async function build(label, source) {
     const module = await compileWGSL(device, label, source);
     const pipelines = new Map();
-    const picks = await Promise.all(
+    const picking = Promise.all(
       KINDS.map(({ pick }, i) =>
         device.createComputePipelineAsync({
           label: `${label} ${pick}`,
@@ -559,7 +559,6 @@ function bladeShaders(device, formats, rendererStats, people, layouts) {
         }),
       ),
     );
-    rendererStats.pipelineBuilds += KINDS.length;
     const make = (format, entryPoint, { drawn }) =>
       device.createRenderPipelineAsync({
         label: `${label} ${entryPoint} ${format}`,
@@ -569,11 +568,10 @@ function bladeShaders(device, formats, rendererStats, people, layouts) {
         primitive: { cullMode: 'none' },
         depthStencil: DEPTH.solid,
       });
-    for (const format of formats) {
-      const draws = await Promise.all(KINDS.map(({ draw }, i) => make(format, draw, layouts[i])));
-      pipelines.set(format, { picks, draws });
-      rendererStats.pipelineBuilds += KINDS.length;
-    }
+    const drawing = formats.map((format) => Promise.all(KINDS.map(({ draw }, i) => make(format, draw, layouts[i]))));
+    const [picks, ...byFormat] = await Promise.all([picking, ...drawing]);
+    for (const [i, format] of formats.entries()) pipelines.set(format, { picks, draws: byFormat[i] });
+    rendererStats.pipelineBuilds += KINDS.length * (1 + formats.length);
     return pipelines;
   }
   return { bindings, build };

@@ -159,8 +159,8 @@ export async function createFalling(context, { plants, seed, weather }) {
   });
   const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = { leaf: new Map(), flake: new Map() };
-  for (const format of formats)
-    for (const kind of /** @type {const} */ (['leaf', 'flake'])) {
+  const building = formats.flatMap((format) =>
+    /** @type {const} */ (['leaf', 'flake']).map(async (kind) => {
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising falling ${kind} ${format}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
@@ -174,7 +174,9 @@ export async function createFalling(context, { plants, seed, weather }) {
       });
       pipelines[kind].set(format, pipeline);
       stats.pipelineBuilds++;
-    }
+    }),
+  );
+  await Promise.all(building);
 
   /** how far the falling snow has gone, east, up and north (m), added up so that a change of wind moves it on */
   const gone = [0, 0, 0];

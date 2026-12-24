@@ -14,8 +14,7 @@ const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
  * How the wind moves the plants, made anew when the clock has moved: the wind at each plant, and each limb's swing.
  * @param {import('./light.js').LayerContext} context
  */
-async function createSway({ device, code, layout, group, stats, view }, { table, limbs, owners, plants }) {
-  const gpu = allocator(device, stats);
+async function buildSway({ device, code, layout, stats }) {
   const module = await compileWGSL(device, "Arising plants' sway", code + SWAY_WGSL);
   const { COMPUTE } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -34,6 +33,10 @@ async function createSway({ device, code, layout, group, stats, view }, { table,
     ),
   );
   stats.pipelineBuilds += pipelines.length;
+  return { own, pipelines };
+}
+function createSway({ device, group, stats, view }, { own, pipelines }, { table, limbs, owners, plants }) {
+  const gpu = allocator(device, stats);
   const made = (label, size) => gpu.buffer({ label, size, usage: GPUBufferUsage.STORAGE });
   const winds = made("Arising plants' winds", 8 * plants);
   const swings = made("Arising limbs' swings", 32 * owners.length);
@@ -73,12 +76,8 @@ async function createSway({ device, code, layout, group, stats, view }, { table,
 
 const LIT_BYTES = 64; // a piece as it is drawn (plants-wgsl.js, Lit)
 
-/**
- * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
- * @param {import('./light.js').LayerContext} context
- */
-async function createLit({ device, code, layout, group, stats, lattice, ring }, { table, limbs, sway, pieces }) {
-  const gpu = allocator(device, stats);
+/** @param {import('./light.js').LayerContext} context */
+async function buildLit({ device, code, layout, stats }) {
   const module = await compileWGSL(device, "Arising plants' light", code + LIT_WGSL);
   const visibility = GPUShaderStage.COMPUTE;
   const own = device.createBindGroupLayout({
@@ -100,6 +99,14 @@ async function createLit({ device, code, layout, group, stats, lattice, ring }, 
     compute: { module, entryPoint: 'lit_cs' },
   });
   stats.pipelineBuilds++;
+  return { own, pipeline };
+}
+/**
+ * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
+ * @param {import('./light.js').LayerContext} context
+ */
+function createLit({ device, group, stats, lattice, ring }, { own, pipeline }, { table, limbs, sway, pieces }) {
+  const gpu = allocator(device, stats);
   let runs, lit, bindings;
   /** room for so many runs and pieces: each time the need passes it, an eighth more than that */
   function room(ofRuns, ofPieces) {
@@ -350,7 +357,14 @@ export async function createPlants(context, asked) {
     await paint(device, 'Arising bark', bark, BARK);
     await shrink(device, bark);
   }
-  const [laid, pipelines] = await Promise.all([layPlants(asked), createPipelines(context, own), buildShade(), skin()]);
+  const [laid, pipelines, forSway, forLit] = await Promise.all([
+    layPlants(asked),
+    createPipelines(context, own),
+    buildSway(context),
+    buildLit(context),
+    buildShade(),
+    skin(),
+  ]);
   const { all, solid, behind, ceiling, owners, outlines, leaves: shoots } = laid;
   const stats = {
     layMs: laid.ms,
@@ -375,8 +389,8 @@ export async function createPlants(context, asked) {
   const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
   const outline = buffer("Arising leaves' outlines", outlines, GPUBufferUsage.UNIFORM);
   const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
-  const sway = await createSway(context, { table, limbs, owners, plants: stats.plants });
-  const light = await createLit(context, { table, limbs, sway, pieces });
+  const sway = createSway(context, forSway, { table, limbs, owners, plants: stats.plants });
+  const light = createLit(context, forLit, { table, limbs, sway, pieces });
   const side = shoots[0].width;
   const leaves = pictures(gpu, 'Arising foliage', side, shoots.length);
   for (const [layer, source] of shoots.entries()) {

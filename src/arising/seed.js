@@ -493,8 +493,8 @@ export async function createSeed({ device, code, layout, group, formats, depth, 
   const add = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   /** @type {Map<string, GPURenderPipeline>} */
   const pipelines = new Map();
-  for (const format of formats)
-    for (const part of ['leaf', 'stem', 'stone', 'halo']) {
+  const building = formats.flatMap((format) =>
+    ['leaf', 'stem', 'stone', 'halo'].map(async (part) => {
       const soft = part === 'halo';
       pipelines.set(
         `${part} ${format}`,
@@ -512,7 +512,9 @@ export async function createSeed({ device, code, layout, group, formats, depth, 
         }),
       );
       stats.pipelineBuilds++;
-    }
+    }),
+  );
+  await Promise.all(building);
 
   let air = still() ? 0 : 1;
   let then = 0;

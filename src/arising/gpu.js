@@ -1,5 +1,8 @@
+import { used } from './used.js';
+
 /** Make a shader module and throw, naming `label`, line and column and the source line, if it does not compile. */
-export async function compileWGSL(device, label, code) {
+export async function compileWGSL(device, label, whole) {
+  const code = used(whole);
   const module = device.createShaderModule({ label, code });
   const info = await module.getCompilationInfo();
   const errors = info.messages.filter(({ type }) => type === 'error');

@@ -56,7 +56,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
 
   const context = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
-  const formats = format === 'rgba8unorm' ? ['rgba8unorm'] : ['rgba8unorm', format];
+  // (one format, the canvas's own: a pipeline for another takes a phone as long again to build)
+  const formats = [format];
   // The pictures this renderer can show: the one it was made with, and a bench's variants (addPicture), each a map from
   // target format to pipeline; `pipelines` is the one drawn.
   const pictures = new Map();
@@ -154,21 +155,25 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
 
     mainModule = module;
     compileFor = compile;
-    await compile('rgba8unorm');
-    if (format !== 'rgba8unorm') await compile(format);
     if (fieldSpec?.light) {
       cover = createCover(device, stats);
     }
-    if (field) await field.prepare(fieldSpec);
-    else if (hitsSpec) hits = await createHits(device, hitsSpec, stats, updateBindings);
-    else updateBindings(null, null);
-    if (fieldSpec?.blades) {
-      [floor, mask] = await Promise.all([createFloor(device, formats, stats), createMask(device, formats, stats)]);
+    const prepareHits = async () => {
+      if (field) await field.prepare(fieldSpec);
+      else if (hitsSpec) hits = await createHits(device, hitsSpec, stats, updateBindings);
+      if (!fieldSpec?.blades) return;
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
-      blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
-        fail(error, 'Drawing the meadow'),
-      );
-    }
+      [floor, mask, blades] = await Promise.all([
+        createFloor(device, formats, stats),
+        createMask(device, formats, stats),
+        createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
+          fail(error, 'Drawing the meadow'),
+        ),
+      ]);
+    };
+    // The picture's pipeline and the blades' are the longest to build when the browser has not kept them: side by side.
+    await Promise.all([compile(format), prepareHits()]);
+    updateBindings(...retained);
     if (fieldSpec?.light) {
       const now = { hits: () => retained[0], solids: () => solidDepth };
       light = createLight(device, fieldSpec.light, hits.grid, shadow, cover, now, formats, stats);
@@ -345,7 +350,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
 
   return {
     draw,
-    ...createReadback(device, stats, encode, submit),
+    ...createReadback(device, format, stats, encode, submit),
     stats,
     idle,
     timestamp: timing.timestamp,
@@ -405,8 +410,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         );
       const map = new Map();
       const module = await compileWGSL(device, 'Arising sky', source);
-      await compileFor('rgba8unorm', module, map);
-      if (format !== 'rgba8unorm') await compileFor(format, module, map);
+      await compileFor(format, module, map);
       pictures.set(name, map);
       updateBindings(...retained);
     },
@@ -443,20 +447,24 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   };
 }
 
-function createReadback(device, stats, encode, submit) {
+function createReadback(device, format, stats, encode, submit) {
   const gpu = allocator(device, stats);
   async function readPixels(values, width, height) {
     const texture = gpu.texture({
       size: [width, height],
-      format: 'rgba8unorm',
+      format,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
     try {
-      const encoder = encode(values, texture.createView(), 'rgba8unorm', width, height);
-      return await readTexture(device, texture, 4, encoder, (e) => {
+      const encoder = encode(values, texture.createView(), format, width, height);
+      const bytes = await readTexture(device, texture, 4, encoder, (e) => {
         submit(e);
         stats.readbacks++;
       });
+      // (whoever reads it is given red first, whichever the canvas has first)
+      if (format === 'bgra8unorm')
+        for (let i = 0; i < bytes.length; i += 4) [bytes[i], bytes[i + 2]] = [bytes[i + 2], bytes[i]];
+      return bytes;
     } finally {
       gpu.free(texture);
     }

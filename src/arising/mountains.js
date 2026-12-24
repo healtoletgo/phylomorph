@@ -301,6 +301,50 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       else target.addLayer(layer);
       return layer;
     };
+    /** Layers made side by side and laid one over the other, the first underneath. */
+    const inOrder = async (...making) => {
+      const laid = [];
+      for (const layer of await Promise.all(making)) laid.push(await add(layer));
+      return laid;
+    };
+    // Everything asks for its programs at once, for a browser builds many in about the time of one; the order in which the
+    // layers are laid is kept.
+    const amounts = () => ({ aurora: observed.aurora, cover: amountsOf(observed).cover });
+    const [plants, , , , , glass] = await Promise.all([
+      // (the mist lies behind the leaves, which mix in what is before them)
+      inOrder(
+        createMist(target.light, () => observed.mist),
+        createPlants(target.light, { plants: things.plants, ...land }),
+      ).then(([, made]) => made),
+      add(
+        createWater(target.light, {
+          ...{ water: things.water, rocks: things.rocks, store, levels },
+          ...{ seed: estuary.meadow.seed, wind: () => observed, still },
+        }),
+      ).then((made) => {
+        water = made;
+      }),
+      // (the clouds are nearer than the lights of the upper air)
+      inOrder(
+        createNight(target.light, { amounts, still }),
+        createMoons(target.light, () => observed),
+        createClouds(target.light, { weather: () => amountsOf(observed) }),
+      ),
+      add(createRocks(target.light, { rocks: things.rocks, seed: estuary.meadow.seed, water: levels })),
+      add(createStones(target.light, { stones: things.cover.stones, seed: estuary.meadow.seed })),
+      add(createPeople(target.light, { people: things.people, bin: things.bodies, bodies: people })).then((made) => {
+        leave = made.leave;
+        return made.glass;
+      }),
+      ...things.seeds.map(async (seed) => {
+        seeds.push(await add(createSeed(target.light, { seed, still: () => still() || windClock.held !== null })));
+      }),
+    ]);
+    stats.plants = plants.stats;
+    standing = plants.ceiling;
+    leafAlong = plants.leafAlong;
+    // From here on, what does not show as the scene opens, or hardly: a program the browser has not kept takes a phone
+    // seconds to build, and all that shows comes first.
     // What hangs in the air is laid over what stands on the land, the nearest the Eye last.
     const air = Promise.all([
       createFalling(target.light, { plants: things.plants, seed: estuary.meadow.seed, weather: () => observed }),
@@ -311,48 +355,18 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         leave: (person, share) => leave(person, share),
       }),
     ]);
-    const amounts = () => ({ aurora: observed.aurora, cover: amountsOf(observed).cover });
-    const [plants] = await Promise.all([
-      // (the mist lies behind the leaves, which mix in what is before them)
-      add(createMist(target.light, () => observed.mist)).then(() =>
-        add(createPlants(target.light, { plants: things.plants, ...land })),
-      ),
-      add(
-        createWater(target.light, {
-          ...{ water: things.water, rocks: things.rocks, store, levels },
-          ...{ seed: estuary.meadow.seed, wind: () => observed, still },
-        }),
-      ).then((made) => {
-        water = made;
+    const light = createAttention(target.light, { still, clock });
+    const steps = createWalking(target.light, { rocks: things.rocks, levels, still });
+    const looking = createLook(target.light, () => observed.look);
+    within = await add(
+      createWithin(target.light, {
+        ...{ people: things.people, bodies: people, still, fail, glass, layers: () => observed.layers },
+        left: (person) => becoming?.left(person) ?? 0,
+        load: async () => unpacked('within.bin'),
       }),
-      // (the clouds are nearer than the lights of the upper air)
-      add(createNight(target.light, { amounts, still })).then(async () => {
-        await add(createMoons(target.light, () => observed));
-        return add(createClouds(target.light, { weather: () => amountsOf(observed) }));
-      }),
-      add(createRocks(target.light, { rocks: things.rocks, seed: estuary.meadow.seed, water: levels })),
-      add(createStones(target.light, { stones: things.cover.stones, seed: estuary.meadow.seed })),
-      add(createPeople(target.light, { people: things.people, bin: things.bodies, bodies: people })).then(
-        async (made) => {
-          leave = made.leave;
-          const { glass } = made;
-          within = await add(
-            createWithin(target.light, {
-              ...{ people: things.people, bodies: people, still, fail, glass, layers: () => observed.layers },
-              left: (person) => becoming?.left(person) ?? 0,
-              load: async () => unpacked('within.bin'),
-            }),
-          );
-        },
-      ),
-      ...things.seeds.map(async (seed) => {
-        seeds.push(await add(createSeed(target.light, { seed, still: () => still() || windClock.held !== null })));
-      }),
-      air,
-    ]);
+    );
     // (the light is told where to be before it is drawn)
     const far = (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]);
-    const light = createAttention(target.light, { still, clock });
     attending = await add(
       light.then((made) =>
         createAttending({
@@ -372,15 +386,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       light.then((made) => createBell({ attention: made, clock, still, levels, touch, sounds, volume })),
     );
     attention = await add(light);
-    walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still }));
+    walking = await add(steps);
     const [falling, airborne, breath, become] = await air;
     for (const layer of [falling, airborne, become, breath]) await add(layer);
-    await add(createLook(target.light, () => observed.look));
+    await add(looking);
     breathing = breath;
     becoming = become;
-    stats.plants = plants.stats;
-    standing = plants.ceiling;
-    leafAlong = plants.leafAlong;
   }
   stats.initialBakeMs = stats.shape.bakeMs;
   function prepare(v, w, h) {

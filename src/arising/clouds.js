@@ -185,27 +185,6 @@ export async function createClouds(context, { weather }) {
   // their own colour, already times what they cover, and the picture's behind by the share they let by
   const over = { srcFactor: 'one', dstFactor: 'src-alpha' };
   const keep = { srcFactor: 'zero', dstFactor: 'one' };
-  const pipelines = new Map(
-    await Promise.all(
-      formats.map(async (format) => {
-        const pipeline = await device.createRenderPipelineAsync({
-          label: `Arising clouds ${format}`,
-          layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, hitsLayout] }),
-          vertex: { module, entryPoint: 'clouds_vs' },
-          fragment: { module, entryPoint: 'clouds_fs', targets: [{ format, blend: { color: over, alpha: keep } }] },
-          depthStencil: depth.behind,
-        });
-        return /** @type {const} */ ([format, pipeline]);
-      }),
-    ),
-  );
-  const broadly = await device.createRenderPipelineAsync({
-    label: "Arising clouds' broad shape",
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, landLayout] }),
-    vertex: { module, entryPoint: 'clouds_vs' },
-    fragment: { module, entryPoint: 'broad_fs', targets: BROADLY.map(() => ({ format: BROAD })) },
-  });
-  stats.pipelineBuilds += pipelines.size + 1;
   const values = new Float32Array(8);
   const uniform = gpu.buffer({
     label: 'Arising clouds',
@@ -220,7 +199,27 @@ export async function createClouds(context, { weather }) {
       { binding: 2, resource: context.lattice.filter },
     ],
   });
-  const shades = await createShade(context, { own, bindings });
+  const building = Promise.all(
+    formats.map(async (format) => {
+      const pipeline = await device.createRenderPipelineAsync({
+        label: `Arising clouds ${format}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, hitsLayout] }),
+        vertex: { module, entryPoint: 'clouds_vs' },
+        fragment: { module, entryPoint: 'clouds_fs', targets: [{ format, blend: { color: over, alpha: keep } }] },
+        depthStencil: depth.behind,
+      });
+      return /** @type {const} */ ([format, pipeline]);
+    }),
+  );
+  const broadening = device.createRenderPipelineAsync({
+    label: "Arising clouds' broad shape",
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, landLayout] }),
+    vertex: { module, entryPoint: 'clouds_vs' },
+    fragment: { module, entryPoint: 'broad_fs', targets: BROADLY.map(() => ({ format: BROAD })) },
+  });
+  const [built, broadly, shades] = await Promise.all([building, broadening, createShade(context, { own, bindings })]);
+  const pipelines = new Map(built);
+  stats.pipelineBuilds += pipelines.size + 1;
   let hitsGroup, landGroup, hitsView;
   /** what is smooth of the clouds at every EVERY-th pixel each way (BROADLY) @type {GPUTexture[]} */
   let broad = [];

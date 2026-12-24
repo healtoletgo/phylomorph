@@ -197,7 +197,7 @@ export async function createNight(
   const added = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one' });
   const vertex = { module, entryPoint: 'night_vs' };
   const pipelines = new Map();
-  for (const format of formats)
+  const building = formats.map(async (format) =>
     pipelines.set(
       format,
       await device.createRenderPipelineAsync({
@@ -207,13 +207,15 @@ export async function createNight(
         fragment: { module, entryPoint: 'night_fs', targets: [{ format, blend: { color: added, alpha: added } }] },
         depthStencil: depth.behind,
       }),
-    );
-  const softly = await device.createRenderPipelineAsync({
+    ),
+  );
+  const softening = device.createRenderPipelineAsync({
     label: 'Arising aurora',
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, land] }),
     vertex,
     fragment: { module, entryPoint: 'curtains_fs', targets: [{ format: SOFT }] },
   });
+  const [softly] = await Promise.all([softening, ...building]);
   stats.pipelineBuilds += pipelines.size + 1;
   const values = new Float32Array(4 + ROW * METEORS);
   const uniform = gpu.buffer({

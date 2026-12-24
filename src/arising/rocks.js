@@ -391,8 +391,11 @@ export async function createRocks(
   { rocks, seed, water },
 ) {
   const gpu = allocator(device, stats);
-  const module = await compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + DRAW);
-  const baker = await compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE);
+  const [module, baker, shadeModule] = await Promise.all([
+    compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + DRAW),
+    compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE),
+    compileWGSL(device, "Arising rocks' shadows", shade.code + ROCK_SHADE),
+  ]);
   const made = (label, data, usage) => {
     const buffer = gpu.buffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(buffer, 0, data);
@@ -409,7 +412,7 @@ export async function createRocks(
   });
   const attributes = (first) => [0, 1].map((n) => ({ shaderLocation: first + n, offset: 16 * n, format: 'float32x4' }));
   const pipelines = new Map();
-  for (const format of formats) {
+  const building = formats.map(async (format) => {
     pipelines.set(
       format,
       await device.createRenderPipelineAsync({
@@ -429,7 +432,7 @@ export async function createRocks(
       }),
     );
     stats.pipelineBuilds++;
-  }
+  });
   // the rocks by the depth of their mesh, each depth's corners one run of the forms
   let corner = 0;
   let index = 0;
@@ -457,7 +460,7 @@ export async function createRocks(
     size: corner * CORNER_BYTES,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX,
   });
-  const bake = await device.createComputePipelineAsync({
+  const baking = device.createComputePipelineAsync({
     label: 'Arising rock shapes',
     layout: device.createPipelineLayout({
       bindGroupLayouts: [
@@ -475,9 +478,7 @@ export async function createRocks(
     }),
     compute: { module: baker, entryPoint: 'bake' },
   });
-  stats.pipelineBuilds++;
-  const shadeModule = await compileWGSL(device, "Arising rocks' shadows", shade.code + ROCK_SHADE);
-  const shading = await device.createRenderPipelineAsync({
+  const shadowing = device.createRenderPipelineAsync({
     label: "Arising rocks' shadows",
     layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout] }),
     vertex: {
@@ -489,7 +490,8 @@ export async function createRocks(
     primitive: { topology: 'triangle-strip' },
     depthStencil: shade.solid.depthStencil,
   });
-  stats.pipelineBuilds++;
+  const [bake, shading] = await Promise.all([baking, shadowing, ...building]);
+  stats.pipelineBuilds += 2;
   /** What can be seen of the rocks on this terrain: each one's draw, its box from the Eye and its size, without those that
    * nearer land hides (the Eye does not move). */
   let standing = null;
