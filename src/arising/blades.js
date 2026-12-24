@@ -528,8 +528,9 @@ const KINDS = [
   { of: HEADS, pick: 'head_cs', draw: 'head_vs', jobOf: headsOf },
   { of: FLOWERS, pick: 'flower_cs', draw: 'flower_vs', jobOf: flowersOf },
 ];
-/** The bindings the kinds all read, and `build`, which makes the pipelines of a shader; `layouts` are each kind's own. */
-function bladeShaders(device, formats, rendererStats, layouts) {
+/** The bindings the kinds all read, and `build`, which makes the pipelines of a shader; `people` is the
+ * light's picture of them (shadow.js) and `layouts` are each kind's own. */
+function bladeShaders(device, formats, rendererStats, people, layouts) {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const uniforms = [0, 2, 3, 4, 5, 11, 12, 13, 14];
   const bindings = device.createBindGroupLayout({
@@ -541,6 +542,7 @@ function bladeShaders(device, formats, rendererStats, layouts) {
       { binding: 8, visibility: VERTEX, sampler: {} },
       { binding: 9, visibility: VERTEX | COMPUTE, texture: {} },
       { binding: 10, visibility: VERTEX | COMPUTE, texture: { sampleType: 'unfilterable-float' } },
+      ...people.layout(VERTEX),
     ],
   });
   const layoutOf = (...bindGroupLayouts) => device.createPipelineLayout({ bindGroupLayouts });
@@ -590,6 +592,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     device,
     formats,
     rendererStats,
+    shadow.people,
     standing.map((kind) => kind.layouts),
   );
   // The shaders this pass can draw: the page's own, and a bench's variants (addVariant).
@@ -689,6 +692,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
         { binding: 8, resource: shadow.filter },
         { binding: 9, resource: cover.map },
         { binding: 10, resource: cover.table },
+        ...shadow.people.entries,
       ],
     });
     return group;

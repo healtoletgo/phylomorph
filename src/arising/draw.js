@@ -90,6 +90,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       if (view) resources.push({ binding: 1, resource: view });
       if (sampler) resources.push({ binding: 2, resource: sampler });
       if (shadow) resources.push({ binding: 2, resource: shadow.view }, { binding: 3, resource: shadow.filter });
+      if (shadow) resources.push(...shadow.people.entries);
       if (cover) resources.push({ binding: 4, resource: cover.map }, { binding: 5, resource: cover.table });
       entry.bindings =
         (field || hitsSpec) && !view
@@ -111,6 +112,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
+    // (before the picture's layout, which has its bindings)
+    if (hitsSpec && fieldSpec?.light) shadow = await createShadow(device, stats);
     // The retained image supports exact texel loads and needs no filtering feature.
     const layout = hitsSpec
       ? device.createPipelineLayout({
@@ -129,6 +132,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
                         visibility: GPUShaderStage.FRAGMENT,
                         texture: { sampleType: 'unfilterable-float' },
                       },
+                      ...shadow.people.layout(GPUShaderStage.FRAGMENT),
                     ]
                   : []),
               ],
@@ -153,7 +157,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     await compile('rgba8unorm');
     if (format !== 'rgba8unorm') await compile(format);
     if (fieldSpec?.light) {
-      shadow = await createShadow(device, stats);
       cover = createCover(device, stats);
     }
     if (field) await field.prepare(fieldSpec);
@@ -220,7 +223,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     const aside = look?.under?.(width, height, targetFormat) ?? null;
     if (blades && bladesOn) blades.pick(encoder, retained[0]);
     for (const layer of standing) layer.prepare?.(encoder);
-    shadow?.movingShade(encoder, standing);
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);

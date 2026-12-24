@@ -12,7 +12,6 @@ import { RING_NUMBERS } from './ring.js';
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
  * `reads` says whether it reads the depth of what is solid in this picture, which costs a pass of its own; `onSolids` is
  * then drawn over what is solid, before anything is blended.
- * `movingShade` lays the shade of what moves on the shadow map at every picture; `clean`: none is on it from the last.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `moving` says whether it changes by itself now, so that a view without any land needs pictures; none: it does not.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
@@ -23,7 +22,7 @@ import { RING_NUMBERS } from './ring.js';
  *   under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
  *     timestampWrites?: GPURenderPassTimestampWrites) => void,
- *   shade?: (pass: GPURenderPassEncoder) => void, movingShade?: (pass: GPURenderPassEncoder, clean: boolean) => void, prepare?: (encoder: GPUCommandEncoder) => void,
+ *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
  *   moving?: () => boolean, setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
  */
 /**
@@ -59,6 +58,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, { hi
       { binding: last + 1, visibility: EVERY, texture: {} },
       { binding: last + 2, visibility: EVERY, sampler: {} },
       { binding: last + 3, visibility: EVERY, texture: {} },
+      ...shadow.people.layout(EVERY),
     ],
   });
   if (lengths.length !== blocks.length)
@@ -74,6 +74,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, { hi
       { binding: last + 1, resource: shadow.view },
       { binding: last + 2, resource: shadow.filter },
       { binding: last + 3, resource: cover.map },
+      ...shadow.people.entries,
     ],
   });
   const lattice = createLattice(gpu, device);

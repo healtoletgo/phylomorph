@@ -162,7 +162,7 @@ fn landscape(
         };
         // the Eye's shadows: the share of the sun that reaches a place so far over its ground
         let past = |above: f32| match windy {
-            true => a.x(a.lookup("shadowed", &[a.vec(a.x(p), c(above), a.z(p))], unshadowed)),
+            true => a.x(a.lookup("shadowed", &[p, a.v([above, 0., 0.])], unshadowed)),
             false => c(1.),
         };
         let lit = a.mul(a.clamp(a.dot(n, way), c(0.), c(1.)), past(0.));
@@ -261,10 +261,14 @@ fn unshadowed(_: [[f32; 3]; 3]) -> [f32; 3] {
     [1.; 3]
 }
 
-/// The shadow map's readers (shadow.wgsl), their texture and sampler at these bindings.
+/// The shadow map's readers (shadow.wgsl), their texture and sampler at these bindings; the people's light pictures are
+/// at the same three for everyone (src/arising/shadow.js, PEOPLE).
 fn shadow_code(texture: usize) -> String {
     format!(
-        "@group(0) @binding({texture}) var shadow_map: texture_2d<f32>;\n@group(0) @binding({}) var shadow_filter: sampler;\n{}{}",
+        "@group(0) @binding({texture}) var shadow_map: texture_2d<f32>;\n@group(0) @binding({}) var shadow_filter: sampler;\n\
+         @group(0) @binding(20) var people_light: texture_depth_2d_array;\n\
+         @group(0) @binding(21) var light_nearer: sampler_comparison;\n\
+         @group(0) @binding(22) var lit_people: texture_2d<f32>;\n{}{}",
         texture + 1,
         crate::radial::constants(),
         include_str!("shadow.wgsl")

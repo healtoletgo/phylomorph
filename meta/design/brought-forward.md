@@ -168,4 +168,10 @@ bears weight hovers or slides.
 - **Held by a test.** `tests/anchors.test.ts` goes round the scene's whole loop: something always touches the ground (within
   6 mm, for the moment a seat lands), nothing is under it past what flesh gives, and no planted hand slides.
 
-Not yet: the shadow map is 10 cm to a texel at the person, so a hand's or a foot's own shadow is too faint to meet it.
+### Their shadow meets them
+
+The shadow map is 10 cm to a texel at the person, wider than an arm, so a hand on the ground had no shadow at it and looked
+afloat. The light already sees each person in a picture of their own (512 points over the ball round them, about 5 mm each).
+Now everything that asks for the sun on the ground (`groundPast`) asks that picture too, wherever a place lies in line with the
+ball: the land, the grass, flowers, stones, rocks and the seed. The coarse shade they laid on the map each picture, and the
+pass that laid it (`movingShade`), are gone. A scene can have four people; a fifth is refused by name.

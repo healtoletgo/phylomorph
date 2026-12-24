@@ -2,24 +2,19 @@ import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { ground } from './ground.js';
 import { clearance, columns, rings } from './radial.js';
-import { drawBoxes } from './shadow.js';
 
 // The other people: the Human Form's body as a finished surface (scripts/arising-people.ts), in the light everything else
 // is in, laid over its bones in every picture (bodies.js). The light sees them first, in a small picture of its own: how
-// far it goes to each of them. An arm shades a side by it, and they shade the ground.
+// far it goes to each of them (shadow.js keeps it). An arm shades a side by it, and they shade the ground and what grows there.
 
-const LIT = 'depth32float';
-const SIDE = 512; // points of the light's picture each way
 const CONSTANTS = 48;
 
-/** where a place is in the light's picture of them: across and up it, 0 to 1, and how far along the light */
-const LIGHTS = /* wgsl */ `
-fn lightsPlace(at: vec3f, middle: vec4f, l: vec3f) -> vec3f {
-  let across = normalize(vec3f(l.z, 0.0, -l.x) + vec3f(1e-6, 0.0, 0.0));
-  let p = (at - middle.xyz) / middle.w;
-  return vec3f(dot(p, across), dot(p, cross(l, across)), -dot(p, l)) * 0.5 + 0.5;
-}
-`;
+/** how lightsPlace places them: the shadows' own (shadow.wgsl, in every layer's code), for the pass that draws the picture it reads */
+const lightsPlaceOf = (/** @type {string} */ code) => {
+  const [found] = code.match(/fn lightsPlace\([\s\S]*?\n}\n/) ?? [];
+  if (!found) throw new Error("People: the shadows' code has no lightsPlace (crates/arising/src/shadow.wgsl).");
+  return found;
+};
 const LAID = /* wgsl */ `
 struct Laid {
   @location(0) place: vec3f,
@@ -46,12 +41,9 @@ const DRAWING = /* wgsl */ `
 struct Person {
   skin: vec4f,      // w: how much of them has turned to glass (within.js), from the ground up
   clothes: vec4f,   // w: how tall they ever are
-  left: vec4f,      // x: how much of them has left as drops (becoming.js); then their place, east and north, and how wide
-                    // the ground they ever go over is
+  left: vec4f,      // x: how much of them has left as drops (becoming.js); y: which of the people they are
 }
 @group(2) @binding(0) var<uniform> person: Person;
-@group(2) @binding(1) var lights: texture_depth_2d;
-@group(2) @binding(2) var nearer: sampler_comparison;
 struct Corner {
   @builtin(position) clip: vec4f,
   @location(0) at: vec3f,
@@ -73,11 +65,14 @@ struct Corner {
 }
 /** the share of the direct light the rest of the body lets by to a place of it */
 fn freeOf(at: vec3f, n: vec3f, l: vec3f) -> f32 {
-  let on = lightsPlace(at + n * 0.012 + l * 0.006, body.middle, l);
+  let own = i32(person.left.y);
+  let on = lightsPlace(at + n * 0.012 + l * 0.006, textureLoad(lit_people, vec2i(0, own), 0), l);
+  let step = 1.4 / f32(textureDimensions(people_light).x);
   var free = 0.0;
   for (var i = -1; i <= 1; i++) {
     for (var j = -1; j <= 1; j++) {
-      free += textureSampleCompareLevel(lights, nearer, vec2f(on.x, 1.0 - on.y) + vec2f(f32(i), f32(j)) * 1.4 / ${SIDE}.0, on.z);
+      let uv = vec2f(on.x, 1.0 - on.y) + vec2f(f32(i), f32(j)) * step;
+      free += textureSampleCompareLevel(people_light, light_nearer, uv, own, on.z);
     }
   }
   return free / 9.0;
@@ -126,43 +121,6 @@ fn colouredAt(p: Corner) -> vec3f {
   return vec4f(mix(seen, glass, clamp((person.skin.w * 1.15 - up) / 0.15, 0.0, 1.0)), 1.0);
 }
 `;
-/** Their shade on the ground: the share of a texel of the shadow map (shadow.js) the light's picture shows them over. */
-const shadeWGSL = () => /* wgsl */ `
-const EYE = ${clearance};   // metres the Eye is over the ground its heights are from
-@group(2) @binding(0) var<uniform> person: array<vec4f, 3>;
-@group(2) @binding(1) var lights: texture_depth_2d;
-struct Fall { @builtin(position) at: vec4f }
-@vertex fn vs(@builtin(vertex_index) id: u32) -> Fall {
-  return Fall(boxOf(body.middle.xz, body.middle.w, 2.0 * body.middle.w, id));
-}
-/** (the whole of what their shade can reach, wherever they go: it depends on the sun alone) */
-@vertex fn all_vs(@builtin(vertex_index) id: u32) -> Fall {
-  let wide = person[2].w;
-  let ball = 0.5 * length(vec3f(wide, wide, person[1].w));   // round them at their widest
-  return Fall(boxOf(person[2].yz, 0.5 * wide + ball, 2.0 * ball, id));
-}
-@fragment fn none_fs() -> @location(0) vec4f { return vec4f(1.0); }
-@fragment fn fall_fs(v: Fall) -> @location(0) vec4f {
-  let texel = floor(v.at.xy);
-  let l = sun.xyz;
-  var over = 0.0;
-  for (var i = 0; i < 5; i++) {
-    for (var j = 0; j < 5; j++) {
-      let part = texel + (vec2f(f32(i), f32(j)) - 2.0) * 0.3;
-      let r = R0 * (exp(part.x * DU) - 1.0);
-      let a = part.y * DU;
-      let xz = vec2f(r * cos(a), -r * sin(a));
-      let on = lightsPlace(vec3f(xz.x, heightAt(xz) - EYE, xz.y), body.middle, l);
-      if any(on.xy < vec2f(0.0)) || any(on.xy > vec2f(1.0)) { continue; }
-      let size = vec2f(textureDimensions(lights));
-      let held = textureLoad(lights, vec2i(vec2f(on.x, 1.0 - on.y) * (size - 1.0)), 0);
-      over += select(0.0, 1.0, held < min(on.z, 0.9999));
-    }
-  }
-  return vec4f(1.0 - over / 25.0 * (1.0 - person[2].x));
-}
-`;
-
 const run = (
   /** @type {number} */ arrayStride,
   /** @type {number} */ shaderLocation,
@@ -183,40 +141,18 @@ const BUFFERS = [
 async function pipelinesOf({ device, code, layout, formats, depth, shade, stats }, bodies) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
-    entries: [
-      { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} },
-      { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } },
-      { binding: 2, visibility: FRAGMENT, sampler: { type: 'comparison' } },
-    ],
+    entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }],
   });
-  const [drawing, seeing, falling] = await Promise.all([
-    compileWGSL(device, 'Arising people', code + bodies.code + LIGHTS + LAID + DRAWING),
-    compileWGSL(device, "Arising people's light", bodies.code + LIGHTS + LAID + LIGHT_SEES),
-    compileWGSL(device, "Arising people's shadows", shade.code + bodies.code + LIGHTS + shadeWGSL()),
+  const [drawing, seeing] = await Promise.all([
+    compileWGSL(device, 'Arising people', code + bodies.code + LAID + DRAWING),
+    compileWGSL(device, "Arising people's light", bodies.code + lightsPlaceOf(code) + LAID + LIGHT_SEES),
   ]);
-  const over = (
-    /** @type {string} */ vertex,
-    /** @type {string} */ fragment,
-    /** @type {GPUBlendState|undefined} */ blend,
-  ) =>
-    device.createRenderPipelineAsync({
-      label: `Arising people's shadows, ${fragment}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout, bodies.layout, own] }),
-      vertex: { module: falling, entryPoint: vertex },
-      fragment: { module: falling, entryPoint: fragment, targets: [{ ...shade.over.target, ...(blend && { blend }) }] },
-      primitive: { topology: 'triangle-strip' },
-    });
-  const by = /** @type {const} */ ({ srcFactor: 'zero', dstFactor: 'src-alpha' });
-  const [sees, clears, falls] = await Promise.all([
-    device.createRenderPipelineAsync({
-      label: "Arising people's light",
-      layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout, bodies.layout] }),
-      vertex: { module: seeing, entryPoint: 'vs', buffers: BUFFERS },
-      depthStencil: { format: LIT, depthWriteEnabled: true, depthCompare: 'less' },
-    }),
-    over('all_vs', 'none_fs', undefined),
-    over('vs', 'fall_fs', { color: by, alpha: by }),
-  ]);
+  const sees = await device.createRenderPipelineAsync({
+    label: "Arising people's light",
+    layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout, bodies.layout] }),
+    vertex: { module: seeing, entryPoint: 'vs', buffers: BUFFERS },
+    depthStencil: { format: shade.people.format, depthWriteEnabled: true, depthCompare: 'less' },
+  });
   const drawn = new Map(
     await Promise.all(
       formats.map(async (format) => {
@@ -232,8 +168,8 @@ async function pipelinesOf({ device, code, layout, formats, depth, shade, stats 
       }),
     ),
   );
-  stats.pipelineBuilds += 3 + drawn.size;
-  return { own, sees, clears, falls, drawn };
+  stats.pipelineBuilds += 1 + drawn.size;
+  return { own, sees, drawn };
 }
 
 /** @typedef {ReturnType<typeof import('./bodies.js').createBodies>} Bodies */
@@ -247,27 +183,22 @@ export async function createPeople(context, { people, bin, bodies }) {
   const { device, group, shade, stats, view } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, INDEX, UNIFORM, COPY_DST } = GPUBufferUsage;
-  const { own, sees, clears, falls, drawn } = await pipelinesOf(context, bodies);
+  const { own, sees, drawn } = await pipelinesOf(context, bodies);
   const all = gpu.buffer({ label: 'Arising people', size: bin.byteLength, usage: VERTEX | INDEX | COPY_DST });
   device.queue.writeBuffer(all, 0, bin);
-  const nearer = device.createSampler({ compare: 'less-equal', minFilter: 'linear', magFilter: 'linear' });
-  const shown = people.map((person) => {
+  const shown = people.map((person, i) => {
     const constants = gpu.buffer({ label: 'Arising person', size: CONSTANTS, usage: UNIFORM | COPY_DST });
     device.queue.writeBuffer(
       constants,
       0,
-      Float32Array.of(...person.skin, 0, ...person.clothes, person.height, 0, person.x, -person.z, person.width),
+      Float32Array.of(...person.skin, 0, ...person.clothes, person.height, 0, i, 0, 0),
     );
-    const lights = gpu.texture({
-      ...{ label: "Arising people's light", format: LIT, size: [SIDE, SIDE] },
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    const lightsView = lights.createView();
     const bound = device.createBindGroup({
       layout: own,
-      entries: [{ buffer: constants }, lightsView, nearer].map((resource, binding) => ({ binding, resource })),
+      entries: [{ binding: 0, resource: { buffer: constants } }],
     });
-    return { person, constants, lights, lightsView, bound, key: '', by: /** @type {Float32Array|null} */ (null) };
+    // (`left`: how much of them has left as drops)
+    return { person, constants, lightSees: shade.people.view(i), bound, key: '', left: 0 };
   });
   /** @param {GPURenderPassEncoder} pass @param {number} i */
   function lay(pass, i) {
@@ -284,8 +215,6 @@ export async function createPeople(context, { people, bin, bodies }) {
     pass.setBindGroup(1, bodies.bound(i));
     pass.drawIndexed(count);
   }
-  /** which way the light is, east, up and north */
-  let light = new Float32Array(3);
   /** the box they were last in @param {number} i @returns {[number, number, number, number, number, number]} */
   const boxOf = (i) => {
     const { middle, reach } = bodies.last(i);
@@ -314,43 +243,30 @@ export async function createPeople(context, { people, bin, bodies }) {
       // (one just out of the picture may shade what is in it)
       const seen = (/** @type {number} */ i) => !bodies.hidden(i) && !outside(...withShade(i));
       bodies.step(seen);
-      light = view().slice(24, 27);
-      if (light[1] <= 0) return;
+      const light = view().subarray(24, 27);
       shown.forEach((one, i) => {
+        // (no light comes from under the land)
+        shade.people.shades(i, light[1] > 0.01 ? 1 - one.left : 0);
+        if (light[1] <= 0.01) return;
         // (a breath is under a point of it)
         const key = [bodies.now(i).turns, ...light].join();
         if (one.key === key || !seen(i)) return;
-        one.by = light;
         one.key = key;
         const pass = encoder.beginRenderPass({
           label: "Arising people's light",
           colorAttachments: [],
           depthStencilAttachment: {
-            ...{ view: one.lightsView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
+            ...{ view: one.lightSees, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
           },
         });
         pass.setPipeline(sees);
         pass.setBindGroup(0, shade.group);
         lay(pass, i);
         pass.end();
+        const { middle, reach } = bodies.last(i);
+        shade.people.drawn(i, [...middle, reach], light);
         stats.peopleShades = (stats.peopleShades ?? 0) + 1;
       });
-    },
-    /** @param {GPURenderPassEncoder} pass @param {boolean} clean */
-    movingShade(pass, clean) {
-      const draw = (/** @type {GPURenderPipeline} */ pipeline) => {
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, shade.group);
-        shown.forEach(({ bound, by }, i) => {
-          // (none is laid by a picture the light no longer sees, or has not seen yet)
-          if (!by || by.some((x, k) => x !== light[k])) return;
-          pass.setBindGroup(1, bodies.bound(i));
-          pass.setBindGroup(2, bound);
-          drawBoxes(pass, 1);
-        });
-      };
-      if (!clean) draw(clears);
-      draw(falls);
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format */
     solid(pass, format) {
@@ -375,11 +291,12 @@ export async function createPeople(context, { people, bin, bodies }) {
     },
     /** How much of one of them has left as drops, 0 to 1 (becoming.js). @param {number} person @param {number} share */
     leave(person, share) {
+      shown[person].left = share;
       device.queue.writeBuffer(shown[person].constants, 32, Float32Array.of(share));
     },
     destroy() {
       bodies.destroy();
-      for (const { constants, lights } of shown) for (const one of [constants, lights]) gpu.free(one);
+      for (const { constants } of shown) gpu.free(constants);
       gpu.free(all);
     },
   };

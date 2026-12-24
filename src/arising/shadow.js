@@ -15,10 +15,9 @@ const DARK = -0.04;
  * over the ground it hides the sun, `Caster`: the highest one wins, so its own top stays lit) or a `veil` (the share of
  * the light it leaves the ground, times what the others leave). `over` is for what moves (the clouds): the map as it is,
  * whose last channel a layer writes in a pass of its own each picture, the map having been made before; `group` is bind
- * group 0 for it. A layer that writes the whole of that channel sets `over.clean`; what stands on the land and moves is laid
- * on it after (a layer's `movingShade`).
+ * group 0 for it. `people` is the light's picture of each person, which people.js draws.
  * @typedef {{code: string, layout: GPUBindGroupLayout, group: GPUBindGroup, solid: Casting, veil: Casting,
- *   over: {view: GPUTextureView, target: GPUColorTargetState, clean: boolean}}} ShadeContext
+ *   over: {view: GPUTextureView, target: GPUColorTargetState}, people: PeopleLight}} ShadeContext
  * @typedef {{target: GPUColorTargetState, depthStencil: GPUDepthStencilState}} Casting
  */
 
@@ -140,6 +139,73 @@ export function drawBoxes(pass, count) {
   pass.draw(4, count, 4);
 }
 
+/** the light's pictures of the people: one each, this many points each way, and as many people as a scene may have
+ * (shadow.wgsl peoplePast looks at each) */
+const PEOPLE = { side: 512, most: 4, format: /** @type {const} */ ('depth16unorm') };
+/** @typedef {ReturnType<typeof createPeopleLight>} PeopleLight */
+/** How far the light goes to each person, for whatever it falls on (shadow.wgsl personPast reads it). */
+function createPeopleLight(device, gpu) {
+  const { side, most, format } = PEOPLE;
+  const { TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
+  const pictures = gpu.texture({
+    ...{ label: "Arising people's light", format, size: [side, side, most] },
+    usage: RENDER_ATTACHMENT | TEXTURE_BINDING,
+  });
+  const nearer = device.createSampler({ compare: 'less-equal', minFilter: 'linear', magFilter: 'linear' });
+  // a person's two texels: the ball round them when their picture was drawn, and the way to the light with how much of
+  // them shades. (A texture, as the meadow's shaders already read as many buffers as a phone allows)
+  const numbers = new Float32Array(8 * most);
+  const facts = gpu.texture({
+    ...{ label: 'Arising lit people', format: 'rgba32float', size: [2, most] },
+    usage: TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  let on = true;
+  const write = () => {
+    const now = numbers.map((x, i) => (i % 8 === 7 && !on ? 0 : x));
+    device.queue.writeTexture({ texture: facts }, now, { bytesPerRow: 32 }, [2, most]);
+  };
+  write();
+  return {
+    format,
+    /** (20 and up are theirs in every group that has the shadow map: mountains.rs, shadow_code) the entries of a layout, for the stages that read them, and what they are */
+    layout: (visibility) => [
+      { binding: 20, visibility, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+      { binding: 21, visibility, sampler: { type: 'comparison' } },
+      { binding: 22, visibility, texture: { sampleType: 'unfilterable-float' } },
+    ],
+    entries: [
+      { binding: 20, resource: pictures.createView({ dimension: '2d-array' }) },
+      { binding: 21, resource: nearer },
+      { binding: 22, resource: facts.createView() },
+    ],
+    /** where person `person` is drawn */
+    view(person) {
+      if (person >= most) throw new Error(`Shadows: a scene can have ${most} people, and this one has more.`);
+      return pictures.createView({ dimension: '2d', baseArrayLayer: person, arrayLayerCount: 1 });
+    },
+    /** Their picture is drawn: the ball round them [x, y, z, radius], and the way to the light. */
+    drawn(person, ball, light) {
+      numbers.set([...ball, ...light], 8 * person);
+      write();
+    },
+    /** How much of them there is to shade anything, 0 to 1. */
+    shades(person, value) {
+      if (numbers[8 * person + 7] === value) return;
+      numbers[8 * person + 7] = value;
+      write();
+    },
+    /** Bench only: nobody shades anything. */
+    show(shown) {
+      on = shown;
+      write();
+    },
+    destroy() {
+      gpu.free(pictures);
+      gpu.free(facts);
+    },
+  };
+}
+
 /** @returns the map: `view` and `filter` for whoever reads it, `encode` to make it when it is not of this sun and land */
 export async function createShadow(device, stats) {
   const gpu = allocator(device, stats);
@@ -183,6 +249,7 @@ export async function createShadow(device, stats) {
     pipeline('land', SHADOW, device.createPipelineLayout({ bindGroupLayouts: [layout] }), highest),
   ]);
   const view = map.createView();
+  const people = createPeopleLight(device, gpu);
   const sun = new Float32Array(4);
   let on = true;
   let made = false;
@@ -198,7 +265,6 @@ export async function createShadow(device, stats) {
   function encode(encoder, layers) {
     if (made) return;
     made = true;
-    over.clean = true;
     if (fresh) {
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: height.createView(), loadOp: 'clear', storeOp: 'store' }],
@@ -233,10 +299,11 @@ export async function createShadow(device, stats) {
     stats.shadowMaps = (stats.shadowMaps ?? 0) + 1;
   }
   const by = { srcFactor: 'zero', dstFactor: 'src' };
-  const over = { view, target: { format: SHADOW, writeMask: GPUColorWrite.ALPHA }, clean: true };
+  const over = { view, target: { format: SHADOW, writeMask: GPUColorWrite.ALPHA } };
   return {
     view,
     filter,
+    people,
     setSun,
     encode,
     /** @type {ShadeContext} */
@@ -248,6 +315,7 @@ export async function createShadow(device, stats) {
       layout,
       group,
       over,
+      people,
       solid: { target: { format: SHADOW, writeMask: GPUColorWrite.RED | GPUColorWrite.GREEN }, depthStencil: highest },
       veil: {
         target: { format: SHADOW, blend: { color: by, alpha: by }, writeMask: GPUColorWrite.BLUE },
@@ -259,19 +327,6 @@ export async function createShadow(device, stats) {
       fresh = grid;
       made = false;
     },
-    /** The shade of what moves over the land, laid on the map once the clouds have laid theirs. */
-    movingShade(encoder, layers) {
-      const moving = layers.filter((layer) => layer.movingShade);
-      // (a sun near the horizon and under it: shadow boxes are empty)
-      if (!moving.length || sun[1] <= 0.01) return;
-      const pass = encoder.beginRenderPass({
-        label: 'Arising shadows of what moves',
-        colorAttachments: [{ view, loadOp: 'load', storeOp: 'store' }],
-      });
-      for (const layer of moving) layer.movingShade(pass, over.clean);
-      pass.end();
-      over.clean = false;
-    },
     /** what casts shadows changed */
     renew() {
       made = false;
@@ -280,8 +335,10 @@ export async function createShadow(device, stats) {
     show(shown) {
       on = shown;
       made = false;
+      people.show(shown);
     },
     destroy() {
+      people.destroy();
       for (const held of [map, order, height, sunBuffer]) gpu.free(held);
     },
   };
