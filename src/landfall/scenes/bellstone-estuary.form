@@ -457,7 +457,7 @@ world {
 
   // Someone else, among the same mountains.
   part someone = person {
-    where = @25°/9m // the ground is nearly level there
+    where = @8.5°/19.5m
     facing = 265°
     // sitting; a short salute to the sun, without its lunges; then the tree and two more on their feet
     poses = [
