@@ -144,13 +144,14 @@ export async function createAttention(context, { still }) {
     destroy() {
       gpu.free(uniform);
     },
-    /** Rest on a place: the way to it (east, up, north) and how far it is, metres, 0 for the sky. */
-    rest(way, distance) {
+    /** Rest on a place: the way to it (east, up, north) and how far it is, metres, 0 for the sky. `waves`: whether a ring
+     * of light runs out from it too. */
+    rest(way, distance, waves) {
       // (it comes anew in the new place, as a glance does)
       place = { way, distance };
       share = 0;
       wanted = true;
-      touched = performance.now() / 1000;
+      touched = waves ? performance.now() / 1000 : -Infinity;
     },
     /** Nothing is selected now. */
     clear() {

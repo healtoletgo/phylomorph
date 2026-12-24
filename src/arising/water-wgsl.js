@@ -11,6 +11,8 @@ export const WAVES_SIDE = 256;
 const SWELL = { length: 34, height: 0.42, way: [0.94, -0.34], second: 1.19 };
 const K0 = (2 * Math.PI) / SWELL.length;
 
+/** seconds the rings of a touch last */
+const TOUCH_LASTS = '7.0';
 /** the swell's way and its two trains' phases at time t, wrapped */
 export const swellAt = (t) => {
   const turn = 2 * Math.PI;
@@ -191,6 +193,7 @@ struct Water {
   ocean: vec4f,
   clear: vec4f,        // what the river and the sea let through; the sea's height over the Eye; the ground's at the Eye
   seed: vec4u,
+  touch: vec4f,        // where it was touched (x, z), how long ago (s), and how long its rings are (m; 0: none)
 }
 @group(1) @binding(0) var store: texture_2d<f32>;
 @group(1) @binding(1) var bed: texture_2d<f32>;   // the ground's height over the Eye (w)
@@ -291,6 +294,23 @@ fn surf(p: vec2f, px: vec2f, py: vec2f, fp: f32, gust: f32, flow: vec2f) -> vec3
   return vec3f(own.slope + a * s.x + b * s.y, max(0.5 * (all_.x + all_.y - dot(s, s)), 0.0) + own.unseen);
 }
 
+// The rings a touch sends out: a few waves that travel as waves of their length do in deep water, the ring growing and
+// flattening until it is gone. Their slope at p (xy), and the variance a pixel fp wide cannot see (z)
+fn ringsAt(p: vec2f, fp: f32) -> vec3f {
+  let long = water.touch.w;
+  let age = water.touch.z;
+  if (long <= 0.0 || age <= 0.0 || age >= ${TOUCH_LASTS}) { return vec3f(0.0); }
+  let d = p - water.touch.xy;
+  let r = max(length(d), 1e-3);
+  let k = 6.2831853 / long;
+  let pace = sqrt(GRAVITY / k);
+  // (waves run through their group, which goes at half their pace)
+  let off = (r - 0.5 * pace * age - 0.5 * long) / (1.1 * long);
+  if (abs(off) > 3.0) { return vec3f(0.0); }
+  let steep = 0.42 * exp(-off * off) / sqrt(1.0 + 0.35 * r / long) * (1.0 - smoothstep(0.45, 1.0, age / ${TOUCH_LASTS}));
+  let seen = resolved(long, fp);
+  return vec3f(d / r * steep * seen * cos(k * (r - pace * age)), 0.25 * steep * steep * (1.0 - seen * seen));
+}
 const WR1 = mat2x2f(0.8, -0.6, 0.6, 0.8);
 const WR2 = mat2x2f(0.28, -0.96, 0.96, 0.28);
 // The sun's image in the water: its drawn disc seen by the reflected ray r. What the pixel cannot see of the waves
@@ -339,7 +359,7 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   let here = north(vec3f(xz.x, level, xz.y));
   // cat's paws: the ripples rise and fall with the gusts (the one wind)
   let gust = clamp(0.25 + 0.75 * length(windAt(here, fp)) / max(water.wind.z, 1e-3), 0.3, 1.8);
-  let moved = surf(xz, fx, fy, fp, gust, flow);
+  let moved = surf(xz, fx, fy, fp, gust, flow) + ringsAt(xz, fp);
   let slope = moved.xy;
   let rough = moved.z + wrough * wrough;
   let sd = sqrt(rough);

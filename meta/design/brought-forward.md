@@ -22,7 +22,7 @@ Shawn, 2026-12-23: "dig through all of the previous demos and all the cool thing
 | Footfalls | guide | a `walking` leaf, below | done |
 | Attention resting on the sky | guide, lying under the sky | a soft light on what is selected, land or sky | done |
 | Two moons | Arising, a pair of moons | a `sky` leaf, below | done |
-| Rivers, eddies, standing waves | water labs | the river has them; more to show close up | |
+| Rivers, eddies, standing waves | water labs | the river has them, and views close to them; touched, the water sends out rings | done |
 | Aurora | intention 8 | curtains in the northern night | done |
 | Falling leaves, falling snow | seasons | the trees that shed let their leaves go while they are shedding; in the cold, thick cloud snows | done |
 | Any look on any thing | looks, ink, board | a `look` leaf: the whole picture as ink, as outlines, or as light on the dark | done |
@@ -49,7 +49,7 @@ It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest i
 `weather` has a sixth input, `aurora`, 0 to 1: Landfall's curtains of light in the north, seen when it is dark and clear. The scene has some, and the page has a slider. Meteors are part of any dark sky, some hundreds an hour over the whole of it, and have no word.
 
 ## Attention, resting
-A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. The land answers too: one ring of light runs out over it from the place, once. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
+A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. The land answers too: one ring of light runs out over it from the place, once. Water answers as water does: rings go out over its surface, and the sky bends in them. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
 
 ## Mist
 `weather` has a seventh input, `mist`, 0 to 1: low fog that lies on the land, deepest in the hollows and over the water, and thins with height. It is not the haze, which `visibility` says: the sky and the peaks stay clear above it. It drifts with the wind. The scene has none, the leaf Mist has 0.7 with little wind, and the page has a slider.

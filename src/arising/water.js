@@ -1,4 +1,5 @@
 import { allocator, compileWGSL } from './gpu.js';
+import { ground } from './ground.js';
 import { clearance, columns, rings, sea } from './radial.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 
@@ -6,6 +7,7 @@ import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 // the picture that shades the pixels whose ray meets the ground under it. Its waves are a small picture made once a
 // frame and what each place makes of its water, worked out once a terrain; nothing is simulated.
 const PICTURE = 'rgba16float';
+const LONG = 0.03; // a touch's rings, crest to crest, as a share of how far they are: seen alike near and far
 
 /** each wave as the shader takes it, its phase worked out here, exact at any time */
 function setPhases(phases, waves, t) {
@@ -20,30 +22,57 @@ const blowing = ({ windFrom, windSpeed }) => {
   return [-Math.sin(bearing), Math.cos(bearing), windSpeed];
 };
 
+/** the river's store as a texture @param {GPUDevice} device @param {ReturnType<typeof allocator>} gpu
+ * @param {Float32Array<ArrayBuffer>} store @param {number[]} size */
+function riverOf(device, gpu, store, size) {
+  const { TEXTURE_BINDING, COPY_DST } = GPUTextureUsage;
+  const of = { label: 'Arising river store', format: 'rgba32float', size, usage: TEXTURE_BINDING | COPY_DST };
+  const texture = gpu.texture(of);
+  device.queue.writeTexture({ texture }, store, { bytesPerRow: 16 * size[0] }, size);
+  return texture;
+}
+
+/** how the store and the pictures are read: the bearings repeat, and so does the wave picture @param {GPUDevice} device */
+function samplersOf(device) {
+  const linear = { minFilter: 'linear', magFilter: 'linear' };
+  const smoothly = device.createSampler({ ...linear, addressModeV: 'repeat' });
+  const repeating = device.createSampler({
+    ...{ ...linear, mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' },
+    maxAnisotropy: 8, // (without it far waves are only a little smoother)
+  });
+  return { smoothly, repeating };
+}
+
+/** where a way (east, up, north) meets the water (x, z), and how long the rings from there are; null: it meets none
+ * @param {import('./ground.js').Ground} land @param {number[]} way @param {number} distance metres, to the bed or the sea */
+function touchOf(land, way, distance) {
+  if (!(distance > 0)) return null;
+  const [east, up, north] = way.map((x) => x * distance);
+  const level = land.water(east, north) - land.eye;
+  if (up > level + 0.02) return null;
+  const at = way[1] < 0 ? Math.min(1, level / up) : 1;
+  return { place: [east * at, -north * at], long: LONG * distance * at };
+}
+
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], seed: number, wind: () => {windFrom: number, windSpeed: number}}} asked
- *   things.json's water and rocks, the river's store (water-store.js), the world's number and the weather
- * @returns {Promise<import('./light.js').Layer>}
+ * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], levels: Float32Array, seed: number, wind: () => {windFrom: number, windSpeed: number}}} asked
+ *   things.json's water and rocks, its level (water-store.js), the river's store (water-store.js), the world's number and the weather
+ * @returns {Promise<import('./light.js').Layer & {touch: (way: number[], distance: number) => boolean}>} `touch` sends rings
+ *   out from the place so far along a way (east, up, north), if it is water, and says whether it is
  */
-export async function createWater(context, { water, store, rocks, seed, wind }) {
+export async function createWater(context, { water, store, rocks, levels, seed, wind }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
-  const { TEXTURE_BINDING, STORAGE_BINDING, COPY_DST } = GPUTextureUsage;
+  const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
   const size = [rings + 1, columns];
   const picture = (label, dimensions, extra = {}) =>
     gpu.texture({ label, format: PICTURE, size: dimensions, usage: TEXTURE_BINDING | STORAGE_BINDING, ...extra });
-  const river = gpu.texture({
-    label: 'Arising river store',
-    format: 'rgba32float',
-    size,
-    usage: TEXTURE_BINDING | COPY_DST,
-  });
-  device.queue.writeTexture({ texture: river }, store, { bytesPerRow: 16 * size[0] }, size);
+  const river = riverOf(device, gpu, store, size);
   const bed = picture('Arising water bed', size);
   const placed = picture('Arising placed waves', [...size, 2]);
-  const levels = Math.log2(WAVES_SIDE) + 1;
-  const waves = picture('Arising waves', [WAVES_SIDE, WAVES_SIDE, water.waves.length], { mipLevelCount: levels });
+  const mips = Math.log2(WAVES_SIDE) + 1;
+  const waves = picture('Arising waves', [WAVES_SIDE, WAVES_SIDE, water.waves.length], { mipLevelCount: mips });
   const buffer = (label, bytes, usage) => gpu.buffer({ label, size: bytes, usage: usage | GPUBufferUsage.COPY_DST });
   const perTile = water.waves[0].length;
   const all = water.waves.flat();
@@ -52,16 +81,14 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
   const rockValues = Float32Array.from(rocks.flatMap((r) => [r.x, r.z, r.height, r.width]));
   const rockBuffer = buffer('Arising rocks in the water', rockValues.byteLength, GPUBufferUsage.STORAGE);
   device.queue.writeBuffer(rockBuffer, 0, rockValues);
-  const values = new Float32Array(24);
+  /** the land and its water's level @type {import('./ground.js').Ground|null} */
+  let land = null;
+  /** the last touch: its place (x, z), when on the clock, and its rings' length, metres */
+  let touched = { place: [0, 0], at: 0, long: 0 };
+  const values = new Float32Array(28);
   const uniform = buffer('Arising water', values.byteLength, GPUBufferUsage.UNIFORM);
 
-  const linear = { minFilter: 'linear', magFilter: 'linear' };
-  const smoothly = device.createSampler({ ...linear, addressModeV: 'repeat' });
-  const repeating = device.createSampler({
-    ...{ ...linear, mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' },
-    maxAnisotropy: 8, // (without it far waves are only a little smoother)
-  });
-
+  const { smoothly, repeating } = samplersOf(device);
   const [wavesCode, placedCode, surfaceCode] = await Promise.all([
     compileWGSL(device, 'Arising waves', WAVES(perTile)),
     compileWGSL(device, 'Arising placed waves', code + PLACED()),
@@ -135,7 +162,7 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
     layout: makeWaves.getBindGroupLayout(0),
     entries: entries({ buffer: waveBuffer }, level(0)),
   });
-  const smaller = Array.from({ length: levels - 1 }, (_, i) =>
+  const smaller = Array.from({ length: mips - 1 }, (_, i) =>
     device.createBindGroup({
       layout: makeSmaller.getBindGroupLayout(0),
       entries: [
@@ -181,6 +208,7 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
   return {
     name: 'water',
     setTerrain(packed) {
+      land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance, levels);
       eye = packed[0] + clearance;
       fresh = true;
     },
@@ -197,6 +225,7 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
       values.set(swellAt(now));
       // (the ripples' clock wraps, to stay exact for hours)
       values.set([...air, now % 4096], 4);
+      values.set([...touched.place, now - touched.at, touched.long], 24);
       values.set([...matter(water.river), ...matter(water.sea)], 8);
       values.set([water.river.clear, water.sea.clear, sea - eye, eye], 16);
       new Uint32Array(values.buffer)[20] = seed;
@@ -215,6 +244,11 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
       pass.setBindGroup(1, surfaceGroup);
       pass.setBindGroup(2, hitsGroup);
       pass.draw(3);
+    },
+    touch(way, distance) {
+      const now = land && touchOf(land, way, distance);
+      if (now) touched = { ...now, at: view()[17] };
+      return Boolean(now);
     },
     destroy() {
       for (const held of [river, bed, placed, waves, blank, waveBuffer, rockBuffer, uniform]) gpu.free(held);

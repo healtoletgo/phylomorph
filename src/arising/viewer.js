@@ -396,7 +396,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     if (ui.compact()) ui.close();
     const { owner, distance } = showSample(canvas, runtime, x, y);
     const way = direction(view, x, y, canvas.width, canvas.height);
-    runtime.attention?.()?.rest(way, distance);
+    runtime.select?.(way, distance);
     const [az, alt] = angles(way);
     const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
     const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };
@@ -464,7 +464,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   el('view-play').onclick = play;
   el('coast-unpin').onclick = () => {
     unpin();
-    runtime.attention?.()?.clear();
+    runtime.unselect?.();
     consciousness.select(null);
     el('selection').hidden = true;
   };

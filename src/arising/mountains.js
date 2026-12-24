@@ -233,6 +233,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let leaves = /** @type {Awaited<ReturnType<typeof createFalling>>|null} */ (null);
   let night = /** @type {Awaited<ReturnType<typeof createNight>>|null} */ (null);
   let walking = /** @type {Awaited<ReturnType<typeof createWalking>>|null} */ (null);
+  let water = /** @type {Awaited<ReturnType<typeof createWater>>|null} */ (null);
   let attention = /** @type {Awaited<ReturnType<typeof createAttention>>|null} */ (null);
   /** tells the people's layer how much of one of them has left, once it is made @type {(person: number, share: number) => void} */
   let leave = () => {
@@ -288,10 +289,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ),
       add(
         createWater(target.light, {
-          ...{ water: things.water, rocks: things.rocks, store },
+          ...{ water: things.water, rocks: things.rocks, store, levels },
           ...{ seed: v8.meadow.seed, wind: () => observed },
         }),
-      ),
+      ).then((made) => {
+        water = made;
+      }),
       // (the clouds are nearer than the lights of the upper air)
       add(createNight(target.light, { amounts, still })).then(async (made) => {
         night = made;
@@ -374,8 +377,14 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     seeds,
     /** the practice of breathing, or null until it is made */
     breathing: () => breathing,
-    /** the light on what is selected, or null until it is made */
-    attention: () => attention,
+    /** What is selected answers in itself: water with rings, land with a ring of light, and a light rests there.
+     * @param {number[]} way there, east, up and north @param {number} distance metres, 0 for the sky */
+    select(way, distance) {
+      const wet = !still() && water?.touch(way, distance);
+      attention?.rest(way, distance, !wet);
+    },
+    /** Nothing is selected now. */
+    unselect: () => attention?.clear(),
     /** the footfalls, or null until they are made */
     walking: () => walking,
     /** one thing becoming another, or null until it is made */
