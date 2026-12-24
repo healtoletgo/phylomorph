@@ -5,10 +5,6 @@ import { clamp } from './lens.js';
 import { validateSun } from './validation.js';
 
 const dayMs = 86400000;
-// A saved perspective must not roll back subsequent edits to the landscape.
-export function moment({ yaw, pitch, fov, lens, date, hour, latitude, sun }) {
-  return { yaw, pitch, fov, lens, date, hour, latitude, sun };
-}
 export function keys(current, change, locked, shortcuts) {
   window.addEventListener('keydown', (e) => {
     if (locked() || (e.target instanceof Element && e.target.closest('input,textarea,select,button,summary,dialog')))
@@ -16,9 +12,9 @@ export function keys(current, change, locked, shortcuts) {
     const v = current();
     const step = v.fov / 15;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-      change({ yaw: v.yaw + (e.key === 'ArrowLeft' ? -step : step) });
+      change({ pan: v.pan + (e.key === 'ArrowLeft' ? -step : step) });
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp')
-      change({ pitch: clamp(v.pitch + (e.key === 'ArrowUp' ? step : -step), -89, 89) });
+      change({ tilt: clamp(v.tilt + (e.key === 'ArrowUp' ? step : -step), -89, 89) });
     else if (e.key === 'Home') document.getElementById('reset')?.click();
     else if (e.key === ' ') {
       shortcuts.play();

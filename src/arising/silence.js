@@ -6,7 +6,7 @@ export const createSilence = () => ({
   needs: [],
   uses: [],
   /** @param {{duration: number}} of */
-  begin({ duration }, _view, _gaze, { time }) {
+  begin({ duration }, _state, _view, { time }) {
     let over = false;
     const end = () => {
       over = true;

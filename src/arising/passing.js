@@ -53,9 +53,9 @@ export function createPassing(
     needs: /** @type {import('./owners.js').Thing[]} */ (['hour']),
     uses: /** @type {import('./owners.js').Thing[]} */ ([]),
     /** @param {{rate: number}} of @param {{date: string, hour: number, aim?: number}} state the scene's, as it begins; `aim`: the hour it is
-     *   still on its way to, and passes from @param {unknown} _gaze
+     *   still on its way to, and passes from @param {unknown} _view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
-    begin({ rate }, { date, hour, aim = hour }, _gaze, with_) {
+    begin({ rate }, { date, hour, aim = hour }, _view, with_) {
       if (!Number.isFinite(rate) || rate === 0)
         throw new RangeError(`The day passes at a rate that is not 0, as passing { rate = 1000 }, and not at ${rate}.`);
       const mine = { from: { date, hour: aim }, since: 0, rate, behind: wrap(aim - hour, 24), caught: 0, with_ };

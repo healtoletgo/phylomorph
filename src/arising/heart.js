@@ -16,9 +16,9 @@ export function createHeart({ sounds, volume, air }) {
     needs: /** @type {import('./owners.js').Thing[]} */ (['heart']),
     uses: /** @type {import('./owners.js').Thing[]} */ ([]),
     controls: [volume],
-    /** @param {import('../sound/heart.ts').Heart} of @param {unknown} _view @param {unknown} _gaze
+    /** @param {import('../sound/heart.ts').Heart} of @param {unknown} _state @param {unknown} _view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
-    begin(of, _view, _gaze, with_) {
+    begin(of, _state, _view, with_) {
       const { time, alone } = with_;
       let on = /** @type {{context: AudioContext, sound: ReturnType<typeof chest>}|null} */ (null);
       let going = true;

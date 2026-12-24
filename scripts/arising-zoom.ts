@@ -1,10 +1,10 @@
 // The zoom sweep on Arising's Eye: a patch of grass must keep its colour at every zoom (Shawn, 2026-12-23: a hill
-// was light wide, dark at fov 12, light again closer). For each pitch it shoots the Eye at the given yaw at each fov,
+// was light wide, dark at fov 12, light again closer). For each tilt it shoots the Eye at the given pan at each fov,
 // takes the part of the picture the narrowest fov holds (the same directions, so the same ground), and prints its
 // mean linear colour (green pixels only: the grass; --all counts every pixel) as a share of the
 // narrowest's. A share off 1 is a representation
 // whose colour changes with the pixel's footprint.
-//   node scripts/arising-zoom.ts [--yaw 58.66] [--pitches 7.04] [--fovs 4,6,9,12.2,15,25,40,78] [--size 1000x700]
+//   node scripts/arising-zoom.ts [--pan 58.66] [--tilts 7.04] [--fovs 4,6,9,12.2,15,25,40,78] [--size 1000x700]
 //   [--dpr 1] [--tol 0.08] [--out /abs/prefix] [--query eye&blades=off]
 // Exit 1 when any share is further from 1 than --tol. Build first (npm run arising, npm run build).
 import { spawn } from 'node:child_process';
@@ -22,8 +22,8 @@ const fail = (msg: string): never => {
   process.stderr.write(`arising-zoom: ${msg}\n`);
   return process.exit(1);
 };
-const yaw = Number(flag('yaw', '58.664859219649315'));
-const pitches = flag('pitches', '7.036854518028726').split(',').map(Number);
+const pan = Number(flag('pan', '58.664859219649315'));
+const tilts = flag('tilts', '7.036854518028726').split(',').map(Number);
 const fovs = flag('fovs', '4,6,9,12.2,15,25,40,78')
   .split(',')
   .map(Number)
@@ -36,7 +36,7 @@ const every = args.includes('--all');
 // --leave blades,mean: leave the blades or the picture's per-pixel mean out, to tell which one a change of colour is
 const leave = flag('leave', '').split(',');
 const outPrefix = flag('out', '');
-if ([yaw, tol, ...pitches, ...fovs].some((x) => !Number.isFinite(x))) fail('a number flag did not parse');
+if ([pan, tol, ...tilts, ...fovs].some((x) => !Number.isFinite(x))) fail('a number flag did not parse');
 const dir = mkdtempSync(join(tmpdir(), 'arising-zoom-'));
 const flags = '--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=metal';
 
@@ -92,9 +92,9 @@ const shot = (words: string[]): Promise<{ status: number | null; said: string }>
     child.on('error', no);
     child.on('close', (status) => done({ status, said }));
   });
-async function shoot(pitch: number, fov: number): Promise<string> {
-  const png = outPrefix ? `${outPrefix}-p${pitch.toFixed(1)}-f${fov}.png` : join(dir, `p${pitch}-f${fov}.png`);
-  const page = `arising/index.html?${query}#yaw=${yaw}&pitch=${pitch}&fov=${fov}`;
+async function shoot(tilt: number, fov: number): Promise<string> {
+  const png = outPrefix ? `${outPrefix}-p${tilt.toFixed(1)}-f${fov}.png` : join(dir, `p${tilt}-f${fov}.png`);
+  const page = `arising/index.html?${query}#pan=${pan}&tilt=${tilt}&fov=${fov}`;
   for (const attempt of [1, 2]) {
     const r = await shot([
       page,
@@ -103,28 +103,28 @@ async function shoot(pitch: number, fov: number): Promise<string> {
     ]);
     if (r.status === 0) return png;
     process.stderr.write(
-      `arising-zoom: shot at pitch ${pitch}, ${fov}° failed (attempt ${attempt}): ${r.said.slice(-300)}\n`,
+      `arising-zoom: shot at tilt ${tilt}, ${fov}° failed (attempt ${attempt}): ${r.said.slice(-300)}\n`,
     );
   }
-  return fail(`shot at pitch ${pitch}, ${fov}° failed twice`);
+  return fail(`shot at tilt ${tilt}, ${fov}° failed twice`);
 }
 
 // a few Chromes at once: the pictures are judged by colour, which load cannot change
 const AT_ONCE = 4;
-const views = pitches.flatMap((pitch) => fovs.map((fov) => ({ pitch, fov })));
+const views = tilts.flatMap((tilt) => fovs.map((fov) => ({ tilt, fov })));
 const pictures = new Map<string, string>();
 const queue = [...views];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
-    for (let v = queue.shift(); v; v = queue.shift()) pictures.set(`${v.pitch}/${v.fov}`, await shoot(v.pitch, v.fov));
+    for (let v = queue.shift(); v; v = queue.shift()) pictures.set(`${v.tilt}/${v.fov}`, await shoot(v.tilt, v.fov));
   }),
 );
 
 let worst = 0;
-for (const pitch of pitches) {
-  const means = fovs.map((f) => patchMean(pictures.get(`${pitch}/${f}`) as string, f));
+for (const tilt of tilts) {
+  const means = fovs.map((f) => patchMean(pictures.get(`${tilt}/${f}`) as string, f));
   const ref = means[0] as [number, number, number];
-  process.stdout.write(`pitch ${pitch.toFixed(2)} (share of the ${fovs[0]}° patch, linear R/G/B):\n`);
+  process.stdout.write(`tilt ${tilt.toFixed(2)} (share of the ${fovs[0]}° patch, linear R/G/B):\n`);
   fovs.forEach((f, i) => {
     const m = means[i] as [number, number, number];
     const share = m.map((v, c) => v / (ref[c] as number));

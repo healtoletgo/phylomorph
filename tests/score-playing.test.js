@@ -15,12 +15,12 @@ function page(others = {}) {
   const LONG = { breathing: 20, bell: 11, passing: Infinity, heart: Infinity };
   const plays = (name, needs, more = {}) => ({
     ...{ needs, uses: [], ...more },
-    begin(of, view, _gaze, { time }) {
+    begin(of, _state, _view, { time }) {
       if (of.hidden) return { hidden: of.hidden };
       did.push([at - time.now(), name, 'begins', at]);
       let ends = LONG[name];
       return {
-        ...{ gaze: of.gaze, moving: () => time.now() < ends, view },
+        ...{ view: of.view, moving: () => time.now() < ends },
         stop() {
           did.push([at, name, 'is let go']);
           ends = time.now() + (name === 'breathing' ? 1 : 0);
@@ -34,7 +34,7 @@ function page(others = {}) {
   });
   const kinds = {
     breathing: plays('breathing', ['breath']),
-    bell: plays('bell', [], { uses: ['light'], ahead: true }),
+    bell: plays('bell', [], { uses: ['light', 'view'], ahead: true }),
     passing: plays('passing', ['hour']),
     heart: plays('heart', ['heart']),
     silence: createSilence(),
@@ -44,9 +44,8 @@ function page(others = {}) {
   const told = [];
   const led = [];
   const processes = createProcesses({
-    ...{ owners, kinds, clock: () => at, current: () => ({ yaw: 1, pitch: 2, fov: 40 }) },
-    turn() {},
-    lead: (gaze, first) => led.push([at, gaze.yaw, first]),
+    ...{ owners, kinds, clock: () => at, current: () => ({ pan: 1, tilt: 2, fov: 40 }) },
+    turn: (view) => led.push([at, view.pan]),
     unpin() {},
     say: (text) => told.push(text),
     speak() {},
@@ -56,14 +55,14 @@ function page(others = {}) {
   });
   const states = ['view', 'moment', 'weather'];
   kinds.score = createScorePlayer({
-    ...{ kinds, clock: () => at, current: () => ({ yaw: 1, pitch: 2, fov: 40 }), aim: () => ({}) },
+    ...{ kinds, clock: () => at, current: () => ({ pan: 1, tilt: 2, fov: 40 }), aim: () => ({}) },
     sets: (leaf) => states.some((one) => leaf[one]),
     set: (leaf, another) => set.push([at, Object.keys(leaf)[0], another('hour')]),
   });
   return {
     ...{ processes, owners, did, set, told, led },
     begin: (contents, repeat = 1, name = 'A score') =>
-      processes.begin({ name, score: { contents, repeat } }, { yaw: 1, pitch: 2, fov: 40 }, () => [0, 0, 0]),
+      processes.begin({ name, score: { contents, repeat } }, { pan: 1, tilt: 2, fov: 40 }, () => [0, 0, 0]),
     pass(seconds, by = 0.5) {
       for (let t = 0; t < seconds; t += by) {
         at += by;
@@ -161,7 +160,7 @@ test('what only says how things are is so at its time, unless its hour is taken'
     [0, 'weather', false],
     [0, 'moment', false],
   ]);
-  assert.deepEqual(one.led, [[5, 90, true]]);
+  assert.deepEqual(one.led, [[5, 90]]);
 });
 test('a score of what is out of sight ends', () => {
   const one = page();
@@ -188,7 +187,7 @@ test('a passing that ended while the page slept has still moved the hour', () =>
     () => true,
     (at) => left.push(at),
   );
-  const one = page({ passing: { ...passes, begin: (of, _view, ...rest) => passes.begin(of, DAWN, ...rest) } });
+  const one = page({ passing: { ...passes, begin: (of, _state, ...rest) => passes.begin(of, DAWN, ...rest) } });
   const DAWN = { date: '2026-06-21', hour: 6 };
   one.begin([{ passing: { rate: 3600 } }, silence(5), bell]);
   one.pass(1);
@@ -207,13 +206,13 @@ test('one let go while its score is paused still goes', () => {
   assert.ok(one.did.some(([, name, what]) => name === 'bell' && what === 'goes on'));
 });
 test('a written view is not turned from by what begins with it, and a later bell is looked at when it rings', () => {
-  const ring = { bell: { gaze: { yaw: 33, pitch: 0, fov: 50 } } };
+  const ring = { bell: { view: { pan: 33, tilt: 0, fov: 50 } } };
   const one = page();
   one.begin([{ view: { pan: 90, tilt: 0, fov: 50 } }, ring, silence(10), ring]);
   one.pass(12);
   assert.deepEqual(one.led, [
-    [0, 90, true],
-    [10, 33, false],
+    [0, 90],
+    [10, 33],
   ]);
 });
 test('a part nothing plays is refused as the score begins', () => {

@@ -1,18 +1,19 @@
 // @ts-check
 // What the leaves of a seed do, and the page's side of them: a press on the picture, the real buttons laid over the
-// leaves for a keyboard or a screen reader, the turn of the gaze and the running on of the day (meta/design/seed.md).
+// leaves for a keyboard or a screen reader, the turn of the view and the running on of the day (meta/design/seed.md).
 
 import { body } from './clock.js';
+import { viewOf } from './lens.js';
 
-/** seconds a turn of the gaze takes */
+/** seconds a turn of the view takes */
 const TURN = 1.8;
 /** the least reach of a finger, points */
 const FINGER = 26;
 
 /** where the moon is, with room for others about it; null while it is under the horizon */
 function moonFrom(v) {
-  const [yaw, up] = body(v, 1);
-  return up > 0 ? { yaw, pitch: Math.max(14, 0.8 * up), fov: 95 } : null;
+  const [pan, up] = body(v, 1);
+  return up > 0 ? { pan, tilt: Math.max(14, 0.8 * up), fov: 95 } : null;
 }
 
 /** Real buttons, each made once for what it presses (its key). @param {HTMLElement} box */
@@ -56,9 +57,8 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
   const { processes, words } = play;
   const { glide, halt } = play.motion;
   /** the view a seed was opened from, to return to */
-  let before = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
+  let before = /** @type {{pan: number, tilt: number, fov: number}|null} */ (null);
   let open = /** @type {typeof seeds[number]|null} */ (null);
-  const gazeOf = ({ yaw, pitch, fov }) => ({ yaw, pitch, fov });
 
   const toPlant = (seed) => {
     back.hidden = true;
@@ -70,7 +70,7 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
     if (opening) {
       // one plant at a time
       if (open && open !== seed && open.growth.isOpen()) open.growth.toggle();
-      else before = gazeOf(current());
+      else before = viewOf(current());
     }
     seed.growth.toggle();
     open = opening ? seed : null;
@@ -92,12 +92,12 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
       seed.growth.shoot(shown);
       toPlant(seed);
     } else if (leaf.view) {
-      glide({ yaw: leaf.view.pan, pitch: leaf.view.tilt, fov: leaf.view.fov }, TURN * 1.4);
+      glide({ ...leaf.view }, TURN * 1.4);
       back.hidden = false;
     } else if (leaf.body) {
       play.states.set(leaf);
-      const gaze = within.frame(canvas.width, canvas.height);
-      if (gaze) glide(gaze, TURN * 1.4);
+      const view = within.frame(canvas.width, canvas.height);
+      if (view) glide(view, TURN * 1.4);
       back.hidden = false;
     } else if (processes.kindOf(leaf)) {
       if (processes.begin(leaf, before ?? current(), seed.home)) back.hidden = before === null;
@@ -128,10 +128,10 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
   function lay() {
     if (busy()) return drawn(); // (asked again in a moment)
     const [w, h] = [canvas.width, canvas.height];
-    const { yaw, pitch, fov, lens } = current();
+    const { pan, tilt, fov, lens } = current();
     const now = [
-      yaw,
-      pitch,
+      pan,
+      tilt,
       fov,
       lens,
       w,

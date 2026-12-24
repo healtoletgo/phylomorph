@@ -1,44 +1,47 @@
 // @ts-check
 // A scene chooses contributions, an execution strategy, editable occurrences
 // and an initial observation. Only the catalogue knows the historical URLs.
+import { nameNow } from './lens.js';
+
 /**
  * @typedef {{title:string, terrain?:'coast'|'estuary',
  * benchmark?:'lens', second?:boolean, daylight?:boolean, wind?:boolean,
- * view?:{yaw?:number,pitch?:number,fov?:number,hour?:number,
+ * view?:{pan?:number,tilt?:number,fov?:number,hour?:number,
  * sun?:[number,number],brightness?:number,ridge?:number,haze?:number,tint?:number}}} Scene
  */
 /** @type {Record<string,Scene>} */
 export const scenes = {
   day: {
     title: 'Day & night',
-    view: { yaw: 299, pitch: 12, fov: 52, hour: 19.1, brightness: 1 },
+    view: { pan: 299, tilt: 12, fov: 52, hour: 19.1, brightness: 1 },
   },
   pair: {
     title: 'Day & night · Two moons',
     second: true,
-    view: { yaw: 210, pitch: 30, fov: 52, hour: 19.5, brightness: 1 },
+    view: { pan: 210, tilt: 30, fov: 52, hour: 19.5, brightness: 1 },
   },
   headland: {
     title: 'The Headland',
     terrain: 'coast',
-    view: { yaw: 301, pitch: 4, fov: 38, hour: 19.18, ridge: 1, haze: 1, tint: 1 },
+    view: { pan: 301, tilt: 4, fov: 38, hour: 19.18, ridge: 1, haze: 1, tint: 1 },
   },
   mountains: { title: 'Mountains', terrain: 'estuary' },
   eye: { title: 'Bellstone Estuary', terrain: 'estuary', benchmark: 'lens', wind: true, view: { fov: 57 } },
 };
 
-// A view in the address of The Eye: `#yaw=270&pitch=-10&fov=40` (degrees). A bad value stops the page with a message.
-const limits = { yaw: [0, 360], pitch: [-90, 90], fov: [1, 120] };
+// A view in the address of The Eye: `#pan=270&tilt=-10&fov=40` (degrees). A bad value stops the page with a message.
+const limits = { pan: [0, 360], tilt: [-90, 90], fov: [1, 120] };
 /** @param {string} hash */
 function readView(hash) {
   /** @type {Record<string, number>} */
   const view = {};
-  for (const [name, text] of new URLSearchParams(hash.replace(/^#/, ''))) {
+  for (const [said, text] of new URLSearchParams(hash.replace(/^#/, ''))) {
+    const name = nameNow(said);
     const range = limits[/** @type {keyof typeof limits} */ (name)];
     const value = Number(text);
     if (!range || text.trim() === '' || !Number.isFinite(value) || value < range[0] || value > range[1])
       throw new Error(
-        `The view "${name}=${text}" in the address is not valid. Write instead: ${Object.entries(limits)
+        `The view "${said}=${text}" in the address is not valid. Write instead: ${Object.entries(limits)
           .map(([key, [low, high]]) => `${key}=<${low} to ${high}>`)
           .join(' and/or ')}, joined by &.`,
       );
@@ -66,9 +69,7 @@ export function readScene(query, hash = '') {
   const views = [
     { name: 'Sun', follow: 0 },
     { name: 'Moon', follow: 1 },
-    ...(scene.terrain !== 'coast'
-      ? [{ name: 'Midnight', observation: { hour: 0, yaw: 175, pitch: 37, fov: 52 } }]
-      : []),
+    ...(scene.terrain !== 'coast' ? [{ name: 'Midnight', observation: { hour: 0, pan: 175, tilt: 37, fov: 52 } }] : []),
   ];
   return { id, ...scene, view, views };
 }

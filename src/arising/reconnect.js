@@ -1,5 +1,6 @@
 // @ts-check
 // A lost GPU comes back only with a new page. The view is kept over the reload, so that the scene opens as it was.
+import { renamed } from './lens.js';
 import { message } from './messages.js';
 
 const KEY = 'arising.reconnect';
@@ -50,7 +51,7 @@ export function reconnected(open) {
     sessionStorage.setItem(KEY, JSON.stringify({ at: rest.at }));
     if (rest.scene !== location.search) return;
     message(`The GPU was lost at ${new Date(rest.at).toISOString()}, and the scene was opened again. ${rest.why}`);
-    open(view);
+    open(renamed(view));
   } catch (error) {
     message(`Could not bring back the view from before the GPU was lost. ${String(error)}`);
   }

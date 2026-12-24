@@ -413,8 +413,8 @@ export async function createWithin(context, { things: { people }, bodies, load, 
       const far = Math.hypot(...one.foot);
       const reach = Math.min(w / width, h / height) * 0.62; // pixels a metre
       return {
-        yaw: (Math.atan2(east, north) * 180) / Math.PI,
-        pitch: (Math.atan2(up + 0.46 * height, Math.hypot(east, north)) * 180) / Math.PI,
+        pan: (Math.atan2(east, north) * 180) / Math.PI,
+        tilt: (Math.atan2(up + 0.46 * height, Math.hypot(east, north)) * 180) / Math.PI,
         fov: (2 * Math.atan(Math.max(w, h) / 2 / (reach * far)) * 180) / Math.PI,
       };
     },

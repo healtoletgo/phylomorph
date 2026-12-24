@@ -13,7 +13,7 @@ const RUN = 5;
 export function createStates({ glide, run, grow, weather }, change) {
   /** by the kind of leaf @type {Record<string, (of: any, hand?: Hand) => void>} */
   const states = {
-    view: ({ pan, tilt, fov }) => glide({ yaw: pan, pitch: tilt, fov }, TURN),
+    view: ({ pan, tilt, fov }) => glide({ pan, tilt, fov }, TURN),
     moment: (of, hand) => run(of, RUN, hand),
     growth: ({ grown }) => grow(grown),
     weather: (of) => weather(of),

@@ -1,6 +1,6 @@
-import { body, moment as perspective } from './clock.js';
+import { body } from './clock.js';
 import { el } from './instruments.js';
-import { clamp, detailField, expansive, maxField, wrap } from './lens.js';
+import { clamp, detailField, expansive, maxField, viewOf, wrap } from './lens.js';
 import { annualAngle, compassRotation, dailyAngle, daysIn, describe } from './orientation.js';
 import { zoomStrip } from './zoom-strip.js';
 
@@ -9,8 +9,8 @@ const firstDay = Date.parse('1000-01-01');
 const lastDay = Date.parse('9999-12-31');
 const ranges = {
   latitude: ['Latitude', -90, 90, 0.1, 0.25],
-  yaw: ['Direction', 0, 360, 0.1, 1],
-  pitch: ['Tilt', -89, 89, 0.1, 0.25],
+  pan: ['Direction', 0, 360, 0.1, 1],
+  tilt: ['Tilt', -89, 89, 0.1, 0.25],
   fov: ['Zoom', 0.1, 360, 0.1, 0.006],
   date: ['Date', firstDay, lastDay, day, day / 4],
   hour: ['Time', 0, 24, 1 / 60, 1 / 20],
@@ -40,10 +40,10 @@ function orientation(button) {
   let spoken = '';
   return (v) => {
     if (v === last) return;
-    if (v.yaw !== last?.yaw) compass.style.transform = `rotate(${compassRotation(v.yaw)}deg)`;
+    if (v.pan !== last?.pan) compass.style.transform = `rotate(${compassRotation(v.pan)}deg)`;
     if (v.hour !== last?.hour) instrument.style.setProperty('--daily-angle', `${dailyAngle(v.hour)}deg`);
     if (v.date !== last?.date) instrument.style.setProperty('--annual-angle', `${annualAngle(v.date)}deg`);
-    const text = describe(v.yaw, v.hour, v.date);
+    const text = describe(v.pan, v.hour, v.date);
     if (text !== spoken) description.textContent = spoken = text;
     last = v;
   };
@@ -51,7 +51,7 @@ function orientation(button) {
 
 function valueAt(view, axis) {
   if (axis === 'date') return Date.parse(view.date);
-  if (axis === 'yaw') return wrap(view.yaw, 360);
+  if (axis === 'pan') return wrap(view.pan, 360);
   return view[axis];
 }
 
@@ -69,7 +69,7 @@ function adjust(axis, view, delta) {
   const next = valueAt(view, axis) + delta * gain;
   const value = Math.round(next / step) * step;
   if (axis === 'date') return { date: new Date(clamp(value, min, max)).toISOString().slice(0, 10) };
-  return { [axis]: axis === 'yaw' ? wrap(value, max) : clamp(value, min, max) };
+  return { [axis]: axis === 'pan' ? wrap(value, max) : clamp(value, min, max) };
 }
 
 function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
@@ -128,14 +128,20 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
       else update({ fov: clamp(field, detailField, expansive) });
       return;
     }
-    if (!momentum() || event.timeStamp - gesture.at > 80 || Math.abs(velocity) < 0.06 || Math.abs(delta) < 4) return;
+    if (
+      !momentum(gesture.axis) ||
+      event.timeStamp - gesture.at > 80 ||
+      Math.abs(velocity) < 0.06 ||
+      Math.abs(delta) < 4
+    )
+      return;
     if (strip && (current().fov === detailField || current().fov === expansive)) return;
     const start = performance.now();
     // Short flicks stay local, even when the last pair of events arrives together.
     const travel = Math.sign(velocity) * Math.min(Math.abs(velocity) * 180, Math.abs(delta) * (strip ? 0.85 : 2));
     let expected = current();
     const coast = (now) => {
-      if (current() !== expected || !ruler.clientWidth || !momentum()) return;
+      if (current() !== expected || !ruler.clientWidth || !momentum(gesture.axis)) return;
       const decay = Math.exp(-Math.max(0, now - start) / 180);
       move(gesture, delta + travel * (1 - decay));
       expected = current();
@@ -149,8 +155,8 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
 }
 
 const icons = {
-  yaw: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16 7l-2.5 6.5L7 17l3-7Z',
-  pitch: 'M3 12h18M12 2v7m-3-4 3-3 3 3M12 22v-7m-3 4 3 3 3-3',
+  pan: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM16 7l-2.5 6.5L7 17l3-7Z',
+  tilt: 'M3 12h18M12 2v7m-3-4 3-3 3 3M12 22v-7m-3 4 3 3 3-3',
   fov: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M7 10h6m-3-3v6',
   hour: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 6v6l4 2',
   date: 'M3 5h18v16H3ZM7 3v4m10-4v4M3 10h18M7 14h1m3 0h1m3 0h1m-9 4h1m3 0h1',
@@ -180,7 +186,7 @@ function labels(axis, v, width) {
       add(((start + next) / 2 - value) / gain, monthName.format(start), true);
     }
   } else {
-    const interval = axis === 'yaw' ? 45 : axis === 'hour' ? 3 : 15;
+    const interval = axis === 'pan' ? 45 : axis === 'hour' ? 3 : 15;
     for (
       let k = Math.floor(value / interval) - Math.ceil((width * gain) / interval / 2) - 1;
       k <= Math.ceil((value + (width * gain) / 2) / interval) + 1;
@@ -188,7 +194,7 @@ function labels(axis, v, width) {
     ) {
       const n = k * interval,
         x = (n - value) / gain;
-      if (axis === 'yaw') add(x, winds[wrap(k, 8)], k % 2 === 0);
+      if (axis === 'pan') add(x, winds[wrap(k, 8)], k % 2 === 0);
       else if (axis === 'hour') add(x, clockText(n), k % 2 === 0);
       else if (n >= min && n <= max) {
         if (axis === 'latitude') add(x, n === 0 ? 'Equator' : `${Math.abs(n)}°${n > 0 ? 'N' : 'S'}`, !n);
@@ -271,7 +277,7 @@ function aimBody(index, view, update, aim) {
 
 function viewControls({ study, views, aim, following, choose }, current, update) {
   const selector = el('views');
-  const opening = perspective(current());
+  const opening = viewOf(current());
   selector.add(new Option('Opening', 'opening'));
   for (const view of views) selector.add(new Option(view.name, view.name));
   if (study) {
@@ -290,8 +296,8 @@ function viewControls({ study, views, aim, following, choose }, current, update)
       return;
     }
     if (selector.value.startsWith('view-')) {
-      const { pan: yaw, tilt: pitch } = study.views[Number(selector.value.slice(5))];
-      update({ yaw, pitch });
+      const { pan, tilt } = study.views[Number(selector.value.slice(5))];
+      update({ pan, tilt });
       return;
     }
     update(opening);
@@ -306,11 +312,8 @@ function viewControls({ study, views, aim, following, choose }, current, update)
       selector.value = named.name;
       return;
     }
-    const atOpening =
-      view.sun?.[0] === opening.sun?.[0] &&
-      view.sun?.[1] === opening.sun?.[1] &&
-      [...dimensions, 'lens'].every((axis) => view[axis] === opening[axis]);
-    const index = study?.views.findIndex((v) => v.pan === view.yaw && v.tilt === view.pitch) ?? -1;
+    const atOpening = Object.entries(opening).every(([axis, value]) => view[axis] === value);
+    const index = study?.views.findIndex((v) => v.pan === view.pan && v.tilt === view.tilt) ?? -1;
     selector.value = atOpening ? 'opening' : index >= 0 ? `view-${index}` : '';
   };
 }
@@ -318,8 +321,8 @@ function viewControls({ study, views, aim, following, choose }, current, update)
 function axisGrid(selector, setMode) {
   const grid = el('axis-grid');
   const descriptions = {
-    yaw: 'Look around',
-    pitch: 'Look up or down',
+    pan: 'Look around',
+    tilt: 'Look up or down',
     fov: 'Lens and distance',
     hour: 'Set the clock',
     date: 'Change the season',
@@ -489,6 +492,6 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
   }).observe(panel);
   const highlight = axisGrid(selector, setMode);
   bindScrub(ruler, current, () => selector.value, update, getStrip, momentum);
-  setMode('yaw');
+  setMode('pan');
   return sync;
 }

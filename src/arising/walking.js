@@ -46,7 +46,7 @@ fn oval(p: vec2f, middle: vec2f, size: vec2f) -> f32 {
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createWalking(context, { things: { rocks }, still }) {
-  const { device, code, layout, group, formats, depth, stats, view, hits } = context;
+  const { device, code, layout, group, formats, depth, stats, view: shown, hits } = context;
   const gpu = allocator(device, stats);
   const own = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
@@ -104,14 +104,14 @@ export async function createWalking(context, { things: { rocks }, still }) {
       seen = picture;
       bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: picture }] });
     }
-    const dark = darkness(view());
+    const dark = darkness(shown());
     const values = prints.flatMap((one) => [...one.at, lit(one, at), ...one.way, one.side, dark]);
     device.queue.writeBuffer(held, 0, Float32Array.from(values));
   }
   return {
     name: 'walking',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: ['steps'], uses: [] },
+    ...{ needs: ['steps'], uses: ['view'] },
     prepare: () => now?.alone(prepare),
     blended(pass, format) {
       if (!prints.length || !held || !bound) return;
@@ -127,12 +127,12 @@ export async function createWalking(context, { things: { rocks }, still }) {
     destroy() {
       if (held) gpu.free(held);
     },
-    /** Walk along the bearing of `gaze`. @param {{count: number, interval: number}} of @param {any} _view
-     * @param {{yaw: number, pitch: number, fov: number}} gaze @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin({ count, interval }, _view, gaze, { time, alone }) {
+    /** Walk along the bearing of `view`. @param {{count: number, interval: number}} of @param {any} _state
+     * @param {{pan: number, tilt: number, fov: number}} view @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
+    begin({ count, interval }, _state, view, { time, alone }) {
       if (!land) throw new Error('Walking: set the land (setLand) before it starts.');
       const { height, water, eye } = land;
-      const way = [Math.sin(gaze.yaw * rad), Math.cos(gaze.yaw * rad)];
+      const way = [Math.sin(view.pan * rad), Math.cos(view.pan * rad)];
       // (a long rock's end is farther out than half its width: rocks.js)
       const inRock = (east, north) => rocks.some((r) => Math.hypot(east - r.x, north + r.z) < 0.62 * r.width + 0.1);
       const steps = Array.from({ length: count }, (_, i) => {
@@ -158,9 +158,9 @@ export async function createWalking(context, { things: { rocks }, still }) {
       long = (count - 1) * interval + COMES + STAYS + GOES;
       gone = Infinity;
       const middle = prints[Math.floor(prints.length / 2)].at;
-      const pitch = Math.atan2(middle[1], Math.hypot(middle[0], middle[2])) / rad + 5;
+      const tilt = Math.atan2(middle[1], Math.hypot(middle[0], middle[2])) / rad + 5;
       return {
-        gaze: { yaw: gaze.yaw, pitch, fov: Math.max(46, gaze.fov) },
+        view: { pan: view.pan, tilt, fov: Math.max(46, view.fov) },
         moving: () => now === mine,
         progress: () => `step ${Math.min(count, Math.floor(time.now() / interval) + 1)} of ${count}`,
         /** (they are put out early) */

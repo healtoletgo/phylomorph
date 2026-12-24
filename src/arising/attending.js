@@ -10,10 +10,10 @@ const rad = Math.PI / 180;
 const LEAST = 0.3; // how strong the light is at the end of a breath out, of 1
 const MEADOW = [17, 12, 8, 5, 3]; // metres to where the flowers' light may be: the first that is not in the water
 const GOES = 1.2; // seconds to go out, let go early
-const wayOf = (yaw, pitch) => [
-  Math.sin(yaw * rad) * Math.cos(pitch * rad),
-  Math.sin(pitch * rad),
-  Math.cos(yaw * rad) * Math.cos(pitch * rad),
+const wayOf = (pan, tilt) => [
+  Math.sin(pan * rad) * Math.cos(tilt * rad),
+  Math.sin(tilt * rad),
+  Math.cos(pan * rad) * Math.cos(tilt * rad),
 ];
 /** the way to a place from the Eye, and how far it is, metres */
 const toward = (place) => {
@@ -22,8 +22,8 @@ const toward = (place) => {
 };
 /** @typedef {{way: number[], distance: number, wide: number, onPerson: boolean}} Place where the light is: the way there,
  *   metres (0: the sky), and how far it reaches (0: the usual)
- * @typedef {{yaw: number, pitch: number, fov: number}} Gaze
- * @typedef {{at: (share: number) => Place, gaze: Gaze, foot: number[]|null}} Seen a thing: where the light is at each
+ * @typedef {{pan: number, tilt: number, fov: number}} View
+ * @typedef {{at: (share: number) => Place, view: View, foot: number[]|null}} Seen a thing: where the light is at each
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
 /** @param {import('./light.js').LayerContext} _context @param {import('./layers.js').Scene} scene */
@@ -36,39 +36,39 @@ export function createAttending(_context, { things: { people }, bodies, still, f
   let index = -1; // the thing the light is on
   let sent = -1; // the last thing whose ring was sent
 
-  /** @param {any} thing the scene's own @param {any} v the view @param {Gaze} gaze @returns {Seen | {hidden: string}} */
-  function find(thing, v, gaze) {
+  /** @param {any} thing the scene's own @param {any} v the scene as it is @param {View} view @returns {Seen | {hidden: string}} */
+  function find(thing, v, view) {
     if (!land) throw new Error('Attending: set the land (setLand) before it starts.');
     if (thing === 'sun' || thing === 'moon') {
       const light = thing === 'sun' ? 0 : 1;
       const hidden = outOfSight(v, light);
       if (hidden) return { hidden };
-      const [yaw, pitch] = body(v, light);
-      const place = { way: wayOf(yaw, pitch), distance: 0, wide: 0, onPerson: false };
-      return { at: () => place, gaze: { yaw, pitch: Math.max(0, 0.8 * pitch), fov: gaze.fov }, foot: null };
+      const [pan, tilt] = body(v, light);
+      const place = { way: wayOf(pan, tilt), distance: 0, wide: 0, onPerson: false };
+      return { at: () => place, view: { pan, tilt: Math.max(0, 0.8 * tilt), fov: view.fov }, foot: null };
     }
     if (thing === 'stars') {
       if (body(v, 0)[1] > -6) return { hidden: 'The stars are not out now.' };
-      const place = { way: wayOf(gaze.yaw, 34), distance: 0, wide: 260, onPerson: false };
-      return { at: () => place, gaze: { yaw: gaze.yaw, pitch: 26, fov: Math.max(74, gaze.fov) }, foot: null };
+      const place = { way: wayOf(view.pan, 34), distance: 0, wide: 260, onPerson: false };
+      return { at: () => place, view: { pan: view.pan, tilt: 26, fov: Math.max(74, view.fov) }, foot: null };
     }
     if (thing === 'flowers') {
       const { water, height } = land;
-      const dry = MEADOW.map((away) => [Math.sin(gaze.yaw * rad), Math.cos(gaze.yaw * rad)].map((x) => away * x)).find(
+      const dry = MEADOW.map((away) => [Math.sin(view.pan * rad), Math.cos(view.pan * rad)].map((x) => away * x)).find(
         ([x, y]) => height(x, y) > water(x, y),
       );
       if (!dry) return { hidden: 'There are no flowers that way.' };
       const [east, north] = dry;
       const foot = [east, land.height(east, north) - land.eye, north];
       const place = { ...toward(foot), wide: 4, onPerson: false };
-      return { at: () => place, gaze: { ...gaze, pitch: Math.min(gaze.pitch, -3) }, foot };
+      return { at: () => place, view: { ...view, tilt: Math.min(view.tilt, -3) }, foot };
     }
     if (thing.view) {
-      const { pan: yaw, tilt: pitch, fov } = thing.view;
-      const way = wayOf(yaw, pitch);
+      const { pan, tilt, fov } = thing.view;
+      const way = wayOf(pan, tilt);
       const distance = far(way);
       const place = { way, distance, wide: 0, onPerson: false };
-      return { at: () => place, gaze: { yaw, pitch, fov }, foot: distance ? way.map((x) => x * distance) : null };
+      return { at: () => place, view: { pan, tilt, fov }, foot: distance ? way.map((x) => x * distance) : null };
     }
     const person = people[thing.person];
     if (!person) throw new Error(`Attending: nobody here is number ${thing.person} of ${people.length}.`);
@@ -82,9 +82,9 @@ export function createAttending(_context, { things: { people }, bodies, still, f
       return { ...toward(a.map((n, k) => n + (b[k] - n) * (x % 1))), wide: 0, onPerson: true };
     };
     const { distance } = toward(foot);
-    const pitch = Math.atan2(foot[1] + person.height / 2, Math.hypot(foot[0], foot[2])) / rad;
+    const tilt = Math.atan2(foot[1] + person.height / 2, Math.hypot(foot[0], foot[2])) / rad;
     const near = (2 * Math.atan(1.6 / distance)) / rad;
-    return { at, gaze: { yaw: Math.atan2(foot[0], foot[2]) / rad, pitch, fov: Math.max(12, near) }, foot };
+    return { at, view: { pan: Math.atan2(foot[0], foot[2]) / rad, tilt, fov: Math.max(12, near) }, foot };
   }
   function prepare() {
     if (!now) return;
@@ -102,7 +102,7 @@ export function createAttending(_context, { things: { people }, bodies, still, f
     const one = seen[i];
     if (i !== index) {
       index = i;
-      if (i) now.with_.lead(one.gaze);
+      if (i) now.with_.lead(one.view);
     }
     const last = there >= each - exhale;
     if (last && sent < i && one.foot && !still() && gone === Infinity) {
@@ -126,16 +126,16 @@ export function createAttending(_context, { things: { people }, bodies, still, f
   return {
     name: 'attending',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: ['light', 'breath'], uses: [], controls: [volume], leads: true },
+    ...{ needs: ['light', 'breath'], uses: ['view'], controls: [volume] },
     prepare: () => now?.with_.alone(prepare),
     setLand(given) {
       land = given;
     },
     destroy: end,
-    /** Begin. @param {{on: any[], breaths: number, inhale: number, exhale: number}} of @param {any} v the view
-     * @param {Gaze} gaze where one looked before @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin({ on, breaths, inhale, exhale }, v, gaze, with_) {
-      const all = on.map((thing) => find(thing, v, gaze));
+    /** Begin. @param {{on: any[], breaths: number, inhale: number, exhale: number}} of @param {any} v the scene as it is
+     * @param {View} view where one looked before @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
+    begin({ on, breaths, inhale, exhale }, v, view, with_) {
+      const all = on.map((thing) => find(thing, v, view));
       const seen = /** @type {Seen[]} */ (all.filter((one) => !('hidden' in one)));
       const passed = [...new Set(all.map((one) => ('hidden' in one ? one.hidden : '')))].join(' ').trim();
       if (!seen.length) return { hidden: passed };
@@ -153,7 +153,7 @@ export function createAttending(_context, { things: { people }, bodies, still, f
         return { doing, breath: Math.floor(t / each), count: breaths * seen.length };
       }
       return {
-        ...{ gaze: seen[0].gaze, passed },
+        ...{ view: seen[0].view, passed },
         moving: () => now === mine,
         /** (the light goes early) */
         stop() {

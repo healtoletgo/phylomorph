@@ -422,8 +422,8 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth }) {
     const reach = Math.min(w / (end - left + 0.4), h / tall) * 0.94; // pixels a metre
     const middle = up() + 0.5 * tall - 0.12;
     return {
-      yaw: (Math.atan2(east + right[0] * aside, north + right[2] * aside) * 180) / Math.PI,
-      pitch: (Math.atan2(middle, away) * 180) / Math.PI,
+      pan: (Math.atan2(east + right[0] * aside, north + right[2] * aside) * 180) / Math.PI,
+      tilt: (Math.atan2(middle, away) * 180) / Math.PI,
       fov: Math.max(1, (2 * Math.atan(Math.max(w, h) / 2 / (reach * far)) * 180) / Math.PI),
     };
   }

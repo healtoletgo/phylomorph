@@ -6,32 +6,31 @@ import { happened } from './messages.js';
 import { createTime } from './time.js';
 
 /** @typedef {import('./owners.js').Thing} Thing
- * @typedef {{yaw: number, pitch: number, fov: number}} Gaze
+ * @typedef {{pan: number, tilt: number, fov: number}} View
  * What a kind gives for one that begins: where to look, if anywhere; `stop`, gracefully, or `end` at once; and while it goes on, `moving`.
  * `step` is asked again and again, seen or not, to do what is due. `lost` is told what another took, and answers whether it goes on
  * without. `needs` and `uses` stand in place of its kind's, for one whose own say what they are. `progress` says how far it is, and `controls` are what changes it, each with its label.
- * @typedef {{gaze?: Gaze, passed?: string, says?: string, moving: () => boolean, stop: () => void, end: () => void,
+ * @typedef {{view?: View, passed?: string, says?: string, moving: () => boolean, stop: () => void, end: () => void,
  *   step?: () => void, lost?: (thing: Thing) => boolean, needs?: Thing[], uses?: Thing[],
  *   pause?: () => void, resume?: () => void, stage?: () => any, progress?: () => string, controls?: (HTMLInputElement | HTMLSelectElement)[],
  *   find?: (v: any, w: number, h: number, x: number, y: number, finger: number) => boolean}} Playing
  * @typedef {{time: import('./time.js').Time, lit: () => boolean, another: (thing: Thing) => boolean, alone: (work: () => void) => void,
- *   lead: (gaze: Gaze, first?: boolean) => void, say: (text: string) => void, home: () => number[]}} With what one that begins is given: its
+ *   lead: (view: View) => void, say: (text: string) => void, home: () => number[]}} With what one that begins is given: its
  *   time, whether the light is its own, whether another has a thing, and `alone`, in which an error ends it and nothing else
- * `ahead`: it sounds ahead, so it may be begun before its time is 0. `controls` are those of every one of its kind. `leads`: it turns the
- * gaze again and again, for as long as no one else does.
- * @typedef {{needs: Thing[], uses: Thing[], ahead?: boolean, leads?: boolean, controls?: HTMLInputElement[],
- *   begin: (of: any, view: any, gaze: Gaze, with_: With) => Playing | {hidden: string}}} Kind
+ * `ahead`: it sounds ahead, so it may be begun before its time is 0. `controls` are those of every one of its kind.
+ * @typedef {{needs: Thing[], uses: Thing[], ahead?: boolean, controls?: HTMLInputElement[],
+ *   begin: (of: any, state: any, view: View, with_: With) => Playing | {hidden: string}}} Kind
  * @typedef {import('./owners.js').Owner & {kind: string, time: import('./time.js').Time, playing: Playing, stopped: boolean}} Process
  */
 
 /**
  * @param {{kinds: Record<string, Kind>, clock: () => number, owners: ReturnType<typeof import('./owners.js').createOwners>,
- *   current: () => any, turn: (gaze: Gaze) => void, lead: (gaze: Gaze, first: boolean) => void, unpin: () => void,
+ *   current: () => any, turn: (view: View, taken: () => boolean) => void, unpin: () => void,
  *   say: (text: string) => void, speak: (text: string) => void, fail: (error: unknown, action: string) => void}} given
- *   `turn` turns the gaze, and `lead` does it again and again for as long as no one else moves it; `unpin` clears the selection,
+ *   `turn` turns the view until it is `taken`, `unpin` clears the selection,
  *   whose light a process takes; `say` tells of something, and `speak` tells a screen reader
  */
-export function createProcesses({ kinds, clock, owners, current, turn, lead, unpin, say, speak, fail }) {
+export function createProcesses({ kinds, clock, owners, current, turn, unpin, say, speak, fail }) {
   /** the newest last @type {Process[]} */
   let all = [];
   const over = (/** @type {Process} */ one) => {
@@ -92,6 +91,10 @@ export function createProcesses({ kinds, clock, owners, current, turn, lead, unp
     one.time.resume();
     alone(one, () => one.playing.resume?.());
   }
+  /** Turn to where one looks, while the view is its own to turn. */
+  const lead = (/** @type {Process} */ one, /** @type {View} */ to) => {
+    if (owners.has('view', one)) turn(to, () => owners.taken('view') && !owners.has('view', one));
+  };
   /** the kind of practice a leaf gives, or undefined */
   const kindOf = (/** @type {import('./score.js').Leaf} */ leaf) => {
     const kind = wordOf(leaf);
@@ -107,18 +110,18 @@ export function createProcesses({ kinds, clock, owners, current, turn, lead, unp
     stop,
     pause,
     resume,
-    /** Begin what a leaf gives, looked at from a gaze; `home` is where its seed's stone is. Whether it began: what is out of
+    /** Begin what a leaf gives, looked at from a view; `home` is where its seed's stone is. Whether it began: what is out of
      * sight cannot, and the page says so.
-     * @param {any} leaf @param {Gaze} gaze @param {() => number[]} home */
-    begin(leaf, gaze, home) {
+     * @param {any} leaf @param {View} view @param {() => number[]} home */
+    begin(leaf, view, home) {
       going();
       const kind = kindOf(leaf);
       const layer = kind && kinds[kind];
       if (!kind || !layer) throw new Error(`Nothing here plays "${leaf.name}", a leaf of ${Object.keys(leaf)}.`);
       const time = createTime(clock);
       const name = leaf.name ?? kind;
-      const playing = layer.begin(leaf[kind], current(), gaze, {
-        ...{ time, say, home, lead: (to, first = false) => lead(to, first) },
+      const playing = layer.begin(leaf[kind], current(), view, {
+        ...{ time, say, home, lead: (to) => lead(one, to) },
         lit: () => owners.has('light', one),
         another: (thing) => owners.taken(thing) && !owners.has(thing, one),
         alone: (work) => void alone(one, work),
@@ -146,8 +149,7 @@ export function createProcesses({ kinds, clock, owners, current, turn, lead, unp
       all = [...all, one];
       if (owners.has('light', one)) unpin();
       if (playing.step) alone(one, playing.step);
-      if (layer.leads && playing.gaze) lead(playing.gaze, true);
-      else if (playing.gaze) turn(playing.gaze);
+      if (playing.view) lead(one, playing.view);
       return true;
     },
     /** Stop the newest that is not stopped yet. Whether there was one. */

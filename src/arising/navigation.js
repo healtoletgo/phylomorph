@@ -1,31 +1,31 @@
-import { clamp, detailField, direction, expansive, focal, project, zoom } from './lens.js';
+import { clamp, detailField, direction, expansive, focal, project, VIEW, zoom } from './lens.js';
 
 const RAD = Math.PI / 180;
 const COAST_MS = 325;
 const near = (angle, reference) => angle - 360 * Math.round((angle - reference) / 360);
 
-// Solve the pitch from the ray's height, then yaw from its bearing. This works
+// Solve the tilt from the ray's height, then pan from its bearing. This works
 // for every radial lens because direction supplies the ray in camera space.
 function keepUnder(view, ray, [x, y], { width, height }) {
-  if (!view.fov) return { yaw: view.yaw, pitch: view.pitch, fov: 0 };
+  if (!view.fov) return { pan: view.pan, tilt: view.tilt, fov: 0 };
   if (view.lens === 'canvas') {
     const [px, py] = project(view, ray, width, height);
     const degrees = 1 / (RAD * focal(view, width, height));
     return {
-      yaw: view.yaw + (px - x) * degrees,
-      pitch: clamp(view.pitch + (y - py) * degrees, -89, 89),
+      pan: view.pan + (px - x) * degrees,
+      tilt: clamp(view.tilt + (y - py) * degrees, -89, 89),
       fov: view.fov,
     };
   }
-  const [right, up, forward] = direction({ ...view, yaw: 0, pitch: 0 }, x, y, width, height);
+  const [right, up, forward] = direction({ ...view, pan: 0, tilt: 0 }, x, y, width, height);
   const lift = Math.atan2(up, forward) / RAD;
   const high = Math.asin(clamp(ray[1] / Math.hypot(up, forward), -1, 1)) / RAD;
-  const a = near(high - lift, view.pitch);
-  const b = near(180 - high - lift, view.pitch);
-  const pitch = clamp(Math.abs(a - view.pitch) <= Math.abs(b - view.pitch) ? a : b, -89, 89);
-  const bearing = Math.atan2(right, forward * Math.cos(pitch * RAD) - up * Math.sin(pitch * RAD));
-  const yaw = near((Math.atan2(ray[0], ray[2]) - bearing) / RAD, view.yaw);
-  return { yaw, pitch, fov: view.fov };
+  const a = near(high - lift, view.tilt);
+  const b = near(180 - high - lift, view.tilt);
+  const tilt = clamp(Math.abs(a - view.tilt) <= Math.abs(b - view.tilt) ? a : b, -89, 89);
+  const bearing = Math.atan2(right, forward * Math.cos(tilt * RAD) - up * Math.sin(tilt * RAD));
+  const pan = near((Math.atan2(ray[0], ray[2]) - bearing) / RAD, view.pan);
+  return { pan, tilt, fov: view.fov };
 }
 
 // A gesture stays between Detail and Expansive. A field already past either end
@@ -50,7 +50,7 @@ const sight = (view, [x, y], { width, height }) => direction(view, x, y, width, 
 
 /**
  * Attach Eye gestures. Cancel the active gesture when another control takes over. `sun` is the Sun a finger can drag:
- * `at()` its direction, `move(direction)` where it is dragged to. `momentum()` false stops a flick from coasting.
+ * `at()` its direction, `move(direction)` where it is dragged to. `momentum()` false ends a flick's coasting, or lets none begin.
  */
 export function navigate(
   canvas,
@@ -113,25 +113,25 @@ export function navigate(
     const last = motion.at(-1);
     if (now - last.at > 50) return;
     const elapsed = Math.max(16, last.at - first.at);
-    let yaw = (near(last.yaw, first.yaw) - first.yaw) / elapsed;
-    let pitch = (last.pitch - first.pitch) / elapsed;
+    let pan = (near(last.pan, first.pan) - first.pan) / elapsed;
+    let tilt = (last.tilt - first.tilt) / elapsed;
     const perPixel = 1 / (RAD * motionFocal(last, box));
-    if (Math.hypot(yaw, pitch) < perPixel * 0.12) return;
+    if (Math.hypot(pan, tilt) < perPixel * 0.12) return;
     let then = performance.now();
     let expected = current();
     const coast = (at) => {
       frame = null;
       const view = current();
-      if (locked() || ['yaw', 'pitch', 'fov', 'lens'].some((key) => view[key] !== expected[key])) return;
+      if (locked() || !momentum() || VIEW.some((key) => view[key] !== expected[key])) return;
       const fall = Math.exp(-clamp(at - then, 0, 50) / COAST_MS);
       const travel = COAST_MS * (1 - fall);
-      const tilt = clamp(view.pitch + pitch * travel, -89, 89);
-      change({ yaw: view.yaw + yaw * travel, pitch: tilt });
+      const reached = clamp(view.tilt + tilt * travel, -89, 89);
+      change({ pan: view.pan + pan * travel, tilt: reached });
       expected = current();
-      yaw *= fall;
-      pitch = Math.abs(tilt) === 89 || expected.pitch !== tilt ? 0 : pitch * fall;
+      pan *= fall;
+      tilt = Math.abs(reached) === 89 || expected.tilt !== reached ? 0 : tilt * fall;
       then = at;
-      if (Math.hypot(yaw, pitch) > perPixel * 0.006) frame = requestAnimationFrame(coast);
+      if (Math.hypot(pan, tilt) > perPixel * 0.006) frame = requestAnimationFrame(coast);
     };
     frame = requestAnimationFrame(coast);
   };
@@ -209,14 +209,14 @@ export function navigate(
       if (e.ctrlKey || mouse) {
         magnify(e, Math.exp(-0.01 * clamp(e.deltaY * unit, -25, 25)));
       } else {
-        // Landfall's scroll gain, with bounded yaw near the poles. Native
+        // Landfall's scroll gain, with bounded pan near the poles. Native
         // trackpad inertia continues to arrive as wheel events.
         const view = current();
         const degrees = (2.5 * unit) / (RAD * motionFocal(view, box));
         change({
-          yaw:
-            view.yaw + (degrees * e.deltaX) / (view.lens === 'canvas' ? 1 : Math.max(0.2, Math.cos(view.pitch * RAD))),
-          pitch: clamp(view.pitch - degrees * e.deltaY, -89, 89),
+          pan:
+            view.pan + (degrees * e.deltaX) / (view.lens === 'canvas' ? 1 : Math.max(0.2, Math.cos(view.tilt * RAD))),
+          tilt: clamp(view.tilt - degrees * e.deltaY, -89, 89),
         });
       }
     },

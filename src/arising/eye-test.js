@@ -1,4 +1,4 @@
-import { boundedPitch, project } from './lens.js';
+import { boundedTilt, project } from './lens.js';
 import { message } from './messages.js';
 
 const w = 320,
@@ -39,9 +39,9 @@ async function timed(runtime, count, patch, samples = { host: [], gpu: [] }) {
 // At 0.25° per pixel, crossing north by 8° and tilting up 4° should
 // translate all terrain silhouettes left 32 pixels and down 16 pixels.
 async function checkTranslation(runtime, view) {
-  const start = { ...view, lens: 'canvas', fov: 80, yaw: 356, pitch: 6, hour: 10 };
+  const start = { ...view, lens: 'canvas', fov: 80, pan: 356, tilt: 6, hour: 10 };
   const a = await frame(runtime, start);
-  const b = await frame(runtime, { ...start, yaw: 4, pitch: 10 });
+  const b = await frame(runtime, { ...start, pan: 4, tilt: 10 });
   let changed = 0;
   for (let y = 0; y < 184; y++)
     for (let x = 32; x < 320; x++) {
@@ -78,32 +78,32 @@ const VIEWS = [
     name: 'pan+tilt, perspective 78°',
     lens: 'perspective',
     rows: ROWS,
-    patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
+    patch: (i) => ({ fov: 78, pan: 8 + i, tilt: 4 + 0.6 * i }),
   },
   {
     name: 'pan+tilt, canvas 78°',
     lens: 'canvas',
     rows: BOTH.slice(0, 1),
-    patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
+    patch: (i) => ({ fov: 78, pan: 8 + i, tilt: 4 + 0.6 * i }),
   },
   {
     name: 'zoom on far hill, perspective 5°',
     lens: 'perspective',
     rows: BOTH,
-    patch: (i) => ({ fov: 5, yaw: 74.21656816885464 + 0.02 * i, pitch: 8.980723932513198 }),
+    patch: (i) => ({ fov: 5, pan: 74.21656816885464 + 0.02 * i, tilt: 8.980723932513198 }),
   },
   // Shawn's phone report: staring at the Sun (no ground on screen) and down at his feet were both heavy
   {
-    name: 'sun (pitch 61)',
+    name: 'sun (tilt 61)',
     lens: 'perspective',
     rows: BOTH,
-    patch: (i) => ({ fov: 57, yaw: 114.72508131138646 + 0.02 * i, pitch: 61.15264020640577 }),
+    patch: (i) => ({ fov: 57, pan: 114.72508131138646 + 0.02 * i, tilt: 61.15264020640577 }),
   },
   {
-    name: 'feet (pitch -80)',
+    name: 'feet (tilt -80)',
     lens: 'perspective',
     rows: BOTH,
-    patch: (i) => ({ fov: 57, yaw: 9 + 0.02 * i, pitch: -80 }),
+    patch: (i) => ({ fov: 57, pan: 9 + 0.02 * i, tilt: -80 }),
   },
 ];
 
@@ -363,13 +363,13 @@ export async function measure(runtime, canvas, view, run = {}) {
     runtime.model.setDetail(false);
     try {
       for (const lens of ['perspective', 'canvas']) {
-        for (const [fov, pitch] of [
+        for (const [fov, tilt] of [
           [50, 8],
           [78, -20],
           [120, 53],
         ]) {
-          const v = { ...view, lens, fov, pitch, yaw: 9 };
-          v.pitch = boundedPitch(v, 320, 200);
+          const v = { ...view, lens, fov, tilt, pan: 9 };
+          v.tilt = boundedTilt(v, 320, 200);
           const image = await frame(runtime, v);
           for (let y = 1; y < 200; y += 22)
             for (let x = 1; x < 320; x += 29) {

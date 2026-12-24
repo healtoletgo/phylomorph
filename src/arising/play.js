@@ -17,7 +17,7 @@ const playedIn = (leaf) => {
   return leaf.score ? leaf.score.contents.flatMap(playedIn) : [leaf];
 };
 
-/** seconds a turn of the gaze takes for something that begins */
+/** seconds a turn to a view takes for something that goes on */
 const TURN = 2.5;
 
 /**
@@ -32,6 +32,7 @@ export function createPlay({ owners, clock, rows, current, change, move, arrive,
     current,
     change,
     hour: { take: () => owners.act('hour'), taken: () => owners.taken('hour') },
+    view: { take: () => owners.act('view'), taken: () => owners.taken('view') },
     still,
     busy,
   });
@@ -50,8 +51,7 @@ export function createPlay({ owners, clock, rows, current, change, move, arrive,
   });
   const processes = createProcesses({
     ...{ kinds, clock, owners, current, unpin, fail, say: words.say, speak: words.speak },
-    turn: (gaze) => motion.glide(gaze, TURN),
-    lead: (gaze, first) => motion.turn(gaze, TURN, first),
+    turn: (view, taken) => motion.glide(view, TURN, { change: move, take() {}, taken }),
   });
   const shown = createRows(rows, processes);
   /** what the day passes by, unless it is ending: a passing, or a score with one */

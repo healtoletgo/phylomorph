@@ -7,13 +7,14 @@ import { createProcesses } from '../src/arising/processes.js';
 /** Everything a page gives the processes, in the plainest form: each kind goes on for 100 s, or 1 s more once let go. */
 function page() {
   const told = [];
+  const turned = [];
   const steps = [];
   let at = 0;
   const TAKES = {
     ...{ breathing: ['breath'], attending: ['light', 'breath'], walking: ['steps'], becoming: ['drops'], bell: [] },
   };
   const kind = {
-    begin(of, _view, gaze, { time, alone, lit }) {
+    begin(of, _state, _view, { time, alone, lit, lead }) {
       if (of.hidden) return { hidden: of.hidden };
       const began = time.now();
       let ends = 100;
@@ -24,7 +25,7 @@ function page() {
         }),
       );
       return {
-        ...{ gaze, lit, moving: () => !dropped && time.now() - began < ends },
+        ...{ view: of.view, lead, lit, moving: () => !dropped && time.now() - began < ends },
         stop: () => {
           ends = time.now() - began + 1;
         },
@@ -37,9 +38,12 @@ function page() {
   };
   const owners = createOwners();
   const processes = createProcesses({
-    ...{ owners, clock: () => at, current: () => ({}), turn() {}, lead() {} },
+    ...{ owners, clock: () => at, current: () => ({}), turn: (to) => turned.push(to) },
     kinds: Object.fromEntries(
-      Object.entries(TAKES).map(([name, needs]) => [name, { ...kind, needs, uses: name === 'bell' ? ['light'] : [] }]),
+      Object.entries(TAKES).map(([name, needs]) => [
+        name,
+        { ...kind, needs, uses: name === 'bell' ? ['light', 'view'] : ['view'] },
+      ]),
     ),
     unpin: () => told.push('unpin'),
     say: (text) => told.push(text),
@@ -47,7 +51,7 @@ function page() {
     fail: (error, action) => told.push(`${action}: ${error.message}`),
   });
   return {
-    ...{ processes, owners, told },
+    ...{ processes, owners, told, turned },
     begin: (name, of = {}) => processes.begin({ name, [name]: of }, {}, () => [0, 0, 0]),
     pass(seconds) {
       at += seconds;
@@ -127,4 +131,20 @@ test('what cannot be seen does not begin, and takes nothing', () => {
   assert.equal(begin('attending', { hidden: 'The sun is under the horizon.' }), false);
   assert.deepEqual(names(), ['attending']);
   assert.equal(told.at(-1), 'The sun is under the horizon.');
+});
+
+test('a practice leads the view until a person or a newer one takes it, and goes on without it', () => {
+  const { processes, begin, names, owners, turned } = page();
+  const lead = (k, to) => processes.going()[k].playing.lead(to);
+  begin('attending', { view: 'the oak' });
+  lead(0, 'the hill');
+  assert.deepEqual(turned, ['the oak', 'the hill']);
+  begin('bell', { view: 'the stone' });
+  lead(0, 'the sky');
+  assert.deepEqual(turned, ['the oak', 'the hill', 'the stone']);
+  owners.act('view');
+  lead(0, 'the sky');
+  lead(1, 'the sky');
+  assert.equal(turned.length, 3);
+  assert.deepEqual(names(), ['attending', 'bell']);
 });

@@ -54,7 +54,7 @@ export function stageAt({ count, inhale, exhale }, time) {
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createBreathing(
-  { device, code, layout, group, formats, depth, stats, view },
+  { device, code, layout, group, formats, depth, stats, view: seen },
   { still, wind, breathSound, volume },
 ) {
   const gpu = allocator(device, stats);
@@ -165,7 +165,7 @@ export async function createBreathing(
     drop = now.at.map((x, i) => now.home[i] + (x - now.home[i]) * along + (i === 1 ? lift : 0));
     size = Math.max(DROP.small, Math.sqrt(ink)) * (1 + 0.32 * (quiet ? 0 : swell)) * (0.2 + 0.8 * way);
     drawn = { laid, way, turn, warm, swell };
-    const night = darkness(view());
+    const night = darkness(seen());
 
     values.fill(0);
     values.set([...drop, size, ...now.right, night, ...now.up, swell]);
@@ -197,7 +197,7 @@ export async function createBreathing(
   return {
     name: 'breathing',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: ['breath'], uses: [], controls: [volume] },
+    ...{ needs: ['breath'], uses: ['view'], controls: [volume] },
     moving: () => Boolean(stage()) && !now?.time.paused(),
     prepare: () => (now ? now.alone(prepare) : end()),
     blended(pass, format) {
@@ -208,13 +208,13 @@ export async function createBreathing(
       pass.draw(4);
     },
     destroy: () => gpu.free(uniform),
-    /** Begin. The drop hangs over the land where one looks, so the gaze comes level, and wide enough for the circle.
-     * @param {Breathing} of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
+    /** Begin. The drop hangs over the land where one looks, so the view comes level, and wide enough for the circle.
+     * @param {Breathing} of @param {any} _state @param {{pan: number, tilt: number, fov: number}} view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin(of, _view, { yaw, pitch, fov }, with_) {
+    begin(of, _state, { pan, tilt, fov }, with_) {
       const { time, alone, home } = with_;
-      const gaze = { yaw, pitch: Math.min(12, Math.max(4, pitch)), fov: Math.max(45, fov) };
-      const [a, b] = [gaze.yaw, gaze.pitch].map((x) => (x * Math.PI) / 180);
+      const view = { pan, tilt: Math.min(12, Math.max(4, tilt)), fov: Math.max(45, fov) };
+      const [a, b] = [view.pan, view.tilt].map((x) => (x * Math.PI) / 180);
       const ahead = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
       const mine = {
         ...{ time, alone, of, at: ahead.map((x) => AWAY * x), home: home(), let: null },
@@ -229,7 +229,7 @@ export async function createBreathing(
         return s && s.doing !== 'over' ? { ...s, count: of.count } : null;
       };
       return {
-        gaze,
+        view,
         moving: () => going() !== null,
         /** (what is laid gathers, and the drop goes home) */
         stop() {

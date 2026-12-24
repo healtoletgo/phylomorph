@@ -7,13 +7,13 @@ import { focal, lenses } from './lens.js';
 /** @param {Coast} model */
 function observe(model, w, h, v) {
   const sun = sunAngles(v);
-  /** @type {[width:number,height:number,yaw:number,pitch:number,focal:number,hour:number,ridge:number,haze:number,
+  /** @type {[width:number,height:number,pan:number,tilt:number,focal:number,hour:number,ridge:number,haze:number,
    * tint:number,lens:number,days:number,latitude:number,...typeof sun]} */
   const values = [
     w,
     h,
-    v.yaw,
-    v.pitch,
+    v.pan,
+    v.tilt,
     focal(v, w, h),
     v.hour,
     v.ridge,

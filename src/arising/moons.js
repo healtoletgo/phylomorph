@@ -282,9 +282,9 @@ export async function createMoons(context, { state, load, fail }) {
       const values = Array.from({ length: many }, (_, i) => {
         // one before it, one after it, two before it, ...
         const by = APART * (Math.floor(i / 2) + 1) * (i % 2 ? 1 : -1);
-        const [yaw, pitch] = body({ date, hour: hour + by, latitude }, 1).map((x) => (x * Math.PI) / 180);
+        const [pan, tilt] = body({ date, hour: hour + by, latitude }, 1).map((x) => (x * Math.PI) / 180);
         const { tint, size } = KINDS[i % KINDS.length];
-        const way = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+        const way = [Math.sin(pan) * Math.cos(tilt), Math.sin(tilt), Math.cos(pan) * Math.cos(tilt)];
         return [...way, RADIUS * size, ...tint, 7 * i + 3];
       }).flat();
       if (!held || held.size < 4 * values.length) {

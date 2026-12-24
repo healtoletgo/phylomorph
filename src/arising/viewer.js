@@ -2,11 +2,11 @@
 
 import estuary from './bellstone-estuary.json' with { type: 'json' };
 import { createChoices } from './choices.js';
-import { angles, body, keys, moment } from './clock.js';
+import { angles, body, keys } from './clock.js';
 import { startConsciousness } from './consciousness.js';
 import { eyeControls } from './eye.js';
 import { el, instruments } from './instruments.js';
-import { boundedPitch, direction, maxField } from './lens.js';
+import { boundedTilt, direction, maxField, VIEW, viewOf } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { drawnOver, leaveOpening } from './opening.js';
@@ -16,6 +16,10 @@ import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './
 import { reconnect, reconnected } from './reconnect.js';
 import { openScene } from './scene-sheet.js';
 import { validate, validatePatch } from './validation.js';
+
+/** said once in the messages, as the same words again only count */
+const HOURS =
+  'A view saved before 24 December 2026 has an hour with it. It is left as it is now: a view says only where to look.';
 
 /** what is open over the picture, and closes by its own Escape */
 const OPEN = 'dialog[open], body > :not(.choices) [aria-expanded="true"]:not(#orient-toggle)';
@@ -245,6 +249,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   /** Someone changes something, and takes it from what else moves it. */
   function change(patch) {
     if (['hour', 'date', 'sun', 'elevation'].some((k) => k in patch)) owners.act('hour');
+    if (VIEW.some((k) => k in patch)) owners.act('view');
     return move(patch);
   }
   function move(patch) {
@@ -253,21 +258,17 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     if (!('sun' in patch) && ['hour', 'date', 'latitude'].some((k) => k in patch)) next.sun = null;
     if ('elevation' in patch) next.sun = [body(view, 0)[0], patch.elevation];
     validate(next);
-    if ('yaw' in patch || 'pitch' in patch) follow = null;
+    if ('pan' in patch || 'tilt' in patch) follow = null;
     {
       const { clientWidth: w, clientHeight: h } = canvas;
       next.fov = Math.min(next.fov, maxField(next.lens, w, h));
-      next.pitch = boundedPitch(next, w, h);
+      next.tilt = boundedTilt(next, w, h);
     }
     const waiting = controls?.update(next, patch);
     setView(next);
     const fields = Object.keys(patch);
     if (fields.length)
-      remember(
-        fields.every((k) => ['yaw', 'pitch', 'fov', 'lens'].includes(k))
-          ? 'Changed view'
-          : `Adjusted ${fields.join(', ')}`,
-      );
+      remember(fields.every((k) => VIEW.includes(k)) ? 'Changed view' : `Adjusted ${fields.join(', ')}`);
     unpin();
     dirty = true;
     schedule();
@@ -289,8 +290,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     const passed = play.passing.at();
     if (passed) setView({ ...view, ...passed, sun: null });
     if (follow !== null) {
-      const [yaw, alt] = body(view, follow);
-      setView({ ...view, yaw, pitch: boundedPitch({ ...view, pitch: Math.max(alt, view.fov * 0.12) }, w, h) });
+      const [pan, alt] = body(view, follow);
+      setView({ ...view, pan, tilt: boundedTilt({ ...view, tilt: Math.max(alt, view.fov * 0.12) }, w, h) });
     }
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
@@ -335,7 +336,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     if (runtime.seeds?.length)
       choices = createChoices({
         ...{ canvas, seeds: runtime.seeds, within: runtime.within(), play },
-        ...{ current, change: moveOn, busy: () => busy },
+        ...{ current, change, busy: () => busy },
       });
     play.add(runtime.kinds?.() ?? {});
     dirty = true;
@@ -349,15 +350,15 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   const current = () => view;
   const locked = () => busy;
   const restore = async (saved) => {
-    validatePatch(saved, opening);
     cancel();
     follow = null;
-    await change(moment(saved));
+    if ('hour' in saved) message(HOURS);
+    await change(viewOf(saved));
   };
   const consciousness = startConsciousness({
     // Day and its two-moon variation have always shared private notes.
     id: definition.second ? 'day' : definition.id,
-    current: () => moment(current()),
+    current: () => viewOf(current()),
     restore,
     close: ui.close,
     fail,
@@ -369,16 +370,11 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     dirty = true;
     schedule();
   };
-  /** A change that comes by itself: what grows meanwhile does not end the following of a body. */
-  const moveOn = (patch) => {
-    if (['yaw', 'pitch', 'fov'].some((field) => field in patch)) follow = null;
-    void change(patch);
-  };
   const play = createPlay({
     ...{ owners, rows: consciousness.going, clock: runtime.clock ?? (() => performance.now() / 1000) },
     ...{
       current,
-      change: moveOn,
+      change,
       move: (patch) => void move(patch),
       arrive,
       still: runtime.still ?? (() => el('still').checked),
@@ -390,7 +386,11 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     ui.close();
     unpin();
   };
-  const momentum = () => el('momentum').checked && !el('still').checked;
+  /** Whether a flick of an axis goes on: not once a practice has begun that moves the same thing. @param {string} axis */
+  const momentum = (axis) =>
+    el('momentum').checked &&
+    !el('still').checked &&
+    !(VIEW.includes(axis) ? owners.taken('view') : ['hour', 'date'].includes(axis) && owners.taken('hour'));
   const sun = {
     at() {
       const [az, alt] = body(view, 0).map((n) => (n * Math.PI) / 180);
@@ -416,7 +416,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };
     el('selection').hidden = false;
     el('subject').textContent = label;
-    const saved = moment(view);
+    const saved = viewOf(view);
     el('return-to').onclick = async () => {
       await restore(saved);
       ui.close();
@@ -432,7 +432,9 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     canvas.addEventListener(event, () => {
       follow = null;
     });
-  const cancel = navigate(canvas, current, change, pin, locked, { sun, momentum });
+  const cancel = navigate(canvas, current, change, pin, locked, {
+    ...{ sun, momentum: () => momentum('pan') },
+  });
   keys(current, change, locked, {
     play: play.toggleDay,
     close,
@@ -516,6 +518,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       follow = null;
     },
     aim(index) {
+      // (a practice that leads the view would turn away from it)
+      play.motion.halt();
       follow = index;
       void change({});
     },

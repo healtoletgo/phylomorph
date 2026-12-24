@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  boundedPitch,
+  boundedTilt,
   detailField,
   direction,
   expansive,
@@ -9,6 +9,7 @@ import {
   lenses,
   maxField,
   project,
+  viewOf,
   zoom,
 } from '../src/arising/lens.js';
 import { navigate } from '../src/arising/navigation.js';
@@ -28,7 +29,7 @@ function setup(lens, fov = 95) {
     hasPointerCapture: (id) => captures.has(id),
     releasePointerCapture: (id) => captures.delete(id),
   });
-  let view = { yaw: 355, pitch: -6, fov, lens };
+  let view = { pan: 355, tilt: -6, fov, lens };
   let locked = false;
   const pins = [];
   const current = () => view;
@@ -102,6 +103,8 @@ for (const lens of lenses) {
   });
 }
 
+import { readScene } from '../src/arising/scenes.js';
+
 test('tap maps CSS coordinates to device pixels and cancel clears captures', () => {
   const { emit, current, cancel, pins, captures, lock } = setup('perspective');
   const before = current();
@@ -129,14 +132,14 @@ test('plain wheel carries the view horizontally and vertically', () => {
   const start = current();
   emit('wheel', 100, 200, { deltaMode: 0, deltaX: 12, deltaY: -40 });
   const step = 180 / Math.PI / focal(start, width, height);
-  assert.ok(Math.abs(current().yaw - start.yaw - (30 * step) / Math.cos((start.pitch * Math.PI) / 180)) < 1e-8);
-  assert.ok(Math.abs(current().pitch - start.pitch - 100 * step) < 1e-8);
+  assert.ok(Math.abs(current().pan - start.pan - (30 * step) / Math.cos((start.tilt * Math.PI) / 180)) < 1e-8);
+  assert.ok(Math.abs(current().tilt - start.tilt - 100 * step) < 1e-8);
   assert.equal(current().fov, start.fov);
 });
 
 test('two fingers on a trackpad never zoom, however straight they go; a mouse wheel does', () => {
   const { emit, current } = setup('perspective');
-  const { fov, pitch } = current();
+  const { fov, tilt } = current();
   // straight up, then sideways, then a step that happens to look like a notch in the middle of the scroll
   const steps = [
     [0, -2, 6],
@@ -148,7 +151,7 @@ test('two fingers on a trackpad never zoom, however straight they go; a mouse wh
   for (const [i, [deltaX, deltaY, wheelDeltaY]] of steps.entries())
     emit('wheel', 100, 200, { deltaMode: 0, deltaX, deltaY, wheelDeltaY, at: 1000 + 16 * i });
   assert.equal(current().fov, fov);
-  assert.ok(current().pitch > pitch);
+  assert.ok(current().tilt > tilt);
   const looked = current().fov;
   emit('wheel', 100, 200, { deltaMode: 0, deltaX: 0, deltaY: -4, wheelDeltaY: 120, at: 3000 });
   assert.ok(current().fov < looked, 'a notch of a mouse wheel zooms in');
@@ -174,12 +177,12 @@ test('a flick coasts after release and another press catches it without pinning'
   emit('pointermove', 175, 300, { at: 20 });
   emit('pointermove', 200, 300, { at: 35 });
   emit('pointerup', 200, 300, { at: 37 });
-  const before = current().yaw;
+  const before = current().pan;
   assert.equal(frames.size, 1);
   const run = frames.get(lastId);
   frames.delete(lastId);
   run(performance.now() + 16);
-  assert.ok(current().yaw < before);
+  assert.ok(current().pan < before);
   assert.equal(frames.size, 1);
   emit('pointerdown', 150, 300);
   emit('pointerup', 150, 300);
@@ -195,7 +198,7 @@ test('long-edge field and round trips survive rotation, zoom and the north seam'
         [1440, 900],
         [800, 800],
       ]) {
-        const view = { lens, fov, yaw: 359.8, pitch: lens === 'canvas' ? 0 : 87 };
+        const view = { lens, fov, pan: 359.8, tilt: lens === 'canvas' ? 0 : 87 };
         const ray = direction(view, w / 2, h / 2, w, h);
         const edge = direction(view, w >= h ? w : w / 2, w >= h ? h / 2 : h, w, h);
         const dot = ray.reduce((s, n, i) => s + n * edge[i], 0);
@@ -213,7 +216,7 @@ test('long-edge field and round trips survive rotation, zoom and the north seam'
 });
 
 test('Canvas translates every landmark equally across north and zooms uniformly', () => {
-  const v = { lens: 'canvas', yaw: 357, pitch: 12, fov: 90 };
+  const v = { lens: 'canvas', pan: 357, tilt: 12, fov: 90 };
   const points = [
     [240, 100],
     [300, 450],
@@ -221,11 +224,11 @@ test('Canvas translates every landmark equally across north and zooms uniformly'
   ];
   for (const [x, y] of points) {
     const ray = at(v, x, y);
-    anchored({ ...v, yaw: 4, pitch: 20 }, ray, x - 70, y + 80);
+    anchored({ ...v, pan: 4, tilt: 20 }, ray, x - 70, y + 80);
     anchored({ ...v, fov: 45 }, ray, 300 + 2 * (x - 300), 450 + 2 * (y - 450));
   }
-  assert.equal(boundedPitch({ ...v, pitch: 85 }, 600, 900), 45);
-  assert.equal(boundedPitch({ ...v, pitch: -85 }, 900, 600), -60);
+  assert.equal(boundedTilt({ ...v, tilt: 85 }, 600, 900), 45);
+  assert.equal(boundedTilt({ ...v, tilt: -85 }, 900, 600), -60);
 });
 
 test('each lens stops short of folding and can zoom back out from a single ray', () => {
@@ -244,7 +247,7 @@ test('each lens stops short of folding and can zoom back out from a single ray',
         assert.ok(fov <= 360 && (fov * h) / Math.max(w, h) <= 180);
         if (w >= h * 2) assert.equal(fov, 360);
       }
-      const v = { lens, fov, pitch: 0, yaw: 358 };
+      const v = { lens, fov, tilt: 0, pan: 358 };
       for (const [x, y] of [
         [0.5, 0.5],
         [w - 0.5, h - 0.5],
@@ -307,3 +310,19 @@ for (const lens of lenses) {
     }
   });
 }
+
+test('a saved view keeps where one looks and no hour, and one saved under the old names still opens', () => {
+  const saved = { fov: 33, lens: 'perspective', date: '2026-10-01', hour: 18, sun: null };
+  const view = { pan: 200, tilt: 11, fov: 33, lens: 'perspective' };
+  assert.deepEqual(viewOf({ ...saved, yaw: 200, pitch: 11 }), view);
+  assert.deepEqual(viewOf({ ...saved, pan: 200, tilt: 11 }), view);
+});
+test('an address opens at its view, under the old names too, and a bad one says what was written', () => {
+  const opened = (hash) => {
+    const { pan, tilt, fov } = readScene(new URLSearchParams('eye'), hash).view;
+    return [pan, tilt, fov];
+  };
+  assert.deepEqual(opened('#pan=270&tilt=-10&fov=40'), [270, -10, 40]);
+  assert.deepEqual(opened('#yaw=270&pitch=-10&fov=40'), [270, -10, 40]);
+  assert.throws(() => opened('#yaw=400'), /"yaw=400".*pan=<0 to 360>/);
+});

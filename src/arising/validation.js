@@ -4,8 +4,8 @@ import { lenses } from './lens.js';
 import { LOOKS } from './looks.js';
 
 const ranges = {
-  yaw: [-1e8, 1e8],
-  pitch: [-90, 90],
+  pan: [-1e8, 1e8],
+  tilt: [-90, 90],
   fov: [0, 360],
   latitude: [-90, 90],
   hour: [0, 24],
@@ -49,7 +49,7 @@ export function validateSun(sun) {
 
 export function validate(v) {
   for (const [key, [min, max]] of Object.entries(ranges)) {
-    if (!Object.hasOwn(v, key) && !['yaw', 'pitch', 'fov', 'latitude', 'hour'].includes(key)) continue;
+    if (!Object.hasOwn(v, key) && !['pan', 'tilt', 'fov', 'latitude', 'hour'].includes(key)) continue;
     const n = v[key];
     if (key === 'hour' && !(Number.isFinite(n) && n >= 0 && n < 24))
       invalid(key, n, 'an hour from 0 up to, but excluding, 24');

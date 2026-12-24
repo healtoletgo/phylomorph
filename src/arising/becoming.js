@@ -100,12 +100,12 @@ function chanceFrom(seed) {
     return s / 4294967296;
   };
 }
-const wayOf = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+const wayOf = (pan, tilt) => [Math.sin(pan) * Math.cos(tilt), Math.sin(tilt), Math.cos(pan) * Math.cos(tilt)];
 /** the way one looks, and what is right and up of it */
-const before = ({ yaw: bearing, pitch: rise }) => {
-  const [yaw, pitch] = [bearing * rad, rise * rad];
-  const up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
-  return { way: wayOf(yaw, pitch), right: [Math.cos(yaw), 0, -Math.sin(yaw)], up };
+const before = ({ pan: bearing, tilt: rise }) => {
+  const [pan, tilt] = [bearing * rad, rise * rad];
+  const up = [-Math.sin(pan) * Math.sin(tilt), Math.cos(tilt), -Math.cos(pan) * Math.sin(tilt)];
+  return { way: wayOf(pan, tilt), right: [Math.cos(pan), 0, -Math.sin(pan)], up };
 };
 /** places spread over a disc, `turn` golden angles round: right and up, within 1 */
 const onDisc = (i) => {
@@ -128,16 +128,16 @@ export const outOfSight = (v, index) => {
 
 /** A disc in the sky, facing the Eye: a light's drops. */
 const lightOf = (index, size, colour) => ({
-  gaze: (_, v) => {
+  view: (_, v) => {
     const [bearing, up] = body(v, index);
-    return { yaw: bearing, pitch: Math.max(0, 0.72 * up), fov: 78 };
+    return { pan: bearing, tilt: Math.max(0, 0.72 * up), fov: 78 };
   },
   hidden: (v) => outOfSight(v, index),
   places(v) {
-    const [yaw, pitch] = body(v, index).map((x) => x * rad);
-    const way = wayOf(yaw, pitch);
-    const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
-    const up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
+    const [pan, tilt] = body(v, index).map((x) => x * rad);
+    const way = wayOf(pan, tilt);
+    const right = [Math.cos(pan), 0, -Math.sin(pan)];
+    const up = [-Math.sin(pan) * Math.sin(tilt), Math.cos(tilt), -Math.cos(pan) * Math.sin(tilt)];
     const wide = FAR * Math.tan(size);
     return Array.from({ length: DROPS }, (_, i) => {
       const [x, y] = onDisc(i).map((n) => n * wide);
@@ -147,7 +147,7 @@ const lightOf = (index, size, colour) => ({
 });
 
 /**
- * What can become, or be become. `places(view, gaze, land, chance)`: DROPS rows; `gaze`: where to look to see it, if not
+ * What can become, or be become. `places(view, view, land, chance)`: DROPS rows; `view`: where to look to see it, if not
  * where one looked; `hidden`: why it is out of sight, or null. `keeps`:
  * that what comes to it keeps its own petals and colour, and its size up to so many times the place's. `waits`: seconds
  * before its drops leave. `grows`: that its drops grow where they start, and nothing in the world leaves as they go.
@@ -157,10 +157,10 @@ const THINGS = {
   moon: lightOf(1, 0.045, [0.86, 0.9, 1]),
   stars: {
     grows: true,
-    gaze: (gaze) => ({ ...gaze, pitch: Math.max(gaze.pitch, 24), fov: Math.max(gaze.fov, 74) }),
-    places(_, gaze, __, chance) {
+    view: (view) => ({ ...view, tilt: Math.max(view.tilt, 24), fov: Math.max(view.fov, 74) }),
+    places(_, view, __, chance) {
       return Array.from({ length: DROPS }, () => {
-        const way = wayOf((gaze.yaw + 150 * (chance() - 0.5)) * rad, Math.asin(0.1 + 0.88 * chance()));
+        const way = wayOf((view.pan + 150 * (chance() - 0.5)) * rad, Math.asin(0.1 + 0.88 * chance()));
         const size = 0.045 + 0.12 * chance() ** 5;
         const hue = chance();
         return [...way.map((x) => x * FAR), size, 1, 0.86 + 0.14 * hue, 0.7 + 0.3 * hue, 0];
@@ -169,13 +169,13 @@ const THINGS = {
   },
   flowers: {
     grows: true,
-    places(_, gaze, land, chance) {
+    places(_, view, land, chance) {
       return Array.from({ length: DROPS }, () => {
         // (as many to a piece of what one sees, not of the ground)
         const [east, north] = dryPlace(() => {
           const away = 3.2 + 26 * chance() ** 1.7;
-          const yaw = (gaze.yaw + 74 * (chance() - 0.5)) * rad;
-          return [away * Math.sin(yaw), away * Math.cos(yaw)];
+          const pan = (view.pan + 74 * (chance() - 0.5)) * rad;
+          return [away * Math.sin(pan), away * Math.cos(pan)];
         }, land);
         const away = Math.hypot(east, north);
         const [r, g, b, petals] = PETALS[Math.floor(chance() ** 1.3 * PETALS.length)];
@@ -187,9 +187,9 @@ const THINGS = {
   circle: {
     keeps: Infinity,
     grows: true,
-    gaze: (gaze) => ({ ...gaze, pitch: Math.min(10, Math.max(4, gaze.pitch)), fov: Math.max(gaze.fov, 48) }),
-    places(_, gaze, __, chance) {
-      const { way, right, up } = before(gaze);
+    view: (view) => ({ ...view, tilt: Math.min(10, Math.max(4, view.tilt)), fov: Math.max(view.fov, 48) }),
+    places(_, view, __, chance) {
+      const { way, right, up } = before(view);
       return Array.from({ length: DROPS }, (_unused, i) => {
         // the breathing's circle, a little open, its places spread as wide as the brush is full
         const u = (i + chance()) / DROPS;
@@ -237,9 +237,9 @@ function wordsAs(text) {
         : tall < FINE
           ? 'There are too many words here to lay with drops.'
           : null,
-    gaze: THINGS.circle.gaze,
-    places(_, gaze, __, chance) {
-      const { way, right, up } = before(gaze);
+    view: THINGS.circle.view,
+    places(_, view, __, chance) {
+      const { way, right, up } = before(view);
       const wide = (1.15 * Math.sqrt(inked.length / (Math.PI * DROPS))) / scale;
       return Array.from({ length: DROPS }, (_unused, i) => {
         const at = inked[Math.floor(((i + chance()) / DROPS) * inked.length)];
@@ -257,12 +257,12 @@ function wordsAs(text) {
 function personAs(person, who, bodies) {
   return {
     // (they are seen whole, with the land about them)
-    gaze(gaze, _, land) {
+    view(view, _, land) {
       const [east, north] = [person.x, -person.z];
       const away = Math.hypot(east, north);
       const up = land.height(east, north) - land.eye + 0.5;
       const fov = Math.min(60, Math.max(40, (Math.atan(1.5 / away) * 2) / rad));
-      return { ...gaze, yaw: Math.atan2(east, north) / rad, pitch: Math.atan2(up, away) / rad + 4, fov };
+      return { ...view, pan: Math.atan2(east, north) / rad, tilt: Math.atan2(up, away) / rad + 4, fov };
     },
     places(_, __, ___, chance) {
       const { at, triangles, cloth } = bodies.surface(who);
@@ -328,7 +328,7 @@ function paired(a, b, keeps) {
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createBecoming(context, { things: { people }, bodies, still }) {
-  const { device, code, layout, group, formats, depth, stats, view } = context;
+  const { device, code, layout, group, formats, depth, stats, view: seen } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }] });
@@ -417,7 +417,7 @@ export async function createBecoming(context, { things: { people }, bodies, stil
     const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
     left = ease(share / LATE);
     if (now.from.person !== undefined) bodies.left[now.from.person] = left;
-    const night = darkness(view());
+    const night = darkness(seen());
     device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
   }
   /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
@@ -433,7 +433,7 @@ export async function createBecoming(context, { things: { people }, bodies, stil
   return {
     name: 'becoming',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: ['drops'], uses: [] },
+    ...{ needs: ['drops'], uses: ['view'] },
     prepare() {
       // (a picture has been drawn since it was whole again)
       shows = now !== null;
@@ -453,14 +453,14 @@ export async function createBecoming(context, { things: { people }, bodies, stil
     destroy() {
       for (const one of [drops, uniform]) gpu.free(one);
     },
-    /** Begin. @param {{from: any, to: any}} of @param {any} v the view @param {{yaw: number, pitch: number, fov: number}} gaze
+    /** Begin. @param {{from: any, to: any}} of @param {any} v the scene as it is @param {{pan: number, tilt: number, fov: number}} view
      *   where one looked before @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin({ from, to }, v, gaze, { time, alone }) {
+    begin({ from, to }, v, view, { time, alone }) {
       if (!land) throw new Error('Becoming: set the land (setLand) before it starts.');
       const [a, b] = [thing(from), thing(to)];
       const hidden = a.hidden?.(v) ?? b.hidden?.(v);
       if (hidden) return { hidden };
-      const looks = [a, b].reduce((at, one) => one.gaze?.(at, v, land) ?? at, gaze);
+      const looks = [a, b].reduce((at, one) => one.view?.(at, v, land) ?? at, view);
       const chance = chanceFrom(20261224);
       const laid = paired(a.places(v, looks, land, chance), b.places(v, looks, land, chance), [a.keeps, b.keeps]);
       const grows = a.grows === true;
@@ -474,7 +474,7 @@ export async function createBecoming(context, { things: { people }, bodies, stil
         tellBodies();
       } else begin(going);
       return {
-        ...{ gaze: looks, says: [a.says, b.says].filter(Boolean).join(', then ') },
+        ...{ view: looks, says: [a.says, b.says].filter(Boolean).join(', then ') },
         moving: () => now === going || next === going,
         /** (the drops are sent home early) */
         stop() {

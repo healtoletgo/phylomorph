@@ -12,8 +12,8 @@ const hours = (n) => {
 
 /** what the page's `view` holds of the view, each with its words @type {Record<string, [string, (v: any) => string]>} */
 const VIEW = {
-  yaw: ['Facing', (n) => `${degrees(n)} clockwise from north`],
-  pitch: ['Tilt', (n) => (n === 0 ? 'level' : `${degrees(Math.abs(n))} ${n > 0 ? 'up' : 'down'}`)],
+  pan: ['Facing', (n) => `${degrees(n)} clockwise from north`],
+  tilt: ['Tilt', (n) => (n === 0 ? 'level' : `${degrees(Math.abs(n))} ${n > 0 ? 'up' : 'down'}`)],
   fov: ['Field of view', degrees],
   lens: ['Projection', (name) => (name === 'perspective' ? 'rectilinear' : name)],
 };

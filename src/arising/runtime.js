@@ -25,7 +25,7 @@ export async function compile(scene, canvas, fail) {
   const model = new DaySky(scene.second, scene.daylight);
   function observe(v, w, h) {
     /** @type {[number,number,number,number,number,number]} */
-    const camera = [w, h, v.yaw, v.pitch, focal(v, w, h), v.fov ? lenses.indexOf(v.lens) : 0];
+    const camera = [w, h, v.pan, v.tilt, focal(v, w, h), v.fov ? lenses.indexOf(v.lens) : 0];
     const sun = sunAngles(v);
     /** @type {[...typeof camera,days:number,hour:number,latitude:number,brightness:number,seed:number,...typeof sun]} */
     const args = [...camera, Date.parse(v.date) / 86400000, v.hour, v.latitude, v.brightness, 23, ...sun];

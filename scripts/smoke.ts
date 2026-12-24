@@ -643,7 +643,7 @@ const LAND_POINT =
   '[Math.round(x*innerWidth),Math.round(y*innerHeight)]}return null})()';
 // the view pushed to both poles and a wide field
 const EXTREME_VIEWS =
-  'window.__view({pitch: 90, fov: 0.0005}); window.__view({pitch: -90, fov: 170}); window.__view({pitch: 3, ' +
+  'window.__view({tilt: 90, fov: 0.0005}); window.__view({tilt: -90, fov: 170}); window.__view({tilt: 3, ' +
   'fov: 50})';
 type Send = (method: string, params?: Record<string, unknown>) => Promise<Record<string, Any>>;
 async function tour(

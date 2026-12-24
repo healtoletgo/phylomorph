@@ -33,51 +33,51 @@ export function focal({ lens, fov }, width, height) {
   return Math.max(width, height) / (2 * radius(lens, (fov * rad) / 2));
 }
 // Keep the whole window on one copy of the map. Longitude wraps freely.
-export function boundedPitch(view, width, height) {
+export function boundedTilt(view, width, height) {
   const limit = view.lens === 'canvas' ? 90 - (view.fov * 0.5 * height) / Math.max(1, width, height) : 89;
-  return Math.max(-limit, Math.min(limit, view.pitch));
+  return Math.max(-limit, Math.min(limit, view.tilt));
 }
 export function direction(view, x, y, width, height) {
   const dx = x - width / 2,
     dy = height / 2 - y;
   if (view.lens === 'canvas') {
     const f = focal(view, width, height);
-    const az = view.yaw * rad + dx / f,
-      alt = view.pitch * rad + dy / f;
+    const az = view.pan * rad + dx / f,
+      alt = view.tilt * rad + dy / f;
     return [Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)];
   }
   const distance = Math.hypot(dx, dy);
   const r = distance / focal(view, width, height);
   const angle = angleAt(view.lens, r);
   const scale = distance ? Math.sin(angle) / distance : 0;
-  const pitch = view.pitch * rad,
-    yaw = view.yaw * rad;
+  const tilt = view.tilt * rad,
+    pan = view.pan * rad;
   const up = dy * scale,
     right = dx * scale,
     forward = Math.cos(angle);
-  const horizontal = forward * Math.cos(pitch) - up * Math.sin(pitch);
+  const horizontal = forward * Math.cos(tilt) - up * Math.sin(tilt);
   return [
-    right * Math.cos(yaw) + horizontal * Math.sin(yaw),
-    forward * Math.sin(pitch) + up * Math.cos(pitch),
-    horizontal * Math.cos(yaw) - right * Math.sin(yaw),
+    right * Math.cos(pan) + horizontal * Math.sin(pan),
+    forward * Math.sin(tilt) + up * Math.cos(tilt),
+    horizontal * Math.cos(pan) - right * Math.sin(pan),
   ];
 }
 export function project(view, [east, up, north], width, height) {
   if (!view.fov) return null;
-  const pitch = view.pitch * rad,
-    yaw = view.yaw * rad;
+  const tilt = view.tilt * rad,
+    pan = view.pan * rad;
   if (view.lens === 'canvas') {
     const f = focal(view, width, height);
-    const delta = Math.atan2(east, north) - yaw;
+    const delta = Math.atan2(east, north) - pan;
     return [
       width / 2 + f * Math.atan2(Math.sin(delta), Math.cos(delta)),
-      height / 2 + f * (pitch - Math.atan2(up, Math.hypot(east, north))),
+      height / 2 + f * (tilt - Math.atan2(up, Math.hypot(east, north))),
     ];
   }
-  const x = east * Math.cos(yaw) - north * Math.sin(yaw);
-  const h = east * Math.sin(yaw) + north * Math.cos(yaw);
-  const y = up * Math.cos(pitch) - h * Math.sin(pitch);
-  const z = up * Math.sin(pitch) + h * Math.cos(pitch);
+  const x = east * Math.cos(pan) - north * Math.sin(pan);
+  const h = east * Math.sin(pan) + north * Math.cos(pan);
+  const y = up * Math.cos(tilt) - h * Math.sin(tilt);
+  const z = up * Math.sin(tilt) + h * Math.cos(tilt);
   if (
     z <= (view.lens === 'perspective' ? RECTILINEAR_MIN_Z : 0) &&
     (view.lens === 'perspective' || (x === 0 && y === 0))
@@ -108,4 +108,23 @@ export function aboveGround(view, width, height, ceiling) {
     }
   }
   return true;
+}
+
+/** the fields of a view: where one looks, and through what lens */
+export const VIEW = ['pan', 'tilt', 'fov', 'lens'];
+const OLD = new Map([
+  ['yaw', 'pan'],
+  ['pitch', 'tilt'],
+]);
+/** What a field is called now: what was saved or linked before 2026-12-24 says yaw and pitch. @param {string} name */
+export const nameNow = (name) => OLD.get(name) ?? name;
+/** Something saved, under the names of now. @param {Record<string, any>} saved @returns {Record<string, any>} */
+export const renamed = (saved) =>
+  Object.fromEntries(Object.entries(saved).map(([name, value]) => [nameNow(name), value]));
+
+/** Where one looks, of all that the page holds: a saved view gives back that, and leaves the land, the day and the hour.
+ * @param {Record<string, any>} saved */
+export function viewOf(saved) {
+  const { pan, tilt, fov, lens } = renamed(saved);
+  return { pan, tilt, fov, lens };
 }

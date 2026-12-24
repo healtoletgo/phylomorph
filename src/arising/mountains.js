@@ -22,13 +22,13 @@ import { waterOf } from './water-store.js';
 export const snowDefaults = { snowLine: estuary.materials.snowAt[0], snow: true };
 export const { views, scores } = estuary;
 export function framing(index, aspect) {
-  const { pan: yaw, tilt: pitch, fov } = views[index];
+  const { pan, tilt, fov } = views[index];
   // Keep the reference's 50° landscape limit. In portrait give the
   // saddle room on both sides so the editable summit stays in frame.
   const rad = Math.PI / 180;
   const limit = (2 * Math.atan(Math.tan(25 * rad) / aspect)) / rad;
   const angle = (2 * Math.atan(Math.tan((fov * rad) / 2) / Math.min(1, aspect))) / rad;
-  return { yaw, pitch, fov: Math.min(angle, limit, 78) };
+  return { pan, tilt, fov: Math.min(angle, limit, 78) };
 }
 
 /** The name of a picture built with some switches off ('' for all on, the page's own). */
@@ -156,13 +156,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   function observe(v, w, h) {
     const k = (v.haze * 3.912) / (1000 * v.visibility);
     const sun = sunAngles(v);
-    /** @type {[width:number,height:number,yaw:number,pitch:number,focal:number,hour:number,haze:number,
+    /** @type {[width:number,height:number,pan:number,tilt:number,focal:number,hour:number,haze:number,
      * snowLine:number,snow:number,lens:number,days:number,lat:number,...typeof sun]} */
     const args = [
       w,
       h,
-      v.yaw,
-      v.pitch,
+      v.pan,
+      v.tilt,
       focal(v, w, h),
       v.hour,
       k,

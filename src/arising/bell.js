@@ -91,7 +91,7 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
   return {
     name: 'bell',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: [], uses: ['light'], controls: [volume], ahead: true },
+    ...{ needs: [], uses: ['light', 'view'], controls: [volume], ahead: true },
     prepare() {
       for (const one of bells) one.prepare();
     },
@@ -101,18 +101,18 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
     destroy() {
       for (const one of bells) one.end();
     },
-    /** Ring it once. @param {unknown} _of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
+    /** Ring it once. @param {unknown} _of @param {any} _state @param {{pan: number, tilt: number, fov: number}} view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
-    begin(_of, _view, gaze, with_) {
+    begin(_of, _state, view, with_) {
       const stone = with_.home();
       const one = ringing(stone, with_);
       bells.add(one);
       // (one looks its way, with the stone low in the picture and the land it lights before one)
       const degrees = 180 / Math.PI;
       const down = Math.atan2(stone[1], Math.hypot(stone[0], stone[2])) * degrees;
-      const fov = Math.max(gaze.fov, 50);
+      const fov = Math.max(view.fov, 50);
       return {
-        gaze: { yaw: Math.atan2(stone[0], stone[2]) * degrees, pitch: down + 0.24 * fov, fov },
+        view: { pan: Math.atan2(stone[0], stone[2]) * degrees, tilt: down + 0.24 * fov, fov },
         moving: () => bells.has(one),
         step: one.prepare,
         stop: one.stop,

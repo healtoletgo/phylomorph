@@ -1,5 +1,5 @@
 // @ts-check
-// How the view comes to something by itself: a turn of the gaze, the run to another hour, a change of weather, the
+// How the view comes to something by itself: a turn, the run to another hour, a change of weather, the
 // growth of everything living.
 // With nothing allowed to move by itself, each is simply there.
 import { wrap } from './lens.js';
@@ -11,37 +11,36 @@ const GROW = 16;
 
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
 
-/** Whose act a motion is: `change` moves things in their name, `take` ends what else moves the hour, and `taken` says that something
+/** Whose act a motion is: `change` moves things in their name, `take` ends what else moves the thing, and `taken` says that something
  * else does. @typedef {{change: (patch: any) => unknown, take: () => void, taken: () => boolean}} Hand */
 
-/** @param {{current: () => any, change: (patch: any) => unknown, hour: Pick<Hand, 'take' | 'taken'>, still: () => boolean, busy: () => boolean}} given
- *   `hour.take` ends what moves the hour, and `hour.taken` says that something new does; `still` says that nothing may move by itself */
-export function createMotion({ current, change, hour: day, still, busy }) {
+/** @param {{current: () => any, change: (patch: any) => unknown, hour: Pick<Hand, 'take' | 'taken'>, view: Pick<Hand, 'take' | 'taken'>, still: () => boolean, busy: () => boolean}} given
+ *   `hour` and `view` are how a person takes each, and whether something new has it; `still` says that nothing may move by itself */
+export function createMotion({ current, change, hour: day, view, still, busy }) {
   let frame = 0;
-  let turning = 0;
   let running = 0;
-  /** the gaze as a practice's last turn left it, or null once another hand has moved it */
-  let turned = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
   let growing = 0;
   let changing = 0;
   /** the hour a run is on its way to */
   let toward = /** @type {number|null} */ (null);
-  /** End the turn of the gaze; the day's run, the weather and what grows go on. */
+  /** End the turn to a view; the day's run, the weather and what grows go on. */
   function halt() {
     cancelAnimationFrame(frame);
-    cancelAnimationFrame(turning);
-    turned = null;
   }
-  const person = { change, ...day };
   /** Bring some fields to where they go in so many seconds: any other hand on them ends it, as does `ended`. `keep` is given each
    * frame asked for, to end it by. */
   function bring(fields, at, seconds, move, keep, ended = () => false, over = () => {}) {
-    const began = performance.now();
+    let began = performance.now();
+    let before = began;
     // (what else changes meanwhile, such as the growth, is not its business)
     let expected = current();
     const step = (now) => {
-      if (fields.some((field) => current()[field] !== expected[field]) || busy() || ended()) return over();
-      const t = Math.min(1, (now - began) / 1000 / seconds);
+      if (fields.some((field) => current()[field] !== expected[field]) || ended()) return over();
+      // (it waits while the page is busy, and goes on from where it was)
+      if (busy()) began += now - before;
+      before = now;
+      if (busy()) return keep(requestAnimationFrame(step));
+      const t = still() ? 1 : Math.min(1, (now - began) / 1000 / seconds);
       move(at(ease(Math.max(0, t))));
       expected = current();
       if (t < 1) keep(requestAnimationFrame(step));
@@ -50,7 +49,7 @@ export function createMotion({ current, change, hour: day, still, busy }) {
     keep(requestAnimationFrame(step));
   }
   /** Run to a date and an hour, always onward through the day. @param {{date?: string, hour?: number}} to @param {number} seconds */
-  function run(to, seconds, hand = person) {
+  function run(to, seconds, hand = { change, ...day }) {
     cancelAnimationFrame(running);
     toward = null;
     // (before the first step, for a passing hour would be moved by then)
@@ -69,59 +68,24 @@ export function createMotion({ current, change, hour: day, still, busy }) {
       toward = null;
     });
   }
-  /** Turn to a view, the shorter way round. @param {{yaw?: number, pitch?: number, fov?: number}} to @param {number} seconds */
-  function glide(to, seconds) {
+  /** Turn to a view, the shorter way round: a person's act, or another `hand`'s.
+   * @param {{pan?: number, tilt?: number, fov?: number}} to @param {number} seconds */
+  function glide(to, seconds, hand = { change, ...view }) {
     halt();
+    hand.take();
     const start = current();
-    const { yaw, pitch, fov } = { ...start, ...to };
-    const round = wrap(yaw - start.yaw + 180, 360) - 180;
+    const { pan, tilt, fov } = { ...start, ...to };
+    const round = wrap(pan - start.pan + 180, 360) - 180;
     const at = (t) => ({
-      yaw: start.yaw + round * t,
-      pitch: start.pitch + (pitch - start.pitch) * t,
+      pan: start.pan + round * t,
+      tilt: start.tilt + (tilt - start.tilt) * t,
       fov: start.fov * (fov / start.fov) ** t,
     });
-    if (still()) return void change(at(1));
-    bring(['yaw', 'pitch', 'fov'], at, seconds, change, (id) => {
+    if (still()) return void hand.change(at(1));
+    const keep = (id) => {
       frame = id;
-    });
-  }
-  /** Turn the gaze for a practice, beside whatever else goes on, the day's passing too: at once for its `first` turn, and
-   * then only while the gaze is as the last one left it, so whoever looks elsewhere keeps their own. */
-  function turn(gaze, seconds, first) {
-    cancelAnimationFrame(turning);
-    if (first) cancelAnimationFrame(frame);
-    const start = current();
-    if (!first && !(turned && start.yaw === turned.yaw && start.pitch === turned.pitch && start.fov === turned.fov)) {
-      turned = null;
-      return;
-    }
-    const round = wrap(gaze.yaw - start.yaw + 180, 360) - 180;
-    const began = performance.now();
-    const go = (t) => {
-      change({
-        yaw: start.yaw + round * t,
-        pitch: start.pitch + (gaze.pitch - start.pitch) * t,
-        fov: start.fov * (gaze.fov / start.fov) ** t,
-      });
-      // (as it was taken: a lens may bound it)
-      const { yaw, pitch, fov } = current();
-      turned = { yaw, pitch, fov };
     };
-    if (still()) return go(1);
-    const { yaw, pitch, fov } = start;
-    turned = { yaw, pitch, fov };
-    const step = (now) => {
-      const at = current();
-      if (!turned || at.yaw !== turned.yaw || at.pitch !== turned.pitch || at.fov !== turned.fov) {
-        turned = null;
-        return;
-      }
-      const t = still() ? 1 : Math.min(1, Math.max(0, (now - began) / 1000 / seconds));
-      const waits = busy();
-      if (!waits) go(ease(t));
-      if (t < 1 || waits) turning = requestAnimationFrame(step);
-    };
-    turning = requestAnimationFrame(step);
+    bring(['pan', 'tilt', 'fov'], at, seconds, hand.change, keep, hand.taken);
   }
   /** Let everything living grow, or draw back, to a share of its growth; one may look about meanwhile. */
   function grow(to) {
@@ -171,12 +135,15 @@ export function createMotion({ current, change, hour: day, still, busy }) {
   }
   return {
     glide,
+    /** a hand on the picture ends the turn, and whatever leads the view leads it no more */
+    halt() {
+      halt();
+      view.take();
+    },
     run,
     /** the hour that a run is still on its way to, as `aim` */
     aim: () => /** @type {{aim?: number}} */ (toward === null ? {} : { aim: toward }),
-    turn,
     grow,
     weather,
-    halt,
   };
 }
