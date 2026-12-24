@@ -64,8 +64,7 @@ export async function createFloor(device, formats, stats) {
   };
 }
 
-// The other order (draw.js, coverFirst; the benchmark's alone until a phone has shown it right): what is solid first, in a
-// pass of its own that keeps its depth. Then a mask, 0 where something solid is before the land, so that the land there is
+// The picture's order (draw.js): what is solid first, in a pass of its own that keeps its depth. Then a mask, 0 where something solid is before the land, so that the land there is
 // turned away before it is lit; and after the land the depths themselves again, for what is blended.
 const MASK = /* wgsl */ `
 @group(0) @binding(0) var hits: texture_2d<f32>;

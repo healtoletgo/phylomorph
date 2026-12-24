@@ -61,28 +61,11 @@ const WARM = 6;
 // out of the picture: the kernel's nearest to the picture before the grass). The hits pass marches the bare ground (no
 // raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
 // The layers are switched by leaving one's draws out.
-const LAYERS = [
-  'water',
-  'plants',
-  'rocks',
-  'stones',
-  'clouds',
-  'airborne',
-  'people',
-  'seed',
-  'breathing',
-  'falling',
-  'night',
-  'within',
-  'becoming',
-  'attending',
-  'bell',
-  'attention',
-  'mist',
-  'moons',
-  'walking',
-  'look',
-];
+// Only what draws in the view they are timed in has a row: the others read 0 there (2026-12-24, the phone: 0.24 ms or
+// less) and took the run past its budget.
+const LAYERS = ['water', 'plants', 'rocks', 'stones', 'clouds', 'people'];
+const QUIET =
+  'airborne, seed, breathing, falling, night, within, becoming, attending, bell, attention, mist, moons, walking, look';
 const SWITCHES = ['grassCode', ...LAYERS];
 const switched = (blades, off) => ({ blades, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) });
 /** everything on, with the blades and without */
@@ -215,53 +198,6 @@ async function segment(runtime, patch) {
   };
 }
 
-/**
- * The other drawing order (depth.js, createMask: what is solid first, the land only where it shows) against the page's: its
- * cost with everything on, and its picture. It becomes the page's own once a phone shows the two alike: a first form of it
- * left land black there and nowhere else (307ed21b).
- */
-async function orders(runtime, view) {
-  const { target } = runtime;
-  const full = (patch) => ({ ...view, lens: 'perspective', hour: 10, ...patch });
-  const spans = [[], []];
-  let differ = 0;
-  let black = 0;
-  let pixels = 0;
-  const { held } = runtime.windClock;
-  try {
-    for (const on of [false, true, false, true]) {
-      await target.coverFirst(on);
-      const { interval } = await load(runtime, (i) => full({ fov: 78, yaw: 8 + 15 * i, pitch: 0 }));
-      spans[Number(on)].push(interval);
-    }
-    runtime.windClock.held = 20; // (one moment for both pictures: the grass moves)
-    for (const patch of [
-      { fov: 78, yaw: 0, pitch: 0 },
-      { fov: 57, yaw: 9, pitch: -80 },
-      { fov: 40, yaw: 200, pitch: -8 },
-      { fov: 5, yaw: 74, pitch: 9 },
-    ]) {
-      const shown = [];
-      for (const on of [false, true]) {
-        await target.coverFirst(on);
-        shown.push(await target.pixels(runtime.prepare(full(patch), w, h), w, h));
-      }
-      const [one, two] = shown;
-      for (let i = 0; i < one.length; i += 4) {
-        const most = (rgba) => Math.max(rgba[i], rgba[i + 1], rgba[i + 2]);
-        if ([0, 1, 2].some((c) => Math.abs(one[i + c] - two[i + c]) > 8)) differ++;
-        if (most(two) < 4 && most(one) >= 12) black++;
-        pixels++;
-      }
-    }
-  } finally {
-    runtime.windClock.held = held;
-    await target.coverFirst(false);
-  }
-  const [land, solid] = spans.map((all) => Math.min(...all));
-  return `Solid things first, land where it shows · ${ms(solid)} ms, the page's order ${ms(land)} · of ${pixels} pixels ${differ} differ, ${black} turned black`;
-}
-
 /** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] */
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the benchmark reads as one run
 export async function measure(runtime, canvas, view, run = {}) {
@@ -361,6 +297,7 @@ export async function measure(runtime, canvas, view, run = {}) {
     const ref = results.filter((r) => r.view === v && r.row.blades);
     lines.push(`${name} · blades on (reference) · ${show(ref)}`);
   }
+  lines.push(`Not timed (they draw next to nothing in these views): ${QUIET}`);
   for (const line of lines.slice(1)) message(line);
   // what the blades are: counted by the draw, for the last frame of the first blades-on row
   const count = (n) => n.toLocaleString('en-US');
@@ -390,8 +327,6 @@ export async function measure(runtime, canvas, view, run = {}) {
     );
   let light = null,
     rebuilds = 0;
-  const order = stopped === null ? await orders(runtime, view) : 'Drawing orders not compared (stopped)';
-  message(order);
   // only the rows that wait for each frame
   const intervals = results.filter((r) => r.row.blades).map((r) => r.interval);
   if (stopped === null) {
@@ -482,7 +417,6 @@ export async function measure(runtime, canvas, view, run = {}) {
     light
       ? `24 h relight · ${light.gpu ? ms(light.gpu.medianMs) : 'n/a'} ms · 0 terrain or pipeline rebuilds`
       : '24 h relight · not run',
-    order,
     probeNote,
     stopped !== null ? `Stopped at row ${stopped} of ${total} · ${time}` : `Took ${time}`,
   ].join('\n');

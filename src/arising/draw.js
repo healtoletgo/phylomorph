@@ -81,7 +81,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   let solidDepth = /** @type {GPUTextureView | null} */ (null);
   const reach = fieldSpec?.blades ? createReach(device, stats) : null;
   let mask = null;
-  let builtMask = null;
   stats.field = field?.stats ?? null;
 
   function updateBindings(view, sampler) {
@@ -161,7 +160,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     else if (hitsSpec) hits = await createHits(device, hitsSpec, stats, updateBindings);
     else updateBindings(null, null);
     if (fieldSpec?.blades) {
-      floor = await createFloor(device, formats, stats);
+      [floor, mask] = await Promise.all([createFloor(device, formats, stats), createMask(device, formats, stats)]);
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
       blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
         fail(error, 'Drawing the meadow'),
@@ -261,7 +260,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       for (const layer of standing) layer.solid?.(pass, targetFormat);
     };
     const depth = blades ? depthFor('picture', width, height) : undefined;
-    if (mask && depth) {
+    if (depth) {
+      // what is solid first, then the land only where it shows (depth.js, createMask)
       pass = begin(true, false, depth);
       floor(pass, targetFormat, retained[0]);
       solids();
@@ -272,10 +272,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       land();
       mask(pass, targetFormat, 'again', retained[0], held);
     } else {
-      pass = begin(true, !(reads && depth), depth);
-      if (depth) floor(pass, targetFormat, retained[0]);
+      pass = begin(true, true);
       land();
-      solids();
     }
     if (reads && depth) {
       pass.end();
@@ -376,12 +374,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       layersOn = on;
       drawn = on ? [...layers] : [];
       shadow?.show(on);
-      lastWidth = 0;
-    },
-    /** Bench only: draw what is solid first and the land only where it shows (depth.js), or the page's own order. */
-    async coverFirst(on) {
-      if (on && !builtMask) builtMask = await createMask(device, formats, stats);
-      mask = on ? builtMask : null;
       lastWidth = 0;
     },
     /** Bench only: leave this one layer out of the picture (its shadow stays), or none (null). */
