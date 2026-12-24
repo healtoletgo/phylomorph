@@ -33,7 +33,7 @@ Each week has a question about how it works and something beautiful to show for 
 - [x] Grass under a low sun: Landfall's glows warm and yellow where the sun comes through it; the Eye's stays dark green (bearing 60, 17:00).
 - [x] Seed heads on the grass, in patches, on taller stalks (head_shapes.wgsl).
 - [x] Seeds drifting on the air by day and fireflies at dusk (airborne.js).
-- [ ] White cedars and paper birches, as round Ottawa (Shawn, 2026-12-23): the cedar's shape, flat sprays and stringy trunk, the birch's white peeling bark. Design: meta/design/cedar-birch.md. Tulku has it.
+- [x] White cedars and paper birches, as round Ottawa (Shawn, 2026-12-23): the cedar's shape, flat sprays and stringy trunk, the birch's white peeling bark. Design: meta/design/cedar-birch.md. Tulku has it.
 - [ ] The land's heights differ from Landfall's far out: up to 98 m at 5 to 17 km (Tulku, 2026-12-23). Find the cause.
 - [x] The water (water.js): the river at Landfall's level, its current, ripples, swell, standing waves and painted whitewater, and the sea's surf; the bed seen through it, and the sun's image in it.
 - [x] Clouds: the cumulus of the V8 weather, by day, at sunset and at night (clouds.js).

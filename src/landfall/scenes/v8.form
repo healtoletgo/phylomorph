@@ -414,6 +414,24 @@ world {
       where = @182°/58m; height = 6.5m; crownWidth = 7.9m; crownBase = 2.2m; habit = "deciduous" }
   }
 
+  // The trees round Ottawa: white cedars over the river, paper birches before the sea and on the hillside.
+  part ottawa = object {
+    let cedar = tree { height = 9m; crownWidth = 3.1m; crownBase = 0.5m; habit = "white cedar" }
+    let birch = tree { height = 13m; crownWidth = 5.5m; crownBase = 5.2m; habit = "paper birch"; stems = 3 }
+    part cedarNear = cedar {
+      where = @110°/10m; height = 9m; crownWidth = 3.6m; crownBase = 3.3m; stems = 2 }
+    part cedarBankA = cedar { where = @130°/21m; height = 9.6m }
+    part cedarBankB = cedar { where = @126.5°/24m; height = 7.4m; crownWidth = 2.6m }
+    part cedarBankC = cedar { where = @133°/26m; height = 10.8m; crownWidth = 3.5m }
+    part birchNear = birch { where = @226°/13.5m; height = 13m; crownWidth = 6m; crownBase = 5.6m }
+    part birchShoreA = birch { where = @221.5°/22m; stems = 2 }
+    part birchShoreB = birch { where = @230°/25m; height = 11m; crownWidth = 4m; stems = 1 }
+    part birchHillside = population {
+      of = birch; where = within(@106°/62m, 16m); spacing = 8m; scale = 0.7..1.1 }
+    part cedarHillside = population {
+      of = cedar; where = within(@74°/88m, 20m); spacing = 7m; scale = 0.6..1.2 }
+  }
+
   // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord
   // (the water's own surface says where that is).
   // Two dreamed patches (the language's proof; the wind that shows them is not in Bedrock yet): the grass round

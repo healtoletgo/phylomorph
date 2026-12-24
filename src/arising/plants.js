@@ -1,5 +1,5 @@
 // The plants of the V8 land: trees, ferns and shrubs, as Landfall makes and draws them.
-import { BARK, BARK_SIDE } from './bark-wgsl.js';
+import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { ground } from './ground.js';
 import { paint, pictures, shrink } from './pictures.js';
@@ -262,7 +262,7 @@ export async function createPlants(context, asked) {
       depthStencil: shade.veil.depthStencil,
     });
   }
-  const bark = pictures(gpu, 'Arising bark', BARK_SIDE, 2);
+  const bark = pictures(gpu, 'Arising bark', BARK_SIDE, BARKS);
   async function skin() {
     await paint(device, 'Arising bark', bark, BARK);
     await shrink(device, bark);

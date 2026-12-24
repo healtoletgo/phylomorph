@@ -129,7 +129,12 @@ test('the whole v8 scene: its river is cut into the ground, its views are writte
   }
   assert.deepEqual([atSea, w.whitewater.length - atSea], [7, 24]);
   assert.deepEqual(w.notDrawn, [], 'no form waits');
-  assert.deepEqual([w.plants.length, w.populations.length], [31, 12]);
+  assert.deepEqual([w.plants.length, w.populations.length], [38, 14]);
+  const habits = new Set(w.plants.flatMap((t) => (t.kind === 'tree' ? [t.habit] : [])));
+  assert.deepEqual([...habits].sort(), ['deciduous', 'paper birch', 'pine', 'white cedar']);
+  const clump = 'stems = 3';
+  assert.ok(file('scenes/v8.form').includes(clump));
+  assert.throws(() => world(file('scenes/v8.form').replace(clump, 'stems = 2.5'), prelude), /a whole number of stems/);
   // a plant is told by the form it is made from: a reed and a shrub both write their stems
   const kinds = new Set(w.populations.flatMap((p) => p.plants.map((t) => t.kind)));
   assert.deepEqual([...kinds].sort(), ['reed', 'shrub', 'tree']);

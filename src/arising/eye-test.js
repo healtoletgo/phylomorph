@@ -63,7 +63,7 @@ const WARM = 6;
 // raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
 // The layers (water, plants, rocks, stones, clouds) are switched by leaving one's draws out; with depthWrite off there is no depth
 // to test them against, so all of them are out and its row says so.
-const LAYERS = ['water', 'plants', 'rocks', 'stones', 'clouds'];
+const LAYERS = ['water', 'plants', 'rocks', 'stones', 'clouds', 'airborne'];
 const SWITCHES = ['depthWrite', 'grassCode', ...LAYERS];
 const SAID = { depthWrite: 'depthWrite and every layer' };
 const switched = (blades, off) => ({ blades, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) });

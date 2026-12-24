@@ -125,7 +125,7 @@ struct Lit {
   widths: u32,         // in halves: half its width at each end as it is drawn
   sideA: u32,          // the way across it at each end (wayIn)
   sideB: u32,
-  which: u32,          // 32 x its plant + 16 if its bark is a broad tree's + its picture + 2
+  which: u32,          // 128 x its plant + 32 x its bark's picture + its own picture + 2
   sun: array<u32, 2>,  // colours (paintIn): the lights at each end,
   sky: array<u32, 2>,
   air: u32,            // the air before it,
@@ -244,6 +244,27 @@ fn pieceOf(place: u32) -> u32 {
   }
   return runs[low].y + place - runs[low].x;
 }
+// What each kind of plant is coloured, by its number (trees.ts, leavesOf): needles and fronds, broad leaves, a shrub, a
+// reed, a white cedar, a paper birch. Its leaves, from one plant to another, and what they let through:
+const LEAF = array<array<vec3f, 3>, 6>(
+  array(vec3f(0.050, 0.098, 0.030), vec3f(0.085, 0.125, 0.030), vec3f(0.05, 0.07, 0.015)),
+  array(vec3f(0.088, 0.200, 0.016), vec3f(0.135, 0.225, 0.016), vec3f(0.20, 0.30, 0.010)),
+  array(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), vec3f(0.20, 0.30, 0.010)),
+  array(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), vec3f(0.20, 0.30, 0.010)),   // (a plume)
+  array(vec3f(0.092, 0.158, 0.026), vec3f(0.130, 0.182, 0.032), vec3f(0.09, 0.12, 0.014)),
+  array(vec3f(0.098, 0.190, 0.026), vec3f(0.145, 0.220, 0.032), vec3f(0.24, 0.33, 0.020)));
+// how much its shoots differ from one another,
+const LEAF_VARIES = array<f32, 6>(1.0, 1.0, 1.0, 1.0, 0.45, 0.8);
+// its wood,
+const WOOD = array<array<vec3f, 2>, 6>(
+  array(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126)),
+  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
+  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
+  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
+  array(vec3f(0.215, 0.180, 0.155), vec3f(0.200, 0.155, 0.128)),
+  array(vec3f(0.600, 0.580, 0.530), vec3f(0.680, 0.660, 0.620)));
+// and which picture its bark is (bark-wgsl.js)
+const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
 @compute @workgroup_size(64) fn lit_cs(@builtin(global_invocation_id) id: vec3u) {
   if id.x >= runs[0].y { return; }
   let piece = pieces[pieceOf(id.x)];
@@ -269,25 +290,19 @@ fn pieceOf(place: u32) -> u32 {
   let px = pixelSize() * far;
   let toEye = -mid / far;
   let sunward = turned(lightWay());
-  let pine = crown.w < 0.5;
   let own = fract(tree * 0.754877);
   var tint: vec3f;
   var through = vec3f(0.0);
+  let kind = u32(crown.w);
   if leaf {
-    if crown.w > 2.5 { tint = mix(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), own); }   // a plume
-    else if pine { tint = mix(vec3f(0.050, 0.098, 0.030), vec3f(0.085, 0.125, 0.030), own); }
-    else if crown.w > 1.5 { tint = mix(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), own); }
-    else { tint = mix(vec3f(0.088, 0.200, 0.016), vec3f(0.135, 0.225, 0.016), own); }
-    tint *= 0.6 + 0.8 * shoot;
+    tint = mix(LEAF[kind][0], LEAF[kind][1], own) * mix(1.0, 0.6 + 0.8 * shoot, LEAF_VARIES[kind]);
     // light that comes through toward the eye, most when the light is behind
-    through = select(vec3f(0.20, 0.30, 0.010), vec3f(0.05, 0.07, 0.015), pine)
-      * (0.35 + 1.3 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
+    through = LEAF[kind][2] * (0.35 + 1.3 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
   } else if picture == -2 {
     // a reed is straw at its foot and green above
     let green = mix(vec3f(0.055, 0.125, 0.032), vec3f(0.105, 0.165, 0.040), own);
     tint = mix(vec3f(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, (mid.y - foot.y) / plant.height));
-  } else if pine { tint = mix(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126), own); }
-  else { tint = mix(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140), own); }
+  } else { tint = mix(WOOD[kind][0], WOOD[kind][1], own); }
   var one: Light;
   var two: Light;
   var sideA: vec3f;
@@ -320,7 +335,7 @@ fn pieceOf(place: u32) -> u32 {
   o.widths = pack2x16float(wide);
   o.sideA = wayIn(sideA);
   o.sideB = wayIn(sideB);
-  o.which = 32u * number + select(16u, 0u, pine) + u32(picture + 2);
+  o.which = 128u * number + 32u * BARK_OF[kind] + u32(picture + 2);
   o.sun = array(paintIn(one.sun), paintIn(two.sun));
   o.sky = array(paintIn(one.sky), paintIn(two.sky));
   o.air = paintIn(0.5 * (one.air + two.air));
@@ -350,7 +365,7 @@ struct Corner {
   let end = vec3f((*l).a[0], (*l).a[1], (*l).a[2]) + way * c.y;
   let wide = unpack2x16float((*l).widths)[id >> 1u];
   let side = wayOut(select((*l).sideB, (*l).sideA, c.y < 0.5));
-  let picture = i32((*l).which & 15u) - 2;
+  let picture = i32((*l).which & 31u) - 2;
   var across = c.x * wide;
   var uv = vec2f(0.5 + 0.5 * c.x, 1.0 - c.y);
   if picture < 0 {
@@ -384,7 +399,7 @@ fn seenAt(c: Corner) -> Seen {
   let which = (*l).which;
   var v: Seen;
   v.uv = c.at.xy;
-  v.picture = i32(which & 15u) - 2;
+  v.picture = i32(which & 31u) - 2;
   let leaf = v.picture >= 0;
   v.tint = paintOut((*l).tint);
   v.through = paintOut((*l).through);
@@ -406,7 +421,7 @@ fn seenAt(c: Corner) -> Seen {
     v.widths = vec3f(least, px, wide / least);
     v.high = 64.0 * unpack2x16snorm((*l).more).x + t * way.y;
   }
-  v.skin = vec4f(unpack2x16unorm((*l).own), f32((which >> 4u) & 1u), f32(which >> 5u));
+  v.skin = vec4f(unpack2x16unorm((*l).own), f32((which >> 5u) & 3u), f32(which >> 7u));
   return v;
 }
 // what a leaf shows: its light, and the share of the pixel it covers
@@ -452,7 +467,18 @@ fn woodSeen(v: Seen, skin: vec4f, closer: vec4f) -> vec3f {
   let salt = streamSalt(u32(v.skin.w), S_TREE_BARK);
   let patch_ = vnoise(q * vec2f(5.0, 3.2) + 9.0, salt);
   let tone = skin.w + 0.5 * (closer.w - 0.5);
-  let rust = select(vec3f(0.150, 0.112, 0.076), vec3f(0.200, 0.112, 0.074), v.skin.z < 0.5);
+  if v.skin.z > 2.5 {
+    // a birch: chalk white, black in its marks, pink where a sheet has curled away; black and rough at its foot, and
+    // its young wood brown
+    var paper = mix(vec3f(0.04, 0.034, 0.03), v.tint * (0.86 + 0.28 * patch_), smoothstep(0.2, 0.75, high));
+    paper = mix(paper, vec3f(0.52, 0.29, 0.18), 0.8 * skin.w);
+    let old = 1.0 - smoothstep(0.1, 1.0, v.high + 1.3 * (patch_ - 0.5));
+    paper = mix(paper, vec3f(0.085, 0.072, 0.062) * (0.5 + closer.z), 0.85 * old * stout);
+    paper = mix(vec3f(0.095, 0.062, 0.045), paper, smoothstep(0.014, 0.042, v.widths.x));
+    return paper * (v.sun * max(dot(n, sunward), 0.0) + v.sky * (0.85 + 0.25 * n.y));
+  }
+  // (the pine's flakes and the cedar's are the redder)
+  let rust = select(vec3f(0.150, 0.112, 0.076), vec3f(0.200, 0.112, 0.074), v.skin.z != 1.0);
   var col = v.tint * (0.66 + 0.7 * skin.w);
   col = mix(col, rust, 0.7 * smoothstep(0.52, 0.8, tone) * (1.0 - smoothstep(0.45, 0.75, high)));
   col *= 0.6 + 0.8 * closer.z;
@@ -481,7 +507,7 @@ fn finished(v: Seen, col: vec3f) -> vec3f { return shown(byNight(col) + v.air); 
 // (it blends and writes no depth, so a pixel with nothing to show gives nothing and stops there: a good part of a leaf's
 // square is empty. Leaf or wood is the same over a whole piece, so a texture read behind that branch has its neighbours)
 @fragment @diagnostic(off, derivative_uniformity) fn blended(c: Corner) -> @location(0) vec4f {
-  let picture = i32(lit[c.piece].which & 15u) - 2;
+  let picture = i32(lit[c.piece].which & 31u) - 2;
   var col: vec3f;
   var share: f32;
   if picture >= 0 {

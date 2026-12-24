@@ -8,7 +8,7 @@ import { evalField, type Node, standsWhere } from '../landfall/field.ts';
 import { hash3, STREAM, streamSalt } from '../landfall/hash.ts';
 import type { Rock } from '../landfall/populations.ts';
 import { form, NEAR_FINE, placeStones, VARIANTS } from '../landfall/stone-forms.ts';
-import { type Plant, ROOTS, trunkOf } from '../landfall/trees.ts';
+import { type Plant, ROOTS, shedsNeedles, trunkOf } from '../landfall/trees.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 // @ts-expect-error (the same)
@@ -122,7 +122,7 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
   for (const plant of standing(asked.plants, land)) {
     const reach = ROOTS * trunkOf(plant);
     if (reach <= 0) continue;
-    const pine = plant.kind === 'tree' && plant.habit === 'pine';
+    const pine = shedsNeedles(plant);
     near(plant.x, plant.z, (pine ? 6 : 2) * reach, (at, d) => {
       if (pine) needles[at] = Math.max(needles[at] as number, 1 - smooth(0.8, 6, d / reach));
       if (d < 2 * reach) left[at] = Math.min(left[at] as number, mix(0.12, 1, smooth(0.5, 1.5, d / reach)));

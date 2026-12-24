@@ -1416,24 +1416,30 @@ function thingOf(
     const x = given(v, n, at);
     return x?.t === 'num' && x.dim === 'length' && x.v > 0 ? x.v : wrong(n, `a ${n} in metres, over 0`, write);
   };
+  const whole = (n: string, eg: number): number => {
+    const x = given(v, n, at);
+    return x?.t === 'num' && x.dim === 'none' && x.v >= 1 && Number.isInteger(x.v)
+      ? x.v
+      : wrong(n, `a whole number of ${n}, 1 or more`, `${n} = ${eg}`);
+  };
   const number = numberOf(v, path, at);
   const { x, z } = stands();
   const height = metres('height', 'height = 1m');
   if (kind === 'fern' || kind === 'shrub' || kind === 'reed') {
     const count = kind === 'fern' ? 'fronds' : 'stems';
-    const n = given(v, count, at);
-    if (n?.t !== 'num' || n.dim !== 'none' || n.v < 1 || !Number.isInteger(n.v))
-      return wrong(count, `a whole number of ${count}, 1 or more`, `${count} = 5`);
+    const n = whole(count, 5);
     const body = { x, z, height, width: metres('width', 'width = 1m'), number };
-    return { plant: kind === 'fern' ? { ...body, kind, fronds: n.v } : { ...body, kind, stems: n.v } };
+    return { plant: kind === 'fern' ? { ...body, kind, fronds: n } : { ...body, kind, stems: n } };
   }
   if (kind === 'rock') return { rock: { x, z, height, width: metres('width', 'width = 1m'), number } };
   const habit = given(v, 'habit', at);
   const known = HABITS.find((h) => habit?.t === 'str' && h === habit.v);
   if (!known) return wrong('habit', 'a habit something draws', `habit = ${HABITS.map((h) => `"${h}"`).join(' or ')}`);
   const crownWidth = metres('crownWidth', 'crownWidth = 4m');
+  const crownBase = metres('crownBase', 'crownBase = 1m');
+  const stems = whole('stems', 1);
   return {
-    plant: { kind, x, z, height, crownWidth, crownBase: metres('crownBase', 'crownBase = 1m'), habit: known, number },
+    plant: { kind, x, z, height, crownWidth, crownBase, habit: known, stems, number },
   };
 }
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */

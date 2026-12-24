@@ -139,6 +139,7 @@ export async function createAirborne({ device, code, layout, group, formats, dep
   device.queue.writeBuffer(number, 0, Uint32Array.of(seed, 0, 0, 0));
   const numbered = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: number } }] });
   return {
+    name: 'airborne',
     blended(pass, format) {
       const [east, up] = view().subarray(20, 22); // the sun's way (light.wgsl sunWay)
       if (seedsAt(up) <= 0 && firefliesAt(east, up) <= 0) return;

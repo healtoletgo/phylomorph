@@ -16,16 +16,18 @@ Shawn, 2026-12-23: the two trees common round their home in Ottawa, each true to
 part cedarA = tree { where = @N.2/18m; height = 10m; crownWidth = 3.2m; crownBase = 0.5m; habit = "white cedar"; stems = 2 }
 ```
 
-What a habit is, is gathered in one table in trees.ts, read everywhere that now asks `habit === 'pine'`: how it grows (`grow`), its trunk's girth, which leaf pictures, which bark, and the shader's number for its colours. A fifth tree is then one row, one way of growing, and its pictures.
+`height` is the tallest stem's, `crownWidth` all their crowns together. Stems are made in `treeOf`, so every habit can have several.
+
+What a habit is, is gathered in one table in trees.ts (`HABIT`): how it grows, its girth, lean, roots, crown and needles, its leaf pictures, and its number in the shader, where the colours and the bark are looked up by that number. A fifth tree is one row, one way of growing, and its pictures.
 
 ## Language check
 
 - Words: two values of `habit` (the common names, as `"pine"` is one). `stems` is reused with the meaning it has on shrub and reed. No new form, kind or verb.
 - Kinds: only `tree`. A `population` of either works as it does for any tree.
 - Kernel: unchanged.
-- Second paths: `habit === 'pine'` is asked in six places today (trees.ts, ground-cover.ts, the shader's `crown.w`); the table replaces them.
-- Holes: closes "a tree with several stems". `"deciduous"` is a class where the others are species: it stays, because old scenes say it.
+- Second paths: `habit === 'pine'` was asked in nine places (Orin's count); the table replaces them. The trees are said in `v8.form` with everything else that stands there. Landfall read that file too, so its last build was frozen first.
+- Holes: closes "a tree with several stems".
 
-## Open
+## Open, for Shawn
 
-- Landfall (frozen) reads the same scene file and the same trees.ts, but has its own shader and 8 leaf pictures. The new trees must not break it: they are placed only in the Eye, or Landfall draws them with the leaves and bark it has. Proposed: the Eye adds them from its own list, so the frozen page keeps its picture.
+- `habit` means a plant's form of growth, and a paper birch is deciduous too, so the four values are not of one sort. Orin recommends `species`, with a real species for `"deciduous"` (seven uses, all in v8.form).

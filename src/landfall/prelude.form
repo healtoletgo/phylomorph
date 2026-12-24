@@ -136,13 +136,15 @@ let grass = object {
   input damping: Field = 0
   input lean: Field = 0
 }
-// A tree. habit: "pine" or "deciduous".
+// A tree. habit: "pine", "deciduous", "white cedar" or "paper birch". stems: how many rise from its root, the tallest
+// `height` high, their crowns together `crownWidth` across.
 let tree = object {
   input where: Place
   input height: Length
   input crownWidth: Length
   input crownBase: Length
   input habit: Text = "pine"
+  input stems: Number = 1
 }
 // A fern: its fronds rise from one place on the ground and lean out all round, `width` across their tips.
 let fern = object {

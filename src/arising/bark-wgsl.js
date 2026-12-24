@@ -1,8 +1,11 @@
-// Landfall's bark (src/landfall/bark.ts) in WGSL: two square pictures that repeat, the pine's and the broad leaf's.
+// Landfall's bark (src/landfall/bark.ts) in WGSL: square pictures that repeat, the pine's and the broad leaf's; and two of
+// the Eye's own: the cedar's (narrow strips that run up it, cross and fray) and the birch's (paper, with marks across it).
 // Red and green: the way it faces, round the limb and along it; blue: how high; alpha: its colour's number.
 import { NOISE } from './noise.js';
 
 export const BARK_SIDE = 512;
+/** how many: the pine's, the broad leaf's, the cedar's, the birch's */
+export const BARKS = 4;
 /** a picture's size on the wood, metres: round the limb, along it */
 export const BARK_M = [0.8, 1.6];
 
@@ -45,8 +48,56 @@ fn plateAt(uv: vec2f, n: vec2f, k: u32) -> vec2f {
   }
   return vec2f(next - near, own);
 }
+// marks across the birch, one to a cell at most: how far a place is inside one, 0 to 1. shape: half a cell's share it is
+// long, how tall, how many cells have one, and how far its ends hang
+fn marks(uv: vec2f, n: vec2f, shape: vec4f, k: u32) -> f32 {
+  let p = uv * n;
+  let c = vec2i(floor(p));
+  let salt = saltOf(k);
+  var most = 0.0;
+  for (var b = -1; b <= 1; b++) {
+    for (var a = -1; a <= 1; a++) {
+      let q = c + vec2i(a, b);
+      let r = rand4(salt, wrapped(q, vec2i(n)));
+      if r.x > shape.z { continue; }
+      let d = p - vec2f(q) - vec2f(0.5) - 0.7 * (r.yz - 0.5);
+      let along = abs(d.x) / (shape.x * (0.3 + 0.7 * r.w));
+      let over = abs(d.y + shape.w * abs(d.x)) / (shape.y * sqrt(max(1.0 - along * along, 0.0)) + 1e-4);
+      most = max(most, (1.0 - smoothstep(0.6, 1.0, over)) * step(along, 1.0));
+    }
+  }
+  return most;
+}
+// the cedar: long strips that lie along it, part and join; the furrows run where a stretched noise crosses its middle
+fn strips(uv: vec2f) -> vec2f {
+  let sway = vec2f(noiseAt(uv, vec2f(4.0, 3.0), 2u) - 0.5 + 0.35 * (noiseAt(uv, vec2f(9.0, 12.0), 3u) - 0.5), 0.0);
+  let at = uv + 0.09 * sway;
+  let wide = noiseAt(at, vec2f(20.0, 2.0), 0u);
+  let fine = noiseAt(at, vec2f(48.0, 5.0), 1u);
+  let thread = noiseAt(at, vec2f(120.0, 10.0), 4u);
+  let furrow = smoothstep(0.02, 0.32, abs(wide - 0.5) * 2.0);
+  let split = smoothstep(0.0, 0.3, abs(fine - 0.5) * 2.0);
+  let high = (0.18 + 0.82 * furrow) * (0.55 + 0.45 * split) + 0.28 * (thread - 0.5);
+  return vec2f(clamp(high, 0.0, 1.0), 0.45 * fine + 0.35 * noiseAt(uv, vec2f(12.0, 3.0), 5u) + 0.2 * thread);
+}
+// the birch: how high (black in its marks), and how much of the pink under its paper shows
+fn paper(uv: vec2f) -> vec2f {
+  let torn = vec2f(noiseAt(uv, vec2f(12.0, 20.0), 2u), noiseAt(uv, vec2f(9.0, 30.0), 3u)) - 0.5;
+  let rough = noiseAt(uv, vec2f(40.0, 160.0), 0u);
+  let at = uv + torn * vec2f(0.03, 0.006);
+  let short_ = marks(at, vec2f(12.0, 64.0), vec4f(0.45, 0.17, 0.4, 0.0), 4u);
+  let long_ = marks(at, vec2f(5.0, 26.0), vec4f(0.5, 0.09, 0.4, 0.0), 5u);
+  let scar = marks(at + 0.012 * vec2f(0.0, rough), vec2f(2.0, 4.0), vec4f(0.34, 0.09, 0.3, 0.35), 6u);
+  // where a sheet has curled away: its edge stands up, and what is under it is pink
+  let curl = marks(at, vec2f(3.0, 9.0), vec4f(0.5, 0.22, 0.24, 0.1), 7u);
+  let lip = marks(at - vec2f(0.0, 0.016), vec2f(3.0, 9.0), vec4f(0.5, 0.22, 0.24, 0.1), 7u);
+  let high = 0.86 + 0.1 * rough - 0.5 * short_ - 0.66 * long_ - 0.85 * scar - 0.1 * curl + 0.1 * max(lip - curl, 0.0);
+  return vec2f(clamp(high, 0.0, 1.0), curl * (1.0 - scar) * (0.6 + 0.4 * rough));
+}
 // how high the surface stands, and its colour's number
 fn surface(uv: vec2f) -> vec2f {
+  if which == 2u { return strips(uv); }
+  if which == 3u { return paper(uv); }
   let kind = kindOf();
   let rough = noiseAt(uv, vec2f(60.0), 0u);
   let wide = noiseAt(uv, vec2f(5.0), 1u);
@@ -73,6 +124,6 @@ fn surface(uv: vec2f) -> vec2f {
   let e = 1.0 / ${BARK_SIDE}.0;
   let rise = vec2f(surface(uv + vec2f(e, 0.0)).x - surface(uv - vec2f(e, 0.0)).x,
     surface(uv + vec2f(0.0, e)).x - surface(uv - vec2f(0.0, e)).x);
-  let slope = rise * 0.03 / (2.0 * e * vec2f(${BARK_M[0]}, ${BARK_M[1]}));   // (its cracks go 3 cm deep)
+  let slope = rise * array(0.03, 0.03, 0.016, 0.004)[which] / (2.0 * e * vec2f(${BARK_M[0]}, ${BARK_M[1]}));   // (how deep the cracks go, metres)
   return vec4f(0.5 - 0.5 * slope / sqrt(1.0 + dot(slope, slope)), surface(uv));
 }`;
