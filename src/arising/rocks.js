@@ -182,9 +182,10 @@ struct Corner {
   @location(6) @interpolate(flat) colour: vec3f,
   @location(7) @interpolate(flat) variance: f32,
   @location(8) @interpolate(flat) grain: f32,
+  @location(9) skin: vec3f,
 }
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
-fn pixel(at: vec3f) -> f32 { return length(view[1].xyz) * length(at); }
+fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
 @vertex fn rock_vs(@location(0) place: vec4f, @location(1) face: vec4f, @location(2) size: vec4f, @location(3) stone: vec4f) -> Corner {
   var out: Corner;
   out.at = north(place.xyz);
@@ -197,9 +198,15 @@ fn pixel(at: vec3f) -> f32 { return length(view[1].xyz) * length(at); }
   out.variance = 0.4 * (1.0 - exp(-stone.w * stone.w / 0.4));
   // Larger outcrops show broad seams at the same scale as the ridges in their baked shape.
   out.grain = 1.0 / max(1.0, size.w * 0.4);
+  // the skin's place is Landfall's: metres from the Eye, its height above the sea's zero
+  out.skin = (place.xyz + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * out.grain;
+  // a corner the lens cannot show, or shows past the seam of a view all round, falls on the rock's middle: a triangle
+  // never reaches across the screen
+  let middle = clipOf(vec3f(size.x, place.y, -size.y));
   out.clip = clipOf(out.at);
+  if (out.clip.z > 1.0 || abs(out.clip.x - middle.x) * view[3].x * pixelSize() > 3.14159) { out.clip = middle; }
   // a rock under a pixel is not drawn
-  if (out.clip.w == 0.0 || max(size.w, size.z) < pixel(out.at)) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  if (max(size.w, size.z) < pixel(out.at)) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
   return out;
 }
 @fragment fn rock_fs(p: Corner) -> @location(0) vec4f {
@@ -208,9 +215,7 @@ fn pixel(at: vec3f) -> f32 { return length(view[1].xyz) * length(at); }
   let low = smoothstep(-0.05, 0.35, p.over);
   let open = 1.0 - 0.55 * p.cleft_;
   let wet = mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * p.slow, p.dry));
-  // the noise's place is Landfall's: metres from the Eye, its height above the sea's zero
-  let m = north(p.at + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * p.grain;
-  let skin = rockSkin(p.colour * wet, north(normalize(p.facing)), m, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
+  let skin = rockSkin(p.colour * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
   let lit = shadeRough(skin.colour, n, v, p.variance, mix(-0.6, 0.6, low) * open, p.at);
@@ -376,7 +381,7 @@ export async function createRocks({ device, code, layout, group, formats, depth,
   const instances = made(
     'Arising rock constants',
     Float32Array.from(
-      meshes.flatMap((m) => m.rocks.flatMap((r) => [0, 0, r.height, r.width, ...r.colour, r.roughness])),
+      meshes.flatMap((m) => m.rocks.flatMap((r) => [r.x, r.z, r.height, r.width, ...r.colour, r.roughness])),
     ),
     GPUBufferUsage.VERTEX,
   );

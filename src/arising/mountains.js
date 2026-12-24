@@ -5,6 +5,7 @@ import { createDraw } from './draw.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { createPlants } from './plants.js';
 import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
+import { createRocks } from './rocks.js';
 import { createShape, v8 } from './shape.js';
 import { validate } from './validation.js';
 
@@ -187,9 +188,17 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   async function furnish() {
     const things = await loadThings();
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye };
-    const plants = await createPlants(target.light, { plants: things.plants, ...land });
-    if (gone) return plants.destroy();
-    target.addLayer(plants);
+    /** Each layer is drawn as soon as it is made, whichever comes first. */
+    const add = async (making) => {
+      const layer = await making;
+      if (gone) layer.destroy();
+      else target.addLayer(layer);
+      return layer;
+    };
+    const [plants] = await Promise.all([
+      add(createPlants(target.light, { plants: things.plants, ...land })),
+      add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed })),
+    ]);
     stats.plants = plants.stats;
     standing = plants.ceiling;
   }
