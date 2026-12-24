@@ -1,7 +1,6 @@
 //! The light everything that stands on the land is lit by: the land's own sun, sky, air and exposure (mountains.rs), as
 //! functions a hand-written stage calls (light.wgsl). Written once here, read by every layer of the picture.
 use crate::{
-    coast::{through, transmission},
     day::{self, Daylight, COVER, GLOOM},
     orbit::Orbit,
     sky::{lens_project, lens_ray},
@@ -37,9 +36,8 @@ pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 8] {
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
     let eye = a.x(a.input3(rows.eye, "eye height above the sea"));
     let height = a.sub(a.add(eye, a.y(place)), c(sea));
-    let mist = a.div(c(4.5), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
-    let path = a.mul(a.sqrt(a.dot(place, place)), a.add(c(1.), mist));
-    let air = through(a, point, horizon, transmission(a, a.x(weather), path));
+    let distance = a.sqrt(a.dot(place, place));
+    let air = aerial(a, point, horizon, a.x(weather), distance, height);
     let exposed = Daylight::new(a, a.v([0., 1., 0.])).expose(a, point);
     let w = wind::frame(a, rows.wind);
     let blown = wind::wind(a, &w, place, a.x(point)).velocity;
@@ -54,6 +52,24 @@ pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 8] {
         lens_ray(a),
         clear,
     ]
+}
+
+/// How much more or less than green the clear air scatters red and blue: by the fourth power of the wavelength, at 680,
+/// 550 and 440 nm.
+const CLEAR: [f32; 3] = [0.43, 1., 2.44];
+/// How much thicker than the clear air the mist is at the sea's height; it thins upwards, and scatters all colours alike.
+const MIST: f32 = 4.5;
+
+/// What is seen of `far` through the air: the part of its light that arrives, and the horizon's light the air adds in
+/// place of the rest, each colour by its own share. So a far shade turns blue first, and far snow a little warm. `k` is
+/// the clear air's extinction of green (1/m), `height` the far place's above the sea (m).
+pub(crate) fn aerial(a: &Arena, far: V, horizon: V, k: F, distance: F, height: F) -> V {
+    let c = |x| a.f(x);
+    let mist = a.div(c(MIST), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
+    let depth = a.mul(k, distance);
+    let left = |clear: f32| a.exp(a.mul(c(-1.), a.mul(depth, a.add(c(clear), mist))));
+    let t = a.vec(left(CLEAR[0]), left(CLEAR[1]), left(CLEAR[2]));
+    a.plus(horizon, day::product(a, a.minus(far, horizon), t))
 }
 
 /// How many rows of the scene's inputs the light takes (`Lamp::rows`).

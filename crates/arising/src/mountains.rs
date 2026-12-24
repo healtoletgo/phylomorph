@@ -1,7 +1,7 @@
 // The encounter supplies signed distance plus one surface attribute (height
 // and east/north slopes). Pigment and relief never enter the height provider.
 use crate::{
-    coast::{eye_background, ocean, reflected, through, transmission, Ephemeris},
+    coast::{eye_background, ocean, reflected, Ephemeris},
     cover,
     day::{self, product, Daylight},
     grass, land, light, night, season,
@@ -248,12 +248,8 @@ fn landscape(
     let far = a.when(water, surface, || {
         ocean(a, ray, background, day, [0.94, 0.99, 1.])
     });
-    let mist = a.div(c(4.5), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
-    let path = a.mul(distance, a.add(c(1.), mist));
-    sky.expose(
-        a,
-        through(a, far, horizon, transmission(a, a.x(weather), path)),
-    )
+    let seen = light::aerial(a, far, horizon, a.x(weather), distance, height);
+    sky.expose(a, seen)
 }
 
 /// The CPU knows no shadows: its colours are what the picture shows with the shadow map cleared.
