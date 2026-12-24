@@ -13,8 +13,6 @@ const REACH = 1024;
 const FAR = 1.01; // past it, each so many times as far as the one before
 const NEAR = Math.ceil(REACH / STEP);
 const AT = Array.from({ length: NEAR + 140 }, (_, k) => (k < NEAR ? (k + 1) * STEP : REACH * FAR ** (k + 1 - NEAR)));
-/** each distance's place among the grid's rings */
-const ROW = AT.map((d) => Math.min(Math.log1p(d / r0) / du, rings - 1e-6));
 const MARGIN = 0.003; // the heights are coarser than the ground drawn
 
 /**
@@ -25,6 +23,8 @@ const MARGIN = 0.003; // the heights are coarser than the ground drawn
  * @param {Float32Array} [levels] the river's, as the heights are laid (water-store.js); none: no river @returns {Ground}
  */
 export function ground(heights, eye, levels) {
+  /** each distance's place among the grid's rings (worked out here: a worker is told the grid after this file loads) */
+  const rows = AT.map((d) => Math.min(Math.log1p(d / r0) / du, rings - 1e-6));
   function water(east, north) {
     if (!levels) return sea;
     const row = Math.min(rings, Math.round(Math.log1p(Math.hypot(east, north) / r0) / du));
@@ -52,7 +52,7 @@ export function ground(heights, eye, levels) {
     let most = Number.NEGATIVE_INFINITY;
     for (let k = 0; k < AT.length; k++) {
       rises[k] = most;
-      if (AT[k] >= 3) most = Math.max(most, (heightAt(ROW[k], column) - eye) / AT[k]);
+      if (AT[k] >= 3) most = Math.max(most, (heightAt(rows[k], column) - eye) / AT[k]);
     }
     return rises;
   }

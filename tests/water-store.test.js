@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { ground } from '../src/arising/ground.js';
 import { columns, du, r0, readLayout, rings } from '../src/arising/radial.js';
 import { NO_WATER, waterOf } from '../src/arising/water-store.js';
 import { riverLevelAt } from '../src/landfall/field.ts';
@@ -54,4 +55,22 @@ test('whitewater lies where it is painted, and nowhere past it', () => {
 
 test('a course without a level for each section is refused', () => {
   assert.throws(() => waterOf({ sections, levels: [0], strokes: [] }), /81 sections of its course, but 1 levels/);
+});
+
+test('a ridge hides what is behind it and nothing before it, in a file loaded before the grid is known', () => {
+  // (level ground 2 m under the Eye, with a ridge 20 m high all round it, 100 to 110 m away)
+  const heights = Float32Array.from({ length: (rings + 1) * columns }, (_, i) => {
+    const away = r0 * Math.expm1(Math.floor(i / columns) * du);
+    return away > 100 && away < 110 ? 20 : 0;
+  });
+  const land = ground(heights, 2);
+  for (const [east, north] of [
+    [1, 0],
+    [0, 1],
+    [-0.6, -0.8],
+  ]) {
+    assert.equal(land.hides(60 * east, 60 * north, 1, -1), false, 'before the ridge');
+    assert.equal(land.hides(200 * east, 200 * north, 1, -1), true, 'behind it');
+    assert.equal(land.hides(200 * east, 200 * north, 1, 60), false, 'behind it, and tall enough to be seen over it');
+  }
 });
