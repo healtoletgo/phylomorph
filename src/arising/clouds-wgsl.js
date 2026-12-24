@@ -88,12 +88,14 @@ fn cuField(cuv: vec2f, churn: f32, ldir: vec2f, edge: f32, clear: f32, lit: bool
   let own = base * 0.64 + mix(detail.x, 0.47, inner) * 0.36;
   let field = (own - 0.5) * 2.2 + 0.5;
   let whole = mix(field, top, CU_ENV);
-  if (!lit || whole <= clear) { return Field(vec4f(whole, 0.0, detail.x, field), q, 0.0); }
+  // (without its lumps it comes to what a field left early says, or a cloud would be cut off along that line)
+  let bare = mix(middle, field, step_(clear, clear + 0.12, most));
+  if (!lit || whole <= clear) { return Field(vec4f(whole, 0.0, detail.x, bare), q, 0.0); }
   let ql = q + ldir * 0.16;
   let toward = fbm(ql) * 0.64 + mix(fbm(ql * 3.3 + 17.0 + drift), 0.47, inner) * 0.36;
   let topL = cuLump(ql);
   let sunlit = clamp(mix((own - toward) * 2.2, top - topL, CU_ENV) * 1.2, -1.0, 1.0);
-  return Field(vec4f(whole, sunlit, detail.x, field), q, (detail.y - 0.5) * 2.3 + (top - topL) * 0.8);
+  return Field(vec4f(whole, sunlit, detail.x, bare), q, (detail.y - 0.5) * 2.3 + (top - topL) * 0.8);
 }
 // how full the sky is there: lumps begin over it
 fn edgeAt(plane: vec2f) -> f32 {
