@@ -19,7 +19,7 @@ const breathing = { breathing: { lasts: 60 } };
 const settling = score([{ view: {} }, bell, silence(30), breathing, bell]);
 
 test('parts follow one another, and what has no length holds nothing up', () => {
-  assert.equal(clock(settling).ends, 90);
+  assert.equal(clock(settling).lasts, 90);
   assert.deepEqual(begins(settling, 0, 1000), [
     [0, 'view'],
     [0, 'bell'],
@@ -32,14 +32,14 @@ test('parts follow one another, and what has no length holds nothing up', () => 
   assert.deepEqual(on(settling, 90), []);
 });
 test('a leaf by itself is a score of one part', () => {
-  assert.equal(clock(breathing).ends, 60);
+  assert.equal(clock(breathing).lasts, 60);
   assert.deepEqual(on(breathing, 10), [breathing]);
-  assert.equal(clock(bell).ends, null);
+  assert.equal(clock(bell).lasts, 0);
   assert.deepEqual(begins(bell, 0, 1), [[0, 'bell']]);
 });
 test('a score that goes on forever begins its parts again and again', () => {
   const now = score([bell, silence(600)], Infinity);
-  assert.equal(clock(now).ends, Infinity);
+  assert.equal(clock(now).lasts, Infinity);
   assert.deepEqual(begins(now, 6e6, 6e6 + 600), [
     [6e6, 'bell'],
     [6e6, 'silence'],
@@ -74,10 +74,26 @@ test('a passing goes on beside the parts after it, until another or the end of i
   assert.deepEqual(on(round, 25), [round.score.contents[0], fast]);
 });
 test('a passing in a score with no length goes on until it is stopped', () => {
-  assert.equal(clock(passing(60)).ends, null);
+  assert.equal(clock(passing(60)).lasts, 0);
   assert.deepEqual(on(score([passing(60)]), 1e6), [passing(60)]);
   assert.deepEqual(on(score([score([passing(60)]), silence(5)]), 4), [silence(5), passing(60)]);
   assert.deepEqual(on(score([score([passing(60)]), silence(5)]), 5), []);
+});
+test('a passing with nothing of any length after it goes on until it is stopped', () => {
+  const [slow, last] = [passing(1), passing(60)];
+  const waits = score([slow, silence(5), last]);
+  assert.equal(clock(waits).lasts, 5);
+  assert.deepEqual(on(waits, 4), [waits.score.contents[1], slow]);
+  assert.deepEqual(on(waits, 1e6), [last]);
+  assert.deepEqual(on(score([passing(1), breathing]), 60), []);
+  // into the next round, and beside what comes after its score
+  const rounds = score([silence(5), last], 2);
+  assert.deepEqual(on(rounds, 3), [rounds.score.contents[0]]);
+  assert.deepEqual(on(rounds, 7), [rounds.score.contents[0], last]);
+  assert.deepEqual(on(rounds, 1e6), [last]);
+  const followed = score([score([silence(5), last]), silence(5)]);
+  assert.deepEqual(on(followed, 7), [followed.score.contents[1], last]);
+  assert.deepEqual(on(followed, 10), []);
 });
 test('what could never be played is refused, by name', () => {
   const forever = score([silence(1)], Infinity);

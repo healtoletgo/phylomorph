@@ -65,9 +65,14 @@ function runAt({ run, repeat }, /** @type {number} */ base, /** @type {number} *
 }
 /** When a run of it begins (a first run that never ends is not multiplied). @param {Laid} of */
 const runFrom = ({ run }, /** @type {number} */ base, /** @type {number} */ k) => (k ? base + k * run : base);
-/** When what is in it ends at the latest: with it, or with what it is in when it has no length. */
-const endOf = (/** @type {Laid} */ of, /** @type {number} */ base, /** @type {number | null} */ outer) =>
-  of.length > 0 ? base + of.length : outer;
+/** When a passing in part `i` ends at the latest: with the score, or, with nothing of any length after it there, with what the
+ * score is in. */
+const endOf = (
+  /** @type {Laid} */ of,
+  /** @type {number} */ i,
+  /** @type {number} */ base,
+  /** @type {number | null} */ outer,
+) => (of.parts.slice(i + 1).some((part) => part.length > 0) ? base + of.length : outer);
 
 /** @returns {Generator<Part>} */
 function* begun(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {number | null} */ outer, from, to) {
@@ -76,19 +81,18 @@ function* begun(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {n
     if (base >= from && base < to) yield { leaf: of.leaf, path: of.path, began: base, ends };
     return;
   }
-  const ends = endOf(of, base, outer);
   for (let k = runAt(of, base, from); k < of.repeat; k++) {
     // (a part of no length at the very end of a run begins as the next run does: the run before is looked at too)
-    if (k > 0 && k === runAt(of, base, from)) yield* inRun(of, base, ends, k - 1, from, to);
+    if (k > 0 && k === runAt(of, base, from)) yield* inRun(of, base, outer, k - 1, from, to);
     if (runFrom(of, base, k) >= to) return;
-    yield* inRun(of, base, ends, k, from, to);
+    yield* inRun(of, base, outer, k, from, to);
   }
 }
 /** @returns {Generator<Part>} */
-function* inRun(/** @type {Laid} */ of, base, ends, k, from, to) {
+function* inRun(/** @type {Laid} */ of, base, outer, k, from, to) {
   const start = runFrom(of, base, k);
   for (const [i, part] of of.parts.entries())
-    yield* begun(part, start + /** @type {number} */ (of.starts[i]), ends, from, to);
+    yield* begun(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), from, to);
 }
 
 /** The part with a length that is on at a time, if there is one. @returns {Part | null} */
@@ -106,13 +110,12 @@ function lasting(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {
 function lastPassing(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {number | null} */ outer, time) {
   if (base > time) return null;
   if (of.leaf.passing) return { leaf: of.leaf, path: of.path, began: base, ends: outer };
-  const ends = endOf(of, base, outer);
   // (each run begins the same ones, so one before this says all)
   for (let k = runAt(of, base, time), least = Math.max(0, k - 1); k >= least; k--) {
     const start = runFrom(of, base, k);
     for (let i = of.parts.length - 1; i >= 0; i--) {
       const part = /** @type {Laid} */ (of.parts[i]);
-      const found = lastPassing(part, start + /** @type {number} */ (of.starts[i]), ends, time);
+      const found = lastPassing(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), time);
       if (found) return found;
     }
   }
@@ -132,8 +135,9 @@ export function clockOf(leaf, lengthOf) {
     ends: part.ends === null ? null : part.ends / FINE,
   });
   return {
-    /** when it ends: Infinity, never; null, when nothing it began goes on, as no part of it has a length */
-    ends: laid.length > 0 ? laid.length / FINE : null,
+    /** When its last part with a length ends: 0 with none, Infinity for never. It ends then, or when what began after that part
+     * has ended too: a bell when its ring dies, a passing when it is stopped. */
+    lasts: laid.length / FINE,
     /** The parts on at a time: the one with a length, and the passing beside it. What has no length only begins. @returns {Part[]} */
     at(/** @type {number} */ time) {
       const now = time * FINE;
