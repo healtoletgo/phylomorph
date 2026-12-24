@@ -53,7 +53,7 @@ Two new leaves:
 | a bell's stroke, a `passing`, a state (`view`, `moment`, `weather`, `look` ...) | none: the next part begins with it |
 
 - **Length comes from what is written**, never from what happens to be in view. So every stroke is known ahead.
-- A score ends when its last part with a length ends. One with no such part ends when nothing it began goes on: a bell when its ring dies, a `passing` only when stopped. When a score ends, everything in it ends.
+- A score ends when its last part with a length has ended, and nothing begun after that part goes on: a bell until its ring dies, a `passing` until it is stopped. So `[silence { duration = 5s }, passing {}]` waits, then passes until stopped, and `[passing {}, breathing {}]` ends with the breathing. When a score ends, everything in it ends.
 - A bell's ring and the last footprints hold nothing up and own nothing. Drops sent home early hurry, and a new becoming's drops wait for them.
 - A `passing` goes on beside the parts after it, until another `passing` or the end of its score.
 - A repeat whose run takes no time is refused.
