@@ -14,6 +14,11 @@ pub(crate) const BASE: [f32; 3] = [0.034, 0.064, 0.011];
 pub(crate) const TIP: [f32; 3] = [0.15, 0.22, 0.038];
 /// the most of the sun that comes through a thin blade or petal (MEADOW_THROUGH)
 pub(crate) const THROUGH: f32 = 0.9;
+/// How many blades (`reach`) hide the lower half of one behind them; `reach` of them hide reach / (reach + this) of it. The
+/// form is the one blades that taper have: their thin tips hide little, so one sees farther down into a stand than between
+/// straight blades. The sum for the taper blade_vs draws gives 6.3; measured, 4.2 holds sixteen patches nearest their
+/// colour at 4 degrees, out to 50, for real blades differ in height and the tall ones show more.
+pub(crate) const HIDES: f32 = 4.2;
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
 /// the share of the blades still drawn where the mean begins to take over: `kept` at 0.07 m a pixel, 6 pixels to a blade
 /// of 0.4 m
@@ -132,12 +137,7 @@ pub(crate) fn stand(
     let square = a.sub(c(1.), a.div(c(0.7), a.add(c(1.), a.mul(c(0.02), reach))));
     let albedo = product(a, tint, a.mix(a.v(BASE), a.v(TIP), square));
     // what the neighbours hide of a blade, less what the few still drawn at the hand-off hide of each other
-    let hides = |reach: F| {
-        a.sub(
-            c(1.),
-            a.div(a.sub(c(1.), a.exp(a.sub(c(0.), reach))), reach),
-        )
-    };
+    let hides = |reach: F| a.div(reach, a.add(reach, c(HIDES)));
     let hidden = a.sub(hides(reach), hides(a.mul(reach, c(HANDED_ON))));
     let glow = glow(a, ray, way);
     // Blades face every way, each seen from its lit or its dark side: on the mean toward the Eye by 2/pi. Bent by the

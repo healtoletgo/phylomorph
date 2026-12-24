@@ -104,11 +104,8 @@ fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec
     return vec4f(display(expose_evaluate(unpackLight(in.light.z) + byNight(tip * colour * light))), 1.0);
 }
 
-// the share of a blade the neighbours in front of it hide, `reach` of them between (populations.ts hidden)
-fn hidden(reach: f32) -> f32 {
-    if reach < 1e-3 { return 0.5 * reach; }
-    return 1.0 - (1.0 - exp(-reach)) / reach;
-}
+// the share of a blade the neighbours in front of it hide, `reach` of them between (grass.rs, HIDES)
+fn hidden(reach: f32) -> f32 { return reach / (reach + MEADOW_HIDES); }
 const BLADE_W_SEEN = 0.011 * 0.5 * 0.6366;
 
 /** A blade that may stand: its place and what is kept of it at this view. The flowers stand by the same ones. */

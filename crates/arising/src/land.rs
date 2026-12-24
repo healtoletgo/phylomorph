@@ -166,10 +166,10 @@ pub(crate) fn flowers(a: &Arena, place: V, how: V) -> (V, V) {
 }
 /// meadow.wgsl with the meadow's number and its blades' colours (grass.rs).
 pub(crate) fn meadow_code(seed: u32) -> String {
-    use crate::grass::{BASE, THROUGH, TIP};
+    use crate::grass::{BASE, HIDES, THROUGH, TIP};
     let v = |c: [f32; 3]| format!("vec3f({:?}, {:?}, {:?})", c[0], c[1], c[2]);
     format!(
-        "const MEADOW_SEED = {seed}u;\nconst MEADOW_ROOT = {};\nconst MEADOW_TIP = {};\nconst MEADOW_THROUGH = {THROUGH:?};\n{}",
+        "const MEADOW_SEED = {seed}u;\nconst MEADOW_ROOT = {};\nconst MEADOW_TIP = {};\nconst MEADOW_THROUGH = {THROUGH:?};\nconst MEADOW_HIDES = {HIDES:?};\n{}",
         v(BASE), v(TIP),
         include_str!("meadow.wgsl")
     )
