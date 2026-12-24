@@ -14,7 +14,7 @@ Shawn asked to apply all ten findings from the Lean and Loud review of 42f0b976 
 - 7. A missing timing result disabled further samples silently. Report delayed ticks after recovery. Scheduling must be independent of the widget.
 - 2 and 6. Scores must use authored time even with motion. Check noon → passing 3600× → silence 5 s → midnight, and midnight → attending to stars. A repeating 0.1 s silence took 1193 ms to catch up after 3 h and overflowed the argument stack after 4 h.
 
-The original device freeze has no confirmed single cause. The review probes use disposable Chrome profiles and a controlled score clock. Local audit details are in /private/tmp/arising-lean-and-loud-42f0b976.md.
+The original device freeze has no confirmed single cause. The review probes use disposable Chrome profiles and a controlled score clock. The review itself is [2026-12-24-lean-and-loud-codex.md](2026-12-24-lean-and-loud-codex.md).
 
 ### Notes and entry recovery
 
