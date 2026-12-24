@@ -485,7 +485,7 @@ impl Mountains {
             .zip(self.lights.iter().zip(light::NAMES))
             .map(|(binding, (plan, name))| plan.function_with(name, binding))
             .collect();
-        functions + &shadow_code(8) + day::DISPLAY + include_str!("light.wgsl")
+        functions + &shadow_code(2 + light::NAMES.len()) + day::DISPLAY + include_str!("light.wgsl")
     }
     /// What `lightCode` reads this picture: the view, then each function's values, one block a binding.
     #[wasm_bindgen(js_name=lightValues)]
@@ -615,7 +615,7 @@ impl Mountains {
                 plan.update(&rows);
             }
             self.blade_view[..4].copy_from_slice(&self.camera);
-            self.blade_view[5] = [light.sun.x, light.sun.y, light.sun.z, 0.];
+            self.blade_view[5] = [light.sun.x, light.sun.y, light.sun.z, rows[day::SUN_SHAPE][0]];
             self.blade_view[4] = [0., self.wind[0], self.grass[0], self.grass[1]];
         }
         Ok(self.image.uniforms().to_vec())

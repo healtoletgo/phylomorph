@@ -3,24 +3,31 @@ import { allocator } from './gpu.js';
 
 /**
  * What stands on the land and is drawn over the picture, in the picture's own pass, tested against its depth.
+ * `surface` is drawn first, on the land and the sea themselves, before the grass: it tests and writes no depth, so what
+ * stands there is tested against the ground under it.
  * `solid` writes depth. `blended` is drawn after every layer's solid part, premultiplied, and writes none.
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
+ * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
- * @typedef {{solid: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
+ * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
+ *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   shade?: (pass: GPURenderPassEncoder) => void, setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
+ *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
+ *   setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
  */
 /**
  * What a layer is made with. `code` goes before its own WGSL (light.wgsl: lightOn, weathered, shown, windAt, clipOf;
  * shadow.wgsl: landPast, groundPast);
  * `layout` and `group` are bind group 0, which it holds; a layer's own resources are group 1. `view()` is the camera as
- * the kernel gives it (rows of four: forward, right and up per pixel, then the centre and the lens).
+ * the kernel gives it (rows of four: forward, right and up per pixel, then the centre and the lens). `hits()` is where
+ * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes.
  * @typedef {{device: GPUDevice, code: string, layout: GPUBindGroupLayout, group: GPUBindGroup,
- *   formats: GPUTextureFormat[], depth: GPUTextureFormat, shade: import('./shadow.js').ShadeContext, stats: any, view: () => Float32Array}} LayerContext
+ *   formats: GPUTextureFormat[], depth: GPUTextureFormat, shade: import('./shadow.js').ShadeContext, stats: any, view: () => Float32Array,
+ *   hits: () => GPUTextureView | null}} LayerContext
  */
 
 /** The light, the lens and the wind the layers share: one bind group, filled once a picture. */
-export function createLight(device, { code, lengths }, grid, shadow, formats, stats) {
+export function createLight(device, { code, lengths }, grid, shadow, hits, formats, stats) {
   const gpu = allocator(device, stats);
   const VERTEX = GPUShaderStage.VERTEX;
   const COMPUTE = GPUShaderStage.COMPUTE;
@@ -74,6 +81,7 @@ export function createLight(device, { code, lengths }, grid, shadow, formats, st
     shade: shadow.context,
     stats,
     view: () => view,
+    hits,
   };
   return {
     context,

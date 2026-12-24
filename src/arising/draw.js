@@ -150,7 +150,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
       blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, formats, stats);
     }
-    if (fieldSpec?.light) light = createLight(device, fieldSpec.light, hits.grid, shadow, formats, stats);
+    if (fieldSpec?.light)
+      light = createLight(device, fieldSpec.light, hits.grid, shadow, () => retained[0], formats, stats);
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
@@ -185,6 +186,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       );
       if (writes) writes.record(prepared);
     }
+    if (layersOn && depthAttached) for (const layer of layers) layer.prepare?.(encoder);
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
@@ -215,13 +217,14 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
     pass.draw(3);
+    if (layersOn && depthAttached) for (const layer of layers) layer.surface?.(pass, targetFormat);
     if (blades && bladesOn) {
       if (!depthAttached)
         throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
       blades.encode(pass, targetFormat);
     }
     if (layersOn && depthAttached) {
-      for (const layer of layers) layer.solid(pass, targetFormat);
+      for (const layer of layers) layer.solid?.(pass, targetFormat);
       for (const layer of layers) layer.blended?.(pass, targetFormat);
     }
     pass.end();
@@ -298,7 +301,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
           shadow.setSun(values.subarray(20, 23)); // (the view's last row)
         }
       : undefined,
-    /** Draw this layer from now on: its solid part after the blades, its blended part after every solid one.
+    /** Draw this layer from now on: its surface under the blades, its solid part after them, its blended part after every solid one.
      * @param {import('./light.js').Layer} layer */
     addLayer(layer) {
       layers.push(layer);

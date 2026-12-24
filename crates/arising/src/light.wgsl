@@ -1,5 +1,5 @@
 // What every layer that stands on the land may call. Places are metres from the Eye: east, up, north.
-// Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 7 the kernel functions' values (light.rs), 8 and 9 the
+// Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 9 the kernel functions' values (light.rs), 10 and 11 the
 // shadows (shadow.wgsl: landPast, groundPast).
 @group(0) @binding(0) var<uniform> view: array<vec4f, 6>;
 
@@ -10,6 +10,12 @@ fn sunWay() -> vec3f { return view[5].xyz; }
 fn lightOn(n: vec3f, sun: f32, open: f32, at: vec3f) -> vec3f {
     return direct_evaluate(vec3f(0.0)) * sun + fill_evaluate(n, at) * open;
 }
+/** the way a pixel looks */
+fn rayOf(pixel: vec2f) -> vec3f { return normalize(ray_evaluate(vec3f(pixel, 0.0))); }
+/** the clear sky in a direction, without the sun, the moon or the stars */
+fn skyAt(way: vec3f) -> vec3f { return sky_evaluate(way); }
+/** how fast the sun's drawn disc falls off with the angle from its middle, squared (day.rs) */
+fn sunFalloff() -> f32 { return view[5].w; }
 /** a colour at a place, seen through the air between (linear in the colour) */
 fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(colour, at); }
 /** the last step of a fragment: the eye's exposure and the screen's curve */

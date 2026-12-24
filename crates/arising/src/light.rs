@@ -3,7 +3,7 @@
 use crate::{
     coast::{through, transmission},
     day::Daylight,
-    sky::lens_project,
+    sky::{lens_project, lens_ray},
     wind, Arena, V,
 };
 
@@ -16,11 +16,14 @@ pub(crate) struct Rows {
 
 /// The names the stage calls them by, in the order of `plans`: `<name>evaluate(point, place)`, without the place where
 /// a function does not read it.
-pub(crate) const NAMES: [&str; 6] = ["direct_", "fill_", "air_", "expose_", "project_", "wind_"];
+pub(crate) const NAMES: [&str; 8] = [
+    "direct_", "fill_", "air_", "expose_", "project_", "wind_", "ray_", "sky_",
+];
 
 /// Places are metres from the Eye (east, up, north), read as the attribute. The point holds, for `fill_`, the way a
-/// surface faces; for `air_` and `expose_`, a colour; for `wind_`, the footprint in x.
-pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 6] {
+/// surface faces; for `air_` and `expose_`, a colour; for `wind_`, the footprint in x; for `ray_`, the
+/// pixel; for `sky_`, a direction.
+pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 8] {
     let c = |x| a.f(x);
     let place = a.attribute();
     let point = a.point();
@@ -47,5 +50,15 @@ pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 6] {
     let exposed = Daylight::new(a, a.v([0., 1., 0.])).expose(a, point);
     let w = wind::frame(a, rows.wind);
     let blown = wind::wind(a, &w, place, a.x(point)).velocity;
-    [direct, fill, air, exposed, lens_project(a), blown]
+    let clear = Daylight::new(a, point).air;
+    [
+        direct,
+        fill,
+        air,
+        exposed,
+        lens_project(a),
+        blown,
+        lens_ray(a),
+        clear,
+    ]
 }
