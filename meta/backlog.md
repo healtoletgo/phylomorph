@@ -32,7 +32,9 @@ Each week has a question about how it works and something beautiful to show for 
 - [x] Shadows: the land's, the trees' and the rocks', on the land, the grass, the plants and the rocks (shadow.js). The sea's glint does not know them yet; clouds come with the weather.
 - [ ] Grass under a low sun: Landfall's glows warm and yellow where the sun comes through it; the Eye's stays dark green (bearing 60, 17:00).
 - [ ] The land's heights differ from Landfall's far out: up to 98 m at 5 to 17 km (Tulku, 2026-12-23). Find the cause.
-- [ ] The river, its waves and foam; then the reeds at its edge, and the stones in it.
+- [x] The water (water.js): the river at Landfall's level, its current, ripples, swell, standing waves and painted whitewater, and the sea's surf; the bed seen through it, and the sun's image in it.
+- [ ] The water mirrors only the sky and the sun: the land and the trees in it, the bed's own ground colour, and the moon come next. Its bed is one colour until the kernel gives the land's.
+- [ ] Grass still stands in the river until the blades read the meadow's map (Tulku).
 - [ ] Clouds and weather.
 - [ ] The plants cost the desktop about 1 to 4 ms of GPU a frame where they are in view (`npm run bench`, one run each). The phone is not measured.
 

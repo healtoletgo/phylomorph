@@ -9,6 +9,8 @@ import { createRocks } from './rocks.js';
 import { createShape, v8 } from './shape.js';
 import { createStones } from './stones.js';
 import { validate } from './validation.js';
+import { createWater } from './water.js';
+import { waterOf } from './water-store.js';
 import { ask } from './worker.js';
 
 export const snowDefaults = { snowLine: v8.materials.snowAt[0], snow: true };
@@ -189,10 +191,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
     const things = await loadThings();
+    const { store, levels } = waterOf({
+      ...{ sections: v8.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
+    });
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye };
     const cover = ask('ground-cover', 'Laying out the ground', {
       ...{ rocks: things.rocks, plants: things.plants, ...land },
-      ...{ where: v8.meadow.where, seed: v8.meadow.seed, snowAt: v8.materials.snowAt },
+      ...{ where: v8.meadow.where, seed: v8.meadow.seed, snowAt: v8.materials.snowAt, water: levels },
     });
     /** Each layer is drawn as soon as it is made, whichever comes first. */
     const add = async (making) => {
@@ -203,6 +208,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     };
     const [plants] = await Promise.all([
       add(createPlants(target.light, { plants: things.plants, ...land })),
+      add(
+        createWater(target.light, {
+          ...{ water: things.water, rocks: things.rocks, store },
+          ...{ seed: v8.meadow.seed, wind: v8.weather },
+        }),
+      ),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
     ]);
