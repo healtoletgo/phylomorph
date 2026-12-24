@@ -458,6 +458,22 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   lit[id.x] = o;
 }`;
 
+/** Where each piece of wood in view is among the lit: `runs` says which are in view (plants.js, listed). */
+export const WOOD_PLACES_WGSL = /* wgsl */ `
+@group(0) @binding(0) var<storage, read> runs: array<vec4u>;   // how many runs, how many of wood; then each run's first place here, its first of the wood, and what a piece's number is off its place among the lit
+@group(0) @binding(1) var<storage, read> wood: array<u32>;     // the pieces that are wood, by number
+@group(0) @binding(2) var<storage, read_write> places: array<u32>;
+@compute @workgroup_size(64) fn places_cs(@builtin(global_invocation_id) id: vec3u) {
+  if id.x >= runs[0].y { return; }
+  var low = 1u;
+  var high = runs[0].x;
+  while low < high {
+    let middle = (low + high + 1u) / 2u;
+    if runs[middle].x <= id.x { low = middle; } else { high = middle - 1u; }
+  }
+  places[id.x] = wood[runs[low].y + id.x - runs[low].x] - runs[low].z;
+}`;
+
 /** the least half width of a leaf that hides others, and is drawn in its outline, in pixels */
 export const LEAF_HIDES = 12;
 export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
@@ -467,6 +483,7 @@ export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
 @group(1) @binding(3) var smoothly: sampler;
 @group(1) @binding(4) var repeating: sampler;
 @group(1) @binding(5) var<uniform> outline: array<vec4f, 64>;   // two corners each, eight a picture
+@group(1) @binding(6) var<storage, read> places: array<u32>;    // where each piece of wood is among the lit
 fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 
 struct Corner {
@@ -527,6 +544,7 @@ fn cornerOf(id: u32, number: u32) -> Corner {
   return Corner(clip, vec3f(uv, c.y), number, picture);
 }
 @vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner { return cornerOf(id, number); }
+@vertex fn wood_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) k: u32) -> Corner { return cornerOf(id, places[k]); }
 // What hides the leaves behind it: the depth of a leaf where it is whole, laid down before any leaf is lit. A tree is many
 // leaves deep, and each was lit and then painted over. Only for leaves some pixels wide: a small one is whole nowhere.
 @vertex fn hiding_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {

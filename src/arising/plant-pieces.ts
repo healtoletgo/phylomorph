@@ -31,10 +31,10 @@ const PIECE_FLOATS = 16;
 /** steps in the time of a plant's growth, 0 to 1, that a piece's birth is kept in */
 const AGES = 8191;
 export interface Laid {
-  /** the farthest plant first, and in it the farthest piece first; the solid wood among them again on its own */
+  /** the farthest plant first, and in it the farthest piece first; and which of them are wood */
   pieces: Float32Array<ArrayBuffer>;
   first: Uint32Array;
-  wood: Float32Array<ArrayBuffer>;
+  wood: Uint32Array<ArrayBuffer>;
   firstWood: Uint32Array;
   /** 4 numbers a limb: its base; 64 x how many limbs back what it grows from is, plus its length */
   limbs: Float32Array<ArrayBuffer>;
@@ -110,7 +110,8 @@ function layPlants(plants: readonly Shown[], land: Ground, { at, of }: Asked['sh
   const order = byDistance(standing(plants, land));
   const [first, firstWood] = [new Uint32Array(order.length + 1), new Uint32Array(order.length + 1)];
   const reach = new Float32Array(2 * order.length);
-  const [pieces, wood] = [new Packed(), new Packed()];
+  const pieces = new Packed();
+  const wood: number[] = [];
   const limbs: number[] = [];
   for (const [i, t] of order.entries()) {
     if (turn++ % of === at) {
@@ -121,21 +122,21 @@ function layPlants(plants: readonly Shown[], land: Ground, { at, of }: Asked['sh
         const base = limbs.length / 4;
         addLimbs(limbs, built.limbs);
         for (const p of built.pieces) {
+          if (p.picture < 0) wood.push(pieces.count);
           pieces.add(p, i, base);
-          if (p.picture < 0) wood.add(p, i, base);
         }
         reach.set([built.out, built.up], 2 * i);
       }
     }
     first[i + 1] = pieces.count;
-    firstWood[i + 1] = wood.count;
+    firstWood[i + 1] = wood.length;
   }
   const data = pieces.whole();
   const starts = startsOf(order);
   return {
     pieces: data,
     first,
-    wood: wood.whole(),
+    wood: Uint32Array.from(wood),
     firstWood,
     limbs: limbs.length ? new Float32Array(limbs) : new Float32Array(4),
     owners: ownersOf(limbs, data),

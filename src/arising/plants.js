@@ -6,7 +6,7 @@ import { paint, pictures, shrink } from './pictures.js';
 import { looksIn } from './plant-looks.js';
 import { layPlants } from './plants-laid.js';
 import { createMirroredTrees, mirroredTrees } from './plants-mirrored.js';
-import { LEAF_HIDES, LIT_WGSL, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
+import { LEAF_HIDES, LIT_WGSL, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL, WOOD_PLACES_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
 
 const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
@@ -77,9 +77,25 @@ function createSway({ device, group, stats, pictureValues }, { own, pipelines },
 
 const LIT_BYTES = 64; // a piece as it is drawn (plants-wgsl.js, Lit)
 
+/** What finds the wood among the lit pieces (plants-wgsl.js, WOOD_PLACES_WGSL). @param {GPUDevice} device @param {any} stats */
+async function buildPlaces(device, stats) {
+  const label = "Arising plants' wood";
+  const module = await compileWGSL(device, label, WOOD_PLACES_WGSL);
+  const pipeline = await device.createComputePipelineAsync({
+    label,
+    layout: 'auto',
+    compute: { module, entryPoint: 'places_cs' },
+  });
+  stats.pipelineBuilds++;
+  return pipeline;
+}
+
 /** @param {import('./light.js').LayerContext} context @param {number} looks how many ways the plants look */
 async function buildLit({ device, code, layout, stats }, looks) {
-  const module = await compileWGSL(device, "Arising plants' light", code + LIT_WGSL(looks));
+  const [module, places] = await Promise.all([
+    compileWGSL(device, "Arising plants' light", code + LIT_WGSL(looks)),
+    buildPlaces(device, stats),
+  ]);
   const visibility = GPUShaderStage.COMPUTE;
   const own = device.createBindGroupLayout({
     label: "Arising plants' light",
@@ -100,20 +116,21 @@ async function buildLit({ device, code, layout, stats }, looks) {
     compute: { module, entryPoint: 'lit_cs' },
   });
   stats.pipelineBuilds++;
-  return { own, pipeline };
+  return { own, pipeline, places };
 }
 /**
  * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
  * @param {import('./light.js').LayerContext} context
  */
-function createLit({ device, group, stats, lattice, ring }, { own, pipeline }, { table, limbs, sway, pieces, looks }) {
+function createLit(context, { own, pipeline, places: finding }, { table, limbs, sway, pieces, wood, looks }) {
+  const { device, group, stats, lattice, ring } = context;
   const gpu = allocator(device, stats);
-  let runs, lit, bindings;
-  /** room for so many runs and pieces: each time the need passes it, an eighth more than that */
-  function room(ofRuns, ofPieces) {
+  let runs, lit, bindings, woodRuns, places, found;
+  /** room for so many runs, pieces and wood: each time the need passes it, an eighth more than that */
+  function room(ofRuns, ofPieces, ofWood) {
     const { STORAGE, COPY_DST } = GPUBufferUsage;
     const short = (buffer, size) => !buffer || buffer.size < size;
-    if (!short(runs, 8 * ofRuns) && !short(lit, LIT_BYTES * ofPieces)) return false;
+    if (!short(runs, 8 * ofRuns) && !short(lit, LIT_BYTES * ofPieces) && !short(places, 4 * ofWood)) return false;
     const grown = (buffer, label, bytes, count, usage) => {
       if (!short(buffer, bytes * count)) return buffer;
       if (buffer) gpu.free(buffer);
@@ -121,6 +138,12 @@ function createLit({ device, group, stats, lattice, ring }, { own, pipeline }, {
     };
     runs = grown(runs, 'Arising plants in view', 8, ofRuns, STORAGE | COPY_DST);
     lit = grown(lit, 'Arising plant pieces, lit', LIT_BYTES, ofPieces, STORAGE);
+    woodRuns = grown(woodRuns, 'Arising wood in view', 16, runs.size / 8, STORAGE | COPY_DST);
+    places = grown(places, 'Arising wood among the lit', 4, ofWood, STORAGE);
+    found = device.createBindGroup({
+      layout: finding.getBindGroupLayout(0),
+      entries: [woodRuns, wood, places].map((buffer, binding) => ({ binding, resource: { buffer } })),
+    });
     bindings = device.createBindGroup({
       layout: own,
       entries: [
@@ -133,29 +156,39 @@ function createLit({ device, group, stats, lattice, ring }, { own, pipeline }, {
     });
     return true;
   }
-  room(1, 1);
+  room(1, 1, 1);
   return {
     get lit() {
       return lit;
     },
-    /** `list`: each run's first place among the lit and its first piece; says whether `lit` is another buffer now */
-    encode(encoder, list, total) {
-      const moved = room(list.length + 1, total);
+    get places() {
+      return places;
+    },
+    /** `list`: each run's first place among the lit and its first piece; `woodRuns`: its first place among the wood in view, its
+     * first of the wood, and how far its pieces' numbers are from their places; says whether what it fills has moved */
+    encode(encoder, { list, total, woodRuns: ofRuns, wood: ofWood }) {
+      const moved = room(list.length + 1, total, ofWood);
       const words = Uint32Array.from([list.length, total, ...list.flat()]);
       device.queue.writeBuffer(runs, 0, words);
-      stats.uploadedBytes += words.byteLength;
+      const wooden = Uint32Array.from([ofRuns.length, ofWood, 0, 0, ...ofRuns.flat()]);
+      device.queue.writeBuffer(woodRuns, 0, wooden);
+      stats.uploadedBytes += words.byteLength + wooden.byteLength;
       if (total === 0) return moved;
       const pass = encoder.beginComputePass({ label: "Arising plants' light" });
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bindings);
       pass.dispatchWorkgroups(Math.ceil(total / 64));
+      if (ofWood > 0) {
+        pass.setPipeline(finding);
+        pass.setBindGroup(0, found);
+        pass.dispatchWorkgroups(Math.ceil(ofWood / 64));
+      }
       pass.end();
       return moved;
     },
     destroy() {
-      gpu.free(runs);
-      gpu.free(lit);
+      for (const held of [runs, lit, woodRuns, places]) gpu.free(held);
     },
   };
 }
@@ -265,7 +298,7 @@ async function createPipelines({ device, code, layout, formats, depth, stats }, 
   const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
   const ways = {
-    solid: { corners: 'vs', pixels: 'solid', target: {} },
+    solid: { corners: 'wood_vs', pixels: 'solid', target: {} },
     hiding: { corners: 'hiding_vs', pixels: 'hiding', target: { writeMask: 0 } },
     blended: { corners: 'vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
     outlined: { corners: 'leaf_vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
@@ -325,6 +358,7 @@ function drawnLayout(device) {
       ...[1, 2].map((binding) => ({ binding, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } })),
       ...[3, 4].map((binding) => ({ binding, visibility: FRAGMENT, sampler: {} })),
       { binding: 5, visibility: VERTEX, buffer: {} },
+      { binding: 6, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
 }
@@ -394,7 +428,7 @@ export async function createPlants(context, { things, land, river }) {
     ),
     skin(device, bark),
   ]);
-  const { all, solid, behind, ceiling, owners, outlines, leaves: shoots } = laid;
+  const { all, wood, behind, ceiling, owners, outlines, leaves: shoots } = laid;
   const stats = {
     layMs: laid.ms,
     /** when the leaves and branches were laid out, and the programs built, ms from the page's start */
@@ -409,20 +443,14 @@ export async function createPlants(context, { things, land, river }) {
     device.queue.writeBuffer(made, 0, data);
     return made;
   };
-  // every piece, then the solid wood among them again
-  const pieces = gpu.buffer({
-    label: 'Arising plant pieces',
-    size: all.data.byteLength + solid.data.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  device.queue.writeBuffer(pieces, 0, all.data);
-  device.queue.writeBuffer(pieces, all.data.byteLength, solid.data);
+  const pieces = buffer('Arising plant pieces', all.data, GPUBufferUsage.STORAGE);
+  const woods = buffer('Arising wood', wood.numbers, GPUBufferUsage.STORAGE);
   const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
   const looks = buffer("Arising plants' looks", looksIn(things.looks), GPUBufferUsage.UNIFORM);
   const outline = buffer("Arising leaves' outlines", outlines, GPUBufferUsage.UNIFORM);
   const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
   const sway = createSway(context, forSway, { table, limbs, owners, plants: stats.plants });
-  const light = createLit(context, forLit, { table, limbs, sway, pieces, looks });
+  const light = createLit(context, forLit, { table, limbs, sway, pieces, wood: woods, looks });
   const leaves = await foliageOf(device, gpu, shoots);
   const samplers = [
     device.createSampler(linear),
@@ -437,6 +465,7 @@ export async function createPlants(context, { things, land, river }) {
         bark.createView({ dimension: '2d-array' }),
         ...samplers,
         { buffer: outline },
+        { buffer: light.places },
       ].map((resource, binding) => ({ binding, resource })),
     });
   let bindings = bind();
@@ -447,39 +476,36 @@ export async function createPlants(context, { things, land, river }) {
   stats.readyMs = performance.now() - start;
 
   const widest = widestLeaves(all);
-  let wood = 0;
+  let woodSeen = 0;
   let hiders = []; // the pieces, first and count, of the plants near enough that their leaves hide others
-  /** the pieces in view of both lists, the farthest first: all of them, then the solid wood */
+  /** the pieces in view, the farthest first, and the wood among them */
   function listed() {
     const values = context.pictureValues();
     const runs = visible(values, laid.plants, laid.reach, all.first, behind);
     const list = [];
     hiders = [];
     const pixel = Math.sqrt(values[4] ** 2 + values[5] ** 2 + values[6] ** 2);
+    const woodRuns = [];
     let total = 0;
-    for (const [starts, before] of /** @type {const} */ ([
-      [all.first, 0],
-      [solid.first, stats.pieces],
-    ])) {
-      wood = total;
-      for (const [a, b] of runs) {
-        if (starts[b] === starts[a]) continue;
-        list.push([total, before + starts[a]]);
-        for (let i = a; i < b && before === 0; i++) {
-          const count = starts[i + 1] - starts[i];
-          const [x, y, z] = [laid.plants[i * PLANT], laid.plants[i * PLANT + 1], laid.plants[i * PLANT + 2]];
-          if (count === 0 || widest[i] < LEAF_HIDES * pixel * Math.sqrt(x * x + y * y + z * z)) continue;
-          const at = total + starts[i] - starts[a];
-          const last = hiders.at(-1);
-          if (last && last[0] + last[1] === at) last[1] += count;
-          else hiders.push([at, count]);
-        }
-        total += starts[b] - starts[a];
+    woodSeen = 0;
+    for (const [a, b] of runs) {
+      const ofWood = wood.first[b] - wood.first[a];
+      list.push([total, all.first[a]]);
+      if (ofWood > 0) woodRuns.push([woodSeen, wood.first[a], (all.first[a] - total) >>> 0, 0]);
+      for (let i = a; i < b; i++) {
+        const count = all.first[i + 1] - all.first[i];
+        const [x, y, z] = [laid.plants[i * PLANT], laid.plants[i * PLANT + 1], laid.plants[i * PLANT + 2]];
+        if (count === 0 || widest[i] < LEAF_HIDES * pixel * Math.sqrt(x * x + y * y + z * z)) continue;
+        const at = total + all.first[i] - all.first[a];
+        const last = hiders.at(-1);
+        if (last && last[0] + last[1] === at) last[1] += count;
+        else hiders.push([at, count]);
       }
+      total += all.first[b] - all.first[a];
+      woodSeen += ofWood;
     }
-    stats.drawn = wood;
-    wood = total - wood;
-    return { list, total };
+    stats.drawn = total;
+    return { list, total, woodRuns, wood: woodSeen };
   }
   function draw(pass, pipeline, count, first, corners = 4) {
     if (count === 0) return;
@@ -504,11 +530,10 @@ export async function createPlants(context, { things, land, river }) {
       setGrowth(values[33], values[37]);
       sway.prepare(encoder);
       mirrored?.prepare(encoder);
-      const { list, total } = listed();
-      if (light.encode(encoder, list, total)) bindings = bind();
+      if (light.encode(encoder, listed())) bindings = bind();
     },
     solid(pass, format) {
-      draw(pass, pipelines.solid.get(format), wood, stats.drawn);
+      draw(pass, pipelines.solid.get(format), woodSeen, 0);
       for (const [first, count] of hiders) draw(pass, pipelines.hiding.get(format), count, first, 8);
     },
     blended(pass, format) {
@@ -551,7 +576,7 @@ export async function createPlants(context, { things, land, river }) {
       mirrored?.destroy();
       sway.destroy();
       light.destroy();
-      for (const held of [pieces, table, limbs, looks, outline, leaves, bark]) gpu.free(held);
+      for (const held of [pieces, woods, table, limbs, looks, outline, leaves, bark]) gpu.free(held);
     },
   };
 }

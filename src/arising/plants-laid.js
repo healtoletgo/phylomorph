@@ -43,6 +43,25 @@ function shownOnes(parts, behind, limbs) {
   return { data, first };
 }
 
+/** Which of the shown pieces are wood, a plant after another, by their numbers among them all.
+ * @param {{wood: Uint32Array, firstWood: Uint32Array, first: Uint32Array}[]} parts one a worker @param {Uint8Array} behind
+ * @param {Uint32Array} shown where each plant's shown pieces start */
+function woodOf(parts, behind, shown) {
+  const first = new Uint32Array(behind.length + 1);
+  for (let i = 0; i < behind.length; i++) {
+    const own = parts[i % parts.length].firstWood;
+    first[i + 1] = first[i] + (behind[i] ? 0 : own[i + 1] - own[i]);
+  }
+  const numbers = new Uint32Array(first[behind.length]);
+  for (let i = 0; i < behind.length; i++) {
+    const part = parts[i % parts.length];
+    const from = part.firstWood[i];
+    for (let k = first[i]; k < first[i + 1]; k++)
+      numbers[k] = part.wood[from + k - first[i]] - part.first[i] + shown[i];
+  }
+  return { numbers, first };
+}
+
 /** Which plants nearer land hides whole, from the fixed Eye and so in every view, and the highest the others stand (radians).
  * @param {{plants: Float32Array, reach: Float32Array}} laid @param {import('./ground.js').Ground} land */
 function hiding({ plants, reach }, land) {
@@ -95,18 +114,15 @@ export async function layPlants(asked) {
     for (const [i, plant] of part.owners.entries()) owners[bases[k] + i] = behind[plant] ? NOBODY : plant;
   }
   const { starts, late, sizes } = parts[0];
+  const all = shownOnes(
+    parts.map(({ pieces: data, first }) => ({ data, first })),
+    behind,
+    bases,
+  );
   return {
     ...{ plants, reach, starts, late, sizes, limbs, owners, behind, ceiling },
-    all: shownOnes(
-      parts.map(({ pieces: data, first }) => ({ data, first })),
-      behind,
-      bases,
-    ),
-    solid: shownOnes(
-      parts.map(({ wood: data, firstWood: first }) => ({ data, first })),
-      behind,
-      bases,
-    ),
+    all,
+    wood: woodOf(parts, behind, all.first),
     hidden: parts.reduce((sum, part) => sum + part.hidden, 0),
     ...answers[0].foliage,
     ms: Math.max(...answers.map((answer) => answer.ms)),
