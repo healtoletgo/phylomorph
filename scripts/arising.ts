@@ -1,9 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { type BuildOptions, build, type Plugin } from 'esbuild';
-import { landText, source } from './arising-land.ts';
+import { compiledScene } from './arising-scene.ts';
 
 const out = 'docs/phylomorph/arising';
 mkdirSync(out, { recursive: true });
@@ -16,8 +15,10 @@ execFileSync(
   { stdio: 'inherit' },
 );
 execFileSync(process.execPath, ['scripts/arising-controls.ts', '--generate'], { stdio: 'inherit' });
-writeFileSync('src/arising/bellstone-estuary.json', landText); // the scene's land, from bellstone-estuary.form
-copyFileSync(source, `${out}/scene.form`); // the scene as it is written, for the page to show
+// (it writes src/arising/bellstone-estuary.json too, which the page's scripts hold)
+const scene = await compiledScene();
+// the scene as it is written, for the page to show
+copyFileSync(JSON.parse(scene.land).provenance.source, `${out}/scene.form`);
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
 const glue = `${out}/arising.js`;
 writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));
@@ -55,9 +56,6 @@ await Promise.all([
   // the worker (worker.js)
   build({ ...joined, entryPoints: ['src/arising/plant-pieces.ts'] }),
 ]);
-const { things } = await import('./arising-things.ts'); // (it reads the bellstone-estuary.json written above)
-const { json, bins } = await things();
-writeFileSync(`${out}/things.json`, JSON.stringify(json));
-// (GitHub Pages sends a .bin as it is, so each is stored gzipped: mountains.js, unpacked)
-for (const [name, bin] of Object.entries(bins)) writeFileSync(`${out}/${name}.bin`, gzipSync(bin));
+writeFileSync(`${out}/things.json`, scene.things);
+for (const [name, bin] of Object.entries(scene.bins)) writeFileSync(`${out}/${name}.bin`, bin);
 writeFileSync(`${out}/built.txt`, `${id}\n`);

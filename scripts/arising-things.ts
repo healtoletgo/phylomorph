@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { Leaf, Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
-import { world } from '../src/landfall/world.ts';
 import { type Cover, cover } from './arising-cover.ts';
+import { world as w } from './arising-land.ts';
 import { people, type Shown } from './arising-people.ts';
 import { type Within, within } from './arising-within.ts';
 
@@ -39,11 +39,6 @@ export async function things(): Promise<{
   /** by the name of the file each is */
   bins: Record<'people' | 'within' | 'cover', Uint8Array>;
 }> {
-  const w = world(
-    readFileSync('src/landfall/scenes/bellstone-estuary.form', 'utf8'),
-    readFileSync('src/landfall/prelude.form', 'utf8'),
-    'bellstone-estuary.form',
-  );
   const rounded = (thing: object): Record<string, unknown> =>
     Object.fromEntries(
       Object.entries(thing).map(([key, value]) => [key, typeof value === 'number' ? cm(value) : value]),

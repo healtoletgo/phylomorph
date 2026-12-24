@@ -31,6 +31,8 @@ A result is compiled when sending it takes less time than working it out. So: th
 
 **The loop.** `npm run quick` runs this step inside its 10 s. The cover may add 1 s; past that it is made only when its inputs' hash has changed. Built, it adds 1 s (2.5 to 3.4 s) and is made every time.
 
+**Kept between builds** (2026-12-24, Dakini; scripts/arising-scene.ts). The compiled scene is kept in `node_modules/.cache/arising-scene` until something it is made from changes: the modules that take part (esbuild says which), the files they read (noted as they are read), the kernel's grid, Node's version. `npm run arising` took 4.4 s; it takes 0.3 s when the scene has not changed and 3.3 to 3.9 s when it has, since the world is now evaluated once, not twice. The build server keeps nothing and compiles it each time.
+
 ## Language check
 
 - Words: none new to the scene's language. "cover" is the page's word already (`cover.js`, `setCover`); "heights" is `shape.js`'s.

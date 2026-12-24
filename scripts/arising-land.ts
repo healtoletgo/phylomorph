@@ -8,10 +8,11 @@ import { lookup, type Obj, read, worldOf } from '../src/landfall/form/eval.ts';
 import { DU, NT, NU, R0 } from '../src/landfall/grid.ts';
 import { sceneOf } from '../src/landfall/world.ts';
 
-export const source = 'src/landfall/scenes/bellstone-estuary.form';
+const source = 'src/landfall/scenes/bellstone-estuary.form';
 const prelude = 'src/landfall/prelude.form';
-const scene = sceneOf(readFileSync(source, 'utf8'), readFileSync(prelude, 'utf8'));
-const world = worldOf(scene);
+const scene = sceneOf(readFileSync(source, 'utf8'), readFileSync(prelude, 'utf8'), 'bellstone-estuary.form');
+/** the scene, read once for the land and for what stands on it */
+export const world = worldOf(scene);
 const span = { start: 0, end: 0, line: 1, col: 1 };
 
 function object(parent: Obj, name: string) {
@@ -183,8 +184,8 @@ const fixture = {
 };
 /** bellstone-estuary.json's text */
 export const landText = execFileSync(
-  'npx',
-  ['biome', 'format', '--stdin-file-path=src/arising/bellstone-estuary.json'],
+  'node_modules/.bin/biome',
+  ['format', '--stdin-file-path=src/arising/bellstone-estuary.json'],
   {
     input: JSON.stringify(fixture),
     encoding: 'utf8',
