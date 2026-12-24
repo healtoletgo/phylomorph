@@ -85,13 +85,16 @@ fn paper(uv: vec2f) -> vec2f {
   let torn = vec2f(noiseAt(uv, vec2f(12.0, 20.0), 2u), noiseAt(uv, vec2f(9.0, 30.0), 3u)) - 0.5;
   let rough = noiseAt(uv, vec2f(40.0, 160.0), 0u);
   let at = uv + torn * vec2f(0.03, 0.006);
-  let short_ = marks(at, vec2f(12.0, 64.0), vec4f(0.45, 0.17, 0.4, 0.0), 4u);
-  let long_ = marks(at, vec2f(5.0, 26.0), vec4f(0.5, 0.09, 0.4, 0.0), 5u);
-  let scar = marks(at + 0.012 * vec2f(0.0, rough), vec2f(2.0, 4.0), vec4f(0.34, 0.09, 0.3, 0.35), 6u);
+  // (fine short lines all over it, some longer; and where a limb was, a black scar whose ends hang)
+  let short_ = marks(at, vec2f(13.0, 90.0), vec4f(0.42, 0.13, 0.5, 0.0), 4u);
+  let long_ = marks(at, vec2f(4.0, 34.0), vec4f(0.5, 0.06, 0.34, 0.0), 5u);
+  let scar = max(marks(at + 0.02 * vec2f(0.0, rough), vec2f(2.0, 5.0), vec4f(0.3, 0.12, 0.34, 0.5), 6u),
+    0.8 * marks(at + 0.012 * vec2f(0.0, rough), vec2f(5.0, 14.0), vec4f(0.22, 0.16, 0.2, 0.3), 8u));
   // where a sheet has curled away: its edge stands up, and what is under it is pink
-  let curl = marks(at, vec2f(3.0, 9.0), vec4f(0.5, 0.22, 0.24, 0.1), 7u);
-  let lip = marks(at - vec2f(0.0, 0.016), vec2f(3.0, 9.0), vec4f(0.5, 0.22, 0.24, 0.1), 7u);
-  let high = 0.86 + 0.1 * rough - 0.5 * short_ - 0.66 * long_ - 0.85 * scar - 0.1 * curl + 0.1 * max(lip - curl, 0.0);
+  let ragged = uv + torn * vec2f(0.10, 0.035);
+  let curl = marks(ragged, vec2f(3.0, 6.0), vec4f(0.5, 0.26, 0.3, 0.1), 7u);
+  let lip = marks(ragged - vec2f(0.012, 0.012), vec2f(3.0, 6.0), vec4f(0.5, 0.26, 0.3, 0.1), 7u);
+  let high = 0.84 + 0.12 * rough - 0.3 * short_ - 0.42 * long_ - 0.85 * scar - 0.12 * curl + 0.14 * max(lip - curl, 0.0);
   return vec2f(clamp(high, 0.0, 1.0), curl * (1.0 - scar) * (0.6 + 0.4 * rough));
 }
 // how high the surface stands, and its colour's number

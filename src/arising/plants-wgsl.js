@@ -305,18 +305,18 @@ const LEAF = array<array<vec3f, 3>, 6>(
   array(vec3f(0.088, 0.200, 0.016), vec3f(0.135, 0.225, 0.016), vec3f(0.20, 0.30, 0.010)),
   array(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), vec3f(0.20, 0.30, 0.010)),
   array(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), vec3f(0.20, 0.30, 0.010)),   // (a plume)
-  array(vec3f(0.092, 0.158, 0.026), vec3f(0.130, 0.182, 0.032), vec3f(0.09, 0.12, 0.014)),
-  array(vec3f(0.098, 0.190, 0.026), vec3f(0.145, 0.220, 0.032), vec3f(0.24, 0.33, 0.020)));
+  array(vec3f(0.076, 0.120, 0.026), vec3f(0.122, 0.148, 0.032), vec3f(0.07, 0.09, 0.012)),
+  array(vec3f(0.058, 0.128, 0.028), vec3f(0.092, 0.160, 0.034), vec3f(0.15, 0.24, 0.020)));
 // how much its shoots differ from one another,
-const LEAF_VARIES = array<f32, 6>(1.0, 1.0, 1.0, 1.0, 0.45, 0.8);
+const LEAF_VARIES = array<f32, 6>(1.0, 1.0, 1.0, 1.0, 0.9, 0.8);
 // its wood,
 const WOOD = array<array<vec3f, 2>, 6>(
   array(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126)),
   array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
   array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
   array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
-  array(vec3f(0.215, 0.180, 0.155), vec3f(0.200, 0.155, 0.128)),
-  array(vec3f(0.600, 0.580, 0.530), vec3f(0.680, 0.660, 0.620)));
+  array(vec3f(0.250, 0.225, 0.205), vec3f(0.225, 0.190, 0.165)),
+  array(vec3f(0.660, 0.645, 0.640), vec3f(0.740, 0.730, 0.735)));
 // What a broad leaf turns to in autumn, from one plant to another (a row a kind: broad leaves, a shrub, a paper birch),
 const TURNED = array<array<vec3f, 2>, 3>(
   array(vec3f(0.42, 0.055, 0.012), vec3f(0.50, 0.20, 0.012)),
@@ -619,12 +619,12 @@ fn woodSeen(v: Seen, skin: vec4f, closer: vec4f) -> vec3f {
   let patch_ = vnoise(q * vec2f(5.0, 3.2) + 9.0, salt);
   let tone = skin.w + 0.5 * (closer.w - 0.5);
   if v.skin.z > 2.5 {
-    // a birch: chalk white, black in its marks, pink where a sheet has curled away; black and rough at its foot, and
+    // a birch: chalk white, black in its marks, pink where a sheet has curled away; greyer and rough at its foot, and
     // its young wood brown
     var paper = mix(vec3f(0.04, 0.034, 0.03), v.tint * (0.86 + 0.28 * patch_), smoothstep(0.2, 0.75, high));
-    paper = mix(paper, vec3f(0.52, 0.29, 0.18), 0.8 * skin.w);
+    paper = mix(paper, vec3f(0.54, 0.35, 0.25), 0.75 * skin.w);
     let old = 1.0 - smoothstep(0.1, 1.0, v.high + 1.3 * (patch_ - 0.5));
-    paper = mix(paper, vec3f(0.085, 0.072, 0.062) * (0.5 + closer.z), 0.85 * old * stout);
+    paper = mix(paper, vec3f(0.085, 0.072, 0.062) * (0.5 + closer.z), 0.4 * old * stout);
     paper = mix(vec3f(0.095, 0.062, 0.045), paper, smoothstep(0.014, 0.042, v.widths.x));
     return paper * (v.sun * max(dot(n, sunward), 0.0) + v.sky * (0.85 + 0.25 * n.y));
   }

@@ -430,13 +430,13 @@ world {
 
   // The trees round Ottawa: white cedars over the river, paper birches before the sea and on the hillside.
   part ottawa = object {
-    let cedar = tree { height = 9m; crownWidth = 3.1m; crownBase = 0.5m; habit = "white cedar" }
+    let cedar = tree { height = 9m; crownWidth = 5.4m; crownBase = 0.6m; habit = "white cedar" }
     let birch = tree { height = 13m; crownWidth = 5.5m; crownBase = 5.2m; habit = "paper birch"; stems = 3 }
     part cedarNear = cedar {
       where = @110°/10m; height = 9m; crownWidth = 3.6m; crownBase = 3.3m; stems = 2 }
-    part cedarBankA = cedar { where = @130°/21m; height = 9.6m }
-    part cedarBankB = cedar { where = @126.5°/24m; height = 7.4m; crownWidth = 2.6m }
-    part cedarBankC = cedar { where = @133°/26m; height = 10.8m; crownWidth = 3.5m }
+    part cedarBankA = cedar { where = @130°/21m; height = 9.6m; stems = 3; crownWidth = 6.6m }
+    part cedarBankB = cedar { where = @126.5°/24m; height = 7.4m; crownWidth = 4.6m }
+    part cedarBankC = cedar { where = @133°/26m; height = 10.8m; crownWidth = 6.4m; stems = 2 }
     part birchNear = birch { where = @226°/13.5m; height = 13m; crownWidth = 6m; crownBase = 5.6m }
     part birchShoreA = birch { where = @221.5°/22m; stems = 2 }
     part birchShoreB = birch { where = @230°/25m; height = 11m; crownWidth = 4m; stems = 1 }

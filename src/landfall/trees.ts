@@ -160,6 +160,7 @@ interface Way {
   sweep: number;
   /** how far the tips of several stems lean apart, as a share of its height */
   apart: number;
+  /** how many ridges of root stand out round its foot; a birch's goes into the ground as it is */
   roots: number;
   /** its crown is a cone, fullest low down */
   cone: boolean;
@@ -185,7 +186,7 @@ const HABIT: Record<Habit, Way> = {
     stout: (own) => 0.024 * (0.85 + 0.45 * own),
   },
   'paper birch': {
-    ...{ pictures: 12, leaves: 5, lean: (own) => 0.1 + 0.15 * own, sweep: 0.02, apart: 0.17, roots: 5 },
+    ...{ pictures: 12, leaves: 5, lean: (own) => 0.1 + 0.15 * own, sweep: 0.02, apart: 0.17, roots: 0 },
     ...{ cone: false, needles: false, grow: birch },
     stout: (own) => 0.0115 * (0.85 + 0.35 * own),
   },
@@ -694,8 +695,8 @@ function broadLeaved(
 }
 
 /**
- * A white cedar: a narrow dense cone. Short limbs all the way up, that dip and turn up at the end; its sprays are flat
- * fans, held upright, the outer over the inner.
+ * A white cedar: a broad soft cone, fullest low down, its outline ragged. Limbs all the way up, that dip and turn up at
+ * the end; from them its flat sprays hang outward, the upper over the lower, and only about the top do they stand up.
  */
 function cedar(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, strand, foliage }: Hand): Clock {
   const H = t.height;
@@ -709,19 +710,19 @@ function cedar(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, str
   const shoots = draws(t.number, 3);
   for (let k = 0; k <= rows; k++) {
     const s = k / rows; // 0 the lowest limbs, 1 the tip
-    const reach = R * Math.min(1, 0.7 + 1.3 * s) * (1 - s) ** 0.62;
+    const reach = R * Math.min(1, 0.8 + 1.2 * s) * (1 - s) ** 0.72;
     const n = s > 0.93 ? 3 : 7;
     const turn = 6.283 * limbs();
     for (let j = 0; j < n; j++) {
       const a = turn + (6.283 * (j + 0.6 * (limbs() - 0.5))) / n;
-      const length = reach * (0.78 + 0.34 * limbs());
+      const length = reach * (0.55 + 0.65 * limbs() ** 0.7);
       const long = Math.max(0.15, length - 0.5 * Math.min(size, SHOOT));
       const y = t.crownBase + crown * Math.min(0.985, s + (0.8 * (limbs() - 0.5)) / rows);
       const [c, d] = [Math.cos(a), Math.sin(a)];
       const p0 = trunk(y);
       const dip = -0.16 + 0.5 * s;
       const p1 = add(p0, [0.6 * long * c, 0.6 * long * dip, 0.6 * long * d]);
-      const p2 = add(p1, [0.4 * long * c, 0.4 * long * (dip + 0.75), 0.4 * long * d]);
+      const p2 = add(p1, [0.4 * long * c, 0.4 * long * (dip + 0.5), 0.4 * long * d]);
       const own = limb(p0, Math.max(0.3, long), TRUNK);
       const when = { born: (p: V3): number => y + 0.5 * (H - y) * Math.min(1, Math.hypot(...sub(p, p0)) / long) };
       const thick = Math.min(0.4 * radius(y), 0.007 + 0.013 * long);
@@ -743,8 +744,10 @@ function cedar(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, str
         const high = shoots();
         // (the crown is one dense thing to the light, not a pile of tufts)
         const on: V3 = [0.85 * c * f, 0.25 + 0.5 * high * f, 0.85 * d * f];
-        const way: V3 = [Math.cos(b), 0.9 + 1.3 * high + 0.5 * s, Math.sin(b)];
-        foliage(add(q, [0, -0.15 * shoot, 0]), way, shoot * (0.8 + 0.4 * shoots()), shoots, on, own, when);
+        // (a limb's end reaches out; behind it the sprays hang)
+        const hang = -1.7 + 1.3 * high + 1.1 * f ** 4 + 2.6 * s ** 5;
+        const way: V3 = [Math.cos(b), hang, Math.sin(b)];
+        foliage(add(q, [0, 0.12 * shoot, 0]), way, shoot * (0.8 + 0.4 * shoots()), shoots, on, own, when);
       }
     }
   }
@@ -772,8 +775,8 @@ function cedar(t: Standing<Tree>, { size, stem, trunk, flare, trunkTo, limb, str
         own,
         when,
       );
-      if (y < 0.65 * t.crownBase) continue;
-      for (let i = 0; i < 6; i++) {
+      if (y < 0.75 * t.crownBase) continue;
+      for (let i = 0; i < 3; i++) {
         const b = a + 1.4 * (left() - 0.5);
         const way: V3 = [Math.cos(b), 0.2 + 0.7 * left(), Math.sin(b)];
         foliage(
@@ -1411,10 +1414,10 @@ function drawCedar(c: OffscreenCanvasRenderingContext2D, layer: number): void {
   };
   const fan = (p: At, a: number, long: number): void => {
     const [nx, ny] = [0.6 * (r() - 0.5), 0.6 * (r() - 0.5)];
-    const deep = 0.42 + 0.26 * r();
-    const wide = Math.max(1.3, 0.03 * long);
+    const deep = 0.22 + 0.3 * r();
+    const wide = Math.max(1.3, 0.042 * long);
     cord(p, a, 0, long, 1.2 * wide, inkOf(deep * 0.8, nx, ny));
-    const n = 9;
+    const n = 7;
     for (let i = 0; i < n; i++) {
       const f = 0.1 + (0.86 * i) / n;
       const side = i % 2 ? 1 : -1;
@@ -1422,20 +1425,20 @@ function drawCedar(c: OffscreenCanvasRenderingContext2D, layer: number): void {
       const reach = long * 0.46 * (1 - f) ** 0.7 * (0.8 + 0.4 * r());
       const from = onward(p, a, f * long);
       cord(from, b, -0.25 * side, reach, wide, inkOf(deep, nx, ny));
-      for (let j = 1; j < 6; j++) {
-        const g = j / 6;
+      for (let j = 1; j < 5; j++) {
+        const g = j / 5;
         const turn = j % 2 ? 1 : -1;
         // the young ends are the palest
-        const ink = inkOf(deep + 0.4 * g + 0.12 * r(), nx + 0.15 * turn, ny);
+        const ink = inkOf(deep + 0.3 * g + 0.35 * f + 0.12 * r(), nx + 0.15 * turn, ny);
         cord(onward(from, b, g * reach), b + 0.6 * turn, -0.2 * turn, reach * 0.42 * (1.15 - g), 0.95 * wide, ink);
       }
     }
   };
   const shoot = (p: At, a: number, long: number): void => {
     cord(p, a, 0, 0.7 * long, Math.max(1, 0.012 * long), inkOf(0.25, 0, 0));
-    for (let i = 0; i < 10; i++) {
-      const f = 0.04 + (0.62 * i) / 10;
-      const b = a + (i % 2 ? 1 : -1) * (0.24 + 0.4 * r()) * (1.1 - 0.5 * f);
+    for (let i = 0; i < 7; i++) {
+      const f = 0.04 + (0.62 * i) / 7;
+      const b = a + (i % 2 ? 1 : -1) * (0.4 + 0.45 * r()) * (1.1 - 0.5 * f);
       fan(onward(p, a, f * long), b, long * (0.34 + 0.2 * r()) * (1.1 - 0.4 * f));
     }
     fan(onward(p, a, 0.5 * long), a, 0.48 * long);
@@ -1457,7 +1460,7 @@ function drawBirch(c: OffscreenCanvasRenderingContext2D, layer: number): void {
   };
   const leaf = (p: At, a: number, long: number, tint: number): void => {
     const [dx, dy] = [Math.cos(a), -Math.sin(a)];
-    const wide = long * (0.3 + 0.1 * r());
+    const wide = long * (0.31 + 0.07 * r());
     const tilt = 0.6 * (r() - 0.5);
     const teeth = long > 20 ? 12 : 5;
     for (const side of [-1, 1]) {
@@ -1467,7 +1470,8 @@ function drawBirch(c: OffscreenCanvasRenderingContext2D, layer: number): void {
       c.moveTo(...p);
       for (let i = 1; i <= teeth; i++) {
         const f = i / teeth;
-        const w = wide * (f < 0.3 ? Math.sin((UP * f) / 0.3) ** 0.7 : ((1 - f) / 0.7) ** 0.9) * (i % 2 ? 1 : 0.86);
+        const w =
+          wide * (f < 0.34 ? Math.sin((UP * f) / 0.34) ** 0.6 : 1 - ((f - 0.34) / 0.66) ** 1.55) * (i % 2 ? 1 : 0.9);
         c.lineTo(p[0] + dx * long * f + sx * w, p[1] + dy * long * f + sy * w);
       }
       c.closePath();
