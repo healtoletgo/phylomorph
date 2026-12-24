@@ -127,7 +127,7 @@ The page's `view` loses the date, hour, weather and the rest to the scene's `sta
 - **Words.** New in the language: `score`, `contents`, `repeat`, `forever`, `silence`, `duration`, `passing`, `rate`, `scores`. `score`, `contents` and `silence` mean what they mean in Bell & Silence. There, `repeat = 4` is *up to* 4, as many as fit, since a score is given a duration; here it is 4. `duration` is a silence's alone here; there a score has one too. Its `rate` is a heart's beats. New on the page: process, state, pause, resume, stop. `view` now has one meaning, in the language and the page; `gaze` goes, and *orientation* stays the bar's name. `interval` stays start to start and `hold` a pose's.
 - **Kinds.** A leaf is a state, something played (a practice, a silence, a passing, a score) or a shoot. Any but a shoot may be put in a score, repeated, listed and reused with `let`.
 - **Kernel.** Three prelude forms and a number, `forever`. One new mechanism: `scores`, a list the prelude may have as well as the world. The page loses several ways to start and stop for one.
-- **Second paths.** `bell { count = 3; interval = 12s }` and a repeated score would say one thing two ways, so the bell loses both. Breathing and walking keep `count`, because it shapes what is drawn: the circle's share and where the steps end. Still two ways: the page says `yaw` and `pitch` for the language's `pan` and `tilt`; not decided here.
+- **Second paths.** `bell { count = 3; interval = 12s }` and a repeated score would say one thing two ways, so the bell loses both. Breathing and walking keep `count`, because it shapes what is drawn: the circle's share and where the steps end. The page's `yaw` and `pitch` become the language's `pan` and `tilt` (Shawn, 2026-12-24).
 - **Holes left open, on purpose.** A score given a duration, and a silence that fills it (`"fill"` is kept for that); lengths by chance; speech and pictures as parts; two becomings at once; scores made on the page; processes kept over a reload.
 
 ## Build, each about 45 minutes and shippable
@@ -137,7 +137,7 @@ The page's `view` loses the date, hour, weather and the rest to the scene's `sta
 3. Processes and owners, in place of `practices.js`. Several may go on at once.
 4. The rows in Messages, with Pause and Stop.
 5. `passing` replaces the page's own playing.
-6. `state` leaves `view`, and `gaze` becomes `view`; saved views lose their hour. "Sun sweep" has gone by step 5.
+6. `state` leaves `view`, and `gaze` becomes `view`, with `pan` and `tilt` for `yaw` and `pitch`; views and addresses saved with the old names still open; saved views lose their hour. "Sun sweep" has gone by step 5.
 7. `score`, `silence`, `scores` and the menu; the bell's `count` and `interval` go, and any bell written with them becomes a score.
 
 Done when: a breathing, a passing and a repeated bell go on together; the bell leaves an attending's light alone; each pauses, resumes and stops from Messages; a paused bell stays silent; and an error raised in one leaves the others going.
