@@ -61,7 +61,7 @@ fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
   let variance = 0.4 * (1.0 - exp(-0.6 / 0.4));
-  return vec4f(shown(weathered(shadeRough(skin.colour, n, v, variance, mix(-0.6, 0.6, low), p.past, p.at), p.at)), 1.0);
+  return vec4f(shown(weathered(shadeRough(snowedOn(skin.colour, normalize(p.facing).y, 0.8), n, v, variance, mix(-0.6, 0.6, low), p.past, p.at), p.at)), 1.0);
 }
 `;
 

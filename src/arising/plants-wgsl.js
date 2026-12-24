@@ -8,7 +8,7 @@ import { NOISE } from './noise.js';
 export const NOBODY = 0xffffffff;
 
 const PLANT = /* wgsl */ `
-struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f }   // the crown: its middle over the foot, its radii, its leaves; the stem: its radius, 1 if it is drawn
+struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f }   // the crown: its middle over the foot, its radii, its leaves; the stem: its radius, 1 if it is drawn, the share of its leaves that are out
 fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 // how much of the light a metre of crown takes (a wide crown is thinner stuff than a narrow one)
 fn crownTakes(radii: vec3f) -> f32 { return min(0.5, 1.2 / radii.x); }
@@ -54,7 +54,7 @@ struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) pla
     let salt = streamSalt(u32(abs(plant.foot.x * 64.0)), S_TREE_SHADE);
     var gaps = 0.65 * vnoise(q * 1.7, salt) + 0.35 * vnoise(q * 4.3, salt);
     gaps = mix(0.5, gaps, 1.0 - smoothstep(0.2, 0.6, size));
-    past = exp(-crownTakes(radii) * metres * 2.2 * smoothstep(0.1, 0.9, gaps));
+    past = exp(-crownTakes(radii) * mix(0.18, 1.0, plant.stem.z) * metres * 2.2 * smoothstep(0.1, 0.9, gaps));
   }
   let level = max(length(l.xz), 1e-3);
   let way = l.xz / level;
@@ -212,7 +212,7 @@ fn lightAt(at: vec3f, plant: Plant, leaf: bool, on: vec3f, shoot: f32) -> Light 
   let sunward = turned(lightWay());
   let deep = crownAhead(from_, sunward, radii) * select(0.6, 0.6 + 0.8 * shoot, leaf);
   let land = landPast(turned(at), at.y - foot.y);
-  var past = land * exp(-crownTakes(radii) * deep);
+  var past = land * exp(-crownTakes(radii) * mix(0.18, 1.0, plant.stem.z) * deep);
   let out_ = clamp(length(e), 0.0, 1.0);
   var open = mix(0.3, 1.0, out_ * out_) * (0.75 + 0.25 * clamp(e.y, -1.0, 1.0));
   var round_ = normalize(e / radii + vec3f(0.0, 0.15, 0.0));
@@ -263,6 +263,13 @@ const WOOD = array<array<vec3f, 2>, 6>(
   array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
   array(vec3f(0.215, 0.180, 0.155), vec3f(0.200, 0.155, 0.128)),
   array(vec3f(0.600, 0.580, 0.530), vec3f(0.680, 0.660, 0.620)));
+// What a broad leaf turns to in autumn, from one plant to another (a row a kind: broad leaves, a shrub, a paper birch),
+const TURNED = array<array<vec3f, 2>, 3>(
+  array(vec3f(0.42, 0.055, 0.012), vec3f(0.50, 0.20, 0.012)),
+  array(vec3f(0.30, 0.045, 0.020), vec3f(0.36, 0.17, 0.030)),
+  array(vec3f(0.52, 0.33, 0.016), vec3f(0.60, 0.42, 0.028)));
+/** its row above, or -1 for a plant that keeps its leaves all year */
+fn turningOf(kind: u32) -> i32 { return select(select(-1, i32(kind) - 1, kind == 1u || kind == 2u), 2, kind == 5u); }
 // and which picture its bark is (bark-wgsl.js)
 const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
 @compute @workgroup_size(64) fn lit_cs(@builtin(global_invocation_id) id: vec3u) {
@@ -281,9 +288,17 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   var a = piece.at_way.xyz;
   var b = a + vec3f(piece.at_way.w, piece.way_width.xy);
   carry(&a, &b, limb, foot, plant.height, w, fract(tree * 0.618) * 6.283);
-  let halves = piece.way_width.zw;
+  var halves = piece.way_width.zw;
   if leaf {
     b += 0.011 * length(w) * length(b - a) * sin(clock() * vec3f(6.1, 7.3, 5.2) + 40.0 * shoot + vec3f(0.0, 2.0, 4.0));
+  }
+  let season = seasonNow();
+  let turning = select(-1, turningOf(u32(crown.w)), leaf);
+  if turning >= 0 {
+    // each shoot opens in its own week and falls in its own: a leaf not there is of no size
+    let out = smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf);
+    b = a + (b - a) * out;
+    halves *= out;
   }
   let mid = 0.5 * (a + b);
   let far = length(mid);
@@ -297,10 +312,25 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   if leaf {
     tint = mix(LEAF[kind][0], LEAF[kind][1], own) * mix(1.0, 0.6 + 0.8 * shoot, LEAF_VARIES[kind]);
     // light that comes through toward the eye, most when the light is behind
-    through = LEAF[kind][2] * (0.35 + 1.3 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
+    var lets = LEAF[kind][2];
+    if turning >= 0 {
+      // young leaves are pale and yellow; in autumn some shoots turn before others, those at the top first
+      tint = mix(tint, tint * vec3f(1.55, 1.35, 1.1), season.young);
+      let high = clamp((mid.y - foot.y) / plant.height, 0.0, 1.0);
+      let late = 0.55 * fract(shoot * 7.31) + 0.35 * (1.0 - high);
+      let turned_ = smoothstep(late * 0.8, late * 0.8 + 0.25, season.turned);
+      let colour = mix(TURNED[turning][0], TURNED[turning][1], fract(1.7 * own + 0.45 * shoot)) * (0.7 + 0.5 * shoot);
+      tint = mix(tint, colour, turned_);
+      lets = mix(lets, 0.9 * colour, turned_);
+    }
+    // snow lies on what holds it: the tops of the shoots that face up
+    let holds = season.snow * smoothstep(-0.1, 0.7, piece.on.y + 0.5 * (shoot - 0.5));
+    tint = mix(tint, vec3f(0.72, 0.76, 0.82), 0.72 * holds);
+    through = lets * (1.0 - holds) * (0.35 + 1.3 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
   } else if picture == -2 {
-    // a reed is straw at its foot and green above
-    let green = mix(vec3f(0.055, 0.125, 0.032), vec3f(0.105, 0.165, 0.040), own);
+    // a reed is straw at its foot and green above, until it dries with the year
+    let living = mix(vec3f(0.055, 0.125, 0.032), vec3f(0.105, 0.165, 0.040), own);
+    let green = mix(living, vec3f(0.21, 0.165, 0.075), max(season.turned, season.snow));
     tint = mix(vec3f(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, (mid.y - foot.y) / plant.height));
   } else { tint = mix(WOOD[kind][0], WOOD[kind][1], own); }
   var one: Light;

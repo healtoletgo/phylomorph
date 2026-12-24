@@ -1,7 +1,7 @@
 // What every layer that stands on the land may call. Places are metres from the Eye: east, up, north.
 // Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 9 the kernel functions' values (light.rs), 10 and 11 the
 // shadows (shadow.wgsl: landPast, groundPast), 12 what covers the ground (cover.wgsl: coverAt).
-@group(0) @binding(0) var<uniform> view: array<vec4f, 7>;
+@group(0) @binding(0) var<uniform> view: array<vec4f, 10>;
 
 /** the way to the sun, as the sky shows it */
 fn sunWay() -> vec3f { return view[5].xyz; }
@@ -25,6 +25,15 @@ fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(byNight(co
 fn shown(colour: vec3f) -> vec3f { return display(expose_evaluate(colour)); }
 /** the wind's velocity (m/s), as far as a footprint (m) resolves its gusts */
 fn windAt(at: vec3f, footprint: f32) -> vec3f { return wind_evaluate(vec3f(footprint, 0.0, 0.0), at); }
+/** the season (season.rs), each 0 to 1: how much snow lies on level ground, the share of the leaves that are out, how far
+ * they have turned, how young they are */
+struct Season { snow: f32, leaf: f32, turned: f32, young: f32 }
+fn seasonNow() -> Season { return Season(view[8].x, view[8].y, view[8].z, view[8].w); }
+/** a colour under the snow that has settled on it: `up` how much it faces the sky, `own` its own share of chance */
+fn snowedOn(colour: vec3f, up: f32, own: f32) -> vec3f {
+    let lies = view[8].x * smoothstep(0.45, 0.72, up + 0.25 * (own - 0.5));
+    return mix(colour, vec3f(0.80, 0.84, 0.90), lies);
+}
 /** the size of a pixel at a metre's distance, metres */
 fn pixelSize() -> f32 { return length(view[1].xyz); }
 /** the scene's clock, seconds */

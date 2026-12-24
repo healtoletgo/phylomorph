@@ -7,6 +7,8 @@ import { LEAF_HIDES, LIT_WGSL, NOBODY, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from
 import { drawBoxes } from './shadow.js';
 import { ask } from './worker.js';
 
+/** the plants that shed their leaves (plants-wgsl.js, turningOf): broad leaves, a shrub, a paper birch */
+const SHEDS = new Set([1, 2, 5]);
 const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 
 /**
@@ -417,11 +419,20 @@ export async function createPlants(context, asked) {
     pass.setBindGroup(1, bindings);
     pass.draw(4, count, 0, first);
   }
+  // the share of its leaves a plant that sheds them has out, which its shade reads too
+  let leafOut = 1;
+  function setLeaves(out) {
+    if (out === leafOut) return;
+    leafOut = out;
+    for (let i = 0; i < stats.plants; i++) if (SHEDS.has(laid.plants[i * PLANT + 7])) laid.plants[i * PLANT + 10] = out;
+    device.queue.writeBuffer(table, 0, laid.plants);
+  }
   return {
     name: 'plants',
     stats,
     ceiling,
     prepare(encoder) {
+      setLeaves(/** @type {number} */ (context.view()[33]));
       sway.prepare(encoder);
       const { list, total } = listed();
       if (light.encode(encoder, list, total)) bindings = bind();

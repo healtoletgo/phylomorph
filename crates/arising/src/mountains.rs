@@ -4,7 +4,7 @@ use crate::{
     coast::{eye_background, ocean, reflected, through, transmission, Ephemeris},
     cover,
     day::{self, product, Daylight},
-    grass, land, light, night,
+    grass, land, light, night, season,
     noise::noise,
     sky::{lens_project, lens_ray},
     waves, wind, Arena, Plan, F, V, VERTEX,
@@ -17,10 +17,11 @@ const WIND: usize = WEATHER + 2;
 
 // after the weather's rows and the wind's: the Eye's height above the sea (m), for the blades' light and haze
 const EYE: usize = WIND + wind::ROWS;
-// after the Eye's: the light on the land (light.rs)
-const LIGHT: usize = EYE + 1;
+// after the Eye's: the season (season.rs), then the light on the land (light.rs)
+const SEASON: usize = EYE + 1;
+const LIGHT: usize = SEASON + season::ROWS;
 /// the rows of the view the stages read (light.wgsl, blades.wgsl)
-const VIEW_ROWS: usize = 7;
+const VIEW_ROWS: usize = 7 + season::ROWS;
 
 /// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the coast's, where no
 /// blade is drawn.
@@ -118,7 +119,7 @@ fn landscape(
                 a,
                 a.vec(a.x(p), height, a.z(p)),
                 a.vec(a.y(attr), a.z(attr), seen),
-                a.vec(a.x(paint), a.y(paint), c(0.)),
+                a.vec(a.x(paint), a.y(paint), a.x(a.input3(SEASON + 1, "season: snow, leaves out, turned"))),
                 way,
             );
             (land.colour, land.facing, land.open)
@@ -202,7 +203,11 @@ fn landscape(
             let open = a.sub(c(1.), drawn);
             let plain = a.y(a.input3(EYE, "eye height above the sea; 1: the ground's means alone"));
             let seen = a.add(footprint, a.mul(plain, c(1e6)));
-            let tint = land::tint(a, p, seen);
+            let tint = product(
+                a,
+                land::tint(a, p, seen),
+                a.input3(SEASON, "season: the grass's colour"),
+            );
             let shown = |lean| grass::stand(a, ray, reach, lean, tint, way, sunlit, fill, direct);
             let steady = shown(grass::steady(a, &frame));
             let walks = a.mul(share, open);
@@ -224,7 +229,8 @@ fn landscape(
                 let high = a.add(a.clamp(a.y(way), c(0.), c(1.)), glow);
                 let light = a.plus(fill, a.scale(direct, a.mul(sunlit, high)));
 
-                a.scale(a.minus(product(a, colour, light), mean), a.x(part))
+                let part = a.mul(a.x(part), a.input(SEASON + 2, "season: flowers"));
+                a.scale(a.minus(product(a, colour, light), mean), part)
             });
             a.mix(shaded, a.plus(mean, bloom), share)
         } else {
@@ -651,6 +657,8 @@ impl Mountains {
         rows[WEATHER + 1] = [snow as f32, cover as f32, 0., 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
         rows[WIND + 1] = [self.wind[3], 0., 0., 0.];
+        let season = season::rows(days, latitude);
+        rows[SEASON..LIGHT].copy_from_slice(&season);
         rows[EYE] = [self.eye_height, f32::from(!self.detail), 0., 0.];
         let arriving = self.lamp.rows(light, &rows);
         rows[LIGHT..].copy_from_slice(&arriving);
@@ -676,6 +684,7 @@ impl Mountains {
             // the way to the light, and how far the eye sees by night
             self.blade_view[6] = rows[LIGHT];
             self.blade_view[6][3] = rows[LIGHT + light::ROWS - 1][0];
+            self.blade_view[7..].copy_from_slice(&season);
             self.blade_view[4] = [0., self.wind[0], self.grass[0], self.grass[1]];
         }
         Ok(self.image.uniforms().to_vec())

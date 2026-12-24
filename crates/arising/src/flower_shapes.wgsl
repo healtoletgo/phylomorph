@@ -27,8 +27,8 @@ struct Flower {
     let band = by.keep / max(by.share, 1e-6);
     if by.rank >= FLOWER_SHARE * band { return; }
     let place = vec3f(by.root.x, by.surface.x, -by.root.z);
-    let most = min(FLOWER_SHARE * flowerDrift(place, 0.0) * band, by.keep);
-    if by.rank >= most { return; }
+    let most = view[9].x * min(FLOWER_SHARE * flowerDrift(place, 0.0) * band, by.keep);
+    if most <= 0.0 || by.rank >= most { return; }
     let seen = flowerSeen(by.footprint) * clamp((most - by.rank) / (THIN_BAND * most), 0.0, 1.0);
     if seen <= 0.0 { return; }
     if !mayShow(by.root, by.footprint, 0.8) { return; }

@@ -469,9 +469,9 @@ world {
         moment { name = "Evening"; hour = 18.6 },
         moment { name = "Midnight"; hour = 0 }] },
       shoot { name = "The year"; leaves = [
-        moment { name = "Spring"; date = "2026-03-20" },
+        moment { name = "Spring"; date = "2026-05-08" },
         moment { name = "Midsummer"; date = "2026-06-21" },
-        moment { name = "Autumn"; date = "2026-09-23" },
+        moment { name = "Autumn"; date = "2026-10-08" },
         moment { name = "Midwinter"; date = "2026-12-21" }] }
     ]
   }

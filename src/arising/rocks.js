@@ -276,7 +276,8 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   let skin = rockSkin(p.colour * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
-  let lit = shadeRough(skin.colour, n, v, p.variance, mix(-0.6, 0.6, low) * open, p.past, p.at);
+  let snowy = snowedOn(skin.colour, normalize(p.facing).y, skin.colour.g * 7.0 - floor(skin.colour.g * 7.0));
+  let lit = shadeRough(snowy, n, v, p.variance, mix(-0.6, 0.6, low) * open, p.past, p.at);
   return vec4f(shown(weathered(lit, p.at)), 1.0);
 }
 `;

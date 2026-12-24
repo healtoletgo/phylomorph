@@ -95,7 +95,7 @@ function layPlants(plants: readonly Plant[], land: Ground): Laid {
     plants: Float32Array.from(
       made.order.flatMap((t, i) => {
         const drawn = made.first[i] === made.first[i + 1] ? 0 : 1;
-        return [...t.foot, t.height, ...crownOf(t), leavesOf(t), trunkOf(t), drawn, 0, 0];
+        return [...t.foot, t.height, ...crownOf(t), leavesOf(t), trunkOf(t), drawn, 1, 0];
       }),
     ),
     reach: made.reach,

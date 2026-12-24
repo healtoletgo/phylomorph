@@ -62,7 +62,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, hits
       { binding: last + 3, resource: cover.map },
     ],
   });
-  let view = new Float32Array(24);
+  let view = new Float32Array(lengths[0]);
 
   function set(values) {
     let at = 0;
@@ -70,7 +70,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, hits
       device.queue.writeBuffer(buffers[i], 0, values, at, n);
       at += n;
     }
-    view = values.slice(0, 24);
+    view = values.slice(0, lengths[0]);
   }
   /** @type {LayerContext} */
   const context = {

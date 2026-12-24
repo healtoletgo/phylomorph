@@ -6,7 +6,7 @@
 // Which blades stand is worked out once a view (blade_cs), and only those are drawn (blade_vs).
 // Bindings: 0 the view, 1 the terrain's grid, 2 to 4 and 11 to 14 the kernel functions' values, 5 the rings,
 // 7 and 8 the shadows, 9 the cover map, 10 the stones.
-@group(0) @binding(0) var<uniform> view: array<vec4f, 7>;
+@group(0) @binding(0) var<uniform> view: array<vec4f, 10>;
 @group(0) @binding(5) var<uniform> rings: array<vec4f, 42>;
 @group(0) @binding(10) var stones: texture_2d<f32>; // x, z (south), half width (under 0: inside a rock; 0: none), height
 
@@ -306,11 +306,11 @@ fn alongCurve(root: vec3f, c: Curve, t: f32) -> vec3f {
     let reach = neighbours(it, H);
     let t0 = seenFrom(it, reach);
     let square = 1.0 - 0.7 / (1.0 + 0.02 * reach);
-    let tone = (0.8 + 0.4 * fract(it.r.w * 61.7)) * meadowTint(meadowGrain(place.xz, 0.0));
+    let tone = (0.8 + 0.4 * fract(it.r.w * 61.7)) * meadowTint(meadowGrain(place.xz, 0.0)) * view[7].xyz;
     // the flowers too far to draw colour the grass they stand in
     var flowers = 0u;
     if it.cover.z <= 0.05 {
-        let covers = flowerCovers(place, it.footprint, it.facing);
+        let covers = flowerCovers(place, it.footprint, it.facing) * view[9].x;
         if covers > 0.0 { flowers = pack4x8unorm(vec4f(sqrt(flowerMean(place)), covers)); }
     }
     let corners = BLADE_CORNERS[job.shape];

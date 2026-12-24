@@ -196,9 +196,9 @@ fn landSnow(land: ptr<function, Land>, g: vec2f, m: vec3f, fp: f32) {
 /**
  * The land at a place: `at` its metres east and north of the Eye and between them its height over the sea; `slope` the
  * ground's rise a metre east and north; `fp` the pixel there, metres (wide: the means); `snow` the snow line over the
- * sea and its share.
+ * sea, its share, and how much of the season's snow lies on level ground.
  */
-fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec2f) -> Land {
+fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f) -> Land {
     let cover = coverAt(at.xz);
     let g = vec2f(slope.x, -slope.y);
     let m = vec3f(at.x, at.y + terrainSea, -at.z);
@@ -234,7 +234,13 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec2f) -> Land {
         land = Land(mix(land.colour, rock.colour, bare), normalize(mix(land.facing, rock.facing, bare)),
             mix(land.hollow, rock.hollow, bare), land.stand);
     }
-    let lies = snow.y * smoothstep(0.0, 1.0, (above - line) / 200.0);
+    // the season's snow lies wherever it is not too steep for it, in patches while it is coming or going
+    var fallen = snow.z * (1.0 - smoothstep(0.6, 1.0, atan(length(g)))) * smoothstep(0.0, 0.4, at.y);
+    if fallen > 0.0 && fallen < 1.0 {
+        let patch_ = mix(0.5, vnoise(m.xz * 0.9, 77u), resolved(1.1, fp));
+        fallen = smoothstep(0.7 * patch_, 0.7 * patch_ + 0.3, fallen);
+    }
+    let lies = max(snow.y * smoothstep(0.0, 1.0, (above - line) / 200.0), fallen);
     if lies > 0.01 {
         var white_ = land;
         landSnow(&white_, g, m, fp);

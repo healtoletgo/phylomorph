@@ -638,13 +638,14 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     if (lengths.length !== 8) throw new Error(`Blades: expected 8 value blocks, got ${lengths.length}.`);
     buffers ??= [...lengths].map((n) => uniform(n * 4));
     let at = 0;
-    rule = '';
+    // what stands changes with the season (season.rs), as with the two kernel functions below
+    rule = values.subarray(28, 40).join();
     lengths.forEach((n, i) => {
       device.queue.writeBuffer(buffers[i], 0, values, at, n);
       if (i === 2 || i === 3) rule += `/${values.subarray(at, at + n).join()}`;
       at += n;
     });
-    const view = values.subarray(0, 24);
+    const view = values.subarray(0, lengths[0]);
     stats.listMs = 0;
     stats.writeMs = 0;
     const next = `${Array.from(view.subarray(0, 16)).join()}/${view[18]}/${view[19]}`;

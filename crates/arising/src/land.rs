@@ -48,7 +48,7 @@ fn smooth(from: f32, to: f32, x: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
-fn at(place: Vec3, slope: Vec2, snow: [f32; 2]) -> Land {
+fn at(place: Vec3, slope: Vec2, snow: [f32; 3]) -> Land {
     let of = GROUND.get();
     let [grass, needles, _, hollow] = cover::at(place.x, place.z);
     let hollow = hollow * 2. - 1.;
@@ -97,7 +97,9 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 2]) -> Land {
         let stone = (rock * tone).lerp(rock * Vec3::new(1.55, 1.62, 1.28), lichen);
         land.colour = land.colour.lerp(stone, bare);
     }
-    let lies = snow[1] * smooth(0., 1., (above - line) / 200.);
+    // the season's snow lies wherever it is not too steep for it
+    let fallen = snow[2] * (1. - smooth(0.6, 1., tilt)) * smooth(0., 0.4, place.y);
+    let lies = (snow[1] * smooth(0., 1., (above - line) / 200.)).max(fallen);
     if lies > 0.01 {
         let tone =
             Vec3::new(0.70, 0.79, 0.90).lerp(Vec3::new(1.03, 1.02, 1.), smooth(0.25, 0.65, 0.5));
@@ -110,7 +112,7 @@ fn colour([place, how, what]: [[f32; 3]; 3]) -> [f32; 3] {
     let land = at(
         Vec3::from(place),
         Vec2::new(how[0], how[1]),
-        [what[0], what[1]],
+        what,
     );
     HERE.set(land);
     land.colour.to_array()
