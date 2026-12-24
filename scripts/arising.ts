@@ -59,8 +59,8 @@ const joined: BuildOptions = {
 await Promise.all([
   // the page; what only some scenes load is in files of its own
   build({ ...joined, entryPoints: ['src/arising/host.js'], splitting: true, chunkNames: '[name]-[hash]' }),
-  // the worker (worker.js)
-  build({ ...joined, entryPoints: ['src/arising/plant-pieces.ts'] }),
+  // the worker (worker.js), and the renderer by itself, for the design document's live examples (design/live.js)
+  build({ ...joined, entryPoints: ['src/arising/plant-pieces.ts', 'src/arising/draw.js'] }),
 ]);
 writeFileSync(`${out}/things.json`, scene.things);
 for (const [name, bin] of Object.entries(scene.bins)) writeFileSync(`${out}/${name}.bin`, bin);

@@ -430,7 +430,7 @@ const run = () => {
   );
   if (!site) {
     fs.mkdirSync(`${out}/arising`, { recursive: true });
-    for (const f of ['arising.js', 'arising_bg.wasm', 'draw.js', 'depth.js', 'field.js']) {
+    for (const f of ['arising.js', 'arising_bg.wasm', 'draw.js']) {
       const from = here(`../docs/phylomorph/arising/${f}`);
       if (!fs.existsSync(from))
         throw new Error(`The live examples need docs/phylomorph/arising/${f}. Run npm run arising first.`);
