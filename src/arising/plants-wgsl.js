@@ -2,6 +2,7 @@
 // The shape is worked out in Landfall's frame (x east, y up, z south); `turned` takes a place or a way to the Eye's frame
 // and back. Left out so far: what a growing plant does.
 import { BARK_M } from './bark-wgsl.js';
+import { MIST } from './mist.js';
 import { NOISE } from './noise.js';
 
 /** a limb no plant in sight has */
@@ -166,7 +167,7 @@ fn wayOut(p: u32) -> vec3f {
 }`;
 
 /** Lights every piece in view: `runs` says which (plants.js, visible). */
-export const LIT_WGSL = /* wgsl */ `${PLANT}${SWAY}${LIT}
+export const LIT_WGSL = /* wgsl */ `${NOISE}${MIST}${PLANT}${SWAY}${LIT}
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
 @group(1) @binding(1) var<storage, read> limbs: array<vec4f>;    // its base; 64 x (limbs back to its parent) + length
 @group(1) @binding(2) var<storage, read> winds: array<vec2f>;    // at each plant's foot (sway, above)
@@ -276,8 +277,11 @@ fn lightAt(at: vec3f, plant: Plant, leaf: bool, on: vec3f, shoot: f32) -> Light 
     sky += meadow * vec3f(0.17, 0.18, 0.07) * exp(-max(at.y - foot.y, 0.0) / (0.6 * plant.height));
   }
   // both as they are after the air between (weathered is a multiple of the colour and a sum)
-  let air = weathered(vec3f(0.0), place);
-  let clear = weathered(vec3f(1.0), place) - air;
+  // (a leaf hides nothing behind it, so the mist before it is mixed in here: mist.js)
+  let mist = mistBefore(place);
+  let dry = weathered(vec3f(0.0), place);
+  let clear = (weathered(vec3f(1.0), place) - dry) * (1.0 - mist.a);
+  let air = mix(dry, mist.rgb, mist.a);
   return Light(sun * clear, sky * clear, air, round_);
 }
 fn pieceOf(place: u32) -> u32 {

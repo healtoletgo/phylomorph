@@ -10,6 +10,7 @@ import { createClouds } from './clouds.js';
 import { createDraw } from './draw.js';
 import { createFalling } from './falling.js';
 import { aboveGround, focal, lenses } from './lens.js';
+import { createMist } from './mist.js';
 import { createNight } from './night.js';
 import { NOISE } from './noise.js';
 import { createPeople } from './people.js';
@@ -154,6 +155,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       model.setWind(now, speed, windFrom, windGust, windClock.held === null ? windClock.gone : speed * now);
     }
     model.setGrown(v.grown);
+    if (wind) model.setMist(v.mist);
     model.setLeft(becoming?.left('sun') ?? 0, becoming?.left('moon') ?? 0);
     const values = model.observe(new Float64Array(args));
     return current ? model.variantUniforms(...current) : values;
@@ -270,7 +272,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     ]);
     const amounts = () => ({ aurora: observed.aurora, cover: amountsOf(observed).cover });
     const [plants] = await Promise.all([
-      add(createPlants(target.light, { plants: things.plants, ...land })),
+      // (the mist lies behind the leaves, which mix in what is before them)
+      add(createMist(target.light, () => observed.mist)).then(() =>
+        add(createPlants(target.light, { plants: things.plants, ...land })),
+      ),
       add(
         createWater(target.light, {
           ...{ water: things.water, rocks: things.rocks, store },

@@ -520,3 +520,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Design review of becoming, body and aurora: things as values, a list of layers, roots a layer | 53,986 | within |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the body and the aurora: one list of layers, Still holds the light, a failed load is asked for again | 118,941 | within |
 | 2026-12-24 | orin (Opus) | Pre-merge review of becoming: the light stays when the disc goes, what is within leaves too, one after another | 92,230 | becoming |
+| 2026-12-24 | orin (Opus) | Design review of mist, moons, look and walking: two new forms and not four | 49,296 | mist |

@@ -21,6 +21,7 @@ const ranges = {
   windGust: [0, 1],
   visibility: [0.1, 1000],
   aurora: [0, 1],
+  mist: [0, 1],
 };
 
 export function describe(value) {

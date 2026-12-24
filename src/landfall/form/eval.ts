@@ -1353,6 +1353,7 @@ export interface Weather {
   windGust: number;
   visibility: number;
   aurora: number;
+  mist: number;
 }
 /** another person, still: where they are, the bearing they face, their pose and age in years */
 export interface Person {
@@ -1623,12 +1624,7 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
   return list.items.map((item): Leaf => {
     let leaf: (typeof LEAVES)[number] | undefined;
     for (let l: Obj | null = item.t === 'obj' ? item : null; l && !leaf; l = l.base) leaf = leafForms.get(l);
-    if (item.t !== 'obj' || !leaf)
-      return wrong(
-        'leaves',
-        'each leaf to be a view, a moment, a growth, a weather, a body, a breathing, a becoming or a shoot',
-        eg,
-      );
+    if (item.t !== 'obj' || !leaf) return wrong('leaves', `each leaf to be one of ${LEAVES.join(', ')}`, eg);
     const said = given(item, 'name', at);
     if (said?.t !== 'str' || !said.v.trim()) return wrong('leaves', `a name for each leaf (a ${leaf} has none)`, eg);
     const name = said.v;
@@ -1710,7 +1706,7 @@ function listed(leaves: Leaf[], views: World['views'], people: readonly Obj[], a
 function weatherOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Weather {
   const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 0.3`);
   return {
-    ...{ cumulus: share('cumulus'), windGust: share('windGust'), aurora: share('aurora') },
+    ...{ cumulus: share('cumulus'), windGust: share('windGust'), aurora: share('aurora'), mist: share('mist') },
     windSpeed: between(v, 'windSpeed', [0, 60], 'speed', at, wrong, 'windSpeed = 5m/s'),
     windFrom: between(v, 'windFrom', [0, 360], 'angle', at, wrong, 'windFrom = 270°'),
     visibility: between(v, 'visibility', [100, 1e6], 'length', at, wrong, 'visibility = 40km'),

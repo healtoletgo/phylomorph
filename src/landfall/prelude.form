@@ -204,9 +204,9 @@ let sky = object {
 }
 
 // The weather: how much of the sky is fair-weather cloud, how fast the wind blows and the bearing it comes from, how
-// much it gusts, how far one sees, and how much aurora stands in a
-// clear dark sky. Shares are 0 to 1.
-// All six are needed. A leaf of a seed is a version of the world's own weather, with a name:
+// much it gusts, how far one sees, how much aurora stands in a clear dark sky, and how much mist lies low on the land.
+// Shares are 0 to 1.
+// All seven are needed. A leaf of a seed is a version of the world's own weather, with a name:
 // `weather { name = "Clear"; cumulus = 0 }` is otherwise as the scene has it.
 let weather = object {
   input name: Text
@@ -216,6 +216,7 @@ let weather = object {
   input windGust: Number
   input visibility: Length
   input aurora: Number
+  input mist: Number
 }
 // A moment: a day, and the Sun's hour of it.
 // (on a leaf of a seed it has a name, and what it leaves out stays as it is; a world's opening needs both)
@@ -259,8 +260,8 @@ let breathing = object {
   input exhale: Time = 6s
 }
 // A seed: a stone on the ground that glows and, when pressed, grows a stem with these leaves. A leaf is what it gives:
-// a view (one of the world's), a moment, a growth, a weather, a
-// breathing, or a shoot.
+// a form that has a name, such as a view (one of the world's), a moment, a weather or a breathing; or a shoot, which
+// has leaves of its own.
 let seed = object {
   input where: Place
   input leaves: List

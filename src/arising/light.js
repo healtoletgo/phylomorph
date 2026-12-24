@@ -41,7 +41,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, hits
     label: 'Arising light',
     entries: [
       ...blocks.map((binding) => ({ binding, visibility: EVERY, buffer: {} })),
-      { binding: 1, visibility: VERTEX | COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 1, visibility: EVERY, buffer: { type: 'read-only-storage' } },
       { binding: last + 1, visibility: EVERY, texture: {} },
       { binding: last + 2, visibility: EVERY, sampler: {} },
       { binding: last + 3, visibility: EVERY, texture: {} },

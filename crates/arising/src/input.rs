@@ -24,7 +24,7 @@ pub fn check<T: Copy + Into<f64>>(
                 "degrees between -90 and 90"
             }
             "wind speed" if n < 0. => "0 or more metres per second",
-            "gust amount" | "share grown" | "share of the sun" | "share of the moon"
+            "gust amount" | "share grown" | "share of the sun" | "share of the moon" | "mist"
                 if !(0. ..=1.).contains(&n) => "0 to 1",
             "snow cover" if n != 0. && n != 1. => "0 or 1",
             _ => continue,

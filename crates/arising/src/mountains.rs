@@ -314,6 +314,7 @@ pub struct Mountains {
     grown: f32,
     /// how much of the sun and of the moon is not in the sky, having left it as drops (becoming.js), each 0 to 1
     left: [f32; 2],
+    mist: f32,
     grass: [f32; 2],
     /// the land's own colours and number (land.rs)
     ground: land::Ground,
@@ -410,6 +411,7 @@ impl Mountains {
             eye_height: 0.,
             grown: 1.,
             left: [0.; 2],
+            mist: 0.,
             grass: [low, high],
             ground,
             detail: true,
@@ -490,6 +492,13 @@ impl Mountains {
     pub fn set_left(&mut self, sun: f64, moon: f64) -> Result<(), JsError> {
         crate::input::check("Mountains.setLeft", &[sun, moon], &["share of the sun", "share of the moon"])?;
         self.left = [sun as f32, moon as f32];
+        Ok(())
+    }
+    /// How much mist lies on the land, 0 to 1.
+    #[wasm_bindgen(js_name=setMist)]
+    pub fn set_mist(&mut self, mist: f64) -> Result<(), JsError> {
+        crate::input::check("Mountains.setMist", &[mist], &["mist"])?;
+        self.mist = mist as f32;
         Ok(())
     }
     /// The Eye's height above the sea (m), which the blades' light and haze read.
@@ -736,8 +745,9 @@ impl Mountains {
             self.blade_view[7..].copy_from_slice(&season);
             // (the sun's light stays as it is while its disc shrinks)
             self.blade_view[9][3] = sun_disc;
+            self.blade_view[7][3] = self.mist;
             let high = season[2][2].max(0.01);
-            self.blade_view[4] = [0., self.wind[0], high * self.grass[0], high * self.grass[1]];
+            self.blade_view[4] = [self.wind[4], self.wind[0], high * self.grass[0], high * self.grass[1]];
         }
         Ok(self.image.uniforms().to_vec())
     }

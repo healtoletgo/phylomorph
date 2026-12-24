@@ -40,6 +40,10 @@ fn snowedOn(colour: vec3f, up: f32, own: f32) -> vec3f {
 fn pixelSize() -> f32 { return length(view[1].xyz); }
 /** the scene's clock, seconds */
 fn clock() -> f32 { return view[4].y; }
+/** how far the wind has blown since the scene opened, metres */
+fn windGone() -> f32 { return view[4].x; }
+/** how much mist lies on the land, 0 to 1 (mist.js) */
+fn mistNow() -> f32 { return view[7].w; }
 /** where the lens shows a place, with the picture's own depth; outside the clip volume when it cannot */
 fn clipOf(p: vec3f) -> vec4f {
     let screen = project_evaluate(vec3f(0.0), p);

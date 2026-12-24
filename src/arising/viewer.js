@@ -91,6 +91,7 @@ function mountainControls(study, runtime, change, stop, fail) {
     cumulus: (n) => `${Math.round(100 * n)}%`,
     windSpeed: (n) => `${n.toFixed(1)} m/s`,
     aurora: (n) => `${Math.round(100 * n)}%`,
+    mist: (n) => `${Math.round(100 * n)}%`,
   });
   const NAMES = /** @type {(keyof typeof SLIDERS)[]} */ (Object.keys(SLIDERS));
   function syncSliders(next, patch) {
