@@ -303,11 +303,19 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       })
       .then(() => target.redraw())
       .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
+    const trees = made.plants
+      .mirror()
+      .then((pictured) => {
+        if (!pictured || gone) return;
+        made.water.mirrorTrees(pictured);
+        target.redraw();
+      })
+      .catch((error) => fail(error, 'Picturing the trees in the water, which goes on showing the land without them'));
     await layers.after(scene);
     becoming = made.becoming;
     // (a heart draws nothing, so it is no layer)
     kinds = { ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)), heart };
-    await mirrored;
+    await Promise.all([mirrored, trees]);
   }
   stats.initialBakeMs = stats.shape.bakeMs;
   function prepare(v, w, h) {

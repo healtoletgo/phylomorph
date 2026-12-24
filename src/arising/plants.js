@@ -4,6 +4,7 @@ import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
 import { layPlants } from './plants-laid.js';
+import { createMirroredTrees, mirroredTrees } from './plants-mirrored.js';
 import { LEAF_HIDES, LIT_WGSL, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
 
@@ -324,6 +325,26 @@ function drawnLayout(device) {
   });
 }
 
+/** What draws the plants' shade, once it is built. @param {import('./light.js').LayerContext} context */
+async function buildShade({ device, shade }) {
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const label = "Arising plants' shade";
+  const shadeLayout = device.createBindGroupLayout({
+    label,
+    entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' } }],
+  });
+  const module = await compileWGSL(device, label, shade.code + SHADE_WGSL);
+  const shading = await device.createRenderPipelineAsync({
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout, shadeLayout] }),
+    vertex: { module, entryPoint: 'vs' },
+    fragment: { module, entryPoint: 'fs', targets: [shade.veil.target] },
+    primitive: { topology: 'triangle-strip' },
+    depthStencil: shade.veil.depthStencil,
+  });
+  return { shadeLayout, shading };
+}
+
 /**
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  * @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number, leafAlong: (way: number[]) => number}>}
@@ -332,37 +353,20 @@ export async function createPlants(context, { things, land, river }) {
   const { device, group } = context;
   const gpu = allocator(device, context.stats);
   const start = performance.now();
-  const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = drawnLayout(device);
   const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
   const { shade } = context;
-  const shadeLayout = device.createBindGroupLayout({
-    label: "Arising plants' shade",
-    entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' } }],
-  });
-  let shading;
-  async function buildShade() {
-    const module = await compileWGSL(device, "Arising plants' shade", shade.code + SHADE_WGSL);
-    shading = await device.createRenderPipelineAsync({
-      label: "Arising plants' shade",
-      layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout, shadeLayout] }),
-      vertex: { module, entryPoint: 'vs' },
-      fragment: { module, entryPoint: 'fs', targets: [shade.veil.target] },
-      primitive: { topology: 'triangle-strip' },
-      depthStencil: shade.veil.depthStencil,
-    });
-  }
   const bark = pictures(gpu, 'Arising bark', BARK_SIDE, BARKS);
   async function skin() {
     await paint(device, 'Arising bark', bark, BARK);
     await shrink(device, bark);
   }
-  const [laid, pipelines, forSway, forLit] = await Promise.all([
+  const [laid, pipelines, forSway, forLit, { shadeLayout, shading }] = await Promise.all([
     layPlants({ plants: things.plants, ...land, water: river.levels }),
     createPipelines(context, own),
     buildSway(context),
     buildLit(context),
-    buildShade(),
+    buildShade(context),
     skin(),
   ]);
   const { all, solid, behind, ceiling, owners, outlines, leaves: shoots } = laid;
@@ -469,6 +473,9 @@ export async function createPlants(context, { things, land, river }) {
     device.queue.writeBuffer(table, 0, laid.plants);
     shade.renew();
   });
+  /** the trees the water shows, once they are asked for */
+  let mirrored = /** @type {Awaited<ReturnType<typeof createMirroredTrees>>|null} */ (null);
+  let gone = false;
   return {
     name: 'plants',
     stats,
@@ -478,6 +485,7 @@ export async function createPlants(context, { things, land, river }) {
       const view = context.view(); // (light.wgsl, seasonNow and grownNow)
       setGrowth(view[33], view[37]);
       sway.prepare(encoder);
+      mirrored?.prepare(encoder);
       const { list, total } = listed();
       if (light.encode(encoder, list, total)) bindings = bind();
     },
@@ -499,7 +507,22 @@ export async function createPlants(context, { things, land, river }) {
       pass.setBindGroup(1, shadeGroup);
       drawBoxes(pass, stats.plants);
     },
+    /** Pictures the trees that the water can turn back to the Eye, and gives them: null when there is none. */
+    async mirror() {
+      const trees = mirroredTrees(laid, land, river.levels);
+      stats.mirrored = trees.length;
+      if (trees.length === 0) return null;
+      const made = await createMirroredTrees(context, { laid, trees, pieces, table, leaves });
+      if (gone) {
+        made.destroy();
+        return null;
+      }
+      mirrored = made;
+      return made;
+    },
     destroy() {
+      gone = true;
+      mirrored?.destroy();
       sway.destroy();
       light.destroy();
       for (const held of [pieces, table, limbs, outline, leaves, bark]) gpu.free(held);

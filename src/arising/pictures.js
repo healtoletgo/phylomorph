@@ -51,8 +51,18 @@ export async function paint(device, label, texture, code) {
   device.queue.submit([encoder.finish()]);
 }
 
-/** Make every smaller copy of every picture: each texel the mean of the four it stands for. */
-export async function shrink(device, texture) {
+/** @type {WeakMap<GPUDevice, Promise<(encoder: GPUCommandEncoder, texture: GPUTexture) => void>>} */
+const shrinkers = new WeakMap();
+/** What makes every smaller copy of every picture: each texel the mean of the four it stands for. Its program is built once.
+ * @param {GPUDevice} device */
+export function shrinking(device) {
+  const had = shrinkers.get(device);
+  if (had) return had;
+  const making = buildShrinking(device);
+  shrinkers.set(device, making);
+  return making;
+}
+async function buildShrinking(device) {
   const module = await compileWGSL(
     device,
     'Arising smaller pictures',
@@ -70,21 +80,28 @@ export async function shrink(device, texture) {
     vertex: { module, entryPoint: 'full' },
     fragment: { module, entryPoint: 'fs', targets: [{ format: FORMAT }] },
   });
+  return (encoder, texture) => {
+    for (let layer = 0; layer < texture.depthOrArrayLayers; layer++)
+      for (let level = 1; level < texture.mipLevelCount; level++) {
+        const larger = texture.createView({
+          dimension: '2d',
+          baseMipLevel: level - 1,
+          mipLevelCount: 1,
+          baseArrayLayer: layer,
+          arrayLayerCount: 1,
+        });
+        const group = device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: larger }],
+        });
+        pass(encoder, texture, level, layer, pipeline, group);
+      }
+  };
+}
+/** Make every smaller copy of every picture now. */
+export async function shrink(device, texture) {
+  const all = await shrinking(device);
   const encoder = device.createCommandEncoder({ label: 'Arising smaller pictures' });
-  for (let layer = 0; layer < texture.depthOrArrayLayers; layer++)
-    for (let level = 1; level < texture.mipLevelCount; level++) {
-      const larger = texture.createView({
-        dimension: '2d',
-        baseMipLevel: level - 1,
-        mipLevelCount: 1,
-        baseArrayLayer: layer,
-        arrayLayerCount: 1,
-      });
-      const group = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: larger }],
-      });
-      pass(encoder, texture, level, layer, pipeline, group);
-    }
+  all(encoder, texture);
   device.queue.submit([encoder.finish()]);
 }

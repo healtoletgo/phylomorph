@@ -353,7 +353,7 @@ const BED = vec3f(0.078, 0.127, 0.0176);
  * pixel's steps on it; fp: its footprint (metres); flow: the current there; albedo: the water's own colour; clear: its
  * transmission; wrough: its matter's roughness; past: the share of the direct light that reaches the surface.
  * What comes up from it: the bed, where the bent ray meets it, its light filtered by the water both ways, under the
- * water's own scattered light; what it turns back: the land, the sky and the sun.
+ * water's own scattered light; what it turns back: the land and its trees, the sky and the sun.
  */
 fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, flow: vec2f, albedo: vec3f,
     clear: f32, wrough: f32, past: f32, painted: f32) -> vec3f {
@@ -375,7 +375,7 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   // the waves too small to see: those that face the eye show most, and they look higher
   r.y = abs(r.y) + sd * exp(-v.y / (sd + 0.02));
   r = normalize(r);
-  let land = landMirrored(xz, r, sd);
+  let land = landMirrored(xz, level, r, sd);
   var mir = skyAt(north(r));
   // a narrow direct image, never a flash wider than its light: the land's shadow on the water hides it there
   mir += past * sunSeen() * bodySeen(r, north(sunWay()), sunFalloff(), rough, v.y);

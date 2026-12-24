@@ -177,8 +177,68 @@ fn wayOut(p: u32) -> vec3f {
   return normalize(vec3f(q.x, y, q.y));
 }`;
 
+// A piece of a plant (plant-pieces.ts), and what colours it before any light: read by what lights the pieces in view, and by
+// what pictures the trees for the water.
+const TINT = /* wgsl */ `
+struct Piece {
+  at_way: vec4f,       // where it starts, from the Eye; the way it goes, x
+  way_width: vec4f,    // y and z; half its width at each end
+  which: vec4u,        // its picture + 2 (1: wood, 0: a blade) and when it grows (bornAt); then, as floats, its phase (wood: its way at its end), its plant, its limb (-1: the trunk)
+  on: vec4f,           // where it sits on its tuft (middle 0, outside 1); wood: the way it runs at its start, metres up its strand
+}
+// What each kind of plant is coloured, by its number (trees.ts, leavesOf): needles and fronds, broad leaves, a shrub, a
+// reed, a white cedar, a paper birch. Its leaves, from one plant to another, and what they let through:
+const LEAF = array<array<vec3f, 3>, 6>(
+  array(vec3f(0.050, 0.098, 0.030), vec3f(0.085, 0.125, 0.030), vec3f(0.05, 0.07, 0.015)),
+  array(vec3f(0.072, 0.140, 0.026), vec3f(0.112, 0.162, 0.030), vec3f(0.17, 0.23, 0.018)),
+  array(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), vec3f(0.20, 0.30, 0.010)),
+  array(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), vec3f(0.20, 0.30, 0.010)),   // (a plume)
+  array(vec3f(0.058, 0.096, 0.030), vec3f(0.092, 0.120, 0.036), vec3f(0.07, 0.09, 0.012)),
+  array(vec3f(0.058, 0.128, 0.028), vec3f(0.092, 0.160, 0.034), vec3f(0.15, 0.24, 0.020)));
+// how much its shoots differ from one another,
+const LEAF_VARIES = array<f32, 6>(1.0, 1.0, 1.0, 1.0, 0.9, 0.8);
+// its wood,
+const WOOD = array<array<vec3f, 2>, 6>(
+  array(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126)),
+  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
+  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
+  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
+  array(vec3f(0.250, 0.225, 0.205), vec3f(0.225, 0.190, 0.165)),
+  array(vec3f(0.660, 0.645, 0.640), vec3f(0.740, 0.730, 0.735)));
+// What a broad leaf turns to in autumn, from one plant to another (a row a kind: broad leaves, a shrub, a paper birch),
+const TURNED = array<array<vec3f, 2>, 3>(
+  array(vec3f(0.42, 0.055, 0.012), vec3f(0.50, 0.20, 0.012)),
+  array(vec3f(0.30, 0.045, 0.020), vec3f(0.36, 0.17, 0.030)),
+  array(vec3f(0.52, 0.33, 0.016), vec3f(0.60, 0.42, 0.028)));
+/** its row above, or -1 for a plant that keeps its leaves all year */
+fn turningOf(kind: u32) -> i32 { return select(select(-1, i32(kind) - 1, kind == 1u || kind == 2u), 2, kind == 5u); }
+/** a plant's wood, by its own chance */
+fn woodOf(kind: u32, own: f32) -> vec3f { return mix(WOOD[kind][0], WOOD[kind][1], own); }
+/** how far a shoot of a plant that sheds its leaves is out: each opens in its own week and falls in its own */
+fn opened(shoot: f32, season: Season) -> f32 { return smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf); }
+struct Shoot { tint: vec3f, lets: vec3f, holds: f32 }   // its colour, what it lets through, how much snow it holds
+/** A shoot now: its phase, its plant's chance, how far up the plant it is, how much it faces up. */
+fn shootOf(kind: u32, shoot: f32, own: f32, high: f32, up: f32, season: Season) -> Shoot {
+  var tint = mix(LEAF[kind][0], LEAF[kind][1], own) * mix(1.0, 0.6 + 0.8 * shoot, LEAF_VARIES[kind]);
+  // light that comes through toward the eye, most when the light is behind
+  var lets = LEAF[kind][2];
+  let turning = turningOf(kind);
+  if turning >= 0 {
+    // young leaves are pale and yellow; in autumn some shoots turn before others, those at the top first
+    tint = mix(tint, tint * vec3f(1.55, 1.35, 1.1), season.young);
+    let late = 0.55 * fract(shoot * 7.31) + 0.35 * (1.0 - high);
+    let turned_ = smoothstep(late * 0.8, late * 0.8 + 0.25, season.turned);
+    let colour = mix(TURNED[turning][0], TURNED[turning][1], fract(1.7 * own + 0.45 * shoot)) * (0.7 + 0.5 * shoot);
+    tint = mix(tint, colour, turned_);
+    lets = mix(lets, 0.9 * colour, turned_);
+  }
+  // snow lies on what holds it: the tops of the shoots that face up
+  let holds = season.snow * smoothstep(-0.1, 0.7, up + 0.5 * (shoot - 0.5));
+  return Shoot(mix(tint, vec3f(0.72, 0.76, 0.82), 0.72 * holds), lets, holds);
+}`;
+
 /** Lights every piece in view: `runs` says which (plants.js, visible). */
-export const LIT_WGSL = /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}
+export const LIT_WGSL = /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}${TINT}
 @group(1) @binding(9) var<uniform> ring: Ring;
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
 @group(1) @binding(1) var<storage, read> limbs: array<vec4f>;    // its base; 64 x (limbs back to its parent) + length
@@ -189,12 +249,6 @@ export const LIT_WGSL = /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}
 @group(1) @binding(6) var<storage, read_write> lit: array<Lit>;
 @group(1) @binding(7) var lattice: texture_2d<f32>;
 @group(1) @binding(8) var smoothly: sampler;
-struct Piece {
-  at_way: vec4f,       // where it starts, from the Eye; the way it goes, x
-  way_width: vec4f,    // y and z; half its width at each end
-  which: vec4u,        // its picture + 2 (1: wood, 0: a blade) and when it grows (bornAt); then, as floats, its phase (wood: its way at its end), its plant, its limb (-1: the trunk)
-  on: vec4f,           // where it sits on its tuft (middle 0, outside 1); wood: the way it runs at its start, metres up its strand
-}
 fn unpacked(n: f32) -> vec3f {
   let e = vec2f(floor(n / 4096.0), n - 4096.0 * floor(n / 4096.0)) / 4095.0 * 2.0 - 1.0;
   var d = vec3f(e.x, 1.0 - abs(e.x) - abs(e.y), e.y);
@@ -307,33 +361,7 @@ fn pieceOf(place: u32) -> u32 {
   }
   return runs[low].y + place - runs[low].x;
 }
-// What each kind of plant is coloured, by its number (trees.ts, leavesOf): needles and fronds, broad leaves, a shrub, a
-// reed, a white cedar, a paper birch. Its leaves, from one plant to another, and what they let through:
-const LEAF = array<array<vec3f, 3>, 6>(
-  array(vec3f(0.050, 0.098, 0.030), vec3f(0.085, 0.125, 0.030), vec3f(0.05, 0.07, 0.015)),
-  array(vec3f(0.072, 0.140, 0.026), vec3f(0.112, 0.162, 0.030), vec3f(0.17, 0.23, 0.018)),
-  array(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), vec3f(0.20, 0.30, 0.010)),
-  array(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), vec3f(0.20, 0.30, 0.010)),   // (a plume)
-  array(vec3f(0.058, 0.096, 0.030), vec3f(0.092, 0.120, 0.036), vec3f(0.07, 0.09, 0.012)),
-  array(vec3f(0.058, 0.128, 0.028), vec3f(0.092, 0.160, 0.034), vec3f(0.15, 0.24, 0.020)));
-// how much its shoots differ from one another,
-const LEAF_VARIES = array<f32, 6>(1.0, 1.0, 1.0, 1.0, 0.9, 0.8);
-// its wood,
-const WOOD = array<array<vec3f, 2>, 6>(
-  array(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126)),
-  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
-  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
-  array(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140)),
-  array(vec3f(0.250, 0.225, 0.205), vec3f(0.225, 0.190, 0.165)),
-  array(vec3f(0.660, 0.645, 0.640), vec3f(0.740, 0.730, 0.735)));
-// What a broad leaf turns to in autumn, from one plant to another (a row a kind: broad leaves, a shrub, a paper birch),
-const TURNED = array<array<vec3f, 2>, 3>(
-  array(vec3f(0.42, 0.055, 0.012), vec3f(0.50, 0.20, 0.012)),
-  array(vec3f(0.30, 0.045, 0.020), vec3f(0.36, 0.17, 0.030)),
-  array(vec3f(0.52, 0.33, 0.016), vec3f(0.60, 0.42, 0.028)));
-/** its row above, or -1 for a plant that keeps its leaves all year */
-fn turningOf(kind: u32) -> i32 { return select(select(-1, i32(kind) - 1, kind == 1u || kind == 2u), 2, kind == 5u); }
-// and which picture its bark is (bark-wgsl.js)
+// Which picture each kind's bark is (bark-wgsl.js)
 const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
 @compute @workgroup_size(64) fn lit_cs(@builtin(global_invocation_id) id: vec3u) {
   if id.x >= runs[0].y { return; }
@@ -364,8 +392,7 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   let season = seasonNow();
   let turning = select(-1, turningOf(u32(crown.w)), leaf);
   if turning >= 0 {
-    // each shoot opens in its own week and falls in its own: a leaf not there is of no size
-    let out = smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf);
+    let out = opened(shoot, season);
     if out <= 0.0 { lit[id.x] = Lit(); return; }
     b = a + (b - a) * out;
     halves *= out;
@@ -380,29 +407,17 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   var through = vec3f(0.0);
   let kind = u32(crown.w);
   if leaf {
-    tint = mix(LEAF[kind][0], LEAF[kind][1], own) * mix(1.0, 0.6 + 0.8 * shoot, LEAF_VARIES[kind]);
-    // light that comes through toward the eye, most when the light is behind
-    var lets = LEAF[kind][2];
-    if turning >= 0 {
-      // young leaves are pale and yellow; in autumn some shoots turn before others, those at the top first
-      tint = mix(tint, tint * vec3f(1.55, 1.35, 1.1), season.young);
-      let high = clamp((mid.y - foot.y) / plant.height, 0.0, 1.0);
-      let late = 0.55 * fract(shoot * 7.31) + 0.35 * (1.0 - high);
-      let turned_ = smoothstep(late * 0.8, late * 0.8 + 0.25, season.turned);
-      let colour = mix(TURNED[turning][0], TURNED[turning][1], fract(1.7 * own + 0.45 * shoot)) * (0.7 + 0.5 * shoot);
-      tint = mix(tint, colour, turned_);
-      lets = mix(lets, 0.9 * colour, turned_);
-    }
-    // snow lies on what holds it: the tops of the shoots that face up
-    let holds = season.snow * smoothstep(-0.1, 0.7, piece.on.y + 0.5 * (shoot - 0.5));
-    tint = mix(tint, vec3f(0.72, 0.76, 0.82), 0.72 * holds);
+    let shoots = shootOf(kind, shoot, own, clamp((mid.y - foot.y) / plant.height, 0.0, 1.0), piece.on.y, season);
+    tint = shoots.tint;
+    let holds = shoots.holds;
+    let lets = shoots.lets;
     through = lets * (1.0 - holds) * (0.25 + 1.6 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
   } else if picture == -2 {
     // a reed is straw at its foot and green above, until it dries with the year
     let living = mix(vec3f(0.055, 0.125, 0.032), vec3f(0.105, 0.165, 0.040), own);
     let green = mix(living, vec3f(0.21, 0.165, 0.075), max(season.turned, season.snow));
     tint = mix(vec3f(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, (mid.y - foot.y) / plant.height));
-  } else { tint = mix(WOOD[kind][0], WOOD[kind][1], own); }
+  } else { tint = woodOf(kind, own); }
   let which = 32u * BARK_OF[kind] + u32(picture + 2);
   var sideA: vec3f;
   var sideB: vec3f;
@@ -689,4 +704,72 @@ fn finished(col: vec3f, air: vec3f) -> vec3f { return shown(byNight(col) + air);
     col = finished(woodSeen(v, s.skin, s.closer), v.air);
   }
   return vec4f(col * share, share);
+}`;
+
+/** A tree pictured for the water: its foot, its picture's half width and its height, its crown's middle over the foot and
+ * radii, how tall it has grown (a share). What fills the rows, draws the pictures and reads them all go by this. */
+export const PICTURED =
+  'struct Pictured { foot: vec3f, half: f32, tall: f32, middle: f32, radii: vec2f, grown: vec4f }';
+/** how many numbers that is */
+export const PICTURED_ROW = 12;
+/** how far aside a ripple may turn a ray, a metre of its way */
+export const ASIDE = 0.06;
+
+/** A tree's picture for the water, `side` pixels a side (plants-mirrored.js): its own pieces, still and full grown, seen level
+ * from the Eye's side (trees.ts, treePictureProgram). */
+export const TREE_PICTURE_WGSL = (side) => /* wgsl */ `${PLANT}${TINT}
+${PICTURED}
+@group(1) @binding(0) var<storage, read> pieces: array<Piece>;
+@group(1) @binding(1) var<storage, read> plants: array<Plant>;
+@group(1) @binding(2) var<storage, read> rows: array<Pictured>;
+@group(1) @binding(3) var foliage: texture_2d_array<f32>;
+@group(1) @binding(4) var smoothly: sampler;
+struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) picture: i32,
+  @location(2) @interpolate(flat) tint: vec4f }   // (and the share of its width that is there)
+@vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
+  let row = rows[id / 4u];
+  let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32((id >> 1u) & 1u));
+  let piece = pieces[number];
+  let tree = bitcast<f32>(piece.which.z);
+  let picture = i32(piece.which.x & 31u) - 2;
+  let shoot = bitcast<f32>(piece.which.y);
+  let kind = u32(plants[u32(tree)].crown.w);
+  let own = fract(tree * 0.754877);
+  let season = seasonNow();
+  let leaf = picture >= 0;
+  let away = normalize(row.foot.xz);
+  let across = vec2f(-away.y, away.x);
+  let from_ = piece.at_way.xyz - row.foot;
+  let a = vec2f(dot(from_.xz, across), from_.y);
+  var way = vec2f(dot(vec2f(piece.at_way.w, piece.way_width.y), across), piece.way_width.x);
+  var halves = piece.way_width.zw;
+  if leaf && turningOf(kind) >= 0 {
+    let out = opened(shoot, season);
+    if out <= 0.0 { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec2f(0.0), 0, vec4f(0.0)); }
+    way *= out;
+    halves *= out;
+  }
+  let px = 2.0 * row.half / ${side}.0;
+  let wide = select(mix(halves.x, halves.y, c.y), halves.x, leaf);
+  let least = max(wide, select(0.5, 1.0, leaf) * px);
+  var tint = woodOf(kind, own) * 0.6;
+  if leaf {
+    let high = clamp((a.y + 0.5 * way.y) / plants[u32(tree)].height, 0.0, 1.0);
+    // (a tuft is dark beneath and within)
+    tint = shootOf(kind, shoot, own, high, piece.on.y, season).tint * mix(0.35, 1.0, smoothstep(-0.7, 0.8, piece.on.y));
+  }
+  let side = normalize(vec2f(way.y, -way.x) + vec2f(1e-5, 0.0));
+  let p = a + way * c.y + side * c.x * least;
+  return Corner(vec4f(p.x / row.half, 2.0 * p.y / row.tall - 1.0, 0.0, 1.0),
+    select(vec2f(c.x, 0.0), vec2f(0.5 + 0.5 * c.x, 1.0 - c.y), leaf), picture, vec4f(tint, wide / least));
+}
+@fragment fn fs(c: Corner) -> @location(0) vec4f {
+  let texel = textureSample(foliage, smoothly, c.uv, max(c.picture, 0));
+  var share = c.tint.a;
+  var col = c.tint.rgb;
+  if c.picture >= 0 {
+    share *= texel.a;
+    col *= 0.45 + 0.9 * texel.r / max(texel.a, 1e-4);
+  } else { col *= 0.55 + 0.45 * sqrt(max(1.0 - c.uv.x * c.uv.x, 0.0)); }
+  return vec4f(sqrt(col) * share, share);   // (its root: eight bits hold the dark better)
 }`;

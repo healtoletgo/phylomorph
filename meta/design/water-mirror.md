@@ -37,7 +37,7 @@ pays one read.
 - No boulders and no crags in the profile, as now in the water's bed. (backlog: "The crags are only in the picture".)
 - The grass and the small stones add nothing to the land's height in the profile.
 - The ground under the sea has the shore's own colour, not a bed's.
-- No trees yet: Landfall mirrors a small picture of each, which Arising does not make.
+- The trees came second, by a small picture of each ([water-trees.md](water-trees.md)).
 
 ## Language check
 - **Words:** `mirror` and `rim` are Landfall's, and the backlog's. No word that a scene, a person or a page says.

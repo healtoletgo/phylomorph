@@ -1,5 +1,6 @@
 import { allocator, compileWGSL } from './gpu.js';
 import { seasonIn } from './light.js';
+import { ASIDE, PICTURED } from './plants-wgsl.js';
 import { columns, rings } from './radial.js';
 
 // What the water mirrors of the land, Landfall's (src/landfall/mirror.ts), worked out once a place. The Eye never moves, so
@@ -7,19 +8,23 @@ import { columns, rings } from './radial.js';
 // land it meets is one profile, the same whatever the view or the hour. The store holds no light: what the ray meets is
 // lit in the picture that shows it. It is as wide as every second ring and as tall as the bearings. Its layers:
 // 0 to 2: how far the land is (log2 of 1 + metres) at STEPS equal shares of the steepest tangent ahead, four a layer;
-// 3: that tangent, `rim`, seen from the water's level there; 4: the land's own colour, and its height over the Eye.
+// 3: that tangent, `rim`, seen from the water's level there, and the two nearest trees that stand across the bearing (their
+// places among those pictured, from 1; 0: none); 4: the land's own colour, and its height over the Eye.
 const STEPS = 12;
 const RIM = STEPS / 4;
 const COLOUR = RIM + 1;
 export const MIRROR_LAYERS = COLOUR + 1;
 const width = () => Math.floor(rings / 2) + 1;
 
+const FARTHEST = 40000; // metres: nothing is met
 const MAKE = () => /* wgsl */ `
+${PICTURED}
+@group(1) @binding(3) var<storage, read> trees: array<Pictured>;
 @group(1) @binding(0) var river: texture_2d<f32>;   // its level, metres over the sea's zero
 @group(1) @binding(1) var made: texture_storage_2d_array<rgba16float, write>;
 @group(1) @binding(2) var<uniform> snow: vec4f;    // the snow line, and whether there is snow over it
 const TAPS = 112;
-const FARTHEST = 40000.0;
+const FARTHEST = ${FARTHEST}.0;
 @compute @workgroup_size(8, 8) fn profile_cs(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= ${width()}u || id.y >= ${columns}u) { return; }
   let row = 2u * id.x;
@@ -56,7 +61,20 @@ const FARTHEST = 40000.0;
   for (var k = 0; k < ${RIM}; k++) {
     textureStore(made, id.xy, k, vec4f(far[4 * k], far[4 * k + 1], far[4 * k + 2], far[4 * k + 3]));
   }
-  textureStore(made, id.xy, ${RIM}, vec4f(rim, 0.0, 0.0, 0.0));
+  // the two nearest trees whose picture stands across this bearing (a little wider: a ripple turns the ray)
+  let bearing = f32(id.y) * terrainDu;
+  let out_ = vec2f(cos(bearing), sin(bearing));
+  var two = vec2f(0.0);
+  var near = vec2f(FARTHEST);
+  for (var i = 0u; i < arrayLength(&trees); i++) {
+    let tree = trees[i];
+    let away = dot(tree.foot.xz, out_) - r;
+    let aside = abs(dot(tree.foot.xz, vec2f(-out_.y, out_.x)));
+    if (tree.half <= 0.0 || away <= 0.0 || aside > tree.half + ${ASIDE} * away) { continue; }
+    if (away < near.x) { near = vec2f(away, near.x); two = vec2f(f32(i + 1u), two.x); }
+    else if (away < near.y) { near.y = away; two.y = f32(i + 1u); }
+  }
+  textureStore(made, id.xy, ${RIM}, vec4f(rim, two, 0.0));
 }
 // the ground's means (land.wgsl), under the share of it that is meadow: its grass and the flowers in it
 @compute @workgroup_size(8, 8) fn colour_cs(@builtin(global_invocation_id) id: vec3u) {
@@ -98,9 +116,49 @@ fn mirrorFar(q: vec2f, share: f32) -> f32 {
   if (a / 4 != b / 4) { vb = mirrorAt(q, b / 4); }
   return exp2(mix(va[a % 4], vb[b % 4], x - f32(a))) - 1.0;
 }
-/** The land a ray r that leaves the water at p (x, z) meets: its colour in the light and through
- * the air between; and the share of the ray's spread (radians) that meets land and not sky. */
-fn landMirrored(p: vec2f, r: vec3f, spread: f32) -> vec4f {
+${PICTURED}
+@group(1) @binding(8) var treePictures: texture_2d_array<f32>;
+@group(1) @binding(9) var<storage, read> trees: array<Pictured>;
+fn treesAcross(q: vec2f) -> vec2f {
+  let c = i32(COLUMNS);
+  let column = i32(floor(q.y / DU + 0.5));
+  let row = min(i32(q.x / (2.0 * DU) + 0.5), i32(textureDimensions(mirror).x) - 1);
+  return textureLoad(mirror, vec2i(row, ((column % c) + c) % c % i32(textureDimensions(mirror).y)), ${RIM}, 0).yz;
+}
+struct Met { colour: vec4f, far: f32 }   // its lit colour times the share it covers, and that share; how far it is
+/** A tree (from 1; 0: none) as a ray meets it that leaves the water at p, level over the Eye, climbing tanE a metre along way. */
+fn treeMirrored(which: f32, p: vec2f, level: f32, way: vec2f, tanE: f32, spread: f32) -> Met {
+  let none = Met(vec4f(0.0), ${FARTHEST}.0);
+  if (which < 0.5) { return none; }
+  let i = i32(which + 0.5) - 1;
+  let tree = trees[i];
+  let grown = tree.grown.x;
+  if (grown <= 0.0) { return none; }
+  let away = normalize(tree.foot.xz);
+  let across = vec2f(-away.y, away.x);
+  let far = dot(tree.foot.xz - p, away) / max(dot(way, away), 0.2);
+  if (far <= 0.0) { return none; }
+  let met = vec3f(p.x + way.x * far, level + tanE * far, p.y + way.y * far);
+  let at = vec2f(dot(met.xz - tree.foot.xz, across), met.y - tree.foot.y) / grown;
+  let uv = vec2f(0.5 + 0.5 * at.x / tree.half, 1.0 - at.y / tree.tall);
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return none; }
+  // (the wider the ray has spread, the smaller the size of the picture)
+  let texel = min(2.0 * tree.half, tree.tall) * grown / f32(textureDimensions(treePictures).x);
+  let seen = textureSampleLevel(treePictures, repeating, uv, i, log2(max(0.5 * spread * far / texel, 1.0)));
+  if (seen.a < 0.004) { return none; }
+  let root = seen.rgb / seen.a;
+  // its crown is round to the light
+  let e = clamp(vec2f(at.x, at.y - tree.middle) / tree.radii, vec2f(-1.0), vec2f(1.0));
+  let front = sqrt(max(1.0 - dot(e, e), 0.0));
+  let n = north(normalize(vec3f(across.x * e.x - away.x * front, e.y + 0.15, across.y * e.x - away.y * front)));
+  let place = north(met);
+  let sun = smoothstep(-0.35, 0.8, dot(n, lightWay())) * landPast(place, max(met.y - tree.foot.y, 0.0));
+  let lit = air_evaluate(root * root * lightOn(n, sun, 0.8, place), north(vec3f(way.x, tanE, way.y) * far));
+  return Met(vec4f(lit, 1.0) * seen.a, far);
+}
+/** The land and the trees a ray r that leaves the water at p (x, z; level over the Eye) meets: their colour in the light and
+ * through the air between; and the share of the ray's spread (radians) that meets them and not sky. */
+fn landMirrored(p: vec2f, level: f32, r: vec3f, spread: f32) -> vec4f {
   let R = max(length(p), 1e-3);
   let flat_ = max(length(r.xz), 1e-4);
   let tanE = r.y / flat_;
@@ -112,28 +170,49 @@ fn landMirrored(p: vec2f, r: vec3f, spread: f32) -> vec4f {
   // the bearing of what it meets, seen from the Eye, is not the water's: twice round settles it
   var q = vec2f(here.x, here.y + 0.5 * turn);
   var rim = mirrorAt(q, ${RIM}).x;
-  if (rim <= 0.0 || tanE > 1.5 * rim + soft) { return vec4f(0.0); }   // open water, or a ray well over the land
-  var s = mirrorFar(q, clamp(tanE / max(rim, 1e-4), 0.0, 1.0));
+  let landAhead = rim > 0.0 && tanE <= 1.5 * rim + soft;
+  var two = treesAcross(q);
+  if (!landAhead && two.x < 0.5) { return vec4f(0.0); }   // open water, or a ray well over the land
+  var s = ${FARTHEST}.0;
+  if (two.x > 0.5) { s = max(length(trees[i32(two.x + 0.5) - 1].foot.xz) - R, 0.0); }
+  if (landAhead) { s = min(s, mirrorFar(q, clamp(tanE / max(rim, 1e-4), 0.0, 1.0))); }
   q.y = here.y + turn * s / (R + s);
   rim = mirrorAt(q, ${RIM}).x;
   let share = clamp((rim - tanE) / soft + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.004, rim);
-  if (share <= 0.0) { return vec4f(0.0); }
+  two = treesAcross(q);
+  let first = treeMirrored(two.x, p, level, way, tanE, spread);
+  var stand = first.colour;
+  var tree = first.far;
+  if (stand.a < 0.99) {
+    let second = treeMirrored(two.y, p, level, way, tanE, spread);
+    stand += (1.0 - stand.a) * second.colour;
+    tree = min(tree, second.far);
+  }
+  let alone = vec4f(stand.rgb / max(stand.a, 1e-4), stand.a);
+  if (share <= 0.0) { return alone; }
   s = mirrorFar(q, clamp(tanE / max(rim, 1e-4), 0.0, 1.0));
+  if (tree < s && stand.a >= 0.99) { return alone; }
   let met = p + way * s;
   let seen = mirrorAt(polarOf(met), ${COLOUR});
   let at = north(vec3f(met.x, seen.w, met.y));
   let slope = terrainSlope(at.xz, max(0.01 * length(met), 0.5));
   let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
-  let colour = seen.rgb * lightOn(n, max(dot(n, lightWay()), 0.0) * landPast(at, 0.0), 0.85, at);
   // (the eye's night comes with the water's own colour)
-  return vec4f(air_evaluate(colour, north(vec3f(way.x * s, seen.w, way.y * s))), share);
+  let colour = air_evaluate(seen.rgb * lightOn(n, max(dot(n, lightWay()), 0.0) * landPast(at, 0.0), 0.85, at),
+    north(vec3f(way.x * s, seen.w, way.y * s)));
+  // whichever is nearer stands before the other
+  let ground = select(share, share * (1.0 - stand.a), tree < s);
+  if (tree >= s) { stand *= 1.0 - share; }
+  let covered = ground + stand.a;
+  return vec4f((colour * ground + stand.rgb) / max(covered, 1e-4), covered);
 }`;
 
 /**
  * The mirror, once its programs are built. `prepare` works it out again when what it is made of has changed.
  * @param {import('./light.js').LayerContext} context
  * @param {{river: GPUTexture, land: string, snow: () => number[]}} asked the river's store; the land's WGSL
- *   (Mountains.landCode) with what it wants beside it; the snow line, and 1 if there is snow over it, else 0
+ *   (Mountains.landCode) with what it wants beside it; the snow line, and 1 if there is snow over it, else 0; it draws
+ *   nothing until `setTrees` has given it the rows of the trees pictured
  */
 export async function createMirror({ device, code, layout, group, stats, view }, { river, land, snow }) {
   const module = await compileWGSL(device, 'Arising mirror', code + land + MAKE());
@@ -144,6 +223,7 @@ export async function createMirror({ device, code, layout, group, stats, view },
       { binding: 0, visibility: COMPUTE, texture: { sampleType: 'unfilterable-float' } },
       { binding: 1, visibility: COMPUTE, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
       { binding: 2, visibility: COMPUTE, buffer: {} },
+      { binding: 3, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
     ],
   });
   const from = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
@@ -167,17 +247,24 @@ export async function createMirror({ device, code, layout, group, stats, view },
   });
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
   const lies = gpu.buffer({ label: 'Arising mirror snow', size: 16, usage: UNIFORM | COPY_DST });
-  const bound = device.createBindGroup({
-    layout: own,
-    entries: [river.createView(), texture.createView({ dimension: '2d-array' }), { buffer: lies }].map(
-      (resource, binding) => ({ binding, resource }),
-    ),
-  });
+  const bind = (/** @type {GPUBuffer} */ rows) =>
+    device.createBindGroup({
+      layout: own,
+      entries: [
+        ...[river.createView(), texture.createView({ dimension: '2d-array' }), { buffer: lies }, { buffer: rows }],
+      ].map((resource, binding) => ({ binding, resource })),
+    });
+  let bound = /** @type {GPUBindGroup|null} */ (null);
   let fresh = true;
   let was = '';
   return {
     texture,
     setLand() {
+      fresh = true;
+    },
+    /** @param {GPUBuffer} rows */
+    setTrees(rows) {
+      bound = bind(rows);
       fresh = true;
     },
     /** @param {GPUCommandEncoder} encoder */

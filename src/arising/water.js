@@ -1,6 +1,7 @@
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { createMirror, MIRROR_LAYERS } from './mirror.js';
+import { PICTURED_ROW } from './plants-wgsl.js';
 import { columns, rings, sea } from './radial.js';
 import { estuary } from './shape.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
@@ -75,6 +76,7 @@ const smallerOf = (device, pipeline, level, mips) =>
     }),
   );
 
+/** the trees pictured for the water, and their rows (plants-mirrored.js) @typedef {{texture: GPUTexture, rows: GPUBuffer}} Trees */
 /** What each program of the water reads. @param {GPUDevice} device */
 function layoutsOf(device) {
   const { COMPUTE, FRAGMENT } = GPUShaderStage;
@@ -99,6 +101,8 @@ function layoutsOf(device) {
       { binding: 5, visibility: FRAGMENT, sampler: {} },
       { binding: 6, visibility: FRAGMENT, buffer: {} },
       { binding: 7, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+      { binding: 8, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+      { binding: 9, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } },
     ],
   });
   const hitsLayout = device.createBindGroupLayout({
@@ -107,13 +111,48 @@ function layoutsOf(device) {
   return { placedLayout, surfaceLayout, hitsLayout };
 }
 
+/** The water's programs, once they are built: what makes its pictures, and what draws it, by the format it draws to.
+ * @param {import('./light.js').LayerContext} context @param {ReturnType<typeof layoutsOf>} layouts @param {number} perTile waves a picture */
+async function programsOf(
+  { device, code, layout, formats, depth, stats },
+  { placedLayout, surfaceLayout, hitsLayout },
+  perTile,
+) {
+  const [wavesCode, placedCode, surfaceCode] = await Promise.all([
+    compileWGSL(device, 'Arising waves', WAVES(perTile)),
+    compileWGSL(device, 'Arising placed waves', code + PLACED()),
+    compileWGSL(device, 'Arising water', code + SURFACE()),
+  ]);
+  const compute = (label, module, entryPoint, from) =>
+    device.createComputePipelineAsync({ label, layout: from, compute: { module, entryPoint } });
+  const placing = device.createPipelineLayout({ bindGroupLayouts: [layout, placedLayout] });
+  const [makeWaves, makeSmaller, makeBed, makePlaced, ...surfaces] = await Promise.all([
+    compute('Arising waves', wavesCode, 'waves_cs', 'auto'),
+    compute('Arising smaller waves', wavesCode, 'smaller_cs', 'auto'),
+    compute('Arising water bed', placedCode, 'bed_cs', placing),
+    compute('Arising placed waves', placedCode, 'placed_cs', placing),
+    ...formats.map((format) =>
+      device.createRenderPipelineAsync({
+        label: `Arising water ${format}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, surfaceLayout, hitsLayout] }),
+        vertex: { module: surfaceCode, entryPoint: 'water_vs' },
+        fragment: { module: surfaceCode, entryPoint: 'water_fs', targets: [{ format }] },
+        depthStencil: depth.behind,
+      }),
+    ),
+  ]);
+  stats.pipelineBuilds += 4 + surfaces.length;
+  const pipelines = new Map(formats.map((format, i) => [format, surfaces[i]]));
+  return { makeWaves, makeSmaller, makeBed, makePlaced, pipelines };
+}
+
 /**
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
- * @returns {Promise<import('./light.js').Layer & {mirrorLand: (of: {land: string, snow: () => number[]}) => Promise<void>, touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
+ * @returns {Promise<import('./light.js').Layer & {mirrorLand: (of: {land: string, snow: () => number[]}) => Promise<void>, mirrorTrees: (trees: Trees) => void, touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
  *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
  */
 export async function createWater(context, { things: { water, rocks }, river: { store }, state, still }) {
-  const { device, code, layout, group, formats, depth, stats, view, hits } = context;
+  const { device, group, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
   const size = [rings + 1, columns];
@@ -140,32 +179,10 @@ export async function createWater(context, { things: { water, rocks }, river: { 
   const uniform = buffer('Arising water', values.byteLength, GPUBufferUsage.UNIFORM);
 
   const { smoothly, repeating } = samplersOf(device);
-  const [wavesCode, placedCode, surfaceCode] = await Promise.all([
-    compileWGSL(device, 'Arising waves', WAVES(perTile)),
-    compileWGSL(device, 'Arising placed waves', code + PLACED()),
-    compileWGSL(device, 'Arising water', code + SURFACE()),
-  ]);
-  const { placedLayout, surfaceLayout, hitsLayout } = layoutsOf(device);
-  const compute = (label, module, entryPoint, from) =>
-    device.createComputePipelineAsync({ label, layout: from, compute: { module, entryPoint } });
-  const placing = device.createPipelineLayout({ bindGroupLayouts: [layout, placedLayout] });
-  const [makeWaves, makeSmaller, makeBed, makePlaced, ...surfaces] = await Promise.all([
-    compute('Arising waves', wavesCode, 'waves_cs', 'auto'),
-    compute('Arising smaller waves', wavesCode, 'smaller_cs', 'auto'),
-    compute('Arising water bed', placedCode, 'bed_cs', placing),
-    compute('Arising placed waves', placedCode, 'placed_cs', placing),
-    ...formats.map((format) =>
-      device.createRenderPipelineAsync({
-        label: `Arising water ${format}`,
-        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, surfaceLayout, hitsLayout] }),
-        vertex: { module: surfaceCode, entryPoint: 'water_vs' },
-        fragment: { module: surfaceCode, entryPoint: 'water_fs', targets: [{ format }] },
-        depthStencil: depth.behind,
-      }),
-    ),
-  ]);
-  stats.pipelineBuilds += 4 + surfaces.length;
-  const pipelines = new Map(formats.map((format, i) => [format, surfaces[i]]));
+  const layouts = layoutsOf(device);
+  const { placedLayout, surfaceLayout, hitsLayout } = layouts;
+  const programs = await programsOf(context, layouts, perTile);
+  const { makeWaves, makeSmaller, makeBed, makePlaced, pipelines } = programs;
 
   const [riverView, bedView] = [river.createView(), bed.createView()];
   // (a picture cannot be read while it is written: the bed is made with the waves in its place)
@@ -177,18 +194,20 @@ export async function createWater(context, { things: { water, rocks }, river: { 
     });
   const bedGroup = placedGroup(blank.createView(), bed);
   const wavesGroup = placedGroup(bedView, placed);
-  // (until the mirror is made it is one empty point: no land ahead anywhere)
+  // (until the mirror is made it is one empty point: no land ahead anywhere; and one tree of no width stands in for the trees)
   const noMirror = picture('Arising no mirror', [1, 1, MIRROR_LAYERS]);
+  const noTree = buffer('Arising no tree', 4 * PICTURED_ROW, GPUBufferUsage.STORAGE);
   let mirror = /** @type {Awaited<ReturnType<typeof createMirror>>|null} */ (null);
-  const surfaceWith = (mirrored) =>
+  let trees = /** @type {Trees} */ ({ texture: noMirror, rows: noTree });
+  const surfaceNow = () =>
     device.createBindGroup({
       layout: surfaceLayout,
       entries: entries(
         ...[riverView, bedView, smoothly, array(placed), array(waves), repeating, { buffer: uniform }],
-        array(mirrored),
+        ...[array(mirror?.texture ?? noMirror), array(trees.texture), { buffer: trees.rows }],
       ),
     });
-  let surfaceGroup = surfaceWith(noMirror);
+  let surfaceGroup = surfaceNow();
   let gone = false;
   const level = (baseMipLevel) => waves.createView({ dimension: '2d-array', baseMipLevel, mipLevelCount: 1 });
   const first = device.createBindGroup({
@@ -282,12 +301,21 @@ export async function createWater(context, { things: { water, rocks }, river: { 
       const made = await createMirror(context, { river, ...of });
       if (gone) return made.destroy();
       mirror = made;
-      surfaceGroup = surfaceWith(made.texture);
+      // (the trees may have come while it was made)
+      made.setTrees(trees.rows);
+      surfaceGroup = surfaceNow();
+    },
+    /** The trees that stand in the mirror (plants-mirrored.js), from the next picture on; the plants keep them. */
+    mirrorTrees(given) {
+      trees = given;
+      mirror?.setTrees(given.rows);
+      surfaceGroup = surfaceNow();
     },
     destroy() {
       gone = true;
       mirror?.destroy();
-      for (const held of [river, bed, placed, waves, blank, noMirror, waveBuffer, rockBuffer, uniform]) gpu.free(held);
+      for (const held of [noTree, river, bed, placed, waves, blank, noMirror, waveBuffer, rockBuffer, uniform])
+        gpu.free(held);
     },
   };
 }
