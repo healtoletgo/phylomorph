@@ -123,7 +123,12 @@ fn landscape(
         let colour = a.mix(a.mix(ground, a.v([rr, rg, rb]), wr), a.v([sr, sg, sb]), ws);
         let lin = |x| a.pow(x, c(2.2));
         let albedo = a.vec(lin(a.x(colour)), lin(a.y(colour)), lin(a.z(colour)));
-        let direct = a.mul(a.clamp(a.dot(n, sun), c(0.), c(1.)), day);
+        // the Eye's shadows: the share of the sun that reaches a place so far over its ground
+        let past = |above: f32| match windy {
+            true => a.x(a.lookup("shadowed", a.vec(a.x(p), c(above), a.z(p)), unshadowed)),
+            false => c(1.),
+        };
+        let direct = a.mul(a.mul(a.clamp(a.dot(n, sun), c(0.), c(1.)), day), past(0.));
         let warm = a.mix(
             a.v([1., 0.4, 0.16]),
             a.v([1., 0.97, 0.92]),
@@ -154,7 +159,10 @@ fn landscape(
             let frame = wind::frame(a, WIND);
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
-            let sunlit = grass::sunlit(a, [a.y(attr), a.z(attr)], sun);
+            let sunlit = a.mul(
+                grass::sunlit(a, [a.y(attr), a.z(attr)], sun),
+                past(0.25 * (grass[0] + grass[1])),
+            );
             let reach = grass::reach(a, ray, n, grass);
             let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
             // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen. They
@@ -205,6 +213,21 @@ fn landscape(
     )
 }
 
+/// The CPU knows no shadows: its colours are what the picture shows with the shadow map cleared.
+fn unshadowed(_: [f32; 3]) -> [f32; 3] {
+    [1.; 3]
+}
+
+/// The shadow map's readers (shadow.wgsl), their texture and sampler at these bindings.
+fn shadow_code(texture: usize) -> String {
+    format!(
+        "@group(0) @binding({texture}) var shadow_map: texture_2d<f32>;\n@group(0) @binding({}) var shadow_filter: sampler;\n{}{}",
+        texture + 1,
+        crate::radial::constants(),
+        include_str!("shadow.wgsl")
+    )
+}
+
 /// The three kernel functions the blades' hand-written stage calls (blades.wgsl), compiled from the same Arena as the
 /// picture: `bend_` the one wind's lean at a root, `shade_` the lit blade the stand's mean also shows (with the haze and
 /// the exposure), `drawn_` (a vec3f: x the share seen, y the stand's share of the ground, z the share listed), and `project_` (the lens, sky.rs lens_project). The root reaches them through
@@ -223,6 +246,9 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
         [a.y(a.point()), a.z(a.point())],
         a.input3(4, "sun direction"),
     );
+    let above = a.mul(t, c(0.5 * (grass[0] + grass[1])));
+    let past = a.lookup("shadowed", a.vec(a.x(root), above, a.z(root)), unshadowed);
+    let sunlit = a.mul(sunlit, a.x(past));
     let eye = a.x(a.input3(EYE, "eye height above the sea"));
     let height = a.sub(a.add(eye, a.y(root)), c(sea));
     let ray = a.norm(root);
@@ -407,7 +433,8 @@ impl Mountains {
             return String::new();
         };
         format!(
-            "{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}",
+            shadow_code(7),
             bend.function_with("bend_", 2),
             shade.function_with("shade_", 3),
             drawn.function_with("drawn_", 4),
@@ -417,7 +444,7 @@ impl Mountains {
         )
     }
     /// What the blades' pass reads this picture: the view (camera, then [spare, clock, grass height low, high]
-    /// and a spare row), then `bend_`'s, `shade_`'s and `drawn_`'s values; their lengths are `bladeLengths`.
+    /// and the way to the sun), then `bend_`'s, `shade_`'s and `drawn_`'s values; their lengths are `bladeLengths`.
     #[wasm_bindgen(js_name=bladeValues)]
     pub fn blade_values(&self) -> Vec<f32> {
         let Some([bend, shade, drawn, lens]) = &self.blades else {
@@ -458,7 +485,7 @@ impl Mountains {
             .zip(self.lights.iter().zip(light::NAMES))
             .map(|(binding, (plan, name))| plan.function_with(name, binding))
             .collect();
-        functions + day::DISPLAY + include_str!("light.wgsl")
+        functions + &shadow_code(8) + day::DISPLAY + include_str!("light.wgsl")
     }
     /// What `lightCode` reads this picture: the view, then each function's values, one block a binding.
     #[wasm_bindgen(js_name=lightValues)]
@@ -588,6 +615,7 @@ impl Mountains {
                 plan.update(&rows);
             }
             self.blade_view[..4].copy_from_slice(&self.camera);
+            self.blade_view[5] = [light.sun.x, light.sun.y, light.sun.z, 0.];
             self.blade_view[4] = [0., self.wind[0], self.grass[0], self.grass[1]];
         }
         Ok(self.image.uniforms().to_vec())
@@ -632,9 +660,14 @@ impl Mountains {
         }"
         };
         format!(
-            "{VERTEX}{}{}@group(0) @binding(1) var saved:texture_2d<f32>;{fs}",
+            "{VERTEX}{}{}{}@group(0) @binding(1) var saved:texture_2d<f32>;{fs}",
             day::DISPLAY,
-            image.function()
+            image.function(),
+            if self.blades.is_some() {
+                shadow_code(2)
+            } else {
+                String::new()
+            }
         )
     }
     #[wasm_bindgen(js_name=hitsCode)]

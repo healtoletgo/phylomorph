@@ -9,6 +9,7 @@ export const STREAM = {
   ROCK_SHAPE: 19,
   ROCK_SPECK: 20,
   TREE_BARK: 44,
+  TREE_SHADE: 45,
   SNOW: 46,
   FLOWER_DRIFT: 47,
   FLOWER_KIND: 48,

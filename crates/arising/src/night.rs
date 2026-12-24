@@ -143,7 +143,7 @@ pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
         let field = if direct {
             distribution(a, uv)
         } else {
-            a.lookup(uv, filtered)
+            a.lookup("image", uv, filtered)
         };
         let band = a.x(field);
         let density = a.y(field);

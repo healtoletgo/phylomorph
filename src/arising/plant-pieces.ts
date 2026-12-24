@@ -11,6 +11,7 @@ import {
   piecesOf,
   SIDE,
   tallEnough,
+  trunkOf,
 } from '../landfall/trees.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
@@ -28,7 +29,8 @@ export interface Laid {
   firstWood: Uint32Array;
   /** 4 numbers a limb: its base; 64 x how many limbs back what it grows from is, plus its length */
   limbs: Float32Array<ArrayBuffer>;
-  /** each plant's foot and height; its crown's middle over the foot, radii and leaves */
+  /** each plant's foot and height; its crown's middle over the foot, radii and leaves; its trunk's radius, whether it is
+   * drawn, and two spare */
   plants: Float32Array<ArrayBuffer>;
   /** how far each plant comes: out from its foot, and up */
   reach: Float32Array;
@@ -70,7 +72,12 @@ function layPlants(plants: readonly Plant[], land: Ground): Laid {
     wood: wood.data,
     firstWood: wood.first,
     limbs: made.limbs.length ? new Float32Array(made.limbs) : new Float32Array(4),
-    plants: Float32Array.from(made.order.flatMap((t) => [...t.foot, t.height, ...crownOf(t), leavesOf(t)])),
+    plants: Float32Array.from(
+      made.order.flatMap((t, i) => {
+        const drawn = made.first[i] === made.first[i + 1] ? 0 : 1;
+        return [...t.foot, t.height, ...crownOf(t), leavesOf(t), trunkOf(t), drawn, 0, 0];
+      }),
+    ),
     reach: made.reach,
     hidden,
   };

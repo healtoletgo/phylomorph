@@ -462,7 +462,7 @@ function listCells(view, grass, terrain) {
 
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
  * `set` what a picture needs and `encode` into the picture's pass. `grid` is the terrain's height buffer. */
-export async function createBlades(device, code, grid, formats, rendererStats) {
+export async function createBlades(device, code, grid, shadow, formats, rendererStats) {
   /** The pipelines of one shader, by target format (a shader that does not compile throws, with its messages). */
   async function build(label, source) {
     const module = await compileWGSL(device, label, source);
@@ -603,6 +603,8 @@ export async function createBlades(device, code, grid, formats, rendererStats) {
         { binding: 4, resource: { buffer: buffers[3] } },
         { binding: 5, resource: { buffer: ringBuffer } },
         { binding: 6, resource: { buffer: buffers[4] } },
+        { binding: 7, resource: shadow.view },
+        { binding: 8, resource: shadow.filter },
       ];
       group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
       shader.groups.set(format, group);

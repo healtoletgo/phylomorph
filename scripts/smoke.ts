@@ -347,8 +347,6 @@ const OLD_ALL: [string, string][] = [
 const OLD_LINKS = OLD_ALL.filter(([label, url]) => !only || label.includes(only) || url.includes(only));
 const labels = new Map(OLD_LINKS.map(([label, url]) => [url, label]));
 pages.push(...OLD_LINKS.map(([, url]) => url));
-// the tour page goes first: it is the one that runs on to the budget, so it gets the machine before the others
-pages.sort((a, b) => Number(b === 'terrain/index.html') - Number(a === 'terrain/index.html'));
 if (!pages.length) die(`no page matches "${only}" in ${DOCS}`);
 
 // ---- one page ----
@@ -817,19 +815,32 @@ async function shaderPage(): Promise<Result> {
 }
 
 // ---- run ----
-const results = await Promise.all(
-  [...(only ? [] : ['shaders']), ...pages].map((p) =>
-    (p === 'shaders' ? shaderPage() : smokePage(p)).catch(
-      (e): Result => ({
-        page: p,
-        fails: [`the smoke test itself failed: ${e instanceof Error ? (e.stack ?? e.message) : e}`],
-        notes: [],
-        ms: since(),
-        steps: '',
-      }),
-    ),
-  ),
-);
+const smoke = (p: string): Promise<Result> =>
+  (p === 'shaders' ? shaderPage() : smokePage(p)).catch(
+    (e): Result => ({
+      page: p,
+      fails: [`the smoke test itself failed: ${e instanceof Error ? (e.stack ?? e.message) : e}`],
+      notes: [],
+      ms: since(),
+      steps: '',
+    }),
+  );
+// Beside the tour (which runs on to the budget) the pages that make a whole world open first, then the rest, so many
+// at a time: all 46 at once passed their own 5 s wait now and then, with nothing wrong in them.
+const LANES = 8;
+const TOUR = 'terrain/index.html';
+const WORLDS = ['landfall/index.html', 'arising/index.html?eye'];
+const results: Result[] = [];
+const inLanes = (names: string[]) =>
+  Promise.all(
+    Array.from({ length: LANES }, async () => {
+      for (let p = names.shift(); p; p = names.shift()) results.push(await smoke(p));
+    }),
+  );
+const toured = inLanes(pages.filter((p) => p === TOUR));
+await inLanes(pages.filter((p) => WORLDS.includes(p)));
+await inLanes([...(only ? [] : ['shaders']), ...pages.filter((p) => p !== TOUR && !WORLDS.includes(p))]);
+await toured;
 let bad = 0 as number;
 for (const r of results.sort((a, b) => a.page.localeCompare(b.page))) {
   process.stdout.write(`  ${r.fails.length ? 'FAIL' : 'ok  '} ${r.page} ${r.ms} ms\n`);

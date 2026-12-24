@@ -5,7 +5,7 @@ import { visible } from '../src/arising/plants.js';
 // looking north and level through a canvas 1000 x 600, a pixel 1/500 of the distance across
 const view = (lens) => [0, 0, 1, 0, 1 / 500, 0, 0, 0, 0, 1 / 500, 0, 0, 500, 300, lens, 0];
 // a plant 4 m wide and 10 m tall, its foot at (east, up, south)
-const at = (east, south) => [east, 0, south, 10, 5, 2, 5, 0];
+const at = (east, south) => [east, 0, south, 10, 5, 2, 5, 0, 0.3, 1, 0, 0];
 const reach = (n) => Array.from({ length: n }, () => [2, 10]).flat();
 
 test('a view lists the plants in front of it and none beside or behind it, through every lens', () => {

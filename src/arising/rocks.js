@@ -3,6 +3,7 @@ import { allocator, compileWGSL } from './gpu.js';
 import { ground } from './ground.js';
 import { NOISE, STREAM } from './noise.js';
 import { clearance, columns, rings } from './radial.js';
+import { drawBoxes } from './shadow.js';
 
 // The boulders, Landfall's (src/landfall/populations.ts "rocks", shaders.ts ROCK_SKIN): each a ball broken along flat
 // planes, worn a little round, cleft and rough, its shape its one number's. The shapes are worked out once a terrain by a
@@ -166,9 +167,37 @@ fn litRough(n: vec3f, l: vec3f, v: vec3f, variance: f32) -> f32 {
   let shadow = 0.4 * exp(-ci2 / (max(1.0 - ci2, 1e-6) * (variance + 1e-3)));
   return ci * (A + B * azimuth) * (1.0 - shadow);
 }
-// a rough solid surface at a place from the Eye: cavity, over 0 where it stands open and under it where it is sheltered
-fn shadeRough(albedo: vec3f, n: vec3f, v: vec3f, variance: f32, cavity: f32, at: vec3f) -> vec3f {
-  return albedo * lightOn(n, litRough(n, sunWay(), v, variance), 0.75 + 0.35 * cavity, at) * (0.85 + 0.25 * cavity);
+// a rough solid surface at a place from the Eye: past, the share of the sun that reaches it; cavity, over 0 where it stands open and under it where it is sheltered
+fn shadeRough(albedo: vec3f, n: vec3f, v: vec3f, variance: f32, cavity: f32, past: f32, at: vec3f) -> vec3f {
+  return albedo * lightOn(n, past * litRough(n, sunWay(), v, variance), 0.75 + 0.35 * cavity, at) * (0.85 + 0.25 * cavity);
+}
+`;
+
+// Each rock's shadow (src/landfall/shadow.ts), over shadow.js: half an ellipsoid on its ground.
+const SHADE = /* wgsl */ `
+struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) rock: vec4f }   // x, z, height, width
+@vertex fn vs(@builtin(vertex_index) id: u32, @location(0) rock: vec4f) -> Shade {
+  return Shade(boxOf(vec2f(rock.x, -rock.y), 0.5 * rock.w, rock.z, id), rock);
+}
+@fragment fn fs(v: Shade) -> Caster {
+  let texel = floor(v.at.xy);
+  let ground = groundOf(texel);
+  let h = heightAt(ground.xz);
+  let size = texelAt(texel);
+  let ray = sunRay();
+  let half_ = 0.5 * v.rock.w;
+  let to = vec2f(v.rock.x, -v.rock.y) - ground.xz;
+  let along = dot(to, ray.way);
+  let aside = abs(dot(to, vec2f(-ray.way.y, ray.way.x))) / half_;
+  if aside >= 1.0 || along < -half_ { discard; }
+  // over the slice of it the ray crosses, the grazing ray's height
+  let cut = sqrt(1.0 - aside * aside);
+  let tall = v.rock.z * cut * clamp(half_ / size, 0.0, 1.0);   // under a texel it sinks away
+  let deep = half_ * cut;
+  let k = deep * ray.rise / max(tall, 1e-4);
+  if along < deep * k / sqrt(1.0 + k * k) { discard; }   // on the lit side of the line the light grazes
+  let over = heightAt(ground.xz + to) + sqrt(tall * tall + deep * deep * ray.rise * ray.rise) - along * ray.rise - h;
+  return caster(over, along * DISC + 0.5 * size * ray.rise + abs(h) / 1024.0 + 0.1 * tall);
 }
 `;
 
@@ -186,6 +215,7 @@ struct Corner {
   @location(7) @interpolate(flat) variance: f32,
   @location(8) @interpolate(flat) grain: f32,
   @location(9) skin: vec3f,
+  @location(10) past: f32,
 }
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
 fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
@@ -194,6 +224,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   out.at = north(place.xyz);
   out.facing = north(face.xyz);
   out.over = floor(place.w) / 4096.0;
+  out.past = groundPast(out.at, max(out.over * size.z, 0.0));
   out.dry = (fract(place.w) - 0.5) * 4.0 * size.z;
   out.slow = floor(face.w) / 255.0;
   out.cleft_ = fract(face.w) / 0.99;
@@ -221,7 +252,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   let skin = rockSkin(p.colour * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
-  let lit = shadeRough(skin.colour, n, v, p.variance, mix(-0.6, 0.6, low) * open, p.at);
+  let lit = shadeRough(skin.colour, n, v, p.variance, mix(-0.6, 0.6, low) * open, p.past, p.at);
   return vec4f(shown(weathered(lit, p.at)), 1.0);
 }
 `;
@@ -326,7 +357,10 @@ export function icosphere(depth) {
  * The boulders as a layer of the picture. `context` is the draw's (its WGSL, group 0 and formats); `rocks` in Landfall's
  * coordinates (metres east and south), `seed` the world's number.
  */
-export async function createRocks({ device, code, layout, group, formats, depth, stats, view }, { rocks, seed }) {
+export async function createRocks(
+  { device, code, layout, group, formats, depth, shade, stats, view },
+  { rocks, seed },
+) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + DRAW);
   const baker = await compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE);
@@ -410,6 +444,20 @@ export async function createRocks({ device, code, layout, group, formats, depth,
     compute: { module: baker, entryPoint: 'bake' },
   });
   stats.pipelineBuilds++;
+  const shadeModule = await compileWGSL(device, "Arising rocks' shadows", shade.code + SHADE);
+  const shading = await device.createRenderPipelineAsync({
+    label: "Arising rocks' shadows",
+    layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout] }),
+    vertex: {
+      module: shadeModule,
+      entryPoint: 'vs',
+      buffers: [{ arrayStride: CORNER_BYTES, stepMode: 'instance', attributes: attributes(0).slice(0, 1) }],
+    },
+    fragment: { module: shadeModule, entryPoint: 'fs', targets: [shade.solid.target] },
+    primitive: { topology: 'triangle-strip' },
+    depthStencil: shade.solid.depthStencil,
+  });
+  stats.pipelineBuilds++;
   /** What can be seen of the rocks on this terrain: each one's draw, its box from the Eye and its size, without those that
    * nearer land hides (the Eye does not move). */
   let standing = null;
@@ -474,5 +522,14 @@ export async function createRocks({ device, code, layout, group, formats, depth,
   function destroy() {
     for (const buffer of [seedBuffer, indexBuffer, instances, forms]) gpu.free(buffer);
   }
-  return { solid, setTerrain, destroy };
+  return {
+    solid,
+    shade(pass) {
+      pass.setPipeline(shading);
+      pass.setVertexBuffer(0, instances);
+      drawBoxes(pass, rocks.length);
+    },
+    setTerrain,
+    destroy,
+  };
 }

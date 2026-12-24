@@ -16,13 +16,11 @@ pub(crate) struct Rows {
 
 /// The names the stage calls them by, in the order of `plans`: `<name>evaluate(point, place)`, without the place where
 /// a function does not read it.
-pub(crate) const NAMES: [&str; 7] = [
-    "sun_", "direct_", "fill_", "air_", "expose_", "project_", "wind_",
-];
+pub(crate) const NAMES: [&str; 6] = ["direct_", "fill_", "air_", "expose_", "project_", "wind_"];
 
 /// Places are metres from the Eye (east, up, north), read as the attribute. The point holds, for `fill_`, the way a
 /// surface faces; for `air_` and `expose_`, a colour; for `wind_`, the footprint in x.
-pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 7] {
+pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 6] {
     let c = |x| a.f(x);
     let place = a.attribute();
     let point = a.point();
@@ -49,5 +47,5 @@ pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 7] {
     let exposed = Daylight::new(a, a.v([0., 1., 0.])).expose(a, point);
     let w = wind::frame(a, rows.wind);
     let blown = wind::wind(a, &w, place, a.x(point)).velocity;
-    [sun, direct, fill, air, exposed, lens_project(a), blown]
+    [direct, fill, air, exposed, lens_project(a), blown]
 }

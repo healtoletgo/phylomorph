@@ -1,11 +1,71 @@
 // Landfall's plants (src/landfall/trees.ts, treeProgram) in WGSL, over the light every layer shares (light.wgsl).
 // The shape is worked out in Landfall's frame (x east, y up, z south); `turned` takes a place or a way to the Eye's frame
-// and back. Left out so far: what a growing plant does, and the shade the land casts.
+// and back. Left out so far: what a growing plant does.
 import { BARK_M } from './bark-wgsl.js';
 import { NOISE } from './noise.js';
 
-export const PLANTS_WGSL = /* wgsl */ `${NOISE}
-struct Plant { foot: vec3f, height: f32, crown: vec4f }   // the crown: its middle over the foot, its radii, its leaves
+const PLANT = /* wgsl */ `
+struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f }   // the crown: its middle over the foot, its radii, its leaves; the stem: its radius, 1 if it is drawn
+fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
+// how much of the light a metre of crown takes (a wide crown is thinner stuff than a narrow one)
+fn crownTakes(radii: vec3f) -> f32 { return min(0.5, 1.2 / radii.x); }
+// the metres of a crown (an ellipsoid: its radii) a ray from p, measured from the crown's middle, goes through
+fn crownAhead(p: vec3f, way: vec3f, radii: vec3f) -> f32 {
+  let e = p / radii;
+  let l = way / radii;
+  let a = dot(l, l);
+  let b = dot(e, l);
+  let d2 = b * b - a * (dot(e, e) - 1.0);
+  if d2 <= 0.0 { return 0.0; }
+  let d = sqrt(d2);
+  return max(0.0, (d - b) / a) - max(0.0, (-d - b) / a);
+}`;
+
+// The shade each plant leaves on the ground (trees.ts, treeShadeProgram), over shadow.js: its crown's, with gaps, and its
+// trunk's, drawn in the box of the map they can reach (shadow.js, boxOf).
+export const SHADE_WGSL = /* wgsl */ `${NOISE}${PLANT}
+@group(1) @binding(0) var<storage, read> plants: array<Plant>;
+struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) plant: u32 }
+@vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Shade {
+  let plant = plants[number];
+  let foot = turned(plant.foot).xz;
+  let hidden = vec4f(2.0, 2.0, 2.0, 1.0);
+  return Shade(select(boxOf(foot, plant.crown.y + 0.5, plant.height, id), hidden, plant.stem.y == 0.0), number);
+}
+@fragment fn fs(v: Shade) -> @location(0) vec4f {
+  let texel = floor(v.at.xy);
+  let plant = plants[v.plant];
+  let size = texelAt(texel);
+  let l = turned(sun.xyz);
+  let p = turned(groundOf(texel)) - plant.foot;
+  let around = p - vec3f(0.0, plant.crown.x, 0.0);
+  let radii = plant.crown.yzy;
+  // (the box knows no slope: ground far over or under the foot is met where it is)
+  let metres = crownAhead(around, l, radii);
+  var past = 1.0;
+  if metres > 0.0 {
+    // where the ray goes through the crown's middle, across the light: the gaps there move with the light
+    let at = around - l * dot(around, l);
+    let ax = normalize(cross(l, vec3f(0.0, 0.0, 1.0)));
+    let q = vec2f(dot(at, ax), dot(at, cross(l, ax)));
+    let salt = streamSalt(u32(abs(plant.foot.x * 64.0)), S_TREE_SHADE);
+    var gaps = 0.65 * vnoise(q * 1.7, salt) + 0.35 * vnoise(q * 4.3, salt);
+    gaps = mix(0.5, gaps, 1.0 - smoothstep(0.2, 0.6, size));
+    past = exp(-crownTakes(radii) * metres * 2.2 * smoothstep(0.1, 0.9, gaps));
+  }
+  let level = max(length(l.xz), 1e-3);
+  let way = l.xz / level;
+  let along = dot(-p.xz, way);
+  let aside = abs(dot(-p.xz, vec2f(-way.y, way.x)));
+  let stem = plant.stem.x;
+  if along > -stem && p.y + along * l.y / level < plant.height {
+    let soft = 0.5 * size + 0.0047 * max(along, 0.0) / level;
+    past *= 1.0 - min(1.0, stem / soft) * (1.0 - smoothstep(max(stem - soft, 0.0), stem + soft, aside));
+  }
+  return vec4f(past);
+}`;
+
+export const PLANTS_WGSL = /* wgsl */ `${NOISE}${PLANT}
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
 @group(1) @binding(1) var<storage, read> limbs: array<vec4f>;   // its base; 64 x (limbs back to its parent) + length
 @group(1) @binding(2) var foliage: texture_2d_array<f32>;
@@ -39,7 +99,6 @@ struct Seen {
   @location(13) @interpolate(flat) skin: vec4f,        // wood: where in the bark's picture it starts, which one, its number
   @location(14) high: f32,                             // metres over the plant's foot
 }
-fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 fn unpacked(n: f32) -> vec3f {
   let e = vec2f(floor(n / 4096.0), n - 4096.0 * floor(n / 4096.0)) / 4095.0 * 2.0 - 1.0;
   var d = vec3f(e.x, 1.0 - abs(e.x) - abs(e.y), e.y);
@@ -48,19 +107,6 @@ fn unpacked(n: f32) -> vec3f {
     d = vec3f(folded.x, d.y, folded.y);
   }
   return normalize(d);
-}
-// how much of the light a metre of crown takes (a wide crown is thinner stuff than a narrow one)
-fn crownTakes(radii: vec3f) -> f32 { return min(0.5, 1.2 / radii.x); }
-// the metres of a crown (an ellipsoid: its radii) a ray from p, measured from the crown's middle, goes through
-fn crownAhead(p: vec3f, way: vec3f, radii: vec3f) -> f32 {
-  let e = p / radii;
-  let l = way / radii;
-  let a = dot(l, l);
-  let b = dot(e, l);
-  let d2 = b * b - a * (dot(e, e) - 1.0);
-  if d2 <= 0.0 { return 0.0; }
-  let d = sqrt(d2);
-  return max(0.0, (d - b) / a) - max(0.0, (-d - b) / a);
 }
 // How far the wind w carries two points of one limb, a and b. The trunk leans and sways, held by the ground; a limb
 // turns about its base, more the farther out, and goes with what it grows from, down to the trunk. A short limb turns
@@ -158,7 +204,7 @@ fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, start: i32, foot: vec
   let e = from_ / radii;
   let sunward = turned(sunWay());
   let deep = crownAhead(from_, sunward, radii) * select(0.6, 0.6 + 0.8 * piece.width.w, leaf);
-  let land = 1.0;
+  let land = landPast(turned(at), at.y - foot.y);
   var past = land * exp(-crownTakes(radii) * deep);
   let out_ = clamp(length(e), 0.0, 1.0);
   var open = mix(0.3, 1.0, out_ * out_) * (0.75 + 0.25 * clamp(e.y, -1.0, 1.0));

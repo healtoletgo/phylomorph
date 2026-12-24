@@ -3,9 +3,10 @@ import { BARK, BARK_SIDE } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { ground } from './ground.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { PLANTS_WGSL } from './plants-wgsl.js';
+import { PLANTS_WGSL, SHADE_WGSL } from './plants-wgsl.js';
+import { drawBoxes } from './shadow.js';
 
-const PLANT = 8; // numbers a plant in the table: its foot, height, crown
+const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 
 /**
  * Which plants a view can show, as runs [from, to) of their order. A plant is a ball round its middle: against the four
@@ -104,6 +105,23 @@ export async function createPlants(context, asked) {
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
   /** the two ways a piece is drawn, for each target format */
   const pipelines = { solid: new Map(), blended: new Map() };
+  const { shade } = context;
+  const shadeLayout = device.createBindGroupLayout({
+    label: "Arising plants' shade",
+    entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' } }],
+  });
+  let shading;
+  async function buildShade() {
+    const module = await compileWGSL(device, "Arising plants' shade", shade.code + SHADE_WGSL);
+    shading = await device.createRenderPipelineAsync({
+      label: "Arising plants' shade",
+      layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout, shadeLayout] }),
+      vertex: { module, entryPoint: 'vs' },
+      fragment: { module, entryPoint: 'fs', targets: [shade.veil.target] },
+      primitive: { topology: 'triangle-strip' },
+      depthStencil: shade.veil.depthStencil,
+    });
+  }
   const bark = pictures(gpu, 'Arising bark', BARK_SIDE, 2);
   async function skin() {
     await paint(device, 'Arising bark', bark, BARK);
@@ -132,7 +150,7 @@ export async function createPlants(context, asked) {
       ),
     );
   }
-  const [{ laid, leaves: shoots, ms }] = await Promise.all([lay(asked), build(), skin()]);
+  const [{ laid, leaves: shoots, ms }] = await Promise.all([lay(asked), build(), buildShade(), skin()]);
   const stats = {
     layMs: ms,
     plants: laid.first.length - 1,
@@ -170,6 +188,10 @@ export async function createPlants(context, asked) {
       { binding: 4, resource: device.createSampler(linear) },
       { binding: 5, resource: device.createSampler({ ...linear, addressModeU: 'repeat', addressModeV: 'repeat' }) },
     ],
+  });
+  const shadeGroup = device.createBindGroup({
+    layout: shadeLayout,
+    entries: [{ binding: 0, resource: { buffer: table } }],
   });
   stats.readyMs = performance.now() - start;
 
@@ -210,6 +232,11 @@ export async function createPlants(context, asked) {
     },
     blended(pass, format) {
       stats.drawn = draw(pass, pipelines.blended.get(format), pieces, laid.first);
+    },
+    shade(pass) {
+      pass.setPipeline(shading);
+      pass.setBindGroup(1, shadeGroup);
+      drawBoxes(pass, stats.plants);
     },
     destroy() {
       for (const held of [pieces, wood, table, limbs, leaves, bark]) gpu.free(held);

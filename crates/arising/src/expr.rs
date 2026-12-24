@@ -64,7 +64,8 @@ pub(crate) enum Op {
     Pow,
     Floor,
     Hash,
-    Lookup(fn([f32; 3]) -> [f32; 3]),
+    /// A function written by hand: its WGSL name, and the same on the CPU.
+    Lookup(&'static str, fn([f32; 3]) -> [f32; 3]),
     Less,
     Select,
     /// One value of a `when`: its scope, and the kind of value (a zero of it).
@@ -83,7 +84,7 @@ impl Op {
             | Self::Scale
             | Self::Norm
             | Self::Mix
-            | Self::Lookup(_) => Value::V([0.; 3]),
+            | Self::Lookup(..) => Value::V([0.; 3]),
             Self::Less => Value::B(false),
             _ => Value::F(0.),
         }
@@ -299,9 +300,11 @@ impl Arena {
         select(test: B, yes: F, no: F) -> F = Op::Select;
     }
 
-    pub(crate) fn lookup(&self, uv: V, read: fn([f32; 3]) -> [f32; 3]) -> V {
-        self.check(uv.1);
-        V(self.push(Op::Lookup(read), &[uv.0]), self.id)
+    /// `name(at)` in the WGSL, `read(at)` on the CPU. `image` is the retained field (lower.rs writes it); the stage that
+    /// holds the code declares any other.
+    pub(crate) fn lookup(&self, name: &'static str, at: V, read: fn([f32; 3]) -> [f32; 3]) -> V {
+        self.check(at.1);
+        V(self.push(Op::Lookup(name, read), &[at.0]), self.id)
     }
 
     /// Evaluate `inside` only where `test` is true; elsewhere the value is `outside`. A scope may hold another `when`.
@@ -320,7 +323,10 @@ impl Arena {
         self.see(inner.0);
         self.current.set(parent);
         V(
-            self.push_raw(Op::When(scope, Value::V([0.; 3])), &[test.0, inner.0, outside.0]),
+            self.push_raw(
+                Op::When(scope, Value::V([0.; 3])),
+                &[test.0, inner.0, outside.0],
+            ),
             self.id,
         )
     }

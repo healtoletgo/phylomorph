@@ -1,0 +1,264 @@
+// The Eye's shadows: Landfall's shadow map (src/landfall/shadow.ts), one texel to a point of the terrain's grid, made
+// whole each time the sun or the land changes. What it holds, and how it is read: crates/arising/src/shadow.wgsl.
+import { allocator, compileWGSL } from './gpu.js';
+import { clearance, columns, du, r0, rings, sea } from './radial.js';
+
+const SHADOW = 'rgba16float';
+const HEIGHT = 'r16float';
+const ORDER = 'depth32float';
+/** below it no sunlight reaches the land (mountains.rs: the day's share is 0) */
+const DARK = -0.04;
+
+/**
+ * What a layer's shade on the ground is drawn with. `code` goes before its WGSL and `layout` is bind group 0: the ground
+ * at a texel of the map, and `boxOf`, the box of the map a thing's shade can reach. A thing is either `solid` (how far
+ * over the ground it hides the sun, `Caster`: the highest one wins, so its own top stays lit) or a `veil` (the share of
+ * the light it leaves the ground, times what the others leave).
+ * @typedef {{code: string, layout: GPUBindGroupLayout, solid: Casting, veil: Casting}} ShadeContext
+ * @typedef {{target: GPUColorTargetState, depthStencil: GPUDepthStencilState}} Casting
+ */
+
+// (functions: the grid is known only once the kernel has loaded)
+const code = () => /* wgsl */ `
+const RINGS = ${rings}.0;
+const COLUMNS = ${columns}.0;
+const DU = ${du};
+const R0 = ${r0}.0;
+@group(0) @binding(0) var<uniform> sun: vec4f;
+@group(0) @binding(1) var heights: texture_2d<f32>;   // the surface's (the land's or the sea's), over the ground at the Eye
+@group(0) @binding(2) var between: sampler;
+fn groundOf(texel: vec2f) -> vec3f {
+  let r = R0 * (exp(texel.x * DU) - 1.0);
+  let a = texel.y * DU;
+  return vec3f(r * cos(a), textureLoad(heights, vec2i(texel), 0).x - ${clearance}, -r * sin(a));
+}
+fn texelAt(texel: vec2f) -> f32 { return R0 * exp(texel.x * DU) * DU; }
+fn onMap(texel: vec2f) -> vec4f {
+  let at = 2.0 * texel / vec2f(RINGS + 1.0, COLUMNS) - 1.0;
+  return vec4f(at.x, -at.y, 0.0, 1.0);
+}
+fn heightAt(p: vec2f) -> f32 {
+  let row = min(log(1.0 + length(p) / R0) / DU, RINGS);
+  let column = atan2(-p.y, p.x) / DU;
+  return textureSampleLevel(heights, between, vec2f((row + 0.5) / (RINGS + 1.0), (column + 0.5) / COLUMNS), 0.0).x;
+}
+// the sun's ray over the ground: the way it goes toward the sun, and how far it climbs a metre
+struct Ray { way: vec2f, rise: f32 }
+fn sunRay() -> Ray {
+  let level = max(length(sun.xz), 1e-3);
+  return Ray(sun.xz / level, max(sun.y, 0.0) / level);
+}
+const DISC = 0.0047;   // the sun's angular radius
+// a thing that hides the sun from the ground: how far over the ground one must stand to see it, and half the soft edge
+struct Caster { @location(0) held: vec4f, @builtin(frag_depth) order: f32 }
+fn caster(over: f32, soft: f32) -> Caster {
+  // (flat ground under a sun overhead has no edge at all, and an edge of 0 is no number to divide by)
+  return Caster(vec4f(over, max(soft, 1e-3), 1.0, 1.0), 0.5 + 0.5 * over / (abs(over) + 10.0));
+}
+/** the box of the map that the shade of a thing wide to either side and tall can reach (Landfall's shadeBoxes): a
+ * strip of four corners, 0 to 3, and another, 4 to 7, for what of the box crosses the map's seam (drawBoxes) */
+fn boxOf(foot: vec2f, wide: f32, tall: f32, id: u32) -> vec4f {
+  if sun.y <= 0.01 { return vec4f(2.0, 2.0, 2.0, 1.0); }
+  let ray = sunRay();
+  let away = -ray.way;
+  let long = min(tall / ray.rise, 40.0 * tall) * 1.25 + wide;   // (more, for ground that falls)
+  // the strip of ground it can shade, sampled; where the Eye is in it, the box is every bearing
+  let along = -dot(foot, away);
+  let aside = abs(foot.x * away.y - foot.y * away.x);
+  let middle = foot + away * 0.5 * long;
+  let c0 = atan2(-middle.y, middle.x);
+  var u = vec2f(1e9, 0.0);
+  var a = vec2f(1e9, -1e9);
+  for (var i = 0; i <= 24; i++) {
+    for (var s = -1; s <= 1; s++) {
+      let p = foot + away * (-wide + (long + wide) * f32(i) / 24.0) + vec2f(-away.y, away.x) * wide * f32(s);
+      let ring = log(1.0 + length(p) / R0);
+      var turn = atan2(-p.y, p.x) - c0;
+      turn -= 6.283185307 * round(turn / 6.283185307);
+      u = vec2f(min(u.x, ring), max(u.y, ring));
+      a = vec2f(min(a.x, turn), max(a.y, turn));
+    }
+  }
+  if aside < wide + 1.0 && along > -wide - 1.0 && along < long + 1.0 {
+    u.x = 0.0;
+    a = vec2f(-3.141592654, 3.141592654);
+  } else if along > 0.0 && along < long {
+    // (the nearest the strip comes may fall between samples)
+    u.x = min(u.x, log(1.0 + max(0.0, aside - wide) / R0));
+  }
+  let near = max(0.0, floor(u.x / DU) - 2.0);
+  let far = min(RINGS + 1.0, ceil(u.y / DU) + 3.0);
+  let n = min(COLUMNS, ceil((a.y - a.x) / DU) + 5.0);
+  var first = floor((c0 + a.x) / DU) - 2.0;
+  first -= COLUMNS * floor(first / COLUMNS);
+  var t = vec2f(first, min(COLUMNS, first + n));
+  if id > 3u { t = vec2f(0.0, max(0.0, first + n - COLUMNS)); }
+  return onMap(vec2f(select(near, far, (id & 1u) == 1u), select(t.x, t.y, (id & 2u) == 2u)));
+}`;
+
+const land = () => /* wgsl */ `
+@group(0) @binding(3) var<storage, read> grid: array<f32>;
+const TAPS = 48;
+const HIGHEST = 3200.0;  // metres: nothing stands higher over the lowest ground, so no ray is followed past it
+@vertex fn full(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return vec4f(xy[i], 0, 1);
+}
+@fragment fn surface(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let at = vec2u(p.xy);
+  return vec4f(max(grid[at.x * ${columns}u + at.y], ${sea}) - grid[0], 0, 0, 1);
+}
+@fragment fn land(@builtin(position) at: vec4f) -> Caster {
+  let texel = floor(at.xy);
+  let p = groundOf(texel).xz;
+  let h = textureLoad(heights, vec2i(texel), 0).x;
+  let ray = sunRay();
+  let rise = ray.rise;
+  let size = texelAt(texel);
+  // the edge is never sharper than the grid's texel, nor than the height's own half-float step
+  let edge = 0.5 * size * rise + abs(h) / 1024.0;
+  let first = 1.5 * size;
+  let last = clamp(HIGHEST / max(rise, 0.02), 4.0 * first, 60000.0);
+  let grow = pow(last / first, 1.0 / f32(TAPS - 1));
+  var most = vec2f(-1e4, 1.0);
+  var s = first;
+  for (var k = 0; k < TAPS; k++) {
+    let over = heightAt(p + ray.way * s) - s * rise - h;
+    if over > most.x { most = vec2f(over, s * DISC + edge); }
+    s *= grow;
+  }
+  return caster(most.x, most.y);
+}`;
+
+/** Draw the boxes of `count` things, an instance each, whose vertex stage calls `boxOf`. */
+export function drawBoxes(pass, count) {
+  pass.draw(4, count);
+  pass.draw(4, count, 4);
+}
+
+/** @returns the map: `view` and `filter` for whoever reads it, `encode` to make it when it is not of this sun and land */
+export async function createShadow(device, stats) {
+  const gpu = allocator(device, stats);
+  const { TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
+  const texture = (label, format) =>
+    gpu.texture({ label, format, size: [rings + 1, columns], usage: TEXTURE_BINDING | RENDER_ATTACHMENT });
+  const map = texture('Arising shadows', SHADOW);
+  const order = texture('Arising shadow casters', ORDER);
+  const height = texture('Arising shadow heights', HEIGHT);
+  const sunBuffer = gpu.buffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const filter = device.createSampler({ minFilter: 'linear', magFilter: 'linear', addressModeV: 'repeat' });
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const layout = device.createBindGroupLayout({
+    label: 'Arising shade',
+    entries: [
+      { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} },
+      { binding: 1, visibility: VERTEX | FRAGMENT, texture: {} },
+      { binding: 2, visibility: FRAGMENT, sampler: {} },
+    ],
+  });
+  const group = device.createBindGroup({
+    layout,
+    entries: [
+      { binding: 0, resource: { buffer: sunBuffer } },
+      { binding: 1, resource: height.createView() },
+      { binding: 2, resource: filter },
+    ],
+  });
+  const highest = { format: ORDER, depthWriteEnabled: true, depthCompare: 'greater' };
+  const module = await compileWGSL(device, 'Arising shadows', code() + land());
+  const pipeline = (entryPoint, format, from, depthStencil) =>
+    device.createRenderPipelineAsync({
+      label: `Arising shadows, ${entryPoint}`,
+      layout: from,
+      vertex: { module, entryPoint: 'full' },
+      fragment: { module, entryPoint, targets: [{ format }] },
+      depthStencil,
+    });
+  const [surface, caster] = await Promise.all([
+    pipeline('surface', HEIGHT, 'auto'),
+    pipeline('land', SHADOW, device.createPipelineLayout({ bindGroupLayouts: [layout] }), highest),
+  ]);
+  const view = map.createView();
+  const sun = new Float32Array(4);
+  let on = true;
+  let made = false;
+  /** the terrain's buffer, while its heights are not yet in the texture */
+  let fresh = null;
+
+  function setSun([x, y, z]) {
+    if (x === sun[0] && y === sun[1] && z === sun[2]) return;
+    // a sun that has set lights nothing: its shadows are not seen
+    if (!(y < DARK && sun[1] < DARK)) made = false;
+    sun.set([x, y, z]);
+  }
+  function encode(encoder, layers) {
+    if (made) return;
+    made = true;
+    if (fresh) {
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: height.createView(), loadOp: 'clear', storeOp: 'store' }],
+      });
+      pass.setPipeline(surface);
+      const entries = [{ binding: 3, resource: { buffer: fresh } }];
+      pass.setBindGroup(0, device.createBindGroup({ layout: surface.getBindGroupLayout(0), entries }));
+      pass.draw(3);
+      pass.end();
+      fresh = null;
+    }
+    device.queue.writeBuffer(sunBuffer, 0, sun);
+    // cleared, the map says every place is lit
+    const clearValue = [-1e4, 1, 1, 1];
+    const pass = encoder.beginRenderPass({
+      label: 'Arising shadows',
+      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue }],
+      depthStencilAttachment: {
+        view: order.createView(),
+        depthClearValue: 0,
+        depthLoadOp: 'clear',
+        depthStoreOp: 'discard',
+      },
+    });
+    if (on) {
+      pass.setPipeline(caster);
+      pass.setBindGroup(0, group);
+      pass.draw(3);
+      for (const layer of layers) layer.shade?.(pass);
+    }
+    pass.end();
+    stats.shadowMaps = (stats.shadowMaps ?? 0) + 1;
+  }
+  const by = { srcFactor: 'zero', dstFactor: 'src' };
+  return {
+    view,
+    filter,
+    setSun,
+    encode,
+    /** @type {ShadeContext} */
+    context: {
+      code: code(),
+      layout,
+      solid: { target: { format: SHADOW, writeMask: GPUColorWrite.RED | GPUColorWrite.GREEN }, depthStencil: highest },
+      veil: {
+        target: { format: SHADOW, blend: { color: by, alpha: by }, writeMask: GPUColorWrite.BLUE },
+        depthStencil: { format: ORDER, depthWriteEnabled: false, depthCompare: 'always' },
+      },
+    },
+    /** the land's heights changed: `grid` is the terrain's buffer */
+    setTerrain(grid) {
+      fresh = grid;
+      made = false;
+    },
+    /** what casts shadows changed */
+    renew() {
+      made = false;
+    },
+    /** Bench only: light everything, as the CPU's colours are. */
+    show(shown) {
+      on = shown;
+      made = false;
+    },
+    destroy() {
+      for (const held of [map, order, height, sunBuffer]) gpu.free(held);
+    },
+  };
+}

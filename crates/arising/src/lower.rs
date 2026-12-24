@@ -82,8 +82,8 @@ impl Plan {
 }}\n",
             ));
         }
-        if needs(|op| matches!(op, Op::Lookup(_))) {
-            code.push_str("@group(0) @binding(1) var image_field: texture_2d<f32>;\n@group(0) @binding(2) var field_filter:sampler;\n");
+        if needs(|op| matches!(op, Op::Lookup("image", _))) {
+            code.push_str("@group(0) @binding(1) var image_field: texture_2d<f32>;\n@group(0) @binding(2) var field_filter:sampler;\nfn image(uv:vec3f)->vec3f { return textureSampleLevel(image_field,field_filter,uv.xy,0.0).xyz; }\n");
         }
         if needs(|op| matches!(op, Op::Div)) {
             writeln!(
@@ -130,11 +130,7 @@ impl Plan {
             )
             .unwrap();
         } else {
-            writeln!(
-                code,
-                "fn {prefix}evaluate(sample_point: vec3f) -> vec3f {{"
-            )
-            .unwrap();
+            writeln!(code, "fn {prefix}evaluate(sample_point: vec3f) -> vec3f {{").unwrap();
         }
         let mut opened = vec![false; self.scopes.len()];
         self.emit_scope(&mut code, None, field, prefix, &mut opened);
@@ -198,10 +194,7 @@ impl Plan {
                     Op::Atan2 => format!("atan2({},{})", arg(0), arg(1)),
                     Op::Floor => format!("floor({})", arg(0)),
                     Op::Hash => format!("{prefix}lattice_hash({},{})", arg(0), arg(1)),
-                    Op::Lookup(_) => format!(
-                        "textureSampleLevel(image_field,field_filter,{}.xy,0.0).xyz",
-                        arg(0)
-                    ),
+                    Op::Lookup(name, _) => format!("{name}({})", arg(0)),
                     Op::Sqrt => format!("sqrt(max(0.0, {}))", arg(0)),
                     Op::Less => format!("{} < {}", arg(0), arg(1)),
                     Op::Select => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),

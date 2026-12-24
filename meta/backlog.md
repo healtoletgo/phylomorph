@@ -26,13 +26,15 @@ Each week has a question about how it works and something beautiful to show for 
 
 "Visual feature parity with Landfall, all object types, textures, looks." Landfall's own code is ported, never approximated. A thing is done when the Eye and Landfall look the same side by side at one bearing, field of view and hour. No new controls come with it. What stands on the land is a layer (src/arising/light.js).
 
-- [x] Trees, ferns and shrubs, with their bark and leaves (plants.js). The land's shade does not fall on them yet.
-- [ ] Rocks and boulders (Tulku), then small stones, meadow flowers, and the ground's looks: soil, thin turf, broken rock faces, snow.
-- [ ] Shadows: the land's, the trees' and the rocks', on everything.
+- [x] Trees, ferns and shrubs, with their bark and leaves (plants.js).
+- [x] Rocks and boulders (rocks.js).
+- [ ] The meadow's map (where grass stands: not on rocks, steep or bare ground), then small stones, meadow flowers, and the ground's looks: soil, thin turf, broken rock faces, snow.
+- [x] Shadows: the land's, the trees' and the rocks', on the land, the grass, the plants and the rocks (shadow.js). The sea's glint does not know them yet; clouds come with the weather.
+- [ ] Grass under a low sun: Landfall's glows warm and yellow where the sun comes through it; the Eye's stays dark green (bearing 60, 17:00).
+- [ ] The land's heights differ from Landfall's far out: up to 98 m at 5 to 17 km (Tulku, 2026-12-23). Find the cause.
 - [ ] The river, its waves and foam; then the reeds at its edge, and the stones in it.
 - [ ] Clouds and weather.
 - [ ] The plants cost the desktop about 1 to 4 ms of GPU a frame where they are in view (`npm run bench`, one run each). The phone is not measured.
-- [ ] The full smoke starts all 46 pages at once, and a slow run can pass a page's 5 s limit (Landfall did once in four runs, 2026-12-23). Give the heavy pages room without loosening the limit.
 
 ## Waiting on Shawn
 - [x] **A phone bench after the blade-pool changes.** The later LRU fix (a43f90f) brought the worst work on arrival down to 7–20 ms per view. [H]

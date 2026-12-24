@@ -1,9 +1,10 @@
 // What every layer that stands on the land may call. Places are metres from the Eye: east, up, north.
-// Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 8 the kernel functions' values (light.rs).
+// Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 7 the kernel functions' values (light.rs), 8 and 9 the
+// shadows (shadow.wgsl: landPast, groundPast).
 @group(0) @binding(0) var<uniform> view: array<vec4f, 6>;
 
 /** the way to the sun */
-fn sunWay() -> vec3f { return sun_evaluate(vec3f(0.0)); }
+fn sunWay() -> vec3f { return view[5].xyz; }
 /** the light arriving at a surface that faces n: `sun` the share of the direct light it takes (its angle, its shadow),
  * `open` the share of the sky it sees */
 fn lightOn(n: vec3f, sun: f32, open: f32, at: vec3f) -> vec3f {

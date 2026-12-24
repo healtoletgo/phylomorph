@@ -9,6 +9,10 @@ const FAR: f64 = 60_000.0;
 const SEA: f64 = -13.65;
 const CLEARANCE: f64 = 1.7;
 
+/// The layout as WGSL constants, for the shaders that read a map over the terrain's grid.
+pub(crate) fn constants() -> String {
+    format!("const MAP_COLUMNS = {COLUMNS}.0;\nconst MAP_RINGS = {RINGS}.0;\nconst MAP_DU = {DU};\nconst MAP_R0 = {R0:?};\n")
+}
 /// The terrain's layout, which radial.js packs and its shaders read: columns, rings, R0, sea level, the Eye's clearance.
 #[wasm_bindgen(js_name=terrainLayout)]
 pub fn terrain_layout() -> Vec<f64> {

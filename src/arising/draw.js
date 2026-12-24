@@ -3,6 +3,7 @@ import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
 import { createLight } from './light.js';
+import { createShadow } from './shadow.js';
 
 /** @typedef {{source:string,width:number,height:number,seed:number} |
  * {hits:string,values:Float32Array,format?:string,gridBytes?:number}} DrawSpec */
@@ -69,6 +70,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let hits;
   let blades = null;
   let light = null;
+  let shadow = null;
   /** What stands on the land (light.js, Layer), in the order it was added. */
   const layers = [];
   let bladeDepth = null;
@@ -80,6 +82,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       const resources = [{ binding: 0, resource: { buffer: uniformBuffer } }];
       if (view) resources.push({ binding: 1, resource: view });
       if (sampler) resources.push({ binding: 2, resource: sampler });
+      if (shadow) resources.push({ binding: 2, resource: shadow.view }, { binding: 3, resource: shadow.filter });
       entry.bindings =
         (field || hitsSpec) && !view
           ? null
@@ -108,6 +111,12 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
               entries: [
                 { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
                 { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
+                ...(fieldSpec.light
+                  ? [
+                      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+                      { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+                    ]
+                  : []),
               ],
             }),
           ],
@@ -133,14 +142,15 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     compileFor = compile;
     await compile('rgba8unorm');
     if (format !== 'rgba8unorm') await compile(format);
+    if (fieldSpec?.light) shadow = await createShadow(device, stats);
     if (field) await field.prepare(fieldSpec);
     else if (hitsSpec) hits = await createHits(device, hitsSpec, stats, updateBindings);
     else updateBindings(null, null);
     if (fieldSpec?.blades) {
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
-      blades = await createBlades(device, fieldSpec.blades, hits.grid, formats, stats);
+      blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, formats, stats);
     }
-    if (fieldSpec?.light) light = createLight(device, fieldSpec.light, hits.grid, formats, stats);
+    if (fieldSpec?.light) light = createLight(device, fieldSpec.light, hits.grid, shadow, formats, stats);
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
@@ -148,6 +158,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     hits?.destroy();
     blades?.destroy();
     light?.destroy();
+    shadow?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
@@ -160,6 +171,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       const { querySet, index } = writes;
       timestampWrites = { querySet, beginningOfPassWriteIndex: index + 2, endOfPassWriteIndex: index + 3 };
     }
+    shadow?.encode(encoder, layers);
     if (hits) {
       const prepared = hits.encode(
         encoder,
@@ -255,6 +267,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     blades?.destroy();
     for (const layer of layers) layer.destroy();
     light?.destroy();
+    shadow?.destroy();
     if (bladeDepth) gpu.free(bladeDepth);
     context?.unconfigure();
     timing.destroy();
@@ -279,17 +292,24 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
     /** What a layer is made with (light.js), and the light's values for the next picture (Mountains.lightValues). */
     light: light?.context,
-    setLight: light ? (values) => light.set(values) : undefined,
+    setLight: light
+      ? (values) => {
+          light.set(values);
+          shadow.setSun(values.subarray(20, 23)); // (the view's last row)
+        }
+      : undefined,
     /** Draw this layer from now on: its solid part after the blades, its blended part after every solid one.
      * @param {import('./light.js').Layer} layer */
     addLayer(layer) {
       layers.push(layer);
       if (terrain) layer.setTerrain?.(terrain);
+      shadow.renew();
       lastWidth = 0;
     },
-    /** Bench only: leave the layers out of the picture. */
+    /** Bench only: leave the layers and every shadow out of the picture. */
     showLayers(on) {
       layersOn = on;
+      shadow?.show(on);
       lastWidth = 0;
     },
     /** Bench only: build another picture (its own shader, the same bindings and resources) before any timing; `usePicture` swaps to it. */
@@ -329,6 +349,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     setGrid(data) {
       terrain = data;
       hits.setGrid(data);
+      shadow?.setTerrain(hits.grid);
       blades?.setTerrain(data);
       for (const layer of layers) layer.setTerrain?.(data);
     },
