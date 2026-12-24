@@ -540,3 +540,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | builder (Sonnet) | The design document's status rows made true, and Arising's lines and tests counted at build | 178,517 | design |
 | 2026-12-24 | orin (Opus) | Review of the opening picture's design: a capture that could photograph itself, an average that hid a moved tree | 89,320 | loading |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the opening picture: shots of the stored picture taken for the live scene | 69,346 | loading |
+| 2026-12-24 | orin (Opus) | Review of the plant-looks design: light through a leaf had two meanings, autumn said two things, a second list of flowers was missed | 89,492 | scene |

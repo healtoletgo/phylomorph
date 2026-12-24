@@ -71,6 +71,8 @@ Reviewed by Orin on 2026-12-23: approved with changes, all taken above but the t
 
 A kind's look is a matter, and `matter` is already a word: a rock takes one, a tree does not. Give `tree`, `shrub`, `reed` and `grass` theirs (`leaf`, `bark`), and `grass` its `flowers`, with today's numbers as the prelude's defaults. A matter is only colour, roughness and what light it lets by, so a trunk's girth, lean and bark relief need inputs of their own. This is the largest hole: one cannot write a red maple today without editing a shader. It waits for step 2 and its own review.
 
+The design, for Shawn to read before any of it is built: [plant-looks.md](plant-looks.md).
+
 ## What I think
 
 - The language is good. Places as bearings from the Eye are the right idea: they say the scene as one sees it.
