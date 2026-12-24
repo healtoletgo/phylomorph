@@ -10,6 +10,7 @@ const LEAVES = 120; // in the air about a tree, at the height of its fall
 const REACH = 90; // metres to the farthest tree whose leaves can be seen falling
 const BOXES = [7, 22, 70]; // metres across the cubes of flakes about the Eye, one within another
 const FLAKES = 2600; // in each
+const TREE = 16; // numbers a tree that sheds (Tree, below)
 const SINKS = 1.05; // metres a second a flake comes down
 
 /** the share of the most that falls, of leaves, for the season's row (light.wgsl, Season): little until they have turned,
@@ -18,7 +19,7 @@ const shedding = (leaf, turned) => turned * Math.min(1, 0.22 * leaf + 4 * leaf *
 
 const FALLING = /* wgsl */ `
 struct Falls { gone: vec3f, snow: f32, leaves: f32, seed: u32, drift: vec2f }
-struct Tree { foot: vec3f, height: f32, wide: f32, base: f32, birch: f32, number: u32 }
+struct Tree { foot: vec3f, height: f32, wide: f32, base: f32, falls: f32, number: u32, autumn: array<vec4f, 2> }
 @group(1) @binding(0) var<uniform> falls: Falls;
 @group(1) @binding(1) var<storage, read> trees: array<Tree>;
 struct Fallen {
@@ -41,7 +42,7 @@ fn about() -> vec3f {
   let which = i32(index % ${LEAVES}u);
   let salt = streamSalt(falls.seed ^ tree.number, 71u);
   let own = rand4(salt, vec3i(which, 0, 0));
-  if own.x > falls.leaves { return out; }
+  if own.x > falls.leaves * tree.falls { return out; }
   // it lets go somewhere in the crown, the more of them from its edge, and comes down at its own pace
   let sinks = mix(0.65, 1.15, own.y);
   let lasts = tree.height / sinks;
@@ -73,11 +74,12 @@ fn about() -> vec3f {
   out.clip = clipOf(to);
   out.at = corner;
   let n = normalize(cross(along, across));
-  let gold = mix(vec3f(0.50, 0.12, 0.012), vec3f(0.62, 0.40, 0.022), max(tree.birch, own.z));
+  // (of all its kind's autumn: where in it this one tree is, only the plants' own table knows)
+  let turned_ = mix(tree.autumn[0].rgb, tree.autumn[1].rgb, own.z) * (0.7 + 0.5 * own.w);
   let facing = abs(dot(n, lightWay()));
   let light = about() + direct_evaluate(vec3f(0.0)) * (0.25 + 0.5 * facing);
   let there = smoothstep(0.0, 0.02, life) * min(1.0, small * small / (half_ * half_) * 1.6);
-  out.colour = vec4f(shown(weathered(gold * light, p)), there);
+  out.colour = vec4f(shown(weathered(turned_ * light, p)), there);
   return out;
 }
 @fragment fn leaf_fs(in: Fallen) -> @location(0) vec4f {
@@ -124,17 +126,16 @@ fn about() -> vec3f {
 }`;
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
-export async function createFalling(context, { things: { plants }, state }) {
+export async function createFalling(context, { things: { plants, looks }, state }) {
   const { seed } = estuary.meadow;
   const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising falling', code + NOISE + FALLING);
   // (Landfall's z is to the south)
   const shed = plants.filter(
-    ({ kind, habit, x, z }) =>
-      kind === 'tree' && ['deciduous', 'paper birch'].includes(habit) && Math.hypot(x, z) < REACH,
+    ({ kind, look, x, z }) => kind === 'tree' && looks[look].leafFall > 0 && Math.hypot(x, z) < REACH,
   );
-  const rows = new Float32Array(8 * Math.max(1, shed.length));
+  const rows = new Float32Array(TREE * Math.max(1, shed.length));
   const numbers = new Uint32Array(rows.buffer);
   const { UNIFORM, STORAGE, COPY_DST } = GPUBufferUsage;
   const trees = gpu.buffer({ label: 'Arising trees that shed', size: rows.byteLength, usage: STORAGE | COPY_DST });
@@ -203,10 +204,12 @@ export async function createFalling(context, { things: { plants }, state }) {
       stats.uploadedBytes += values.byteLength;
     },
     setLand(land) {
-      for (const [i, { x, z, height, crownWidth, crownBase, habit, number }] of shed.entries()) {
+      for (const [i, { x, z, height, crownWidth, crownBase, look, number }] of shed.entries()) {
         const up = land.height(x, -z) - land.eye;
-        rows.set([x, up, -z, height, crownWidth, crownBase, Number(habit === 'paper birch')], 8 * i);
-        numbers[8 * i + 7] = number;
+        const { leafFall, autumn, foliage } = looks[look];
+        const [from, to] = (autumn ?? foliage).color;
+        rows.set([x, up, -z, height, crownWidth, crownBase, leafFall, 0, ...from, 0, ...to], TREE * i);
+        numbers[TREE * i + 7] = number;
       }
       device.queue.writeBuffer(trees, 0, rows);
     },

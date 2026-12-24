@@ -6,7 +6,6 @@ import {
   byDistance,
   crownOf,
   drawPicture,
-  leavesOf,
   PICTURES,
   type Piece,
   type Plant,
@@ -25,6 +24,8 @@ import { NOBODY } from './plants-wgsl.js';
 import { readLayout } from './radial.js';
 import { type Ground, standing } from './standing.ts';
 
+/** a plant as the page has it: `look` is its number in the list of looks (plant-looks.js) */
+type Shown = Plant & { look: number };
 /** what each piece is drawn from: 3 + 3 + 4 + 2 + 3 + 1 numbers */
 const PIECE_FLOATS = 16;
 /** steps in the time of a plant's growth, 0 to 1, that a piece's birth is kept in */
@@ -39,7 +40,7 @@ export interface Laid {
   limbs: Float32Array<ArrayBuffer>;
   /** the plant each limb is of */
   owners: Uint32Array<ArrayBuffer>;
-  /** each plant's foot and height; its crown's middle over the foot, radii and leaves; its trunk's radius, whether it is
+  /** each plant's foot and height; its crown's middle over the foot and radii, and its look; its trunk's radius, whether it is
    * drawn, the share of its leaves that are out, how tall it has grown */
   plants: Float32Array<ArrayBuffer>;
   /** how far each plant comes: out from its foot, and up */
@@ -104,7 +105,7 @@ function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<A
 }
 
 /** The plants that stand on this land, those of one share with their pieces. */
-function layPlants(plants: readonly Plant[], land: Ground, { at, of }: Asked['share']): Laid {
+function layPlants(plants: readonly Shown[], land: Ground, { at, of }: Asked['share']): Laid {
   let [hidden, turn] = [0, 0];
   const order = byDistance(standing(plants, land));
   const [first, firstWood] = [new Uint32Array(order.length + 1), new Uint32Array(order.length + 1)];
@@ -139,9 +140,10 @@ function layPlants(plants: readonly Plant[], land: Ground, { at, of }: Asked['sh
     limbs: limbs.length ? new Float32Array(limbs) : new Float32Array(4),
     owners: ownersOf(limbs, data),
     plants: Float32Array.from(
-      order.flatMap((t, i) => {
+      // (what stands is what was asked for, with its foot: standing.ts)
+      (order as ((typeof order)[number] & Shown)[]).flatMap((t, i) => {
         const drawn = first[i] === first[i + 1] ? 0 : 1;
-        return [...t.foot, t.height, ...crownOf(t), leavesOf(t), trunkOf(t), drawn, 1, 1];
+        return [...t.foot, t.height, ...crownOf(t), t.look, trunkOf(t), drawn, 1, 1];
       }),
     ),
     reach,
@@ -205,7 +207,7 @@ function outlineOf(data: Uint8ClampedArray, picture: number): number[] {
 
 /** what plants.js asks for: the plants as the scene has them, and the land they stand on (radial.js, shape.js) */
 interface Asked {
-  plants: Plant[];
+  plants: Shown[];
   layout: Float64Array;
   heights: Float32Array;
   eye: number;

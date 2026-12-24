@@ -13,7 +13,7 @@ import { GLOW_SEEN, OUTPUT } from './output.ts';
 import { GRID, HEAD, LAND, SHADOW } from './shaders.ts';
 import { WIND } from './wind.ts';
 
-export const HABITS = ['pine', 'deciduous', 'white cedar', 'paper birch'] as const;
+export const HABITS = ['pine', 'broadleaf', 'white cedar', 'paper birch'] as const;
 export type Habit = (typeof HABITS)[number];
 export interface Tree {
   kind: 'tree';
@@ -175,7 +175,7 @@ const HABIT: Record<Habit, Way> = {
     ...{ cone: true, needles: true, grow: pine },
     stout: (own) => (PINE_STOUT * 0.72) / (0.08 + 0.92 * own) ** 0.45,
   },
-  deciduous: {
+  broadleaf: {
     ...{ pictures: 4, leaves: 1, lean: () => 0.5, sweep: 0, apart: 0.16, roots: 7 },
     ...{ cone: false, needles: false, grow: broadLeaved },
     stout: (own) => 0.04 * (0.9 + 0.2 * own),

@@ -131,7 +131,7 @@ test('the whole estuary scene: its river is cut into the ground, its views are w
   assert.deepEqual(w.notDrawn, [], 'no form waits');
   assert.deepEqual([w.plants.length, w.populations.length], [38, 14]);
   const habits = new Set(w.plants.flatMap((t) => (t.kind === 'tree' ? [t.habit] : [])));
-  assert.deepEqual([...habits].sort(), ['deciduous', 'paper birch', 'pine', 'white cedar']);
+  assert.deepEqual([...habits].sort(), ['broadleaf', 'paper birch', 'pine', 'white cedar']);
   const clump = 'stems = 3';
   assert.ok(file('scenes/bellstone-estuary.form').includes(clump));
   assert.throws(

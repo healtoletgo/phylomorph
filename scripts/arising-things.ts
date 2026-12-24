@@ -1,7 +1,8 @@
 // What stands on the estuary: Landfall's own scene (src/landfall/scenes/bellstone-estuary.form), evaluated once at
 // build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
-import type { Seed } from '../src/landfall/form/eval.ts';
+import type { Ends, Grown, Look, Seed } from '../src/landfall/form/eval.ts';
+import { leavesOf } from '../src/landfall/trees.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { type Cover, cover } from './arising-cover.ts';
@@ -29,7 +30,15 @@ interface Matter {
 }
 
 export async function things(): Promise<{
-  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; water: Water; cover: Cover };
+  json: {
+    seeds: Seed[];
+    plants: unknown[];
+    looks: unknown[];
+    rocks: unknown[];
+    people: Shown[];
+    water: Water;
+    cover: Cover;
+  };
   /** by the name of the file each is */
   bins: Record<'people' | 'within' | 'cover', Uint8Array>;
 }> {
@@ -43,6 +52,26 @@ export async function things(): Promise<{
   });
   const { shown, bin, bodies } = people(w.people);
   const { runs, bin: inside } = await within(bodies);
+  // each way of looking once, and each plant's number among them (src/arising/plant-looks.js)
+  const looks = new Map<string, number>();
+  const five = (ends: Ends) => ends.map((c) => c.map((x) => Number(x.toPrecision(5))));
+  const numbered = ({ look, ...plant }: Grown): Record<string, unknown> => {
+    const { leafFall, ...matters } = look;
+    const said = JSON.stringify({
+      ...{ leaves: leavesOf(plant), leafFall },
+      ...Object.fromEntries(
+        Object.entries(matters satisfies Omit<Look, 'leafFall'>).map(([name, { color, transmission }]) => [
+          name,
+          { color: five(color), transmission: five(transmission) },
+        ]),
+      ),
+    });
+    if (!looks.has(said)) looks.set(said, looks.size);
+    return { ...rounded(plant), look: looks.get(said) };
+  };
+  const plants = [...w.plants.map((p) => ({ ...p, written: true })), ...w.populations.flatMap((p) => p.plants)].map(
+    numbered,
+  );
   const json = {
     seeds: w.seeds.map((one) => ({ ...one, leaves: one.leaves.map(forPage) })),
     ...{ people: shown.map((one, i) => ({ ...one, within: runs[i] as Within })) },
@@ -52,7 +81,8 @@ export async function things(): Promise<{
       waves: WAVE_TILES.map((_, tile) => wavesOf(tile, estuary.weather.windSpeed)),
     },
     // (those the scene places one by one stand whatever the ground: standing.ts)
-    plants: [...w.plants.map((p) => ({ ...p, written: true })), ...w.populations.flatMap((p) => p.plants)].map(rounded),
+    plants,
+    looks: [...looks.keys()].map((said) => JSON.parse(said)),
     rocks: w.rocks.map(({ matter, ...rock }) => ({
       ...rounded(rock),
       colour: matter.color,

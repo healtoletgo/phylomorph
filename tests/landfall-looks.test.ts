@@ -1,0 +1,110 @@
+// What a plant looks like is said in the scene: ranges of colours, a leaf's light, the kinds of tree, and their mistakes.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { DiagError } from '../src/landfall/form/diagnostics.ts';
+import { world } from '../src/landfall/world.ts';
+
+const file = (p: string) => readFileSync(new URL(`../src/landfall/${p}`, import.meta.url), 'utf8');
+const [scene, prelude] = [file('scenes/bellstone-estuary.form'), file('prelude.form')];
+/** the scene with more in its world, and more above it */
+const built = (more = '', above = '') => world(`${above}\n${scene.replace(/\}\s*$/, () => `${more}\n}\n`)}`, prelude);
+const diagOf = (...asked: Parameters<typeof built>): DiagError['diag'] => {
+  try {
+    built(...asked);
+  } catch (e) {
+    // (world.ts says which file it is in, and keeps what was said)
+    const said = e instanceof Error && !(e instanceof DiagError) ? e.cause : e;
+    if (said instanceof DiagError) return said.diag;
+    throw e;
+  }
+  assert.fail('expected a diagnostic');
+};
+const near = (a: number[], b: number[]) =>
+  a.forEach((x, i) => {
+    assert.ok(Math.abs(x - (b[i] as number)) < 0.002, `${a} is not ${b}`);
+  });
+
+test('a red maple is a broadleaf with an autumn of its own', () => {
+  const w = built(
+    'part maple = redMaple { where = @171°/40m }',
+    `let redMaple = broadleaf {
+      height = 11m; crownWidth = 9m; crownBase = 2.6m
+      autumn = matter(color(0.50, 0.17, 27°, 1)..color(0.58, 0.18, 38°, 1), 0.8, 0.1) }`,
+  );
+  const maple = w.plants.at(-1);
+  assert.ok(maple?.kind === 'tree' && maple.habit === 'broadleaf' && maple.look.leafFall === 1);
+  const other = w.plants.find((p) => p.kind === 'tree' && p.habit === 'broadleaf');
+  assert.deepEqual(maple.look.foliage, other?.look.foliage);
+  assert.notDeepEqual(maple.look.autumn, other?.look.autumn);
+  assert.deepEqual(maple.look.autumn?.transmission, [
+    [0.1, 0.1, 0.1],
+    [0.1, 0.1, 0.1],
+  ]);
+});
+
+test('the colours are those the drawing had, in linear light', () => {
+  const w = built();
+  const birch = w.plants.find((p) => p.kind === 'tree' && p.habit === 'paper birch');
+  near(birch?.look.foliage.color[0] ?? [], [0.058, 0.128, 0.028]);
+  near(birch?.look.foliage.transmission[1] ?? [], [0.15, 0.24, 0.02]);
+  near(birch?.look.autumn?.color[1] ?? [], [0.6, 0.42, 0.028]);
+  const pine = w.plants.find((p) => p.kind === 'tree' && p.habit === 'pine');
+  assert.equal(pine?.look.autumn, undefined, 'an evergreen does not turn');
+  assert.equal(pine?.look.leafFall, 0);
+});
+
+const ranged = 'let ranged = matter(color(0.3, 0, 0°, 1)..color(0.8, 0, 0°, 1), 0.6, 0)';
+
+test('a rock is somewhere in a range of colours, by its number', () => {
+  const rock = (n: number) => `part rock${n} = rock { where = @N/${n}m; height = 1m; width = 1m; matter = ranged }`;
+  const w = built(`${rock(411)}\n${rock(412)}`, ranged);
+  const [a, b] = w.rocks.filter((r) => [-411, -412].includes(Math.round(r.z))).map((r) => r.matter.color[0]);
+  assert.ok(a !== undefined && b !== undefined && a !== b);
+  for (const x of [a, b]) assert.ok(x > 0.15 && x < 0.8, `${x}`);
+});
+
+test('a mistake in a look is refused, with what to write', () => {
+  const tree = (of: string, more: string) =>
+    `part odd = ${of} { where = @N/40m; height = 9m; crownWidth = 5m; crownBase = 1m; ${more} }`;
+  const wrong = [
+    [tree('tree', ''), /"foliage" has no value/, /foliage = /],
+    [tree('paperBirch', 'leafFall = 1.4'), /leafFall from 0 to 1/, /leafFall = 1/],
+    ['part odd = pin { where = 1m..color(0.5, 0, 0°, 1) }', /two numbers or two colors/, /color/],
+    ['part odd = person { where = @N/9m; clothes = ranged }', /clothes takes one color/, /matter\(/],
+    ['part odd = grass { matter = ranged }', /Grass takes one color/, /matter\(/],
+    [tree('pine', 'bark = glowing'), /bark that lets no light by/, /bark = matter/],
+    ['part odd = rock { where = @N/9m; height = 1m; width = 1m; matter = glowing }', /plain transmission/, /number/],
+    ['part odd = object { input c: Range = ranged2 }', /Range/, /Range/],
+  ] as const;
+  const above = `${ranged}
+    let glowing = matter(color(0.5, 0, 0°, 1), 0.6, color(0.5, 0.1, 120°, 1))
+    let ranged2 = color(0.3, 0, 0°, 1)..color(0.8, 0, 0°, 1)`;
+  for (const [more, said, help] of wrong) {
+    const d = diagOf(more, above);
+    assert.match(d.message, said, more);
+    assert.match(d.help, help, more);
+  }
+  // (a name is looked for from the inside out: the world has a matter of its own)
+  assert.match(
+    diagOf(
+      'let mine = matter(color(1, 0, 0°, 1), 0, 0)\npart odd = rock { where = @N/9m; height = 1m; width = 1m; matter = mine }',
+    ).help,
+    /outside it/,
+  );
+});
+
+test('a transmission is a share, and what lies on a rock has a colour of its own too', () => {
+  for (const t of ['7', '-1..0.5'])
+    assert.match(
+      diagOf('', `let odd = matter(color(0.5, 0, 0°, 1), 0, ${t})\nlet other = odd`).message,
+      /from 0 to 1/,
+      t,
+    );
+  const w = built(
+    'part odd = rock { where = @N/411m; height = 1m; width = 1m; matter = mossy }',
+    `${ranged}\nlet mossy = steeper(matter(color(0.4, 0, 0°, 1), 0.8, 0), ranged, 30°, 0.2)`,
+  );
+  const rock = w.rocks.find((r) => Math.round(r.z) === -411);
+  assert.ok(rock?.matter.layers[0] && !rock.matter.layers[0].matter.ends);
+});

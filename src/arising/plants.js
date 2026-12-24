@@ -3,13 +3,12 @@ import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
+import { looksIn } from './plant-looks.js';
 import { layPlants } from './plants-laid.js';
 import { createMirroredTrees, mirroredTrees } from './plants-mirrored.js';
 import { LEAF_HIDES, LIT_WGSL, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
 
-/** the plants that shed their leaves (plants-wgsl.js, turningOf): broad leaves, a shrub, a paper birch */
-const SHEDS = new Set([1, 2, 5]);
 const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 
 /**
@@ -78,9 +77,9 @@ function createSway({ device, group, stats, pictureValues }, { own, pipelines },
 
 const LIT_BYTES = 64; // a piece as it is drawn (plants-wgsl.js, Lit)
 
-/** @param {import('./light.js').LayerContext} context */
-async function buildLit({ device, code, layout, stats }) {
-  const module = await compileWGSL(device, "Arising plants' light", code + LIT_WGSL);
+/** @param {import('./light.js').LayerContext} context @param {number} looks how many ways the plants look */
+async function buildLit({ device, code, layout, stats }, looks) {
+  const module = await compileWGSL(device, "Arising plants' light", code + LIT_WGSL(looks));
   const visibility = GPUShaderStage.COMPUTE;
   const own = device.createBindGroupLayout({
     label: "Arising plants' light",
@@ -92,7 +91,7 @@ async function buildLit({ device, code, layout, stats }) {
       })),
       { binding: 7, visibility, texture: {} },
       { binding: 8, visibility, sampler: {} },
-      { binding: 9, visibility, buffer: {} },
+      ...[9, 10].map((binding) => ({ binding, visibility, buffer: {} })),
     ],
   });
   const pipeline = await device.createComputePipelineAsync({
@@ -107,7 +106,7 @@ async function buildLit({ device, code, layout, stats }) {
  * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
  * @param {import('./light.js').LayerContext} context
  */
-function createLit({ device, group, stats, lattice, ring }, { own, pipeline }, { table, limbs, sway, pieces }) {
+function createLit({ device, group, stats, lattice, ring }, { own, pipeline }, { table, limbs, sway, pieces, looks }) {
   const gpu = allocator(device, stats);
   let runs, lit, bindings;
   /** room for so many runs and pieces: each time the need passes it, an eighth more than that */
@@ -129,6 +128,7 @@ function createLit({ device, group, stats, lattice, ring }, { own, pipeline }, {
         lattice.view,
         lattice.filter,
         { buffer: ring },
+        { buffer: looks },
       ].map((resource, binding) => ({ binding, resource })),
     });
     return true;
@@ -293,8 +293,9 @@ async function createPipelines({ device, code, layout, formats, depth, stats }, 
 }
 
 /** Keeps the year and the growth in the table of plants; `changed` is called when it holds something new.
- * @param {{plants: Float32Array, starts: Float32Array, late: number, sizes: Float32Array}} laid @param {() => void} changed @returns {(out: number, grown: number) => void} */
-function growthOf({ plants, starts, late, sizes }, changed) {
+ * @param {{plants: Float32Array, starts: Float32Array, late: number, sizes: Float32Array}} laid
+ * @param {import('./plant-looks.js').Look[]} looks @param {() => void} changed @returns {(out: number, grown: number) => void} */
+function growthOf({ plants, starts, late, sizes }, looks, changed) {
   const count = plants.length / PLANT;
   // What the year and the growth make of each plant, which its light and its shade read too: the share of its leaves that
   // are out, and how tall it stands of what it will be
@@ -304,7 +305,7 @@ function growthOf({ plants, starts, late, sizes }, changed) {
     if (out === leafOut && now === grown) return;
     [leafOut, grown] = [out, now];
     for (let i = 0; i < count; i++) {
-      if (SHEDS.has(plants[i * PLANT + 7])) plants[i * PLANT + 10] = out;
+      plants[i * PLANT + 10] = 1 - looks[plants[i * PLANT + 7]].leafFall * (1 - out);
       plants[i * PLANT + 11] = sizes[Math.round(steps * Math.min(1, Math.max(0, now * (1 + late) - starts[i])))];
     }
     changed();
@@ -326,6 +327,27 @@ function drawnLayout(device) {
       { binding: 5, visibility: VERTEX, buffer: {} },
     ],
   });
+}
+
+/** Paints the bark's pictures. @param {GPUDevice} device @param {GPUTexture} bark */
+async function skin(device, bark) {
+  await paint(device, 'Arising bark', bark, BARK);
+  await shrink(device, bark);
+}
+/** The leaves' pictures, on the graphics card. @param {GPUDevice} device @param {ReturnType<typeof allocator>} gpu @param {ImageBitmap[]} shoots */
+async function foliageOf(device, gpu, shoots) {
+  const side = shoots[0].width;
+  const leaves = pictures(gpu, 'Arising foliage', side, shoots.length);
+  for (const [layer, source] of shoots.entries()) {
+    device.queue.copyExternalImageToTexture(
+      { source },
+      { texture: leaves, origin: [0, 0, layer], premultipliedAlpha: true },
+      [side, side],
+    );
+    source.close();
+  }
+  await shrink(device, leaves);
+  return leaves;
 }
 
 /** What draws the plants' shade, once it is built. @param {import('./light.js').LayerContext} context */
@@ -360,14 +382,17 @@ export async function createPlants(context, { things, land, river }) {
   const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
   const { shade } = context;
   const bark = pictures(gpu, 'Arising bark', BARK_SIDE, BARKS);
-  async function skin() {
-    await paint(device, 'Arising bark', bark, BARK);
-    await shrink(device, bark);
-  }
   const [[laid, laidAt], [[pipelines, forSway, forLit, { shadeLayout, shading }], builtAt]] = await Promise.all([
     timed(layPlants({ plants: things.plants, ...land, water: river.levels })),
-    timed(Promise.all([createPipelines(context, own), buildSway(context), buildLit(context), buildShade(context)])),
-    skin(),
+    timed(
+      Promise.all([
+        createPipelines(context, own),
+        buildSway(context),
+        buildLit(context, things.looks.length),
+        buildShade(context),
+      ]),
+    ),
+    skin(device, bark),
   ]);
   const { all, solid, behind, ceiling, owners, outlines, leaves: shoots } = laid;
   const stats = {
@@ -393,21 +418,12 @@ export async function createPlants(context, { things, land, river }) {
   device.queue.writeBuffer(pieces, 0, all.data);
   device.queue.writeBuffer(pieces, all.data.byteLength, solid.data);
   const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
+  const looks = buffer("Arising plants' looks", looksIn(things.looks), GPUBufferUsage.UNIFORM);
   const outline = buffer("Arising leaves' outlines", outlines, GPUBufferUsage.UNIFORM);
   const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
   const sway = createSway(context, forSway, { table, limbs, owners, plants: stats.plants });
-  const light = createLit(context, forLit, { table, limbs, sway, pieces });
-  const side = shoots[0].width;
-  const leaves = pictures(gpu, 'Arising foliage', side, shoots.length);
-  for (const [layer, source] of shoots.entries()) {
-    device.queue.copyExternalImageToTexture(
-      { source },
-      { texture: leaves, origin: [0, 0, layer], premultipliedAlpha: true },
-      [side, side],
-    );
-    source.close();
-  }
-  await shrink(device, leaves);
+  const light = createLit(context, forLit, { table, limbs, sway, pieces, looks });
+  const leaves = await foliageOf(device, gpu, shoots);
   const samplers = [
     device.createSampler(linear),
     device.createSampler({ ...linear, addressModeU: 'repeat', addressModeV: 'repeat' }),
@@ -471,7 +487,7 @@ export async function createPlants(context, { things, land, river }) {
     for (const [i, bound] of [group, bindings].entries()) pass.setBindGroup(i, bound);
     pass.draw(corners, count, 0, first);
   }
-  const setGrowth = growthOf(laid, () => {
+  const setGrowth = growthOf(laid, things.looks, () => {
     device.queue.writeBuffer(table, 0, laid.plants);
     shade.renew();
   });
@@ -511,10 +527,18 @@ export async function createPlants(context, { things, land, river }) {
     },
     /** Pictures the trees that the water can turn back to the Eye, and gives them: null when there is none. */
     async mirror() {
-      const trees = mirroredTrees(laid, land, river.levels);
+      const trees = mirroredTrees(laid, things.looks, land, river.levels);
       stats.mirrored = trees.length;
       if (trees.length === 0) return null;
-      const made = await createMirroredTrees(context, { laid, trees, pieces, table, leaves });
+      const made = await createMirroredTrees(context, {
+        laid,
+        trees,
+        pieces,
+        table,
+        leaves,
+        looks,
+        count: things.looks.length,
+      });
       if (gone) {
         made.destroy();
         return null;
@@ -527,7 +551,7 @@ export async function createPlants(context, { things, land, river }) {
       mirrored?.destroy();
       sway.destroy();
       light.destroy();
-      for (const held of [pieces, table, limbs, outline, leaves, bark]) gpu.free(held);
+      for (const held of [pieces, table, limbs, looks, outline, leaves, bark]) gpu.free(held);
     },
   };
 }

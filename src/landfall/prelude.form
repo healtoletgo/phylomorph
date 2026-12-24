@@ -3,7 +3,10 @@
 // Any form may be a part of any other; nothing here knows a kind. A form that states a height in its place holds the
 // ground to it.
 
-// What a form is made of (matter): colour, roughness, transmission, one shape on every form.
+// What a form is made of (matter): colour, roughness, transmission, one shape on every form. Transmission is the
+// share of the light behind that comes through, 0 to 1. The colour may be a range, `one..another`: each plant and
+// each rock is somewhere between the two. A plant's foliage or plume lets some colours by more than others, so its
+// transmission may be a colour, or a range of either. All else takes one colour and a plain transmission.
 // A form that says nothing is plain grey stuff.
 let plain = matter(color(0.5, 0, 0°, 1), 0.5, 0)
 // The land's three matters (Terrain's materials, the grass's colour seen from far, the rock's blue grey, the snow)
@@ -136,15 +139,56 @@ let grass = object {
   input damping: Field = 0
   input lean: Field = 0
 }
-// A tree. habit: "pine", "deciduous", "white cedar" or "paper birch". stems: how many rise from its root, the tallest
-// `height` high, their crowns together `crownWidth` across.
+// A tree. habit, how it grows: "pine", "broadleaf", "white cedar" or "paper birch". stems: how many rise from its
+// root, the tallest `height` high, their crowns together `crownWidth` across. A bare tree must say its habit, foliage
+// and bark; the kinds below say them. (No plant's roughness is read yet.)
 let tree = object {
   input where: Place
   input height: Length
   input crownWidth: Length
   input crownBase: Length
-  input habit: Text = "pine"
   input stems: Number = 1
+  input habit: Text
+  // its leaves or needles
+  input foliage: Matter
+  input bark: Matter
+  // what its foliage turns to; its own foliage: it does not turn
+  input autumn: Matter = foliage
+  // the share of its foliage that it sheds: 0 evergreen, 1 bare in winter
+  input leafFall: Number = 0
+}
+let needleMatter = matter(color(0.4298, 0.0692, 134.7°, 1)..color(0.4732, 0.077, 124.4°, 1), 0.8,
+  color(0.391, 0.0655, 122.2°, 1))
+let barkMatter = matter(color(0.567, 0.0162, 80.2°, 1)..color(0.5465, 0.0124, 82.5°, 1), 0.9, 0)
+let pine = tree {
+  habit = "pine"
+  foliage = needleMatter
+  bark = matter(color(0.5335, 0.0187, 62.4°, 1)..color(0.5255, 0.0118, 66.2°, 1), 0.9, 0)
+}
+// a tree of broad leaves that turn red and gold
+let broadleaf = tree {
+  habit = "broadleaf"
+  foliage = matter(color(0.4821, 0.093, 130.5°, 1)..color(0.5155, 0.0914, 122.7°, 1), 0.8,
+    color(0.5799, 0.1199, 119.3°, 1))
+  bark = barkMatter
+  autumn = matter(color(0.5218, 0.1488, 38.5°, 1)..color(0.6366, 0.1285, 70.6°, 1), 0.8,
+    color(0.5038, 0.1436, 38.5°, 1)..color(0.6146, 0.124, 70.6°, 1))
+  leafFall = 1
+}
+let whiteCedar = tree {
+  habit = "white cedar"
+  foliage = matter(color(0.4312, 0.0647, 130.1°, 1)..color(0.4718, 0.0667, 121.2°, 1), 0.8,
+    color(0.4266, 0.0797, 118.3°, 1))
+  bark = matter(color(0.6122, 0.0114, 63°, 1)..color(0.5814, 0.0168, 60.5°, 1), 0.9, 0)
+}
+let paperBirch = tree {
+  habit = "paper birch"
+  foliage = matter(color(0.4654, 0.0886, 134.2°, 1)..color(0.5078, 0.091, 128.6°, 1), 0.8,
+    color(0.5815, 0.1246, 123.7°, 1))
+  bark = matter(color(0.8655, 0.0026, 39.7°, 1)..color(0.9016, 0.0017, 345.1°, 1), 0.9, 0)
+  autumn = matter(color(0.7039, 0.1348, 91.1°, 1)..color(0.7542, 0.141, 95°, 1), 0.8,
+    color(0.6796, 0.1301, 91.1°, 1)..color(0.7282, 0.1362, 95°, 1))
+  leafFall = 1
 }
 // A fern: its fronds rise from one place on the ground and lean out all round, `width` across their tips.
 let fern = object {
@@ -152,6 +196,7 @@ let fern = object {
   input height: Length
   input width: Length
   input fronds: Number = 16
+  input foliage: Matter = needleMatter
 }
 // A shrub: several stems from one root, leafy almost to the ground.
 let shrub = object {
@@ -159,6 +204,12 @@ let shrub = object {
   input height: Length
   input width: Length
   input stems: Number = 5
+  input foliage: Matter = matter(color(0.4958, 0.0836, 132.1°, 1)..color(0.5548, 0.0787, 121°, 1), 0.8,
+    color(0.6279, 0.143, 121.4°, 1))
+  input bark: Matter = barkMatter
+  input autumn: Matter = matter(color(0.4738, 0.125, 34.7°, 1)..color(0.5895, 0.1013, 72.5°, 1), 0.8,
+    color(0.4575, 0.1207, 34.7°, 1)..color(0.5692, 0.0978, 72.5°, 1))
+  input leafFall: Number = 1
 }
 // A reed: a clump of upright stems from one root, each with long leaves and a plume at its tip.
 let reed = object {
@@ -166,6 +217,11 @@ let reed = object {
   input height: Length
   input width: Length
   input stems: Number = 12
+  // its stems and long leaves, which dry to `autumn` and stand all winter
+  input foliage: Matter = matter(color(0.4618, 0.0839, 136.1°, 1)..color(0.5169, 0.0856, 126.5°, 1), 0.8, 0)
+  input autumn: Matter = matter(color(0.5518, 0.0537, 89.7°, 1), 0.8, 0)
+  input plume: Matter = matter(color(0.4879, 0.034, 56.1°, 1)..color(0.5794, 0.0437, 77°, 1), 0.8,
+    color(0.6279, 0.143, 121.4°, 1))
 }
 // Many of one thing (a rock, a tree, a fern, a shrub or a reed, written without a `where` or a `number`): one about
 // every `spacing` wherever `where` is over 0, thinning out over the last `edge` of it, each with its own draw from

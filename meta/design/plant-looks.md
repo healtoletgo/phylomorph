@@ -1,10 +1,11 @@
 # What a kind looks like
 
-Step 3 of [scene-source.md](scene-source.md), 2026-12-24 (Dakini). **A design for Shawn to read. Nothing here is built.**
+Step 3 of [scene-source.md](scene-source.md), 2026-12-24 (Dakini). **Shawn said yes to all four choices below. Step 1 is
+built; what differs from this page as first approved is under "As built".**
 
 ## In short
 
-A rock in the scene says what it is made of, and the page draws it so. A tree cannot: its colours are tables in the drawing code. This gives plants, flowers and soil the same word rocks have, `matter`. Then this is a red maple, and nobody opens a shader:
+A rock in the scene says what it is made of, and the page draws it so. A tree cannot: its colours are tables in the drawing code. This gives plants, flowers and soil the same word rocks have, `matter`. Then this is a red maple, written above the world, and nobody opens a shader:
 
 ```
 let redMaple = broadleaf {
@@ -18,7 +19,7 @@ The picture does not change when this is built, but for one thing: falling leave
 
 Orin reviewed this on 2026-12-24 and approved it with changes; they are in.
 
-## For Shawn to decide
+## What Shawn decided (yes to each, 2026-12-24)
 
 1. **Kinds of tree get names.** The scene would say `pine { … }`, `whiteCedar { … }`, `paperBirch { … }`, `broadleaf { … }` instead of `tree { habit = "paper birch" … }`. I recommend it: a birch's colours and its way of growing then arrive together. `habit` stays underneath. It says how a tree grows, and also which leaf shapes and bark pattern it is drawn with.
 2. **Two trees of a kind differ a little in colour.** Today each lies somewhere between two colours. I recommend writing that as a range, `one colour..another`. It lets a range hold colours, for everything that has a number of its own, rocks too. It is a small growth of the language itself.
@@ -34,7 +35,7 @@ Every look is a `Matter`: a colour, a roughness and what light it lets by.
 | `tree`, `shrub`, `fern`, `reed` | `foliage`: its leaves, needles or fronds | `LEAF`; a reed's green, in `lit_cs` |
 | `tree`, `shrub` | `bark` | `WOOD` |
 | `tree`, `shrub`, `reed` | `autumn`: what the foliage turns to; its own foliage, if it does not turn | `TURNED`; falling.js's own two colours |
-| `tree`, `shrub`, `reed` | `leafFall`: the share it sheds, 0 (evergreen) to 1 (bare) | `turningOf`, and the list of shedding trees in falling.js |
+| `tree`, `shrub` | `leafFall`: the share it sheds, 0 (evergreen) to 1 (bare) | `turningOf`, and the list of shedding trees in falling.js |
 | `reed` | `plume` | `LEAF`, row 3 |
 | `grass` | `matter`, which it has | `MEADOW_ROOT` and `MEADOW_TIP` (blades.wgsl, and again in grass.rs), which ignore it today |
 | `grass` | `flowers`: a list of `flower` | `SPECIES`, `PETAL`, `MIDDLE`, `PETALS`, `WIDE`, `CUP`, `ACROSS`, `INNER`; becoming.js's own `PETALS` |
@@ -87,14 +88,30 @@ let poppy = flower { petalCount = 4; petalWidth = 1.25; cup = 31.5°; width = 8.
 - **Flowers.** An empty list is a meadow without any, and needs its own path, since the kind is a remainder by their number. With more than about ten kinds the last ones would hardly appear; the noise that places them has to be spread over the list's length first. The size of the whole meadow's flowers is worked out from the list.
 - **What a matter says and nothing reads.** No plant's roughness is read today, and grass and petals let light by at one fixed rate. That rate moves into their matters. Roughness is written down as unread, not made to look as if it works.
 - **What is selected is named** by its kind in touched.js, by `habit`. A red maple would read "Tree" until a thing can carry its own name.
-- **What stays code:** how a look is drawn. That is lichen, moss and rust on bark, a birch's black marks and the pink under its paper, needles, turf and moss on the ground, last year's straw, seed heads, a reed's straw foot, the darker pebbles, snow, wetness, and how the seasons move.
+- **What stays code:** how a look is drawn. That is lichen, moss and rust on bark, a birch's black marks and the pink under its paper, needles, turf and moss on the ground, last year's straw, seed heads, the light seed's own stem and leaves (seed.js), a reed's straw foot, the darker pebbles, snow, wetness, and how the seasons move.
 - **Cost on the graphics card:** none expected. The tables become a small list the scene fills, read once per piece, as now. The benchmark is run before and after.
+
+## As built
+
+Step 1, 2026-12-24. Different from the page Orin approved:
+
+- **A reed has no `leafFall`.** Its stems and leaves dry and stand all winter, and its blades have no chance of their own to fall by. It can be given one when a scene wants a bare reed.
+- **Two more names in the prelude**, since two kinds share each: `needleMatter` (the pine and the fern) and `barkMatter` (broad leaves and the shrub), named as `grassMatter` and `rockMatter` are.
+- **A matter is written above the world**, as the scene's `mossStone` is: within the world, and within anything that has a `matter`, that word is its own. It was so before. The message now says it.
+- **`leafFall` between 0 and 1** is the share of the shoots that fall, each by its own chance. The others stay, and turn if there is an `autumn`.
+- **Falling leaves** still fall from trees and not from shrubs, as before. They have all the colours of their kind's autumn, where one tree has about half of them.
+- **`Colors` is a kind of value, and a type**: `a..b` between two colours. The page said there was no new kind; this is one. An input may be `Colors`, and a `Range` still means numbers.
+- **Where a plant is in its range** is by its place in the list of plants, as before, not by its `number`: one more tree far off changes the others a little. To go by the number would recolour the scene once, and is Shawn's to decide.
+- **What nothing reads is refused:** light through bark or through a reed's stems, light of more than one colour through a rock, a transmission outside 0 to 1.
+- The page has each way of looking once (7 of them, for 13,069 plants) and each plant's number among them: `src/arising/plant-looks.js`.
+
+Measured on the desktop at the phone's size: the plants cost the same as before (0.5 ms looking over the river, 1.0 to 1.3 before the grove), with the same 59 programs, and the scene is worked out in the same time. June, October, January and May, near and far, are the same picture as before, to within what two runs of one build differ by.
 
 ## In what order
 
 Each step is published on its own, with the same picture before and after.
 
-1. Colours in ranges and in transmission; `foliage`, `bark`, `autumn`, `leafFall`, `plume`; the four kinds of tree.
+1. (Built.) Colours in ranges and in transmission; `foliage`, `bark`, `autumn`, `leafFall`, `plume`; the four kinds of tree.
 2. `soil` and `pebbles`, each said once.
 3. `flower`, and `flowers` on the grass.
 4. The blades follow the grass's `matter`.
@@ -103,8 +120,8 @@ Done when: no colour of a plant, flower or soil is left in the drawing code but 
 
 ## Language check
 
-- **Words:** new are `foliage`, `bark`, `autumn`, `leafFall`, `plume`, `soil`, `pebbles`, `flower` and its `petalCount`, `petalWidth`, `petals`, `cup`, `middle`, `middleWidth`; and the prelude's names, `pine`, `broadleaf`, `whiteCedar`, `paperBirch`, `poppy`, `buttercup`, `oxeyeDaisy`, `cornflower`, `mallow`. Kept: `matter`, `width`, `habit` (its value "deciduous" becomes "broadleaf"). `flowers` is already the meadow's flowers, as a thing that can become another; the grass's list says which they are.
-- **Kinds:** one new form, `flower`. No new kind: every look is a `Matter`, and can be named, passed, overridden and shared as one.
+- **Words:** new are `foliage`, `bark`, `autumn`, `leafFall`, `plume`, `soil`, `pebbles`, `flower` and its `petalCount`, `petalWidth`, `petals`, `cup`, `middle`, `middleWidth`; and the prelude's names, `pine`, `broadleaf`, `whiteCedar`, `paperBirch`, `needleMatter`, `barkMatter`, `poppy`, `buttercup`, `oxeyeDaisy`, `cornflower`, `mallow`. Kept: `matter`, `width`, `habit` (its value "deciduous" becomes "broadleaf"). `flowers` is already the meadow's flowers, as a thing that can become another; the grass's list says which they are.
+- **Kinds:** one new form, `flower`, and one new kind of value, `Colors` (see "As built"). Every look is a `Matter`, and can be named, passed, overridden and shared as one.
 - **Kernel:** grows by two generalisations: a range may run between colours, and transmission may be a colour or a range of them. That needs Shawn (choice 2).
 - **Second paths:** closed are the soil and stone colours said twice, autumn said twice, the flowers said twice, and the grass's matter that the blades ignore. Opened: none known.
 - **Holes:** closed is "a rock takes a matter and a tree does not". Left open are girth, lean, roots and bark pattern, a reader for roughness, and a name for a kind.

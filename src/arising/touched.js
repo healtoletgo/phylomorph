@@ -3,7 +3,7 @@
 
 /** @typedef {{name: string, size: number, person: boolean}} Stood `size`: how large it is, metres */
 
-const NAMES = { pine: 'Pine', 'white cedar': 'White cedar', 'paper birch': 'Paper birch', deciduous: 'Tree' };
+const NAMES = { pine: 'Pine', 'white cedar': 'White cedar', 'paper birch': 'Paper birch', broadleaf: 'Tree' };
 const OTHERS = { shrub: 'Shrub', fern: 'Fern', reed: 'Reed' };
 const GRASS = 1.1; // metres over the land that a blade beside a trunk may reach
 const ROCK = 0.8; // of a rock's width, how far from its middle its shape may reach, as it leans
