@@ -324,6 +324,19 @@
       </details>
     </dialog>
     <div id="status" role="status">Opening the sky…</div>
-    <script type="module" src="host.js"></script>
+    <script>
+    // A missing module prevents even the viewer's error handler from loading.
+    const openingLine = document.getElementById('status');
+    function retryOpening(words) {
+      const retry = document.createElement('button');
+      retry.textContent = 'Reload';
+      retry.onclick = () => location.reload();
+      openingLine.replaceChildren(words, ' ', retry);
+    }
+    const loading = setTimeout(() => retryOpening('Waiting for Arising to load…'), 1000);
+    import('./host.js')
+      .catch((error) => retryOpening(`Arising could not load. ${error.message}`))
+      .finally(() => clearTimeout(loading));
+    </script>
   </body>
 </html>

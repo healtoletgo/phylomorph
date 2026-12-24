@@ -343,20 +343,6 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   // What stands on the land arrives after it; a failure is not caught here, so the page shows it (host.js).
   /** @type {ReturnType<typeof import('./choices.js').createChoices>|null} */
   let choices = null;
-  runtime.furnished?.then(() => {
-    if (runtime.seeds?.length)
-      choices = createChoices({
-        ...{ canvas, seeds: runtime.seeds, within: runtime.within(), play },
-        ...{ current, change, busy: () => busy },
-      });
-    play.add(runtime.kinds?.() ?? {});
-    dirty = true;
-    schedule();
-    const shown = runtime.shownAt?.();
-    if (firstAt === null || shown == null) return;
-    message(openedWhen(firstAt, shown, runtime));
-  });
-
   const current = () => view;
   const locked = () => busy;
   const restore = async (saved) => {
@@ -391,6 +377,20 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     },
     ...{ unpin: () => el('coast-unpin').click(), fail, told },
   });
+  runtime.furnished?.then(() => {
+    if (runtime.seeds?.length)
+      choices = createChoices({
+        ...{ canvas, seeds: runtime.seeds, within: runtime.within(), play },
+        ...{ current, change, busy: () => busy },
+      });
+    play.add(runtime.kinds?.() ?? {});
+    dirty = true;
+    schedule();
+    const shown = runtime.shownAt?.();
+    if (firstAt === null || shown == null) return;
+    message(openedWhen(firstAt, shown, runtime));
+  });
+
   const close = () => {
     ui.close();
     unpin();

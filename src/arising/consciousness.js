@@ -9,6 +9,29 @@ const shortDate = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 });
 
+function readNotes(key) {
+  const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
+  if (!Array.isArray(saved)) throw new Error('The saved history is not a list of notes.');
+  return saved;
+}
+
+function readableNote(note) {
+  if (!note?.note || typeof note.id !== 'string' || !note.id || typeof note.text !== 'string') return null;
+  if (!note.view || typeof note.view !== 'object' || Array.isArray(note.view)) return null;
+  if (note.subject != null && typeof note.subject.label !== 'string') return null;
+  const { attachment } = note;
+  if (
+    attachment != null &&
+    (!['image', 'audio'].includes(attachment.kind) ||
+      typeof attachment.name !== 'string' ||
+      typeof attachment.url !== 'string')
+  )
+    return null;
+  const time = typeof note.time === 'string' ? Date.parse(note.time) : note.time;
+  if (typeof time !== 'number' || !Number.isFinite(new Date(time).getTime())) return null;
+  return { ...note, time };
+}
+
 function element(tag, className = '', text = '') {
   const node = document.createElement(tag);
   node.className = className;
@@ -217,8 +240,10 @@ function composer({ save }) {
   updateFile();
   picker.addEventListener('change', updateFile);
   form.append(picker, chips, row);
+  const controls = [submit, field, picker, addMedia, selection.clear, attachment.clear];
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
     const text = field.value.trim();
     const file = picker.files[0];
     if (!text && !file) {
@@ -231,12 +256,11 @@ function composer({ save }) {
       return;
     }
     const linked = subject && { id: subject.id, label: subject.label };
-    const controls = [submit, field, addMedia, selection.clear, attachment.clear];
     for (const control of controls) control.disabled = true;
     try {
       const view = save.snapshot();
       const media = file && { kind: file.type.split('/')[0], name: file.name, url: await readMedia(file) };
-      if (save.note(text, linked, view, media)) {
+      if (await save.note(text, linked, view, media)) {
         field.value = picker.value = '';
         sizeField();
         updateFile();
@@ -283,43 +307,53 @@ export function startConsciousness({ id, current, restore, close, fail }) {
   const toggle = document.querySelector('#thoughts-toggle');
   const key = `arising-thoughts:${id}`;
   let notes = [];
-  let readable = true;
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
-    if (
-      !Array.isArray(saved) ||
-      saved.some(
-        (note) =>
-          !note?.note || typeof note.text !== 'string' || !Number.isFinite(new Date(note.time).getTime()) || !note.view,
-      )
-    )
-      throw new Error('Invalid note or timestamp in this world’s history.');
-    notes = saved;
-  } catch (error) {
-    notes = [];
-    readable = false;
-    message(`Could not read saved notes. ${error.message}`);
-  }
+  let noteRows = new Map();
+  let skipped = 0;
   const events = [];
   let previous = null;
   let moving = false;
   const show = recall();
-  function persist(next, confirmation) {
-    if (!readable) {
-      message('Saved notes could not be read. Reload after recovering browser storage to avoid overwriting them.');
-      return false;
-    }
+  function refresh() {
     try {
-      localStorage.setItem(key, JSON.stringify(next));
-      notes = next;
+      const saved = readNotes(key);
+      const ids = new Map();
+      for (const entry of saved) ids.set(entry?.id, (ids.get(entry?.id) ?? 0) + 1);
+      const rows = new Map();
+      for (const entry of saved) {
+        if (ids.get(entry?.id) !== 1) continue;
+        const data = JSON.stringify(entry);
+        const note = noteRows.get(data) ?? readableNote(entry);
+        if (note) rows.set(data, note);
+      }
+      noteRows = rows;
+      notes = [...rows.values()];
+      const hidden = saved.length - notes.length;
+      if (hidden && hidden !== skipped) message(`Saved notes could not be read (${hidden}). Their data was kept.`);
+      skipped = hidden;
       history.update(notes, events);
-      message(confirmation);
-      requestAnimationFrame(history.latest);
-      return true;
+    } catch (error) {
+      message(`Could not read saved notes. ${error.message}`);
+    }
+  }
+  async function persist(noteId, note, confirmation) {
+    try {
+      if (!navigator.locks) throw new Error('This browser cannot safely update notes across tabs.');
+      await navigator.locks.request(key, { signal: AbortSignal.timeout(3000) }, () => {
+        const saved = readNotes(key);
+        const matches = saved.filter((entry) => entry?.id === noteId);
+        if (note ? matches.length !== 0 : matches.length !== 1 || !readableNote(matches[0]))
+          throw new Error('The saved note changed in another tab.');
+        const next = note ? [...saved, note] : saved.filter((entry) => entry?.id !== noteId);
+        localStorage.setItem(key, JSON.stringify(next));
+      });
     } catch (error) {
       message(`Could not update saved notes. ${error.message}`);
       return false;
     }
+    refresh();
+    message(confirmation);
+    requestAnimationFrame(history.latest);
+    return true;
   }
   async function revisit(view, returning = false) {
     if (moving) return;
@@ -345,24 +379,17 @@ export function startConsciousness({ id, current, restore, close, fail }) {
   back.hidden = true;
   const history = timeline({
     revisit: (view) => void revisit(view),
-    remove: (noteId) => {
-      if (
-        persist(
-          notes.filter((entry) => entry.id !== noteId),
-          'Note deleted.',
-        )
-      )
-        show(null);
+    remove: async (noteId) => {
+      if (await persist(noteId, null, 'Note deleted.')) show(null);
     },
   });
   const write = composer({
     save: {
       snapshot: current,
-      note: (body, subject, view, attachment) =>
-        persist(
-          [...notes, { id: crypto.randomUUID(), note: true, time: Date.now(), text: body, subject, view, attachment }],
-          'Note saved on this device.',
-        ),
+      note: (body, subject, view, attachment) => {
+        const note = { id: crypto.randomUUID(), note: true, time: Date.now(), text: body, subject, view, attachment };
+        return persist(note.id, note, 'Note saved on this device.');
+      },
     },
   });
   const panel = document.getElementById('thoughts');
@@ -370,8 +397,11 @@ export function startConsciousness({ id, current, restore, close, fail }) {
   new MutationObserver(() => {
     if (!panel.hidden) history.latest();
   }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-  history.update(notes, events);
   onMessage(() => history.update(notes, events));
+  refresh();
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea === localStorage && (event.key === key || event.key === null)) refresh();
+  });
   function record(label) {
     events.push({ time: Date.now(), label, view: current() });
     if (events.length > eventsKept) events.shift();

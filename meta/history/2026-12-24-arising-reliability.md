@@ -15,3 +15,8 @@ Shawn asked to apply all ten findings from the Lean and Loud review of 42f0b976 
 - 2 and 6. Scores must use authored time even with motion. Check noon → passing 3600× → silence 5 s → midnight, and midnight → attending to stars. A repeating 0.1 s silence took 1193 ms to catch up after 3 h and overflowed the argument stack after 4 h.
 
 The original device freeze has no confirmed single cause. The review probes use disposable Chrome profiles and a controlled score clock. Local audit details are in /private/tmp/arising-lean-and-loud-42f0b976.md.
+
+### Notes and entry recovery
+
+- beb17bd0 is the scene and language checkpoint. Findings 1, 5 and 8 follow. Browser probe read the ISO fixture, preserved a malformed row and another writer’s note on save and delete, then kept the draft when a quota failure was injected. Writes use a per-world Web Lock with a three-second wait limit. Browsers without locks can read but cannot safely write. A missing host module returned an error with a working Reload control.
+- Next are benchmark cancellation, readiness, GPU timing and score playback. Viewer now hooks furnishing after play exists. The benchmark worker changed eye-test.js and the score worker owns playback. Do not stage either until integrated.
