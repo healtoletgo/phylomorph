@@ -15,6 +15,7 @@ const THIN_BAND = 0.25;
 // a blade at its root and its tip, linear, before the light (grass.rs, BASE and TIP)
 const MEADOW_ROOT = vec3f(0.034, 0.064, 0.011);
 const MEADOW_TIP = vec3f(0.15, 0.22, 0.038);
+const MEADOW_THROUGH = 0.9; // the most of the sun that comes through a thin blade or petal (grass.rs)
 const DEAD = vec4f(2.0, 2.0, 2.0, 1.0);
 
 fn pcg(v: u32) -> u32 {
@@ -83,7 +84,7 @@ fn unpackLight(word: u32) -> vec3f {
 fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec3f, above: f32, normal: vec3f) {
     let sun = view[6].xyz;
     (*out).colour.w = groundPast(root, above);
-    (*out).how = vec3f(t, dot(n, sun), 0.5 * pow(max(dot(normalize(root), sun), 0.0), 3.0));
+    (*out).how = vec3f(t, dot(n, sun), MEADOW_THROUGH * pow(max(dot(normalize(root), sun), 0.0), 3.0));
     if !first { return; }
     let ground = smoothstep(0.0, 0.15, dot(normal, sun));
     let air = air_evaluate(vec3f(0.0), root);

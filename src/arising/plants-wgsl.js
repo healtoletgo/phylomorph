@@ -270,7 +270,7 @@ fn lightAt(at: vec3f, plant: Plant, leaf: bool, on: vec3f, shoot: f32) -> Light 
   let from_ = at - foot - vec3f(0.0, crown.x * grown, 0.0);
   let e = from_ / radii;
   let sunward = turned(lightWay());
-  let deep = crownAhead(from_, sunward, radii) * select(0.6, 0.6 + 0.8 * shoot, leaf);
+  let deep = crownAhead(from_, sunward, radii) * select(0.6, 1.1 + 1.4 * shoot, leaf);   // (the shoots of a crown shade one another)
   let land = landPast(turned(at), at.y - foot.y);
   var past = land * exp(-crownTakes(radii) * mix(0.18, 1.0, plant.stem.z) * deep);
   let out_ = clamp(length(e), 0.0, 1.0);
@@ -311,10 +311,10 @@ fn pieceOf(place: u32) -> u32 {
 // reed, a white cedar, a paper birch. Its leaves, from one plant to another, and what they let through:
 const LEAF = array<array<vec3f, 3>, 6>(
   array(vec3f(0.050, 0.098, 0.030), vec3f(0.085, 0.125, 0.030), vec3f(0.05, 0.07, 0.015)),
-  array(vec3f(0.088, 0.200, 0.016), vec3f(0.135, 0.225, 0.016), vec3f(0.20, 0.30, 0.010)),
+  array(vec3f(0.072, 0.140, 0.026), vec3f(0.112, 0.162, 0.030), vec3f(0.17, 0.23, 0.018)),
   array(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), vec3f(0.20, 0.30, 0.010)),
   array(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), vec3f(0.20, 0.30, 0.010)),   // (a plume)
-  array(vec3f(0.076, 0.120, 0.026), vec3f(0.122, 0.148, 0.032), vec3f(0.07, 0.09, 0.012)),
+  array(vec3f(0.058, 0.096, 0.030), vec3f(0.092, 0.120, 0.036), vec3f(0.07, 0.09, 0.012)),
   array(vec3f(0.058, 0.128, 0.028), vec3f(0.092, 0.160, 0.034), vec3f(0.15, 0.24, 0.020)));
 // how much its shoots differ from one another,
 const LEAF_VARIES = array<f32, 6>(1.0, 1.0, 1.0, 1.0, 0.9, 0.8);
@@ -396,7 +396,7 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
     // snow lies on what holds it: the tops of the shoots that face up
     let holds = season.snow * smoothstep(-0.1, 0.7, piece.on.y + 0.5 * (shoot - 0.5));
     tint = mix(tint, vec3f(0.72, 0.76, 0.82), 0.72 * holds);
-    through = lets * (1.0 - holds) * (0.35 + 1.3 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
+    through = lets * (1.0 - holds) * (0.25 + 1.6 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
   } else if picture == -2 {
     // a reed is straw at its foot and green above, until it dries with the year
     let living = mix(vec3f(0.055, 0.125, 0.032), vec3f(0.105, 0.165, 0.040), own);

@@ -11,6 +11,7 @@ use crate::{
 const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
 const BASE: [f32; 3] = [0.034, 0.064, 0.011]; // linear, before the light (blades.wgsl has both too)
 const TIP: [f32; 3] = [0.15, 0.22, 0.038];
+const THROUGH: f32 = 0.9; // the most of the sun that comes through a thin blade or petal (blades.wgsl has it too)
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
 /// the share of the blades still drawn where the mean begins to take over: `kept` at 0.07 m a pixel, 6 pixels to a blade
 /// of 0.4 m
@@ -136,7 +137,7 @@ pub(crate) fn stand(
         )
     };
     let hidden = a.sub(hides(reach), hides(a.mul(reach, c(HANDED_ON))));
-    let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, way), c(0.), c(1.)), c(3.)));
+    let glow = glow(a, ray, way);
     // Blades face every way, each seen from its lit or its dark side: on the mean toward the Eye by 2/pi. Bent by the
     // wind they face up a little too, more so higher up.
     let level = a.norm(a.vec(a.sub(c(0.), a.x(ray)), c(0.), a.sub(c(0.), a.z(ray))));
@@ -174,6 +175,14 @@ pub(crate) fn stand(
         a.scale(one(5. / 6.), c(0.142)),
     );
     product(a, albedo, light)
+}
+/// How much of the sun comes through the grass and its flowers toward the Eye: the most where they stand before it.
+pub(crate) fn glow(a: &Arena, ray: V, way: V) -> F {
+    let c = |x| a.f(x);
+    a.mul(
+        c(THROUGH),
+        a.pow(a.clamp(a.dot(ray, way), c(0.), c(1.)), c(3.)),
+    )
 }
 /// The lean of the wind's mean, without its gusts: where the blades are drawn the mean shows only in their gaps and needs
 /// no walk of the wind.

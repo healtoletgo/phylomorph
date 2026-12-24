@@ -232,7 +232,7 @@ fn landscape(
                         a.sub(c(1.), plain),
                     ),
                 );
-                let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, way), c(0.), c(1.)), c(3.)));
+                let glow = grass::glow(a, ray, way);
                 let high = a.add(a.clamp(a.y(way), c(0.), c(1.)), glow);
                 let light = a.plus(fill, a.scale(direct, a.mul(sunlit, high)));
 
