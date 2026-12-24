@@ -7,7 +7,9 @@ import { createPlants } from './plants.js';
 import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createRocks } from './rocks.js';
 import { createShape, v8 } from './shape.js';
+import { createStones } from './stones.js';
 import { validate } from './validation.js';
+import { ask } from './worker.js';
 
 export const snowDefaults = { snowLine: v8.materials.snowAt[0], snow: true };
 export const views = v8.views;
@@ -188,6 +190,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   async function furnish() {
     const things = await loadThings();
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye };
+    const cover = ask('ground-cover', 'Laying out the ground', {
+      ...{ rocks: things.rocks, plants: things.plants, ...land },
+      ...{ where: v8.meadow.where, seed: v8.meadow.seed, snowAt: v8.materials.snowAt },
+    });
     /** Each layer is drawn as soon as it is made, whichever comes first. */
     const add = async (making) => {
       const layer = await making;
@@ -198,6 +204,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     const [plants] = await Promise.all([
       add(createPlants(target.light, { plants: things.plants, ...land })),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed })),
+      add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
     ]);
     stats.plants = plants.stats;
     standing = plants.ceiling;

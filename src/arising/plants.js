@@ -5,6 +5,7 @@ import { ground } from './ground.js';
 import { paint, pictures, shrink } from './pictures.js';
 import { PLANTS_WGSL, SHADE_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
+import { ask } from './worker.js';
 
 const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 
@@ -55,25 +56,6 @@ export function visible(view, plants, reach, first, behind) {
   }
   if (from >= 0) runs.push([from, count]);
   return runs;
-}
-
-/** The plants' pieces and pictures, made in a worker (plant-pieces.ts, Answer): seconds of work the page does not wait on. */
-function lay(asked) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./plant-pieces.js?v=BUILD_ID', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }) => {
-      worker.terminate();
-      resolve(data);
-    };
-    worker.onerror = (event) => {
-      worker.terminate();
-      const why = event.message || 'plant-pieces.js did not load';
-      reject(
-        new Error(`Laying out the plants: ${why} (${event.filename ?? ''}:${event.lineno ?? ''}). Reload the page.`),
-      );
-    };
-    worker.postMessage(asked);
-  });
 }
 
 /**
@@ -150,7 +132,12 @@ export async function createPlants(context, asked) {
       ),
     );
   }
-  const [{ laid, leaves: shoots, ms }] = await Promise.all([lay(asked), build(), buildShade(), skin()]);
+  const [{ laid, leaves: shoots, ms }] = await Promise.all([
+    ask('plant-pieces', 'Laying out the plants', asked),
+    build(),
+    buildShade(),
+    skin(),
+  ]);
   const stats = {
     layMs: ms,
     plants: laid.first.length - 1,

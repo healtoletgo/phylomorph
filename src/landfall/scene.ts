@@ -108,7 +108,8 @@ import { DEFAULT_MOON_MAGNIFICATION, sunShape } from './sky/sky/celestial.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
-import { NO_STONES, placeStones, STONES, Stones, stonesProgram } from './stones.ts';
+import { placeStones } from './stone-forms.ts';
+import { NO_STONES, STONES, Stones, stonesProgram } from './stones.ts';
 import {
   GP_ANGLES_DEG,
   GP_LAYERS,

@@ -1,9 +1,13 @@
-// The meadow's map: at each point of the terrain's grid, how much of the ground is grass. Landfall's cover store
+// What covers the ground: the meadow's map, and the small stones laid by it.
+// The map: at each point of the terrain's grid, how much of the ground is grass. Landfall's cover store
 // (src/landfall/populations.ts, meadowCoverProgram; shaders.ts, rockCover), worked out once a terrain with Landfall's
 // own field, hash and trunks. The grass stops where the coast, the river, the snow, a small rock or a tree's roots stop
 // it, and the bare ground, the small stones and the flowers all read that here. This is a worker: half a million points.
+// The stones are placed and shaped by Landfall's own code (src/landfall/stone-forms.ts); stones.js draws them.
 import { evalField, type Node, standsWhere } from '../landfall/field.ts';
 import { hash3, STREAM, streamSalt } from '../landfall/hash.ts';
+import type { Rock } from '../landfall/populations.ts';
+import { form, NEAR_FINE, placeStones, VARIANTS } from '../landfall/stone-forms.ts';
 import { type Plant, ROOTS, trunkOf } from '../landfall/trees.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
@@ -25,7 +29,7 @@ interface Asked {
   seed: number;
   snowAt: [number, number];
   /** in Landfall's coordinates (z south) */
-  rocks: { x: number; z: number; width: number }[];
+  rocks: (Omit<Rock, 'color'> & { colour: Rock['color'] })[];
   plants: Plant[];
   /** the water's level at each point of the grid, metres, as the heights are laid; none while there is no river */
   water?: Float32Array;
@@ -36,8 +40,28 @@ interface Asked {
  */
 export interface Answer {
   map: Uint8Array<ArrayBuffer>;
+  stones: Stones;
   ms: number;
 }
+
+/** The small stones: a few forms, each in a coarse and a fine mesh, and the stones that take each. */
+export interface Stones {
+  /** a corner's place and the way it faces, six numbers */
+  corners: Float32Array<ArrayBuffer>;
+  indices: Uint16Array<ArrayBuffer>;
+  /** a stone: its middle on the ground from the Eye (z south) and half width; the ground's slope there, its turn, its tone */
+  stones: Float32Array<ArrayBuffer>;
+  /** the stones of each mesh in each wedge of the ground round the Eye, so the ones off the screen can be left out */
+  draws: {
+    /** as drawIndexed takes them: indices, stones, first index, first corner, first stone */
+    draw: [number, number, number, number, number];
+    /** what holds them, metres from the Eye: east, up and north, each from and to */
+    box: [number, number, number, number, number, number];
+  }[];
+}
+
+/** wedges of the ground the stones are drawn by */
+const WEDGES = 16;
 
 const smooth = (from: number, to: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -128,10 +152,80 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
   return map;
 }
 
+/** The stones on this land, each in the list of its mesh (src/landfall/stones.ts, Stones.lay). */
+function layStones(asked: Asked, map: Uint8Array): Stones {
+  const { water, seed } = asked;
+  const land = ground(asked.heights, asked.eye);
+  /** a value of the grid's points at a place, straight between them, as the heights are read (ground.js) */
+  const between = (x: number, z: number, value: (ring: number, column: number) => number): number => {
+    const row = Math.min(Math.log1p(Math.hypot(x, z) / r0) / du, rings - 1e-6);
+    const column = Math.atan2(z, x) / du;
+    const [i, j] = [Math.floor(row), Math.floor(column)];
+    const [u, w] = [row - i, column - j];
+    const [j0, j1] = [(j + columns) % columns, (j + 1 + columns) % columns];
+    return mix(mix(value(i, j0), value(i, j1), w), mix(value(i + 1, j0), value(i + 1, j1), w), u);
+  };
+  const laid = placeStones(
+    [0, 0],
+    {
+      height: (x, z) => land.height(x, -z),
+      water: (x, z) => (water ? between(x, z, (i, j) => water[i * columns + j] as number) : sea),
+      meadow: (x, z) => between(x, z, (i, j) => (map[(j * (rings + 1) + i) * CHANNELS] as number) / 255),
+    },
+    asked.rocks.map(({ colour, ...rock }) => ({ ...rock, color: colour })),
+    sea,
+    seed,
+  ).stones as [number, number, number, number, number, number, number, number][];
+  const lists: number[][][] = Array.from({ length: 2 * VARIANTS }, () => []);
+  for (const [x, y, z, half, ...lies] of laid) {
+    const fine = half / Math.max(1.5, Math.hypot(x, z)) > NEAR_FINE ? 1 : 0;
+    const variant = Math.floor(lies[3] * 977) % VARIANTS;
+    (lists[2 * variant + fine] as number[][]).push([x, y - land.eye, z, half, ...lies]);
+  }
+  const forms = lists.map((_, g) => form(g >> 1, 1 + 2 * (g & 1)));
+  const draws: Stones['draws'] = [];
+  let [index, corner, stone] = [0, 0, 0];
+  const wedge = ([x, , z]: number[]): number =>
+    Math.floor((Math.atan2(z as number, x as number) / (2 * Math.PI) + 1) * WEDGES) % WEDGES;
+  for (const [g, { corners, tris }] of forms.entries()) {
+    const list = lists[g] as number[][];
+    list.sort((a, b) => wedge(a) - wedge(b));
+    for (let w = 0; w < WEDGES; w++) {
+      const own = list.filter((s) => wedge(s) === w);
+      if (!own.length) continue;
+      const box: Stones['draws'][number]['box'] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+      for (const [x, y, z, half] of own as [number, number, number, number][])
+        for (const [axis, middle] of [x, y, -z].entries()) {
+          box[2 * axis] = Math.min(box[2 * axis] as number, middle - 2 * half);
+          box[2 * axis + 1] = Math.max(box[2 * axis + 1] as number, middle + 2 * half);
+        }
+      draws.push({ draw: [tris.length, own.length, index, corner, stone], box });
+      stone += own.length;
+    }
+    index += tris.length;
+    corner += corners.length / 6;
+  }
+  const indices = new Uint16Array(index + (index % 2));
+  let at = 0;
+  for (const { tris } of forms) {
+    indices.set(tris, at);
+    at += tris.length;
+  }
+  return {
+    corners: Float32Array.from(forms.flatMap((f) => [...f.corners])),
+    indices,
+    stones: Float32Array.from(lists.flat(2)),
+    draws,
+  };
+}
+
 self.onmessage = (event: MessageEvent<Asked>) => {
   const start = performance.now();
   readLayout(event.data.layout);
   const map = meadowMap(event.data);
-  const answer: Answer = { map, ms: performance.now() - start };
-  self.postMessage(answer, { transfer: [map.buffer] });
+  const stones = layStones(event.data, map);
+  const answer: Answer = { map, stones, ms: performance.now() - start };
+  self.postMessage(answer, {
+    transfer: [map.buffer, stones.corners.buffer, stones.indices.buffer, stones.stones.buffer],
+  });
 };
