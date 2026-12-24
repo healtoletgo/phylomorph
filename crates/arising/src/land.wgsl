@@ -230,7 +230,7 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f, ungrown: f32) -> Land {
     let steep = smoothstep(LAND_AT.x * (1.0 - LAND_AT.y), LAND_AT.x * (1.0 + LAND_AT.y), tilt);
     let white = snow.y * smoothstep(snow.x * (1.0 - LAND_BLEND), snow.x, above);
     let grassy = (1.0 - steep) * (1.0 - white) * smoothstep(0.0, 0.1, at.y);
-    let thick = cover.x * grassy;
+    let thick = cover.x * grassy * meadowClear(at.y, snow.z);
     let normal = normalize(vec3f(-g.x, 1.0, -g.y));
     // (the earth under the blades: the grass's own matter, warmer)
     var grain = 0.5;
@@ -258,7 +258,7 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f, ungrown: f32) -> Land {
     }
     // the season's snow lies wherever it is not too steep for it, the gullies of a face holding some; in patches while it
     // is coming or going
-    var fallen = snow.z * (1.0 - smoothstep(0.6, 1.0, tilt - 0.9 * cut.deep)) * smoothstep(0.0, 0.4, at.y);
+    var fallen = snow.z * (1.0 - smoothstep(0.85, 1.15, tilt - 0.9 * cut.deep)) * smoothstep(0.0, 0.4, at.y);
     if fallen > 0.0 && fallen < 1.0 {
         let patch_ = mix(0.5, vnoise(m.xz * 0.9, 77u), resolved(1.1, fp));
         fallen = smoothstep(0.7 * patch_, 0.7 * patch_ + 0.3, fallen);

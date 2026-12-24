@@ -30,6 +30,4 @@ land's shader, for little to see. Tufts of three that lean together: not visible
 
 **Left.**
 - A sunlit cedar close by is still flat: its shoots differ too little from each other.
-- Bare islands in the snow are round when seen at under 7 degrees.
-- In winter the far hills are brown and grey, not white: the grass's mean stands over the snow.
 - The far pines have much the same outline.

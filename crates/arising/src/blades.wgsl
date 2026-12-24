@@ -171,7 +171,7 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     let there = drawn_evaluate(vec3f(0.0), vec3f(it.footprint, it.surface.x - terrainSea, length(it.surface.yz)));
     // the meadow's own cover (cover.wgsl): fewer blades stand toward its edge, and shorter; rushes by the water stand taller
     it.cover = coverAt(xz);
-    let stands = ragged(it.cover.x * there.y, coverRag(xz, max(0.05, dist * FINE_PX)));
+    let stands = ragged(it.cover.x * there.y * meadowClear(it.surface.x - terrainSea, view[8].x), coverRag(xz, max(0.05, dist * FINE_PX)));
     if it.r.z > 1.1 * stands || (dist < STONE_REACH && underStone(xz)) { return it; }
     it.tall = mix(0.3, 1.0, smoothstep(0.05, 0.9, stands));
     // how much the ground faces the eye: its normal against the way to the eye (the listing reads the same, blades.js)

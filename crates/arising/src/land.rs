@@ -98,7 +98,7 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3], ungrown: f32) -> Land {
         land.colour = land.colour.lerp(stone, bare);
     }
     // the season's snow lies wherever it is not too steep for it
-    let fallen = snow[2] * (1. - smooth(0.6, 1., tilt)) * smooth(0., 0.4, place.y);
+    let fallen = snow[2] * (1. - smooth(0.85, 1.15, tilt)) * smooth(0., 0.4, place.y);
     let lies = (snow[1] * smooth(0., 1., (above - line) / 200.)).max(fallen);
     if lies > 0.01 {
         let tone =
