@@ -1,11 +1,11 @@
-// Bakes docs/phylomorph/body.bin from the Human Form explorer: the default body at rest (skin and clothes,
-// with their skin
-// weights and parts), the rig, every labelled pose and every route between two of them,
-// as the explorer itself plays them.
+// Bakes scripts/phylomorph-body/body.bin (read when Arising is built, and never served) from the Human Form
+// explorer: the default body at rest (skin and clothes, with their skin weights and parts, and the face), the rig,
+// every labelled pose and every route between two of them, as the explorer itself plays them.
 // It serves docs/human-form on a local port, opens the explorer in headless Chrome with scripts/phylomorph-body/bake.js
 // after
 // its own script, and packs what that sends. Run it when the explorer's body, poses or routes change:
 //   node scripts/phylomorph-body.ts
+// docs/phylomorph/body.bin is an earlier bake, with fewer poses, kept as it is for the older pages that download it.
 // The file: a little-endian u32 header length, a JSON header (names, counts, labels, each block's offset),
 // then the blocks.
 
@@ -31,6 +31,7 @@ interface Baked {
   skin_i: number[];
   skin_w: number[];
   part: number[];
+  face: number[];
   parts: string[];
   tri: number[];
   breath?: number[];
@@ -157,6 +158,9 @@ const regionOf = (part: number): number => {
   return REGIONS.indexOf(`${/^(thigh|shin|foot)/.test(name) ? 'lower' : 'upper'} limb.${side}`);
 };
 block('region', 'u8', Uint8Array.from(baked.part, regionOf));
+// each point's part in the face: how much it is a socket, a brow and a lip, and what it is
+// (0 skin, 1 an eye, 4 inside the mouth)
+block('face', 'u8', Uint8Array.from(baked.face));
 block('tri', 'u16', Uint16Array.from(baked.tri));
 const packMoves = (moves: number[]): Int16Array => Int16Array.from(moves, (m) => Math.round(m * 100_000));
 if (baked.breath) block('breath', 'i16', packMoves(baked.breath));
@@ -273,10 +277,10 @@ blocks.forEach((b, i) => {
   const t = table[i];
   if (t) Buffer.from(b.data.buffer, b.data.byteOffset, b.data.byteLength).copy(out, 4 + hl + t.off);
 });
-writeFileSync(join(ROOT, 'docs/phylomorph/body.bin'), out);
+writeFileSync(join(ROOT, 'scripts/phylomorph-body/body.bin'), out);
 const frames = Object.values(routes).reduce((a, b) => a + b, 0);
 process.stdout.write(
-  `docs/phylomorph/body.bin ${(out.length / 1024).toFixed(0)} KB: ${baked.nbody} skin points, ` +
+  `scripts/phylomorph-body/body.bin ${(out.length / 1024).toFixed(0)} KB: ${baked.nbody} skin points, ` +
     `${baked.cloth?.N ?? 0} cloth points, ${NB} bones (${moving.length} move), ${keys.length} poses ` +
     `(${keys.join(', ')}), ${Object.keys(routes).length} routes, ${frames} frames\n`,
 );

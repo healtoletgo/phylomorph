@@ -42,7 +42,7 @@ const flowOf = (r) => r.kind === 'route';
 const overs = (r) => [...Object.keys(LIMITS).filter((k) => r[k] > LIMITS[k]), ...(flowOf(r) ? Object.keys(FLOW).filter((k) => r[k] > FLOW[k]) : []), ...(flowOf(r) ? Object.keys(FLOOR).filter((k) => r[k] != null && r[k] < FLOOR[k]) : []), ...(flowOf(r) && leadWrong(r) ? ['lead'] : [])];
 const score = (r) => Object.keys(LIMITS).reduce((a, k) => a + (LIMITS[k] ? Math.max(0, r[k] / LIMITS[k]) : 0), 0) + overs(r).length;
 
-const PRESETS = ['standing', 'seated', 'warrior', 'triangle', 'dog', 'reach', 'supine', 'lotus'];
+const PRESETS = ['standing', 'seated', 'warrior', 'triangle', 'dog', 'reach', 'supine', 'lotus', 'fold', 'tree', 'plank', 'cobra'];
 const FLEXES = ['limited', 'typical', 'limber', 'veryflexible', 'hypermobile'];
 function jobsOf() {
   const J = [];

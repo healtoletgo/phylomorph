@@ -50,7 +50,7 @@ three studies went live in separate verified iterations.
 | `docs/phylomorph/index.html` | Editable overview and technical review |
 | `docs/phylomorph/{scene,ink,plant,body}.html` | Generated pages. Edit the source under `src/phylomorph` |
 | `docs/phylomorph/body.bin` | Tracked body bake, fetched beside the scene and Body page |
-| `scripts/phylomorph.ts` and `scripts/phylomorph-body.ts` | Build the four pages and regenerate the body bake, respectively |
+| `scripts/phylomorph.ts` and `scripts/phylomorph-body.ts` | Build the four pages, and bake Arising's body (scripts/phylomorph-body/body.bin; the pages' own is an earlier bake), respectively |
 | `tests/ink.test.ts` and `scripts/ink-light.ts` | Ink semantics, division invariants, browser rendering, teardown and context recovery |
 
 The older visual references are [Ink and Light](../ink/ink-and-light.html),

@@ -1,7 +1,7 @@
 // The person: the Human Form explorer's body (MakeHuman's, CC0), posed by its rig and drawn as ink with a given outline.
-// docs/phylomorph/body.bin holds what the explorer knows and the scene needs: the default body at rest (the skin, and the
+// A body.bin (docs/phylomorph's for the pages, scripts/phylomorph-body's for Arising) holds what the explorer knows and the scene needs: the default body at rest (the skin, and the
 // clothes over it), the skin weights, each point's part of the body, the rig, every labelled pose and every route between
-// two of them as the explorer plays it (scripts/phylomorph-body.ts bakes it). Here a pose is read at a time (a pose, or a
+// two of them as the explorer plays it (scripts/phylomorph-body.ts bakes Arising's). Here a pose is read at a time (a pose, or a
 // frame of a route between two), the bones are placed (fk), the skin and the clothes are skinned (dual quaternions, as the
 // explorer's shader does) and seen from the front, and each region (the trunk with the head, each arm with its hand, each
 // leg with its foot) gives drops, since the body's regions only touch.
@@ -43,6 +43,9 @@ interface Mesh {
   size: Float32Array;
   /** rest-space displacement at the top of an in-breath, in 10 µm units */
   breath?: Int16Array;
+  /** each point's part in the face, 4 each: how much it is a socket, a brow and a lip (0 to 255), and what it is
+      (0 skin, 1 an eye, 4 inside the mouth); a body baked without its face has none */
+  face?: Uint8Array;
 }
 export type Bones = Mesh & { tri: Uint16Array };
 export interface BoneFile {
@@ -111,7 +114,8 @@ async function fetchBones(): Promise<BoneFile> {
 /** The fitted anatomy the Human Form explorer loads, with one rigid joint per piece. */
 export async function loadBones(body: Body, file?: BoneFile): Promise<Bones> {
   const d = file ?? (await fetchBones());
-  const T = body.triangles;
+  // (a body baked with its face has the eyes' triangles after its own)
+  const T = body.triangles.subarray(0, d.body.triangles * 3);
   if (d.format !== 'bell-bones 1' || d.body.triangles * 3 !== T.length)
     throw new Error('The bones were fitted to a different body');
   const bytes = new Uint8Array(T.buffer as ArrayBuffer, T.byteOffset, T.byteLength);
@@ -205,6 +209,7 @@ export function readBody(buf: ArrayBuffer): Body {
   clothes.size.fill(mean * 1.15);
   const has = (name: string): boolean => h.blocks.some((b) => b.name === name);
   if (has('breath')) skin.breath = get('breath') as Int16Array;
+  if (has('face')) skin.face = get('face') as Uint8Array;
   if (has('cloth_breath')) clothes.breath = get('cloth_breath') as Int16Array;
   const fits = { skin: new Map<string, Int16Array>(), clothes: new Map<string, Int16Array>() };
   for (const pose of h.poses) {

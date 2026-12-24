@@ -531,3 +531,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Pre-merge review of the bar: the back button was under it, the outgoing slider lost its look | 75,957 | bar |
 | 2026-12-24 | orin (Opus) | Design review of the compiled scene: stamp the cover, hash what the shaping is really given, say why the heights are made twice | 68,041 | load |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the compiled cover: a bad bake could be kept under a good hash, Mountains fetched what it never uses | 62,866 | load |
+| 2026-12-24 | orin (Opus) | Design review of the tree pose and the salute: the bake could pass off a missing route, and body.bin is the older pages' | 82,797 | people |
+| 2026-12-24 | orin (Opus) | Pre-merge review of the poses and the face: a silent one-frame route, stale words about body.bin | 96,308 | people |

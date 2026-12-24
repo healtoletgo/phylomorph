@@ -1,4 +1,4 @@
-// The body at an age: MakeHuman's own age shapes, baked into docs/phylomorph/body.bin (scripts/phylomorph-body.ts).
+// The body at an age: MakeHuman's own age shapes, baked into docs/phylomorph/body.bin (the older pages').
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

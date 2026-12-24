@@ -459,8 +459,13 @@ world {
   // Someone else, among the same mountains.
   part someone = person {
     where = @10.5°/15.5m
-    facing = 50°
-    poses = ["lotus", "reach", "dog", "warrior", "triangle"]
+    facing = 240°
+    // sitting; a short salute to the sun, without its lunges; then the tree and two more on their feet
+    poses = [
+      "lotus", "standing", "reach", "fold", "plank", "cobra", "dog", "fold", "reach", "standing",
+      "tree", "warrior", "triangle",
+    ]
+    hold = 5s
     age = 45
   }
 

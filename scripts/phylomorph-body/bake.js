@@ -2,9 +2,20 @@
 // Runs inside the Human Form explorer (docs/human-form/explorer.html), after its own script, and sends what the scene needs:
 // the default body at rest, its rig, every labelled pose, and every route between two of them as the explorer plays it,
 // sampled. It reads the explorer's own state (BODY, REST, POS, CLOTH, POSES, routes); it changes nothing the explorer keeps.
-// Run by scripts/phylomorph-body.ts; the output is folded into docs/phylomorph/body.bin.
+// Run by scripts/phylomorph-body.ts; the output is folded into scripts/phylomorph-body/body.bin.
 // the ages the body is baked at, in years: MakeHuman's key ages (baby 1, child 11, young 25, old 90) between which its blend is linear
 const AGES = [1, 3, 6, 11, 16, 25, 45, 70, 90];
+/** the body's points with its eyes, which come straight after it (a point's 4th mark: 0 skin, 1 an eye, 2 teeth, 3 tongue,
+ *  4 inside the mouth) */
+const withEyes = () => {
+  const eye = (v) => BODY.featAll[4 * v + 3] === 1;
+  let count = BODY.NBODY;
+  while (count < BODY.NV && eye(count)) count++;
+  const eyes = Array.from({ length: BODY.NV }, (_, v) => v).filter(eye);
+  if (eyes.length === 0 || eyes.length !== count - BODY.NBODY)
+    throw new Error(`the bake expects the eyes straight after the body: ${count - BODY.NBODY} of ${eyes.length} are`);
+  return count;
+};
 void (async () => {
   const log = (m) => fetch('/log', { method: 'POST', body: m });
   window.addEventListener('error', (e) => log(`error: ${e.message} @${e.lineno}`));
@@ -16,10 +27,12 @@ void (async () => {
     }
     await log('ready');
     render = () => {};
-    state.face = 'faceless';
-    faceAmt = 0;
+    // The body has its face, with the eyes in it. The teeth and the tongue stay out: every pose keeps the lips closed.
+    state.face = '1';
+    faceAmt = 1;
     faceTween = null;
     applyMorph();
+    const COUNT = withEyes();
     const FPS = 10;
     const keys = Object.keys(POSES).filter((k) => POSES[k].label);
     // a pose as the scene keeps it: the root's place, and each bone's turn in its parent's frame as fk left it (the shoulder's rhythm,
@@ -70,7 +83,7 @@ void (async () => {
       if (POSC) {
         const points = [],
           moves = [];
-        for (let v = 0; v < BODY.NBODY; v++) {
+        for (let v = 0; v < COUNT; v++) {
           const i = v * 3;
           const delta = [POSC[i] - POS[i], POSC[i + 1] - POS[i + 1], POSC[i + 2] - POS[i + 2]];
           if (delta.some((d) => Math.abs(d) >= 0.000005)) {
@@ -96,13 +109,21 @@ void (async () => {
         pose = clonePose(built(a).pose);
         fk();
         clock += 1000;
+        // (with no way between them the explorer blends straight across, which is no route)
+        const by = planRoute(a, b);
+        if (!by && !planRoute(a, b, true))
+          throw new Error(`there is no route from "${a}" to "${b}": add an edge to EDGES`);
+        if (!by)
+          await log(`${a}>${b}: the body cannot take every step of this route, so it goes by the nearest it can`);
         selectPose(b);
+        if (!route) throw new Error(`the explorer went from "${a}" to "${b}" at once: is reduced motion on?`);
         const frames = [take()];
         for (let n = 0; route && n < 60 * FPS; n++) {
           clock += 1000 / FPS;
           routeStep(clock);
           frames.push(take());
         }
+        if (route) throw new Error(`the route from "${a}" to "${b}" is not over after 60 s`);
         routes[`${a}>${b}`] = frames;
         await log(`${a}>${b} ${frames.length}`);
       }
@@ -133,14 +154,17 @@ void (async () => {
       parents: BONES.map((b) => b.parent),
       rest: REST.map((p) => p.slice()),
       tail: TAIL.map((p) => p.slice()),
-      nbody: BODY.NBODY,
-      pos: arr(POS.subarray(0, BODY.NBODY * 3)),
-      skin_i: arr(BODY.skin_i.subarray(0, BODY.NBODY * 4)),
-      skin_w: arr(BODY.skin_w.subarray(0, BODY.NBODY * 4)),
-      part: arr(BODY.part.subarray(0, BODY.NBODY)),
+      nbody: COUNT,
+      pos: arr(POS.subarray(0, COUNT * 3)),
+      skin_i: arr(BODY.skin_i.subarray(0, COUNT * 4)),
+      skin_w: arr(BODY.skin_w.subarray(0, COUNT * 4)),
+      part: arr(BODY.part.subarray(0, COUNT)),
+      face: arr(BODY.featAll.subarray(0, COUNT * 4)),
       parts: BODY.H.parts,
-      tri: arr(BODY.tri.subarray(0, BODY.NBT * 3)),
-      breath: Array.from({ length: BODY.NBODY }, (_, i) => i).flatMap(breathAt),
+      tri: Array.from({ length: BODY.NT }, (_, t) => arr(BODY.tri.subarray(3 * t, 3 * t + 3)))
+        .filter((corners) => corners.every((v) => v < COUNT))
+        .flat(),
+      breath: Array.from({ length: COUNT }, (_, i) => i).flatMap(breathAt),
       skinFits,
       cloth: C,
       labels: Object.fromEntries(keys.map((k) => [k, POSES[k].label])),
@@ -155,7 +179,7 @@ void (async () => {
       state.body.age = y;
       applyMorph();
       out.ages[y] = {
-        pos: arr(POS.subarray(0, BODY.NBODY * 3)),
+        pos: arr(POS.subarray(0, COUNT * 3)),
         rest: REST.flatMap((p) => p.slice()),
         tail: TAIL.flatMap((p) => p.slice()),
       };

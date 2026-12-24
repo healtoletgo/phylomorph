@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { movesOf } from '../src/arising/moves.ts';
 import { readBody } from '../src/phylomorph/body.ts';
 
-const file = readFileSync('docs/phylomorph/body.bin');
+const file = readFileSync('scripts/phylomorph-body/body.bin');
 const body = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
 /** the furthest any joint goes from one time to another */
 const most = (moves, a, b) => {
@@ -13,9 +13,10 @@ const most = (moves, a, b) => {
 };
 
 test('a person never jumps, and is where they began after each time round', () => {
-  // (the second and the third do not close by themselves: 0.8 m and 133 degrees)
+  // (the last two do not close by themselves: 0.8 m and 133 degrees)
   for (const poses of [
     ['lotus', 'reach', 'dog', 'warrior', 'triangle'],
+    ['standing', 'reach', 'fold', 'plank', 'cobra', 'dog', 'fold', 'reach', 'standing', 'tree', 'warrior'],
     ['dog', 'standing', 'lotus'],
     ['dog', 'dog', 'standing', 'lotus'],
   ]) {

@@ -1753,7 +1753,7 @@ const POSES = {
       'arm.L': { dir: [0.08, -1, -0.25], pole: [0.3, 0, -1] }, 'arm.R': { dir: [-0.08, -1, -0.25], pole: [-0.3, 0, -1] } }, feet: { L: 4, R: -4 }, drop: { by: [0, -0.03, 0], turn: -6 } },
   // a teacher's standing forward fold: the hips over the heels, the spine rounded, the head hanging, the hands on the floor by the feet,
   // the knees as straight as the hamstrings allow (a stiffer body bends them, so the hands still come down)
-  fold: { root: { p: [0, 0.85, -0.08], r: [[[1, 0, 0], 72]] }, j: { spine05: [16, 0, 0], spine04: [16, 0, 0], spine03: [14, 0, 0], spine02: [12, 0, 0], spine01: [10, 0, 0], neck01: [10, 0, 0], neck02: [8, 0, 0], head: [10, 0, 0] },
+  fold: { label: 'Forward fold', root: { p: [0, 0.85, -0.08], r: [[[1, 0, 0], 72]] }, j: { spine05: [16, 0, 0], spine04: [16, 0, 0], spine03: [14, 0, 0], spine02: [12, 0, 0], spine01: [10, 0, 0], neck01: [10, 0, 0], neck02: [8, 0, 0], head: [10, 0, 0] },
     ik: { 'leg.L': { t: [0.1, 0.08, 0.02], pole: [0.15, 0, 1] }, 'leg.R': { t: [-0.1, 0.08, 0.02], pole: [-0.15, 0, 1] },
       'arm.L': { dir: [0.12, -1, 0.1], floor: true, pole: [0.3, 0, -1] }, 'arm.R': { dir: [-0.12, -1, 0.1], floor: true, pole: [-0.3, 0, -1] } }, feet: { L: 4, R: -4 }, hands: true, drop: { by: [0, -0.05, 0.015], turn: -3.5 } },
   hands_knees: { root: { p: [0, 0.42, -0.18], r: [[[1, 0, 0], 68]] }, // (as the recordings kneel: the elbows straight, the shoulders over the wrists, the thighs upright)
@@ -1793,6 +1793,19 @@ const POSES = {
   supine: { label: 'Supine', root: { p: [0, 0.12, 0], r: [[[1, 0, 0], -90], [[0, 1, 0], 90]] },
     j: { 'upperarm01.L': [0, 24, 80], 'upperarm01.R': [0, 24, 80], 'lowerarm01.L': [6, 0, 30], 'lowerarm01.R': [6, 0, 30], 'lowerarm02.L': [0, 0, 30], 'lowerarm02.R': [0, 0, 30],
       'upperleg01.L': [0, -1, 10], 'upperleg01.R': [0, -1, 10], 'lowerleg01.L': [4, 0, 0], 'lowerleg01.R': [4, 0, 0], 'foot.L': [-48, 18, 0], 'foot.R': [-48, 18, 0], head: [12, 0, 0] } }, // (the head rests with the chin a little in, as the instructor lies)
+  // on the left leg, the weight over its foot; the right foot high on the inside of that thigh, its knee out to the side; the arms
+  // up and open, as branches are (higher, the shirt tears at the shoulders)
+  tree: { label: 'Tree-like', root: { p: [0, 0.87, 0], r: [[[0, 0, 1], -3]] }, j: { 'upperleg01.L': [0, -8, 0], 'upperleg01.R': [45, 16, 52], 'lowerleg01.R': [135, 0, 0], 'foot.R': [-35, 0, 0] },
+    ik: { 'arm.L': { dir: [0.7, 1, 0.08], pole: [1, -0.6, -0.2] }, 'arm.R': { dir: [-0.7, 1, 0.08], pole: [-1, -0.6, -0.2] } }, feet: { L: 4 } },
+  // one line from the heels to the head, the shoulders over the wrists, on the balls of the feet
+  plank: { label: 'Plank-like', root: { p: [0, 0.5, 0], r: [[[1, 0, 0], 69]] }, j: { neck01: [-4, 0, 0], neck02: [-4, 0, 0], head: [-6, 0, 0], 'foot.L': [5, 0, 0], 'foot.R': [5, 0, 0] },
+    ik: { 'leg.L': { t: [0.1, 0.18, -0.75], pole: [0, -1, 0.1] }, 'leg.R': { t: [-0.1, 0.18, -0.75], pole: [0, -1, 0.1] },
+      'arm.L': { t: [0.2, 0.12, 0.45], pole: [0.3, 0, -1] }, 'arm.R': { t: [-0.2, 0.12, 0.45], pole: [-0.3, 0, -1] } }, hands: true },
+  // the legs and the pelvis on the floor, the back lifting the chest, the elbows a little bent and close to the ribs
+  cobra: { label: 'Cobra-like', root: { p: [0, 0.12, 0], r: [[[1, 0, 0], 78]] },
+    j: { spine05: [-9, 0, 0], spine04: [-10, 0, 0], spine03: [-10, 0, 0], spine02: [-8, 0, 0], spine01: [-8, 0, 0], neck01: [-6, 0, 0], neck02: [-6, 0, 0], head: [-8, 0, 0], 'foot.L': [-50, 0, 0], 'foot.R': [-50, 0, 0] },
+    ik: { 'leg.L': { t: [0.1, 0.07, -0.86], pole: [0, -1, 0.1] }, 'leg.R': { t: [-0.1, 0.07, -0.86], pole: [0, -1, 0.1] },
+      'arm.L': { t: [0.2, 0.06, 0.42], pole: [0.2, 0.2, -1] }, 'arm.R': { t: [-0.2, 0.06, 0.42], pole: [-0.2, 0.2, -1] } }, hands: true },
   lotus: { label: 'Full lotus', build: buildLotus, rows: { fingers: 'thumb' } }, // with the hands in a mudra (Thumb to finger)
   half_lotus: { build: buildHalfLotus }, // the step on the way into the full lotus and out of it (an unlabelled preset): one leg long, the other foot on its thigh
   side_seat: { build: buildSideSeat }, // the step on the way between Seated and Hands and knees (an unlabelled preset): the knees fallen to the right, the hands down beside them
@@ -3619,7 +3632,7 @@ const EDGES = [
   ['half_lift', 'fold', 'folding over with the hands to the floor', [{ to: 'fold', dur: 1.5, steps: { 'hand.L': [0, 0.85], 'hand.R': [0.05, 0.9] } }]],
   ['fold', 'standing', 'rising with a long back, the head first', [{ to: 'standing', dur: 3.2 }]],
   ['fold', 'hands_knees', 'stepping back onto the knees', [{ to: 'hands_knees', dur: 2.0, steps: { 'foot.L': [0, 0.5], 'foot.R': [0.24, 0.88] } }]],
-  ['hands_knees', 'fold', 'stepping the feet up to the hands', [{ to: 'fold', dur: 2.0, steps: { 'foot.R': [0, 0.5], 'foot.L': [0.24, 0.88] } }]],
+  ['hands_knees', 'fold', 'stepping the feet up to the hands', [{ to: 'fold', dur: 2.0, hold: ['hand.L', 'hand.R'], steps: { 'foot.R': [0, 0.5], 'foot.L': [0.24, 0.88] } }]],
   ['standing', 'kneel', 'stepping back onto one knee', [{ to: 'kneel', dur: 2.0, hold: ['foot.R'], steps: { 'foot.L': [0.18, 0.85] } }]],
   ['kneel', 'standing', 'standing up from one knee', [{ to: 'standing', dur: 2.4, hold: ['foot.R'], steps: { 'foot.L': [0.23, 0.9] } }]],
   ['kneel', 'hands_knees', 'putting the hands down and the other knee back', [{ to: 'hands_knees', dur: 2.2, steps: { 'hand.L': [0, 0.4], 'hand.R': [0.05, 0.45], 'foot.R': [0.3, 0.9] } }]],
@@ -3642,6 +3655,19 @@ const EDGES = [
   ['reach', 'standing', 'lowering the arms', [{ to: 'standing', dur: 2.0 }]],
   ['fold', 'dog', 'stepping back into the dog', [{ to: 'dog', dur: 2.8, hold: ['hand.L', 'hand.R'], steps: { 'foot.R': [0, 0.45], 'foot.L': [0.45, 0.95] } }]],
   ['dog', 'fold', 'walking the feet in to the hands', [{ to: 'fold', dur: 2.8, hold: ['hand.L', 'hand.R'], steps: { 'foot.R': [0, 0.5], 'foot.L': [0.45, 0.95] } }]],
+  ['standing', 'tree', 'lifting one foot to the thigh and the arms like branches', [{ to: 'tree', dur: 3.0, hold: ['foot.L'], steps: { 'foot.R': [0.05, 0.8] } }]],
+  ['tree', 'standing', 'lowering the foot and the arms', [{ to: 'standing', dur: 2.6, hold: ['foot.L'], steps: { 'foot.R': [0.1, 0.85] } }]],
+  ['reach', 'fold', 'folding forward with the arms, the hands to the floor', [{ to: 'half_lift', dur: 2.0 }, { to: 'fold', dur: 1.6, steps: { 'hand.L': [0, 0.85], 'hand.R': [0.05, 0.9] } }]],
+  ['fold', 'reach', 'rising with a long back and reaching up', [{ to: 'reach', dur: 4.2 }]],
+  ['fold', 'plank', 'stepping the feet back into a plank', [{ to: 'plank', dur: 2.6, hold: ['hand.L', 'hand.R'], steps: { 'foot.R': [0, 0.45], 'foot.L': [0.45, 0.95] } }]],
+  ['plank', 'fold', 'stepping the feet up to the hands', [{ to: 'fold', dur: 2.8, hold: ['hand.L', 'hand.R'], steps: { 'foot.R': [0, 0.5], 'foot.L': [0.45, 0.95] } }]],
+  ['plank', 'cobra', 'lowering to the floor and lifting the chest', [{ to: 'cobra', dur: 2.6, hold: ['hand.L', 'hand.R'] }]],
+  ['cobra', 'plank', 'tucking the toes and pressing up', [{ to: 'plank', dur: 2.4, hold: ['hand.L', 'hand.R'] }]],
+  ['cobra', 'dog', 'lifting the hips up and back', [{ to: 'dog', dur: 2.6, hold: ['hand.L', 'hand.R'] }]],
+  ['dog', 'plank', 'bringing the shoulders over the hands', [{ to: 'plank', dur: 1.8, hold: ['hand.L', 'hand.R'] }]],
+  ['plank', 'dog', 'lifting the hips up and back', [{ to: 'dog', dur: 1.8, hold: ['hand.L', 'hand.R'] }]],
+  ['hands_knees', 'cobra', 'lowering the hips and lifting the chest', [{ to: 'cobra', dur: 2.3, hold: ['hand.L', 'hand.R'] }]],
+  ['cobra', 'hands_knees', 'pressing back onto the knees', [{ to: 'hands_knees', dur: 1.8, hold: ['hand.L', 'hand.R'] }]],
   ['hands_knees', 'dog', 'tucking the toes and lifting the knees', [{ to: 'dog', dur: 1.8, hold: ['hand.L', 'hand.R'] }]], // (the hands stay; the hips go back and up over them)
   ['dog', 'hands_knees', 'lowering the knees', [{ to: 'hands_knees', dur: 1.5 }]],
 ];

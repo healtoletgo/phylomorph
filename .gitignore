@@ -24,7 +24,7 @@ spikes/
 
 # written by npm run build (scripts/phylomorph.ts), never committed: the site gets them from the Pages workflow's build.
 # Not here: matter.html, kernel.html (hand-written), the frozen demos (scene.html, water/, water2/, water-pool/, terrain-first/,
-# landfall/, landfall-first/: last working builds, committed as they were), body.bin (scripts/phylomorph-body.ts), img/, and the ink core blocks in the other design pages.
+# landfall/, landfall-first/: last working builds, committed as they were), body.bin (the older pages' body, an earlier bake), img/, and the ink core blocks in the other design pages.
 docs/phylomorph/board.*
 docs/phylomorph/body.html
 docs/phylomorph/body.js*

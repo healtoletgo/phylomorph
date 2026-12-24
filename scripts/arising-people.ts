@@ -1,7 +1,7 @@
-// The people of the scene as the page needs them: the Human Form's body (docs/phylomorph/body.bin, MakeHuman's, CC0) at
-// an age, at rest, with the shape each of their poses gives it, its bones, and its routes between those poses, read by
-// the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones for every picture
-// (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
+// The people of the scene as the page needs them: the Human Form's body (scripts/phylomorph-body/body.bin,
+// MakeHuman's, CC0) at an age, at rest, with the shape each of their poses gives it, its bones, and its routes between
+// those poses, read by the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones
+// for every picture (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
 import { readFileSync } from 'node:fs';
 import { FLESH, movesOf, type Rig } from '../src/arising/moves.ts';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
@@ -18,6 +18,8 @@ const ways = Array.from({ length: WAYS }, (_, i) => {
 /** metres: the side of a box of the body's volume the ways are followed through, and how far off the skin they start */
 const BOX = 0.012;
 const OFF = 0.022;
+/** what a point of the head is, in the body's own numbers (the bake's `face`) */
+const EYE = 1;
 
 export interface Person {
   x: number;
@@ -32,9 +34,10 @@ export interface Person {
 /** a run of people.bin: where it starts, in bytes, and how many numbers it has */
 export type Run = [number, number];
 /** A person as the page draws them: where, the most they ever stand and reach (metres), their colours (sRGB), and
- * their runs of people.bin. A corner has a place at rest and the way it faces (its 4th number under 0: clothes), four
- * joints and their shares, and how a breath moves it; and for each of `shapes`, how that pose moves it at rest
- * (10 µm), and how open it lies to the sky there. */
+ * their runs of people.bin. A corner has a place at rest and the way it faces (its 4th number: 1 skin, a half an eye,
+ * under 0 clothes), four joints and their shares, and how a breath moves it (its 4th number: how much it is a lip, or
+ * under 0 a brow); and for each of `shapes`, how that pose moves it at rest (10 µm), and how open it lies to
+ * the sky there. */
 export interface Shown {
   x: number;
   z: number;
@@ -68,7 +71,7 @@ export interface Shown {
 let read: Body | undefined;
 const body = (): Body => {
   if (!read) {
-    const file = readFileSync('docs/phylomorph/body.bin');
+    const file = readFileSync('scripts/phylomorph-body/body.bin');
     read = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
   }
   return read;
@@ -206,6 +209,26 @@ function openness(at: Float32Array, triangles: Uint16Array): Float32Array {
   });
 }
 
+/** an eye's corners face straight out from its middle, so the page can paint the iris by the way they face at rest */
+function roundEyes(from: Body, face: Uint8Array, facing: Float32Array): void {
+  const middles = ['eye.L', 'eye.R'].map((name) => {
+    const bone = from.bone[name];
+    if (bone === undefined) throw new Error(`body.bin has no bone ${name}. Bake it with scripts/phylomorph-body.ts.`);
+    return from.rest.subarray(3 * bone, 3 * bone + 3);
+  });
+  for (let v = 0; v < face.length / 4; v++) {
+    if (face[4 * v + 3] !== EYE) continue;
+    const at = from.skin.pos.subarray(3 * v, 3 * v + 3);
+    const off = middles.map((middle) => middle.map((m, k) => (at[k] as number) - m));
+    const [left, right] = off.map((o) => Math.hypot(...o)) as [number, number];
+    const out = off[left < right ? 0 : 1] as Float32Array;
+    facing.set(
+      out.map((o) => o / Math.min(left, right)),
+      3 * v,
+    );
+  }
+}
+
 const both = <T extends Float32Array | Uint8Array | Int16Array>(a: T, b: T): T => {
   const out = new (a.constructor as new (n: number) => T)(a.length + b.length);
   out.set(a);
@@ -242,6 +265,11 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
     const corners = places.length / 3;
     const triangles = Uint16Array.from([...bare(from), ...from.clothTriangles.map((i) => i + count)]);
     const facing = both(facings(skin.pos, from.triangles), facings(clothes.pos, from.clothTriangles));
+    const { face } = skin;
+    if (!face) throw new Error('body.bin has no face. Bake it with scripts/phylomorph-body.ts.');
+    roundEyes(from, face, facing);
+    const what = (v: number) => (v >= count ? -127 : face[4 * v + 3] === EYE ? 64 : 127);
+    const tone = (v: number) => (v >= count ? 0 : ((face[4 * v + 2] as number) - (face[4 * v + 1] as number)) / 255);
     const names = [...new Set(person.poses)];
     const posed = (layer: Exclude<Layer, 'bones'>, key: string): Float32Array => {
       const clip = { kind: 'pose', key } as const;
@@ -290,12 +318,12 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
         places: put(places),
         facings: put(
           Int8Array.from({ length: 4 * corners }, (_, i) =>
-            i % 4 === 3 ? (i >> 2 < count ? 127 : -127) : Math.round(127 * (facing[3 * (i >> 2) + (i % 4)] as number)),
+            i % 4 === 3 ? what(i >> 2) : Math.round(127 * (facing[3 * (i >> 2) + (i % 4)] as number)),
           ),
         ),
         joints: put(both(skin.skinI, clothes.skinI)),
         shares: put(both(skin.skinW, clothes.skinW)),
-        breath: put(fours(breath, corners, () => 0)),
+        breath: put(fours(breath, corners, (v) => Math.round(32767 * tone(v)))),
         shapes: put(shapes.reduce((a, b) => both(a, b))),
         triangles: put(triangles),
       },

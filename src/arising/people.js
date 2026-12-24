@@ -23,10 +23,11 @@ fn lightsPlace(at: vec3f, middle: vec4f, l: vec3f) -> vec3f {
 const LAID = /* wgsl */ `
 struct Laid {
   @location(0) place: vec3f,
-  @location(1) face: vec4f,       // w under 0: clothes
+  @location(1) facing: vec4f,     // w: 1 skin, a half an eye, under 0 clothes
   @location(2) joints: vec4u,
   @location(3) shares: vec4f,
   @location(4) breath: vec4f,     // what a whole breath, the pose they leave and the one they go to add to a place
+                                  // (the first's w: how much of a lip the corner is, or under 0 of a brow)
   @location(5) leaves: vec4f,     // (the last two's w: how much of the sky the corner lies open to there)
   @location(6) goes: vec4f,
 }
@@ -56,15 +57,17 @@ struct Corner {
   @location(0) at: vec3f,
   @location(1) facing: vec3f,
   @location(2) open: f32,       // the share of the sky the rest of the body leaves
-  @location(3) @interpolate(flat) cloth: f32,
+  @location(3) @interpolate(flat) what: f32,    // as Laid's facing.w
+  @location(4) rest: vec4f,     // the way it faces at rest; w: a lip or a brow, as Laid's breath.w
 }
 @vertex fn person_vs(c: Laid) -> Corner {
   var out: Corner;
   let by = carrier(c.joints, c.shares);
   out.at = carried(by, shaped(c));
-  out.facing = turnedBy(by, c.face.xyz);
+  out.facing = turnedBy(by, c.facing.xyz);
   out.open = mix(c.leaves.w, c.goes.w, body.shapes.x);
-  out.cloth = select(0.0, 1.0, c.face.w < 0.0);
+  out.what = c.facing.w;
+  out.rest = vec4f(c.facing.xyz, c.breath.w);
   out.clip = clipOf(out.at);
   return out;
 }
@@ -78,6 +81,19 @@ fn freeOf(at: vec3f, n: vec3f, l: vec3f) -> f32 {
     }
   }
   return free / 9.0;
+}
+/** what they are coloured there: clothes, or skin with its lips and brows, or an eye, its iris and pupil by the angle from
+ *  the way it looks (the Human Form explorer's angles) */
+fn colouredAt(p: Corner) -> vec3f {
+  if p.what < 0.0 { return pow(person.clothes.rgb, vec3f(2.2)); }
+  let skin = pow(person.skin.rgb, vec3f(2.2));
+  if p.what > 0.75 {
+    let lips = mix(skin, skin * vec3f(0.72, 0.42, 0.42), max(p.rest.w, 0.0));
+    return mix(lips, skin * 0.22, 0.75 * max(-p.rest.w, 0.0));
+  }
+  let off = acos(clamp(normalize(p.rest.xyz).z, -1.0, 1.0));
+  let iris = mix(vec3f(0.36, 0.32, 0.29), vec3f(0.055, 0.03, 0.018), 1.0 - smoothstep(0.40, 0.47, off));
+  return mix(iris, vec3f(0.006), 1.0 - smoothstep(0.12, 0.17, off));
 }
 @fragment fn person_fs(p: Corner) -> @location(0) vec4f {
   if person.left.x > 0.0 {
@@ -94,11 +110,12 @@ fn freeOf(at: vec3f, n: vec3f, l: vec3f) -> f32 {
   let clear = p.at.xz + to * (body.middle.w + 0.2 - dot(p.at.xz - body.middle.xz, to));
   let past = groundPast(vec3f(clear.x, p.at.y, clear.y), max(p.at.y - body.foot.y, 0.0));
   // light goes a little way into skin and round its curve, the red the furthest; cloth is rough
+  let cloth = select(0.0, 1.0, p.what < 0.0);
   let turn = dot(n, l);
-  let round = mix(vec3f(0.24, 0.09, 0.05), vec3f(0.08), p.cloth);
+  let round = mix(vec3f(0.12, 0.07, 0.05), vec3f(0.08), cloth);
   let lit = max((turn + round) / (1.0 + round), vec3f(0.0)) * freeOf(p.at, faces, l) * past;
   let open = 0.25 + 0.75 * p.open;
-  let colour = pow(mix(person.skin.rgb, person.clothes.rgb, p.cloth), vec3f(2.2));
+  let colour = colouredAt(p);
   let light = direct_evaluate(vec3f(0.0)) * lit + fill_evaluate(n) * open;
   let seen = shown(weathered(colour * light, p.at));
   if person.skin.w <= 0.0 { return vec4f(seen, 1.0); }

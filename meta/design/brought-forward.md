@@ -92,6 +92,33 @@ Language check
 - Second paths: none; a still person is a list of one.
 - Holes: people do not yet move together, and no person walks.
 
+### The tree pose and the salute to the sun
+Shawn, 2026-12-24: "keep going with the tree pose and sun salute".
+
+Four poses more, made in the Human Form explorer (docs/human-form/explorer.html, `POSES` and `EDGES`) by its own solver, as the others are, and baked with the routes between them: `"tree"` (on the left leg, the right foot on the thigh, the arms up and open like branches; with the palms together overhead the shirt tears at the shoulders), `"fold"` (the forward fold the explorer already passes through, now a pose of its own), `"plank"` and `"cobra"`. No recorded motion is used in making them. The explorer labels them "Tree-like", "Forward fold", "Plank-like" and "Cobra-like", as it hedges the others.
+
+New `EDGES`: standing↔tree, reach↔fold, fold↔plank, plank↔cobra, cobra→dog, plank↔dog, hands_knees↔cobra. The bake fails, naming the pair, when there is no route between two poses or one is not over after 60 s; it logs any the body cannot take every step of. (Without a route the explorer blends straight across, and says nothing.)
+
+The new bake is `scripts/phylomorph-body/body.bin`, read when Arising is built and never served. `docs/phylomorph/body.bin` stays as it is, for the older pages that download it.
+
+A salute to the sun, a short one without the lunges, is a list, and no kind of thing: standing, reach, fold, plank, cobra, dog, fold, reach. A pose may be in a list more than once, as now. The scene's person goes through
+
+    poses = ["lotus", "standing", "reach", "fold", "plank", "cobra", "dog", "fold", "reach", "standing", "tree", "warrior", "triangle"]; hold = 5s
+
+The lotus stays first, since what is within them, their roots and their becoming are laid out on it. `hold` goes from 10 s to 5 s, so the salute flows; it is the same for every pose.
+
+Left out, each a decision of its own: the sun rising as they salute it (a person would then move the clock); holding a pose for a breath and not a time; the tree swaying in the wind; the tree on the other leg.
+
+Language check
+- Words: four new names of poses, each the ordinary name in yoga. `"tree"` is text in `poses`; the prelude's `tree` is a plant. `salute` is not a word of the language.
+- Kinds: none. `person` takes them as it takes the others, and the explorer shows a button for each.
+- Kernel: nothing.
+- Second paths: the prelude's comment copied the list of poses; it no longer does. The names are the body's, and an unknown one is refused with the full list.
+- Holes: every pose goes to every other by a route, the new ones too, so the table of routes stays whole (56 become 132). Lists do not join, so a salute named with `let` cannot be put into a longer list: it is spelled out.
+
+### The person has a face
+Shawn, 2026-12-24: "the body should have a face by default... We should lead with the face version." The explorer already opens with Face 1; the bake took it away. Now the bake keeps it, with the eyes, lowered as the explorer's are. The page paints the iris and pupil at the explorer's angles, and colours the lips and brows by its own marks for them. The teeth and tongue are left out, as every pose keeps the lips closed. The scene's person faces 240° where they faced 50°, so that their face is seen and the long poses go over open ground, clear of the rocks. Where light turns to shade the skin glowed a wide red, too much on a face: its reach is half what it was, over the whole body. There is no word for it in a scene: a person has a face. The faceless head remains the explorer's `face=faceless`, and the older pages keep the body they had.
+
 ## Attending
 `attending { name; on; breaths = 1; inhale = 4s; exhale = 6s }` is a leaf and, like `breathing`, a practice with a length. `on` is a list of one thing or more (an empty one is refused by name), and attention rests on each in turn for `breaths` breaths, a whole number of 1 or more; both times are over 0. The light is the one a selection has: it brightens on each breath in and softens on each breath out, and the page says which breath it is, as it does for the breathing. The same thing twice running has two turns.
 
