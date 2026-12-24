@@ -15,12 +15,12 @@ Shawn, 2026-12-23: "dig through all of the previous demos and all the cool thing
 | Ten breaths, one ensō | ten breaths, evening | a `breathing` leaf, below | done |
 | The hand, lit; a felt place | guide, human form | a light resting on a place of the person's body | |
 | Chakras, meridians, points, bones | human form | the person seen within: lines and lights in the body | done |
-| A person becoming a meadow | matter R11, evening | the person's ink goes out into flowers, and comes home | |
-| Ensō of petals | matter R11 | the ring's drops are petals of the meadow's flowers | |
-| The sun dividing into stars | matter R11 | the disc parts into drops that settle as the night's stars | |
+| A person becoming a meadow | matter R11, evening | a `becoming` leaf, below | done |
+| Ensō of petals | matter R11 | a `becoming` leaf: the meadow's flowers and the circle | done |
+| The sun dividing into stars | matter R11 | a `becoming` leaf | done |
 | Roots | guide | a layer of the `body` leaf | done |
 | Footfalls | guide | a walk through the grass, a light at each step | |
-| Attention resting on the sky | guide, lying under the sky | a soft light where you press the sky | |
+| Attention resting on the sky | guide, lying under the sky | a soft light on what is selected, land or sky | done |
 | Two moons | Arising, a pair of moons | a second moon in the night | |
 | Rivers, eddies, standing waves | water labs | the river has them; more to show close up | |
 | Aurora | intention 8 | curtains in the northern night | done |

@@ -2,6 +2,7 @@
 
 import { createAirborne } from './airborne.js';
 import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
+import { createAttention } from './attention.js';
 import { createBecoming } from './becoming.js';
 import { createBreathing } from './breathing.js';
 import { sunAngles } from './clock.js';
@@ -220,6 +221,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let gone = false;
   let leaves = /** @type {Awaited<ReturnType<typeof createFalling>>|null} */ (null);
   let night = /** @type {Awaited<ReturnType<typeof createNight>>|null} */ (null);
+  let attention = /** @type {Awaited<ReturnType<typeof createAttention>>|null} */ (null);
   /** tells the people's layer how much of one of them has left, once it is made @type {(person: number, share: number) => void} */
   let leave = () => {
     throw new Error('A person cannot leave before the people are made.');
@@ -301,6 +303,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       covered,
       air,
     ]);
+    attention = await add(createAttention(target.light, { still }));
     const [falling, airborne, breath, become] = await air;
     for (const layer of [falling, airborne, become, breath]) await add(layer);
     breathing = breath;
@@ -353,6 +356,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     seeds,
     /** the practice of breathing, or null until it is made */
     breathing: () => breathing,
+    /** the light on what is selected, or null until it is made */
+    attention: () => attention,
     /** one thing becoming another, or null until it is made */
     becoming: () => becoming,
     /** what is within the people, or null until it is made */
@@ -367,7 +372,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       wind &&
       windClock.held === null &&
       (!(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))) ||
-        Boolean(night?.lit() || leaves?.falling() || breathing?.stage() || becoming?.going())),
+        Boolean(night?.lit() || leaves?.falling() || breathing?.stage() || becoming?.going() || attention?.lit())),
     windClock,
     /**
      * Bench only: build the picture again without the grass, wind and waves (grass false), and the blades' shader without its

@@ -59,7 +59,7 @@ function showSample(canvas, runtime, x, y) {
   el('coast-probe').hidden = false;
   for (const animation of pin.getAnimations()) animation.cancel();
   if (!el('still').checked) pin.animate([{ scale: '0.4' }, { scale: '1.6' }, { scale: '1' }], { duration: 420 });
-  return owner;
+  return { owner, distance };
 }
 
 function mountainControls(study, runtime, change, stop, fail) {
@@ -392,8 +392,10 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     if (id === undefined && choices?.press(x, y)) return;
     stop();
     if (ui.compact()) ui.close();
-    const owner = showSample(canvas, runtime, x, y);
-    const [az, alt] = angles(direction(view, x, y, canvas.width, canvas.height));
+    const { owner, distance } = showSample(canvas, runtime, x, y);
+    const way = direction(view, x, y, canvas.width, canvas.height);
+    runtime.attention?.()?.rest(way, distance);
+    const [az, alt] = angles(way);
     const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
     const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };
     el('selection').hidden = false;
@@ -460,6 +462,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   el('view-play').onclick = play;
   el('coast-unpin').onclick = () => {
     unpin();
+    runtime.attention?.()?.clear();
     consciousness.select(null);
     el('selection').hidden = true;
   };
