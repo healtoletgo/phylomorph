@@ -107,7 +107,7 @@ const pins = groups(controls.k, 4).map(([x, z, correction, radius]) => {
   if (!authored) throw new Error(`No authored pin at ${x}, ${z}`);
   return { ...authored, correction, radius };
 });
-const { weather, opening, notDrawn } = world;
+const { weather, opening, growth, notDrawn } = world;
 if (notDrawn.length)
   throw new Error(
     `${source}: nothing draws ${notDrawn.join(', ')}. Take it out, or make it from a form the prelude has.`,
@@ -135,6 +135,7 @@ const fixture = {
   eyeHeight: world.eyeHeight,
   latitude: world.latitude,
   opening,
+  growth,
   views: world.views,
   materials: {
     base: world.matter.color,

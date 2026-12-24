@@ -13,6 +13,7 @@ const ranges = {
   tint: [0, 3],
   lift: [-800, 1400],
   snowLine: [250, 3500],
+  grown: [0, 1],
 };
 
 export function describe(value) {

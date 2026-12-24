@@ -8,7 +8,7 @@ import { NOISE } from './noise.js';
 export const NOBODY = 0xffffffff;
 
 const PLANT = /* wgsl */ `
-struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f }   // the crown: its middle over the foot, its radii, its leaves; the stem: its radius, 1 if it is drawn, the share of its leaves that are out
+struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f }   // the crown: its middle over the foot, its radii, its leaves; the stem: its radius, 1 if it is drawn, the share of its leaves that are out, how tall it has grown (1: all it will)
 fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 // how much of the light a metre of crown takes (a wide crown is thinner stuff than a narrow one)
 fn crownTakes(radii: vec3f) -> f32 { return min(0.5, 1.2 / radii.x); }
@@ -28,16 +28,25 @@ fn crownAhead(p: vec3f, way: vec3f, radii: vec3f) -> f32 {
 // trunk's, drawn in the box of the map they can reach (shadow.js, boxOf).
 export const SHADE_WGSL = /* wgsl */ `${NOISE}${PLANT}
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
+/** a plant as tall as it has grown, its crown and its trunk with it */
+fn grownPlant(number: u32) -> Plant {
+  var plant = plants[number];
+  let t = max(plant.stem.w, 0.001);
+  plant.height *= t;
+  plant.crown = vec4f(plant.crown.xyz * t, plant.crown.w);
+  plant.stem.x *= t;
+  return plant;
+}
 struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) plant: u32 }
 @vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Shade {
-  let plant = plants[number];
+  let plant = grownPlant(number);
   let foot = turned(plant.foot).xz;
   let hidden = vec4f(2.0, 2.0, 2.0, 1.0);
-  return Shade(select(boxOf(foot, plant.crown.y + 0.5, plant.height, id), hidden, plant.stem.y == 0.0), number);
+  return Shade(select(boxOf(foot, plant.crown.y + 0.5, plant.height, id), hidden, plant.stem.y == 0.0 || plant.stem.w <= 0.0), number);
 }
 @fragment fn fs(v: Shade) -> @location(0) vec4f {
   let texel = floor(v.at.xy);
-  let plant = plants[v.plant];
+  let plant = grownPlant(v.plant);
   let size = texelAt(texel);
   let l = turned(sun.xyz);
   let p = turned(groundOf(texel)) - plant.foot;
@@ -168,7 +177,7 @@ export const LIT_WGSL = /* wgsl */ `${PLANT}${SWAY}${LIT}
 struct Piece {
   at_way: vec4f,       // where it starts, from the Eye; the way it goes, x
   way_width: vec4f,    // y and z; half its width at each end
-  which: vec4f,        // its picture (-1: wood, -2: a blade), its phase (wood: its way at its end), its plant, its limb (-1: the trunk)
+  which: vec4u,        // its picture + 2 (1: wood, 0: a blade) and when it grows (bornAt); then, as floats, its phase (wood: its way at its end), its plant, its limb (-1: the trunk)
   on: vec4f,           // where it sits on its tuft (middle 0, outside 1); wood: the way it runs at its start, metres up its strand
 }
 fn unpacked(n: f32) -> vec3f {
@@ -201,13 +210,49 @@ fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, limb: i32, foot: vec3
   *a += lean * up.x * up.x;
   *b += lean * up.y * up.y;
 }
+/** when a piece starts to grow and when it is done, as heights of its plant, 0 to 1 */
+fn bornAt(which: u32) -> vec2f { return vec2f(f32((which >> 5u) & 8191u), f32(which >> 18u)) / 8191.0; }
+// A plant grows from its tips (trees.ts, grownTo), and nothing moves: wood lengthens to where the tip has come, and
+// thickens with the years since; a leaf opens where the tip has just been. False: there is nothing of it yet.
+fn grownTo(a: ptr<function, vec3f>, b: ptr<function, vec3f>, wide: ptr<function, vec2f>, leaf: bool, limb: i32,
+  plant: Plant, born: vec2f) -> bool {
+  let t = plant.stem.w;
+  if t >= 1.0 { return true; }
+  if t <= 0.0 { return false; }
+  if limb == -2 {
+    // (the roots go out as the trunk thickens)
+    let girth = pow(t, 0.9);
+    *a = plant.foot + girth * (*a - plant.foot);
+    *b = plant.foot + girth * (*b - plant.foot);
+    *wide *= girth;
+    return true;
+  }
+  if t <= born.x { return false; }
+  if leaf {
+    // folded, it is narrow and hangs; a small plant's leaves are small
+    let open = smoothstep(0.0, 0.05, t - born.x);
+    let full = length(*b - *a);
+    let long_ = min(full, 0.04 + t * max(0.45 * plant.height, full)) * open;
+    let way = (*b - *a) / full;
+    *b = *a + long_ * normalize(mix(normalize(0.5 * way - vec3f(0.0, 1.0, 0.0)), way, smoothstep(0.1, 0.9, open)));
+    *wide = vec2f(0.5 * long_ * mix(0.2, 1.0, open));
+    return long_ > 1e-4;
+  }
+  let come = clamp((t - born.x) / max(born.y - born.x, 1e-5), 0.0, 1.0);
+  let ends = vec2f(born.x, mix(born.x, born.y, come));
+  *b = mix(*a, *b, come);
+  *wide = vec2f((*wide).x, mix((*wide).x, (*wide).y, come))
+    * pow(clamp((t - ends) / max(1.0 - ends, vec2f(0.02)), vec2f(0.0), vec2f(1.0)), vec2f(0.9));
+  return true;
+}
 struct Light { sun: vec3f, sky: vec3f, air: vec3f, round: vec3f }
 // the light at a place of a piece: what the plant's own crown lets past (on: where a tuft's shoot sits; shoot: its phase)
 fn lightAt(at: vec3f, plant: Plant, leaf: bool, on: vec3f, shoot: f32) -> Light {
   let foot = plant.foot;
   let crown = plant.crown;
-  let radii = vec3f(crown.y, crown.z, crown.y);
-  let from_ = at - foot - vec3f(0.0, crown.x, 0.0);
+  let grown = max(plant.stem.w, 0.02);
+  let radii = vec3f(crown.y, crown.z, crown.y) * grown;
+  let from_ = at - foot - vec3f(0.0, crown.x * grown, 0.0);
   let e = from_ / radii;
   let sunward = turned(lightWay());
   let deep = crownAhead(from_, sunward, radii) * select(0.6, 0.6 + 0.8 * shoot, leaf);
@@ -275,12 +320,12 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
 @compute @workgroup_size(64) fn lit_cs(@builtin(global_invocation_id) id: vec3u) {
   if id.x >= runs[0].y { return; }
   let piece = pieces[pieceOf(id.x)];
-  let number = u32(piece.which.z);
-  let tree = piece.which.z;
-  let limb = i32(piece.which.w);
-  let picture = i32(piece.which.x);
+  let tree = bitcast<f32>(piece.which.z);
+  let number = u32(tree);
+  let limb = i32(bitcast<f32>(piece.which.w));
+  let picture = i32(piece.which.x & 31u) - 2;
   let leaf = picture >= 0;
-  let shoot = piece.which.y;
+  let shoot = bitcast<f32>(piece.which.y);
   let plant = plants[number];
   let foot = plant.foot;
   let crown = plant.crown;
@@ -292,11 +337,14 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   if leaf {
     b += 0.011 * length(w) * length(b - a) * sin(clock() * vec3f(6.1, 7.3, 5.2) + 40.0 * shoot + vec3f(0.0, 2.0, 4.0));
   }
+  // (nothing of it is there yet: it is drawn nowhere)
+  if !grownTo(&a, &b, &halves, leaf, limb, plant, bornAt(piece.which.x)) { lit[id.x] = Lit(); return; }
   let season = seasonNow();
   let turning = select(-1, turningOf(u32(crown.w)), leaf);
   if turning >= 0 {
     // each shoot opens in its own week and falls in its own: a leaf not there is of no size
     let out = smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf);
+    if out <= 0.0 { lit[id.x] = Lit(); return; }
     b = a + (b - a) * out;
     halves *= out;
   }

@@ -196,9 +196,10 @@ fn landSnow(land: ptr<function, Land>, g: vec2f, m: vec3f, fp: f32) {
 /**
  * The land at a place: `at` its metres east and north of the Eye and between them its height over the sea; `slope` the
  * ground's rise a metre east and north; `fp` the pixel there, metres (wide: the means); `snow` the snow line over the
- * sea, its share, and how much of the season's snow lies on level ground.
+ * sea, its share, and how much of the season's snow lies on level ground;
+ * `ungrown` how far the grass has still to come up, 0 to 1: the ground under it is bare.
  */
-fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f) -> Land {
+fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f, ungrown: f32) -> Land {
     let cover = coverAt(at.xz);
     let g = vec2f(slope.x, -slope.y);
     let m = vec3f(at.x, at.y + terrainSea, -at.z);
@@ -220,11 +221,11 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec3f) -> Land {
     var land = Land(earth, normal, hollow, stand);
     // where the land is grass and the meadow is not, its bare ground shows; and under the grass at one's feet, darker
     let away = length(at.xz);
-    let open = grassy * max(1.0 - smoothstep(0.2, 0.9, land.stand), 1.0 - smoothstep(4.0, 11.0, away));
+    let open = grassy * max(1.0 - smoothstep(0.2, 0.9, land.stand * (1.0 - ungrown)), 1.0 - smoothstep(4.0, 11.0, away));
     if open > 0.004 {
         var bed = land;
         bareGround(&bed, m, smoothstep(36.0, 44.0, away), fp, open, cover.y); // (nearer, the stones are real: stones.js)
-        land.colour = mix(land.colour, bed.colour * (1.0 - 0.3 * thick), open);
+        land.colour = mix(land.colour, bed.colour * (1.0 - 0.3 * thick * (1.0 - ungrown)), open);
         land.facing = bed.facing;
     }
     let bare = steep * (1.0 - white);

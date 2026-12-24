@@ -178,10 +178,12 @@ function shownOnes(pieces, first, behind) {
 /** Half the width of each plant's widest leaf, metres. */
 function widestLeaves({ data, first }) {
   const each = data.length / Math.max(first.at(-1), 1);
+  const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
   return Float32Array.from({ length: first.length - 1 }, (_, i) => {
     let widest = 0;
+    // (a leaf's word holds its picture + 2, from 2 up: plants-wgsl.js, Piece)
     for (let at = each * first[i]; at < each * first[i + 1]; at += each)
-      if (data[at + 8] >= 0) widest = Math.max(widest, data[at + 6]);
+      if ((words[at + 8] & 31) >= 2) widest = Math.max(widest, data[at + 6]);
     return widest;
   });
 }
@@ -266,6 +268,25 @@ async function createPipelines({ device, code, layout, formats, depth, stats }, 
     ),
   );
   return pipelines;
+}
+
+/** Keeps the year and the growth in the table of plants; `changed` is called when it holds something new.
+ * @param {{plants: Float32Array, starts: Float32Array, late: number, sizes: Float32Array}} laid @param {() => void} changed @returns {(out: number, grown: number) => void} */
+function growthOf({ plants, starts, late, sizes }, changed) {
+  const count = plants.length / PLANT;
+  // What the year and the growth make of each plant, which its light and its shade read too: the share of its leaves that
+  // are out, and how tall it stands of what it will be
+  let [leafOut, grown] = [1, 1];
+  const steps = sizes.length - 1;
+  return (out, now) => {
+    if (out === leafOut && now === grown) return;
+    [leafOut, grown] = [out, now];
+    for (let i = 0; i < count; i++) {
+      if (SHEDS.has(plants[i * PLANT + 7])) plants[i * PLANT + 10] = out;
+      plants[i * PLANT + 11] = sizes[Math.round(steps * Math.min(1, Math.max(0, now * (1 + late) - starts[i])))];
+    }
+    changed();
+  };
 }
 
 /**
@@ -419,20 +440,17 @@ export async function createPlants(context, asked) {
     pass.setBindGroup(1, bindings);
     pass.draw(4, count, 0, first);
   }
-  // the share of its leaves a plant that sheds them has out, which its shade reads too
-  let leafOut = 1;
-  function setLeaves(out) {
-    if (out === leafOut) return;
-    leafOut = out;
-    for (let i = 0; i < stats.plants; i++) if (SHEDS.has(laid.plants[i * PLANT + 7])) laid.plants[i * PLANT + 10] = out;
+  const setGrowth = growthOf(laid, () => {
     device.queue.writeBuffer(table, 0, laid.plants);
-  }
+    shade.renew();
+  });
   return {
     name: 'plants',
     stats,
     ceiling,
     prepare(encoder) {
-      setLeaves(/** @type {number} */ (context.view()[33]));
+      const view = context.view(); // (light.wgsl, seasonNow and grownNow)
+      setGrowth(view[33], view[37]);
       sway.prepare(encoder);
       const { list, total } = listed();
       if (light.encode(encoder, list, total)) bindings = bind();

@@ -5,7 +5,8 @@
 // lattice offset), and time is an f32 input, so the carry keeps its bits for minutes, not days.
 use crate::{filtered::Filtered, noise::noise, Arena, F, V};
 
-/// The input rows the wind reads: [time (s), mean speed (m/s), bearing it comes from (rad)] and [gust amount].
+/// The input rows the wind reads: [time (s), mean speed (m/s), bearing it comes from (rad)] and [gust amount, how
+/// far it has blown (m)].
 pub(crate) const ROWS: usize = 2;
 
 pub(crate) struct Frame {
@@ -14,6 +15,8 @@ pub(crate) struct Frame {
     pub toward_x: F,
     pub toward_z: F,
     pub amount: F,
+    /// how far (m) the air has gone since the scene opened: its speed may change without its gusts jumping
+    pub gone: F,
     /// a bench's variant: no wind is built, the air is still (no velocity, the mean speed, no variance)
     pub still: bool,
 }
@@ -26,7 +29,8 @@ pub(crate) fn frame(a: &Arena, first: usize) -> Frame {
 /// `still` builds the frame of a bench's variant with no wind.
 pub(crate) fn frame_with(a: &Arena, first: usize, still: bool) -> Frame {
     let own = a.input3(first, "wind: time, mean speed, bearing it comes from");
-    let amount = a.input(first + 1, "wind: gust amount");
+    let blown = a.input3(first + 1, "wind: gust amount, how far it has blown");
+    let amount = a.x(blown);
     let from = a.z(own);
     let quarter_turn = a.f(std::f32::consts::FRAC_PI_2);
     Frame {
@@ -35,6 +39,7 @@ pub(crate) fn frame_with(a: &Arena, first: usize, still: bool) -> Frame {
         toward_x: a.sub(a.f(0.), a.sin(from)),
         toward_z: a.sub(a.f(0.), a.sin(a.add(from, quarter_turn))),
         amount,
+        gone: a.y(blown),
         still,
     }
 }
@@ -86,7 +91,7 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
     let across = a.sub(a.mul(x, a.sub(c(0.), dz)), a.mul(z, a.sub(c(0.), dx)));
     let mut gusts = c(0.);
     for (i, &(size, wide, k, weight)) in GUSTS.iter().enumerate() {
-        let carried = a.div(a.mul(w.speed, w.time), c(size));
+        let carried = a.div(w.gone, c(size));
         let u = a.sub(a.add(a.div(along, c(size)), c(k)), carried);
         let v = a.add(a.div(across, c(wide)), c(k + 17. * (i as f32 + 1.)));
         let n = noise(a, u, v);

@@ -23,9 +23,11 @@ fn stonesPast(at: vec2f, sun: vec3f, fp: f32) -> vec2f {
     }
     return left;
 }
-/** at: as landAt's; how: the slope east and north, the footprint; what: the snow line, its share, the season's snow */
+/** at: as landAt's; how: the slope east and north, the footprint; what: the snow line; twice its share
+ * (0 or 1), and how bare the ground under the grass is; the season's snow */
 fn landColour(at: vec3f, how: vec3f, what: vec3f) -> vec3f {
-    land_here = landAt(at, how.xy, how.z, what);
+    let cover = step(1.5, what.y);
+    land_here = landAt(at, how.xy, how.z, vec3f(what.x, cover, what.z), what.y - 2.0 * cover);
     land_place = vec3f(at.xz, how.z);
     return land_here.colour;
 }

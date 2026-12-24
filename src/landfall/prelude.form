@@ -219,8 +219,14 @@ let moment = object {
   input date: Text
   input hour: Number
 }
+// A growth: how much of its growth everything living has, 0 (bare earth) to 1 (as it stands). A world without one is
+// full grown. (It is not the season: a bare tree in winter is a grown tree.)
+let growth = object {
+  input name: Text
+  input grown: Number
+}
 // A seed: a stone on the ground that glows and, when pressed, grows a stem with these leaves. A leaf is what it gives:
-// a view (one of the world's), a moment, or a shoot.
+// a view (one of the world's), a moment, a growth, or a shoot.
 let seed = object {
   input where: Place
   input leaves: List

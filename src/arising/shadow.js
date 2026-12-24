@@ -238,6 +238,9 @@ export async function createShadow(device, stats) {
     encode,
     /** @type {ShadeContext} */
     context: {
+      renew() {
+        made = false;
+      },
       code: code(),
       layout,
       group,

@@ -48,7 +48,7 @@ fn smooth(from: f32, to: f32, x: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
-fn at(place: Vec3, slope: Vec2, snow: [f32; 3]) -> Land {
+fn at(place: Vec3, slope: Vec2, snow: [f32; 3], ungrown: f32) -> Land {
     let of = GROUND.get();
     let [grass, needles, _, hollow] = cover::at(place.x, place.z);
     let hollow = hollow * 2. - 1.;
@@ -75,7 +75,7 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3]) -> Land {
         stand: thick,
     };
     let away = place.x.hypot(place.z);
-    let open = grassy * (1. - smooth(0.2, 0.9, thick)).max(1. - smooth(4., 11., away));
+    let open = grassy * (1. - smooth(0.2, 0.9, thick * (1. - ungrown))).max(1. - smooth(4., 11., away));
     if open > 0. {
         let soil = Vec3::new(0.2, 0.15, 0.085).lerp(Vec3::new(0.125, 0.13, 0.05), 0.5);
         let duff = Vec3::new(0.138, 0.069, 0.026)
@@ -87,7 +87,7 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3]) -> Land {
                 0.05 * smooth(36., 44., away),
             );
         }
-        land.colour = land.colour.lerp(bed * (1. - 0.3 * thick), open);
+        land.colour = land.colour.lerp(bed * (1. - 0.3 * thick * (1. - ungrown)), open);
     }
     let bare = steep * (1. - white);
     if bare > 0.01 {
@@ -108,11 +108,14 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3]) -> Land {
     land
 }
 
+/// `what`: the snow line; twice its share (0 or 1), and how bare the ground under the grass is; the season's snow
 fn colour([place, how, what]: [[f32; 3]; 3]) -> [f32; 3] {
+    let cover = f32::from(what[1] >= 1.5);
     let land = at(
         Vec3::from(place),
         Vec2::new(how[0], how[1]),
-        what,
+        [what[0], cover, what[2]],
+        what[1] - 2. * cover,
     );
     HERE.set(land);
     land.colour.to_array()

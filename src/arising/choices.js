@@ -1,15 +1,13 @@
 // @ts-check
 // What the leaves of a seed do, and the page's side of them: a press on the picture, the real buttons laid over the
 // leaves for a keyboard or a screen reader, the turn of the gaze and the running on of the day (meta/design/seed.md).
-import { wrap } from './lens.js';
+import { createMotion } from './motion.js';
 
 /** seconds a turn of the gaze takes, and the day's run to another hour */
 const TURN = 1.8;
 const RUN = 5;
 /** the least reach of a finger, points */
 const FINGER = 26;
-
-const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
 
 /**
  * @param {{canvas: HTMLCanvasElement, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
@@ -27,43 +25,12 @@ export function createChoices({ canvas, seeds, current, change, stop, still, bus
   back.hidden = true;
   document.body.append(box, back);
 
-  let frame = 0;
+  const { glide, grow, halt } = createMotion({ current, change, stop, still, busy });
   /** the view a seed was opened from, to return to */
   let before = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
   let open = /** @type {typeof seeds[number]|null} */ (null);
   const gazeOf = ({ yaw, pitch, fov }) => ({ yaw, pitch, fov });
 
-  /** Move to a view, to an hour, or both; any other hand on the view ends it. */
-  function glide(patch, seconds) {
-    cancelAnimationFrame(frame);
-    stop();
-    const from = current();
-    if (patch.date && patch.date !== from.date) change({ date: patch.date });
-    const start = current();
-    const { yaw, pitch, fov, hour } = { ...start, ...patch };
-    // the shorter way round, and always onward through the day
-    const round = wrap(yaw - start.yaw + 180, 360) - 180;
-    const onward = wrap(hour - start.hour, 24);
-    const at = (t) => ({
-      ...(patch.yaw !== undefined && {
-        yaw: start.yaw + round * t,
-        pitch: start.pitch + (pitch - start.pitch) * t,
-        fov: start.fov * (fov / start.fov) ** t,
-      }),
-      ...(patch.hour !== undefined && { hour: wrap(start.hour + onward * t, 24) }),
-    });
-    if (still()) return void change(at(1));
-    const began = performance.now();
-    let expected = start;
-    const step = (now) => {
-      if (current() !== expected || busy()) return;
-      const t = Math.min(1, (now - began) / 1000 / seconds);
-      change(at(ease(Math.max(0, t))));
-      expected = current();
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-  }
   const toPlant = (seed) => {
     back.hidden = true;
     glide(seed.frame(canvas.width, canvas.height), TURN);
@@ -93,6 +60,12 @@ export function createChoices({ canvas, seeds, current, change, stop, still, bus
     } else if (leaf.view) {
       glide({ yaw: leaf.view.pan, pitch: leaf.view.tilt, fov: leaf.view.fov }, TURN * 1.4);
       back.hidden = false;
+    } else if (leaf.growth) {
+      grow(leaf.growth.grown);
+      if (before) {
+        glide(before, TURN * 1.4);
+        back.hidden = false;
+      }
     } else glide(leaf.moment, leaf.moment?.hour === undefined ? 0 : RUN);
     lay();
   }
@@ -183,8 +156,7 @@ export function createChoices({ canvas, seeds, current, change, stop, still, bus
     for (const seed of seeds) seed.hold(hit?.seed === seed && hit.found !== 'stone' ? hit.found.leaf : null);
     canvas.style.cursor = hit ? 'pointer' : '';
   });
-  for (const type of ['pointerdown', 'wheel', 'gesturestart'])
-    canvas.addEventListener(type, () => cancelAnimationFrame(frame));
+  for (const type of ['pointerdown', 'wheel', 'gesturestart']) canvas.addEventListener(type, halt);
   // (first of all, for the clock's keys take Escape too; an open panel or dialog keeps its own)
   const onEscape = (event) => {
     if (event.key !== 'Escape' || !open) return;

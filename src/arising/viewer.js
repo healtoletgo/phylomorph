@@ -85,6 +85,12 @@ function mountainControls(study, runtime, change, stop, fail) {
     el('snow').checked = next.snow;
   }
   syncSnow(runtime.opening);
+  function syncGrown({ grown }) {
+    el('grown').value = grown;
+    output(el('grown')).value = `${Math.round(100 * grown)}%`;
+  }
+  syncGrown(runtime.opening);
+  el('grown').oninput = () => change({ grown: Number(el('grown').value) });
   el('snowLine').oninput = () => change({ snowLine: Number(el('snowLine').value) });
   el('snow').onchange = () => change({ snow: el('snow').checked });
   el('natural').hidden = false;
@@ -101,6 +107,7 @@ function mountainControls(study, runtime, change, stop, fail) {
     },
     update(next, patch) {
       if ('snowLine' in patch || 'snow' in patch) syncSnow(next);
+      if ('grown' in patch) syncGrown(next);
       if ('lift' in patch && next.lift !== runtime.stats.lift) {
         next.lift = runtime.stats.lift;
         return liftTo(patch.lift);
@@ -316,7 +323,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       choices = createChoices({
         ...{ canvas, seeds: runtime.seeds, current, stop, still: runtime.still, busy: () => busy },
         change(patch) {
-          follow = null;
+          // (what grows meanwhile does not end the following of a body)
+          if (['yaw', 'pitch', 'fov'].some((field) => field in patch)) follow = null;
           void change(patch);
         },
       });

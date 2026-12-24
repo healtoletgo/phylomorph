@@ -472,7 +472,11 @@ world {
         moment { name = "Spring"; date = "2026-05-08" },
         moment { name = "Midsummer"; date = "2026-06-21" },
         moment { name = "Autumn"; date = "2026-10-08" },
-        moment { name = "Midwinter"; date = "2026-12-21" }] }
+        moment { name = "Midwinter"; date = "2026-12-21" }] },
+      shoot { name = "Growth"; leaves = [
+        growth { name = "Bare earth"; grown = 0 },
+        growth { name = "Half grown"; grown = 0.5 },
+        growth { name = "Full grown"; grown = 1 }] }
     ]
   }
 

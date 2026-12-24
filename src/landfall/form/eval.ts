@@ -1326,6 +1326,7 @@ export interface World {
   /** the air, and when the scene opens: nothing for a scene that writes none */
   weather?: Weather | undefined;
   opening?: { date: string; hour: number } | undefined;
+  growth: { grown: number };
   /** the plants the scene writes one by one */
   plants: Plant[];
   /** the populations of plants, by path: each stands where the ground lets it (scene.ts plantTrees) */
@@ -1361,6 +1362,7 @@ export interface Person {
 export type Leaf =
   | { name: string; view: { pan: number; tilt: number; fov: number } }
   | { name: string; moment: { date?: string; hour?: number } }
+  | { name: string; growth: { grown: number } }
   | { name: string; leaves: Leaf[] };
 export interface Seed {
   x: number;
@@ -1426,7 +1428,7 @@ const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?
 const THINGS = ['rock', 'person', 'seed', ...PLANTS] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
 /** the prelude's forms a seed's leaf may be, by the form itself */
-const LEAVES = ['view', 'moment', 'shoot'] as const;
+const LEAVES = ['view', 'moment', 'growth', 'shoot'] as const;
 const leafForms = new WeakMap<Obj, (typeof LEAVES)[number]>();
 const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   for (let l: Obj | null = v; l; l = l.base) {
@@ -1581,6 +1583,9 @@ const dayOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): string => {
 };
 const hourOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): number =>
   between(v, 'hour', [0, 24], 'none', at, wrong, 'hour = 10');
+const growthOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): { grown: number } => ({
+  grown: between(v, 'grown', [0, 1], 'none', at, wrong, 'grown = 1'),
+});
 /** the leaves of a seed or a shoot */
 function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[] {
   const list = given(v, 'leaves', at);
@@ -1590,7 +1595,7 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
   return list.items.map((item): Leaf => {
     let leaf: (typeof LEAVES)[number] | undefined;
     for (let l: Obj | null = item.t === 'obj' ? item : null; l && !leaf; l = l.base) leaf = leafForms.get(l);
-    if (item.t !== 'obj' || !leaf) return wrong('leaves', 'each leaf to be a view, a moment or a shoot', eg);
+    if (item.t !== 'obj' || !leaf) return wrong('leaves', 'each leaf to be a view, a moment, a growth or a shoot', eg);
     const said = given(item, 'name', at);
     if (said?.t !== 'str' || !said.v.trim()) return wrong('leaves', `a name for each leaf (a ${leaf} has none)`, eg);
     const name = said.v;
@@ -1601,6 +1606,7 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
         between(item, n, [-most, most], 'angle', at, own, `${n} = 10°`);
       return { name, view: { pan: angle('pan', 360), tilt: angle('tilt', 90), fov: angle('fov', 179) } };
     }
+    if (leaf === 'growth') return { name, growth: growthOf(item, at, own) };
     const [day, hour] = [given(item, 'date', at), given(item, 'hour', at)];
     if (!day && !hour) return own('hour', 'a date, an hour or both', 'hour = 12');
     return {
@@ -1660,6 +1666,10 @@ function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
       'latitude = 45°',
     ),
     weather: lookup(scene, 'weather') ? weatherOf(part(scene, 'weather'), at) : undefined,
+    // (a world that says no growth is full grown)
+    growth: lookup(scene, 'growth')
+      ? growthOf(part(scene, 'growth'), at, wrongIn(part(scene, 'growth'), 'growth', 'growth', at))
+      : { grown: 1 },
     opening: lookup(scene, 'opening') ? openingOf(part(scene, 'opening'), at) : undefined,
   };
 }
@@ -1677,7 +1687,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const sky = part(scene, 'sky');
   // the forms nothing here draws yet: the scene's parts and the ground's,
   // but the ones the world reads (and a pin or a range, which the ground reads as its parts)
-  const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river', 'weather', 'opening']);
+  const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river', 'weather', 'opening', 'growth']);
   const notDrawn: string[] = [];
   const rocks: World['rocks'] = [];
   const whitewater: World['whitewater'] = [];

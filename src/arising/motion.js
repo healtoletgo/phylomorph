@@ -1,0 +1,73 @@
+// @ts-check
+// How the view comes to something by itself: a turn of the gaze, the running on of the day, the growth of everything living.
+// With nothing allowed to move by itself, each is simply there.
+import { wrap } from './lens.js';
+
+/** seconds for everything living to grow, from nothing to all its growth */
+const GROW = 16;
+
+const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
+
+/** @param {{current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
+ *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself */
+export function createMotion({ current, change, stop, still, busy }) {
+  let frame = 0;
+  let growing = 0;
+  /** Move to a view, to an hour, or both; any other hand on the view ends it. */
+  function glide(patch, seconds) {
+    cancelAnimationFrame(frame);
+    stop();
+    const from = current();
+    if (patch.date && patch.date !== from.date) change({ date: patch.date });
+    const start = current();
+    const { yaw, pitch, fov, hour } = { ...start, ...patch };
+    // the shorter way round, and always onward through the day
+    const round = wrap(yaw - start.yaw + 180, 360) - 180;
+    const onward = wrap(hour - start.hour, 24);
+    const at = (t) => ({
+      ...(patch.yaw !== undefined && {
+        yaw: start.yaw + round * t,
+        pitch: start.pitch + (pitch - start.pitch) * t,
+        fov: start.fov * (fov / start.fov) ** t,
+      }),
+      ...(patch.hour !== undefined && { hour: wrap(start.hour + onward * t, 24) }),
+    });
+    if (still()) return void change(at(1));
+    const began = performance.now();
+    // (what else changes meanwhile, such as the growth, is not its business)
+    const moved = Object.keys(at(0));
+    let expected = start;
+    const step = (now) => {
+      if (moved.some((field) => current()[field] !== expected[field]) || busy()) return;
+      const t = Math.min(1, (now - began) / 1000 / seconds);
+      change(at(ease(Math.max(0, t))));
+      expected = current();
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+  /** Let everything living grow, or draw back, to a share of its growth; one may look about meanwhile. */
+  function grow(to) {
+    cancelAnimationFrame(growing);
+    if (still()) return void change({ grown: to });
+    let then = performance.now();
+    let expected = current().grown;
+    const step = (now) => {
+      const { grown } = current();
+      if (grown !== expected || grown === to) return;
+      if (still()) return void change({ grown: to });
+      const by = Math.min(0.1, Math.max(0, now - then) / 1000) / GROW;
+      then = now;
+      if (!busy()) change({ grown: grown < to ? Math.min(to, grown + by) : Math.max(to, grown - by) });
+      expected = current().grown;
+      growing = requestAnimationFrame(step);
+    };
+    growing = requestAnimationFrame(step);
+  }
+  return {
+    glide,
+    grow,
+    /** end the turn, or the running of the day; what grows goes on growing */
+    halt: () => cancelAnimationFrame(frame),
+  };
+}

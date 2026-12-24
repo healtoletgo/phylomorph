@@ -12,6 +12,7 @@ fn smooth(from: f32, to: f32, x: f32) -> f32 {
 
 /// What the grass's colour is multiplied by; then [how much snow lies on level ground, the share of the leaves that are
 /// out, how far they have turned, how young they are], each 0 to 1; then the share of the flowers that stand.
+/// (its second number is the growth: `grown` below)
 pub(crate) fn rows(days: f64, latitude: f64) -> [[f32; 4]; ROWS] {
     const YEAR: f64 = 365.2425;
     // (the south has its summer in January)
@@ -39,8 +40,17 @@ pub(crate) fn rows(days: f64, latitude: f64) -> [[f32; 4]; ROWS] {
     [
         [grass.x, grass.y, grass.z, 0.],
         [snow, leaf, turned, young],
-        [bloom, 0., 0., 0.],
+        [bloom, 1., 1., 0.],
     ]
+}
+
+/// The rows when everything living has so much of its growth, 0 to 1: the grass comes first, and the flowers once it
+/// stands. Its height is the third number of the last row.
+pub(crate) fn grown(mut rows: [[f32; 4]; ROWS], grown: f32) -> [[f32; 4]; ROWS] {
+    rows[2][0] *= smooth(0.42, 0.7, grown);
+    rows[2][1] = grown;
+    rows[2][2] = smooth(0., 0.55, grown);
+    rows
 }
 
 #[cfg(test)]
@@ -49,7 +59,7 @@ mod tests {
     const JUNE_21_2026: f64 = 20625.;
     #[test]
     fn midsummer_changes_nothing() {
-        assert_eq!(rows(JUNE_21_2026, 46.), [[1., 1., 1., 0.], [0., 1., 0., 0.], [1., 0., 0., 0.]]);
+        assert_eq!(rows(JUNE_21_2026, 46.), [[1., 1., 1., 0.], [0., 1., 0., 0.], [1., 1., 1., 0.]]);
     }
     #[test]
     fn the_south_and_the_tropics_have_their_own_year() {

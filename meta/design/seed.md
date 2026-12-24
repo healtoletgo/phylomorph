@@ -8,6 +8,7 @@ A smooth stone lies in the grass near the other person and glows, brighter and d
 
 - a **view** turns your gaze there. A quiet button, Back to the leaves, brings it back; so does Escape;
 - a **moment** lets the day run on, always forward, to its hour, so the light moves through the leaves as it goes. A new date is taken at once, before the day runs. What a moment leaves out (its date or its hour) stays as it is;
+- a **growth** lets everything living grow, or draw back, to its share (brought-forward.md);
 - a **shoot** makes the stem grow on, with leaves of its own above. The leaves below stay, folded a little, and still do what they do. Press an open shoot and what grew from it draws back; press another and that one grows instead.
 
 Press the stone again, or Escape while you look at the plant, and all of it draws back the way it came, and your gaze returns to where it was.
@@ -50,7 +51,7 @@ and `moment` may have a `name`, which a leaf needs. A leaf may leave out its `da
 ## Language check
 
 - Words: `seed` and `shoot`, plant words from the demos' own guide (seed, stem, bud, leaf). A random seed is a `number` in this language, so the word is free. `leaves` is the list. There is no `action`, `link` or `button`: a leaf is the thing it gives.
-- Kinds: `view` and `moment` are used as they are. A leaf is one of three kinds, each with one stated effect; a fourth needs its own.
+- Kinds: `view` and `moment` are used as they are. A leaf is one of a few kinds, each with one stated effect; another needs its own.
 - Kernel: unchanged; objects with inputs.
 - Second paths: a view used both in `views` and on a leaf is written once with `let`.
 - Holes: weather cannot be a leaf until the page can change it as it runs. A leaf with no name, a `leaves` list that is empty, or one holding anything else, is refused with what to write.

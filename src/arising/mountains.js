@@ -95,7 +95,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   );
   const opened = performance.now();
   // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).
-  const windClock = { held: /** @type {number|null} */ (null) };
+  // `breath` is what someone's breathing adds to its speed (m/s), and `gone` how far it has blown (m): it blows on from
+  // where it is when its speed changes.
+  const windClock = { held: /** @type {number|null} */ (null), breath: 0, gone: 0, at: 0 };
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
@@ -103,6 +105,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     ...v8.opening,
     latitude: v8.latitude,
     haze: 1,
+    grown: v8.growth.grown,
     lift: 0,
     sun: null,
     ...view,
@@ -129,8 +132,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     ];
     if (wind) {
       const { windSpeed, windFrom, windGust } = v8.weather;
-      model.setWind(windClock.held ?? (performance.now() - opened) / 1000, windSpeed, windFrom, windGust);
+      const now = windClock.held ?? (performance.now() - opened) / 1000;
+      const speed = windSpeed + windClock.breath;
+      if (windClock.held === null) windClock.gone += speed * Math.max(0, now - windClock.at);
+      windClock.at = now;
+      model.setWind(now, speed, windFrom, windGust, windClock.held === null ? windClock.gone : speed * now);
     }
+    model.setGrown(v.grown);
     const values = model.observe(new Float64Array(args));
     return current ? model.variantUniforms(...current) : values;
   }

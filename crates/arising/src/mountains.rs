@@ -115,11 +115,15 @@ fn landscape(
             let plain = a.y(a.input3(EYE, "eye height above the sea; 1: the ground's means alone"));
             let seen = a.add(footprint, a.mul(plain, c(1e6)));
             let paint = a.input3(WEATHER + 1, "snow line, cover");
+            let snow = a.x(a.input3(SEASON + 1, "season: snow, leaves out, turned"));
+            // where the grass has not come up yet the ground under it is bare
+            let high = a.z(a.input3(SEASON + 2, "season: flowers, growth, the grass's height"));
+            let ungrown = a.sub(c(1.), high);
             let land = land::shown(
                 a,
                 a.vec(a.x(p), height, a.z(p)),
                 a.vec(a.y(attr), a.z(attr), seen),
-                a.vec(a.x(paint), a.y(paint), a.x(a.input3(SEASON + 1, "season: snow, leaves out, turned"))),
+                a.vec(a.x(paint), a.add(a.mul(c(2.), a.y(paint)), ungrown), snow),
                 way,
             );
             (land.colour, land.facing, land.open)
@@ -182,12 +186,15 @@ fn landscape(
                 past(0.25 * (grass[0] + grass[1])),
             );
             let reach = grass::reach(a, ray, n, grass);
+            // (grass still coming up is so much of its height)
+            let high = a.z(a.input3(SEASON + 2, "season: flowers, growth, the grass's height"));
+            let reach = a.mul(reach, a.add(high, c(1e-3)));
             let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
             // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen.
             // Fewer are listed farther off, each wider, so together they hide as much ground, and what shows between them
             // is the ground itself. Past the widest a blade may be they leave gaps: the mean fills those (`whole` under 1).
             let tall = 0.5 * (grass[0] + grass[1]);
-            let drawn = grass::drawn(a, a.div(footprint, c(tall)));
+            let drawn = grass::drawn(a, a.div(footprint, a.mul(c(tall), a.add(high, c(1e-3)))));
             let facing = a.sub(c(0.), a.dot(ray, n));
             let whole = a.mul(drawn, grass::whole(a, footprint, facing, distance, tall));
             let shaded = a.scale(lit, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, cover))));
@@ -291,7 +298,9 @@ fn blade_plans(a: &Arena, palette: &[f32], grass: [f32; 2]) -> (V, V) {
         ),
         a.smooth(c(0.), c(0.1), above),
     );
-    let ratio = a.div(footprint, c(0.5 * (grass[0] + grass[1])));
+    let high = a.z(a.input3(SEASON + 2, "season: flowers, growth, the grass's height"));
+    let tall = a.mul(c(0.5 * (grass[0] + grass[1])), a.add(high, c(1e-3)));
+    let ratio = a.div(footprint, tall);
     let drawn = a.vec(grass::drawn(a, ratio), stand, grass::kept(a, footprint));
     (bend, drawn)
 }
@@ -299,8 +308,10 @@ fn blade_plans(a: &Arena, palette: &[f32], grass: [f32; 2]) -> (V, V) {
 #[wasm_bindgen]
 pub struct Mountains {
     ephemeris: Ephemeris,
-    wind: [f32; 4],
+    wind: [f32; 5],
     eye_height: f32,
+    /// how much of its growth everything living has, 0 to 1
+    grown: f32,
     grass: [f32; 2],
     /// the land's own colours and number (land.rs)
     ground: land::Ground,
@@ -393,8 +404,9 @@ impl Mountains {
         let a = Arena::default();
         Ok(Self {
             ephemeris: Ephemeris::default(),
-            wind: [0., 0., 0., 0.],
+            wind: [0.; 5],
             eye_height: 0.,
+            grown: 1.,
             grass: [low, high],
             ground,
             detail: true,
@@ -427,19 +439,33 @@ impl Mountains {
         })
     }
     /// The wind of the next pictures: the clock (s), the mean speed (m/s), the bearing it comes from (degrees clockwise
-    /// from north) and the gust amount (0 to 1). Read by The Eye's sea.
+    /// from north), the gust amount (0 to 1) and how far it has blown since the scene opened (m).
     #[wasm_bindgen(js_name=setWind)]
-    pub fn set_wind(&mut self, time: f64, speed: f64, from: f64, gust: f64) -> Result<(), JsError> {
+    pub fn set_wind(
+        &mut self,
+        time: f64,
+        speed: f64,
+        from: f64,
+        gust: f64,
+        gone: f64,
+    ) -> Result<(), JsError> {
         crate::input::check(
             "Mountains.setWind",
-            &[time, speed, from, gust],
-            &["time", "wind speed", "wind bearing", "gust amount"],
+            &[time, speed, from, gust, gone],
+            &[
+                "time",
+                "wind speed",
+                "wind bearing",
+                "gust amount",
+                "way blown",
+            ],
         )?;
         self.wind = [
             time as f32,
             speed as f32,
             from.to_radians() as f32,
             gust as f32,
+            gone as f32,
         ];
         Ok(())
     }
@@ -447,6 +473,13 @@ impl Mountains {
     #[wasm_bindgen(js_name=setDetail)]
     pub fn set_detail(&mut self, on: bool) {
         self.detail = on;
+    }
+    /// How much of its growth everything living has, 0 (bare earth) to 1.
+    #[wasm_bindgen(js_name=setGrown)]
+    pub fn set_grown(&mut self, grown: f64) -> Result<(), JsError> {
+        crate::input::check("Mountains.setGrown", &[grown], &["share grown"])?;
+        self.grown = grown as f32;
+        Ok(())
     }
     /// The Eye's height above the sea (m), which the blades' light and haze read.
     #[wasm_bindgen(js_name=setEyeHeight)]
@@ -656,8 +689,8 @@ impl Mountains {
         rows[WEATHER] = [k as f32, ((light.sun.y + 0.035) * 7.).clamp(0., 1.), 0., 0.];
         rows[WEATHER + 1] = [snow as f32, cover as f32, 0., 0.];
         rows[WIND] = [self.wind[0], self.wind[1], self.wind[2], 0.];
-        rows[WIND + 1] = [self.wind[3], 0., 0., 0.];
-        let season = season::rows(days, latitude);
+        rows[WIND + 1] = [self.wind[3], self.wind[4], 0., 0.];
+        let season = season::grown(season::rows(days, latitude), self.grown);
         rows[SEASON..LIGHT].copy_from_slice(&season);
         rows[EYE] = [self.eye_height, f32::from(!self.detail), 0., 0.];
         let arriving = self.lamp.rows(light, &rows);
@@ -685,7 +718,8 @@ impl Mountains {
             self.blade_view[6] = rows[LIGHT];
             self.blade_view[6][3] = rows[LIGHT + light::ROWS - 1][0];
             self.blade_view[7..].copy_from_slice(&season);
-            self.blade_view[4] = [0., self.wind[0], self.grass[0], self.grass[1]];
+            let high = season[2][2].max(0.01);
+            self.blade_view[4] = [0., self.wind[0], high * self.grass[0], high * self.grass[1]];
         }
         Ok(self.image.uniforms().to_vec())
     }
