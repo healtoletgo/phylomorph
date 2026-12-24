@@ -75,7 +75,8 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3], ungrown: f32) -> Land {
         stand: thick,
     };
     let away = place.x.hypot(place.z);
-    let open = grassy * (1. - smooth(0.2, 0.9, thick * (1. - ungrown))).max(1. - smooth(4., 11., away));
+    let open =
+        grassy * (1. - smooth(0.2, 0.9, thick * (1. - ungrown))).max(1. - smooth(4., 11., away));
     if open > 0. {
         let soil = Vec3::new(0.2, 0.15, 0.085).lerp(Vec3::new(0.125, 0.13, 0.05), 0.5);
         let duff = Vec3::new(0.138, 0.069, 0.026)
@@ -87,7 +88,9 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3], ungrown: f32) -> Land {
                 0.05 * smooth(36., 44., away),
             );
         }
-        land.colour = land.colour.lerp(bed * (1. - 0.3 * thick * (1. - ungrown)), open);
+        land.colour = land
+            .colour
+            .lerp(bed * (1. - 0.3 * thick * (1. - ungrown)), open);
     }
     let bare = steep * (1. - white);
     if bare > 0.01 {
@@ -163,6 +166,13 @@ pub(crate) fn tint(a: &Arena, place: V, footprint: F) -> V {
 pub(crate) fn flowers(a: &Arena, place: V, how: V) -> (V, V) {
     let colour = a.lookup("flowersAt", &[place, how], |_| [0.; 3]);
     (colour, a.lookup("flowersShare", &[colour], |_| [0.; 3]))
+}
+/// How far the flowers too far to draw face the light from `way`, seen along `ray`. A flower looks up and a little toward the
+/// sun, and of its petals one sees those that face the Eye: so a low sun behind the Eye lights them well, and one before it
+/// hardly. Fitted to the mean over the petals flower_vs draws, for suns from 5 to 75 degrees high, to 0.1 (0.15 before the Eye).
+pub(crate) fn flowers_face(a: &Arena, ray: V, way: V) -> F {
+    let up = a.add(a.f(0.1), a.mul(a.f(0.7), a.y(way)));
+    a.clamp(a.sub(up, a.mul(a.f(0.33), a.dot(ray, way))), a.f(0.), a.f(1.))
 }
 /// meadow.wgsl with the meadow's number and its blades' colours (grass.rs).
 pub(crate) fn meadow_code(seed: u32) -> String {

@@ -20,7 +20,10 @@ a low sun, 4.34 to 4.56, and the sea cliff, 3.13 to 3.25. No pass, store or loop
 **Held to.** The mountains keep their colour from 57 to 4 degrees, and moved no more from one picture to the next in a slow
 pan than before (measured after the rock, not again since). The meadow keeps its colour from 50 to 4 degrees to
 about 8 percent on the whole, 26 at the worst, over 16 patches (sun and shade, June and January); before the blades' taper
-was counted in what they hide (`grass.rs`, `HIDES`) it was 16 and 51, the far grass too bright. The CPU's means follow
+was counted in what they hide (`grass.rs`, `HIDES`) it was 16 and 51, the far grass too bright. The worst was the flowers on
+sunlit hills at evening: too far to draw, they were lit as if they lay flat (`land.rs`, `flowers_face`); now it is 7 and 20.
+Where the drawn blades end, the same ground drawn with them and as the mean alone is within 6 percent in light and 5 in hue,
+June and January, noon and low sun, and the detail falls away by steps. The CPU's means follow
 the land's (`land.rs`).
 
 **Not physical, on purpose.** The mist is taken from the far place's height alone, not along the path. The air's light is

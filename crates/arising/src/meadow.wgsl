@@ -10,7 +10,7 @@ const FACING_REF = 0.25;
 const DENSITY = 624.0; // blades a square metre: 195 * GRASS_DENSITY (3.2)
 const FLOWER_SHARE = 0.6; // one tuft in so many has a flower, where they stand thickest
 const FLOWER_SIZE = 0.066; // metres across, the mean
-const FLOWER_FACE = 0.105; // how much of its square one covers as it is seen
+const FLOWER_FACE = 0.150; // how much of its square one covers as it is seen (measured: the far drifts as bright as drawn)
 const STRAY = 1.3;
 const SPECIES = 5;
 // poppy, buttercup, ox-eye daisy, cornflower, mallow: neighbours in the row mingle, and their mixtures are colours too

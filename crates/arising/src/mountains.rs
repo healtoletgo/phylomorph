@@ -235,7 +235,7 @@ fn landscape(
                     ),
                 );
                 let glow = grass::glow(a, ray, way);
-                let high = a.add(a.clamp(a.y(way), c(0.), c(1.)), glow);
+                let high = a.add(land::flowers_face(a, ray, way), glow);
                 let light = a.plus(fill, a.scale(direct, a.mul(sunlit, high)));
 
                 let part = a.mul(a.x(part), a.input(SEASON + 2, "season: flowers"));
