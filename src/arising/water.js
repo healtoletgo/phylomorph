@@ -137,8 +137,7 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
       ],
     }),
   );
-  let hitsGroup;
-  let hitsView;
+  let hitsGroup, hitsView;
   /** the ground's height at the Eye, once the land has come */
   let eye = null;
   let fresh = false;
@@ -175,6 +174,7 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
     pass.end();
   }
   return {
+    name: 'water',
     setTerrain(packed) {
       eye = packed[0] + clearance;
       fresh = true;

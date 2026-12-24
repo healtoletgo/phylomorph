@@ -199,7 +199,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       );
       if (writes) writes.record(prepared);
     }
-    if (layersOn && depthAttached) for (const layer of layers) layer.prepare?.(encoder);
+    const standing = depthAttached ? drawn : [];
+    for (const layer of standing) layer.prepare?.(encoder);
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
@@ -230,16 +231,14 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
     pass.draw(3);
-    if (layersOn && depthAttached) for (const layer of layers) layer.surface?.(pass, targetFormat);
+    for (const layer of standing) layer.surface?.(pass, targetFormat);
     if (blades && bladesOn) {
       if (!depthAttached)
         throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
       blades.encode(pass, targetFormat);
     }
-    if (layersOn && depthAttached) {
-      for (const layer of layers) layer.solid?.(pass, targetFormat);
-      for (const layer of layers) layer.blended?.(pass, targetFormat);
-    }
+    for (const layer of standing) layer.solid?.(pass, targetFormat);
+    for (const layer of standing) layer.blended?.(pass, targetFormat);
     pass.end();
     return encoder;
   }
@@ -254,6 +253,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   /** The terrain's packed grid (radial.js packGrid), kept for a layer added later. */
   let terrain = null;
   let bladesOn = true;
+  /** the layers drawn: every one of them, but what a bench leaves out */
+  let drawn = [];
   let layersOn = true;
   let depthAttached = true;
   const timing = createTiming(device, stats, submit);
@@ -319,6 +320,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
      * @param {import('./light.js').Layer} layer */
     addLayer(layer) {
       layers.push(layer);
+      if (layersOn) drawn.push(layer);
       if (terrain) layer.setTerrain?.(terrain);
       shadow.renew();
       lastWidth = 0;
@@ -326,7 +328,17 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     /** Bench only: leave the layers and every shadow out of the picture. */
     showLayers(on) {
       layersOn = on;
+      drawn = on ? [...layers] : [];
       shadow?.show(on);
+      lastWidth = 0;
+    },
+    /** Bench only: leave this one layer out of the picture (its shadow stays), or none (null). */
+    leaveOut(name) {
+      if (name !== null && !layers.some((layer) => layer.name === name))
+        throw new Error(
+          `leaveOut: no layer named ${JSON.stringify(name)}. The layers are ${layers.map((l) => l.name).join(', ')}.`,
+        );
+      drawn = layers.filter((layer) => layer.name !== name);
       lastWidth = 0;
     },
     /** Bench only: build another picture (its own shader, the same bindings and resources) before any timing; `usePicture` swaps to it. */

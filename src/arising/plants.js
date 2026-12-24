@@ -211,6 +211,7 @@ export async function createPlants(context, asked) {
     ceiling = Math.max(ceiling, Math.atan2(y + 1.05 * up, Math.max(Math.hypot(x, z) - out, 0.01)));
   }
   return {
+    name: 'plants',
     stats,
     ceiling,
     solid(pass, format) {

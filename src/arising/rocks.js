@@ -541,6 +541,7 @@ export async function createRocks(
     for (const buffer of [seedBuffer, levels, indexBuffer, instances, forms]) gpu.free(buffer);
   }
   return {
+    name: 'rocks',
     solid,
     shade(pass) {
       pass.setPipeline(shading);

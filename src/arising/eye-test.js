@@ -60,12 +60,15 @@ const REPEAT = 3;
 // picture writes no frag_depth and has no depth attachment) and grassCode (all the Eye's grass, wind and waves left out
 // of the picture: the kernel's nearest to the picture before the grass). The hits pass marches the bare ground (no
 // raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
-const SWITCHES = ['depthWrite', 'grassCode'];
+// The layers (water, plants, rocks, stones) are switched by leaving one's draws out; with depthWrite off there is no depth
+// to test them against, so all of them are out and its row says so.
+const LAYERS = ['water', 'plants', 'rocks', 'stones'];
+const SWITCHES = ['depthWrite', 'grassCode', ...LAYERS];
+const SAID = { depthWrite: 'depthWrite and every layer' };
 const ROWS = [
   { blades: true, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
   { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
   ...SWITCHES.map((off) => ({ blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) })),
-  { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, false])) },
 ];
 // `rows` are the switches measured in a view. The zoom view is a far hill at fov 5 (a phone's Frame Pressure
 // ring went purple there): the blades' listing is bounded by the screen, so the frame's blades follow its pixels.
@@ -79,8 +82,7 @@ const VIEWS = [
   {
     name: 'pan+tilt, canvas 78°',
     lens: 'canvas',
-    // the canvas lens's picture costs within 0.3 ms of the perspective's: only the blades on and off
-    rows: ROWS.slice(0, 2),
+    rows: ROWS.slice(0, 1),
     patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
   },
   {
@@ -105,7 +107,7 @@ const VIEWS = [
 ];
 
 const label = (row) =>
-  [row.blades ? 'blades' : '-blades', ...SWITCHES.map((name) => (row[name] ? name : `-${name}`))].join('·');
+  [row.blades ? 'blades' : '-blades', ...SWITCHES.filter((name) => !row[name]).map((name) => `-${name}`)].join('·');
 function percentile(values, p) {
   if (values.includes(null)) return null; // not measured on this build: n/a, never a made-up 0
   const sorted = values.toSorted((a, b) => a - b);
@@ -118,6 +120,7 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 function apply(runtime, row) {
   runtime.target.showBlades(row.blades);
   runtime.showPicture(row.grassCode, row.depthWrite);
+  runtime.target.leaveOut(LAYERS.find((name) => !row[name]) ?? null);
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
@@ -239,6 +242,7 @@ export async function measure(runtime, canvas, view, run = {}) {
   } finally {
     runtime.target.showBlades(true);
     runtime.showPicture(true, true);
+    runtime.target.leaveOut(null);
   }
   const lines = [
     `${width} × ${height} · GPU median ms by switch, blades off, each frame drawn ×${REPEAT} and timed ÷ ${REPEAT} (A forward, B reversed)`,
@@ -261,19 +265,16 @@ export async function measure(runtime, canvas, view, run = {}) {
         .map((k) => `${k} ${ms(mean(rs, metric[k]))}`)
         .join(' · ');
     const allOn = of((row) => SWITCHES.every((s) => row[s]));
-    lines.push(`${name} · picture all on · ${show(allOn)}`);
-    for (const s of SWITCHES) {
-      const off = of((row) => !row[s] && SWITCHES.every((o) => o === s || row[o]));
-      if (off.length === 0 || allOn.length === 0) {
-        lines.push(`${name} · ${s} off · not run in this view`);
-        continue;
-      }
-      const cost = mean(allOn, metric.total) - mean(off, metric.total);
+    if (allOn.length) lines.push(`${name} · picture all on · ${show(allOn)}`);
+    // one flat list, the dearest first
+    const measured = SWITCHES.map((s) => ({ s, off: of((row) => !row[s]) }))
+      .filter(({ off }) => off.length && allOn.length)
+      .map(({ s, off }) => ({ s, off, cost: mean(allOn, metric.total) - mean(off, metric.total) }))
+      .toSorted((a, b) => b.cost - a.cost);
+    for (const { s, off, cost } of measured) {
       costs.push({ view: name, switch: s, ms: cost });
-      lines.push(`${name} · ${s} off · ${show(off)} · costs ${ms(cost)} ms`);
+      lines.push(`${name} · ${SAID[s] ?? s} off · ${show(off)} · costs ${ms(cost)} ms`);
     }
-    const none = of((row) => SWITCHES.every((s) => !row[s]));
-    lines.push(`${name} · all off · ${none.length ? show(none) : 'not run in this view'}`);
     const ref = results.filter((r) => r.view === v && r.row.blades);
     lines.push(`${name} · blades on (reference) · ${show(ref)}`);
   }

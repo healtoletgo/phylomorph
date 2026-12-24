@@ -36,7 +36,7 @@ Each week has a question about how it works and something beautiful to show for 
 - [ ] The water mirrors only the sky and the sun: the land and the trees in it, the bed's own ground colour, and the moon come next. Its bed is one colour until the kernel gives the land's.
 - [ ] Grass still stands in the river until the blades read the meadow's map (Tulku).
 - [ ] Clouds and weather.
-- [ ] The plants cost the desktop about 1 to 4 ms of GPU a frame where they are in view (`npm run bench`, one run each). The phone is not measured.
+- [ ] **The plants are the dearest layer.** The iPhone (afaaaa12, 2026-12-24, GPU median, pan and tilt at 78°) takes 20.8 ms a frame with blades and 15.7 without; with the depth output and every layer out as well it takes 7.0. The bench did not yet tell the layers apart; on the desktop, where it now does, the plants are 1.6 ms of the 2.0. A still view took 26.8 ms. Bring them down without losing detail.
 
 ## Waiting on Shawn
 - [x] **A phone bench after the blade-pool changes.** The later LRU fix (a43f90f) brought the worst work on arrival down to 7–20 ms per view. [H]

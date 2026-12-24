@@ -123,6 +123,7 @@ export async function createStones({ device, code, layout, group, formats, depth
     stats.pipelineBuilds++;
   }
   return {
+    name: 'stones',
     solid(pass, format) {
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);
