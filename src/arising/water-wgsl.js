@@ -376,10 +376,12 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   r.y = abs(r.y) + sd * exp(-v.y / (sd + 0.02));
   r = normalize(r);
   let land = landMirrored(xz, level, r, sd);
-  var mir = skyAt(north(r));
-  // a narrow direct image, never a flash wider than its light: the land's shadow on the water hides it there
-  mir += past * sunSeen() * bodySeen(r, north(sunWay()), sunFalloff(), rough, v.y);
-  mir = mix(mir, land.rgb, land.a);
+  var mir = land.rgb;
+  if (land.a < 0.999) {
+    // a narrow direct image, never a flash wider than its light: the land's shadow on the water hides it there
+    let sky = skyAt(north(r)) + past * sunSeen() * bodySeen(r, north(sunWay()), sunFalloff(), rough, v.y);
+    mir = mix(sky, land.rgb, land.a);
+  }
   // Schlick's mirror share for water (0.02 looking straight down), less at a grazing look where waves are unseen
   let fres = 0.02 + 0.98 * pow(1.0 - facing, 5.0 * exp(-2.69 * sd)) / (1.0 + 4.0 * pow(sd, 1.5));
 

@@ -8,8 +8,10 @@ import { columns, rings } from './radial.js';
 // land it meets is one profile, the same whatever the view or the hour. The store holds no light: what the ray meets is
 // lit in the picture that shows it. It is as wide as every second ring and as tall as the bearings. Its layers:
 // 0 to 2: how far the land is (log2 of 1 + metres) at STEPS equal shares of the steepest tangent ahead, four a layer;
-// 3: that tangent, `rim`, seen from the water's level there, and the two nearest trees that stand across the bearing (their
-// places among those pictured, from 1; 0: none); 4: the land's own colour, and its height over the Eye.
+// 3: that tangent, `rim`, seen from the water's level there; the two nearest trees that stand across the bearing (their
+// places among those pictured, from 1; 0: none); how steeply the land climbs there to the north; 4: the land's own colour,
+// and how steeply it climbs to the east. (The slope is kept, for working it out in the picture took a third of the mirror's
+// time, and slowed even the water that shows no land.)
 const STEPS = 12;
 const RIM = STEPS / 4;
 const COLOUR = RIM + 1;
@@ -25,6 +27,10 @@ ${PICTURED}
 @group(1) @binding(2) var<uniform> snow: vec4f;    // the snow line, and whether there is snow over it
 const TAPS = 112;
 const FARTHEST = ${FARTHEST}.0;
+/** how steeply the land climbs to the east and to the north, over a hundredth of its distance */
+fn slopeAt(r: f32, bearing: f32) -> vec2f {
+  return terrainSlope(vec2f(cos(bearing), -sin(bearing)) * max(r, 0.01), max(0.01 * r, 0.5));
+}
 @compute @workgroup_size(8, 8) fn profile_cs(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= ${width()}u || id.y >= ${columns}u) { return; }
   let row = 2u * id.x;
@@ -74,7 +80,7 @@ const FARTHEST = ${FARTHEST}.0;
     if (away < near.x) { near = vec2f(away, near.x); two = vec2f(f32(i + 1u), two.x); }
     else if (away < near.y) { near.y = away; two.y = f32(i + 1u); }
   }
-  textureStore(made, id.xy, ${RIM}, vec4f(rim, two, 0.0));
+  textureStore(made, id.xy, ${RIM}, vec4f(rim, two, slopeAt(r, bearing).y));
 }
 // the ground's means (land.wgsl), under the share of it that is meadow: its grass and the flowers in it
 @compute @workgroup_size(8, 8) fn colour_cs(@builtin(global_invocation_id) id: vec3u) {
@@ -95,7 +101,7 @@ const FARTHEST = ${FARTHEST}.0;
     let place = vec3f(p.x, ground.x, -p.y);
     colour = mix(colour, flowerMean(place), flowerCovers(place, 1.0, 0.2) * view[9].x * stands);
   }
-  textureStore(made, id.xy, ${COLOUR}, vec4f(colour, ground.x - grid[0] - terrainClearance));
+  textureStore(made, id.xy, ${COLOUR}, vec4f(colour, slopeAt(r, bearing).x));
 }
 `;
 
@@ -153,8 +159,7 @@ fn treeMirrored(which: f32, p: vec2f, level: f32, way: vec2f, tanE: f32, spread:
   let n = north(normalize(vec3f(across.x * e.x - away.x * front, e.y + 0.15, across.y * e.x - away.y * front)));
   let place = north(met);
   let sun = smoothstep(-0.35, 0.8, dot(n, lightWay())) * landPast(place, max(met.y - tree.foot.y, 0.0));
-  let lit = air_evaluate(root * root * lightOn(n, sun, 0.8, place), north(vec3f(way.x, tanE, way.y) * far));
-  return Met(vec4f(lit, 1.0) * seen.a, far);
+  return Met(vec4f(root * root * lightOn(n, sun, 0.8, place), 1.0) * seen.a, far);
 }
 /** The land and the trees a ray r that leaves the water at p (x, z; level over the Eye) meets: their colour in the light and
  * through the air between; and the share of the ray's spread (radians) that meets them and not sky. */
@@ -188,23 +193,25 @@ fn landMirrored(p: vec2f, level: f32, r: vec3f, spread: f32) -> vec4f {
     stand += (1.0 - stand.a) * second.colour;
     tree = min(tree, second.far);
   }
-  let alone = vec4f(stand.rgb / max(stand.a, 1e-4), stand.a);
-  if (share <= 0.0) { return alone; }
-  s = mirrorFar(q, clamp(tanE / max(rim, 1e-4), 0.0, 1.0));
-  if (tree < s && stand.a >= 0.99) { return alone; }
-  let met = p + way * s;
-  let seen = mirrorAt(polarOf(met), ${COLOUR});
-  let at = north(vec3f(met.x, seen.w, met.y));
-  let slope = terrainSlope(at.xz, max(0.01 * length(met), 0.5));
-  let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
-  // (the eye's night comes with the water's own colour)
-  let colour = air_evaluate(seen.rgb * lightOn(n, max(dot(n, lightWay()), 0.0) * landPast(at, 0.0), 0.85, at),
-    north(vec3f(way.x * s, seen.w, way.y * s)));
+  var ground = 0.0;
+  if (share > 0.0) { s = mirrorFar(q, clamp(tanE / max(rim, 1e-4), 0.0, 1.0)); }
   // whichever is nearer stands before the other
-  let ground = select(share, share * (1.0 - stand.a), tree < s);
-  if (tree >= s) { stand *= 1.0 - share; }
-  let covered = ground + stand.a;
-  return vec4f((colour * ground + stand.rgb) / max(covered, 1e-4), covered);
+  let behind = tree < s;
+  if (share > 0.0 && !(behind && stand.a >= 0.99)) {
+    let met = p + way * s;
+    let there = polarOf(met);
+    let seen = mirrorAt(there, ${COLOUR});
+    let n = normalize(vec3f(-seen.w, 1.0, -mirrorAt(there, ${RIM}).w));
+    let at = north(vec3f(met.x, level + tanE * s, met.y));
+    ground = select(share, share * (1.0 - stand.a), behind);
+    if (!behind) { stand *= 1.0 - share; }
+    stand += vec4f(seen.rgb * lightOn(n, max(dot(n, lightWay()), 0.0) * landPast(at, 0.0), 0.85, at), 1.0) * ground;
+  }
+  if (stand.a <= 0.0) { return stand; }
+  // All of it is seen through the air once, from as far as it is on the mean: the air works out the sky at the horizon, dear
+  // even to carry. (The eye's night comes with the water's own colour.)
+  let far = mix(tree, s, ground / stand.a);
+  return vec4f(air_evaluate(stand.rgb / stand.a, north(vec3f(way.x * far, level + tanE * far, way.y * far))), stand.a);
 }`;
 
 /**

@@ -28,7 +28,7 @@ the flowers for the share that is meadow. The water's bed store keeps its one jo
 
 ## What the water's pixel does
 Where it reads the sky for its turned ray `r`, it asks first whether land is ahead: `rim > 0` and `r` is not well over it.
-If so it reads how far that land is, its colour and height, its facing from the terrain's own slope, and
+If so it reads how far that land is, its colour and slope, and
 lights it as everything else is lit: `lightOn`, `landPast` (so the land's and the clouds' shadows hold), `weathered`. The
 share of the ray's spread that meets land is mixed with the sky; the sun's image is hidden by the same share. Open sea
 pays one read.
@@ -37,6 +37,8 @@ pays one read.
 - No boulders and no crags in the profile, as now in the water's bed. (backlog: "The crags are only in the picture".)
 - The grass and the small stones add nothing to the land's height in the profile.
 - The ground under the sea has the shore's own colour, not a bed's.
+- The slope of the land is in the store beside its colour. Worked out in the picture it took 0.2 ms of the mirror's 0.6 in the
+  river close by, and 0.1 on the open sea, where no land shows: a dear piece of a program slows every pixel that carries it.
 - The trees came second, by a small picture of each ([water-trees.md](water-trees.md)).
 
 ## Language check
