@@ -5,6 +5,7 @@ import { allocator, compileWGSL } from './gpu.js';
 import { DROPS as DROPS_LAST } from './lengths.js';
 import { project } from './lens.js';
 import { darkness } from './light.js';
+import { estuary } from './shape.js';
 
 // One thing becoming another: it gives itself up as drops, which leave it from their places on it, travel, and settle at
 // places on the other; after a while they go home and it is whole again (meta/design/brought-forward.md). A thing takes
@@ -112,13 +113,16 @@ const onDisc = (i) => {
   const [r, a] = [Math.sqrt((i + 0.5) / DROPS), i * 2.399963229728653];
   return [r * Math.cos(a), r * Math.sin(a)];
 };
-const PETALS = [
-  [0.3, 0.42, 1, 8],
-  [0.96, 0.96, 0.93, 13],
-  [0.95, 0.42, 0.72, 5],
-  [1, 0.78, 0.2, 5],
-  [0.62, 0.36, 0.95, 6],
-];
+const { flowers: FLOWERS } = estuary.meadow;
+/** a linear light as the screen is given it (these drops are not lit) */
+const encoded = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
+/** a flower of the meadow's: its colour, somewhere between its petals' two, and how many petals */
+function flowerFrom(chance) {
+  const { petals, petalCount } = FLOWERS[Math.floor(chance() * FLOWERS.length)];
+  const [from, to] = petals.color;
+  const own = chance();
+  return [...from.map((x, i) => encoded(x + own * (to[i] - x))), petalCount];
+}
 
 /** why the sun (0) or the moon (1) is out of sight, or null */
 export const outOfSight = (v, index) => {
@@ -169,6 +173,7 @@ const THINGS = {
   },
   flowers: {
     grows: true,
+    hidden: () => (FLOWERS.length ? null : 'No flowers grow in this meadow.'),
     places(_, view, land, chance) {
       return Array.from({ length: DROPS }, () => {
         // (as many to a piece of what one sees, not of the ground)
@@ -178,9 +183,9 @@ const THINGS = {
           return [away * Math.sin(pan), away * Math.cos(pan)];
         }, land);
         const away = Math.hypot(east, north);
-        const [r, g, b, petals] = PETALS[Math.floor(chance() ** 1.3 * PETALS.length)];
+        const flower = flowerFrom(chance);
         const up = land.height(east, north) - land.eye + 0.34 + 0.4 * chance();
-        return [east, up, north, 0.022 + 0.022 * chance() + 0.0012 * away, r, g, b, petals];
+        return [east, up, north, 0.022 + 0.022 * chance() + 0.0012 * away, ...flower];
       });
     },
   },

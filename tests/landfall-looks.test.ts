@@ -124,3 +124,42 @@ test('the ground says its soil and its pebbles', () => {
   assert.match(diagOf('part odd = grass { matter = ranged }', ranged).help, /let mine = .* above the world/);
   for (const soil of ['grassMatter', 'streamMatter']) assert.throws(of(soil), /takes one matter that lets no light by/);
 });
+
+test('the meadow says its flowers, and a mistake in one is refused', () => {
+  const flowers = (more: string, above = '') =>
+    world(`${above}\n${scene.replace('part meadow = grass {', (was) => `${was} ${more}`)}`, prelude).meadow?.flowers;
+  const w = built();
+  assert.equal(w.meadow?.flowers.length, 5);
+  near(w.meadow?.flowers[0]?.petals.color[0] ?? [], [0.8, 0.075, 0.02]);
+  assert.deepEqual(flowers('flowers = []'), []);
+  const [blue] =
+    flowers(
+      'flowers = [flax]',
+      'let flax = cornflower { petalCount = 5; petals = matter(color(0.4, 0.1, 270°, 1)..color(0.6, 0.1, 270°, 1), 0.8, 0.5) }',
+    ) ?? [];
+  assert.ok(blue && blue.petalCount === 5 && blue.petals.transmission === 0.5);
+  assert.notDeepEqual(blue.petals.color[0], blue.petals.color[1]);
+  const said = (more: string) => {
+    try {
+      flowers(more);
+    } catch (e) {
+      const d = e instanceof DiagError ? e : (e as Error).cause;
+      if (d instanceof DiagError) return `${d.diag.message} ${d.diag.help}`;
+      throw e;
+    }
+    return assert.fail(more);
+  };
+  for (const [more, wrong] of [
+    ['flowers = [pine]', /made from flower, .* flowers = \[/],
+    ['flowers = 3', /Expected List.* Write a List/],
+    ['flowers = [poppy { petalCount = 11 }]', /petalCount from 1 to 10.* petalCount = 5/],
+    ['flowers = [poppy { petalCount = 4.5 }]', /a whole number of petals/],
+    ['flowers = [poppy { cup = 0.5 }]', /Expected Angle/],
+    ['flowers = [poppy { cup = 100° }]', /cup from 0 to 90°.* cup = 20°/],
+    ['flowers = [poppy { petals = needleMatter }]', /petals with a plain transmission.* let mine = .* above the world/],
+    ['matter = steeper(grassMatter, rockMatter, 30°, 0.2)', /one matter for its blades.* above the world/],
+    ['flowers = [flower { petalCount = 5 }]', /petalWidth from/],
+  ] as const)
+    assert.match(said(more), wrong, more);
+  assert.match(diagOf('part lone = poppy { cup = 3° }').message, /grows in grass/);
+});

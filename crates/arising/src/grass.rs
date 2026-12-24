@@ -1,24 +1,15 @@
 // The far grass: what a footprint of a grass stand shows, the blades' mean alone (meta/design/arising-grass.md, "The
-// grass"). Landfall's meadow, ported (src/landfall/populations.ts): the blade colours MD_BASE to MD_TIP, bladeShade's
+// grass"). Landfall's meadow, ported (src/landfall/populations.ts): the blade's colours from root to tip (meadow.rs), bladeShade's
 // light (tips brighter, the glow where the light is behind a blade, dimmed toward the root), and the share of the
 // ground the blades hide from this angle (`hidden`, `seenSquare`). The blades bend by the filtered wind at the place.
 use crate::{
     day::product,
+    meadow::{Meadow, HIDES},
     wind::{wind, Frame},
     Arena, F, V,
 };
 
 const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
-/// a blade at its root and its tip, linear, before the light (MEADOW_ROOT and MEADOW_TIP in the WGSL)
-pub(crate) const BASE: [f32; 3] = [0.034, 0.064, 0.011];
-pub(crate) const TIP: [f32; 3] = [0.15, 0.22, 0.038];
-/// the most of the sun that comes through a thin blade or petal (MEADOW_THROUGH)
-pub(crate) const THROUGH: f32 = 0.9;
-/// How many blades (`reach`) hide the lower half of one behind them; `reach` of them hide reach / (reach + this) of it. The
-/// form is the one blades that taper have: their thin tips hide little, so one sees farther down into a stand than between
-/// straight blades. The sum for the taper blade_vs draws gives 6.3; measured, 4.2 holds sixteen patches nearest their
-/// colour at 4 degrees, out to 50, for real blades differ in height and the tall ones show more.
-pub(crate) const HIDES: f32 = 4.2;
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
 /// the share of the blades still drawn where the mean begins to take over: `kept` at 0.07 m a pixel, 6 pixels to a blade
 /// of 0.4 m
@@ -119,6 +110,7 @@ pub(crate) fn reach(a: &Arena, ray: V, normal: V, height: [f32; 2]) -> F {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn stand(
     a: &Arena,
+    meadow: &Meadow,
     ray: V,
     reach: F,
     lean: V,
@@ -130,11 +122,11 @@ pub(crate) fn stand(
 ) -> V {
     let c = |x| a.f(x);
     let square = a.sub(c(1.), a.div(c(0.7), a.add(c(1.), a.mul(c(0.02), reach))));
-    let albedo = product(a, tint, a.mix(a.v(BASE), a.v(TIP), square));
+    let albedo = product(a, tint, a.mix(a.v(meadow.root), a.v(meadow.tip), square));
     // what the neighbours hide of a blade, less what the few still drawn at the hand-off hide of each other
     let hides = |reach: F| a.div(reach, a.add(reach, c(HIDES)));
     let hidden = a.sub(hides(reach), hides(a.mul(reach, c(HANDED_ON))));
-    let glow = glow(a, ray, way);
+    let glow = glow(a, ray, way, meadow.through);
     // Blades face every way, each seen from its lit or its dark side: on the mean toward the Eye by 2/pi. Bent by the
     // wind they face up a little too, more so higher up.
     let level = a.norm(a.vec(a.sub(c(0.), a.x(ray)), c(0.), a.sub(c(0.), a.z(ray))));
@@ -173,11 +165,11 @@ pub(crate) fn stand(
     );
     product(a, albedo, light)
 }
-/// How much of the sun comes through the grass and its flowers toward the Eye: the most where they stand before it.
-pub(crate) fn glow(a: &Arena, ray: V, way: V) -> F {
+/// How much of the sun comes through the grass or its flowers toward the Eye: `through`, where they stand before it.
+pub(crate) fn glow(a: &Arena, ray: V, way: V, through: f32) -> F {
     let c = |x| a.f(x);
     a.mul(
-        c(THROUGH),
+        c(through),
         a.pow(a.clamp(a.dot(ray, way), c(0.), c(1.)), c(3.)),
     )
 }

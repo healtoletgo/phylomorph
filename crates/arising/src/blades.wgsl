@@ -81,11 +81,11 @@ fn unpackLight(word: u32) -> vec3f {
 }
 
 /** Light a vertex of the meadow: height t up its own blade, facing n, `above` the ground at its root, on ground
- * that faces `normal`; `first`: it is the first corner of a triangle. */
-fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec3f, above: f32, normal: vec3f) {
+ * that faces `normal`; `first`: it is the first corner of a triangle; `through`: the most of the sun it lets by. */
+fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec3f, above: f32, normal: vec3f, through: f32) {
     let sun = view[6].xyz;
     (*out).colour.w = groundPast(root, above);
-    (*out).how = vec3f(t, dot(n, sun), MEADOW_THROUGH * pow(max(dot(normalize(root), sun), 0.0), 3.0));
+    (*out).how = vec3f(t, dot(n, sun), through * pow(max(dot(normalize(root), sun), 0.0), 3.0));
     if !first { return; }
     let ground = smoothstep(0.0, 0.15, dot(normal, sun));
     let air = air_evaluate(vec3f(0.0), root);
@@ -409,6 +409,7 @@ fn alongCurve(root: vec3f, c: Curve, t: f32) -> vec3f {
     let colour = mix(MEADOW_ROOT, MEADOW_TIP, mix(shown.y, t * t, shown.z)) * mix(vec3f(1.0), vec3f(0.65, 0.9, 1.3), shown.w);
     out.colour = vec4f(colour * unpackLight(it.tone), 0.0);
     out.light.w = it.flowers;
-    meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal);
+    let through = mix(MEADOW_THROUGH, FLOWERS_THROUGH, unpack4x8unorm(it.flowers).w);
+    meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal, through);
     return out;
 }

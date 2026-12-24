@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Node } from '../src/landfall/field.ts';
-import { lookup, type Obj, read, worldOf } from '../src/landfall/form/eval.ts';
+import { type Flower, lookup, type Obj, read, worldOf } from '../src/landfall/form/eval.ts';
 import { DU, NT, NU, R0 } from '../src/landfall/grid.ts';
 import { sceneOf } from '../src/landfall/world.ts';
 import { forPage } from './arising-leaves.ts';
@@ -121,6 +121,10 @@ const [rock, snow] = world.matter.layers;
 if (!rock || !snow || rock.by !== 'slope' || snow.by !== 'height' || !world.meadow)
   throw new Error('Unexpected materials');
 const meadow = world.meadow;
+const five = ({ color, transmission }: Flower['petals']) => ({
+  color: color.map((c) => c.map((x) => Number(x.toPrecision(5)))),
+  transmission,
+});
 const fixture = {
   provenance: { source, prelude },
   units: {
@@ -130,6 +134,7 @@ const fixture = {
     windSpeed: 'metres per second',
     visibility: 'kilometres',
     materials: 'sRGB',
+    flowers: 'linear light',
     rockAngle: 'radians',
   },
   grid: { columns: NT, rows: NU + 1, radialScale: R0, step: DU },
@@ -162,6 +167,12 @@ const fixture = {
     where: meadow.where,
     damping: meadow.damping,
     lean: meadow.lean,
+    transmission: meadow.matter.transmission,
+    flowers: meadow.flowers.map(({ petals, middle, ...shape }) => ({
+      ...shape,
+      petals: five(petals),
+      middle: five(middle),
+    })),
   },
   primarySummit: 'summit',
   pins,

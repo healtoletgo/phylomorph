@@ -171,18 +171,8 @@ pub(crate) fn flowers(a: &Arena, place: V, how: V) -> (V, V) {
 }
 /// How far the flowers too far to draw face the light from `way`, seen along `ray`. A flower looks up and a little toward the
 /// sun, and of its petals one sees those that face the Eye: so a low sun behind the Eye lights them well, and one before it
-/// hardly. Fitted to the mean over the petals flower_vs draws, for suns from 5 to 75 degrees high, to 0.1 (0.15 before the Eye).
+/// hardly. Fitted to the mean over the petals flower_vs draws of the prelude's five kinds, for suns from 5 to 75 degrees high, to 0.1 (0.15 before the Eye).
 pub(crate) fn flowers_face(a: &Arena, ray: V, way: V) -> F {
     let up = a.add(a.f(0.1), a.mul(a.f(0.7), a.y(way)));
     a.clamp(a.sub(up, a.mul(a.f(0.33), a.dot(ray, way))), a.f(0.), a.f(1.))
-}
-/// meadow.wgsl with the meadow's number and its blades' colours (grass.rs).
-pub(crate) fn meadow_code(seed: u32) -> String {
-    use crate::grass::{BASE, HIDES, THROUGH, TIP};
-    let v = |c: [f32; 3]| format!("vec3f({:?}, {:?}, {:?})", c[0], c[1], c[2]);
-    format!(
-        "const MEADOW_SEED = {seed}u;\nconst MEADOW_ROOT = {};\nconst MEADOW_TIP = {};\nconst MEADOW_THROUGH = {THROUGH:?};\nconst MEADOW_HIDES = {HIDES:?};\n{}",
-        v(BASE), v(TIP),
-        include_str!("meadow.wgsl")
-    )
 }

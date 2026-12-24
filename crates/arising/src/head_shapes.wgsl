@@ -65,6 +65,6 @@ struct Head {
     // straw, some of them purple (half, as the light doubles a tip's)
     out.colour = vec4f(mix(vec3f(0.17, 0.125, 0.052), vec3f(0.125, 0.085, 0.062), look.y) * (0.75 + 0.5 * corner.x), 0.0);
     out.light.w = 0u;
-    meadowLit(&out, k % 3u == 0u, look.x + (1.0 - look.x) * t, n, root, p.y - root.y, unpackNormal(it.own));
+    meadowLit(&out, k % 3u == 0u, look.x + (1.0 - look.x) * t, n, root, p.y - root.y, unpackNormal(it.own), MEADOW_THROUGH);
     return out;
 }

@@ -1,6 +1,7 @@
 import { outOfSight } from './becoming.js';
 import { body } from './clock.js';
 import { ease } from './curves.js';
+import { estuary } from './shape.js';
 
 // Attending: the light of attention (attention.js) rests on one thing after another, so many breaths on each. It
 // brightens on each breath in and softens on each breath out, and on the last of them a ring of light runs out from the
@@ -53,6 +54,7 @@ export function createAttending(_context, { things: { people }, bodies, still, f
       return { at: () => place, view: { pan: view.pan, tilt: 26, fov: Math.max(74, view.fov) }, foot: null };
     }
     if (thing === 'flowers') {
+      if (!estuary.meadow.flowers.length) return { hidden: 'No flowers grow in this meadow.' };
       const { water, height } = land;
       const dry = MEADOW.map((away) => [Math.sin(view.pan * rad), Math.cos(view.pan * rad)].map((x) => away * x)).find(
         ([x, y]) => height(x, y) > water(x, y),

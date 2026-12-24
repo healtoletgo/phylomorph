@@ -11,7 +11,7 @@
 let plain = matter(color(0.5, 0, 0°, 1), 0.5, 0)
 // The land's three matters (Terrain's materials, the grass's colour seen from far, the rock's blue grey, the snow)
 // the meadow's green (2026-12-14, from Shawn's meadow photos; the blades' MD_BASE..MD_TIP at 0.4)
-let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.2)
+let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.9)
 let rockMatter = matter(color(0.54, 0.027, 78°, 1), 0.6, 0)
 let soilMatter = matter(color(0.5376, 0.0409, 79.8°, 1), 0.9, 0)
 let pebbleMatter = matter(color(0.5882, 0.0234, 86.7°, 1), 0.8, 0)
@@ -129,6 +129,43 @@ let whitewater = object {
   input bend: Length = 0m
   input cover: Number = 1
 }
+// A flower of the meadow: its petals round its middle, `width` across the whole of it. A petal is `petalWidth` of its
+// own length wide and stands up from flat by `cup`; the middle is `middleWidth` of the flower's width. Where a color is
+// a range, each flower is somewhere between the two. (No flower's roughness is read yet.)
+let flower = object {
+  input petalCount: Number        // a whole number, 1 to 10
+  input petalWidth: Number
+  input cup: Angle                // 0° flat, 90° upright
+  input width: Length
+  input middleWidth: Number
+  input petals: Matter
+  input middle: Matter
+}
+let poppy = flower {
+  petalCount = 4; petalWidth = 1.25; cup = 31.5°; width = 8.91cm; middleWidth = 0.17
+  petals = matter(color(0.6304, 0.1966, 34.8°, 1), 0.8, 0.9)
+  middle = matter(color(0.2558, 0.014, 326°, 1), 0.8, 0.9)
+}
+let buttercup = flower {
+  petalCount = 5; petalWidth = 0.95; cup = 28.6°; width = 4.62cm; middleWidth = 0.24
+  petals = matter(color(0.8414, 0.1639, 90.6°, 1), 0.8, 0.9)
+  middle = matter(color(0.7294, 0.1437, 89.3°, 1), 0.8, 0.9)
+}
+let oxeyeDaisy = flower {
+  petalCount = 10; petalWidth = 0.34; cup = 3.4°; width = 6.93cm; middleWidth = 0.3
+  petals = matter(color(0.9183, 0.0106, 106.6°, 1), 0.8, 0.9)
+  middle = matter(color(0.7753, 0.1493, 85.5°, 1), 0.8, 0.9)
+}
+let cornflower = flower {
+  petalCount = 8; petalWidth = 0.55; cup = 25.8°; width = 5.94cm; middleWidth = 0.24
+  petals = matter(color(0.5656, 0.1964, 272.3°, 1), 0.8, 0.9)
+  middle = matter(color(0.4171, 0.1617, 294.1°, 1), 0.8, 0.9)
+}
+let mallow = flower {
+  petalCount = 5; petalWidth = 0.85; cup = 17.2°; width = 6.6cm; middleWidth = 0.14
+  petals = matter(color(0.6399, 0.194, 334.1°, 1), 0.8, 0.9)
+  middle = matter(color(0.8416, 0.0349, 36.3°, 1), 0.8, 0.9)
+}
 // A stand of grass: blades everywhere `where` is positive (a share, 0 to 1:
 // smoothstep(0m, 50cm, inland(coast.course, 2m)) is one), thinned where the land is
 // steep or high (its matter). A blade's height and a tuft's width are drawn
@@ -138,7 +175,11 @@ let grass = object {
   input where: Field = 1
   input height: Range = 29cm..81cm
   input tuftWidth: Range = 13cm..29cm
+  // a blade is darker than this at its root and lighter at its tip
   input matter: Matter = grassMatter
+  // The kinds that flower in it, up to 12. Neighbours in the list grow mingled, and the last with the first; an empty
+  // list is a meadow without flowers.
+  input flowers: List = [poppy, buttercup, oxeyeDaisy, cornflower, mallow]
   // The share of the wind's push this grass does not take (0: it blows; 1: nothing moves), and how far it lies at rest
   // (0 upright, 1 flat): shares 0 to 1, each a number or a field painted over the ground.
   input damping: Field = 0

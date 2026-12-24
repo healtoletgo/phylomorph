@@ -9,21 +9,11 @@ const PIXEL_BLADES = 0.5;
 const FACING_REF = 0.25;
 const DENSITY = 624.0; // blades a square metre: 195 * GRASS_DENSITY (3.2)
 const FLOWER_SHARE = 0.6; // one tuft in so many has a flower, where they stand thickest
-const FLOWER_SIZE = 0.066; // metres across, the mean
-const FLOWER_FACE = 0.150; // how much of its square one covers as it is seen (measured: the far drifts as bright as drawn)
 const STRAY = 1.3;
-const SPECIES = 5;
-// poppy, buttercup, ox-eye daisy, cornflower, mallow: neighbours in the row mingle, and their mixtures are colours too
-const PETAL = array<vec3f, 5>(vec3f(0.80, 0.075, 0.02), vec3f(0.90, 0.56, 0.02), vec3f(0.78, 0.78, 0.72),
-    vec3f(0.085, 0.13, 0.80), vec3f(0.62, 0.09, 0.50));
-const MIDDLE = array<vec3f, 5>(vec3f(0.02, 0.015, 0.02), vec3f(0.60, 0.36, 0.01), vec3f(0.75, 0.42, 0.02),
-    vec3f(0.09, 0.03, 0.32), vec3f(0.75, 0.55, 0.50));
-// how many petals; how wide one is for its length; how far they stand up from flat; the flower's size; its middle's share
-const PETALS = array<f32, 5>(4.0, 5.0, 10.0, 8.0, 5.0);
-const WIDE = array<f32, 5>(1.25, 0.95, 0.34, 0.55, 0.85);
-const CUP = array<f32, 5>(0.55, 0.50, 0.06, 0.45, 0.30);
-const ACROSS = array<f32, 5>(1.35, 0.70, 1.05, 0.90, 1.0);
-const INNER = array<f32, 5>(0.17, 0.24, 0.30, 0.24, 0.14);
+// The kinds of flower are the scene's (grass { flowers }, written here by meadow.rs), SPECIES of them, a list for each thing
+// one is told by: neighbours in it mingle, and their mixtures are colours too. PETALS: how many; WIDE: how wide one is for its
+// length; CUP: how far they stand up from flat; ACROSS: the flower's size, of the mean one's (FLOWER_SIZE, metres); INNER: its
+// middle's share of it; its colours, each from one to another. FLOWER_FACE: how much of its square one covers as it is seen.
 
 /** the broad patches of warmer seed grass, 0 to 1, as far as a pixel of f metres shows them */
 fn meadowGrain(xz: vec2f, f: f32) -> f32 {
@@ -51,7 +41,12 @@ fn meadowThin(facing: f32, f: f32, n: f32) -> f32 {
 fn petalsArea(kind: i32) -> f32 { return 0.45 * PETALS[kind] * WIDE[kind]; }
 fn middleArea(kind: i32) -> f32 { return 2.6 * INNER[kind] * INNER[kind]; }
 fn middleShare(kind: i32) -> f32 { return middleArea(kind) / (petalsArea(kind) + middleArea(kind)); }
-fn flowerCol(kind: i32, tone: f32) -> vec3f { return mix(0.9 * tone * PETAL[kind], MIDDLE[kind], middleShare(kind)); }
+/** a flower's petals and its middle, `own` of the way from one of their colours to the other */
+fn petalCol(kind: i32, own: f32) -> vec3f { return mix(PETAL_FROM[kind], PETAL_TO[kind], own); }
+fn middleCol(kind: i32, own: f32) -> vec3f { return mix(MIDDLE_FROM[kind], MIDDLE_TO[kind], own); }
+fn flowerCol(kind: i32, tone: f32, own: f32) -> vec3f {
+    return mix(0.9 * tone * petalCol(kind, own), middleCol(kind, own), middleShare(kind));
+}
 
 // Flowers lie as the land does, but for the meadow round the Eye, which keeps its own beds: how far out of it, 0 to 1
 fn flowerOut(g: vec3f) -> f32 { return smoothstep(75.0, 125.0, length(g.xz)); }
@@ -86,13 +81,13 @@ fn flowerDrift(g: vec3f, f: f32) -> f32 {
     if out_ >= 1.0 { return landDrift(g, f); }
     return mix(meadowDrift(g.xz), landDrift(g, f), out_);
 }
-// the kind that leads at a place; a flower strays from it by its own number
+// the kind that leads at a place (the noise goes round the whole list, and on, so that each kind leads somewhere); a flower strays from it by its own number
 fn flowerLead(g: vec3f) -> f32 {
     let salt = streamSalt(MEADOW_SEED, S_FLOWER_KIND);
-    var lead = 7.0 * vnoise(g.xz * 0.018, salt);
+    var lead = 1.4 * f32(SPECIES) * vnoise(g.xz * 0.018, salt);
     let out_ = flowerOut(g);
     if out_ > 0.0 {
-        let one = 9.0 * vnoise(g.xz * 0.009 + 11.0, salt);
+        let one = 1.8 * f32(SPECIES) * vnoise(g.xz * 0.009 + 11.0, salt);
         lead = mix(lead, floor(one) + smoothstep(0.85, 1.0, fract(one)) - 0.2, out_);
     }
     return max(lead, 0.0) + mix(0.8, 0.6, out_) * vnoise(g.xz * 0.31, salt);
@@ -100,6 +95,7 @@ fn flowerLead(g: vec3f) -> f32 {
 fn flowerKind(g: vec3f, own: f32) -> i32 { return i32(flowerLead(g) + STRAY * own) % SPECIES; }
 /** the mean colour of the flowers there: each kind by the share of the numbers that choose it, and by its size */
 fn flowerMean(g: vec3f) -> vec3f {
+    if !FLOWERS_ANY { return vec3f(0.0); }
     let from_ = flowerLead(g);
     var sum = vec3f(0.0);
     var all_ = 0.0;
@@ -109,7 +105,7 @@ fn flowerMean(g: vec3f) -> vec3f {
         let part = max(0.0, min(from_ + STRAY, k + 1.0) - max(from_, k)) * ACROSS[kind] * ACROSS[kind]
             * (petalsArea(kind) + middleArea(kind));
         all_ += part;
-        sum += part * flowerCol(kind, 1.0);
+        sum += part * flowerCol(kind, 1.0, 0.5);
     }
     return sum / all_;
 }
@@ -118,7 +114,7 @@ fn flowerSeen(f: f32) -> f32 { return resolved(0.7 * FLOWER_SIZE, f); }
 /** the share of the meadow's colour that is flowers not drawn, too small or thinned with the blades they stand by: what
  * they cover of the ground there, seen at the sine `facing` */
 fn flowerCovers(g: vec3f, f: f32, facing: f32) -> f32 {
-    if f < 0.01 { return 0.0; }
+    if !FLOWERS_ANY || f < 0.01 { return 0.0; }
     let thick = FLOWER_SHARE * flowerDrift(g, f);
     var kept = meadowCount(f);
     kept *= meadowThin(facing, f, DENSITY * kept);

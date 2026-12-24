@@ -6,7 +6,7 @@ const FLOWER_CORNERS = array<u32, 3>(84u, 33u, 9u);
 
 struct Flower {
     root: vec2u,    // packPlace, metres from the Eye
-    own: u32,       // the ground's normal, east and north (9 bits each), then its kind (3) and how it leans (8)
+    own: u32,       // the ground's normal, east and north (9 bits each), then its kind (6) and how it leans (8)
     // four unorms: the share of a full blade's height the grass there grows to; how much of it is drawn; its size, its tone
     look: u32,
     more: u32,      // its height and bearing, two unorms
@@ -37,7 +37,7 @@ struct Flower {
     let corners = FLOWER_CORNERS[job.shape];
     let at = roomFor(corners);
     if at == NO_ROOM { return; }
-    let own = packNormal(by.surface.yz) | (u32(flowerKind(place, more.y)) << 18u) | (min(u32(by.s.z * 256.0), 255u) << 21u);
+    let own = packNormal(by.surface.yz) | (u32(flowerKind(place, more.y)) << 18u) | (min(u32(by.s.z * 256.0), 255u) << 24u);
     flowersPicked[at] = Flower(packPlace(by.root), own, pack4x8unorm(vec4f(by.tall, seen, by.r.xy)), pack2x16unorm(more.zw),
         pack2x16unorm(by.s.xy));
 }
@@ -53,8 +53,8 @@ struct Flower {
     let k = index - nth * corners;
     let by = flowers[nth];
     let root = unpackPlace(by.root);
-    let kind = i32((by.own >> 18u) & 7u);
-    let leaning = (f32((by.own >> 21u) & 255u) + 0.5) / 256.0;
+    let kind = i32((by.own >> 18u) & 63u);
+    let leaning = (f32(by.own >> 24u) + 0.5) / 256.0;
     let look = unpack4x8unorm(by.look);
     let seen = look.y;
     let more = unpack2x16unorm(by.more);
@@ -76,6 +76,7 @@ struct Flower {
     var n: vec3f;
     var col: vec3f;
     var t = 1.0;
+    var through = MEADOW_THROUGH;
     let stem = select(3u, 12u, near);
     if k < stem {
         // the stem: up to the head, narrowing
@@ -108,11 +109,17 @@ struct Flower {
         let e = (k - stem) / each;
         let c = (k - stem) % each;
         let tone = 0.85 + 0.3 * look.w;
+        // where it is between its kind's two colours
+        let between = fract(61.0 * more.y);
+        let petal = petalCol(kind, between);
+        let middle = middleCol(kind, between);
+        through = PETAL_THROUGH[kind];
         if level == 2u {
             let q = vec2f(select(1.0, -1.0, c == 0u || c == 2u || c == 3u), select(-1.0, 1.0, c == 2u || c == 3u || c == 5u));
             p = top + 0.5 * sqrt(petalsArea(kind) + middleArea(kind)) * R * (ax * q.x + ay * q.y);
             n = axis;
-            col = flowerCol(kind, tone);
+            col = flowerCol(kind, tone, between);
+            through = mix(through, MIDDLE_THROUGH[kind], middleShare(kind));
         } else if near && k >= 72u {
             // the middle: four triangles, a little raised
             let v = k - 72u;
@@ -120,7 +127,8 @@ struct Flower {
             let q = 1.0471976 * f32(select(v / 3u + w, 0u, w == 0u));
             p = top + R * INNER[kind] * (ax * cos(q) + ay * sin(q) + axis * 0.5);
             n = axis;
-            col = MIDDLE[kind];
+            col = middle;
+            through = MIDDLE_THROUGH[kind];
         } else if f32(e) < many {
             // a petal: a kite from the middle; its corners the root, the two sides, the end
             let q = 6.2831853 * (f32(e) + 0.25 * (fract(more.y * f32(7u + 3u * e)) - 0.5)) / many;
@@ -134,10 +142,10 @@ struct Flower {
             if !near && c > 0u { at = vec2f(0.86, select(0.59, -0.59, c == 1u)); } // (as large as the kite)
             p = top + R * ((out_ * cos(rise) + axis * sin(rise)) * at.x + lat * at.y * WIDE[kind]);
             n = normalize(axis * cos(rise) - out_ * sin(rise) + 0.35 * lat * at.y);
-            col = PETAL[kind] * tone * mix(0.6, 1.05, at.x);
+            col = petal * tone * mix(0.6, 1.05, at.x);
             // one triangle for the petal and its part of the middle: a corner is a third of its colour
-            if !near { col = 0.9 * tone * PETAL[kind]; }
-            if !near && c == 0u { col = mix(col, MIDDLE[kind], min(1.0, 3.0 * middleShare(kind))); }
+            if !near { col = 0.9 * tone * petal; }
+            if !near && c == 0u { col = mix(col, middle, min(1.0, 3.0 * middleShare(kind))); }
         } else { return out; }
     }
     if k >= stem { col *= 0.5; } // (a tip's is doubled by the light)
@@ -148,6 +156,6 @@ struct Flower {
     let d = length(p);
     out.at = vec4f(screen.x / view[3].x - 1.0, 1.0 - screen.y / view[3].y, d / (d + 50.0), 1.0);
     out.colour = vec4f(col, 0.0);
-    meadowLit(&out, k % 3u == 0u, t, n, root, p.y - root.y, unpackNormal(by.own));
+    meadowLit(&out, k % 3u == 0u, t, n, root, p.y - root.y, unpackNormal(by.own), through);
     return out;
 }

@@ -1,7 +1,7 @@
 # What a kind looks like
 
-Step 3 of [scene-source.md](scene-source.md), 2026-12-24 (Dakini). **Shawn said yes to all four choices below. Step 1 is
-built; what differs from this page as first approved is under "As built".**
+Step 3 of [scene-source.md](scene-source.md), 2026-12-24 (Dakini). **Shawn said yes to all four choices below. All four
+steps are built; what differs from this page as first approved is under "As built".**
 
 ## In short
 
@@ -109,14 +109,26 @@ Measured on the desktop at the phone's size: the plants cost the same as before 
 
 Step 2, the same day: the ground's `soil` and `pebbles` are the only place either is said (Landfall's own page, which is frozen, keeps its two in its shaders); the far ground, the kernel's own mean of it and the stones underfoot read them. Two more names in the prelude, `soilMatter` and `pebbleMatter`, as within `ground` the word `matter` is the ground's own. Each takes one matter, and light through it or a layer on it is refused. Their roughness is not read. No picture changed.
 
+Steps 3 and 4, the same day (Bardo, taking over from Dakini): `flower` and the grass's `flowers`, and the blades from the grass's `matter`. The five flowers are in the prelude. Different from the page:
+
+- **Light through a petal, a flower's middle or a blade is one share**, not a colour: the light on the meadow has one number for it. A colour there is refused. The five flowers and the grass say 0.9, the rate the code had, so `grassMatter` went from 0.2, which nothing read, to 0.9.
+- **At most 12 kinds of flower.** With more, the patches of each are finer than a far pixel, and would shimmer: the far colour takes no account of how much a pixel covers. Twelve were tried.
+- **How much of the ground the far flowers cover** follows from the petals and middles in the list, scaled to what was measured for these five. How large one must be to be drawn goes by the mean width, so a list of very unlike sizes loses its small ones late and its large ones early. How far petals stand up is not counted in what the far ones cover, nor in how they take the light, which was fitted to these five.
+- **Where a flower is between two colours** is by a number of its own, not by its place in the list of plants.
+- **The blade's root and tip** are the grass's colour times two fixed ratios. The far mean, the blades and the flowers' stems read the same two.
+- **The flowers that people and lights turn into** take their petals and colours from the list, each kind as often as another. Theirs were a paler blue, pink and violet of their own, and no poppies; now there is red among them. Their middle is still one gold for all, and their size does not follow `width`: both are drawn in `becoming.js`, where a flower is a drop first.
+- **A layer on the grass's matter, a petal or a middle is refused.** A meadow with no flowers says so when one is asked to become them or attend to them.
+
+Measured on the desktop at the phone's size: wide 5.7 ms, the mountain 5.7, the grass close by 3.3, before and after. In twelve views at most 105 of 308,000 pixels differ, at the edges of petals. Tried and looked at: red grass with two flowers, one of them in a range of colours; no flowers; one kind; twelve kinds.
+
 ## In what order
 
 Each step is published on its own, with the same picture before and after.
 
 1. (Built.) Colours in ranges and in transmission; `foliage`, `bark`, `autumn`, `leafFall`, `plume`; the four kinds of tree.
 2. (Built.) `soil` and `pebbles`, each said once.
-3. `flower`, and `flowers` on the grass.
-4. The blades follow the grass's `matter`.
+3. (Built.) `flower`, and `flowers` on the grass.
+4. (Built.) The blades follow the grass's `matter`.
 
 Done when: no colour of a plant, flower or soil is left in the drawing code but those named under "What stays code"; a `redMaple` written in the scene turns red in October, in the crown and on the ground; and a mistake in any of these is refused at the build, with its line and what to write.
 

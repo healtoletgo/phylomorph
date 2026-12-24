@@ -7,6 +7,7 @@
     "windSpeed": "metres per second",
     "visibility": "kilometres",
     "materials": "sRGB",
+    "flowers": "linear light",
     "rockAngle": "radians"
   },
   "grid": { "columns": 556, "rows": 913, "radialScale": 2, "step": 0.011300692998524436 },
@@ -115,7 +116,55 @@
         { "kind": "flat", "k": [0.9], "kids": [] },
         { "kind": "disc", "k": [29.544232590366242, 5.2094453300079095, 5], "kids": [] }
       ]
-    }
+    },
+    "transmission": 0.9,
+    "flowers": [
+      {
+        "petalCount": 4,
+        "petalWidth": 1.25,
+        "cup": 31.5,
+        "width": 0.0891,
+        "middleWidth": 0.17,
+        "petals": { "color": [[0.80008, 0.074991, 0.020227], [0.80008, 0.074991, 0.020227]], "transmission": 0.9 },
+        "middle": { "color": [[0.01999, 0.015005, 0.019986], [0.01999, 0.015005, 0.019986]], "transmission": 0.9 }
+      },
+      {
+        "petalCount": 5,
+        "petalWidth": 0.95,
+        "cup": 28.6,
+        "width": 0.046200000000000005,
+        "middleWidth": 0.24,
+        "petals": { "color": [[0.90008, 0.56002, 0.02011], [0.90008, 0.56002, 0.02011]], "transmission": 0.9 },
+        "middle": { "color": [[0.59972, 0.36015, 0.0099651], [0.59972, 0.36015, 0.0099651]], "transmission": 0.9 }
+      },
+      {
+        "petalCount": 10,
+        "petalWidth": 0.34,
+        "cup": 3.4,
+        "width": 0.0693,
+        "middleWidth": 0.3,
+        "petals": { "color": [[0.77997, 0.77996, 0.72022], [0.77997, 0.77996, 0.72022]], "transmission": 0.9 },
+        "middle": { "color": [[0.75039, 0.4198, 0.02006], [0.75039, 0.4198, 0.02006]], "transmission": 0.9 }
+      },
+      {
+        "petalCount": 8,
+        "petalWidth": 0.55,
+        "cup": 25.8,
+        "width": 0.05940000000000001,
+        "middleWidth": 0.24,
+        "petals": { "color": [[0.084739, 0.13007, 0.79986], [0.084739, 0.13007, 0.79986]], "transmission": 0.9 },
+        "middle": { "color": [[0.089954, 0.030009, 0.31997], [0.089954, 0.030009, 0.31997]], "transmission": 0.9 }
+      },
+      {
+        "petalCount": 5,
+        "petalWidth": 0.85,
+        "cup": 17.2,
+        "width": 0.066,
+        "middleWidth": 0.14,
+        "petals": { "color": [[0.62013, 0.090014, 0.49983], [0.62013, 0.090014, 0.49983]], "transmission": 0.9 },
+        "middle": { "color": [[0.74996, 0.55004, 0.50001], [0.74996, 0.55004, 0.50001]], "transmission": 0.9 }
+      }
+    ]
   },
   "primarySummit": "summit",
   "pins": [

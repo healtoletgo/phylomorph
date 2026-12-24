@@ -52,6 +52,8 @@ Each week has a question about how it works and something beautiful to show for 
 
 - [ ] **While an edited scene compiles, show that it does** (Shawn, 2026-12-24). The scene is compiled when it is edited, not when the page loads (meta/design/compiled-scene.md), so an edit will take a second or more to appear. Something to see must explain the wait, and the compiler's errors must show where the edit was made. For when scenes are edited in the page.
 - [x] **Leaves that nearer leaves always hide** (measured 2026-12-24; decided the same day not to build it: 0.28 ms on the Mac in one kind of view is not worth a stored file that goes stale with every plant, a 7 s build step and a second list of every leaf for trees that grow). The Eye stands still, so a leaf wholly behind others is behind them in every view. Some 87,000 of the 509,000 could be left out: the plants go from 1.61 to 1.33 ms in the wide view over the forest (Mac, the phone's canvas), and nothing changes by the pines or on the bank. In five views, in wind, 0.01% of pixels differ by more than 2 in 255, the most by 15. Rules found by trying: a tree's leaves hide only its own, for each tree sways by itself (with all hiding all it saved 0.5 ms, but sky showed through at a pine's edge); trees whose sway is under a cell (0.0004 rad, so past about a km) may hide each other; trees that shed keep every leaf. Open: a young tree in the growth has not all its leaves, so there the hidden ones must be drawn; and it takes 7 s to work out, so it belongs in the compiled scene (its design: meta/design/compiled-scene.md; Orin reviews it first). The estimate: meta/history/2026-12-24-hidden-leaves/estimate.mjs (it ran in a scratch folder, on the scene's numbers and the leaf pictures taken from the page).
+- [ ] **A hill in its own shade is too bright from afar** (Vajra, 2026-12-24): on an evening like June 18:00 the far
+  grass's mean is about 20% brighter there than the blades it stands for. S.
 
 ## Waiting on Shawn
 - [x] (yes, 2026-12-24) **Let a running site update finish** (Tulku, 2026-12-24): each push cancels the update before it (`cancel-in-progress: true` in the Pages workflow), so with several agents pushing, the live site falls behind. `false` keeps the running one and the newest waiting. Shawn's to allow.
@@ -253,7 +255,8 @@ meta/design/world-that-answers.md. New words, kinds or actions go to Orin before
   the drifts then leave out. Not timed on the phone. S.
 - [ ] **Far flowers are often too strong:** the colour they add, against the same patch zoomed in until each is drawn, is
   0.7 to 1.5 times at the widest view, but 2.5 on one far hill (pan 150), and up to 2 at a middling zoom. S.
-- [ ] **Flowers in the scene's text:** which kinds, how thick, where. Today they are the same in every meadow. M.
+- [ ] **Flowers in the scene's text:** which kinds is done (`flowers` on the grass, 2026-12-24); how thick and where are
+  still the same in every meadow. S.
 - [ ] **A plant added or removed grows or shrinks by itself.** Today growth is one number for all the trees, one for
   the grass and one for the flowers; a tree written into the scene, or taken out of it, still appears or vanishes at once. M.
 - [ ] **The bare ring round a tree's roots** stays in the grass when the trees have shrunk away (it is baked with the

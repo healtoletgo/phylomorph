@@ -4,7 +4,9 @@ use crate::{
     coast::{eye_background, ocean, reflected, Ephemeris},
     cover,
     day::{self, product, Daylight},
-    grass, land, light, night, season,
+    grass, land, light,
+    meadow::Meadow,
+    night, season,
     noise::noise,
     sky::{lens_project, lens_ray},
     wind, Arena, Plan, F, V, VERTEX,
@@ -69,9 +71,10 @@ fn landscape(
     palette: &[f32],
     sea: f32,
     windy: bool,
-    grass: [f32; 2],
+    meadow: &Meadow,
     on: Switches,
 ) -> V {
+    let grass = meadow.height;
     let c = |x| a.f(x);
     let (ray, pixel) = {
         let v = lens_ray(a);
@@ -208,7 +211,7 @@ fn landscape(
                 land::tint(a, p, seen),
                 a.input3(SEASON, "season: the grass's colour"),
             );
-            let shown = |lean| grass::stand(a, ray, reach, lean, tint, way, sunlit, fill, direct);
+            let shown = |lean| grass::stand(a, meadow, ray, reach, lean, tint, way, sunlit, fill, direct);
             let steady = shown(grass::steady(a, &frame));
             let walks = a.mul(share, open);
             let mean = a.when(a.less(c(0.01), walks), steady, || {
@@ -225,7 +228,7 @@ fn landscape(
                         a.sub(c(1.), plain),
                     ),
                 );
-                let glow = grass::glow(a, ray, way);
+                let glow = grass::glow(a, ray, way, meadow.flowers_through);
                 let high = a.add(land::flowers_face(a, ray, way), glow);
                 let light = a.plus(fill, a.scale(direct, a.mul(sunlit, high)));
 
@@ -311,7 +314,7 @@ pub struct Mountains {
     mist: f32,
     /// whether the night has its moon
     moon: bool,
-    grass: [f32; 2],
+    meadow: Meadow,
     /// the land's own colours and number (land.rs)
     ground: land::Ground,
     /// the ground's detail is drawn (a bench compares the CPU's means with the picture's, without it)
@@ -340,6 +343,7 @@ impl Mountains {
         windy: bool,
         grass: &[f32],
         seed: u32,
+        flowers: &[f32],
     ) -> Result<Self, JsError> {
         if palette.len() != 21 {
             return Err(crate::input::length(
@@ -376,18 +380,7 @@ impl Mountains {
             ],
         )?;
         crate::input::check("Mountains", &[sea], &["sea level"])?;
-        let &[low, high] = grass else {
-            return Err(crate::input::length(
-                "Mountains grass height",
-                "2",
-                grass.len(),
-            ));
-        };
-        crate::input::check(
-            "Mountains",
-            &[low, high],
-            &["grass height, low", "grass height, high"],
-        )?;
+        let meadow = Meadow::new([palette[6], palette[7], palette[8]], grass, flowers)?;
         let ground = {
             let &[_, _, _, rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] = palette
             else {
@@ -417,11 +410,10 @@ impl Mountains {
             left: [0.; 2],
             mist: 0.,
             moon: true,
-            grass: [low, high],
             ground,
             detail: true,
             blades: windy.then(|| {
-                let (bend, drawn) = blade_plans(&a, palette, [low, high]);
+                let (bend, drawn) = blade_plans(&a, palette, meadow.height);
                 [
                     a.compile(bend),
                     a.compile(drawn),
@@ -442,7 +434,8 @@ impl Mountains {
             } else {
                 Vec::new()
             },
-            image: a.compile(landscape(&a, palette, sea, windy, [low, high], ALL)),
+            image: a.compile(landscape(&a, palette, sea, windy, &meadow, ALL)),
+            meadow,
             rays: a.compile(lens_ray(&a)),
             lamp: light::Lamp::new(&a),
             camera: [[0.; 4]; 4],
@@ -539,7 +532,7 @@ impl Mountains {
             drawn.function_with("drawn_", 3),
             lens.function_with("project_", 4),
             [day::DISPLAY, light::BY_NIGHT].concat(),
-            land::meadow_code(self.ground.seed),
+            self.meadow.code(self.ground.seed),
             concat!(
                 include_str!("blades.wgsl"),
                 include_str!("flower_shapes.wgsl"),
@@ -635,7 +628,7 @@ impl Mountains {
             return Ok(());
         }
         let a = Arena::default();
-        let plan = a.compile(landscape(&a, palette, *sea, *windy, self.grass, on));
+        let plan = a.compile(landscape(&a, palette, *sea, *windy, &self.meadow, on));
         self.variants.push((on, plan));
         Ok(())
     }
@@ -774,7 +767,7 @@ impl Mountains {
             self.blade_view[VIEW_MOON + 1][0] = moon_radius;
             self.blade_view[VIEW_MOON + 2] = light.moon_pole.extend(light.eclipse).to_array();
             let high = season[2][2].max(0.01);
-            self.blade_view[4] = [self.wind[4], self.wind[0], high * self.grass[0], high * self.grass[1]];
+            self.blade_view[4] = [self.wind[4], self.wind[0], high * self.meadow.height[0], high * self.meadow.height[1]];
         }
         Ok(self.image.uniforms().to_vec())
     }
@@ -802,7 +795,7 @@ impl Mountains {
     /// noise.js, the rock's skin and cover.wgsl beside it.
     #[wasm_bindgen(js_name=landCode)]
     pub fn land_code(&self) -> String {
-        land::code(&self.ground) + &land::meadow_code(self.ground.seed)
+        land::code(&self.ground) + &self.meadow.code(self.ground.seed)
     }
     pub fn code(&self) -> String {
         self.code_with(&self.image)

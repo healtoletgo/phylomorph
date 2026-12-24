@@ -6,6 +6,7 @@ import { createBreathSound } from './breath-sound.js';
 import { sunAngles } from './clock.js';
 import { readCover } from './cover.js';
 import { createDraw } from './draw.js';
+import { flowersIn } from './flowers.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
 import { aboveGround, focal, lenses } from './lens.js';
@@ -60,8 +61,8 @@ function bladeVariant(code, shade, bend) {
   if (!shade) {
     out = swap(
       out,
-      'meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal);',
-      'if NEVER { meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal); }',
+      'meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal, through);',
+      'if NEVER { meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal, through); }',
     );
     const lit = 'return vec4f(display(expose_evaluate(unpackLight(in.light.z) + byNight(tip * colour * light))), 1.0);';
     out = swap(out, lit, `if NEVER { ${lit} }\n    return vec4f(0.12, 0.2, 0.05, 1.0);`);
@@ -139,8 +140,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     new Float32Array([...base, ...rock, ...meadow, ...snow, ...soil, ...pebbles, ...rockAt, snowAt[1]]),
     estuary.sea,
     wind,
-    new Float32Array(estuary.meadow.height),
+    new Float32Array([...estuary.meadow.height, estuary.meadow.transmission]),
     estuary.meadow.seed,
+    flowersIn(estuary.meadow.flowers),
   );
   const opened = performance.now();
   // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).

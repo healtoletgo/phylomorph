@@ -1347,6 +1347,7 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
         env.vars?.set(l.name, v);
         const kind = THINGS.find((k) => k === l.name);
         if (kind && v.t === 'obj') thingForms.set(v, kind);
+        if (l.name === 'flower' && v.t === 'obj') flowerForms.add(v);
         const leaf = LEAVES.find((k) => k === l.name);
         if (leaf && v.t === 'obj') leafForms.set(v, leaf);
         const named = NAMES.find((k) => k === l.name);
@@ -1482,6 +1483,17 @@ export interface Seed {
   z: number;
   leaves: Leaf[];
 }
+/** a kind of flower of the meadow: how many petals, how wide one is for its length, how far they stand up (degrees),
+ * the flower's width (m), its middle's share of that; its petals and its middle, each somewhere between two colours */
+export interface Flower {
+  petalCount: number;
+  petalWidth: number;
+  cup: number;
+  width: number;
+  middleWidth: number;
+  petals: { color: Ends; transmission: number };
+  middle: { color: Ends; transmission: number };
+}
 /** one grass stand: `where`, `damping` and `lean` are shares (0..1) painted over the ground, none reading time */
 export interface Stand {
   path: string;
@@ -1489,6 +1501,7 @@ export interface Stand {
   tuftWidth: [number, number];
   number: number;
   matter: Matter;
+  flowers: Flower[];
   where: Node;
   damping: Node;
   lean: Node;
@@ -1587,6 +1600,9 @@ function takesPart(v: Obj): Named | { person: number } | undefined {
   return thing;
 }
 const WITHIN: readonly string[] = BODY_LAYERS;
+/** the prelude's `flower`, in each world read */
+const flowerForms = new WeakSet<Obj>();
+const isFlower = (v: Obj): boolean => flowerForms.has(v) || (v.base !== null && isFlower(v.base));
 const leafForms = new WeakMap<Obj, (typeof LEAVES)[number]>();
 const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   for (let l: Obj | null = v; l; l = l.base) {
@@ -1673,6 +1689,107 @@ function lookOf(v: Obj, kind: Plant['kind'], at: Span, wrong: ReturnType<typeof 
   if (kind === 'reed') return { foliage, ...autumn, plume: matter('plume'), leafFall: 0 };
   const leafFall = between(v, 'leafFall', [0, 1], 'none', at, wrong, 'leafFall = 1');
   return { foliage, ...autumn, bark: solid('bark'), leafFall };
+}
+/** with more, each has patches finer than a far pixel (crates/arising/src/meadow.rs, MOST) */
+const FLOWERS_MOST = 12;
+/** the kinds of flower a stand of grass has */
+function flowersIn(grass: Obj, path: string, at: Span): Flower[] {
+  const wrongList = wrongIn(grass, 'grass', path, at);
+  const list = given(grass, 'flowers', at);
+  if (list?.t !== 'list' || list.items.length > FLOWERS_MOST)
+    return wrongList('flowers', `a list of flowers, at most ${FLOWERS_MOST}`, 'flowers = [poppy, cornflower]');
+  return list.items.map((v, i) => {
+    if (v.t !== 'obj' || !isFlower(v))
+      return wrongList(
+        'flowers',
+        `each of its flowers made from flower, not ${describe(v)}`,
+        'flowers = [poppy, cornflower]',
+      );
+    const own = grass.members.get('flowers')?.span ?? at;
+    const wrong = wrongIn(v, 'flower', `${path}.flowers[${i}]`, own);
+    const share = (n: string, range: readonly [number, number], eg: string): number =>
+      between(v, n, range, 'none', own, wrong, `${n} = ${eg}`);
+    const matter = (n: string): Flower['petals'] => {
+      const m = given(v, n, own);
+      const eg = `${n} = mine, with let mine = matter(color(0.63, 0.2, 35°, 1), 0.8, 0.9) above the world`;
+      if (m?.t !== 'matter' || m.layers.length) return wrong(n, `${n} made of one matter`, eg);
+      if (!m.ends) return { color: [linear(m.color), linear(m.color)], transmission: m.transmission };
+      if (new Set(m.ends.transmission.flat()).size > 1) return wrong(n, `${n} with a plain transmission`, eg);
+      return { color: m.ends.color, transmission: m.ends.transmission[0][0] };
+    };
+    const petalCount = share('petalCount', [1, 10], '5');
+    if (!Number.isInteger(petalCount)) return wrong('petalCount', 'a whole number of petals', 'petalCount = 5');
+    return {
+      petalCount,
+      petalWidth: share('petalWidth', [0.01, 4], '0.85'),
+      cup: between(v, 'cup', [0, 90], 'angle', own, wrong, 'cup = 20°'),
+      width: between(v, 'width', [0.001, 1], 'length', own, wrong, 'width = 6cm'),
+      middleWidth: share('middleWidth', [0, 1], '0.2'),
+      petals: matter('petals'),
+      middle: matter('middle'),
+    };
+  });
+}
+/** what a stand of grass is: its blades' matter, one with nothing on it */
+function bladesOf(v: Obj, path: string, at: Span): Matter {
+  const m = matterIn(v, 'matter', 'Grass', at);
+  return m.layers.length
+    ? wrongIn(
+        v,
+        'grass',
+        path,
+        lookup(v, 'matter')?.span ?? at,
+      )(
+        'matter',
+        'one matter for its blades, with nothing lying on it',
+        'matter = mine, with let mine = matter(color(0.47, 0.09, 125°, 1), 0.8, 0.9) above the world',
+      )
+    : m;
+}
+function standOf(v: Obj, path: string, at: Span): Stand {
+  const rg = (n: string): [number, number] => {
+    const r = read(v, n, at);
+    return r.t === 'range'
+      ? [r.lo, r.hi]
+      : fail('type-mismatch', at, `"${n}" must be a range, found ${describe(r)}.`, `Write ${n} = 10cm..36cm.`);
+  };
+  // a share: a field of plain numbers, or a plain number (every place)
+  const share = (n: string): Node => {
+    const r = read(v, n, lookup(v, n)?.span ?? at);
+    const sp = lookup(v, n)?.span ?? at;
+    const node =
+      r.t === 'num' && r.dim === 'none'
+        ? flat(r.v)
+        : r.t === 'field' && r.dim === 'none'
+          ? r.node
+          : fail(
+              'dimension-mismatch',
+              sp,
+              `${path}.${n} must be a share (a plain number or a field of plain numbers), found ${describe(r)}.`,
+              n === 'where'
+                ? 'Write smoothstep(0m, 50cm, <a field of lengths>) to make a share of a length.'
+                : 'Write a number from 0 to 1, or a field of them.',
+            );
+    if (readsTime(node))
+      fail(
+        'bad-call',
+        sp,
+        `${path}.${n} reads time, but a grass stand's shares are baked once per place.`,
+        'Use a field that does not change with time.',
+      );
+    return node;
+  };
+  return {
+    path,
+    height: rg('height'),
+    tuftWidth: rg('tuftWidth'),
+    number: numberOf(v, path, at),
+    matter: bladesOf(v, path, at),
+    flowers: flowersIn(v, path, at),
+    where: share('where'),
+    damping: share('damping'),
+    lean: share('lean'),
+  };
 }
 /** a plant the scene writes, and what it looks like */
 export type Grown = Plant & { look: Look };
@@ -2146,50 +2263,6 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
   };
   const stands: Stand[] = [];
-  const stand = (v: Obj, path: string): void => {
-    const rg = (n: string): [number, number] => {
-      const r = read(v, n, at);
-      return r.t === 'range'
-        ? [r.lo, r.hi]
-        : fail('type-mismatch', at, `"${n}" must be a range, found ${describe(r)}.`, `Write ${n} = 10cm..36cm.`);
-    };
-    // a share: a field of plain numbers, or a plain number (every place)
-    const share = (n: string): Node => {
-      const r = read(v, n, lookup(v, n)?.span ?? at);
-      const sp = lookup(v, n)?.span ?? at;
-      const node =
-        r.t === 'num' && r.dim === 'none'
-          ? flat(r.v)
-          : r.t === 'field' && r.dim === 'none'
-            ? r.node
-            : fail(
-                'dimension-mismatch',
-                sp,
-                `${path}.${n} must be a share (a plain number or a field of plain numbers), found ${describe(r)}.`,
-                n === 'where'
-                  ? 'Write smoothstep(0m, 50cm, <a field of lengths>) to make a share of a length.'
-                  : 'Write a number from 0 to 1, or a field of them.',
-              );
-      if (readsTime(node))
-        fail(
-          'bad-call',
-          sp,
-          `${path}.${n} reads time, but a grass stand's shares are baked once per place.`,
-          'Use a field that does not change with time.',
-        );
-      return node;
-    };
-    stands.push({
-      path,
-      height: rg('height'),
-      tuftWidth: rg('tuftWidth'),
-      number: numberOf(v, path, at),
-      matter: plain(v, 'Grass'),
-      where: share('where'),
-      damping: share('damping'),
-      lean: share('lean'),
-    });
-  };
   const unread = (o: Obj, path: string): void => {
     for (const n of objParts(o)) {
       const v = read(o, n, at);
@@ -2200,6 +2273,13 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         continue;
       }
       const own = lookup(o, n)?.span ?? at;
+      if (isFlower(v))
+        fail(
+          'type-mismatch',
+          own,
+          `"${path}${n}" is a flower, which grows in grass and not by itself.`,
+          'Write its let above the world, and its name in the flowers of the grass.',
+        );
       if (lookup(v, 'of')) {
         const many = membersOf(v, `${path}${n}`, own);
         rocks.push(...many.rocks.map((r) => ({ ...r, matter: ownIn(matterOf(many.of), r.number, own) })));
@@ -2208,7 +2288,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         continue;
       }
       if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
-        stand(v, `${path}${n}`);
+        stands.push(standOf(v, `${path}${n}`, at));
         continue;
       }
       const thing = thingOf(v, `${path}${n}`, own);
