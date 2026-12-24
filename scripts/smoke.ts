@@ -474,6 +474,20 @@ async function smokePage(name: string): Promise<Result> {
       await window.arisingRuntime.furnished;
       await new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       await window.arisingRuntime.idle?.();
+      if(location.search==='?eye'){
+        // a press and a look each add a pass to the picture: draw a few of each
+        const frames=async(n)=>{for(let i=0;i<n;i++)await new Promise((r)=>requestAnimationFrame(r))};
+        const canvas=document.querySelector('canvas');
+        const at={clientX:innerWidth*.5,clientY:innerHeight*.75,pointerId:1,isPrimary:true,bubbles:true,button:0};
+        canvas.dispatchEvent(new PointerEvent('pointerdown',{...at,buttons:1}));
+        canvas.dispatchEvent(new PointerEvent('pointerup',{...at,buttons:0}));
+        await frames(4);
+        await window.arising.setObservation({look:'ink'});
+        await frames(4);
+        await window.arising.setObservation({look:'none'});
+        await frames(2);
+        await window.arisingRuntime.idle?.();
+      }
       const failure = document.getElementById('failure');
       if(failure && !failure.hidden)throw new Error(document.getElementById('reason').textContent);
     })`).catch((e) => fail(String(e)));
