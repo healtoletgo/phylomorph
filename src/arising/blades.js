@@ -15,7 +15,9 @@ const ENDS = [3, 6, 12, 24, 48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384
 const SEGS = [3, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 // A far cell is split into SUBS x SUBS sub-cells, each with its own blades (a blade belongs to one sub-cell, whatever the
 // zoom), so a cell larger than the screen lists only the sub-blocks it shows: the frame's blades follow its pixels.
-const SUBS = [1, 1, 1, 1, 1, 1, 1, 2, 4, 8, 16, 16, 16, 16];
+// (Some five metres each: of coarser ones, three blades in four of a narrow view were off the canvas or behind a hill, and
+// looked at one by one. Halved again they cost the listing more than the picking gains.)
+const SUBS = [1, 1, 1, 1, 1, 1, 2, 4, 8, 16, 32, 64, 64, 64];
 const RING_MAX = ENDS.length;
 const DENSITY = 195 * 3.2; // blades a square metre (populations.ts GRASS_DENSITY)
 const PX_REF = 0.00104;
@@ -374,7 +376,7 @@ function listCells(view, grass, terrain) {
       if (!near3) {
         // the ground at a grid of points of the block (the terrain's alone, so kept between listings): how much it
         // faces the Eye, its lowest and highest, and where it shows on the canvas
-        const id = ((((k * 128 + i + 64) * 128 + j + 64) * 16 + ax) * 16 + ay) * 8 + Math.log2(w);
+        const id = ((((k * 128 + i + 64) * 128 + j + 64) * 64 + ax) * 64 + ay) * 8 + Math.log2(w);
         let block = blocks.get(id);
         if (!block) {
           const n = x1 - x0 > 30 ? 4 : 2;

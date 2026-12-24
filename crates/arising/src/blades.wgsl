@@ -146,7 +146,6 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     let nth = blade / least;
     it.key = (sy * subs + sx) * u32(r1.y) + nth;
     it.r = numbers(ci, cj, it.key, 1u);
-    it.s = numbers(ci, cj, it.key, 2u);
     let tu = numbers(ci, cj, it.key / TUFT, 3u);
     let xz = (vec2f(f32(ci), f32(cj)) + (vec2f(f32(sx), f32(sy)) + tu.xy) / f32(subs)) * r0.x + (it.r.xy - 0.5) * 0.012;
     let dist = length(xz);
@@ -165,7 +164,7 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     if it.surface.x <= terrainSea { return it; }
     let hg = it.surface.x - (grid[0] + terrainClearance);
     it.root = vec3f(xz.x, hg, xz.y);
-    if behindLand(it.root, it.footprint, max(view[4].w * SEED_STALK, 0.8)) { return it; }
+    if !mayBeSeen(it.root, it.footprint, max(view[4].w * SEED_STALK, 0.8)) { return it; }
     let there = drawn_evaluate(vec3f(0.0), vec3f(it.footprint, it.surface.x - terrainSea, length(it.surface.yz)));
     // the meadow's own cover (cover.wgsl): fewer blades stand toward its edge, and shorter; rushes by the water stand taller
     it.cover = coverAt(xz);
@@ -178,6 +177,7 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     it.share = kept * meadowThin(it.facing, it.footprint, DENSITY * kept);
     it.keep = it.share * ringBand;
     it.alive = it.rank < it.keep;
+    if it.alive { it.s = numbers(ci, cj, it.key, 2u); }
     return it;
 }
 
@@ -225,19 +225,23 @@ fn mayShow(root: vec3f, footprint: f32, tall: f32) -> bool {
 }
 
 @group(1) @binding(9) var hits: texture_2d<f32>; // hits.js: under 0 the land's distance, over 0 the sea's
-/** Whether nearer land hides what stands `tall` metres high at a root, bent any way. What is under a hidden place is hidden
- * too, so its top is asked of, and as far to each side as it may lean. */
-fn behindLand(root: vec3f, footprint: f32, tall: f32) -> bool {
+/** Whether what stands `tall` metres high at a root, bent any way, may be on the canvas and over the land before it. What is
+ * under a hidden place is hidden too, so its top is asked of, and as far to each side as it may lean. */
+fn mayBeSeen(root: vec3f, footprint: f32, tall: f32) -> bool {
     let top = root + vec3f(0.0, tall, 0.0);
     let at = project(top);
-    if at.z == 0.0 { return false; }
+    if at.z == 0.0 { return true; }
+    // (its foot is within twice its height of its top, as mayShow has it from the foot)
+    let size = 2.0 * view[3].xy;
+    let reach = vec2f(3.0 * tall / footprint + 2.0);
+    if any(at.xy < -reach) || any(at.xy > size + reach) { return false; }
     let last = vec2i(textureDimensions(hits)) - 1;
     let far = 0.998 * length(top) - 0.5;
     for (var side = -1.0; side < 1.5; side += 1.0) {
         let land = textureLoad(hits, clamp(vec2i(at.xy + vec2f(side * tall / footprint, 0.0)), vec2i(0), last), 0).x;
-        if land >= 0.0 || -land > far { return false; }
+        if land >= 0.0 || -land > far { return true; }
     }
-    return true;
+    return false;
 }
 
 // A place in two words: 19 bits a coordinate under one power of two, so it is true to 4 parts in a million of its distance,
