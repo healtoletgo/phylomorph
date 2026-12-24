@@ -13,6 +13,8 @@ const BROADLY = ['base', 'climb', 'lumps', 'detail'];
 /** where their drift and their change begin, and how fast each goes by itself and by the wind (skystate.ts) */
 const DRIFT = [41.7, 6e-3, 0.22];
 const CHANGE = [7.3, 0.07, 0.09];
+/** how far they go and change in an hour of the day that is passed over, and back as it goes back (skystate.ts) */
+const HOUR = [0.25, 0.06];
 
 /** metres across the square of land their shadows are made for, and its two pictures' sides (shadow.ts) */
 const SIDE = 60_000;
@@ -248,6 +250,7 @@ export async function createClouds(context, { state }) {
   /** the scene's clock when they last moved; how far they have gone, and how far their shapes have turned. Added up picture
    * by picture, so that a change of wind moves them on from where they are. */
   let time = 0;
+  let hour = state().hour;
   const gone = { drift: DRIFT[0], change: CHANGE[0] };
   let sky = weather();
   let written = '';
@@ -262,6 +265,11 @@ export async function createClouds(context, { state }) {
       gone.drift += (DRIFT[1] + DRIFT[2] * wind) * (now - time);
       gone.change += (CHANGE[1] + CHANGE[2] * wind) * (now - time);
       time = now;
+      // (the short way round midnight)
+      const passed = ((((state().hour - hour + 12) % 24) + 24) % 24) - 12;
+      gone.drift += HOUR[0] * passed;
+      gone.change += HOUR[1] * passed;
+      hour = state().hour;
       const next = [gone.drift, gone.change, wind, cover, cumulus, haze];
       if (next.join() !== written) {
         written = next.join();

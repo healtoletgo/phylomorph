@@ -271,6 +271,7 @@ fn corona(a: f32) -> vec3f {
 struct Lit {
   day: f32, sunset: f32, gloom: f32, sunLimb: f32, sunForward: f32,
   cloudSun: vec3f, ambient: vec3f, glow: vec3f, sun: vec3f, shade: vec3f, moon: vec3f,
+  moonForward: f32, corona: vec3f,
 }
 fn litBy(rd: vec3f, sun: vec3f) -> Lit {
   var l: Lit;
@@ -289,8 +290,16 @@ fn litBy(rd: vec3f, sun: vec3f) -> Lit {
   l.glow = vec3f(0.30, 0.17, 0.13) * l.sunset * (1.0 - l.day) * (1.0 - up * 0.7);
   l.sun = l.cloudSun * max(l.day, l.sunset * 0.9) * up;
   l.shade = (l.ambient + l.glow) * vec3f(0.50, 0.54, 0.64) + vec3f(0.02, 0.03, 0.05);
-  // (no moon yet: a moonless night's)
-  l.moon = vec3f(0.10, 0.12, 0.18) * (1.0 - l.day) * 0.3;
+  // the moon's: a full one high up gives all of it, and one that has set leaves the stars' own (pass/moon.glsl)
+  let moon = step_(-0.03, 0.03, moonWay().y) * moonPhase();
+  l.moon = vec3f(0.10, 0.12, 0.18) * (1.0 - l.day) * mix(0.3, 1.0, moon);
+  l.moonForward = 0.0;
+  if (moon * (1.0 - l.day) > 0.0) {
+    // what a thin cloud before it carries on forward, from its edge so that no spot shows within it
+    let limb = max(acos(clamp(dot(rd, moonWay()), -1.0, 1.0)) - moonRadius(), 0.0);
+    l.moonForward = moon * (1.0 - l.day) * (exp(-limb / 0.03) * 1.6 + exp(-limb / 0.13) * 0.65 + exp(-limb / 0.40) * 0.12);
+    l.corona = corona(limb);
+  }
   return l;
 }
 fn cloudColor(l: Lit, den: f32, lit: f32, thick: f32) -> vec3f {
@@ -301,6 +310,10 @@ fn cloudColor(l: Lit, den: f32, lit: f32, thick: f32) -> vec3f {
   c = mix(c, l.shade, clamp(sh, 0.0, 0.85));
   c += l.moon * (0.3 + 0.4 * litE);
   let whole = clamp(thick, 0.0, 1.0);
+  // near the moon a thin cloud is a lamp, bright at its edges, and its thick middle stands dark
+  if (l.moonForward > 0.0) {
+    c += vec3f(0.80, 0.84, 0.92) * l.corona * l.moonForward * (1.0 - whole * 0.85) * (1.0 - den * 0.45);
+  }
   let forward = l.sunForward * 0.6 * (1.0 - l.gloom);
   if (forward > 0.0) {
     // the colours of a thin edge near the sun

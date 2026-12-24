@@ -21,7 +21,9 @@ const EYE: usize = WIND + wind::ROWS;
 const SEASON: usize = EYE + 1;
 const LIGHT: usize = SEASON + season::ROWS;
 /// the rows of the view the stages read (light.wgsl, blades.wgsl)
-const VIEW_ROWS: usize = 7 + season::ROWS;
+/// the camera and the lights (7 rows), the season, and the moon
+const VIEW_MOON: usize = 7 + season::ROWS;
+const VIEW_ROWS: usize = VIEW_MOON + 2;
 
 /// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the coast's, where no
 /// blade is drawn.
@@ -758,10 +760,13 @@ impl Mountains {
             // the way to the light, and how far the eye sees by night
             self.blade_view[6] = rows[LIGHT];
             self.blade_view[6][3] = rows[LIGHT + light::ROWS - 1][0];
-            self.blade_view[7..].copy_from_slice(&season);
+            self.blade_view[7..VIEW_MOON].copy_from_slice(&season);
             // (the sun's light stays as it is while its disc shrinks)
             self.blade_view[9][3] = sun_disc;
             self.blade_view[7][3] = self.mist;
+            let lit = light.phase * (1. - 0.9 * light.eclipse);
+            self.blade_view[VIEW_MOON] = light.moon.extend(lit).to_array();
+            self.blade_view[VIEW_MOON + 1][0] = rows[day::MOON_SHAPE][0];
             let high = season[2][2].max(0.01);
             self.blade_view[4] = [self.wind[4], self.wind[0], high * self.grass[0], high * self.grass[1]];
         }
