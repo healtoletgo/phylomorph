@@ -5,7 +5,7 @@ const TUFT = 3; // blades.wgsl's
 const FLOWER_SHARE = 0.6; // meadow.wgsl's
 /** A flower as flower_cs leaves it, and its corners by its size on screen (flower_shapes.wgsl): its stem, petals and middle;
  * a stem and a triangle a petal; a stem and a square. */
-export const FLOWERS = { label: 'flowers', bytes: 80, corners: [84, 33, 9], binding: 5 };
+export const FLOWERS = { label: 'flowers', bytes: 24, corners: [84, 33, 9], most: [50000, 160000, 120000], binding: 5 };
 /** The flowers a group of blocks may show at this view, as a job for picked.js, or null: none shows. */
 export function flowersOf(group, { rings, px }) {
   const ring = rings[group.ring];

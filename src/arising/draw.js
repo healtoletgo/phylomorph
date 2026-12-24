@@ -25,7 +25,7 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
       fail(new Error(`GPU device lost (${reason}). ${message} Reload the scene to reconnect.`), 'Rendering the scene');
   });
   try {
-    const renderer = await setup(device, info, canvas, code, uniforms, fieldSpec);
+    const renderer = await setup(device, info, canvas, code, uniforms, fieldSpec, fail);
     return {
       ...renderer,
       device,
@@ -41,7 +41,7 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the renderer's pipelines, hits and blades are built together
-async function setup(device, info, canvas, code, uniforms, fieldSpec) {
+async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   const stats = {
     adapter: info,
     uploadedBytes: 0,
@@ -161,7 +161,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     else updateBindings(null, null);
     if (fieldSpec?.blades) {
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
-      blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats);
+      blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
+        fail(error, 'Drawing the meadow'),
+      );
     }
     if (fieldSpec?.light)
       light = createLight(device, fieldSpec.light, hits.grid, shadow, () => retained[0], formats, stats);

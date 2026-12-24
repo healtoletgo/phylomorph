@@ -78,14 +78,14 @@ fn unpackLight(word: u32) -> vec3f {
     return m * exp2(f32(word >> 27u) - 24.0);
 }
 
-/** Light a vertex of the meadow: height t up its own blade, facing n, `above` the ground at its root, on ground of the
- * slope `slope`; `first`: it is the first corner of a triangle. */
-fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec3f, above: f32, slope: vec2f) {
+/** Light a vertex of the meadow: height t up its own blade, facing n, `above` the ground at its root, on ground
+ * that faces `normal`; `first`: it is the first corner of a triangle. */
+fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec3f, above: f32, normal: vec3f) {
     let sun = view[6].xyz;
     (*out).colour.w = groundPast(root, above);
     (*out).how = vec3f(t, dot(n, sun), 0.5 * pow(max(dot(normalize(root), sun), 0.0), 3.0));
     if !first { return; }
-    let ground = smoothstep(0.0, 0.15, dot(normalize(vec3f(-slope.x, 1.0, -slope.y)), sun));
+    let ground = smoothstep(0.0, 0.15, dot(normal, sun));
     let air = air_evaluate(vec3f(0.0), root);
     let clear = air_evaluate(vec3f(1.0), root) - air;
     (*out).light = vec4u(packLight(clear * fill_evaluate(n)), packLight(clear * direct_evaluate(vec3f(0.0)) * ground),
@@ -181,12 +181,23 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
 }
 
 /** One group of the listing (blades.js): its first block, its blocks, how many things of a kind a block may hold, their
- * shape, and where the ones that stand are kept. */
-struct Job { first: u32, blocks: u32, many: u32, shape: u32, base: u32 }
+ * shape, and where the ones that stand are kept, with room for how many of that shape. */
+struct Job { first: u32, blocks: u32, many: u32, shape: u32, base: u32, room: u32 }
 struct Draw { vertices: atomic<u32>, instances: u32, first: u32, from_: u32 }
 @group(1) @binding(0) var<uniform> job: Job;
 @group(1) @binding(1) var<storage, read> listed: array<vec4f>;
-@group(1) @binding(2) var<storage, read_write> draws: array<Draw, 3>;
+struct Drawn { draws: array<Draw, 3>, left_out: array<atomic<u32>, 3> }
+@group(1) @binding(2) var<storage, read_write> drawn: Drawn;
+const NO_ROOM = 0xffffffffu;
+/** Where the next thing of this job's shape, drawn with so many corners, is kept. With no room left it is not drawn but
+ * counted: picked.js reads the count, says so and makes room. */
+fn roomFor(corners: u32) -> u32 {
+    let before = atomicAdd(&drawn.draws[job.shape].vertices, corners) / corners;
+    if before < job.room { return job.base + before; }
+    atomicSub(&drawn.draws[job.shape].vertices, corners);
+    atomicAdd(&drawn.left_out[job.shape], 1u);
+    return NO_ROOM;
+}
 
 /** whether what stands `tall` metres high at a root can show on the canvas, bent any way */
 fn mayShow(root: vec3f, footprint: f32, tall: f32) -> bool {
@@ -196,14 +207,34 @@ fn mayShow(root: vec3f, footprint: f32, tall: f32) -> bool {
     return all(screen.xy > -reach) && all(screen.xy < 2.0 * view[3].xy + reach);
 }
 
-/** A blade that stands in this view, as blade_cs leaves it for its corners. */
+// A place in two words: 19 bits a coordinate under one power of two, so it is true to 4 parts in a million of its distance,
+// a twentieth of a pixel in the narrowest view.
+fn packPlace(at: vec3f) -> vec2u {
+    let most = max(max(abs(at.x), abs(at.y)), max(abs(at.z), 1e-6));
+    let power = floor(log2(most)) + 1.0;
+    let m = vec3u(clamp(vec3i(round(at * exp2(18.0 - power))), vec3i(-262143), vec3i(262143)) + 262144);
+    return vec2u(m.x | (m.y << 19u), (m.y >> 13u) | (m.z << 6u) | (u32(power + 64.0) << 25u));
+}
+fn unpackPlace(words: vec2u) -> vec3f {
+    let m = vec3u(words.x, (words.x >> 19u) | (words.y << 13u), words.y >> 6u) & vec3u(524287u);
+    return vec3f(vec3i(m) - 262144) * exp2(f32(words.y >> 25u) - 82.0);
+}
+
+// the way ground of a slope faces, in the low 18 bits of a word
+fn packNormal(slope: vec2f) -> u32 {
+    let m = vec2u(round((normalize(vec3f(-slope.x, 1.0, -slope.y)).xz * 0.5 + 0.5) * 511.0));
+    return m.x | (m.y << 9u);
+}
+fn unpackNormal(word: u32) -> vec3f {
+    let level = vec2f(vec2u(word, word >> 9u) & vec2u(511u)) / 255.5 - 1.0;
+    return vec3f(level.x, sqrt(max(1.0 - dot(level, level), 0.0)), level.y);
+}
+
+/** A blade that stands in this view, as blade_cs leaves it for its corners. Kept small: a view may hold a million. */
 struct Blade {
-    x: f32,         // its root, metres from the Eye
-    y: f32,
-    z: f32,
-    slope: u32,     // the ground's there, two halves
+    root: vec2u,    // packPlace, metres from the Eye
+    own: u32,       // the ground's normal, east and north (9 bits each), then its bearing (8) and how it leans (6)
     size: u32,      // its height and width, two halves
-    own: u32,       // its bearing and how it leans, two unorms
     shown: u32,     // four unorms: the height it is seen from; its colour's mean, and how far its own height tells; rush
     tone: u32,      // packLight
     flowers: u32,   // the flowers too far to draw: their colour's square root and their share
@@ -237,9 +268,10 @@ const BLADE_CORNERS = array<u32, 3>(15u, 9u, 3u);
         if covers > 0.0 { flowers = pack4x8unorm(vec4f(sqrt(flowerMean(place)), covers)); }
     }
     let corners = BLADE_CORNERS[job.shape];
-    let at = job.base + atomicAdd(&draws[job.shape].vertices, corners) / corners;
-    bladesPicked[at] = Blade(it.root.x, it.root.y, it.root.z, pack2x16float(it.surface.yz), pack2x16float(vec2f(H, W)),
-        pack2x16unorm(it.s.xz), pack4x8unorm(vec4f(t0, square, smoothstep(0.0, 1.0, it.share), it.cover.z)),
+    let at = roomFor(corners);
+    if at == NO_ROOM { return; }
+    let own = packNormal(it.surface.yz) | (min(u32(it.s.x * 256.0), 255u) << 18u) | (min(u32(it.s.z * 64.0), 63u) << 26u);
+    bladesPicked[at] = Blade(packPlace(it.root), own, pack2x16float(vec2f(H, W)), pack4x8unorm(vec4f(t0, square, smoothstep(0.0, 1.0, it.share), it.cover.z)),
         packLight(tone), flowers);
 }
 
@@ -254,12 +286,12 @@ const BLADE_CORNERS = array<u32, 3>(15u, 9u, 3u);
     let k = index % corners;
     let tri = k / 3u;
     let v = tri + select(select(3u - k % 3u, 0u, k % 3u == 0u), k % 3u, tri % 2u == 0u);
-    let root = vec3f(it.x, it.y, it.z);
+    let root = unpackPlace(it.root);
     let xz = root.xz;
-    let slope = unpack2x16float(it.slope);
+    let normal = unpackNormal(it.own);
     let size = unpack2x16float(it.size);
     let H = size.x;
-    let s = unpack2x16unorm(it.own);
+    let s = (vec2f(f32((it.own >> 18u) & 255u), f32(it.own >> 26u)) + 0.5) / vec2f(256.0, 64.0);
     let shown = unpack4x8unorm(it.shown);
     // the strip's corner: row up the blade and side
     let side = f32(v & 1u);
@@ -296,6 +328,6 @@ const BLADE_CORNERS = array<u32, 3>(15u, 9u, 3u);
     let colour = mix(MEADOW_ROOT, MEADOW_TIP, mix(shown.y, tt, shown.z)) * mix(vec3f(1.0), vec3f(0.65, 0.9, 1.3), shown.w);
     out.colour = vec4f(colour * unpackLight(it.tone), 0.0);
     out.light.w = it.flowers;
-    meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, slope);
+    meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal);
     return out;
 }

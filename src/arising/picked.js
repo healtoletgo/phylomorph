@@ -7,10 +7,14 @@ const MOST_JOBS = 256;
 /** @typedef {{first: number, count: number, many: number, shape: number}} Job a group of blocks: the first, how many,
  * how many of the things one may hold, and which of the shapes they take */
 
+const DRAWS = 64; // the bytes of three indirect draws, then how many of each shape found no room (blades.wgsl, Drawn)
+
 /** @param {GPUDevice} device @param {any} stats the renderer's
- * @param {{label: string, bytes: number, corners: number[], binding: number}} of a thing's record, the corners of each
- * of its three shapes, and the binding its records are written at (they are read at the next) */
-export function createPicked(device, stats, { label, bytes, corners, binding }) {
+ * @param {{label: string, bytes: number, corners: number[], most: number[], binding: number}} of a thing's record, the
+ * corners of each of its three shapes, the most of each a view is known to show, and the binding its records are
+ * written at (they are read at the next)
+ * @param {(error: Error) => void} short told when more stood than there was room for; there is room at the next pick */
+export function createPicked(device, stats, { label, bytes, corners, most, binding }, short) {
   const { VERTEX, COMPUTE } = GPUShaderStage;
   const gpu = allocator(device, stats);
   // what is worked out of a listing (the compute stage), and what is drawn of it (the vertex stage)
@@ -27,25 +31,28 @@ export function createPicked(device, stats, { label, bytes, corners, binding }) 
     label: `Arising ${label} drawn`,
     entries: [{ binding: binding + 1, visibility: VERTEX, buffer: { type: 'read-only-storage' } }],
   });
-  /** the buffers: { room, cells, jobs, stand, draws }, and their two bind groups { pick, drawn } */
+  /** the buffers: { cells, jobs, stand, draws }, and their two bind groups { pick, drawn } */
   let held = null;
+  /** how many of each shape there is room for: all a view lists, up to the most that may stand */
+  const limits = [...most];
+  let room = [0, 0, 0];
+  /** how many of each shape stood at the last pick read back */
+  let stood = [0, 0, 0];
 
-  function grow(room, cells) {
-    destroy();
-    const { UNIFORM, STORAGE, INDIRECT, COPY_DST } = GPUBufferUsage;
-    const make = (part, size, usage) => gpu.buffer({ label: `Arising ${label} ${part}`, size, usage });
-    const limit = Math.floor(device.limits.maxStorageBufferBindingSize / bytes);
-    if (room > limit)
+  function grow(cells) {
+    if (held) for (const buffer of [held.jobs, held.stand, held.draws]) gpu.free(buffer);
+    const { UNIFORM, STORAGE, INDIRECT, COPY_DST, COPY_SRC } = GPUBufferUsage;
+    const make = (part, length, usage) => gpu.buffer({ label: `Arising ${label} ${part}`, size: length, usage });
+    const size = room.reduce((n, r) => n + r) * bytes;
+    if (size > device.limits.maxStorageBufferBindingSize)
       throw new Error(
-        `Arising ${label}: this view lists ${room}, and the GPU holds ${limit}. List fewer (blades.js, listCells).`,
+        `Arising ${label}: ${room.join(' + ')} of them take ${size} bytes, and this GPU binds ${device.limits.maxStorageBufferBindingSize}. List fewer (blades.js, listCells).`,
       );
-    const most = Math.min(limit, Math.max(4096, Math.ceil(1.25 * room)));
     const jobs = make('jobs', 256 * MOST_JOBS, UNIFORM | COPY_DST);
-    const stand = make('standing', most * bytes, STORAGE);
-    const draws = make('draws', 48, STORAGE | INDIRECT | COPY_DST);
-    const entry = (at, buffer, size) => ({ binding: at, resource: { buffer, size } });
+    const stand = make('standing', size, STORAGE);
+    const draws = make('draws', DRAWS, STORAGE | INDIRECT | COPY_DST | COPY_SRC);
+    const entry = (at, buffer, length) => ({ binding: at, resource: { buffer, size: length } });
     held = {
-      room: most,
       cells,
       jobs,
       stand,
@@ -58,38 +65,89 @@ export function createPicked(device, stats, { label, bytes, corners, binding }) 
     };
   }
 
+  /** Read how many stood, once the pick is submitted: one read at a time, and always the last pick's. */
+  let reading = false;
+  let unread = false;
+  let ended = false;
+  async function count() {
+    if (reading) {
+      unread = true;
+      return;
+    }
+    reading = true;
+    const back = gpu.buffer({
+      label: `Arising ${label} count`,
+      size: DRAWS,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    try {
+      do {
+        await Promise.resolve(); // (the picture's own commands are submitted by then)
+        if (ended) return;
+        unread = false;
+        const encoder = device.createCommandEncoder({ label: `Arising ${label} count` });
+        encoder.copyBufferToBuffer(held.draws, 0, back, 0, DRAWS);
+        device.queue.submit([encoder.finish()]);
+        stats.readbacks++;
+        await back.mapAsync(GPUMapMode.READ);
+        const read = new Uint32Array(back.getMappedRange().slice(0));
+        back.unmap();
+        const out = corners.map((_, shape) => read[12 + shape]);
+        stood = corners.map((n, shape) => read[4 * shape] / n + out[shape]);
+        if (out.some((n) => n > 0)) {
+          const had = room.join(' + ');
+          stood.forEach((n, shape) => {
+            if (out[shape]) limits[shape] = Math.ceil(1.25 * n);
+          });
+          short(
+            new Error(
+              `Arising ${label}: ${stood.join(' + ')} stand in this view and there was room for ${had}, so ${out.reduce((a, b) => a + b)} were left out of a picture. The next picture has room. Raise \`most\` where these are described (blades.js, flowers.js).`,
+            ),
+          );
+          return;
+        }
+      } while (unread);
+    } finally {
+      gpu.free(back);
+      reading = false;
+    }
+  }
+
   /** Find the ones that show of a listing whose blocks are in the buffer `cells`.
    * @param {Job[]} work */
   function pick(encoder, pipeline, shared, cells, work) {
-    // each shape's lie together, so one draw shows them, and are counted together: room for every one that could stand
-    let room = 0;
-    const from = corners.map((_, shape) => {
-      const start = room;
-      for (const job of work) if (job.shape === shape) room += job.count * job.many;
-      return start;
+    const need = corners.map((_, shape) => {
+      const listed = work.reduce((n, job) => (job.shape === shape ? n + job.count * job.many : n), 0);
+      return Math.min(listed, limits[shape]);
     });
-    if (held?.room < room || held?.cells !== cells) grow(room, cells);
-    device.queue.writeBuffer(
-      held.draws,
-      0,
-      new Uint32Array(from.flatMap((start, shape) => [0, 1, shape * 2 ** 28 + start * corners[shape], 0])),
-    );
+    if (held?.cells !== cells || need.some((n, shape) => n > room[shape])) {
+      room = need.map((n, shape) => Math.max(256, room[shape], Math.min(limits[shape], Math.ceil(1.25 * n))));
+      grow(cells);
+    }
+    // each shape's lie together, so one draw shows them, and are counted together
+    const from = [0, room[0], room[0] + room[1]];
+    const draws = new Uint32Array(DRAWS / 4);
+    from.forEach((start, shape) => {
+      draws.set([0, 1, shape * 2 ** 28 + start * corners[shape], 0], 4 * shape);
+    });
+    device.queue.writeBuffer(held.draws, 0, draws);
     if (!work.length) return;
     if (work.length > MOST_JOBS)
       throw new Error(`Arising ${label}: ${work.length} groups of blocks; room for ${MOST_JOBS}.`);
     const jobs = new Uint32Array(64 * work.length);
     work.forEach((job, i) => {
-      jobs.set([job.first, job.count, job.many, job.shape, from[job.shape]], 64 * i);
+      jobs.set([job.first, job.count, job.many, job.shape, from[job.shape], room[job.shape]], 64 * i);
     });
     device.queue.writeBuffer(held.jobs, 0, jobs);
     const pass = encoder.beginComputePass({ label: `Arising ${label} picked` });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, shared);
-    work.forEach(({ count, many }, i) => {
+    work.forEach((job, i) => {
       pass.setBindGroup(1, held.pick, [256 * i]);
-      pass.dispatchWorkgroups(Math.ceil((count * many) / 64));
+      pass.dispatchWorkgroups(Math.ceil((job.count * job.many) / 64));
     });
     pass.end();
+    count().catch(short);
   }
 
   function draw(pass, pipeline) {
@@ -100,7 +158,8 @@ export function createPicked(device, stats, { label, bytes, corners, binding }) 
   }
 
   function destroy() {
+    ended = true;
     if (held) for (const buffer of [held.jobs, held.stand, held.draws]) gpu.free(buffer);
   }
-  return { layouts: { picks, drawn }, pick, draw, destroy };
+  return { layouts: { picks, drawn }, pick, draw, destroy, stood: () => stood };
 }

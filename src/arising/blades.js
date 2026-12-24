@@ -463,7 +463,7 @@ function listCells(view, grass, terrain) {
 }
 
 /** A blade as blade_cs leaves it (blades.wgsl), and the corners of one of 3, 2 and 1 lengths. */
-const BLADES = { label: 'blades', bytes: 36, corners: [15, 9, 3], binding: 3 };
+const BLADES = { label: 'blades', bytes: 28, corners: [15, 9, 3], most: [30000, 40000, 1500000], binding: 3 };
 /** The bindings the blades and the flowers read, and `build`, which makes the pipelines of a shader. */
 function bladeShaders(device, formats, rendererStats, blades, flowers) {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
@@ -514,9 +514,14 @@ function bladeShaders(device, formats, rendererStats, blades, flowers) {
 
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
  * `set` what a picture needs and `encode` into the picture's pass. `grid` is the terrain's height buffer. */
-export async function createBlades(device, code, grid, shadow, cover, formats, rendererStats) {
-  const standing = createPicked(device, rendererStats, BLADES);
-  const flowers = createPicked(device, rendererStats, FLOWERS);
+export async function createBlades(device, code, grid, shadow, cover, formats, rendererStats, problem) {
+  /** more stood than there was room for: say so, and pick again */
+  const short = (error) => {
+    picked = '';
+    problem(error);
+  };
+  const standing = createPicked(device, rendererStats, BLADES, short);
+  const flowers = createPicked(device, rendererStats, FLOWERS, short);
   const { bindings, build } = bladeShaders(device, formats, rendererStats, standing.layouts, flowers.layouts);
   // The shaders this pass can draw: the page's own, and a bench's variants (addVariant).
   const shaders = new Map([['', await build('Arising blades', code)]]);
@@ -549,6 +554,10 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     drawnInstances: 0,
     drawnVertices: 0,
     drawnRings: 0,
+    /** how many stood of each shape at the last pick read back */
+    get stood() {
+      return { blades: standing.stood(), flowers: flowers.stood() };
+    },
   };
 
   /** The terrain's packed grid (radial.js packGrid): the listing reads the ground's heights from it. */

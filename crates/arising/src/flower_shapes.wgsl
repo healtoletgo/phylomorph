@@ -5,17 +5,12 @@
 const FLOWER_CORNERS = array<u32, 3>(84u, 33u, 9u);
 
 struct Flower {
-    root: vec3f,    // metres from the Eye
-    ground: f32,    // the height there
-    slope: vec2f,
-    tall: f32,      // the share of a full blade's height the grass there grows to
-    seen: f32,      // how much of it is drawn
-    kind: u32,
-    footprint: f32,
-    more: vec2f,    // its own numbers: height, bearing
-    r: vec2f,       // its blade's: size, tone
-    s: vec2f,       // sway, tilt
-    lean: f32,
+    root: vec2u,    // packPlace, metres from the Eye
+    own: u32,       // the ground's normal, east and north (9 bits each), then its kind (3) and how it leans (8)
+    // four unorms: the share of a full blade's height the grass there grows to; how much of it is drawn; its size, its tone
+    look: u32,
+    more: u32,      // its height and bearing, two unorms
+    s: u32,         // its sway and tilt, two unorms
 }
 @group(1) @binding(5) var<storage, read_write> flowersPicked: array<Flower>;
 @group(1) @binding(6) var<storage, read> flowers: array<Flower>;
@@ -37,11 +32,13 @@ struct Flower {
     let seen = flowerSeen(by.footprint) * clamp((most - by.rank) / (THIN_BAND * most), 0.0, 1.0);
     if seen <= 0.0 { return; }
     if !mayShow(by.root, by.footprint, 0.8) { return; }
-    let own = numbers(i32(cell.x), i32(cell.y), by.key, 4u);
+    let more = numbers(i32(cell.x), i32(cell.y), by.key, 4u);
     let corners = FLOWER_CORNERS[job.shape];
-    let at = job.base + atomicAdd(&draws[job.shape].vertices, corners) / corners;
-    flowersPicked[at] = Flower(by.root, by.surface.x, by.surface.yz, by.tall, seen, u32(flowerKind(place, own.y)), by.footprint,
-        own.zw, by.r.xy, by.s.xy, by.s.z);
+    let at = roomFor(corners);
+    if at == NO_ROOM { return; }
+    let own = packNormal(by.surface.yz) | (u32(flowerKind(place, more.y)) << 18u) | (min(u32(by.s.z * 256.0), 255u) << 21u);
+    flowersPicked[at] = Flower(packPlace(by.root), own, pack4x8unorm(vec4f(by.tall, seen, by.r.xy)), pack2x16unorm(more.zw),
+        pack2x16unorm(by.s.xy));
 }
 
 @vertex fn flower_vs(@builtin(vertex_index) vertex: u32) -> Shown {
@@ -54,19 +51,24 @@ struct Flower {
     let nth = index / corners;
     let k = index - nth * corners;
     let by = flowers[nth];
-    let kind = i32(by.kind);
-    let seen = by.seen;
-    let f = by.footprint;
-    let xz = by.root.xz;
+    let root = unpackPlace(by.root);
+    let kind = i32((by.own >> 18u) & 7u);
+    let leaning = (f32((by.own >> 21u) & 255u) + 0.5) / 256.0;
+    let look = unpack4x8unorm(by.look);
+    let seen = look.y;
+    let more = unpack2x16unorm(by.more);
+    let s = unpack2x16unorm(by.s);
+    let xz = root.xz;
+    let f = length(xz) * length(view[1].xyz);
     // it stands a little over the grass
-    let H = view[4].w * mix(0.9, 1.22, by.more.x) * mix(0.7, 1.0, by.tall) + 0.03;
-    let a = 6.2831853 * by.more.y;
+    let H = view[4].w * mix(0.9, 1.22, more.x) * mix(0.7, 1.0, look.x) + 0.03;
+    let a = 6.2831853 * more.y;
     let lenF = clamp(H / 0.45, 0.3, 1.7);
     let face = vec2f(cos(a), sin(a));
-    let bend = bend_evaluate(vec3f(0.0), by.root).xz;
-    var lean = bend * lenF + face * (0.10 + 0.12 * by.lean) * lenF;
-    lean += face.yx * 0.03 * sin(view[4].y * 2.3 + 40.0 * by.s.x) * (0.3 + smoothstep(0.0, 0.25, 30.0 * length(bend)));
-    let base = by.root - vec3f(0.0, 0.05, 0.0);
+    let bend = bend_evaluate(vec3f(0.0), root).xz;
+    var lean = bend * lenF + face * (0.10 + 0.12 * leaning) * lenF;
+    lean += face.yx * 0.03 * sin(view[4].y * 2.3 + 40.0 * s.x) * (0.3 + smoothstep(0.0, 0.25, 30.0 * length(bend)));
+    let base = root - vec3f(0.0, 0.05, 0.0);
     let top = base + vec3f(lean.x * H, H * (1.0 - 0.25 * dot(lean, lean)), lean.y * H);
     let vd = normalize(-xz + 1e-4);
     var p: vec3f;
@@ -94,17 +96,17 @@ struct Flower {
     } else {
         // the head: it looks up, a little its own way, and toward the sun
         let sun = view[6].xyz;
-        let axis = normalize(vec3f(lean.x, 1.0, lean.y) + 1.1 * vec3f(face.x, 0.0, face.y) * by.s.y
+        let axis = normalize(vec3f(lean.x, 1.0, lean.y) + 1.1 * vec3f(face.x, 0.0, face.y) * s.y
             + 0.5 * sun * smoothstep(0.0, 0.25, sun.y));
         let ax = normalize(cross(axis, vec3f(face.y, 0.0, -face.x)));
         let ay = cross(axis, ax);
         // (a blade of grass is never drawn under a pixel wide, and hides more of a small flower than it would)
-        let R = 0.5 * FLOWER_SIZE * ACROSS[kind] * (0.8 + 0.4 * by.r.x) * seen * (1.0 + 0.3 * smoothstep(0.05, 0.3, f / FLOWER_SIZE));
+        let R = 0.5 * FLOWER_SIZE * ACROSS[kind] * (0.8 + 0.4 * look.z) * seen * (1.0 + 0.3 * smoothstep(0.05, 0.3, f / FLOWER_SIZE));
         let many = PETALS[kind];
         let each = select(6u, 3u, level == 1u);
         let e = (k - stem) / each;
         let c = (k - stem) % each;
-        let tone = 0.85 + 0.3 * by.r.y;
+        let tone = 0.85 + 0.3 * look.w;
         if level == 2u {
             let q = vec2f(select(1.0, -1.0, c == 0u || c == 2u || c == 3u), select(-1.0, 1.0, c == 2u || c == 3u || c == 5u));
             p = top + 0.5 * sqrt(petalsArea(kind) + middleArea(kind)) * R * (ax * q.x + ay * q.y);
@@ -120,7 +122,7 @@ struct Flower {
             col = MIDDLE[kind];
         } else if f32(e) < many {
             // a petal: a kite from the middle; its corners the root, the two sides, the end
-            let q = 6.2831853 * (f32(e) + 0.25 * (fract(by.more.y * f32(7u + 3u * e)) - 0.5)) / many;
+            let q = 6.2831853 * (f32(e) + 0.25 * (fract(more.y * f32(7u + 3u * e)) - 0.5)) / many;
             let rise = CUP[kind];
             let out_ = ax * cos(q) + ay * sin(q);
             let lat = -ax * sin(q) + ay * cos(q);
@@ -145,6 +147,6 @@ struct Flower {
     let d = length(p);
     out.at = vec4f(screen.x / view[3].x - 1.0, 1.0 - screen.y / view[3].y, d / (d + 50.0), 1.0);
     out.colour = vec4f(col, 0.0);
-    meadowLit(&out, k % 3u == 0u, t, n, by.root, p.y - by.root.y, by.slope);
+    meadowLit(&out, k % 3u == 0u, t, n, root, p.y - root.y, unpackNormal(by.own));
     return out;
 }
