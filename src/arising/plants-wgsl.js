@@ -422,7 +422,7 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   lit[id.x] = o;
 }`;
 
-/** the least half width of a leaf that hides others, in pixels */
+/** the least half width of a leaf that hides others, and is drawn in its outline, in pixels */
 export const LEAF_HIDES = 40;
 export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
 @group(1) @binding(0) var<storage, read> lit: array<Lit>;
@@ -430,6 +430,7 @@ export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
 @group(1) @binding(2) var bark: texture_2d_array<f32>;
 @group(1) @binding(3) var smoothly: sampler;
 @group(1) @binding(4) var repeating: sampler;
+@group(1) @binding(5) var<uniform> outline: array<vec4f, 64>;   // two corners each, eight a picture
 fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 
 struct Corner {
@@ -437,6 +438,29 @@ struct Corner {
   @location(0) at: vec3f,                        // foliage: in its picture; wood: across (metres), up the plant; how far from end a to end b
   @location(1) @interpolate(flat) piece: u32,
 }
+fn outlineAt(picture: i32, id: u32) -> vec2f {
+  let two = outline[4u * u32(picture) + id / 2u];
+  return select(two.zw, two.xy, (id & 1u) == 0u);
+}
+/** A leaf's square is half empty, so where leaves are some pixels wide each is drawn in its picture's outline, eight corners
+ * for a strip (plant-pieces.ts, outlineOf), let out by what the picture's smaller sizes blur. (As
+ * clipOf leaves no depth to divide by, a picture is stretched flat over each triangle: eight corners follow it closer.) */
+fn leafCorner(id: u32, number: u32) -> Corner {
+  let l = &lit[number];
+  let picture = i32((*l).which & 31u) - 2;
+  if picture < 0 { return cornerOf(min(id, 3u), number); }
+  let far = unpack2x16float((*l).way[1]);
+  let way = vec3f(unpack2x16float((*l).way[0]), far.x);
+  let a = vec3f((*l).a[0], (*l).a[1], (*l).a[2]);
+  let wide = unpack2x16float((*l).widths).x;
+  let ray = normalize(a + 0.5 * way);
+  let small = min(2.0 * wide, length(way - ray * dot(way, ray))) / far.y;   // its shorter side, in pixels
+  let from_ = outlineAt(picture, id) - 0.5;
+  let uv = clamp(from_ + sign(from_) * 2.5 / max(small, 1.0), vec2f(-0.5), vec2f(0.5)) + 0.5;
+  let at = a + way * (1.0 - uv.y) + wayOut((*l).sideA) * (2.0 * uv.x - 1.0) * wide;
+  return Corner(clipOf(turned(at)), vec3f(uv, 1.0 - uv.y), number);
+}
+@vertex fn leaf_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner { return leafCorner(id, number); }
 fn cornerOf(id: u32, number: u32) -> Corner {
   let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u));
   let l = &lit[number];
@@ -462,7 +486,7 @@ fn cornerOf(id: u32, number: u32) -> Corner {
   let l = &lit[number];
   let small = unpack2x16float((*l).widths).x < ${LEAF_HIDES}.0 * unpack2x16float((*l).way[1]).y;
   if small || ((*l).which & 31u) < 2u { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec3f(0.0), number); }
-  return cornerOf(id, number);
+  return leafCorner(id, number);
 }
 @fragment fn hiding(c: Corner) -> @location(0) vec4f {
   if textureSample(foliage, smoothly, c.at.xy, i32(lit[c.piece].which & 31u) - 2).a < 0.99 { discard; }

@@ -121,15 +121,55 @@ function layPlants(plants: readonly Plant[], land: Ground): Laid {
   };
 }
 
-/** The leaves' pictures, each a shoot that grows up from the middle of its bottom edge (trees.ts, drawPicture). */
-function foliage(): ImageBitmap[] {
-  return Array.from({ length: PICTURES }, (_, i) => {
+/** The leaves' pictures, each a shoot that grows up from the middle of its bottom edge (trees.ts, drawPicture), and their
+ * outlines, one after another. */
+function foliage(): { leaves: ImageBitmap[]; outlines: Float32Array } {
+  const outlines: number[] = [];
+  const leaves = Array.from({ length: PICTURES }, (_, i) => {
     const canvas = new OffscreenCanvas(SIDE, SIDE);
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error("The leaves' pictures: the browser gave no 2D canvas. Reload the page.");
     drawPicture(context, i);
+    outlines.push(...outlineOf(context.getImageData(0, 0, SIDE, SIDE).data, i));
     return canvas.transferToImageBitmap();
   });
+  return { leaves, outlines: new Float32Array(outlines) };
+}
+
+/** The least shape of eight sides (upright, level and slanting) round what is painted of a picture: its corners, 0 to 1
+ * across and down, in the order a strip of triangles takes them. */
+function outlineOf(data: Uint8ClampedArray, picture: number): number[] {
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+  // the least and the most of across + down, and of across - down
+  let [least, most, under, over] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let y = 0; y < SIDE; y++) {
+    let first = 0;
+    while (first < SIDE && data[4 * (y * SIDE + first) + 3] === 0) first++;
+    if (first === SIDE) continue;
+    let last = SIDE - 1;
+    while (data[4 * (y * SIDE + last) + 3] === 0) last--;
+    // (a pixel is as wide as it is: its far edges are one on)
+    left = Math.min(left, first);
+    right = Math.max(right, last + 1);
+    top = Math.min(top, y);
+    bottom = y + 1;
+    least = Math.min(least, first + y);
+    most = Math.max(most, last + y + 2);
+    under = Math.min(under, first - y - 1);
+    over = Math.max(over, last + 1 - y);
+  }
+  if (right < left) throw new Error(`Leaf picture ${picture} is empty: nothing was painted on it.`);
+  const corners = [
+    [right, most - right],
+    [most - bottom, bottom],
+    [right, right - over],
+    [bottom + under, bottom],
+    [top + over, top],
+    [left, left - under],
+    [least - top, top],
+    [left, least - left],
+  ];
+  return corners.flat().map((x) => x / SIDE);
 }
 
 /** what plants.js asks for: the plants as the scene has them, and the land they stand on (radial.js, shape.js) */
@@ -144,6 +184,7 @@ interface Asked {
 export interface Answer {
   laid: Laid;
   leaves: ImageBitmap[];
+  outlines: Float32Array;
   ms: number;
 }
 self.onmessage = (event: MessageEvent<Asked>) => {
@@ -151,8 +192,8 @@ self.onmessage = (event: MessageEvent<Asked>) => {
   const { plants, layout, heights, eye, water } = event.data;
   readLayout(layout);
   const laid = layPlants(plants, ground(heights, eye, water));
-  const leaves = foliage();
-  const answer: Answer = { laid, leaves, ms: performance.now() - start };
+  const { leaves, outlines } = foliage();
+  const answer: Answer = { laid, leaves, outlines, ms: performance.now() - start };
   const arrays = [
     laid.pieces,
     laid.first,
@@ -164,6 +205,7 @@ self.onmessage = (event: MessageEvent<Asked>) => {
     laid.reach,
     laid.starts,
     laid.sizes,
+    outlines,
   ];
   self.postMessage(answer, { transfer: [...arrays.map((a) => a.buffer as ArrayBuffer), ...leaves] });
 };

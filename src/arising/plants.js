@@ -241,29 +241,33 @@ export function visible(view, plants, reach, first, behind) {
   return runs;
 }
 
-/** The ways a piece is drawn, for each target format: solid wood, the depth of whole leaves, and the rest, blended. */
+/** The ways a piece is drawn, for each target format: solid wood, the depth of whole leaves, and the rest,
+ * blended, the leaves of near plants in their outlines. */
 async function createPipelines({ device, code, layout, formats, depth, stats }, own) {
   const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
-  const pipelines = { solid: new Map(), hiding: new Map(), blended: new Map() };
+  const ways = {
+    solid: { corners: 'vs', pixels: 'solid', target: {} },
+    hiding: { corners: 'hiding_vs', pixels: 'hiding', target: { writeMask: 0 } },
+    blended: { corners: 'vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
+    outlined: { corners: 'leaf_vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
+  };
+  const pipelines = { solid: new Map(), hiding: new Map(), blended: new Map(), outlined: new Map() };
   const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL);
   await Promise.all(
     formats.flatMap((format) =>
-      /** @type {const} */ (['solid', 'hiding', 'blended']).map(async (entryPoint) => {
-        const how = { solid: {}, hiding: { writeMask: 0 }, blended: { blend: { color: over, alpha: over } } }[
-          entryPoint
-        ];
+      Object.entries(ways).map(async ([way, { corners, pixels, target }]) => {
         const pipeline = await device.createRenderPipelineAsync({
-          label: `Arising plants, ${entryPoint}, ${format}`,
+          label: `Arising plants, ${way}, ${format}`,
           layout: pipelineLayout,
-          vertex: { module, entryPoint: entryPoint === 'hiding' ? 'hiding_vs' : 'vs' },
-          fragment: { module, entryPoint, targets: [{ format, ...how }] },
+          vertex: { module, entryPoint: corners },
+          fragment: { module, entryPoint: pixels, targets: [{ format, ...target }] },
           primitive: { topology: 'triangle-strip' },
           // (a leaf is not hidden by its own depth)
-          depthStencil: entryPoint === 'blended' ? { ...depth.blended, depthCompare: 'less-equal' } : depth.solid,
+          depthStencil: pixels === 'blended' ? { ...depth.blended, depthCompare: 'less-equal' } : depth.solid,
         });
         stats.pipelineBuilds++;
-        pipelines[entryPoint].set(format, pipeline);
+        pipelines[way].set(format, pipeline);
       }),
     ),
   );
@@ -305,6 +309,7 @@ export async function createPlants(context, asked) {
       { binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' } },
       ...[1, 2].map((binding) => ({ binding, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } })),
       ...[3, 4].map((binding) => ({ binding, visibility: FRAGMENT, sampler: {} })),
+      { binding: 5, visibility: VERTEX, buffer: {} },
     ],
   });
   const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
@@ -330,7 +335,7 @@ export async function createPlants(context, asked) {
     await paint(device, 'Arising bark', bark, BARK);
     await shrink(device, bark);
   }
-  const [{ laid, leaves: shoots, ms }, pipelines] = await Promise.all([
+  const [{ laid, leaves: shoots, outlines, ms }, pipelines] = await Promise.all([
     ask('plant-pieces', 'Laying out the plants', asked),
     createPipelines(context, own),
     buildShade(),
@@ -360,6 +365,7 @@ export async function createPlants(context, asked) {
   device.queue.writeBuffer(pieces, 0, all.data);
   device.queue.writeBuffer(pieces, all.data.byteLength, solid.data);
   const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
+  const outline = buffer("Arising leaves' outlines", outlines, GPUBufferUsage.UNIFORM);
   const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
   // (a limb out of sight need not swing)
   const owners = laid.owners.map((plant) => (behind[plant] ? NOBODY : plant));
@@ -388,6 +394,7 @@ export async function createPlants(context, asked) {
         leaves.createView({ dimension: '2d-array' }),
         bark.createView({ dimension: '2d-array' }),
         ...samplers,
+        { buffer: outline },
       ].map((resource, binding) => ({ binding, resource })),
     });
   let bindings = bind();
@@ -433,12 +440,11 @@ export async function createPlants(context, asked) {
     wood = total - wood;
     return { list, total };
   }
-  function draw(pass, pipeline, count, first) {
+  function draw(pass, pipeline, count, first, corners = 4) {
     if (count === 0) return;
     pass.setPipeline(pipeline);
-    pass.setBindGroup(0, group);
-    pass.setBindGroup(1, bindings);
-    pass.draw(4, count, 0, first);
+    for (const [i, bound] of [group, bindings].entries()) pass.setBindGroup(i, bound);
+    pass.draw(corners, count, 0, first);
   }
   const setGrowth = growthOf(laid, () => {
     device.queue.writeBuffer(table, 0, laid.plants);
@@ -457,10 +463,16 @@ export async function createPlants(context, asked) {
     },
     solid(pass, format) {
       draw(pass, pipelines.solid.get(format), wood, stats.drawn);
-      for (const [first, count] of hiders) draw(pass, pipelines.hiding.get(format), count, first);
+      for (const [first, count] of hiders) draw(pass, pipelines.hiding.get(format), count, first, 8);
     },
     blended(pass, format) {
-      draw(pass, pipelines.blended.get(format), stats.drawn, 0);
+      // (in the order they are listed, the farthest first)
+      let at = 0;
+      for (const [first, count] of [...hiders, [stats.drawn, 0]]) {
+        draw(pass, pipelines.blended.get(format), first - at, at);
+        draw(pass, pipelines.outlined.get(format), count, first, 8);
+        at = first + count;
+      }
     },
     shade(pass) {
       pass.setPipeline(shading);
@@ -470,7 +482,7 @@ export async function createPlants(context, asked) {
     destroy() {
       sway.destroy();
       light.destroy();
-      for (const held of [pieces, table, limbs, leaves, bark]) gpu.free(held);
+      for (const held of [pieces, table, limbs, outline, leaves, bark]) gpu.free(held);
     },
   };
 }
