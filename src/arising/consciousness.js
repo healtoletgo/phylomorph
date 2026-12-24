@@ -123,7 +123,8 @@ function timeline({ revisit, remove }) {
   const rowOf = new WeakMap();
   const rowFor = (entry) => {
     let made = rowOf.get(entry);
-    if (made?.label !== entry.label) {
+    // (a note has no label, so a missing row is asked for by itself)
+    if (!made || made.label !== entry.label) {
       made?.row.remove(); // a repeated or recounted message: draw its row again
       made = { row: mark(entry), label: entry.label };
       rowOf.set(entry, made);

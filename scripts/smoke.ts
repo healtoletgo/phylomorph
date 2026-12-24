@@ -496,6 +496,14 @@ async function smokePage(name: string): Promise<Result> {
         await window.arising.setObservation({look:'none'});
         await frames(2);
         await window.arisingRuntime.idle?.();
+        // a note is written, saved and listed
+        const form=document.querySelector('.thought-write');
+        form.querySelector('textarea').value='smoke';
+        form.requestSubmit();
+        await frames(4);
+        if(document.querySelectorAll('.thought-timeline [data-note]').length!==1)
+          throw new Error('a saved note is not listed in Messages');
+        if(form.querySelector('textarea').value)throw new Error('the note was saved but its words were not cleared');
       }
       const wrong=problem();
       if(wrong)throw wrong;
