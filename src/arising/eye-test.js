@@ -65,11 +65,12 @@ const FRAMES = 20;
 const LAYERS = ['water', 'plants', 'rocks', 'stones', 'clouds'];
 const SWITCHES = ['depthWrite', 'grassCode', ...LAYERS];
 const SAID = { depthWrite: 'depthWrite and every layer' };
-const ROWS = [
-  { blades: true, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
-  { blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, true])) },
-  ...SWITCHES.map((off) => ({ blades: false, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) })),
-];
+const switched = (blades, off) => ({ blades, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) });
+/** everything on, with the blades and without */
+const BOTH = [switched(true), switched(false)];
+// A phone slows down as it warms, within the run (2026-12-24: one picture read 23.0 ms and, 16 s on, 32.8): each switch's
+// row has a row with everything on right before and right after it, and is compared with those two alone.
+const ROWS = [...BOTH, ...SWITCHES.flatMap((off) => [switched(false, off), switched(false)]), switched(true)];
 // `rows` are the switches measured in a view. The zoom view is a far hill at fov 5 (a phone's Frame Pressure
 // ring went purple there): the blades' listing is bounded by the screen, so the frame's blades follow its pixels.
 const VIEWS = [
@@ -82,26 +83,26 @@ const VIEWS = [
   {
     name: 'pan+tilt, canvas 78°',
     lens: 'canvas',
-    rows: ROWS.slice(0, 1),
+    rows: BOTH.slice(0, 1),
     patch: (i) => ({ fov: 78, yaw: 8 + i, pitch: 4 + 0.6 * i }),
   },
   {
     name: 'zoom on far hill, perspective 5°',
     lens: 'perspective',
-    rows: ROWS.slice(0, 2),
+    rows: BOTH,
     patch: (i) => ({ fov: 5, yaw: 74.21656816885464 + 0.02 * i, pitch: 8.980723932513198 }),
   },
   // Shawn's phone report: staring at the Sun (no ground on screen) and down at his feet were both heavy
   {
     name: 'sun (pitch 61)',
     lens: 'perspective',
-    rows: ROWS.slice(0, 2),
+    rows: BOTH,
     patch: (i) => ({ fov: 57, yaw: 114.72508131138646 + 0.02 * i, pitch: 61.15264020640577 }),
   },
   {
     name: 'feet (pitch -80)',
     lens: 'perspective',
-    rows: ROWS.slice(0, 2),
+    rows: BOTH,
     patch: (i) => ({ fov: 57, yaw: 9 + 0.02 * i, pitch: -80 }),
   },
 ];
@@ -217,17 +218,11 @@ export async function measure(runtime, canvas, view, run = {}) {
   message(
     `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code, ${lines0.noDepth} with no depth output (blades' shader ${lines0.blades})`,
   );
-  const total = 2 * VIEWS.reduce((n, v) => n + v.rows.length, 0) + 2;
+  const total = VIEWS.reduce((n, v) => n + v.rows.length, 0) + 2;
   const results = [];
   let stopped = null;
-  const passes = [];
-  for (const v of VIEWS.keys()) {
-    const rows = VIEWS[v].rows;
-    passes.push({ v, name: 'A', rows }, { v, name: 'B', rows: rows.toReversed() });
-  }
   try {
-    for (const { v, name, rows } of passes) {
-      const { lens } = VIEWS[v];
+    for (const [v, { lens, rows }] of VIEWS.entries()) {
       for (const row of rows) {
         if (stopped !== null) break;
         if (signal?.aborted) {
@@ -239,21 +234,21 @@ export async function measure(runtime, canvas, view, run = {}) {
         const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
         const result = {
           ...(await (row.blades ? segment : load)(runtime, patch)),
-          ...{ row, view: v, pass: name, at: seconds() },
+          ...{ row, view: v, at: seconds() },
         };
         result.drawn = { ...runtime.target.bladeStats };
         results.push(result);
         const g = result.gpu;
         if (row.blades)
           message(
-            `CPU split · ${VIEWS[v].name} (${name}): listing ${ms(result.listMs)} + buffer writes ${ms(result.writeMs)} + rest ${ms(result.listMs === null || result.writeMs === null ? null : result.cpu - result.listMs - result.writeMs)} = ${ms(result.cpu)} ms`,
+            `CPU split · ${VIEWS[v].name}: listing ${ms(result.listMs)} + buffer writes ${ms(result.writeMs)} + rest ${ms(result.listMs === null || result.writeMs === null ? null : result.cpu - result.listMs - result.writeMs)} = ${ms(result.cpu)} ms`,
           );
         const spread =
           g && row.blades
             ? ` (median; p10 ${ms(g.p10)}, p90 ${ms(g.p90)}, p95 ${ms(g.p95)}) = hits ${ms(g.hits)} + picture ${ms(g.picture)}`
             : ' (the span of all, queued at once, over their number)';
         message(
-          `${label(row)} · ${VIEWS[v].name} (${name}) · n ${result.n} · GPU ${ms(g?.median)} ms${spread} · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
+          `${label(row)} · ${VIEWS[v].name} · n ${result.n} · GPU ${ms(g?.median)} ms${spread} · CPU ${ms(result.cpu)} ms · frame ${ms(result.interval)} ms · ${result.at.toFixed(1)} s`,
         );
       }
     }
@@ -263,9 +258,9 @@ export async function measure(runtime, canvas, view, run = {}) {
     runtime.target.leaveOut(null);
   }
   const lines = [
-    `${width} × ${height} · GPU ms a frame by switch, blades off, ${FRAMES} frames queued at once (A forward, B reversed); blades on, the median of ${FRAMES} waited for`,
+    `${width} × ${height} · GPU ms a frame by switch, blades off, ${FRAMES} frames queued at once, each switch against the rows beside it; blades on, the median of ${FRAMES} waited for`,
   ];
-  // each switch's cost: (all on) - (that one off), averaged over the passes of a view; total, hits pass, picture pass
+  // each switch's cost: (all on, the mean of the rows beside it) - (that one off)
   const costs = [];
   const metric = {
     total: (r) => r.gpu?.median ?? r.interval,
@@ -286,13 +281,16 @@ export async function measure(runtime, canvas, view, run = {}) {
     const allOn = of((row) => SWITCHES.every((s) => row[s]));
     if (allOn.length) lines.push(`${name} · picture all on · ${show(allOn)}`);
     // one flat list, the dearest first
-    const measured = SWITCHES.map((s) => ({ s, off: of((row) => !row[s]) }))
-      .filter(({ off }) => off.length && allOn.length)
-      .map(({ s, off }) => ({ s, off, cost: mean(allOn, metric.total) - mean(off, metric.total) }))
-      .toSorted((a, b) => b.cost - a.cost);
-    for (const { s, off, cost } of measured) {
+    const measured = SWITCHES.flatMap((s) => {
+      const at = results.findIndex((r) => r.view === v && !r.row[s]);
+      if (at < 0) return [];
+      const beside = [results[at - 1], results[at + 1]].filter((r) => r?.view === v && allOn.includes(r));
+      const on = mean(beside, metric.total);
+      return [{ s, on, cost: on - metric.total(results[at]) }];
+    }).toSorted((a, b) => b.cost - a.cost);
+    for (const { s, on, cost } of measured) {
       costs.push({ view: name, switch: s, ms: cost });
-      lines.push(`${name} · ${SAID[s] ?? s} off · ${show(off)} · costs ${ms(cost)} ms`);
+      lines.push(`${name} · ${SAID[s] ?? s} · costs ${ms(cost)} of ${ms(on)} ms`);
     }
     const ref = results.filter((r) => r.view === v && r.row.blades);
     lines.push(`${name} · blades on (reference) · ${show(ref)}`);
