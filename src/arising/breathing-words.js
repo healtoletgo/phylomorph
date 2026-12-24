@@ -4,9 +4,9 @@ import { message } from './messages.js';
 
 const SAID = { coming: '', in: 'Breathe in', out: 'Breathe out', closed: 'Rest', gathering: '', home: '' };
 
-/** `leaves`: each leaf the scene's seeds begin with, and its seed. `begin` starts a breathing from a seed. `tell` is
+/** `leaves`: each leaf the scene's seeds begin with, and its seed. `begin` starts a breathing from a seed, and `letGo` lets it go. `tell` is
  * called again and again, for as long as the page is. */
-export function createWords({ breathing, attending, leaves, begin }) {
+export function createWords({ breathing, attending, leaves, begin, letGo }) {
   const words = document.createElement('p');
   words.className = 'breathing-words';
   words.setAttribute('role', 'status');
@@ -24,7 +24,7 @@ export function createWords({ breathing, attending, leaves, begin }) {
   const [first] = leaves.flatMap(written);
   button.hidden = !first;
   button.onclick = () => {
-    if (breathing.stage()) breathing.letGo();
+    if (breathing.stage()) letGo();
     else begin(first.of, first.seed);
   };
   let told = '';

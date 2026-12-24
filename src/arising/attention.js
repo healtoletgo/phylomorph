@@ -57,8 +57,8 @@ const WAVES = /* wgsl */ `${RING}
 
 const ease = (x) => x * x * (3 - 2 * x);
 
-/** @param {import('./light.js').LayerContext} context @param {{still: () => boolean}} given */
-export async function createAttention(context, { still }) {
+/** @param {import('./light.js').LayerContext} context @param {{still: () => boolean, clock: () => number}} given `clock` is the scene's, seconds */
+export async function createAttention(context, { still, clock }) {
   const { device, code, layout, group, formats, depth, stats, view, hits, solids, ring } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -118,16 +118,16 @@ export async function createAttention(context, { still }) {
   let strong = 0;
   let ringing = false; // whether its buffer says it is there
   const runOut = (way, distance, far, long, size = 0) => {
-    wave = { from: way.map((x) => x * distance), began: performance.now() / 1000, long, far, size };
+    wave = { from: way.map((x) => x * distance), began: clock(), long, far, size };
   };
   return {
     name: 'attention',
     prepare() {
-      const now = performance.now() / 1000;
-      const step = still() ? 1 : Math.min(0.1, now - at) / COMES;
+      const now = clock();
+      const step = still() ? 1 : Math.min(0.1, Math.max(0, now - at)) / COMES;
       at = now;
       share = Math.min(1, Math.max(0, share + (wanted ? step : -step)));
-      const t = (now - wave.began) / wave.long;
+      const t = Math.max(0, now - wave.began) / wave.long;
       strong = t < 1 && !still() ? Math.sin(Math.PI * Math.sqrt(t)) : 0;
       const dark = 1 - ease(Math.min(1, Math.max(0, (view()[21] + 0.08) / 0.2)));
       if (strong > 0 || ringing) {

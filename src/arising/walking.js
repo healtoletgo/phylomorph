@@ -51,10 +51,10 @@ const ease = (x) => {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{rocks: {x: number, z: number, width: number}[], levels: Float32Array, still: () => boolean}} given `rocks` as things.json
+ * @param {{rocks: {x: number, z: number, width: number}[], levels: Float32Array, still: () => boolean, time: import('./time.js').Time}} given `rocks` as things.json
  *   has them, `levels` the river's (water-store.js)
  */
-export async function createWalking(context, { rocks, levels, still }) {
+export async function createWalking(context, { rocks, levels, still, time }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const own = device.createBindGroupLayout({
@@ -92,7 +92,6 @@ export async function createWalking(context, { rocks, levels, still }) {
   let held = /** @type {GPUBuffer|null} */ (null);
   let bound = /** @type {GPUBindGroup|null} */ (null);
   let seen = /** @type {GPUTextureView|null} */ (null);
-  const clock = () => performance.now() / 1000;
   /** the share of a print that is lit */
   function lit({ falls }, now) {
     const t = now - began;
@@ -102,9 +101,11 @@ export async function createWalking(context, { rocks, levels, still }) {
   }
   return {
     name: 'walking',
+    pause: time.pause,
+    resume: time.resume,
     prepare() {
       if (!prints.length || !held) return;
-      const now = clock();
+      const now = time.now();
       if (now - began > long || now > gone + 1.2) {
         prints = [];
         return;
@@ -159,7 +160,7 @@ export async function createWalking(context, { rocks, levels, still }) {
         const { VERTEX, COPY_DST } = GPUBufferUsage;
         held = gpu.buffer({ label: 'Arising footprints', size, usage: VERTEX | COPY_DST });
       }
-      began = clock();
+      began = time.now();
       long = (count - 1) * interval + COMES + STAYS + GOES;
       gone = Infinity;
       const middle = prints[Math.floor(prints.length / 2)].at;
@@ -169,7 +170,7 @@ export async function createWalking(context, { rocks, levels, still }) {
     /** Put them out early. Whether there were any. */
     letGo() {
       if (!prints.length || gone < Infinity) return false;
-      gone = clock();
+      gone = time.now();
       return true;
     },
     /** Whether one is going on. */
@@ -177,7 +178,7 @@ export async function createWalking(context, { rocks, levels, still }) {
     /** Whether a point of the picture is on a print that is lit; `finger` is its least reach, pixels. */
     find: (v, w, h, x, y, finger) =>
       prints.some((one) => {
-        const at = lit(one, clock()) > 0.1 && project(v, /** @type {[number, number, number]} */ (one.at), w, h);
+        const at = lit(one, time.now()) > 0.1 && project(v, /** @type {[number, number, number]} */ (one.at), w, h);
         return at && Math.hypot(x - at[0], y - at[1]) < finger;
       }),
   };

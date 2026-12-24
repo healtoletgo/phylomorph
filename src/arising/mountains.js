@@ -29,6 +29,7 @@ import { createShape, v8 } from './shape.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
 import { amountsOf } from './sky-amounts.js';
 import { createStones } from './stones.js';
+import { createTime } from './time.js';
 import { touched } from './touched.js';
 import { validate } from './validation.js';
 import { createWalking } from './walking.js';
@@ -128,6 +129,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   // `breath` is what someone's breathing adds to its speed (m/s), and `gone` how far it has blown (m): it blows on from
   // where it is when its speed changes.
   const windClock = { held: /** @type {number|null} */ (null), breath: 0, gone: 0, at: 0 };
+  const clock = () => windClock.held ?? (performance.now() - opened) / 1000;
   let becoming = /** @type {Awaited<ReturnType<typeof createBecoming>>|null} */ (null);
   /** the view last observed */
   let observed = { ...v8.weather, layers: /** @type {string[]} */ ([]), look: 'none', moons: v8.moons };
@@ -172,7 +174,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     if (wind) {
       const { windSpeed, windFrom, windGust } = v;
       observed = v;
-      const now = windClock.held ?? (performance.now() - opened) / 1000;
+      const now = clock();
       const speed = windSpeed + windClock.breath;
       if (windClock.held === null) windClock.gone += speed * Math.max(0, now - windClock.at);
       windClock.at = now;
@@ -296,9 +298,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const air = Promise.all([
       createFalling(target.light, { plants: things.plants, seed: v8.meadow.seed, weather: () => observed }),
       createAirborne(target.light, { seed: v8.meadow.seed }),
-      createBreathing(target.light, { still, wind: windClock }),
+      createBreathing(target.light, { still, wind: windClock, time: createTime(clock) }),
       createBecoming(target.light, {
-        ...{ people: things.people, bodies: people, still },
+        ...{ people: things.people, bodies: people, still, time: createTime(clock) },
         leave: (person, share) => leave(person, share),
       }),
     ]);
@@ -343,17 +345,29 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     ]);
     // (the light is told where to be before it is drawn)
     const far = (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]);
-    const light = createAttention(target.light, { still });
+    const light = createAttention(target.light, { still, clock });
     attending = await add(
       light.then((made) =>
-        createAttending({ attention: made, people: things.people, bodies: people, levels, still, far }),
+        createAttending({
+          attention: made,
+          time: createTime(clock),
+          people: things.people,
+          bodies: people,
+          levels,
+          still,
+          far,
+        }),
       ),
     );
     const touch = (way, distance) => (still() ? null : water?.touch(way, distance));
     const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
-    bell = await add(light.then((made) => createBell({ attention: made, still, levels, touch, volume })));
+    bell = await add(
+      light.then((made) =>
+        createBell({ attention: made, clock, time: createTime(clock), still, levels, touch, volume }),
+      ),
+    );
     attention = await add(light);
-    walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still }));
+    walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still, time: createTime(clock) }));
     const [falling, airborne, breath, become] = await air;
     for (const layer of [falling, airborne, become, breath]) await add(layer);
     await add(createLook(target.light, () => observed.look));

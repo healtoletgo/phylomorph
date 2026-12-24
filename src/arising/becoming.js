@@ -321,10 +321,10 @@ function paired(a, b, keeps) {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{people: any[], bodies: import('./people.js').Bodies, still: () => boolean, leave: (person: number, share: number) => void}} given
+ * @param {{people: any[], bodies: import('./people.js').Bodies, still: () => boolean, time: import('./time.js').Time, leave: (person: number, share: number) => void}} given
  *   `people` are things.json's, and `bodies` how they are now; `leave` is told how much of a person has left them (0 to 1)
  */
-export async function createBecoming(context, { people, bodies, still, leave }) {
+export async function createBecoming(context, { people, bodies, still, time, leave }) {
   const { device, code, layout, group, formats, depth, stats, view } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -377,7 +377,6 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
   let next = /** @type {Going|null} */ (null);
   /** how many times as fast as usual this one goes home */
   let haste = 1;
-  const clock = () => performance.now() / 1000;
   /** one is over, and `going` begins, if any */
   function begin(going) {
     if (now?.from.person !== undefined) leave(now.from.person, 0);
@@ -388,27 +387,29 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
     haste = 1;
     if (!now) return;
     device.queue.writeBuffer(drops, 0, now.drops);
-    now.began = clock();
+    now.began = time.now();
     now.home = now.began + now.waits + OUT + STAY;
   }
   const home = () => {
-    if (!now || clock() > now.home) return false;
-    now.home = clock();
+    if (!now || time.now() > now.home) return false;
+    now.home = time.now();
     now.most = share;
     return true;
   };
   return {
     name: 'becoming',
+    pause: time.pause,
+    resume: time.resume,
     prepare() {
       // (a picture has been drawn since it was whole again)
       if (!now) shows = false;
       if (!now) return;
       shows = true;
-      const t = clock() - now.began - now.waits;
-      const held = now.most - (haste * Math.max(0, clock() - now.home)) / OUT;
+      const t = time.now() - now.began - now.waits;
+      const held = now.most - (haste * Math.max(0, time.now() - now.home)) / OUT;
       share = Math.max(0, Math.min(held, t / OUT));
       // (with nothing to travel, the drops are at the one place, and then at the other)
-      if (still()) share = Number(t >= 0 && clock() < now.home);
+      if (still()) share = Number(t >= 0 && time.now() < now.home);
       const after = -held * OUT; // seconds since they came home
       if (after >= 0 && (still() || !now.grows || after > GROWS)) return begin(next);
       const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));

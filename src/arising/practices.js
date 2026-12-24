@@ -6,18 +6,25 @@ import { createWords } from './breathing-words.js';
 export function createPractices({ breathing, becoming, walking, attending, bell, seeds, current, turn, lead }) {
   const all = [breathing, becoming, walking, attending, bell];
   const others = (/** @type {unknown} */ one) => {
-    for (const other of all) if (other !== one) other.letGo();
+    for (const other of all) if (other !== one) letGo(other);
+  };
+  // (what is let go has a second or two still to go, so its time goes on)
+  const letGo = (/** @type {typeof all[number]} */ one) => {
+    one.resume();
+    return one.letGo();
   };
   /** The drop hangs over the land where one looks, so the gaze comes level, and wide enough for the circle. */
   function breathe(of, { yaw, pitch, fov }, seed) {
     const gaze = { yaw, pitch: Math.min(12, Math.max(4, pitch)), fov: Math.max(45, fov) };
     others(breathing);
+    breathing.resume();
     breathing.start(of, gaze, seed.home());
     turn(gaze);
   }
   const { tell, say, speak } = createWords({
     ...{ breathing, attending, leaves: seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))) },
     begin: (of, seed) => breathe(of, current(), seed),
+    letGo: () => letGo(breathing),
   });
   return {
     breathe,
@@ -36,6 +43,7 @@ export function createPractices({ breathing, becoming, walking, attending, bell,
       const note = 'hidden' in begun ? begun.hidden : begun.passed;
       if (note) say(note);
       if ('hidden' in begun) return false;
+      one.resume();
       if (begun.says) speak(begun.says);
       others(one);
       // (one light: whichever of them had it lets it go)
@@ -47,11 +55,18 @@ export function createPractices({ breathing, becoming, walking, attending, bell,
       return true;
     },
     /** Let the one going on go early. Whether there was one. */
-    letGo: () => all.map((one) => one.letGo()).includes(true),
+    letGo: () => all.map(letGo).includes(true),
+    /** Hold what goes on where it is, and let it go on again. */
+    pause() {
+      for (const one of all) one.pause();
+    },
+    resume() {
+      for (const one of all) one.resume();
+    },
     /** A press at a place of the picture (pixels): whether it was on one, and let it go. */
     press(width, height, x, y, finger) {
       const on = all.find((one) => one.find(current(), width, height, x, y, finger));
-      return on?.letGo() ?? false;
+      return on ? letGo(on) : false;
     },
     tell,
     say,

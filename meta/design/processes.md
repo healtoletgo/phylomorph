@@ -1,6 +1,6 @@
 # Processes: what is going on
 
-Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Shawn answered its four questions the same day. Step 1 is built (src/arising/score.js); no page uses it yet.
+Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Shawn answered its four questions the same day. Steps 1 and 2 are built (src/arising/score.js, src/arising/time.js); nothing on the page pauses yet.
 
 Decided by Shawn, 2026-12-24: a **score** is what is written and a **process** is what is running, and there is no *script*; several processes may run at once, with one owner for each thing they move; a view is where you face, and does not keep its hour; the word for it is `view` everywhere; a bell is one stroke; your own act takes only what you touched; "Sun sweep" goes.
 

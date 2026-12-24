@@ -29,11 +29,11 @@ const toward = (place) => {
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
 /**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean,
+ * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, time: import('./time.js').Time, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean,
  *   far: (way: number[]) => number}} given `people` are things.json's, `levels` the water's; `far`: metres to the land or the sea along a way, 0
  *   for the sky
  */
-export function createAttending({ attention, people, bodies, levels, still, far }) {
+export function createAttending({ attention, time, people, bodies, levels, still, far }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, lead: (gaze: Gaze, first: boolean) => void}|null} */
   let now = null;
@@ -41,7 +41,6 @@ export function createAttending({ attention, people, bodies, levels, still, far 
   let gone = Infinity;
   let index = -1; // the thing the light is on
   let sent = -1; // the last thing whose ring was sent
-  const clock = () => performance.now() / 1000;
 
   /** @param {any} thing the scene's own @param {any} v the view @param {Gaze} gaze @returns {Seen | {hidden: string}} */
   function find(thing, v, gaze) {
@@ -95,12 +94,14 @@ export function createAttending({ attention, people, bodies, levels, still, far 
   }
   return {
     name: 'attending',
+    pause: time.pause,
+    resume: time.resume,
     prepare() {
       if (!now) return;
       const { seen, breaths, inhale, exhale } = now;
-      const [t, breath] = [clock() - now.began, inhale + exhale];
+      const [t, breath] = [time.now() - now.began, inhale + exhale];
       const each = breaths * breath;
-      if (t >= each * seen.length || clock() > gone + GOES) {
+      if (t >= each * seen.length || time.now() > gone + GOES) {
         now = null;
         attention.clear();
         return;
@@ -124,7 +125,7 @@ export function createAttending({ attention, people, bodies, levels, still, far 
       const rising = inBreath < inhale;
       const x = rising ? ease(inBreath / inhale) : ease(1 - (inBreath - inhale) / exhale);
       const from = rising ? comes : last ? 0 : LEAST;
-      const goes = Math.max(0, 1 - Math.max(0, clock() - gone) / GOES);
+      const goes = Math.max(0, 1 - Math.max(0, time.now() - gone) / GOES);
       const strength = still() ? Number(gone === Infinity) : (from + (1 - from) * x) * goes;
       attention.lead(one.at(still() ? 0.5 : there / each), strength);
     },
@@ -143,14 +144,14 @@ export function createAttending({ attention, people, bodies, levels, still, far 
       const seen = /** @type {Seen[]} */ (all.filter((one) => !('hidden' in one)));
       const passed = [...new Set(all.map((one) => ('hidden' in one ? one.hidden : '')))].join(' ').trim();
       if (!seen.length) return { hidden: passed };
-      now = { seen, breaths, inhale, exhale, began: clock(), lead };
+      now = { seen, breaths, inhale, exhale, began: time.now(), lead };
       [index, sent, gone] = [-1, -1, Infinity];
       return { gaze: seen[0].gaze, passed };
     },
     /** Let the light go early. Whether there was any. */
     letGo() {
       if (!now || gone < Infinity) return false;
-      gone = clock();
+      gone = time.now();
       return true;
     },
     /** A selection takes the light, at once. */
@@ -162,7 +163,7 @@ export function createAttending({ attention, people, bodies, levels, still, far 
     stage() {
       if (!now || gone < Infinity) return null;
       const breath = now.inhale + now.exhale;
-      const t = clock() - now.began;
+      const t = time.now() - now.began;
       const doing = t % breath < now.inhale ? 'in' : 'out';
       return { doing, breath: Math.floor(t / breath), count: now.breaths * now.seen.length };
     },

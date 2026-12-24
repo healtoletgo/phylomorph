@@ -44,20 +44,20 @@ export function stroke(rate) {
 
 /**
  * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, still: () => boolean, levels: Float32Array,
- *   touch: (way: number[], distance: number) => unknown, volume: HTMLInputElement}} given
- *   `touch` sends rings over the water from a place; `levels`: the water's
+ *   clock: () => number, time: import('./time.js').Time, touch: (way: number[], distance: number) => unknown, volume: HTMLInputElement}} given
+ *   `clock` is the scene's, seconds, and `time` the bell's own; `touch` sends rings over the water from a place; `levels`: the water's
  */
-export function createBell({ attention, still, levels, touch, volume }) {
+export function createBell({ attention, clock, time, still, levels, touch, volume }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   let audio = /** @type {{context: AudioContext, sound: AudioBuffer}|null} */ (null);
   let loud = /** @type {GainNode|null} */ (null);
   /** @type {{count: number, interval: number, began: number, stone: number[], shore: {place: number[], after: number}|null}|null} */
   let now = null;
   let gone = Infinity; // when it was let go, seconds
-  let struck = -1; // the last stroke whose light was sent, and the last whose ring met the water
-  let met = -1;
+  let struck = -1; // the last stroke whose light was sent
+  let struckAt = 0; // when it was struck, and when the rings still running meet the water, by the scene's clock
+  let meets = /** @type {number[]} */ ([]);
   let leads = true; // whether the light is the bell's: a selection takes it
-  const clock = () => performance.now() / 1000;
   const loudness = () => Number(volume.value) ** 2;
   volume.addEventListener('input', () => {
     const [shown] = volume.labels?.[0]?.getElementsByTagName('output') ?? [];
@@ -67,6 +67,29 @@ export function createBell({ attention, still, levels, touch, volume }) {
   /** the strokes not yet given to the sound's clock: the next one, and the timer that gives them */
   let next = 0;
   let timer = 0;
+  /** those given, and when each sounds, by the sound's clock */
+  let given = /** @type {{i: number, at: number, one: AudioBufferSourceNode}[]} */ ([]);
+  /** Give the sound's clock the strokes that are due soon. */
+  function give() {
+    if (!now || !audio || !loud || time.paused()) return;
+    for (; next < now.count; next++) {
+      const due = now.began + next * now.interval - time.now();
+      if (due > AHEAD) return;
+      if (due < -1) continue; // (its time went by while the browser was asked)
+      const one = audio.context.createBufferSource();
+      one.buffer = audio.sound;
+      one.connect(loud);
+      const at = audio.context.currentTime + Math.max(0, due);
+      one.start(at);
+      given.push({ i: next, at, one });
+    }
+    clearInterval(timer);
+  }
+  function giveOn() {
+    clearInterval(timer);
+    timer = window.setInterval(give, (1000 * AHEAD) / 4);
+    give();
+  }
   /** Fade what sounds now, and give it no more strokes. @param {number} seconds */
   function hush(seconds) {
     clearInterval(timer);
@@ -88,7 +111,7 @@ export function createBell({ attention, still, levels, touch, volume }) {
   async function ring(say) {
     const mine = now;
     try {
-      const { context, sound } = made();
+      const { context } = made();
       if (context.state !== 'running') {
         const late = new Promise((_, no) => {
           setTimeout(() => no(new Error(`the browser has not let it begin in ${WAITS} s`)), 1000 * WAITS);
@@ -102,20 +125,8 @@ export function createBell({ attention, still, levels, touch, volume }) {
       out.connect(context.createDynamicsCompressor()).connect(context.destination);
       loud = out;
       next = 0;
-      const give = () => {
-        for (; next < mine.count; next++) {
-          const due = mine.began + next * mine.interval - clock();
-          if (due > AHEAD) return;
-          if (due < -1) continue; // (its time went by while the browser was asked)
-          const one = context.createBufferSource();
-          one.buffer = sound;
-          one.connect(out);
-          one.start(context.currentTime + Math.max(0, due));
-        }
-        clearInterval(timer);
-      };
-      timer = window.setInterval(give, (1000 * AHEAD) / 4);
-      give();
+      given = [];
+      giveOn();
       say(Number(volume.value) > 0 ? 'The bell sounds.' : 'The bell sounds, and its volume is at 0.');
     } catch (error) {
       say(`The bell is silent: ${error instanceof Error ? error.message : error}.`);
@@ -143,8 +154,8 @@ export function createBell({ attention, still, levels, touch, volume }) {
     prepare() {
       if (!now) return;
       const { count, interval, began, stone, shore } = now;
-      const t = clock() - began;
-      if (t > (count - 1) * interval + LONG || clock() > gone + GOES) {
+      const t = time.now() - began;
+      if (t > (count - 1) * interval + LONG || time.now() > gone + GOES) {
         now = null;
         if (leads) attention.clear();
         return;
@@ -154,17 +165,20 @@ export function createBell({ attention, still, levels, touch, volume }) {
       const i = Math.min(count - 1, Math.floor(t / interval));
       if (i > struck && gone === Infinity) {
         struck = i;
+        // (what is struck rings out by the scene's clock, though the bell is paused)
+        struckAt = clock() - (t - i * interval);
+        if (shore) meets.push(struckAt + shore.after);
         if (!still() && leads) attention.runOut(way, distance, RING.far, RING.long);
       }
-      const reached = shore ? Math.min(count - 1, Math.floor((t - shore.after) / interval)) : -1;
-      if (shore && reached > met && gone === Infinity) {
-        met = reached;
+      const met = meets.filter((at) => at <= clock());
+      if (shore && met.length && gone === Infinity) {
+        meets = meets.slice(met.length);
         const to = toward(shore.place);
         touch(to.way, to.distance);
       }
-      const since = t - i * interval;
-      const bloom =
-        Math.min(1, since / 0.12) * Math.exp(-since / 2.6) * Math.max(0, 1 - Math.max(0, clock() - gone) / GOES);
+      const since = Math.max(0, clock() - struckAt);
+      const goes = Math.max(0, 1 - Math.max(0, time.now() - gone) / GOES);
+      const bloom = Math.min(1, since / 0.12) * Math.exp(-since / 2.6) * goes;
       if (leads) attention.lead({ way, distance, wide: 1.1, onPerson: false }, bloom);
     },
     setTerrain(packed) {
@@ -180,8 +194,8 @@ export function createBell({ attention, still, levels, touch, volume }) {
     start(of, _view, gaze, { home, say }) {
       const stone = home();
       hush(GOES);
-      now = { ...of, began: clock() + 0.05, stone, shore: shoreOf(stone) };
-      [gone, struck, met, leads] = [Infinity, -1, -1, true];
+      now = { ...of, began: time.now() + 0.05, stone, shore: shoreOf(stone) };
+      [gone, struck, meets, leads] = [Infinity, -1, [], true];
       void ring(say); // (it says itself what goes wrong)
       // (one looks its way, with the stone low in the picture and the land it lights before one)
       const degrees = 180 / Math.PI;
@@ -192,9 +206,23 @@ export function createBell({ attention, still, levels, touch, volume }) {
     /** Let it die away. Whether it was sounding. */
     letGo() {
       if (!now || gone < Infinity) return false;
-      gone = clock();
+      gone = time.now();
       hush(GOES);
       return true;
+    },
+    /** Pause it: the strokes that have not sounded are taken back, and one that is ringing rings out. */
+    pause() {
+      time.pause();
+      if (!audio) return;
+      const { currentTime } = audio.context;
+      const back = given.filter(({ at }) => at > currentTime);
+      for (const { one } of back) one.stop();
+      if (back[0]) next = back[0].i;
+      given = [];
+    },
+    resume() {
+      time.resume();
+      if (now && loud) giveOn();
     },
     /** A selection or an attending takes the light, and the bell sounds on. */
     yield() {

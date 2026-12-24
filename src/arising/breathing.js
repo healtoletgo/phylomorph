@@ -56,9 +56,12 @@ export function stageAt({ count, inhale, exhale }, time) {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{still: () => boolean, wind: {breath: number}}} given `wind.breath` is what the breath adds to the wind (m/s)
+ * @param {{still: () => boolean, wind: {breath: number, at: number}, time: import('./time.js').Time}} given `wind.breath` is what the breath adds to the wind (m/s), and `wind.at` the scene's clock (s)
  */
-export async function createBreathing({ device, code, layout, group, formats, depth, stats, view }, { still, wind }) {
+export async function createBreathing(
+  { device, code, layout, group, formats, depth, stats, view },
+  { still, wind, time },
+) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising breathing', code + BREATHING);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -101,15 +104,14 @@ export async function createBreathing({ device, code, layout, group, formats, de
   /** the drop's radius, metres, and when it was last drawn */
   let size = 0;
   let then = 0;
-  const clock = () => performance.now() / 1000;
 
   /** the stage, when it may have been let go early */
   function stage() {
     if (!now) return null;
-    if (!now.let) return stageAt(now.of, clock() - now.began);
+    if (!now.let) return stageAt(now.of, time.now() - now.began);
     // (with nothing laid there is nothing to gather)
     const gathers = now.let.laid > 0 ? EARLY : 0;
-    const t = clock() - now.let.at;
+    const t = time.now() - now.let.at;
     if (t < gathers) return { doing: /** @type {const} */ ('gathering'), breath: 0, share: t / gathers };
     const home = (t - gathers) / HOME;
     return { doing: /** @type {'home' | 'over'} */ (home < 1 ? 'home' : 'over'), breath: 0, share: home };
@@ -154,9 +156,9 @@ export async function createBreathing({ device, code, layout, group, formats, de
       warm = (before?.warm ?? 1) * (1 - ease(share));
     }
     // (the wind takes a moment to follow, so letting go never stops it at once)
-    const passed = Math.min(0.1, clock() - then);
-    then = clock();
-    wind.breath += ((quiet ? 0 : blows) - wind.breath) * Math.min(1, passed * 8);
+    const passed = Math.min(0.1, Math.max(0, wind.at - then));
+    then = wind.at;
+    wind.breath += ((quiet || time.paused() ? 0 : blows) - wind.breath) * Math.min(1, passed * 8);
 
     const ink = DROP.full ** 2 * (1 - 0.8 * (doing === 'home' || doing === 'coming' ? 0 : laid * thick));
     // it comes in an arc from the stone, and goes home the same way
@@ -191,6 +193,8 @@ export async function createBreathing({ device, code, layout, group, formats, de
 
   return {
     name: 'breathing',
+    pause: time.pause,
+    resume: time.resume,
     moving: () => Boolean(stage()),
     prepare,
     blended(pass, format) {
@@ -207,7 +211,7 @@ export async function createBreathing({ device, code, layout, group, formats, de
       const [a, b] = [yaw, pitch].map((x) => (x * Math.PI) / 180);
       const ahead = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
       now = {
-        ...{ began: clock(), of, at: ahead.map((x) => AWAY * x), home, let: null },
+        ...{ began: time.now(), of, at: ahead.map((x) => AWAY * x), home, let: null },
         right: [Math.cos(a), 0, -Math.sin(a)],
         up: [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)],
       };
@@ -216,7 +220,7 @@ export async function createBreathing({ device, code, layout, group, formats, de
     letGo() {
       const doing = stage()?.doing;
       if (!now || now.let || !doing || ['gathering', 'home', 'over'].includes(doing)) return false;
-      now.let = { at: clock(), ...drawn };
+      now.let = { at: time.now(), ...drawn };
       return true;
     },
     /** What is going on, or null. */

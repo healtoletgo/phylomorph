@@ -533,3 +533,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Pre-merge review of the compiled cover: a bad bake could be kept under a good hash, Mountains fetched what it never uses | 62,866 | load |
 | 2026-12-24 | orin (Opus) | Design review of the tree pose and the salute: the bake could pass off a missing route, and body.bin is the older pages' | 82,797 | people |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the poses and the face: a silent one-frame route, stale words about body.bin | 96,308 | people |
+| 2026-12-24 | orin (Opus) | Review of the score's clock: a hang at an endless time, times that did not come back as they were given, bad leaves | 49,166 | processes |
+| 2026-12-24 | orin (Opus) | Review of the practices' own time: a paused breathing stopped by its button never went home; rings kept another clock | 92,191 | processes |

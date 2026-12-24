@@ -7,29 +7,43 @@
  * other has a length of its own or none.
  * @typedef {{name?: string, score?: {contents: readonly Leaf[], repeat?: number}, passing?: unknown, [kind: string]: unknown}} Leaf
  * A part that is on, or begins: the leaf, where it is written (its place in each `contents` on the way), and when it began and
- * ends; none: it ends with what it began.
+ * ends, both from the score's own beginning; none: it ends with what it began. A passing ends then at the latest, and
+ * sooner if another begins.
  * @typedef {{leaf: Leaf, path: readonly number[], began: number, ends: number | null}} Part
- * A leaf laid out: when each of `parts` begins in a run, how long a run is, and how many there are. A leaf that is no score has
- * no parts, and one run.
- * @typedef {{leaf: Leaf, path: readonly number[], parts: Laid[], starts: number[], run: number, repeat: number, length: number}} Laid
+ * A leaf laid out: when each of `parts` begins in a round, how long a round is, and how many there are. A leaf that is no score has
+ * no parts, and one round.
+ * @typedef {{leaf: Leaf, path: readonly number[], parts: Laid[], starts: number[], round: number, repeat: number, length: number}} Laid
  */
 
 /** Inside, times are whole millionths of a second, whose sums are exact: a part ends just when the next begins, in the millionth
- * run as in the first. */
+ * round as in the first. */
 const FINE = 1e6;
 
-const called = (/** @type {Leaf} */ { name }, /** @type {readonly number[]} */ path) =>
-  name ? `"${name}"` : path.length ? `part ${path.map((i) => i + 1).join('.')}` : 'a score';
+const called = (/** @type {Leaf} */ leaf, /** @type {readonly number[]} */ path) =>
+  leaf?.name ? `"${leaf.name}"` : path.length ? `part ${path.map((i) => i + 1).join('.')}` : 'a score';
+
+/** A time asked about, in whole millionths. @param {number} time @param {string} name */
+function fine(time, name) {
+  if (!Number.isFinite(time))
+    throw new Error(`Score: the time "${name}" is ${time}. Give seconds since the score began.`);
+  return Math.round(time * FINE);
+}
 
 /** @param {Leaf} leaf @param {readonly number[]} path @param {(leaf: Leaf) => number} lengthOf @returns {Laid} */
 function layOut(leaf, path, lengthOf) {
   const who = called(leaf, path);
+  if (leaf === null || typeof leaf !== 'object')
+    throw new Error(`Score: ${who} is ${leaf}. Write a leaf there: bell {}.`);
+  if (leaf['leaves'])
+    throw new Error(`Score: ${who} is a shoot, a menu, which cannot be played. Write what is on it instead.`);
   if (!leaf.score) {
     const length = leaf.passing ? 0 : lengthOf(leaf);
-    if (!(length >= 0 && length < Infinity))
-      throw new Error(`Score: ${who} is ${length} seconds long. A part's length is a number of seconds, 0 or more.`);
-    const fine = Math.round(length * FINE);
-    return { leaf, path, parts: [], starts: [], run: fine, repeat: 1, length: fine };
+    if (typeof length !== 'number' || !(length === 0 || (length >= 1 / FINE && length < Infinity)))
+      throw new Error(
+        `Score: ${who} is ${length} seconds long. A part's length is a number of seconds: 0, or a millionth or more.`,
+      );
+    const whole = Math.round(length * FINE);
+    return { leaf, path, parts: [], starts: [], round: whole, repeat: 1, length: whole };
   }
   const { contents, repeat = 1 } = leaf.score;
   if (!Array.isArray(contents) || !contents.length)
@@ -38,33 +52,30 @@ function layOut(leaf, path, lengthOf) {
     throw new Error(`Score: ${who} has repeat = ${repeat}. Write a whole number, 1 or more, or forever.`);
   const parts = contents.map((part, i) => layOut(part, [...path, i], lengthOf));
   const starts = [];
-  let run = 0;
+  let round = 0;
   for (const part of parts) {
-    if (run === Infinity)
+    if (round === Infinity)
       throw new Error(
         `Score: ${called(part.leaf, part.path)} comes after a part that goes on forever, so it never begins.`,
       );
-    starts.push(run);
-    run += part.length;
+    starts.push(round);
+    round += part.length;
   }
-  if (run === Infinity && repeat > 1)
+  if (round === Infinity && repeat > 1)
     throw new Error(`Score: ${who} repeats, but one of its parts goes on forever, so it never comes round again.`);
-  if (run === 0 && repeat > 1)
+  if (round === 0 && repeat > 1)
     throw new Error(`Score: ${who} repeats, but takes no time. Put a silence in it: silence { duration = 30s }.`);
-  return { leaf, path, parts, starts, run, repeat, length: repeat === 1 ? run : run * repeat };
+  return { leaf, path, parts, starts, round, repeat, length: repeat === 1 ? round : round * repeat };
 }
 
-/** Which run of a score that began at `base` a time is in, the last if it is over. @param {Laid} of */
-function runAt({ run, repeat }, /** @type {number} */ base, /** @type {number} */ time) {
+/** Which round of a score that began at `base` a time is in, the last if it is over. @param {Laid} of */
+function roundAt({ round, repeat }, /** @type {number} */ base, /** @type {number} */ time) {
   if (repeat === 1) return 0;
-  let k = Math.max(0, Math.floor((time - base) / run));
-  // (the division rounds: a run is on from the very time its first part begins)
-  while (k > 0 && base + k * run > time) k--;
-  while (base + (k + 1) * run <= time) k++;
+  const k = Math.max(0, Math.floor((time - base) / round));
   return Math.min(k, repeat - 1);
 }
-/** When a run of it begins (a first run that never ends is not multiplied). @param {Laid} of */
-const runFrom = ({ run }, /** @type {number} */ base, /** @type {number} */ k) => (k ? base + k * run : base);
+/** When a round of it begins (a first round that never ends is not multiplied). @param {Laid} of */
+const roundFrom = ({ round }, /** @type {number} */ base, /** @type {number} */ k) => (k ? base + k * round : base);
 /** When a passing in part `i` ends at the latest: with the score, or, with nothing of any length after it there, with what the
  * score is in. */
 const endOf = (
@@ -81,16 +92,17 @@ function* begun(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {n
     if (base >= from && base < to) yield { leaf: of.leaf, path: of.path, began: base, ends };
     return;
   }
-  for (let k = runAt(of, base, from); k < of.repeat; k++) {
-    // (a part of no length at the very end of a run begins as the next run does: the run before is looked at too)
-    if (k > 0 && k === runAt(of, base, from)) yield* inRun(of, base, outer, k - 1, from, to);
-    if (runFrom(of, base, k) >= to) return;
-    yield* inRun(of, base, outer, k, from, to);
+  const first = roundAt(of, base, from);
+  for (let k = first; k < of.repeat; k++) {
+    // (a part of no length at the very end of a round begins as the next round does: the round before is looked at too)
+    if (k > 0 && k === first && roundFrom(of, base, k) === from) yield* inRound(of, base, outer, k - 1, from, to);
+    if (roundFrom(of, base, k) >= to) return;
+    yield* inRound(of, base, outer, k, from, to);
   }
 }
 /** @returns {Generator<Part>} */
-function* inRun(/** @type {Laid} */ of, base, outer, k, from, to) {
-  const start = runFrom(of, base, k);
+function* inRound(/** @type {Laid} */ of, base, outer, k, from, to) {
+  const start = roundFrom(of, base, k);
   for (const [i, part] of of.parts.entries())
     yield* begun(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), from, to);
 }
@@ -99,7 +111,7 @@ function* inRun(/** @type {Laid} */ of, base, outer, k, from, to) {
 function lasting(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {number} */ time) {
   if (!(time >= base && time < base + of.length)) return null;
   if (!of.leaf.score) return { leaf: of.leaf, path: of.path, began: base, ends: base + of.length };
-  const start = runFrom(of, base, runAt(of, base, time));
+  const start = roundFrom(of, base, roundAt(of, base, time));
   for (const [i, part] of of.parts.entries()) {
     const found = lasting(part, start + /** @type {number} */ (of.starts[i]), time);
     if (found) return found;
@@ -110,9 +122,9 @@ function lasting(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {
 function lastPassing(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {number | null} */ outer, time) {
   if (base > time) return null;
   if (of.leaf.passing) return { leaf: of.leaf, path: of.path, began: base, ends: outer };
-  // (each run begins the same ones, so one before this says all)
-  for (let k = runAt(of, base, time), least = Math.max(0, k - 1); k >= least; k--) {
-    const start = runFrom(of, base, k);
+  // (each round begins the same ones, so one before this says all)
+  for (let k = roundAt(of, base, time), least = Math.max(0, k - 1); k >= least; k--) {
+    const start = roundFrom(of, base, k);
     for (let i = of.parts.length - 1; i >= 0; i--) {
       const part = /** @type {Laid} */ (of.parts[i]);
       const found = lastPassing(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), time);
@@ -137,18 +149,23 @@ export function clockOf(leaf, lengthOf) {
   return {
     /** When its last part with a length ends: 0 with none, Infinity for never. It ends then, or when what began after that part
      * has ended too: a bell when its ring dies, a passing when it is stopped. */
-    lasts: laid.length / FINE,
+    length: laid.length / FINE,
     /** The parts on at a time: the one with a length, and the passing beside it. What has no length only begins. @returns {Part[]} */
     at(/** @type {number} */ time) {
-      const now = time * FINE;
+      const now = fine(time, 'at');
       return [lasting(laid, 0, now), lastPassing(laid, 0, null, now)].flatMap((part) =>
         part && (part.ends === null || now < part.ends) ? [told(part)] : [],
       );
     },
     /** What begins from a time up to, and not at, another: in order, and each once however the time is cut. It is asked one by
      * one, as a score that goes on forever begins without end. @returns {Generator<Part>} */
-    *between(/** @type {number} */ from, /** @type {number} */ to) {
-      for (const part of begun(laid, 0, null, from * FINE, to * FINE)) yield told(part);
+    between(/** @type {number} */ from, /** @type {number} */ to) {
+      const [first, last] = [fine(from, 'from'), to === Infinity ? to : fine(to, 'to')];
+      if (last < first)
+        throw new Error(`Score: asked what begins from ${from} s to ${to} s. The first must come before.`);
+      return (function* () {
+        for (const part of begun(laid, 0, null, first, last)) yield told(part);
+      })();
     },
   };
 }
