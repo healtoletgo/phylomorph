@@ -197,48 +197,8 @@ export async function buildPhylomorph(): Promise<string[]> {
   // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
   cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin'));
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up
-  // Landfall, /landfall/: the rewrite from scratch (meta/design/landfall-next.md),
-  // nothing shared with the older demos' code
-  // (the first Landfall, on Terrain's code, is in archive/landfall-v1/ since 2026-12-14)
-  const nd = join(DOCS, 'landfall');
-  mkdirSync(nd, { recursive: true });
-  cpSync(join(SRC, 'terrain/moon.bin'), join(nd, 'moon.bin')); // the sky library fetches these beside the page
-  cpSync(join(SRC, 'terrain/stars.bin'), join(nd, 'stars.bin'));
-  await build({
-    entryPoints: [join(ROOT, 'src/landfall/main.ts')],
-    bundle: true,
-    // the sky library is Terrain's: its GLSL, star and moon data
-    loader: { '.form': 'text', '.glsl': 'text', '.svg': 'text', '.bin': 'binary', '.woff2': 'dataurl' },
-    outfile: join(nd, 'main.js'),
-    format: 'iife',
-    target: 'es2022',
-    legalComments: 'none',
-    sourcemap: 'linked',
-    define: {
-      __BUILT__: JSON.stringify(BUILT),
-      __COMMIT__: JSON.stringify(GIT.hash),
-      __DIRTY__: JSON.stringify(GIT.dirty),
-    },
-  });
-  writeFileSync(join(nd, 'built.txt'), BUILT); // the drawer's "a new version is out" check reads it
-  const nextHtml = readFileSync(join(ROOT, 'src/landfall/index.html'), 'utf8');
-  if (!nextHtml.includes('<script src="main.js"></script>'))
-    throw new Error('landfall/index.html has no main.js script tag to stamp');
-  writeFileSync(
-    join(nd, 'index.html'),
-    nextHtml.replace(
-      '<script src="main.js"></script>',
-      () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`,
-    ),
-  );
-  // /landfall/next/, where the rewrite was served until 2026-12-14:
-  // a redirect to /landfall/ that keeps the address's hash (the scene and view)
-  mkdirSync(join(nd, 'next'), { recursive: true });
-  writeFileSync(
-    join(nd, 'next', 'index.html'),
-    '<!doctype html><meta charset="utf-8"><title>Landfall</title><script>location.replace("../" + ' +
-      'location.hash)</script><a href="../">Landfall has moved</a>\n',
-  );
+  // Landfall, /landfall/, is frozen (2026-12-23): its last build is committed.
+  // Its source stays, since Arising reads it.
   // the coastal world of V8, /coastal/: a viewer that reads the published V8 files in coastal/v8/ at runtime
   // (hand-written, committed: coastal/scene.html and v8/)
   const cd = join(DOCS, 'coastal');

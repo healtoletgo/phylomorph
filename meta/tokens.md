@@ -508,3 +508,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-23 | builder (Sonnet 5.5) | Shrink Rust round: bodies fail loudly, dead exports, narrowed result type (eb91c4fe, −364) | 106,912 | lean-and-loud |
 | 2026-12-23 | orin (Opus) | Design review of `npm run bench`: page errors must fail it, skipped probes must not pass | 52,890 | bench |
 | 2026-12-23 | orin (Opus) | Pre-merge review of `npm run bench`: failures the page shows only on screen were missed | 60,782 | bench |
+| 2026-12-23 | orin (Opus) | Design review of white cedar and paper birch: say them in the scene, freeze Landfall first, one table of habits | 55,973 | trees |
