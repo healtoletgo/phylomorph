@@ -9,9 +9,11 @@ permissions:
   contents: read
   pages: write
   id-token: write
+# a running deploy finishes, and only the newest one waiting follows it: several agents push close together, and each
+# push used to cancel the deploy before it (Shawn, 2026-12-24)
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
