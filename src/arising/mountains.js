@@ -278,7 +278,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const river = waterOf({
       ...{ sections: estuary.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
-    bodies = createBodies(target.light, { people: things.people, bin: things.bodies, still });
+    bodies = createBodies(target.light, { people: things.people, bin: things.bodies, still, rocks: things.rocks });
     bodies.setLand(target.setLevels(river.levels));
     if (gone) return;
     target.setCover(things.cover);

@@ -4,10 +4,10 @@
 export const LIMB_NAMES = ['foot.L', 'foot.R', 'hand.L', 'hand.R'] as const;
 /** the words for what is on the ground: a limb's end (`sole`, `ball`, `instep`, `palm`) or a `knee`, with its side, and
  * the trunk's `seat` and `hips` */
-export type Word = `${'sole' | 'ball' | 'instep' | 'palm' | 'knee'}.${'L' | 'R'}` | 'seat' | 'hips';
-export type Stance = { bears: readonly Word[] } | { hovers: number };
+export type Bearer = `${'sole' | 'ball' | 'instep' | 'palm' | 'knee'}.${'L' | 'R'}` | 'seat' | 'hips';
+export type Stance = { bears: readonly Bearer[] } | { hovers: number };
 
-const both = (word: 'sole' | 'ball' | 'instep' | 'palm' | 'knee'): Word[] => [`${word}.L`, `${word}.R`];
+const both = (word: 'sole' | 'ball' | 'instep' | 'palm' | 'knee'): Bearer[] => [`${word}.L`, `${word}.R`];
 const feet = both('sole');
 export const STANCES: Readonly<Record<string, Stance>> = {
   standing: { bears: feet },
@@ -24,14 +24,16 @@ export const STANCES: Readonly<Record<string, Stance>> = {
 
 export function stanceOf(pose: string): Stance {
   const found = STANCES[pose];
-  if (!found)
-    throw new Error(
-      `The pose "${pose}" does not say what bears it. Write { bears: [...] } or { hovers: metres } in bearing.ts.`,
-    );
+  const write = 'Write { bears: [one part or more] } or { hovers: metres, 0 or more } in bearing.ts.';
+  if (!found) throw new Error(`The pose "${pose}" does not say what bears it. ${write}`);
+  if ('hovers' in found) {
+    if (!(Number.isFinite(found.hovers) && found.hovers >= 0))
+      throw new Error(`The pose "${pose}" hovers ${found.hovers} m, which is no height. ${write}`);
+  } else if (!found.bears.length) throw new Error(`Nothing bears the pose "${pose}", and it does not hover. ${write}`);
   return found;
 }
 /** what bears a limb's end or the trunk in a stance: its word, or null */
-export function bearerOf(stance: Stance, part: string): Word | null {
+export function bearerOf(stance: Stance, part: string): Bearer | null {
   if ('hovers' in stance) return null;
   const [kind, side] = part.split('.');
   const words = kind === 'foot' ? ['sole', 'ball', 'instep'] : kind === 'hand' ? ['palm'] : [kind];

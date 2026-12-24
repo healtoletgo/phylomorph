@@ -11,9 +11,9 @@ import {
   type Skeleton,
   skinned,
 } from '../phylomorph/body.ts';
-import { bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
+import { type Bearer, bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
 import { type Flesh, shapesOf } from './flesh.ts';
-import { type Key, keyOf, knelt, type Maker, made, type Surface } from './grounded.ts';
+import { gapsOf, type Key, keyOf, knelt, type Maker, made, type Surface } from './grounded.ts';
 
 export { skinned };
 /** what of a body its moves need */
@@ -138,6 +138,14 @@ function closing(parts: readonly Part[], poses: readonly string[], place: Place)
   };
 }
 
+/** metres a bearer may stand off the ground before it is said to */
+const FLOATS = 0.01;
+/** a part that should bear a pose and stands off the ground, metres */
+export interface Floating {
+  pose: string;
+  bearer: Bearer;
+  gap: number;
+}
 /** @param flesh the body's skin at rest @param poses the names of the poses, in turn @param hold seconds each is held
  * @param stands where their first pose is @param surface the ground they are on, in the body's own place */
 export function movesOf(
@@ -147,7 +155,7 @@ export function movesOf(
   hold: number,
   stands: Place = { yaw: 0, x: 0, z: 0 },
   surface: Surface = () => 0,
-): { long: number; at: (t: number) => Now } {
+): { long: number; floating: Floating[]; at: (t: number) => Now } {
   const body = rig as unknown as Body;
   for (const name of poses)
     if (!rig.h.poses.includes(name))
@@ -160,6 +168,7 @@ export function movesOf(
   const { share, undone } = closing(parts, poses, place);
   const make: Maker = { body, surface, shapes: shapesOf(body, flesh, LIMB_NAMES) };
   const keys: Key[] = [];
+  const floating: Floating[] = [];
   poses.forEach((name, i) => {
     const part = parts.find((one) => one.from === i) as Part;
     const where = then(then(part.place, undone(share(part, 0))), stands);
@@ -167,11 +176,15 @@ export function movesOf(
     const key = { ...keyOf(make, stanceOf(name), still, where, keys[i - 1] ?? null), fit: flesh.fit(name) };
     knelt(make, { pose: still, ...where, from: key, to: key, share: 0 }, key);
     keys.push(key);
+    // (a limb that cannot reach, or a body the passes could not settle, is said, not hidden)
+    for (const { bearer, gap } of gapsOf(make, { pose: still, ...where, from: key, to: key, share: 0 }))
+      if (gap > FLOATS) floating.push({ pose: name, bearer, gap });
   });
   /** a pose held still is made once: nothing of it changes while it is held */
   const held = new Map<Part, Skeleton>();
   return {
     long,
+    floating,
     /** t: seconds since they began the first pose */
     at(t) {
       let left = t - long * Math.floor(t / long);

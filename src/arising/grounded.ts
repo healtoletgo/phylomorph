@@ -2,7 +2,7 @@
 // lifts goes over it and comes down onto it, and nothing is under it (meta/design/grounded.md). Nothing corrects this
 // afterwards: the bones made here are the ones that are drawn.
 import { type Body, fk, type Pose, type Skeleton } from '../phylomorph/body.ts';
-import { bearerOf, type Stance, type Word } from './bearing.ts';
+import { type Bearer, bearerOf, type Stance } from './bearing.ts';
 import type { LimbShape, Points, Shapes } from './flesh.ts';
 import { bend, kneeling, STRAIGHT } from './limbs.ts';
 import {
@@ -32,11 +32,13 @@ export type Surface = (x: number, z: number) => number;
 /** metres the flesh gives where it rests */
 const GIVE = { end: 0.004, trunk: 0.012 };
 /** metres from the knee's joint to the ground it rests on */
-const KNEE = 0.06;
+const KNEE = 0.055;
+/** and how much further a thigh's flesh gives under someone sitting */
+const SPREADS = 0.007;
 
 /** a limb's end that is set down: what bears it, and the place on the ground that stays put */
-interface Set {
-  word: Word;
+interface Placed {
+  word: Bearer;
   at: [number, number];
   yaw: number;
 }
@@ -47,7 +49,7 @@ export interface Key {
   fit: Int16Array | undefined;
   /** how far the body is moved over the ground so that what stays down does not move */
   shift: [number, number];
-  limbs: { down: Set | null; swivel: number; rel: Q; own: Q; near: number }[];
+  limbs: { down: Placed | null; swivel: number; rel: Q; own: Q; near: number }[];
 }
 export interface Maker {
   body: Body;
@@ -121,8 +123,41 @@ interface End {
   toes: Q | null;
   toed: number;
 }
+/** a flat foot turned heel to toe till both meet ground that is not a plane */
+function rocked(surface: Surface, limb: LimbShape, q: Q, x: number, z: number): Q {
+  const ahead = turned(q, limb.points);
+  const along = unit([ahead[0], 0, ahead[2]]);
+  const across = unit(cross(UP, along));
+  let turn = q;
+  for (let pass = 0; pass < 2; pass++) {
+    const spots: V[] = [];
+    for (let i = 0; i < limb.toe.length; i++)
+      spots.push(
+        turned(turn, [limb.shape[3 * i] as number, limb.shape[3 * i + 1] as number, limb.shape[3 * i + 2] as number]),
+      );
+    const reach = spots.map((v) => dot(v, along));
+    const [back, front] = [Math.min(...reach), Math.max(...reach)];
+    // (the height the joint would have to be at for this part of the foot to touch)
+    const lowest = (from: number, to: number): { high: number; at: number } =>
+      spots.reduce(
+        (best, v, i) => {
+          const at = reach[i] as number;
+          const high = surface(x + v[0], z + v[2]) - v[1];
+          return at >= from && at <= to && high > best.high ? { high, at } : best;
+        },
+        { high: -Infinity, at: from },
+      );
+    const heel = lowest(back, back + 0.3 * (front - back));
+    const ball = lowest(back + 0.65 * (front - back), back + 0.85 * (front - back));
+    const angle = Math.atan2(heel.high - ball.high, Math.max(ball.at - heel.at, 0.05));
+    // (turning about `across` takes the front down)
+    const half = angle / 2;
+    turn = qmul([...times(across, Math.sin(half)), Math.cos(half)] as unknown as Q, turn);
+  }
+  return turn;
+}
 /** a limb's end where it is set down */
-function setDown(make: Maker, limb: LimbShape, set: Set, own: Q): End {
+function setDown(make: Maker, limb: LimbShape, set: Placed, own: Q): End {
   const { surface } = make;
   const [x, z] = set.at;
   const kind = set.word.split('.')[0];
@@ -133,7 +168,7 @@ function setDown(make: Maker, limb: LimbShape, set: Set, own: Q): End {
   const [jx, jz] = [x - off[0], z - off[2]];
   // (a ball's foot keeps its pitch: only the ground under it leans it)
   const tilt = kind === 'ball' || kind === 'instep' ? lie(surface, x, z, 0.08) : under(surface, limb, level, jx, jz);
-  const q = qmul(tilt, level);
+  const q = kind === 'sole' ? rocked(surface, limb, qmul(tilt, level), jx, jz) : qmul(tilt, level);
   const toes = kind === 'ball' ? qmul(tilt, qmul(turn, limb.flat)) : null;
   return { at: [jx, resting(surface, limb, q, toes, 1, jx, jz), jz], q, weight: 1, toes, toed: toes ? 1 : 0 };
 }
@@ -230,6 +265,29 @@ function above(surface: Surface, sum: Float64Array, [px, py, pz]: V): number {
   const atZ = pz + w * tz + x * ty - y * tx + 2 * (w * dz - dw * z + x * dy - y * dx);
   return atY - surface(atX, atZ);
 }
+/** what of a held pose's bearers stands off the ground, and how far, metres: the furthest of its places */
+export function gapsOf(make: Maker, held: Moment): { bearer: Bearer; gap: number }[] {
+  const { stance } = held.from;
+  if ('hovers' in stance) return [];
+  const sk = made(make, held);
+  return stance.bears.map((bearer) => ({
+    bearer,
+    gap: Math.max(...(make.shapes.patches.get(bearer) as Points[]).map((points) => over(make, held, sk, points))),
+  }));
+}
+/** how far the body has to come down for a knee that bears to meet the ground, metres: a seat or hips that bear have
+ * the body down already, and the knee is turned down to them (knelt) */
+function toKnees(make: Maker, moment: Moment, sk: Skeleton): number {
+  if (sits(moment, 'seat') || sits(moment, 'hips')) return 0;
+  let down = 0;
+  for (const side of ['L', 'R'] as const) {
+    const share = sits(moment, `knee.${side}`);
+    if (!share) continue;
+    const [points] = make.shapes.patches.get(`knee.${side}`) as [Points];
+    down = Math.max(down, share * over(make, moment, sk, points));
+  }
+  return down;
+}
 /** how far a part of the trunk (`seat`, `hips`) bears at this moment, 0 to 1 */
 function sits(moment: Moment, part: string): number {
   const [a, b] = [moment.from, moment.to].map((key) => Number(Boolean(bearerOf(key.stance, part)))) as [number, number];
@@ -286,9 +344,9 @@ function trunkOf(make: Maker, moment: Moment): Skeleton {
   // (the ground under them, as broad as they stand)
   // (and as far off it as a pose that hovers asks)
   const ground = make.surface(root[0], root[2]) + hovering(moment);
+  const [seat, hips] = [sits(moment, 'seat'), sits(moment, 'hips')];
   const lean = slerp([0, 0, 0, 1], lie(make.surface, root[0], root[2], 0.45), ease(0.1, 0.8, level));
   const sk = moved(flat, lean, [root[0], 0, root[2]], [0, ground, 0]);
-  const [seat, hips] = [sits(moment, 'seat'), sits(moment, 'hips')];
   const weight = Math.max(seat, hips);
   if (weight > 0) {
     const gap = over(make, moment, sk, seat >= hips ? make.shapes.seat : make.shapes.hips);
@@ -407,9 +465,13 @@ function laidOn(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): Skeleto
       layLimb(make, moment, sk, i, ends[i] as End, q);
     });
     done = fk(make.body, { p: sk.wp[0] as V, q });
-    const body = Math.min(over(make, moment, done, make.shapes.limbed), over(make, moment, done, make.shapes.trunk));
-    const rise = -(body + GIVE.trunk);
-    let again = rise > 0.002;
+    // (a thigh a person sits by gives further, as the seat beside it does)
+    const thighs = over(make, moment, done, make.shapes.limbed) + SPREADS * sits(moment, 'seat');
+    const body = Math.min(thighs, over(make, moment, done, make.shapes.trunk));
+    // (what sinks comes first; then a knee that bears is brought down to the ground)
+    const sinks = -(body + GIVE.trunk);
+    const rise = sinks > 0.002 ? sinks : Math.min(-toKnees(make, moment, done), 0);
+    let again = Math.abs(rise) > 0.002;
     make.shapes.ends.forEach((points, i) => {
       const sunk = -(over(make, moment, done, points) + GIVE.trunk);
       if (sunk <= 0.002) return;
@@ -417,7 +479,7 @@ function laidOn(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): Skeleto
       again = true;
     });
     if (!again) break;
-    if (rise > 0) {
+    if (Math.abs(rise) > 0.002) {
       lifted(make, sk, ends, rise);
       q.set(sk.wq[0] as Q, 0);
     }
@@ -434,7 +496,7 @@ export function keyOf(
   before: Key | null,
 ): Key {
   const sk = fk(make.body, still, place.yaw, [place.x, place.z]);
-  const sets = make.shapes.limbs.map((limb): Set | null => {
+  const sets = make.shapes.limbs.map((limb): Placed | null => {
     const word = bearerOf(stance, limb.name);
     if (!word) return null;
     const joint = limb.bones[3];
@@ -454,7 +516,7 @@ export function keyOf(
     return far < 0.3 ? was : null;
   });
   const shift = ([0, 1] as const).map((k) => {
-    const all = sets.flatMap((set, i) => (kept[i] && set ? [(kept[i] as Set).at[k] - set.at[k]] : []));
+    const all = sets.flatMap((set, i) => (kept[i] && set ? [(kept[i] as Placed).at[k] - set.at[k]] : []));
     return all.length ? all.reduce((a, b) => a + b) / all.length : (before?.shift[k] ?? 0);
   }) as [number, number];
   const limbs = make.shapes.limbs.map((limb, i) => {
@@ -472,20 +534,18 @@ export function keyOf(
   return { stance, shift, limbs, fit: undefined };
 }
 /** a held pose's knees that bear, swivelled down to the ground its body is on: found once, so that the moves to and from
- * it go between swivels as between any others. `held` is the moment the pose is held, its from and to `key` */
+ * it go between swivels as between any others. `held` is the moment the pose is held, its from and to `key`.*/
 export function knelt(make: Maker, held: Moment, key: Key): void {
+  const kneels = make.shapes.limbs.flatMap((limb, i) =>
+    !limb.arm && bearerOf(key.stance, `knee.${limb.name.slice(-1)}`) ? [{ limb, i }] : [],
+  );
+  if (!kneels.length) return;
   for (let pass = 0; pass < 2; pass++) {
     const sk = made(make, held);
-    make.shapes.limbs.forEach((limb, i) => {
-      if (limb.arm || !bearerOf(key.stance, `knee.${limb.name.slice(-1)}`)) return;
-      const [root, mid, end] = [limb.bones[0], limb.bones[1], limb.bones[3]].map((bone) => sk.wp[bone] as V) as [
-        V,
-        V,
-        V,
-      ];
-      const one = key.limbs[i] as Key['limbs'][number];
-      one.swivel += kneeling(root, mid, end, make.surface, KNEE);
-    });
+    for (const { limb, i } of kneels) {
+      const bones = [limb.bones[0], limb.bones[1], limb.bones[3]].map((bone) => sk.wp[bone] as V) as [V, V, V];
+      (key.limbs[i] as Key['limbs'][number]).swivel += kneeling(...bones, make.surface, KNEE);
+    }
   }
 }
 

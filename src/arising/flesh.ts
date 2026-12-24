@@ -1,6 +1,7 @@
 // What of a body meets the ground, taken once from its skin and bones: each limb end's shape as its joint carries it,
 // the trunk's and knees' surface, and how its limbs hang at rest (meta/design/grounded.md).
 import { type Body, type Clip, fk, poseOf } from '../phylomorph/body.ts';
+import type { Bearer } from './bearing.ts';
 import { about, cross, less, long, type Q, qmul, times, turned, undo, unit, type V } from './turns.ts';
 
 /** the body's skin at rest, as far as standing on the ground asks of it */
@@ -56,6 +57,9 @@ export interface Shapes {
   limbed: Points;
   /** each limb's end: the hand or foot with its fingers or toes */
   ends: Points[];
+  /** what each bearer sets down, in the places that each have to meet the ground: a sole's heel and ball, a palm's heel,
+   * knuckles and finger ends */
+  patches: Map<Bearer, Points[]>;
 }
 const POSE: Clip = { kind: 'pose', key: 'plank' };
 
@@ -160,6 +164,44 @@ function pointsOf(flesh: Flesh, list: readonly number[]): Points {
   });
   return { pos, skinI, skinW, of: [...list] };
 }
+/** metres round the knee's joint that a knee is */
+const KNEE_ROUND = 0.09;
+/** the places of each limb's bearers */
+function patchesOf(body: Body, flesh: Flesh, of: Int16Array, rest: V[]): Map<Bearer, Points[]> {
+  const patches = new Map<Bearer, Points[]>();
+  const all = [...of.keys()];
+  const where = (match: RegExp): number[] => all.filter((v) => match.test(body.h.bones[of[v] as number] as string));
+  const set = (bearer: Bearer, ...lists: number[][]) =>
+    patches.set(
+      bearer,
+      lists.map((list) => pointsOf(flesh, spread(flesh, of, list, 0.015))),
+    );
+  for (const side of ['L', 'R'] as const) {
+    const foot = where(new RegExp(`^foot\\.${side}$`));
+    const toes = where(new RegExp(`^toe.*\\.${side}$`));
+    const z = (v: number) => flesh.pos[3 * v + 2] as number;
+    const [back, front] = [Math.min(...foot.map(z)), Math.max(...foot.map(z))];
+    const heel = foot.filter((v) => z(v) < back + 0.35 * (front - back));
+    const ball = foot.filter((v) => z(v) > back + 0.7 * (front - back));
+    set(`sole.${side}`, heel, ball);
+    set(`ball.${side}`, [...ball, ...toes]);
+    set(`instep.${side}`, [...foot, ...toes]);
+    set(
+      `palm.${side}`,
+      where(new RegExp(`^wrist\\.${side}$`)),
+      where(new RegExp(`^(metacarpal|finger\\d-1).*\\.${side}$`)),
+      where(new RegExp(`^finger\\d-3\\.${side}$`)),
+    );
+    const knee = rest[boneOf(body, `lowerleg01.${side}`)] as V;
+    set(
+      `knee.${side}`,
+      where(new RegExp(`^(upperleg|lowerleg)0\\d\\.${side}$`)).filter(
+        (v) => long(less(vertex(flesh.pos, v), knee)) < KNEE_ROUND,
+      ),
+    );
+  }
+  return patches;
+}
 /** what of a body meets the ground */
 export function shapesOf(body: Body, flesh: Flesh, names: readonly string[]): Shapes {
   const rest: V[] = body.h.bones.map((_, i) => vertex(body.rest, i));
@@ -180,12 +222,18 @@ export function shapesOf(body: Body, flesh: Flesh, names: readonly string[]): Sh
     if (!end) all.push(v);
   });
   const carried = (v: number): number => of[v] as number;
+  const patches = patchesOf(body, flesh, of, rest);
   const seat = all.filter((v) => roots.includes(carried(v)));
   const hips = all.filter((v) => roots.includes(carried(v)) || thighs.includes(carried(v)));
   const own = ends.map((end) => [...of.keys()].filter((v) => hangs(body.h.parents, of[v] as number, end)));
   const cover = (list: number[], by: number): Points => pointsOf(flesh, spread(flesh, of, list, by));
+  for (const [bearer, part] of [
+    ['seat', seat],
+    ['hips', hips],
+  ] as const)
+    patches.set(bearer, [cover(part, 0.025)]);
   return {
-    ...{ flesh, limbs, rest },
+    ...{ flesh, limbs, rest, patches },
     ...{
       seat: cover(seat, 0.025),
       hips: cover(hips, 0.03),

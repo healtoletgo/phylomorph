@@ -1,13 +1,12 @@
-import { allocator } from './gpu.js';
-// biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
-import { FLESH, movesOf, skinned } from './moves.js';
-
 // The people's bodies as they are now: their bones, worked out once a picture from the poses they go through (moves.ts),
 // which everything that shows them is laid over: their skin and clothes (people.js), what is within them (within.js),
 // their drops (becoming.js), the light that goes down them (attending.js) and what a press finds (touched.js).
+import { allocator } from './gpu.js';
+import { message } from './messages.js';
+// biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
+import { FLESH, movesOf, skinned } from './moves.js';
 
 const CIRCLE = 9; // seconds a breath takes
-const ACROSS = 32; // places the ground they stand on is known at, each way
 const FINE = 1e-5; // metres to one of the numbers a breath or a shape moves a corner by
 
 /** @typedef {{t: number, foot: number[], middle: number[], reach: number, height: number, width: number, from: number,
@@ -21,7 +20,6 @@ struct Bodily {
   middle: vec4f,   // of them as they are now, from the Eye, and metres from it to their furthest
   shapes: vec4f,   // x: how far from the pose they leave to the one they go to; y: metres their ground is across
   bones: array<mat2x4f, ${bones}>,
-  land: array<vec4f, ${(ACROSS * ACROSS) / 4}>,    // their ground over the height at their place, a row (east) after a row (south)
 }
 @group(1) @binding(0) var<uniform> body: Bodily;
 /** what carries a place: its four joints' turns and moves, by their shares (as dual quaternions; body.ts, skinned) */
@@ -38,23 +36,12 @@ fn turnedBy(by: mat2x4f, v: vec3f) -> vec3f {
   let c = cross(by[0].xyz, cross(by[0].xyz, v) + by[0].w * v);
   return (v + 2.0 * c) * vec3f(1.0, 1.0, -1.0);
 }
-fn landAt(x: i32, z: i32) -> f32 {
-  let k = clamp(z, 0, ${ACROSS - 1}) * ${ACROSS} + clamp(x, 0, ${ACROSS - 1});
-  return body.land[k / 4][k % 4];
-}
-/** how much higher the ground is there than at their place, metres east and south of it */
-fn rise(p: vec2f) -> f32 {
-  let on = (p / body.shapes.y + 0.5) * ${ACROSS - 1}.0;
-  let i = vec2i(floor(on));
-  let u = fract(on);
-  return mix(mix(landAt(i.x, i.y), landAt(i.x + 1, i.y), u.x), mix(landAt(i.x, i.y + 1), landAt(i.x + 1, i.y + 1), u.x), u.y);
-}
-/** a place at rest where it is now, from the Eye. The bones were made standing on the ground (grounded.ts); flesh that
- *  would reach into it gives way */
+/** a place at rest where it is now, from the Eye. The bones were made standing on the ground (grounded.ts), and they
+ *  are all that says where the flesh is */
 fn carried(by: mat2x4f, p: vec3f) -> vec3f {
   let along = 2.0 * (by[0].w * by[1].xyz - by[1].w * by[0].xyz + cross(by[0].xyz, by[1].xyz));
   let at = turnedBy(by, p) + along * vec3f(1.0, 1.0, -1.0);
-  return body.foot.xyz + vec3f(at.x, max(at.y, rise(vec2f(at.x, -at.z))), at.z);
+  return body.foot.xyz + at;
 }
 `;
 
@@ -91,12 +78,35 @@ function madeOf(person, sized) {
   return { body, flesh, stands };
 }
 
+/** what keeps a person from standing as their poses say, where they are: parts that do not reach the ground, and rocks
+ * and water, which the ground they are made on knows nothing of
+ * @param {any} one @param {import('./ground.js').Ground} given @param {(east: number, south: number) => number} surface
+ * @param {any[]} rocks */
+function said(one, given, surface, rocks) {
+  const { x, z, width } = one.person;
+  const who = `The person at ${x.toFixed(1)} m east, ${(-z).toFixed(1)} m north`;
+  for (const { pose, bearer, gap } of one.moves.floating)
+    message(`${who}: in ${pose} their ${bearer} is ${(100 * gap).toFixed(1)} cm off the ground.`);
+  const rock = rocks.find((r) => Math.hypot(r.x - x, r.z - z) < (width + r.width) / 2);
+  if (rock)
+    message(
+      `${who} stands where a rock is (${rock.width.toFixed(1)} m wide): their body is not laid on it. Move them.`,
+    );
+  const wet = [-0.5, 0, 0.5].some((east) =>
+    [-0.5, 0, 0.5].some(
+      (south) =>
+        given.water(x + east * width, -z - south * width) > given.height(x, -z) + surface(east * width, south * width),
+    ),
+  );
+  if (wet) message(`${who} stands in water: their body is laid on the ground under it. Move them.`);
+}
+
 /**
  * @param {{device: GPUDevice, stats: any, view: () => Float32Array}} context
- * @param {{people: any[], bin: ArrayBuffer, still: () => boolean}} given things.json's
+ * @param {{people: any[], bin: ArrayBuffer, still: () => boolean, rocks: any[]}} given things.json's
  *   and people.bin; all stop where they are with Still, and one while `stopped` says so
  */
-export function createBodies({ device, stats, pictureValues }, { people, bin, still }) {
+export function createBodies({ device, stats, pictureValues }, { people, bin, still, rocks }) {
   /** for each person: how much of them has left as drops, 0 to 1, and whether they stop for it (becoming.js says both) */
   const left = people.map(() => 0);
   const stopped = people.map(() => false);
@@ -112,13 +122,13 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     return new Kind(bin, start, count);
   };
   const joints = Math.max(1, ...people.map((one) => one.rig.parents.length));
-  const LAND = 12 + 8 * joints; // where among a body's numbers its ground begins
+  const NUMBERS = 12 + 8 * joints; // a body's: where it is, then each joint's turn and move
   const all = people.map((person) => {
     const { runs } = person;
     const { body, flesh, stands } = madeOf(person, sized);
     const uniform = gpu.buffer({
       label: 'Arising body',
-      size: 4 * (LAND + ACROSS * ACROSS),
+      size: 4 * NUMBERS,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     return {
@@ -126,7 +136,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       /** their moves on the land they are on, once it is known @type {ReturnType<typeof movesOf>|null} */
       moves: null,
       bound: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
-      values: new Float32Array(LAND + ACROSS * ACROSS),
+      values: new Float32Array(NUMBERS),
       /** how long the clock ran while they were stopped, seconds */
       lost: 0,
       /** where in their moves they should be, seconds */
@@ -135,14 +145,6 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       now: /** @type {Now|null} */ (null),
     };
   });
-  /** how much higher the ground is there than at their place, as the shader's @param {typeof all[number]} one
-   * @param {number} x metres east of it @param {number} z and south */
-  function rise({ values }, x, z) {
-    const [a, b] = [x, z].map((p) => Math.min(Math.max((p / values[9] + 0.5) * (ACROSS - 1), 0), ACROSS - 1.001));
-    const [i, j] = [Math.floor(a), Math.floor(b)];
-    const at = (/** @type {number} */ k) => values[LAND + k] * (1 - (a - i)) + values[LAND + k + 1] * (a - i);
-    return at(j * ACROSS + i) * (1 - (b - j)) + at((j + 1) * ACROSS + i) * (b - j);
-  }
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   let clock = NaN;
 
@@ -163,10 +165,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     const foot = [person.x, up, -person.z];
     const middle = [east, up + height / 2, north];
     for (const [x, y, z] of bones.wp)
-      far = Math.max(
-        far,
-        Math.hypot(foot[0] + x - east, foot[1] + Math.max(y, rise(one, x, z)) - middle[1], foot[2] - z - north),
-      );
+      far = Math.max(far, Math.hypot(foot[0] + x - east, foot[1] + y - middle[1], foot[2] - z - north));
     const old = one.now;
     const moved = !old || old.dq.some((x, i) => x !== bones.dq[i]);
     const breath = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / CIRCLE);
@@ -196,7 +195,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     const { foot, dq } = now(i);
     const out = skinned(mesh, /** @type {any} */ ({ dq }), new Float32Array(mesh.pos.length), 0);
     for (let k = 0; k < out.length; k += 3) {
-      out[k + 1] = Math.max(out[k + 1], rise(all[i], out[k], out[k + 2])) + foot[1];
+      out[k + 1] += foot[1];
       out[k] += foot[0];
       out[k + 2] = foot[2] - out[k + 2];
     }
@@ -236,14 +235,10 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       for (const one of all) {
         const { x, z, width, height } = one.person;
         const floor = given.height(x, -z);
-        one.values[9] = width;
-        for (let k = 0; k < ACROSS * ACROSS; k++) {
-          const [across, out] = [k % ACROSS, Math.floor(k / ACROSS)].map((n) => (n / (ACROSS - 1) - 0.5) * width);
-          one.values[LAND + k] = given.height(x + across, -z - out) - floor;
-        }
         const surface = (/** @type {number} */ east, /** @type {number} */ south) =>
           given.height(x + east, -z - south) - floor;
         one.moves = movesOf(one.body, one.flesh, one.person.poses, one.person.hold, one.stands, surface);
+        said(one, given, surface, rocks);
         one.hidden = given.hides(x, -z, width / 2, given.height(x, -z) - given.eye + height);
         place(one, one.due);
       }
