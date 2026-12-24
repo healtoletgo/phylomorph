@@ -1,0 +1,455 @@
+import { allocator, compileWGSL } from './gpu.js';
+import { NOISE, STREAM } from './noise.js';
+
+// The boulders, Landfall's (src/landfall/populations.ts "rocks", shaders.ts ROCK_SKIN): each a ball broken along flat
+// planes, worn a little round, cleft and rough, its shape its one number's. The shapes are worked out once a terrain by a
+// compute pass, as neither they nor the Eye move, into a corner's place and facing; the draw lights them and gives them
+// their skin: stone browner in places, pale lichen on what faces the sky, damp at the foot, each size as far as a pixel
+// shows it. Shapes and skin are made in Landfall's frame (z south); `north` turns them to the Eye's.
+
+/** a rock's constants: x, z, height, width; its offsets in the noise and its turn; its colour and roughness */
+const STRIDE = 12;
+/** a corner: its place from the Eye and its height over the ground (in heights) with the wet edge in the fraction; then the
+ * way it faces, its stone's slow tone and its cleft */
+const CORNER_BYTES = 32;
+/** the finest mesh a rock gets: an icosphere's edge splits */
+const MAX_DEPTH = 5;
+/** the finest angle a pixel may span (5 degrees over 1000 pixels): a rock's mesh is fixed by it, never by the zoom of the moment */
+const MAX_PX_ANGLE = (2 * Math.tan((5 * Math.PI) / 360)) / 1000;
+const WORKGROUP = 64;
+
+const SHAPE = /* wgsl */ `
+const FACES = 13;
+var<private> faces: array<vec4f, FACES>;   // each plane's way out and how far it lies from the middle
+var<private> salt: u32;
+fn cut(o: vec3f) {
+  let own = vec3i(o * 4096.0);
+  for (var i = 0; i < FACES; i++) {
+    let r = rand4(salt, own + vec3i(i, 0, 0));
+    // spread evenly over the ball, each then knocked aside; the first is its top, broad and a little tilted
+    let y = 1.0 - 2.0 * (f32(i) + 0.5) / f32(FACES);
+    let a = f32(i) * 2.39996 + 6.2832 * fract(o.x);
+    var n = vec3f(sqrt(1.0 - y * y) * cos(a), y, sqrt(1.0 - y * y) * sin(a)) + 0.9 * (r.xyz - 0.5);
+    if (i == 0) { n = vec3f(0.7 * (r.x - 0.5), 1.0, 0.7 * (r.y - 0.5)); }
+    faces[i] = vec4f(normalize(n), select(0.66 + 0.3 * r.w, 0.62 + 0.12 * r.w, i == 0));
+  }
+}
+// the clefts, 0 to 1: where a slow noise crosses its middle, a line over the rock, open along a part of its way
+fn cleft(d: vec3f, o: vec3f, wide: f32) -> f32 {
+  let open = smoothstep(0.5, 0.68, vnoise3(d * 1.6 + o * 3.1, salt));
+  if (open <= 0.0) { return 0.0; }
+  return open * (1.0 - smoothstep(0.0, wide, abs(vnoise3(d * vec3f(1.2, 2.6, 1.2) + o * 1.7, salt) - 0.5)));
+}
+// how far the surface lies from the middle toward d, in half widths
+fn stone(d: vec3f, o: vec3f, half_: f32, fp: f32) -> f32 {
+  // the planes, the nearest two met in a worn edge
+  var near = 1.12;
+  var next = 1.2;
+  let q = d * 2.6;
+  let e = d + 0.1 * (vec3f(vnoise3(q + o, salt), vnoise3(q + o.yzx, salt), vnoise3(q + o.zxy, salt)) - 0.5);
+  for (var i = 0; i < FACES; i++) {
+    let c = dot(e, faces[i].xyz);
+    if (c < 0.2) { continue; }
+    let r = faces[i].w / c;
+    if (r < near) { next = near; near = r; } else { next = min(next, r); }
+  }
+  let wear = max(0.05 - (next - near), 0.0);
+  var r = near - 5.0 * wear * wear;
+  r -= 0.045 * cleft(d, o, 0.035);
+  // the skin, by sizes in metres (the finer ones are the pixels': rockSkin)
+  let m = d * half_;
+  var size = max(0.45, half_ * 0.35);
+  for (var k = 0; k < 2; k++) {
+    let share = resolved(size, 2.0 * fp);
+    if (share <= 0.0) { break; }
+    // broken in ridges where it is coarse, only uneven where it is fine
+    let v = vnoise3(m / size + o * 2.3 + f32(k) * 7.0, salt) - 0.5;
+    r += share * size / half_ * select(0.1 * v, 0.2 * (abs(2.0 * v) - 0.4), k == 0);
+    size *= 0.4;
+  }
+  return r;
+}
+`;
+
+const BAKE = /* wgsl */ `
+struct Mesh { corners: u32, rocks: u32, first: u32, edge: f32, seed: u32 }
+@group(1) @binding(0) var<uniform> mesh: Mesh;
+@group(1) @binding(1) var<storage, read> ways: array<vec4f>;      // the mesh's corners on the unit ball
+@group(1) @binding(2) var<storage, read> rocks: array<f32>;       // this depth's rocks, ${STRIDE} numbers each
+@group(1) @binding(3) var<storage, read_write> forms: array<vec4f>;
+fn groundH(w: vec2f) -> f32 { return terrainHeight(vec2f(w.x, -w.y)); }
+@compute @workgroup_size(${WORKGROUP}) fn bake(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= mesh.corners || id.y >= mesh.rocks) { return; }
+  salt = streamSalt(mesh.seed, S_ROCK_SHAPE);
+  let b = ${STRIDE}u * id.y;
+  let a = vec4f(rocks[b], rocks[b + 1u], rocks[b + 2u], rocks[b + 3u]);   // x, z, height, width
+  let o = vec3f(rocks[b + 4u], rocks[b + 5u], rocks[b + 6u]);
+  let turn = rocks[b + 7u];
+  let d = ways[id.x].xyz;
+  cut(o);
+  // half its extent along each of its axes (the planes cut the ball to about four fifths of its width)
+  let long_ = 0.25 * sin(o.x);
+  let half_ = 0.62 * a.w;
+  let fp = mesh.edge * half_;
+  let size = vec3f(half_ * (1.0 + long_), 1.3 * a.z, half_ * (1.0 - long_));
+  let c = cos(turn);
+  let s = sin(turn);
+  let r = stone(d, o, half_, fp);
+  let e = d.xz * r * size.xz;
+  let w = a.xy + vec2f(c * e.x - s * e.y, s * e.x + c * e.y);
+  let gv = groundH(w);
+  // it leans with the ground it lies on, sunk deeper where that is steep, and its underside reaches into it: ground
+  // that falls away never leaves it hanging
+  let k = vec2f(0.4 * a.w, 0.0);
+  var g = vec2f(groundH(a.xy + k.xy) - groundH(a.xy - k.xy), groundH(a.xy + k.yx) - groundH(a.xy - k.yx)) / (2.0 * k.x);
+  let sunk = a.z * (0.08 - 0.35 * smoothstep(0.35, 1.2, length(g)));
+  // A boulder keeps its mass on a cliff. Shearing by the full slope stretches it into a blade.
+  g *= min(1.0, 0.45 / max(length(g), 0.001));
+  var y = groundH(a.xy) + dot(g, w - a.xy) + sunk + size.y * max(d.y * r, -0.3);
+  y = mix(y, min(y, gv - 0.15 * a.z), 1.0 - smoothstep(-0.3, 0.0, d.y));
+  y = max(y, gv - 0.4 * a.z);
+  // One float holds both heights: whole steps of 1/4096 rock height for its foot, the fraction for the wet edge.
+  let over = floor((y - gv) / a.z * 4096.0);
+  let edge = clamp(0.5 + (y - terrainSea) / a.z * 0.25, 0.0, 0.99);
+  let at = 2u * (mesh.first + id.y * mesh.corners + id.x);
+  forms[at] = vec4f(w.x, y - grid[0] - terrainClearance, w.y, over + edge);
+  // which way it faces: from its shape toward two ways close by
+  let t1 = normalize(select(vec3f(0.0, -d.z, d.y), vec3f(d.z, 0.0, -d.x), abs(d.y) < 0.9));
+  let t2 = cross(d, t1);
+  let by = 0.5 * mesh.edge;
+  let r1 = stone(normalize(d + by * t1), o, half_, fp);
+  let r2 = stone(normalize(d + by * t2), o, half_, fp);
+  let n = (d - ((r1 - r) * t1 + (r2 - r) * t2) / (by * r)) / size;
+  let slow = vnoise3(d * 1.9 + o.zxy, salt);
+  forms[at + 1u] = vec4f(normalize(vec3f(c * n.x - s * n.z, n.y, s * n.x + c * n.z)),
+    floor(slow * 255.0) + 0.99 * cleft(d, o, 0.03 + mesh.edge));
+}
+`;
+
+/** Landfall's skin of bare rock, on a boulder or a cliff, and its rough surface under the sun (shaders.ts rockSkin, lit, shade). */
+export const ROCK_SKIN = /* wgsl */ `
+struct Skin { colour: vec3f, facing: vec3f }
+// m: the place, metres, z south; slow: the stone's tone, 0 to 1; open: 1, less in a cleft; low: 0 at the damp ground, to 1
+fn rockSkin(stone_: vec3f, facing: vec3f, m: vec3f, slow: f32, open: f32, low: f32, fp: f32, seed: u32) -> Skin {
+  let salt = streamSalt(seed, S_ROCK_SPECK);
+  let none = vec4f(0.0, 0.0, 0.0, 0.5);
+  var mid = none;
+  var fine = none;
+  var grain = none;
+  let a = resolved(0.17, fp);
+  let b = resolved(0.03, fp);
+  let c = resolved(0.008, fp);
+  if (a > 0.0) { mid = mix(none, vnoise3Grad(m * 6.0, salt), a); }
+  if (b > 0.0) { fine = mix(none, vnoise3Grad(m * 34.0, salt), b); }
+  if (c > 0.0) { grain = mix(none, vnoise3Grad(m * 130.0, salt), c); }
+  var alb = stone_ * mix(vec3f(0.72, 0.64, 0.55), vec3f(1.18, 1.16, 1.12), smoothstep(0.25, 0.75, 0.6 * slow + 0.4 * mid.w));
+  let spots = 0.45 * slow + 0.35 * mid.w + 0.2 * fine.w;
+  let lichen = smoothstep(0.5, 0.58, spots + 0.16 * (facing.y - 0.45)) * smoothstep(0.3, 0.9, low);
+  alb = mix(alb, stone_ * vec3f(1.55, 1.62, 1.28), 0.75 * lichen);
+  alb *= (0.8 + 0.4 * fine.w) * (0.8 + 0.4 * grain.w) * open * mix(0.6, 1.0, low);
+  let g = 0.22 * mid.xyz + 0.2 * fine.xyz + 0.16 * grain.xyz;
+  return Skin(alb, normalize(facing - g + facing * dot(g, facing)));
+}
+// the sun on a face whose bumps (slope variance) are too small to draw: Oren-Nayar's diffuse and the bumps' own shadow
+fn litRough(n: vec3f, l: vec3f, v: vec3f, variance: f32) -> f32 {
+  let ci = dot(n, l);
+  if (ci <= 0.0) { return 0.0; }
+  if (variance <= 1e-6) { return ci; }
+  let A = 1.0 - 0.5 * variance / (variance + 0.33);
+  let B = 0.45 * variance / (variance + 0.09);
+  let nv = dot(n, v);
+  let azimuth = max(dot(l, v) - ci * nv, 0.0) / max(ci, max(nv, 0.01));
+  let ci2 = ci * ci;
+  let shadow = 0.4 * exp(-ci2 / (max(1.0 - ci2, 1e-6) * (variance + 1e-3)));
+  return ci * (A + B * azimuth) * (1.0 - shadow);
+}
+// a rough solid surface at a place from the Eye: cavity, over 0 where it stands open and under it where it is sheltered
+fn shadeRough(albedo: vec3f, n: vec3f, v: vec3f, variance: f32, cavity: f32, at: vec3f) -> vec3f {
+  return albedo * lightOn(n, litRough(n, sunWay(), v, variance), 0.75 + 0.35 * cavity, at) * (0.85 + 0.25 * cavity);
+}
+`;
+
+const DRAW = /* wgsl */ `
+@group(1) @binding(0) var<uniform> seed: vec4u;
+struct Corner {
+  @builtin(position) clip: vec4f,
+  @location(0) at: vec3f,
+  @location(1) facing: vec3f,
+  @location(2) over: f32,
+  @location(3) dry: f32,
+  @location(4) slow: f32,
+  @location(5) cleft_: f32,
+  @location(6) @interpolate(flat) colour: vec3f,
+  @location(7) @interpolate(flat) variance: f32,
+  @location(8) @interpolate(flat) grain: f32,
+}
+fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
+fn pixel(at: vec3f) -> f32 { return length(view[1].xyz) * length(at); }
+@vertex fn rock_vs(@location(0) place: vec4f, @location(1) face: vec4f, @location(2) size: vec4f, @location(3) stone: vec4f) -> Corner {
+  var out: Corner;
+  out.at = north(place.xyz);
+  out.facing = north(face.xyz);
+  out.over = floor(place.w) / 4096.0;
+  out.dry = (fract(place.w) - 0.5) * 4.0 * size.z;
+  out.slow = floor(face.w) / 255.0;
+  out.cleft_ = fract(face.w) / 0.99;
+  out.colour = pow(stone.rgb, vec3f(2.2));
+  out.variance = 0.4 * (1.0 - exp(-stone.w * stone.w / 0.4));
+  // Larger outcrops show broad seams at the same scale as the ridges in their baked shape.
+  out.grain = 1.0 / max(1.0, size.w * 0.4);
+  out.clip = clipOf(out.at);
+  // a rock under a pixel is not drawn
+  if (out.clip.w == 0.0 || max(size.w, size.z) < pixel(out.at)) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  return out;
+}
+@fragment fn rock_fs(p: Corner) -> @location(0) vec4f {
+  if (p.dry < 0.0) { discard; }
+  let v = normalize(-p.at);
+  let low = smoothstep(-0.05, 0.35, p.over);
+  let open = 1.0 - 0.55 * p.cleft_;
+  let wet = mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * p.slow, p.dry));
+  // the noise's place is Landfall's: metres from the Eye, its height above the sea's zero
+  let m = north(p.at + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * p.grain;
+  let skin = rockSkin(p.colour * wet, north(normalize(p.facing)), m, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
+  var n = north(skin.facing);
+  if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
+  let lit = shadeRough(skin.colour, n, v, p.variance, mix(-0.6, 0.6, low) * open, p.at);
+  return vec4f(shown(weathered(lit, p.at)), 1.0);
+}
+`;
+
+/** a number to a share in [0, 1), Landfall's `fraction` (hash3 of its whole part in the rocks' stream) */
+function fraction(n) {
+  const mul = Math.imul;
+  let h = (mul(n | 0, 0x27d4eb2f) ^ mul(STREAM.ROCK_SHAPE, 0x165667b1)) >>> 0;
+  h = mul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  h = mul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 8) / 16777216;
+}
+/** @param {{x:number,z:number,height:number,width:number,number:number,colour:number[],roughness:number}} r */
+export const rockConstants = (r) => [
+  ...[r.x, r.z, r.height, r.width],
+  ...[0, 1.7, 3.1].map((k) => fraction(r.number + k) * 50),
+  fraction(r.number + 5.3) * 6.2832,
+  ...r.colour,
+  r.roughness,
+];
+/** An edge spans no more than some 25 pixels at the most zoom: the pixels draw what is finer. */
+const depthOf = (r) => {
+  const footprint = Math.max(1, Math.hypot(r.x, r.z)) * MAX_PX_ANGLE;
+  return Math.min(MAX_DEPTH, Math.max(1, Math.ceil(Math.log2((0.53 * r.width) / (25 * footprint)))));
+};
+
+/** An icosphere's unit ways (four numbers a corner) and triangles, each edge split `depth` times. */
+export function icosphere(depth) {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const unit = (p) => p.map((x) => x / Math.hypot(...p));
+  const ways = [
+    ...[
+      [-1, t, 0],
+      [1, t, 0],
+      [-1, -t, 0],
+      [1, -t, 0],
+    ],
+    ...[
+      [0, -1, t],
+      [0, 1, t],
+      [0, -1, -t],
+      [0, 1, -t],
+    ],
+    ...[
+      [t, 0, -1],
+      [t, 0, 1],
+      [-t, 0, -1],
+      [-t, 0, 1],
+    ],
+  ].map(unit);
+  let faces = [
+    ...[
+      [0, 11, 5],
+      [0, 5, 1],
+      [0, 1, 7],
+      [0, 7, 10],
+      [0, 10, 11],
+    ],
+    ...[
+      [1, 5, 9],
+      [5, 11, 4],
+      [11, 10, 2],
+      [10, 7, 6],
+      [7, 1, 8],
+    ],
+    ...[
+      [3, 9, 4],
+      [3, 4, 2],
+      [3, 2, 6],
+      [3, 6, 8],
+      [3, 8, 9],
+    ],
+    ...[
+      [4, 9, 5],
+      [2, 4, 11],
+      [6, 2, 10],
+      [8, 6, 7],
+      [9, 8, 1],
+    ],
+  ];
+  for (let d = 0; d < depth; d++) {
+    const known = new Map();
+    const middle = (a, b) => {
+      const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+      if (!known.has(key)) known.set(key, ways.push(unit(ways[a].map((x, i) => x + ways[b][i]))) - 1);
+      return known.get(key);
+    };
+    faces = faces.flatMap(([a, b, c]) => {
+      const [ab, bc, ca] = [middle(a, b), middle(b, c), middle(c, a)];
+      return [
+        [a, ab, ca],
+        [b, bc, ab],
+        [c, ca, bc],
+        [ab, bc, ca],
+      ];
+    });
+  }
+  return { ways: Float32Array.from(ways.flatMap((p) => [...p, 0])), triangles: Uint16Array.from(faces.flat()) };
+}
+
+/**
+ * The boulders as a layer of the picture. `context` is the draw's (its WGSL, group 0 and formats); `rocks` in Landfall's
+ * coordinates (metres east and south), `seed` the world's number.
+ */
+export async function createRocks({ device, code, layout, group, formats, depth, stats }, { rocks, seed }) {
+  const gpu = allocator(device, stats);
+  const module = await compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + DRAW);
+  const baker = await compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE);
+  const made = (label, data, usage) => {
+    const buffer = gpu.buffer({ label, size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buffer, 0, data);
+    return buffer;
+  };
+  const seedLayout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} }],
+  });
+  const seedBuffer = made('Arising rock seed', Uint32Array.of(seed, 0, 0, 0), GPUBufferUsage.UNIFORM);
+  const seedGroup = device.createBindGroup({
+    layout: seedLayout,
+    entries: [{ binding: 0, resource: { buffer: seedBuffer } }],
+  });
+  const attributes = (first) => [0, 1].map((n) => ({ shaderLocation: first + n, offset: 16 * n, format: 'float32x4' }));
+  const pipelines = new Map();
+  for (const format of formats) {
+    pipelines.set(
+      format,
+      await device.createRenderPipelineAsync({
+        label: `Arising rocks ${format}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, seedLayout] }),
+        vertex: {
+          module,
+          entryPoint: 'rock_vs',
+          buffers: [
+            { arrayStride: CORNER_BYTES, attributes: attributes(0) },
+            { arrayStride: CORNER_BYTES, stepMode: 'instance', attributes: attributes(2) },
+          ],
+        },
+        fragment: { module, entryPoint: 'rock_fs', targets: [{ format }] },
+        primitive: { cullMode: 'none' },
+        depthStencil: { format: depth, depthWriteEnabled: true, depthCompare: 'less' },
+      }),
+    );
+    stats.pipelineBuilds++;
+  }
+  // the rocks by the depth of their mesh, each depth's corners one run of the forms
+  let corner = 0;
+  let index = 0;
+  const meshes = Array.from({ length: MAX_DEPTH + 1 }, (_, d) => ({ d, rocks: rocks.filter((r) => depthOf(r) === d) }))
+    .filter((m) => m.rocks.length > 0)
+    .map((m) => {
+      const { ways, triangles } = icosphere(m.d);
+      const mesh = { ...m, ways, triangles, corners: ways.length / 4, first: corner, firstIndex: index };
+      corner += mesh.corners * m.rocks.length;
+      index += triangles.length;
+      return mesh;
+    });
+  const indices = new Uint16Array(index + (index % 2));
+  for (const m of meshes) indices.set(m.triangles, m.firstIndex);
+  const indexBuffer = made('Arising rock indices', indices, GPUBufferUsage.INDEX);
+  const instances = made(
+    'Arising rock constants',
+    Float32Array.from(
+      meshes.flatMap((m) => m.rocks.flatMap((r) => [0, 0, r.height, r.width, ...r.colour, r.roughness])),
+    ),
+    GPUBufferUsage.VERTEX,
+  );
+  const forms = gpu.buffer({
+    label: 'Arising rock forms',
+    size: corner * CORNER_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX,
+  });
+  const bake = await device.createComputePipelineAsync({
+    label: 'Arising rock shapes',
+    layout: device.createPipelineLayout({
+      bindGroupLayouts: [
+        layout,
+        device.createBindGroupLayout({
+          entries: ['uniform', 'read-only-storage', 'read-only-storage', 'storage'].map((type, binding) => ({
+            binding,
+            visibility: GPUShaderStage.COMPUTE,
+            buffer: { type },
+          })),
+        }),
+      ],
+    }),
+    compute: { module: baker, entryPoint: 'bake' },
+  });
+  stats.pipelineBuilds++;
+  let shaped = false;
+
+  /** Work out every rock's shape on the terrain now in the grid. */
+  function setTerrain() {
+    const encoder = device.createCommandEncoder({ label: 'Arising rock shapes' });
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(bake);
+    pass.setBindGroup(0, group);
+    const held = [];
+    for (const m of meshes) {
+      const mesh = new ArrayBuffer(32);
+      new Uint32Array(mesh).set([m.corners, m.rocks.length, m.first, 0, seed]);
+      new Float32Array(mesh)[3] = 1.1 / 2 ** m.d;
+      const buffers = [
+        made('Arising rock mesh', new Uint8Array(mesh), GPUBufferUsage.UNIFORM),
+        made('Arising rock corners', m.ways, GPUBufferUsage.STORAGE),
+        made('Arising rock numbers', Float32Array.from(m.rocks.flatMap(rockConstants)), GPUBufferUsage.STORAGE),
+      ];
+      held.push(...buffers);
+      pass.setBindGroup(
+        1,
+        device.createBindGroup({
+          layout: bake.getBindGroupLayout(1),
+          entries: [...buffers, forms].map((buffer, binding) => ({ binding, resource: { buffer } })),
+        }),
+      );
+      pass.dispatchWorkgroups(Math.ceil(m.corners / WORKGROUP), m.rocks.length);
+    }
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    for (const buffer of held) gpu.free(buffer);
+    shaped = true;
+  }
+  function solid(pass, format) {
+    if (!shaped) throw new Error('Rocks: set the terrain (setTerrain) before drawing them.');
+    pass.setPipeline(pipelines.get(format));
+    pass.setBindGroup(0, group);
+    pass.setBindGroup(1, seedGroup);
+    pass.setVertexBuffer(0, forms);
+    pass.setVertexBuffer(1, instances);
+    pass.setIndexBuffer(indexBuffer, 'uint16');
+    let n = 0;
+    for (const m of meshes)
+      for (let k = 0; k < m.rocks.length; k++)
+        pass.drawIndexed(m.triangles.length, 1, m.firstIndex, m.first + k * m.corners, n++);
+  }
+  function destroy() {
+    for (const buffer of [seedBuffer, indexBuffer, instances, forms]) gpu.free(buffer);
+  }
+  return { solid, setTerrain, destroy };
+}
