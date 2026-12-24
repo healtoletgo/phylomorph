@@ -87,8 +87,11 @@ fn plain(c: vec3f) -> vec3f { return select(pow((c + 0.055) / 1.055, vec3f(2.4))
     * 0.16 * mix(0.3, 1.0, smoothstep(0.9, 1.0, eclipse));
   let bright = mix(plain(vec3f(1.0, 0.97, 0.90)) * ls * (1.0 - 0.4 * dim), copper, umbra)
     * albedo * 2.6 * 0.34 * mix(0.55, 1.0, night);
-  // (the air before its dark side has the sky's own colour)
-  return vec4f(mix(around, display(expose_evaluate(sky + glow + shine + bright)), air.x) * there + soft, there);
+  // By night it hides what is behind it, and the air before its dark side has the sky's own colour. By day it only adds its
+  // light to what is there, which near the sun is brighter than skyAt: a dark side is the sky, whatever that is.
+  let shown_ = mix(around, display(expose_evaluate(sky + glow + shine + bright)), air.x);
+  let hides = there * night;
+  return vec4f(max(shown_ * there - around * (there - hides), vec3f(0.0)) + soft, hides);
 }`;
 
 /** the face at half its size and half again, each the mean of four, down to a dot @param {Uint8Array} face */
