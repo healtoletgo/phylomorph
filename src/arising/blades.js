@@ -169,7 +169,7 @@ function hidden(x0, x1, z0, z1, nearest, heights, eye) {
  * pixels beyond the canvas: every corner is on the outer side of the same plane through the Eye. Corners behind the Eye
  * are outside the plane they are behind too, so a box round the Eye is never culled by a plane it straddles.
  */
-function frustum(view, margin) {
+export function frustum(view, margin) {
   const focal = 1 / Math.hypot(view[4], view[5], view[6]);
   const cx = view[12] + margin;
   const cy = view[13] + margin;

@@ -1,5 +1,8 @@
+import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { ground } from './ground.js';
 import { NOISE, STREAM } from './noise.js';
+import { clearance, columns, rings } from './radial.js';
 
 // The boulders, Landfall's (src/landfall/populations.ts "rocks", shaders.ts ROCK_SKIN): each a ball broken along flat
 // planes, worn a little round, cleft and rough, its shape its one number's. The shapes are worked out once a terrain by a
@@ -323,7 +326,7 @@ export function icosphere(depth) {
  * The boulders as a layer of the picture. `context` is the draw's (its WGSL, group 0 and formats); `rocks` in Landfall's
  * coordinates (metres east and south), `seed` the world's number.
  */
-export async function createRocks({ device, code, layout, group, formats, depth, stats }, { rocks, seed }) {
+export async function createRocks({ device, code, layout, group, formats, depth, stats, view }, { rocks, seed }) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + DRAW);
   const baker = await compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE);
@@ -407,10 +410,12 @@ export async function createRocks({ device, code, layout, group, formats, depth,
     compute: { module: baker, entryPoint: 'bake' },
   });
   stats.pipelineBuilds++;
-  let shaped = false;
+  /** What can be seen of the rocks on this terrain: each one's draw, its box from the Eye and its size, without those that
+   * nearer land hides (the Eye does not move). */
+  let standing = null;
 
   /** Work out every rock's shape on the terrain now in the grid. */
-  function setTerrain() {
+  function setTerrain(packed) {
     const encoder = device.createCommandEncoder({ label: 'Arising rock shapes' });
     const pass = encoder.beginComputePass();
     pass.setPipeline(bake);
@@ -438,20 +443,33 @@ export async function createRocks({ device, code, layout, group, formats, depth,
     pass.end();
     device.queue.submit([encoder.finish()]);
     for (const buffer of held) gpu.free(buffer);
-    shaped = true;
+    const land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
+    let instance = 0;
+    standing = meshes.flatMap((m) =>
+      m.rocks.flatMap((r, k) => {
+        const [out, tall] = [0.9 * r.width, 1.6 * r.height + 0.4 * r.width]; // the most a shape reaches, with its lean
+        const [east, up, north] = [r.x, land.height(r.x, -r.z) - land.eye, -r.z];
+        const rock = {
+          draw: [m.triangles.length, 1, m.firstIndex, m.first + k * m.corners, instance++],
+          box: [east - out, east + out, up - tall, up + tall, north - out, north + out],
+          angle: Math.max(r.width, r.height) / Math.max(1e-3, Math.hypot(east, up, north) - out - tall),
+        };
+        return land.hides(east, north, out, up + tall) ? [] : [rock];
+      }),
+    );
   }
   function solid(pass, format) {
-    if (!shaped) throw new Error('Rocks: set the terrain (setTerrain) before drawing them.');
+    if (!standing) throw new Error('Rocks: set the terrain (setTerrain) before drawing them.');
     pass.setPipeline(pipelines.get(format));
     pass.setBindGroup(0, group);
     pass.setBindGroup(1, seedGroup);
     pass.setVertexBuffer(0, forms);
     pass.setVertexBuffer(1, instances);
     pass.setIndexBuffer(indexBuffer, 'uint16');
-    let n = 0;
-    for (const m of meshes)
-      for (let k = 0; k < m.rocks.length; k++)
-        pass.drawIndexed(m.triangles.length, 1, m.firstIndex, m.first + k * m.corners, n++);
+    const camera = view();
+    const pixel = Math.hypot(camera[4], camera[5], camera[6]);
+    const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
+    for (const { draw, box, angle } of standing) if (angle >= pixel && !outside(...box)) pass.drawIndexed(...draw);
   }
   function destroy() {
     for (const buffer of [seedBuffer, indexBuffer, instances, forms]) gpu.free(buffer);
