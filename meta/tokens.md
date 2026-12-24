@@ -537,3 +537,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Review of the practices' own time: a paused breathing stopped by its button never went home; rings kept another clock | 92,191 | processes |
 | 2026-12-24 | orin (Opus) | Pre-merge review of processes and owners: an error while ending one hid the first, a stopped light still held, a late bell said it sounded | 108,653 | processes |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the rows in Messages: a second bell read as ended, focus lost with the last row, the log stopped following | 79,083 | processes |
+| 2026-12-24 | builder (Sonnet) | The design document's status rows made true, and Arising's lines and tests counted at build | 178,517 | design |

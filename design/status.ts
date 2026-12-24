@@ -78,7 +78,7 @@ export const STATUS: Status[] = [
     id: 'errors-size',
     feature: 'Size',
     state: 'built',
-    note: `${LINES} lines: ${RUST_LINES} of Rust, ${WGSL_LINES} of WGSL and ${SCRIPT_LINES} of JavaScript and TypeScript. Counted in src/arising and crates/arising/src when this page was built, without data files or the code borrowed from Landfall. WGSL written inside JavaScript counts as JavaScript`,
+    note: `${LINES} lines: ${RUST_LINES} of Rust, ${WGSL_LINES} of WGSL and ${SCRIPT_LINES} of JavaScript and TypeScript. Counted in src/arising and crates/arising/src when this page was built, without data files or the code shared with Landfall and Bell &amp; Silence. WGSL written inside JavaScript counts as JavaScript`,
     page: 'errors',
   },
   {
@@ -370,7 +370,7 @@ export const STATUS: Status[] = [
     id: 'runs-scenes-written-in-a',
     feature: 'Scenes written in a language',
     state: 'partial',
-    note: 'What stands on the land, and what the seed offers, are written in a scene file. Sky and land are not',
+    note: 'The land, the river, what stands there, the weather and what the seed offers are written in a scene file. How most things look is not',
     page: 'runs',
   },
   {
@@ -453,7 +453,7 @@ export const STATUS: Status[] = [
     id: 'runtime-writing-a-scene-in',
     feature: 'Writing a scene in the language',
     state: 'partial',
-    note: 'Things on the land and the seed’s leaves, in a scene file. Programmers build the graphs for sky and land in Rust',
+    note: 'The land, the things on it, the weather and the seed’s leaves, in a scene file. Programmers build the graphs that draw sky and land in Rust',
     page: 'runtime',
   },
   {

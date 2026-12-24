@@ -166,7 +166,7 @@ ${table(
   ],
 )}
 <p class="cap">Counted in Arising’s mountain scene, 21 December 2026. These are counts of work, not timings.</p>
-<p>On one recent iPhone, turning the mountains takes 9.73 of the 16.7 milliseconds a picture can have, and moving the Sun takes 1.91. That leaves about 7 for shadow, grass, water and thoughts. The main scene has never been timed on a phone, and nothing that moves has been tried.</p>
+<p>On one recent iPhone, turning the mountains takes 9.73 of the 16.7 milliseconds a picture can have, and moving the Sun takes 1.91. That leaves about 7 for shadow, grass, water and thoughts. The main scene does not fit yet: with trees, clouds and water, but without its blades of grass, a turn took about 24 when last timed on a phone.</p>
 <p>The measure of the approach is that cost follows what is new to see, and not the size of the world. The kernel already makes the small split by itself, between what is the same for the whole picture and what differs per pixel. The large one, finding a surface once and colouring it many times, is arranged by hand for two scenes. Whether a program can find it is still a hope.</p>
 
 ${h2('becoming')}

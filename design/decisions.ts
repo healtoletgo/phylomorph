@@ -952,7 +952,7 @@ export const DECISIONS: Decision[] = [
       },
     ],
     title: 'Grow the vocabulary a few words at a time',
-    today: 'Arising has a sky, haze and snow.',
+    today: 'Arising has a sky, haze, mist, snow, clouds and an aurora, each with code of its own.',
     to: 'Add a handful of unrelated forms, such as mist, a halo, foam and glow on the peaks. Each must be placeable, adjustable and removable.',
     why: 'If four such different things need no new machinery, the approach works. If each needs its own, it doesn’t.',
     alternatives: [
@@ -1069,7 +1069,7 @@ export const DECISIONS: Decision[] = [
     page: 'transform',
     id: 'ph-transform',
     title: 'Test transformation, not just light',
-    today: 'No form can turn into another in Arising.',
+    today: 'In Arising a few things turn into others as drops, in set pairs, and go home again. A mountain can’t.',
     to: 'A <a href="#pl-second">small scene</a> where a mountain becomes a word, and the word a flower.',
     why: '“Arise, transform and dissolve” is the founding claim. Earlier drafts of this plan tested only how things light and shade one another.',
     alternatives: [
@@ -1218,7 +1218,8 @@ export const DECISIONS: Decision[] = [
     page: 'plants',
     id: 'pa-flower',
     title: 'Make one extraordinary plant first',
-    today: 'Nothing grows in Arising. The best leaves and petals are in separate studies.',
+    today:
+      'Arising has a meadow, trees and a seed that opens into leaves, but no flower within reach. The best leaves and petals are in separate studies.',
     to: 'One plant within reach, in the mountain valley, lit by the same Sun. It opens, casts a shadow and can be selected.',
     why: 'It is where presence comes from, and it puts something near and detailed into a method that has only drawn far, smooth land.',
     alternatives: [
@@ -1250,7 +1251,7 @@ export const DECISIONS: Decision[] = [
     ],
     title: 'Make one whole practice, in Bell &amp; Silence',
     today:
-      'Arising has no practice, no timer and no sound. Bell &amp; Silence has all three, with a drawn sky and small pictures of the breath, and no land.',
+      'Arising has a few short practices and a bell, but no timed sitting. Bell &amp; Silence has that, with a drawn sky and small pictures of the breath, and no land.',
     to: 'One real practice from the app, start to finish, with a Phylomorph landscape. The app keeps the time, the bells and Stop.',
     why: 'It is useful the day it exists, and tests what a landscape demo doesn’t: running for forty minutes on a warm phone, slow change, a locked screen and leaving a person alone.',
     alternatives: [
@@ -1341,7 +1342,8 @@ export const DECISIONS: Decision[] = [
     page: 'transform',
     id: 'tr-live',
     title: 'Transform the live appearance, not the shape or the picture',
-    today: 'Nothing can become anything else in Arising. Earlier versions moved flat drops of ink between flat shapes.',
+    today:
+      'Arising has a first form of this: set pairs of things trade drops, and go home again. Earlier versions moved flat drops of ink between flat shapes.',
     to: 'A transition between two forms, which works on how both look from the Eye at that moment.',
     why: 'It is the only option here that survives a turning view <em>and</em> joins things with nothing in common, such as a mountain and a word.',
     alternatives: [
