@@ -1178,24 +1178,28 @@ function* making(trees: readonly Standing[], unseen: (t: Standing) => boolean): 
       yield 'more';
       t0 = performance.now();
     }
-    const far = (p: Piece): number => Math.hypot(...add(p.at, p.way, 0.5));
     const built = unseen(t) ? { pieces: [], limbs: [] } : build(t);
     const base = limbs.length / 4;
     // a limb in four numbers: its base; and how many limbs back what it grows from is (0: the trunk), and its length
     for (const [k, l] of built.limbs.entries())
       limbs.push(...l.base, 64 * (l.from === TRUNK ? 0 : k - l.from) + Math.min(63, Math.max(0.1, l.long)));
+    // (a quarter of a million pieces: no arrays made on the way, and no Math.hypot, which is several times slower)
+    let woody = 0;
     for (const p of built.pieces) {
-      p.away = far(p);
+      const [x, y, z] = [p.at[0] + 0.5 * p.way[0], p.at[1] + 0.5 * p.way[1], p.at[2] + 0.5 * p.way[2]];
+      p.away = Math.sqrt(x * x + y * y + z * z);
       if (p.limb >= 0) p.limb += base;
+      if (p.picture < 0) woody++;
     }
     const pieces = built.pieces.sort((a, b) => b.away - a.away);
     first[i + 1] = (first[i] as number) + pieces.length;
-    firstWood[i + 1] = (firstWood[i] as number) + pieces.filter((p) => p.picture < 0).length;
+    firstWood[i + 1] = (firstWood[i] as number) + woody;
     let [out, up] = [0, 0];
     for (const p of pieces) {
       const wide = Math.max(p.w0, p.w1);
       const [x, y, z] = [p.at[0] - t.foot[0], p.at[1] - t.foot[1], p.at[2] - t.foot[2]];
-      out = Math.max(out, Math.hypot(x, z) + wide, Math.hypot(x + p.way[0], z + p.way[2]) + wide);
+      const [ex, ez] = [x + p.way[0], z + p.way[2]];
+      out = Math.max(out, Math.sqrt(x * x + z * z) + wide, Math.sqrt(ex * ex + ez * ez) + wide);
       up = Math.max(up, y + wide, y + p.way[1] + wide);
     }
     reach.set([out, up], i * 2);
@@ -1210,16 +1214,18 @@ function* making(trees: readonly Standing[], unseen: (t: Standing) => boolean): 
       t0 = performance.now();
     }
     for (const p of list) {
-      pieces.set(p.at, k);
-      pieces.set(p.way, k + 3);
+      for (let n = 0; n < 3; n++) {
+        pieces[k + n] = p.at[n] as number;
+        pieces[k + 3 + n] = p.way[n] as number;
+        pieces[k + 12 + n] = p.on[n] as number;
+      }
       pieces[k + 6] = p.w0;
       pieces[k + 7] = p.w1;
       pieces[k + 8] = p.picture;
       pieces[k + 9] = p.phase;
       pieces[k + 10] = i;
       pieces[k + 11] = p.limb;
-      pieces.set(p.on, k + 12);
-      pieces.set(p.grows, k + 15);
+      for (let n = 0; n < 4; n++) pieces[k + 15 + n] = p.grows[n] as number;
       pieces[k + 19] = p.along;
       k += PIECE;
       if (p.picture >= 0) continue;

@@ -1,11 +1,10 @@
 // The plants of the V8 land: trees, ferns and shrubs, as Landfall makes and draws them.
 import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { ground } from './ground.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { LEAF_HIDES, LIT_WGSL, NOBODY, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
+import { layPlants } from './plants-laid.js';
+import { LEAF_HIDES, LIT_WGSL, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
-import { ask } from './worker.js';
 
 /** the plants that shed their leaves (plants-wgsl.js, turningOf): broad leaves, a shrub, a paper birch */
 const SHEDS = new Set([1, 2, 5]);
@@ -150,37 +149,6 @@ async function createLit({ device, code, layout, group, stats, lattice, ring }, 
       gpu.free(lit);
     },
   };
-}
-
-/** Which plants nearer land hides whole, from the fixed Eye and so in every view, and the highest the others stand (radians). */
-function hiding(laid, land) {
-  const count = laid.first.length - 1;
-  const behind = new Uint8Array(count);
-  let ceiling = 0;
-  for (let i = 0; i < count; i++) {
-    if (laid.first[i + 1] === laid.first[i]) continue;
-    const [x, y, z] = laid.plants.subarray(i * PLANT, i * PLANT + 3);
-    const [out, up] = laid.reach.subarray(2 * i, 2 * i + 2);
-    // (with room for the wind)
-    const sway = 0.02 * laid.plants[i * PLANT + 3];
-    behind[i] = land.hides(x, -z, out + sway, y + up + sway) ? 1 : 0;
-    if (behind[i]) continue;
-    ceiling = Math.max(ceiling, Math.atan2(y + 1.05 * up, Math.max(Math.hypot(x, z) - out, 0.01)));
-  }
-  return { behind, ceiling };
-}
-
-/** The pieces of the plants that some view can show: the others would only fill the GPU. */
-function shownOnes(pieces, first, behind) {
-  const each = pieces.length / Math.max(first.at(-1), 1);
-  const kept = new pieces.constructor(pieces.length);
-  const starts = new Uint32Array(first.length);
-  for (let i = 0; i + 1 < first.length; i++) {
-    const count = behind[i] ? 0 : first[i + 1] - first[i];
-    kept.set(pieces.subarray(each * first[i], each * (first[i] + count)), each * starts[i]);
-    starts[i + 1] = starts[i] + count;
-  }
-  return { data: kept.subarray(0, each * starts.at(-1)), first: starts };
 }
 
 const PIECE = 16; // numbers a piece (plants-wgsl.js, Piece)
@@ -382,18 +350,11 @@ export async function createPlants(context, asked) {
     await paint(device, 'Arising bark', bark, BARK);
     await shrink(device, bark);
   }
-  const [{ laid, leaves: shoots, outlines, ms }, pipelines] = await Promise.all([
-    ask('plant-pieces', 'Laying out the plants', asked),
-    createPipelines(context, own),
-    buildShade(),
-    skin(),
-  ]);
-  const { behind, ceiling } = hiding(laid, ground(asked.heights, asked.eye));
-  const all = shownOnes(laid.pieces, laid.first, behind);
-  const solid = shownOnes(laid.wood, laid.firstWood, behind);
+  const [laid, pipelines] = await Promise.all([layPlants(asked), createPipelines(context, own), buildShade(), skin()]);
+  const { all, solid, behind, ceiling, owners, outlines, leaves: shoots } = laid;
   const stats = {
-    layMs: ms,
-    plants: laid.first.length - 1,
+    layMs: laid.ms,
+    plants: behind.length,
     hidden: laid.hidden,
     pieces: all.first.at(-1),
     drawn: 0,
@@ -414,8 +375,6 @@ export async function createPlants(context, asked) {
   const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
   const outline = buffer("Arising leaves' outlines", outlines, GPUBufferUsage.UNIFORM);
   const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
-  // (a limb out of sight need not swing)
-  const owners = laid.owners.map((plant) => (behind[plant] ? NOBODY : plant));
   const sway = await createSway(context, { table, limbs, owners, plants: stats.plants });
   const light = await createLit(context, { table, limbs, sway, pieces });
   const side = shoots[0].width;

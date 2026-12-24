@@ -1,0 +1,40 @@
+# The compiled scene
+
+Shawn, 2026-12-24: the page should load a compiled scene, made and checked whenever the scene is edited, kept beside its source, with whatever can be worked out beforehand already in it. Reviewed by Orin the same day; his changes are in.
+
+## What there is
+
+`npm run arising` compiles `src/landfall/scenes/v8.form`: it checks it (each error names its place) and writes what the page loads: `v8.json` (the land's numbers), `things.json` (what stands there, and where each run of a `.bin` lies), `people.bin`, `within.bin`. The rest is worked out from those at every load.
+
+## What was measured (this Mac; a phone takes several times as long)
+
+Behind a server that waits 60 ms a request and sends 50 Mbit/s, the first picture came at 1.43 s and everything stood at 2.8 s. Joining the page's 78 scripts into six made that 0.66 s and 2.0 s. What is left:
+
+| Worked out at load | ms | sent instead, gzipped | at 50 Mbit/s |
+|---|---|---|---|
+| every leaf and branch (worker) | 1,440 in Node, all 2,808 plants that are seen | over 18 MB (measured with 254 plants) | over 3 s |
+| ground cover, and the small stones (worker, beside the other) | 790 | 1.25 MB | 200 ms |
+| the land's heights (GPU), needed by the first picture | 38 | 0.9 to 1.5 MB | 150 to 240 ms |
+
+A result is compiled when sending it takes less time than working it out. So: the cover and stones, yes; leaves, no (share the work among several workers, nearest first); heights, no.
+
+## The design
+
+1. **`cover.bin`**, one more output of `npm run arising`, beside `people.bin` and like it: runs of numbers whose places are in `things.json` (`cover`). It holds what `ground-cover.ts` answers today: the map, the stones, their table. The page asks for it at once, with `things.json`.
+2. Every `.bin` is stored gzipped, since GitHub Pages sends them as they are, and the page unpacks it (DecompressionStream). `people.bin` goes from 1.58 to 0.70 MB.
+3. **Stamp.** `cover.bin` starts with a hash of the rest, and `things.json` holds the same hash. The page compares them, so a file from another build is an error that names it, not a wrong meadow.
+4. `ground-cover.ts` becomes a plain function run by the build, and everything it is asked moves there from `furnish()`: the rocks and plants, the people's widths, the seeds' 0.55 m, the grid's layout, the river's levels. The page's worker for it goes.
+5. **`src/arising/v8-heights.bin`**, committed: the heights and the river's levels as the page's own shaping (`shape.js`) makes them, because the build server has no GPU. It is for the build alone. It starts with the hash of what the shaping was given: `shapeInputs()`'s answer, `shaping-wgsl.js` and `shape.js`.
+6. `npm run arising` compares that hash. If it differs: with a GPU it makes the heights again, in headless Chrome, and says so; on the build server it stops: `v8-heights.bin is older than the land. Run npm run arising on a machine with a GPU, and commit it.`
+
+**The heights are made twice, on purpose**: on the device for the picture, and once for the build. Both run the same shader on the same numbers, and the hash holds them to it; what may differ is a float's last bits.
+
+**The loop.** `npm run quick` runs this step inside its 10 s. The cover may add 1 s; past that it is made only when its inputs' hash has changed.
+
+## Language check
+
+- Words: none new to the scene's language. "cover" is the page's word already (`cover.js`, `setCover`); "heights" is `shape.js`'s.
+- Kinds: `.bin` with runs in `things.json` exists (`people.bin`). `v8-heights.bin` is a second generated file kept in git beside `v8.json`.
+- Kernel: unchanged. No new command: `npm run arising` is the compile step.
+- Second paths: closes one (the cover was decided at each load). Opens one, stated above (heights).
+- Holes: `lift` (the summit slider) moves the land under a cover made for no lift, as today.

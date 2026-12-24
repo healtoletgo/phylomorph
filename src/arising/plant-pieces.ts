@@ -62,7 +62,7 @@ function packed(from: Float32Array, first: Uint32Array): { data: Float32Array<Ar
     for (let i = first[plant] as number; i < (first[plant + 1] as number); i++) {
       const at = i * PIECE;
       if ((from[at + 17] as number) < 2) continue;
-      data.set(from.subarray(at, at + 15), n * PIECE_FLOATS);
+      for (let k = 0; k < 15; k++) data[n * PIECE_FLOATS + k] = from[at + k] as number;
       data[n * PIECE_FLOATS + 15] = from[at + 19] as number;
       words[n * PIECE_FLOATS + 8] =
         ((from[at + 8] as number) + 2 + 32 * age(at + 15) + 32 * (AGES + 1) * age(at + 16)) >>> 0;
@@ -88,10 +88,12 @@ function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<A
   return owners;
 }
 
-/** Every plant that stands on this land. */
-function layPlants(plants: readonly Plant[], land: Ground): Laid {
-  let hidden = 0;
+/** The plants that stand on this land, those of one share with their pieces. */
+function layPlants(plants: readonly Plant[], land: Ground, { at, of }: Asked['share']): Laid {
+  let [hidden, turn] = [0, 0];
+  // (asked of each plant once, in the order they are laid)
   const made = piecesOf(standing(plants, land), (t) => {
+    if (turn++ % of !== at) return true;
     const wide = 0.6 * (t.kind === 'tree' ? t.crownWidth : t.width) + 0.15 * t.height;
     const gone = !tallEnough(t) && land.hides(t.foot[0], -t.foot[2], wide, t.foot[1] + 1.1 * t.height);
     if (gone) hidden++;
@@ -180,20 +182,23 @@ interface Asked {
   eye: number;
   /** the river's level at each point of the grid (water-store.js) */
   water: Float32Array;
+  /** which plants are this worker's: each `of`-th of them in the order they are laid, from `at` */
+  share: { at: number; of: number };
 }
 export interface Answer {
+  /** every plant keeps its place in it; another worker's has no pieces (plants-laid.js joins them) */
   laid: Laid;
-  leaves: ImageBitmap[];
-  outlines: Float32Array;
+  /** the first worker's */
+  foliage?: { leaves: ImageBitmap[]; outlines: Float32Array };
   ms: number;
 }
 self.onmessage = (event: MessageEvent<Asked>) => {
   const start = performance.now();
-  const { plants, layout, heights, eye, water } = event.data;
+  const { plants, layout, heights, eye, water, share } = event.data;
   readLayout(layout);
-  const laid = layPlants(plants, ground(heights, eye, water));
-  const { leaves, outlines } = foliage();
-  const answer: Answer = { laid, leaves, outlines, ms: performance.now() - start };
+  const laid = layPlants(plants, ground(heights, eye, water), share);
+  const pictures = share.at === 0 ? foliage() : undefined;
+  const answer: Answer = { laid, ...(pictures && { foliage: pictures }), ms: performance.now() - start };
   const arrays = [
     laid.pieces,
     laid.first,
@@ -205,7 +210,8 @@ self.onmessage = (event: MessageEvent<Asked>) => {
     laid.reach,
     laid.starts,
     laid.sizes,
-    outlines,
+    ...(pictures ? [pictures.outlines] : []),
   ];
-  self.postMessage(answer, { transfer: [...arrays.map((a) => a.buffer as ArrayBuffer), ...leaves] });
+  const transfer = [...arrays.map((a) => a.buffer as ArrayBuffer), ...(pictures?.leaves ?? [])];
+  self.postMessage(answer, { transfer });
 };
