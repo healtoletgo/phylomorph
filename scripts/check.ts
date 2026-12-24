@@ -16,6 +16,7 @@ const fast: Step[] = [
   { name: 'test', cmd: npm('test'), after: ['build'] },
   { name: 'arising', cmd: npm('test:arising') },
   { name: 'kernel', cmd: npm('test:kernel') },
+  { name: 'anchors', cmd: npm('test:anchors') }, // (8 s by itself, too long for the quick check)
   { name: 'clippy', cmd: 'cargo clippy --locked --quiet -p arising --all-targets -- -D warnings' },
   // typecheck builds Arising, whose pages the smoke opens; the Rust steps would slow the pages past their waits
   { name: 'smoke', cmd: 'node scripts/smoke.ts --budget 60000', after: ['build', 'typecheck', 'kernel', 'clippy'] },

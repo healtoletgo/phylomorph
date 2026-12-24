@@ -18,6 +18,8 @@ export interface Land {
   height(x: number, z: number): number;
   water(x: number, z: number): number;
   meadow(x: number, z: number): number;
+  /** where somebody goes: no small stone lies there */
+  taken?(x: number, z: number): boolean;
 }
 /** the table, and the stones as the draw takes them: x, y, z, half width, slope x, slope z, turn, tone */
 export function placeStones(
@@ -57,7 +59,7 @@ export function placeStones(
       if (chance > 0.4 || table[texel(i, j) + 2] !== 0) continue;
       const [x, z] = [(i + part(1)) * STONE_CELL, (j + part(2)) * STONE_CELL];
       const far = Math.hypot(x - eye[0], z - eye[1]);
-      if (far > STONE_REACH) continue;
+      if (far > STONE_REACH || land.taken?.(x, z)) continue;
       const meadow = land.meadow(x, z);
       if (far > UNDERFOOT && meadow > 0.75) continue;
       if (chance > 0.4 - 0.2 * meadow) continue;

@@ -1,5 +1,6 @@
 // How a person goes through their poses: each held a while, then the Human Form's own route to the next, over and over
 // (meta/design/brought-forward.md, A person who moves). The routes are each played where the last one ended.
+
 import {
   type Body,
   type Clip,
@@ -11,8 +12,16 @@ import {
   type Skeleton,
   skinned,
 } from '../phylomorph/body.ts';
+import { anchored, chainsOf, FINE, SHIFTS } from './anchored.ts';
 
 export { skinned };
+/** what keeps them on the ground (scripts/arising-anchors.ts): SHIFTS numbers for each of `count` moments of the whole round */
+export interface Anchors {
+  /** each limb's three joints, by number (anchored.ts) */
+  limbs: number[][];
+  count: number;
+  shifts: Int16Array;
+}
 /** what of a body its moves need */
 export type Rig = Pick<Body, 'rest' | 'still' | 'clips' | 'lift'> & {
   h: Pick<Body['h'], 'bones' | 'parents' | 'moving' | 'poses' | 'fps'>;
@@ -59,15 +68,29 @@ function turnFrom(a: Float32Array, b: Float32Array): number {
   const [bx, by, bz, bw] = b as unknown as [number, number, number, number];
   return 2 * Math.atan2(by * aw - bw * ay - bz * ax + bx * az, bw * aw + bx * ax + by * ay + bz * az);
 }
+/** how far the body and each limb's end are moved, so far through the round, for one who stands turned by `yaw` */
+function shiftsAt({ count, shifts }: Anchors, share: number, yaw: number): Float64Array {
+  const at = (share - Math.floor(share)) * count;
+  const [i, u] = [Math.floor(at) % count, at - Math.floor(at)];
+  const next = (i + 1) % count;
+  const by = Float64Array.from({ length: SHIFTS }, (_, k) => {
+    const [a, b] = [shifts[SHIFTS * i + k] as number, shifts[SHIFTS * next + k] as number];
+    return FINE * (a + (b - a) * u);
+  });
+  for (let k = 0; k < SHIFTS; k += 3) [by[k], by[k + 2]] = about(yaw, by[k] as number, by[k + 2] as number);
+  return by;
+}
 /** a turn, by the shorter way about */
 const short = (yaw: number): number => yaw - 2 * Math.PI * Math.round(yaw / (2 * Math.PI));
 
-/** @param poses the names of the poses, in turn @param hold seconds each is held @param stands where their first pose is */
+/** @param poses the names of the poses, in turn @param hold seconds each is held @param stands where their first pose is
+ * @param anchors what keeps them on the ground; without them the routes are as they were made, and float and slide a little */
 export function movesOf(
   rig: Rig,
   poses: readonly string[],
   hold: number,
   stands: Place = { yaw: 0, x: 0, z: 0 },
+  anchors?: Anchors,
 ): { long: number; at: (t: number) => Now } {
   const body = rig as unknown as Body;
   for (const name of poses)
@@ -107,6 +130,7 @@ export function movesOf(
   const [backX, backZ] = about(-over, place.x, place.z);
   const undone = (share: number): Place => ({ yaw: -share * over, x: -share * backX, z: -share * backZ });
 
+  const chains = anchors && chainsOf(anchors.limbs, rig.h.parents);
   /** between two poses of the bones, each by its shorter way */
   function between(a: Pose, b: Pose, share: number): Pose {
     const q = new Float32Array(a.q.length);
@@ -149,8 +173,9 @@ export function movesOf(
       }
       const share = moving ? (moved + (route ? Math.min(left, part.long) : 0)) / moving : 0;
       const at = then(then(part.place, undone(share)), stands);
+      const bones = fk(body, pose, at.yaw, [at.x, at.z]);
       return {
-        bones: fk(body, pose, at.yaw, [at.x, at.z]),
+        bones: chains && anchors ? anchored(body, chains, bones, shiftsAt(anchors, t / long, stands.yaw)) : bones,
         ...{ from: part.from, to: part.to },
         amount: route && part.long ? Math.min(1, left / part.long) : 0,
       };

@@ -30,7 +30,7 @@ export interface Asked {
   /** in Landfall's coordinates (z south) */
   rocks: (Omit<Rock, 'color'> & { colour: Rock['color'] })[];
   plants: Plant[];
-  /** the grass is pressed down where they are, as it is round a small rock */
+  /** the grass is pressed down where they are, as it is round a small rock, and the small stones are out of their way */
   people: { x: number; z: number; width: number }[];
   /** the water's level at each point of the grid, metres, as the heights are laid; none while there is no river */
   water?: Float32Array;
@@ -184,6 +184,7 @@ function layStones(asked: Asked, map: Uint8Array): Pick<Answer, 'stones' | 'tabl
       height: (x, z) => land.height(x, -z),
       water: (x, z) => (water ? between(x, z, (i, j) => water[i * columns + j] as number) : sea),
       meadow: (x, z) => between(x, z, (i, j) => (map[(j * (rings + 1) + i) * CHANNELS] as number) / 255),
+      taken: (x, z) => asked.people.some((one) => Math.hypot(x - one.x, z - one.z) < one.width),
     },
     asked.rocks.map(({ colour, ...rock }) => ({ ...rock, color: colour })),
     sea,

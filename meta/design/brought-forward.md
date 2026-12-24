@@ -125,7 +125,7 @@ Shawn, 2026-12-24: "what is going on with the upper legs here?" The explorer wra
 
 ### The person stands on level ground
 
-They were on a slope of 20°, 58 cm from end to end of their mat, and their floor was the land's height under the middle of the body as it moved. So their feet sank and floated by up to 20 cm, and their shade began away from their heels. They are now at @25°/9m, facing 265°, where the ground varies 9 cm over the mat, clear of the rocks and in plain sight, with the seed really beside them. Their floor is the height at their place for all their moves, so a foot or a hand set down stays where it is. Feet do not yet follow uneven ground: put a person on level ground.
+They were on a slope of 20°, 58 cm from end to end of their mat, and their floor was the land's height under the middle of the body as it moved. So their feet sank and floated by up to 20 cm, and their shade began away from their heels. They are now at @25°/9m, facing 265°, where the ground varies 9 cm over the mat, clear of the rocks and in plain sight, with the seed really beside them. Their floor is the height at their place for all their moves, so a foot or a hand set down stays where it is. They are laid over the ground's own rises (What bears the weight), but level ground still suits them best.
 
 ## Attending
 `attending { name; on; breaths = 1; inhale = 4s; exhale = 6s }` is a leaf and, like `breathing`, a practice with a length. `on` is a list of one thing or more (an empty one is refused by name), and attention rests on each in turn for `breaths` breaths, a whole number of 1 or more; both times are over 0. The light is the one a selection has: it brightens on each breath in and softens on each breath out, and the page says which breath it is, as it does for the breathing. The same thing twice running has two turns.
@@ -148,3 +148,22 @@ Language check
 - Holes: the page has no control yet for `body`, `becoming`, `sky`, `look`, `walking`, `bell` or `attending` beside the seed's leaves. The page has sliders for the clouds, the wind, the aurora, the mist and the bell's volume, and a Breathe button. There is no way yet to write words of one's own.
 
 Growth, weather and breathing were reviewed by Orin on 2026-12-24 and approved with changes, all taken above; the others on the same day, with their changes taken too.
+
+## What bears the weight (2026-12-24)
+
+Shawn: the feet and hands are the anchors, and the motion is relative to them; nothing goes under the earth, and nothing that
+bears weight hovers or slides.
+
+- **Which parts bear.** `scripts/arising-anchors.ts` looks at the whole round of moves, 20 moments a second, on flat ground. A
+  part low down and still over the ground bears weight; a part that goes over the ground is lifted clear, while another bears.
+- **The body follows.** Fifteen numbers a moment (the body's shift, and each limb's end) go with the person. The page
+  (`src/arising/anchored.ts`) moves the body by them and bends knees and elbows, so the hand or foot stays where it was set down.
+- **The ground's own shape.** `bodies.js` lays the body over the same heights the ground is drawn with, and presses flat any
+  flesh that would go under: 4 mm of a palm or a shin, 2 cm of the seat.
+- **Hands.** A hand that bears weight lies flat (`flatHand` in the explorer): the forearm turns it over, the arm gives the rest,
+  and the fingers are spread. Plank, cobra, dog and the fold were leaned a few degrees so that straight arms reach.
+- **Stones.** No small stone lies where a person goes.
+- **Held by a test.** `tests/anchors.test.ts` goes round the scene's whole loop: something always touches the ground (within
+  6 mm, for the moment a seat lands), nothing is under it past what flesh gives, and no planted hand slides.
+
+Not yet: the shadow map is 10 cm to a texel at the person, so a hand's or a foot's own shadow is too faint to meet it.

@@ -1411,7 +1411,8 @@ function clothPose() {
 const ROM = {
   lumbar: [20, 8, 8, 8, 2, 2], thoracic: [10, 3, 6, 6, 18, 18], neck: [10, 10, 12, 12, 10, 10], head: [15, 15, 9, 9, 30, 30],
   clavicle: [30, 5, 15, 15, 5, 5], shoulder: [180, 70, 180, 45, 90, 70], elbow: [150, 0, 0, 0, 40, 40], forearm: [0, 0, 0, 0, 40, 40],
-  wrist: [80, 70, 20, 30, 2, 2], cmc: [10, 2, 2, 2, 2, 2], mcp: [90, 45, 20, 20, 5, 5], pip: [100, 0, 0, 0, 0, 0], dip: [90, 10, 0, 0, 0, 0],
+  wrist: [80, 90, 20, 30, 2, 2], // (extension: 70 by itself, and 90 with the body's weight on the hand)
+  cmc: [10, 2, 2, 2, 2, 2], mcp: [90, 45, 20, 20, 5, 5], pip: [100, 0, 0, 0, 0, 0], dip: [90, 10, 0, 0, 0, 0],
   thumbcmc: [50, 20, 70, 5, 20, 20], thumbmcp: [50, 10, 5, 5, 5, 5], thumbip: [80, 20, 0, 0, 0, 0],
   hip: [120, 30, 45, 30, 45, 45], knee: [135, 0, 0, 0, 8, 8], ankle: [30, 50, 10, 10, 15, 35],
   mtp1: [45, 70, 5, 5, 2, 2], ip1: [90, 0, 0, 0, 0, 0], mtp: [40, 40, 5, 5, 2, 2], pipt: [35, 0, 0, 0, 0, 0], dipt: [60, 0, 0, 0, 0, 0],
@@ -1686,10 +1687,22 @@ function fingerIK(f, S, target) {
 function flatFoot(S, yaw) {
   fk(); const f = BI['foot.' + S]; pose.q[f] = qmul(qconj(WQ[BONES[f].parent]), qaxis([0, 1, 0], yaw * DEG)); limitJoint(f, false); fk();
 }
-function flatHand(S) { // palm down on the floor, fingers forward
-  fk(); const w = BI['wrist.' + S], sx = S === 'L' ? 1 : -1;
-  const R = basisMap([0, -1, 0], [-sx, 0, 0], [0.12 * sx, 0, 1], [0, -1, 0]);
-  pose.q[w] = qmul(qconj(WQ[BONES[w].parent]), qmul(R, WN[w])); limitJoint(w, false); fk();
+/** palm down on the floor, fingers forward. The wrist only bends: the forearm turns the hand over, and what it lacks the whole arm gives,
+    spun about the line from the shoulder to the wrist (the elbow swings, the hand keeps its place). Of the turns that serve, the least. */
+function flatHand(S) {
+  fk(); const w = BI['wrist.' + S], l1 = BI['lowerarm01.' + S], l2 = BI['lowerarm02.' + S], up = BI['upperarm01.' + S], par = BONES[up].parent, sx = S === 'L' ? 1 : -1;
+  const want = qmul(basisMap([0, -1, 0], [-sx, 0, 0], nrm([0.12 * sx, 0.052, 1]), nrm([-0.07 * sx, -1, 0.052])), WN[w]); // (a palm is an arch: level this way, its heel, thumb and fingertips are within 7 mm of one plane)
+  const q0 = [up, l1, l2, w].map((i) => pose.q[i].slice()), wq = WQ[up].slice(), ax = nrm(sub(WP[w], WP[up])), at = WP[w].slice(), e1 = decompose(l1, q0[1]), e2 = decompose(l2, q0[2]);
+  const lay = ([spin, turn]) => { // the arm spun and the forearm turned so far (degrees), the wrist bent as far as it goes: how far the palm is from flat, radians
+    pose.q[up] = qnorm(qmul(qconj(WQ[par]), qmul(qaxis(ax, spin * DEG), wq))); limitJoint(up, false);
+    pose.q[l1] = compose(l1, e1.f, e1.a, turn * DEG); pose.q[l2] = compose(l2, e2.f, e2.a, turn * DEG); limitJoint(l1, false); limitJoint(l2, false); fkSub(up);
+    pose.q[w] = qmul(qconj(WQ[BONES[w].parent]), want); limitJoint(w, false); fkSub(up);
+    const tilt = (v) => Math.acos(clamp(dot(qrot(WQ[w], v), qrot(want, v)), -1, 1));
+    return tilt(qrot(qconj(want), [0, 1, 0])) + 0.15 * tilt(qrot(qconj(want), [0, 0, 1])) + 10 * len(sub(WP[w], at)) + 0.0004 * (Math.abs(spin) + Math.abs(turn)); };
+  let best = [0, 0], least = lay(best);
+  for (const step of [15, 5, 1.5]) { const [s0, t0] = best, n = step === 15 ? 5 : 3;
+    for (let i = -n; i <= n; i++) for (let k = -n; k <= n; k++) { const way = [s0 + i * step, clamp(t0 + k * step, -40, 40)], c = lay(way); if (c < least) { least = c; best = way; } } }
+  lay(best); fk();
 }
 
 // ---- hand and toe poses: rows of Pose (a pose names rotations for a subset of bones)
@@ -1699,12 +1712,13 @@ const FINGERS = {
   fist: { label: 'Fist', j: (S) => ({ mcp: [85, 0], pip: [100, 0], dip: [65, 0], cmc: [8, 0], t1: [40, 30, -15], t2: [45], t3: [35] }) },
   thumb: { label: 'Thumb to finger', j: (S) => ({ mcp: [8, 0], pip: [12, 0], dip: [6, 0], index: [35, 45, 25], cmc: [2, 0], t1: [30, 45, -15], t2: [20], t3: [15], touch: true }) },
 };
+/** a hand with weight on it: as Open, the fingers a little arched so their tips press, the thumb beside the palm (no row of its own: a pose with `hands` has it) */
+const FLAT = { j: (S) => ({ ...FINGERS.open.j(S), mcp: [6, 0], pip: [3, 0], t1: [-17, -4, 20] }) };
 const TOES = {
   relaxed: { label: 'Relaxed', mtp: 0, ip: 0 }, lifted: { label: 'Lifted', mtp: -35, ip: 0 }, curled: { label: 'Curled', mtp: 28, ip: 40 },
 };
 const SPREAD = { 2: 10, 3: 2, 4: -6, 5: -13 };
-function applyFingers(key, sides = ['L', 'R']) {
-  const spec = FINGERS[key];
+function applyFingers(key, sides = ['L', 'R'], spec = FINGERS[key]) {
   for (const S of sides) {
     const j = spec.j(S);
     for (let f = 2; f <= 5; f++) {
@@ -1748,13 +1762,13 @@ const POSES = {
       'arm.L': { dir: [0.08, -1, -0.25], pole: [0.3, 0, -1] }, 'arm.R': { dir: [-0.08, -1, -0.25], pole: [-0.3, 0, -1] } }, feet: { L: 4, R: -4 }, drop: { by: [0, -0.03, 0], turn: -6 } },
   // a teacher's standing forward fold: the hips over the heels, the spine rounded, the head hanging, the hands on the floor by the feet,
   // the knees as straight as the hamstrings allow (a stiffer body bends them, so the hands still come down)
-  fold: { label: 'Forward fold', root: { p: [0, 0.85, -0.08], r: [[[1, 0, 0], 72]] }, j: { spine05: [16, 0, 0], spine04: [16, 0, 0], spine03: [14, 0, 0], spine02: [12, 0, 0], spine01: [10, 0, 0], neck01: [10, 0, 0], neck02: [8, 0, 0], head: [10, 0, 0] },
+  fold: { label: 'Forward fold', root: { p: [0, 0.85, -0.08], r: [[[1, 0, 0], 78]] }, j: { spine05: [16, 0, 0], spine04: [16, 0, 0], spine03: [14, 0, 0], spine02: [12, 0, 0], spine01: [10, 0, 0], neck01: [10, 0, 0], neck02: [8, 0, 0], head: [10, 0, 0] },
     ik: { 'leg.L': { t: [0.1, 0.08, 0.02], pole: [0.15, 0, 1] }, 'leg.R': { t: [-0.1, 0.08, 0.02], pole: [-0.15, 0, 1] },
       'arm.L': { dir: [0.12, -1, 0.1], floor: true, pole: [0.3, 0, -1] }, 'arm.R': { dir: [-0.12, -1, 0.1], floor: true, pole: [-0.3, 0, -1] } }, feet: { L: 4, R: -4 }, hands: true, drop: { by: [0, -0.05, 0.015], turn: -3.5 } },
-  hands_knees: { root: { p: [0, 0.42, -0.18], r: [[[1, 0, 0], 68]] }, // (as the recordings kneel: the elbows straight, the shoulders over the wrists, the thighs upright)
+  hands_knees: { root: { p: [0, 0.42, -0.18], r: [[[1, 0, 0], 80]] }, // (as the recordings kneel: the elbows straight, the shoulders over the wrists, the thighs upright)
     j: { neck01: [-8, 0, 0], neck02: [-6, 0, 0], head: [-10, 0, 0], 'foot.L': [-30, 0, 0], 'foot.R': [-30, 0, 0] },
     ik: { 'leg.L': { t: [0.11, 0.1, -0.6], pole: [0, -1, 0.15] }, 'leg.R': { t: [-0.11, 0.1, -0.6], pole: [0, -1, 0.15] },
-      'arm.L': { dir: [0.04, -1, 0.04], floor: true, pole: [0, 0, -1] }, 'arm.R': { dir: [-0.04, -1, 0.04], floor: true, pole: [0, 0, -1] } }, hands: true },
+      'arm.L': { dir: [0.04, -1, 0.2], floor: true, pole: [0, 0, -1] }, 'arm.R': { dir: [-0.04, -1, 0.2], floor: true, pole: [0, 0, -1] } }, hands: true },
   squat: { root: { p: [0, 0.5, -0.12], r: [[[1, 0, 0], 34]] }, j: { spine05: [8, 0, 0], spine04: [8, 0, 0], spine03: [6, 0, 0], spine02: [4, 0, 0], neck01: [-10, 0, 0], head: [-12, 0, 0] }, // hips low over the feet, arms forward for balance: the way up from the seat
     ik: { 'leg.L': { t: [0.13, 0.08, 0.16], pole: [0.3, 0, 1] }, 'leg.R': { t: [-0.13, 0.08, 0.16], pole: [-0.3, 0, 1] },
       'arm.L': { dir: [0.12, -0.3, 1], pole: [0.3, -1, 0] }, 'arm.R': { dir: [-0.12, -0.3, 1], pole: [-0.3, -1, 0] } }, feet: { L: 10, R: -10 } },
@@ -1779,7 +1793,7 @@ const POSES = {
     j: { spine05: [0, -8, 0], spine04: [0, -8, 0], spine03: [0, -6, 12], spine02: [0, -6, 12], spine01: [0, -6, 12], neck01: [0, 0, 10], neck02: [0, 0, 10], neck03: [0, 0, 10], head: [0, 0, 30] },
     ik: { 'leg.R': { t: STANCE.R, pole: [-1, 0, 0.15] }, 'leg.L': { t: STANCE.L, pole: [0.5, 0, 1] },
       'arm.R': { dir: [0, -1, 0.55], pole: [0, 0, -1] }, 'arm.L': { dir: [0, 1, 0], pole: [0, 0, -1] } }, feet: STANCE.feet, drop: { by: [0, 0, 0], turn: -4 } },
-  dog: { label: 'Downward-dog-like', root: { p: [0, 0.824, 0], r: [[[1, 0, 0], 138]] }, j: { 'upperarm01.L': [160, 8, 0], 'upperarm01.R': [160, 8, 0], neck01: [-5, 0, 0], neck02: [-5, 0, 0], head: [-6, 0, 0] },
+  dog: { label: 'Downward-dog-like', root: { p: [0, 0.824, 0], r: [[[1, 0, 0], 142]] }, j: { 'upperarm01.L': [160, 8, 0], 'upperarm01.R': [160, 8, 0], neck01: [-5, 0, 0], neck02: [-5, 0, 0], head: [-6, 0, 0] },
     ik: { 'leg.L': { t: [0.1, 0.08, -0.62], pole: [0, -0.4, 1] }, 'leg.R': { t: [-0.1, 0.08, -0.62], pole: [0, -0.4, 1] },
       'arm.L': { dir: [0.12, -0.62, 0.78], floor: true, pole: [0.3, 0, -1] }, 'arm.R': { dir: [-0.12, -0.62, 0.78], floor: true, pole: [-0.3, 0, -1] } },
     feet: { L: 0, R: 0 }, hands: true, drop: { by: [0, -0.03, 0], turn: -6 } },
@@ -1793,9 +1807,9 @@ const POSES = {
   tree: { label: 'Tree-like', root: { p: [0, 0.87, 0], r: [[[0, 0, 1], -3]] }, j: { 'upperleg01.L': [0, -8, 0], 'upperleg01.R': [45, 16, 52], 'lowerleg01.R': [135, 0, 0], 'foot.R': [-35, 0, 0] },
     ik: { 'arm.L': { dir: [0.7, 1, 0.08], pole: [1, -0.6, -0.2] }, 'arm.R': { dir: [-0.7, 1, 0.08], pole: [-1, -0.6, -0.2] } }, feet: { L: 4 } },
   // one line from the heels to the head, the shoulders over the wrists, on the balls of the feet
-  plank: { label: 'Plank-like', root: { p: [0, 0.5, 0], r: [[[1, 0, 0], 69]] }, j: { neck01: [-4, 0, 0], neck02: [-4, 0, 0], head: [-6, 0, 0], 'foot.L': [5, 0, 0], 'foot.R': [5, 0, 0] },
+  plank: { label: 'Plank-like', root: { p: [0, 0.5, 0], r: [[[1, 0, 0], 73]] }, j: { neck01: [-4, 0, 0], neck02: [-4, 0, 0], head: [-6, 0, 0], 'foot.L': [5, 0, 0], 'foot.R': [5, 0, 0] },
     ik: { 'leg.L': { t: [0.1, 0.18, -0.75], pole: [0, -1, 0.1] }, 'leg.R': { t: [-0.1, 0.18, -0.75], pole: [0, -1, 0.1] },
-      'arm.L': { t: [0.2, 0.12, 0.45], pole: [0.3, 0, -1] }, 'arm.R': { t: [-0.2, 0.12, 0.45], pole: [-0.3, 0, -1] } }, hands: true },
+      'arm.L': { t: [0.2, 0.12, 0.54], pole: [0.3, 0, -1] }, 'arm.R': { t: [-0.2, 0.12, 0.54], pole: [-0.3, 0, -1] } }, hands: true },
   // the legs and the pelvis on the floor, the back lifting the chest, the elbows a little bent and close to the ribs
   cobra: { label: 'Cobra-like', root: { p: [0, 0.12, 0], r: [[[1, 0, 0], 78]] },
     j: { spine05: [-9, 0, 0], spine04: [-10, 0, 0], spine03: [-10, 0, 0], spine02: [-8, 0, 0], spine01: [-8, 0, 0], neck01: [-6, 0, 0], neck02: [-6, 0, 0], head: [-8, 0, 0], 'foot.L': [-50, 0, 0], 'foot.R': [-50, 0, 0] },
@@ -2042,7 +2056,8 @@ function buildOnce(key, k) { // k: how many steps of the drop
   }
   if (spec.feet) for (const [S, yaw] of Object.entries(spec.feet)) flatFoot(S, yaw);
   if (spec.hands) for (const S of ['L', 'R']) flatHand(S);
-  applyFingers(state.fingers); applyToes(state.toes); applyEyes(state.eyes); applyMouth(state.mouth);
+  applyFingers(state.fingers, ['L', 'R'], spec.hands ? FLAT : FINGERS[state.fingers]); // (a hand that bears weight lies flat: the palm and all its fingers)
+  applyToes(state.toes); applyEyes(state.eyes); applyMouth(state.mouth);
   Object.assign(hit, limitAll(false));
   ground(); restOnFloor(spec);
   if (spec.seat) leanBack(spec, hit);
@@ -2057,7 +2072,7 @@ function restOnFloor(spec) {
     if (spec.seat && lo[0] > 0.002) { // (a foot the leg cannot keep slides out along the floor, as a stiff body sits with its feet further out)
       const keep = onFloor.map((c) => ({ p: WP[CHAINS[c].end].slice(), q: WQ[CHAINS[c].end].slice() })); pose.root.p[1] -= lo[0] - 0.001; fk();
       onFloor.forEach((c, k) => { for (let j = 0; j < 4; j++) { placeEnd(c, keep[k]); const e = WP[CHAINS[c].end], m = len(sub(e, keep[k].p)); if (m < 0.004) break; const h = sub(keep[k].p, WP[CHAINS[c].up]); h[1] = 0; keep[k].p = add(keep[k].p, mul(nrm(h), m)); } }); moved = true; }
-    for (const c of onFloor) { const d = lo[5 + LIMBS.indexOf(c)], e = CHAINS[c].end; if (Math.abs(d - 0.001) > 0.0015) { placeEnd(c, { p: sub(WP[e], [0, d - 0.001, 0]), q: WQ[e].slice() }); moved = true; } } // (onto it, or up out of it)
+    for (const c of onFloor) { const d = lo[5 + LIMBS.indexOf(c)], e = CHAINS[c].end; if (Math.abs(d - 0.001) > 0.0015) { placeEnd(c, { p: sub(WP[e], [0, d - 0.001, 0]), q: WQ[e].slice() }); moved = true; if (spec.hands && c.startsWith('arm')) flatHand(c.slice(-1)); } } // (onto it, or up out of it)
     if (!moved) break;
   }
   ground();
