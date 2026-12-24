@@ -516,3 +516,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Pre-merge review of the seed: Escape, a closing plant's presses, any number of leaves | 75,778 | seed |
 | 2026-12-24 | orin (Opus) | Design review of growth, weather and breathing as leaves: growth is its own form | 49,926 | growth |
 | 2026-12-24 | orin (Opus) | Pre-merge review of growth: one speed both ways, one source for its rule, no silent clamp | 63,954 | growth |
+| 2026-12-24 | orin (Opus) | Pre-merge review of weather and breathing: a leaf is a whole weather, letting go never jumps, Escape in three steps | 117,109 | breathing |

@@ -476,7 +476,13 @@ world {
       shoot { name = "Growth"; leaves = [
         growth { name = "Bare earth"; grown = 0 },
         growth { name = "Half grown"; grown = 0.5 },
-        growth { name = "Full grown"; grown = 1 }] }
+        growth { name = "Full grown"; grown = 1 }] },
+      shoot { name = "Weather"; leaves = [
+        weather { name = "Clear"; cumulus = 0; windSpeed = 2m/s; windGust = 0.3 },
+        weather { name = "Fair" },
+        weather { name = "Cloudy"; cumulus = 0.7; windSpeed = 9m/s; windGust = 0.8; visibility = 180km },
+        weather { name = "Windy"; cumulus = 0.45; windSpeed = 17m/s; windGust = 1; visibility = 200km }] },
+      breathing { name = "Ten breaths" }
     ]
   }
 

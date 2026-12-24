@@ -14,6 +14,11 @@ const ranges = {
   lift: [-800, 1400],
   snowLine: [250, 3500],
   grown: [0, 1],
+  cumulus: [0, 1],
+  windSpeed: [0, 60],
+  windFrom: [0, 360],
+  windGust: [0, 1],
+  visibility: [0.1, 1000],
 };
 
 export function describe(value) {

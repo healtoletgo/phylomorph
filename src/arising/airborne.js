@@ -34,7 +34,9 @@ struct Speck {
   let fly = (index & 1u) != 0u;
   let sun = sunWay();
   let dusk = smoothstep(-0.27, -0.13, sun.y) * (1.0 - smoothstep(-0.09, 0.01, sun.y)) * (1.0 - smoothstep(-0.06, 0.0, sun.x));
-  let light = select(smoothstep(-0.09, 0.07, sun.y), dusk, fly);
+  // (fireflies are of the summer, and no seed drifts over snow)
+  let year = seasonNow();
+  let light = select(smoothstep(-0.09, 0.07, sun.y) * (1.0 - year.snow), dusk * year.leaf * (1.0 - year.turned) * (1.0 - year.young), fly);
   if (light <= 0.0) { return out; }
 
   // (places are Landfall's: metres east of the Eye and south)

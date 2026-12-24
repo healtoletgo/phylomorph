@@ -13,9 +13,16 @@ function setPhases(phases, waves, t) {
     phases.set([w.along, w.across, w.slope, (w.omega * t + w.phase) % (2 * Math.PI)], 4 * i);
 }
 
+const matter = ({ colour, roughness }) => [...colour.map((c) => c ** 2.2), roughness];
+/** the mean wind as the shader takes it: the way it blows (x, z) and its speed */
+const blowing = ({ windFrom, windSpeed }) => {
+  const bearing = (windFrom * Math.PI) / 180;
+  return [-Math.sin(bearing), Math.cos(bearing), windSpeed];
+};
+
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], seed: number, wind: {windFrom: number, windSpeed: number}}} asked
+ * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], seed: number, wind: () => {windFrom: number, windSpeed: number}}} asked
  *   things.json's water and rocks, the river's store (water-store.js), the world's number and the weather
  * @returns {Promise<import('./light.js').Layer>}
  */
@@ -140,10 +147,8 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
   let hitsGroup, hitsView;
   /** the ground's height at the Eye, once the land has come */
   let eye = null;
-  let fresh = false;
-  let time = Number.NaN;
-  const bearing = (wind.windFrom * Math.PI) / 180;
-  const matter = ({ colour, roughness }) => [...colour.map((c) => c ** 2.2), roughness];
+  let [fresh, time] = [false, Number.NaN];
+  let was = blowing(wind());
 
   /** the land has changed: its bed, and what each place makes of its water */
   function place(encoder) {
@@ -183,13 +188,15 @@ export async function createWater(context, { water, store, rocks, seed, wind }) 
       if (eye === null) return;
       if (fresh) place(encoder);
       const now = view()[17];
-      if (now === time && !fresh) return;
+      const air = blowing(wind());
+      if (now === time && air.join() === was.join() && !fresh) return;
+      was = air;
       fresh = false;
       time = now;
       wave(encoder, now);
       values.set(swellAt(now));
       // (the ripples' clock wraps, to stay exact for hours)
-      values.set([-Math.sin(bearing), Math.cos(bearing), wind.windSpeed, now % 4096], 4);
+      values.set([...air, now % 4096], 4);
       values.set([...matter(water.river), ...matter(water.sea)], 8);
       values.set([water.river.clear, water.sea.clear, sea - eye, eye], 16);
       new Uint32Array(values.buffer)[20] = seed;

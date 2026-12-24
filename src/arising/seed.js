@@ -546,6 +546,9 @@ export async function createSeed({ device, code, layout, group, formats, depth, 
       gpu.free(names);
     },
     growth,
+    leaves: seed.leaves,
+    /** where its stone is, from the Eye */
+    home: () => [east, up + 0.1, north],
     ...reached,
     /** @param {import('./growth.js').Leaf|null} leaf */
     hold(leaf) {

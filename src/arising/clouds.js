@@ -42,7 +42,7 @@ const smooth = (a, b, x) => {
  * moved, and slid along with them in between, so a shadow moves in every picture.
  * @param {import('./light.js').LayerContext} context
  */
-async function createShade({ device, shade, stats, view }, { own, bindings, cover }) {
+async function createShade({ device, shade, stats, view }, { own, bindings }) {
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;
   const { TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
@@ -96,14 +96,16 @@ async function createShade({ device, shade, stats, view }, { own, bindings, cove
   let key = '';
   let madeAt = 0;
   return {
-    /** `drift` and `change`: how far the clouds have gone, and how far their shapes have turned */
-    encode(encoder, drift, change) {
+    /** `drift` and `change`: how far the clouds have gone, and how far their shapes have turned; then how much cloud there is */
+    encode(encoder, drift, change, { cumulus, cover }) {
       const now = view();
       const [x, y, z] = now.subarray(20, 23);
       const falloff = now[23];
       // (a sun near the horizon casts them long and out of place, and one that has set none)
       const strength = smooth(0.03, 0.1, y);
-      const wanted = [Math.round(drift / 0.04), Math.round(change / 0.03), x, y, z].join(' ');
+      const wanted = [Math.round(drift / 0.04), Math.round(change / 0.03), Math.round(cumulus * 250), x, y, z].join(
+        ' ',
+      );
       const stale = strength > 0 && wanted !== key;
       if (stale) {
         key = wanted;
@@ -170,17 +172,12 @@ async function createShade({ device, shade, stats, view }, { own, bindings, cove
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{clouds: Record<string, number>, cover: number, wind: number, haze: number}} sky how much of each cloud there
- *   is, how much of the sky they hide, how hard the wind blows and how thick the haze is, each 0 to 1 (things.json)
+ * @param {{weather: () => Record<'cumulus' | 'cover' | 'wind' | 'haze', number>}} sky read each picture: how much cloud there is, how
+ *   much of the sky it hides, how hard the wind blows and how thick the haze is, each 0 to 1 (sky-amounts.ts)
  * @returns {Promise<import('./light.js').Layer>}
  */
-export async function createClouds(context, { clouds, cover, wind, haze }) {
+export async function createClouds(context, { weather }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
-  const others = Object.keys(clouds).filter((genus) => clouds[genus] > 0 && genus !== 'cumulus');
-  if (others.length)
-    throw new Error(
-      `The clouds: the scene's weather asks for ${others.join(', ')}, and only cumulus is drawn here. Write only cumulus in weather.clouds.`,
-    );
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -248,7 +245,7 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
       { binding: 2, resource: smoothly },
     ],
   });
-  const shades = await createShade(context, { own, bindings, cover });
+  const shades = await createShade(context, { own, bindings });
   let hitsGroup, hitsView;
   /** the clouds' broad shape at every second pixel each way: their base's and their climb's @type {GPUTexture[]} */
   let broad = [];
@@ -262,21 +259,33 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
     );
     hitsView = undefined;
   }
-  let time = Number.NaN;
-  const at = ([from, still, blown], t) => from + (still + blown * wind) * t;
+  /** the scene's clock when they last moved; how far they have gone, and how far their shapes have turned. Added up picture
+   * by picture, so that a change of wind moves them on from where they are. */
+  let time = 0;
+  const gone = { drift: DRIFT[0], change: CHANGE[0] };
+  let sky = weather();
+  let written = '';
   return {
     name: 'clouds',
     prepare(encoder) {
       const now = view()[17];
-      // (the shadow map may have been made anew for another sun although the clock is held)
-      if (clouds.cumulus > 0) shades.encode(encoder, at(DRIFT, now), at(CHANGE, now));
-      if (now !== time) {
-        time = now;
-        values.set([at(DRIFT, now), at(CHANGE, now), wind, cover, clouds.cumulus, haze]);
+      const before = sky;
+      sky = weather();
+      const { cumulus, cover, wind, haze } = sky;
+      gone.drift += (DRIFT[1] + DRIFT[2] * wind) * (now - time);
+      gone.change += (CHANGE[1] + CHANGE[2] * wind) * (now - time);
+      time = now;
+      const next = [gone.drift, gone.change, wind, cover, cumulus, haze];
+      if (next.join() !== written) {
+        written = next.join();
+        values.set(next);
         device.queue.writeBuffer(uniform, 0, values);
         stats.uploadedBytes += values.byteLength;
       }
-      if (clouds.cumulus <= 0) return;
+      // (the shadow map may have been made anew for another sun although the clock is held; and the last cloud to go takes
+      // its shadow with it)
+      if (cumulus > 0 || before.cumulus > 0) shades.encode(encoder, gone.drift, gone.change, sky);
+      if (cumulus <= 0) return;
       fitBroad();
       const pass = encoder.beginRenderPass({
         label: "Arising clouds' broad shape",
@@ -290,7 +299,7 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
     },
     surface(pass, format) {
       const now = hits();
-      if (!now || clouds.cumulus <= 0) return;
+      if (!now || sky.cumulus <= 0) return;
       if (now !== hitsView) {
         hitsView = now;
         hitsGroup = device.createBindGroup({

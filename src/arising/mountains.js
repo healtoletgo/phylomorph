@@ -2,9 +2,11 @@
 
 import { createAirborne } from './airborne.js';
 import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
+import { createBreathing } from './breathing.js';
 import { sunAngles } from './clock.js';
 import { createClouds } from './clouds.js';
 import { createDraw } from './draw.js';
+import { createFalling } from './falling.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { NOISE } from './noise.js';
 import { createPeople } from './people.js';
@@ -13,6 +15,8 @@ import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } f
 import { createRocks } from './rocks.js';
 import { createSeed } from './seed.js';
 import { createShape, v8 } from './shape.js';
+// biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
+import { amountsOf } from './sky-amounts.js';
 import { createStones } from './stones.js';
 import { validate } from './validation.js';
 import { createWater } from './water.js';
@@ -98,11 +102,14 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   // `breath` is what someone's breathing adds to its speed (m/s), and `gone` how far it has blown (m): it blows on from
   // where it is when its speed changes.
   const windClock = { held: /** @type {number|null} */ (null), breath: 0, gone: 0, at: 0 };
+  /** the view last observed, for the weather in it */
+  let weather = v8.weather;
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
     lens: 'perspective',
     ...v8.opening,
+    ...v8.weather,
     latitude: v8.latitude,
     haze: 1,
     grown: v8.growth.grown,
@@ -111,7 +118,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     ...view,
   };
   function observe(v, w, h) {
-    const k = (v.haze * 3.912) / (1000 * v8.weather.visibility);
+    const k = (v.haze * 3.912) / (1000 * v.visibility);
     const sun = sunAngles(v);
     /** @type {[width:number,height:number,yaw:number,pitch:number,focal:number,hour:number,haze:number,
      * snowLine:number,snow:number,lens:number,days:number,lat:number,...typeof sun]} */
@@ -131,7 +138,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ...sun,
     ];
     if (wind) {
-      const { windSpeed, windFrom, windGust } = v8.weather;
+      const { windSpeed, windFrom, windGust } = v;
+      weather = v;
       const now = windClock.held ?? (performance.now() - opened) / 1000;
       const speed = windSpeed + windClock.breath;
       if (windClock.held === null) windClock.gone += speed * Math.max(0, now - windClock.at);
@@ -203,6 +211,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   }
   await rebuild(0);
   let gone = false;
+  let breathing = /** @type {Awaited<ReturnType<typeof createBreathing>>|null} */ (null);
   /** the stones that open into leaves (seed.js), once they lie there */
   const seeds = /** @type {Awaited<ReturnType<typeof createSeed>>[]} */ ([]);
   /** What stands on the land comes when it is made, seconds after the land itself. */
@@ -233,23 +242,33 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       else target.addLayer(layer);
       return layer;
     };
+    // What hangs in the air is laid over what stands on the land, the nearest the Eye last.
+    const air = Promise.all([
+      createFalling(target.light, { plants: things.plants, seed: v8.meadow.seed, weather: () => weather }),
+      createAirborne(target.light, { seed: v8.meadow.seed }),
+      createBreathing(target.light, { still, wind: windClock }),
+    ]);
     const [plants] = await Promise.all([
       add(createPlants(target.light, { plants: things.plants, ...land })),
       add(
         createWater(target.light, {
           ...{ water: things.water, rocks: things.rocks, store },
-          ...{ seed: v8.meadow.seed, wind: v8.weather },
+          ...{ seed: v8.meadow.seed, wind: () => weather },
         }),
       ),
-      add(createClouds(target.light, things.sky)),
+      add(createClouds(target.light, { weather: () => amountsOf(weather) })),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
       add(createPeople(target.light, { people: things.people, ways: things.ways, bin: things.bodies })),
       ...things.seeds.map(async (seed) => {
         seeds.push(await add(createSeed(target.light, { seed, still: () => still() || windClock.held !== null })));
       }),
-      covered.then(() => add(createAirborne(target.light, { seed: v8.meadow.seed }))),
+      covered,
+      air,
     ]);
+    const [falling, airborne, breath] = await air;
+    for (const layer of [falling, airborne, breath]) await add(layer);
+    breathing = breath;
     stats.plants = plants.stats;
     standing = plants.ceiling;
   }
@@ -295,6 +314,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   return {
     model,
     seeds,
+    /** the practice of breathing, or null until it is made */
+    breathing: () => breathing,
     opening,
     stats,
     /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */

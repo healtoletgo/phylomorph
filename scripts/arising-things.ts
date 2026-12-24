@@ -1,8 +1,7 @@
 // What stands on the V8 land: Landfall's own scene (src/landfall/scenes/v8.form), evaluated once at build time, in
 // Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
-import type { Seed } from '../src/landfall/form/eval.ts';
-import { resolveWeather } from '../src/landfall/sky/sky/weather.ts';
+import type { Leaf, Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { world } from '../src/landfall/world.ts';
@@ -26,20 +25,15 @@ interface Matter {
   clear: number;
 }
 
-/** The sky's weather as amounts, 0 to 1: each kind of cloud, how much of the sky they hide, the wind, the haze. */
-export interface Sky {
-  clouds: Record<string, number>;
-  cover: number;
-  wind: number;
-  haze: number;
-}
-const skyOf = ({ cumulus, ...weather }: { cumulus: number }): Sky => {
-  const { clouds, cloudCover, wind, haze } = resolveWeather({ clouds: { cumulus }, ...weather });
-  return { clouds, cover: cloudCover, wind, haze };
+/** the page tells how far one sees in kilometres, as v8.json does */
+const inKilometres = (leaf: Leaf): Leaf => {
+  if ('leaves' in leaf) return { ...leaf, leaves: leaf.leaves.map(inKilometres) };
+  if (!('weather' in leaf)) return leaf;
+  return { ...leaf, weather: { ...leaf.weather, visibility: leaf.weather.visibility / 1000 } };
 };
 
 export function things(): {
-  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; ways: number; water: Water; sky: Sky };
+  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; ways: number; water: Water };
   bin: Uint8Array;
 } {
   const w = world(
@@ -57,9 +51,8 @@ export function things(): {
   });
   const { ways, shown, bin } = people(w.people);
   const json = {
-    seeds: w.seeds,
+    seeds: w.seeds.map((one) => ({ ...one, leaves: one.leaves.map(inKilometres) })),
     ...{ people: shown, ways },
-    sky: skyOf(v8.weather),
     water: {
       ...{ river: water(w.river), sea: water(w.ocean) },
       strokes: w.whitewater,

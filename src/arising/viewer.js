@@ -50,7 +50,7 @@ function showSample(canvas, runtime, x, y) {
   compare.hidden = !runtime.api?.compareProbe;
   compare.onclick = async () => {
     const [gpu] = await runtime.api.compareProbe([[px, py]]);
-    detail.textContent = hex + ' · GPU ' + hexOf(gpu);
+    detail.textContent = `${hex} · GPU ${hexOf(gpu)}`;
   };
   const pin = el('coast-pin');
   pin.style.left = `${(x * canvas.clientWidth) / canvas.width}px`;
@@ -85,12 +85,23 @@ function mountainControls(study, runtime, change, stop, fail) {
     el('snow').checked = next.snow;
   }
   syncSnow(runtime.opening);
-  function syncGrown({ grown }) {
-    el('grown').value = grown;
-    output(el('grown')).value = `${Math.round(100 * grown)}%`;
+  /** the sliders of what the scene has of growth and weather, each with its words */
+  const SLIDERS = /** @type {const} */ ({
+    grown: (n) => `${Math.round(100 * n)}%`,
+    cumulus: (n) => `${Math.round(100 * n)}%`,
+    windSpeed: (n) => `${n.toFixed(1)} m/s`,
+  });
+  const NAMES = /** @type {(keyof typeof SLIDERS)[]} */ (Object.keys(SLIDERS));
+  function syncSliders(next, patch) {
+    for (const name of NAMES) {
+      if (!(name in patch)) continue;
+      const input = el(name);
+      input.value = next[name];
+      output(input).value = SLIDERS[name](next[name]);
+    }
   }
-  syncGrown(runtime.opening);
-  el('grown').oninput = () => change({ grown: Number(el('grown').value) });
+  syncSliders(runtime.opening, runtime.opening);
+  for (const name of NAMES) el(name).oninput = () => change({ [name]: Number(el(name).value) });
   el('snowLine').oninput = () => change({ snowLine: Number(el('snowLine').value) });
   el('snow').onchange = () => change({ snow: el('snow').checked });
   el('natural').hidden = false;
@@ -107,7 +118,7 @@ function mountainControls(study, runtime, change, stop, fail) {
     },
     update(next, patch) {
       if ('snowLine' in patch || 'snow' in patch) syncSnow(next);
-      if ('grown' in patch) syncGrown(next);
+      syncSliders(next, patch);
       if ('lift' in patch && next.lift !== runtime.stats.lift) {
         next.lift = runtime.stats.lift;
         return liftTo(patch.lift);
@@ -321,7 +332,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   runtime.furnished?.then(() => {
     if (runtime.seeds?.length)
       choices = createChoices({
-        ...{ canvas, seeds: runtime.seeds, current, stop, still: runtime.still, busy: () => busy },
+        ...{ canvas, seeds: runtime.seeds, breathing: runtime.breathing(), current, stop },
+        ...{ still: runtime.still, busy: () => busy },
         change(patch) {
           // (what grows meanwhile does not end the following of a body)
           if (['yaw', 'pitch', 'fov'].some((field) => field in patch)) follow = null;

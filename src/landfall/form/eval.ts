@@ -218,6 +218,7 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Length: (v) => v.t === 'num' && v.dim === 'length',
   Angle: (v) => v.t === 'num' && v.dim === 'angle',
   Speed: (v) => v.t === 'num' && v.dim === 'speed',
+  Time: (v) => v.t === 'num' && v.dim === 'time',
   Text: (v) => v.t === 'str',
   Bool: (v) => v.t === 'bool',
   Field: (v) => v.t === 'field' || (v.t === 'num' && v.dim === 'none'),
@@ -1358,11 +1359,14 @@ export interface Person {
   skin: Matter;
   clothes: Matter;
 }
-/** a leaf is what it gives when pressed: a view, a moment (what it leaves out stays as it is), or more leaves */
+/** a leaf is what it gives when pressed: a view, a moment (what it leaves out stays as it is), a growth, a
+ * whole weather, a breathing, or more leaves */
 export type Leaf =
   | { name: string; view: { pan: number; tilt: number; fov: number } }
   | { name: string; moment: { date?: string; hour?: number } }
   | { name: string; growth: { grown: number } }
+  | { name: string; weather: Weather }
+  | { name: string; breathing: { count: number; inhale: number; exhale: number } }
   | { name: string; leaves: Leaf[] };
 export interface Seed {
   x: number;
@@ -1428,7 +1432,7 @@ const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?
 const THINGS = ['rock', 'person', 'seed', ...PLANTS] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
 /** the prelude's forms a seed's leaf may be, by the form itself */
-const LEAVES = ['view', 'moment', 'growth', 'shoot'] as const;
+const LEAVES = ['view', 'moment', 'growth', 'weather', 'breathing', 'shoot'] as const;
 const leafForms = new WeakMap<Obj, (typeof LEAVES)[number]>();
 const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   for (let l: Obj | null = v; l; l = l.base) {
@@ -1595,7 +1599,8 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
   return list.items.map((item): Leaf => {
     let leaf: (typeof LEAVES)[number] | undefined;
     for (let l: Obj | null = item.t === 'obj' ? item : null; l && !leaf; l = l.base) leaf = leafForms.get(l);
-    if (item.t !== 'obj' || !leaf) return wrong('leaves', 'each leaf to be a view, a moment, a growth or a shoot', eg);
+    if (item.t !== 'obj' || !leaf)
+      return wrong('leaves', 'each leaf to be a view, a moment, a growth, a weather, a breathing or a shoot', eg);
     const said = given(item, 'name', at);
     if (said?.t !== 'str' || !said.v.trim()) return wrong('leaves', `a name for each leaf (a ${leaf} has none)`, eg);
     const name = said.v;
@@ -1607,6 +1612,17 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
       return { name, view: { pan: angle('pan', 360), tilt: angle('tilt', 90), fov: angle('fov', 179) } };
     }
     if (leaf === 'growth') return { name, growth: growthOf(item, at, own) };
+    if (leaf === 'weather') return { name, weather: weatherOf(item, at, own) };
+    if (leaf === 'breathing') {
+      const count = given(item, 'count', at);
+      if (count?.t !== 'num' || count.dim !== 'none' || !Number.isInteger(count.v) || count.v < 1)
+        return own('count', 'a whole number of breaths, 1 or more', 'count = 10');
+      const seconds = (n: 'inhale' | 'exhale'): number => {
+        const x = given(item, n, at);
+        return x?.t === 'num' && x.dim === 'time' && x.v > 0 ? x.v : own(n, 'a time over 0 s', `${n} = 4s`);
+      };
+      return { name, breathing: { count: count.v, inhale: seconds('inhale'), exhale: seconds('exhale') } };
+    }
     const [day, hour] = [given(item, 'date', at), given(item, 'hour', at)];
     if (!day && !hour) return own('hour', 'a date, an hour or both', 'hour = 12');
     return {
@@ -1630,8 +1646,7 @@ function listed(leaves: Leaf[], views: World['views'], at: Span): void {
       );
   }
 }
-function weatherOf(v: Obj, at: Span): Weather {
-  const wrong = wrongIn(v, 'weather', 'weather', at);
+function weatherOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Weather {
   const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 0.3`);
   return {
     ...{ cumulus: share('cumulus'), windGust: share('windGust') },
@@ -1665,7 +1680,9 @@ function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
       wrongIn(scene, 'world', 'world', at),
       'latitude = 45°',
     ),
-    weather: lookup(scene, 'weather') ? weatherOf(part(scene, 'weather'), at) : undefined,
+    weather: lookup(scene, 'weather')
+      ? weatherOf(part(scene, 'weather'), at, wrongIn(part(scene, 'weather'), 'weather', 'weather', at))
+      : undefined,
     // (a world that says no growth is full grown)
     growth: lookup(scene, 'growth')
       ? growthOf(part(scene, 'growth'), at, wrongIn(part(scene, 'growth'), 'growth', 'growth', at))

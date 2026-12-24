@@ -31,7 +31,8 @@ const own = (a, b) => {
 export const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(1.7 * y)];
 
 /**
- * @typedef {{name: string, view?: {pan: number, tilt: number, fov: number}, moment?: {date?: string, hour?: number}, growth?: {grown: number},
+ * @typedef {{name: string, view?: {pan: number, tilt: number, fov: number}, moment?: {date?: string, hour?: number}, growth?: {grown: number}, weather?: Record<string, number>,
+ *   breathing?: import('./breathing.js').Breathing,
  *   leaves?: Leaf[]}} Leaf
  * @typedef {{leaves: Leaf[], foot: number, tall: number, grown: number, wanted: boolean, open: number}} Stem `open` is
  *   the leaf the next stem grows from (-1: none), `grown` 0 to 1

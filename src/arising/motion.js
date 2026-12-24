@@ -1,8 +1,11 @@
 // @ts-check
-// How the view comes to something by itself: a turn of the gaze, the running on of the day, the growth of everything living.
+// How the view comes to something by itself: a turn of the gaze, the running on of the day, a change of weather, the
+// growth of everything living.
 // With nothing allowed to move by itself, each is simply there.
 import { wrap } from './lens.js';
 
+/** seconds the weather takes to change */
+const CHANGE = 6;
 /** seconds for everything living to grow, from nothing to all its growth */
 const GROW = 16;
 
@@ -13,6 +16,7 @@ const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
 export function createMotion({ current, change, stop, still, busy }) {
   let frame = 0;
   let growing = 0;
+  let changing = 0;
   /** Move to a view, to an hour, or both; any other hand on the view ends it. */
   function glide(patch, seconds) {
     cancelAnimationFrame(frame);
@@ -64,10 +68,39 @@ export function createMotion({ current, change, stop, still, busy }) {
     };
     growing = requestAnimationFrame(step);
   }
+  /** Let the weather come to another. One may look about meanwhile. */
+  function weather(patch) {
+    cancelAnimationFrame(changing);
+    if (still()) return void change(patch);
+    const start = current();
+    const began = performance.now();
+    const at = (t) =>
+      Object.fromEntries(
+        Object.entries(patch).map(([name, to]) => {
+          const from = start[name];
+          // (the wind veers the shorter way; and how far one sees goes by how much the air takes)
+          if (name === 'windFrom') return [name, wrap(from + (wrap(to - from + 180, 360) - 180) * t, 360)];
+          if (name === 'visibility') return [name, 1 / (1 / from + (1 / to - 1 / from) * t)];
+          return [name, from + (to - from) * t];
+        }),
+      );
+    let expected = start;
+    const step = (now) => {
+      // (a hand on one of its sliders ends it)
+      if (Object.keys(patch).some((name) => current()[name] !== expected[name])) return;
+      const t = still() ? 1 : Math.min(1, Math.max(0, (now - began) / 1000 / CHANGE));
+      const waits = busy();
+      if (!waits) change(t < 1 ? at(ease(t)) : patch);
+      expected = current();
+      if (t < 1 || waits) changing = requestAnimationFrame(step);
+    };
+    changing = requestAnimationFrame(step);
+  }
   return {
     glide,
     grow,
-    /** end the turn, or the running of the day; what grows goes on growing */
+    weather,
+    /** end the turn, or the running of the day; the weather and what grows go on */
     halt: () => cancelAnimationFrame(frame),
   };
 }
