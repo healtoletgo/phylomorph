@@ -99,6 +99,7 @@ Four verbs, the same for every process: **begin, pause, resume, stop**. Stop is 
 - **You are the newest whenever you act.** Turning your head takes the view, moving the hour takes the hour, selecting a thing takes the light. This one rule replaces today's `others`, `yield` and `unpin`. It never ends a process by itself: turning your head ends no practice, and moving the hour ends a `passing` only because it needs the hour.
 - A part that loses what it needs passes as silence. If that leaves only silence ahead, the process ends. Messages says what took it.
 - When an owner ends, the hour and the view stay as they are, the light goes out, the breath stills, and the drops go home.
+- While a breathing is paused the wind is calm; it does not blow on at half a breath.
 - A paused process keeps what it owns until another takes it.
 
 So a breathing may go on while the day passes and a bell sounds now and then. Two breathings may not, nor a breathing with an attending: there is one breath, and the page counts one. (That an attending needs the breath is new; today only the breathing moves the wind.)
