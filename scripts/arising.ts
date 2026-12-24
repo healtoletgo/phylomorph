@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { type BuildOptions, build, type Plugin } from 'esbuild';
 import { landText } from './arising-land.ts';
 
@@ -50,12 +51,12 @@ const joined: BuildOptions = {
 await Promise.all([
   // the page; what only some scenes load is in files of its own
   build({ ...joined, entryPoints: ['src/arising/host.js'], splitting: true, chunkNames: '[name]-[hash]' }),
-  // the workers (worker.js)
-  build({ ...joined, entryPoints: ['src/arising/ground-cover.ts', 'src/arising/plant-pieces.ts'] }),
+  // the worker (worker.js)
+  build({ ...joined, entryPoints: ['src/arising/plant-pieces.ts'] }),
 ]);
 const { things } = await import('./arising-things.ts'); // (it reads the v8.json written above)
-const { json, bin, inside } = await things();
+const { json, bins } = await things();
 writeFileSync(`${out}/things.json`, JSON.stringify(json));
-writeFileSync(`${out}/people.bin`, bin);
-writeFileSync(`${out}/within.bin`, inside);
+// (GitHub Pages sends a .bin as it is, so each is stored gzipped: mountains.js, unpacked)
+for (const [name, bin] of Object.entries(bins)) writeFileSync(`${out}/${name}.bin`, gzipSync(bin));
 writeFileSync(`${out}/built.txt`, `${id}\n`);

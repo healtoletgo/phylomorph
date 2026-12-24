@@ -5,8 +5,30 @@ import { columns, rings } from './radial.js';
 const STONE_SIDE = 512;
 
 /**
+ * What scripts/arising-cover.ts worked out when the scene was compiled. `cover` is things.json's, which says where each
+ * run of cover.bin lies.
+ * @param {{stamp: string, bytes: number, runs: Record<string, [number, number]>, draws: any[]}} cover
+ * @param {ArrayBuffer} bin
+ */
+export function readCover({ stamp, bytes, runs, draws }, bin) {
+  const head = Array.from(new Uint8Array(bin, 0, Math.min(32, bin.byteLength)), (b) => b.toString(16).padStart(2, '0'));
+  if (bin.byteLength !== bytes || head.join('') !== stamp)
+    throw new Error(
+      `cover.bin is not the one things.json was made with (${bin.byteLength} bytes, not ${bytes}, or other ones). Reload the page; if that does not help, run npm run arising.`,
+    );
+  const run = (Kind, [at, length]) => new Kind(bin, at, length);
+  return {
+    ...{ map: run(Uint8Array, runs.map), table: run(Float32Array, runs.table) },
+    stones: {
+      ...{ corners: run(Float32Array, runs.corners), indices: run(Uint16Array, runs.indices) },
+      ...{ stones: run(Float32Array, runs.stones), draws },
+    },
+  };
+}
+
+/**
  * What covers the ground, for the shaders: the meadow's map (cover.wgsl reads it) and the table of the small stones
- * (blades.wgsl), as ground-cover.ts makes them. Until they are made the land is all grass, nowhere hollow, and holds no stone.
+ * (blades.wgsl), as ground-cover.ts makes them. Until they have come the land is all grass, nowhere hollow, and holds no stone.
  * @param {GPUDevice} device @param {any} stats
  */
 export function createCover(device, stats) {

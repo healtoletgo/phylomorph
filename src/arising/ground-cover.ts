@@ -2,7 +2,8 @@
 // The map: at each point of the terrain's grid, how much of the ground is grass. Landfall's cover store
 // (src/landfall/populations.ts, meadowCoverProgram; shaders.ts, rockCover), worked out once a terrain with Landfall's
 // own field, hash and trunks. The grass stops where the coast, the river, a small rock or a tree's roots stop
-// it (the picture takes the steep and the snowy ground off it), and the bare ground, the small stones and the flowers all read that here. This is a worker: half a million points.
+// it (the picture takes the steep and the snowy ground off it), and the bare ground, the small stones and the flowers all
+// read that here. It is worked out when the scene is compiled (scripts/arising-cover.ts): half a million points.
 // The stones are placed and shaped by Landfall's own code (src/landfall/stone-forms.ts); stones.js draws them.
 import { evalField, type Node, standsWhere } from '../landfall/field.ts';
 import { hash3, STREAM, streamSalt } from '../landfall/hash.ts';
@@ -12,7 +13,7 @@ import { type Plant, ROOTS, shedsNeedles, trunkOf } from '../landfall/trees.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 // @ts-expect-error (the same)
-import { columns, du, r0, readLayout, rings, sea } from './radial.js';
+import { columns, du, r0, rings, sea } from './radial.js';
 import { standing } from './standing.ts';
 
 /** metres: grass keeps this far off the water */
@@ -20,8 +21,7 @@ const RIVER_MARGIN = 0.65;
 /** numbers a point holds */
 export const CHANNELS = 4;
 
-interface Asked {
-  layout: Float64Array;
+export interface Asked {
   heights: Float32Array;
   eye: number;
   /** v8.json's meadow: where it stands (Landfall's field), and its number */
@@ -44,7 +44,6 @@ export interface Answer {
   stones: Stones;
   /** Landfall's table of the stones, a texel to a square of ground: nothing grows where one lies */
   table: Float32Array<ArrayBuffer>;
-  ms: number;
 }
 
 /** a stone as stone-forms.ts lays it: x, y, z, half width, slope x, slope z, turn, tone */
@@ -234,13 +233,8 @@ function layStones(asked: Asked, map: Uint8Array): Pick<Answer, 'stones' | 'tabl
   return { stones: laid, table: new Float32Array(table) };
 }
 
-self.onmessage = (event: MessageEvent<Asked>) => {
-  const start = performance.now();
-  readLayout(event.data.layout);
-  const map = meadowMap(event.data);
-  const { stones, table } = layStones(event.data, map);
-  const answer: Answer = { map, stones, table, ms: performance.now() - start };
-  self.postMessage(answer, {
-    transfer: [map.buffer, stones.corners.buffer, stones.indices.buffer, stones.stones.buffer, table.buffer],
-  });
-};
+/** All of it. (The grid's layout is read before: radial.js, readLayout.) */
+export function groundCover(asked: Asked): Answer {
+  const map = meadowMap(asked);
+  return { map, ...layStones(asked, map) };
+}

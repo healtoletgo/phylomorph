@@ -529,3 +529,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Design review of a person who moves: most loops do not close by themselves, a pose twice is held twice | 50,880 | people |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the person who moves: the moon's light was taken for the sun's, a picture not yet made read as shade | 144,716 | people |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the bar: the back button was under it, the outgoing slider lost its look | 75,957 | bar |
+| 2026-12-24 | orin (Opus) | Design review of the compiled scene: stamp the cover, hash what the shaping is really given, say why the heights are made twice | 68,041 | load |
+| 2026-12-24 | orin (Opus) | Pre-merge review of the compiled cover: a bad bake could be kept under a good hash, Mountains fetched what it never uses | 62,866 | load |

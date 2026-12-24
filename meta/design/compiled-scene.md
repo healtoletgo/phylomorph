@@ -12,7 +12,7 @@ Behind a server that waits 60 ms a request and sends 50 Mbit/s, the first pictur
 
 | Worked out at load | ms | sent instead, gzipped | at 50 Mbit/s |
 |---|---|---|---|
-| every leaf and branch (worker) | 1,440 in Node, all 2,808 plants that are seen | over 18 MB (measured with 254 plants) | over 3 s |
+| every leaf and branch (four workers since; one took this) | 1,440 in Node, all 2,808 plants that are seen | over 18 MB (measured with 254 plants) | over 3 s |
 | ground cover, and the small stones (worker, beside the other) | 790 | 1.25 MB | 200 ms |
 | the land's heights (GPU), needed by the first picture | 38 | 0.9 to 1.5 MB | 150 to 240 ms |
 
@@ -29,7 +29,7 @@ A result is compiled when sending it takes less time than working it out. So: th
 
 **The heights are made twice, on purpose**: on the device for the picture, and once for the build. Both run the same shader on the same numbers, and the hash holds them to it; what may differ is a float's last bits.
 
-**The loop.** `npm run quick` runs this step inside its 10 s. The cover may add 1 s; past that it is made only when its inputs' hash has changed.
+**The loop.** `npm run quick` runs this step inside its 10 s. The cover may add 1 s; past that it is made only when its inputs' hash has changed. Built, it adds 1 s (2.5 to 3.4 s) and is made every time.
 
 ## Language check
 

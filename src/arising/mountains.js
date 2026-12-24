@@ -10,6 +10,7 @@ import { createBodies } from './bodies.js';
 import { createBreathing } from './breathing.js';
 import { sunAngles } from './clock.js';
 import { createClouds } from './clouds.js';
+import { readCover } from './cover.js';
 import { createDraw } from './draw.js';
 import { createFalling } from './falling.js';
 import { ground } from './ground.js';
@@ -34,7 +35,6 @@ import { createWalking } from './walking.js';
 import { createWater } from './water.js';
 import { waterOf } from './water-store.js';
 import { createWithin } from './within.js';
-import { ask } from './worker.js';
 
 export const snowDefaults = { snowLine: v8.materials.snowAt[0], snow: true };
 export const views = v8.views;
@@ -91,9 +91,21 @@ async function load(name) {
   if (!response.ok) throw new Error(`${name}: the server answered ${response.status}. Reload the page.`);
   return response;
 }
+/** A .bin's bytes: it is stored gzipped, for the site sends it as it is. */
+async function unpacked(name) {
+  const packed = await (await load(name)).blob();
+  try {
+    return await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  } catch (cause) {
+    throw new Error(`${name} could not be unpacked: ${cause}. Reload the page.`, { cause });
+  }
+}
 async function loadThings() {
-  const [things, bodies] = await Promise.all([load('things.json'), load('people.bin')]);
-  return { ...(await things.json()), bodies: await bodies.arrayBuffer() };
+  const [things, bodies, cover] = await Promise.all([
+    load('things.json').then((answer) => answer.json()),
+    ...['people.bin', 'cover.bin'].map(unpacked),
+  ]);
+  return { ...things, bodies, cover: readCover(things.cover, cover) };
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
@@ -102,6 +114,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     throw new Error(
       `v8.form says eyeHeight = ${v8.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
     );
+  const coming = wind ? loadThings() : null; // (asked for first, and used once the land stands)
   const { base, rock, meadow, snow, rockAt, snowAt } = v8.materials;
   const model = new Mountains(
     new Float32Array([...base, ...rock, ...meadow, ...snow, ...rockAt, snowAt[1]]),
@@ -259,7 +272,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const seeds = /** @type {Awaited<ReturnType<typeof createSeed>>[]} */ ([]);
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
-    const things = await loadThings();
+    const things = await coming;
     world = things;
     const { store, levels } = waterOf({
       ...{ sections: v8.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
@@ -271,24 +284,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     });
     people.setLand(ground(landHeights, stats.eye));
     bodies = people;
-    const cover = ask('ground-cover', 'Laying out the ground', {
-      ...{
-        rocks: things.rocks,
-        plants: things.plants,
-        // (they clear as much as they go over)
-        people: [
-          ...things.people.map((p) => ({ ...p, width: p.width / 2 })),
-          ...things.seeds.map(({ x, z }) => ({ x, z, width: 0.55 })),
-        ],
-        ...land,
-      },
-      ...{ where: v8.meadow.where, seed: v8.meadow.seed },
-    });
-    const covered = cover.then((made) => {
-      if (gone) return;
-      target.setCover(made);
-      setCover(made.map);
-    });
+    if (gone) return;
+    target.setCover(things.cover);
+    setCover(things.cover.map);
     /** Each layer is drawn as soon as it is made, whichever comes first. */
     const add = async (making) => {
       const layer = await making;
@@ -327,7 +325,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         return add(createClouds(target.light, { weather: () => amountsOf(observed) }));
       }),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
-      add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
+      add(createStones(target.light, { stones: things.cover.stones, seed: v8.meadow.seed })),
       add(createPeople(target.light, { people: things.people, bin: things.bodies, bodies: people })).then(
         async (made) => {
           leave = made.leave;
@@ -336,7 +334,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
             createWithin(target.light, {
               ...{ people: things.people, bodies: people, still, fail, glass, layers: () => observed.layers },
               left: (person) => becoming?.left(person) ?? 0,
-              load: async () => (await load('within.bin')).arrayBuffer(),
+              load: async () => unpacked('within.bin'),
             }),
           );
         },
@@ -344,7 +342,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ...things.seeds.map(async (seed) => {
         seeds.push(await add(createSeed(target.light, { seed, still: () => still() || windClock.held !== null })));
       }),
-      covered,
       air,
     ]);
     // (the light is told where to be before it is drawn)

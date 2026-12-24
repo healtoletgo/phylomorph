@@ -11,7 +11,8 @@ const levelCount = v8.river.sections.length;
 const levelBytes = 2 * levelCount * Float32Array.BYTES_PER_ELEMENT;
 const workgroups = Math.ceil(nodes / 64);
 
-function shapeInputs() {
+/** What the shaping is made from: its numbers, and the shader's own constants (scripts/arising-cover.ts hashes them). */
+export function shapeInputs() {
   const control = [];
   const pack = (values) => {
     const start = control.length;

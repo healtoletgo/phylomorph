@@ -5,6 +5,7 @@ import type { Leaf, Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { world } from '../src/landfall/world.ts';
+import { type Cover, cover } from './arising-cover.ts';
 import { people, type Shown } from './arising-people.ts';
 import { type Within, within } from './arising-within.ts';
 
@@ -34,9 +35,9 @@ const inKilometres = (leaf: Leaf): Leaf => {
 };
 
 export async function things(): Promise<{
-  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; water: Water };
-  bin: Uint8Array;
-  inside: Uint8Array;
+  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; water: Water; cover: Cover };
+  /** by the name of the file each is */
+  bins: Record<'people' | 'within' | 'cover', Uint8Array>;
 }> {
   const w = world(
     readFileSync('src/landfall/scenes/v8.form', 'utf8'),
@@ -69,5 +70,7 @@ export async function things(): Promise<{
       roughness: matter.roughness,
     })),
   };
-  return { json, bin, inside };
+  // (from the numbers as the page gets them)
+  const covered = await cover({ ...json, strokes: json.water.strokes });
+  return { json: { ...json, cover: covered.cover }, bins: { people: bin, within: inside, cover: covered.bin } };
 }
