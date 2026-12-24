@@ -197,6 +197,9 @@ struct Fall { sun: vec4f, disc: vec4f, at: vec4f }
 }
 `;
 
+/** pixels, each way, between the places where what is smooth of a cloud is worked out (broad_fs) */
+export const EVERY = 4;
+
 export const CLOUDS = /* wgsl */ `${FIELD}
 @group(2) @binding(0) var hits: texture_2d<f32>;
 @group(2) @binding(1) var broad0: texture_2d<f32>;   // (Broad, as broad_fs left it)
@@ -323,11 +326,12 @@ fn slabToward(rd: vec3f, up: f32) -> Slab {
   return Slab((planeUV(rd, up, CU_ALT, air.drift / CU_L) + wob) * stretch,
     (planeUV(rd, up, CU_ALT * (1.0 + k), air.drift / CU_L) + wob + lean) * stretch, k);
 }
-// Most of a cloud is smooth: where its smallest lump is BROAD_PIXELS wide or more it is worked out at every second pixel
-// each way (broad_fs) and blended between them, and a pixel adds only its two finest octaves; nearer the horizon, where the
+// Most of a cloud is smooth: where its smallest lump is BROAD_PIXELS wide or more it is worked out at every EVERY-th pixel
+// each way (broad_fs), so at three places a lump or more, and blended between them, and a pixel adds only its two finest octaves; nearer the horizon, where the
 // lumps are finer, all of it is worked out at each pixel.
 const BROAD_FINEST = 17.0;   // lumps a unit of the plane, the last octave of its noise (its detail's third has 14)
-const BROAD_PIXELS = 6.0;
+const EVERY = ${EVERY};
+const BROAD_PIXELS = 3.0 * f32(EVERY);
 fn broadWidth(rd: vec3f, up: f32) -> f32 {
   let foot = planeFoot(rd, up, CU_ALT * 2.0);
   return 1.0 / (BROAD_FINEST * max(foot.x, foot.y));
@@ -351,29 +355,31 @@ fn broadAt(rd: vec3f, up: f32, slab: Slab, ldir: vec2f, spare: f32) -> Broad {
 }
 fn sunSide(sun: vec3f) -> vec2f { return normalize(sun.xz + vec2f(1e-4)); }
 @fragment fn broad_fs(@builtin(position) p: vec4f) -> Broad {
-  let rd = rayOf(p.xy * 2.0);
+  let rd = rayOf(p.xy * f32(EVERY));
   let up = max(rd.y, 0.03);
   // (some way past the line, for the pixels that blend across it)
   if (rd.y <= 0.0 || broadWidth(rd, up) < BROAD_PIXELS * 0.8) { discard; return Broad(); }
   // where land is before every pixel that blends it, nothing
-  let first = 2 * vec2i(p.xy) - 1;
+  let first = EVERY * vec2i(p.xy) - EVERY / 2;
   let last = vec2i(textureDimensions(hits)) - 1;
   var sky = false;
-  for (var i = 0; i < 16 && !sky; i++) {
-    sky = textureLoad(hits, clamp(first + vec2i(i & 3, i >> 2), vec2i(0), last), 0).x == 0.0;
+  for (var i = 0; i < 4 * EVERY * EVERY && !sky; i++) {
+    sky = textureLoad(hits, clamp(first + vec2i(i % (2 * EVERY), i / (2 * EVERY)), vec2i(0), last), 0).x == 0.0;
   }
   if (!sky) { discard; return Broad(); }
   return broadAt(rd, up, slabToward(rd, up), sunSide(sunWay()), 0.15);
 }
 
-/** the clouds toward rd (x east, y up, z north): their colour, times what they cover, and the share of the sky they let by */
-fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f, pixel: vec2f) -> vec4f {
+/** the clouds toward a way: their colour, times what they cover; the share of the sky they let by; and how much of the sky's
+ * own colour the haze lays over them (the sky is worked out only where there is a cloud: most of it has none) */
+struct Seen { colour: vec3f, through: f32, hazed: f32 }
+fn cloudsToward(rd: vec3f, sun: vec3f, pixel: vec2f) -> Seen {
   var cC = vec3f(0.0);
   var cT = 1.0;
+  var cH = 0.0;
   let up = max(rd.y, 0.03);
   let cu = air.cumulus;
-  if (rd.y <= 0.0 || cu <= 0.02) { return vec4f(cC, cT); }
-  let l = litBy(rd, sun);
+  if (rd.y <= 0.0 || cu <= 0.02) { return Seen(cC, cT, cH); }
   let churn = clamp(air.wind * 0.9, 0.0, 1.0);
   let ldir = sunSide(sun);
   let solid = step_(0.02, 0.30, cu);
@@ -386,7 +392,7 @@ fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f, pixel: vec2f) -> vec4f {
   var broad: Broad;
   if (broadWidth(rd, up) >= BROAD_PIXELS) {
     let size = vec2f(textureDimensions(broad0));
-    let at = clamp(pixel * 0.5, vec2f(0.5), size - 0.5) / size;   // (the sampler repeats)
+    let at = clamp(pixel / f32(EVERY), vec2f(0.5), size - 0.5) / size;   // (the sampler repeats)
     broad = Broad(textureSampleLevel(broad0, smoothly, at, 0.0), textureSampleLevel(broad1, smoothly, at, 0.0),
       textureSampleLevel(broad2, smoothly, at, 0.0), textureSampleLevel(broad3, smoothly, at, 0.0));
   } else {
@@ -411,7 +417,8 @@ fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f, pixel: vec2f) -> vec4f {
     let u = f32(k + 1) / 3.0;
     hmax = max(hmax, mix(mix(below.d.w, tl.w, u), climb[k], CU_ENV) - edge - CU_W * u * u);
   }
-  if (hmax <= -CU_FR - 0.05) { return vec4f(cC, cT); }
+  if (hmax <= -CU_FR - 0.05) { return Seen(cC, cT, cH); }
+  let l = litBy(rd, sun);
   let uHit = clamp(-h0 / max(hmax - h0, 0.02), 0.0, 1.0);
   let sunAng = acos(clamp(dot(rd, sun), -1.0, 1.0));
   // with the sun behind it a cloud is dark within and bright at its rim
@@ -494,7 +501,8 @@ fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f, pixel: vec2f) -> vec4f {
     }
     c += mix(l.cloudSun, rim, back * 0.5) * forward * 0.22 * max(l.day, l.sunset);
     let a = den * solid * faded * 0.97;
-    cC = mix(c, behind, hazy) * a;
+    cC = c * (1.0 - hazy) * a;
+    cH = hazy * a;
     cT = 1.0 - a;
   }
   let shed = step_(edge - CU_M, edge - 0.07, low) * (1.0 - step_(edge - 0.01, edge + 0.08, low));
@@ -505,11 +513,12 @@ fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f, pixel: vec2f) -> vec4f {
     if (a > 0.0) {
       var c = cloudColor(l, fl.x, fl.y * 0.6 + 0.2, step_(fedge, fedge + 0.35, fl.z) * 0.4);
       if (back > 0.0) { c = mix(c, rim * mix(1.0, 0.85, fl.x), back); }
-      cC = mix(cC, mix(c, behind, hazy), a);
+      cC = mix(cC, c * (1.0 - hazy), a);
+      cH = mix(cH, hazy, a);
       cT *= 1.0 - a;
     }
   }
-  return vec4f(cC, cT);
+  return Seen(cC, cT, cH);
 }
 @vertex fn clouds_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
@@ -538,9 +547,9 @@ fn blaze(rd: vec3f, sun: vec3f) -> f32 {
   let way = rayOf(pixel.xy);
   // (a discard alone does not end the work: the pixel goes on to its return and is thrown away there)
   if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0 || way.y <= 0.0) { discard; return vec4f(0.0); }
-  let seen = cloudsToward(way, sunWay(), shown(skyAt(way)), pixel.xy);
-  let covered = 1.0 - seen.a;
+  let seen = cloudsToward(way, sunWay(), pixel.xy);
+  let covered = 1.0 - seen.through;
   if (covered < 0.002) { discard; return vec4f(0.0); }
-  let own = eased(seen.rgb / covered) * covered;
-  return vec4f(own + blaze(way, sunWay()) * seen.a, seen.a);
+  let own = eased((seen.colour + shown(skyAt(way)) * seen.hazed) / covered) * covered;
+  return vec4f(own + blaze(way, sunWay()) * seen.through, seen.through);
 }`;

@@ -1,5 +1,5 @@
 // The clouds of the V8 sky, as Landfall draws them, laid over the picture's sky.
-import { CLOUD_FALL, CLOUD_SHADE, CLOUDS } from './clouds-wgsl.js';
+import { CLOUD_FALL, CLOUD_SHADE, CLOUDS, EVERY } from './clouds-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 
 /** @type {GPUTextureFormat} */
@@ -223,10 +223,10 @@ export async function createClouds(context, { weather }) {
   });
   const shades = await createShade(context, { own, bindings });
   let hitsGroup, landGroup, hitsView;
-  /** what is smooth of the clouds at every second pixel each way (BROADLY) @type {GPUTexture[]} */
+  /** what is smooth of the clouds at every EVERY-th pixel each way (BROADLY) @type {GPUTexture[]} */
   let broad = [];
   function fitBroad() {
-    const size = [view()[12], view()[13]].map(Math.ceil); // (half the canvas)
+    const size = [view()[12], view()[13]].map((half) => Math.ceil((2 * half) / EVERY));
     if (broad.length && broad[0].width === size[0] && broad[0].height === size[1]) return;
     for (const old of broad) gpu.free(old);
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
