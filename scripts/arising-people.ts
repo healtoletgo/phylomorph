@@ -18,6 +18,8 @@ const ways = Array.from({ length: WAYS }, (_, i) => {
 /** metres: the side of a box of the body's volume the ways are followed through, and how far off the skin they start */
 const BOX = 0.012;
 const OFF = 0.022;
+/** metres: the most the skin under the clothes is tucked in, so that it does not come through them as they move */
+const TUCK = 0.006;
 /** what a point of the head is, in the body's own numbers (the bake's `face`) */
 const EYE = 1;
 
@@ -96,8 +98,9 @@ export function facings(at: Float32Array, triangles: Uint16Array): Float32Array 
 }
 
 /** The skin's triangles that show: the clothes lie so close over the rest that it would come through them. A triangle
- * is left out when all of it is under the cloth and none of it near a hem. Worked out on the body at rest. */
-function bare(from: Body): Uint16Array {
+ * is left out when all of it is under the cloth and none of it near a hem. Worked out on the body at rest.
+ * And the skin's places, tucked in where the clothes are over it, less and less toward a hem. */
+function bare(from: Body): { triangles: Uint16Array; places: Float32Array } {
   const cloth = from.clothTriangles;
   const edges = new Map<string, [number, number]>();
   for (let t = 0; t < cloth.length; t += 3)
@@ -129,12 +132,24 @@ function bare(from: Body): Uint16Array {
     edge.filter((h) => !garment.some((g, c) => g !== garment[h] && apart(over, h, over, c) < 0.05 ** 2)),
   );
   const isHem = Uint8Array.from(garment, (_, c) => Number(hems.has(c)));
+  const [outward, clothward] = [facings(skin, from.triangles), facings(over, cloth)];
+  const places = skin.slice();
   const under = Array.from({ length: skin.length / 3 }, (_, v) => {
-    let [near, hem] = [Infinity, Infinity];
+    let [near, hem, at] = [Infinity, Infinity, 0];
     for (let c = 0; c < over.length / 3; c++) {
       const away = apart(skin, v, over, c);
-      if (away < near) near = away;
+      if (away < near) [near, at] = [away, c];
       if (isHem[c] && away < hem) hem = away;
+    }
+    const proud = [0, 1, 2].reduce(
+      (sum, k) =>
+        sum + ((skin[3 * v + k] as number) - (over[3 * at + k] as number)) * (clothward[3 * at + k] as number),
+      0,
+    );
+    if (near < 0.03 ** 2 && !isHem[at] && proud < 0.003) {
+      const tuck = Math.min(TUCK, Math.sqrt(hem) / 3);
+      for (let k = 0; k < 3; k++)
+        places[3 * v + k] = (skin[3 * v + k] as number) - tuck * (outward[3 * v + k] as number);
     }
     return near < 0.03 ** 2 && hem > 0.03 ** 2;
   });
@@ -143,7 +158,7 @@ function bare(from: Body): Uint16Array {
     const corners = [0, 1, 2].map((k) => from.triangles[t + k] as number);
     if (!corners.every((v) => under[v])) shows.push(...corners);
   }
-  return Uint16Array.from(shows);
+  return { triangles: Uint16Array.from(shows), places };
 }
 type Spot = [number, number, number];
 /** which boxes of space the surface passes through */
@@ -261,9 +276,10 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
     bodies.push(from);
     const { skin, clothes } = from;
     const count = skin.pos.length / 3;
-    const places = both(skin.pos, clothes.pos);
+    const shows = bare(from);
+    const places = both(shows.places, clothes.pos);
     const corners = places.length / 3;
-    const triangles = Uint16Array.from([...bare(from), ...from.clothTriangles.map((i) => i + count)]);
+    const triangles = Uint16Array.from([...shows.triangles, ...from.clothTriangles.map((i) => i + count)]);
     const facing = both(facings(skin.pos, from.triangles), facings(clothes.pos, from.clothTriangles));
     const { face } = skin;
     if (!face) throw new Error('body.bin has no face. Bake it with scripts/phylomorph-body.ts.');
