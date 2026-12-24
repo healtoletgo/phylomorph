@@ -29,5 +29,8 @@ the horizon's, whatever the distance. Clear air is as clear as before (300 km).
 land's shader, for little to see. Tufts of three that lean together: not visible.
 
 **Left.**
+- In winter the hills over the river are tan where the drawn blades end: their far mean has the straw's colour, and the blades
+  before them look frosted. They are no higher (8 to 26 m) than the meadow at the Eye, so the snow that lies deeper with
+  height cannot whiten them. The far mean would have to take the frost the blades show (`grass.rs`, `stand`).
 - A sunlit cedar close by is still flat: its shoots differ too little from each other.
 - The far pines have much the same outline.

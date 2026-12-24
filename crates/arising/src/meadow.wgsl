@@ -36,7 +36,7 @@ fn meadowTint(grain: f32) -> vec3f {
     return mix(vec3f(0.73, 0.86, 1.12), vec3f(1.42, 1.1, 0.84), smoothstep(0.12, 0.93, grain));
 }
 /** the share of the grass that stands clear of the winter's snow, which lies deeper the higher the ground (metres over the sea) */
-fn meadowClear(height: f32, snow: f32) -> f32 { return 1.0 - 0.8 * snow * smoothstep(35.0, 70.0, height); }
+fn meadowClear(height: f32, snow: f32) -> f32 { return 1.0 - 0.8 * snow * smoothstep(22.0, 45.0, height); }
 /** how many of the blades are listed at a footprint (populations.ts meadowCount; grass.rs, kept) */
 fn meadowCount(f: f32) -> f32 {
     return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)) / (1.0 + max(0.0, f - FAR_PX_M) / FAR_PX_M);
