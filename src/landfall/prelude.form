@@ -411,6 +411,7 @@ let world = object {
   input eyeHeight: Length = 1.7m
   input latitude: Angle = 40°
   input views: List = []
+  input scores: List = []
   input matter: Matter = plain
 }
 

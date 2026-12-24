@@ -1,0 +1,17 @@
+# Arising reliability handoff · 24 December 2026
+
+Shawn asked to apply all ten findings from the Lean and Loud review of 42f0b976 and publish small verified increments. Check git log and status before resuming. Leave unrelated Landfall captures alone. Each push runs quick. Shawn checks Pages. No stored opening picture, fabricated measurements or automatic reload over a draft.
+
+## Checkpoints
+
+- Findings 9 and 10. Moved the seat to 6° at 19.5 m. Full startup log clear of rock warnings, visible in 390×844 at 3× and 1688×780, 13 grounding tests passed. Added the documented world scores input. In-memory compilation with no scores, scores and part scores yielded seven prelude entries plus 0, 1 and 1 local entries respectively.
+
+## Remaining at first checkpoint
+
+- 1 and 5. Serialize note inserts and deletions across tabs, preserve invalid rows and drafts. An ISO time passed validation then crashed the timeline, followed by a second exception in the early furnishing callback.
+- 3 and 8. Cover entry script failure and stalled assets or plant workers. Holding things.json used to show ready despite no people. Keep controls usable and distinguish first frame from scene completion.
+- 4. Stop must release the benchmark even during setup or a pending GPU wait. Keep late work away from subsequent frames.
+- 7. A missing timing result disabled further samples silently. Report delayed ticks after recovery. Scheduling must be independent of the widget.
+- 2 and 6. Scores must use authored time even with motion. Check noon → passing 3600× → silence 5 s → midnight, and midnight → attending to stars. A repeating 0.1 s silence took 1193 ms to catch up after 3 h and overflowed the argument stack after 4 h.
+
+The original device freeze has no confirmed single cause. The review probes use disposable Chrome profiles and a controlled score clock. Local audit details are in /private/tmp/arising-lean-and-loud-42f0b976.md.
