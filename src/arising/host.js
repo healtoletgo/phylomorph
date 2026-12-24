@@ -105,8 +105,9 @@ async function start() {
   el('headland').hidden = false;
   try {
     await openScene(scene, ui);
-  } finally {
+  } catch (error) {
     ui.monitor.stage('');
+    throw error;
   }
 }
 async function openScene(scene, ui) {

@@ -20,3 +20,8 @@ The original device freeze has no confirmed single cause. The review probes use 
 
 - beb17bd0 is the scene and language checkpoint. Findings 1, 5 and 8 follow. Browser probe read the ISO fixture, preserved a malformed row and another writer’s note on save and delete, then kept the draft when a quota failure was injected. Writes use a per-world Web Lock with a three-second wait limit. Browsers without locks can read but cannot safely write. A missing host module returned an error with a working Reload control.
 - Next are benchmark cancellation, readiness, GPU timing and score playback. Viewer now hooks furnishing after play exists. The benchmark worker changed eye-test.js and the score worker owns playback. Do not stage either until integrated.
+
+### Benchmark
+
+- 908b0a50 contains the note and module fixes. Finding 4 follows. Stop now releases controls during setup and while waiting for GPU work. The renderer waits for an interrupted run to restore its switches and drain before drawing. A hung GPU remains visible in diagnostics, with manual reload available.
+- In Chrome, holding things.json and pressing Stop restored the menu and Reset by the 52 ms check. Holding a timed read during a row produced zero new submissions during quarantine and 37 after release. Abort fixtures covered setup, animation frame, observation and probe. The entry code must leave the monitor stage alone after a successful auto-run.

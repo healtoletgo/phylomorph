@@ -17,33 +17,46 @@ function distribution(times) {
     samples: sorted.length,
   };
 }
-async function frame(runtime, v) {
+async function frame(runtime, v, signal) {
+  signal?.throwIfAborted();
   const rgba = await runtime.target.pixels(runtime.prepare(v, w, h), w, h);
+  signal?.throwIfAborted();
   const hits = await runtime.target.readHits();
+  signal?.throwIfAborted();
   return { rgba, hits, owners: owners(hits) };
 }
-async function timed(runtime, count, patch, sample, samples = { host: [], gpu: [] }) {
+async function timed(runtime, count, patch, { signal, sample }) {
   const { target } = runtime;
+  const host = [];
+  signal?.throwIfAborted();
   if (target.timestamp) target.startTiming(count);
-  for (let i = 0; i < count; i++) {
-    const start = performance.now();
-    check(runtime.draw({ ...runtime.opening, ...patch(i) }), 'Missing benchmark frame');
-    samples.host.push(performance.now() - start);
-    if (i % 3 === 2) await runtime.idle();
+  try {
+    for (let i = 0; i < count; i++) {
+      signal?.throwIfAborted();
+      const start = performance.now();
+      check(runtime.draw({ ...runtime.opening, ...patch(i) }), 'Missing benchmark frame');
+      host.push(performance.now() - start);
+      if (i % 3 === 2) await runtime.idle();
+    }
+    signal?.throwIfAborted();
+    await runtime.idle();
+    signal?.throwIfAborted();
+    const gpu = target.timestamp ? await target.finishTiming() : null;
+    signal?.throwIfAborted();
+    sample?.(0, host.at(-1));
+    if (gpu) sample?.(1, gpu.at(-1));
+    return { host: distribution(host), gpu: gpu ? distribution(gpu) : null };
+  } finally {
+    target.cancelTiming();
   }
-  await runtime.idle();
-  if (target.timestamp) samples.gpu.push(...(await target.finishTiming()));
-  sample?.(0, samples.host.at(-1));
-  if (target.timestamp) sample?.(1, samples.gpu.at(-1));
-  return { host: distribution(samples.host), gpu: target.timestamp ? distribution(samples.gpu) : null };
 }
 
 // At 0.25° per pixel, crossing north by 8° and tilting up 4° should
 // translate all terrain silhouettes left 32 pixels and down 16 pixels.
-async function checkTranslation(runtime, view) {
+async function checkTranslation(runtime, view, signal) {
   const start = { ...view, lens: 'canvas', fov: 80, pan: 356, tilt: 6, hour: 10 };
-  const a = await frame(runtime, start);
-  const b = await frame(runtime, { ...start, pan: 4, tilt: 10 });
+  const a = await frame(runtime, start, signal);
+  const b = await frame(runtime, { ...start, pan: 4, tilt: 10 }, signal);
   let changed = 0;
   for (let y = 0; y < 184; y++)
     for (let x = 32; x < 320; x++) {
@@ -118,7 +131,20 @@ function percentile(values, p) {
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
 }
 const ms = (n) => (n === null || n === undefined ? 'n/a' : n.toFixed(2));
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+function nextFrame(signal) {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const request = requestAnimationFrame(() => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    });
+    const stop = () => {
+      cancelAnimationFrame(request);
+      reject(signal.reason);
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+  });
+}
 
 function apply(runtime, row) {
   runtime.target.showBlades(row.blades);
@@ -127,11 +153,12 @@ function apply(runtime, row) {
 }
 
 /** A row's cost with the GPU kept busy: WARM frames, then FRAMES frames queued at once and timed as one span. */
-async function load(runtime, patch, sample) {
+async function load(runtime, patch, { signal, sample }) {
   const { target } = runtime;
   let cpu = 0;
   let span = null;
   for (const [lot, frames] of [WARM, FRAMES].entries()) {
+    signal?.throwIfAborted();
     if (target.timestamp) target.startTiming(frames);
     const start = performance.now();
     for (let i = 0; i < frames; i++)
@@ -139,27 +166,30 @@ async function load(runtime, patch, sample) {
     cpu = (performance.now() - start) / frames;
     if (target.timestamp) {
       const measured = await target.finishTiming();
+      signal?.throwIfAborted();
       const { parts } = measured;
       sample?.(1, measured.at(-1));
       span = (parts.at(-1).end - parts[0].start) / frames;
     } else {
       await runtime.idle();
+      signal?.throwIfAborted();
       span = (performance.now() - start) / frames;
     }
     sample?.(0, cpu);
-    await nextFrame();
+    await nextFrame(signal);
   }
   return { n: FRAMES, gpu: target.timestamp ? { median: span } : null, cpu, interval: span };
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
-async function segment(runtime, patch, sample) {
+async function segment(runtime, patch, { signal, sample }) {
   const { target } = runtime;
   const draw = (i) => {
     if (!runtime.draw({ ...runtime.opening, ...patch(i) })) throw new Error('Missing benchmark frame');
   };
   draw(-1);
   await runtime.idle();
+  signal?.throwIfAborted();
   if (target.timestamp) target.startTiming(FRAMES);
   const host = [],
     listing = [],
@@ -167,6 +197,7 @@ async function segment(runtime, patch, sample) {
     interval = [];
   let last = null;
   for (let i = 0; i < FRAMES; i++) {
+    signal?.throwIfAborted();
     const start = performance.now();
     draw(i);
     host.push(performance.now() - start);
@@ -175,9 +206,11 @@ async function segment(runtime, patch, sample) {
     if (last !== null) interval.push(start - last);
     last = start;
     await runtime.idle();
-    await nextFrame();
+    await nextFrame(signal);
   }
+  signal?.throwIfAborted();
   const measured = target.timestamp ? await target.finishTiming() : null;
+  signal?.throwIfAborted();
   sample?.(0, host.at(-1));
   if (measured) sample?.(1, measured.at(-1));
   const gpu = measured?.parts.map(({ start, end }) => end - start);
@@ -207,6 +240,7 @@ async function segment(runtime, patch, sample) {
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the benchmark reads as one run
 export async function measure(runtime, canvas, view, run = {}) {
   const { signal, progress = () => {} } = run;
+  signal?.throwIfAborted();
   const { stats } = runtime;
   const { revision } = stats;
   const buildsBefore = stats.pipelineBuilds;
@@ -216,7 +250,10 @@ export async function measure(runtime, canvas, view, run = {}) {
   // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
   const built = performance.now();
   const wanted = new Set(ROWS.map((row) => row.grassCode));
-  for (const grass of wanted) await runtime.buildPicture(grass);
+  for (const grass of wanted) {
+    await runtime.buildPicture(grass);
+    signal?.throwIfAborted();
+  }
   const pipelineBuilds = stats.pipelineBuilds;
   message(
     `Built ${wanted.size - 1} extra pictures, ${pipelineBuilds - buildsBefore} pipelines (switches compiled out) in ${((performance.now() - built) / 1000).toFixed(1)} s, before the first timed row`,
@@ -227,22 +264,19 @@ export async function measure(runtime, canvas, view, run = {}) {
   );
   const total = VIEWS.reduce((n, v) => n + v.rows.length, 0) + 2;
   const results = [];
-  let stopped = null;
   try {
     for (const [v, { lens, rows }] of VIEWS.entries()) {
       for (const row of rows) {
-        if (stopped !== null) break;
-        if (signal?.aborted) {
-          stopped = results.length + 1;
-          break;
-        }
+        signal?.throwIfAborted();
         progress(results.length + 1, total);
+        signal?.throwIfAborted();
         apply(runtime, row);
         const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
         const result = {
-          ...(await (row.blades ? segment : load)(runtime, patch, run.sample)),
+          ...(await (row.blades ? segment : load)(runtime, patch, run)),
           ...{ row, view: v, at: seconds() },
         };
+        signal?.throwIfAborted();
         result.drawn = { ...runtime.target.bladeStats };
         results.push(result);
         const g = result.gpu;
@@ -260,6 +294,7 @@ export async function measure(runtime, canvas, view, run = {}) {
       }
     }
   } finally {
+    runtime.target.cancelTiming();
     runtime.target.showBlades(true);
     runtime.showPicture(true);
     runtime.target.leaveOut(null);
@@ -322,8 +357,11 @@ export async function measure(runtime, canvas, view, run = {}) {
     // the viewer draws a frame on each animation frame while `moving` says the wind has something to move in the view
     const shown = { ...view, lens: VIEWS[v].lens, ...VIEWS[v].patch(0), hour: 10 };
     let still = 0;
-    for (const end = performance.now() + 1000; performance.now() < end; await nextFrame())
+    for (const end = performance.now() + 1000; performance.now() < end; await nextFrame(signal)) {
+      signal?.throwIfAborted();
       if (runtime.moving?.(shown)) still++;
+    }
+    signal?.throwIfAborted();
     message(`${name}: frames the viewer would draw while the view is held still for 1 s: ${still}`);
     if (on?.drawn)
       message(
@@ -334,35 +372,35 @@ export async function measure(runtime, canvas, view, run = {}) {
     message(
       `Blades all on: ${count(everything.drawn.instances)} cell instances in ${everything.drawn.rings} rings, ${count(everything.drawn.blades)} blades listed, ${count(everything.drawn.vertices)} vertices (${count(everything.drawn.vertices / 3)} triangles) if all stood; 3 to 15 vertices a blade by ring. Share of pixels covered: not measured (it needs a coverage pass).\n${everything.drawn.report.map((line) => `Blades ${line}`).join('\n')}`,
     );
-  let light = null,
-    rebuilds = 0;
   // only the rows that wait for each frame
   const intervals = results.filter((r) => r.row.blades).map((r) => r.interval);
-  if (stopped === null) {
-    progress(total - 1, total);
-    runtime.draw(view);
-    await runtime.idle();
-    const before = stats.hits.builds;
-    const builtByNow = stats.pipelineBuilds;
-    light = await timed(runtime, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }), run.sample);
-    rebuilds = stats.hits.builds - before;
-    if (stats.revision !== revision || stats.pipelineBuilds !== builtByNow || rebuilds)
-      throw new Error('Unexpected rebuild');
-    message(
-      `24 h relight · ${light.gpu ? `${ms(light.gpu.medianMs)} / ${ms(light.gpu.p95Ms)} ms GPU median / p95` : 'GPU n/a'} · 0 terrain or pipeline rebuilds`,
-    );
-    progress(total, total);
-  }
+  progress(total - 1, total);
+  signal?.throwIfAborted();
+  runtime.draw(view);
+  await runtime.idle();
+  signal?.throwIfAborted();
+  const before = stats.hits.builds;
+  const builtByNow = stats.pipelineBuilds;
+  const light = await timed(runtime, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }), run);
+  signal?.throwIfAborted();
+  const rebuilds = stats.hits.builds - before;
+  if (stats.revision !== revision || stats.pipelineBuilds !== builtByNow || rebuilds)
+    throw new Error('Unexpected rebuild');
+  message(
+    `24 h relight · ${light.gpu ? `${ms(light.gpu.medianMs)} / ${ms(light.gpu.p95Ms)} ms GPU median / p95` : 'GPU n/a'} · 0 terrain or pipeline rebuilds`,
+  );
+  progress(total, total);
+  signal?.throwIfAborted();
   let probes = 0,
     ownerErrors = 0,
     maxPixelError = 0,
     maxChannel = 0,
     translation = null;
-  let probeNote = 'Correctness probes not run (stopped)';
-  if (stopped === null && seconds() >= BUDGET_S * 0.8) {
+  let probeNote;
+  if (seconds() >= BUDGET_S * 0.8) {
     probeNote = `Correctness probes skipped: ${seconds().toFixed(1)} s of the ${BUDGET_S} s budget were already used`;
     message(`${probeNote}.`);
-  } else if (stopped === null) {
+  } else {
     // the CPU probes know the picture and its mean, not what is drawn over it: compare without the blades,
     // the layers and the ground's detail
     runtime.target.showBlades(false);
@@ -377,7 +415,8 @@ export async function measure(runtime, canvas, view, run = {}) {
         ]) {
           const v = { ...view, lens, fov, tilt, pan: 9 };
           v.tilt = boundedTilt(v, 320, 200);
-          const image = await frame(runtime, v);
+          const image = await frame(runtime, v, signal);
+          signal?.throwIfAborted();
           for (let y = 1; y < 200; y += 22)
             for (let x = 1; x < 320; x += 29) {
               const p = runtime.probe(x, y);
@@ -396,13 +435,12 @@ export async function measure(runtime, canvas, view, run = {}) {
       runtime.target.showLayers(true);
       runtime.model.setDetail(true);
     }
-    translation = await checkTranslation(runtime, view);
+    translation = await checkTranslation(runtime, view, signal);
+    signal?.throwIfAborted();
     probeNote = `320 × 200 · ${probes} probes · ${ownerErrors} owner errors · canvas shift ${translation.changed} owner changes · projection error ≤ ${Math.ceil(maxPixelError * 1000) / 1000} px · max colour difference ${maxChannel} (blades, layers and the ground's detail left out)`;
   }
   const took = seconds();
   const over = took > BUDGET_S;
-  if (stopped !== null)
-    message(`Benchmark stopped at row ${stopped} of ${total}${signal?.reason ? ` (${signal.reason})` : ''}`);
   if (intervals.length && percentile(intervals, 0.5) >= 30)
     message(
       `Frame interval median ${ms(percentile(intervals, 0.5))} ms (30 ms or more): the phone may be in Low Power Mode (a 30 fps cap), or its frames take over 30 ms; either way these are not 60 fps numbers.`,
@@ -423,11 +461,21 @@ export async function measure(runtime, canvas, view, run = {}) {
   message(`Eye benchmark took ${time}`);
   const summary = [
     ...lines,
-    light
-      ? `24 h relight · ${light.gpu ? ms(light.gpu.medianMs) : 'n/a'} ms · 0 terrain or pipeline rebuilds`
-      : '24 h relight · not run',
+    `24 h relight · ${light.gpu ? ms(light.gpu.medianMs) : 'n/a'} ms · 0 terrain or pipeline rebuilds`,
     probeNote,
-    stopped !== null ? `Stopped at row ${stopped} of ${total} · ${time}` : `Took ${time}`,
+    `Took ${time}`,
   ].join('\n');
-  return { summary, results, costs, seconds: took, over, stopped, light, translation, probes, ownerErrors, rebuilds };
+  return {
+    summary,
+    results,
+    costs,
+    seconds: took,
+    over,
+    stopped: null,
+    light,
+    translation,
+    probes,
+    ownerErrors,
+    rebuilds,
+  };
 }

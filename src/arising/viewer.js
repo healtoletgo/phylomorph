@@ -165,6 +165,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   let view = { ...opening };
   let scheduled = false,
     dirty = true,
+    draining = false,
     busy = false,
     flight = 0;
   /** who has each thing there is one of */
@@ -222,7 +223,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     timer = window.setTimeout(() => consciousness.record(label), 500);
   }
   function schedule() {
-    if (scheduled || busy || deviceLost || flight >= 2) return;
+    if (scheduled || busy || draining || deviceLost || flight >= 2) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
@@ -290,7 +291,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     return measured !== null && measured.loads[1] < 80;
   }
   function drawIfChanged() {
-    if (busy || deviceLost || flight >= 2) return false;
+    if (busy || draining || deviceLost || flight >= 2) return false;
     if (!moves()) {
       settle();
       return false;
@@ -629,7 +630,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   }
   async function benchmark() {
     cancel();
-    if (busy) throw new Error('Benchmark already running');
+    if (busy || draining) throw new Error('The previous benchmark is still using the GPU. Wait or reload the scene.');
     owners.act('hour');
     ui.close();
     unpin();
@@ -652,57 +653,68 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       if (document.visibilityState === 'hidden') stopper.abort('the page was hidden');
     };
     document.addEventListener('visibilitychange', onHidden);
-    /** @type {{release: () => Promise<void>}|null} */
-    let lock = null;
-    if (navigator.wakeLock) {
-      try {
-        lock = await navigator.wakeLock.request('screen');
-      } catch (error) {
-        message(
-          `Screen wake lock refused: ${error instanceof Error ? error.message : error}. Keep the screen awake by hand during the benchmark.`,
-        );
-      }
-    } else
-      message('Screen wake lock is not available in this browser. Keep the screen awake by hand during the benchmark.');
+    const { signal } = stopper;
+    const stopped = new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    // Do not hold the controls for a browser permission or a late lock release.
+    const awake = navigator.wakeLock?.request('screen').catch((error) => {
+      message(`Screen wake lock refused: ${error}. Keep the screen awake by hand during the benchmark.`);
+    });
+    if (!awake) message('Screen wake lock is unavailable. Keep the screen awake by hand during the benchmark.');
     const started = performance.now();
+    let row = 1;
+    let measuring;
     try {
-      await controls?.pending;
-      await runtime.furnished;
-      await runtime.idle();
-      const bench = await import('./eye-test.js');
-      const run = {
-        signal: stopper.signal,
+      const setup = Promise.all([import('./eye-test.js'), controls?.pending, runtime.furnished, runtime.idle()]);
+      const [bench] = await Promise.race([setup, stopped]);
+      signal.throwIfAborted();
+      measuring = bench.measure(runtime, canvas, view, {
+        signal,
         sample: monitor.sample,
-        progress: (row, rows) => {
-          progress.textContent = `Benchmark · row ${row} of ${rows}`;
+        progress: (at, rows) => {
+          row = at;
+          progress.textContent = `Benchmark · row ${at} of ${rows}`;
           monitor.stage(progress.textContent);
         },
-      };
-      const result = {
-        build: 'BUILD_ID',
-        scene: definition.id,
-        ...(await bench.measure(runtime, canvas, view, run)),
-      };
-      lastRun = {
-        seconds: (performance.now() - started) / 1000,
-        stopped: 'stopped' in result ? /** @type {number|null} */ (result.stopped) : null,
-      };
+      });
+      const result = { build: 'BUILD_ID', scene: definition.id, ...(await Promise.race([measuring, stopped])) };
+      lastRun = { seconds: (performance.now() - started) / 1000, stopped: null };
       message(`${definition.title} · ${result.build}\n${result.summary}`);
       return result;
+    } catch (error) {
+      if (!signal.aborted || error !== signal.reason) throw error;
+      lastRun = { seconds: (performance.now() - started) / 1000, stopped: row };
+      message(`Benchmark stopped at row ${row}: ${error}.`);
+      // Only the timed run changes renderer switches. Keep its finally blocks ahead of the next viewer frame.
+      if (measuring) {
+        draining = true;
+        measuring
+          .catch((late) => {
+            if (late !== signal.reason) fail(late, 'Stopping the benchmark');
+          })
+          .then(() => runtime.idle())
+          .then(() => {
+            draining = false;
+            monitor.stage('');
+            schedule();
+          })
+          .catch((late) => fail(late, 'Waiting for the GPU after Stop. Reload the scene'));
+      }
+      return { ...lastRun, results: [] };
     } finally {
       document.removeEventListener('visibilitychange', onHidden);
-      try {
-        await lock?.release();
-      } catch (error) {
-        message(`Could not release the screen wake lock: ${error instanceof Error ? error.message : error}`);
-      }
+      awake
+        ?.then((lock) => lock?.release())
+        .catch((error) => message(`Could not release the screen wake lock: ${error}`));
       consciousness.busy(false);
       busy = false;
-      monitor.stage('');
+      monitor.stage(draining ? 'Waiting for the GPU after Stop. Reload if the wait continues' : '');
       for (const control of controlsToPause) control.inert = false;
       el('reset').disabled = false;
       status.textContent = '';
-      await change({});
+      dirty = true;
+      schedule();
     }
   }
   document.body.classList.add('headland');
