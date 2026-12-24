@@ -90,6 +90,7 @@ function mountainControls(study, runtime, change, stop, fail) {
     grown: (n) => `${Math.round(100 * n)}%`,
     cumulus: (n) => `${Math.round(100 * n)}%`,
     windSpeed: (n) => `${n.toFixed(1)} m/s`,
+    aurora: (n) => `${Math.round(100 * n)}%`,
   });
   const NAMES = /** @type {(keyof typeof SLIDERS)[]} */ (Object.keys(SLIDERS));
   function syncSliders(next, patch) {
@@ -332,7 +333,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   runtime.furnished?.then(() => {
     if (runtime.seeds?.length)
       choices = createChoices({
-        ...{ canvas, seeds: runtime.seeds, breathing: runtime.breathing(), current, stop },
+        ...{ canvas, seeds: runtime.seeds, breathing: runtime.breathing(), within: runtime.within(), current, stop },
         ...{ still: runtime.still, busy: () => busy },
         change(patch) {
           // (what grows meanwhile does not end the following of a body)

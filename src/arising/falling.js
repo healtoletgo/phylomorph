@@ -130,7 +130,6 @@ fn about() -> vec3f {
  * @param {import('./light.js').LayerContext} context
  * @param {{plants: any[], seed: number,
  *   weather: () => {cumulus: number, windSpeed: number, windFrom: number}}} asked the plants as the scene has them, the world's number, and the weather, read each picture
- * @returns {Promise<import('./light.js').Layer>}
  */
 export async function createFalling(context, { plants, seed, weather }) {
   const { device, code, layout, group, formats, depth, stats, view } = context;
@@ -183,6 +182,8 @@ export async function createFalling(context, { plants, seed, weather }) {
   let [snow, leaves] = [0, 0];
   return {
     name: 'falling',
+    /** whether anything falls now */
+    falling: () => snow > 0 || leaves > 0,
     prepare() {
       const now = view();
       const [lies, out, turned] = now.subarray(32, 35); // (light.wgsl, Season)

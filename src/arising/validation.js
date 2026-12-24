@@ -1,4 +1,5 @@
 // @ts-check
+import { BODY_LAYERS } from './body-layers.js';
 import { lenses } from './lens.js';
 
 const ranges = {
@@ -19,6 +20,7 @@ const ranges = {
   windFrom: [0, 360],
   windGust: [0, 1],
   visibility: [0.1, 1000],
+  aurora: [0, 1],
 };
 
 export function describe(value) {
@@ -60,6 +62,8 @@ export function validate(v) {
   )
     invalid('date', v.date, 'a calendar date in YYYY-MM-DD format');
   validateSun(v.sun);
+  if ('layers' in v && !(Array.isArray(v.layers) && v.layers.every((one) => BODY_LAYERS.includes(one))))
+    invalid('layers', v.layers, `a list of ${BODY_LAYERS.join(', ')}`);
   if ('snow' in v && typeof v.snow !== 'boolean') invalid('snow', v.snow, 'true or false');
 }
 

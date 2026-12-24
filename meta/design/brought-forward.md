@@ -14,16 +14,16 @@ Shawn, 2026-12-23: "dig through all of the previous demos and all the cool thing
 | Mist and low fog in the valley | landfall's opening, terrain | needs its own low air: the haze alone leaves the sky behind it clear, and the mountains go flat | to do |
 | Ten breaths, one ensō | ten breaths, evening | a `breathing` leaf, below | done |
 | The hand, lit; a felt place | guide, human form | a light resting on a place of the person's body | |
-| Chakras, meridians, points, bones | human form | the person seen within: lines and lights in the body | |
+| Chakras, meridians, points, bones | human form | the person seen within: lines and lights in the body | done |
 | A person becoming a meadow | matter R11, evening | the person's ink goes out into flowers, and comes home | |
 | Ensō of petals | matter R11 | the ring's drops are petals of the meadow's flowers | |
 | The sun dividing into stars | matter R11 | the disc parts into drops that settle as the night's stars | |
-| Roots | guide | light growing from where the person sits, down and out through the ground | |
+| Roots | guide | a layer of the `body` leaf | done |
 | Footfalls | guide | a walk through the grass, a light at each step | |
 | Attention resting on the sky | guide, lying under the sky | a soft light where you press the sky | |
 | Two moons | Arising, a pair of moons | a second moon in the night | |
 | Rivers, eddies, standing waves | water labs | the river has them; more to show close up | |
-| Aurora | intention 8 | curtains in the northern night | |
+| Aurora | intention 8 | curtains in the northern night | done |
 | Falling leaves, falling snow | seasons | the trees that shed let their leaves go while they are shedding; in the cold, thick cloud snows | done |
 | Any look on any thing | looks, ink, board | the whole picture as ink on paper, or light on the dark | |
 
@@ -33,16 +33,33 @@ In the workshops a plant grew where real plants grow, from nothing, and could be
 Press the leaf and growth runs to that share, forward or back; all of it takes 16 seconds. Your gaze returns to the view the seed was opened from, so that you see it, and Back to the leaves brings you to the plant again. You may look about meanwhile. The grass comes up first, then the flowers. The biggest trees start first, the slightest last. Wood lengthens from its tips and thickens with its years, and a leaf opens where the tip has just been. Drawing back is the same way in reverse. The person, the rocks and the seed stay. With Still on it is simply there. The page's Growth slider does the same by hand.
 
 ## Weather
-A `weather` may be a leaf, as a `moment` may, and then has a `name`. Inside a world the word `weather` already means that world's own, so a leaf is a version of it: `weather { name = "Clear"; cumulus = 0 }` is otherwise as the scene has it, and `weather { name = "Fair" }` is the scene's own weather. (The design first said that what a leaf leaves out stays as it is on the page; the language's own scoping gives something simpler, a leaf that always means the same whole weather.) A weather must have all five of its inputs, so the prelude gives none. Pressed, it comes in 6 seconds, the wind blowing on from where it is; with Still, at once. The page has a slider for the clouds and one for the wind. The river's and the sea's ripples follow the wind's speed and way; their waves keep the shapes the scene's own wind gave them. Mist is left out: the haze alone leaves the sky behind clear.
+A `weather` may be a leaf, as a `moment` may, and then has a `name`. Inside a world the word `weather` already means that world's own, so a leaf is a version of it: `weather { name = "Clear"; cumulus = 0 }` is otherwise as the scene has it, and `weather { name = "Fair" }` is the scene's own weather. (The design first said that what a leaf leaves out stays as it is on the page; the language's own scoping gives something simpler, a leaf that always means the same whole weather.) A weather must have all six of its inputs, so the prelude gives none. Pressed, it comes in 6 seconds, the wind blowing on from where it is; with Still, at once. The page has a slider for the clouds and one for the wind. The river's and the sea's ripples follow the wind's speed and way; their waves keep the shapes the scene's own wind gave them. Mist is left out: the haze alone leaves the sky behind clear.
+
+## One thing becoming another
+`becoming { name; from; to }` is a leaf and only that, and like `breathing` a practice with a length. `from` and `to` are things, given as values and not by name: `becoming { name = "A meadow"; from = someone; to = flowers }`. What is `from` gives itself up as drops, which leave it from their places on it, travel, and settle at places on `to`; it stays so for a while, and then the drops go home and it is whole again. A thing takes part by one rule: it can say where its drops are, how large, and of what colour.
+
+The scene's own people take part, and the prelude gives five more: `sun`, `moon`, `stars`, `flowers` and `circle`. What is `from` is not drawn where its drops have left it; the light it casts on the world stays. If it is out of sight (the sun at night), a note says so.
+
+It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest its new place goes first. No drop fades in the air. Press the drops or Escape to bring it home early, as with the breathing. Only one practice goes on at a time: starting one lets the other go. With Still, nothing travels: the drops are at the one place, and then at the other.
+
+## The body, seen within
+`body { name; layers }` is a leaf: what the people's bodies show of what is within them, any of `"bones"`, `"meridians"`, `"chakras"` and `"roots"`, the Human Form's own words. An empty list is a body as it usually is. Pressed, your gaze goes to the nearest person, near enough to see it. The skin turns to clear dark glass from the ground up, and what is within shines: the skeleton, the fourteen meridians with light running along them, the seven chakras with the petals the tradition gives them (the crown's thousand drawn as thirty-two). Roots go out over the ground from where they sit, and leave the skin as it is. It is a state of the view, `layers`, as the growth is. The bones and the lines are CC BY-SA 4.0 data, with their credit in About.
+
+## The aurora, and meteors
+`weather` has a sixth input, `aurora`, 0 to 1: Landfall's curtains of light in the north, seen when it is dark and clear. The scene has some, and the page has a slider. Meteors are part of any dark sky, some hundreds an hour over the whole of it, and have no word.
+
+## Attention, resting
+Press the sky, or the land where nothing takes the press, and a soft light comes to rest there and stays for a few breaths: what you attend to is lit. No word in the scene; a drag still looks about, and a second press elsewhere moves it.
 
 ## Ten breaths
 `breathing` is a new kind, a leaf and only that: `input name; input count = 10; input inhale = 4s; input exhale = 6s`. `count` is a whole number of 1 or more, and both times are over 0. Pressed, a drop of light hangs in the air before you, at the Eye's height over the meadow. It swells as you breathe in. On each breath out it lays its share of a circle (one in `count`), and the grass leans with the breath's air. After the last breath the ring closes, turns once, and gathers back into the drop, which goes home to the stone. Your gaze comes level, and wide enough for the ring. Press the drop, or Escape, to let it go early; the next Escape goes back to the leaves, if one of them took you from them, and the last closes the plant. With Still on nothing travels: each arc is simply there when its breath is done, and the drop's light rises and falls. The page has a Breathe button.
 
 Language check
 - Words: `growth`, `grown` (the vegetation studies' word for the same share), `breathing`, `inhale`, `exhale`; and `Time`, a type beside `Length` and `Angle` (`4s`). `weather` and `moment` keep their meaning.
-- Kinds: a leaf is one of five: view, moment, growth, weather, breathing; or a shoot, with more leaves. Each has one stated effect.
+- Kinds: a leaf is one of seven: view, moment, growth, weather, body (states), breathing and, when built, becoming (practices); or a shoot, with more leaves. Each has one stated effect.
 - Kernel: `growth` is one number beside the date and the hour. `breathing` is a practice with a length, not a state of the world.
 - Second paths: `growth` is not the season: a bare branch in winter is a grown tree.
-- Holes: none open. The page has a slider for the clouds and one for the wind, and a Breathe button.
+- Built since: `body`, `layers` and its four words, `aurora`. Designed and not built: `becoming`, `from`, `to`, and the things the prelude would give.
+- Holes: the page has no control yet for `body` or `becoming` beside the seed's leaves. The page has sliders for the clouds, the wind and the aurora, and a Breathe button.
 
-Reviewed by Orin on 2026-12-24: approved with changes, all taken above.
+Growth, weather and breathing were reviewed by Orin on 2026-12-24 and approved with changes, all taken above; becoming, body and aurora on the same day, with their changes taken too.

@@ -22,7 +22,8 @@ world {
   // the longest day, at ten: a light wind from the east and a few clouds
   part opening = moment { date = "2026-06-21"; hour = 10 }
   part weather = weather {
-    cumulus = 0.28; windSpeed = 7.326819764473624m/s; windFrom = 81.5°; windGust = 0.75; visibility = 300km }
+    cumulus = 0.28; windSpeed = 7.326819764473624m/s; windFrom = 81.5°; windGust = 0.75; visibility = 300km
+    aurora = 0.45 }
 
   part coast = coast {
     course = course([
@@ -482,6 +483,13 @@ world {
         weather { name = "Fair" },
         weather { name = "Cloudy"; cumulus = 0.7; windSpeed = 9m/s; windGust = 0.8; visibility = 180km },
         weather { name = "Windy"; cumulus = 0.45; windSpeed = 17m/s; windGust = 1; visibility = 200km }] },
+      shoot { name = "The body"; leaves = [
+        body { name = "Bones"; layers = ["bones"] },
+        body { name = "Meridians"; layers = ["meridians"] },
+        body { name = "Chakras"; layers = ["chakras"] },
+        body { name = "Roots"; layers = ["roots"] },
+        body { name = "All"; layers = ["bones", "meridians", "chakras", "roots"] },
+        body { name = "Skin"; layers = [] }] },
       breathing { name = "Ten breaths" }
     ]
   }

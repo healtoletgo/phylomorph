@@ -52,7 +52,14 @@
       "zenith": [0.10003905106635166, 0.3399938621287441, 0.7399404135754767]
     }
   },
-  "weather": { "cumulus": 0.28, "windGust": 0.75, "windSpeed": 7.326819764473624, "windFrom": 81.5, "visibility": 300 },
+  "weather": {
+    "cumulus": 0.28,
+    "windGust": 0.75,
+    "aurora": 0.45,
+    "windSpeed": 7.326819764473624,
+    "windFrom": 81.5,
+    "visibility": 300
+  },
   "meadow": {
     "seed": 904324,
     "height": [0.29, 0.81],

@@ -11,12 +11,12 @@ const RUN = 5;
 const FINGER = 26;
 
 /**
- * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
+ * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
  *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
  */
-export function createChoices({ canvas, seeds, breathing, current, change, stop, still, busy }) {
+export function createChoices({ canvas, seeds, breathing, within, current, change, stop, still, busy }) {
   const box = document.createElement('div');
   box.className = 'choices';
   const back = document.createElement('button');
@@ -66,6 +66,11 @@ export function createChoices({ canvas, seeds, breathing, current, change, stop,
       toPlant(seed);
     } else if (leaf.view) {
       glide({ yaw: leaf.view.pan, pitch: leaf.view.tilt, fov: leaf.view.fov }, TURN * 1.4);
+      back.hidden = false;
+    } else if (leaf.body) {
+      change({ layers: leaf.body.layers });
+      const gaze = within.frame(canvas.width, canvas.height);
+      if (gaze) glide(gaze, TURN * 1.4);
       back.hidden = false;
     } else if (leaf.growth || leaf.weather || leaf.breathing) {
       // these are seen from where one was

@@ -32,9 +32,10 @@ buildSync({
   logLevel: 'error',
 });
 const { things } = await import('./arising-things.ts'); // (it reads the v8.json written above)
-const { json, bin } = things();
+const { json, bin, inside } = await things();
 writeFileSync(`${out}/things.json`, JSON.stringify(json));
 writeFileSync(`${out}/people.bin`, bin);
+writeFileSync(`${out}/within.bin`, inside);
 const glue = `${out}/arising.js`;
 writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));
 writeFileSync(`${out}/built.txt`, `${id}\n`);

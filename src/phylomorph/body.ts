@@ -45,7 +45,7 @@ interface Mesh {
   breath?: Int16Array;
 }
 export type Bones = Mesh & { tri: Uint16Array };
-interface BoneFile {
+export interface BoneFile {
   format: string;
   body: { triangles: number; tri_sha256_16: string };
   quant: { lo: number[]; hi: number[] };
@@ -103,11 +103,14 @@ function measureSurface(m: Mesh, tri: Uint16Array): void {
   for (let i = 0; i < m.size.length; i++) m.size[i] = Math.sqrt(m.size[i] ?? 0);
 }
 
-/** The fitted anatomy the Human Form explorer loads, with one rigid joint per piece. */
-export async function loadBones(body: Body): Promise<Bones> {
+async function fetchBones(): Promise<BoneFile> {
   const response = await fetch('../human-form/bones.json');
   if (!response.ok) throw new Error(`Bone file returned ${response.status}`);
-  const d = (await response.json()) as BoneFile;
+  return (await response.json()) as BoneFile;
+}
+/** The fitted anatomy the Human Form explorer loads, with one rigid joint per piece. */
+export async function loadBones(body: Body, file?: BoneFile): Promise<Bones> {
+  const d = file ?? (await fetchBones());
   const T = body.triangles;
   if (d.format !== 'bell-bones 1' || d.body.triangles * 3 !== T.length)
     throw new Error('The bones were fitted to a different body');

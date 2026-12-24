@@ -4,6 +4,7 @@
 // the sky, and which of WAYS ways of the sky the rest of the body leaves free (people.js reads them for its own shade).
 import { readFileSync } from 'node:fs';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
+import type { Stood } from './arising-within.ts';
 
 /** the ways of the sky a corner knows: spread evenly over the half of it above. people.js is
  * told how many, and lays them the same way */
@@ -61,6 +62,10 @@ function placed(from: Body, layer: Exclude<Layer, 'bones'>, pose: string, facing
     0,
     fitOf(from, layer, clip, 0),
   );
+  return turned(out, facing);
+}
+/** places in the body's own axes, in place, in the Eye's and turned to a bearing */
+export function turned(out: Float32Array, facing: number): Float32Array {
   const [c, s] = [Math.cos((facing * Math.PI) / 180), Math.sin((facing * Math.PI) / 180)];
   for (let i = 0; i < out.length; i += 3) {
     const [x, z] = [out[i] as number, out[i + 2] as number];
@@ -70,7 +75,7 @@ function placed(from: Body, layer: Exclude<Layer, 'bones'>, pose: string, facing
   return out;
 }
 /** the way each corner faces: its triangles', by their area (the Eye's axes are left handed: the turn is reversed) */
-function facings(at: Float32Array, triangles: Uint16Array): Float32Array {
+export function facings(at: Float32Array, triangles: Uint16Array): Float32Array {
   const n = new Float32Array(at.length);
   for (let t = 0; t < triangles.length; t += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => 3 * (triangles[t + k] as number)) as [number, number, number];
@@ -181,9 +186,10 @@ function volume(at: Float32Array, triangles: Uint16Array): (x: number, y: number
 }
 
 /** Every person's surface, one after another: the corners, then the triangles (counted from their own first corner). */
-export function people(given: readonly Person[]): { ways: number; shown: Shown[]; bin: Uint8Array } {
+export function people(given: readonly Person[]): { ways: number; shown: Shown[]; bin: Uint8Array; stood: Stood[] } {
   const corners: ArrayBuffer[] = [];
   const indices: Uint16Array[] = [];
+  const stood: Stood[] = [];
   let [corner, index] = [0, 0];
   const shown = given.map((person): Shown => {
     const { poses } = body().h;
@@ -209,6 +215,7 @@ export function people(given: readonly Person[]): { ways: number; shown: Shown[]
       return k === 1 ? lo : (lo + hi) / 2;
     });
     for (let i = 0; i < at.length; i++) at[i] = (at[i] as number) - (ends[i % 3] as number);
+    stood.push({ person, from, skin: at.slice(0, 3 * count), ends });
     const inside = volume(at, triangles);
     const data = new ArrayBuffer((at.length / 3) * CORNER);
     const view = new DataView(data);
@@ -258,5 +265,5 @@ export function people(given: readonly Person[]): { ways: number; shown: Shown[]
     bin.set(new Uint8Array(t.buffer, t.byteOffset, t.byteLength), to);
     to += t.byteLength;
   }
-  return { ways: WAYS, shown, bin };
+  return { ways: WAYS, shown, bin, stood };
 }

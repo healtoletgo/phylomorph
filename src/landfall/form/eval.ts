@@ -17,6 +17,8 @@
 // is a `not-lowerable` error at its span; the
 // evaluation is lazy, so `check` forces every member and that is the checker.
 
+// @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
+import { BODY_LAYERS } from '../../arising/body-layers.js';
 import {
   add,
   blur,
@@ -1348,6 +1350,7 @@ export interface Weather {
   windFrom: number;
   windGust: number;
   visibility: number;
+  aurora: number;
 }
 /** another person, still: where they are, the bearing they face, their pose and age in years */
 export interface Person {
@@ -1360,12 +1363,13 @@ export interface Person {
   clothes: Matter;
 }
 /** a leaf is what it gives when pressed: a view, a moment (what it leaves out stays as it is), a growth, a
- * whole weather, a breathing, or more leaves */
+ * whole weather, a body, a breathing, or more leaves */
 export type Leaf =
   | { name: string; view: { pan: number; tilt: number; fov: number } }
   | { name: string; moment: { date?: string; hour?: number } }
   | { name: string; growth: { grown: number } }
   | { name: string; weather: Weather }
+  | { name: string; body: { layers: string[] } }
   | { name: string; breathing: { count: number; inhale: number; exhale: number } }
   | { name: string; leaves: Leaf[] };
 export interface Seed {
@@ -1432,7 +1436,8 @@ const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?
 const THINGS = ['rock', 'person', 'seed', ...PLANTS] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
 /** the prelude's forms a seed's leaf may be, by the form itself */
-const LEAVES = ['view', 'moment', 'growth', 'weather', 'breathing', 'shoot'] as const;
+const LEAVES = ['view', 'moment', 'growth', 'weather', 'body', 'breathing', 'shoot'] as const;
+const WITHIN: readonly string[] = BODY_LAYERS;
 const leafForms = new WeakMap<Obj, (typeof LEAVES)[number]>();
 const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   for (let l: Obj | null = v; l; l = l.base) {
@@ -1600,7 +1605,11 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
     let leaf: (typeof LEAVES)[number] | undefined;
     for (let l: Obj | null = item.t === 'obj' ? item : null; l && !leaf; l = l.base) leaf = leafForms.get(l);
     if (item.t !== 'obj' || !leaf)
-      return wrong('leaves', 'each leaf to be a view, a moment, a growth, a weather, a breathing or a shoot', eg);
+      return wrong(
+        'leaves',
+        'each leaf to be a view, a moment, a growth, a weather, a body, a breathing or a shoot',
+        eg,
+      );
     const said = given(item, 'name', at);
     if (said?.t !== 'str' || !said.v.trim()) return wrong('leaves', `a name for each leaf (a ${leaf} has none)`, eg);
     const name = said.v;
@@ -1613,6 +1622,13 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
     }
     if (leaf === 'growth') return { name, growth: growthOf(item, at, own) };
     if (leaf === 'weather') return { name, weather: weatherOf(item, at, own) };
+    if (leaf === 'body') {
+      const shows = given(item, 'layers', at);
+      const names = shows?.t === 'list' ? shows.items.map((one) => (one.t === 'str' ? one.v : '')) : null;
+      if (!names?.every((one) => WITHIN.includes(one)))
+        return own('layers', `a list, of any of ${WITHIN.map((one) => `"${one}"`).join(', ')}`, 'layers = ["bones"]');
+      return { name, body: { layers: names } };
+    }
     if (leaf === 'breathing') {
       const count = given(item, 'count', at);
       if (count?.t !== 'num' || count.dim !== 'none' || !Number.isInteger(count.v) || count.v < 1)
@@ -1649,7 +1665,7 @@ function listed(leaves: Leaf[], views: World['views'], at: Span): void {
 function weatherOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Weather {
   const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 0.3`);
   return {
-    ...{ cumulus: share('cumulus'), windGust: share('windGust') },
+    ...{ cumulus: share('cumulus'), windGust: share('windGust'), aurora: share('aurora') },
     windSpeed: between(v, 'windSpeed', [0, 60], 'speed', at, wrong, 'windSpeed = 5m/s'),
     windFrom: between(v, 'windFrom', [0, 360], 'angle', at, wrong, 'windFrom = 270°'),
     visibility: between(v, 'visibility', [100, 1e6], 'length', at, wrong, 'visibility = 40km'),

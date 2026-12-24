@@ -17,8 +17,8 @@ const CONSTANTS = 48;
 const drawing = (ways) => /* wgsl */ `
 struct Person {
   foot: vec4f,      // where they are, from the Eye (east, up, north), and how far they reach from it
-  skin: vec4f,
-  clothes: vec4f,
+  skin: vec4f,      // w: how much of them has turned to glass (within.js), from the ground up
+  clothes: vec4f,   // w: how tall they are
 }
 @group(1) @binding(0) var<uniform> person: Person;
 struct Corner {
@@ -70,7 +70,13 @@ fn way(i: i32) -> vec3f {
   let open = 0.25 + 0.75 * p.open;
   let colour = pow(mix(person.skin.rgb, person.clothes.rgb, p.cloth), vec3f(2.2));
   let light = direct_evaluate(vec3f(0.0)) * lit + fill_evaluate(n) * open;
-  return vec4f(shown(weathered(colour * light, p.at)), 1.0);
+  let seen = shown(weathered(colour * light, p.at));
+  if person.skin.w <= 0.0 { return vec4f(seen, 1.0); }
+  // clear dark glass: its rim catches the light, and it is dark enough for what shines within
+  let rim = pow(1.0 - max(dot(n, v), 0.0), 2.5);
+  let glass = 0.10 * seen + vec3f(0.012, 0.022, 0.045) + (0.10 * seen + vec3f(0.10, 0.20, 0.32)) * rim;
+  let up = (p.at.y - person.foot.y) / person.clothes.w;
+  return vec4f(mix(seen, glass, clamp((person.skin.w * 1.15 - up) / 0.15, 0.0, 1.0)), 1.0);
 }
 `;
 
@@ -151,7 +157,6 @@ export async function createPeople(
     depthStencil: shade.solid.depthStencil,
   });
   stats.pipelineBuilds++;
-  const linear = (c) => [...c, 0];
   const shown = people.map((person) => {
     const constants = gpu.buffer({
       label: 'Arising person',
@@ -162,6 +167,7 @@ export async function createPeople(
     return { person, constants, bound, box: /** @type {number[]|null} */ (null), hidden: false };
   });
 
+  let clear = 0;
   function setTerrain(packed) {
     const land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
     for (const one of shown) {
@@ -170,7 +176,7 @@ export async function createPeople(
       device.queue.writeBuffer(
         one.constants,
         0,
-        Float32Array.of(x, up, -z, 0.5 * width, ...linear(skin), ...linear(clothes)),
+        Float32Array.of(x, up, -z, 0.5 * width, ...skin, clear, ...clothes, height),
       );
       one.box = [x - width / 2, x + width / 2, up - 0.3, up + height, -z - width / 2, -z + width / 2];
       one.hidden = land.hides(x, -z, width / 2, up + height);
@@ -198,6 +204,11 @@ export async function createPeople(
       drawBoxes(pass, people.length);
     },
     setTerrain,
+    /** How much of them is glass, 0 to 1: what is within shows (within.js). */
+    glass(share) {
+      clear = share;
+      for (const { constants } of shown) device.queue.writeBuffer(constants, 28, Float32Array.of(share));
+    },
     destroy() {
       for (const buffer of [cornerBuffer, indexBuffer, casters, ...shown.map((one) => one.constants)]) gpu.free(buffer);
     },
