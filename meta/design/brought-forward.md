@@ -119,6 +119,10 @@ Language check
 ### The person has a face
 Shawn, 2026-12-24: "the body should have a face by default... We should lead with the face version." The explorer already opens with Face 1; the bake took it away. Now the bake keeps it, with the eyes, lowered as the explorer's are. The page paints the iris and pupil at the explorer's angles, and colours the lips and brows by its own marks for them. The teeth and tongue are left out, as every pose keeps the lips closed. The scene's person faces 240° where they faced 50°, so that their face is seen and the long poses go over open ground, clear of the rocks. Where light turns to shade the skin glowed a wide red, too much on a face: its reach is half what it was, over the whole body. There is no word for it in a scene: a person has a face. The faceless head remains the explorer's `face=faceless`, and the older pages keep the body they had.
 
+### Each leg has its own cloth
+
+Shawn, 2026-12-24: "what is going on with the upper legs here?" The explorer wrapped both legs as one shape down to 8 cm below the crotch while they lay within 2 cm of each other, with the fabric straight across between the thighs: a flap 20 cm across, and Arising lit it as if it had not moved. The wrap now ends at the crotch, whole from 4 cm over it, so it still spans the cleft of the seat and nothing spans the legs. The longest stretched edge of the trousers, standing, is 6 cm where it was 20.
+
 ## Attending
 `attending { name; on; breaths = 1; inhale = 4s; exhale = 6s }` is a leaf and, like `breathing`, a practice with a length. `on` is a list of one thing or more (an empty one is refused by name), and attention rests on each in turn for `breaths` breaths, a whole number of 1 or more; both times are over 0. The light is the one a selection has: it brightens on each breath in and softens on each breath out, and the page says which breath it is, as it does for the breathing. The same thing twice running has two turns.
 

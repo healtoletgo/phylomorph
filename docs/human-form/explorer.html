@@ -1208,11 +1208,11 @@ function clothSolve() { // the cloth's rest shape on the morphed body: each poin
   for (let i = 0; i < N; i++) { const v = V[i] * 3; for (let a = 0; a < 3; a++) c[i * 3 + a] = POS[v + a] + NRM[v + a] * base[i]; }
   const g0 = CLOTH.garments[0]; let cy = 1e9; for (let i = g0.v[0]; i < g0.v[1]; i++) { const v = V[i] * 3; if (Math.abs(POS[v]) < 0.006 && POS[v + 1] < cy) cy = POS[v + 1]; }
   CLOTH.cy = cy; // the crotch's lowest point: the wrap is measured from it
-  { // the leggings' pelvis, from the waistband to where the wrap ends below the crotch: wrapped in the pose itself (clothPose)
-    const bk = []; for (let i = g0.v[0]; i < g0.v[1]; i++) if (POS[V[i] * 3 + 1] > cy - CLOTH_WRAP[1]) bk.push(i);
+  { // the leggings' pelvis, from the waistband to the crotch: wrapped in the pose itself (clothPose)
+    const bk = []; for (let i = g0.v[0]; i < g0.v[1]; i++) if (POS[V[i] * 3 + 1] > cy + CLOTH_WRAP[1]) bk.push(i);
     if (!CLOTH.back || CLOTH.back.length !== bk.length || bk.some((i, k) => CLOTH.back[k] !== i)) {
       const inB = new Uint8Array(N); for (const i of bk) inB[i] = 1; const over = []; for (let i = 0; i < N; i++) if (under[i] >= 0 && inB[under[i]]) over.push(i);
-      const torso = BODY.H.parts.indexOf('torso') + 1; for (let i = g0.v[0]; i < g0.v[1]; i++) CLOTH.part[i] = POS[V[i] * 3 + 1] > cy - CLOTH_WRAP[0] ? torso : BODY.part[V[i]]; // the wrapped part is one sheet with the trunk, as a bridge is
+      const torso = BODY.H.parts.indexOf('torso') + 1; for (let i = g0.v[0]; i < g0.v[1]; i++) CLOTH.part[i] = POS[V[i] * 3 + 1] > cy + CLOTH_WRAP[0] ? torso : BODY.part[V[i]]; // the wrapped part is one sheet with the trunk, as a bridge is
       if (GL.cPart) { GL.gl.bindBuffer(GL.gl.ARRAY_BUFFER, GL.cPart); GL.gl.bufferSubData(GL.gl.ARRAY_BUFFER, 0, CLOTH.part); }
       CLOTH.back = Uint32Array.from(bk); CLOTH.backOver = Uint32Array.from(over); }
     if (!CLOTH.own0) CLOTH.own0 = new Float32Array(N * 3); CLOTH.poseKey = ''; }
@@ -1289,17 +1289,15 @@ function clothNormals() { const { N, pos, nrm, tri } = CLOTH;
   for (let i = 0; i < N * 3; i += 3) { const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1; nrm[i] /= l; nrm[i + 1] /= l; nrm[i + 2] /= l; }
 }
 const clothesShown = () => state.layers.clothes && CLOTH.ok;
-const CLOTH_WRAP = [0.08, 0.14], CLOTH_LEGS_GAP = [0.02, 0.04]; // the wrap: whole down to 8 cm below the crotch, gone by 14 cm; the legs are one section while they lie within 2 cm of each other, two by 4 cm (the least distance, as posed, between the two legs' points in a section)
+const CLOTH_WRAP = [0.04, 0]; // metres over the crotch: the wrap is whole from the first up, and gone by the second (each leg has its own cloth)
 const CLOTH_EVERY = 6, CLOTH_SETTLE = 150; // while a pose moves, the push-out every 6th change; the whole pass 150 ms after it stops
 const CLOTH_CLEAR = 0.0012; // the least a cloth point lies off the posed skin (other than its own), after the pose
 const CLOTH_LONG = 0.02; // a move longer than this checks its middle as well as its end: it cannot pass through skin and out the far side
 const CLOTH_BIN = 0.0035, CLOTH_SLAB = 2; // the wrap's sections: 3.5 mm bins, each section two bins to either side (7 mm, as the build's sections for the shirt: the mesh's rows are about 1 cm apart)
 /** the leggings' pelvis in the pose: a shrink-wrap. Cut into level sections at rest (as posed: each section's plane is its points' own turns of the
  *  rest up and back), each cloth point in a section moves onto the section's convex hull (its nearest point on it, as far as it is deep):
- *  the buttocks two rounded shapes with the fabric straight across the cleft, the front of the pelvis one surface, the fabric straight across
- *  between the thighs (the gusset). Below the crotch the legs are one section while they are close (CLOTH_LEGS_GAP: least distance, as posed,
- *  between the two legs' points in it) and each its own section as they part, so the crotch is a seam. Whole down to CLOTH_WRAP[0] below the
- *  crotch, gone by CLOTH_WRAP[1]. A move gives way where it would pass into other skin. Then every cloth point is kept CLOTH_CLEAR off the posed
+ *  the buttocks two rounded shapes with the fabric straight across the cleft, the front of the pelvis one surface. Whole from CLOTH_WRAP[0]
+ *  over the crotch, gone by the crotch, so nothing spans the legs. A move gives way where it would pass into other skin. Then every cloth point is kept CLOTH_CLEAR off the posed
  *  skin (the push-out). Written back to rest coordinates through each point's own skinning, so the graphics card poses it as it poses the rest;
  *  its normals are the wrapped cloth's own. Once per change of pose or body. */
 /** the cloth as the graphics card poses it (the same blend, the same spans), on the processor: into C; each point's own turn (a unit quaternion) into Q.
@@ -1356,7 +1354,7 @@ function clothPose() {
   W.T.set(W.L); W.v.fill(0); const ord = W.ord.sort((a, b) => W.bin[a] - W.bin[b]), ss = (a, b, x) => { const v = Math.min(Math.max((x - a) / (b - a), 0), 1); return v * v * (3 - 2 * v); };
   const PX = new Float64Array(nb), PZ = new Float64Array(nb), PO = new Uint32Array(nb), HX = new Float64Array(nb + 1), HZ = new Float64Array(nb + 1);
   const cross = (o, a, b) => (HX[a] - HX[o]) * (PZ[b] - HZ[o]) - (HZ[a] - HZ[o]) * (PX[b] - HX[o]); // turn at the hull's last two, toward point b
-  const wrap = (ks, core, f, split) => { // each core point out onto the convex hull of the section ks, times f (and the wrap's weight at its level)
+  const wrap = (ks, core) => { // each core point out onto the convex hull of the section ks, times the wrap's weight at its level
     const u = [0, 0, 0], bw = [0, 0, 0]; for (const k of ks) for (let a = 0; a < 3; a++) { u[a] += UB[k * 6 + a]; bw[a] += UB[k * 6 + 3 + a]; } // the section's plane: up, back (square to it), across
     let l = Math.hypot(...u); u[0] /= l; u[1] /= l; u[2] /= l; const du = bw[0] * u[0] + bw[1] * u[1] + bw[2] * u[2], bk = [bw[0] - du * u[0], bw[1] - du * u[1], bw[2] - du * u[2]];
     l = Math.hypot(...bk); bk[0] /= l; bk[1] /= l; bk[2] /= l; const ac = [u[1] * bk[2] - u[2] * bk[1], u[2] * bk[0] - u[0] * bk[2], u[0] * bk[1] - u[1] * bk[0]];
@@ -1364,26 +1362,23 @@ function clothPose() {
     const n = ks.length; for (let m = 0; m < n; m++) { PX[m] = X(ks[m]); PZ[m] = Z(ks[m]); PO[m] = m; } const po = PO.subarray(0, n).sort((a, c) => PX[a] - PX[c] || PZ[a] - PZ[c]);
     let hn = 0; const push = (m) => { while (hn >= 2 && cross(hn - 2, hn - 1, m) <= 0) hn--; HX[hn] = PX[m]; HZ[hn] = PZ[m]; hn++; }; // the hull, both halves (monotone chain)
     for (let q = 0; q < n; q++) push(po[q]); for (let q = n - 2, t = hn + 1; q >= 0; q--) { const m = po[q]; while (hn >= t && cross(hn - 2, hn - 1, m) <= 0) hn--; HX[hn] = PX[m]; HZ[hn] = PZ[m]; hn++; }
-    const cn = [[0, 0, 0], [0, 0, 0]]; for (const k of ks) { const q = split ? (own0[back[k] * 3] < 0 ? 1 : 0) : 0; cn[q][0] += X(k); cn[q][1] += Z(k); cn[q][2]++; } // its centre (each leg's, while the legs are one section)
-    for (const c of cn) if (c[2]) { c[0] /= c[2]; c[1] /= c[2]; } const mid = split && cn[0][2] && cn[1][2] ? (cn[0][0] + cn[1][0]) / 2 : null; // and the line between the legs
+    const cn = [[0, 0, 0], [0, 0, 0]]; for (const k of ks) { const q = own0[back[k] * 3] < 0 ? 1 : 0; cn[q][0] += X(k); cn[q][1] += Z(k); cn[q][2]++; } // each side's centre
+    for (const c of cn) if (c[2]) { c[0] /= c[2]; c[1] /= c[2]; } const mid = cn[0][2] && cn[1][2] ? (cn[0][0] + cn[1][0]) / 2 : null; // and the line between the sides
     let mf = 1e9, mb = -1e9; if (mid !== null) for (let e = 0; e + 1 < hn; e++) { const ax = HX[e], ex = HX[e + 1] - ax; if ((ax - mid) * (HX[e + 1] - mid) > 0 || Math.abs(ex) < 1e-9) continue; const zm = HZ[e] + (mid - ax) / ex * (HZ[e + 1] - HZ[e]); mf = Math.min(mf, zm); mb = Math.max(mb, zm); } // where it meets the hull, in front and behind
-    for (const k of core) { const q = split ? (own0[back[k] * 3] < 0 ? 1 : 0) : 0, cx = cn[q][0], cz = cn[q][1], dx = X(k) - cx, dz = Z(k) - cz, r = Math.hypot(dx, dz); if (r < 1e-6) continue;
-      const ux = dx / r, uz = dz / r; let rh = 1e9; // out from its centre through it, to the hull (or, reaching the line between the legs first, to where that line meets the hull)
+    for (const k of core) { const q = own0[back[k] * 3] < 0 ? 1 : 0, cx = cn[q][0], cz = cn[q][1], dx = X(k) - cx, dz = Z(k) - cz, r = Math.hypot(dx, dz); if (r < 1e-6) continue;
+      const ux = dx / r, uz = dz / r; let rh = 1e9; // out from its centre through it, to the hull (or, reaching the line between the sides first, to where that line meets the hull)
       for (let e = 0; e + 1 < hn; e++) { const ax = HX[e], az = HZ[e], ex = HX[e + 1] - ax, ez = HZ[e + 1] - az, den = ux * ez - uz * ex; if (Math.abs(den) < 1e-12) continue;
         const t = ((ax - cx) * ez - (az - cz) * ex) / den, w = ((ax - cx) * uz - (az - cz) * ux) / den; if (t > 0 && w >= -1e-9 && w <= 1 + 1e-9 && t < rh) rh = t; }
       let tx = cx + ux * rh, tz = cz + uz * rh; const tm = mid !== null && (mid - cx) * ux > 0 ? (mid - cx) / ux : 1e9;
       if (tm < rh) { if (tm <= r || mb < mf) continue; tx = mid; tz = uz > 0 ? mb : mf; } else if (!(rh > r) || rh > 1) continue;
-      const sv = f * ss(cy - CLOTH_WRAP[1], cy - CLOTH_WRAP[0], own0[back[k] * 3 + 1]), mx = (tx - cx - dx) * sv, mz = (tz - cz - dz) * sv;
+      const sv = ss(cy + CLOTH_WRAP[1], cy + CLOTH_WRAP[0], own0[back[k] * 3 + 1]), mx = (tx - cx - dx) * sv, mz = (tz - cz - dz) * sv;
       for (let a = 0; a < 3; a++) W.T[k * 3 + a] += mx * ac[a] + mz * bk[a]; W.v[k] = Math.max(W.v[k], sv); } };
-  let lo = 0; const all = [], core = [], side = [[], []], sc = [[], []], leg = [[], []];
+  let lo = 0; const all = [], core = [];
   for (let s0 = 0; s0 < nb;) { const b = W.bin[ord[s0]]; let s1 = s0; while (s1 < nb && W.bin[ord[s1]] === b) s1++;
     while (lo < nb && W.bin[ord[lo]] < b - CLOTH_SLAB) lo++; let hi = s1; while (hi < nb && W.bin[ord[hi]] <= b + CLOTH_SLAB) hi++;
-    all.length = core.length = 0; for (const q of [side, sc, leg]) q[0].length = q[1].length = 0;
-    for (let m = lo; m < hi; m++) { const k = ord[m], i = back[k], sd_ = own0[i * 3] < 0 ? 1 : 0; all.push(k); side[sd_].push(k); if (own0[i * 3 + 1] < cy) leg[sd_].push(k); if (m >= s0 && m < s1) { core.push(k); sc[sd_].push(k); } }
-
-    let g = 0; if (leg[0].length && leg[1].length) { g = 1e9; for (const j of leg[0]) for (const k of leg[1]) g = Math.min(g, (W.L[j * 3] - W.L[k * 3]) ** 2 + (W.L[j * 3 + 1] - W.L[k * 3 + 1]) ** 2 + (W.L[j * 3 + 2] - W.L[k * 3 + 2]) ** 2); g = Math.sqrt(g); }
-    const two = ss(CLOTH_LEGS_GAP[0], CLOTH_LEGS_GAP[1], g); // the legs as one section, or two
-    if (two < 1 && all.length >= 3) wrap(all, core, 1 - two, true); if (two > 0) for (const q of [0, 1]) if (side[q].length >= 3) wrap(side[q], sc[q], two, false);
+    all.length = core.length = 0;
+    for (let m = lo; m < hi; m++) { all.push(ord[m]); if (m >= s0 && m < s1) core.push(ord[m]); }
+    if (all.length >= 3) wrap(all, core);
     s0 = s1; }
   for (let k = 0; k < nb; k++) { if (!W.v[k]) continue; // a move never carries the cloth into other skin (a fold the pose closes: the thigh against the belly in lotus): it gives way by halves
     const at = (f) => [0, 1, 2].map((a) => W.L[k * 3 + a] + f * (W.T[k * 3 + a] - W.L[k * 3 + a])), clear = ([x, y, z]) => { const q = near(x, y, z, -1); return q < 0 || sd(x, y, z, q) >= CLOTH_CLEAR; };
