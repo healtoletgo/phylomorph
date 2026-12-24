@@ -135,9 +135,9 @@ export function createAttending({ attention, people, levels, still, far }) {
     },
     /** Begin. What comes back is where to look first and what was passed over, or why there is nothing to attend to.
      * @param {{on: any[], breaths: number, inhale: number, exhale: number}} of @param {any} v the view @param {Gaze} gaze where
-     *   one looked before @param {(gaze: Gaze, first: boolean) => void} lead turns the gaze to the next
+     *   one looked before @param {{lead: (gaze: Gaze, first: boolean) => void}} with_ `lead` turns the gaze to the next
      * @returns {{gaze: Gaze, passed: string} | {hidden: string}} */
-    start({ on, breaths, inhale, exhale }, v, gaze, lead) {
+    start({ on, breaths, inhale, exhale }, v, gaze, { lead }) {
       const all = on.map((thing) => find(thing, v, gaze));
       const seen = /** @type {Seen[]} */ (all.filter((one) => !('hidden' in one)));
       const passed = [...new Set(all.map((one) => ('hidden' in one ? one.hidden : '')))].join(' ').trim();

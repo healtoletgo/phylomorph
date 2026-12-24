@@ -18,7 +18,7 @@ function moonFrom(v) {
 }
 
 /**
- * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, walking: Awaited<ReturnType<typeof import('./walking.js').createWalking>>, attending: ReturnType<typeof import('./attending.js').createAttending>, unpin: () => void, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
+ * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, walking: Awaited<ReturnType<typeof import('./walking.js').createWalking>>, attending: ReturnType<typeof import('./attending.js').createAttending>, unpin: () => void, bell: ReturnType<typeof import('./bell.js').createBell>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
  *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
@@ -30,6 +30,7 @@ export function createChoices({
   becoming,
   walking,
   attending,
+  bell,
   within,
   current,
   change,
@@ -78,8 +79,7 @@ export function createChoices({
     breathing,
     becoming,
     walking,
-    attending,
-    ...{ seeds, current },
+    ...{ attending, bell, seeds, current },
     turn: (gaze) => glide(gaze, TURN * 1.4),
     lead: (gaze, first) => turn(gaze, TURN * 1.4, first),
   });
@@ -96,8 +96,8 @@ export function createChoices({
       const gaze = within.frame(canvas.width, canvas.height);
       if (gaze) glide(gaze, TURN * 1.4);
       back.hidden = false;
-    } else if (leaf.becoming || leaf.walking || leaf.attending) {
-      if (practices.begin(leaf, before ?? current(), unpin)) back.hidden = before === null;
+    } else if (leaf.becoming || leaf.walking || leaf.attending || leaf.bell) {
+      if (practices.begin(leaf, before ?? current(), unpin, seed)) back.hidden = before === null;
     } else if (leaf.sky) {
       change({ moons: leaf.sky.moons });
       const there = leaf.sky.moons > 0 ? moonFrom(current()) : before;

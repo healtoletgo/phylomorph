@@ -40,6 +40,9 @@ test('leaves that say what they may', () => {
     'sky { name = "A"; moons = 0 }',
     'look { name = "A"; style = "none" }',
     'walking { name = "A"; count = 1 }',
+    'bell { name = "A"; count = 108; interval = 3s }',
+    'becoming { name = "A"; from = words { text = "this" }; to = words { text = "that" } }',
+    'becoming { name = "A"; from = someone; to = words { text = "no\\none" } }',
   ])
     withLeaf(leaf);
 });
@@ -49,6 +52,13 @@ test('an attending takes only what has a place', () => {
   refused('attending { name = "A"; on = [sun]; breaths = 0.5 }', /"breaths" to be a whole number/);
   refused('attending { name = "A"; on = [person { where = @N/4m }] }', /stands nowhere/);
   refused('attending { name = "A"; on = [view { name = "X"; pan = 3°; tilt = 0°; fov = 20° }] }', /does not list/);
+});
+test('words say something, and a becoming changes something', () => {
+  refused('becoming { name = "A"; from = sun; to = words { text = " " } }', /words that say something/);
+  refused('becoming { name = "A"; from = words { text = "a" }; to = words { text = "a" } }', /become what it is/);
+  refused('becoming { name = "A"; from = someone; to = someone }', /become what it is/);
+  refused('attending { name = "A"; on = [words { text = "a" }] }', /a list of one thing or more/);
+  refused('bell { name = "A"; count = 0 }', /"count" to be a whole number/);
 });
 test('a view leaf is one of the views, by its name too', () => {
   refused('north { name = "Another" }', /does not list/);

@@ -343,6 +343,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
           becoming: runtime.becoming(),
           walking: runtime.walking(),
           attending: runtime.attending(),
+          bell: runtime.bell(),
           current,
           stop,
         },

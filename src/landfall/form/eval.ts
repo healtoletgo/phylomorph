@@ -1272,7 +1272,7 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
         if (kind && v.t === 'obj') thingForms.set(v, kind);
         const leaf = LEAVES.find((k) => k === l.name);
         if (leaf && v.t === 'obj') leafForms.set(v, leaf);
-        const named = NAMED.find((k) => k === l.name);
+        const named = NAMES.find((k) => k === l.name);
         if (named && v.t === 'obj') namedForms.set(v, named);
       }
     } catch (e) {
@@ -1380,6 +1380,7 @@ export type Leaf =
   | { name: string; becoming: { from: Thing; to: Thing } }
   | { name: string; sky: { moons: number } }
   | { name: string; look: { style: string } }
+  | { name: string; bell: { count: number; interval: number } }
   | { name: string; walking: { count: number; interval: number } }
   | { name: string; attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { name: string; breathing: { count: number; inhale: number; exhale: number } }
@@ -1459,18 +1460,27 @@ const LEAVES = [
   'breathing',
   'becoming',
   'walking',
+  'bell',
   'attending',
   'shoot',
 ] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
-const NAMED = ['sun', 'moon', 'stars', 'flowers', 'circle'] as const;
-const namedForms = new WeakMap<Obj, (typeof NAMED)[number]>();
-/** one of them, or a person by their number among the world's people */
-export type Thing = (typeof NAMED)[number] | { person: number };
+const NAMED = {
+  ...{ sun: 'placed', moon: 'placed', stars: 'placed', flowers: 'placed' },
+  // (nowhere until a becoming lays them)
+  ...{ circle: 'laid', words: 'laid' },
+} as const;
+type Named = keyof typeof NAMED;
+type Placed = { [N in Named]: (typeof NAMED)[N] extends 'placed' ? N : never }[Named];
+const NAMES = Object.keys(NAMED) as Named[];
+const isPlaced = (one: Named): one is Placed => NAMED[one] === 'placed';
+const namedForms = new WeakMap<Obj, Named>();
+/** one of them, words by what they say, or a person by their number among the world's people */
+export type Thing = Exclude<Named, 'words'> | { words: string } | { person: number };
 /** what attention may rest on: a thing with a place, or the middle of a view the world lists */
-export type Attended = Exclude<Thing, 'circle'> | { view: { pan: number; tilt: number; fov: number } };
+export type Attended = Placed | { person: number } | { view: { pan: number; tilt: number; fov: number } };
 const whose = new WeakMap<object, Obj>();
-function takesPart(v: Obj): Thing | undefined {
+function takesPart(v: Obj): Named | { person: number } | undefined {
   for (let l: Obj | null = v; l; l = l.base) {
     const named = namedForms.get(l);
     if (named) return named;
@@ -1674,20 +1684,19 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
     if (leaf === 'view') return { name, view: viewOf(item, at, own) };
     if (leaf === 'growth') return { name, growth: growthOf(item, at, own) };
     if (leaf === 'weather') return { name, weather: weatherOf(item, at, own) };
-    if (leaf === 'walking')
-      return {
-        name,
-        walking: { count: wholeOf(item, 'count', 1, at, own), interval: secondsOf(item, 'interval', at, own) },
-      };
+    if (leaf === 'walking' || leaf === 'bell') {
+      const each = { count: wholeOf(item, 'count', 1, at, own), interval: secondsOf(item, 'interval', at, own) };
+      return leaf === 'bell' ? { name, bell: each } : { name, walking: each };
+    }
     if (leaf === 'attending') {
       const written = given(item, 'on', at);
-      const of = ['a person', ...NAMED.filter((n) => n !== 'circle'), 'a view'].join(', ');
+      const of = ['a person', ...NAMES.filter(isPlaced), 'a view'].join(', ');
       const no = (): never => own('on', `a list of one thing or more, each of them ${of}`, 'on = [flowers, stars]');
       if (written?.t !== 'list' || !written.items.length) return no();
       const on = written.items.map((one): Attended => {
         if (one.t !== 'obj') return no();
         const taken = takesPart(one);
-        if (taken) return taken === 'circle' ? no() : taken;
+        if (taken) return typeof taken === 'object' || isPlaced(taken) ? taken : no();
         for (let l: Obj | null = one; l; l = l.base)
           if (leafForms.get(l) === 'view') return { view: viewOf(one, at, own) };
         return no();
@@ -1721,12 +1730,17 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
       const thing = (n: 'from' | 'to'): Thing => {
         const one = given(item, n, at);
         const taken = one?.t === 'obj' ? takesPart(one) : undefined;
-        return (
-          taken ?? own(n, `a thing that takes part: one of the scene's people, ${NAMED.join(', ')}`, `${n} = flowers`)
-        );
+        if (one?.t === 'obj' && taken === 'words') {
+          const text = given(one, 'text', at);
+          if (text?.t === 'str' && text.v.trim()) return { words: text.v };
+          return own(n, 'words that say something', `${n} = words { text = "Just this" }`);
+        }
+        const all = `one of the scene's people, ${NAMES.join(', ')}`;
+        return (taken as Thing | undefined) ?? own(n, `a thing that takes part: ${all}`, `${n} = flowers`);
       };
       const [from, to] = [thing('from'), thing('to')];
-      const same = typeof from === 'object' && typeof to === 'object' ? whose.get(from) === whose.get(to) : from === to;
+      const who = (one: Thing) => (typeof one !== 'object' ? one : 'words' in one ? one.words : whose.get(one));
+      const same = typeof from === typeof to && who(from) === who(to);
       if (same) fail('type-mismatch', at, `The leaf "${name}" would become what it is.`, 'Write another thing for to.');
       return { name, becoming: { from, to } };
     }
@@ -1768,6 +1782,7 @@ function listed(leaves: Leaf[], views: World['views'], people: readonly Obj[], s
     const things = 'becoming' in leaf ? Object.values(leaf.becoming) : 'attending' in leaf ? leaf.attending.on : [];
     for (const thing of things) {
       if (typeof thing !== 'object') continue;
+      if ('words' in thing) continue;
       if ('view' in thing) {
         inViews(thing.view, leaf.name, () => true, views, at);
         continue;

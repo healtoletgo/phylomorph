@@ -242,12 +242,15 @@ let body = object {
   input layers: List
 }
 // What can become something else, beside the people: the lights of the sky, the flowers of the meadow before you, and
-// the breathing's circle.
+// the breathing's circle; and words, hung in the air before you, on as many lines as they are written with.
 let sun = object {}
 let moon = object {}
 let stars = object {}
 let flowers = object {}
 let circle = object {}
+let words = object {
+  input text: Text
+}
 // A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
 // whole.
 let becoming = object {
@@ -266,6 +269,12 @@ let walking = object {
   input name: Text
   input count: Number = 12
   input interval: Time = 1.2s
+}
+// A bell: so many strokes, one each interval. The seed's stone sounds, and a ring of light runs out over the land.
+let bell = object {
+  input name: Text
+  input count: Number = 1
+  input interval: Time = 12s
 }
 // An attending: attention rests on one thing after another, so many breaths on each. on: people, the sun, the moon, the
 // stars, the flowers, and views the world lists.

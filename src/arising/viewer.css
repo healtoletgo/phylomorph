@@ -571,6 +571,16 @@ pre,
   display: none;
 }
 
+/* read out, and not seen */
+.spoken {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .breathing-words {
   position: fixed;
   bottom: calc(84px + env(safe-area-inset-bottom));

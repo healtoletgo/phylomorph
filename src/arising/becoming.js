@@ -13,12 +13,15 @@ const DROPS = 2200;
 const ROW = 8; // numbers a drop: its place from the Eye (east, up, north) and radius, metres; its colour and its petals
 const OUT = 4; // seconds: to go out (and to come home), and to stay
 const STAY = 8;
+const GROWS = 0.6; // seconds for what is laid to grow where it starts, and to go there at the end
+const READ = 2.6; // seconds words stay before they leave, to be read
 const LATE = 0.45; // the share of the going that the last drop waits before it leaves
 const FAR = 60; // metres to where the things of the sky are laid: past what stands near, before the land beyond
 const rad = Math.PI / 180;
 
 const BECOMING = /* wgsl */ `
-struct Going { share: f32, night: f32, laid: f32, spare: f32 }   // laid: 1 where nothing in the world gives the drops, so they grow and go
+// grows: 1 where nothing in the world gives the drops, so they grow there and go; grown: how much of them has grown
+struct Going { share: f32, night: f32, grows: f32, grown: f32 }
 @group(1) @binding(0) var<uniform> going: Going;
 struct Drop {
   @builtin(position) clip: vec4f,
@@ -45,7 +48,7 @@ fn chance(n: f32) -> f32 { return fract(sin(n * 12.9898) * 43758.5453); }
   let settled = 0.004 * vec3f(sin(beat), cos(1.2 * beat), sin(0.8 * beat));
   let at = way * away + settled * min(away, 6.0) * (1.0 - air);
   let px = pixelSize() * away;
-  let radius = mix(a.w, b.w, t) * mix(1.0, 0.8, air) * mix(1.0, smoothstep(0.0, 0.12, going.share), going.laid);
+  let radius = mix(a.w, b.w, t) * mix(1.0, 0.8, air) * mix(1.0, going.grown, going.grows);
   let petals = max(from_.w, to.w);
   let open = mix(step(0.5, from_.w), step(0.5, to.w), t);
   let wide = max(radius, 0.75 * px);
@@ -56,7 +59,7 @@ fn chance(n: f32) -> f32 { return fract(sin(n * 12.9898) * 43758.5453); }
   let here = clipOf(at);
   out.clip = vec4f(here.xy + corner * (reach / px) / view[3].xy * here.w, middle.z / middle.w * here.w, here.w);
   // (nothing is drawn of a thing that is still whole)
-  if going.share <= 0.0 || (part <= 0.0 && from_.w < 0.5 && a.w < 0.02) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  if going.grows < 0.5 && (going.share <= 0.0 || (part <= 0.0 && from_.w < 0.5 && a.w < 0.02)) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
   out.p = corner * reach / wide;
   out.colour = mix(from_.rgb, to.rgb, t);
   out.how = vec4f(petals, open, own * 6.28 + 0.3 * sin(0.7 * beat), min(1.0, radius * radius / (wide * wide) * 1.3));
@@ -94,6 +97,12 @@ function chanceFrom(seed) {
   };
 }
 const wayOf = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+/** the way one looks, and what is right and up of it */
+const before = ({ yaw: bearing, pitch: rise }) => {
+  const [yaw, pitch] = [bearing * rad, rise * rad];
+  const up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
+  return { way: wayOf(yaw, pitch), right: [Math.cos(yaw), 0, -Math.sin(yaw)], up };
+};
 /** places spread over a disc, `turn` golden angles round: right and up, within 1 */
 const onDisc = (i) => {
   const [r, a] = [Math.sqrt((i + 0.5) / DROPS), i * 2.399963229728653];
@@ -136,13 +145,14 @@ const lightOf = (index, size, colour) => ({
 /**
  * What can become, or be become. `places(view, gaze, land, chance)`: DROPS rows; `gaze`: where to look to see it, if not
  * where one looked; `hidden`: why it is out of sight, or null. `keeps`:
- * whether what comes to it keeps its own petals and colour. `laid`: that nothing in the world is it, so its drops grow where they start.
+ * that what comes to it keeps its own petals and colour, and its size up to so many times the place's. `waits`: seconds
+ * before its drops leave. `grows`: that its drops grow where they start, and nothing in the world leaves as they go.
  */
 const THINGS = {
   sun: lightOf(0, 0.021, [1, 0.8, 0.42]),
   moon: lightOf(1, 0.045, [0.86, 0.9, 1]),
   stars: {
-    laid: true,
+    grows: true,
     gaze: (gaze) => ({ ...gaze, pitch: Math.max(gaze.pitch, 24), fov: Math.max(gaze.fov, 74) }),
     places(_, gaze, __, chance) {
       return Array.from({ length: DROPS }, () => {
@@ -154,7 +164,7 @@ const THINGS = {
     },
   },
   flowers: {
-    laid: true,
+    grows: true,
     places(_, gaze, land, chance) {
       return Array.from({ length: DROPS }, () => {
         // (as many to a piece of what one sees, not of the ground)
@@ -168,14 +178,11 @@ const THINGS = {
     },
   },
   circle: {
-    keeps: true,
-    laid: true,
+    keeps: Infinity,
+    grows: true,
     gaze: (gaze) => ({ ...gaze, pitch: Math.min(10, Math.max(4, gaze.pitch)), fov: Math.max(gaze.fov, 48) }),
     places(_, gaze, __, chance) {
-      const [yaw, pitch] = [gaze.yaw * rad, gaze.pitch * rad];
-      const way = wayOf(yaw, pitch);
-      const up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
-      const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+      const { way, right, up } = before(gaze);
       return Array.from({ length: DROPS }, (_unused, i) => {
         // the breathing's circle, a little open, its places spread as wide as the brush is full
         const u = (i + chance()) / DROPS;
@@ -188,6 +195,55 @@ const THINGS = {
     },
   },
 };
+
+const BOX = { wide: 1.9, high: 1 }; // metres before the Eye that words fill, one way or the other
+const FINE = 0.1; // metres a line of words must be tall, for drops to say it
+const SIDE = 640; // pixels across, where their shape is read
+/** Words as a thing: places all over their letters, hung before the Eye. @param {string} text */
+function wordsAs(text) {
+  const lines = text.split('\n').map((line) => line.trim());
+  const canvas = document.createElement('canvas');
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  if (!pen) throw new Error('Becoming: this browser gave no 2D canvas to shape the words on.');
+  const font = (size) => `500 ${size}px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif`;
+  pen.font = font(100);
+  const longest = Math.max(...lines.map((line) => pen.measureText(line).width)) / 100; // of a line's height
+  const tall = Math.min(BOX.wide / longest, BOX.high / (1.25 * lines.length)); // metres
+  const scale = SIDE / (BOX.wide * 1.1);
+  [canvas.width, canvas.height] = [SIDE, Math.ceil(1.1 * BOX.high * scale)];
+  pen.font = font(tall * scale);
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  for (const [i, line] of lines.entries())
+    pen.fillText(line, SIDE / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * 1.25 * tall * scale);
+  const { data } = pen.getImageData(0, 0, SIDE, canvas.height);
+  const inked = [];
+  for (let i = 0; i < data.length / 4; i++) if (data[4 * i + 3] > 127) inked.push(i);
+  return {
+    keeps: 1.5, // (a flower no wider than the letters can bear)
+    grows: true,
+    waits: READ,
+    says: text,
+    hidden: () =>
+      inked.length === 0
+        ? 'These words have no letters to show.'
+        : tall < FINE
+          ? 'There are too many words here to lay with drops.'
+          : null,
+    gaze: THINGS.circle.gaze,
+    places(_, gaze, __, chance) {
+      const { way, right, up } = before(gaze);
+      const wide = (1.15 * Math.sqrt(inked.length / (Math.PI * DROPS))) / scale;
+      return Array.from({ length: DROPS }, (_unused, i) => {
+        const at = inked[Math.floor(((i + chance()) / DROPS) * inked.length)];
+        const x = ((at % SIDE) + chance() - SIDE / 2) / scale;
+        const y = (canvas.height / 2 - Math.floor(at / SIDE) - chance()) / scale;
+        const place = way.map((w, k) => w * AWAY + right[k] * x + up[k] * y);
+        return [...place, wide * (0.85 + 0.3 * chance()), 1, 0.8, 0.46, 0];
+      });
+    },
+  };
+}
 
 /** One of the people as a thing: places on what shows of them, as many to a piece of it wherever it is.
  * @param {any} person things.json's @param {ArrayBuffer} bin people.bin @param {number} corners how many it holds */
@@ -259,15 +315,19 @@ function paired(a, b, keeps) {
     return Math.acos(Math.min(1, (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (m * n)));
   };
   const pairs = left.map(([, one], i) => ({ one, other: right[i][1], far: angle(one, right[i][1]) }));
-  const keep = (to, own) => (own[7] > 0 ? [...to.slice(0, 3), own[3], ...own.slice(4)] : to);
+  const keep = (to, own, most) =>
+    own[7] > 0 ? [...to.slice(0, 3), Math.min(own[3], most * to[3]), ...own.slice(4)] : to;
   return Float32Array.from(
     pairs
       .sort((p, q) => p.far - q.far)
-      .flatMap(({ one, other }) => [...(keeps[0] ? keep(one, other) : one), ...(keeps[1] ? keep(other, one) : other)]),
+      .flatMap(({ one, other }) => [
+        ...(keeps[0] ? keep(one, other, keeps[0]) : one),
+        ...(keeps[1] ? keep(other, one, keeps[1]) : other),
+      ]),
   );
 }
 
-/** @typedef {{began: number, from: any, drops: Float32Array, isLaid: boolean,
+/** @typedef {{began: number, from: any, drops: Float32Array, grows: boolean, waits: number,
  *   home: number, most: number}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
@@ -309,8 +369,9 @@ export async function createBecoming(context, { people, bin, still, leave }) {
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
   const corners = people.reduce((sum, one) => sum + one.corners[1], 0);
   const persons = people.map((one) => personAs(one, bin, corners));
-  /** @param {string | {person: number}} name */
+  /** @param {string | {person: number} | {words: string}} name */
   function thing(name) {
+    if (typeof name === 'object' && 'words' in name) return wordsAs(name.words);
     const found = typeof name === 'string' ? THINGS[name] : persons[name.person];
     if (!found)
       throw new Error(
@@ -332,7 +393,7 @@ export async function createBecoming(context, { people, bin, still, leave }) {
   const clock = () => performance.now() / 1000;
   /** one is over, and `going` begins, if any */
   function begin(going) {
-    if (now && typeof now.from === 'object') leave(now.from.person, 0);
+    if (now?.from.person !== undefined) leave(now.from.person, 0);
     now = going;
     next = null;
     share = 0;
@@ -341,7 +402,7 @@ export async function createBecoming(context, { people, bin, still, leave }) {
     if (!now) return;
     device.queue.writeBuffer(drops, 0, now.drops);
     now.began = clock();
-    now.home = now.began + OUT + STAY;
+    now.home = now.began + now.waits + OUT + STAY;
   }
   const home = () => {
     if (!now || clock() > now.home) return false;
@@ -356,19 +417,21 @@ export async function createBecoming(context, { people, bin, still, leave }) {
       if (!now) shows = false;
       if (!now) return;
       shows = true;
-      const t = clock() - now.began;
+      const t = clock() - now.began - now.waits;
       const held = now.most - (haste * Math.max(0, clock() - now.home)) / OUT;
-      share = Math.min(held, t / OUT);
+      share = Math.max(0, Math.min(held, t / OUT));
       // (with nothing to travel, the drops are at the one place, and then at the other)
-      if (still()) share = Number(clock() < now.home);
-      if (held <= 0) return begin(next);
+      if (still()) share = Number(t >= 0 && clock() < now.home);
+      const after = -held * OUT; // seconds since they came home
+      if (after >= 0 && (still() || !now.grows || after > GROWS)) return begin(next);
+      const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
       left = ease(share / LATE);
-      if (typeof now.from === 'object') leave(now.from.person, left);
+      if (now.from.person !== undefined) leave(now.from.person, left);
       const night = 1 - ease((view()[21] + 0.06) / 0.16);
-      device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.isLaid)));
+      device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
     },
     blended(pass, format) {
-      if (!now || share <= 0) return;
+      if (!now || (share <= 0 && !now.grows)) return;
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
       pass.setPipeline(pipelines.get(format));
@@ -383,7 +446,7 @@ export async function createBecoming(context, { people, bin, still, leave }) {
     },
     /** Begin. `gaze` is where one looked before; what comes back is where to look, or why it cannot be seen.
      * @param {{from: any, to: any}} of @param {any} v the view @param {{yaw: number, pitch: number, fov: number}} gaze
-     * @returns {{gaze: {yaw: number, pitch: number, fov: number}} | {hidden: string}} */
+     * @returns {{gaze: {yaw: number, pitch: number, fov: number}, says: string} | {hidden: string}} */
     start({ from, to }, v, gaze) {
       if (!land) throw new Error('Becoming: set the terrain (setTerrain) before it starts.');
       const [a, b] = [thing(from), thing(to)];
@@ -392,15 +455,15 @@ export async function createBecoming(context, { people, bin, still, leave }) {
       const looks = [a, b].reduce((at, one) => one.gaze?.(at, v, land) ?? at, gaze);
       const chance = chanceFrom(20261224);
       const laid = paired(a.places(v, looks, land, chance), b.places(v, looks, land, chance), [a.keeps, b.keeps]);
-      const isLaid = a.laid === true;
-      const going = { from, drops: laid, isLaid, began: 0, home: 0, most: 1 };
+      const grows = a.grows === true;
+      const going = { from, drops: laid, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1 };
       // (one that is going on goes home first, and quickly)
       if (now) {
         home();
         haste = 4;
         next = going;
       } else begin(going);
-      return { gaze: looks };
+      return { gaze: looks, says: [a.says, b.says].filter(Boolean).join(', then ') };
     },
     /** Send the drops home early. Whether there were any to send. */
     letGo() {
@@ -417,7 +480,7 @@ export async function createBecoming(context, { people, bin, still, leave }) {
     },
     /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
     find(v, w, h, x, y, finger) {
-      if (!now || share <= 0) return false;
+      if (!now || (share <= 0 && !now.grows)) return false;
       const side = share > 0.5 ? ROW : 0;
       for (let i = side; i < now.drops.length; i += 2 * ROW * 5) {
         const at = project(v, /** @type {[number, number, number]} */ ([...now.drops.subarray(i, i + 3)]), w, h);

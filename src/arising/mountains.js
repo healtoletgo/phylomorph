@@ -5,6 +5,7 @@ import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
 import { createAttending } from './attending.js';
 import { createAttention } from './attention.js';
 import { createBecoming } from './becoming.js';
+import { createBell } from './bell.js';
 import { createBreathing } from './breathing.js';
 import { sunAngles } from './clock.js';
 import { createClouds } from './clouds.js';
@@ -234,6 +235,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let leaves = /** @type {Awaited<ReturnType<typeof createFalling>>|null} */ (null);
   let night = /** @type {Awaited<ReturnType<typeof createNight>>|null} */ (null);
   let attending = /** @type {ReturnType<typeof createAttending>|null} */ (null);
+  let bell = /** @type {ReturnType<typeof createBell>|null} */ (null);
   let walking = /** @type {Awaited<ReturnType<typeof createWalking>>|null} */ (null);
   let water = /** @type {Awaited<ReturnType<typeof createWater>>|null} */ (null);
   let people = /** @type {Awaited<ReturnType<typeof createPeople>>|null} */ (null);
@@ -332,6 +334,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     attending = await add(
       light.then((made) => createAttending({ attention: made, people: things.people, levels, still, far })),
     );
+    const touch = (way, distance) => (still() ? null : water?.touch(way, distance));
+    const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
+    bell = await add(light.then((made) => createBell({ attention: made, still, levels, touch, volume })));
     attention = await add(light);
     walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still }));
     const [falling, airborne, breath, become] = await air;
@@ -392,6 +397,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
      * @param {number[]} way there, east, up and north @param {number} distance metres, 0 for the sky */
     select(way, distance) {
       attending?.yield();
+      bell?.yield();
       const met = people?.meet(way);
       if (met && (met < distance || distance === 0)) {
         attention?.feel(way, met);
@@ -407,6 +413,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     walking: () => walking,
     /** the light on one thing after another, or null until it is made */
     attending: () => attending,
+    /** the bell, or null until it is made */
+    bell: () => bell,
     /** one thing becoming another, or null until it is made */
     becoming: () => becoming,
     /** what is within the people, or null until it is made */
@@ -428,6 +436,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
             becoming?.going() ||
             walking?.going() ||
             attending?.going() ||
+            bell?.going() ||
             attention?.lit(),
         )),
     windClock,

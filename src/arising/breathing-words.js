@@ -11,6 +11,11 @@ export function createWords({ breathing, attending, leaves, begin }) {
   words.className = 'breathing-words';
   words.setAttribute('role', 'status');
   document.body.append(words);
+  // (for someone who cannot see what the drops say)
+  const spoken = document.createElement('p');
+  spoken.className = 'spoken';
+  spoken.setAttribute('role', 'status');
+  document.body.append(spoken);
   const button = document.getElementById('breathe');
   const written = ({ leaf, seed }) =>
     leaf.breathing
@@ -30,6 +35,10 @@ export function createWords({ breathing, attending, leaves, begin }) {
     say(text) {
       message(text);
       note = { text, at: performance.now() };
+    },
+    /** Say what is seen, to a screen reader only. */
+    speak(text) {
+      spoken.textContent = text;
     },
     tell() {
       const own = breathing.stage();

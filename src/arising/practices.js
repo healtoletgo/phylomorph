@@ -1,10 +1,10 @@
-// The practices: what has a length and is taken part in, the breathing, the walking, the attending and one thing
-// becoming another. One goes on at a time, so to start one lets the others go.
+// The practices: what has a length and is taken part in, the breathing, the walking, the attending, the bell and
+// one thing becoming another. One goes on at a time, so to start one lets the others go.
 import { createWords } from './breathing-words.js';
 
 /** `turn` turns the gaze to { yaw, pitch, fov }, and `lead` does it again and again, for as long as no one else moves it; `seeds` are the layers whose leaves start a practice. */
-export function createPractices({ breathing, becoming, walking, attending, seeds, current, turn, lead }) {
-  const all = [breathing, becoming, walking, attending];
+export function createPractices({ breathing, becoming, walking, attending, bell, seeds, current, turn, lead }) {
+  const all = [breathing, becoming, walking, attending, bell];
   const others = (/** @type {unknown} */ one) => {
     for (const other of all) if (other !== one) other.letGo();
   };
@@ -15,29 +15,35 @@ export function createPractices({ breathing, becoming, walking, attending, seeds
     breathing.start(of, gaze, seed.home());
     turn(gaze);
   }
-  const { tell, say } = createWords({
+  const { tell, say, speak } = createWords({
     ...{ breathing, attending, leaves: seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))) },
     begin: (of, seed) => breathe(of, current(), seed),
   });
   return {
     breathe,
     /** Begin the practice a leaf gives. Whether it began: what is out of sight cannot, and the page says so. `unpin` clears
-     * the selection, whose light the attending takes. */
-    begin(leaf, gaze, unpin) {
-      const [one, of] = leaf.becoming
-        ? [becoming, leaf.becoming]
-        : leaf.walking
-          ? [walking, leaf.walking]
-          : [attending, leaf.attending];
-      const begun = one.start(of, current(), gaze, lead);
+     * the selection, whose light the attending and the bell take. */
+    begin(leaf, gaze, unpin, seed) {
+      const [one, of] = /** @type {[any, any]} */ (
+        [
+          [becoming, leaf.becoming],
+          [walking, leaf.walking],
+          [bell, leaf.bell],
+          [attending, leaf.attending],
+        ].find(([, given]) => given)
+      );
+      const begun = one.start(of, current(), gaze, { lead, say, home: seed.home });
       const note = 'hidden' in begun ? begun.hidden : begun.passed;
       if (note) say(note);
       if ('hidden' in begun) return false;
+      if (begun.says) speak(begun.says);
       others(one);
-      if (one === attending) {
-        unpin();
-        lead(begun.gaze, true);
-      } else turn(begun.gaze);
+      // (one light: whichever of them had it lets it go)
+      if (one === attending) bell.yield();
+      if (one === bell) attending.yield();
+      if (one === attending || one === bell) unpin();
+      if (one === attending) lead(begun.gaze, true);
+      else turn(begun.gaze);
       return true;
     },
     /** Let the one going on go early. Whether there was one. */
