@@ -6,9 +6,46 @@ import { message } from './messages.js';
 const LEVEL = 2.8; // how much louder than Bell & Silence all of it is, so that its deep bell all but fills what can sound
 const WAITS = 3; // seconds the browser has to let the page sound
 
+/**
+ * An iPhone silences a page's sound with its silent switch, unless the page plays as music does. So a silent recording goes round
+ * while something sounds, as in Bell & Silence (its src/bells/audio.ts), and newer browsers are told so outright.
+ */
+function createHold() {
+  const { audioSession } = /** @type {{audioSession?: {type: string}}} */ (navigator);
+  if (audioSession) audioSession.type = 'playback';
+  const rate = 8000;
+  const bytes = rate; // half a second, two bytes each
+  const wav = new DataView(new ArrayBuffer(44 + bytes));
+  const words = { 0: 'RIFF', 8: 'WAVEfmt ', 36: 'data' };
+  for (const [at, word] of Object.entries(words))
+    for (const [i, letter] of [...word].entries()) wav.setUint8(Number(at) + i, letter.charCodeAt(0));
+  for (const [at, x] of Object.entries({ 4: 36 + bytes, 16: 16, 24: rate, 28: 2 * rate, 40: bytes }))
+    wav.setUint32(Number(at), x, true);
+  for (const [at, x] of Object.entries({ 20: 1, 22: 1, 32: 2, 34: 16 })) wav.setUint16(Number(at), x, true);
+  const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+  const silence = Object.assign(document.createElement('audio'), { src: url, loop: true, hidden: true });
+  silence.setAttribute('playsinline', '');
+  silence.setAttribute('x-webkit-airplay', 'deny');
+  document.body.append(silence);
+  return {
+    on() {
+      silence.play().catch((error) => {
+        // (a pause that comes before it began is no failure)
+        if (error.name !== 'AbortError') message(`With its silent switch on, a phone may not sound: ${error.message}`);
+      });
+    },
+    off: () => silence.pause(),
+    destroy() {
+      silence.pause();
+      silence.remove();
+      URL.revokeObjectURL(url);
+    },
+  };
+}
+
 /** @param {HTMLInputElement} volume the page's own control */
 export function createSounds(volume) {
-  let audio = /** @type {{context: AudioContext, out: AudioNode}|null} */ (null);
+  let audio = /** @type {{context: AudioContext, out: AudioNode, hold: ReturnType<typeof createHold>}|null} */ (null);
   /** what each sound is made from, once made, or while it is @type {Map<string, Promise<any>>} */
   const made = new Map();
   /** those sounding now @type {Set<{level: () => void}>} */
@@ -26,7 +63,7 @@ export function createSounds(volume) {
     const held = { threshold: -2, knee: 0, ratio: 20, attack: 0.001, release: 0.2 };
     const out = new GainNode(context, { gain: LEVEL });
     out.connect(new DynamicsCompressorNode(context, held)).connect(context.destination);
-    audio = { context, out };
+    audio = { context, out, hold: createHold() };
     return audio;
   }
   /** @template T @param {string} name @param {() => Promise<T>} make @returns {Promise<T>} */
@@ -47,7 +84,8 @@ export function createSounds(volume) {
     let loud = /** @type {GainNode|null} */ (null);
     let over = false;
     async function sound() {
-      const { context, out } = open();
+      const { context, out, hold } = open();
+      hold.on();
       const sounds = () => context.state === 'running';
       if (!sounds()) {
         const late = new Promise((done) => setTimeout(done, 1000 * WAITS));
@@ -72,6 +110,7 @@ export function createSounds(volume) {
         all.delete(one);
         if (loud && audio) loud.gain.setTargetAtTime(0, audio.context.currentTime, seconds / 4);
         loud = null;
+        setTimeout(() => all.size === 0 && audio?.hold.off(), 2000 * seconds);
       },
     };
     all.add(one);
@@ -83,9 +122,18 @@ export function createSounds(volume) {
     );
     return one;
   }
+  // (a call, or another app, may have taken the sound while the page was out of sight)
+  function back() {
+    if (!audio || !all.size || document.hidden || audio.context.state === 'running') return;
+    audio.hold.on();
+    audio.context.resume().catch((error) => message(`The page's sound did not come back: ${error}`));
+  }
+  document.addEventListener('visibilitychange', back);
   return {
     begin,
     destroy() {
+      document.removeEventListener('visibilitychange', back);
+      audio?.hold.destroy();
       audio?.context.close().catch((error) => message(`The page's sound did not close: ${error}`));
     },
   };

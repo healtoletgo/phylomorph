@@ -470,7 +470,7 @@ world {
 
   // A seed in the grass beside them: pressed, it opens into leaves.
   part opener = seed {
-    where = @16.5°/11.5m
+    where = @20.5°/18m
     leaves = [
       shoot { name = "Places"; leaves = [summit, hillside, riverValley, coastView, refuge] },
       shoot { name = "The day"; leaves = [
