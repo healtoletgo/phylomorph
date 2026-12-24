@@ -33,6 +33,8 @@ export const sunUp = (view) => /** @type {number} */ (view[21]);
  * young; the flowers, the growth, the grass's height (between them lie the mist and the sun's disc)
  * @param {Float32Array} view */
 export const seasonIn = (view) => [...view.subarray(28, 31), ...view.subarray(32, 39)];
+/** the scene's clock as this picture has it, seconds @param {ArrayLike<number>} view */
+export const clockIn = (view) => /** @type {number} */ (view[17]);
 /** how dark it is, 0 to 1, for what shines by itself: full a little after sunset (the stars and the meteors wait for more,
  * night.js) @param {ArrayLike<number>} view */
 export const darkness = (view) => 1 - smooth(-0.06, 0.1, sunUp(view));

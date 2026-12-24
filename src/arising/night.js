@@ -1,7 +1,9 @@
 import { smooth } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { sunUp } from './light.js';
+import { clockIn, sunUp } from './light.js';
 import { NOISE } from './noise.js';
+// biome-ignore lint/correctness/useImportExtensions: the page loads the built file (scripts/arising.ts)
+import { amountsOf } from './sky-amounts.js';
 
 // The lights of the upper air on a dark night, from Landfall's sky (src/landfall/sky/sky/aurora.glsl, its sheets made
 // thinner and its rays sharper; meteors.glsl): the aurora's curtains in the north, and meteors. The aurora is all softness, so it is worked out at
@@ -169,14 +171,10 @@ export function meteorAt(time, stream) {
   return [...origin, span, ...along, travel, ...colour, (0.7 + 0.5 * h(13.9)) * near * (1 + 5 * fireball) * life];
 }
 
-/**
- * @param {import('./light.js').LayerContext} context
- * @param {{amounts: () => {aurora: number, cover: number}, still: () => boolean}} sky `amounts`, read each picture: how much aurora there is, and how much of
- *   the sky the clouds hide, each 0 to 1
- */
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createNight(
   { device, code, layout, group, formats, depth, stats, view, hits },
-  { amounts, still },
+  { state, still },
 ) {
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;
@@ -253,11 +251,12 @@ export async function createNight(
     moving: () => lit,
     prepare(encoder) {
       const now = view();
-      const { aurora, cover } = amounts();
+      const { aurora } = state();
+      const { cover } = amountsOf(state());
       const dark = (1 - smooth(-0.26, -0.12, sunUp(now))) * Math.max(0, 1 - 1.2 * cover);
       // (with Still no meteor falls)
       const falling =
-        dark > 0 && !still() ? Array.from({ length: STREAMS }, (_, i) => meteorAt(now[17] + 0.31 * i, i)) : [];
+        dark > 0 && !still() ? Array.from({ length: STREAMS }, (_, i) => meteorAt(clockIn(now) + 0.31 * i, i)) : [];
       const meteors = falling.filter((one) => one !== null);
       lit = dark > 0 && (aurora > 0 || meteors.length > 0);
       if (!lit) return;

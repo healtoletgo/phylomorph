@@ -158,6 +158,8 @@ export function createGrowth(leaves) {
   }
   return {
     names,
+    /** how it stands, as text: the same while nothing of it moves */
+    key: () => stems.map((s) => [rows.get(s.leaves[0]), s.grown, s.wanted, s.open].join()).join(';'),
     /** the most leaves and stems that ever stand at once: one shoot may still be drawing back as others grow */
     most: { leaves: names.length, stems: lists },
     isOpen,

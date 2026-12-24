@@ -321,6 +321,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     dirty = false;
     if (submitted) {
       firstAt ??= performance.now();
+      choices?.drawn();
       pressure.measure(0, loadPercent(lastDraw));
       consciousness.numbers();
       if (timed) readGpu();

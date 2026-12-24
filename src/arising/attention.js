@@ -57,7 +57,7 @@ const WAVES = /* wgsl */ `${RING}
   return vec4f(ringLight(much, ring), 0.0);
 }`;
 
-/** @param {import('./light.js').LayerContext} context @param {{still: () => boolean, clock: () => number}} given `clock` is the scene's, seconds */
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createAttention(context, { still, clock }) {
   const { device, code, layout, group, formats, depth, stats, view, hits, solids, ring } = context;
   const gpu = allocator(device, stats);

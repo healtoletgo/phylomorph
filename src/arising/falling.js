@@ -1,6 +1,8 @@
 import { smooth } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { clockIn } from './light.js';
 import { NOISE } from './noise.js';
+import { estuary } from './shape.js';
 
 // What the year lets fall: the turned leaves of the trees that shed them, while they are shedding, and snow, in the cold
 // under thick cloud. Both are worked out for each moment from the clock, so nothing is simulated.
@@ -121,12 +123,9 @@ fn about() -> vec3f {
   return vec4f(in.colour.rgb * there, there);
 }`;
 
-/**
- * @param {import('./light.js').LayerContext} context
- * @param {{plants: any[], seed: number,
- *   weather: () => {cumulus: number, windSpeed: number, windFrom: number}}} asked the plants as the scene has them, the world's number, and the weather, read each picture
- */
-export async function createFalling(context, { plants, seed, weather }) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+export async function createFalling(context, { things: { plants }, state }) {
+  const { seed } = estuary.meadow;
   const { device, code, layout, group, formats, depth, stats, view } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising falling', code + NOISE + FALLING);
@@ -184,11 +183,11 @@ export async function createFalling(context, { plants, seed, weather }) {
     prepare() {
       const now = view();
       const [lies, out, turned] = now.subarray(32, 35); // (light.wgsl, Season)
-      const { cumulus, windSpeed, windFrom } = weather();
+      const { cumulus, windSpeed, windFrom } = state();
       snow = lies * smooth(0.45, 0.8, cumulus);
       leaves = shed.length ? shedding(out, turned) : 0;
-      const passed = now[17] - time;
-      time = now[17];
+      const passed = clockIn(now) - time;
+      time = clockIn(now);
       if (snow <= 0 && leaves <= 0) return;
       const toward = ((windFrom + 180) * Math.PI) / 180;
       const [east, north] = [Math.sin(toward), Math.cos(toward)];

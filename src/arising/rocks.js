@@ -2,6 +2,7 @@ import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE, STREAM } from './noise.js';
 import { drawBoxes } from './shadow.js';
+import { estuary } from './shape.js';
 
 // The boulders, Landfall's (src/landfall/populations.ts "rocks", shaders.ts ROCK_SKIN): each a ball broken along flat
 // planes, worn a little round, cleft and rough, its shape its one number's. The shapes are worked out once a terrain by a
@@ -384,14 +385,12 @@ export function icosphere(depth) {
   return { ways: Float32Array.from(ways.flatMap((p) => [...p, 0])), triangles: Uint16Array.from(faces.flat()) };
 }
 
-/**
- * The boulders as a layer of the picture. `context` is the draw's (its WGSL, group 0 and formats); `rocks` in Landfall's
- * coordinates (metres east and south), `seed` the world's number, `water` the river's levels (water-store.js).
- */
+/** The boulders as a layer of the picture. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createRocks(
   { device, code, layout, group, formats, depth, shade, stats, view },
-  { rocks, seed, water },
+  { things: { rocks }, river },
 ) {
+  const { seed } = estuary.meadow;
   const gpu = allocator(device, stats);
   const [module, baker, shadeModule] = await Promise.all([
     compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + ROCK_LIT + DRAW),
@@ -406,7 +405,7 @@ export async function createRocks(
   const seedLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} }],
   });
-  const levels = made('Arising river levels', water, GPUBufferUsage.STORAGE);
+  const levels = made('Arising river levels', river.levels, GPUBufferUsage.STORAGE);
   const seedBuffer = made('Arising rock seed', Uint32Array.of(seed, 0, 0, 0), GPUBufferUsage.UNIFORM);
   const seedGroup = device.createBindGroup({
     layout: seedLayout,

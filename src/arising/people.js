@@ -173,11 +173,10 @@ async function pipelinesOf({ device, code, layout, formats, depth, shade, stats 
 /** @typedef {ReturnType<typeof import('./bodies.js').createBodies>} Bodies */
 
 /**
- * The people as a layer of the picture. `people` are things.json's, in Landfall's coordinates (metres east and south), and
- * `bin` people.bin, which their runs are of (scripts/arising-people.ts); `bodies` is told at each picture to go on.
- * @param {import('./light.js').LayerContext} context @param {{people: any[], bin: ArrayBuffer, bodies: Bodies}} given
+ * The people as a layer of the picture; the bodies are told at each picture to go on.
+ * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  */
-export async function createPeople(context, { people, bin, bodies }) {
+export async function createPeople(context, { things: { people, bodies: bin }, bodies }) {
   const { device, group, shade, stats, view } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, INDEX, UNIFORM, COPY_DST } = GPUBufferUsage;
@@ -195,7 +194,7 @@ export async function createPeople(context, { people, bin, bodies }) {
       layout: own,
       entries: [{ binding: 0, resource: { buffer: constants } }],
     });
-    // (`left`: how much of them has left as drops)
+    // (`left`: how much of them had left as drops when they were last drawn)
     return { person, constants, lightSees: shade.people.view(i), bound, key: '', left: 0 };
   });
   /** @param {GPURenderPassEncoder} pass @param {number} i */
@@ -244,7 +243,7 @@ export async function createPeople(context, { people, bin, bodies }) {
       const light = view().subarray(24, 27);
       shown.forEach((one, i) => {
         // (no light comes from under the land)
-        shade.people.shades(i, light[1] > 0.01 ? 1 - one.left : 0);
+        shade.people.shades(i, light[1] > 0.01 ? 1 - bodies.left[i] : 0);
         if (light[1] <= 0.01) return;
         // (a breath is under a point of it)
         const key = [bodies.now(i).turns, ...light].join();
@@ -268,6 +267,12 @@ export async function createPeople(context, { people, bin, bodies }) {
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format */
     solid(pass, format) {
+      // (every layer has prepared by now, so what becoming says is of this picture)
+      shown.forEach((one, i) => {
+        if (one.left === bodies.left[i]) return;
+        one.left = bodies.left[i];
+        device.queue.writeBuffer(one.constants, 32, Float32Array.of(one.left));
+      });
       const outside = outsideOf();
       const pipeline = drawn.get(format);
       if (!pipeline) throw new Error(`People: nothing draws them in ${format}. Name it in the formats.`);
@@ -283,11 +288,6 @@ export async function createPeople(context, { people, bin, bodies }) {
     /** How much of them is glass, 0 to 1: what is within shows (within.js). @param {number} share */
     glass(share) {
       for (const { constants } of shown) device.queue.writeBuffer(constants, 12, Float32Array.of(share));
-    },
-    /** How much of one of them has left as drops, 0 to 1 (becoming.js). @param {number} person @param {number} share */
-    leave(person, share) {
-      shown[person].left = share;
-      device.queue.writeBuffer(shown[person].constants, 32, Float32Array.of(share));
     },
     destroy() {
       bodies.destroy();

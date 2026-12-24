@@ -81,6 +81,7 @@ export function createChoices({ canvas, seeds, within, play, current, change, bu
       glide(before, TURN);
       before = null;
     }
+    drawn();
   }
   words.offer(
     seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))),
@@ -124,10 +125,25 @@ export function createChoices({ canvas, seeds, within, play, current, change, bu
 
   // ---- the buttons over the leaves
   const { buttons, button } = buttonsIn(box);
+  /** all that the last layout followed from */
+  let laid = '';
   /** Lay each button over what it presses, and take away those whose leaf has gone. */
   function lay() {
-    if (busy()) return;
+    if (busy()) return drawn(); // (asked again in a moment)
     const [w, h] = [canvas.width, canvas.height];
+    const { yaw, pitch, fov, lens } = current();
+    const now = [
+      yaw,
+      pitch,
+      fov,
+      lens,
+      w,
+      h,
+      canvas.clientWidth,
+      ...seeds.map((seed) => [seed.home(), seed.growth.key()]),
+    ].join();
+    if (now === laid) return;
+    laid = now;
     const scale = canvas.clientWidth / w || 1;
     const used = new Set();
     /** @param {HTMLButtonElement} b @param {number[]} at @param {number} reach */
@@ -173,7 +189,16 @@ export function createChoices({ canvas, seeds, within, play, current, change, bu
       if (lost && seeds[0]) buttons.get(open ?? seeds[0])?.focus({ preventScroll: true });
     }
   }
-  window.setInterval(lay, 120);
+  /** the layout that waits: many pictures ask for one */
+  let waiting = 0;
+  /** A picture has been drawn: what the buttons lie over may have moved. */
+  function drawn() {
+    if (waiting) return;
+    waiting = window.setTimeout(() => {
+      waiting = 0;
+      lay();
+    }, 120);
+  }
 
   const find = (x, y) => {
     for (const seed of seeds) {
@@ -191,7 +216,9 @@ export function createChoices({ canvas, seeds, within, play, current, change, bu
     canvas.style.cursor = hit ? 'pointer' : '';
   });
   for (const type of ['pointerdown', 'wheel', 'gesturestart']) canvas.addEventListener(type, halt);
+  drawn();
   return {
+    drawn,
     /** Escape, with nothing going on: back to the leaves, and then the plant closes. Whether there was one open. */
     escape() {
       if (!open) return false;

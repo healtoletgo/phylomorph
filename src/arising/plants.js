@@ -1,6 +1,7 @@
 // The plants of the estuary: trees, ferns and shrubs, as Landfall makes and draws them.
 import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
 import { layPlants } from './plants-laid.js';
 import { LEAF_HIDES, LIT_WGSL, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
@@ -56,7 +57,7 @@ function createSway({ device, group, stats, view }, { own, pipelines }, { table,
     winds,
     swings,
     prepare(encoder) {
-      const now = view()[17];
+      const now = clockIn(view());
       if (now === time) return;
       time = now;
       const pass = encoder.beginComputePass({ label: "Arising plants' sway" });
@@ -324,11 +325,10 @@ function drawnLayout(device) {
 }
 
 /**
- * @param {import('./light.js').LayerContext} context
- * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked things.json's plants and
- *   the land they stand on @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number, leafAlong: (way: number[]) => number}>}
+ * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
+ * @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number, leafAlong: (way: number[]) => number}>}
  */
-export async function createPlants(context, asked) {
+export async function createPlants(context, { things, land, river }) {
   const { device, group } = context;
   const gpu = allocator(device, context.stats);
   const start = performance.now();
@@ -358,7 +358,7 @@ export async function createPlants(context, asked) {
     await shrink(device, bark);
   }
   const [laid, pipelines, forSway, forLit] = await Promise.all([
-    layPlants(asked),
+    layPlants({ plants: things.plants, ...land, water: river.levels }),
     createPipelines(context, own),
     buildSway(context),
     buildLit(context),

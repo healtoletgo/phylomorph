@@ -1,6 +1,7 @@
 import { smooth } from './curves.js';
 import { compileWGSL } from './gpu.js';
 import { NOISE } from './noise.js';
+import { estuary } from './shape.js';
 
 // The seeds that drift over the ripe grass by day, and the fireflies at dusk: Landfall's (src/landfall/airborne.ts), with
 // its numbers. A few to a cell of the ground round the Eye, each from its cell's own numbers, so a turn or a zoom moves none.
@@ -108,9 +109,10 @@ struct Speck {
   return vec4f(colour * opacity, opacity * mix(1.0, body, ink.y));
 }`;
 
-/** What drifts over the meadow, as a layer of the picture. `seed` is the world's number.
+/** What drifts over the meadow, as a layer of the picture.
  * @param {import('./light.js').LayerContext} context @returns {Promise<import('./light.js').Layer>} */
-export async function createAirborne({ device, code, layout, group, formats, depth, stats, view }, { seed }) {
+export async function createAirborne({ device, code, layout, group, formats, depth, stats, view }) {
+  const { seed } = estuary.meadow;
   const module = await compileWGSL(device, 'Arising seeds and fireflies', code + NOISE + DRAW);
   const own = device.createBindGroupLayout({
     label: 'Arising seeds and fireflies',

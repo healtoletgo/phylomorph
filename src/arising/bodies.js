@@ -60,10 +60,13 @@ fn carried(by: mat2x4f, p: vec3f) -> vec3f {
 
 /**
  * @param {{device: GPUDevice, stats: any, view: () => Float32Array}} context
- * @param {{people: any[], bin: ArrayBuffer, still: () => boolean, stopped: (person: number) => boolean}} given things.json's
- *   and people.bin; all stop where they are with Still, and one while they are `stopped`
+ * @param {{people: any[], bin: ArrayBuffer, still: () => boolean}} given things.json's
+ *   and people.bin; all stop where they are with Still, and one while `stopped` says so
  */
-export function createBodies({ device, stats, view }, { people, bin, still, stopped }) {
+export function createBodies({ device, stats, view }, { people, bin, still }) {
+  /** for each person: how much of them has left as drops, 0 to 1, and whether they stop for it (becoming.js says both) */
+  const left = people.map(() => 0);
+  const stopped = people.map(() => false);
   const gpu = allocator(device, stats);
   const layout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} }],
@@ -197,11 +200,13 @@ export function createBodies({ device, stats, view }, { people, bin, still, stop
       if (Number.isNaN(clock)) for (const one of all) one.lost = at;
       clock = at;
       all.forEach((one, i) => {
-        if (still() || stopped(i)) one.lost += gone;
+        if (still() || stopped[i]) one.lost += gone;
         one.due = Math.max(0, at - one.lost);
         if (seen(i)) now(i);
       });
     },
+    left,
+    stopped,
     /** The land they stand on. @param {import('./ground.js').Ground} given */
     setLand(given) {
       land = given;

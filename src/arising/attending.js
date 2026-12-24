@@ -26,12 +26,8 @@ const toward = (place) => {
  * @typedef {{at: (share: number) => Place, gaze: Gaze, foot: number[]|null}} Seen a thing: where the light is at each
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
-/**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, still: () => boolean, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>['begin'], volume: HTMLInputElement,
- *   far: (way: number[]) => number}} given `people` are things.json's; `far`: metres to the land or the sea along a way, 0
- *   for the sky
- */
-export function createAttending({ attention, people, bodies, still, far, sound, volume }) {
+/** @param {import('./light.js').LayerContext} _context @param {import('./layers.js').Scene} scene */
+export function createAttending(_context, { things: { people }, bodies, still, far, breathSound, volume, layer }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, with_: import('./processes.js').With, time: import('./time.js').Time}|null} */
   let now = null;
@@ -99,7 +95,7 @@ export function createAttending({ attention, people, bodies, still, far, sound, 
     const each = breaths * breath;
     if (t >= each * seen.length || now.time.now() > gone + GOES) {
       now = null;
-      return attention.clear();
+      return layer('attention').clear();
     }
     const i = Math.floor(t / each);
     const [there, inBreath] = [t - i * each, t % breath];
@@ -114,7 +110,7 @@ export function createAttending({ attention, people, bodies, still, far, sound, 
       const next = seen[i + 1]?.foot;
       const { way, distance } = toward(one.foot);
       const reach = next ? Math.hypot(...next.map((n, k) => n - one.foot[k])) : 1.7 * distance;
-      attention.runOut(way, distance, 1.15 * reach, exhale);
+      layer('attention').runOut(way, distance, 1.15 * reach, exhale);
     }
     const comes = there < inhale ? 0 : LEAST;
     const rising = inBreath < inhale;
@@ -122,7 +118,7 @@ export function createAttending({ attention, people, bodies, still, far, sound, 
     const from = rising ? comes : last ? 0 : LEAST;
     const goes = Math.max(0, 1 - Math.max(0, now.time.now() - gone) / GOES);
     const strength = still() ? Number(gone === Infinity) : (from + (1 - from) * x) * goes;
-    attention.lead(one.at(still() ? 0.5 : there / each), strength);
+    layer('attention').lead(one.at(still() ? 0.5 : there / each), strength);
   }
   function end() {
     now = null;
@@ -145,7 +141,7 @@ export function createAttending({ attention, people, bodies, still, far, sound, 
       if (!seen.length) return { hidden: passed };
       const { time } = with_;
       const mine = { seen, breaths, inhale, exhale, began: time.now(), with_, time };
-      const breath = sound({ count: breaths * seen.length, inhale, exhale }, mine.began, with_);
+      const breath = breathSound.begin({ count: breaths * seen.length, inhale, exhale }, mine.began, with_);
       now = mine;
       [index, sent, gone] = [-1, -1, Infinity];
       /** Which breath it is, as the breathing tells it, or null. */
@@ -168,7 +164,7 @@ export function createAttending({ attention, people, bodies, still, far, sound, 
           breath.end();
           if (now !== mine) return;
           end();
-          attention.clear();
+          layer('attention').clear();
         },
         stage,
         pause: breath.pause,

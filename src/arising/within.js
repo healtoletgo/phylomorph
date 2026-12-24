@@ -2,6 +2,7 @@ import { frustum } from './blades.js';
 import { BODY_LAYERS } from './body-layers.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { clockIn } from './light.js';
 
 // What is within the people: their bones, the meridians with light running along them, the chakras, and roots of light
 // that go out over the ground from their place in the scene (scripts/arising-within.ts laid the first three out). Each comes by
@@ -235,14 +236,10 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }, bodi
 }
 
 /**
- * @param {import('./light.js').LayerContext} context
- * @param {{people: any[], bodies: import('./people.js').Bodies, load: () => Promise<ArrayBuffer>, layers: () => string[], still: () => boolean,
- *   fail: (error: unknown, action: string) => void, glass: (share: number) => void,
- *   left: (person: number) => number}} given `people` are things.json's; `load` brings
- *   within.bin, asked for once, when something of it is first shown; `layers` names what shows now; `glass` is told how
- *   much the skin has cleared (0 to 1); `left` is how much of a person is elsewhere, as drops
+ * What is within the people. within.bin is asked for once, when something of it is first shown.
+ * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  */
-export async function createWithin(context, { people, bodies, load, layers, still, fail, glass, left }) {
+export async function createWithin(context, { things: { people }, bodies, load, state, still, fail, layer }) {
   const { device, group, stats, view } = context;
   const gpu = allocator(device, stats);
   const { own, pipelines } = await pipelinesOf(context, bodies);
@@ -267,7 +264,7 @@ export async function createWithin(context, { people, bodies, load, layers, stil
   let gone = false;
   async function fetchIt() {
     loading = true;
-    const bin = await load().finally(() => {
+    const bin = await load('within.bin').finally(() => {
       loading = false;
     });
     if (gone) return;
@@ -322,7 +319,7 @@ export async function createWithin(context, { people, bodies, load, layers, stil
   return {
     name: 'within',
     prepare() {
-      const wanted = layers();
+      const wanted = state().layers;
       const now = performance.now();
       const by = still() ? 1 : Math.min(0.1, (now - then) / 1000) / COMES;
       then = now;
@@ -337,15 +334,15 @@ export async function createWithin(context, { people, bodies, load, layers, stil
         come[name] = to > come[name] ? Math.min(to, come[name] + by) : Math.max(to, come[name] - by);
       }
       const clear = Math.max(come.bones, come.meridians, come.chakras);
-      if (clear !== cleared) glass(ease(clear));
+      if (clear !== cleared) layer('people').glass(ease(clear));
       cleared = clear;
       if (!seen()) return;
       // (with Still the light in them rests)
-      if (!still()) time = view()[17];
+      if (!still()) time = clockIn(view());
       if (come.roots > 0) takeRoot();
       shown.forEach(({ constants, foot, person, first }, who) => {
         // (what is within them leaves with them: becoming.js)
-        const here = 1 - left(who);
+        const here = 1 - bodies.left[who];
         const out = (/** @type {number} */ x) => ease(x) * here;
         device.queue.writeBuffer(
           constants,

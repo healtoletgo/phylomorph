@@ -1,6 +1,8 @@
 import { allocator, compileWGSL } from './gpu.js';
+import { clockIn } from './light.js';
 import { createMirror, MIRROR_LAYERS } from './mirror.js';
 import { columns, rings, sea } from './radial.js';
+import { estuary } from './shape.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 
 // The water, Landfall's (src/landfall/water.ts): one surface, the sea at its level and the river at its own, a pass over
@@ -106,13 +108,11 @@ function layoutsOf(device) {
 }
 
 /**
- * @param {import('./light.js').LayerContext} context
- * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], seed: number, still: () => boolean, wind: () => {windFrom: number, windSpeed: number}}} asked
- *   things.json's water and rocks, its level (water-store.js), the river's store (water-store.js), the world's number and the weather
+ * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  * @returns {Promise<import('./light.js').Layer & {mirrorLand: (of: {land: string, snow: () => number[]}) => Promise<void>, touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
  *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
  */
-export async function createWater(context, { water, store, rocks, seed, wind, still }) {
+export async function createWater(context, { things: { water, rocks }, river: { store }, state, still }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
@@ -200,7 +200,7 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
   /** the ground's height at the Eye, once the land has come */
   let eye = null;
   let [fresh, time] = [false, Number.NaN];
-  let was = blowing(wind());
+  let was = blowing(state());
 
   /** the land has changed: its bed, and what each place makes of its water */
   function place(encoder) {
@@ -242,8 +242,8 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
       if (eye === null) return;
       if (fresh) place(encoder);
       mirror?.prepare(encoder);
-      const now = view()[17];
-      const air = blowing(wind());
+      const now = clockIn(view());
+      const air = blowing(state());
       if (now === time && air.join() === was.join() && !fresh) return;
       was = air;
       fresh = false;
@@ -255,7 +255,7 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
       values.set([...touched.place, now - touched.at, touched.long], 24);
       values.set([...matter(water.river), ...matter(water.sea)], 8);
       values.set([water.river.clear, water.sea.clear, sea - eye, eye], 16);
-      new Uint32Array(values.buffer)[20] = seed;
+      new Uint32Array(values.buffer)[20] = estuary.meadow.seed;
       device.queue.writeBuffer(uniform, 0, values);
       stats.uploadedBytes += values.byteLength;
     },
@@ -274,7 +274,7 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
     },
     touch(way, distance) {
       const now = land && touchOf(land, way, distance);
-      if (now && !still()) touched = { place: now.place, long: now.long, at: view()[17] };
+      if (now && !still()) touched = { place: now.place, long: now.long, at: clockIn(view()) };
       return now?.there ?? null;
     },
     /** Makes the mirror of the land (mirror.js), which shows from the next picture on; until then the water shows the sky. */

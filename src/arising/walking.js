@@ -44,12 +44,8 @@ fn oval(p: vec2f, middle: vec2f, size: vec2f) -> f32 {
   return vec4f(vec3f(1.0, 0.82, 0.52) * lit * mix(0.42, 0.62, s.how.w), 0.0);
 }`;
 
-/**
- * @param {import('./light.js').LayerContext} context
- * @param {{rocks: {x: number, z: number, width: number}[], still: () => boolean}} given `rocks` as things.json
- *   has them
- */
-export async function createWalking(context, { rocks, still }) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+export async function createWalking(context, { things: { rocks }, still }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const own = device.createBindGroupLayout({

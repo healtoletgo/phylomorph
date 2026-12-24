@@ -430,12 +430,12 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth }) {
 }
 
 /**
- * A seed as a layer of the picture, and what a press finds on it.
- * @param {import('./light.js').LayerContext} context
- * @param {{seed: {x: number, z: number, leaves: import('./growth.js').Leaf[]}, still: () => boolean}} given `seed` is
- *   things.json's, in Landfall's coordinates; `still()` says that nothing may move by itself
+ * A seed as a layer of the picture, and what a press finds on it. It rests while the scene's clock is held.
+ * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
+ * @param {{x: number, z: number, leaves: import('./growth.js').Leaf[]}} seed things.json's, in Landfall's coordinates
  */
-export async function createSeed({ device, code, layout, group, formats, depth, stats, view }, { seed, still }) {
+export async function createSeed({ device, code, layout, group, formats, depth, stats, view }, scene, seed) {
+  const still = () => scene.still() || scene.wind.held !== null;
   const gpu = allocator(device, stats);
   const growth = createGrowth(seed.leaves);
   const [east, north] = [seed.x, -seed.z];

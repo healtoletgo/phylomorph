@@ -2,6 +2,9 @@
 import { CLOUD_FALL, CLOUD_SHADE, CLOUDS, EVERY } from './clouds-wgsl.js';
 import { smooth } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { clockIn } from './light.js';
+// biome-ignore lint/correctness/useImportExtensions: the page loads the built file (scripts/arising.ts)
+import { amountsOf } from './sky-amounts.js';
 
 /** @type {GPUTextureFormat} */
 const BROAD = 'rgba16float';
@@ -151,13 +154,11 @@ async function createShade({ device, shade, stats, view }, { own, bindings }) {
   };
 }
 
-/**
- * @param {import('./light.js').LayerContext} context
- * @param {{weather: () => Record<'cumulus' | 'cover' | 'wind' | 'haze', number>}} sky read each picture: how much cloud there is, how
- *   much of the sky it hides, how hard the wind blows and how thick the haze is, each 0 to 1 (sky-amounts.ts)
- * @returns {Promise<import('./light.js').Layer>}
- */
-export async function createClouds(context, { weather }) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
+ * @returns {Promise<import('./light.js').Layer>} */
+export async function createClouds(context, { state }) {
+  /** how much cloud there is, how much of the sky it hides, how hard the wind blows and how thick the haze is, each 0 to 1 */
+  const weather = () => amountsOf(state());
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;
@@ -254,7 +255,7 @@ export async function createClouds(context, { weather }) {
     name: 'clouds',
     moving: () => weather().cumulus > 0,
     prepare(encoder) {
-      const now = view()[17];
+      const now = clockIn(view());
       const before = sky;
       sky = weather();
       const { cumulus, cover, wind, haze } = sky;

@@ -64,8 +64,6 @@ const WARM = 6;
 // Only what draws in the view they are timed in has a row: the others read 0 there (2026-12-24, the phone: 0.24 ms or
 // less) and took the run past its budget.
 const LAYERS = ['water', 'plants', 'rocks', 'stones', 'clouds', 'people'];
-const QUIET =
-  'airborne, seed, breathing, falling, night, within, becoming, attending, bell, attention, mist, moons, walking, look';
 const SWITCHES = ['grassCode', ...LAYERS];
 const switched = (blades, off) => ({ blades, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) });
 /** everything on, with the blades and without */
@@ -297,7 +295,11 @@ export async function measure(runtime, canvas, view, run = {}) {
     const ref = results.filter((r) => r.view === v && r.row.blades);
     lines.push(`${name} · blades on (reference) · ${show(ref)}`);
   }
-  lines.push(`Not timed (they draw next to nothing in these views): ${QUIET}`);
+  const quiet = runtime
+    .layerNames()
+    .filter((name) => !LAYERS.includes(name))
+    .join(', ');
+  lines.push(`Not timed (they draw next to nothing in these views): ${quiet}`);
   for (const line of lines.slice(1)) message(line);
   // what the blades are: counted by the draw, for the last frame of the first blades-on row
   const count = (n) => n.toLocaleString('en-US');

@@ -49,8 +49,8 @@ const KINDS = [
   { tint: [0.86, 1, 0.92], size: 0.34 },
 ];
 
-/** @param {import('./light.js').LayerContext} context @param {() => any} current the view, with its `moons` */
-export async function createMoons(context, current) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+export async function createMoons(context, { state }) {
   const { device, code, layout, group, formats, depth, stats } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising moons', code + MOONS);
@@ -81,7 +81,7 @@ export async function createMoons(context, current) {
   return {
     name: 'moons',
     prepare() {
-      const { moons, date, hour, latitude } = current();
+      const { moons, date, hour, latitude } = state();
       const key = [moons, date, hour, latitude].join();
       if (key === known) return;
       known = key;

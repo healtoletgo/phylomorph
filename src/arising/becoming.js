@@ -328,12 +328,8 @@ function paired(a, b, keeps) {
  *   home: number, most: number, time: import('./time.js').Time, alone: (work: () => void) => void}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
-/**
- * @param {import('./light.js').LayerContext} context
- * @param {{people: any[], bodies: import('./people.js').Bodies, still: () => boolean, leave: (person: number, share: number) => void}} given
- *   `people` are things.json's, and `bodies` how they are now; `leave` is told how much of a person has left them (0 to 1)
- */
-export async function createBecoming(context, { people, bodies, still, leave }) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+export async function createBecoming(context, { things: { people }, bodies, still }) {
   const { device, code, layout, group, formats, depth, stats, view } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -386,11 +382,17 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
   let next = /** @type {Going|null} */ (null);
   /** how many times as fast as usual this one goes home */
   let haste = 1;
+  /** Tell the bodies who stops: whoever is becoming something, or something them, now or next. */
+  function tellBodies() {
+    const within = [now, next].flatMap((one) => (one ? [one.from.person, one.to.person] : []));
+    for (const i of bodies.stopped.keys()) bodies.stopped[i] = within.includes(i);
+  }
   /** one is over, and `going` begins, if any */
   function begin(going) {
-    if (now?.from.person !== undefined) leave(now.from.person, 0);
+    if (now?.from.person !== undefined) bodies.left[now.from.person] = 0;
     now = going;
     next = null;
+    tellBodies();
     share = 0;
     left = 0;
     haste = 1;
@@ -416,7 +418,7 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
     if (after >= 0 && (still() || !now.grows || after > GROWS)) return begin(next);
     const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
     left = ease(share / LATE);
-    if (now.from.person !== undefined) leave(now.from.person, left);
+    if (now.from.person !== undefined) bodies.left[now.from.person] = left;
     const night = darkness(view());
     device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
   }
@@ -471,14 +473,17 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
         home();
         haste = 4;
         next = going;
+        tellBodies();
       } else begin(going);
       return {
         ...{ gaze: looks, says: [a.says, b.says].filter(Boolean).join(', then ') },
         moving: () => now === going || next === going,
         /** (the drops are sent home early) */
         stop() {
-          if (next === going) next = null;
-          else if (now === going) home();
+          if (next === going) {
+            next = null;
+            tellBodies();
+          } else if (now === going) home();
         },
         end() {
           if (now === going) begin(next);
@@ -488,12 +493,7 @@ export async function createBecoming(context, { people, bodies, still, leave }) 
     },
     /** Whether one is going on. */
     moving: () => (now ? !now.time.paused() : shows),
-    /** Whether a person is becoming something, or something them: they stop for it. @param {number} person */
-    stops: (person) => [now, next].some((one) => one?.from.person === person || one?.to.person === person),
-    /** How much of a thing has left it, 0 to 1: `sun`, `moon`, or a person by their number. @param {string|number} name */
-    left: (name) => {
-      const from = now?.from;
-      return (typeof from === 'object' ? from.person : from) === name ? left : 0;
-    },
+    /** How much of a light of the sky has left it, 0 to 1 (of a person: bodies.left). @param {'sun' | 'moon'} name */
+    left: (name) => (now?.from === name ? left : 0),
   };
 }

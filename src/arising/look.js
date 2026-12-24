@@ -134,8 +134,10 @@ fn wash(p: vec2f, w: f32) -> vec3f {
   return vec4f(colour + 0.012 * grain, 1.0);
 }`;
 
-/** @param {import('./light.js').LayerContext} context @param {() => string} current one of LOOKS, read each picture */
-export async function createLook(context, current) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+export async function createLook(context, { state }) {
+  /** one of LOOKS */
+  const current = () => state().look;
   const { device, code, layout, group, formats, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;

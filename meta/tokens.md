@@ -544,3 +544,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Pre-merge review of processes step 5: Noon's run could end a passing begun after it, Escape rarely reached one | 123,699 | processes |
 | 2026-12-24 | orin (Opus) | Review of the heart's design: a second heart in the code, a breath it could not follow at once | 94,369 | sound |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the heart: beats that piled up in a call, a breath that never ended for it | 107,199 | sound |
+| 2026-12-24 | orin (Opus) | Two reviews of the layers design and one before its merge: a lookup that would have failed in the first pictures, layers shown before those under them, a button left in the wrong place | 178,058 | layers |

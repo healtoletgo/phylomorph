@@ -1,43 +1,23 @@
 // @ts-check
 
-import { createAirborne } from './airborne.js';
 import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
-import { createAttending } from './attending.js';
-import { createAttention } from './attention.js';
-import { createBecoming } from './becoming.js';
-import { createBell } from './bell.js';
 import { createBodies } from './bodies.js';
 import { createBreathSound } from './breath-sound.js';
-import { createBreathing } from './breathing.js';
 import { sunAngles } from './clock.js';
-import { createClouds } from './clouds.js';
 import { readCover } from './cover.js';
 import { createDraw } from './draw.js';
-import { createFalling } from './falling.js';
 import { createHeart } from './heart.js';
+import { createLayers } from './layers.js';
 import { aboveGround, focal, lenses } from './lens.js';
-import { createLook } from './look.js';
-import { createMist } from './mist.js';
-import { createMoons } from './moons.js';
-import { createNight } from './night.js';
 import { NOISE } from './noise.js';
 import { createOwners } from './owners.js';
-import { createPeople } from './people.js';
-import { createPlants } from './plants.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
-import { createRocks, ROCK_SKIN } from './rocks.js';
-import { createSeed } from './seed.js';
+import { ROCK_SKIN } from './rocks.js';
 import { createShape, estuary } from './shape.js';
-// biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
-import { amountsOf } from './sky-amounts.js';
 import { createSounds } from './sounds.js';
-import { createStones } from './stones.js';
 import { touched } from './touched.js';
 import { validate } from './validation.js';
-import { createWalking } from './walking.js';
-import { createWater } from './water.js';
 import { waterOf } from './water-store.js';
-import { createWithin } from './within.js';
 
 export const snowDefaults = { snowLine: estuary.materials.snowAt[0], snow: true };
 export const views = estuary.views;
@@ -111,6 +91,23 @@ async function loadThings() {
   return { ...things, bodies, cover: readCover(things.cover, cover) };
 }
 
+/** @typedef {typeof estuary.weather & {date: string, hour: number, latitude: number, moons: number, snowLine: number,
+ *   snow: boolean, look: string, layers: string[]}} State */
+const STATE = [
+  ...['cumulus', 'windSpeed', 'windFrom', 'windGust', 'visibility', 'aurora', 'mist'],
+  ...['date', 'hour', 'latitude', 'moons', 'snowLine', 'snow', 'look', 'layers'],
+];
+/** The scene's state: what of a view is not where one looks. It refuses a name that is not its own, for most layers' files
+ * are not type checked. @param {State} view @returns {State} */
+const stateOf = (view) =>
+  new Proxy(view, {
+    get(of, name) {
+      if (!STATE.includes(String(name)) || !(name in of))
+        throw new Error(`The scene's state has no "${String(name)}". It has ${STATE.join(', ')}.`);
+      return Reflect.get(of, name);
+    },
+  });
+
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { view = {}, wind = false, still = () => Boolean(false) } = {}) {
   if (estuary.eyeHeight !== clearance)
@@ -133,16 +130,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const windClock = { held: /** @type {number|null} */ (null), breath: 0, gone: 0, at: 0 };
   /** who has the light, the breath and the rest that there is one of */
   const owners = createOwners();
+  /** the layer by which one thing becomes another, once it is made (becoming.js) @type {any} */
+  let becoming = null;
   const clock = () => windClock.held ?? (performance.now() - opened) / 1000;
-  let becoming = /** @type {Awaited<ReturnType<typeof createBecoming>>|null} */ (null);
-  /** the view last observed */
-  let observed = {
-    ...estuary.weather,
-    ...snowDefaults,
-    layers: /** @type {string[]} */ ([]),
-    look: 'none',
-    moons: estuary.moons,
-  };
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
@@ -161,6 +151,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     sun: null,
     ...view,
   };
+  /** the view last observed */
+  let observed = opening;
   function observe(v, w, h) {
     const k = (v.haze * 3.912) / (1000 * v.visibility);
     const sun = sunAngles(v);
@@ -260,154 +252,61 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   }
   await rebuild(0);
   let gone = false;
+  const layers = createLayers(target, () => gone);
+  const { made } = layers;
+  /** what plays each kind of practice, once all are made: every layer that can begin, and the heart @type {Record<string, any> | null} */
+  let kinds = null;
   /** when the page had drawn all that shows as the scene opens, ms from its start @type {number|null} */
   let shownAt = null;
-  let attending = /** @type {ReturnType<typeof createAttending>|null} */ (null);
   /** how far along a way it meets a leaf, once there are plants @type {(way: number[]) => number} */
   let leafAlong = () => Infinity;
   let selected = 0; // each selection's own number, so that a late answer is known
-  let bell = /** @type {ReturnType<typeof createBell>|null} */ (null);
-  let walking = /** @type {Awaited<ReturnType<typeof createWalking>>|null} */ (null);
-  let water = /** @type {Awaited<ReturnType<typeof createWater>>|null} */ (null);
   /** what stands there, things.json's, once it has come */
   let world = /** @type {any} */ (null);
-  let attention = /** @type {Awaited<ReturnType<typeof createAttention>>|null} */ (null);
   /** the people's bodies as they are now, once they are made @type {ReturnType<typeof createBodies>|null} */
   let bodies = null;
-  /** tells the people's layer how much of one of them has left, once it is made @type {(person: number, share: number) => void} */
-  let leave = () => {
-    throw new Error('A person cannot leave before the people are made.');
-  };
-  let within = /** @type {Awaited<ReturnType<typeof createWithin>>|null} */ (null);
-  let breathing = /** @type {Awaited<ReturnType<typeof createBreathing>>|null} */ (null);
-  /** the stones that open into leaves (seed.js), once they lie there */
-  const seeds = /** @type {Awaited<ReturnType<typeof createSeed>>[]} */ ([]);
   const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
   const sounds = createSounds(volume);
   const breathSound = createBreathSound(sounds);
   const heart = createHeart({ sounds, volume, air: breathSound.air });
+  /** the scene as it is now, whichever way one looks */
+  const state = () => stateOf(observed);
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
     const things = await coming;
     world = things;
-    const { store, levels } = waterOf({
+    const river = waterOf({
       ...{ sections: estuary.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
-    const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye, water: levels };
-    const people = createBodies(target.light, {
-      ...{ people: things.people, bin: things.bodies, still },
-      stopped: (person) => becoming?.stops(person) ?? false,
-    });
-    people.setLand(target.setLevels(levels));
-    bodies = people;
+    bodies = createBodies(target.light, { people: things.people, bin: things.bodies, still });
+    bodies.setLand(target.setLevels(river.levels));
     if (gone) return;
     target.setCover(things.cover);
     setCover(things.cover.map);
-    /** Each layer is drawn as soon as it is made, whichever comes first. */
-    const add = async (making) => {
-      const layer = await making;
-      if (gone) layer.destroy();
-      else target.addLayer(layer);
-      return layer;
+    /** @type {import('./layers.js').Scene} */
+    const scene = {
+      ...{ things, river, bodies, state, clock, wind: windClock, still, sounds, breathSound, volume, fail },
+      land: { layout: terrainLayout(), heights: landHeights, eye: stats.eye },
+      far: (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]),
+      ...{ load: unpacked, layer: layers.layer },
     };
-    /** Layers made side by side and laid one over the other, the first underneath. */
-    const inOrder = async (...making) => {
-      const laid = [];
-      for (const layer of await Promise.all(making)) laid.push(await add(layer));
-      return laid;
-    };
-    // Everything asks for its programs at once, for a browser builds many in about the time of one; the order in which the
-    // layers are laid is kept.
-    const amounts = () => ({ aurora: observed.aurora, cover: amountsOf(observed).cover });
-    const [plants, river, , , , glass] = await Promise.all([
-      // (the mist lies behind the leaves, which mix in what is before them)
-      inOrder(
-        createMist(target.light, () => observed.mist),
-        createPlants(target.light, { plants: things.plants, ...land }),
-      ).then(([, made]) => made),
-      add(
-        createWater(target.light, {
-          ...{ water: things.water, rocks: things.rocks, store },
-          ...{ seed: estuary.meadow.seed, wind: () => observed, still },
-        }),
-      ).then((made) => {
-        water = made;
-        return made;
-      }),
-      // (the clouds are nearer than the lights of the upper air)
-      inOrder(
-        createNight(target.light, { amounts, still }),
-        createMoons(target.light, () => observed),
-        createClouds(target.light, { weather: () => amountsOf(observed) }),
-      ),
-      add(createRocks(target.light, { rocks: things.rocks, seed: estuary.meadow.seed, water: levels })),
-      add(createStones(target.light, { stones: things.cover.stones, seed: estuary.meadow.seed })),
-      add(createPeople(target.light, { people: things.people, bin: things.bodies, bodies: people })).then((made) => {
-        leave = made.leave;
-        return made.glass;
-      }),
-      ...things.seeds.map(async (seed) => {
-        seeds.push(await add(createSeed(target.light, { seed, still: () => still() || windClock.held !== null })));
-      }),
-    ]);
-    stats.plants = plants.stats;
-    standing = plants.ceiling;
-    leafAlong = plants.leafAlong;
+    await layers.shown(scene);
+    stats.plants = made.plants.stats;
+    standing = made.plants.ceiling;
+    leafAlong = made.plants.leafAlong;
     shownAt = performance.now();
-    // From here on, what does not show as the scene opens, or hardly: a program the browser has not kept takes a phone
-    // seconds to build, and all that shows comes first.
     if (gone) return;
-    const mirrored = river
+    const mirrored = made.water
       .mirrorLand({
         land: NOISE + ROCK_SKIN + model.landCode(),
         snow: () => [observed.snowLine, Number(observed.snow)],
       })
       .then(() => target.redraw())
       .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
-    // What hangs in the air is laid over what stands on the land, the nearest the Eye last.
-    const air = Promise.all([
-      createFalling(target.light, { plants: things.plants, seed: estuary.meadow.seed, weather: () => observed }),
-      createAirborne(target.light, { seed: estuary.meadow.seed }),
-      createBreathing(target.light, { still, wind: windClock, sound: breathSound.begin, volume }),
-      createBecoming(target.light, {
-        ...{ people: things.people, bodies: people, still },
-        leave: (person, share) => leave(person, share),
-      }),
-    ]);
-    const light = createAttention(target.light, { still, clock });
-    const steps = createWalking(target.light, { rocks: things.rocks, still });
-    const looking = createLook(target.light, () => observed.look);
-    within = await add(
-      createWithin(target.light, {
-        ...{ people: things.people, bodies: people, still, fail, glass, layers: () => observed.layers },
-        left: (person) => becoming?.left(person) ?? 0,
-        load: async () => unpacked('within.bin'),
-      }),
-    );
-    // (the light is told where to be before it is drawn)
-    const far = (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]);
-    attending = await add(
-      light.then((made) =>
-        createAttending({
-          attention: made,
-          people: things.people,
-          bodies: people,
-          still,
-          far,
-          sound: breathSound.begin,
-          volume,
-        }),
-      ),
-    );
-    const touch = (way, distance) => (still() ? null : water?.touch(way, distance));
-    bell = await add(light.then((made) => createBell({ attention: made, clock, still, touch, sounds, volume })));
-    attention = await add(light);
-    walking = await add(steps);
-    const [falling, airborne, breath, become] = await air;
-    for (const layer of [falling, airborne, become, breath]) await add(layer);
-    await add(looking);
-    breathing = breath;
-    becoming = become;
+    await layers.after(scene);
+    becoming = made.becoming;
+    // (a heart draws nothing, so it is no layer)
+    kinds = { ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)), heart };
     await mirrored;
   }
   stats.initialBakeMs = stats.shape.bakeMs;
@@ -451,7 +350,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const built = new Set();
   return {
     model,
-    seeds,
+    seeds: layers.seeds,
+    /** the layers' names */
+    layerNames: () => [...Object.keys(made), ...(layers.seeds.length ? ['seed'] : [])],
     /** What is selected answers in itself: water with rings; the land, a tree, a rock and a person with a ring of light
      * over them, and a light where they were touched. It says what is there, where that is more than the land's probe can
      * tell, or null when it was unselected or another was selected meanwhile.
@@ -472,29 +373,26 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         const land = terrain.height(east, north) - terrain.height(0, 0) - clearance;
         const met = touched({ ...world, people: bodies.stand() }, [east, up - land, north]);
         if (met) {
-          attention?.feel(way, shows, met.size, met.person);
+          made.attention?.feel(way, shows, met.size, met.person);
           return { owner: met.name, distance: shows };
         }
       }
-      const wet = water?.touch(way, distance) ?? null;
-      attention?.rest(way, distance, wet === null);
+      const wet = made.water?.touch(way, distance) ?? null;
+      made.attention?.rest(way, distance, wet === null);
       return wet ?? { owner: distance ? 'Land' : 'Sky', distance };
     },
     /** Nothing is selected now. */
     unselect: () => {
       selected++;
-      attention?.clear();
+      made.attention?.clear();
     },
     /** what plays each kind of practice, or null until it is made */
-    kinds: () =>
-      breathing && walking && attending && bell && becoming
-        ? { breathing, walking, attending, bell, becoming, heart }
-        : null,
+    kinds: () => kinds,
     owners,
     /** the scene's one clock, seconds */
     clock,
     /** what is within the people, or null until it is made */
-    within: () => within,
+    within: () => made.within ?? null,
     opening,
     stats,
     /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */

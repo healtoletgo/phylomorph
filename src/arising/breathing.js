@@ -52,13 +52,10 @@ export function stageAt({ count, inhale, exhale }, time) {
   return home < 1 ? { doing: 'home', breath: count, share: home } : { doing: 'over', breath: count, share: 1 };
 }
 
-/**
- * @param {import('./light.js').LayerContext} context
- * @param {{still: () => boolean, wind: {breath: number, at: number}, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>['begin'], volume: HTMLInputElement}} given `wind.breath` is what the breath adds to the wind (m/s), and `wind.at` the scene's clock (s)
- */
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createBreathing(
   { device, code, layout, group, formats, depth, stats, view },
-  { still, wind, sound, volume },
+  { still, wind, breathSound, volume },
 ) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising breathing', code + BREATHING);
@@ -221,7 +218,7 @@ export async function createBreathing(
       const ahead = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
       const mine = {
         ...{ time, alone, began: time.now(), of, at: ahead.map((x) => AWAY * x), home: home(), let: null },
-        sound: sound(of, time.now() + COME, with_),
+        sound: breathSound.begin(of, time.now() + COME, with_),
         right: [Math.cos(a), 0, -Math.sin(a)],
         up: [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)],
       };

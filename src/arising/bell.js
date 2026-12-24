@@ -25,12 +25,8 @@ const toward = (place) => {
   return { way: place.map((x) => x / distance), distance };
 };
 
-/**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, still: () => boolean,
- *   clock: () => number, touch: (way: number[], distance: number) => unknown, sounds: ReturnType<typeof import('./sounds.js').createSounds>, volume: HTMLInputElement}} given
- *   `clock` is the scene's, seconds; `touch` sends rings over the water from a place
- */
-export function createBell({ attention, clock, still, touch, sounds, volume }) {
+/** @param {import('./light.js').LayerContext} _context @param {import('./layers.js').Scene} scene */
+export function createBell(_context, { clock, still, layer, sounds, volume }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** the bells going on, each by itself @type {Set<ReturnType<typeof ringing>>} */
   const bells = new Set();
@@ -61,22 +57,22 @@ export function createBell({ attention, clock, still, touch, sounds, volume }) {
         // (what is struck rings out by the scene's clock, though the bell is paused)
         struckAt = clock() - (t - i * interval);
         if (shore) meets.push(struckAt + shore.after);
-        if (!still() && lit()) attention.runOut(way, distance, RING.far, RING.long);
+        if (!still() && lit()) layer('attention').runOut(way, distance, RING.far, RING.long);
       }
       const met = meets.filter((at) => at <= clock());
       if (shore && met.length) {
         meets = meets.slice(met.length);
         const to = toward(shore.place);
-        touch(to.way, to.distance);
+        if (!still()) layer('water').touch(to.way, to.distance);
       }
       const since = Math.max(0, clock() - struckAt);
       const bloom = Math.min(1, since / 0.12) * Math.exp(-since / 2.6);
-      if (lit()) attention.lead({ way, distance, wide: 1.1, onPerson: false }, bloom);
+      if (lit()) layer('attention').lead({ way, distance, wide: 1.1, onPerson: false }, bloom);
     }
     function end() {
       bells.delete(one);
       sound.end();
-      if (lit()) attention.clear();
+      if (lit()) layer('attention').clear();
     }
     const one = {
       sound,
