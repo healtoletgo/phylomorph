@@ -81,6 +81,21 @@ struct Mesh { corners: u32, rocks: u32, first: u32, edge: f32, seed: u32 }
 @group(1) @binding(1) var<storage, read> ways: array<vec4f>;      // the mesh's corners on the unit ball
 @group(1) @binding(2) var<storage, read> rocks: array<f32>;       // this depth's rocks, ${STRIDE} numbers each
 @group(1) @binding(3) var<storage, read_write> forms: array<vec4f>;
+@group(1) @binding(4) var<storage, read> levels: array<f32>;      // the river's, as the grid's heights are laid
+/** how high the water stands at a place: the river's level within its reach, else the sea's */
+fn waterH(w: vec2f) -> f32 {
+  let row = log(1.0 + length(w) / terrainR0) / terrainDu;
+  if (row >= f32(terrainRings)) { return terrainSea; }
+  let column = atan2(w.y, w.x) / terrainDu;
+  let i = u32(row) * terrainColumns;
+  let n = i32(terrainColumns);
+  let j = u32((i32(floor(column)) + n) % n);
+  let k = (j + 1u) % terrainColumns;
+  let t = fract(column);
+  let near = mix(levels[i + j], levels[i + k], t);
+  let far = mix(levels[i + terrainColumns + j], levels[i + terrainColumns + k], t);
+  return max(terrainSea, mix(near, far, fract(row)));
+}
 fn groundH(w: vec2f) -> f32 { return terrainHeight(vec2f(w.x, -w.y)); }
 @compute @workgroup_size(${WORKGROUP}) fn bake(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= mesh.corners || id.y >= mesh.rocks) { return; }
@@ -114,7 +129,7 @@ fn groundH(w: vec2f) -> f32 { return terrainHeight(vec2f(w.x, -w.y)); }
   y = max(y, gv - 0.4 * a.z);
   // One float holds both heights: whole steps of 1/4096 rock height for its foot, the fraction for the wet edge.
   let over = floor((y - gv) / a.z * 4096.0);
-  let edge = clamp(0.5 + (y - terrainSea) / a.z * 0.25, 0.0, 0.99);
+  let edge = clamp(0.5 + (y - waterH(w)) / a.z * 0.25, 0.0, 0.99);
   let at = 2u * (mesh.first + id.y * mesh.corners + id.x);
   forms[at] = vec4f(w.x, y - grid[0] - terrainClearance, w.y, over + edge);
   // which way it faces: from its shape toward two ways close by
@@ -355,11 +370,11 @@ export function icosphere(depth) {
 
 /**
  * The boulders as a layer of the picture. `context` is the draw's (its WGSL, group 0 and formats); `rocks` in Landfall's
- * coordinates (metres east and south), `seed` the world's number.
+ * coordinates (metres east and south), `seed` the world's number, `water` the river's levels (water-store.js).
  */
 export async function createRocks(
   { device, code, layout, group, formats, depth, shade, stats, view },
-  { rocks, seed },
+  { rocks, seed, water },
 ) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + DRAW);
@@ -372,6 +387,7 @@ export async function createRocks(
   const seedLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} }],
   });
+  const levels = made('Arising river levels', water, GPUBufferUsage.STORAGE);
   const seedBuffer = made('Arising rock seed', Uint32Array.of(seed, 0, 0, 0), GPUBufferUsage.UNIFORM);
   const seedGroup = device.createBindGroup({
     layout: seedLayout,
@@ -433,11 +449,13 @@ export async function createRocks(
       bindGroupLayouts: [
         layout,
         device.createBindGroupLayout({
-          entries: ['uniform', 'read-only-storage', 'read-only-storage', 'storage'].map((type, binding) => ({
-            binding,
-            visibility: GPUShaderStage.COMPUTE,
-            buffer: { type },
-          })),
+          entries: ['uniform', 'read-only-storage', 'read-only-storage', 'storage', 'read-only-storage'].map(
+            (type, binding) => ({
+              binding,
+              visibility: GPUShaderStage.COMPUTE,
+              buffer: { type },
+            }),
+          ),
         }),
       ],
     }),
@@ -483,7 +501,7 @@ export async function createRocks(
         1,
         device.createBindGroup({
           layout: bake.getBindGroupLayout(1),
-          entries: [...buffers, forms].map((buffer, binding) => ({ binding, resource: { buffer } })),
+          entries: [...buffers, forms, levels].map((buffer, binding) => ({ binding, resource: { buffer } })),
         }),
       );
       pass.dispatchWorkgroups(Math.ceil(m.corners / WORKGROUP), m.rocks.length);
@@ -520,7 +538,7 @@ export async function createRocks(
     for (const { draw, box, angle } of standing) if (angle >= pixel && !outside(...box)) pass.drawIndexed(...draw);
   }
   function destroy() {
-    for (const buffer of [seedBuffer, indexBuffer, instances, forms]) gpu.free(buffer);
+    for (const buffer of [seedBuffer, levels, indexBuffer, instances, forms]) gpu.free(buffer);
   }
   return {
     solid,

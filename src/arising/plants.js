@@ -60,7 +60,7 @@ export function visible(view, plants, reach, first, behind) {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number}} asked things.json's plants and
+ * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked things.json's plants and
  *   the land they stand on @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number}>}
  */
 export async function createPlants(context, asked) {

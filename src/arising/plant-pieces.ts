@@ -100,6 +100,8 @@ interface Asked {
   layout: Float64Array;
   heights: Float32Array;
   eye: number;
+  /** the river's level at each point of the grid (water-store.js) */
+  water: Float32Array;
 }
 export interface Answer {
   laid: Laid;
@@ -108,9 +110,9 @@ export interface Answer {
 }
 self.onmessage = (event: MessageEvent<Asked>) => {
   const start = performance.now();
-  const { plants, layout, heights, eye } = event.data;
+  const { plants, layout, heights, eye, water } = event.data;
   readLayout(layout);
-  const laid = layPlants(plants, ground(heights, eye));
+  const laid = layPlants(plants, ground(heights, eye, water));
   const leaves = foliage();
   const answer: Answer = { laid, leaves, ms: performance.now() - start };
   const arrays = [laid.pieces, laid.first, laid.wood, laid.firstWood, laid.limbs, laid.plants, laid.reach];

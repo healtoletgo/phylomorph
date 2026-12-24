@@ -195,10 +195,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     const { store, levels } = waterOf({
       ...{ sections: v8.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
-    const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye };
+    const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye, water: levels };
     const cover = ask('ground-cover', 'Laying out the ground', {
       ...{ rocks: things.rocks, plants: things.plants, ...land },
-      ...{ where: v8.meadow.where, seed: v8.meadow.seed, water: levels },
+      ...{ where: v8.meadow.where, seed: v8.meadow.seed },
     });
     const covered = cover.then((made) => {
       if (gone) return;
@@ -220,7 +220,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
           ...{ seed: v8.meadow.seed, wind: v8.weather },
         }),
       ),
-      add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed })),
+      add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
       covered,
     ]);

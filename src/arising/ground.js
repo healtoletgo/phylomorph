@@ -1,7 +1,8 @@
 // @ts-check
-import { columns, du, r0, rings } from './radial.js';
+import { columns, du, r0, rings, sea } from './radial.js';
 
 /** @typedef {{eye: number, height: (east: number, north: number) => number,
+ *  water: (east: number, north: number) => number,
  *  hides: (east: number, north: number, reach: number, top: number) => boolean}} Ground */
 
 // Landfall's horizon (src/landfall/scene.ts, horizonOf): the land's steepest rise from the Eye before each distance, in
@@ -15,11 +16,19 @@ const AT = Array.from({ length: NEAR + 140 }, (_, k) => (k < NEAR ? (k + 1) * ST
 const MARGIN = 0.003; // the heights are coarser than the ground drawn
 
 /**
- * The land as the page can ask about it: its height at a place, and whether nearer land hides a round thing standing
+ * The land as the page can ask about it: its height at a place, how high the water would stand there (the river's level
+ * within its reach, else the sea's), and whether nearer land hides a round thing standing
  * there from the Eye, `reach` metres out from its middle and its top `top` metres over the Eye.
- * @param {Float32Array} heights the grid's (shape.js) @param {number} eye the Eye's height @returns {Ground}
+ * @param {Float32Array} heights the grid's (shape.js) @param {number} eye the Eye's height
+ * @param {Float32Array} [levels] the river's, as the heights are laid (water-store.js); none: no river @returns {Ground}
  */
-export function ground(heights, eye) {
+export function ground(heights, eye, levels) {
+  function water(east, north) {
+    if (!levels) return sea;
+    const row = Math.min(rings, Math.round(Math.log1p(Math.hypot(east, north) / r0) / du));
+    const column = ((Math.round(Math.atan2(-north, east) / du) % columns) + columns) % columns;
+    return Math.max(sea, levels[row * columns + column]);
+  }
   function height(east, north) {
     const row = Math.min(Math.log1p(Math.hypot(east, north) / r0) / du, rings - 1e-6);
     const column = Math.atan2(-north, east) / du;
@@ -53,5 +62,5 @@ export function ground(heights, eye) {
     }
     return true;
   }
-  return { eye, height, hides };
+  return { eye, height, water, hides };
 }

@@ -469,6 +469,13 @@ async function smokePage(name: string): Promise<Result> {
         setTimeout(check,30);
       }
       check();
+    }).then(async()=>{
+      // what stands on the land comes after the first picture: it must be made, and drawn once, without a failure
+      await window.arisingRuntime.furnished;
+      await new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      await window.arisingRuntime.idle?.();
+      const failure = document.getElementById('failure');
+      if(failure && !failure.hidden)throw new Error(document.getElementById('reason').textContent);
     })`).catch((e) => fail(String(e)));
   } else if (isT2 || isCoastal) {
     await evaluate(

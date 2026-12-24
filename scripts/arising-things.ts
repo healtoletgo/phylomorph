@@ -43,7 +43,8 @@ export function things(): { plants: unknown[]; rocks: unknown[]; water: Water } 
       strokes: w.whitewater,
       waves: WAVE_TILES.map((_, tile) => wavesOf(tile, v8.weather.windSpeed)),
     },
-    plants: [...w.plants, ...w.populations.flatMap((p) => p.plants)].map(rounded),
+    // (those the scene places one by one stand whatever the ground: standing.ts)
+    plants: [...w.plants.map((p) => ({ ...p, written: true })), ...w.populations.flatMap((p) => p.plants)].map(rounded),
     rocks: w.rocks.map(({ matter, ...rock }) => ({
       ...rounded(rock),
       colour: matter.color,

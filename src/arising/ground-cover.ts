@@ -117,7 +117,7 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
   // little stands over a tree's roots, and a pine sheds needles beyond them
   const left = new Float32Array(count).fill(1);
   const needles = new Float32Array(count);
-  for (const plant of standing(asked.plants, ground(heights, asked.eye))) {
+  for (const plant of standing(asked.plants, ground(heights, asked.eye, water))) {
     const reach = ROOTS * trunkOf(plant);
     if (reach <= 0) continue;
     const pine = plant.kind === 'tree' && plant.habit === 'pine';
