@@ -20,8 +20,9 @@ const SIDES = 8;
 /** the stone's */
 const ROUND = 40;
 const DOWN = 20;
-/** a name's row in the picture of names, pixels, and how many sizes of it are kept */
-const ROW = [512, 128];
+/** a name's place in the picture of names, pixels; how many stand side by side; and how many sizes of it are kept */
+const ROW = [512, 160];
+const COLUMNS = 2;
 const SIZES = 5;
 /** the share of a leaf its name is written along: from, and how much */
 const WRITTEN = [0.19, 0.66];
@@ -43,7 +44,7 @@ struct Leaf {
 @group(1) @binding(0) var<uniform> plant: Plant;
 @group(1) @binding(1) var<uniform> leaves: array<Leaf, ${most}>;
 @group(1) @binding(2) var<uniform> stems: array<vec4f, ${tallest}>;   // where it starts, how tall, how far grown
-@group(1) @binding(3) var names: texture_2d<f32>;                   // red the name, green round it
+@group(1) @binding(3) var names: texture_2d<f32>;                   // red the name, green close round it, blue the light it throws
 @group(1) @binding(4) var fine: sampler;
 const UP = vec3f(0.0, 1.0, 0.0);
 /** the place of the plant's own right, up and toward */
@@ -131,9 +132,11 @@ fn line(away: f32, half_: f32, px: f32) -> f32 {
   if one.side < 0.0 { read = 1.0 - read; }
   let strip = ${WRITTEN[1]} * one.long * ${ROW[1] / ROW[0]};
   let down = 0.5 - across / strip;
-  let ink = textureSample(names, fine, vec2f(read, (one.row + clamp(down, 0.0, 1.0)) / f32(textureDimensions(names).y / ${ROW[1]}u)));
+  let place = vec2f(one.row % ${COLUMNS}.0, floor(one.row / ${COLUMNS}.0)) + clamp(vec2f(read, down), vec2f(0.0), vec2f(1.0));
+  let ink = textureSample(names, fine, place * vec2f(${ROW[0]}.0, ${ROW[1]}.0) / vec2f(textureDimensions(names)));
   let on = step(0.0, read) * step(read, 1.0) * step(abs(down - 0.5), 0.5) * smoothstep(0.75, 1.0, one.unrolled);
   let name = ink.r * on;
+  let thrown = ink.b * on;
 
   let px = pixelSize() * length(b.at);
   let t = max(u - STALK, 0.0) / (1.0 - STALK);
@@ -167,10 +170,13 @@ fn line(away: f32, half_: f32, px: f32) -> f32 {
   colour += sun * 0.05 * pow(max(dot(n, half_way), 0.0), 40.0) * step(0.0, turn);
 
   let night = plant.right.w;
-  // by day the name is dark in the leaf, as its veins are; by night the leaf has a little light of its own, the name more
-  // (and the leaf is paler close round it, the more so the dimmer the day)
-  colour *= (1.0 + (0.22 + 0.8 * night) * ink.g * on * (1.0 - night)) * (1.0 - 0.95 * name * (1.0 - night));
-  var own = night * (vec3f(0.05, 0.12, 0.03) * thin + name * vec3f(0.78, 0.86, 0.5));
+  // The name is written in the stone's light, come up the stem and along the midrib: white gold in the letters, warm on the
+  // leaf about them. The leaf is in shade close round it, so that it reads in full sun as it does at night.
+  let breath = mix(0.85, 1.1, plant.foot.w);
+  let fed = midrib * (1.0 - 0.9 * ink.g * on) * (1.0 - smoothstep(0.1, 0.5, u));
+  colour *= (1.0 - 0.8 * ink.g * on) * (1.0 - 0.45 * thrown) * (1.0 - name);
+  var own = night * vec3f(0.05, 0.12, 0.03) * thin * (1.0 - name);
+  own += breath * (name * vec3f(2.6, 1.95, 0.95) + (0.26 * thrown * (1.0 - name) + 0.7 * fed) * vec3f(1.0, 0.63, 0.2));
   own += (0.5 * one.lit + 0.22 * one.open) * vec3f(0.16, 0.2, 0.03) * (0.5 + thin) * (1.0 - name);
   return glowing(colour, b.at, own);
 }
@@ -210,7 +216,9 @@ struct Stalk {
   let colour = green * lightOn(n, past * max((dot(n, l) + 0.25) / 1.25, 0.0), 0.8, p.at);
   // the stone's light goes up it as it grows
   let rise = exp(-pow(p.tip / 0.11, 2.0)) * (1.0 - p.grown) + 0.5 * exp(-p.y / 0.12);
-  return glowing(colour, p.at, vec3f(1.0, 0.66, 0.2) * 0.55 * rise + plant.right.w * vec3f(0.02, 0.045, 0.01));
+  // and once grown, a thread of it runs on up to the leaves
+  let thread = pow(max(dot(n, -normalize(p.at)), 0.0), 8.0) * p.grown * mix(0.3, 0.5, plant.foot.w);
+  return glowing(colour, p.at, vec3f(1.0, 0.66, 0.2) * (0.55 * rise + thread) + plant.right.w * vec3f(0.02, 0.045, 0.01));
 }
 
 struct Stone { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(1) facing: vec3f, @location(2) p: vec3f }
@@ -257,10 +265,10 @@ struct Halo { @builtin(position) clip: vec4f, @location(0) p: vec2f }
   return vec4f(vec3f(1.0, 0.62, 0.2) * light, 0.0);   // added to what is there
 }`;
 
-/** The names as a picture, a row each, in sizes each half the last. */
+/** The names as a picture, in sizes each half the last. */
 function writeNames(device, gpu, names) {
   const [wide, high] = /** @type {[number, number]} */ (ROW);
-  const size = [wide, high * names.length];
+  const size = [wide * COLUMNS, high * Math.ceil(names.length / COLUMNS)];
   const texture = gpu.texture({
     label: 'Arising leaf names',
     size,
@@ -270,29 +278,41 @@ function writeNames(device, gpu, names) {
   });
   for (let level = 0; level < SIZES; level++) {
     const scale = 1 / 2 ** level;
-    const canvas = new OffscreenCanvas(wide * scale, high * names.length * scale);
+    const canvas = new OffscreenCanvas(size[0] * scale, size[1] * scale);
     const draw = canvas.getContext('2d');
     if (!draw) throw new Error('The leaves: the browser gives no 2D canvas to write their names on.');
     draw.scale(scale, scale);
     draw.fillStyle = '#000';
-    draw.fillRect(0, 0, wide, high * names.length);
+    draw.fillRect(0, 0, size[0], size[1]);
     draw.textAlign = 'center';
     draw.textBaseline = 'middle';
     draw.lineJoin = 'round';
     for (const [row, name] of names.entries()) {
-      let px = 74;
+      let px = 96;
       const set = () => {
-        draw.font = `500 ${px}px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif`;
+        draw.font = `600 ${px}px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif`;
       };
       set();
       px = Math.min(px, (px * (wide - 36)) / draw.measureText(name).width);
       set();
-      const at = /** @type {const} */ ([wide / 2, (row + 0.52) * high]);
-      draw.strokeStyle = '#0f0';
-      draw.lineWidth = 30;
-      draw.strokeText(name, ...at);
-      draw.fillStyle = '#ff0';
+      const at = /** @type {const} */ ([((row % COLUMNS) + 0.5) * wide, (Math.floor(row / COLUMNS) + 0.52) * high]);
+      // Each of the three is added to the others. The soft ones are the shadows of black strokes, which add nothing
+      // themselves (Safari has no blur filter; a shadow's blur does not follow the scale).
+      draw.globalCompositeOperation = 'lighter';
+      draw.strokeStyle = '#000';
+      for (const [colour, line, blur] of /** @type {const} */ ([
+        ['#00f', 22, 26],
+        ['#0f0', 16, 6],
+      ])) {
+        draw.shadowColor = colour;
+        draw.shadowBlur = blur * scale;
+        draw.lineWidth = line;
+        draw.strokeText(name, ...at);
+      }
+      draw.shadowColor = 'transparent';
+      draw.fillStyle = '#f00';
       draw.fillText(name, ...at);
+      draw.globalCompositeOperation = 'source-over';
     }
     device.queue.copyExternalImageToTexture({ source: canvas }, { texture, mipLevel: level }, [
       canvas.width,
