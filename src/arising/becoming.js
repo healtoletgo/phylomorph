@@ -1,0 +1,423 @@
+import { AWAY, brush, onCircle } from './breathing.js';
+import { body } from './clock.js';
+import { allocator, compileWGSL } from './gpu.js';
+import { ground } from './ground.js';
+import { project } from './lens.js';
+import { clearance, columns, rings } from './radial.js';
+
+// One thing becoming another: it gives itself up as drops, which leave it from their places on it, travel, and settle at
+// places on the other; after a while they go home and it is whole again (meta/design/brought-forward.md). A thing takes
+// part by saying where its drops are, how large, of what colour, and with how many petals (none: a round drop): THINGS.
+
+const DROPS = 2200;
+const ROW = 8; // numbers a drop: its place from the Eye (east, up, north) and radius, metres; its colour and its petals
+const OUT = 4; // seconds: to go out (and to come home), and to stay
+const STAY = 8;
+const LATE = 0.45; // the share of the going that the last drop waits before it leaves
+const FAR = 60; // metres to where the things of the sky are laid: past what stands near, before the land beyond
+const rad = Math.PI / 180;
+
+const BECOMING = /* wgsl */ `
+struct Going { share: f32, night: f32, laid: f32, spare: f32 }   // laid: 1 where nothing in the world gives the drops, so they grow and go
+@group(1) @binding(0) var<uniform> going: Going;
+struct Drop {
+  @builtin(position) clip: vec4f,
+  @location(0) p: vec2f,
+  @location(1) @interpolate(flat) colour: vec3f,
+  @location(2) @interpolate(flat) how: vec4f,   // its petals, how open they are, how it is turned, how much of it there is
+}
+fn chance(n: f32) -> f32 { return fract(sin(n * 12.9898) * 43758.5453); }
+@vertex fn drop_vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) index: u32,
+  @location(0) a: vec4f, @location(1) from_: vec4f, @location(2) b: vec4f, @location(3) to: vec4f) -> Drop {
+  var out: Drop;
+  let own = chance(f32(index) + 0.5);
+  // (they are laid with the nearest to its new place first, and it goes first)
+  let part = clamp((going.share - ${LATE} * f32(index) / ${DROPS}.0) / ${1 - LATE}, 0.0, 1.0);
+  let t = part * part * (3.0 - 2.0 * part);
+  // by direction and by distance, so nothing on its way to the sky passes through the Eye
+  let far = vec2f(length(a.xyz), length(b.xyz));
+  var way = normalize(mix(a.xyz / far.x, b.xyz / far.y, t));
+  let away = far.x * pow(far.y / far.x, t);
+  // on the way they stream together a little, rise, and are stirred
+  let air = sin(3.14159 * t);
+  let beat = clock() * 0.9 + 6.28 * own;
+  way = normalize(way + air * vec3f(0.05 * sin(beat + 3.0 * t), 0.09 + 0.05 * own, 0.05 * cos(1.3 * beat)));
+  let settled = 0.004 * vec3f(sin(beat), cos(1.2 * beat), sin(0.8 * beat));
+  let at = way * away + settled * min(away, 6.0) * (1.0 - air);
+  let px = pixelSize() * away;
+  let radius = mix(a.w, b.w, t) * mix(1.0, 0.8, air) * mix(1.0, smoothstep(0.0, 0.12, going.share), going.laid);
+  let petals = max(from_.w, to.w);
+  let open = mix(step(0.5, from_.w), step(0.5, to.w), t);
+  let wide = max(radius, 0.75 * px);
+  // room for its glow
+  let reach = wide * mix(2.6, 1.25, open);
+  let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;
+  let middle = clipOf(at * max(1.0 - 0.3 / away, 0.1));
+  let here = clipOf(at);
+  out.clip = vec4f(here.xy + corner * (reach / px) / view[3].xy * here.w, middle.z / middle.w * here.w, here.w);
+  // (nothing is drawn of a thing that is still whole)
+  if going.share <= 0.0 || (part <= 0.0 && from_.w < 0.5 && a.w < 0.02) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  out.p = corner * reach / wide;
+  out.colour = mix(from_.rgb, to.rgb, t);
+  out.how = vec4f(petals, open, own * 6.28 + 0.3 * sin(0.7 * beat), min(1.0, radius * radius / (wide * wide) * 1.3));
+  return out;
+}
+@fragment fn drop_fs(d: Drop) -> @location(0) vec4f {
+  let r = length(d.p);
+  let turn = atan2(d.p.y, d.p.x) + d.how.z;
+  // a round drop opens into a flower: its edge is drawn in between the petals
+  let petal = 0.34 + 0.66 * pow(abs(cos(0.5 * d.how.x * turn)), 0.55);
+  let edge = mix(1.0, petal, d.how.y);
+  let soft = fwidth(r) + 0.01;
+  let there = (1.0 - smoothstep(edge - soft, edge + soft, r)) * d.how.w;
+  let stand = sqrt(max(1.0 - r * r, 0.0));
+  let bead = d.colour * (0.45 + 0.65 * stand) + vec3f(0.9) * pow(max(dot(normalize(vec3f(d.p, stand + 0.01)), normalize(vec3f(-0.45, 0.6, 0.7))), 0.0), 24.0);
+  let vein = 0.72 + 0.28 * smoothstep(0.1, 0.9, r) + 0.12 * cos(d.how.x * turn);
+  let heart = 1.0 - smoothstep(0.17, 0.27, r);
+  let flower = mix(d.colour * vein, vec3f(1.0, 0.78, 0.18), heart);
+  let own = mix(bead, flower, d.how.y) * mix(1.0, 0.8, going.night * d.how.y);
+  let halo = exp(-2.6 * max(r - 0.6, 0.0)) * (1.0 - smoothstep(1.8, 2.6, r)) * (1.0 - d.how.y) * mix(0.10, 0.34, going.night) * d.how.w;
+  return vec4f(own * there + d.colour * halo * (1.0 - there), there);
+}
+`;
+
+const ease = (x) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+/** a run of chance, the same every time */
+function chanceFrom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+const wayOf = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+/** places spread over a disc, `turn` golden angles round: right and up, within 1 */
+const onDisc = (i) => {
+  const [r, a] = [Math.sqrt((i + 0.5) / DROPS), i * 2.399963229728653];
+  return [r * Math.cos(a), r * Math.sin(a)];
+};
+const PETALS = [
+  [0.3, 0.42, 1, 8],
+  [0.96, 0.96, 0.93, 13],
+  [0.95, 0.42, 0.72, 5],
+  [1, 0.78, 0.2, 5],
+  [0.62, 0.36, 0.95, 6],
+];
+
+/** A disc in the sky, facing the Eye: a light's drops. */
+const lightOf = (index, size, colour) => ({
+  gaze: (_, v) => {
+    const [bearing, up] = body(v, index);
+    return { yaw: bearing, pitch: Math.max(0, 0.72 * up), fov: 78 };
+  },
+  hidden: (v) => (body(v, index)[1] <= 0.5 ? `The ${index ? 'moon' : 'sun'} is under the horizon now.` : null),
+  places(v) {
+    const [yaw, pitch] = body(v, index).map((x) => x * rad);
+    const way = wayOf(yaw, pitch);
+    const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
+    const wide = FAR * Math.tan(size);
+    return Array.from({ length: DROPS }, (_, i) => {
+      const [x, y] = onDisc(i).map((n) => n * wide);
+      return [...way.map((w, k) => w * FAR + right[k] * x + up[k] * y), wide * 0.034, ...colour, 0];
+    });
+  },
+});
+
+/**
+ * What can become, or be become. `places(view, gaze, land, chance)`: DROPS rows; `gaze`: where to look to see it, if not
+ * where one looked; `hidden`: why it is out of sight, or null. `keeps`:
+ * whether what comes to it keeps its own petals and colour. `laid`: that nothing in the world is it, so its drops grow where they start.
+ */
+const THINGS = {
+  sun: lightOf(0, 0.021, [1, 0.8, 0.42]),
+  moon: lightOf(1, 0.045, [0.86, 0.9, 1]),
+  stars: {
+    laid: true,
+    gaze: (gaze) => ({ ...gaze, pitch: Math.max(gaze.pitch, 24), fov: Math.max(gaze.fov, 74) }),
+    places(_, gaze, __, chance) {
+      return Array.from({ length: DROPS }, () => {
+        const way = wayOf((gaze.yaw + 150 * (chance() - 0.5)) * rad, Math.asin(0.1 + 0.88 * chance()));
+        const size = 0.045 + 0.12 * chance() ** 5;
+        const hue = chance();
+        return [...way.map((x) => x * FAR), size, 1, 0.86 + 0.14 * hue, 0.7 + 0.3 * hue, 0];
+      });
+    },
+  },
+  flowers: {
+    laid: true,
+    places(_, gaze, land, chance) {
+      return Array.from({ length: DROPS }, () => {
+        // (as many to a piece of what one sees, not of the ground)
+        const away = 3.2 + 26 * chance() ** 1.7;
+        const yaw = (gaze.yaw + 74 * (chance() - 0.5)) * rad;
+        const [east, north] = [away * Math.sin(yaw), away * Math.cos(yaw)];
+        const [r, g, b, petals] = PETALS[Math.floor(chance() ** 1.3 * PETALS.length)];
+        const up = land.height(east, north) - land.eye + 0.34 + 0.4 * chance();
+        return [east, up, north, 0.022 + 0.022 * chance() + 0.0012 * away, r, g, b, petals];
+      });
+    },
+  },
+  circle: {
+    keeps: true,
+    laid: true,
+    gaze: (gaze) => ({ ...gaze, pitch: Math.min(10, Math.max(4, gaze.pitch)), fov: Math.max(gaze.fov, 48) }),
+    places(_, gaze, __, chance) {
+      const [yaw, pitch] = [gaze.yaw * rad, gaze.pitch * rad];
+      const way = wayOf(yaw, pitch);
+      const up = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
+      const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+      return Array.from({ length: DROPS }, (_unused, i) => {
+        // the breathing's circle, a little open, its places spread as wide as the brush is full
+        const u = (i + chance()) / DROPS;
+        const full = brush(u);
+        const wide = 1 + 0.15 * full * (chance() + chance() - 1);
+        const [x, y] = onCircle(u).map((n) => n * wide);
+        const place = way.map((w, k) => w * (AWAY + 0.1 * (chance() - 0.5)) + right[k] * x + up[k] * y);
+        return [...place, 0.011 + 0.012 * full * chance(), 1, 0.7, 0.28, 0];
+      });
+    },
+  },
+};
+
+/** One of the people as a thing: places on what shows of them, as many to a piece of it wherever it is.
+ * @param {any} person things.json's @param {ArrayBuffer} bin people.bin @param {number} corners how many it holds */
+function personAs(person, bin, corners) {
+  const CORNER = 24; // bytes (people.js)
+  const data = new DataView(bin);
+  const [first] = person.corners;
+  const at = (v, k) => data.getFloat32((first + v) * CORNER + 4 * k, true);
+  const of_ = (n) => data.getUint16(corners * CORNER + 2 * (person.indices[0] + n), true);
+  let sums = /** @type {Float64Array|null} */ (null);
+  return {
+    // (they are seen whole, with the land about them)
+    gaze(gaze, _, land) {
+      const [east, north] = [person.x, -person.z];
+      const away = Math.hypot(east, north);
+      const up = land.height(east, north) - land.eye + 0.5;
+      const fov = Math.min(60, Math.max(40, (Math.atan(1.5 / away) * 2) / rad));
+      return { ...gaze, yaw: Math.atan2(east, north) / rad, pitch: Math.atan2(up, away) / rad + 4, fov };
+    },
+    places(_, __, land, chance) {
+      const many = person.indices[1] / 3;
+      const corner = (t, c) => {
+        const v = of_(3 * t + c);
+        return [at(v, 0), at(v, 1), at(v, 2)];
+      };
+      if (!sums) {
+        sums = new Float64Array(many);
+        let sum = 0;
+        for (let t = 0; t < many; t++) {
+          const [a, b, c] = [0, 1, 2].map((k) => corner(t, k));
+          const [p, q] = [b, c].map((to) => to.map((n, k) => n - a[k]));
+          sum += Math.hypot(p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]);
+          sums[t] = sum;
+        }
+      }
+      const { skin, clothes } = person;
+      const [east, south] = [person.x, person.z];
+      const up = land.height(east, -south) - land.eye;
+      return Array.from({ length: DROPS }, () => {
+        const wanted = chance() * sums[many - 1];
+        let [low, high] = [0, many - 1];
+        while (low < high) {
+          const middle = (low + high) >> 1;
+          if (sums[middle] < wanted) low = middle + 1;
+          else high = middle;
+        }
+        let [u, w] = [chance(), chance()];
+        if (u + w > 1) [u, w] = [1 - u, 1 - w];
+        const [a, b, c] = [0, 1, 2].map((k) => corner(low, k));
+        const place = a.map((n, k) => n + (b[k] - n) * u + (c[k] - n) * w);
+        const cloth = data.getInt8((first + of_(3 * low)) * CORNER + 15) < 0;
+        return [east + place[0], up + place[1], -south + place[2], 0.014, ...(cloth ? clothes : skin), 0];
+      });
+    },
+  };
+}
+
+/** The drops of two things paired, so that few paths cross, `keeps` telling which side keeps what comes to it: both are laid from left to right, then the shortest way first. */
+function paired(a, b, keeps) {
+  const across = ([east, , north]) => Math.atan2(east, north);
+  const middle = across(a[0]);
+  const from = (one) => {
+    const off = across(one) - middle;
+    return off - 2 * Math.PI * Math.round(off / (2 * Math.PI));
+  };
+  const [left, right] = [a, b].map((all) => all.map((row) => [from(row), row]).sort((p, q) => p[0] - q[0]));
+  const angle = (p, q) => {
+    const [m, n] = [p, q].map((one) => Math.hypot(one[0], one[1], one[2]));
+    return Math.acos(Math.min(1, (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (m * n)));
+  };
+  const pairs = left.map(([, one], i) => ({ one, other: right[i][1], far: angle(one, right[i][1]) }));
+  const keep = (to, own) => (own[7] > 0 ? [...to.slice(0, 3), own[3], ...own.slice(4)] : to);
+  return Float32Array.from(
+    pairs
+      .sort((p, q) => p.far - q.far)
+      .flatMap(({ one, other }) => [...(keeps[0] ? keep(one, other) : one), ...(keeps[1] ? keep(other, one) : other)]),
+  );
+}
+
+/** @typedef {{began: number, from: any, drops: Float32Array, isLaid: boolean,
+ *   home: number, most: number}} Going one going on: when it began and when it goes home (s), and
+ *   how far out it is by then (1: all the way) */
+
+/**
+ * @param {import('./light.js').LayerContext} context
+ * @param {{people: any[], bin: ArrayBuffer, still: () => boolean, leave: (person: number, share: number) => void}} given
+ *   `people` and `bin` are things.json's and people.bin; `leave` is told how much of a person has left them (0 to 1)
+ */
+export async function createBecoming(context, { people, bin, still, leave }) {
+  const { device, code, layout, group, formats, depth, stats, view } = context;
+  const gpu = allocator(device, stats);
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const own = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }] });
+  const module = await compileWGSL(device, 'Arising becoming', code + BECOMING);
+  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
+  const pipelines = new Map();
+  const rows = {
+    ...{ arrayStride: 8 * ROW, stepMode: /** @type {const} */ ('instance') },
+    attributes: [0, 1, 2, 3].map((i) => ({
+      ...{ shaderLocation: i, offset: 16 * i },
+      format: /** @type {const} */ ('float32x4'),
+    })),
+  };
+  for (const format of formats) {
+    const pipeline = await device.createRenderPipelineAsync({
+      label: `Arising becoming ${format}`,
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+      vertex: { module, entryPoint: 'drop_vs', buffers: [rows] },
+      fragment: { module, entryPoint: 'drop_fs', targets: [{ format, blend: { color: over, alpha: over } }] },
+      primitive: { topology: 'triangle-strip' },
+      depthStencil: depth.blended,
+    });
+    pipelines.set(format, pipeline);
+    stats.pipelineBuilds++;
+  }
+  const { UNIFORM, VERTEX: ROWS, COPY_DST } = GPUBufferUsage;
+  const drops = gpu.buffer({ label: 'Arising drops', size: 8 * ROW * DROPS, usage: ROWS | COPY_DST });
+  const uniform = gpu.buffer({ label: 'Arising becoming', size: 16, usage: UNIFORM | COPY_DST });
+  const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
+  const corners = people.reduce((sum, one) => sum + one.corners[1], 0);
+  const persons = people.map((one) => personAs(one, bin, corners));
+  /** @param {string | {person: number}} name */
+  function thing(name) {
+    const found = typeof name === 'string' ? THINGS[name] : persons[name.person];
+    if (!found)
+      throw new Error(
+        `Becoming: nothing here is ${JSON.stringify(name)}. Use ${Object.keys(THINGS).join(', ')} or a person.`,
+      );
+    return found;
+  }
+
+  let land = /** @type {import('./ground.js').Ground|null} */ (null);
+  let now = /** @type {Going|null} */ (null);
+  let share = 0;
+  /** how much of `now.from` has left; and whether the last picture showed that */
+  let left = 0;
+  let shows = false;
+  /** the one to begin when this one is home */
+  let next = /** @type {Going|null} */ (null);
+  /** how many times as fast as usual this one goes home */
+  let haste = 1;
+  const clock = () => performance.now() / 1000;
+  /** one is over, and `going` begins, if any */
+  function begin(going) {
+    if (now && typeof now.from === 'object') leave(now.from.person, 0);
+    now = going;
+    next = null;
+    share = 0;
+    left = 0;
+    haste = 1;
+    if (!now) return;
+    device.queue.writeBuffer(drops, 0, now.drops);
+    now.began = clock();
+    now.home = now.began + OUT + STAY;
+  }
+  const home = () => {
+    if (!now || clock() > now.home) return false;
+    now.home = clock();
+    now.most = share;
+    return true;
+  };
+  return {
+    name: 'becoming',
+    prepare() {
+      // (a picture has been drawn since it was whole again)
+      if (!now) shows = false;
+      if (!now) return;
+      shows = true;
+      const t = clock() - now.began;
+      const held = now.most - (haste * Math.max(0, clock() - now.home)) / OUT;
+      share = Math.min(held, t / OUT);
+      // (with nothing to travel, the drops are at the one place, and then at the other)
+      if (still()) share = Number(clock() < now.home);
+      if (held <= 0) return begin(next);
+      left = ease(share / LATE);
+      if (typeof now.from === 'object') leave(now.from.person, left);
+      const night = 1 - ease((view()[21] + 0.06) / 0.16);
+      device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.isLaid)));
+    },
+    blended(pass, format) {
+      if (!now || share <= 0) return;
+      pass.setBindGroup(0, group);
+      pass.setBindGroup(1, bound);
+      pass.setPipeline(pipelines.get(format));
+      pass.setVertexBuffer(0, drops);
+      pass.draw(4, DROPS);
+    },
+    setTerrain(packed) {
+      land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
+    },
+    destroy() {
+      for (const one of [drops, uniform]) gpu.free(one);
+    },
+    /** Begin. `gaze` is where one looked before; what comes back is where to look, or why it cannot be seen.
+     * @param {{from: any, to: any}} of @param {any} v the view @param {{yaw: number, pitch: number, fov: number}} gaze
+     * @returns {{gaze: {yaw: number, pitch: number, fov: number}} | {hidden: string}} */
+    start({ from, to }, v, gaze) {
+      if (!land) throw new Error('Becoming: set the terrain (setTerrain) before it starts.');
+      const [a, b] = [thing(from), thing(to)];
+      const hidden = a.hidden?.(v) ?? b.hidden?.(v);
+      if (hidden) return { hidden };
+      const looks = [a, b].reduce((at, one) => one.gaze?.(at, v, land) ?? at, gaze);
+      const chance = chanceFrom(20261224);
+      const laid = paired(a.places(v, looks, land, chance), b.places(v, looks, land, chance), [a.keeps, b.keeps]);
+      const isLaid = a.laid === true;
+      const going = { from, drops: laid, isLaid, began: 0, home: 0, most: 1 };
+      // (one that is going on goes home first, and quickly)
+      if (now) {
+        home();
+        haste = 4;
+        next = going;
+      } else begin(going);
+      return { gaze: looks };
+    },
+    /** Send the drops home early. Whether there were any to send. */
+    letGo() {
+      const waiting = next !== null;
+      next = null;
+      return home() || waiting;
+    },
+    /** Whether one is going on. */
+    going: () => now !== null || shows,
+    /** How much of a thing has left it, 0 to 1: `sun`, `moon`, or a person by their number. @param {string|number} name */
+    left: (name) => {
+      const from = now?.from;
+      return (typeof from === 'object' ? from.person : from) === name ? left : 0;
+    },
+    /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
+    find(v, w, h, x, y, finger) {
+      if (!now || share <= 0) return false;
+      const side = share > 0.5 ? ROW : 0;
+      for (let i = side; i < now.drops.length; i += 2 * ROW * 5) {
+        const at = project(v, /** @type {[number, number, number]} */ ([...now.drops.subarray(i, i + 3)]), w, h);
+        if (at && Math.hypot(x - at[0], y - at[1]) < 0.6 * finger) return true;
+      }
+      return false;
+    },
+  };
+}

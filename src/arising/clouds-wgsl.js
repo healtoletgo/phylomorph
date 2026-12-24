@@ -534,7 +534,7 @@ fn eased(c: vec3f) -> vec3f {
 fn blaze(rd: vec3f, sun: vec3f) -> f32 {
   let angle = acos(clamp(dot(rd, sun), -1.0, 1.0));
   let clear = clamp(1.0 - air.cover * 0.75 - air.wind * 0.7 * 0.95, 0.0, 1.0);
-  let disc = 12.0 * clear * clamp(exp(-angle * angle * sunFalloff()) * 2.2, 0.0, 1.0);
+  let disc = 12.0 * clear * clamp(exp(-angle * angle * sunFalloff() / (sunDisc() * sunDisc())) * 2.2, 0.0, 1.0);
   return max(encoded(vec3f(disc)).x - 1.0, 0.0);
 }
 @fragment fn clouds_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {

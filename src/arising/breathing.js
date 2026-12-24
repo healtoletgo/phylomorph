@@ -6,7 +6,7 @@ import { allocator, compileWGSL } from './gpu.js';
 import { focal, project } from './lens.js';
 
 /** metres before the Eye, the circle's radius, and the drop's at rest and with all its ink */
-const AWAY = 3.2;
+export const AWAY = 3.2;
 const RADIUS = 0.5;
 const DROP = { small: 0.045, full: 0.1 };
 /** seconds it takes to come, to go home, and to gather when it is let go early */
@@ -24,11 +24,12 @@ const ease = (x) => {
   return t * t * (3 - 2 * t);
 };
 /** a place on the circle at a share of it, right and up from its middle (breathing-wgsl.js, stroke) */
-const onCircle = (u) => {
+export const onCircle = (u) => {
   const a = START + u * (2 * Math.PI - GAP);
   return [RADIUS * Math.sin(a), RADIUS * Math.cos(a)];
 };
-const brush = (u) => 0.42 + 0.58 * Math.max(0, Math.sin(Math.PI * Math.min(1, u * 1.05))) ** 0.7;
+/** how full the brush is there */
+export const brush = (u) => 0.42 + 0.58 * Math.max(0, Math.sin(Math.PI * Math.min(1, u * 1.05))) ** 0.7;
 
 /**
  * @typedef {{count: number, inhale: number, exhale: number}} Breathing

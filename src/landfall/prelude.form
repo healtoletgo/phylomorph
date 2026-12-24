@@ -236,6 +236,20 @@ let body = object {
   input name: Text
   input layers: List
 }
+// What can become something else, beside the people: the lights of the sky, the flowers of the meadow before you, and
+// the breathing's circle.
+let sun = object {}
+let moon = object {}
+let stars = object {}
+let flowers = object {}
+let circle = object {}
+// A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
+// whole.
+let becoming = object {
+  input name: Text
+  input from: Form
+  input to: Form
+}
 // A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
 // share of a circle.
 let breathing = object {

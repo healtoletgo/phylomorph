@@ -11,7 +11,7 @@ import { drawBoxes } from './shadow.js';
 
 /** bytes a corner (scripts/arising-people.ts CORNER), and a person's constants */
 const CORNER = 24;
-const CONSTANTS = 48;
+const CONSTANTS = 64;
 
 /** @param {number} ways how many ways of the sky a corner knows, 64 at most (two numbers of 32) */
 const drawing = (ways) => /* wgsl */ `
@@ -19,6 +19,7 @@ struct Person {
   foot: vec4f,      // where they are, from the Eye (east, up, north), and how far they reach from it
   skin: vec4f,      // w: how much of them has turned to glass (within.js), from the ground up
   clothes: vec4f,   // w: how tall they are
+  left: vec4f,      // x: how much of them has left as drops (becoming.js)
 }
 @group(1) @binding(0) var<uniform> person: Person;
 struct Corner {
@@ -55,6 +56,10 @@ fn way(i: i32) -> vec3f {
   return out;
 }
 @fragment fn person_fs(p: Corner) -> @location(0) vec4f {
+  if person.left.x > 0.0 {
+    let cell = floor((p.at - person.foot.xyz) * 70.0);
+    if fract(sin(dot(cell, vec3f(12.9898, 78.233, 37.719))) * 43758.5453) < person.left.x { discard; return vec4f(0.0); }
+  }
   let v = normalize(-p.at);
   var n = normalize(p.facing);
   if dot(n, v) < 0.02 { n = normalize(n + v * (0.02 - dot(n, v))); }
@@ -208,6 +213,10 @@ export async function createPeople(
     glass(share) {
       clear = share;
       for (const { constants } of shown) device.queue.writeBuffer(constants, 28, Float32Array.of(share));
+    },
+    /** How much of one of them has left as drops, 0 to 1 (becoming.js). */
+    leave(person, share) {
+      device.queue.writeBuffer(shown[person].constants, 48, Float32Array.of(share));
     },
     destroy() {
       for (const buffer of [cornerBuffer, indexBuffer, casters, ...shown.map((one) => one.constants)]) gpu.free(buffer);

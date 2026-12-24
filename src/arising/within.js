@@ -225,11 +225,12 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }) {
 /**
  * @param {import('./light.js').LayerContext} context
  * @param {{people: any[], load: () => Promise<ArrayBuffer>, layers: () => string[], still: () => boolean,
- *   fail: (error: unknown, action: string) => void, glass: (share: number) => void}} given `people` are things.json's; `load` brings
+ *   fail: (error: unknown, action: string) => void, glass: (share: number) => void,
+ *   left: (person: number) => number}} given `people` are things.json's; `load` brings
  *   within.bin, asked for once, when something of it is first shown; `layers` names what shows now; `glass` is told how
- *   much the skin has cleared (0 to 1)
+ *   much the skin has cleared (0 to 1); `left` is how much of a person is elsewhere, as drops
  */
-export async function createWithin(context, { people, load, layers, still, fail, glass }) {
+export async function createWithin(context, { people, load, layers, still, fail, glass, left }) {
   const { device, group, stats, view } = context;
   const gpu = allocator(device, stats);
   const { own, pipelines } = await pipelinesOf(context);
@@ -325,18 +326,21 @@ export async function createWithin(context, { people, load, layers, still, fail,
       // (with Still the light in them rests)
       if (!still()) time = view()[17];
       if (come.roots > 0) takeRoot();
-      for (const { constants, foot, person, first } of shown) {
+      shown.forEach(({ constants, foot, person, first }, who) => {
+        // (what is within them leaves with them: becoming.js)
+        const here = 1 - left(who);
+        const out = (/** @type {number} */ x) => ease(x) * here;
         device.queue.writeBuffer(
           constants,
           0,
-          Float32Array.of(...foot, ease(come.meridians), person.height, ease(come.bones), ease(come.roots), time),
+          Float32Array.of(...foot, out(come.meridians), person.height, out(come.bones), out(come.roots), time),
         );
         const rows = person.within.chakras.flatMap(({ at, colour, petals }, i) => {
-          const open = ease(Math.min(1, Math.max(0, come.chakras * 2.4 - i * 0.23)));
+          const open = out(Math.min(1, Math.max(0, come.chakras * 2.4 - i * 0.23)));
           return [...at, 0.028 + 0.012 * Math.min(1, petals / 16), colour, petals, open, 0];
         });
         device.queue.writeBuffer(wheels, 32 * first, Float32Array.from(rows));
-      }
+      });
     },
     solid(pass, format) {
       if (!held || come.bones <= 0) return;

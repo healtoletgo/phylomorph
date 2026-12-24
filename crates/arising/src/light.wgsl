@@ -18,6 +18,8 @@ fn rayOf(pixel: vec2f) -> vec3f { return normalize(ray_evaluate(vec3f(pixel, 0.0
 fn skyAt(way: vec3f) -> vec3f { return sky_evaluate(way); }
 /** how fast the sun's drawn disc falls off with the angle from its middle, squared (day.rs) */
 fn sunFalloff() -> f32 { return view[5].w; }
+/** how wide the disc is now, as a share of its own width: 1, but while the sun is becoming something else (becoming.js) */
+fn sunDisc() -> f32 { return view[9].w; }
 /** a colour at a place as the eye has it by night (light.rs byNight), seen through the air between. Of 0 it is the air's own
  * light, and of 1 that and the share the air lets by: a stage that works those out for each vertex calls byNight itself */
 fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(byNight(colour), at); }

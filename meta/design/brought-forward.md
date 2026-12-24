@@ -38,9 +38,9 @@ A `weather` may be a leaf, as a `moment` may, and then has a `name`. Inside a wo
 ## One thing becoming another
 `becoming { name; from; to }` is a leaf and only that, and like `breathing` a practice with a length. `from` and `to` are things, given as values and not by name: `becoming { name = "A meadow"; from = someone; to = flowers }`. What is `from` gives itself up as drops, which leave it from their places on it, travel, and settle at places on `to`; it stays so for a while, and then the drops go home and it is whole again. A thing takes part by one rule: it can say where its drops are, how large, and of what colour.
 
-The scene's own people take part, and the prelude gives five more: `sun`, `moon`, `stars`, `flowers` and `circle`. What is `from` is not drawn where its drops have left it; the light it casts on the world stays. If it is out of sight (the sun at night), a note says so.
+The scene's own people take part, and the prelude gives five more: `sun`, `moon`, `stars`, `flowers` and `circle`. What is `from` is not drawn where its drops have left it; the light it casts on the world stays. (The sun's and the moon's discs shrink as their drops leave.) Of the people, the sun and the moon there is one, and it is what leaves. Flowers, stars and the circle are laid for the practice: as `from`, their drops grow where they start and go there at the end, and the world's own flowers and stars stay. Drops that come to the circle keep their own petals and colours. If a light of the sky is out of sight (the sun at night), a note says so.
 
-It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest its new place goes first. No drop fades in the air. Press the drops or Escape to bring it home early, as with the breathing. Only one practice goes on at a time: starting one lets the other go. With Still, nothing travels: the drops are at the one place, and then at the other.
+It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest its new place goes first. No drop fades in the air. Press the drops or Escape to bring it home early, as with the breathing. Only one practice goes on at a time: starting one lets the other go; a becoming in the way goes home four times as fast, and then the next begins. With Still, nothing travels: the drops are at the one place, and then at the other.
 
 ## The body, seen within
 `body { name; layers }` is a leaf: what the people's bodies show of what is within them, any of `"bones"`, `"meridians"`, `"chakras"` and `"roots"`, the Human Form's own words. An empty list is a body as it usually is. Pressed, your gaze goes to the nearest person, near enough to see it. The skin turns to clear dark glass from the ground up, and what is within shines: the skeleton, the fourteen meridians with light running along them, the seven chakras with the petals the tradition gives them (the crown's thousand drawn as thirty-two). Roots go out over the ground from where they sit, and leave the skin as it is. It is a state of the view, `layers`, as the growth is. The bones and the lines are CC BY-SA 4.0 data, with their credit in About.
@@ -49,17 +49,17 @@ It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest i
 `weather` has a sixth input, `aurora`, 0 to 1: Landfall's curtains of light in the north, seen when it is dark and clear. The scene has some, and the page has a slider. Meteors are part of any dark sky, some hundreds an hour over the whole of it, and have no word.
 
 ## Attention, resting
-Press the sky, or the land where nothing takes the press, and a soft light comes to rest there and stays for a few breaths: what you attend to is lit. No word in the scene; a drag still looks about, and a second press elsewhere moves it.
+A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
 
 ## Ten breaths
 `breathing` is a new kind, a leaf and only that: `input name; input count = 10; input inhale = 4s; input exhale = 6s`. `count` is a whole number of 1 or more, and both times are over 0. Pressed, a drop of light hangs in the air before you, at the Eye's height over the meadow. It swells as you breathe in. On each breath out it lays its share of a circle (one in `count`), and the grass leans with the breath's air. After the last breath the ring closes, turns once, and gathers back into the drop, which goes home to the stone. Your gaze comes level, and wide enough for the ring. Press the drop, or Escape, to let it go early; the next Escape goes back to the leaves, if one of them took you from them, and the last closes the plant. With Still on nothing travels: each arc is simply there when its breath is done, and the drop's light rises and falls. The page has a Breathe button.
 
 Language check
 - Words: `growth`, `grown` (the vegetation studies' word for the same share), `breathing`, `inhale`, `exhale`; and `Time`, a type beside `Length` and `Angle` (`4s`). `weather` and `moment` keep their meaning.
-- Kinds: a leaf is one of seven: view, moment, growth, weather, body (states), breathing and, when built, becoming (practices); or a shoot, with more leaves. Each has one stated effect.
+- Kinds: a leaf is one of seven: view, moment, growth, weather, body (states), breathing and becoming (practices); or a shoot, with more leaves. Each has one stated effect.
 - Kernel: `growth` is one number beside the date and the hour. `breathing` is a practice with a length, not a state of the world.
 - Second paths: `growth` is not the season: a bare branch in winter is a grown tree.
-- Built since: `body`, `layers` and its four words, `aurora`. Designed and not built: `becoming`, `from`, `to`, and the things the prelude would give.
+- Built since: `body`, `layers` and its four words, `aurora`; `becoming`, `from`, `to`, and the prelude's `sun`, `moon`, `stars`, `flowers` and `circle`.
 - Holes: the page has no control yet for `body` or `becoming` beside the seed's leaves. The page has sliders for the clouds, the wind and the aurora, and a Breathe button.
 
 Growth, weather and breathing were reviewed by Orin on 2026-12-24 and approved with changes, all taken above; becoming, body and aurora on the same day, with their changes taken too.

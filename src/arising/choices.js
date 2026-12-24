@@ -1,8 +1,8 @@
 // @ts-check
 // What the leaves of a seed do, and the page's side of them: a press on the picture, the real buttons laid over the
 // leaves for a keyboard or a screen reader, the turn of the gaze and the running on of the day (meta/design/seed.md).
-import { createWords } from './breathing-words.js';
 import { createMotion } from './motion.js';
+import { createPractices } from './practices.js';
 
 /** seconds a turn of the gaze takes, and the day's run to another hour */
 const TURN = 1.8;
@@ -11,12 +11,12 @@ const RUN = 5;
 const FINGER = 26;
 
 /**
- * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
+ * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
  *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
  */
-export function createChoices({ canvas, seeds, breathing, within, current, change, stop, still, busy }) {
+export function createChoices({ canvas, seeds, breathing, becoming, within, current, change, stop, still, busy }) {
   const box = document.createElement('div');
   box.className = 'choices';
   const back = document.createElement('button');
@@ -53,12 +53,7 @@ export function createChoices({ canvas, seeds, breathing, within, current, chang
       before = null;
     }
   }
-  /** The drop hangs over the land where one looks, so the gaze comes level, and wide enough for the circle. */
-  function breathe(of, { yaw, pitch, fov }, seed) {
-    const gaze = { yaw, pitch: Math.min(12, Math.max(4, pitch)), fov: Math.max(45, fov) };
-    breathing.start(of, gaze, seed.home());
-    glide(gaze, TURN * 1.4);
-  }
+  const practices = createPractices({ breathing, becoming, seeds, current, look: (gaze) => glide(gaze, TURN * 1.4) });
   function give(seed, shown) {
     const { leaf } = shown;
     if (leaf.leaves) {
@@ -72,11 +67,13 @@ export function createChoices({ canvas, seeds, breathing, within, current, chang
       const gaze = within.frame(canvas.width, canvas.height);
       if (gaze) glide(gaze, TURN * 1.4);
       back.hidden = false;
+    } else if (leaf.becoming) {
+      if (practices.become(leaf.becoming, before ?? current())) back.hidden = before === null;
     } else if (leaf.growth || leaf.weather || leaf.breathing) {
       // these are seen from where one was
       if (leaf.growth) grow(leaf.growth.grown);
       if (leaf.weather) weather(leaf.weather);
-      if (leaf.breathing) breathe(leaf.breathing, before ?? current(), seed);
+      if (leaf.breathing) practices.breathe(leaf.breathing, before ?? current(), seed);
       if (before) {
         if (!leaf.breathing) glide(before, TURN * 1.4);
         back.hidden = false;
@@ -84,11 +81,6 @@ export function createChoices({ canvas, seeds, breathing, within, current, chang
     } else glide(leaf.moment, leaf.moment?.hour === undefined ? 0 : RUN);
     lay();
   }
-  const { tell } = createWords({
-    ...{ breathing, leaves: seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))) },
-    begin: (of, seed) => breathe(of, current(), seed),
-  });
-
   back.onclick = () => {
     if (open) toPlant(open);
   };
@@ -112,7 +104,7 @@ export function createChoices({ canvas, seeds, breathing, within, current, chang
   }
   /** Lay each button over what it presses, and take away those whose leaf has gone. */
   function lay() {
-    tell();
+    practices.tell();
     if (busy()) return;
     const [w, h] = [canvas.width, canvas.height];
     const scale = canvas.clientWidth / w || 1;
@@ -182,8 +174,8 @@ export function createChoices({ canvas, seeds, breathing, within, current, chang
   const onEscape = (event) => {
     if (event.key !== 'Escape') return;
     if (document.querySelector('dialog[open], body > :not(.choices) [aria-expanded="true"]')) return;
-    // the first lets the breathing go, the next goes back to the leaves, the last closes the plant
-    const let_ = breathing.letGo();
+    // the first lets a practice go, the next goes back to the leaves, the last closes the plant
+    const let_ = practices.letGo();
     if (!let_ && !open) return;
     event.preventDefault();
     event.stopPropagation();
@@ -198,12 +190,9 @@ export function createChoices({ canvas, seeds, breathing, within, current, chang
   window.addEventListener('keydown', onEscape, { capture: true });
   return {
     press(x, y) {
-      if (breathing.find(current(), canvas.width, canvas.height, x, y, FINGER * devicePixelRatio)) {
-        breathing.letGo();
-        return true;
-      }
       const hit = find(x, y);
-      if (!hit) return false;
+      // (a leaf stands before the drops, which may be all over the meadow)
+      if (!hit) return practices.press(canvas.width, canvas.height, x, y, FINGER * devicePixelRatio);
       if (hit.found === 'stone') toggle(hit.seed);
       else give(hit.seed, hit.found);
       return true;

@@ -490,6 +490,12 @@ world {
         body { name = "Roots"; layers = ["roots"] },
         body { name = "All"; layers = ["bones", "meridians", "chakras", "roots"] },
         body { name = "Skin"; layers = [] }] },
+      shoot { name = "Becoming"; leaves = [
+        becoming { name = "A meadow"; from = someone; to = flowers },
+        becoming { name = "Stars"; from = sun; to = stars },
+        becoming { name = "A circle"; from = flowers; to = circle },
+        becoming { name = "Moonlight"; from = moon; to = someone },
+        becoming { name = "The sky"; from = someone; to = stars }] },
       breathing { name = "Ten breaths" }
     ]
   }

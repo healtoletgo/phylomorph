@@ -333,7 +333,15 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   runtime.furnished?.then(() => {
     if (runtime.seeds?.length)
       choices = createChoices({
-        ...{ canvas, seeds: runtime.seeds, breathing: runtime.breathing(), within: runtime.within(), current, stop },
+        ...{
+          canvas,
+          seeds: runtime.seeds,
+          breathing: runtime.breathing(),
+          within: runtime.within(),
+          becoming: runtime.becoming(),
+          current,
+          stop,
+        },
         ...{ still: runtime.still, busy: () => busy },
         change(patch) {
           // (what grows meanwhile does not end the following of a body)

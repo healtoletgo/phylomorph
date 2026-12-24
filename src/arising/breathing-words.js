@@ -1,5 +1,7 @@
 // What a breathing says on the page: when to breathe in and out, and which breath it is; and its button among the page's
 // own controls.
+import { message } from './messages.js';
+
 const SAID = { coming: '', in: 'Breathe in', out: 'Breathe out', closed: 'Rest', gathering: '', home: '' };
 
 /** `leaves`: each leaf the scene's seeds begin with, and its seed. `begin` starts a breathing from a seed. `tell` is
@@ -21,15 +23,24 @@ export function createWords({ breathing, leaves, begin }) {
     else begin(first.of, first.seed);
   };
   let told = '';
+  /** something to say for a few seconds, and when it was said (ms) */
+  let note = { text: '', at: 0 };
   return {
+    /** Say why something did not come; it is kept among the page's messages too. */
+    say(text) {
+      message(text);
+      note = { text, at: performance.now() };
+    },
     tell() {
       const stage = breathing.stage();
       const line = stage ? SAID[stage.doing] : '';
+      const noted = performance.now() - note.at < 5000 ? note.text : '';
       const next = ['in', 'out'].includes(stage?.doing) ? `${line} · ${stage.breath + 1} of ${stage.count}` : line;
       button.textContent = stage ? 'Stop breathing' : 'Breathe';
-      if (next !== told) {
-        told = next;
-        words.textContent = next;
+      const shown = noted || next;
+      if (shown !== told) {
+        told = shown;
+        words.textContent = shown;
       }
     },
   };
