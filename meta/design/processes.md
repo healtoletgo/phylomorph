@@ -1,15 +1,15 @@
 # Processes: what is going on
 
-Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Four questions wait for Shawn. Nothing here is built.
+Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Shawn answered its four questions the same day. Nothing here is built.
 
-Decided by Shawn, 2026-12-24: a **score** is what is written and a **process** is what is running, and there is no *script*; several processes may run at once, with one owner for each thing they move; a view is where you face, and does not keep its hour.
+Decided by Shawn, 2026-12-24: a **score** is what is written and a **process** is what is running, and there is no *script*; several processes may run at once, with one owner for each thing they move; a view is where you face, and does not keep its hour; the word for it is `view` everywhere; a bell is one stroke; your own act takes only what you touched; "Sun sweep" goes.
 
 ## The four parts
 
 | Part | What it is | Lasts |
 |---|---|---|
 | **Scene** | The forms, and their state now: date, hour, weather, growth, moons, look, what a body shows | Written; its state changes when someone or a process changes it |
-| **Gaze** | Where you face, how wide you see, and the lens. A `view` in the scene is a written gaze | Not kept in the scene |
+| **View** | Where you face, how wide you see, and the lens. The scene may hold written ones, as templates | The one you have now is not kept in the scene |
 | **Consciousness** | Notes, messages, the selection, and the processes going on | The visit; notes are saved |
 | **Process** | A score being played | Until it ends or is stopped |
 
@@ -72,7 +72,7 @@ A bell and a breathing start from a stone. Begun from the menu, they use the nea
 { score, began, pausedAt, paused, parts }
 ```
 
-`pausedAt` is when it was paused, or nothing; `paused` is how long it has been paused before. `parts` holds what each part found when it began (the gaze, the stone, how the drops pair), so two processes of one kind never share it.
+`pausedAt` is when it was paused, or nothing; `paused` is how long it has been paused before. `parts` holds what each part found when it began (the view, the stone, how the drops pair), so two processes of one kind never share it.
 
 Four verbs, the same for every process: **begin, pause, resume, stop**. Stop is graceful, as now.
 
@@ -87,18 +87,18 @@ Four verbs, the same for every process: **begin, pause, resume, stop**. Stop is 
 | Kind | Needs, and ends without | Uses, and goes on without |
 |---|---|---|
 | `passing` | the hour | |
-| `breathing` | the breath | the gaze |
-| `attending` | the light, the breath | the gaze |
-| `walking` | the steps | the gaze |
-| `becoming` | the drops | the gaze |
-| `bell` | | the light, the gaze |
+| `breathing` | the breath | the view |
+| `attending` | the light, the breath | the view |
+| `walking` | the steps | the view |
+| `becoming` | the drops | the view |
+| `bell` | | the light, the view |
 | a state | what it sets | |
 
 - **A process takes everything its parts need and use once, when it begins.** What it loses it does not get back.
 - **The newest takes a thing**: the process begun last, not the part. But none takes what it only *uses* from one that *needs* it. So a bell now and then never puts out an attending's light.
-- **You are the newest whenever you act.** Turning your head takes the gaze, moving the hour takes the hour, selecting a thing takes the light. This one rule replaces today's `others`, `yield` and `unpin`.
+- **You are the newest whenever you act.** Turning your head takes the view, moving the hour takes the hour, selecting a thing takes the light. This one rule replaces today's `others`, `yield` and `unpin`. It never ends a process by itself: turning your head ends no practice, and moving the hour ends a `passing` only because it needs the hour.
 - A part that loses what it needs passes as silence. If that leaves only silence ahead, the process ends. Messages says what took it.
-- When an owner ends, the hour and the gaze stay as they are, the light goes out, the breath stills, and the drops go home.
+- When an owner ends, the hour and the view stay as they are, the light goes out, the breath stills, and the drops go home.
 - A paused process keeps what it owns until another takes it.
 
 So a breathing may go on while the day passes and a bell sounds now and then. Two breathings may not, nor a breathing with an attending: there is one breath, and the page counts one. (That an attending needs the breath is new; today only the breathing moves the wind.)
@@ -118,16 +118,16 @@ Messages stays a log of what happened. After its last entry, always in view, is 
 
 ## What it replaces
 
-`practices.js` and its special cases; the five practices' own clocks and `start`, `letGo`, `yield`, `going` and `stage`; the ring's clock in `attention.js`; `clock`, `rate` and `play` in `viewer.js`; the Breathe button's state; and `stop` in `motion.js`, by which any glide ends the day's playing. Following the Sun or Moon stays a setting of the gaze, and ends when anything takes the gaze. "Day in a minute" becomes a `passing`. "Sun sweep", noon to dawn and back, is not a rate: it goes (question 4).
+`practices.js` and its special cases; the five practices' own clocks and `start`, `letGo`, `yield`, `going` and `stage`; the ring's clock in `attention.js`; `clock`, `rate` and `play` in `viewer.js`; the Breathe button's state; and `stop` in `motion.js`, by which any glide ends the day's playing. Following the Sun or Moon stays a setting of the view, and ends when anything takes the view. "Day in a minute" becomes a `passing`. "Sun sweep", which runs from 6 to 18 h and back in 24 seconds, has no steady rate: it goes. A day in a minute with the view following the Sun shows the Sun's whole path.
 
-`view` in the page splits into `gaze` and the scene's `state`. A saved view and a note keep the gaze alone, and `moment()` in `clock.js`, which picks what to save, is renamed: a moment is a date and an hour. Notes saved before this carry an hour: it is ignored, and a message says so once.
+The page's `view` loses the date, hour, weather and the rest to the scene's `state`, and keeps what a `view` in the language is, with the lens. The practices' own word for it, `gaze`, becomes `view` too. A saved view and a note keep the view alone, and `moment()` in `clock.js`, which picks what to save, is renamed: a moment is a date and an hour. Notes saved before this carry an hour: it is ignored, and a message says so once.
 
 ## Language check
 
-- **Words.** New in the language: `score`, `contents`, `repeat`, `forever`, `silence`, `duration`, `passing`, `rate`, `scores`. `score`, `contents` and `silence` mean what they mean in Bell & Silence. There, `repeat = 4` is *up to* 4, as many as fit, since a score is given a duration; here it is 4. `duration` is a silence's alone here; there a score has one too. Its `rate` is a heart's beats. New on the page: process, pause, resume, stop. `interval` stays start to start and `hold` a pose's.
+- **Words.** New in the language: `score`, `contents`, `repeat`, `forever`, `silence`, `duration`, `passing`, `rate`, `scores`. `score`, `contents` and `silence` mean what they mean in Bell & Silence. There, `repeat = 4` is *up to* 4, as many as fit, since a score is given a duration; here it is 4. `duration` is a silence's alone here; there a score has one too. Its `rate` is a heart's beats. New on the page: process, state, pause, resume, stop. `view` now has one meaning, in the language and the page; `gaze` goes, and *orientation* stays the bar's name. `interval` stays start to start and `hold` a pose's.
 - **Kinds.** A leaf is a state, something played (a practice, a silence, a passing, a score) or a shoot. Any but a shoot may be put in a score, repeated, listed and reused with `let`.
 - **Kernel.** Three prelude forms and a number, `forever`. One new mechanism: `scores`, a list the prelude may have as well as the world. The page loses several ways to start and stop for one.
-- **Second paths.** `bell { count = 3; interval = 12s }` and a repeated score say one thing two ways (question 1).
+- **Second paths.** `bell { count = 3; interval = 12s }` and a repeated score would say one thing two ways, so the bell loses both. Breathing and walking keep `count`, because it shapes what is drawn: the circle's share and where the steps end. Still two ways: the page says `yaw` and `pitch` for the language's `pan` and `tilt`; not decided here.
 - **Holes left open, on purpose.** A score given a duration, and a silence that fills it (`"fill"` is kept for that); lengths by chance; speech and pictures as parts; two becomings at once; scores made on the page; processes kept over a reload.
 
 ## Build, each about 45 minutes and shippable
@@ -137,14 +137,7 @@ Messages stays a log of what happened. After its last entry, always in view, is 
 3. Processes and owners, in place of `practices.js`. Several may go on at once.
 4. The rows in Messages, with Pause and Stop.
 5. `passing` replaces the page's own playing.
-6. `gaze` and `state` split; saved views lose their hour.
-7. `score`, `silence`, `scores` and the menu; the bell's `count` goes, if Shawn agrees.
+6. `state` leaves `view`, and `gaze` becomes `view`; saved views lose their hour. "Sun sweep" has gone by step 5.
+7. `score`, `silence`, `scores` and the menu; the bell's `count` and `interval` go, and any bell written with them becomes a score.
 
 Done when: a breathing, a passing and a repeated bell go on together; the bell leaves an attending's light alone; each pauses, resumes and stops from Messages; a paused bell stays silent; and an error raised in one leaves the others going.
-
-## Questions
-
-1. **Should a bell lose `count` and `interval`?** Recommended: yes. One stroke is a bell, and a score repeats it, as in Bell & Silence. Breathing and walking keep `count`, because it shapes what is drawn: the circle's share and where the steps end. It changes a form approved today, so it is its own decision. Orin agrees.
-2. **Gaze or orientation, in the code?** Shawn said orientation. Recommended: `gaze`, which eight of the page's files already use for exactly this, because Orientation is the bar's name, and the bar also moves the hour. Orin agrees.
-3. **Does your own act end a process, or only take the thing from it?** Recommended: as written. Turning your head never ends a practice; moving the hour ends a `passing`. Orin agrees.
-4. **May "Sun sweep" go?** Recommended: yes. A `passing` with the gaze following the Sun shows the whole day.
