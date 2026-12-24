@@ -71,7 +71,7 @@ async function createSway({ device, code, layout, group, stats, view }, { table,
   };
 }
 
-const LIT_BYTES = 72; // a piece as it is drawn (plants-wgsl.js, Lit)
+const LIT_BYTES = 64; // a piece as it is drawn (plants-wgsl.js, Lit)
 
 /**
  * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.

@@ -130,22 +130,24 @@ fn turnOf(limb: i32, plant: u32) -> vec3f {
 // places and its pixels look up the rest. Worked out at every corner and handed to the pixels it cost far more: storing 41
 // numbers a corner was the dearest part of the plants (2026-12-24).
 const LIT = /* wgsl */ `
-// Packed small: half a million may be in view (looking wide over the forest), and a phone has little room.
+// Packed small: half a million may be in view (looking wide over the forest), and a phone has little room. What a leaf's
+// pixels read is look and light alone: a tree is many leaves deep, and each read counts.
 struct Lit {
-  a: array<f32, 3>,    // one end, from the Eye
-  way: array<u32, 2>,  // in halves: from it to the other, and a pixel's size there
-  widths: u32,         // in halves: half its width at each end as it is drawn
-  sideA: u32,          // the way across it at each end (wayIn)
-  sideB: u32,          // (foliage: how far its middle is from the Eye, in the order they are listed)
-  which: u32,          // 128 x its plant + 32 x its bark's picture + its own picture + 2
-  sun: array<u32, 2>,  // colours (paintIn): the lights at each end,
-  sky: array<u32, 2>,
-  air: u32,            // the air before it,
-  tint: u32,           // its own, and what it lets through
-  through: u32,
-  own: u32,            // foliage: the way it faces; wood: where in the bark's picture it starts
-  more: u32,           // foliage: its share of a pixel; wood: metres over the plant's foot at a, metres up its strand, each / 64
+  a: vec3f,       // one end, from the Eye
+  way: u32,       // in halves: from it to the other, x and y
+  rest: u32,      // in halves: the way's z; foliage: a pixel's size there; wood, in bytes: where in the bark's picture it starts
+  widths: u32,    // in halves: half its width at each end as it is drawn
+  sideA: u32,     // the way across it at each end (wayIn)
+  sideB: u32,     // (foliage: how far its middle is from the Eye, in the order they are listed)
+  // first 32 x its bark's picture + its own picture + 2, and 128 x (wood: its plant; foliage: its share of a pixel, of 65535);
+  // wood: its colour (paintIn), the air before it, and metres over the plant's foot at a and up its strand, each / 64;
+  // foliage: how it lies (threeIn: toward the sun, up, and its length)
+  look: vec4u,
+  // colours; wood: the sun's light at each end, the sky's at each;
+  // foliage: what it shows of the sun's, of the sky's, what of the sun's it lets through, and the air before it
+  light: vec4u,
 }
+fn wayOf(piece: u32) -> vec3f { return vec3f(unpack2x16float(lit[piece].way), unpack2x16float(lit[piece].rest).x); }
 // a colour in one word: nine bits each, with one power of two between them
 fn paintIn(c: vec3f) -> u32 {
   let high = clamp(max(c.x, max(c.y, c.z)), 1e-6, 60000.0);
@@ -156,6 +158,13 @@ fn paintIn(c: vec3f) -> u32 {
 fn paintOut(p: u32) -> vec3f {
   return vec3f(vec3u(p, p >> 9u, p >> 18u) & vec3u(511u)) * exp2(f32(p >> 27u) - 24.0);
 }
+/** Three numbers of at most LIES_MOST either way, ten bits each. */
+const LIES_MOST = 1.33;
+fn threeIn(v: vec3f) -> u32 {
+  let n = vec3u(clamp(v * (511.0 / LIES_MOST) + 511.5, vec3f(0.0), vec3f(1022.0)));
+  return n.x | (n.y << 10u) | (n.z << 20u);
+}
+fn threeOut(p: u32) -> vec3f { return (vec3f(vec3u(p, p >> 10u, p >> 20u) & vec3u(1023u)) - 511.0) * (LIES_MOST / 511.0); }
 fn folded(e: vec2f) -> vec2f { return (1.0 - abs(e.yx)) * select(vec2f(-1.0), vec2f(1.0), e >= vec2f(0.0)); }
 fn wayIn(d: vec3f) -> u32 {
   let e = d.xz / (abs(d.x) + abs(d.y) + abs(d.z));
@@ -394,8 +403,7 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
     let green = mix(living, vec3f(0.21, 0.165, 0.075), max(season.turned, season.snow));
     tint = mix(vec3f(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, (mid.y - foot.y) / plant.height));
   } else { tint = mix(WOOD[kind][0], WOOD[kind][1], own); }
-  var one: Light;
-  var two: Light;
+  let which = 32u * BARK_OF[kind] + u32(picture + 2);
   var sideA: vec3f;
   var sideB: vec3f;
   var wide = halves;
@@ -405,37 +413,42 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
     let k = max(1.0, px / halves.x);
     sideA = normalize(cross(b - a, toEye) + vec3f(1e-6, 0.0, 0.0));
     sideB = sideA;
-    one = lightAt(mid, plant, true, piece.on.xyz, shoot);
+    var one = lightAt(mid, plant, true, piece.on.xyz, shoot);
     // (a leaf is lit by itself, as what is solid is by its depth: attention.js; and more, for its shoots shade one another)
     let ringed = 1.0 + mix(5.0, 2.2, ring.dark) * ringLight(ringAt(turned(mid), ring), ring);
     one.sun *= ringed;
     one.sky *= ringed;
-    two = one;
     a = mid + (a - mid) * k;
     b = mid + (b - mid) * k;
     wide = vec2f(halves.x * k);
-    o.own = wayIn(one.round);
-    o.more = pack2x16unorm(vec2f(1.0 / (k * k), 0.0));
+    // How it lies. At each pixel its face is across f.x + along f.y + middle, f from its picture, made a unit long; its light
+    // asks only how far that is toward the sun and up. So those are worked out here, once, for each of the three, and what
+    // its length needs: a pixel has nine numbers to add up, not five ways to unpack and turn.
+    let across = 0.8 * sideA;
+    let along = 0.8 * cross(toEye, sideA);
+    let middle = 0.45 * toEye + 0.7 * one.round;
+    let share = pack2x16unorm(vec2f(1.0 / (k * k), 0.0));
+    o.look = vec4u(which + 128u * share, threeIn(vec3f(dot(across, sunward), dot(along, sunward), dot(middle, sunward))),
+      threeIn(vec3f(across.y, along.y, middle.y)), threeIn(vec3f(dot(across, middle), dot(along, middle), dot(middle, middle))));
+    o.light = vec4u(paintIn(tint * one.sun), paintIn(tint * one.sky), paintIn(through * one.sun), paintIn(one.air));
+    o.rest = pack2x16float(vec2f(0.0, px));
   } else {
-    one = lightAt(a, plant, false, piece.on.xyz, shoot);
-    two = lightAt(b, plant, false, piece.on.xyz, shoot);
+    let one = lightAt(a, plant, false, piece.on.xyz, shoot);
+    let two = lightAt(b, plant, false, piece.on.xyz, shoot);
     sideA = normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0));
     sideB = normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0));
-    o.own = pack2x16unorm(fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1))));
-    o.more = pack2x16snorm(vec2f(a.y - foot.y, piece.on.w) / 64.0);
+    o.look = vec4u(which + 128u * number, paintIn(tint), paintIn(0.5 * (one.air + two.air)),
+      pack2x16snorm(vec2f(a.y - foot.y, piece.on.w) / 64.0));
+    o.light = vec4u(paintIn(one.sun), paintIn(two.sun), paintIn(one.sky), paintIn(two.sky));
+    o.rest = pack4x8unorm(vec4f(0.0, 0.0, fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1)))));
   }
   let way = b - a;
-  o.a = array(a.x, a.y, a.z);
-  o.way = array(pack2x16float(way.xy), pack2x16float(vec2f(way.z, px)));
+  o.a = a;
+  o.way = pack2x16float(way.xy);
+  o.rest |= pack2x16float(vec2f(way.z, 0.0));
   o.widths = pack2x16float(wide);
   o.sideA = wayIn(sideA);
   o.sideB = select(wayIn(sideB), bitcast<u32>(select(far, length(held), plant.stem.w >= 1.0)), leaf);
-  o.which = 128u * number + 32u * BARK_OF[kind] + u32(picture + 2);
-  o.sun = array(paintIn(one.sun), paintIn(two.sun));
-  o.sky = array(paintIn(one.sky), paintIn(two.sky));
-  o.air = paintIn(0.5 * (one.air + two.air));
-  o.tint = paintIn(tint);
-  o.through = paintIn(through);
   lit[id.x] = o;
 }`;
 
@@ -454,6 +467,7 @@ struct Corner {
   @builtin(position) @invariant position: vec4f,
   @location(0) at: vec3f,                        // foliage: in its picture; wood: across (metres), up the plant; how far from end a to end b
   @location(1) @interpolate(flat) piece: u32,
+  @location(2) @interpolate(flat) picture: i32,  // (given, for a pixel to have it before it reads the piece)
 }
 /** A leaf is all at one depth, its middle's: the pieces are listed by that, so a leaf hides only what it would be painted
  * over (lit_cs keeps that order in the wind). By the depth of each pixel two that cross hid parts of each other against that order, in specks. */
@@ -461,6 +475,7 @@ fn leafDepth(number: u32) -> f32 {
   let far = bitcast<f32>(lit[number].sideB);
   return far / (far + 50.0);   // (clipOf)
 }
+fn pictureOf(number: u32) -> i32 { return i32(lit[number].look.x & 31u) - 2; }
 fn outlineAt(picture: i32, id: u32) -> vec2f {
   let two = outline[4u * u32(picture) + id / 2u];
   return select(two.zw, two.xy, (id & 1u) == 0u);
@@ -470,60 +485,59 @@ fn outlineAt(picture: i32, id: u32) -> vec2f {
  * clipOf leaves no depth to divide by, a picture is stretched flat over each triangle: eight corners follow it closer.) */
 fn leafCorner(id: u32, number: u32) -> Corner {
   let l = &lit[number];
-  let picture = i32((*l).which & 31u) - 2;
+  let picture = pictureOf(number);
   if picture < 0 { return cornerOf(min(id, 3u), number); }
-  let far = unpack2x16float((*l).way[1]);
-  let way = vec3f(unpack2x16float((*l).way[0]), far.x);
-  let a = vec3f((*l).a[0], (*l).a[1], (*l).a[2]);
+  let way = wayOf(number);
+  let a = (*l).a;
   let wide = unpack2x16float((*l).widths).x;
   let ray = normalize(a + 0.5 * way);
-  let small = min(2.0 * wide, length(way - ray * dot(way, ray))) / far.y;   // its shorter side, in pixels
+  let small = min(2.0 * wide, length(way - ray * dot(way, ray))) / unpack2x16float((*l).rest).y;   // its shorter side, in pixels
   let from_ = outlineAt(picture, id) - 0.5;
   let uv = clamp(from_ + sign(from_) * 2.5 / max(small, 1.0), vec2f(-0.5), vec2f(0.5)) + 0.5;
   let at = a + way * (1.0 - uv.y) + wayOut((*l).sideA) * (2.0 * uv.x - 1.0) * wide;
   var clip = clipOf(turned(at));
   if clip.z < 1.0 { clip.z = leafDepth(number); }
-  return Corner(clip, vec3f(uv, 1.0 - uv.y), number);
+  return Corner(clip, vec3f(uv, 1.0 - uv.y), number, picture);
 }
 @vertex fn leaf_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner { return leafCorner(id, number); }
 fn cornerOf(id: u32, number: u32) -> Corner {
   let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u));
   let l = &lit[number];
-  let far = unpack2x16float((*l).way[1]);   // the way's z, a pixel's size
-  let way = vec3f(unpack2x16float((*l).way[0]), far.x);
-  let end = vec3f((*l).a[0], (*l).a[1], (*l).a[2]) + way * c.y;
+  let way = wayOf(number);
+  let end = (*l).a + way * c.y;
   let wide = unpack2x16float((*l).widths)[id >> 1u];
-  let picture = i32((*l).which & 31u) - 2;
+  let picture = pictureOf(number);
   let side = wayOut(select((*l).sideB, (*l).sideA, c.y < 0.5 || picture >= 0));
   var across = c.x * wide;
   var uv = vec2f(0.5 + 0.5 * c.x, 1.0 - c.y);
   if picture < 0 {
-    across = c.x * (max(wide, 0.5 * far.y) + 0.5 * far.y);
-    let up = 64.0 * unpack2x16snorm((*l).more);
+    let px = pixelSize() * length((*l).a + 0.5 * way);
+    across = c.x * (max(wide, 0.5 * px) + 0.5 * px);
+    let up = 64.0 * unpack2x16snorm((*l).look.w);
     uv = vec2f(across, select(up.y + c.y * length(way), up.x + c.y * way.y, picture == -2));
   }
   var clip = clipOf(turned(end + side * across));
   if picture >= 0 && clip.z < 1.0 { clip.z = leafDepth(number); }
-  return Corner(clip, vec3f(uv, c.y), number);
+  return Corner(clip, vec3f(uv, c.y), number, picture);
 }
 @vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner { return cornerOf(id, number); }
 // What hides the leaves behind it: the depth of a leaf where it is whole, laid down before any leaf is lit. A tree is many
 // leaves deep, and each was lit and then painted over. Only for leaves some pixels wide: a small one is whole nowhere.
 @vertex fn hiding_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
   let l = &lit[number];
-  let small = unpack2x16float((*l).widths).x < ${LEAF_HIDES}.0 * unpack2x16float((*l).way[1]).y;
-  if small || ((*l).which & 31u) < 2u { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec3f(0.0), number); }
+  let small = unpack2x16float((*l).widths).x < ${LEAF_HIDES}.0 * unpack2x16float((*l).rest).y;
+  if small || pictureOf(number) < 0 { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec3f(0.0), number, 0); }
   return leafCorner(id, number);
 }
 @fragment fn hiding(c: Corner) -> @location(0) vec4f {
-  if textureSample(foliage, smoothly, c.at.xy, i32(lit[c.piece].which & 31u) - 2).a < WHOLE { discard; }
+  if textureSample(foliage, smoothly, c.at.xy, c.picture).a < WHOLE { discard; }
   return vec4f(0.0);   // (never written: the pipeline takes its depth alone, but Safari wants a colour)
 }
+/** what a pixel of wood reads of its piece */
 struct Seen {
   uv: vec2f,
   picture: i32,
   tint: vec3f,
-  through: vec3f,      // what a leaf lets through
   widths: vec3f,       // half its width, a pixel, the share of it that is there
   sun: vec3f,          // both lights as they are after the air between, and the air's own
   sky: vec3f,
@@ -531,61 +545,52 @@ struct Seen {
   side: vec3f,
   up: vec3f,
   toEye: vec3f,
-  round: vec3f,
-  skin: vec4f,         // wood: where in the bark's picture it starts, which one, its number
+  skin: vec4f,         // where in the bark's picture it starts, which one, its number
   high: f32,           // metres over the plant's foot
 }
 fn seenAt(c: Corner) -> Seen {
   let l = &lit[c.piece];
   let t = c.at.z;
-  let far = unpack2x16float((*l).way[1]);
-  let way = vec3f(unpack2x16float((*l).way[0]), far.x);
-  let which = (*l).which;
+  let way = wayOf(c.piece);
+  let look = (*l).look;
+  let light = (*l).light;
   var v: Seen;
   v.uv = c.at.xy;
-  v.picture = i32(which & 31u) - 2;
-  let leaf = v.picture >= 0;
-  v.tint = paintOut((*l).tint);
-  v.through = paintOut((*l).through);
-  v.sun = paintOut((*l).sun[0]);
-  v.sky = paintOut((*l).sky[0]);
-  v.air = paintOut((*l).air);
-  v.side = wayOut((*l).sideA);
-  if !leaf {   // (a leaf is lit alike all over, and lies one way)
-    v.sun = mix(v.sun, paintOut((*l).sun[1]), t);
-    v.sky = mix(v.sky, paintOut((*l).sky[1]), t);
-    v.side = mix(v.side, wayOut((*l).sideB), t);
-  }
-  let at = vec3f((*l).a[0], (*l).a[1], (*l).a[2]) + way * select(t, 0.5, leaf);
+  v.picture = c.picture;
+  v.tint = paintOut(look.y);
+  v.sun = mix(paintOut(light.x), paintOut(light.y), t);
+  v.sky = mix(paintOut(light.z), paintOut(light.w), t);
+  v.air = paintOut(look.z);
+  v.side = mix(wayOut((*l).sideA), wayOut((*l).sideB), t);
+  let at = (*l).a + way * t;
   v.toEye = -normalize(at);
   v.up = cross(v.toEye, v.side);
-  let px = far.y;
-  if leaf {
-    v.widths = vec3f(0.0, px, unpack2x16unorm((*l).more).x);
-    v.round = wayOut((*l).own);
-  } else {
-    let ends = unpack2x16float((*l).widths);
-    let wide = mix(ends.x, ends.y, t);
-    let least = max(wide, 0.5 * px);
-    v.widths = vec3f(least, px, wide / least);
-    v.high = 64.0 * unpack2x16snorm((*l).more).x + t * way.y;
-  }
-  v.skin = vec4f(unpack2x16unorm((*l).own), f32((which >> 5u) & 3u), f32(which >> 7u));
+  let px = pixelSize() * length((*l).a + 0.5 * way);
+  let ends = unpack2x16float((*l).widths);
+  let wide = mix(ends.x, ends.y, t);
+  let least = max(wide, 0.5 * px);
+  v.widths = vec3f(least, px, wide / least);
+  v.high = 64.0 * unpack2x16snorm(look.w).x + t * way.y;
+  v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), f32(look.x >> 7u));
   return v;
 }
 // what is so much a leaf's is wholly its: what is behind it is not drawn
 const WHOLE = 0.9;
-// what a leaf shows: its light, and the share of the pixel it covers
-fn leafSeen(v: Seen, texel: vec4f) -> vec4f {
-  let t = vec4f(texel.rgb / max(texel.a, 1e-4), texel.a);
-  let f = t.gb * 2.0 - 1.0;
-  let sunward = turned(lightWay());
-  let n = normalize(0.8 * (v.side * f.x + v.up * f.y) + 0.45 * v.toEye + 0.7 * v.round);
-  let face = dot(n, sunward);
-  let own = v.tint * (0.45 + 0.9 * t.r);
-  let col = own * (v.sun * max(0.85 * face + 0.15, 0.0) + v.sky * (0.85 + 0.3 * n.y))
-    + v.through * t.r * v.sun * (0.6 - 0.4 * face);
-  return vec4f(col, min(t.a / WHOLE, 1.0) * v.widths.z);
+// what a leaf shows: its light, and the share of the pixel it covers (it is lit alike all over, and lies one way: lit_cs)
+fn leafSeen(piece: u32, texel: vec4f) -> vec4f {
+  let look = lit[piece].look;
+  let share = min(texel.a / WHOLE, 1.0) * f32(look.x >> 7u) / 65535.0;
+  if share < 0.004 { return vec4f(0.0); }
+  let light = lit[piece].light;
+  let t = texel.rgb / max(texel.a, 1e-4);
+  let f = vec3f(t.gb * 2.0 - 1.0, 1.0);
+  let long = threeOut(look.w);
+  let unit = inverseSqrt(max(0.64 * dot(f.xy, f.xy) + 2.0 * dot(f.xy, long.xy) + long.z, 1e-3));
+  let face = dot(f, threeOut(look.y)) * unit;
+  let up = dot(f, threeOut(look.z)) * unit;
+  let col = (0.45 + 0.9 * t.r) * (paintOut(light.x) * max(0.85 * face + 0.15, 0.0) + paintOut(light.y) * (0.85 + 0.3 * up))
+    + paintOut(light.z) * t.r * (0.6 - 0.4 * face);
+  return vec4f(finished(col, paintOut(light.w)), share);
 }
 fn woodShare(v: Seen) -> f32 {
   var rim = v.widths.x;
@@ -651,28 +656,25 @@ fn barkAt(v: Seen) -> vec2f {
   let which = i32(v.skin.z);
   return Skin(textureSampleBias(bark, repeating, at, which, -0.7), textureSample(bark, repeating, at * 3.3 + 0.37, which));
 }
-fn finished(v: Seen, col: vec3f) -> vec3f { return shown(byNight(col) + v.air); }
+fn finished(col: vec3f, air: vec3f) -> vec3f { return shown(byNight(col) + air); }
 // the solid wood, which hides what is behind it; its edges and its thin twigs are blended after
 @fragment fn solid(c: Corner) -> @location(0) vec4f {
   let v = seenAt(c);
   let s = skinOf(v);
   if woodShare(v) <= 0.99 { discard; return vec4f(0.0); }
-  return vec4f(finished(v, woodSeen(v, s.skin, s.closer)), 1.0);
+  return vec4f(finished(woodSeen(v, s.skin, s.closer), v.air), 1.0);
 }
 // (it blends and writes no depth, so a pixel with nothing to show gives nothing and stops there: a good part of a leaf's
 // square is empty. Leaf or wood is the same over a whole piece, so a texture read behind that branch has its neighbours)
 @fragment @diagnostic(off, derivative_uniformity) fn blended(c: Corner) -> @location(0) vec4f {
-  let picture = i32(lit[c.piece].which & 31u) - 2;
   var col: vec3f;
   var share: f32;
-  if picture >= 0 {
-    let texel = textureSample(foliage, smoothly, c.at.xy, picture);
+  if c.picture >= 0 {
+    let texel = textureSample(foliage, smoothly, c.at.xy, c.picture);
     if texel.a < 0.004 { return vec4f(0.0); }
-    let v = seenAt(c);
-    let seen = leafSeen(v, texel);
+    let seen = leafSeen(c.piece, texel);
     share = seen.a;
-    if share < 0.004 { return vec4f(0.0); }
-    col = finished(v, seen.rgb);
+    col = seen.rgb;
   } else {
     let v = seenAt(c);
     let on = barkAt(v);
@@ -684,7 +686,7 @@ fn finished(v: Seen, col: vec3f) -> vec3f { return shown(byNight(col) + v.air); 
     let which = i32(v.skin.z);
     let s = Skin(textureSampleGrad(bark, repeating, on, which, x * BARK_SHARP, y * BARK_SHARP),
       textureSampleGrad(bark, repeating, on * 3.3 + 0.37, which, x * 3.3, y * 3.3));
-    col = finished(v, woodSeen(v, s.skin, s.closer));
+    col = finished(woodSeen(v, s.skin, s.closer), v.air);
   }
   return vec4f(col * share, share);
 }`;
