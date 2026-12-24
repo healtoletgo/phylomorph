@@ -1,13 +1,12 @@
 // The compiled scene: the land's numbers, what stands there, and their .bin files. It takes some 3 s to work out, so
 // it is kept until something it is made from changes. Nobody lists what that is: esbuild says which modules take part,
 // and each file they read is noted, with a hash of what was in it, as it is read.
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join, relative } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import { gzipSync } from 'node:zlib';
-import { buildSync } from 'esbuild';
+import { bytesOf, clear, hashOf, keep, modulesOf, sealed, unsealed } from './arising-kept.ts';
 
 export interface Compiled {
   /** bellstone-estuary.json's text */
@@ -25,29 +24,9 @@ const KEPT = 'node_modules/.cache/arising-scene';
 const MOST = 8;
 const FROM = ['scripts/arising-land.ts', 'scripts/arising-things.ts'];
 
-const hashOf = (...parts: (string | Uint8Array)[]): string => {
-  const hash = createHash('sha256');
-  // (each with its length, so that no two lists of parts read alike)
-  for (const part of parts) hash.update(`${part.length}:`).update(part);
-  return hash.digest('hex');
-};
-/** a file's bytes, or nothing where there is no such file */
-function bytesOf(file: string): Buffer | null {
-  try {
-    return fs.readFileSync(file);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
 /** The code the scene is compiled by, and what else decides it but is no file it reads. */
 async function codeHash(): Promise<string> {
-  const { metafile } = buildSync({
-    ...{ entryPoints: FROM, bundle: true, write: false, metafile: true, outdir: 'none', logLevel: 'error' },
-    ...{ platform: 'node', format: 'esm', packages: 'external' },
-  });
-  const modules = Object.keys(metafile.inputs).filter((name) => name !== LAND);
+  const modules = modulesOf(FROM).filter((name) => name !== LAND);
   // (of the kernel, only its grid takes part: arising-cover.ts)
   const kernel = await import(join(process.cwd(), OUT, 'arising.js'));
   kernel.initSync({ module: fs.readFileSync(`${OUT}/arising_bg.wasm`) });
@@ -88,23 +67,6 @@ async function compile(): Promise<Compiled> {
   return { land: landText, things: JSON.stringify(json), bins: Object.fromEntries(packed) };
 }
 
-/** Whole or not at all: two builds may run at once. */
-function keep(name: string, bytes: Uint8Array): void {
-  fs.mkdirSync(KEPT, { recursive: true });
-  fs.writeFileSync(`${KEPT}/${name}.${process.pid}`, bytes);
-  fs.renameSync(`${KEPT}/${name}.${process.pid}`, `${KEPT}/${name}`);
-}
-/** Only the newest of each kind stay. */
-function clear(): void {
-  // (another build may have taken one away in between)
-  const age = (name: string) => fs.statSync(`${KEPT}/${name}`, { throwIfNoEntry: false })?.mtimeMs ?? 0;
-  for (const kind of ['.scene', '.json']) {
-    const kept = fs.readdirSync(KEPT).filter((name) => name.endsWith(kind));
-    const old = kept.map((name) => ({ name, at: age(name) })).sort((one, other) => other.at - one.at);
-    for (const { name } of old.slice(MOST)) fs.rmSync(`${KEPT}/${name}`, { force: true });
-  }
-}
-
 /** The scene, as kept if it was made from the very same things; else compiled now, and kept. */
 export async function compiledScene(): Promise<Compiled> {
   const code = await codeHash();
@@ -113,11 +75,8 @@ export async function compiledScene(): Promise<Compiled> {
     const now = (JSON.parse(names.toString()) as string[]).map((name) => [name, bytesOf(name)] as const);
     if (now.every(([, bytes]) => bytes)) {
       const file = `${hashOf(code, ...now.flatMap(([name, bytes]) => [name, hashOf(bytes as Buffer)]))}.scene`;
-      const kept = bytesOf(`${KEPT}/${file}`);
-      if (kept) {
-        const body = kept.subarray(64);
-        if (kept.subarray(0, 64).toString() !== hashOf(body))
-          throw new Error(`${KEPT}/${file} is damaged. Delete it, and the scene is compiled again.`);
+      const body = unsealed(`${KEPT}/${file}`);
+      if (body) {
         const scene = deserialize(body) as Compiled;
         fs.writeFileSync(LAND, scene.land);
         return scene;
@@ -130,8 +89,8 @@ export async function compiledScene(): Promise<Compiled> {
   const files = Object.keys(read).sort();
   const body = serialize(made);
   const file = hashOf(code, ...files.flatMap((name) => [name, read[name] as string]));
-  keep(`${file}.scene`, Buffer.concat([Buffer.from(hashOf(body)), body]));
-  keep(`${code}.json`, Buffer.from(JSON.stringify(files)));
-  clear();
+  keep(KEPT, `${file}.scene`, sealed(body));
+  keep(KEPT, `${code}.json`, Buffer.from(JSON.stringify(files)));
+  clear(KEPT, ['.scene', '.json'], MOST);
   return made;
 }

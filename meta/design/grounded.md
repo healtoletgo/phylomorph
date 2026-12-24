@@ -36,12 +36,12 @@ is not worked out.
 |---|---|---|
 | a frame, mean (worst) | 1.1 ms flat, 1.6 rough (7.5) | 0.02 ms (under 2) |
 | set-up as the page opens | 45 ms | 1.5 ms |
-| `npm run arising`, the person, land or solver changed | 3.3 to 3.9 s | 8.9 s |
+| `npm run arising`, the person, land or solver changed | 3.3 to 3.9 s | 8.9 to 10.5 s |
 | `npm run arising`, only the rest of the scene changed | 3.3 to 3.9 s | 3.7 s |
 | `npm run arising`, nothing changed | 0.3 s | 0.4 s |
 
 `motion.bin` is 104 kB gzipped, and `people.bin` 135 kB less than it was (the page no longer needs the explorer's clips).
-The 8.9 s is over what the quick check allows, the once, when what it is solved from changes: build first. Solving
+That is over what the quick check allows, the once, when what it is solved from changes: build first. Solving
 stretches of the round beside each other would bring it down.
 
 ## What is measured

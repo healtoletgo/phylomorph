@@ -284,10 +284,11 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     if (gone) return;
     // (only the pose each person opens in comes with what shows first)
     unpacked('motion.bin')
-      .then((motion) => bodies?.play(motion))
-      .catch((error) =>
-        message(`The people stay in the pose they open in: their motion did not come. ${error.message}`),
-      );
+      .then(
+        (motion) => bodies?.play(motion),
+        (error) => message(`The people stay in the pose they open in: their motion did not come. ${error.message}`),
+      )
+      .catch((error) => fail(error, 'Playing the people’s motion'));
     target.setCover(things.cover);
     setCover(things.cover.map);
     /** @type {import('./layers.js').Scene} */

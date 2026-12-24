@@ -39,6 +39,8 @@ export interface Stretch {
 }
 /** what a motion was made for: the person, their round, their body and the ground about them */
 export interface Made {
+  /** which making this is of: all of a motion and the pose it opens in have the same */
+  key: string;
   x: number;
   z: number;
   facing: number;

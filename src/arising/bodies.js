@@ -18,7 +18,7 @@ export const bodyWGSL = (bones) => /* wgsl */ `
 struct Bodily {
   foot: vec4f,     // what a place of the body is over (east, up, north, from the Eye); w: how deep they have breathed
   middle: vec4f,   // of them as they are now, from the Eye, and metres from it to their furthest
-  shapes: vec4f,   // x: how far from the pose they leave to the one they go to; y: metres their ground is across
+  shapes: vec4f,   // x: how far from the pose they leave to the one they go to
   bones: array<mat2x4f, ${bones}>,
 }
 @group(1) @binding(0) var<uniform> body: Bodily;
@@ -242,7 +242,8 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
         if (start + count > motion.byteLength)
           throw new Error(`motion.bin holds ${motion.byteLength} bytes, too few. Run npm run arising.`);
         const moves = played(one.frame, new Uint8Array(motion, start, count));
-        const other = otherwise(one.person, moves.made, one.frame.rest, surfaceOf(land, one.person));
+        const made = moves.made.key === one.moves.made.key ? '' : 'another build of the scene';
+        const other = otherwise(one.person, moves.made, one.frame.rest, surfaceOf(land, one.person)) || made;
         if (other) {
           message(`motion.bin was made for ${other}: they stay in the pose they open in. Run npm run arising.`);
           continue;
