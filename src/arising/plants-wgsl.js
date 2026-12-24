@@ -134,7 +134,7 @@ struct Lit {
   way: array<u32, 2>,  // in halves: from it to the other, and a pixel's size there
   widths: u32,         // in halves: half its width at each end as it is drawn
   sideA: u32,          // the way across it at each end (wayIn)
-  sideB: u32,
+  sideB: u32,          // (foliage: how far its middle is from the Eye, in the order they are listed)
   which: u32,          // 128 x its plant + 32 x its bark's picture + its own picture + 2
   sun: array<u32, 2>,  // colours (paintIn): the lights at each end,
   sky: array<u32, 2>,
@@ -336,6 +336,10 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   let w = winds[number];
   var a = piece.at_way.xyz;
   var b = a + vec3f(piece.at_way.w, piece.way_width.xy);
+  // where its middle is, carried by the trunk alone: what limbs and shoots do each by themselves would change their order
+  var held = 0.5 * (a + b);
+  var same = held;
+  carry(&held, &same, -1, foot, plant.height, w, fract(tree * 0.618) * 6.283);
   carry(&a, &b, limb, foot, plant.height, w, fract(tree * 0.618) * 6.283);
   var halves = piece.way_width.zw;
   if leaf {
@@ -416,7 +420,7 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   o.way = array(pack2x16float(way.xy), pack2x16float(vec2f(way.z, px)));
   o.widths = pack2x16float(wide);
   o.sideA = wayIn(sideA);
-  o.sideB = wayIn(sideB);
+  o.sideB = select(wayIn(sideB), bitcast<u32>(select(far, length(held), plant.stem.w >= 1.0)), leaf);
   o.which = 128u * number + 32u * BARK_OF[kind] + u32(picture + 2);
   o.sun = array(paintIn(one.sun), paintIn(two.sun));
   o.sky = array(paintIn(one.sky), paintIn(two.sky));
@@ -427,7 +431,7 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
 }`;
 
 /** the least half width of a leaf that hides others, and is drawn in its outline, in pixels */
-export const LEAF_HIDES = 40;
+export const LEAF_HIDES = 12;
 export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
 @group(1) @binding(0) var<storage, read> lit: array<Lit>;
 @group(1) @binding(1) var foliage: texture_2d_array<f32>;
@@ -441,6 +445,12 @@ struct Corner {
   @builtin(position) @invariant position: vec4f,
   @location(0) at: vec3f,                        // foliage: in its picture; wood: across (metres), up the plant; how far from end a to end b
   @location(1) @interpolate(flat) piece: u32,
+}
+/** A leaf is all at one depth, its middle's: the pieces are listed by that, so a leaf hides only what it would be painted
+ * over (lit_cs keeps that order in the wind). By the depth of each pixel two that cross hid parts of each other against that order, in specks. */
+fn leafDepth(number: u32) -> f32 {
+  let far = bitcast<f32>(lit[number].sideB);
+  return far / (far + 50.0);   // (clipOf)
 }
 fn outlineAt(picture: i32, id: u32) -> vec2f {
   let two = outline[4u * u32(picture) + id / 2u];
@@ -462,7 +472,9 @@ fn leafCorner(id: u32, number: u32) -> Corner {
   let from_ = outlineAt(picture, id) - 0.5;
   let uv = clamp(from_ + sign(from_) * 2.5 / max(small, 1.0), vec2f(-0.5), vec2f(0.5)) + 0.5;
   let at = a + way * (1.0 - uv.y) + wayOut((*l).sideA) * (2.0 * uv.x - 1.0) * wide;
-  return Corner(clipOf(turned(at)), vec3f(uv, 1.0 - uv.y), number);
+  var clip = clipOf(turned(at));
+  if clip.z < 1.0 { clip.z = leafDepth(number); }
+  return Corner(clip, vec3f(uv, 1.0 - uv.y), number);
 }
 @vertex fn leaf_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner { return leafCorner(id, number); }
 fn cornerOf(id: u32, number: u32) -> Corner {
@@ -472,8 +484,8 @@ fn cornerOf(id: u32, number: u32) -> Corner {
   let way = vec3f(unpack2x16float((*l).way[0]), far.x);
   let end = vec3f((*l).a[0], (*l).a[1], (*l).a[2]) + way * c.y;
   let wide = unpack2x16float((*l).widths)[id >> 1u];
-  let side = wayOut(select((*l).sideB, (*l).sideA, c.y < 0.5));
   let picture = i32((*l).which & 31u) - 2;
+  let side = wayOut(select((*l).sideB, (*l).sideA, c.y < 0.5 || picture >= 0));
   var across = c.x * wide;
   var uv = vec2f(0.5 + 0.5 * c.x, 1.0 - c.y);
   if picture < 0 {
@@ -481,7 +493,9 @@ fn cornerOf(id: u32, number: u32) -> Corner {
     let up = 64.0 * unpack2x16snorm((*l).more);
     uv = vec2f(across, select(up.y + c.y * length(way), up.x + c.y * way.y, picture == -2));
   }
-  return Corner(clipOf(turned(end + side * across)), vec3f(uv, c.y), number);
+  var clip = clipOf(turned(end + side * across));
+  if picture >= 0 && clip.z < 1.0 { clip.z = leafDepth(number); }
+  return Corner(clip, vec3f(uv, c.y), number);
 }
 @vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner { return cornerOf(id, number); }
 // What hides the leaves behind it: the depth of a leaf where it is whole, laid down before any leaf is lit. A tree is many
@@ -493,7 +507,7 @@ fn cornerOf(id: u32, number: u32) -> Corner {
   return leafCorner(id, number);
 }
 @fragment fn hiding(c: Corner) -> @location(0) vec4f {
-  if textureSample(foliage, smoothly, c.at.xy, i32(lit[c.piece].which & 31u) - 2).a < 0.99 { discard; }
+  if textureSample(foliage, smoothly, c.at.xy, i32(lit[c.piece].which & 31u) - 2).a < WHOLE { discard; }
   return vec4f(0.0);   // (never written: the pipeline takes its depth alone, but Safari wants a colour)
 }
 struct Seen {
@@ -550,6 +564,8 @@ fn seenAt(c: Corner) -> Seen {
   v.skin = vec4f(unpack2x16unorm((*l).own), f32((which >> 5u) & 3u), f32(which >> 7u));
   return v;
 }
+// what is so much a leaf's is wholly its: what is behind it is not drawn
+const WHOLE = 0.9;
 // what a leaf shows: its light, and the share of the pixel it covers
 fn leafSeen(v: Seen, texel: vec4f) -> vec4f {
   let t = vec4f(texel.rgb / max(texel.a, 1e-4), texel.a);
@@ -560,7 +576,7 @@ fn leafSeen(v: Seen, texel: vec4f) -> vec4f {
   let own = v.tint * (0.45 + 0.9 * t.r);
   let col = own * (v.sun * max(0.85 * face + 0.15, 0.0) + v.sky * (0.85 + 0.3 * n.y))
     + v.through * t.r * v.sun * (0.6 - 0.4 * face);
-  return vec4f(col, t.a * v.widths.z);
+  return vec4f(col, min(t.a / WHOLE, 1.0) * v.widths.z);
 }
 fn woodShare(v: Seen) -> f32 {
   var rim = v.widths.x;
