@@ -18,8 +18,8 @@ const WIND: usize = WEATHER + 2;
 // after the weather's rows and the wind's: the Eye's height above the sea (m), for the blades' light and haze
 const EYE: usize = WIND + wind::ROWS;
 
-/// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the mean keeps them and every
-/// drawn blade carries them too.
+/// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the coast's, where no
+/// blade is drawn.
 fn grain_at(a: &Arena, p: V, height: F, footprint: F, size: f32, shift: f32) -> F {
     let c = |x| a.f(x);
     let u = a.add(c(shift), a.div(a.x(p), c(size)));
@@ -104,8 +104,6 @@ fn landscape(
         };
         let p = a.scale(ray, distance);
         let footprint = a.mul(distance, pixel);
-        // the meadow's patches: broad warmer and cooler stands, which the grass's mean keeps
-        let patches = patches_at(a, p, height, footprint);
         // the ground: its colour, the way it faces, and (`open`) the share of the sky's light it takes, the share that is
         // meadow and the share of the sun's its own shape lets by
         let (albedo, n, open) = if windy {
@@ -116,7 +114,7 @@ fn landscape(
                 a,
                 a.vec(a.x(p), height, a.z(p)),
                 a.vec(a.y(attr), a.z(attr), seen),
-                a.vec(a.x(paint), a.y(paint), a.pow(patches, c(2.2))),
+                a.vec(a.x(paint), a.y(paint), c(0.)),
                 sun,
             );
             (land.colour, land.facing, land.open)
@@ -140,6 +138,8 @@ fn landscape(
                     a.add(height, a.mul(c(170.), grain(97., 22.))),
                 ),
             );
+            // its patches: broad warmer and cooler stands
+            let patches = patches_at(a, p, height, footprint);
             let meadow = a.scale(a.v([1.2 * mr, 1.14 * mg, 1.24 * mb]), patches);
             let ground = a.mix(
                 a.v([r, g, b]),
@@ -207,21 +207,37 @@ fn landscape(
                 a.sub(c(1.001), a.mul(grass_share, whole)),
             );
             let open = a.sub(c(1.), drawn);
-            let steady = grass::steady(
-                a, &frame, ray, n, distance, grass, sun, day, sunlit, fill, warm,
-            )
-            .shown
-            .mean;
+            let plain = a.y(a.input3(EYE, "eye height above the sea; 1: the ground's means alone"));
+            let seen = a.add(footprint, a.mul(plain, c(1e6)));
+            let tint = land::tint(a, p, seen);
+            let shown =
+                |lean| grass::stand(a, ray, reach, lean, tint, sun, day, sunlit, fill, warm);
+            let steady = shown(grass::steady(a, &frame));
             let walks = a.mul(share, open);
             let mean = a.when(a.less(c(0.01), walks), steady, || {
-                let walked = grass::stand(
-                    a, &frame, ray, n, p, wide, distance, grass, sun, day, sunlit, fill, warm, true,
-                )
-                .shown
-                .mean;
-                a.mix(steady, walked, open)
+                a.mix(steady, shown(grass::lean(a, &frame, p, wide)), open)
             });
-            a.mix(shaded, a.scale(mean, patches), share)
+            // the flowers too small to draw colour the grass they stand in, lit as its tips are
+            let bloom = a.when(a.less(c(0.01), share), a.v([0.; 3]), || {
+                let (colour, part) = land::flowers(
+                    a,
+                    a.vec(a.x(p), height, a.z(p)),
+                    a.vec(
+                        footprint,
+                        a.clamp(facing, c(0.), c(1.)),
+                        a.sub(c(1.), plain),
+                    ),
+                );
+                let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
+                let high = a.add(a.clamp(a.y(sun), c(0.), c(1.)), glow);
+                let light = a.plus(
+                    fill,
+                    a.scale(warm, a.mul(c(1.5), a.mul(day, a.mul(sunlit, high)))),
+                );
+
+                a.scale(a.minus(product(a, colour, light), mean), a.x(part))
+            });
+            a.mix(shaded, a.plus(mean, bloom), share)
         } else {
             lit
         }
@@ -252,56 +268,14 @@ fn shadow_code(texture: usize) -> String {
     )
 }
 
-/// The three kernel functions the blades' hand-written stage calls (blades.wgsl), compiled from the same Arena as the
-/// picture: `bend_` the one wind's lean at a root, `shade_` the lit blade the stand's mean also shows (with the haze and
-/// the exposure), `drawn_` (a vec3f: x the share seen, y the stand's share of the ground, z the share listed), and `project_` (the lens, sky.rs lens_project). The root reaches them through
+/// The kernel functions the blades' hand-written stage calls (blades.wgsl), compiled from the same Arena as the
+/// picture: `bend_` the one wind's lean at a root, `drawn_` (a vec3f: x the share seen, y the stand's share of the ground, z the share listed), and `project_` (the lens, sky.rs lens_project). The root reaches them through
 /// the attribute (metres from the Eye: east, up, north), never through the pixel.
-fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, V) {
+fn blade_plans(a: &Arena, palette: &[f32], grass: [f32; 2]) -> (V, V) {
     let c = |x| a.f(x);
     let w = wind::frame(a, WIND);
     let bend = a.attribute();
     let bend = grass::lean(a, &w, bend, c(0.));
-    // the lit blade at the fraction `t` up it (the pixel's x), rooted at the attribute
-    let root = a.attribute();
-    let t = a.x(a.point());
-    // the ground's slope under the root, which the land's own light reads
-    let sunlit = grass::sunlit(
-        a,
-        [a.y(a.point()), a.z(a.point())],
-        a.input3(4, "sun direction"),
-    );
-    let above = a.mul(t, c(0.5 * (grass[0] + grass[1])));
-    let past = a.lookup(
-        "shadowed",
-        &[a.vec(a.x(root), above, a.z(root))],
-        unshadowed,
-    );
-    let sunlit = a.mul(sunlit, a.x(past));
-    let eye = a.x(a.input3(EYE, "eye height above the sea"));
-    let height = a.sub(a.add(eye, a.y(root)), c(sea));
-    let ray = a.norm(root);
-    let sky = Daylight::new(a, ray);
-    let sun = a.input3(4, "sun direction");
-    let weather = a.input3(WEATHER, "extinction, daylight");
-    let day = a.y(weather);
-    let zenith = Daylight::new(a, a.v([0., 1., 0.])).air;
-    let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
-    let warm = a.mix(
-        a.v([1., 0.4, 0.16]),
-        a.v([1., 0.97, 0.92]),
-        a.smooth(c(0.), c(0.42), a.y(sun)),
-    );
-    let fill = a.plus(a.scale(zenith, c(0.35)), a.scale(horizon, c(0.47)));
-    let lean = grass::lean(a, &w, root, c(0.));
-    let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
-    let lit = grass::lit_blade(a, t, lean, glow, sun, day, sunlit, fill, warm);
-    let lit = a.scale(lit, patches_at(a, root, height, c(0.)));
-    let mist = a.div(c(4.5), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
-    let path = a.mul(a.sqrt(a.dot(root, root)), a.add(c(1.), mist));
-    let shade = sky.expose(
-        a,
-        through(a, lit, horizon, transmission(a, a.x(weather), path)),
-    );
     // the share of the ground that rock, snow and sea leave the meadow, as the picture's
     let q = a.attribute();
     let (footprint, above, steep) = (a.x(q), a.y(q), a.z(q));
@@ -323,7 +297,7 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
     );
     let ratio = a.div(footprint, c(0.5 * (grass[0] + grass[1])));
     let drawn = a.vec(grass::drawn(a, ratio), stand, grass::kept(a, footprint));
-    (bend, shade, drawn)
+    (bend, drawn)
 }
 
 #[wasm_bindgen]
@@ -336,8 +310,8 @@ pub struct Mountains {
     ground: land::Ground,
     /// the ground's detail is drawn (a bench compares the CPU's means with the picture's, without it)
     detail: bool,
-    /// the Eye's blades, drawn as shapes: `bend_`, `shade_`, `drawn_` and the view's own values
-    blades: Option<[Plan; 4]>,
+    /// the Eye's blades, drawn as shapes: `bend_`, `drawn_` and the lens
+    blades: Option<[Plan; 3]>,
     /// a bench's variants of the picture (see `Switches`), built by `addVariant`; the page builds none
     variants: Vec<(Switches, Plan)>,
     /// what the picture is built from, kept for the variants
@@ -407,7 +381,7 @@ impl Mountains {
             };
             let linear = |c: [f32; 3]| c.map(|x| x.powf(2.2));
             land::Ground {
-                meadow: linear([1.2 * mr, 1.14 * mg, 1.24 * mb]),
+                meadow: linear([mr, mg, mb]),
                 rock: linear([rr, rg, rb]),
                 snow: linear([sr, sg, sb]),
                 at: [angle, width],
@@ -427,10 +401,9 @@ impl Mountains {
             ground,
             detail: true,
             blades: windy.then(|| {
-                let (bend, shade, drawn) = blade_plans(&a, palette, sea, [low, high]);
+                let (bend, drawn) = blade_plans(&a, palette, [low, high]);
                 [
                     a.compile(bend),
-                    a.compile(shade),
                     a.compile(drawn),
                     a.compile(lens_project(&a)),
                 ]
@@ -482,56 +455,74 @@ impl Mountains {
         self.eye_height = height as f32;
         Ok(())
     }
-    /// The WGSL of the blades' pass: `bend_`, `shade_` and `drawn_` (kernel-written, bindings 2, 3, 4 and 6) under the
+    /// The WGSL of the blades' pass: `bend_`, `drawn_`, the lens (bindings 2 to 4) and the light (11 to 14), kernel-written, under the
     /// hand-written stage in blades.wgsl; empty when this scene draws none. Its bindings: 0 the view, 1 the terrain's
     /// grid, 5 the rings.
     #[wasm_bindgen(js_name=bladeCode)]
     pub fn blade_code(&self) -> String {
-        let Some([bend, shade, drawn, lens]) = &self.blades else {
+        let Some([bend, drawn, lens]) = &self.blades else {
             return String::new();
         };
+        // the meadow's light: the land's own (light.rs)
+        let lights: String = (11..)
+            .zip(self.meadow_lights())
+            .map(|(binding, (plan, name))| plan.function_with(name, binding))
+            .collect();
         format!(
-            "{}{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{lights}{}{}",
             shadow_code(7),
             cover::code(9, self.ground.seed),
             bend.function_with("bend_", 2),
-            shade.function_with("shade_", 3),
-            drawn.function_with("drawn_", 4),
-            lens.function_with("project_", 6),
+            drawn.function_with("drawn_", 3),
+            lens.function_with("project_", 4),
             day::DISPLAY,
-            include_str!("blades.wgsl")
+            land::meadow_code(self.ground.seed),
+            concat!(
+                include_str!("blades.wgsl"),
+                include_str!("flower_shapes.wgsl")
+            )
         )
     }
+    fn meadow_lights(&self) -> impl Iterator<Item = (&Plan, &'static str)> {
+        self.lights
+            .iter()
+            .zip(light::NAMES)
+            .filter(|(_, name)| ["direct_", "fill_", "air_", "expose_"].contains(name))
+    }
     /// What the blades' pass reads this picture: the view (camera, then [spare, clock, grass height low, high]
-    /// and the way to the sun), then `bend_`'s, `shade_`'s and `drawn_`'s values; their lengths are `bladeLengths`.
+    /// and the way to the sun), then `bend_`'s, `drawn_`'s, the lens's and the meadow's light's values; their lengths are `bladeLengths`.
     #[wasm_bindgen(js_name=bladeValues)]
     pub fn blade_values(&self) -> Vec<f32> {
-        let Some([bend, shade, drawn, lens]) = &self.blades else {
+        let Some([bend, drawn, lens]) = &self.blades else {
             return vec![];
         };
         self.blade_view
             .concat()
             .into_iter()
             .chain(bend.uniforms().iter().copied())
-            .chain(shade.uniforms().iter().copied())
             .chain(drawn.uniforms().iter().copied())
             .chain(lens.uniforms().iter().copied())
+            .chain(
+                self.meadow_lights()
+                    .flat_map(|(plan, _)| plan.uniforms().iter().copied()),
+            )
             .collect()
     }
     #[wasm_bindgen(js_name=bladeLengths)]
     pub fn blade_lengths(&self) -> Vec<u32> {
-        let Some([bend, shade, drawn, lens]) = &self.blades else {
+        let Some([bend, drawn, lens]) = &self.blades else {
             return vec![];
         };
         [
             24,
             bend.uniforms().len(),
-            shade.uniforms().len(),
             drawn.uniforms().len(),
             lens.uniforms().len(),
         ]
+        .into_iter()
+        .chain(self.meadow_lights().map(|(plan, _)| plan.uniforms().len()))
         .map(|n| n as u32)
-        .to_vec()
+        .collect()
     }
     /// The WGSL a layer that stands on the land is written on (light.wgsl), over the kernel's functions; empty when the
     /// scene has none. Its bindings, in group 0: 0 the view, 1 the terrain's grid, from 2 the functions' values.
@@ -731,6 +722,7 @@ impl Mountains {
                 shadow_code(2)
                     + &cover::code(4, self.ground.seed)
                     + &land::code(&self.ground)
+                    + &land::meadow_code(self.ground.seed)
                     + include_str!("land_picture.wgsl")
             } else {
                 String::new()

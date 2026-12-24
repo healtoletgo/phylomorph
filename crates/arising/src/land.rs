@@ -1,6 +1,6 @@
 //! The land's own ground on the CPU: land.wgsl with every detail past what a pixel shows, which is its means. The page's
 //! colour probe compares these with the picture drawn the same way (Mountains.setDetail).
-use crate::{cover, Arena, V};
+use crate::{cover, Arena, F, V};
 use glam::{Vec2, Vec3};
 use std::cell::Cell;
 
@@ -48,7 +48,7 @@ fn smooth(from: f32, to: f32, x: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
-fn at(place: Vec3, slope: Vec2, snow: [f32; 2], patch: f32) -> Land {
+fn at(place: Vec3, slope: Vec2, snow: [f32; 2]) -> Land {
     let of = GROUND.get();
     let [grass, needles, _, hollow] = cover::at(place.x, place.z);
     let hollow = hollow * 2. - 1.;
@@ -69,7 +69,7 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 2], patch: f32) -> Land {
     let thick = grass * grassy;
     let facing = Vec3::new(-slope.x, 1., -slope.y).normalize();
     let mut land = Land {
-        colour: Vec3::from(of.meadow) * patch,
+        colour: Vec3::from(of.meadow) * Vec3::ONE.lerp(Vec3::new(1.4, 1., 1.5), thick),
         facing,
         hollow,
         stand: thick,
@@ -111,7 +111,6 @@ fn colour([place, how, what]: [[f32; 3]; 3]) -> [f32; 3] {
         Vec3::from(place),
         Vec2::new(how[0], how[1]),
         [what[0], what[1]],
-        what[2],
     );
     HERE.set(land);
     land.colour.to_array()
@@ -139,4 +138,31 @@ pub(crate) fn shown(a: &Arena, place: V, how: V, what: V, sun: V) -> Shown {
         facing: a.lookup("landFacing", &[paint], facing),
         open: a.lookup("landOpen", &[paint, sun], open),
     }
+}
+
+/// The meadow's cooler and warmer stands: what they multiply the grass's colour by. The CPU knows their mean.
+pub(crate) fn tint(a: &Arena, place: V, footprint: F) -> V {
+    a.lookup(
+        "tintAt",
+        &[place, a.vec(footprint, a.f(0.), a.f(0.))],
+        |_| {
+            let warm = smooth(0.12, 0.93, 0.5);
+            Vec3::new(0.73, 0.86, 1.12)
+                .lerp(Vec3::new(1.42, 1.1, 0.84), warm)
+                .to_array()
+        },
+    )
+}
+/// The flowers too far to draw: their mean colour, and (x) the share of the grass they cover. The CPU knows none, as it
+/// knows none of the ground's detail: `how.z` is 0 where the two are compared.
+pub(crate) fn flowers(a: &Arena, place: V, how: V) -> (V, V) {
+    let colour = a.lookup("flowersAt", &[place, how], |_| [0.; 3]);
+    (colour, a.lookup("flowersShare", &[colour], |_| [0.; 3]))
+}
+/// meadow.wgsl with the meadow's number.
+pub(crate) fn meadow_code(seed: u32) -> String {
+    format!(
+        "const MEADOW_SEED = {seed}u;\n{}",
+        include_str!("meadow.wgsl")
+    )
 }

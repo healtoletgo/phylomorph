@@ -26,10 +26,13 @@ export function createCover(device, stats) {
   for (let i = 0; i < grass.length; i += 4) grass.set([255, 0, 0, 128], i);
   write(map, grass, 4, size);
   return {
+    /** how many times `set` has changed it */
+    version: 0,
     map: map.createView(),
     table: table.createView(),
     /** @param {{map: Uint8Array, table: Float32Array}} made */
     set(made) {
+      this.version++;
       write(map, made.map, 4, size);
       write(table, made.table, 16, [STONE_SIDE, STONE_SIDE]);
     },

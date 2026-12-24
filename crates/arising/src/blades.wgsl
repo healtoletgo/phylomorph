@@ -1,19 +1,19 @@
 // The Eye's near grass, drawn as shapes: Landfall's blades (src/landfall/populations.ts, GRASS_VS) in WGSL. Each blade is
 // a strip of triangles, placed by the world cell it stands in: its rank is its index and its own number over a cell's most
 // blades, never the zoom; it is seen by its length on screen (`drawn_`: whole at 6 pixels, gone at 3) and comes and goes
-// by narrowing to nothing. Its lean is the one wind (`bend_`) and its colour the lit blade the stand's mean shows
-// (`shade_`), both written by the kernel from the picture's Arena. This stage holds only the blade's shape and place.
-// Bindings: 0 the view, 1 the terrain's grid, 2 to 4 the kernel functions' values, 5 the rings.
+// by narrowing to nothing. Its lean is the one wind (`bend_`), its light the land's own (`direct_`, `fill_`, `air_`,
+// `expose_`), all written by the kernel from the picture's Arena; the stand's mean (grass.rs) is these blades' limit.
+// Bindings: 0 the view, 1 the terrain's grid, 2 to 4 and 11 to 14 the kernel functions' values, 5 the rings,
+// 7 and 8 the shadows, 9 the cover map, 10 the stones.
 @group(0) @binding(0) var<uniform> view: array<vec4f, 6>;
 @group(0) @binding(5) var<uniform> rings: array<vec4f, 42>;
 @group(0) @binding(10) var stones: texture_2d<f32>; // x, z (south), half width (under 0: inside a rock; 0: none), height
 
 const TUFT = 3u;
-const FAR_PX_M = 0.02;
-const PIXEL_BLADES = 0.5;
-const FACING_REF = 0.25;
-const DENSITY = 624.0; // blades a square metre: 195 * GRASS_DENSITY (3.2)
 const THIN_BAND = 0.25;
+// a blade at its root and its tip, linear, before the light (grass.rs, BASE and TIP)
+const MEADOW_ROOT = vec3f(0.034, 0.064, 0.011);
+const MEADOW_TIP = vec3f(0.15, 0.22, 0.038);
 const DEAD = vec4f(2.0, 2.0, 2.0, 1.0);
 
 fn pcg(v: u32) -> u32 {
@@ -22,7 +22,7 @@ fn pcg(v: u32) -> u32 {
     return (w >> 22u) ^ w;
 }
 // four numbers in [0, 1) of a cell (i, j), a blade or tuft and a stream
-fn rand4(i: i32, j: i32, n: u32, stream: u32) -> vec4f {
+fn numbers(i: i32, j: i32, n: u32, stream: u32) -> vec4f {
     var h = pcg(bitcast<u32>(i) + pcg(bitcast<u32>(j) + pcg(n + pcg(stream))));
     var r = vec4f(0.0);
     for (var k = 0u; k < 4u; k++) {
@@ -49,27 +49,75 @@ fn underStone(at: vec2f) -> bool {
     return false;
 }
 
-fn meadowThin(facing: f32, f: f32, n: f32) -> f32 {
-    let by = mix(1.0, clamp(facing / FACING_REF, 0.1, 1.0), smoothstep(FAR_PX_M, 2.0 * FAR_PX_M, f));
-    return min(by, PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9));
-}
-
 // where a point (metres from the Eye) is on the canvas, in pixels, and 1 if the lens shows it, else 0: the kernel's `project_`,
 // the same Arena expression the CPU's View::project evaluates (sky.rs lens_project)
 fn project(p: vec3f) -> vec3f {
     return project_evaluate(vec3f(0.0), p);
 }
 
+/** What a vertex of the meadow hands its pixels: each pixel sums its light (Landfall's bladeShade) at its own height up
+ * the blade. What is the same all over a blade is flat: only the first corner of each triangle works it out. */
 struct Shown {
     @builtin(position) at: vec4f,
-    @location(0) colour: vec3f,
+    @location(0) colour: vec4f,                     // and the share of the sun that reaches it
+    @location(1) how: vec3f,                        // the height up it (0 to 1), how it faces the sun, the glow behind it
+    @location(2) @interpolate(flat) sky: vec3f,     // the sky's light on it, as the air between lets it through
+    @location(3) @interpolate(flat) sun: vec3f,     // the sun's
+    @location(4) @interpolate(flat) air: vec3f,     // the air's own light before it
+    @location(5) @interpolate(flat) flowers: vec4f, // the flowers too far to draw: their colour, the share they cover
 }
 
-@vertex fn blade_vs(@builtin(vertex_index) vertex: u32, @location(0) cell: vec4f) -> Shown {
-    var out: Shown;
-    out.at = DEAD;
-    out.colour = vec3f(0.0);
-    // a block of w x w sub-cells of a cell (blades.js): its ring and size in z, its corner in w
+/** Light a vertex of the meadow: height t up its own blade, facing n, `above` the ground at its root, on ground of the
+ * slope `slope`; `first`: it is the first corner of a triangle. */
+fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec3f, above: f32, slope: vec2f) {
+    let sun = view[5].xyz;
+    (*out).colour.w = groundPast(root, above);
+    (*out).how = vec3f(t, dot(n, sun), 0.5 * pow(max(dot(normalize(root), sun), 0.0), 3.0));
+    if !first { return; }
+    let ground = smoothstep(0.0, 0.15, dot(normalize(vec3f(-slope.x, 1.0, -slope.y)), sun));
+    let air = air_evaluate(vec3f(0.0), root);
+    let clear = air_evaluate(vec3f(1.0), root) - air;
+    (*out).air = air;
+    (*out).sky = clear * fill_evaluate(n, root);
+    (*out).sun = clear * direct_evaluate(vec3f(0.0)) * ground;
+}
+@fragment fn blade_fs(in: Shown) -> @location(0) vec4f {
+    let t = in.how.x;
+    let tip = 1.0 + t * t * t * t;
+    let root = mix(0.5, 1.0, t);
+    // the flowers stand at the top of the grass, so are lit as its tips are, whatever the height on this blade
+    let colour = mix(in.colour.rgb, in.flowers.rgb / (tip * root), in.flowers.w);
+    let light = in.sky * mix(0.4, 1.0, t) + in.sun * ((max(in.how.y, 0.0) + in.how.z * t) * root * in.colour.w);
+    return vec4f(display(expose_evaluate(in.air + tip * colour * light)), 1.0);
+}
+
+// the share of a blade the neighbours in front of it hide, `reach` of them between (populations.ts hidden)
+fn hidden(reach: f32) -> f32 {
+    if reach < 1e-3 { return 0.5 * reach; }
+    return 1.0 - (1.0 - exp(-reach)) / reach;
+}
+const BLADE_W_SEEN = 0.011 * 0.5 * 0.6366;
+
+/** A blade that may stand: its place and what is kept of it at this view. The flowers stand by the same ones. */
+struct Standing {
+    alive: bool,
+    key: u32,       // its number in its cell
+    root: vec3f,    // metres from the Eye
+    surface: vec3f, // the ground there: height, slope east and north
+    cover: vec4f,   // coverAt
+    tall: f32,      // the share of a full blade's height it grows to
+    facing: f32,
+    footprint: f32,
+    drawn: f32,     // how much of it is drawn, by its length on screen
+    share: f32,     // the share of the blades kept here, before and after the ring's own bands
+    keep: f32,
+    rank: f32,
+    r: vec4f,       // its own numbers: jitter, cover, rank; facing, height, lean, width
+    s: vec4f,
+}
+/** the blade `blade` of a listed block: blades go round its sub-cells, that sub-cell's (n / w^2)th */
+fn standingAt(blade: u32, cell: vec4f) -> Standing {
+    var it: Standing;
     let packed = u32(cell.z);
     let ring = packed % 16u;
     let across_ = 1u << (packed / 16u);
@@ -77,63 +125,80 @@ struct Shown {
     let r0 = rings[3u * ring];
     let r1 = rings[3u * ring + 1u];
     let band = rings[3u * ring + 2u];
-    let size = r0.x;
-    let segs = u32(r1.x);
-    // an indexed draw (blades.js): each blade has 2 segs + 1 corners, shared by its triangles
-    let corners = 2u * segs + 1u;
-    let blade = vertex / corners;
-    let v = vertex - blade * corners;
     let ci = i32(cell.x);
     let cj = i32(cell.y);
-    // the blade is the nth of a block: sub-cell n mod w^2 of it, that sub-cell's (n / w^2)th, whatever the block
     let subs = u32(r1.z);
     let least = across_ * across_;
     let local = blade % least;
     let sx = corner_ / 256u + local % across_;
     let sy = corner_ % 256u + local / across_;
     let nth = blade / least;
-    let key = (sy * subs + sx) * u32(r1.y) + nth;
-    // the blade's own numbers: r (jitter, cover, rank), s (facing, height, lean, width), and its root in its tuft
-    let r = rand4(ci, cj, key, 1u);
-    let s = rand4(ci, cj, key, 2u);
-    let tu = rand4(ci, cj, key / TUFT, 3u);
-    let xz = (vec2f(f32(ci), f32(cj)) + (vec2f(f32(sx), f32(sy)) + tu.xy) / f32(subs)) * size + (r.xy - 0.5) * 0.012;
+    it.key = (sy * subs + sx) * u32(r1.y) + nth;
+    it.r = numbers(ci, cj, it.key, 1u);
+    it.s = numbers(ci, cj, it.key, 2u);
+    let tu = numbers(ci, cj, it.key / TUFT, 3u);
+    let xz = (vec2f(f32(ci), f32(cj)) + (vec2f(f32(sx), f32(sy)) + tu.xy) / f32(subs)) * r0.x + (it.r.xy - 0.5) * 0.012;
     let dist = length(xz);
-    let px = length(view[1].xyz);
     let ringBand = select(1.0, smoothstep(band.x, band.y, dist), band.y > 0.0)
         * select(1.0, 1.0 - smoothstep(band.z, band.w, dist), band.w > 0.0);
-    let rank = (f32(nth) + r.w) / r1.y;
+    it.rank = (f32(nth) + it.r.w) / r1.y;
     // how many are kept and how much is drawn of each, at this footprint: the kernel's, the mean's own
-    let footprint = dist * px;
-    let nearby = drawn_evaluate(vec3f(0.0), vec3f(footprint, 0.0, 0.0));
+    it.footprint = dist * length(view[1].xyz);
+    let nearby = drawn_evaluate(vec3f(0.0), vec3f(it.footprint, 0.0, 0.0));
     let kept = nearby.z;
-    let drawn = nearby.x;
-    if rank >= kept * ringBand || drawn <= 0.0 { return out; }
+    it.drawn = nearby.x;
+    if it.rank >= kept * ringBand || it.drawn <= 0.0 { return it; }
     // the ground under the root
-    let radius = max(length(xz), 1e-3);
-    let surface = terrainSurface(radius, xz / radius, terrainAzimuth(xz));
-    if surface.x <= terrainSea { return out; }
-    let eye = grid[0] + terrainClearance;
-    let hg = surface.x - eye;
-    let root = vec3f(xz.x, hg, xz.y);
-    let there = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
+    let radius = max(dist, 1e-3);
+    it.surface = terrainSurface(radius, xz / radius, terrainAzimuth(xz));
+    if it.surface.x <= terrainSea { return it; }
+    let hg = it.surface.x - (grid[0] + terrainClearance);
+    it.root = vec3f(xz.x, hg, xz.y);
+    let there = drawn_evaluate(vec3f(0.0), vec3f(it.footprint, it.surface.x - terrainSea, length(it.surface.yz)));
     // the meadow's own cover (cover.wgsl): fewer blades stand toward its edge, and shorter; rushes by the water stand taller
-    let cover = coverAt(xz);
-    let stands = ragged(cover.x * there.y, coverRag(xz, max(0.05, dist * FINE_PX)));
-    if r.z > 1.1 * stands || (dist < STONE_REACH && underStone(xz)) { return out; }
-    let H = mix(view[4].z, view[4].w, s.y) * mix(0.3, 1.0, smoothstep(0.05, 0.9, stands)) * (1.0 + 0.8 * cover.z);
+    it.cover = coverAt(xz);
+    let stands = ragged(it.cover.x * there.y, coverRag(xz, max(0.05, dist * FINE_PX)));
+    if it.r.z > 1.1 * stands || (dist < STONE_REACH && underStone(xz)) { return it; }
+    it.tall = mix(0.3, 1.0, smoothstep(0.05, 0.9, stands));
     // how much the ground faces the eye: its normal against the way to the eye (the listing reads the same, blades.js)
-    let toEye = vec3f(-xz.x, -hg, -xz.y);
-    let facing = clamp(dot(vec3f(-surface.y, 1.0, -surface.z), toEye) / (length(vec3f(-surface.y, 1.0, -surface.z)) * max(length(toEye), 0.1)), 0.0, 1.0);
-    let share = kept * meadowThin(facing, footprint, DENSITY * kept);
-    let keep = share * ringBand;
-    if rank >= keep { return out; }
+    let up = vec3f(-it.surface.y, 1.0, -it.surface.z);
+    it.facing = clamp(dot(up, -it.root) / (length(up) * max(length(it.root), 0.1)), 0.0, 1.0);
+    it.share = kept * meadowThin(it.facing, it.footprint, DENSITY * kept);
+    it.keep = it.share * ringBand;
+    it.alive = it.rank < it.keep;
+    return it;
+}
+
+@vertex fn blade_vs(@builtin(vertex_index) vertex: u32, @location(0) cell: vec4f) -> Shown {
+    var out: Shown;
+    out.at = DEAD;
+    // an indexed draw (blades.js): each blade has 2 segs + 1 corners, shared by its triangles
+    let segs = u32(rings[3u * (u32(cell.z) % 16u) + 1u].x);
+    let corners = 2u * segs + 1u;
+    let blade = vertex / corners;
+    let v = vertex - blade * corners;
+    let it = standingAt(blade, cell);
+    if !it.alive { return out; }
+    let r = it.r;
+    let s = it.s;
+    let xz = it.root.xz;
+    let dist = length(xz);
+    let root = it.root;
+    let hg = root.y;
+    let surface = it.surface;
+    let footprint = it.footprint;
+    let facing = it.facing;
+    let share = it.share;
+    let keep = it.keep;
+    let rank = it.rank;
+    let drawn = it.drawn;
+    let H = mix(view[4].z, view[4].w, s.y) * it.tall * (1.0 + 0.8 * it.cover.z);
     // the strip's corner: row up the blade and side
     let side = f32(v & 1u);
     let t = f32(v / 2u) / f32(segs);
     let foot = select(select(1.0, 0.6, segs > 1u), 0.3, segs > 2u);
     let taperW = select(select(1.0 - 0.92 * (t - 0.1) / 0.9, mix(foot, 1.0, t / 0.1), t < 0.1), 0.0, v == 2u * segs);
-    let pxm = px * dist;
+    let pxm = footprint;
     var W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);
     W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
     W *= drawn * clamp((keep - rank) / (THIN_BAND * keep), 0.0, 1.0) / (1.0 - 0.5 * THIN_BAND);
@@ -146,7 +211,7 @@ struct Shown {
     let windy = smoothstep(0.0, 0.25, 30.0 * length(bend));
     let Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * windy);
     let flutter = 0.04 * sin(view[4].y * 3.1 + 40.0 * s.x) * (0.3 + windy);
-    let lean = length(Lv) + flutter;
+    let lean = (length(Lv) + flutter) * (1.0 - 0.63 * it.cover.z);
     let ldir = normalize(Lv + 1e-4);
     let vd = normalize(-xz + 1e-4);
     let vdn = abs(dot(face, vd));
@@ -160,16 +225,24 @@ struct Shown {
     if screen.z == 0.0 { return out; }
     let d = length(p);
     out.at = vec4f(screen.x / view[3].x - 1.0, 1.0 - screen.y / view[3].y, d / (d + 50.0), 1.0);
-    // A blade that stands for many (its width at its limit) shows as they would: on a low look the nearer ones hide the
-    // lower part of those behind, and the tips are seen there instead (grass.rs, stand_leaning, has the same reach).
-    let many = 1.0 - clamp(share * H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist)) / 0.011, 0.0, 1.0);
-    let reach = DENSITY * 0.0035 * H * sqrt(1.0001 - facing * facing) / max(facing, 0.03);
-    let deep = 0.886 / sqrt(max(reach, 1.0)); // how far below the tips the stand is seen, on the mean
-    let lit = mix(max(t, 1.0 - deep), t, exp(-many * reach * (1.0 - t) * (1.0 - t)));
-    out.colour = shade_evaluate(vec3f(lit, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));
+    var n = normalize(vec3f(face.x, lean * t * 0.8, face.y));
+    if dot(n, p) > 0.0 { n = -n; }
+    n = normalize(mix(vec3f(0.0, 1.0, 0.0), n, 0.4));
+    // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the
+    // mean of that part
+    let place = vec3f(xz.x, surface.x, -xz.y);
+    let reach = DENSITY * BLADE_W_SEEN * H / max(facing / sqrt(1.0001 - facing * facing), 0.03);
+    let t0 = max(hidden(reach) - hidden(reach * share), 0.0);
+    let up = t0 + (1.0 - t0) * t;
+    let square = mix(1.0 - 0.7 / (1.0 + 0.02 * reach), t * t, smoothstep(0.0, 1.0, share));
+    let tone = (0.8 + 0.4 * fract(r.w * 61.7)) * meadowTint(meadowGrain(place.xz, 0.0));
+    out.colour = vec4f(mix(MEADOW_ROOT, MEADOW_TIP, square) * tone * mix(vec3f(1.0), vec3f(0.65, 0.9, 1.3), it.cover.z), 0.0);
+    let first = v < 2u * segs - 1u;
+    // the flowers too far to draw colour the grass they stand in
+    if first && it.cover.z <= 0.05 {
+        let covers = flowerCovers(place, footprint, facing);
+        if covers > 0.0 { out.flowers = vec4f(flowerMean(place), covers); }
+    }
+    meadowLit(&out, first, up, n, root, p.y - hg, surface.yz);
     return out;
-}
-
-@fragment fn blade_fs(@location(0) colour: vec3f) -> @location(0) vec4f {
-    return vec4f(display(colour), 1.0);
 }

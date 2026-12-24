@@ -65,10 +65,11 @@ function bladeVariant(code, shade, bend) {
   if (!shade) {
     out = swap(
       out,
-      'out.colour = shade_evaluate(vec3f(lit, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));',
-      'out.colour = vec3f(0.12, 0.2, 0.05);\n    if NEVER { out.colour = shade_evaluate(vec3f(lit, surface.y, surface.z), root); }',
+      'meadowLit(&out, first, up, n, root, p.y - hg, surface.yz);',
+      'if NEVER { meadowLit(&out, first, up, n, root, p.y - hg, surface.yz); }',
     );
-    out = swap(out, 'return vec4f(display(colour), 1.0);', 'return vec4f(colour, 1.0);');
+    const lit = 'return vec4f(display(expose_evaluate(in.air + tip * colour * light)), 1.0);';
+    out = swap(out, lit, `if NEVER { ${lit} }\n    return vec4f(0.12, 0.2, 0.05, 1.0);`);
   }
   return out;
 }
@@ -143,7 +144,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   const shader = picture(model.code());
   const blades = model.bladeCode();
   const spec = {
-    blades: blades ? geometry + blades : null,
+    blades: blades ? geometry + NOISE + blades : null,
     light: blades ? { code: geometry + model.lightCode(), lengths: model.lightLengths() } : null,
     hits: geometry + model.hitsCode(),
     values: model.hits(),

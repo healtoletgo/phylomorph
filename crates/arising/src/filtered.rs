@@ -13,7 +13,8 @@ pub(crate) struct Filtered<T> {
 pub(crate) trait Sample: Copy {
     fn plus(a: &Arena, x: Self, y: Self) -> Self;
     fn scale(a: &Arena, x: Self, k: F) -> Self;
-    /// the squared size of the value (the variance's measure, and the supersampled control's)
+    /// the squared size of the value (the supersampled control's measure)
+    #[cfg(test)]
     fn energy(a: &Arena, x: Self) -> F;
 }
 impl Sample for F {
@@ -23,6 +24,7 @@ impl Sample for F {
     fn scale(a: &Arena, x: Self, k: F) -> Self {
         a.mul(x, k)
     }
+    #[cfg(test)]
     fn energy(a: &Arena, x: Self) -> F {
         a.mul(x, x)
     }
@@ -34,6 +36,7 @@ impl Sample for V {
     fn scale(a: &Arena, x: Self, k: F) -> Self {
         a.scale(x, k)
     }
+    #[cfg(test)]
     fn energy(a: &Arena, x: Self) -> F {
         a.dot(x, x)
     }
@@ -48,22 +51,6 @@ impl<T: Sample> Filtered<T> {
         Filtered {
             mean: T::plus(a, centre, T::scale(a, swing, share)),
             variance: a.mul(a.f(spread), a.mul(lost, lost)),
-        }
-    }
-    /// What a footprint holds of things drawn one by one, each seen as `taps` (a share `weight` of the footprint, and
-    /// what it shows; the shares sum to 1): the mean of what they show, and how much they differ from it. This is the
-    /// mean of the things' results, never one thing drawn with mean inputs (the grass's blades are such taps).
-    pub fn over(a: &Arena, taps: &[(F, T)]) -> Self {
-        let (first, rest) = taps.split_first().expect("a footprint holds something");
-        let mut mean = T::scale(a, first.1, first.0);
-        let mut spread = a.mul(first.0, T::energy(a, first.1));
-        for &(weight, shown) in rest {
-            mean = T::plus(a, mean, T::scale(a, shown, weight));
-            spread = a.add(spread, a.mul(weight, T::energy(a, shown)));
-        }
-        Filtered {
-            mean,
-            variance: a.clamp(a.sub(spread, T::energy(a, mean)), a.f(0.), a.f(1e9)),
         }
     }
     /// Bands laid one on another: the means add, and so do the variances, as the bands are independent.

@@ -1,65 +1,21 @@
 // The far grass: what a footprint of a grass stand shows, the blades' mean alone (meta/design/arising-grass.md, "The
 // grass"). Landfall's meadow, ported (src/landfall/populations.ts): the blade colours MD_BASE to MD_TIP, bladeShade's
 // light (tips brighter, the glow where the light is behind a blade, dimmed toward the root), and the share of the
-// ground the blades hide from this angle (`hidden`, `seenSquare`). The blades bend by the filtered wind at the place,
-// scaled by how little the stand damps it; the mean is the mean of the bent blades' lit colours, taken at three
-// heights up a blade, never one blade lit with a mean bend.
+// ground the blades hide from this angle (`hidden`, `seenSquare`). The blades bend by the filtered wind at the place.
 use crate::{
     day::product,
-    filtered::Filtered,
     wind::{wind, Frame},
     Arena, F, V,
 };
 
 const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
-const BASE: [f32; 3] = [0.034, 0.064, 0.011]; // linear, before the light
+const BASE: [f32; 3] = [0.034, 0.064, 0.011]; // linear, before the light (blades.wgsl has both too)
 const TIP: [f32; 3] = [0.15, 0.22, 0.038];
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
+/// the share of the blades still drawn where the mean begins to take over: `kept` at 0.07 m a pixel, 6 pixels to a blade
+/// of 0.4 m
+const HANDED_ON: f32 = 0.022;
 const BLADE_W_SEEN: f32 = 0.011 * 0.5 * std::f32::consts::FRAC_2_PI;
-
-pub(crate) struct Stand {
-    /// the lit colour the blades show, and its variance
-    pub shown: Filtered<V>,
-}
-
-/// Landfall's bladeShade at the fraction `t` up a blade bent by `lean` (the broad face leans away from the bend, more
-/// so higher up): the colour the stand's mean and every drawn blade share.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn lit_blade(
-    a: &Arena,
-    t: F,
-    lean: V,
-    glow: F,
-    sun: V,
-    day: F,
-    sunlit: F,
-    fill: V,
-    warm: V,
-) -> V {
-    let c = |x| a.f(x);
-    let albedo = a.scale(
-        a.mix(a.v(BASE), a.v(TIP), t),
-        a.add(c(1.), a.mul(a.mul(t, t), a.mul(t, t))),
-    );
-    let n = a.norm(a.plus(a.v([0., 1., 0.]), a.scale(lean, a.mul(c(-2.), t))));
-    let half = a.add(c(0.5), a.mul(c(0.5), t));
-    let direct = a.mul(
-        a.mul(
-            a.add(a.clamp(a.dot(n, sun), c(0.), c(1.)), a.mul(glow, t)),
-            half,
-        ),
-        day,
-    );
-    let direct = a.mul(direct, sunlit);
-    product(
-        a,
-        albedo,
-        a.plus(
-            a.scale(fill, a.add(c(0.4), a.mul(c(0.6), t))),
-            a.scale(warm, a.mul(c(1.5), direct)),
-        ),
-    )
-}
 
 /// How much of the sun the ground at a place receives: the land's own light's terminator, from the ground's slope
 /// (`slope` east and north), so a hillside turned from the sun shades its blades as it shades itself. The stand's mean
@@ -153,113 +109,78 @@ pub(crate) fn reach(a: &Arena, ray: V, normal: V, height: [f32; 2]) -> F {
     a.div(c(BLADES_A_M2 * BLADE_W_SEEN * h), tan_e)
 }
 
-/// The stand `height` (metres: its low and high) seen along `ray` at `at` over ground of normal `normal`, through a
-/// footprint of `footprint` metres across; `fill` is the sky's light and `warm` the sun's colour (as the land's own
-/// light, mountains.rs).
+/// What a stand of the meadow shows where its blades are too small or too many to draw, before the haze: Landfall's blades
+/// at the limit where each stands for all its neighbours (blades.wgsl draws the same ones as they thin). Their colour is
+/// the mean over what is seen of a blade (`seenSquare`), their light bladeShade's from the height the neighbours leave
+/// clear (`hidden`) to the tip, weighed by the blade's taper. `reach` is `reach()`'s, `lean` the wind's, `tint` the stand's.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn stand(
     a: &Arena,
-    w: &Frame,
     ray: V,
-    normal: V,
-    at: V,
-    footprint: F,
-    distance: F,
-    height: [f32; 2],
+    reach: F,
+    lean: V,
+    tint: V,
     sun: V,
     day: F,
     sunlit: F,
     fill: V,
     warm: V,
-    filtered: bool,
-) -> Stand {
-    let lean = lean(a, w, at, footprint);
-    stand_leaning(
-        a, ray, normal, distance, height, lean, sun, day, sunlit, fill, warm, filtered,
-    )
+) -> V {
+    let c = |x| a.f(x);
+    let square = a.sub(c(1.), a.div(c(0.7), a.add(c(1.), a.mul(c(0.02), reach))));
+    let albedo = product(a, tint, a.mix(a.v(BASE), a.v(TIP), square));
+    // what the neighbours hide of a blade, less what the few still drawn at the hand-off hide of each other
+    let hides = |reach: F| {
+        a.sub(
+            c(1.),
+            a.div(a.sub(c(1.), a.exp(a.sub(c(0.), reach))), reach),
+        )
+    };
+    let hidden = a.sub(hides(reach), hides(a.mul(reach, c(HANDED_ON))));
+    let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
+    // Blades face every way, each seen from its lit or its dark side: on the mean toward the Eye by 2/pi. Bent by the
+    // wind they face up a little too, more so higher up.
+    let level = a.norm(a.vec(a.sub(c(0.), a.x(ray)), c(0.), a.sub(c(0.), a.z(ray))));
+    let bent = a.mul(c(0.8), a.sqrt(a.dot(lean, lean)));
+    let one = |t: f32| {
+        let up = a.mul(bent, c(t));
+        let face = a.scale(
+            a.plus(
+                a.scale(level, c(std::f32::consts::FRAC_2_PI)),
+                a.vec(c(0.), up, c(0.)),
+            ),
+            a.div(c(1.), a.sqrt(a.add(c(1.), a.mul(up, up)))),
+        );
+        let n = a.plus(a.v([0., 0.6, 0.]), a.scale(face, c(0.4)));
+        let long = a.sqrt(a.add(c(0.52), a.mul(c(0.48), a.y(face))));
+        let faced = a.clamp(a.div(a.dot(n, sun), long), c(0.), c(1.));
+        let t = a.add(hidden, a.mul(a.sub(c(1.), hidden), c(t)));
+        let direct = a.mul(
+            a.mul(
+                a.add(faced, a.mul(glow, t)),
+                a.add(c(0.5), a.mul(c(0.5), t)),
+            ),
+            a.mul(day, sunlit),
+        );
+        a.scale(
+            a.plus(
+                a.scale(fill, a.add(c(0.4), a.mul(c(0.6), t))),
+                a.scale(warm, a.mul(c(1.5), direct)),
+            ),
+            a.add(c(1.), a.mul(a.mul(t, t), a.mul(t, t))),
+        )
+    };
+    let light = a.plus(
+        a.plus(a.scale(one(1. / 6.), c(0.525)), a.scale(one(0.5), c(0.333))),
+        a.scale(one(5. / 6.), c(0.142)),
+    );
+    product(a, albedo, light)
 }
-
-/// The stand in the wind's mean, without its gusts: where the blades are drawn the mean shows only in their gaps and
-/// needs no walk of the wind. The mean lean stays, because it turns the blades' faces to or from the sun: a stand lit as
-/// if the air were still is another colour.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn steady(
-    a: &Arena,
-    w: &Frame,
-    ray: V,
-    normal: V,
-    distance: F,
-    height: [f32; 2],
-    sun: V,
-    day: F,
-    sunlit: F,
-    fill: V,
-    warm: V,
-) -> Stand {
-    let lean = a.scale(
+/// The lean of the wind's mean, without its gusts: where the blades are drawn the mean shows only in their gaps and needs
+/// no walk of the wind.
+pub(crate) fn steady(a: &Arena, w: &Frame) -> V {
+    a.scale(
         a.vec(w.toward_x, a.f(0.), w.toward_z),
         a.mul(w.speed, a.f(GRASS_LEAN)),
-    );
-    stand_leaning(
-        a, ray, normal, distance, height, lean, sun, day, sunlit, fill, warm, true,
     )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn stand_leaning(
-    a: &Arena,
-    ray: V,
-    normal: V,
-    distance: F,
-    height: [f32; 2],
-    lean: V,
-    sun: V,
-    day: F,
-    sunlit: F,
-    fill: V,
-    warm: V,
-    filtered: bool,
-) -> Stand {
-    let c = |x| a.f(x);
-    let reach = reach(a, ray, normal, height);
-    // where along a blade the first blade a ray meets is hit: the ray loses `reach` of the stand's cover down the whole
-    // height, and a blade narrows to its tip, so the chance it is still unhit at a depth `d` below the tips is
-    // exp(-reach * d * d); the three samples
-    // (t = 0.25, 0.6, 0.95) share what each third of the height holds of that, over all the stand holds. A low look
-    // (a long reach) sees almost only tips; a look from above sees the whole length.
-    let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
-    // A drawn blade is lit at its corners and its colour runs straight between them (blades.wgsl), so the mean's does
-    // too: two pieces near the Eye, one from the ring that starts at 6 m (blades.js SEGS, its blades in from 4.8 m).
-    let lit = |t: f32| lit_blade(a, c(t), lean, glow, sun, day, sunlit, fill, warm);
-    let (root, tip) = (lit(0.), lit(1.));
-    let one_piece = a.smooth(c(4.8), c(6.), distance);
-    let middle = a.mix(lit(0.5), a.mix(root, tip, c(0.5)), one_piece);
-    let blade = |t: f32| {
-        if t < 0.5 {
-            a.mix(root, middle, c(2. * t))
-        } else {
-            a.mix(middle, tip, c(2. * t - 1.))
-        }
-    };
-    let unhit = |depth: f32| a.exp(a.mul(c(-depth * depth), reach));
-    let all = a.sub(c(1.), unhit(1.));
-    let high = a.div(a.sub(c(1.), unhit(0.22)), all);
-    let low = a.div(unhit(0.58), all);
-    let low = a.sub(low, a.div(unhit(1.), all));
-    let mid = a.sub(c(1.), a.add(low, high));
-    // a bench's variant without the filtering shows one blade, the middle one, with no variance
-    if !filtered {
-        return Stand {
-            shown: Filtered {
-                mean: blade(0.6),
-                variance: a.f(0.),
-            },
-        };
-    }
-    Stand {
-        shown: Filtered::over(
-            a,
-            &[(low, blade(0.25)), (mid, blade(0.6)), (high, blade(0.95))],
-        ),
-    }
 }

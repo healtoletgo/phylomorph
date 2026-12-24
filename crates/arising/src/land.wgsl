@@ -2,7 +2,7 @@
 // and round it bare soil with thin turf, crumbs and stones, or the needles under the pines; on the steep, rock broken
 // along planes; above, snow that lies in hollows and slides off faces. Each size is drawn as far as a pixel shows it, and
 // past that its mean stands in: a wide footprint gives the means alone (land.rs has the same on the CPU).
-// Shapes are made in Landfall's frame (z south). Needs noise.js and cover.wgsl; LAND_* are the scene's own (land.rs).
+// Shapes are made in Landfall's frame (z south). Needs noise.js, cover.wgsl and meadow.wgsl; LAND_* are the scene's own (land.rs).
 struct Land {
     colour: vec3f,  // linear
     facing: vec3f,  // east, up, north
@@ -196,9 +196,9 @@ fn landSnow(land: ptr<function, Land>, g: vec2f, m: vec3f, fp: f32) {
 /**
  * The land at a place: `at` its metres east and north of the Eye and between them its height over the sea; `slope` the
  * ground's rise a metre east and north; `fp` the pixel there, metres (wide: the means); `snow` the snow line over the
- * sea and its share; `patch_` the meadow's warmer and cooler patches, 1 on the mean.
+ * sea and its share.
  */
-fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec2f, patch_: f32) -> Land {
+fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec2f) -> Land {
     let cover = coverAt(at.xz);
     let g = vec2f(slope.x, -slope.y);
     let m = vec3f(at.x, at.y + terrainSea, -at.z);
@@ -210,7 +210,9 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec2f, patch_: f32) -> Land {
     let grassy = (1.0 - steep) * (1.0 - white) * smoothstep(0.0, 0.1, at.y);
     let thick = cover.x * grassy;
     let normal = normalize(vec3f(-g.x, 1.0, -g.y));
-    var land = Land(LAND_MEADOW * patch_, normal, hollow, ragged(thick, coverRag(at.xz, fp)));
+    // (the earth under the blades: the grass's own matter, warmer)
+    let earth = LAND_MEADOW * mix(vec3f(1.0), vec3f(1.4, 1.0, 1.5) * (0.95 + 0.1 * meadowGrain(m.xz, fp)), thick);
+    var land = Land(earth, normal, hollow, ragged(thick, coverRag(at.xz, fp)));
     // where the land is grass and the meadow is not, its bare ground shows; and under the grass at one's feet, darker
     let away = length(at.xz);
     let open = grassy * max(1.0 - smoothstep(0.2, 0.9, land.stand), 1.0 - smoothstep(4.0, 11.0, away));

@@ -23,9 +23,9 @@ fn stonesPast(at: vec2f, sun: vec3f, fp: f32) -> vec2f {
     }
     return left;
 }
-/** at: as landAt's; how: the slope east and north, the footprint; what: the snow line, its share, the meadow's patches */
+/** at: as landAt's; how: the slope east and north, the footprint; what: the snow line and its share */
 fn landColour(at: vec3f, how: vec3f, what: vec3f) -> vec3f {
-    land_here = landAt(at, how.xy, how.z, what.xy, what.z);
+    land_here = landAt(at, how.xy, how.z, what.xy);
     land_place = vec3f(at.xz, how.z);
     return land_here.colour;
 }
@@ -38,3 +38,18 @@ fn landOpen(colour: vec3f, sun: vec3f) -> vec3f {
     let whole = 0.85 + 0.25 * hollow;
     return vec3f((0.75 + 0.35 * hollow) * whole, land_here.stand, left.x * whole);
 }
+
+/** the tint of the grass at a place (east, up, north), seen at how.x metres a pixel */
+fn tintAt(at: vec3f, how: vec3f) -> vec3f { return meadowTint(meadowGrain(vec2f(at.x, -at.z), how.x)); }
+var<private> flowers_there: f32;
+/** The flowers too far to draw, their mean colour (meadow.wgsl). at: east, height over the sea, north; how: the
+ * footprint, how much the ground faces the Eye, 0 when the ground's means alone are drawn */
+fn flowersAt(at: vec3f, how: vec3f) -> vec3f {
+    let place = vec3f(at.x, at.y + terrainSea, -at.z);
+    flowers_there = 0.0;
+    if how.z > 0.5 && coverAt(at.xz).z <= 0.05 { flowers_there = flowerCovers(place, how.x, how.y); }
+    if flowers_there <= 0.0 { return vec3f(0.0); }
+    return flowerMean(place);
+}
+/** the share of the grass they cover */
+fn flowersShare(colour: vec3f) -> vec3f { return vec3f(flowers_there); }

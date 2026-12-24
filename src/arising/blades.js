@@ -1,3 +1,4 @@
+import { createFlowers } from './flowers.js';
 import { allocator, compileWGSL } from './gpu.js';
 // The Eye's near grass as an instanced draw (crates/arising/src/blades.wgsl): one instance is a world cell, its blades are
 // the vertices. Rings of cells, Landfall's (populations.ts RINGS, cells of 0.16 m x 2^k): the cell doubles as the distance
@@ -457,55 +458,91 @@ function listCells(view, grass, terrain) {
     );
     if (next) table.set([0.8 * ENDS[k], ENDS[k]], 12 * k + 10);
   });
-  return { rings, groups: allGroups, cells: cellBuf.subarray(0, 4 * cellCount), table };
+  return { px, rings, groups: allGroups, cells: cellBuf.subarray(0, 4 * cellCount), table };
+}
+
+const CELLS = [
+  {
+    arrayStride: 16,
+    stepMode: 'instance',
+    attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
+  },
+];
+/** The bindings the blades and the flowers read, and `build`, which makes the pipelines of a shader. */
+function bladeShaders(device, formats, rendererStats, { picks, drawn }) {
+  const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
+  const uniforms = [0, 2, 3, 4, 5, 11, 12, 13, 14];
+  // the blades and the flowers read one set of bindings (blades.wgsl)
+  const bindings = device.createBindGroupLayout({
+    label: 'Arising blades',
+    entries: [
+      ...uniforms.map((binding) => ({ binding, visibility: VERTEX | FRAGMENT | COMPUTE, buffer: {} })),
+      { binding: 1, visibility: VERTEX | COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 7, visibility: VERTEX, texture: {} },
+      { binding: 8, visibility: VERTEX, sampler: {} },
+      { binding: 9, visibility: VERTEX | COMPUTE, texture: {} },
+      { binding: 10, visibility: VERTEX | COMPUTE, texture: { sampleType: 'unfilterable-float' } },
+    ],
+  });
+  const layoutOf = (...bindGroupLayouts) => device.createPipelineLayout({ bindGroupLayouts });
+  /** The pipelines of one shader, by target format (a shader that does not compile throws, with its messages). */
+  async function build(label, source) {
+    const module = await compileWGSL(device, label, source);
+    const pipelines = new Map();
+    const pick = await device.createComputePipelineAsync({
+      label: `${label} flower_cs`,
+      layout: layoutOf(bindings, picks),
+      compute: { module, entryPoint: 'flower_cs' },
+    });
+    rendererStats.pipelineBuilds++;
+    const make = (format, entryPoint, layout, buffers) =>
+      device.createRenderPipelineAsync({
+        label: `${label} ${entryPoint} ${format}`,
+        layout,
+        vertex: {
+          module,
+          entryPoint,
+          buffers,
+        },
+        fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
+        primitive: { cullMode: 'none' },
+        depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
+      });
+    for (const format of formats) {
+      const [blade, flower] = await Promise.all([
+        make(format, 'blade_vs', layoutOf(bindings), CELLS),
+        make(format, 'flower_vs', layoutOf(bindings, drawn), []),
+      ]);
+      pipelines.set(format, { blade, flower, pick });
+      rendererStats.pipelineBuilds += 2;
+    }
+    return pipelines;
+  }
+  return { bindings, build };
 }
 
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
  * `set` what a picture needs and `encode` into the picture's pass. `grid` is the terrain's height buffer. */
 export async function createBlades(device, code, grid, shadow, cover, formats, rendererStats) {
-  /** The pipelines of one shader, by target format (a shader that does not compile throws, with its messages). */
-  async function build(label, source) {
-    const module = await compileWGSL(device, label, source);
-    const pipelines = new Map();
-    for (const format of formats) {
-      pipelines.set(
-        format,
-        await device.createRenderPipelineAsync({
-          label: `${label} ${format}`,
-          layout: 'auto',
-          vertex: {
-            module,
-            entryPoint: 'blade_vs',
-            buffers: [
-              {
-                arrayStride: 16,
-                stepMode: 'instance',
-                attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
-              },
-            ],
-          },
-          fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
-          primitive: { cullMode: 'none' },
-          depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
-        }),
-      );
-      rendererStats.pipelineBuilds++;
-    }
-    return pipelines;
-  }
-  // The shaders this pass can draw: the page's own, and a bench's variants (addVariant), each with its own bind groups.
-  const shaders = new Map([['', { pipelines: await build('Arising blades', code), groups: new Map() }]]);
+  const flowers = createFlowers(device, rendererStats);
+  const { bindings, build } = bladeShaders(device, formats, rendererStats, flowers.layouts);
+  // The shaders this pass can draw: the page's own, and a bench's variants (addVariant).
+  const shaders = new Map([['', await build('Arising blades', code)]]);
   let shader = shaders.get('');
+  let shaderName = '';
   let ringShare = 1;
   const gpu = allocator(device, rendererStats);
   const uniform = (size) =>
     gpu.buffer({ label: 'Arising blades', size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const ringBuffer = uniform(3 * RING_MAX * 16);
   let buffers = null;
+  let group = null;
   let instances = null;
   let instanceBytes = 0;
   let listed = { rings: [], groups: [] };
   let terrain = null;
+  let terrainCount = 0;
+  let picked = ''; // the listing, the ground and the shader the flowers were worked out for
   let key = '';
   const stats = {
     /** the ring lines, worked out when read (the benchmark's report) */
@@ -524,11 +561,12 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   /** The terrain's packed grid (radial.js packGrid): the listing reads the ground's heights from it. */
   function setTerrain(packed) {
     terrain = { heights: packed.subarray(0, columns * (ringCount + 1)) };
+    terrainCount++;
     key = '';
   }
 
   function set(values, lengths) {
-    if (lengths.length !== 5) throw new Error(`Blades: expected 5 value blocks, got ${lengths.length}.`);
+    if (lengths.length !== 8) throw new Error(`Blades: expected 8 value blocks, got ${lengths.length}.`);
     buffers ??= [...lengths].map((n) => uniform(n * 4));
     let at = 0;
     lengths.forEach((n, i) => {
@@ -551,7 +589,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
       instances = gpu.buffer({
         label: 'Arising blade cells',
         size: instanceBytes,
-        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       });
     }
     device.queue.writeBuffer(instances, 0, listed.cells);
@@ -590,32 +628,45 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     return buffer;
   }
 
-  function encode(pass, format) {
-    if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
-    const pipeline = shader.pipelines.get(format);
-    let group = shader.groups.get(format);
-    if (!group) {
-      const entries = [
-        { binding: 0, resource: { buffer: buffers[0] } },
+  /** What both passes read. */
+  function shared() {
+    // the view, then the kernel functions' values in the order Mountains.bladeValues gives them
+    group ??= device.createBindGroup({
+      label: 'Arising blades',
+      layout: bindings,
+      entries: [
+        ...[0, 2, 3, 4, 11, 12, 13, 14].map((binding, i) => ({ binding, resource: { buffer: buffers[i] } })),
         { binding: 1, resource: { buffer: grid } },
-        { binding: 2, resource: { buffer: buffers[1] } },
-        { binding: 3, resource: { buffer: buffers[2] } },
-        { binding: 4, resource: { buffer: buffers[3] } },
         { binding: 5, resource: { buffer: ringBuffer } },
-        { binding: 6, resource: { buffer: buffers[4] } },
         { binding: 7, resource: shadow.view },
         { binding: 8, resource: shadow.filter },
         { binding: 9, resource: cover.map },
         { binding: 10, resource: cover.table },
-      ];
-      group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
-      shader.groups.set(format, group);
-    }
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(0, group);
+      ],
+    });
+    return group;
+  }
+
+  // a bench may draw only the nearest rings (ringShare under 1)
+  const shownRings = () => Math.max(1, Math.ceil(listed.rings.length * ringShare));
+
+  /** Work out which flowers stand, when the listing or the ground has changed since the last time. */
+  function pickFlowers(encoder) {
+    if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
+    const now = `${key}/${terrainCount}/${cover.version}/${shaderName}/${ringShare}`;
+    if (now === picked) return;
+    picked = now;
+    const { pick } = shader.values().next().value;
+    flowers.pick(encoder, pick, shared(), instances, listed, shownRings());
+  }
+
+  function encode(pass, format) {
+    if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
+    const pipeline = shader.get(format);
+    pass.setPipeline(pipeline.blade);
+    pass.setBindGroup(0, shared());
     pass.setVertexBuffer(0, instances);
-    // a bench may draw only the nearest rings (ringShare under 1)
-    const shown = Math.max(1, Math.ceil(listed.rings.length * ringShare));
+    const shown = shownRings();
     const rings = listed.groups.filter((g) => g.ring < shown);
     stats.drawnRings = Math.min(shown, listed.rings.length);
     stats.drawnInstances = 0;
@@ -627,6 +678,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
       stats.drawnInstances += r.count;
       stats.drawnVertices += r.count * r.slots * (2 * r.segs - 1) * 3;
     }
+    flowers.draw(pass, pipeline.flower);
   }
 
   /** Bench only: build another shader for this pass (before any timing); `use` swaps to it. */
@@ -635,12 +687,13 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
       throw new Error(
         `Blades.addVariant: the name ${JSON.stringify(name)} is empty or taken. Give each variant its own name.`,
       );
-    shaders.set(name, { pipelines: await build(`Arising blades ${name}`, source), groups: new Map() });
+    shaders.set(name, await build(`Arising blades ${name}`, source));
   }
   function use(name) {
     const next = shaders.get(name);
     if (!next) throw new Error(`Blades.use: no variant named ${JSON.stringify(name)}. Add it with addVariant first.`);
     shader = next;
+    shaderName = name;
   }
   /** Bench only: draw the nearest share (0 to 1) of the rings by distance. */
   function limitRings(share) {
@@ -653,7 +706,8 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     for (const { buffer } of indexBuffers.values()) gpu.free(buffer);
     for (const buffer of retired) gpu.free(buffer);
     if (instances) gpu.free(instances);
+    flowers.destroy();
     gpu.free(ringBuffer);
   }
-  return { set, setTerrain, encode, destroy, stats, addVariant, use, limitRings };
+  return { set, setTerrain, pickFlowers, encode, destroy, stats, addVariant, use, limitRings };
 }

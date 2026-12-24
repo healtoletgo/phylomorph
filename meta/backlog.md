@@ -28,7 +28,7 @@ Each week has a question about how it works and something beautiful to show for 
 
 - [x] Trees, ferns and shrubs, with their bark and leaves (plants.js).
 - [x] Rocks and boulders (rocks.js).
-- [ ] The meadow's map (where grass stands: not on rocks, steep or bare ground), then small stones, meadow flowers, and the ground's looks: soil, thin turf, broken rock faces, snow.
+- [x] The meadow's map (where grass stands: not on rocks, steep or bare ground), then small stones, meadow flowers, and the ground's looks: soil, thin turf, broken rock faces, snow.
 - [x] Shadows: the land's, the trees' and the rocks', on the land, the grass, the plants and the rocks (shadow.js). The sea's glint does not know them yet; clouds come with the weather.
 - [ ] Grass under a low sun: Landfall's glows warm and yellow where the sun comes through it; the Eye's stays dark green (bearing 60, 17:00).
 - [ ] The land's heights differ from Landfall's far out: up to 98 m at 5 to 17 km (Tulku, 2026-12-23). Find the cause.
@@ -37,8 +37,11 @@ Each week has a question about how it works and something beautiful to show for 
 - [x] The clouds' shadows cross the land, the grass and what stands there.
 - [ ] The clouds do not show in the water, know no moon, and do not move along when the hour is scrubbed. They cost the desktop 1.3 ms at the phone's size; the phone is not measured.
 - [ ] The water mirrors only the sky and the sun: the land and the trees in it, the bed's own ground colour, and the moon come next. Its bed is one colour until the kernel gives the land's.
-- [ ] Grass still stands in the river until the blades read the meadow's map (Tulku).
+- [x] Grass stood in the river until the blades read the meadow's map (Tulku).
 - [ ] **The plants are the dearest layer.** The iPhone (afaaaa12, 2026-12-24, GPU median, pan and tilt at 78°) takes 20.8 ms a frame with blades and 15.7 without; with the depth output and every layer out as well it takes 7.0. The bench did not yet tell the layers apart; on the desktop, where it now does, the plants are 1.6 ms of the 2.0. A still view took 26.8 ms. (Those rows let the GPU's clock fall, so read them as rough; the bench now keeps it busy.) Each limb's swing is worked out once instead of at every corner of every piece: a fifth to a quarter less on the desktop (looking over the meadow 3.65 to 2.75 ms). Next: their light, worked out four times a piece.
+
+- **What is left of the meadow beside Landfall.** Night: the land has no moonlight and is almost black (light.rs, mountains.rs). Low sun: too red, without Landfall's violet skylight. No antialiasing: Landfall's canvas is multisampled, so its thin blades and small flowers are smooth where the Eye's are hard dots. No seed heads. The zoom sweep (`arising-zoom.ts --all`) at yaw 60, pitch -3 is 0.15 off at fov 78 (0.08 allowed): the far mean is about 10% brighter there than the blades it takes over from (Landfall's own sweep there: 0.09).
+- **The meadow's cost (this Mac).** Landfall's grass light and flowers took panning from 6.9 to 9.5 ms and the narrow zoom from 8.1 to 13.0. Of that the far flowers' tint on the blades is about 0.5 and 1.8, the drawn flowers 0.7 and 0.7, the far flowers in the picture 0.3 and 1.2.
 
 ## Waiting on Shawn
 - [x] **A phone bench after the blade-pool changes.** The later LRU fix (a43f90f) brought the worst work on arrival down to 7–20 ms per view. [H]
