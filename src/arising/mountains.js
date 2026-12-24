@@ -68,7 +68,7 @@ function bladeVariant(code, shade, bend) {
       'meadowLit(&out, first, up, n, root, p.y - hg, surface.yz);',
       'if NEVER { meadowLit(&out, first, up, n, root, p.y - hg, surface.yz); }',
     );
-    const lit = 'return vec4f(display(expose_evaluate(in.air + tip * colour * light)), 1.0);';
+    const lit = 'return vec4f(display(expose_evaluate(unpackLight(in.light.z) + tip * colour * light)), 1.0);';
     out = swap(out, lit, `if NEVER { ${lit} }\n    return vec4f(0.12, 0.2, 0.05, 1.0);`);
   }
   return out;

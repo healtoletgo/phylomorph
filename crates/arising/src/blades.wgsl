@@ -59,12 +59,22 @@ fn project(p: vec3f) -> vec3f {
  * the blade. What is the same all over a blade is flat: only the first corner of each triangle works it out. */
 struct Shown {
     @builtin(position) at: vec4f,
-    @location(0) colour: vec4f,                     // and the share of the sun that reaches it
-    @location(1) how: vec3f,                        // the height up it (0 to 1), how it faces the sun, the glow behind it
-    @location(2) @interpolate(flat) sky: vec3f,     // the sky's light on it, as the air between lets it through
-    @location(3) @interpolate(flat) sun: vec3f,     // the sun's
-    @location(4) @interpolate(flat) air: vec3f,     // the air's own light before it
-    @location(5) @interpolate(flat) flowers: vec4f, // the flowers too far to draw: their colour, the share they cover
+    @location(0) colour: vec4f, // and the share of the sun that reaches it
+    @location(1) how: vec3f,    // the height up it (0 to 1), how it faces the sun, the glow behind it
+    // packed, as what a vertex hands on is most of what a blade costs: the sky's light on it and the sun's, as the air
+    // between lets them through; the air's own light before it; the flowers too far to draw, their colour and share
+    @location(2) @interpolate(flat) light: vec4u,
+}
+// a light in one word: 9 bits a channel under one power of two (as rgb9e5ufloat), true to 1 part in 256 of its brightest
+fn packLight(light: vec3f) -> u32 {
+    let most = max(max(light.x, light.y), max(light.z, 1e-6));
+    let power = clamp(floor(log2(most)) + 1.0, -15.0, 16.0);
+    let m = vec3u(clamp(light * exp2(9.0 - power) + 0.5, vec3f(0.0), vec3f(511.0)));
+    return m.x | (m.y << 9u) | (m.z << 18u) | (u32(power + 15.0) << 27u);
+}
+fn unpackLight(word: u32) -> vec3f {
+    let m = vec3f(vec3u(word, word >> 9u, word >> 18u) & vec3u(511u));
+    return m * exp2(f32(word >> 27u) - 24.0);
 }
 
 /** Light a vertex of the meadow: height t up its own blade, facing n, `above` the ground at its root, on ground of the
@@ -77,18 +87,18 @@ fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec
     let ground = smoothstep(0.0, 0.15, dot(normalize(vec3f(-slope.x, 1.0, -slope.y)), sun));
     let air = air_evaluate(vec3f(0.0), root);
     let clear = air_evaluate(vec3f(1.0), root) - air;
-    (*out).air = air;
-    (*out).sky = clear * fill_evaluate(n, root);
-    (*out).sun = clear * direct_evaluate(vec3f(0.0)) * ground;
+    (*out).light = vec4u(packLight(clear * fill_evaluate(n, root)), packLight(clear * direct_evaluate(vec3f(0.0)) * ground),
+        packLight(air), (*out).light.w);
 }
 @fragment fn blade_fs(in: Shown) -> @location(0) vec4f {
     let t = in.how.x;
     let tip = 1.0 + t * t * t * t;
     let root = mix(0.5, 1.0, t);
     // the flowers stand at the top of the grass, so are lit as its tips are, whatever the height on this blade
-    let colour = mix(in.colour.rgb, in.flowers.rgb / (tip * root), in.flowers.w);
-    let light = in.sky * mix(0.4, 1.0, t) + in.sun * ((max(in.how.y, 0.0) + in.how.z * t) * root * in.colour.w);
-    return vec4f(display(expose_evaluate(in.air + tip * colour * light)), 1.0);
+    let flowers = unpack4x8unorm(in.light.w); // (its colour's square root)
+    let colour = mix(in.colour.rgb, flowers.rgb * flowers.rgb / (tip * root), flowers.w);
+    let light = unpackLight(in.light.x) * mix(0.4, 1.0, t) + unpackLight(in.light.y) * ((max(in.how.y, 0.0) + in.how.z * t) * root * in.colour.w);
+    return vec4f(display(expose_evaluate(unpackLight(in.light.z) + tip * colour * light)), 1.0);
 }
 
 // the share of a blade the neighbours in front of it hide, `reach` of them between (populations.ts hidden)
@@ -241,7 +251,7 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     // the flowers too far to draw colour the grass they stand in
     if first && it.cover.z <= 0.05 {
         let covers = flowerCovers(place, footprint, facing);
-        if covers > 0.0 { out.flowers = vec4f(flowerMean(place), covers); }
+        if covers > 0.0 { out.light.w = pack4x8unorm(vec4f(sqrt(flowerMean(place)), covers)); }
     }
     meadowLit(&out, first, up, n, root, p.y - hg, surface.yz);
     return out;
