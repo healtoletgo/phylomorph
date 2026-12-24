@@ -243,11 +243,15 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
                 depthLoadOp: 'clear',
                 depthStoreOp: closes ? 'discard' : 'store',
               }),
-        timestampWrites: writes && {
-          querySet: writes.querySet,
-          ...(opens && { beginningOfPassWriteIndex: writes.index + 2 }),
-          ...(closes && !aside && { endOfPassWriteIndex: writes.index + 3 }),
-        },
+        // (a pass in the middle keeps no time: one that asks for neither end is refused, and the picture with it)
+        timestampWrites:
+          writes && (opens || (closes && !aside))
+            ? {
+                querySet: writes.querySet,
+                ...(opens && { beginningOfPassWriteIndex: writes.index + 2 }),
+                ...(closes && !aside && { endOfPassWriteIndex: writes.index + 3 }),
+              }
+            : undefined,
       });
     const land = () => {
       pass.setPipeline(pipeline);
