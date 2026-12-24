@@ -1,4 +1,5 @@
 import { FORMAT as BLADE_DEPTH, createBlades } from './blades.js';
+import { createCover } from './cover.js';
 import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
@@ -71,6 +72,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
   let blades = null;
   let light = null;
   let shadow = null;
+  let cover = null;
   /** What stands on the land (light.js, Layer), in the order it was added. */
   const layers = [];
   let bladeDepth = null;
@@ -83,6 +85,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       if (view) resources.push({ binding: 1, resource: view });
       if (sampler) resources.push({ binding: 2, resource: sampler });
       if (shadow) resources.push({ binding: 2, resource: shadow.view }, { binding: 3, resource: shadow.filter });
+      if (cover) resources.push({ binding: 4, resource: cover.map });
       entry.bindings =
         (field || hitsSpec) && !view
           ? null
@@ -115,6 +118,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
                   ? [
                       { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
                       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+                      { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: {} },
                     ]
                   : []),
               ],
@@ -142,13 +146,16 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     compileFor = compile;
     await compile('rgba8unorm');
     if (format !== 'rgba8unorm') await compile(format);
-    if (fieldSpec?.light) shadow = await createShadow(device, stats);
+    if (fieldSpec?.light) {
+      shadow = await createShadow(device, stats);
+      cover = createCover(device, stats);
+    }
     if (field) await field.prepare(fieldSpec);
     else if (hitsSpec) hits = await createHits(device, hitsSpec, stats, updateBindings);
     else updateBindings(null, null);
     if (fieldSpec?.blades) {
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
-      blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, formats, stats);
+      blades = await createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats);
     }
     if (fieldSpec?.light)
       light = createLight(device, fieldSpec.light, hits.grid, shadow, () => retained[0], formats, stats);
@@ -160,6 +167,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     blades?.destroy();
     light?.destroy();
     shadow?.destroy();
+    cover?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
@@ -271,6 +279,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     for (const layer of layers) layer.destroy();
     light?.destroy();
     shadow?.destroy();
+    cover?.destroy();
     if (bladeDepth) gpu.free(bladeDepth);
     context?.unconfigure();
     timing.destroy();
@@ -349,6 +358,11 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       lastWidth = 0;
     },
     bladeStats: blades?.stats,
+    /** What covers the ground (cover.js), once it is made. */
+    setCover(made) {
+      cover.set(made);
+      lastWidth = 0;
+    },
     setGrid(data) {
       terrain = data;
       hits.setGrid(data);

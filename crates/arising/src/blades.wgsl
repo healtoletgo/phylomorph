@@ -6,6 +6,7 @@
 // Bindings: 0 the view, 1 the terrain's grid, 2 to 4 the kernel functions' values, 5 the rings.
 @group(0) @binding(0) var<uniform> view: array<vec4f, 6>;
 @group(0) @binding(5) var<uniform> rings: array<vec4f, 42>;
+@group(0) @binding(10) var stones: texture_2d<f32>; // x, z (south), half width (under 0: inside a rock; 0: none), height
 
 const TUFT = 3u;
 const FAR_PX_M = 0.02;
@@ -29,6 +30,23 @@ fn rand4(i: i32, j: i32, n: u32, stream: u32) -> vec4f {
         r[k] = f32(h >> 8u) / 16777216.0;
     }
     return r;
+}
+
+const STONE_REACH = 44.0;
+const STONE_CELL = 0.2;
+/** the finest angle a pixel may span: the meadow's edge is as ragged at every zoom */
+const FINE_PX = 0.0000873;
+fn stoneIn(c: vec2i) -> vec4f { return textureLoad(stones, c & vec2i(511), 0); }
+/** whether a small stone or a rock lies at a place (src/landfall/stones.ts underStone): no blade stands there */
+fn underStone(at: vec2f) -> bool {
+    let p = vec2f(at.x, -at.y);
+    let c = vec2i(floor(p / STONE_CELL));
+    if stoneIn(c).z < 0.0 { return true; }
+    for (var k = 0; k < 9; k++) {
+        let s = stoneIn(c + vec2i(k % 3, k / 3) - 1);
+        if s.z > 0.0 && length(p - s.xy) < s.z + 0.006 { return true; }
+    }
+    return false;
 }
 
 fn meadowThin(facing: f32, f: f32, n: f32) -> f32 {
@@ -91,7 +109,6 @@ struct Shown {
     let kept = nearby.z;
     let drawn = nearby.x;
     if rank >= kept * ringBand || drawn <= 0.0 { return out; }
-    let H = mix(view[4].z, view[4].w, s.y);
     // the ground under the root
     let radius = max(length(xz), 1e-3);
     let surface = terrainSurface(radius, xz / radius, terrainAzimuth(xz));
@@ -100,7 +117,11 @@ struct Shown {
     let hg = surface.x - eye;
     let root = vec3f(xz.x, hg, xz.y);
     let there = drawn_evaluate(vec3f(0.0), vec3f(footprint, surface.x - terrainSea, length(surface.yz)));
-    if r.z >= there.y { return out; }
+    // the meadow's own cover (cover.wgsl): fewer blades stand toward its edge, and shorter; rushes by the water stand taller
+    let cover = coverAt(xz);
+    let stands = ragged(cover.x * there.y, coverRag(xz, max(0.05, dist * FINE_PX)));
+    if r.z > 1.1 * stands || (dist < STONE_REACH && underStone(xz)) { return out; }
+    let H = mix(view[4].z, view[4].w, s.y) * mix(0.3, 1.0, smoothstep(0.05, 0.9, stands)) * (1.0 + 0.8 * cover.z);
     // how much the ground faces the eye: its normal against the way to the eye (the listing reads the same, blades.js)
     let toEye = vec3f(-xz.x, -hg, -xz.y);
     let facing = clamp(dot(vec3f(-surface.y, 1.0, -surface.z), toEye) / (length(vec3f(-surface.y, 1.0, -surface.z)) * max(length(toEye), 0.1)), 0.0, 1.0);
@@ -139,7 +160,13 @@ struct Shown {
     if screen.z == 0.0 { return out; }
     let d = length(p);
     out.at = vec4f(screen.x / view[3].x - 1.0, 1.0 - screen.y / view[3].y, d / (d + 50.0), 1.0);
-    out.colour = shade_evaluate(vec3f(t, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));
+    // A blade that stands for many (its width at its limit) shows as they would: on a low look the nearer ones hide the
+    // lower part of those behind, and the tips are seen there instead (grass.rs, stand_leaning, has the same reach).
+    let many = 1.0 - clamp(share * H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist)) / 0.011, 0.0, 1.0);
+    let reach = DENSITY * 0.0035 * H * sqrt(1.0001 - facing * facing) / max(facing, 0.03);
+    let deep = 0.886 / sqrt(max(reach, 1.0)); // how far below the tips the stand is seen, on the mean
+    let lit = mix(max(t, 1.0 - deep), t, exp(-many * reach * (1.0 - t) * (1.0 - t)));
+    out.colour = shade_evaluate(vec3f(lit, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));
     return out;
 }
 

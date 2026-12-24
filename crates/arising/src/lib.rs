@@ -1,4 +1,5 @@
 mod coast;
+mod cover;
 mod day;
 mod example;
 mod expr;

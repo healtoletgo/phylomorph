@@ -1,5 +1,5 @@
 // @ts-check
-import { Mountains, Terrain, terrainLayout } from './arising.js';
+import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
 import { sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { aboveGround, focal, lenses } from './lens.js';
@@ -63,8 +63,8 @@ function bladeVariant(code, shade, bend) {
   if (!shade) {
     out = swap(
       out,
-      'out.colour = shade_evaluate(vec3f(t, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));',
-      'out.colour = vec3f(0.12, 0.2, 0.05);\n    if NEVER { out.colour = shade_evaluate(vec3f(t, surface.y, surface.z), root); }',
+      'out.colour = shade_evaluate(vec3f(lit, surface.y, surface.z), root) * (0.8 + 0.4 * fract(r.w * 61.7));',
+      'out.colour = vec3f(0.12, 0.2, 0.05);\n    if NEVER { out.colour = shade_evaluate(vec3f(lit, surface.y, surface.z), root); }',
     );
     out = swap(out, 'return vec4f(display(colour), 1.0);', 'return vec4f(colour, 1.0);');
   }
@@ -86,6 +86,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     v8.sea,
     wind,
     new Float32Array(v8.meadow.height),
+    v8.meadow.seed,
   );
   const opened = performance.now();
   // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).
@@ -197,7 +198,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye };
     const cover = ask('ground-cover', 'Laying out the ground', {
       ...{ rocks: things.rocks, plants: things.plants, ...land },
-      ...{ where: v8.meadow.where, seed: v8.meadow.seed, snowAt: v8.materials.snowAt, water: levels },
+      ...{ where: v8.meadow.where, seed: v8.meadow.seed, water: levels },
+    });
+    const covered = cover.then((made) => {
+      if (gone) return;
+      target.setCover(made);
+      setCover(made.map, v8.meadow.seed);
     });
     /** Each layer is drawn as soon as it is made, whichever comes first. */
     const add = async (making) => {
@@ -216,6 +222,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       ),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
+      covered,
     ]);
     stats.plants = plants.stats;
     standing = plants.ceiling;

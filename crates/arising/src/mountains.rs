@@ -2,6 +2,7 @@
 // and east/north slopes). Pigment and relief never enter the height provider.
 use crate::{
     coast::{eye_background, ocean, reflected, through, transmission, Ephemeris},
+    cover,
     day::{self, product, Daylight},
     grass, light, night,
     noise::noise,
@@ -35,6 +36,28 @@ fn patches_at(a: &Arena, p: V, height: F, footprint: F) -> F {
             a.mul(c(0.07), grain_at(a, p, height, footprint, 1.8, 7.)),
         ),
     )
+}
+
+/// Bare ground, linear: the mean of its soil, thin turf and stones, and the needles and moss under the pines
+/// (src/landfall/shaders.ts, BARE_MEAN and bareGround's litter).
+const BARE: [f32; 3] = [0.169, 0.146, 0.076];
+const NEEDLES: [f32; 3] = [0.096, 0.083, 0.021];
+
+/// The share of ground of this slope (east and north) that steep rock leaves to the meadow (shaders.ts, grassCover).
+fn level_share(a: &Arena, slope: [F; 2], angle: f32, width: f32) -> F {
+    let c = |x| a.f(x);
+    let g = a.add(a.mul(slope[0], slope[0]), a.mul(slope[1], slope[1]));
+    let slope = a.acos(a.div(c(1.), a.sqrt(a.add(c(1.), g))));
+    a.sub(
+        c(1.),
+        a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope),
+    )
+}
+/// The meadow's cover with its edge drawn out in tongues (cover.wgsl, ragged).
+fn ragged(a: &Arena, cover: F, rag: F) -> F {
+    let c = |x| a.f(x);
+    let edge = a.mul(a.mul(c(4.5), cover), a.sub(c(1.), cover));
+    a.clamp(a.add(cover, a.mul(edge, rag)), c(0.), c(1.))
 }
 
 /// What a bench's picture is built with (true as the page ships it): `grass` is all of the Eye's grass, wind and waves
@@ -123,6 +146,35 @@ fn landscape(
         let colour = a.mix(a.mix(ground, a.v([rr, rg, rb]), wr), a.v([sr, sg, sb]), ws);
         let lin = |x| a.pow(x, c(2.2));
         let albedo = a.vec(lin(a.x(colour)), lin(a.y(colour)), lin(a.z(colour)));
+        // The meadow's share of the ground here (cover.wgsl), and the bare ground under and between its blades: soil,
+        // thin turf and stones in their mean, needles under the pines, all darker in the grass's shade.
+        let meadow = (windy && on.grass).then(|| {
+            let cover = a.lookup("covered", a.vec(a.x(p), footprint, a.z(p)), cover::covered);
+            let grassy = a.mul(
+                a.mul(
+                    level_share(a, [a.y(attr), a.z(attr)], angle, width),
+                    a.sub(c(1.), ws),
+                ),
+                a.smooth(c(0.), c(0.1), height),
+            );
+            let thick = a.mul(a.x(cover), grassy);
+            let stand = ragged(a, thick, a.z(cover));
+            let feet = a.sub(c(1.), a.smooth(c(4.), c(11.), distance));
+            let open = a.sub(c(1.), a.smooth(c(0.2), c(0.9), stand));
+            let open = a.mul(
+                grassy,
+                a.sub(c(1.), a.mul(a.sub(c(1.), open), a.sub(c(1.), feet))),
+            );
+            let bed = a.scale(
+                a.mix(a.v(BARE), a.v(NEEDLES), a.y(cover)),
+                a.sub(c(1.), a.mul(c(0.3), thick)),
+            );
+            (stand, open, bed)
+        });
+        let albedo = match meadow {
+            Some((_, open, bed)) => a.mix(albedo, bed, open),
+            None => albedo,
+        };
         // the Eye's shadows: the share of the sun that reaches a place so far over its ground
         let past = |above: f32| match windy {
             true => a.x(a.lookup("shadowed", a.vec(a.x(p), c(above), a.z(p)), unshadowed)),
@@ -143,19 +195,8 @@ fn landscape(
             albedo,
             a.plus(fill, a.scale(warm, a.mul(c(1.5), direct))),
         );
-        // The Eye's far grass: the blades' mean over the stand's share of the ground. The stand is the meadow the ground
-        // already shows (above the sea, below the rock and the snow), where it is not too steep.
-        if windy && on.grass {
-            let stand = a.mul(
-                a.mul(
-                    a.sub(c(1.), a.smooth(c(250.), c(1050.), height)),
-                    a.smooth(c(0.), c(2.), height),
-                ),
-                a.mul(
-                    a.mul(a.sub(c(1.), wr), a.sub(c(1.), ws)),
-                    a.sub(c(1.), a.smooth(c(0.5), c(0.8), slope)),
-                ),
-            );
+        // The Eye's far grass: the blades' mean over the stand's share of the ground.
+        if let Some((stand, ..)) = meadow {
             let frame = wind::frame(a, WIND);
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
@@ -165,23 +206,23 @@ fn landscape(
             );
             let reach = grass::reach(a, ray, n, grass);
             let cover = a.sub(c(1.), a.exp(a.sub(c(0.), reach)));
-            // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen. They
-            // are listed by the screen's pixels (about half a blade a pixel, thinned by the ground's foreshortening, cut
-            // by reach, rank and frustum), so they leave gaps this function cannot know: the mean stays under them at the
-            // stand's whole cover, never a share of it, and the gaps show the same grass at every zoom (the blades are lit
-            // as the mean is). Taking `drawn` off the mean left dark ground between the blades at the middle zoom.
-            let drawn = grass::drawn(a, a.div(footprint, c(0.5 * (grass[0] + grass[1]))));
-            let light = a.plus(fill, a.scale(warm, a.mul(c(1.5), direct)));
-            let soil = product(a, a.v([0.075, 0.048, 0.03]), light);
-            let ground = a.mix(
-                lit,
-                soil,
-                a.mul(a.mul(stand, drawn), grass::kept(a, footprint)),
-            );
-            let shaded = a.scale(ground, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, cover))));
+            // The blades drawn as shapes (blades.wgsl) are the share `drawn`, a function of how long they are on screen.
+            // Fewer are listed farther off, each wider, so together they hide as much ground, and what shows between them
+            // is the ground itself. Past the widest a blade may be they leave gaps: the mean fills those (`whole` under 1).
+            let tall = 0.5 * (grass[0] + grass[1]);
+            let drawn = grass::drawn(a, a.div(footprint, c(tall)));
+            let facing = a.sub(c(0.), a.dot(ray, n));
+            let whole = a.mul(drawn, grass::whole(a, footprint, facing, distance, tall));
+            let shaded = a.scale(lit, a.sub(c(1.), a.mul(c(0.5), a.mul(stand, cover))));
             // the mean's walk (the wind, three lit blades) is paid only where the mean shows: not on rock and snow, and
             // not under drawn blades, where it shows in a few gaps: there the same lit blades in the wind's mean
-            let share = a.mul(stand, cover);
+            // the grass hides the share `grass_share` of the ground, the drawn blades `whole` of that: so between them
+            // the mean is the rest of it, over the ground they leave
+            let grass_share = a.mul(stand, cover);
+            let share = a.div(
+                a.mul(grass_share, a.sub(c(1.), whole)),
+                a.sub(c(1.001), a.mul(grass_share, whole)),
+            );
             let open = a.sub(c(1.), drawn);
             let steady = grass::steady(
                 a, &frame, ray, n, distance, grass, sun, day, sunlit, fill, warm,
@@ -274,14 +315,12 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
         a,
         through(a, lit, horizon, transmission(a, a.x(weather), path)),
     );
-    // the stand: where the meadow is, as the picture's (above the sea, below the rock and the snow, not too steep)
+    // the share of the ground that rock, snow and sea leave the meadow, as the picture's
     let q = a.attribute();
     let (footprint, above, steep) = (a.x(q), a.y(q), a.z(q));
-    let slope = a.acos(a.div(c(1.), a.sqrt(a.add(c(1.), a.mul(steep, steep)))));
     let &[.., angle, width, blend] = palette else {
         unreachable!()
     };
-    let wr = a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope);
     let paint = a.input3(WEATHER + 1, "snow line, cover");
     let snow = a.x(paint);
     let ws = a.mul(
@@ -290,13 +329,10 @@ fn blade_plans(a: &Arena, palette: &[f32], sea: f32, grass: [f32; 2]) -> (V, V, 
     );
     let stand = a.mul(
         a.mul(
-            a.sub(c(1.), a.smooth(c(250.), c(1050.), above)),
-            a.smooth(c(0.), c(2.), above),
+            level_share(a, [steep, c(0.)], angle, width),
+            a.sub(c(1.), ws),
         ),
-        a.mul(
-            a.mul(a.sub(c(1.), wr), a.sub(c(1.), ws)),
-            a.sub(c(1.), a.smooth(c(0.5), c(0.8), slope)),
-        ),
+        a.smooth(c(0.), c(0.1), above),
     );
     let ratio = a.div(footprint, c(0.5 * (grass[0] + grass[1])));
     let drawn = a.vec(grass::drawn(a, ratio), stand, grass::kept(a, footprint));
@@ -309,6 +345,8 @@ pub struct Mountains {
     wind: [f32; 4],
     eye_height: f32,
     grass: [f32; 2],
+    /// the meadow's number, which its ragged edge is drawn from
+    seed: u32,
     /// the Eye's blades, drawn as shapes: `bend_`, `shade_`, `drawn_` and the view's own values
     blades: Option<[Plan; 4]>,
     /// a bench's variants of the picture (see `Switches`), built by `addVariant`; the page builds none
@@ -325,7 +363,13 @@ pub struct Mountains {
 #[wasm_bindgen]
 impl Mountains {
     #[wasm_bindgen(constructor)]
-    pub fn new(palette: &[f32], sea: f32, windy: bool, grass: &[f32]) -> Result<Self, JsError> {
+    pub fn new(
+        palette: &[f32],
+        sea: f32,
+        windy: bool,
+        grass: &[f32],
+        seed: u32,
+    ) -> Result<Self, JsError> {
         if palette.len() != 15 {
             return Err(crate::input::length(
                 "Mountain palette",
@@ -373,6 +417,7 @@ impl Mountains {
             wind: [0., 0., 0., 0.],
             eye_height: 0.,
             grass: [low, high],
+            seed,
             blades: windy.then(|| {
                 let (bend, shade, drawn) = blade_plans(&a, palette, sea, [low, high]);
                 [
@@ -433,8 +478,9 @@ impl Mountains {
             return String::new();
         };
         format!(
-            "{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}{}",
             shadow_code(7),
+            cover::code(9, self.seed),
             bend.function_with("bend_", 2),
             shade.function_with("shade_", 3),
             drawn.function_with("drawn_", 4),
@@ -664,7 +710,7 @@ impl Mountains {
             day::DISPLAY,
             image.function(),
             if self.blades.is_some() {
-                shadow_code(2)
+                shadow_code(2) + &cover::code(4, self.seed)
             } else {
                 String::new()
             }

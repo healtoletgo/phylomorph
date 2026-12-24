@@ -113,6 +113,33 @@ pub(crate) fn kept(a: &Arena, footprint: F) -> F {
     )
 }
 
+/// How much of the stand's cover the drawn blades keep, `tall` metres high on ground that faces the Eye by `facing`: the
+/// draw lists the share `kept`, fewer on far ground seen edge on and half a blade a pixel at most (blades.wgsl, meadowThin), and widens each to make up for the
+/// rest, up to a share of its height.
+pub(crate) fn whole(a: &Arena, footprint: F, facing: F, distance: F, tall: f32) -> F {
+    let c = |x| a.f(x);
+    let kept = kept(a, footprint);
+    let pixels = a.mul(c(BLADES_A_M2), a.mul(footprint, footprint));
+    let facing = a.clamp(facing, c(0.02), c(1.));
+    let most = a.div(a.mul(c(0.5), facing), a.add(pixels, c(1e-9)));
+    let edge_on = a.add(
+        c(1.),
+        a.mul(
+            a.smooth(c(0.02), c(0.04), footprint),
+            a.sub(a.clamp(a.div(facing, c(0.25)), c(0.1), c(1.)), c(1.)),
+        ),
+    );
+    let kept = a.mul(kept, edge_on);
+    let listed = a.select(a.less(most, kept), most, kept);
+    let slim = a.mix(
+        a.v([15.; 3]),
+        a.v([6.; 3]),
+        a.smooth(c(3.), c(12.), distance),
+    );
+    let widest = a.div(c(tall / 0.011), a.x(slim));
+    a.clamp(a.mul(listed, widest), c(0.), c(1.))
+}
+
 /// The share of the ground the blades could hide, as a reach (cover = 1 - exp(-reach)): the lower the look over the
 /// ground, the more of the blades one sees through. Cheap, so the picture reads it before deciding to walk the mean.
 pub(crate) fn reach(a: &Arena, ray: V, normal: V, height: [f32; 2]) -> F {
@@ -196,7 +223,8 @@ fn stand_leaning(
     let c = |x| a.f(x);
     let reach = reach(a, ray, normal, height);
     // where along a blade the first blade a ray meets is hit: the ray loses `reach` of the stand's cover down the whole
-    // height, so the chance it is still unhit at a depth `d` below the tips is exp(-reach * d); the three samples
+    // height, and a blade narrows to its tip, so the chance it is still unhit at a depth `d` below the tips is
+    // exp(-reach * d * d); the three samples
     // (t = 0.25, 0.6, 0.95) share what each third of the height holds of that, over all the stand holds. A low look
     // (a long reach) sees almost only tips; a look from above sees the whole length.
     let glow = a.mul(c(0.5), a.pow(a.clamp(a.dot(ray, sun), c(0.), c(1.)), c(3.)));
@@ -213,7 +241,7 @@ fn stand_leaning(
             a.mix(middle, tip, c(2. * t - 1.))
         }
     };
-    let unhit = |depth: f32| a.exp(a.mul(c(-depth), reach));
+    let unhit = |depth: f32| a.exp(a.mul(c(-depth * depth), reach));
     let all = a.sub(c(1.), unhit(1.));
     let high = a.div(a.sub(c(1.), unhit(0.22)), all);
     let low = a.div(unhit(0.58), all);

@@ -1,9 +1,9 @@
 use wasm_bindgen::prelude::*;
 
-const COLUMNS: usize = 556;
-const RINGS: usize = 912;
-const DU: f64 = std::f64::consts::TAU / COLUMNS as f64;
-const R0: f64 = 2.0;
+pub(crate) const COLUMNS: usize = 556;
+pub(crate) const RINGS: usize = 912;
+pub(crate) const DU: f64 = std::f64::consts::TAU / COLUMNS as f64;
+pub(crate) const R0: f64 = 2.0;
 const NEAR: f64 = 0.3;
 const FAR: f64 = 60_000.0;
 const SEA: f64 = -13.65;
