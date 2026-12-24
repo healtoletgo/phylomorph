@@ -4,7 +4,7 @@
 import { type Body, fk, type Pose, type Skeleton } from '../phylomorph/body.ts';
 import { bearerOf, type Stance, type Word } from './bearing.ts';
 import type { LimbShape, Points, Shapes } from './flesh.ts';
-import { bend, STRAIGHT } from './limbs.ts';
+import { bend, kneeling, STRAIGHT } from './limbs.ts';
 import {
   about,
   cross,
@@ -31,6 +31,8 @@ import {
 export type Surface = (x: number, z: number) => number;
 /** metres the flesh gives where it rests */
 const GIVE = { end: 0.004, trunk: 0.012 };
+/** metres from the knee's joint to the ground it rests on */
+const KNEE = 0.06;
 
 /** a limb's end that is set down: what bears it, and the place on the ground that stays put */
 interface Set {
@@ -469,6 +471,24 @@ export function keyOf(
   });
   return { stance, shift, limbs, fit: undefined };
 }
+/** a held pose's knees that bear, swivelled down to the ground its body is on: found once, so that the moves to and from
+ * it go between swivels as between any others. `held` is the moment the pose is held, its from and to `key` */
+export function knelt(make: Maker, held: Moment, key: Key): void {
+  for (let pass = 0; pass < 2; pass++) {
+    const sk = made(make, held);
+    make.shapes.limbs.forEach((limb, i) => {
+      if (limb.arm || !bearerOf(key.stance, `knee.${limb.name.slice(-1)}`)) return;
+      const [root, mid, end] = [limb.bones[0], limb.bones[1], limb.bones[3]].map((bone) => sk.wp[bone] as V) as [
+        V,
+        V,
+        V,
+      ];
+      const one = key.limbs[i] as Key['limbs'][number];
+      one.swivel += kneeling(root, mid, end, make.surface, KNEE);
+    });
+  }
+}
+
 /** how a limb is bent and its end turned in a pose */
 function shapeOfPose(sk: Skeleton, limb: LimbShape, i: number, yaw: number) {
   const [up, low, , tip] = limb.bones;

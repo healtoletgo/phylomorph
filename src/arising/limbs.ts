@@ -26,3 +26,17 @@ export function bend(root: V, end: V, first: number, second: number, hinge: V): 
   const bent = cross(unit(less(end_, root)), unit(less(mid, root)));
   return { mid, end: end_, hinge: long(bent) > 0.02 ? unit(bent) : square };
 }
+/** how far to turn a knee about the line from root to end for it to be `radius` over the ground under it, or as near
+ * as the turn allows: whichever way round is shorter, radians */
+export function kneeling(root: V, mid: V, end: V, surface: (x: number, z: number) => number, radius: number): number {
+  const axis = unit(less(end, root));
+  const centre = plus(root, axis, dot(less(mid, root), axis));
+  const out = less(mid, centre);
+  const side = cross(axis, out);
+  const wide = Math.hypot(out[1], side[1]) || 1e-9;
+  const top = Math.atan2(side[1], out[1]);
+  const rise = surface(mid[0], mid[2]) + radius - centre[1];
+  const from = Math.acos(Math.min(Math.max(rise / wide, -1), 1));
+  const [a, b] = [top + from, top - from].map((x) => Math.atan2(Math.sin(x), Math.cos(x))) as [number, number];
+  return Math.abs(a) < Math.abs(b) ? a : b;
+}

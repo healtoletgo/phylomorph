@@ -13,7 +13,7 @@ import {
 } from '../phylomorph/body.ts';
 import { bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
 import { type Flesh, shapesOf } from './flesh.ts';
-import { type Key, keyOf, type Maker, made, type Surface } from './grounded.ts';
+import { type Key, keyOf, knelt, type Maker, made, type Surface } from './grounded.ts';
 
 export { skinned };
 /** what of a body its moves need */
@@ -164,7 +164,9 @@ export function movesOf(
     const part = parts.find((one) => one.from === i) as Part;
     const where = then(then(part.place, undone(share(part, 0))), stands);
     const still = poseOf(body, { kind: 'pose', key: name }, 0);
-    keys.push({ ...keyOf(make, stanceOf(name), still, where, keys[i - 1] ?? null), fit: flesh.fit(name) });
+    const key = { ...keyOf(make, stanceOf(name), still, where, keys[i - 1] ?? null), fit: flesh.fit(name) };
+    knelt(make, { pose: still, ...where, from: key, to: key, share: 0 }, key);
+    keys.push(key);
   });
   /** a pose held still is made once: nothing of it changes while it is held */
   const held = new Map<Part, Skeleton>();

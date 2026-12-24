@@ -2,12 +2,12 @@
 // that it hovers and how high; a pose that says neither cannot be made.
 
 export const LIMB_NAMES = ['foot.L', 'foot.R', 'hand.L', 'hand.R'] as const;
-/** the words for what is on the ground: a limb's end (`sole`, `ball`, `instep`, `palm`) with its side, and the trunk's
- * `seat` and `hips` */
-export type Word = `${'sole' | 'ball' | 'instep' | 'palm'}.${'L' | 'R'}` | 'seat' | 'hips';
+/** the words for what is on the ground: a limb's end (`sole`, `ball`, `instep`, `palm`) or a `knee`, with its side, and
+ * the trunk's `seat` and `hips` */
+export type Word = `${'sole' | 'ball' | 'instep' | 'palm' | 'knee'}.${'L' | 'R'}` | 'seat' | 'hips';
 export type Stance = { bears: readonly Word[] } | { hovers: number };
 
-const both = (word: 'sole' | 'ball' | 'instep' | 'palm'): Word[] => [`${word}.L`, `${word}.R`];
+const both = (word: 'sole' | 'ball' | 'instep' | 'palm' | 'knee'): Word[] => [`${word}.L`, `${word}.R`];
 const feet = both('sole');
 export const STANCES: Readonly<Record<string, Stance>> = {
   standing: { bears: feet },
@@ -19,7 +19,7 @@ export const STANCES: Readonly<Record<string, Stance>> = {
   tree: { bears: ['sole.L'] },
   warrior: { bears: feet },
   triangle: { bears: feet },
-  lotus: { bears: ['seat'] },
+  lotus: { bears: ['seat', ...both('knee')] },
 };
 
 export function stanceOf(pose: string): Stance {

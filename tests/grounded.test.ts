@@ -47,6 +47,7 @@ function regions(word: string): number[][] {
   if (kind === 'ball') return [[...ball, ...own(/^toe/)]];
   if (kind === 'instep') return [[...foot, ...own(/^toe/)]];
   if (kind === 'palm') return [own(/^wrist/), own(/^(metacarpal|finger\d-1)/), own(/^finger\d-3/)];
+  if (kind === 'knee') return [own(/^lowerleg/)];
   return [where((bone) => /^(root|spine05|upperleg)/.test(bone))];
 }
 /** the skin at a time, with the shape its poses give it, as it is drawn */
