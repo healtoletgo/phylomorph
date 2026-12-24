@@ -203,9 +203,40 @@ let sky = object {
   input matter: Matter = matter(color(1, 0, 0°, 1), 0, 0)
 }
 
+// The weather: how much of the sky is fair-weather cloud, how fast the wind blows and the bearing it comes from, how
+// much it gusts, and how far one sees. Shares are 0 to 1.
+let weather = object {
+  input cumulus: Number = 0
+  input windSpeed: Speed = 0m/s
+  input windFrom: Angle = 270°
+  input windGust: Number = 0
+  input visibility: Length = 40km
+}
+// A moment: a day, and the Sun's hour of it.
+let moment = object {
+  input date: Text
+  input hour: Number
+}
+// A person: where they are, the bearing they face, how they hold themselves and their age in years, 1 to 90, which
+// their height follows. They keep still. pose: "standing", "seated", "warrior", "triangle", "dog", "reach", "supine" or
+// "lotus".
+let skinMatter = matter(color(0.56, 0.0823, 54.67°, 1), 0.6, 0)
+let clothesMatter = matter(color(0.7577, 0.0486, 72.25°, 1), 0.9, 0)
+let person = object {
+  input where: Place
+  input facing: Angle = 0°
+  input pose: Text = "standing"
+  input age: Number = 30
+  input skin: Matter = skinMatter
+  input clothes: Matter = clothesMatter
+}
+
 let world = object {
   input seaLevel: Length
   input groundAtEye: Length
+  // how high the Eye is over the ground it stands on
+  input eyeHeight: Length = 1.7m
+  input latitude: Angle = 40°
   input views: List = []
   input matter: Matter = plain
 }

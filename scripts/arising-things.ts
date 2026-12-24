@@ -5,6 +5,7 @@ import { resolveWeather } from '../src/landfall/sky/sky/weather.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { world } from '../src/landfall/world.ts';
+import { people, type Shown } from './arising-people.ts';
 
 const v8 = JSON.parse(readFileSync('src/arising/v8.json', 'utf8'));
 
@@ -31,12 +32,15 @@ export interface Sky {
   wind: number;
   haze: number;
 }
-const skyOf = (weather: object): Sky => {
-  const { clouds, cloudCover, wind, haze } = resolveWeather(weather);
+const skyOf = ({ cumulus, ...weather }: { cumulus: number }): Sky => {
+  const { clouds, cloudCover, wind, haze } = resolveWeather({ clouds: { cumulus }, ...weather });
   return { clouds, cover: cloudCover, wind, haze };
 };
 
-export function things(): { plants: unknown[]; rocks: unknown[]; water: Water; sky: Sky } {
+export function things(): {
+  json: { plants: unknown[]; rocks: unknown[]; people: Shown[]; ways: number; water: Water; sky: Sky };
+  bin: Uint8Array;
+} {
   const w = world(
     readFileSync('src/landfall/scenes/v8.form', 'utf8'),
     readFileSync('src/landfall/prelude.form', 'utf8'),
@@ -50,7 +54,9 @@ export function things(): { plants: unknown[]; rocks: unknown[]; water: Water; s
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
-  return {
+  const { ways, shown, bin } = people(w.people);
+  const json = {
+    ...{ people: shown, ways },
     sky: skyOf(v8.weather),
     water: {
       ...{ river: water(w.river), sea: water(w.ocean) },
@@ -65,4 +71,5 @@ export function things(): { plants: unknown[]; rocks: unknown[]; water: Water; s
       roughness: matter.roughness,
     })),
   };
+  return { json, bin };
 }

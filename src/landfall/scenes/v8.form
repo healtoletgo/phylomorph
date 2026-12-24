@@ -10,6 +10,13 @@ let mossStone = matter(color(0.39, 0.055, 114°, 1), 0.89, 0)
 world {
   seaLevel = -13.65m
   groundAtEye = -1.65m
+  eyeHeight = 1.7m
+  latitude = 40°
+
+  // the longest day, at ten: a light wind from the east and a few clouds
+  part opening = moment { date = "2026-06-21"; hour = 10 }
+  part weather = weather {
+    cumulus = 0.28; windSpeed = 7.326819764473624m/s; windFrom = 81.5°; windGust = 0.75; visibility = 300km }
 
   part coast = coast {
     course = course([
@@ -441,6 +448,9 @@ world {
     damping = disc(@85°/25m, 5m)
     lean = 0.9 * disc(@100°/30m, 5m)
   }
+
+  // Someone else, looking at the same mountains.
+  part someone = person { where = @10.5°/15.5m; facing = 50°; pose = "lotus"; age = 45 }
 
   // Where the eye turns; these never move it.
   views = [

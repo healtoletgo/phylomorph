@@ -1,9 +1,5 @@
 {
-  "provenance": {
-    "source": "src/landfall/scenes/v8.form",
-    "prelude": "src/landfall/prelude.form",
-    "weather": "src/bedrock/air.ts"
-  },
+  "provenance": { "source": "src/landfall/scenes/v8.form", "prelude": "src/landfall/prelude.form" },
   "units": {
     "position": "metres east and south",
     "height": "metres",
@@ -13,136 +9,33 @@
     "materials": "sRGB",
     "rockAngle": "radians"
   },
-  "grid": {
-    "columns": 556,
-    "rows": 913,
-    "radialScale": 2,
-    "step": 0.011300692998524436
-  },
+  "grid": { "columns": 556, "rows": 913, "radialScale": 2, "step": 0.011300692998524436 },
   "sea": -13.65,
   "groundAtEye": -1.65,
-  "eyeClearance": 1.7,
+  "eyeHeight": 1.7,
+  "latitude": 40,
+  "opening": { "date": "2026-06-21", "hour": 10 },
   "views": [
-    {
-      "name": "Framed saddle",
-      "pan": 9,
-      "tilt": 8,
-      "fov": 40
-    },
-    {
-      "name": "Single summit",
-      "pan": 26,
-      "tilt": 14,
-      "fov": 24
-    },
-    {
-      "name": "Layered mountains",
-      "pan": 42,
-      "tilt": 11,
-      "fov": 32
-    },
-    {
-      "name": "Boulder and mountain",
-      "pan": 63,
-      "tilt": 3,
-      "fov": 40
-    },
-    {
-      "name": "Rolling grass hills",
-      "pan": 90,
-      "tilt": 9,
-      "fov": 30
-    },
-    {
-      "name": "Wooded hillside",
-      "pan": 117,
-      "tilt": 5,
-      "fov": 38
-    },
-    {
-      "name": "River valley",
-      "pan": 146,
-      "tilt": -2,
-      "fov": 27
-    },
-    {
-      "name": "Rocky stream",
-      "pan": 159,
-      "tilt": -8,
-      "fov": 28
-    },
-    {
-      "name": "Reflective bend",
-      "pan": 174,
-      "tilt": -6,
-      "fov": 21
-    },
-    {
-      "name": "Solitary tree",
-      "pan": 195,
-      "tilt": -10,
-      "fov": 42
-    },
-    {
-      "name": "River mouth",
-      "pan": 212,
-      "tilt": -5.5,
-      "fov": 17
-    },
-    {
-      "name": "Sweeping coast",
-      "pan": 247.5,
-      "tilt": -6,
-      "fov": 48
-    },
-    {
-      "name": "Open ocean",
-      "pan": 270,
-      "tilt": -5,
-      "fov": 34
-    },
-    {
-      "name": "Rocky headland",
-      "pan": 285,
-      "tilt": -1,
-      "fov": 37
-    },
-    {
-      "name": "Coastal hill",
-      "pan": 313,
-      "tilt": 10,
-      "fov": 32
-    },
-    {
-      "name": "Woodland refuge",
-      "pan": 332,
-      "tilt": -6,
-      "fov": 55
-    },
-    {
-      "name": "Grass and small stones",
-      "pan": 96,
-      "tilt": -28,
-      "fov": 58
-    },
-    {
-      "name": "Woodland floor",
-      "pan": 339,
-      "tilt": -19,
-      "fov": 32
-    },
-    {
-      "name": "Stream rocks and water",
-      "pan": 157.5,
-      "tilt": -8.7,
-      "fov": 10
-    },
-    {
-      "name": "Headland rock face",
-      "pan": 287,
-      "tilt": -1,
-      "fov": 19
-    }
+    { "name": "Framed saddle", "pan": 9, "tilt": 8, "fov": 40 },
+    { "name": "Single summit", "pan": 26, "tilt": 14, "fov": 24 },
+    { "name": "Layered mountains", "pan": 42, "tilt": 11, "fov": 32 },
+    { "name": "Boulder and mountain", "pan": 63, "tilt": 3, "fov": 40 },
+    { "name": "Rolling grass hills", "pan": 90, "tilt": 9, "fov": 30 },
+    { "name": "Wooded hillside", "pan": 117, "tilt": 5, "fov": 38 },
+    { "name": "River valley", "pan": 146, "tilt": -2, "fov": 27 },
+    { "name": "Rocky stream", "pan": 159, "tilt": -8, "fov": 28 },
+    { "name": "Reflective bend", "pan": 174, "tilt": -6, "fov": 21 },
+    { "name": "Solitary tree", "pan": 195, "tilt": -10, "fov": 42 },
+    { "name": "River mouth", "pan": 212, "tilt": -5.5, "fov": 17 },
+    { "name": "Sweeping coast", "pan": 247.5, "tilt": -6, "fov": 48 },
+    { "name": "Open ocean", "pan": 270, "tilt": -5, "fov": 34 },
+    { "name": "Rocky headland", "pan": 285, "tilt": -1, "fov": 37 },
+    { "name": "Coastal hill", "pan": 313, "tilt": 10, "fov": 32 },
+    { "name": "Woodland refuge", "pan": 332, "tilt": -6, "fov": 55 },
+    { "name": "Grass and small stones", "pan": 96, "tilt": -28, "fov": 58 },
+    { "name": "Woodland floor", "pan": 339, "tilt": -19, "fov": 32 },
+    { "name": "Stream rocks and water", "pan": 157.5, "tilt": -8.7, "fov": 10 },
+    { "name": "Headland rock face", "pan": 287, "tilt": -1, "fov": 19 }
   ],
   "materials": {
     "base": [0.3140830650917517, 0.39064294512971115, 0.15937952968794689],
@@ -158,15 +51,7 @@
       "zenith": [0.10003905106635166, 0.3399938621287441, 0.7399404135754767]
     }
   },
-  "weather": {
-    "clouds": {
-      "cumulus": 0.28
-    },
-    "windSpeed": 7.326819764473624,
-    "windFrom": 81.5,
-    "windGust": 0.75,
-    "visibility": 300
-  },
+  "weather": { "cumulus": 0.28, "windGust": 0.75, "windSpeed": 7.326819764473624, "windFrom": 81.5, "visibility": 300 },
   "meadow": {
     "seed": 904324,
     "height": [0.29, 0.81],
@@ -195,25 +80,13 @@
         }
       ]
     },
-    "damping": {
-      "kind": "disc",
-      "k": [24.90486745229364, -2.1788935686914535, 5],
-      "kids": []
-    },
+    "damping": { "kind": "disc", "k": [24.90486745229364, -2.1788935686914535, 5], "kids": [] },
     "lean": {
       "kind": "calc",
       "k": [2],
       "kids": [
-        {
-          "kind": "flat",
-          "k": [0.9],
-          "kids": []
-        },
-        {
-          "kind": "disc",
-          "k": [29.544232590366242, 5.2094453300079095, 5],
-          "kids": []
-        }
+        { "kind": "flat", "k": [0.9], "kids": [] },
+        { "kind": "disc", "k": [29.544232590366242, 5.2094453300079095, 5], "kids": [] }
       ]
     }
   },
@@ -500,22 +373,11 @@
       "radius": 150
     }
   ],
-  "detail": {
-    "wavelength": 90,
-    "height": 5,
-    "octaves": 9,
-    "seed": 1
-  },
+  "detail": { "wavelength": 90, "height": 5, "octaves": 9, "seed": 1 },
   "ranges": [
     {
       "name": "alpine",
-      "sector": {
-        "from": 337.5,
-        "to": 97,
-        "near": 3500,
-        "far": 30000,
-        "edge": 2600
-      },
+      "sector": { "from": 337.5, "to": 97, "near": 3500, "far": 30000, "edge": 2600 },
       "scatter": {
         "number": 4,
         "spacing": 2600,
@@ -575,11 +437,7 @@
         [10.885362140834332, -13971.357733663172, 2950, 2888.1925154011697]
       ],
       "blur": 120,
-      "curve": {
-        "power": 1.1,
-        "contrast": 1.1,
-        "referenceHeight": 2928.393
-      },
+      "curve": { "power": 1.1, "contrast": 1.1, "referenceHeight": 2928.393 },
       "gullies": {
         "scale": 700,
         "octaves": 6,
@@ -639,13 +497,7 @@
     },
     {
       "name": "hills",
-      "sector": {
-        "from": 15,
-        "to": 150,
-        "near": 480,
-        "far": 2800,
-        "edge": 300
-      },
+      "sector": { "from": 15, "to": 150, "near": 480, "far": 2800, "edge": 300 },
       "scatter": {
         "number": 7,
         "spacing": 420,
@@ -746,11 +598,7 @@
         [1777.8309386176988, -2149.739923705347, 63, 448.1570379808545]
       ],
       "blur": 45,
-      "curve": {
-        "power": 1.05,
-        "contrast": 1,
-        "referenceHeight": 248.65
-      },
+      "curve": { "power": 1.05, "contrast": 1, "referenceHeight": 248.65 },
       "gullies": {
         "scale": 230,
         "octaves": 6,
@@ -1037,12 +885,5 @@
         "width": [3, 4, 5, 6, 8, 10, 12, 11, 10, 10, 13, 11, 10, 20, 16, 12, 13, 16, 22, 32, 32]
       }
     }
-  },
-  "runningMinimum": {
-    "before": [70, 58, 64, 42, 47],
-    "beforeLevels": [70, 58, 58, 42, 42],
-    "after": [70, 63, 64, 42, 47],
-    "afterLevels": [70, 63, 63, 42, 42],
-    "changed": [1, 2]
   }
 }

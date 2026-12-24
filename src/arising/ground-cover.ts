@@ -30,6 +30,8 @@ interface Asked {
   /** in Landfall's coordinates (z south) */
   rocks: (Omit<Rock, 'color'> & { colour: Rock['color'] })[];
   plants: Plant[];
+  /** the grass is pressed down where they are, as it is round a small rock */
+  people: { x: number; z: number; width: number }[];
   /** the water's level at each point of the grid, metres, as the heights are laid; none while there is no river */
   water?: Float32Array;
 }
@@ -108,8 +110,11 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
   }
   // a small rock keeps the grass a width and a half off, thinning; a large one only from inside it
   const rocks = new Float32Array(count);
-  for (const { x, z, width } of asked.rocks) {
-    const [from, to] = width < 1 ? [0.5, 1.7] : [0.35, 0.5];
+  for (const { x, z, width, small } of [
+    ...asked.rocks.map((r) => ({ ...r, small: r.width < 1 })),
+    ...asked.people.map((p) => ({ ...p, small: true })),
+  ]) {
+    const [from, to] = small ? [0.5, 1.7] : [0.35, 0.5];
     near(x, z, to * width, (at, d) => {
       rocks[at] = Math.max(rocks[at] as number, 1 - smooth(from, to, d / width));
     });

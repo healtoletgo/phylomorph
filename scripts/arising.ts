@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildSync } from 'esbuild';
-import { things } from './arising-things.ts';
+import { landText } from './arising-land.ts';
 
 const out = 'docs/phylomorph/arising';
 mkdirSync(out, { recursive: true });
@@ -14,6 +14,7 @@ execFileSync(
   { stdio: 'inherit' },
 );
 execFileSync(process.execPath, ['scripts/arising-controls.ts', '--generate'], { stdio: 'inherit' });
+writeFileSync('src/arising/v8.json', landText); // the scene's land, from v8.form
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
 for (const name of readdirSync('src/arising')) {
   if (name.endsWith('.ts')) continue; // bundled below
@@ -30,7 +31,10 @@ buildSync({
   outdir: out,
   logLevel: 'error',
 });
-writeFileSync(`${out}/things.json`, JSON.stringify(things()));
+const { things } = await import('./arising-things.ts'); // (it reads the v8.json written above)
+const { json, bin } = things();
+writeFileSync(`${out}/things.json`, JSON.stringify(json));
+writeFileSync(`${out}/people.bin`, bin);
 const glue = `${out}/arising.js`;
 writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));
 writeFileSync(`${out}/built.txt`, `${id}\n`);

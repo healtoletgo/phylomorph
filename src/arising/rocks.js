@@ -197,8 +197,8 @@ fn shadeRough(albedo: vec3f, n: vec3f, v: vec3f, variance: f32, cavity: f32, pas
 }
 `;
 
-// Each rock's shadow (src/landfall/shadow.ts), over shadow.js: half an ellipsoid on its ground.
-const SHADE = /* wgsl */ `
+// Each rock's shadow (src/landfall/shadow.ts), over shadow.js: half an ellipsoid on its ground (a person's is one too).
+export const ROCK_SHADE = /* wgsl */ `
 struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) rock: vec4f }   // x, z, height, width
 @vertex fn vs(@builtin(vertex_index) id: u32, @location(0) rock: vec4f) -> Shade {
   return Shade(boxOf(vec2f(rock.x, -rock.y), 0.5 * rock.w, rock.z, id), rock);
@@ -471,7 +471,7 @@ export async function createRocks(
     compute: { module: baker, entryPoint: 'bake' },
   });
   stats.pipelineBuilds++;
-  const shadeModule = await compileWGSL(device, "Arising rocks' shadows", shade.code + SHADE);
+  const shadeModule = await compileWGSL(device, "Arising rocks' shadows", shade.code + ROCK_SHADE);
   const shading = await device.createRenderPipelineAsync({
     label: "Arising rocks' shadows",
     layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout] }),

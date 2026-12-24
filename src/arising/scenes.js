@@ -54,7 +54,9 @@ export const retired = ['invisible', 'prefix', 'scan', 'direct', 'first', 'moons
 export function readScene(query, hash = '') {
   const id = Object.keys(scenes).find((key) => query.has(key) && !(key === 'day' && query.has('pair'))) ?? 'day';
   const scene = structuredClone(scenes[id]);
-  const view = { date: '2026-06-21', latitude: 40, hour: 10, lens: 'perspective', sun: null, ...scene.view };
+  // (V8 opens when and where its own scene says: mountains.js)
+  const when = scene.terrain === 'v8' ? {} : { date: '2026-06-21', latitude: 40, hour: 10 };
+  const view = { ...when, lens: 'perspective', sun: null, ...scene.view };
   if (!scene.terrain) {
     scene.second ??= false;
     scene.daylight = query.has('daylight');

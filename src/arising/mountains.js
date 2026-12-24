@@ -7,8 +7,9 @@ import { createClouds } from './clouds.js';
 import { createDraw } from './draw.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { NOISE } from './noise.js';
+import { createPeople } from './people.js';
 import { createPlants } from './plants.js';
-import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
+import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createRocks } from './rocks.js';
 import { createShape, v8 } from './shape.js';
 import { createStones } from './stones.js';
@@ -68,13 +69,21 @@ function bladeVariant(code, shade, bend) {
 
 /** What stands on the V8 land, in Landfall's coordinates (scripts/arising.ts writes it from Landfall's scene). */
 async function loadThings() {
-  const response = await fetch(new URL('./things.json?v=BUILD_ID', import.meta.url));
-  if (!response.ok) throw new Error(`things.json: the server answered ${response.status}. Reload the page.`);
-  return response.json();
+  const load = async (name) => {
+    const response = await fetch(new URL(`./${name}?v=BUILD_ID`, import.meta.url));
+    if (!response.ok) throw new Error(`${name}: the server answered ${response.status}. Reload the page.`);
+    return response;
+  };
+  const [things, bodies] = await Promise.all([load('things.json'), load('people.bin')]);
+  return { ...(await things.json()), bodies: await bodies.arrayBuffer() };
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { view = {}, wind = false } = {}) {
+  if (v8.eyeHeight !== clearance)
+    throw new Error(
+      `v8.form says eyeHeight = ${v8.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
+    );
   const { base, rock, meadow, snow, rockAt, snowAt } = v8.materials;
   const model = new Mountains(
     new Float32Array([...base, ...rock, ...meadow, ...snow, ...rockAt, snowAt[1]]),
@@ -90,9 +99,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
     lens: 'perspective',
-    date: '2026-06-21',
-    latitude: 40,
-    hour: 10,
+    ...v8.opening,
+    latitude: v8.latitude,
     haze: 1,
     lift: 0,
     sun: null,
@@ -176,7 +184,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     stats.packAndQueueMs = performance.now() - startPack;
     terrain?.free();
     terrain = next;
-    stats.eye = heights[0] + v8.eyeClearance;
+    stats.eye = heights[0] + v8.eyeHeight;
     ceiling = terrainCeiling(heights, stats.eye);
     model.setEyeHeight(stats.eye);
     landHeights = heights;
@@ -194,7 +202,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     });
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye, water: levels };
     const cover = ask('ground-cover', 'Laying out the ground', {
-      ...{ rocks: things.rocks, plants: things.plants, ...land },
+      ...{ rocks: things.rocks, plants: things.plants, people: things.people, ...land },
       ...{ where: v8.meadow.where, seed: v8.meadow.seed },
     });
     const covered = cover.then((made) => {
@@ -220,6 +228,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       add(createClouds(target.light, things.sky)),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
+      add(createPeople(target.light, { people: things.people, ways: things.ways, bin: things.bodies })),
       covered.then(() => add(createAirborne(target.light, { seed: v8.meadow.seed }))),
     ]);
     stats.plants = plants.stats;

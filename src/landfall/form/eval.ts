@@ -217,6 +217,7 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Number: (v) => v.t === 'num' && v.dim === 'none',
   Length: (v) => v.t === 'num' && v.dim === 'length',
   Angle: (v) => v.t === 'num' && v.dim === 'angle',
+  Speed: (v) => v.t === 'num' && v.dim === 'speed',
   Text: (v) => v.t === 'str',
   Bool: (v) => v.t === 'bool',
   Field: (v) => v.t === 'field' || (v.t === 'num' && v.dim === 'none'),
@@ -1314,6 +1315,14 @@ export interface World {
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
   whitewater: WhitewaterStroke[];
+  /** the people the scene writes */
+  people: Person[];
+  /** how high the Eye stands over the ground, metres, and how far north (degrees) the world lies */
+  eyeHeight: number;
+  latitude: number;
+  /** the air, and when the scene opens: nothing for a scene that writes none */
+  weather?: Weather | undefined;
+  opening?: { date: string; hour: number } | undefined;
   /** the plants the scene writes one by one */
   plants: Plant[];
   /** the populations of plants, by path: each stands where the ground lets it (scene.ts plantTrees) */
@@ -1325,6 +1334,25 @@ export interface World {
   meadow?: Stand | undefined;
   /** every grass stand the scene writes, in the scene's order (`meadow` is the first) */
   stands: Stand[];
+}
+/** the clouds as shares (0 to 1), the wind in metres a second and the bearing it comes from, how much it gusts
+ * (a share), and how far one sees, metres */
+export interface Weather {
+  cumulus: number;
+  windSpeed: number;
+  windFrom: number;
+  windGust: number;
+  visibility: number;
+}
+/** another person, still: where they are, the bearing they face, their pose and age in years */
+export interface Person {
+  x: number;
+  z: number;
+  facing: number;
+  pose: string;
+  age: number;
+  skin: Matter;
+  clothes: Matter;
 }
 /** one grass stand: `where`, `damping` and `lean` are shares (0..1) painted over the ground, none reading time */
 export interface Stand {
@@ -1382,7 +1410,7 @@ const wrongIn =
 /** what a form gives for a member; nothing where an input is declared and nobody gave it a value */
 const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
 /** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
-const THINGS = ['rock', ...PLANTS] as const;
+const THINGS = ['rock', 'person', ...PLANTS] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
 const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   for (let l: Obj | null = v; l; l = l.base) {
@@ -1401,7 +1429,7 @@ function thingOf(
   path: string,
   at: Span,
   spot?: Spot,
-): { plant: Plant } | { rock: Omit<Rock, 'matter'> } | undefined {
+): { plant: Plant } | { rock: Omit<Rock, 'matter'> } | { person: Person } | undefined {
   const kind = kindOf(v);
   if (!kind) return undefined;
   const wrong = wrongIn(v, kind, path, at);
@@ -1422,8 +1450,9 @@ function thingOf(
       ? x.v
       : wrong(n, `a whole number of ${n}, 1 or more`, `${n} = ${eg}`);
   };
-  const number = numberOf(v, path, at);
   const { x, z } = stands();
+  if (kind === 'person') return { person: personOf(v, x, z, at, wrong) };
+  const number = numberOf(v, path, at);
   const height = metres('height', 'height = 1m');
   if (kind === 'fern' || kind === 'shrub' || kind === 'reed') {
     const count = kind === 'fern' ? 'fronds' : 'stems';
@@ -1442,6 +1471,39 @@ function thingOf(
     plant: { kind, x, z, height, crownWidth, crownBase, habit: known, stems, number },
   };
 }
+/** a number a form gives that must lie between two others, in the unit it is written in */
+const between = (
+  v: Obj,
+  n: string,
+  [lo, hi]: readonly [number, number],
+  dim: 'none' | 'angle' | 'speed' | 'length',
+  at: Span,
+  wrong: (n: string, what: string, write: string) => never,
+  write: string,
+): number => {
+  const x = given(v, n, at);
+  return x?.t === 'num' && x.dim === dim && x.v >= lo && x.v <= hi
+    ? x.v
+    : wrong(n, `${n} from ${lo} to ${hi}${{ none: '', angle: '°', speed: ' m/s', length: ' m' }[dim]}`, write);
+};
+/** the ages, in years, the body has a shape for (docs/phylomorph/body.bin) */
+const AGES = [1, 90] as const;
+function personOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
+  const pose = given(v, 'pose', at);
+  // (the names are the body's own: scripts/arising-people.ts, which has it, refuses one it does not know)
+  if (pose?.t !== 'str') return wrong('pose', 'the name of a pose', 'pose = "standing"');
+  if (lookup(v, 'number')) wrong('number', 'no number, as nothing about them is drawn by one', 'no number in it');
+  const matter = (n: 'skin' | 'clothes'): Matter => {
+    const m = given(v, n, at);
+    return m?.t === 'matter' ? m : wrong(n, `${n} made of a matter`, `${n} = matter(color(0.6, 0.05, 60°, 1), 0.8, 0)`);
+  };
+  return {
+    ...{ x, z, pose: pose.v },
+    facing: between(v, 'facing', [-360, 360], 'angle', at, wrong, 'facing = 90°'),
+    age: between(v, 'age', AGES, 'none', at, wrong, 'age = 30'),
+    ...{ skin: matter('skin'), clothes: matter('clothes') },
+  };
+}
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
 function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
   const wrong = wrongIn(v, 'population', path, at);
@@ -1453,6 +1515,8 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Om
     if (lookup(of, n)?.expr)
       wrong('of', `to give each its own ${n}, so what it is of may not write one`, `no ${n} in it`);
   const thing = thingOf(of, `${path}.of`, v.members.get('of')?.span ?? at, { x: 0, z: 0 });
+  if (thing && 'person' in thing)
+    return wrong('of', `${written}; each person is written on their own`, 'part someone = person { ... } for each');
   if (!thing) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   const where = given(v, 'where', at);
   if (where?.t !== 'field') return wrong('where', 'a field to stand in', 'where = within(@N/100m, 30m)');
@@ -1487,6 +1551,49 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Plant[]; rocks: Om
     ? { of, rocks: [], plants: laid.map((l) => grown(thing.plant, l)) }
     : { of, plants: [], rocks: laid.map((l) => grown(thing.rock, l)) };
 }
+function weatherOf(v: Obj, at: Span): Weather {
+  const wrong = wrongIn(v, 'weather', 'weather', at);
+  const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 0.3`);
+  return {
+    ...{ cumulus: share('cumulus'), windGust: share('windGust') },
+    windSpeed: between(v, 'windSpeed', [0, 60], 'speed', at, wrong, 'windSpeed = 5m/s'),
+    windFrom: between(v, 'windFrom', [0, 360], 'angle', at, wrong, 'windFrom = 270°'),
+    visibility: between(v, 'visibility', [100, 1e6], 'length', at, wrong, 'visibility = 40km'),
+  };
+}
+function openingOf(v: Obj, at: Span): { date: string; hour: number } {
+  const wrong = wrongIn(v, 'moment', 'opening', at);
+  const date = given(v, 'date', at);
+  const day = date?.t === 'str' && /^\d{4}-\d{2}-\d{2}$/.test(date.v) ? Date.parse(date.v) : Number.NaN;
+  if (date?.t !== 'str' || !Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date.v)
+    return wrong('date', 'a day of the calendar', 'date = "2026-06-21"');
+  return { date: date.v, hour: between(v, 'hour', [0, 24], 'none', at, wrong, 'hour = 10') };
+}
+/** the world's own numbers beside its parts: the Eye's height and latitude, its weather and when it opens */
+function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
+  return {
+    eyeHeight: between(
+      scene,
+      'eyeHeight',
+      [0.1, 1000],
+      'length',
+      at,
+      wrongIn(scene, 'world', 'world', at),
+      'eyeHeight = 1.7m',
+    ),
+    latitude: between(
+      scene,
+      'latitude',
+      [-90, 90],
+      'angle',
+      at,
+      wrongIn(scene, 'world', 'world', at),
+      'latitude = 45°',
+    ),
+    weather: lookup(scene, 'weather') ? weatherOf(part(scene, 'weather'), at) : undefined,
+    opening: lookup(scene, 'opening') ? openingOf(part(scene, 'opening'), at) : undefined,
+  };
+}
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
@@ -1501,10 +1608,11 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const sky = part(scene, 'sky');
   // the forms nothing here draws yet: the scene's parts and the ground's,
   // but the ones the world reads (and a pin or a range, which the ground reads as its parts)
-  const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river']);
+  const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river', 'weather', 'opening']);
   const notDrawn: string[] = [];
   const rocks: World['rocks'] = [];
   const whitewater: World['whitewater'] = [];
+  const people: Person[] = [];
   const plants: Plant[] = [];
   const populations: World['populations'] = [];
   const matterOf = (v: Obj): Matter => {
@@ -1580,6 +1688,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       const thing = thingOf(v, `${path}${n}`, own);
       if (thing) {
         if ('plant' in thing) plants.push(thing.plant);
+        else if ('person' in thing) people.push(thing.person);
         else rocks.push({ ...thing.rock, matter: matterOf(v) });
         continue;
       }
@@ -1624,6 +1733,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     notDrawn,
     rocks,
     whitewater,
+    people,
+    ...standsIn(scene, part, at),
     plants,
     populations,
     meadow: stands[0],
