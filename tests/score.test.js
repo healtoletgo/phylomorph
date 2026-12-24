@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { clockOf } from '../src/arising/score.js';
+
+const silence = (duration) => ({ silence: { duration } });
+const bell = { bell: {} };
+const passing = (rate) => ({ passing: { rate } });
+const score = (contents, repeat) => ({ score: { contents, ...(repeat && { repeat }) } });
+const lengthOf = (leaf) => leaf.silence?.duration ?? leaf.breathing?.lasts ?? 0;
+const clock = (leaf) => clockOf(leaf, lengthOf);
+const kind = ({ leaf }) => Object.keys(leaf)[0];
+const begins = (of, from, to) => [...clock(of).between(from, to)].map((part) => [part.began, kind(part)]);
+const on = (of, time) =>
+  clock(of)
+    .at(time)
+    .map((part) => part.leaf);
+
+const breathing = { breathing: { lasts: 60 } };
+const settling = score([{ view: {} }, bell, silence(30), breathing, bell]);
+
+test('parts follow one another, and what has no length holds nothing up', () => {
+  assert.equal(clock(settling).ends, 90);
+  assert.deepEqual(begins(settling, 0, 1000), [
+    [0, 'view'],
+    [0, 'bell'],
+    [0, 'silence'],
+    [30, 'breathing'],
+    [90, 'bell'],
+  ]);
+  assert.deepEqual(on(settling, 29.9), [settling.score.contents[2]]);
+  assert.deepEqual(on(settling, 30), [breathing]);
+  assert.deepEqual(on(settling, 90), []);
+});
+test('a leaf by itself is a score of one part', () => {
+  assert.equal(clock(breathing).ends, 60);
+  assert.deepEqual(on(breathing, 10), [breathing]);
+  assert.equal(clock(bell).ends, null);
+  assert.deepEqual(begins(bell, 0, 1), [[0, 'bell']]);
+});
+test('a score that goes on forever begins its parts again and again', () => {
+  const now = score([bell, silence(600)], Infinity);
+  assert.equal(clock(now).ends, Infinity);
+  assert.deepEqual(begins(now, 6e6, 6e6 + 600), [
+    [6e6, 'bell'],
+    [6e6, 'silence'],
+  ]);
+  assert.deepEqual(on(now, 1e9 + 1), [now.score.contents[1]]);
+  assert.deepEqual(on(score([silence(5), now]), 700), [now.score.contents[1]]);
+});
+test('each beginning is told once, however the time is cut', () => {
+  const inner = score([silence(0.1), bell], 3);
+  const all = score([passing(60), inner, silence(0.7), bell], 40);
+  const whole = begins(all, 0, 100);
+  assert.equal(whole.length, 40 * (1 + 6 + 2));
+  for (const step of [0.016, 0.1, 0.33, 1, 7]) {
+    const cut = [];
+    for (let k = 0; k * step < 100; k++) cut.push(...begins(all, k * step, (k + 1) * step));
+    assert.deepEqual(cut, whole, `cut every ${step} s`);
+  }
+});
+test('a passing goes on beside the parts after it, until another or the end of its score', () => {
+  const [slow, fast] = [passing(1), passing(1000)];
+  const two = score([slow, silence(10), fast, silence(10)]);
+  assert.deepEqual(on(two, 5), [two.score.contents[1], slow]);
+  assert.deepEqual(on(two, 15), [two.score.contents[3], fast]);
+  assert.deepEqual(on(two, 20), []);
+  // it ends with the score it is in, and the one it took the hour from does not come back
+  const within = score([slow, silence(10), score([fast, silence(10)]), silence(10)]);
+  assert.deepEqual(on(within, 15).at(-1), fast);
+  assert.deepEqual(on(within, 25), [within.score.contents[3]]);
+  // the run before's goes on until this run's begins
+  const round = score([silence(10), fast, silence(10)], 2);
+  assert.deepEqual(on(round, 5), [round.score.contents[0]]);
+  assert.deepEqual(on(round, 25), [round.score.contents[0], fast]);
+});
+test('a passing in a score with no length goes on until it is stopped', () => {
+  assert.equal(clock(passing(60)).ends, null);
+  assert.deepEqual(on(score([passing(60)]), 1e6), [passing(60)]);
+  assert.deepEqual(on(score([score([passing(60)]), silence(5)]), 4), [silence(5), passing(60)]);
+  assert.deepEqual(on(score([score([passing(60)]), silence(5)]), 5), []);
+});
+test('what could never be played is refused, by name', () => {
+  const forever = score([silence(1)], Infinity);
+  assert.throws(() => clock(score([])), /no contents/);
+  assert.throws(() => clock(score([forever, { name: 'Last', bell: {} }])), /"Last" comes after/);
+  assert.throws(() => clock(score([silence(1), forever], 2)), /never comes round/);
+  assert.throws(() => clock({ name: 'Bells', ...score([bell], 3) }), /"Bells" repeats, but takes no time/);
+  for (const repeat of [-1, 1.5, Number.NaN, '3'])
+    assert.throws(() => clock({ score: { contents: [silence(1)], repeat } }), /whole number/);
+  assert.throws(() => clock(score([bell, silence(Number.NaN)])), /part 2 is NaN seconds/);
+});
