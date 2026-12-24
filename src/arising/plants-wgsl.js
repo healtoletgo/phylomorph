@@ -344,6 +344,8 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
   lit[id.x] = o;
 }`;
 
+/** the least half width of a leaf that hides others, in pixels */
+export const LEAF_HIDES = 40;
 export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
 @group(1) @binding(0) var<storage, read> lit: array<Lit>;
 @group(1) @binding(1) var foliage: texture_2d_array<f32>;
@@ -353,11 +355,11 @@ export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
 fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 
 struct Corner {
-  @builtin(position) position: vec4f,
+  @builtin(position) @invariant position: vec4f,
   @location(0) at: vec3f,                        // foliage: in its picture; wood: across (metres), up the plant; how far from end a to end b
   @location(1) @interpolate(flat) piece: u32,
 }
-@vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
+fn cornerOf(id: u32, number: u32) -> Corner {
   let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u));
   let l = &lit[number];
   let far = unpack2x16float((*l).way[1]);   // the way's z, a pixel's size
@@ -374,6 +376,19 @@ struct Corner {
     uv = vec2f(across, select(up.y + c.y * length(way), up.x + c.y * way.y, picture == -2));
   }
   return Corner(clipOf(turned(end + side * across)), vec3f(uv, c.y), number);
+}
+@vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner { return cornerOf(id, number); }
+// What hides the leaves behind it: the depth of a leaf where it is whole, laid down before any leaf is lit. A tree is many
+// leaves deep, and each was lit and then painted over. Only for leaves some pixels wide: a small one is whole nowhere.
+@vertex fn hiding_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
+  let l = &lit[number];
+  let small = unpack2x16float((*l).widths).x < ${LEAF_HIDES}.0 * unpack2x16float((*l).way[1]).y;
+  if small || ((*l).which & 31u) < 2u { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec3f(0.0), number); }
+  return cornerOf(id, number);
+}
+@fragment fn hiding(c: Corner) -> @location(0) vec4f {
+  if textureSample(foliage, smoothly, c.at.xy, i32(lit[c.piece].which & 31u) - 2).a < 0.99 { discard; }
+  return vec4f(0.0);   // (never written: the pipeline takes its depth alone, but Safari wants a colour)
 }
 struct Seen {
   uv: vec2f,

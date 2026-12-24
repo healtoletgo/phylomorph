@@ -3,7 +3,7 @@ import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { ground } from './ground.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { LIT_WGSL, NOBODY, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
+import { LEAF_HIDES, LIT_WGSL, NOBODY, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
 import { ask } from './worker.js';
 
@@ -173,6 +173,17 @@ function shownOnes(pieces, first, behind) {
   return { data: kept.subarray(0, each * starts.at(-1)), first: starts };
 }
 
+/** Half the width of each plant's widest leaf, metres. */
+function widestLeaves({ data, first }) {
+  const each = data.length / Math.max(first.at(-1), 1);
+  return Float32Array.from({ length: first.length - 1 }, (_, i) => {
+    let widest = 0;
+    for (let at = each * first[i]; at < each * first[i + 1]; at += each)
+      if (data[at + 8] >= 0) widest = Math.max(widest, data[at + 6]);
+    return widest;
+  });
+}
+
 /**
  * Which plants a view can show, as runs [from, to) of their order. A plant is a ball round its middle: against the four
  * sides of a perspective view, and for the other lenses against the cone round the canvas's corners.
@@ -226,13 +237,42 @@ export function visible(view, plants, reach, first, behind) {
   return runs;
 }
 
+/** The ways a piece is drawn, for each target format: solid wood, the depth of whole leaves, and the rest, blended. */
+async function createPipelines({ device, code, layout, formats, depth, stats }, own) {
+  const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
+  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
+  const pipelines = { solid: new Map(), hiding: new Map(), blended: new Map() };
+  const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL);
+  await Promise.all(
+    formats.flatMap((format) =>
+      /** @type {const} */ (['solid', 'hiding', 'blended']).map(async (entryPoint) => {
+        const how = { solid: {}, hiding: { writeMask: 0 }, blended: { blend: { color: over, alpha: over } } }[
+          entryPoint
+        ];
+        const pipeline = await device.createRenderPipelineAsync({
+          label: `Arising plants, ${entryPoint}, ${format}`,
+          layout: pipelineLayout,
+          vertex: { module, entryPoint: entryPoint === 'hiding' ? 'hiding_vs' : 'vs' },
+          fragment: { module, entryPoint, targets: [{ format, ...how }] },
+          primitive: { topology: 'triangle-strip' },
+          // (a leaf is not hidden by its own depth)
+          depthStencil: entryPoint === 'blended' ? { ...depth.blended, depthCompare: 'less-equal' } : depth.solid,
+        });
+        stats.pipelineBuilds++;
+        pipelines[entryPoint].set(format, pipeline);
+      }),
+    ),
+  );
+  return pipelines;
+}
+
 /**
  * @param {import('./light.js').LayerContext} context
  * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked things.json's plants and
  *   the land they stand on @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number}>}
  */
 export async function createPlants(context, asked) {
-  const { device, code, layout, group, formats, depth } = context;
+  const { device, group } = context;
   const gpu = allocator(device, context.stats);
   const start = performance.now();
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -245,10 +285,6 @@ export async function createPlants(context, asked) {
     ],
   });
   const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
-  const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
-  /** the two ways a piece is drawn, for each target format */
-  const pipelines = { solid: new Map(), blended: new Map() };
   const { shade } = context;
   const shadeLayout = device.createBindGroupLayout({
     label: "Arising plants' shade",
@@ -271,32 +307,9 @@ export async function createPlants(context, asked) {
     await paint(device, 'Arising bark', bark, BARK);
     await shrink(device, bark);
   }
-  async function build() {
-    const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL);
-    await Promise.all(
-      formats.flatMap((format) =>
-        /** @type {const} */ (['solid', 'blended']).map(async (entryPoint) => {
-          const pipeline = await device.createRenderPipelineAsync({
-            label: `Arising plants, ${entryPoint}, ${format}`,
-            layout: pipelineLayout,
-            vertex: { module, entryPoint: 'vs' },
-            fragment: {
-              module,
-              entryPoint,
-              targets: [{ format, blend: entryPoint === 'blended' ? { color: over, alpha: over } : undefined }],
-            },
-            primitive: { topology: 'triangle-strip' },
-            depthStencil: depth[entryPoint],
-          });
-          context.stats.pipelineBuilds++;
-          pipelines[entryPoint].set(format, pipeline);
-        }),
-      ),
-    );
-  }
-  const [{ laid, leaves: shoots, ms }] = await Promise.all([
+  const [{ laid, leaves: shoots, ms }, pipelines] = await Promise.all([
     ask('plant-pieces', 'Laying out the plants', asked),
-    build(),
+    createPipelines(context, own),
     buildShade(),
     skin(),
   ]);
@@ -361,11 +374,17 @@ export async function createPlants(context, asked) {
   });
   stats.readyMs = performance.now() - start;
 
+  const widest = widestLeaves(all);
   let wood = 0;
+  /** the pieces, first and count, of the plants near enough that their leaves hide others */
+  let hiders = [];
   /** the pieces in view of both lists, the farthest first: all of them, then the solid wood */
   function listed() {
-    const runs = visible(context.view(), laid.plants, laid.reach, all.first, behind);
+    const view = context.view();
+    const runs = visible(view, laid.plants, laid.reach, all.first, behind);
     const list = [];
+    hiders = [];
+    const pixel = Math.sqrt(view[4] ** 2 + view[5] ** 2 + view[6] ** 2);
     let total = 0;
     for (const [starts, before] of /** @type {const} */ ([
       [all.first, 0],
@@ -375,6 +394,15 @@ export async function createPlants(context, asked) {
       for (const [a, b] of runs) {
         if (starts[b] === starts[a]) continue;
         list.push([total, before + starts[a]]);
+        for (let i = a; i < b && before === 0; i++) {
+          const count = starts[i + 1] - starts[i];
+          const [x, y, z] = [laid.plants[i * PLANT], laid.plants[i * PLANT + 1], laid.plants[i * PLANT + 2]];
+          if (count === 0 || widest[i] < LEAF_HIDES * pixel * Math.sqrt(x * x + y * y + z * z)) continue;
+          const at = total + starts[i] - starts[a];
+          const last = hiders.at(-1);
+          if (last && last[0] + last[1] === at) last[1] += count;
+          else hiders.push([at, count]);
+        }
         total += starts[b] - starts[a];
       }
     }
@@ -400,6 +428,7 @@ export async function createPlants(context, asked) {
     },
     solid(pass, format) {
       draw(pass, pipelines.solid.get(format), wood, stats.drawn);
+      for (const [first, count] of hiders) draw(pass, pipelines.hiding.get(format), count, first);
     },
     blended(pass, format) {
       draw(pass, pipelines.blended.get(format), stats.drawn, 0);
