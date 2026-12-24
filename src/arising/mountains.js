@@ -406,6 +406,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */
     furnished: wind ? furnish() : Promise.resolve(),
     shownAt: () => shownAt,
+    came: layers.came,
     /** The wind moves the grass and the waves: a view that shows neither land nor sea needs a frame for it only while
      * something is in the air. */
     moving: (v) =>

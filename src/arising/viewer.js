@@ -144,6 +144,20 @@ function mountainControls(study, runtime, change, fail) {
     },
   };
 }
+/** How long the scene took to open, and what came last. @param {number} first @param {number} shown @param {any} runtime */
+function openedWhen(first, shown, { came, stats }) {
+  const after = (/** @type {number} */ ms) => `${(ms / 1000).toFixed(1)} s`;
+  const last = Object.entries(came)
+    .filter(([, ms]) => ms <= shown)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 5)
+    .map(([name, ms]) => `${name} ${after(ms)}`);
+  const { laidAt, builtAt } = stats.plants;
+  return [
+    `Opened: the first picture after ${after(first)}, all that shows after ${after(shown)}, everything after ${after(performance.now())}.`,
+    `The last to come: ${last.join(', ')}. The plants' leaves were laid out after ${after(laidAt)}, their programs built after ${after(builtAt)}.`,
+  ].join(' ');
+}
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental viewer orchestration
 export async function startViewer(canvas, definition, runtime, query, fail) {
   const { opening, study } = runtime;
@@ -278,6 +292,15 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   function told() {
     if (moves()) schedule();
   }
+  /**
+   * Whether the next picture may be asked for before the GPU says this one is done. That word comes late on a phone, more
+   * than a screen's refresh after the work, and waiting for it left every other refresh out (35 pictures a second where 60
+   * had room, 2026-12-24). Without room to spare each picture waits for the last, so that the GPU is never kept full.
+   */
+  function roomAhead() {
+    const [, measured] = pressure.snapshot();
+    return measured !== null && measured.loads[1] < 80;
+  }
   function drawIfChanged() {
     if (busy || deviceLost || flight >= 2) return false;
     if (!moves()) {
@@ -298,7 +321,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     syncControls(view);
     syncEye(view);
     syncTime(view);
-    const timed = gpuTimed && !gpuBusy && gpu.startTiming(1);
+    // (one picture in four is timed: reading the time back is a second piece of work for the GPU)
+    const timed = gpuTimed && !gpuBusy && drawCount % 4 === 0 && gpu.startTiming(1);
     const start = performance.now();
     let submitted;
     try {
@@ -325,7 +349,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
         else settle();
       });
     } else if (timed) gpu.cancelTiming();
-    if (play.passing.moves()) schedule();
+    if (play.passing.moves() || (submitted && roomAhead() && moves())) schedule();
     return submitted;
   }
 
@@ -343,8 +367,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     schedule();
     const shown = runtime.shownAt?.();
     if (firstAt === null || shown == null) return;
-    const [first, all, every] = [firstAt, shown, performance.now()].map((ms) => `${(ms / 1000).toFixed(1)} s`);
-    message(`Opened: the first picture after ${first}, all that shows after ${all}, everything after ${every}`);
+    message(openedWhen(firstAt, shown, runtime));
   });
 
   const current = () => view;

@@ -65,19 +65,27 @@ export function createLayers(target, gone) {
   /** those laid, by name; not the seeds, which are many
    * @type {{[name: string]: any, plants?: any, water?: any, attention?: any, within?: any, becoming?: any}} */
   const made = {};
+  /** when each layer that shows as the scene opens was made, ms from the page's start @type {Record<string, number>} */
+  const came = {};
   /** @type {Awaited<ReturnType<typeof createSeed>>[]} */
   const seeds = [];
   /** @param {import('./light.js').Layer} layer */
   const lay = (layer) => (gone() ? layer.destroy() : target.addLayer(layer));
   /** @param {((context: any, scene: Scene) => any)[]} creates @param {Scene} scene */
   async function group(creates, scene) {
-    for (const layer of await Promise.all(creates.map((create) => create(target.light, scene)))) {
+    const making = creates.map(async (create) => {
+      const layer = await create(target.light, scene);
+      came[layer.name] = performance.now();
+      return layer;
+    });
+    for (const layer of await Promise.all(making)) {
       lay(layer);
       made[layer.name] = layer;
     }
   }
   return {
     made,
+    came,
     seeds,
     /** @param {string} name */
     layer(name) {

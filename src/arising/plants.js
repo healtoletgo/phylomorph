@@ -311,6 +311,9 @@ function growthOf({ plants, starts, late, sizes }, changed) {
   };
 }
 
+/** What was made, and when, ms from the page's start. @template T @param {Promise<T>} making @returns {Promise<[T, number]>} */
+const timed = async (making) => [await making, performance.now()];
+
 /** What a piece is drawn with: the lit pieces, the leaves' pictures and the bark's, and the outlines. @param {GPUDevice} device */
 function drawnLayout(device) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -361,17 +364,16 @@ export async function createPlants(context, { things, land, river }) {
     await paint(device, 'Arising bark', bark, BARK);
     await shrink(device, bark);
   }
-  const [laid, pipelines, forSway, forLit, { shadeLayout, shading }] = await Promise.all([
-    layPlants({ plants: things.plants, ...land, water: river.levels }),
-    createPipelines(context, own),
-    buildSway(context),
-    buildLit(context),
-    buildShade(context),
+  const [[laid, laidAt], [[pipelines, forSway, forLit, { shadeLayout, shading }], builtAt]] = await Promise.all([
+    timed(layPlants({ plants: things.plants, ...land, water: river.levels })),
+    timed(Promise.all([createPipelines(context, own), buildSway(context), buildLit(context), buildShade(context)])),
     skin(),
   ]);
   const { all, solid, behind, ceiling, owners, outlines, leaves: shoots } = laid;
   const stats = {
     layMs: laid.ms,
+    /** when the leaves and branches were laid out, and the programs built, ms from the page's start */
+    ...{ laidAt, builtAt },
     plants: behind.length,
     hidden: laid.hidden,
     pieces: all.first.at(-1),
