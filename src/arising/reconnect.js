@@ -31,17 +31,6 @@ export function reconnect(view, why) {
   return true;
 }
 
-/** Whether a view is kept for this scene. */
-export function kept() {
-  try {
-    const { view, scene } = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
-    return Boolean(view) && scene === location.search;
-  } catch (error) {
-    message(`Could not look for the view from before the GPU was lost. ${String(error)}`);
-    return false;
-  }
-}
-
 /** Give the view kept over the reload, once, to `open`. @param {(view: any) => void} open */
 export function reconnected(open) {
   try {

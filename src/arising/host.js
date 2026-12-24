@@ -1,11 +1,10 @@
 import init, { terrainLayout } from './arising.js';
-import { el } from './instruments.js';
-import { message, messages } from './messages.js';
-import { progress, removeOpening, showOpening } from './opening.js';
+import { el, instruments } from './instruments.js';
+import { message, messages, status } from './messages.js';
 import { readLayout } from './radial.js';
 import { compile } from './runtime.js';
 import { readScene, retired, scenes } from './scenes.js';
-import { showFailureBar, startViewer } from './viewer.js';
+import { enableReport, showFailureBar, startViewer } from './viewer.js';
 
 const canvas = document.querySelector('canvas');
 // The canvas handles its own pinch before these events bubble to the page.
@@ -34,8 +33,6 @@ window.arisingPanic = (text) => {
   panicText = text;
 };
 function fail(thrown, action = operation) {
-  // (it would hide the fault)
-  removeOpening();
   const panicked = panicText !== null && thrown instanceof WebAssembly.RuntimeError;
   const error = panicked ? new Error(`Rust panic: ${panicText}`, { cause: thrown }) : thrown;
   if (panicked) panicText = null;
@@ -101,34 +98,38 @@ function studies(scene) {
 }
 
 async function watch(work, action) {
-  const timer = setTimeout(() => {
-    progress(statusLine, `${action} is still in progress…`);
+  const started = performance.now();
+  const timer = setInterval(() => {
+    if (!statusLine.childElementCount)
+      statusLine.textContent = `${action}… ${Math.floor((performance.now() - started) / 1000)} s`;
   }, 1000);
   try {
     return await work;
   } finally {
-    clearTimeout(timer);
+    clearInterval(timer);
   }
 }
 async function start() {
   const scene = readScene(query, location.hash);
   studies(scene);
-  showOpening(scene, query, canvas, statusLine);
+  const ui = instruments(canvas);
+  enableReport(() => startupReport(operation));
+  el('headland').hidden = false;
   const old = retired.filter((name) => query.has(name));
   if (old.length) message(`${old.join(', ')} in the address is retired. Showing ${scene.title}.`);
   operation = 'Loading the Arising runtime';
-  message(operation);
+  status(statusLine, 'Loading Arising…');
   await watch(init(), operation);
   readLayout(terrainLayout());
   operation = 'Preparing the scene';
   message(`${operation} · ${scene.title}`);
-  if (scene.terrain === 'estuary') progress(statusLine, 'Shaping the mountains…');
+  statusLine.textContent = `Preparing ${scene.title}…`;
   const runtime = await watch(compile(scene, canvas, fail), operation);
   operation = 'Starting the viewer';
   message(operation);
   // for measurement: the page's scene, its work counts and timings
   window.arisingRuntime = runtime;
-  await startViewer(canvas, scene, runtime, query, fail);
+  await startViewer(canvas, scene, runtime, query, fail, ui);
   operation = 'Running the viewer';
 }
 start().catch((error) => {

@@ -5,11 +5,10 @@ import { createChoices } from './choices.js';
 import { angles, body, keys } from './clock.js';
 import { startConsciousness } from './consciousness.js';
 import { eyeControls } from './eye.js';
-import { el, instruments } from './instruments.js';
+import { el } from './instruments.js';
 import { boundedTilt, direction, maxField, VIEW, viewOf } from './lens.js';
 import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
-import { drawnOver, leaveOpening } from './opening.js';
 import { createOwners } from './owners.js';
 import { createPlay } from './play.js';
 import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
@@ -159,7 +158,7 @@ function openedWhen(first, shown, { came, stats }) {
   ].join(' ');
 }
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental viewer orchestration
-export async function startViewer(canvas, definition, runtime, query, fail) {
+export async function startViewer(canvas, definition, runtime, query, fail, ui) {
   const { opening, study } = runtime;
   /** @type {number|null} */
   let follow = null;
@@ -172,7 +171,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
   const owners = runtime.owners ?? createOwners();
   const status = el('status');
   const playButton = el('coast-play');
-  const ui = instruments(canvas);
 
   function unpin() {
     el('coast-pin').hidden = true;
@@ -250,7 +248,6 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     const now = performance.now();
     for (const key of new Set([...Object.keys(view), ...Object.keys(next)])) {
       const same = JSON.stringify(view[key]) === JSON.stringify(next[key]);
-      if (!same) leaveOpening();
       if (!same || !(key in changedAt)) changedAt[key] = now;
     }
     view = next;
@@ -341,10 +338,8 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       consciousness.numbers();
       if (timed) readGpu();
       flight++;
-      const whole = !runtime.shownAt || runtime.shownAt() !== null;
       runtime.idle().finally(() => {
         flight--;
-        drawnOver(whole);
         if (moves()) schedule();
         else settle();
       });
@@ -715,7 +710,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     }
   }
   document.body.classList.add('headland');
-  el('headland').hidden = false;
+  el('headland').classList.remove('loading');
   status.textContent = '';
   drawIfChanged();
   const api = {
@@ -746,7 +741,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     void change(kept);
   });
   message(`${definition.title} ready · ${api.build}`);
-  el('copy').onclick = () => copyReport(() => flashCheck(el('copy'), COPY_ICON));
+  enableReport(report);
   if (!definition.benchmark) el('run-benchmark').hidden = true;
   else
     el('run-benchmark').onclick = () =>
@@ -784,6 +779,10 @@ function iconButton(label, icon, onclick) {
 /** The viewer's `report()`, once it exists: a failure bar copies it. */
 /** @type {{current: (() => string) | null}} */
 const reporter = { current: null };
+export function enableReport(report) {
+  const button = el('copy');
+  button.onclick = () => copyText(report(), el('status'), () => flashCheck(button, COPY_ICON));
+}
 /** Copy `text`; if the browser refuses, say so in Messages and show it in a box in `status` to copy by hand. */
 function copyText(text, status, copied) {
   const failed = (reason) => {

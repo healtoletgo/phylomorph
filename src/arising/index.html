@@ -14,7 +14,7 @@
   </head>
   <body>
     <canvas aria-label="Drag to turn, pinch or scroll to zoom. Drag the Sun or a moon. Tap to select."></canvas>
-    <main id="headland" hidden>
+    <main id="headland" class="loading" hidden>
       <button
         type="button"
         class="instrument"
@@ -110,7 +110,7 @@
           <button type="button" id="return-to">Return to view</button
           ><button type="button" id="reflect">Add thought</button>
         </div>
-        <details open>
+        <details class="needs-scene" open>
           <summary>Forms</summary>
           <label
             >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output
@@ -164,7 +164,7 @@
 
           <button type="button" id="natural" hidden>Restore snow</button>
         </details>
-        <details>
+        <details class="needs-scene">
           <summary>Source</summary>
           <button type="button" id="inspect">Scene</button>
         </details>

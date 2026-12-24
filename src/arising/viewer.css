@@ -36,15 +36,6 @@ canvas {
   touch-action: none;
   user-select: none;
 }
-/* (over the canvas's own box, and every press goes through to it) */
-.opening {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-}
 button,
 select,
 input,
@@ -116,6 +107,13 @@ summary:focus-visible,
 }
 .immersive.asleep .instrument:not(:focus-visible) {
   opacity: 0;
+}
+/* Only the menu and its working controls are available while the renderer starts. */
+.loading :is(#orient-toggle, #thoughts-toggle, #reset, #run-benchmark, .needs-scene) {
+  display: none;
+}
+.forms-open #headland.loading ~ #status:not(:has(.close, textarea)) {
+  display: none;
 }
 #forms-toggle {
   left: var(--left);
