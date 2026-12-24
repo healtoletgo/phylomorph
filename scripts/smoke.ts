@@ -832,20 +832,24 @@ const smoke = (p: string): Promise<Result> =>
       steps: '',
     }),
   );
-// Beside the tour (which runs on to the budget) the pages that make a whole world open first, then the rest, so many
-// at a time: all 46 at once passed their own 5 s wait now and then, with nothing wrong in them.
+// Beside the tour (which runs on to the budget) the pages that make a whole world open first, one after the other (they
+// share the GPU and its one compiler), then the rest, so many at a time: all 46 at once passed their own 5 s wait now
+// and then, with nothing wrong in them.
 const LANES = 8;
 const TOUR = 'terrain/index.html';
 const WORLDS = ['landfall/index.html', 'arising/index.html?eye'];
 const results: Result[] = [];
-const inLanes = (names: string[]) =>
+const inLanes = (names: string[], lanes = LANES) =>
   Promise.all(
-    Array.from({ length: LANES }, async () => {
+    Array.from({ length: lanes }, async () => {
       for (let p = names.shift(); p; p = names.shift()) results.push(await smoke(p));
     }),
   );
 const toured = inLanes(pages.filter((p) => p === TOUR));
-await inLanes(pages.filter((p) => WORLDS.includes(p)));
+await inLanes(
+  pages.filter((p) => WORLDS.includes(p)),
+  1,
+);
 await inLanes([...(only ? [] : ['shaders']), ...pages.filter((p) => p !== TOUR && !WORLDS.includes(p))]);
 await toured;
 let bad = 0 as number;
