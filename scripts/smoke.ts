@@ -515,6 +515,42 @@ async function smokePage(name: string): Promise<Result> {
       const wrong=problem();
       if(wrong)throw wrong;
     })`).catch((e) => fail(String(e)));
+  } else if (base === 'design/index.html') {
+    // the Runtime page's live examples: each starts when it is scrolled to, and must draw and say what it did
+    await evaluate(`(async()=>{
+      const until=async(what,done)=>{
+        for(const from=performance.now();!done();await new Promise((r)=>setTimeout(r,30)))
+          if(performance.now()-from>5000)throw new Error(what+' did not come within 5 s');
+      };
+      location.hash='#runtime';
+      const boxes=[...document.querySelectorAll('.live')];
+      if(!boxes.length)throw new Error('the Runtime page has no live examples (.live)');
+      for(const box of boxes){
+        const name='the live example "'+box.dataset.example+'"',out=box.querySelector('.live-out');
+        const said=()=>out.textContent.trim();
+        const fine=()=>{if(out.classList.contains('bad'))throw new Error(name+' shows: '+said())};
+        await until('the Runtime page',()=>box.offsetParent);
+        box.scrollIntoView({behavior:'instant'});
+        const picture=box.querySelector('[data-k="cpu"]');
+        const drawn=()=>{
+          fine();
+          const copy=new OffscreenCanvas(picture.width,picture.height).getContext('2d',{willReadFrequently:true});
+          copy.drawImage(picture,0,0);
+          const {data}=copy.getImageData(0,0,picture.width,picture.height);
+          return data.some((x,i)=>x!==data[i%4]);
+        };
+        await until(name+': its picture',drawn);
+        const note=box.querySelector('.live-note');
+        if(note)throw new Error(name+' drew nothing on the graphics chip: '+note.textContent);
+        // (the chip's picture is read back and set beside the processor's)
+        const compare=box.querySelector('[data-k="compare"]');
+        if(!compare)continue;
+        compare.click();
+        await until(name+': the comparison',()=>{fine();return said().includes('Largest difference')});
+      }
+      // (the blank canvas test below takes its pictures from the page's top)
+      scrollTo({top:0,behavior:'instant'});
+    })()`).catch((e) => fail(String(e)));
   } else if (isT2 || isCoastal) {
     await evaluate(
       `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else ` +
