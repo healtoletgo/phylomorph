@@ -4,6 +4,7 @@ import { allocator } from './gpu.js';
 // listing, and only those are drawn. The blades and the flowers are both drawn so (blades.wgsl, flower_shapes.wgsl).
 
 const MOST_JOBS = 256;
+const ROW = 1024; // a dispatch's 64s lie in rows, as one way of it holds 65,535 at most (blades.wgsl, thingOf)
 /** @typedef {{first: number, count: number, many: number, shape: number}} Job a group of blocks: the first, how many,
  * how many of the things one may hold, and which of the shapes they take */
 
@@ -21,7 +22,7 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
   const picks = device.createBindGroupLayout({
     label: `Arising ${label} picked`,
     entries: [
-      { binding: 0, visibility: COMPUTE, buffer: { hasDynamicOffset: true } },
+      { binding: 0, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 2, visibility: COMPUTE, buffer: { type: 'storage' } },
       { binding, visibility: COMPUTE, buffer: { type: 'storage' } },
@@ -41,14 +42,14 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
 
   function grow(cells) {
     if (held) for (const buffer of [held.jobs, held.stand, held.draws]) gpu.free(buffer);
-    const { UNIFORM, STORAGE, INDIRECT, COPY_DST, COPY_SRC } = GPUBufferUsage;
+    const { STORAGE, INDIRECT, COPY_DST, COPY_SRC } = GPUBufferUsage;
     const make = (part, length, usage) => gpu.buffer({ label: `Arising ${label} ${part}`, size: length, usage });
     const size = room.reduce((n, r) => n + r) * bytes;
     if (size > device.limits.maxStorageBufferBindingSize)
       throw new Error(
         `Arising ${label}: ${room.join(' + ')} of them take ${size} bytes, and this GPU binds ${device.limits.maxStorageBufferBindingSize}. List fewer (blades.js, listCells).`,
       );
-    const jobs = make('jobs', 256 * MOST_JOBS, UNIFORM | COPY_DST);
+    const jobs = make('jobs', 32 * MOST_JOBS, STORAGE | COPY_DST);
     const stand = make('standing', size, STORAGE);
     const draws = make('draws', DRAWS, STORAGE | INDIRECT | COPY_DST | COPY_SRC);
     const entry = (at, buffer, length) => ({ binding: at, resource: { buffer, size: length } });
@@ -59,7 +60,7 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
       draws,
       pick: device.createBindGroup({
         layout: picks,
-        entries: [entry(0, jobs, 32), entry(1, cells), entry(2, draws), entry(binding, stand)],
+        entries: [entry(0, jobs), entry(1, cells), entry(2, draws), entry(binding, stand)],
       }),
       drawn: device.createBindGroup({ layout: drawn, entries: [entry(binding + 1, stand)] }),
     };
@@ -134,18 +135,18 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
     if (!work.length) return;
     if (work.length > MOST_JOBS)
       throw new Error(`Arising ${label}: ${work.length} groups of blocks; room for ${MOST_JOBS}.`);
-    const jobs = new Uint32Array(64 * work.length);
-    work.forEach((job, i) => {
-      jobs.set([job.first, job.count, job.many, job.shape, from[job.shape], room[job.shape]], 64 * i);
+    const jobs = new Uint32Array(8 * work.length);
+    let total = 0;
+    work.forEach(({ first, count: blocks, many, shape }, i) => {
+      jobs.set([first, blocks, many, shape, from[shape], room[shape], total, work.length], 8 * i);
+      total += Math.ceil((blocks * many) / 64);
     });
     device.queue.writeBuffer(held.jobs, 0, jobs);
     const pass = encoder.beginComputePass({ label: `Arising ${label} picked` });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, shared);
-    work.forEach((job, i) => {
-      pass.setBindGroup(1, held.pick, [256 * i]);
-      pass.dispatchWorkgroups(Math.ceil((job.count * job.many) / 64));
-    });
+    pass.setBindGroup(1, held.pick);
+    pass.dispatchWorkgroups(Math.min(total, ROW), Math.ceil(total / ROW));
     pass.end();
     count().catch(short);
   }

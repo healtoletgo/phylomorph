@@ -181,11 +181,27 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
 }
 
 /** One group of the listing (blades.js): its first block, its blocks, how many things of a kind a block may hold, their
- * shape, and where the ones that stand are kept, with room for how many of that shape. */
-struct Job { first: u32, blocks: u32, many: u32, shape: u32, base: u32, room: u32 }
+ * shape, and where the ones that stand are kept, with room for how many of that shape; the first of the 64s its things
+ * are looked at in, and how many jobs there are. */
+struct Job { first: u32, blocks: u32, many: u32, shape: u32, base: u32, room: u32, start: u32, jobs: u32 }
 struct Draw { vertices: atomic<u32>, instances: u32, first: u32, from_: u32 }
-@group(1) @binding(0) var<uniform> job: Job;
+@group(1) @binding(0) var<storage, read> jobs: array<Job>;
+var<private> job: Job;
 @group(1) @binding(1) var<storage, read> listed: array<vec4f>;
+/** All the jobs are one dispatch: a dispatch each, and there are a hundred, waits for the one before. Finds the job that
+ * the 64 numbered `group` is of, and says which of its things the `local`th is. */
+fn thingOf(group: vec3u, local: u32) -> u32 {
+    let nth = group.x + ROW * group.y;
+    var low = 0u;
+    var high = jobs[0].jobs;
+    while high - low > 1u {
+        let mid = (low + high) / 2u;
+        if jobs[mid].start <= nth { low = mid; } else { high = mid; }
+    }
+    job = jobs[low];
+    return (nth - job.start) * 64u + local;
+}
+const ROW = 1024u; // (picked.js)
 struct Drawn { draws: array<Draw, 3>, left_out: array<atomic<u32>, 3> }
 @group(1) @binding(2) var<storage, read_write> drawn: Drawn;
 const NO_ROOM = 0xffffffffu;
@@ -289,12 +305,13 @@ fn alongCurve(root: vec3f, c: Curve, t: f32) -> vec3f {
     return root + vec3f(out_.x, c.high * t * (1.0 - 0.25 * c.lean * c.lean * t * t) - 0.05, out_.y);
 }
 
-@compute @workgroup_size(64) fn blade_cs(@builtin(global_invocation_id) id: vec3u) {
-    if id.x >= job.blocks * job.many { return; }
-    let cell = listed[job.first + id.x / job.many];
-    let it = standingAt(id.x % job.many, cell);
+@compute @workgroup_size(64) fn blade_cs(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) local: u32) {
+    let own = thingOf(group, local);
+    if own >= job.blocks * job.many { return; }
+    let cell = listed[job.first + own / job.many];
+    let it = standingAt(own % job.many, cell);
     if !it.alive { return; }
-    let H = stalk(it, seeding(it, (id.x % job.many) >> (2u * (u32(cell.z) / 16u))));
+    let H = stalk(it, seeding(it, (own % job.many) >> (2u * (u32(cell.z) / 16u))));
     if !mayShow(it.root, it.footprint, H) { return; }
     let dist = length(it.root.xz);
     var W = 0.011 * (0.7 + 0.6 * it.s.w) / max(it.share, 1e-3);

@@ -15,10 +15,11 @@ struct Head {
 @group(1) @binding(7) var<storage, read_write> headsPicked: array<Head>;
 @group(1) @binding(8) var<storage, read> heads: array<Head>;
 
-@compute @workgroup_size(64) fn head_cs(@builtin(global_invocation_id) id: vec3u) {
-    if id.x >= job.blocks * job.many { return; }
-    let cell = listed[job.first + id.x / job.many];
-    let nth = id.x % job.many;
+@compute @workgroup_size(64) fn head_cs(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) local: u32) {
+    let thing = thingOf(group, local);
+    if thing >= job.blocks * job.many { return; }
+    let cell = listed[job.first + thing / job.many];
+    let nth = thing % job.many;
     // the nth that may bear seed in a block, round its sub-cells
     let across_ = 1u << (u32(cell.z) / 16u);
     let least = across_ * across_;
