@@ -35,7 +35,7 @@ interface Asked {
 }
 /**
  * `map`: rings + 1 wide, columns high, four shares a point, 0 to 255: the grass, the needles under the pines, the rushes
- * at the water's edge, and what the rocks take.
+ * at the water's edge, and how the land hollows there (a half: level; under it: a hollow).
  */
 export interface Answer {
   map: Uint8Array<ArrayBuffer>;
@@ -117,7 +117,9 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
   // little stands over a tree's roots, and a pine sheds needles beyond them
   const left = new Float32Array(count).fill(1);
   const needles = new Float32Array(count);
-  for (const plant of standing(asked.plants, ground(heights, asked.eye, water))) {
+  const land = ground(heights, asked.eye, water);
+  const ring = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)] as const);
+  for (const plant of standing(asked.plants, land)) {
     const reach = ROOTS * trunkOf(plant);
     if (reach <= 0) continue;
     const pine = plant.kind === 'tree' && plant.habit === 'pine';
@@ -149,7 +151,12 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
       let rush = smooth(0.05, 0.24, bank) * (1 - smooth(0.53, 1.18, bank));
       if (rush > 0) rush *= smooth(0.36, 0.58, vnoise(x * 0.81, z * 0.81, clump));
       cover = Math.min(1, Math.max(cover, rush * cover * 2.5)) * (1 - 0.89 * litter);
-      map.set([share(cover), share(litter), share(rush), share(rocks[at] as number)], at * CHANNELS);
+      // how the land hollows: its height over the mean of a ring of six points' width (shaders.ts, shade)
+      const round = 6 * ((radius[i] as number) + r0) * du;
+      let sum = 0;
+      for (const [rx, rz] of ring) sum += land.height(x + round * rx, -(z + round * rz));
+      const hollow = Math.min(1, Math.max(-1, (h - sum / ring.length) / (0.6 * round)));
+      map.set([share(cover), share(litter), share(rush), share(0.5 + 0.5 * hollow)], at * CHANNELS);
     }
   return map;
 }

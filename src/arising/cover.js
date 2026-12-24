@@ -6,7 +6,7 @@ const STONE_SIDE = 512;
 
 /**
  * What covers the ground, for the shaders: the meadow's map (cover.wgsl reads it) and the table of the small stones
- * (blades.wgsl), as ground-cover.ts makes them. Until they are made the land is all grass and holds no stone.
+ * (blades.wgsl), as ground-cover.ts makes them. Until they are made the land is all grass, nowhere hollow, and holds no stone.
  * @param {GPUDevice} device @param {any} stats
  */
 export function createCover(device, stats) {
@@ -23,7 +23,7 @@ export function createCover(device, stats) {
   const write = (texture, data, bytes, [w, h]) =>
     device.queue.writeTexture({ texture }, data, { bytesPerRow: w * bytes }, [w, h]);
   const grass = new Uint8Array(size[0] * size[1] * 4);
-  for (let i = 0; i < grass.length; i += 4) grass[i] = 255;
+  for (let i = 0; i < grass.length; i += 4) grass.set([255, 0, 0, 128], i);
   write(map, grass, 4, size);
   return {
     map: map.createView(),

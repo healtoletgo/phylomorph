@@ -3,6 +3,7 @@ import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
 import { sunAngles } from './clock.js';
 import { createDraw } from './draw.js';
 import { aboveGround, focal, lenses } from './lens.js';
+import { NOISE } from './noise.js';
 import { createPlants } from './plants.js';
 import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { createRocks } from './rocks.js';
@@ -136,7 +137,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
   const initial = observe(opening, 1, 1);
   const start = performance.now();
   const geometry = radial();
-  const shader = model.code();
+  // the Eye's ground is made from Landfall's noise (land.wgsl)
+  const picture = (code) => (wind ? geometry + NOISE + code : code);
+  const shader = picture(model.code());
   const blades = model.bladeCode();
   const spec = {
     blades: blades ? geometry + blades : null,
@@ -203,7 +206,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
     const covered = cover.then((made) => {
       if (gone) return;
       target.setCover(made);
-      setCover(made.map, v8.meadow.seed);
+      setCover(made.map);
     });
     /** Each layer is drawn as soon as it is made, whichever comes first. */
     const add = async (making) => {
@@ -287,10 +290,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       const name = pictureName(grass, depth);
       if (name === '' || built.has(name)) return;
       let code;
-      if (grass) code = model.code();
+      if (grass) code = shader;
       else {
         model.addVariant(grass);
-        code = model.variantCode(grass);
+        code = picture(model.variantCode(grass));
       }
       const length = grass ? initial.length : model.variantUniforms(grass).length;
       await target.addPicture(name, depth ? code : depthless(code), length, depth);
@@ -301,9 +304,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       const lines = (code) => code.split('\n').length;
       model.addVariant(false);
       return {
-        shipped: lines(model.code()),
-        noGrass: lines(model.variantCode(false)),
-        noDepth: lines(depthless(model.code())),
+        shipped: lines(shader),
+        noGrass: lines(picture(model.variantCode(false))),
+        noDepth: lines(depthless(shader)),
         blades: lines(spec.blades ?? ''),
       };
     },

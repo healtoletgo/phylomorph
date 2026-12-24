@@ -5,13 +5,10 @@ use wasm_bindgen::prelude::*;
 
 const CHANNELS: usize = 4;
 
-#[derive(Default)]
-struct Cover {
+thread_local! {
     /// four shares a point, 0 to 255; empty until the page has the map: grass everywhere
-    map: Vec<u8>,
-    salt: u32,
+    static COVER: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
-thread_local! {static COVER: RefCell<Cover> = RefCell::default();}
 
 fn hash3(a: u32, b: u32, c: u32) -> u32 {
     let mut h =
@@ -37,9 +34,9 @@ pub(crate) fn code(texture: usize, seed: u32) -> String {
     )
 }
 
-/// The map ground-cover.ts made of the land now shown, and the meadow's number.
+/// The map ground-cover.ts made of the land now shown.
 #[wasm_bindgen(js_name=setCover)]
-pub fn set_cover(map: Vec<u8>, seed: u32) -> Result<(), JsError> {
+pub fn set_cover(map: Vec<u8>) -> Result<(), JsError> {
     let count = (RINGS + 1) * COLUMNS * CHANNELS;
     if map.len() != count {
         return Err(crate::input::length(
@@ -48,19 +45,15 @@ pub fn set_cover(map: Vec<u8>, seed: u32) -> Result<(), JsError> {
             map.len(),
         ));
     }
-    COVER.with_borrow_mut(|cover| {
-        *cover = Cover {
-            map,
-            salt: salt(seed),
-        }
-    });
+    COVER.set(map);
     Ok(())
 }
 
-pub(crate) fn covered([east, footprint, north]: [f32; 3]) -> [f32; 3] {
-    COVER.with_borrow(|cover| {
-        if cover.map.is_empty() {
-            return [1., 0., 0.];
+/// The map at a place, metres east and north of the Eye: grass, needles, rushes, and how the land hollows there.
+pub(crate) fn at(east: f32, north: f32) -> [f32; CHANNELS] {
+    COVER.with_borrow(|map| {
+        if map.is_empty() {
+            return [1., 0., 0., 128. / 255.];
         }
         let row = ((1. + east.hypot(north) / R0 as f32).ln() / DU as f32).min(RINGS as f32 - 0.001);
         let column = if east == 0. && north == 0. {
@@ -70,29 +63,13 @@ pub(crate) fn covered([east, footprint, north]: [f32; 3]) -> [f32; 3] {
         };
         let (i, w) = (row as usize, column - column.floor());
         let j = (column.floor() as isize).rem_euclid(COLUMNS as isize) as usize;
-        let read = |channel: usize| {
+        std::array::from_fn(|channel| {
             let at = |ring: usize, column: usize| {
                 let texel = (column % COLUMNS) * (RINGS + 1) + ring;
-                f32::from(cover.map[texel * CHANNELS + channel]) / 255.
+                f32::from(map[texel * CHANNELS + channel]) / 255.
             };
             let ring = |i| mix(at(i, j), at(i, j + 1), w);
             mix(ring(i), ring(i + 1), row - i as f32)
-        };
-        let noise = |x: f32, y: f32| {
-            let (i, j) = (x.floor(), y.floor());
-            let ease = |f: f32| f * f * (3. - 2. * f);
-            let (u, v) = (ease(x - i), ease(y - j));
-            let (i, j) = (i as i32, j as i32);
-            let at =
-                |i: i32, j: i32| (hash3(i as u32, j as u32, cover.salt) >> 8) as f32 / 16_777_216.;
-            mix(
-                mix(at(i, j), at(i + 1, j), u),
-                mix(at(i, j + 1), at(i + 1, j + 1), u),
-                v,
-            )
-        };
-        let rag = 0.6 * noise(0.9 * east, -0.9 * north) + 0.4 * noise(3.1 * east, -3.1 * north);
-        let t = ((footprint / 0.8 - 0.5) / 0.5).clamp(0., 1.);
-        [read(0), read(1), (rag - 0.5) * (1. - t * t * (3. - 2. * t))]
+        })
     })
 }

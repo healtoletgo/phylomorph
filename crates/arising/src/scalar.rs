@@ -82,7 +82,13 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
         Op::Pow => Value::F(f(0).max(0.).powf(f(1))),
         Op::Sin => Value::F(f(0).sin()),
         Op::Floor => Value::F(f(0).floor()),
-        Op::Lookup(_, read) => Value::V(read(v(0))),
+        Op::Lookup(_, count, read) => Value::V(read(std::array::from_fn(|i| {
+            if i < count {
+                v(i)
+            } else {
+                [0.; 3]
+            }
+        }))),
         Op::Hash => {
             let mut n = (f(0) as i32 as u32).wrapping_mul(0x9e3779b1)
                 ^ (f(1) as i32 as u32).wrapping_mul(0x85ebca77);

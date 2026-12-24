@@ -82,7 +82,7 @@ impl Plan {
 }}\n",
             ));
         }
-        if needs(|op| matches!(op, Op::Lookup("image", _))) {
+        if needs(|op| matches!(op, Op::Lookup("image", ..))) {
             code.push_str("@group(0) @binding(1) var image_field: texture_2d<f32>;\n@group(0) @binding(2) var field_filter:sampler;\nfn image(uv:vec3f)->vec3f { return textureSampleLevel(image_field,field_filter,uv.xy,0.0).xyz; }\n");
         }
         if needs(|op| matches!(op, Op::Div)) {
@@ -194,7 +194,10 @@ impl Plan {
                     Op::Atan2 => format!("atan2({},{})", arg(0), arg(1)),
                     Op::Floor => format!("floor({})", arg(0)),
                     Op::Hash => format!("{prefix}lattice_hash({},{})", arg(0), arg(1)),
-                    Op::Lookup(name, _) => format!("{name}({})", arg(0)),
+                    Op::Lookup(name, count, _) => {
+                        let args: Vec<String> = (0..count).map(arg).collect();
+                        format!("{name}({})", args.join(", "))
+                    }
                     Op::Sqrt => format!("sqrt(max(0.0, {}))", arg(0)),
                     Op::Less => format!("{} < {}", arg(0), arg(1)),
                     Op::Select => format!("select({}, {}, {})", arg(2), arg(1), arg(0)),

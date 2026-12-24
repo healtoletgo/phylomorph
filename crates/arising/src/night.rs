@@ -65,7 +65,7 @@ pub fn kernel() -> String {
     source().field()
 }
 pub const SIZE: [usize; 2] = [1024, 512];
-fn filtered([u, v, seed]: [f32; 3]) -> [f32; 3] {
+fn filtered([[u, v, seed], ..]: [[f32; 3]; 3]) -> [f32; 3] {
     thread_local! {static FIELD:Plan=source();}
     FIELD.with(|p| {
         let [w, h] = SIZE.map(|v| v as f32);
@@ -143,7 +143,7 @@ pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
         let field = if direct {
             distribution(a, uv)
         } else {
-            a.lookup("image", uv, filtered)
+            a.lookup("image", &[uv], filtered)
         };
         let band = a.x(field);
         let density = a.y(field);

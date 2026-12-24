@@ -1,5 +1,6 @@
 // What covers the ground (src/arising/ground-cover.ts makes the map, cover.js holds it), one texel to a point of the
-// terrain's grid: the share that is grass, the needles under the pines, the rushes, and what the rocks take. Read by hand,
+// terrain's grid: the share that is grass, the needles under the pines, the rushes, and how the land
+// hollows there (a half: level; under it: a hollow). Read by hand,
 // not by a sampler, so the CPU's copy (cover.rs) gives the same numbers. COVER_SALT is the meadow's own number, hashed.
 fn coverAt(at: vec2f) -> vec4f {
     let row = min(log(1.0 + length(at) / MAP_R0) / MAP_DU, MAP_RINGS - 0.001);
@@ -34,5 +35,3 @@ fn coverRag(at: vec2f, footprint: f32) -> f32 {
     return (0.6 * coverNoise(p * 0.9) + 0.4 * coverNoise(p * 3.1) - 0.5) * (1.0 - smoothstep(0.5, 1.0, footprint / 0.8));
 }
 fn ragged(cover: f32, rag: f32) -> f32 { return clamp(cover + 4.5 * cover * (1.0 - cover) * rag, 0.0, 1.0); }
-/** for the kernel: a place's east and north, and between them the pixel's footprint there: grass, needles, the rag */
-fn covered(place: vec3f) -> vec3f { return vec3f(coverAt(place.xz).xy, coverRag(place.xz, place.y)); }

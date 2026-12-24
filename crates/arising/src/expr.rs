@@ -6,6 +6,8 @@ static NEXT_ARENA: AtomicUsize = AtomicUsize::new(0);
 
 pub(crate) type Id = usize;
 pub(crate) type ScopeId = usize;
+/// A hand-written function's CPU side: up to three vectors in (zero where it takes fewer), one out.
+pub(crate) type Read = fn([[f32; 3]; 3]) -> [f32; 3];
 /// What a removed (unreachable) node's id is replaced by in a compiled plan.
 pub(crate) const GONE: Id = usize::MAX;
 const ESCAPED: &str = "sample escaped support scope";
@@ -64,8 +66,8 @@ pub(crate) enum Op {
     Pow,
     Floor,
     Hash,
-    /// A function written by hand: its WGSL name, and the same on the CPU.
-    Lookup(&'static str, fn([f32; 3]) -> [f32; 3]),
+    /// A function written by hand: its WGSL name, how many vectors it takes, and the same on the CPU.
+    Lookup(&'static str, usize, Read),
     Less,
     Select,
     /// One value of a `when`: its scope, and the kind of value (a zero of it).
@@ -302,9 +304,18 @@ impl Arena {
 
     /// `name(at)` in the WGSL, `read(at)` on the CPU. `image` is the retained field (lower.rs writes it); the stage that
     /// holds the code declares any other.
-    pub(crate) fn lookup(&self, name: &'static str, at: V, read: fn([f32; 3]) -> [f32; 3]) -> V {
-        self.check(at.1);
-        V(self.push(Op::Lookup(name, read), &[at.0]), self.id)
+    pub(crate) fn lookup(&self, name: &'static str, at: &[V], read: Read) -> V {
+        let args: Vec<Id> = at
+            .iter()
+            .map(|v| {
+                self.check(v.1);
+                v.0
+            })
+            .collect();
+        V(
+            self.push(Op::Lookup(name, args.len(), read), &args),
+            self.id,
+        )
     }
 
     /// Evaluate `inside` only where `test` is true; elsewhere the value is `outside`. A scope may hold another `when`.

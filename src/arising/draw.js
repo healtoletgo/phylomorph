@@ -85,7 +85,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
       if (view) resources.push({ binding: 1, resource: view });
       if (sampler) resources.push({ binding: 2, resource: sampler });
       if (shadow) resources.push({ binding: 2, resource: shadow.view }, { binding: 3, resource: shadow.filter });
-      if (cover) resources.push({ binding: 4, resource: cover.map });
+      if (cover) resources.push({ binding: 4, resource: cover.map }, { binding: 5, resource: cover.table });
       entry.bindings =
         (field || hitsSpec) && !view
           ? null
@@ -119,6 +119,11 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
                       { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
                       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
                       { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+                      {
+                        binding: 5,
+                        visibility: GPUShaderStage.FRAGMENT,
+                        texture: { sampleType: 'unfilterable-float' },
+                      },
                     ]
                   : []),
               ],
