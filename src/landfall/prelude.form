@@ -300,7 +300,7 @@ let seed = object {
   input where: Place
   input leaves: List
 }
-// A shoot: a leaf from which the stem grows on, with leaves of its own.
+// A shoot: a leaf that grows out of the side of the stem when pressed, with leaves of its own.
 let shoot = object {
   input name: Text
   input leaves: List

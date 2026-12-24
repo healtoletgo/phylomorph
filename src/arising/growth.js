@@ -1,44 +1,63 @@
 // @ts-check
-// How a seed's plant stands at a moment: its stems, one over another, and each leaf's place, how far it has unrolled, and
-// what is written on it. seed.js draws what is worked out here, and a press is tried against the same leaves.
+// How a seed's plant stands at a moment: its stem, the shoots out of its side, and each leaf's place, how far it has
+// unrolled, and what is written on it. seed.js draws what is worked out here, and a press is tried against the same leaves.
 // Leaves stand to the two sides of the stem and face the Eye, so that they can be read. Metres; the plant's own axes are
 // the Eye's right (`right`), up, and toward the Eye.
 
-/** a stem's first leaf over its foot, and one leaf over the next; the stone's top, where the first stem starts */
+/** the first stem's first leaf over its foot, and one leaf over the next; the stone's top, where the first stem starts */
 const FIRST = 0.3;
 const STEP = 0.19;
-export const TOP = 0.1;
+const TOP = 0.1;
 export const LEAF = { length: 0.54, width: 0.27, lift: 0.36 };
-/** seconds a stem takes to grow, and to draw back */
-const GROWS = 2.6;
-const BACK = 1.1;
-/** the share of a stem's time by which its last leaf starts to unroll, and what one leaf takes */
-const LAST = 0.5;
+/**
+ * A shoot runs out from the side of its stem, where its leaf was, and turns up clear of the leaves on both: how far out,
+ * how far up by then, and about how long that is. `RISEN`: the share of its time by which a stem is at its full length.
+ */
+export const SHOOT = { out: 1.14, up: 0.34, long: 1.3 };
+export const RISEN = 0.62;
+/** seconds the first stem takes to grow and to draw back, and a shoot */
+const STEM_TIME = { grows: 2.6, back: 1.1 };
+const SHOOT_TIME = { grows: 2.2, back: 0.9 };
+/** the share of a stem's time a leaf takes to unroll */
 const UNROLLS = 0.42;
-
-const tallOf = (list) => FIRST + STEP * (list.length - 1) + 0.06;
+/** how far the leaf stays unrolled that a shoot grows from: a curl at its foot, to press again */
+const CURLED = 0.1;
 
 const smooth = (from, to, x) => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
+/** the x at which smooth(0, 1, x) is y */
+const unsmooth = (y) => 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);
 /** a number to a share in [0, 1): each leaf's own small differences */
 const own = (a, b) => {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-/** where the stem runs at a height: a little to the right, a little toward the Eye (seed.js has the same in WGSL) */
-export const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(1.7 * y)];
+/** how far a stem strays at a height: a little to the right, a little toward the Eye (seed.js has the same in WGSL) */
+const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(1.7 * y)];
 
 /**
  * @typedef {{name: string, view?: {pan: number, tilt: number, fov: number}, moment?: {date?: string, hour?: number}, growth?: {grown: number}, weather?: Record<string, number>, body?: {layers: string[]}, becoming?: {from: any, to: any}, sky?: {moons: number}, look?: {style: string}, walking?: {count: number, interval: number}, bell?: {count: number, interval: number}, attending?: {on: any[], breaths: number, inhale: number, exhale: number},
  *   breathing?: import('./breathing.js').Breathing,
  *   leaves?: Leaf[]}} Leaf
- * @typedef {{leaves: Leaf[], foot: number, tall: number, grown: number, wanted: boolean, open: number}} Stem `open` is
- *   the leaf the next stem grows from (-1: none), `grown` 0 to 1
- * @typedef {{leaf: Leaf, stem: number, index: number, row: number, at: number[], side: number, lift: number, turn: number,
- *   unrolled: number, fold: number, length: number, width: number, own: number, open: boolean, wanted: boolean}} Shown
+ * @typedef {{leaves: Leaf[], under: Stem|null, from: Leaf|null, foot: [number, number], side: number, long: number, grown: number,
+ *   wanted: boolean, open: number}} Stem `under` is the stem it grows from, and `from` the leaf there (null: the stone);
+ *   `foot` is where it starts, right and up, before it strays; `side` the way it runs out, 0 for straight up; `long` its
+ *   length; `grown` 0 to 1; `open` the leaf a shoot has grown from (-1: none)
+ * @typedef {{leaf: Leaf, stem: Stem, index: number, row: number, at: number[], side: number, lift: number, turn: number,
+ *   unrolled: number, length: number, width: number, own: number, open: boolean, wanted: boolean}} Shown
  */
+
+/** How far along a stem its leaf stands. @param {Stem} stem @param {number} index */
+const nodeOf = (stem, index) => (stem.side ? SHOOT.long + 0.05 : FIRST) + STEP * index;
+/** A place along a stem before it strays: right, and up (seed.js has the same in WGSL).
+ * @param {{foot: [number, number], side: number}} stem @param {number} s metres along it @returns {[number, number]} */
+function along({ foot: [right, up], side }, s) {
+  if (!side) return [right, up + s];
+  const a = (Math.min(1, s / SHOOT.long) * Math.PI) / 2;
+  return [right + side * SHOOT.out * Math.sin(a), up + SHOOT.up * (1 - Math.cos(a)) + Math.max(0, s - SHOOT.long)];
+}
 
 /** @param {Leaf[]} leaves the first stem's */
 export function createGrowth(leaves) {
@@ -46,126 +65,120 @@ export function createGrowth(leaves) {
   const names = /** @type {string[]} */ ([]);
   /** @type {Map<Leaf, number>} */
   const rows = new Map();
+  let lists = 0;
   (function read(list) {
+    lists++;
     for (const leaf of list) {
       rows.set(leaf, names.push(leaf.name) - 1);
       if (leaf.leaves) read(leaf.leaves);
     }
   })(leaves);
-  /** the most leaves and stems that ever stand at once: a shoot grows only when the one before it has gone */
-  const mostOf = (list) => {
-    const over = list.flatMap((leaf) => (leaf.leaves ? [mostOf(leaf.leaves)] : []));
-    const most = (key) => Math.max(0, ...over.map((one) => one[key]));
-    return { leaves: list.length + most('leaves'), stems: 1 + most('stems') };
-  };
-  /** @type {Stem[]} */
+  /** what stands now, each after the stem it grows from. @type {Stem[]} */
   const stems = [];
-  /** the leaves to grow next, over a stem that is drawing back first: [the stem, its leaf]. */
-  let next = /** @type {number|null} */ (null);
   let then = /** @type {number|null} */ (null);
 
-  /** @param {Leaf[]} list */
-  function add(list) {
-    const under = stems.at(-1);
-    const foot = under ? under.foot + under.tall : TOP;
-    stems.push({ leaves: list, foot, tall: tallOf(list), grown: 0, wanted: true, open: -1 });
+  /** @param {Leaf[]} list @param {Stem|null} under @param {number} index the leaf of `under` it grows from */
+  function add(list, under, index) {
+    /** @type {Stem} */
+    const stem = {
+      ...{ leaves: list, under, from: under?.leaves[index] ?? null, grown: 0, wanted: true, open: -1 },
+      foot: under ? along(under, nodeOf(under, index)) : [0, TOP],
+      // (what grows from a shoot goes on outward, never back over the first stem)
+      side: under ? under.side || sideOf(index) : 0,
+      long: 0,
+    };
+    stem.long = nodeOf(stem, list.length - 1) + 0.06;
+    stems.push(stem);
   }
-  const isOpen = () => stems.length > 0 && /** @type {Stem} */ (stems[0]).wanted;
+  const sideOf = (index) => (index % 2 ? -1 : 1);
+  const isOpen = () => stems[0]?.wanted === true;
+  /** Draw back all that grew from a stem. @param {Stem} stem */
+  function close(stem) {
+    stem.open = -1;
+    for (const over of stems)
+      if (over.under === stem) {
+        over.wanted = false;
+        close(over);
+      }
+  }
+  /** Grow the plant out of the stone, or draw all of it back in. */
   function toggle() {
-    next = null;
-    for (const stem of stems) stem.open = -1;
-    if (isOpen()) for (const stem of stems) stem.wanted = false;
-    else if (stems[0]) stems[0].wanted = true;
-    else add(leaves);
+    const [first] = stems;
+    if (!first) return add(leaves, null, 0);
+    first.wanted = !first.wanted;
+    if (!first.wanted) close(first);
   }
-  /** Grow a shoot's leaves over its stem, or draw them back when they are there. @param {Shown} shown */
+  /** Grow a shoot from a leaf, while the one that was there draws back; or draw it back when it is there. @param {Shown} shown */
   function shoot({ stem, index, leaf }) {
-    const on = /** @type {Stem} */ (stems[stem]);
-    const was = on.open;
-    for (const over of stems.slice(stem + 1)) over.wanted = false;
-    on.open = was === index ? -1 : index;
-    next = was === index ? null : stem;
-    if (next !== null && !stems[stem + 1] && leaf.leaves) {
-      add(leaf.leaves);
-      next = null;
-    }
+    const was = stem.open;
+    close(stem);
+    if (was === index || !leaf.leaves) return;
+    stem.open = index;
+    const back = stems.find((one) => one.under === stem && one.from === leaf);
+    if (back) back.wanted = true;
+    else add(leaf.leaves, stem, index);
   }
   /** Move the growth on to now (ms). `still`: everything is where it is going at once. */
   function advance(now, still) {
-    if (still) while (step(now, true));
-    else step(now, false);
-  }
-  /** whether anything grew or drew back */
-  function step(now, still) {
     const passed = then === null ? 0 : Math.min(0.1, (now - then) / 1000);
     then = now;
-    let moved = false;
+    // from the ends in, so that a stem draws back once nothing stands on it
     for (let k = stems.length - 1; k >= 0; k--) {
       const stem = /** @type {Stem} */ (stems[k]);
-      const under = stems[k - 1];
-      const over = stems[k + 1];
-      // a stem grows once the one under it is up, and draws back once nothing stands on it
-      if (stem.wanted ? under && under.grown < 0.8 : over) continue;
-      const to = stem.wanted ? 1 : 0;
-      if (stem.grown === to) {
-        if (to === 0) stems.pop();
-        continue;
+      const time = stem.under ? SHOOT_TIME : STEM_TIME;
+      if (stem.wanted) stem.grown = still ? 1 : Math.min(1, stem.grown + passed / time.grows);
+      else if (!stems.some((over) => over.under === stem)) {
+        stem.grown = still ? 0 : Math.max(0, stem.grown - passed / time.back);
+        if (stem.grown === 0) stems.splice(k, 1);
       }
-      const share = still ? 1 : passed / (stem.wanted ? GROWS : BACK);
-      stem.grown = to ? Math.min(1, stem.grown + share) : Math.max(0, stem.grown - share);
-      if (stem.grown === 0) stems.pop();
-      moved = true;
     }
-    if (next !== null && stems.length === next + 1) {
-      const stem = /** @type {Stem} */ (stems[next]);
-      const list = stem.leaves[stem.open]?.leaves;
-      if (list) add(list);
-      next = null;
-      moved = true;
-    }
-    return moved;
   }
   /** Every leaf there is now, the lowest first. @returns {Shown[]} */
   function shown() {
-    return stems.flatMap((stem, k) => {
-      const over = stems[k + 1];
-      const fold = over ? smooth(0, 0.6, over.grown) : 0;
-      return stem.leaves.map((leaf, index) => {
-        const start = 0.22 + ((LAST - 0.08) * index) / Math.max(1, stem.leaves.length - 1);
-        const y = stem.foot + FIRST + STEP * index;
-        const [right, toward] = bendAt(y);
+    return stems.flatMap((stem) =>
+      stem.leaves.map((leaf, index) => {
+        const node = nodeOf(stem, index);
+        const [right, up] = along(stem, node);
+        const [aside, toward] = /** @type {[number, number]} */ (bendAt(up));
         const row = /** @type {number} */ (rows.get(leaf));
-        const open = stem.open === index;
-        const small = open ? 0 : fold;
+        // it unrolls once the stem's end has come by, and curls in while a shoot stands in its place
+        const start = RISEN * unsmooth(node / stem.long);
+        const over = stems.find((one) => one.under === stem && one.from === leaf);
+        const curl = over ? 1 - (1 - CURLED) * smooth(0, 0.35, over.grown) : 1;
         return {
-          ...{ leaf, stem: k, index, row, open, wanted: stem.wanted, own: own(row, 3) },
-          at: [right, y, toward],
-          side: index % 2 ? -1 : 1,
-          lift: LEAF.lift + 0.1 * (own(row, 1) - 0.5) - 0.3 * small,
+          ...{ leaf, stem, index, row, open: stem.open === index, wanted: stem.wanted, own: own(row, 3) },
+          at: [right + aside, up, toward],
+          side: sideOf(index),
+          lift: LEAF.lift + 0.1 * (own(row, 1) - 0.5),
           turn: 0.3 * (own(row, 2) - 0.35),
-          unrolled: smooth(start, start + UNROLLS, stem.grown),
-          fold: small,
-          length: LEAF.length * (0.94 + 0.12 * own(row, 4)) * (1 - 0.16 * small),
-          width: LEAF.width * (1 - 0.12 * small),
+          unrolled: smooth(start, Math.min(1, start + UNROLLS), stem.grown) * curl,
+          length: LEAF.length * (0.94 + 0.12 * own(row, 4)),
+          width: LEAF.width,
         };
-      });
-    });
+      }),
+    );
   }
   return {
     names,
-    most: mostOf(leaves),
+    /** the most leaves and stems that ever stand at once: one shoot may still be drawing back as others grow */
+    most: { leaves: names.length, stems: lists },
     isOpen,
     toggle,
     shoot,
     advance,
     shown,
     stems: () => stems,
-    /** how high the plant will stand when it is done growing */
-    height() {
-      const top = stems.filter((one) => one.wanted).reduce((most, one) => Math.max(most, one.foot + one.tall), TOP);
-      const stem = next === null ? undefined : stems[next];
-      const list = stem?.leaves[stem.open]?.leaves;
-      return list ? top + tallOf(list) : top;
+    /** the room the plant will take when it is done growing: its left, its right and its top */
+    room() {
+      const room = { left: 0, right: 0, top: TOP };
+      for (const stem of stems) {
+        if (!stem.wanted) continue;
+        const [right, up] = along(stem, stem.long);
+        room.left = Math.min(room.left, right - LEAF.length);
+        room.right = Math.max(room.right, right + LEAF.length);
+        room.top = Math.max(room.top, up);
+      }
+      return room;
     },
   };
 }

@@ -4,14 +4,14 @@ Shawn, 2026-12-23: "maybe a glowing rock on the ground or something that if you 
 
 ## What it is
 
-A smooth stone lies in the grass near the other person and glows, brighter and dimmer at the pace of a slow breath. Press it and a shoot comes up out of it. Leaves unroll from the stem, base first and tip last, each with its name in it, and the sun shows through them. Press a leaf:
+A smooth stone lies in the grass near the other person and glows. Closed, its glow slowly pulses, one pulse in nine seconds; open, it is steady. Press it and a shoot comes up out of it. Leaves unroll from the stem, base first and tip last, each with its name in it, and the sun shows through them. Press a leaf:
 
 - a **view** turns your gaze there. A quiet button, Back to the leaves, brings it back; so does Escape;
 - a **moment** lets the day run on, always forward, to its hour, so the light moves through the leaves as it goes. A new date is taken at once, before the day runs. What a moment leaves out (its date or its hour) stays as it is;
 - a **growth** lets everything living grow, or draw back, to its share (brought-forward.md);
-- a **shoot** makes the stem grow on, with leaves of its own above. The leaves below stay, folded a little, and still do what they do. Press an open shoot and what grew from it draws back; press another and that one grows instead.
+- a **shoot** grows out of the side of the stem while its leaf curls in: it runs out where the leaf was, turns up clear of the others, and has leaves of its own. The other leaves stay as they are. Press the curled leaf and the shoot draws back and the leaf opens; press another shoot's leaf and that one comes out as the first draws back. What grows from a shoot goes on outward. (Shawn, 2026-12-24: the menu has width as well as height as one explores it. Before, the stem grew on upward.) The gaze moves to hold the whole plant.
 
-Press the stone again, or Escape while you look at the plant, and all of it draws back the way it came, and your gaze returns to where it was.
+Press the stone again, or Escape while you look at the plant, and all of it draws back into the stone, the shoots first, and your gaze returns to where it was.
 
 - A drag, a pinch or a key stops any turn at once.
 - A press reaches at least 22 points to either side of a leaf's midrib, however small it is drawn. A leaf under the pointer holds still.
@@ -42,7 +42,7 @@ Prelude:
 ```
 // A seed: a stone on the ground that glows, and when pressed grows a stem with these leaves.
 let seed = object { input where: Place; input leaves: List }
-// A shoot: a leaf that grows more leaves. The other leaves are what they give: a view, or a moment.
+// A shoot: a leaf that grows out of the side of the stem, with more leaves. The other leaves are what they give: a view, or a moment.
 let shoot = object { input name: Text; input leaves: List }
 ```
 
