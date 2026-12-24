@@ -557,3 +557,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Third lean and loud review of Arising: the kernel and shaders | 294,782 | lean and loud |
 | 2026-12-24 | orin (Opus) | Third lean and loud review of Arising: the drawn layers | 267,926 | lean and loud |
 | 2026-12-24 | orin (Opus) | Third lean and loud review of Arising: the scene language and the build | 226,664 | lean and loud |
+| 2026-12-24 | general-purpose | Adversary: against the third lean and loud review | 154,982 | lean and loud |
+| 2026-12-24 | general-purpose | Adversary: against the running page | 194,279 | lean and loud |
+| 2026-12-24 | orin (Opus) | Adversary: more radical reworkings | 214,044 | lean and loud |
