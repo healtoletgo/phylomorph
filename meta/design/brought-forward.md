@@ -181,7 +181,7 @@ pass that laid it (`movingShade`), are gone. A scene can have four people; a fif
 
 ## The bell is Bell & Silence's (2026-12-24)
 
-The Eye's bell had five fading tones of its own. It now rings Earth, the deep metal bowl of Bell & Silence, by that app's own engine: the bowl's resonances, pairs a little apart so that they beat, the mallet's touch and the strike's noise. `src/sound/bells` is that engine, copied as it is there, so that it can be copied again; `src/sound/strike.ts` works out one stroke in slices of 4 ms, when a bell is first rung (50 ms in all on the Mac, 8.4 MB kept). All eight bells are there; a scene cannot yet say which, since that is a new word. To come: its heartbeat.
+The Eye's bell had five fading tones of its own. It now rings Earth, the deep metal bowl of Bell & Silence, by that app's own engine: the bowl's resonances, pairs a little apart so that they beat, the mallet's touch and the strike's noise. `src/sound/bells` is that engine, copied as it is there, so that it can be copied again; `src/sound/strike.ts` works out one stroke in slices of 4 ms, when a bell is first rung (50 ms in all on the Mac, 8.4 MB kept). All eight bells are there; a scene cannot yet say which, since that is a new word. Its heartbeat has a page of its own, heart.md.
 
 ## The breath is heard (2026-12-24)
 

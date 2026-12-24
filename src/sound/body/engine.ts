@@ -1,3 +1,4 @@
+// Copied from Bell & Silence's src/physio/engine.ts, with one addition: the air may be given (Init.air), from breaths elsewhere.
 // A body: a breath of four phases and a heart coupled to it, simulated in fixed steps from a seed.
 // The same seed and the same changes at the same times give the same body, however the time is
 // cut into frames. No DOM and no Web Audio, so it runs in the page and under node.
@@ -245,6 +246,8 @@ interface Init {
   levels?: Levels;
   /** a fixed scale of interval variation, in place of calibration */
   scale?: number;
+  /** the airflow at a time, as a frame has it, in place of this body's own; null: its own */
+  air?: (t: number) => number | null;
 }
 
 const A_RATE = alpha(5);
@@ -260,6 +263,7 @@ export class Body {
   private readonly identity: Identity;
   private readonly given: Partial<Settings> = {};
   private readonly fixedScale: number | undefined;
+  private readonly air: Init['air'];
   // one random stream per aspect, so using or skipping one never shifts another
   private readonly rTiming: Random;
   private readonly rDepth: Random;
@@ -305,6 +309,7 @@ export class Body {
     this.levels = init.levels ? { ...init.levels } : { ...RESTING };
     if (!init.levels) for (const k of LEVELS) this.levels[k] = this.resolve(k);
     this.fixedScale = init.scale;
+    this.air = init.air;
     this.rTiming = rng(this.seed, 'breathTiming');
     this.rDepth = rng(this.seed, 'breathDepth');
     this.rHeart = rng(this.seed, 'cardiacTiming');
@@ -507,6 +512,8 @@ export class Body {
     this.driftRate += -this.driftRate * A_DRIFT + Math.sqrt((2 * DT) / 30) * this.rDrift.normal();
     this.driftBreath += -this.driftBreath * A_DRIFT + Math.sqrt((2 * DT) / 30) * this.rDrift.normal();
     this.stepBreath(t);
+    const air = this.air?.(t) ?? null;
+    if (air !== null) this.flow = air * FREF;
     this.stepHeart(t0);
     this.time = t;
   }

@@ -32,7 +32,7 @@ export function createBellSound(sounds) {
     let given = /** @type {{i: number, at: number, source: AudioBufferSourceNode}[]} */ ([]);
     /** Give the sound's clock the strokes that are due soon. */
     function give() {
-      if (!on || time.paused()) return;
+      if (!on || time.paused() || on.context.state !== 'running') return;
       const { context, sound, out } = on;
       for (; next < count; next++) {
         const due = began + next * interval - time.now();
@@ -51,21 +51,27 @@ export function createBellSound(sounds) {
       timer = window.setInterval(() => alone(give), (1000 * AHEAD) / 4);
       give();
     }
-    const one = sounds.begin('The bell', with_, make, (context, sound, out) => {
+    /** The strokes that have not sounded are taken back, and one that is ringing rings out. */
+    function pause() {
+      clearInterval(timer);
+      if (!on) return;
+      const { currentTime } = on.context;
+      const back = given.filter(({ at }) => at > currentTime);
+      for (const { source } of back) source.stop();
+      if (back[0]) next = back[0].i;
+      given = [];
+    }
+    const again = () => {
+      pause();
+      giveOn();
+    };
+    const play = (context, sound, out) => {
       on = { context, sound, out };
       giveOn();
-    });
+    };
+    const one = sounds.begin('The bell', with_, make, play, { again });
     return {
-      /** The strokes that have not sounded are taken back, and one that is ringing rings out. */
-      pause() {
-        clearInterval(timer);
-        if (!on) return;
-        const { currentTime } = on.context;
-        const back = given.filter(({ at }) => at > currentTime);
-        for (const { source } of back) source.stop();
-        if (back[0]) next = back[0].i;
-        given = [];
-      },
+      pause,
       resume: () => on && giveOn(),
       /** Fade what sounds, and give it no more strokes. */
       end() {

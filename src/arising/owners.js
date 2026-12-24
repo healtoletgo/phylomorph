@@ -3,7 +3,7 @@
 /**
  * A thing there is one of, and what goes on that may have it. `needs` and `uses` are the things it takes: without one it needs
  * it ends, and without one it uses it goes on.
- * @typedef {'breath' | 'light' | 'steps' | 'drops' | 'hour'} Thing
+ * @typedef {'breath' | 'light' | 'steps' | 'drops' | 'hour' | 'heart'} Thing
  * @typedef {{needs: readonly Thing[], uses: readonly Thing[], lost: (thing: Thing, to: string) => void, name: string}} Owner
  */
 

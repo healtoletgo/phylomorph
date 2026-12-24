@@ -525,7 +525,8 @@ world {
         attending { name = "The lights"; on = [sun, moon, stars] }] },
       bell { name = "The bell"; count = 3 },
       walking { name = "Footfalls" },
-      breathing { name = "Ten breaths" }
+      breathing { name = "Ten breaths" },
+      heart { name = "A calm heart"; interval = 1.07s }
     ]
   }
 

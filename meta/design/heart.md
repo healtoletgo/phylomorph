@@ -1,12 +1,12 @@
 # A heart
 
-Design, 2026-12-24, as changed after Orin's review. Bell & Silence's heart, for Arising. Shawn asked for its bell, breath and heartbeat; the bell and the breath are in.
+Built 2026-12-24, after Orin's review. Bell & Silence's heart, for Arising. Shawn asked for its bell, breath and heartbeat; the bell and the breath are in.
 
 ## What it is
 `heart { name; interval = 1s; variability = 0.06s; coherence = 0.9 }` is a leaf: a heart beats, and is heard, until it is stopped, another heart begins, or the score it is in ends.
 
 - `interval` is from one beat to the next, on average: 0.5 s to 1.5 s.
-- `variability` is how far one interval differs from the next: the RMSSD aimed for, 0 s to 0.1 s. It may be 0.
+- `variability` is how far one interval differs from the next: the RMSSD aimed for, 0 s to 0.1 s. It may be 0. No interval leaves 0.43 s to 1.58 s, as in Bell & Silence, so a fast heart asked to vary a great deal varies less.
 - `coherence`, 0 to 1, is how much of that follows the breath: it quickens a little on the breath in and eases on the breath out.
 
 It is only heard, as in Bell & Silence, and never shown: its two sounds, as with an ear against the chest. The page says nowhere that it is the listener's own.
@@ -15,7 +15,7 @@ It is only heard, as in Bell & Silence, and never shown: its two sounds, as with
 - The air of the breaths going on in the scene, a breathing's or an attending's, from the one source the ocean sounds from. It reads the breath and takes nothing from it.
 - With none, the body's own natural breathing, as in Bell & Silence, which nothing shows and nothing sounds. A breathing's coming, its rest and its going home have no breaths, so they count as none.
 - While the breath is paused no air moves, and the heart steadies.
-- Breaths in or out of under 0.5 s or over 30 s are followed as they are, for only their air is read.
+- Breaths in or out of under 0.5 s or over 30 s count as none: they are silent too, and the page says so.
 - Beats already told stand, so a breath begun, paused or stopped is heard in the heart within 3 s. Pausing the heart takes back its beats that have not sounded.
 
 ## Where

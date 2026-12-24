@@ -1385,6 +1385,7 @@ export type Leaf =
   | { name: string; bell: { count: number; interval: number } }
   | { name: string; walking: { count: number; interval: number } }
   | { name: string; passing: { rate: number } }
+  | { name: string; heart: { interval: number; variability: number; coherence: number } }
   | { name: string; attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { name: string; breathing: { count: number; inhale: number; exhale: number } }
   | { name: string; leaves: Leaf[] };
@@ -1466,6 +1467,7 @@ const LEAVES = [
   'bell',
   'attending',
   'passing',
+  'heart',
   'shoot',
 ] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
@@ -1699,6 +1701,27 @@ function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[
       if (rate?.t !== 'num' || rate.dim !== 'none' || !Number.isFinite(rate.v) || rate.v === 0)
         return own('rate', '"rate" to be a number that is not 0: seconds of the day for each second', 'rate = 1000');
       return { name, passing: { rate: rate.v } };
+    }
+    if (leaf === 'heart') {
+      const from = (field: string, dim: 'time' | 'none', least: number, most: number, write: string): number => {
+        const x = given(item, field, at);
+        const unit = dim === 'time' ? ' s' : '';
+        return x?.t === 'num' && x.dim === dim && x.v >= least && x.v <= most
+          ? x.v
+          : own(
+              field,
+              `"${field}" to be ${dim === 'time' ? 'a time' : 'a number'} from ${least} to ${most}${unit}`,
+              write,
+            );
+      };
+      return {
+        name,
+        heart: {
+          interval: from('interval', 'time', 0.5, 1.5, 'interval = 1s'),
+          variability: from('variability', 'time', 0, 0.1, 'variability = 0.06s'),
+          coherence: from('coherence', 'none', 0, 1, 'coherence = 0.9'),
+        },
+      };
     }
     if (leaf === 'attending') {
       const written = given(item, 'on', at);

@@ -54,7 +54,7 @@ export function stageAt({ count, inhale, exhale }, time) {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{still: () => boolean, wind: {breath: number, at: number}, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement}} given `wind.breath` is what the breath adds to the wind (m/s), and `wind.at` the scene's clock (s)
+ * @param {{still: () => boolean, wind: {breath: number, at: number}, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>['begin'], volume: HTMLInputElement}} given `wind.breath` is what the breath adds to the wind (m/s), and `wind.at` the scene's clock (s)
  */
 export async function createBreathing(
   { device, code, layout, group, formats, depth, stats, view },
@@ -236,10 +236,10 @@ export async function createBreathing(
         moving: () => going() !== null,
         /** (what is laid gathers, and the drop goes home) */
         stop() {
+          mine.sound.end(); // (also when another has taken its place)
           const doing = going()?.doing;
           if (!now || !doing || ['gathering', 'home'].includes(doing)) return;
           now.let = { at: time.now(), ...drawn };
-          mine.sound.end();
         },
         end() {
           mine.sound.end();

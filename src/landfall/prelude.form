@@ -275,6 +275,14 @@ let passing = object {
   input name: Text
   input rate: Number = 1000
 }
+// A heart that beats, and is only heard: from one beat to the next on average, how far one differs
+// from the next, and how much of that follows the breath.
+let heart = object {
+  input name: Text
+  input interval: Time = 1s
+  input variability: Time = 0.06s
+  input coherence: Number = 0.9
+}
 // A bell: so many strokes, one each interval. The seed's stone sounds, and a ring of light runs out over the land.
 let bell = object {
   input name: Text

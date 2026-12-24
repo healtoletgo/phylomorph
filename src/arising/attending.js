@@ -27,7 +27,7 @@ const toward = (place) => {
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
 /**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, still: () => boolean, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement,
+ * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, still: () => boolean, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>['begin'], volume: HTMLInputElement,
  *   far: (way: number[]) => number}} given `people` are things.json's; `far`: metres to the land or the sea along a way, 0
  *   for the sky
  */
@@ -161,10 +161,8 @@ export function createAttending({ attention, people, bodies, still, far, sound, 
         moving: () => now === mine,
         /** (the light goes early) */
         stop() {
-          if (now === mine && gone === Infinity) {
-            gone = time.now();
-            breath.end();
-          }
+          breath.end(); // (also when another has taken its place)
+          if (now === mine && gone === Infinity) gone = time.now();
         },
         end() {
           breath.end();

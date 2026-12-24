@@ -48,7 +48,7 @@ export function createSounds(volume) {
   let audio = /** @type {{context: AudioContext, out: AudioNode, hold: ReturnType<typeof createHold>}|null} */ (null);
   /** what each sound is made from, once made, or while it is @type {Map<string, Promise<any>>} */
   const made = new Map();
-  /** those sounding now @type {Set<{level: () => void}>} */
+  /** those sounding now @type {Set<{level: () => void, again: () => void}>} */
   const all = new Set();
   const loudness = () => Number(volume.value) ** 2;
   volume.addEventListener('input', () => {
@@ -62,6 +62,12 @@ export function createSounds(volume) {
     // (only what is too loud to sound is held back: strokes that ring over one another)
     const held = { threshold: -2, knee: 0, ratio: 20, attack: 0.001, release: 0.2 };
     const out = new GainNode(context, { gain: LEVEL });
+    let stopped = false;
+    context.onstatechange = () => {
+      const runs = context.state === 'running';
+      if (runs && stopped) for (const one of all) one.again();
+      stopped = !runs;
+    };
     out.connect(new DynamicsCompressorNode(context, held)).connect(context.destination);
     audio = { context, out, hold: createHold() };
     return audio;
@@ -79,8 +85,10 @@ export function createSounds(volume) {
    * @template T @param {string} name as in "The bell" @param {import('./processes.js').With} with_
    * @param {(context: AudioContext) => Promise<T>} make what it sounds from, made once
    * @param {(context: AudioContext, made: T, out: GainNode) => void} play
+   * @param {{again?: () => void, refused?: () => void}} then `again`: the browser had stopped the sound's clock, and it runs again, so
+   *   what was given to it is late; `refused`: it will not sound
    */
-  function begin(name, { alone, say }, make, play) {
+  function begin(name, { alone, say }, make, play, { again, refused } = {}) {
     let loud = /** @type {GainNode|null} */ (null);
     let over = false;
     async function sound() {
@@ -91,7 +99,10 @@ export function createSounds(volume) {
         const late = new Promise((done) => setTimeout(done, 1000 * WAITS));
         await Promise.race([context.resume(), late]);
         if (over) return;
-        if (!sounds()) return say(`${name} is silent: the browser has not let it begin in ${WAITS} s.`);
+        if (!sounds()) {
+          say(`${name} is silent: the browser has not let it begin in ${WAITS} s.`);
+          return refused?.();
+        }
       }
       const from = await once(name, () => make(context));
       if (over) return;
@@ -101,6 +112,7 @@ export function createSounds(volume) {
       if (Number(volume.value) === 0) say(`${name} sounds, and the volume is at 0.`);
     }
     const one = {
+      again: () => loud && again && alone(again),
       level() {
         if (loud && audio) loud.gain.setTargetAtTime(loudness(), audio.context.currentTime, 0.05);
       },

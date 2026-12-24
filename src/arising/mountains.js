@@ -14,6 +14,7 @@ import { createClouds } from './clouds.js';
 import { readCover } from './cover.js';
 import { createDraw } from './draw.js';
 import { createFalling } from './falling.js';
+import { createHeart } from './heart.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { createLook } from './look.js';
 import { createMirror } from './mirror.js';
@@ -285,6 +286,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
   const sounds = createSounds(volume);
   const breathSound = createBreathSound(sounds);
+  const heart = createHeart({ sounds, volume, air: breathSound.air });
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
     const things = await coming;
@@ -369,7 +371,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const air = Promise.all([
       createFalling(target.light, { plants: things.plants, seed: estuary.meadow.seed, weather: () => observed }),
       createAirborne(target.light, { seed: estuary.meadow.seed }),
-      createBreathing(target.light, { still, wind: windClock, sound: breathSound, volume }),
+      createBreathing(target.light, { still, wind: windClock, sound: breathSound.begin, volume }),
       createBecoming(target.light, {
         ...{ people: things.people, bodies: people, still },
         leave: (person, share) => leave(person, share),
@@ -395,7 +397,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
           bodies: people,
           still,
           far,
-          sound: breathSound,
+          sound: breathSound.begin,
           volume,
         }),
       ),
@@ -488,7 +490,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     },
     /** what plays each kind of practice, or null until it is made */
     kinds: () =>
-      breathing && walking && attending && bell && becoming ? { breathing, walking, attending, bell, becoming } : null,
+      breathing && walking && attending && bell && becoming
+        ? { breathing, walking, attending, bell, becoming, heart }
+        : null,
     owners,
     /** the scene's one clock, seconds */
     clock,

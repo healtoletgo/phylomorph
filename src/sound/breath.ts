@@ -1,7 +1,7 @@
 // The breath of Bell & Silence, as its ocean: the sea heard in a shell, which swells and brightens on the breath in, settles on
 // the breath out, and is silent where no air moves. Ported from that app's src/physio/sound.ts, number for number, with two
 // changes: what it sounds from is worked out in slices, and its loudness is worked out ahead of the time it is heard. The body
-// that breathes (body/engine.ts) is copied as it is there. Under that project's licence, the Peer Production License.
+// that breathes is body/engine.ts. Under that project's licence, the Peer Production License.
 import { type Random, rng } from './bells/math.ts';
 import { ROOMS } from './bells/room.ts';
 import { Body, DT } from './body/engine.ts';
@@ -116,7 +116,8 @@ export interface Breaths {
 
 /** How a body's breaths are heard, moment by moment. `until(t)`: the moments not yet told, up to t seconds. */
 export function moments({ count, inhale, exhale }: Breaths): (t: number) => Moment[] {
-  const body = new Body(SEED, { given: { timing: [inhale, 0, exhale, 0] } });
+  // (its heart is not used, so that needs no measuring out: `scale`)
+  const body = new Body(SEED, { given: { timing: [inhale, 0, exhale, 0] }, scale: 1 });
   const random = rng(SEED, 'breathAcoustic/grain');
   const end = count * (inhale + exhale);
   let [step, texture, fullest] = [0, 0, 0];
@@ -142,6 +143,18 @@ export function moments({ count, inhale, exhale }: Breaths): (t: number) => Mome
       });
     }
     return told;
+  };
+}
+
+/** The air of the same breaths, for a heart that follows them: how it flows at t seconds, or null when they are over. */
+export function airOf({ count, inhale, exhale }: Breaths): (t: number) => number | null {
+  const breathes = () => new Body(SEED, { given: { timing: [inhale, 0, exhale, 0] }, scale: 1 });
+  let body = breathes();
+  return (t) => {
+    if (t < 0 || t >= count * (inhale + exhale)) return null;
+    if (t < body.t) body = breathes(); // (a body only goes on: one that begins to follow later is told from the first)
+    body.advanceTo(t);
+    return body.frame().breath.airflow;
   };
 }
 
