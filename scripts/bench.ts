@@ -29,7 +29,7 @@ if (!/^[1-9]\d*x[1-9]\d*$/.test(size))
   fail(`--size is "${size}". Write instead: WIDTHxHEIGHT in whole pixels, such as 1179x2013`);
 
 const root = new URL('../', import.meta.url).pathname;
-for (const file of ['index.html', 'eye-test.js', 'arising_bg.wasm'])
+for (const file of ['index.html', 'host.js', 'arising_bg.wasm'])
   if (!existsSync(join(root, PAGE, file)))
     fail(`${PAGE}/${file} is not built. Run npm run arising, then npm run build`);
 
@@ -41,9 +41,8 @@ const file = join(dir, 'result.json');
 const run = `
   const problem = async () => {
     if (document.getElementById('problems').hidden) return;
-    const module = performance.getEntriesByType('resource').find((r) => r.name.includes('/arising/messages.js'));
-    const { messages } = await import(module.name);
-    throw new Error('the page reported a problem. Its messages:\\n' + messages.map((m) => m.label).join('\\n'));
+    const told = window.arisingMessages.map((m) => m.label).join('\\n');
+    throw new Error('the page reported a problem. Its messages:\\n' + told);
   };
   const pause = () => new Promise((r) => setTimeout(r, 100));
   let done = false;

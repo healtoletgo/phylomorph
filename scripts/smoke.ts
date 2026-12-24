@@ -209,7 +209,8 @@ const pages = [
   ),
 ].filter((p) => (only ? p.includes(only) : !p.startsWith('bedrock/')));
 if (pages.includes('arising/index.html')) {
-  const { scenes } = await import(join(DOCS, 'arising/scenes.js'));
+  // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
+  const { scenes } = await import('../src/arising/scenes.js');
   for (const id of Object.keys(scenes)) {
     if (id !== 'day') pages.push(`arising/index.html?${id}`);
   }

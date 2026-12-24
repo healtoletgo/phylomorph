@@ -21,6 +21,8 @@ document.addEventListener(
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && ['+', '=', '-', '0'].includes(event.key)) event.preventDefault();
 });
+// for the scripts that watch the page: every message so far
+window.arisingMessages = messages;
 const statusLine = el('status');
 message(statusLine.textContent);
 let operation = 'Opening Arising';

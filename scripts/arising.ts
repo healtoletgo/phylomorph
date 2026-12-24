@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { buildSync } from 'esbuild';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { type BuildOptions, build, type Plugin } from 'esbuild';
 import { landText } from './arising-land.ts';
 
 const out = 'docs/phylomorph/arising';
@@ -16,26 +17,45 @@ execFileSync(
 execFileSync(process.execPath, ['scripts/arising-controls.ts', '--generate'], { stdio: 'inherit' });
 writeFileSync('src/arising/v8.json', landText); // the scene's land, from v8.form
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
-for (const name of readdirSync('src/arising')) {
-  if (name.endsWith('.ts')) continue; // bundled below
-  const data = readFileSync(`src/arising/${name}`, 'utf8');
-  writeFileSync(`${out}/${name}`, data.replaceAll('BUILD_ID', id).replaceAll(/\.js(['"])/g, `.js?v=${id}$1`));
+const glue = `${out}/arising.js`;
+writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));
+// The scripts of an earlier build are taken away: the page loads the few named below, joined, and not a file a module
+// (78 of them, each found only when the one before it had come).
+for (const name of readdirSync(out)) {
+  if (name.endsWith('.js') && name !== 'arising.js') unlinkSync(`${out}/${name}`);
 }
-// What is ported from Landfall by running its own code (the plants' shapes) is bundled with that code.
-buildSync({
-  entryPoints: readdirSync('src/arising')
-    .filter((name) => name.endsWith('.ts'))
-    .map((name) => `src/arising/${name}`),
-  bundle: true,
-  format: 'esm',
-  outdir: out,
-  logLevel: 'error',
-});
+for (const name of readdirSync('src/arising')) {
+  if (!/\.(html|css)$/.test(name)) continue;
+  const text = readFileSync(`src/arising/${name}`, 'utf8').replaceAll('BUILD_ID', id);
+  writeFileSync(`${out}/${name}`, text.replaceAll(/\.js(['"])/g, `.js?v=${id}$1`));
+}
+/** the kernel's own script lies where wasm-bindgen wrote it, some modules are TypeScript */
+const modules: Plugin = {
+  name: 'modules',
+  setup(at) {
+    at.onResolve({ filter: /^\.\/.*\.js$/ }, ({ path, resolveDir }) => {
+      if (path === './arising.js') return { path: resolve(glue) };
+      const js = resolve(resolveDir, path);
+      return { path: existsSync(js) ? js : js.replace(/\.js$/, '.ts') };
+    });
+    at.onLoad({ filter: /src\/arising\/[^/]*\.js$/ }, ({ path }) => ({
+      contents: readFileSync(path, 'utf8').replaceAll('BUILD_ID', id),
+      loader: 'js',
+    }));
+  },
+};
+const joined: BuildOptions = {
+  ...{ bundle: true, format: 'esm', outdir: out, logLevel: 'error', plugins: [modules] },
+};
+await Promise.all([
+  // the page; what only some scenes load is in files of its own
+  build({ ...joined, entryPoints: ['src/arising/host.js'], splitting: true, chunkNames: '[name]-[hash]' }),
+  // the workers (worker.js)
+  build({ ...joined, entryPoints: ['src/arising/ground-cover.ts', 'src/arising/plant-pieces.ts'] }),
+]);
 const { things } = await import('./arising-things.ts'); // (it reads the v8.json written above)
 const { json, bin, inside } = await things();
 writeFileSync(`${out}/things.json`, JSON.stringify(json));
 writeFileSync(`${out}/people.bin`, bin);
 writeFileSync(`${out}/within.bin`, inside);
-const glue = `${out}/arising.js`;
-writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));
 writeFileSync(`${out}/built.txt`, `${id}\n`);
