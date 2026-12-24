@@ -202,11 +202,15 @@ export function visible(view, plants, reach, first, behind) {
   for (let i = 0; i < count; i++) {
     let seen = first[i + 1] > first[i] && !behind[i];
     if (seen) {
-      const [out, up] = [reach[2 * i], reach[2 * i + 1]];
-      const [x, y, z] = [plants[i * PLANT], plants[i * PLANT + 1] + up / 2, -plants[i * PLANT + 2]];
-      const ball = 1.1 * Math.hypot(out, up / 2) + 0.3;
-      if (flat) seen = sides.every((n) => n[0] * x + n[1] * y + n[2] * z > -ball);
-      else {
+      const out = reach[2 * i];
+      const up = reach[2 * i + 1];
+      const x = plants[i * PLANT];
+      const y = plants[i * PLANT + 1] + up / 2;
+      const z = -plants[i * PLANT + 2];
+      const ball = 1.1 * Math.sqrt(out * out + (up * up) / 4) + 0.3; // (Math.hypot is several times slower)
+      if (flat) {
+        for (let k = 0; k < 4 && seen; k++) seen = sides[k][0] * x + sides[k][1] * y + sides[k][2] * z > -ball;
+      } else {
         const far = Math.hypot(x, y, z);
         const off = Math.acos(Math.max(-1, Math.min(1, (f[0] * x + f[1] * y + f[2] * z) / far)));
         seen = far <= ball || off - Math.asin(ball / far) < widest;

@@ -208,10 +208,12 @@ export function frustum(view, margin) {
 // and highest, and whether a ridge hides it. They are kept between listings (until the terrain changes, or this many are kept), so a moving view works out only what it projects.
 const BLOCKS_KEPT = 300000;
 const blocks = new Map();
+/** the lowest and highest ground of each near cell (under 12 m, so a few hundred) */
+const nearCells = new Map();
 let cacheEye = Number.NaN;
 let cacheTerrain = null;
 // the listing's scratch, kept between listings: the cells as a Float32Array that grows (4 numbers a block), and the blocks of
-// a ring as flat numbers (6 a block: i, j, ax, ay, w, need)
+// a ring as flat numbers (6 a block: i, j, ax, ay, w, the slots it draws)
 let cellBuf = new Float32Array(4096);
 let cellCount = 0;
 const mine = [];
@@ -221,7 +223,11 @@ const pushCell = (a, b, c, d) => {
     grown.set(cellBuf);
     cellBuf = grown;
   }
-  cellBuf.set([a, b, c, d], 4 * cellCount++);
+  const at = 4 * cellCount++;
+  cellBuf[at] = a;
+  cellBuf[at + 1] = b;
+  cellBuf[at + 2] = c;
+  cellBuf[at + 3] = d;
 };
 
 /** One line a ring for the benchmark's report, worked out only when asked. */
@@ -254,6 +260,12 @@ function listCells(view, grass, terrain) {
   const reach = Math.min(ENDS.at(-1), (0.5 * (grass[0] + grass[1])) / (3 * px)) * 1.001;
   const rings = [];
   cellCount = 0;
+  const [bearingX, bearingZ, cosSpread, sinSpread] = [
+    Math.sin(bearing),
+    Math.cos(bearing),
+    Math.cos(spread),
+    Math.sin(spread),
+  ];
   const smooth = (a, b, x) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
@@ -264,6 +276,7 @@ function listCells(view, grass, terrain) {
   const eyeHeight = terrain.heights[0] + clearance;
   if (cacheEye !== eyeHeight || cacheTerrain !== terrain) {
     blocks.clear();
+    nearCells.clear();
     cacheEye = eyeHeight;
     cacheTerrain = terrain;
   }
@@ -300,6 +313,9 @@ function listCells(view, grass, terrain) {
     const lo = Math.floor(-last / size) - 1;
     const hi = Math.ceil(last / size) + 1;
     mine.length = 0;
+    // what a block draws is rounded up to 3, 6, 12, ... up to the ring's own
+    const whole = slotsOf(mostSub * sub * sub, 1);
+    const found = new Set();
     // one block of w x w sub-cells at (ax, ay) of cell (i, j): list it, split it, or leave it out
     const visit = (i, j, ax, ay, w) => {
       const x0 = (i + ax / sub) * size;
@@ -307,17 +323,24 @@ function listCells(view, grass, terrain) {
       const z0 = (j + ay / sub) * size;
       const z1 = (j + (ay + w) / sub) * size;
       // the block holds roots in [x0, x1) and a root may stray 6 mm: its nearest and its farthest point
-      const nearest = Math.hypot(Math.max(0, x0, -x1), Math.max(0, z0, -z1)) - 0.01;
-      const farthest = Math.hypot(Math.max(Math.abs(x0), Math.abs(x1)), Math.max(Math.abs(z0), Math.abs(z1))) + 0.01;
-      if (nearest >= end || farthest <= near) return;
+      // (square roots, not Math.hypot, which is several times slower: this runs for every block)
+      const byX = x0 > 0 ? x0 : x1 < 0 ? -x1 : 0;
+      const byZ = z0 > 0 ? z0 : z1 < 0 ? -z1 : 0;
+      const nearest = Math.sqrt(byX * byX + byZ * byZ) - 0.01;
+      if (nearest >= end) return;
+      const toX = Math.max(-x0, x1);
+      const toZ = Math.max(-z0, z1);
+      const farthest = Math.sqrt(toX * toX + toZ * toZ) + 0.01;
+      if (farthest <= near) return;
       const xc = 0.5 * (x0 + x1);
       const zc = 0.5 * (z0 + z1);
-      const radius = 0.5 * Math.hypot(x1 - x0, z1 - z0) + 0.01;
-      const d = Math.hypot(xc, zc);
+      const radius = 0.5 * Math.sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) + 0.01;
+      const d = Math.sqrt(xc * xc + zc * zc);
       if (!all && d > radius) {
-        let off = Math.abs(Math.atan2(xc, zc) - bearing);
-        off = Math.min(off, 2 * Math.PI - off);
-        if (off > spread + Math.asin(Math.min(1, radius / d))) return;
+        // wholly to one side: further round from the view's bearing than the view's half width and the block's own
+        const own = radius / d;
+        const past = cosSpread * Math.sqrt(1 - own * own) - sinSpread * own;
+        if ((spread <= Math.PI / 2 || own < sinSpread) && xc * bearingX + zc * bearingZ < d * past) return;
       }
       const most = mostSub * w * w;
       const near3 = k < FACING_FROM;
@@ -325,18 +348,22 @@ function listCells(view, grass, terrain) {
       // bend, reach this far above the ground and sideways
       if (near3 && mode < 0.5) {
         const reachUp = 1.5 * Math.max(grass[0], grass[1]) + 0.1;
-        let floor = Infinity,
-          roof = -Infinity;
-        for (let c = 0; c < 4; c++) {
-          const x = c & 1 ? x1 : x0;
-          const z = c & 2 ? z1 : z0;
-          const h = groundAt(terrain.heights, x, z, eyeHeight, false).h - eyeHeight;
-          floor = Math.min(floor, h);
-          roof = Math.max(roof, h);
+        const id = (k * 128 + i + 64) * 128 + j + 64;
+        let cell = nearCells.get(id);
+        if (!cell) {
+          cell = { floor: Infinity, roof: -Infinity };
+          for (let c = 0; c < 4; c++) {
+            const h = groundAt(terrain.heights, c & 1 ? x1 : x0, c & 2 ? z1 : z0, eyeHeight, false).h - eyeHeight;
+            cell.floor = Math.min(cell.floor, h);
+            cell.roof = Math.max(cell.roof, h);
+          }
+          nearCells.set(id, cell);
         }
+        const { floor, roof } = cell;
         if (outside(x0 - reachUp, x1 + reachUp, floor - 0.3, roof + 0.3 + reachUp, z0 - reachUp, z1 + reachUp)) return;
       }
       let facing = near3 ? 1 : 0;
+      let kept = null;
       let minX = Infinity,
         maxX = -Infinity,
         minY = Infinity,
@@ -358,6 +385,9 @@ function listCells(view, grass, terrain) {
             low: Infinity,
             high: -Infinity,
             hidden: null,
+            // what it needs, and the size of a pixel that was worked out for
+            need: 0,
+            px: Number.NaN,
           };
           for (let b = 0; b <= n; b++)
             for (let a = 0; a <= n; a++) {
@@ -372,6 +402,7 @@ function listCells(view, grass, terrain) {
           blocks.set(id, block);
         }
         if (block.facing <= 0) return;
+        kept = block;
         ({ low, high } = block);
         // wholly outside a side of the frustum (a perspective view; the block's ground between its points, and the
         // blades' height and bend, widen the box): nothing of it can show, even where part of it is behind the Eye
@@ -411,28 +442,32 @@ function listCells(view, grass, terrain) {
         return;
       }
       let need = slotsOf(most, 1);
-      if (!near3) {
-        let keep = 0;
-        const dLo = Math.max(nearest, near, 0.01);
-        const dHi = Math.max(farthest, dLo);
-        for (let n = 0; n <= 6; n++) keep = Math.max(keep, keepAt(k, dLo + ((dHi - dLo) * n) / 6, facing));
-        need = slotsOf(most, keep);
+      if (kept) {
+        if (kept.px !== px) {
+          let keep = 0;
+          const dLo = Math.max(nearest, near, 0.01);
+          const dHi = Math.max(farthest, dLo);
+          for (let n = 0; n <= 6; n++) keep = Math.max(keep, keepAt(k, dLo + ((dHi - dLo) * n) / 6, facing));
+          kept.need = slotsOf(most, keep);
+          kept.px = px;
+        }
+        need = kept.need;
       }
-      if (need > 0) mine.push(i, j, ax, ay, w, need);
+      if (need <= 0) return;
+      const slots = Math.min(whole, TUFT * 2 ** Math.ceil(Math.log2(need / TUFT)));
+      found.add(slots);
+      mine.push(i, j, ax, ay, w, slots);
     };
     for (let j = lo; j <= hi; j++) for (let i = lo; i <= hi; i++) visit(i, j, 0, 0, sub);
-    // the blocks that need the same slots draw together: buckets of 3, 6, 12, ... up to the ring's own
+    // the blocks that need the same slots draw together, the fewest first, each in the order it was found
     const groups = [];
-    const bucket = (n) => Math.min(slotsOf(mostSub * sub * sub, 1), TUFT * 2 ** Math.ceil(Math.log2(n / TUFT)));
-    const order = Array.from({ length: mine.length / 6 }, (_, n) => n);
-    order.sort((p, q) => bucket(mine[6 * p + 5]) - bucket(mine[6 * q + 5]));
-    for (const n of order) {
-      const at = 6 * n;
-      const sl = bucket(mine[at + 5]);
-      if (!groups.length || groups.at(-1).slots !== sl)
-        groups.push({ ring: k, first: cellCount, count: 0, slots: sl, segs: SEGS[k] });
-      groups.at(-1).count++;
-      pushCell(mine[at], mine[at + 1], k + 16 * Math.log2(mine[at + 4]), mine[at + 2] * 256 + mine[at + 3]);
+    for (const slots of [...found].sort((p, q) => p - q)) {
+      const group = { ring: k, first: cellCount, count: 0, slots, segs: SEGS[k] };
+      for (let at = 0; at < mine.length; at += 6)
+        if (mine[at + 5] === slots)
+          pushCell(mine[at], mine[at + 1], k + 16 * Math.log2(mine[at + 4]), mine[at + 2] * 256 + mine[at + 3]);
+      group.count = cellCount - group.first;
+      groups.push(group);
     }
     allGroups.push(...groups);
     const count1 = cellCount - first;
