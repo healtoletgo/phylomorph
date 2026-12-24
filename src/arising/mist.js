@@ -37,11 +37,19 @@ fn mistAt(at: vec3f, land: f32, moved: vec2f, footprint: f32) -> f32 {
 /** the land under each place along one ray */
 struct Under { azimuth: TerrainAzimuth, flat_: f32 }
 fn underRay(way: vec3f) -> Under { return Under(terrainAzimuth(way.xz), length(way.xz)); }
-fn landUnder(u: Under, d: f32) -> f32 { return terrainSurface(d * u.flat_, vec2f(1.0, 0.0), u.azimuth).x; }
+fn landUnder(u: Under, d: f32) -> f32 {
+  // (the height alone, straight from the grid: the rings go out evenly by this logarithm)
+  let row = min(log(1.0 + d * u.flat_ / terrainR0) / terrainDu, f32(terrainRings) - 0.001);
+  let i = u32(row);
+  return max(mix(terrainRing(i, u.azimuth), terrainRing(i + 1u, u.azimuth), fract(row)), terrainSea);
+}
 /** the light it scatters: the sky's from all round, and the sun's, most of it onward */
 fn mistLight(at: vec3f) -> vec3f {
   let onward = 0.16 + 0.9 * pow(max(dot(normalize(at), lightWay()), 0.0), 8.0);
-  return weathered(fill_evaluate(vec3f(0.0, 1.0, 0.0)) * 0.85 + direct_evaluate(vec3f(0.0)) * onward * 0.55, at);
+  let colour = fill_evaluate(vec3f(0.0, 1.0, 0.0)) * 0.85 + direct_evaluate(vec3f(0.0)) * onward * 0.55;
+  // (so near, the air before it is nothing that shows)
+  if dot(at, at) < 2500.0 { return byNight(colour); }
+  return weathered(colour, at);
 }
 /** all of it before a place: its light, and the share it hides */
 fn mistBefore(at: vec3f) -> vec4f {
