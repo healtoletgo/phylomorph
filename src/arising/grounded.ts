@@ -184,7 +184,9 @@ function endOf(make: Maker, limb: LimbShape, i: number, moment: Moment, free: En
   const both = down && next;
   const side = limb.name.endsWith('.R') ? 0 : 1;
   const far = both ? long(flatOf(less(next.at, down.at))) : 0;
-  const steps = both && far > 0.04;
+  // (a foot turning over its toes, ball to instep or back, slides on them and never leaves the ground)
+  const onToes = [a.down, b.down].some((set) => set?.word.startsWith('instep'));
+  const steps = both && far > 0.04 && !onToes;
   const sitting = (key: Key): boolean => Boolean(bearerOf(key.stance, 'seat'));
   const lone = down ? (sitting(to) ? [0.75, 1] : [0.3, 0.9]) : sitting(from) ? [0, 0.35] : [0.05, 0.75];
   const [s, e] = steps ? [0.45 * side, 0.55 + 0.45 * side] : both ? [0, 1] : (lone as [number, number]);
@@ -275,10 +277,13 @@ export function gapsOf(make: Maker, held: Moment): { bearer: Bearer; gap: number
     gap: Math.max(...(make.shapes.patches.get(bearer) as Points[]).map((points) => over(make, held, sk, points))),
   }));
 }
-/** how far the body has to come down for a knee that bears to meet the ground, metres: a seat or hips that bear have
- * the body down already, and the knee is turned down to them (knelt) */
-function toKnees(make: Maker, moment: Moment, sk: Skeleton): number {
-  if (sits(moment, 'seat') || sits(moment, 'hips')) return 0;
+/** how far the body has to come down, its limbs now laid, for what bears it to meet the ground, metres: its seat or
+ * hips, whose skin the legs pull as they turn; or with neither, a knee (the knees beside a seat are turned, knelt) */
+function toRest(make: Maker, moment: Moment, sk: Skeleton): number {
+  const [seat, hips] = [sits(moment, 'seat'), sits(moment, 'hips')];
+  const weight = Math.max(seat, hips);
+  if (weight > 0)
+    return weight * (over(make, moment, sk, seat >= hips ? make.shapes.seat : make.shapes.hips) + GIVE.trunk);
   let down = 0;
   for (const side of ['L', 'R'] as const) {
     const share = sits(moment, `knee.${side}`);
@@ -366,7 +371,13 @@ function within(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): void {
       if (short > 0) shifted(sk, times(unit(reach), short * end.weight));
     });
   const gap = over(make, moment, sk, make.shapes.trunk) + GIVE.trunk;
-  if (gap < 0) shifted(sk, [0, -gap, 0]);
+  if (gap >= 0) return;
+  shifted(sk, [0, -gap, 0]);
+  carried(ends, -gap);
+}
+/** a free end goes where the body goes; one that bears stays where it was set down */
+function carried(ends: End[], rise: number): void {
+  for (const end of ends) end.at = plus(end.at, [0, rise, 0], 1 - end.weight);
 }
 /** takes a foot that would pass through its own hip on the way out to that side of it: a leg never folds much
  * tighter than in the nearer of the two poses it moves between */
@@ -385,11 +396,13 @@ function clear(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): void {
 }
 /** A limb's knee or elbow is one number, its swivel: how far round the line from root to end it has gone, from where
  * it would be for a line that way. That place is told smoothly by the line alone, save for one direction of the line,
- * which is put where no leg or arm goes: a leg up and out to its own side; an arm back and across the body. */
+ * which is put where no leg or arm goes: a leg up, back and across the body; an arm back and across it. The further a
+ * line is from the middle of where its limb goes, the faster that place turns under it, so the middle is in the middle:
+ * a leg down, forward and out. */
 function unswivelled(limb: LimbShape, i: number, way: V): V {
   const out = i % 2 === 0 ? 1 : -1;
-  const usual: V = limb.arm ? unit([0.7 * out, -0.2, 0.7]) : unit([-0.7 * out, -0.7, 0]);
-  const across: V = limb.arm ? unit(cross(usual, [0, 1, 0])) : [0, 0, 1];
+  const usual: V = limb.arm ? unit([0.7 * out, -0.2, 0.7]) : unit([0.5 * out, -0.5, 0.7]);
+  const across = unit(cross(usual, [0, 1, 0]));
   const side = turned(turnTo(usual, way), across);
   return unit(plus(side, way, -dot(side, way)));
 }
@@ -416,8 +429,8 @@ function layLimb(make: Maker, moment: Moment, sk: Skeleton, i: number, end: End,
   const lower = frameTo(limb.ways[1], limb.hinge, less(to, mid), hinge);
   const parent = sk.wq[make.body.h.parents[up] as number] as Q;
   // the free end keeps the pose's own turn at its joint
-  const carried = qmul(lower, slerp(moment.from.limbs[i]?.rel as Q, moment.to.limbs[i]?.rel as Q, moment.share));
-  const ended = slerp(carried, end.q, end.weight);
+  const kept = qmul(lower, slerp(moment.from.limbs[i]?.rel as Q, moment.to.limbs[i]?.rel as Q, moment.share));
+  const ended = slerp(kept, end.q, end.weight);
   // the forearm turns half as far as the hand does about it
   let twist: Q = [0, 0, 0, 1];
   if (limb.arm) {
@@ -468,9 +481,13 @@ function laidOn(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): Skeleto
     // (a thigh a person sits by gives further, as the seat beside it does)
     const thighs = over(make, moment, done, make.shapes.limbed) + SPREADS * sits(moment, 'seat');
     const body = Math.min(thighs, over(make, moment, done, make.shapes.trunk));
-    // (what sinks comes first; then a knee that bears is brought down to the ground)
+    // (what sinks comes first; then what bears the trunk is brought down to the ground, as far as nothing else
+    // would sink for it)
     const sinks = -(body + GIVE.trunk);
-    const rise = sinks > 0.002 ? sinks : Math.min(-toKnees(make, moment, done), 0);
+    // (a seat comes down only as far as its thighs let it; a knee leads the body down)
+    const trunked = sits(moment, 'seat') || sits(moment, 'hips');
+    const down = Math.max(toRest(make, moment, done), 0);
+    const rise = sinks > 0.002 ? sinks : -(trunked ? Math.min(down, Math.max(-sinks, 0)) : down);
     let again = Math.abs(rise) > 0.002;
     make.shapes.ends.forEach((points, i) => {
       const sunk = -(over(make, moment, done, points) + GIVE.trunk);
@@ -481,6 +498,8 @@ function laidOn(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): Skeleto
     if (!again) break;
     if (Math.abs(rise) > 0.002) {
       lifted(make, sk, ends, rise);
+      // (hands stay where they are when the body comes down: they are near the ground already)
+      carried(rise > 0 ? ends : ends.filter((_, i) => !make.shapes.limbs[i]?.arm), rise);
       q.set(sk.wq[0] as Q, 0);
     }
   }

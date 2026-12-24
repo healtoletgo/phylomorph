@@ -238,7 +238,7 @@ export function shapesOf(body: Body, flesh: Flesh, names: readonly string[]): Sh
       seat: cover(seat, 0.025),
       hips: cover(hips, 0.03),
       trunk: cover(torso, 0.03),
-      limbed: cover(limbed, 0.02),
+      limbed: cover(limbed, 0.018),
       ends: own.map((list) => cover(list, 0.018)),
     },
   };
