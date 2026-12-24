@@ -51,10 +51,10 @@ const ease = (x) => {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{rocks: {x: number, z: number, width: number}[], levels: Float32Array, still: () => boolean, time: import('./time.js').Time}} given `rocks` as things.json
+ * @param {{rocks: {x: number, z: number, width: number}[], levels: Float32Array, still: () => boolean}} given `rocks` as things.json
  *   has them, `levels` the river's (water-store.js)
  */
-export async function createWalking(context, { rocks, levels, still, time }) {
+export async function createWalking(context, { rocks, levels, still }) {
   const { device, code, layout, group, formats, depth, stats, view, hits } = context;
   const gpu = allocator(device, stats);
   const own = device.createBindGroupLayout({
@@ -85,6 +85,8 @@ export async function createWalking(context, { rocks, levels, still, time }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** @type {{at: number[], way: number[], side: number, falls: number}[]} each print, and when it falls: seconds from the first */
   let prints = [];
+  /** the walk they are of @type {{time: import('./time.js').Time, alone: (work: () => void) => void}|null} */
+  let now = null;
   let began = 0;
   let long = 0;
   /** when it was let go, seconds (Infinity: it was not) */
@@ -93,32 +95,34 @@ export async function createWalking(context, { rocks, levels, still, time }) {
   let bound = /** @type {GPUBindGroup|null} */ (null);
   let seen = /** @type {GPUTextureView|null} */ (null);
   /** the share of a print that is lit */
-  function lit({ falls }, now) {
-    const t = now - began;
-    if (still()) return Number(now < gone && t < long);
-    const last = 1 - ease((now - gone) / 1.2);
+  function lit({ falls }, at) {
+    const t = at - began;
+    if (still()) return Number(at < gone && t < long);
+    const last = 1 - ease((at - gone) / 1.2);
     return ease((t - falls) / COMES) * (1 - ease((t - falls - COMES - STAYS) / GOES)) * last;
+  }
+  function end() {
+    prints = [];
+    now = null;
+  }
+  function prepare() {
+    if (!now || !held) return;
+    const at = now.time.now();
+    if (at - began > long || at > gone + 1.2) return end();
+    const picture = hits();
+    if (picture && picture !== seen) {
+      seen = picture;
+      bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: picture }] });
+    }
+    const dark = 1 - ease((view()[21] + 0.08) / 0.2);
+    const values = prints.flatMap((one) => [...one.at, lit(one, at), ...one.way, one.side, dark]);
+    device.queue.writeBuffer(held, 0, Float32Array.from(values));
   }
   return {
     name: 'walking',
-    pause: time.pause,
-    resume: time.resume,
-    prepare() {
-      if (!prints.length || !held) return;
-      const now = time.now();
-      if (now - began > long || now > gone + 1.2) {
-        prints = [];
-        return;
-      }
-      const picture = hits();
-      if (picture && picture !== seen) {
-        seen = picture;
-        bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: picture }] });
-      }
-      const dark = 1 - ease((view()[21] + 0.08) / 0.2);
-      const values = prints.flatMap((one) => [...one.at, lit(one, now), ...one.way, one.side, dark]);
-      device.queue.writeBuffer(held, 0, Float32Array.from(values));
-    },
+    /** what one takes when it begins (processes.js) */
+    ...{ needs: ['steps'], uses: [] },
+    prepare: () => now?.alone(prepare),
     blended(pass, format) {
       if (!prints.length || !held || !bound) return;
       pass.setPipeline(pipelines.get(format));
@@ -133,10 +137,9 @@ export async function createWalking(context, { rocks, levels, still, time }) {
     destroy() {
       if (held) gpu.free(held);
     },
-    /** Walk along the bearing of `gaze`. What comes back is where to look, or why there is nowhere to walk.
-     * @param {{count: number, interval: number}} of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
-     * @returns {{gaze: {yaw: number, pitch: number, fov: number}} | {hidden: string}} */
-    start({ count, interval }, _view, gaze) {
+    /** Walk along the bearing of `gaze`. @param {{count: number, interval: number}} of @param {any} _view
+     * @param {{yaw: number, pitch: number, fov: number}} gaze @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
+    begin({ count, interval }, _view, gaze, { time, alone }) {
       if (!land) throw new Error('Walking: set the terrain (setTerrain) before it starts.');
       const { height, water, eye } = land;
       const way = [Math.sin(gaze.yaw * rad), Math.cos(gaze.yaw * rad)];
@@ -160,26 +163,32 @@ export async function createWalking(context, { rocks, levels, still, time }) {
         const { VERTEX, COPY_DST } = GPUBufferUsage;
         held = gpu.buffer({ label: 'Arising footprints', size, usage: VERTEX | COPY_DST });
       }
+      const mine = { time, alone };
+      now = mine;
       began = time.now();
       long = (count - 1) * interval + COMES + STAYS + GOES;
       gone = Infinity;
       const middle = prints[Math.floor(prints.length / 2)].at;
       const pitch = Math.atan2(middle[1], Math.hypot(middle[0], middle[2])) / rad + 5;
-      return { gaze: { yaw: gaze.yaw, pitch, fov: Math.max(46, gaze.fov) } };
-    },
-    /** Put them out early. Whether there were any. */
-    letGo() {
-      if (!prints.length || gone < Infinity) return false;
-      gone = time.now();
-      return true;
+      return {
+        gaze: { yaw: gaze.yaw, pitch, fov: Math.max(46, gaze.fov) },
+        moving: () => now === mine,
+        /** (they are put out early) */
+        stop() {
+          if (now === mine && gone === Infinity) gone = time.now();
+        },
+        end: () => now === mine && end(),
+        /** Whether a point of the picture is on a print that is lit; `finger` is its least reach, pixels. */
+        find: (v, w, h, x, y, finger) =>
+          now === mine &&
+          prints.some((one) => {
+            const place = /** @type {[number, number, number]} */ (one.at);
+            const at = lit(one, time.now()) > 0.1 && project(v, place, w, h);
+            return at && Math.hypot(x - at[0], y - at[1]) < finger;
+          }),
+      };
     },
     /** Whether one is going on. */
-    moving: () => prints.length > 0,
-    /** Whether a point of the picture is on a print that is lit; `finger` is its least reach, pixels. */
-    find: (v, w, h, x, y, finger) =>
-      prints.some((one) => {
-        const at = lit(one, time.now()) > 0.1 && project(v, /** @type {[number, number, number]} */ (one.at), w, h);
-        return at && Math.hypot(x - at[0], y - at[1]) < finger;
-      }),
+    moving: () => now !== null,
   };
 }

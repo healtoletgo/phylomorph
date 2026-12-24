@@ -29,13 +29,13 @@ const toward = (place) => {
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
 /**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, time: import('./time.js').Time, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean,
+ * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean,
  *   far: (way: number[]) => number}} given `people` are things.json's, `levels` the water's; `far`: metres to the land or the sea along a way, 0
  *   for the sky
  */
-export function createAttending({ attention, time, people, bodies, levels, still, far }) {
+export function createAttending({ attention, people, bodies, levels, still, far }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
-  /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, lead: (gaze: Gaze, first: boolean) => void}|null} */
+  /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, with_: import('./processes.js').With, time: import('./time.js').Time}|null} */
   let now = null;
   /** when it was let go, seconds (Infinity: it was not) */
   let gone = Infinity;
@@ -92,82 +92,86 @@ export function createAttending({ attention, time, people, bodies, levels, still
     const near = (2 * Math.atan(1.6 / distance)) / rad;
     return { at, gaze: { yaw: Math.atan2(foot[0], foot[2]) / rad, pitch, fov: Math.max(12, near) }, foot };
   }
+  function prepare() {
+    if (!now) return;
+    // (a selection takes the light at once)
+    if (!now.with_.lit()) return end();
+    const { seen, breaths, inhale, exhale } = now;
+    const [t, breath] = [now.time.now() - now.began, inhale + exhale];
+    const each = breaths * breath;
+    if (t >= each * seen.length || now.time.now() > gone + GOES) {
+      now = null;
+      return attention.clear();
+    }
+    const i = Math.floor(t / each);
+    const [there, inBreath] = [t - i * each, t % breath];
+    const one = seen[i];
+    if (i !== index) {
+      index = i;
+      if (i) now.with_.lead(one.gaze);
+    }
+    const last = there >= each - exhale;
+    if (last && sent < i && one.foot && !still() && gone === Infinity) {
+      sent = i;
+      const next = seen[i + 1]?.foot;
+      const { way, distance } = toward(one.foot);
+      const reach = next ? Math.hypot(...next.map((n, k) => n - one.foot[k])) : 1.7 * distance;
+      attention.runOut(way, distance, 1.15 * reach, exhale);
+    }
+    const comes = there < inhale ? 0 : LEAST;
+    const rising = inBreath < inhale;
+    const x = rising ? ease(inBreath / inhale) : ease(1 - (inBreath - inhale) / exhale);
+    const from = rising ? comes : last ? 0 : LEAST;
+    const goes = Math.max(0, 1 - Math.max(0, now.time.now() - gone) / GOES);
+    const strength = still() ? Number(gone === Infinity) : (from + (1 - from) * x) * goes;
+    attention.lead(one.at(still() ? 0.5 : there / each), strength);
+  }
+  function end() {
+    now = null;
+  }
   return {
     name: 'attending',
-    pause: time.pause,
-    resume: time.resume,
-    prepare() {
-      if (!now) return;
-      const { seen, breaths, inhale, exhale } = now;
-      const [t, breath] = [time.now() - now.began, inhale + exhale];
-      const each = breaths * breath;
-      if (t >= each * seen.length || time.now() > gone + GOES) {
-        now = null;
-        attention.clear();
-        return;
-      }
-      const i = Math.floor(t / each);
-      const [there, inBreath] = [t - i * each, t % breath];
-      const one = seen[i];
-      if (i !== index) {
-        index = i;
-        if (i) now.lead(one.gaze, false);
-      }
-      const last = there >= each - exhale;
-      if (last && sent < i && one.foot && !still() && gone === Infinity) {
-        sent = i;
-        const next = seen[i + 1]?.foot;
-        const { way, distance } = toward(one.foot);
-        const reach = next ? Math.hypot(...next.map((n, k) => n - one.foot[k])) : 1.7 * distance;
-        attention.runOut(way, distance, 1.15 * reach, exhale);
-      }
-      const comes = there < inhale ? 0 : LEAST;
-      const rising = inBreath < inhale;
-      const x = rising ? ease(inBreath / inhale) : ease(1 - (inBreath - inhale) / exhale);
-      const from = rising ? comes : last ? 0 : LEAST;
-      const goes = Math.max(0, 1 - Math.max(0, time.now() - gone) / GOES);
-      const strength = still() ? Number(gone === Infinity) : (from + (1 - from) * x) * goes;
-      attention.lead(one.at(still() ? 0.5 : there / each), strength);
-    },
+    /** what one takes when it begins (processes.js) */
+    ...{ needs: ['light', 'breath'], uses: [] },
+    prepare: () => now?.with_.alone(prepare),
     setTerrain(packed) {
       land = ground(packed.slice(0, columns * (rings + 1)), packed[0] + clearance, levels);
     },
-    destroy() {
-      now = null;
-    },
-    /** Begin. What comes back is where to look first and what was passed over, or why there is nothing to attend to.
-     * @param {{on: any[], breaths: number, inhale: number, exhale: number}} of @param {any} v the view @param {Gaze} gaze where
-     *   one looked before @param {{lead: (gaze: Gaze, first: boolean) => void}} with_ `lead` turns the gaze to the next
-     * @returns {{gaze: Gaze, passed: string} | {hidden: string}} */
-    start({ on, breaths, inhale, exhale }, v, gaze, { lead }) {
+    destroy: end,
+    /** Begin. @param {{on: any[], breaths: number, inhale: number, exhale: number}} of @param {any} v the view
+     * @param {Gaze} gaze where one looked before @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
+    begin({ on, breaths, inhale, exhale }, v, gaze, with_) {
       const all = on.map((thing) => find(thing, v, gaze));
       const seen = /** @type {Seen[]} */ (all.filter((one) => !('hidden' in one)));
       const passed = [...new Set(all.map((one) => ('hidden' in one ? one.hidden : '')))].join(' ').trim();
       if (!seen.length) return { hidden: passed };
-      now = { seen, breaths, inhale, exhale, began: time.now(), lead };
+      const { time } = with_;
+      const mine = { seen, breaths, inhale, exhale, began: time.now(), with_, time };
+      now = mine;
       [index, sent, gone] = [-1, -1, Infinity];
-      return { gaze: seen[0].gaze, passed };
-    },
-    /** Let the light go early. Whether there was any. */
-    letGo() {
-      if (!now || gone < Infinity) return false;
-      gone = time.now();
-      return true;
-    },
-    /** A selection takes the light, at once. */
-    yield() {
-      now = null;
+      return {
+        ...{ gaze: seen[0].gaze, passed },
+        moving: () => now === mine,
+        /** (the light goes early) */
+        stop() {
+          if (now === mine && gone === Infinity) gone = time.now();
+        },
+        end() {
+          if (now !== mine) return;
+          end();
+          attention.clear();
+        },
+        /** Which breath it is, as the breathing tells it, or null. */
+        stage() {
+          if (now !== mine || gone < Infinity) return null;
+          const breath = inhale + exhale;
+          const t = time.now() - mine.began;
+          const doing = t % breath < inhale ? 'in' : 'out';
+          return { doing, breath: Math.floor(t / breath), count: breaths * seen.length };
+        },
+        // (no press is on it: a press is a selection, and takes the light)
+      };
     },
     moving: () => now !== null,
-    /** Which breath it is, as the breathing tells it, or null. */
-    stage() {
-      if (!now || gone < Infinity) return null;
-      const breath = now.inhale + now.exhale;
-      const t = time.now() - now.began;
-      const doing = t % breath < now.inhale ? 'in' : 'out';
-      return { doing, breath: Math.floor(t / breath), count: now.breaths * now.seen.length };
-    },
-    /** (no press is on it: a press is a selection, and takes the light) */
-    find: () => false,
   };
 }

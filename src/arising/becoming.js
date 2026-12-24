@@ -316,15 +316,15 @@ function paired(a, b, keeps) {
 }
 
 /** @typedef {{began: number, from: any, to: any, drops: Float32Array, grows: boolean, waits: number,
- *   home: number, most: number}} Going one going on: when it began and when it goes home (s), and
+ *   home: number, most: number, time: import('./time.js').Time, alone: (work: () => void) => void}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{people: any[], bodies: import('./people.js').Bodies, still: () => boolean, time: import('./time.js').Time, leave: (person: number, share: number) => void}} given
+ * @param {{people: any[], bodies: import('./people.js').Bodies, still: () => boolean, leave: (person: number, share: number) => void}} given
  *   `people` are things.json's, and `bodies` how they are now; `leave` is told how much of a person has left them (0 to 1)
  */
-export async function createBecoming(context, { people, bodies, still, time, leave }) {
+export async function createBecoming(context, { people, bodies, still, leave }) {
   const { device, code, layout, group, formats, depth, stats, view } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -387,36 +387,48 @@ export async function createBecoming(context, { people, bodies, still, time, lea
     haste = 1;
     if (!now) return;
     device.queue.writeBuffer(drops, 0, now.drops);
-    now.began = time.now();
+    now.began = now.time.now();
     now.home = now.began + now.waits + OUT + STAY;
   }
   const home = () => {
-    if (!now || time.now() > now.home) return false;
-    now.home = time.now();
+    if (!now || now.time.now() > now.home) return false;
+    now.home = now.time.now();
     now.most = share;
     return true;
   };
+  function prepare() {
+    if (!now) return;
+    const t = now.time.now() - now.began - now.waits;
+    const held = now.most - (haste * Math.max(0, now.time.now() - now.home)) / OUT;
+    share = Math.max(0, Math.min(held, t / OUT));
+    // (with nothing to travel, the drops are at the one place, and then at the other)
+    if (still()) share = Number(t >= 0 && now.time.now() < now.home);
+    const after = -held * OUT; // seconds since they came home
+    if (after >= 0 && (still() || !now.grows || after > GROWS)) return begin(next);
+    const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
+    left = ease(share / LATE);
+    if (now.from.person !== undefined) leave(now.from.person, left);
+    const night = 1 - ease((view()[21] + 0.06) / 0.16);
+    device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
+  }
+  /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
+  function find(v, w, h, x, y, finger) {
+    if (!now || (share <= 0 && !now.grows)) return false;
+    const side = share > 0.5 ? ROW : 0;
+    for (let i = side; i < now.drops.length; i += 2 * ROW * 5) {
+      const at = project(v, /** @type {[number, number, number]} */ ([...now.drops.subarray(i, i + 3)]), w, h);
+      if (at && Math.hypot(x - at[0], y - at[1]) < 0.6 * finger) return true;
+    }
+    return false;
+  }
   return {
     name: 'becoming',
-    pause: time.pause,
-    resume: time.resume,
+    /** what one takes when it begins (processes.js) */
+    ...{ needs: ['drops'], uses: [] },
     prepare() {
       // (a picture has been drawn since it was whole again)
-      if (!now) shows = false;
-      if (!now) return;
-      shows = true;
-      const t = time.now() - now.began - now.waits;
-      const held = now.most - (haste * Math.max(0, time.now() - now.home)) / OUT;
-      share = Math.max(0, Math.min(held, t / OUT));
-      // (with nothing to travel, the drops are at the one place, and then at the other)
-      if (still()) share = Number(t >= 0 && time.now() < now.home);
-      const after = -held * OUT; // seconds since they came home
-      if (after >= 0 && (still() || !now.grows || after > GROWS)) return begin(next);
-      const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
-      left = ease(share / LATE);
-      if (now.from.person !== undefined) leave(now.from.person, left);
-      const night = 1 - ease((view()[21] + 0.06) / 0.16);
-      device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
+      shows = now !== null;
+      now?.alone(prepare);
     },
     blended(pass, format) {
       if (!now || (share <= 0 && !now.grows)) return;
@@ -432,10 +444,9 @@ export async function createBecoming(context, { people, bodies, still, time, lea
     destroy() {
       for (const one of [drops, uniform]) gpu.free(one);
     },
-    /** Begin. `gaze` is where one looked before; what comes back is where to look, or why it cannot be seen.
-     * @param {{from: any, to: any}} of @param {any} v the view @param {{yaw: number, pitch: number, fov: number}} gaze
-     * @returns {{gaze: {yaw: number, pitch: number, fov: number}, says: string} | {hidden: string}} */
-    start({ from, to }, v, gaze) {
+    /** Begin. @param {{from: any, to: any}} of @param {any} v the view @param {{yaw: number, pitch: number, fov: number}} gaze
+     *   where one looked before @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
+    begin({ from, to }, v, gaze, { time, alone }) {
       if (!land) throw new Error('Becoming: set the terrain (setTerrain) before it starts.');
       const [a, b] = [thing(from), thing(to)];
       const hidden = a.hidden?.(v) ?? b.hidden?.(v);
@@ -444,20 +455,27 @@ export async function createBecoming(context, { people, bodies, still, time, lea
       const chance = chanceFrom(20261224);
       const laid = paired(a.places(v, looks, land, chance), b.places(v, looks, land, chance), [a.keeps, b.keeps]);
       const grows = a.grows === true;
-      const going = { from, to, drops: laid, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1 };
+      const going = { from, to, drops: laid, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1, time, alone };
       // (one that is going on goes home first, and quickly)
       if (now) {
+        now.time.resume();
         home();
         haste = 4;
         next = going;
       } else begin(going);
-      return { gaze: looks, says: [a.says, b.says].filter(Boolean).join(', then ') };
-    },
-    /** Send the drops home early. Whether there were any to send. */
-    letGo() {
-      const waiting = next !== null;
-      next = null;
-      return home() || waiting;
+      return {
+        ...{ gaze: looks, says: [a.says, b.says].filter(Boolean).join(', then ') },
+        moving: () => now === going || next === going,
+        /** (the drops are sent home early) */
+        stop() {
+          if (next === going) next = null;
+          else if (now === going) home();
+        },
+        end() {
+          if (now === going) begin(next);
+        },
+        find: (...at) => now === going && find(...at),
+      };
     },
     /** Whether one is going on. */
     moving: () => now !== null || shows,
@@ -467,16 +485,6 @@ export async function createBecoming(context, { people, bodies, still, time, lea
     left: (name) => {
       const from = now?.from;
       return (typeof from === 'object' ? from.person : from) === name ? left : 0;
-    },
-    /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
-    find(v, w, h, x, y, finger) {
-      if (!now || (share <= 0 && !now.grows)) return false;
-      const side = share > 0.5 ? ROW : 0;
-      for (let i = side; i < now.drops.length; i += 2 * ROW * 5) {
-        const at = project(v, /** @type {[number, number, number]} */ ([...now.drops.subarray(i, i + 3)]), w, h);
-        if (at && Math.hypot(x - at[0], y - at[1]) < 0.6 * finger) return true;
-      }
-      return false;
     },
   };
 }

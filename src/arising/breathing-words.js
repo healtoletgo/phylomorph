@@ -4,9 +4,11 @@ import { message } from './messages.js';
 
 const SAID = { coming: '', in: 'Breathe in', out: 'Breathe out', closed: 'Rest', gathering: '', home: '' };
 
-/** `leaves`: each leaf the scene's seeds begin with, and its seed. `begin` starts a breathing from a seed, and `letGo` lets it go. `tell` is
- * called again and again, for as long as the page is. */
-export function createWords({ breathing, attending, leaves, begin, letGo }) {
+/** `leaves`: each leaf the scene's seeds begin with, and its seed. `begin` starts a breathing's leaf from a seed. `tell` is called
+ * again and again, for as long as the page is.
+ * @param {{leaves: {leaf: any, seed: any}[], begin: (leaf: any, seed: any) => void,
+ *   processes: () => ReturnType<typeof import('./processes.js').createProcesses>}} given */
+export function createWords({ leaves, begin, processes }) {
   const words = document.createElement('p');
   words.className = 'breathing-words';
   words.setAttribute('role', 'status');
@@ -18,15 +20,18 @@ export function createWords({ breathing, attending, leaves, begin, letGo }) {
   document.body.append(spoken);
   const button = document.getElementById('breathe');
   const written = ({ leaf, seed }) =>
-    leaf.breathing
-      ? [{ of: leaf.breathing, seed }]
-      : (leaf.leaves ?? []).flatMap((inner) => written({ leaf: inner, seed }));
+    leaf.breathing ? [{ leaf, seed }] : (leaf.leaves ?? []).flatMap((inner) => written({ leaf: inner, seed }));
   const [first] = leaves.flatMap(written);
   button.hidden = !first;
   button.onclick = () => {
-    if (breathing.stage()) letGo();
-    else begin(first.of, first.seed);
+    const one = breathing();
+    if (one) processes().stop(one);
+    else begin(first.leaf, first.seed);
   };
+  const breathing = () =>
+    processes()
+      .going()
+      .findLast(({ kind }) => kind === 'breathing');
   let told = '';
   /** something to say for a few seconds, and when it was said (ms) */
   let note = { text: '', at: 0 };
@@ -41,12 +46,11 @@ export function createWords({ breathing, attending, leaves, begin, letGo }) {
       spoken.textContent = text;
     },
     tell() {
-      const own = breathing.stage();
-      const stage = attending.stage() ?? own;
-      const line = stage ? SAID[stage.doing] : '';
+      const now = processes().going().map(processes().stage).findLast(Boolean);
+      const line = now ? SAID[now.doing] : '';
       const noted = performance.now() - note.at < 5000 ? note.text : '';
-      const next = ['in', 'out'].includes(stage?.doing) ? `${line} · ${stage.breath + 1} of ${stage.count}` : line;
-      button.textContent = own ? 'Stop breathing' : 'Breathe';
+      const next = ['in', 'out'].includes(now?.doing) ? `${line} · ${now.breath + 1} of ${now.count}` : line;
+      button.textContent = breathing() ? 'Stop breathing' : 'Breathe';
       const shown = noted || next;
       if (shown !== told) {
         told = shown;

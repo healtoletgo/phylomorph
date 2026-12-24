@@ -1,9 +1,11 @@
 // @ts-check
 // What the leaves of a seed do, and the page's side of them: a press on the picture, the real buttons laid over the
 // leaves for a keyboard or a screen reader, the turn of the gaze and the running on of the day (meta/design/seed.md).
+
+import { createWords } from './breathing-words.js';
 import { body } from './clock.js';
 import { createMotion } from './motion.js';
-import { createPractices } from './practices.js';
+import { createProcesses } from './processes.js';
 
 /** seconds a turn of the gaze takes, and the day's run to another hour */
 const TURN = 1.8;
@@ -18,7 +20,7 @@ function moonFrom(v) {
 }
 
 /**
- * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, walking: Awaited<ReturnType<typeof import('./walking.js').createWalking>>, attending: ReturnType<typeof import('./attending.js').createAttending>, unpin: () => void, bell: ReturnType<typeof import('./bell.js').createBell>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
+ * @param {{canvas: HTMLCanvasElement, kinds: Record<string, import('./processes.js').Kind>, owners: ReturnType<typeof import('./owners.js').createOwners>, clock: () => number, unpin: () => void, fail: (error: unknown, action: string) => void, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
  *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
@@ -26,11 +28,10 @@ function moonFrom(v) {
 export function createChoices({
   canvas,
   seeds,
-  breathing,
-  becoming,
-  walking,
-  attending,
-  bell,
+  kinds,
+  owners,
+  clock,
+  fail,
   within,
   current,
   change,
@@ -41,11 +42,12 @@ export function createChoices({
 }) {
   const box = document.createElement('div');
   box.className = 'choices';
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.className = 'choices-back';
+  const back = Object.assign(document.createElement('button'), {
+    type: 'button',
+    className: 'choices-back',
+    hidden: true,
+  });
   back.textContent = 'Back to the leaves';
-  back.hidden = true;
   document.body.append(box, back);
 
   const { glide, turn, grow, weather, halt } = createMotion({ current, change, stop, still, busy });
@@ -75,11 +77,13 @@ export function createChoices({
       before = null;
     }
   }
-  const practices = createPractices({
-    breathing,
-    becoming,
-    walking,
-    ...{ attending, bell, seeds, current },
+  const words = createWords({
+    leaves: seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))),
+    begin: (leaf, seed) => processes.begin(leaf, current(), seed.home),
+    processes: () => processes,
+  });
+  const processes = createProcesses({
+    ...{ kinds, clock, owners, current, unpin, fail, ...words },
     turn: (gaze) => glide(gaze, TURN * 1.4),
     lead: (gaze, first) => turn(gaze, TURN * 1.4, first),
   });
@@ -96,22 +100,21 @@ export function createChoices({
       const gaze = within.frame(canvas.width, canvas.height);
       if (gaze) glide(gaze, TURN * 1.4);
       back.hidden = false;
-    } else if (leaf.becoming || leaf.walking || leaf.attending || leaf.bell) {
-      if (practices.begin(leaf, before ?? current(), unpin, seed)) back.hidden = before === null;
+    } else if (processes.kindOf(leaf)) {
+      if (processes.begin(leaf, before ?? current(), seed.home)) back.hidden = before === null;
     } else if (leaf.sky) {
       change({ moons: leaf.sky.moons });
       const there = leaf.sky.moons > 0 ? moonFrom(current()) : before;
-      if (leaf.sky.moons > 0 && !there) practices.say('The moon is under the horizon now.');
+      if (leaf.sky.moons > 0 && !there) words.say('The moon is under the horizon now.');
       glide(there ?? before ?? {}, TURN * 1.4);
       back.hidden = false;
-    } else if (leaf.growth || leaf.weather || leaf.look || leaf.breathing) {
+    } else if (leaf.growth || leaf.weather || leaf.look) {
       // these are seen from where one was
       if (leaf.growth) grow(leaf.growth.grown);
       if (leaf.weather) weather(leaf.weather);
       if (leaf.look) change({ look: leaf.look.style });
-      if (leaf.breathing) practices.breathe(leaf.breathing, before ?? current(), seed);
       if (before) {
-        if (!leaf.breathing) glide(before, TURN * 1.4);
+        glide(before, TURN * 1.4);
         back.hidden = false;
       }
     } else glide(leaf.moment, leaf.moment?.hour === undefined ? 0 : RUN);
@@ -138,7 +141,7 @@ export function createChoices({
   }
   /** Lay each button over what it presses, and take away those whose leaf has gone. */
   function lay() {
-    practices.tell();
+    words.tell();
     if (busy()) return;
     const [w, h] = [canvas.width, canvas.height];
     const scale = canvas.clientWidth / w || 1;
@@ -208,12 +211,12 @@ export function createChoices({
   const onEscape = (event) => {
     if (event.key !== 'Escape') return;
     if (document.querySelector('dialog[open], body > :not(.choices) [aria-expanded="true"]')) return;
-    // the first lets a practice go, the next goes back to the leaves, the last closes the plant
-    const let_ = practices.letGo();
-    if (!let_ && !open) return;
+    // the first stop what goes on, the newest first; the next goes back to the leaves, the last closes the plant
+    const stopped = processes.stopNewest();
+    if (!stopped && !open) return;
     event.preventDefault();
     event.stopPropagation();
-    if (let_) return;
+    if (stopped) return;
     if (!back.hidden) back.click();
     else {
       const seed = open;
@@ -226,7 +229,7 @@ export function createChoices({
     press(x, y) {
       const hit = find(x, y);
       // (a leaf stands before the drops, which may be all over the meadow)
-      if (!hit) return practices.press(canvas.width, canvas.height, x, y, FINGER * devicePixelRatio);
+      if (!hit) return processes.press(canvas.width, canvas.height, x, y, FINGER * devicePixelRatio);
       if (hit.found === 'stone') toggle(hit.seed);
       else give(hit.seed, hit.found);
       return true;

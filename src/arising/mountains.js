@@ -20,6 +20,7 @@ import { createMist } from './mist.js';
 import { createMoons } from './moons.js';
 import { createNight } from './night.js';
 import { NOISE } from './noise.js';
+import { createOwners } from './owners.js';
 import { createPeople } from './people.js';
 import { createPlants } from './plants.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
@@ -29,7 +30,6 @@ import { createShape, v8 } from './shape.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
 import { amountsOf } from './sky-amounts.js';
 import { createStones } from './stones.js';
-import { createTime } from './time.js';
 import { touched } from './touched.js';
 import { validate } from './validation.js';
 import { createWalking } from './walking.js';
@@ -129,6 +129,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   // `breath` is what someone's breathing adds to its speed (m/s), and `gone` how far it has blown (m): it blows on from
   // where it is when its speed changes.
   const windClock = { held: /** @type {number|null} */ (null), breath: 0, gone: 0, at: 0 };
+  /** who has the light, the breath and the rest that there is one of */
+  const owners = createOwners();
   const clock = () => windClock.held ?? (performance.now() - opened) / 1000;
   let becoming = /** @type {Awaited<ReturnType<typeof createBecoming>>|null} */ (null);
   /** the view last observed */
@@ -298,9 +300,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const air = Promise.all([
       createFalling(target.light, { plants: things.plants, seed: v8.meadow.seed, weather: () => observed }),
       createAirborne(target.light, { seed: v8.meadow.seed }),
-      createBreathing(target.light, { still, wind: windClock, time: createTime(clock) }),
+      createBreathing(target.light, { still, wind: windClock }),
       createBecoming(target.light, {
-        ...{ people: things.people, bodies: people, still, time: createTime(clock) },
+        ...{ people: things.people, bodies: people, still },
         leave: (person, share) => leave(person, share),
       }),
     ]);
@@ -350,7 +352,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       light.then((made) =>
         createAttending({
           attention: made,
-          time: createTime(clock),
           people: things.people,
           bodies: people,
           levels,
@@ -361,13 +362,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     );
     const touch = (way, distance) => (still() ? null : water?.touch(way, distance));
     const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
-    bell = await add(
-      light.then((made) =>
-        createBell({ attention: made, clock, time: createTime(clock), still, levels, touch, volume }),
-      ),
-    );
+    bell = await add(light.then((made) => createBell({ attention: made, clock, still, levels, touch, volume })));
     attention = await add(light);
-    walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still, time: createTime(clock) }));
+    walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still }));
     const [falling, airborne, breath, become] = await air;
     for (const layer of [falling, airborne, become, breath]) await add(layer);
     await add(createLook(target.light, () => observed.look));
@@ -419,8 +416,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   return {
     model,
     seeds,
-    /** the practice of breathing, or null until it is made */
-    breathing: () => breathing,
     /** What is selected answers in itself: water with rings; the land, a tree, a rock and a person with a ring of light
      * over them, and a light where they were touched. It says what is there, where that is more than the land's probe can
      * tell, or null when it was unselected or another was selected meanwhile.
@@ -429,8 +424,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     async select(way, distance, x, y) {
       selected++;
       const own = selected;
-      attending?.yield();
-      bell?.yield();
+      owners.act('light');
       const solid = target.reach ? await target.reach(x, y) : distance;
       if (solid === null || own !== selected) return null;
       // (a leaf has no depth in the picture)
@@ -455,14 +449,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       selected++;
       attention?.clear();
     },
-    /** the footfalls, or null until they are made */
-    walking: () => walking,
-    /** the light on one thing after another, or null until it is made */
-    attending: () => attending,
-    /** the bell, or null until it is made */
-    bell: () => bell,
-    /** one thing becoming another, or null until it is made */
-    becoming: () => becoming,
+    /** what plays each kind of practice, or null until it is made */
+    kinds: () =>
+      breathing && walking && attending && bell && becoming ? { breathing, walking, attending, bell, becoming } : null,
+    owners,
+    /** the scene's one clock, seconds */
+    clock,
     /** what is within the people, or null until it is made */
     within: () => within,
     opening,
