@@ -22,7 +22,9 @@ the flowers for the share that is meadow. The water's bed store keeps its one jo
   mirror is one empty point: its `rim` is 0, which reads as open water, so the water shows the sky and the sun.
 - Profile and colour appear together. The profile is made again when the terrain changes; the colour then too, and when
   the season's numbers or the snow line change. A still scene does nothing.
-- If a program fails to build, Messages says so, and the water goes on mirroring the sky.
+- If a program fails to build, Messages says so, and that the water goes on showing only the sky and the sun.
+- The scene counts as furnished once the mirror is made, so a picture or a test sees it. The water makes it
+  (`mirrorLand`), and then the scene is told to draw again though its view is the same (`redraw`, draw.js).
 
 ## What the water's pixel does
 Where it reads the sky for its turned ray `r`, it asks first whether land is ahead: `rim > 0` and `r` is not well over it.
@@ -33,6 +35,8 @@ pays one read.
 
 ## Not the same as Landfall
 - No boulders and no crags in the profile, as now in the water's bed. (backlog: "The crags are only in the picture".)
+- The grass and the small stones add nothing to the land's height in the profile.
+- The ground under the sea has the shore's own colour, not a bed's.
 - No trees yet: Landfall mirrors a small picture of each, which Arising does not make.
 
 ## Language check

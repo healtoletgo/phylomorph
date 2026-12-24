@@ -1,5 +1,6 @@
 import { allocator, compileWGSL } from './gpu.js';
-import { clearance, columns, du, r0, rings, sea } from './radial.js';
+import { seasonIn } from './light.js';
+import { columns, rings } from './radial.js';
 
 // What the water mirrors of the land, Landfall's (src/landfall/mirror.ts), worked out once a place. The Eye never moves, so
 // the ray a level surface turns back from any point goes on straight away from the Eye, along that point's own bearing: the
@@ -16,24 +17,22 @@ const width = () => Math.floor(rings / 2) + 1;
 const MAKE = () => /* wgsl */ `
 @group(1) @binding(0) var river: texture_2d<f32>;   // its level, metres over the sea's zero
 @group(1) @binding(1) var made: texture_storage_2d_array<rgba16float, write>;
-@group(1) @binding(2) var<uniform> paint: vec4f;    // the snow line, and whether there is snow over it
+@group(1) @binding(2) var<uniform> snow: vec4f;    // the snow line, and whether there is snow over it
 const TAPS = 112;
 const FARTHEST = 40000.0;
-fn radiusOf(row: u32) -> f32 { return ${r0}.0 * (exp(f32(row) * ${du}) - 1.0); }
 @compute @workgroup_size(8, 8) fn profile_cs(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= ${width()}u || id.y >= ${columns}u) { return; }
   let row = 2u * id.x;
-  let r = radiusOf(row);
-  let eye = grid[0] + ${clearance};
+  let r = terrainRadius(row);
   // the water's level there, or the land's own height where it is dry
-  let level = max(max(${sea}, textureLoad(river, vec2u(row, id.y), 0).x), grid[row * ${columns}u + id.y]);
-  let first = max(0.5 * r * ${du}, 0.05);
+  let level = max(max(terrainSea, textureLoad(river, vec2u(row, id.y), 0).x), grid[row * ${columns}u + id.y]);
+  let first = 0.5 * (r + terrainR0) * terrainDu;
   let grow = pow(FARTHEST / first, 1.0 / f32(TAPS - 1));
   var tans: array<f32, TAPS>;
   var rim = 0.0;
   var s = first;
   for (var k = 0; k < TAPS; k++) {
-    let ring = log(1.0 + (r + s) / ${r0}.0) / ${du};
+    let ring = log(1.0 + (r + s) / terrainR0) / terrainDu;
     tans[k] = (terrainPlace(f32(id.y), ring) - level) / s;
     rim = max(rim, tans[k]);
     s *= grow;
@@ -63,14 +62,14 @@ fn radiusOf(row: u32) -> f32 { return ${r0}.0 * (exp(f32(row) * ${du}) - 1.0); }
 @compute @workgroup_size(8, 8) fn colour_cs(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= ${width()}u || id.y >= ${columns}u) { return; }
   const WIDE = 1e6;
-  let r = max(radiusOf(2u * id.x), 0.01);
-  let bearing = f32(id.y) * ${du};
+  let r = max(terrainRadius(2u * id.x), 0.01);
+  let bearing = f32(id.y) * terrainDu;
   let way = vec2f(cos(bearing), -sin(bearing));   // east, north
   let p = way * r;
   let ground = terrainSurface(r, way, terrainAzimuth(way));
-  let high = ground.x - terrainSea;
+  let high = max(ground.x - terrainSea, 0.2);   // (under the sea, the shore's own ground)
   let grown = view[9].z;
-  let land = landAt(vec3f(p.x, high, p.y), ground.yz, WIDE, vec3f(paint.xy, seasonNow().snow), 1.0 - grown);
+  let land = landAt(vec3f(p.x, high, p.y), ground.yz, WIDE, vec3f(snow.xy, seasonNow().snow), 1.0 - grown);
   let stands = clamp(land.stand, 0.0, 1.0) * grown;
   let grass = mix(MEADOW_ROOT, MEADOW_TIP, 0.8) * meadowTint(meadowGrain(vec2f(p.x, -p.y), WIDE)) * view[7].xyz;
   var colour = mix(land.colour, grass, stands);
@@ -78,7 +77,7 @@ fn radiusOf(row: u32) -> f32 { return ${r0}.0 * (exp(f32(row) * ${du}) - 1.0); }
     let place = vec3f(p.x, ground.x, -p.y);
     colour = mix(colour, flowerMean(place), flowerCovers(place, 1.0, 0.2) * view[9].x * stands);
   }
-  textureStore(made, id.xy, ${COLOUR}, vec4f(colour, ground.x - grid[0] - ${clearance}));
+  textureStore(made, id.xy, ${COLOUR}, vec4f(colour, ground.x - grid[0] - terrainClearance));
 }
 `;
 
@@ -99,9 +98,9 @@ fn mirrorFar(q: vec2f, share: f32) -> f32 {
   if (a / 4 != b / 4) { vb = mirrorAt(q, b / 4); }
   return exp2(mix(va[a % 4], vb[b % 4], x - f32(a))) - 1.0;
 }
-/** The land a ray r that leaves the water at p (x, z; its height over the Eye) meets: its colour in the light and through
+/** The land a ray r that leaves the water at p (x, z) meets: its colour in the light and through
  * the air between; and the share of the ray's spread (radians) that meets land and not sky. */
-fn landMirrored(p: vec2f, level: f32, r: vec3f, spread: f32) -> vec4f {
+fn landMirrored(p: vec2f, r: vec3f, spread: f32) -> vec4f {
   let R = max(length(p), 1e-3);
   let flat_ = max(length(r.xz), 1e-4);
   let tanE = r.y / flat_;
@@ -131,12 +130,12 @@ fn landMirrored(p: vec2f, level: f32, r: vec3f, spread: f32) -> vec4f {
 }`;
 
 /**
- * Builds the programs that make the mirror. @param {import('./light.js').LayerContext} context
- * @param {{land: string, snow: () => number[]}} asked the land's WGSL (Mountains.landCode) with what it wants beside it; the
- *   snow line, and 1 if there is snow over it, else 0
- * @returns a maker: given the river's store, the mirror, which `prepare` works out again when what it is made of has changed
+ * The mirror, once its programs are built. `prepare` works it out again when what it is made of has changed.
+ * @param {import('./light.js').LayerContext} context
+ * @param {{river: GPUTexture, land: string, snow: () => number[]}} asked the river's store; the land's WGSL
+ *   (Mountains.landCode) with what it wants beside it; the snow line, and 1 if there is snow over it, else 0
  */
-export async function createMirror({ device, code, layout, group, stats, view }, { land, snow }) {
+export async function createMirror({ device, code, layout, group, stats, view }, { river, land, snow }) {
   const module = await compileWGSL(device, 'Arising mirror', code + land + MAKE());
   const COMPUTE = GPUShaderStage.COMPUTE;
   const own = device.createBindGroupLayout({
@@ -159,52 +158,48 @@ export async function createMirror({ device, code, layout, group, stats, view },
   );
   stats.pipelineBuilds += 2;
 
-  return (/** @type {GPUTexture} */ river) => {
-    const gpu = allocator(device, stats);
-    const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
-    const size = [width(), columns];
-    const texture = gpu.texture({
-      ...{ label: 'Arising mirror', format: 'rgba16float', size: [...size, MIRROR_LAYERS] },
-      usage: TEXTURE_BINDING | STORAGE_BINDING,
-    });
-    const { UNIFORM, COPY_DST } = GPUBufferUsage;
-    const paint = gpu.buffer({ label: 'Arising mirror snow', size: 16, usage: UNIFORM | COPY_DST });
-    const bound = device.createBindGroup({
-      layout: own,
-      entries: [river.createView(), texture.createView({ dimension: '2d-array' }), { buffer: paint }].map(
-        (resource, binding) => ({ binding, resource }),
-      ),
-    });
-    let fresh = true;
-    let was = '';
-    return {
-      texture,
-      setLand() {
-        fresh = true;
-      },
-      /** @param {GPUCommandEncoder} encoder */
-      prepare(encoder) {
-        const v = view();
-        // what the land's colour hangs on: the grass's, the snow that lies, the flowers, how far the grass is up
-        const now = [...v.subarray(28, 31), v[32], v[36], v[38], ...snow()];
-        const key = now.join();
-        if (!fresh && key === was) return;
-        device.queue.writeBuffer(paint, 0, Float32Array.from([...snow(), 0, 0]));
-        const pass = encoder.beginComputePass({ label: 'Arising mirror' });
-        pass.setBindGroup(0, group);
-        pass.setBindGroup(1, bound);
-        for (const pipeline of fresh ? [profile, colour] : [colour]) {
-          pass.setPipeline(pipeline);
-          pass.dispatchWorkgroups(Math.ceil(size[0] / 8), Math.ceil(size[1] / 8));
-        }
-        pass.end();
-        fresh = false;
-        was = key;
-      },
-      destroy() {
-        gpu.free(texture);
-        gpu.free(paint);
-      },
-    };
+  const gpu = allocator(device, stats);
+  const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
+  const size = [width(), columns];
+  const texture = gpu.texture({
+    ...{ label: 'Arising mirror', format: 'rgba16float', size: [...size, MIRROR_LAYERS] },
+    usage: TEXTURE_BINDING | STORAGE_BINDING,
+  });
+  const { UNIFORM, COPY_DST } = GPUBufferUsage;
+  const lies = gpu.buffer({ label: 'Arising mirror snow', size: 16, usage: UNIFORM | COPY_DST });
+  const bound = device.createBindGroup({
+    layout: own,
+    entries: [river.createView(), texture.createView({ dimension: '2d-array' }), { buffer: lies }].map(
+      (resource, binding) => ({ binding, resource }),
+    ),
+  });
+  let fresh = true;
+  let was = '';
+  return {
+    texture,
+    setLand() {
+      fresh = true;
+    },
+    /** @param {GPUCommandEncoder} encoder */
+    prepare(encoder) {
+      const now = [...seasonIn(view()), ...snow()];
+      const key = now.join();
+      if (!fresh && key === was) return;
+      device.queue.writeBuffer(lies, 0, Float32Array.from([...snow(), 0, 0]));
+      const pass = encoder.beginComputePass({ label: 'Arising mirror' });
+      pass.setBindGroup(0, group);
+      pass.setBindGroup(1, bound);
+      for (const pipeline of fresh ? [profile, colour] : [colour]) {
+        pass.setPipeline(pipeline);
+        pass.dispatchWorkgroups(Math.ceil(size[0] / 8), Math.ceil(size[1] / 8));
+      }
+      pass.end();
+      fresh = false;
+      was = key;
+    },
+    destroy() {
+      gpu.free(texture);
+      gpu.free(lies);
+    },
   };
 }

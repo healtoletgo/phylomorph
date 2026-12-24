@@ -1,5 +1,5 @@
 import { allocator, compileWGSL } from './gpu.js';
-import { MIRROR_LAYERS } from './mirror.js';
+import { createMirror, MIRROR_LAYERS } from './mirror.js';
 import { columns, rings, sea } from './radial.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 
@@ -61,6 +61,18 @@ function touchOf(land, way, distance) {
 const array = (texture) => texture.createView({ dimension: '2d-array' });
 const entries = (...resources) => resources.map((resource, binding) => ({ binding, resource }));
 
+/** what makes each smaller size of the waves' picture from the one before it */
+const smallerOf = (device, pipeline, level, mips) =>
+  Array.from({ length: mips - 1 }, (_, i) =>
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 1, resource: level(i + 1) },
+        { binding: 2, resource: level(i) },
+      ],
+    }),
+  );
+
 /** What each program of the water reads. @param {GPUDevice} device */
 function layoutsOf(device) {
   const { COMPUTE, FRAGMENT } = GPUShaderStage;
@@ -97,7 +109,7 @@ function layoutsOf(device) {
  * @param {import('./light.js').LayerContext} context
  * @param {{water: any, store: Float32Array<ArrayBuffer>, rocks: any[], seed: number, still: () => boolean, wind: () => {windFrom: number, windSpeed: number}}} asked
  *   things.json's water and rocks, its level (water-store.js), the river's store (water-store.js), the world's number and the weather
- * @returns {Promise<import('./light.js').Layer & {setMirror: (make: Awaited<ReturnType<typeof import('./mirror.js').createMirror>>) => void, touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
+ * @returns {Promise<import('./light.js').Layer & {mirrorLand: (of: {land: string, snow: () => number[]}) => Promise<void>, touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
  *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
  */
 export async function createWater(context, { water, store, rocks, seed, wind, still }) {
@@ -167,7 +179,7 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
   const wavesGroup = placedGroup(bedView, placed);
   // (until the mirror is made it is one empty point: no land ahead anywhere)
   const noMirror = picture('Arising no mirror', [1, 1, MIRROR_LAYERS]);
-  let mirror = /** @type {ReturnType<Awaited<ReturnType<typeof import('./mirror.js').createMirror>>>|null} */ (null);
+  let mirror = /** @type {Awaited<ReturnType<typeof createMirror>>|null} */ (null);
   const surfaceWith = (mirrored) =>
     device.createBindGroup({
       layout: surfaceLayout,
@@ -177,20 +189,13 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
       ),
     });
   let surfaceGroup = surfaceWith(noMirror);
+  let gone = false;
   const level = (baseMipLevel) => waves.createView({ dimension: '2d-array', baseMipLevel, mipLevelCount: 1 });
   const first = device.createBindGroup({
     layout: makeWaves.getBindGroupLayout(0),
     entries: entries({ buffer: waveBuffer }, level(0)),
   });
-  const smaller = Array.from({ length: mips - 1 }, (_, i) =>
-    device.createBindGroup({
-      layout: makeSmaller.getBindGroupLayout(0),
-      entries: [
-        { binding: 1, resource: level(i + 1) },
-        { binding: 2, resource: level(i) },
-      ],
-    }),
-  );
+  const smaller = smallerOf(device, makeSmaller, level, mips);
   let hitsGroup, hitsView;
   /** the ground's height at the Eye, once the land has come */
   let eye = null;
@@ -272,12 +277,15 @@ export async function createWater(context, { water, store, rocks, seed, wind, st
       if (now && !still()) touched = { place: now.place, long: now.long, at: view()[17] };
       return now?.there ?? null;
     },
-    /** The land shows in the water from the next picture on. @param {Awaited<ReturnType<typeof import('./mirror.js').createMirror>>} make */
-    setMirror(make) {
-      mirror = make(river);
-      surfaceGroup = surfaceWith(mirror.texture);
+    /** Makes the mirror of the land (mirror.js), which shows from the next picture on; until then the water shows the sky. */
+    async mirrorLand(of) {
+      const made = await createMirror(context, { river, ...of });
+      if (gone) return made.destroy();
+      mirror = made;
+      surfaceGroup = surfaceWith(made.texture);
     },
     destroy() {
+      gone = true;
       mirror?.destroy();
       for (const held of [river, bed, placed, waves, blank, noMirror, waveBuffer, rockBuffer, uniform]) gpu.free(held);
     },

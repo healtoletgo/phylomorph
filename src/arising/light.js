@@ -29,6 +29,10 @@ import { RING_NUMBERS } from './ring.js';
 /** how high the sun is, in a picture's values (light.wgsl): the upward part of the way to it, 1 overhead, under 0 when it is
  * down @param {ArrayLike<number>} view */
 export const sunUp = (view) => /** @type {number} */ (view[21]);
+/** the season's own numbers in a picture's values (season.rs): the grass's colour; the snow, the leaves out, turned and
+ * young; the flowers, the growth, the grass's height (between them lie the mist and the sun's disc)
+ * @param {Float32Array} view */
+export const seasonIn = (view) => [...view.subarray(28, 31), ...view.subarray(32, 39)];
 /** how dark it is, 0 to 1, for what shines by itself: full a little after sunset (the stars and the meteors wait for more,
  * night.js) @param {ArrayLike<number>} view */
 export const darkness = (view) => 1 - smooth(-0.06, 0.1, sunUp(view));

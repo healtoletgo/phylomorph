@@ -345,7 +345,7 @@ fn caustics(p: vec2f, t: f32, depth: f32, fp: f32) -> f32 {
   return 1.0 + seen * (2.6 * web * web * web * web - 0.75);
 }
 ${MIRRORED()}
-/** the ground's own colour on the bed, until the kernel gives the land's (light.rs) */
+/** the ground's own colour on the bed: one everywhere, though the kernel now gives the land's (mirror.js) */
 const BED = vec3f(0.078, 0.127, 0.0176);
 
 /**
@@ -375,7 +375,7 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   // the waves too small to see: those that face the eye show most, and they look higher
   r.y = abs(r.y) + sd * exp(-v.y / (sd + 0.02));
   r = normalize(r);
-  let land = landMirrored(xz, level, r, sd);
+  let land = landMirrored(xz, r, sd);
   var mir = skyAt(north(r));
   // a narrow direct image, never a flash wider than its light: the land's shadow on the water hides it there
   mir += past * sunSeen() * bodySeen(r, north(sunWay()), sunFalloff(), rough, v.y);

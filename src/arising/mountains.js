@@ -17,7 +17,6 @@ import { createFalling } from './falling.js';
 import { createHeart } from './heart.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { createLook } from './look.js';
-import { createMirror } from './mirror.js';
 import { createMist } from './mist.js';
 import { createMoons } from './moons.js';
 import { createNight } from './night.js';
@@ -320,7 +319,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     // Everything asks for its programs at once, for a browser builds many in about the time of one; the order in which the
     // layers are laid is kept.
     const amounts = () => ({ aurora: observed.aurora, cover: amountsOf(observed).cover });
-    const [plants, , , , , glass] = await Promise.all([
+    const [plants, river, , , , glass] = await Promise.all([
       // (the mist lies behind the leaves, which mix in what is before them)
       inOrder(
         createMist(target.light, () => observed.mist),
@@ -333,6 +332,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         }),
       ).then((made) => {
         water = made;
+        return made;
       }),
       // (the clouds are nearer than the lights of the upper air)
       inOrder(
@@ -356,17 +356,14 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     shownAt = performance.now();
     // From here on, what does not show as the scene opens, or hardly: a program the browser has not kept takes a phone
     // seconds to build, and all that shows comes first.
-    // (the water shows the sky alone until this is made, and if it cannot be)
-    const mirrored = createMirror(target.light, {
-      land: NOISE + ROCK_SKIN + model.landCode(),
-      snow: () => [observed.snowLine, Number(observed.snow)],
-    })
-      .then((made) => {
-        if (gone) return;
-        water?.setMirror(made);
-        target.redraw();
+    if (gone) return;
+    const mirrored = river
+      .mirrorLand({
+        land: NOISE + ROCK_SKIN + model.landCode(),
+        snow: () => [observed.snowLine, Number(observed.snow)],
       })
-      .catch((error) => fail(error, 'Making what the water mirrors of the land'));
+      .then(() => target.redraw())
+      .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
     // What hangs in the air is laid over what stands on the land, the nearest the Eye last.
     const air = Promise.all([
       createFalling(target.light, { plants: things.plants, seed: estuary.meadow.seed, weather: () => observed }),
