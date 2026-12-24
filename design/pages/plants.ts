@@ -119,4 +119,4 @@ export const note: string =
     'A wide yellow-green meadow in front of a snow-capped mountain',
     'An earlier version, Landfall. It had meadows, trees, flowers and wind.',
   ) +
-  '<p><b>Arising has no plants and no wind.</b> That was a deliberate restart, not an oversight: the earlier meadow looked good, but it was made of too many separate parts to build on.</p>';
+  '<p><b>Arising now has plants and wind of its own.</b> It began without them. That was a deliberate restart, not an oversight: the earlier meadow looked good, but it was made of too many separate parts to build on.</p>';

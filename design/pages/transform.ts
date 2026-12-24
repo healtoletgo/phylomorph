@@ -193,7 +193,7 @@ export const page: Page = {
       ) +
       '<p>The last may be the most dreamlike. Some correspondence between the two is always needed, even a loose one: colour to colour, edge to edge, or simply left to left.</p>' +
       h3('mf-change', 'What this could look like') +
-      `<figure class="pic"><img src="i-divide.jpg" alt="A seated figure at dusk partly dissolved into drops, which stream across the sky and gather into a ring"><figcaption>A figure comes apart, and its colours gather into a ring of light. An earlier version drew this live, with both ends flat. Arising can’t do it yet.</figcaption></figure>` +
+      `<figure class="pic"><img src="i-divide.jpg" alt="A seated figure at dusk partly dissolved into drops, which stream across the sky and gather into a ring"><figcaption>A figure comes apart, and its colours gather into a ring of light. An earlier version drew this live, with both ends flat. Arising has a first form of it: a thing gives itself up as drops, which gather as another, and then go home.</figcaption></figure>` +
       table(
         ['Someone sees', 'What kind it is'],
         [

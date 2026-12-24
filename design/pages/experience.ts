@@ -23,7 +23,7 @@ export const page: Page = {
       `<p>A flower is unfolding near your hand. The last light on the peaks shines through its petals. You touch it, and can see how it is made.</p>
 <p>“Make the mountains open like these petals,” you say. They begin to. “Let the light in the flower fill the valley.” It does. “What was I thinking about, last time I was here?” A photograph is there beside the river, with a few words, and the valley takes on that evening’s light.</p>
 <p>You look down. The same light is in the veins of your hand. You close your eyes. A bell sounds. When you open them, it is night.</p>
-<p class="aside"><b>How much of that is real today?</b> The mountains, the light and private notes. The rest is what this document plans. <a href="#tour">Six studies</a> already show separate pieces of it.</p>` +
+<p class="aside"><b>How much of that is real today?</b> The mountains, the light, private notes, grass and trees, other people, a few things becoming others, and a bell. The rest is what this document plans. <a href="#tour">Six studies</a> already show separate pieces of it.</p>` +
       h3('who', 'Who it is for') +
       table(
         ['Someone who wants to…', 'Can…'],

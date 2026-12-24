@@ -175,4 +175,4 @@ export const note: string = `<div class="shots">${[
 ]
   .map(([f, a, c]) => `<figure><img src="${f}.jpg" alt="${a}"><figcaption>${c}</figcaption></figure>`)
   .join('')}</div>
-<p>These three studies came before Arising. Each was built separately, and later work began to join them into one system. Arising started again from light and landscape, so <b>none of this is in the current version</b>. The studies remain as working references for how good each should look.</p>`;
+<p>These three studies came before Arising. Each was built separately, and later work began to join them into one system. Arising started again from light and landscape, and has since taken in the Human Form’s body, and drawn leaves and drops of its own. The studies remain as working references for how good each should look.</p>`;

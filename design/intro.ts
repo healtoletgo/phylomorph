@@ -2,6 +2,7 @@
 // follows one scene from the person to the machine, and sets out the model. The canon for the document's words.
 //   node design/intro.ts <folder>      writes <folder>/index.html and the pictures it uses
 import fs from 'node:fs';
+import { LINES, TESTS } from './counts.ts';
 import { arr, B, fig, mid, svg, table, txt } from './lib.ts';
 import { shell } from './shore.ts';
 
@@ -99,7 +100,7 @@ part memory = thought { about = summit  site = @N/40m  text = "we camped here" }
 part glow = moonlight { reaches = memory.site }</pre>
 <p class="cap">A sketch. The spelling is not settled, and the scene does not run yet.</p>
 <p>Each line after the first says one relationship. The shade reads the summit and the Sun. The meadow reads the shade. The moonlight reads where the memory is. Move the summit, and its shadow moves, and the grass follows; nothing else had to be written for that to happen. A list of settings could say how tall the summit is, but not that the grass is shorter wherever its shadow falls. That is why a scene is a piece of writing, and why the picture, the controls and the text are three views of the same writing.</p>
-<p>Today the summit, the Sun and private notes exist. The shadow, the grass and moonlight that follows a thought do not.</p>
+<p>Today the summit, the Sun, its shadows, the grass and private notes exist. Grass that grows shorter in shadow, and moonlight that follows a thought, do not.</p>
 
 ${h2('model')}
 <p>Phylomorph is one small model, seen by three readers: the person in the scene, the author who writes it, and the machine that works it out. Each reader sees the one before, written down.</p>
@@ -173,7 +174,7 @@ ${h2('becoming')}
 <pre>part becoming = transition { from = summit  to = memory.words
                              progress = 0..1 over 8s  manner = scatter }</pre>
 <p>The transition works on the live appearance of both forms, asked for again in every picture, so turning, zooming or a sunset halfway through is safe: the part that is still mountain turns pink. Each piece has a place in the world and a place on the display, and slides from one to the other. It is one thing changing, never two pictures fading. It can be stopped, saved, run backwards or left halfway, and nothing has to be conserved: a sentence can become a thousand birds. At the end the summit is gone, and so is its shadow.</p>
-<p>Nothing like this exists in Arising. Whether it looks like a dream or like a special effect is unknown, and only building it will say.</p>
+<p>Arising has only a first, small form of this: a few things give themselves up as drops, gather as another, and go home. A summit becoming a word that stays has not been built. Whether that looks like a dream or like a special effect is unknown, and only building it will say.</p>
 
 ${h2('today')}
 <div class="shots">
@@ -185,13 +186,13 @@ ${table(
   ['Works well', 'Partly there', 'Not there yet'],
   [
     [
-      'Skies, sunsets, stars and moons<br>Mountains, sea and changing daylight<br>Looking around by touch<br>Private notes with photos or audio',
-      'Editing: a few sliders<br>Saving: notes and settings only',
-      'Undo<br>Cast shadows, grass, trees, rivers, clouds<br>The body, and sound<br>Thoughts inside the scene<br>Anything becoming anything else<br>Use by another app',
+      'Skies, sunsets, stars and moons<br>Mountains, sea and changing daylight<br>Looking around by touch<br>Private notes with photos or audio<br>Cast shadows, grass, trees, a river, clouds',
+      'Editing: a few sliders<br>Saving: notes and settings only<br>Other people’s bodies, but none of your own<br>Sound: a bell<br>A few things becoming others',
+      'Undo<br>Thoughts inside the scene<br>Anything becoming anything else<br>Use by another app',
     ],
   ],
 )}
-<p>Arising is about 11,350 lines, with 47 tests that run in about four seconds. It is the fifth foundation in a month. Earlier ones, Landfall above all, had meadows, trees, water and weather; each still runs, and each taught something that this one keeps.</p>
+<p>Arising is ${LINES} lines, with ${TESTS} tests, which run in a few seconds. It is the fifth foundation in a month. Earlier ones, Landfall above all, had meadows, trees, water and weather; each still runs, and each taught something that this one keeps.</p>
 
 ${h2('bet')}
 <p>The parts that are proven, the sky, the mountains and the quiet screen, are the parts other projects have too. What makes Phylomorph different is what has the least evidence: forms that answer each other, forms that become each other, one way of describing grass from arm’s length to the horizon, and a newcomer seeing more than a pretty landscape.</p>

@@ -104,7 +104,7 @@ export const page: Page = {
       ]
         .map(([f, c]) => `<figure><img src="${f}.jpg" alt="${c}"><figcaption>${c}</figcaption></figure>`)
         .join('')}</div>` +
-      `<div class="three"><div><h4>Works well</h4>${['tour-skies', 'tour-looking', 'tour-mountains', 'tour-notes'].map(status).join('')}</div><div><h4>Partly there</h4>${['tour-editing', 'tour-saving'].map(status).join('')}</div><div><h4>Not there yet</h4>${['tour-undo', 'tour-grass', 'tour-body', 'tour-thoughts', 'tour-turning', 'tour-people'].map(status).join('')}</div></div>` +
-      '<p>Two earlier versions, Landfall and Bedrock, had grass and more scenery. They are frozen, and Arising replaces them with a simpler foundation. <a href="https://phylomorph.healtoletgo.com/#demos">Every earlier version still runs</a> and can be opened.</p>',
+      `<div class="three"><div><h4>Works well</h4>${['tour-skies', 'tour-looking', 'tour-mountains', 'tour-notes', 'tour-grass'].map(status).join('')}</div><div><h4>Partly there</h4>${['tour-editing', 'tour-saving', 'tour-body', 'tour-turning'].map(status).join('')}</div><div><h4>Not there yet</h4>${['tour-undo', 'tour-thoughts', 'tour-people'].map(status).join('')}</div></div>` +
+      '<p>Two earlier versions, Landfall and Bedrock, are frozen, and Arising replaces them with a simpler foundation. <a href="https://phylomorph.healtoletgo.com/#demos">Every earlier version still runs</a> and can be opened.</p>',
   ].join(''),
 };

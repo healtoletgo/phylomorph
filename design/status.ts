@@ -1,5 +1,6 @@
 // The status of every feature: one row each, listed on the Status page under its page (design/build.ts, deriveStatus), and
 // counted in the Today line that ends the page. `state` is built, partial or none; `note` holds the rest of the words; `decision` and `demo` link on.
+import { KERNEL_TESTS, LINES, RUST_LINES, SCRIPT_LINES, VIEWER_TESTS, WGSL_LINES } from './counts.ts';
 import type { Status } from './page.ts';
 
 export const STATUS: Status[] = [
@@ -16,10 +17,27 @@ export const STATUS: Status[] = [
   },
   { id: 'tour-undo', feature: 'Undo', state: 'none', page: 'tour' },
   { id: 'tour-saving', feature: 'Saving', state: 'partial', note: 'Notes and settings only', page: 'tour' },
-  { id: 'tour-grass', feature: 'Grass, trees, rivers, clouds, cast shadows', state: 'none', page: 'tour' },
-  { id: 'tour-body', feature: 'The body, and ambient sound', state: 'none', page: 'tour' },
+  {
+    id: 'tour-grass',
+    feature: 'Grass, trees, rivers, clouds, cast shadows',
+    state: 'built',
+    page: 'tour',
+  },
+  {
+    id: 'tour-body',
+    feature: 'The body, and ambient sound',
+    state: 'partial',
+    note: 'People in the meadow, with what is within them. No body of your own, and no sound around you: only a bell',
+    page: 'tour',
+  },
   { id: 'tour-thoughts', feature: 'Thoughts inside the scene', state: 'none', page: 'tour' },
-  { id: 'tour-turning', feature: 'Anything turning into anything else', state: 'none', page: 'tour' },
+  {
+    id: 'tour-turning',
+    feature: 'Anything turning into anything else',
+    state: 'partial',
+    note: 'The Sun, the Moon, stars, flowers, a circle, words and a person, in set pairs. Each goes home again',
+    page: 'tour',
+  },
   { id: 'tour-people', feature: 'Other people, or an AI companion', state: 'none', page: 'tour' },
   {
     id: 'errors-older-versions',
@@ -39,7 +57,7 @@ export const STATUS: Status[] = [
     id: 'errors-recovery',
     feature: 'Recovery',
     state: 'partial',
-    note: '<b>Weak.</b> Most failures end in “reload”',
+    note: '<b>Weak.</b> A lost graphics chip opens the scene again by itself. Most other failures end in “reload”',
     page: 'errors',
   },
   {
@@ -53,14 +71,14 @@ export const STATUS: Status[] = [
     id: 'errors-tests',
     feature: 'Tests',
     state: 'built',
-    note: '27 for the viewer and 20 for the kernel, in about 4 seconds, before every update',
+    note: `${VIEWER_TESTS} for the viewer and ${KERNEL_TESTS} for the kernel, as written in their sources and counted when this page was built. They run before every update`,
     page: 'errors',
   },
   {
     id: 'errors-size',
     feature: 'Size',
     state: 'built',
-    note: 'About 11,350 lines: 4,900 of Rust and 6,450 of JavaScript',
+    note: `${LINES} lines: ${RUST_LINES} of Rust, ${WGSL_LINES} of WGSL and ${SCRIPT_LINES} of JavaScript and TypeScript. Counted in src/arising and crates/arising/src when this page was built, without data files or the code borrowed from Landfall. WGSL written inside JavaScript counts as JavaScript`,
     page: 'errors',
   },
   {
@@ -74,7 +92,7 @@ export const STATUS: Status[] = [
     id: 'experience-natural-beauty-without-literalism',
     feature: 'Natural beauty without literalism',
     state: 'partial',
-    note: '<b>Built for skies.</b> Land is still smooth and empty',
+    note: '<b>Built for skies.</b> Land has rock, snow, grass, trees and water, and is still being worked on',
     page: 'experience',
   },
   {
@@ -94,11 +112,17 @@ export const STATUS: Status[] = [
   {
     id: 'experience-one-thing-becoming-another',
     feature: 'One thing becoming another',
-    state: 'none',
-    note: '<b>Not in Arising.</b> An earlier version divided and gathered ink in two dimensions',
+    state: 'partial',
+    note: 'A few set pairs, as drops that leave one thing, settle as another, and then go home',
     page: 'experience',
   },
-  { id: 'experience-a-body', feature: 'A body', state: 'none', page: 'experience' },
+  {
+    id: 'experience-a-body',
+    feature: 'A body',
+    state: 'partial',
+    note: 'Other people, with what is within them. None of your own',
+    page: 'experience',
+  },
   {
     id: 'experience-more-than-one-person',
     feature: 'More than one person',
@@ -124,8 +148,8 @@ export const STATUS: Status[] = [
   {
     id: 'land-ground',
     feature: 'Ground',
-    state: 'partial',
-    note: '<b>Smooth.</b> Snow, rock and meadow colours, without grass or stones',
+    state: 'built',
+    note: 'Eroded rock, snow in the gullies, grass and small stones',
     page: 'land',
   },
   {
@@ -170,15 +194,15 @@ export const STATUS: Status[] = [
   {
     id: 'light-light-on-land',
     feature: 'Light on land',
-    state: 'partial',
-    note: 'Sun and sky light, with no cast shadows',
+    state: 'built',
+    note: 'Sun, sky and moon light, with cast shadows and the shadows of clouds',
     page: 'light',
   },
   {
     id: 'light-clouds-rain-aurora',
     feature: 'Clouds, rain, aurora',
-    state: 'none',
-    note: 'Earlier versions had clouds, rain and snow',
+    state: 'partial',
+    note: 'Clouds, aurora and falling snow. No rain',
     page: 'light',
   },
   {
@@ -234,29 +258,29 @@ export const STATUS: Status[] = [
   {
     id: 'practices-ten-breaths',
     feature: 'Ten breaths',
-    state: 'partial',
-    note: 'Built once, as a separate page',
+    state: 'built',
+    note: 'From the seed, or the Breathe button',
     page: 'practices',
   },
   {
     id: 'practices-the-other-eleven',
     feature: 'The other eleven',
-    state: 'none',
-    note: 'Described only',
+    state: 'partial',
+    note: 'Footfalls and widening circles are built. Roots, the tree pose, a salute to the sun, lying under the sky and into the sky are there in part. The other four are not',
     page: 'practices',
   },
   {
     id: 'practices-bells-and-practice-scores',
     feature: 'Bells and practice scores',
-    state: 'none',
-    note: 'In Phylomorph. A sister app, Bell &amp; Silence, has both',
+    state: 'partial',
+    note: 'A bell is built, and a practice can be paused or stopped from Messages. A score’s clock is written and tested, and nothing on the page plays a written score yet',
     page: 'practices',
   },
   {
     id: 'practices-sound-of-any-kind',
     feature: 'Sound of any kind',
-    state: 'none',
-    note: 'Except recordings a person attaches',
+    state: 'partial',
+    note: 'A bell, made in the browser, and recordings a person attaches. No breath sound, heartbeat, wind or water',
     page: 'practices',
   },
   {
@@ -342,12 +366,18 @@ export const STATUS: Status[] = [
     state: 'none',
     page: 'runs',
   },
-  { id: 'runs-scenes-written-in-a', feature: 'Scenes written in a language', state: 'none', page: 'runs' },
+  {
+    id: 'runs-scenes-written-in-a',
+    feature: 'Scenes written in a language',
+    state: 'partial',
+    note: 'What stands on the land, and what the seed offers, are written in a scene file. Sky and land are not',
+    page: 'runs',
+  },
   {
     id: 'runs-moving-things',
     feature: 'Moving things',
-    state: 'none',
-    note: 'The method is untested on them',
+    state: 'partial',
+    note: 'People, grass, water and clouds move, each by code written for it. The method is untested on them',
     page: 'runs',
   },
   {
@@ -361,7 +391,7 @@ export const STATUS: Status[] = [
     id: 'runs-shapes-drawn',
     feature: 'Shapes drawn',
     state: 'built',
-    note: 'A single triangle that covers the screen, and the colour of every pixel is calculated',
+    note: 'Sky and land through one triangle that covers the screen. Grass, trees, rocks, stones and people as triangles of their own',
     page: 'runs',
   },
   {
@@ -422,8 +452,8 @@ export const STATUS: Status[] = [
   {
     id: 'runtime-writing-a-scene-in',
     feature: 'Writing a scene in the language',
-    state: 'none',
-    note: 'Programmers build graphs in Rust',
+    state: 'partial',
+    note: 'Things on the land and the seed’s leaves, in a scene file. Programmers build the graphs for sky and land in Rust',
     page: 'runtime',
   },
   {
@@ -472,14 +502,15 @@ export const STATUS: Status[] = [
   {
     id: 'transform-dividing-and-gathering',
     feature: 'Dividing and gathering',
-    state: 'none',
-    note: '<b>Not in Arising</b> Earlier versions did it with flat ink',
+    state: 'partial',
+    note: 'A thing gives itself up as drops, which gather as another. Only in the Becoming practices',
     page: 'transform',
   },
   {
     id: 'transform-one-thing-becoming-another',
     feature: 'One thing becoming another',
-    state: 'none',
+    state: 'partial',
+    note: 'A few set pairs, and each goes home again',
     page: 'transform',
   },
   {
@@ -498,8 +529,8 @@ export const STATUS: Status[] = [
   {
     id: 'views-the-sixteen-view-coast',
     feature: 'The sixteen-view coast',
-    state: 'none',
-    note: '<b>Not in Arising</b> Landfall drew most of it',
+    state: 'partial',
+    note: 'Arising stands on its ground, with sea, river, trees, rocks and meadow. How closely each view matches has not been judged',
     page: 'views',
   },
   {
@@ -527,16 +558,22 @@ export const STATUS: Status[] = [
   {
     id: 'water-rivers-and-lakes',
     feature: 'Rivers and lakes',
-    state: 'none',
-    note: '<b>None visible</b>',
+    state: 'partial',
+    note: 'A river. No lake',
     page: 'water',
   },
-  { id: 'water-waves-on-a-shore', feature: 'Waves on a shore', state: 'none', note: 'In Arising', page: 'water' },
+  {
+    id: 'water-waves-on-a-shore',
+    feature: 'Waves on a shore',
+    state: 'built',
+    note: 'Breakers round the sea stack and at the foot of the cliff',
+    page: 'water',
+  },
   {
     id: 'water-earlier-versions',
     feature: 'Earlier versions',
-    state: 'none',
-    note: 'Had streams, rapids, whirlpools, shore waves and land reflections',
+    state: 'partial',
+    note: 'Arising has a river, rapids and shore waves. Not the whirlpools or land reflections',
     page: 'water',
   },
 ];

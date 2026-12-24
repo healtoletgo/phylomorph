@@ -19,6 +19,7 @@ alone. Both are fast (about a second).
 | `decide.ts` | `decision('id')`, which shows a change on a page, and `questionsTable()` |
 | `lib.ts` | the helpers a page body calls: `lead`, `decisions`, `table`, `svg`, `box`, `arr`, `fig`, `h3`, `link`, `fold`, `code` ... |
 | `meta.ts` | the defined words (`WORDS`), each with the pattern for how it appears in text |
+| `counts.ts` | the lines and tests of Arising, counted from its sources at each build; a page or status note writes `${LINES}`, `${TESTS}` and so on in a template string |
 | `refs.ts` | reference pictures, each placed at the end of the section whose heading id is its key |
 | `build.ts` | validate, derive (changes page, weak points page, back-links, defined words), render |
 | `shore.ts` | the site's shell, shared with the home page; not content |

@@ -115,4 +115,4 @@ export const note: string =
       ['Styles', 'Silhouette, contour, soft form, wash, luminous, transparent'],
     ],
   ) +
-  '<p>The bones and points come from open sources that require credit and sharing under the same licence, so any page that shows them must carry that credit. Recorded human motion has been used only to check that movement looks natural. Its licence doesn’t allow it to be published.</p><p><b>Arising has no body.</b></p>';
+  '<p>The bones and points come from open sources that require credit and sharing under the same licence, so any page that shows them must carry that credit. Recorded human motion has been used only to check that movement looks natural. Its licence doesn’t allow it to be published.</p><p><b>Arising has other people, with bones, meridians, chakras and roots to be seen within them. It has no body for the person looking.</b></p>';

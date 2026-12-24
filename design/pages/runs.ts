@@ -92,7 +92,7 @@ export const page: Page = {
            snow above 1700 m
 Sun        afternoon
 flower     within reach, unfolding
-valley     mist follows the breath</pre><p>The mountain, the snow and the Sun exist today, set with sliders. The flower, the mist and this way of writing them don’t. Choose a change, and see what has to be done again. The first five were counted in <a href="${S}arising/?eye">The Eye</a>.</p>
+valley     mist follows the breath</pre><p>The mountain, the snow, the Sun and the mist exist today, set with sliders. The mist follows no breath. The flower and this way of writing them don’t exist. Choose a change, and see what has to be done again. The first five were counted in <a href="${S}arising/?eye">The Eye</a>.</p>
 <div class="calc" id="calc"><div class="does" role="group" aria-label="Change something">${DO.map(([t, , , , w], i) => `<button type="button" data-i="${i}" aria-pressed="${i === 1}"${w === 'then' ? ' class="then"' : ''}>${t}</button>`).join('')}</div>
 <ol>${WORK.map((w, i) => `<li data-w="${DO1[1][i]}"><span>${w}</span> <b>${DO1[1][i] ? 'worked out again' : 'kept'}</b></li>`).join('')}</ol><p class="says" role="status">${DO1[2]} <span>Sent to the graphics chip: ${DO1[3]}.</span></p></div>
 <script type="application/json" id="calc-data">${JSON.stringify(DO.map(([, w, s, b]) => [w, s, b]))}</script>
