@@ -188,27 +188,60 @@ fn terrainFlat(eye: f32, slope: f32, h: f32, lo: f32, hi: f32) -> f32 {
   return -1.0;
 }
 
-fn terrainGap(line: vec2f, r: f32, radii: vec2f, h: vec2f) -> f32 {
-  return fma(line.y, r, fma(h.x - h.y, terrainFraction(r, radii), line.x - h.x));
+// Where a ray first comes down to the ground within a ring, or -1. In e, the way into the ring as a share of its radius
+// from the grid's middle (r0 + terrainR0), the ground rises as log(1 + e) and the ray as e. A ring is a hundredth of its
+// radius deep, so log(1 + e) is e - e*e/2 but for a few parts in a hundred thousand of the ring's rise: the crossing is a
+// quadratic's first root, and one of Newton's steps with the next term takes up what is left.
+fn terrainCell(line: vec2f, radii: vec2f, h: vec2f, start: f32, end: f32) -> f32 {
+  let size = radii.x + terrainR0;
+  let from_ = (start - radii.x) / size;
+  let to = (end - radii.x) / size;
+  let rise = (h.y - h.x) / terrainDu;
+  let climb = line.y * size;
+  let gap = fma(line.y, radii.x, line.x - h.x); // the ray over the ground at the ring's start
+  if (fma(from_, climb - rise * (1.0 - 0.5 * from_), gap) <= 0.0) { return start; }
+  let b = rise - climb;
+  let square = fma(b, b, -2.0 * rise * gap);
+  if (square < 0.0) { return -1.0; }
+  let below = b + sqrt(square);
+  if (below <= 0.0) { return -1.0; }
+  var e = 2.0 * gap / below;
+  let over = fma(e, climb - rise * (1.0 - e * (0.5 - e / 3.0)), gap);
+  let fall = climb - rise * (1.0 - e * (1.0 - e));
+  if (fall < 0.0) { e -= clamp(over / fall, -0.01 * terrainDu, 0.01 * terrainDu); }
+  if (e > to * 1.00001) { return -1.0; }
+  return clamp(fma(e, size, radii.x), start, end);
 }
 
-fn terrainCell(line: vec2f, radii: vec2f, h: vec2f, start: f32, end: f32) -> f32 {
-  let gap0 = terrainGap(line, start, radii, h);
-  if (gap0 <= 0.0) { return start; }
-  let gap1 = terrainGap(line, end, radii, h);
-  var hi = end;
-  if (gap1 > 0.0) {
-    let rise = h.y - h.x;
-    if (rise <= 0.0 || line.y <= 0.0) { return -1.0; }
-    hi = rise / (terrainDu * line.y) - terrainR0;
-    if (hi <= start || hi >= end || terrainGap(line, hi, radii, h) > 0.0) { return -1.0; }
+// The ground's height by its place in the grid: columns round and rings out, both with their fractions.
+fn terrainPlace(column: f32, ring: f32) -> f32 {
+  let out_ = clamp(ring, 0.0, f32(terrainRings));
+  let i = min(u32(out_), terrainRings - 1u);
+  let k = floor(column);
+  let first = u32((i32(k) + 2 * i32(terrainColumns)) % i32(terrainColumns));
+  let a = TerrainAzimuth(first, (first + 1u) % terrainColumns, column - k);
+  return max(terrainLerp(terrainRing(i, a), terrainRing(i + 1u, a), out_ - f32(i)), terrainSea);
+}
+// The ground's slope to the east and the north over 2w about a place. The four heights stand a ring or two from it, so
+// their places in the grid are its own and a small step: the first terms of the arctangent and the logarithm.
+fn terrainSlope(q: vec2f, w: f32) -> vec2f {
+  let r = length(q);
+  if (r < 8.0 || w > 0.05 * r) {
+    let dx = vec2f(w, 0.0);
+    return vec2f(terrainHeight(q + dx) - terrainHeight(q - dx), terrainHeight(q + dx.yx) - terrainHeight(q - dx.yx)) / (2.0 * w);
   }
-  var lo = start;
-  for (var i = 0u; i < 16u; i++) {
-    let middle = 0.5 * (lo + hi);
-    if (terrainGap(line, middle, radii, h) <= 0.0) { hi = middle; } else { lo = middle; }
+  let column = atan2(-q.y, q.x) / terrainDu;
+  let ring = log(1.0 + r / terrainR0) / terrainDu;
+  var h: array<f32, 4>;
+  for (var k = 0u; k < 4u; k++) {
+    let s = select(-w, w, (k & 1u) == 0u);
+    let step_ = select(vec2f(s, 0.0), vec2f(0.0, s), k > 1u);
+    let p = q + step_;
+    let t = (q.y * step_.x - q.x * step_.y) / dot(q, p);
+    let g = (dot(q + p, step_) / (length(p) + r)) / (r + terrainR0);
+    h[k] = terrainPlace(column + t * (1.0 - t * t / 3.0) / terrainDu, ring + g * (1.0 - g * (0.5 - g * (1.0 / 3.0 - 0.25 * g))) / terrainDu);
   }
-  return hi;
+  return vec2f(h[0] - h[1], h[2] - h[3]) / (2.0 * w);
 }
 
 fn terrainRecord(distance: f32, surface: vec3f) -> vec4f {

@@ -741,8 +741,5 @@ fn encounter(d:vec3f,pixel:f32)->vec4f {
             if hit.x>=0. {return hit;}
             let q=d.xz*(-hit.x);
             let w=max(-hit.x*pixel*1.5,0.9*(length(q)+terrainR0)*terrainDu);
-            let dx=vec2f(w,0.);
-            let sx=terrainHeight(q+dx)-terrainHeight(q-dx);
-            let sz=terrainHeight(q+dx.yx)-terrainHeight(q-dx.yx);
-            return vec4f(hit.xy,vec2f(sx,sz)/(2.*w));
+            return vec4f(hit.xy,terrainSlope(q,w));
 }";
