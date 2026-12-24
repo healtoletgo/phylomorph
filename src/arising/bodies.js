@@ -63,7 +63,7 @@ fn carried(by: mat2x4f, p: vec3f) -> vec3f {
  * @param {{people: any[], bin: ArrayBuffer, still: () => boolean}} given things.json's
  *   and people.bin; all stop where they are with Still, and one while `stopped` says so
  */
-export function createBodies({ device, stats, view }, { people, bin, still }) {
+export function createBodies({ device, stats, pictureValues }, { people, bin, still }) {
   /** for each person: how much of them has left as drops, 0 to 1, and whether they stop for it (becoming.js says both) */
   const left = people.map(() => 0);
   const stopped = people.map(() => false);
@@ -195,7 +195,7 @@ export function createBodies({ device, stats, view }, { people, bin, still }) {
     /** Where they are at this picture. @param {(i: number) => boolean} seen whether a person shows; one who does not is left
      * as they were, and is where they should be when they next show */
     step(seen) {
-      const { 17: at } = view();
+      const { 17: at } = pictureValues();
       const gone = Number.isNaN(clock) ? 0 : at - clock;
       if (Number.isNaN(clock)) for (const one of all) one.lost = at;
       clock = at;

@@ -59,7 +59,7 @@ const WAVES = /* wgsl */ `${RING}
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createAttention(context, { still, clock }) {
-  const { device, code, layout, group, formats, depth, stats, view, hits, solids, ring } = context;
+  const { device, code, layout, group, formats, depth, stats, pictureValues, hits, solids, ring } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -129,7 +129,7 @@ export async function createAttention(context, { still, clock }) {
       share = Math.min(1, Math.max(0, share + (wanted ? step : -step)));
       const t = Math.max(0, now - wave.began) / wave.long;
       strong = t < 1 && !still() ? Math.sin(Math.PI * Math.sqrt(t)) : 0;
-      const dark = darkness(view());
+      const dark = darkness(pictureValues());
       if (strong > 0 || ringing) {
         const { from, far, size } = wave;
         const wide = size ? 0.07 * size + 0.05 * far * t : 0.05 * Math.hypot(...from) + 0.1 * far * t;

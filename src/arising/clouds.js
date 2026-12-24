@@ -28,7 +28,7 @@ const SLIDE = 1500 / ((0.95 * 2.5) / 2) / 2;
  * moved, and slid along with them in between, so a shadow moves in every picture.
  * @param {import('./light.js').LayerContext} context
  */
-async function createShade({ device, shade, stats, view }, { own, bindings }) {
+async function createShade({ device, shade, stats, pictureValues }, { own, bindings }) {
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;
   const { TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
@@ -84,7 +84,7 @@ async function createShade({ device, shade, stats, view }, { own, bindings }) {
   return {
     /** `drift` and `change`: how far the clouds have gone, and how far their shapes have turned; then how much cloud there is */
     encode(encoder, drift, change, { cumulus, cover }) {
-      const now = view();
+      const now = pictureValues();
       const [x, y, z] = now.subarray(20, 23);
       const falloff = now[23];
       // (a sun near the horizon casts them long and out of place, and one that has set none)
@@ -161,7 +161,7 @@ async function createShade({ device, shade, stats, view }, { own, bindings }) {
 export async function createClouds(context, { state }) {
   /** how much cloud there is, how much of the sky it hides, how hard the wind blows and how thick the haze is, each 0 to 1 */
   const weather = () => amountsOf(state());
-  const { device, code, layout, group, formats, depth, stats, view, hits } = context;
+  const { device, code, layout, group, formats, depth, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -224,7 +224,7 @@ export async function createClouds(context, { state }) {
   /** what is smooth of the clouds at every EVERY-th pixel each way (BROADLY) @type {GPUTexture[]} */
   let broad = [];
   function fitBroad() {
-    const size = [view()[12], view()[13]].map((half) => Math.ceil((2 * half) / EVERY));
+    const size = [pictureValues()[12], pictureValues()[13]].map((half) => Math.ceil((2 * half) / EVERY));
     if (broad.length && broad[0].width === size[0] && broad[0].height === size[1]) return;
     for (const old of broad) gpu.free(old);
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
@@ -258,7 +258,7 @@ export async function createClouds(context, { state }) {
     name: 'clouds',
     moving: () => weather().cumulus > 0,
     prepare(encoder) {
-      const now = clockIn(view());
+      const now = clockIn(pictureValues());
       const before = sky;
       sky = weather();
       const { cumulus, cover, wind, haze } = sky;

@@ -177,7 +177,7 @@ async function pipelinesOf({ device, code, layout, formats, depth, shade, stats 
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  */
 export async function createPeople(context, { things: { people, bodies: bin }, bodies }) {
-  const { device, group, shade, stats, view } = context;
+  const { device, group, shade, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, INDEX, UNIFORM, COPY_DST } = GPUBufferUsage;
   const { own, sees, drawn } = await pipelinesOf(context, bodies);
@@ -220,7 +220,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
   /** and the box of that and of their shade on the ground @param {number} i */
   const withShade = (i) => {
     const [w, e, low, top, s, n] = boxOf(i);
-    const [x, y, z] = view().subarray(24, 27);
+    const [x, y, z] = pictureValues().subarray(24, 27);
     const long = Math.min((top - low) / Math.max(y, 0.01), 40 * (top - low));
     const [east, north] = [-x * long, -z * long];
     return /** @type {[number, number, number, number, number, number]} */ ([
@@ -229,7 +229,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
     ]);
   };
   const outsideOf = () => {
-    const camera = view();
+    const camera = pictureValues();
     return camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
   };
   return {
@@ -240,7 +240,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       // (one just out of the picture may shade what is in it)
       const seen = (/** @type {number} */ i) => !bodies.hidden(i) && !outside(...withShade(i));
       bodies.step(seen);
-      const light = view().subarray(24, 27);
+      const light = pictureValues().subarray(24, 27);
       shown.forEach((one, i) => {
         // (no light comes from under the land)
         shade.people.shades(i, light[1] > 0.01 ? 1 - bodies.left[i] : 0);

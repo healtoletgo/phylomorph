@@ -437,7 +437,7 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth }) {
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  * @param {{x: number, z: number, leaves: import('./growth.js').Leaf[]}} seed things.json's, in Landfall's coordinates
  */
-export async function createSeed({ device, code, layout, group, formats, depth, stats, view }, scene, seed) {
+export async function createSeed({ device, code, layout, group, formats, depth, stats, pictureValues }, scene, seed) {
   const still = () => scene.still() || scene.wind.held !== null;
   const gpu = allocator(device, stats);
   const growth = createGrowth(seed.leaves);
@@ -530,7 +530,7 @@ export async function createSeed({ device, code, layout, group, formats, depth, 
     const shown = growth.shown();
     leafCount = shown.length;
     stemCount = stems.length;
-    const night = darkness(view());
+    const night = darkness(pictureValues());
     // the plant comes to rest under a pointer, and stirs again after it, within a third of a second
     const passed = Math.min(0.1, (now - then) / 1000);
     then = now;

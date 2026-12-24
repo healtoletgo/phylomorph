@@ -138,7 +138,7 @@ fn wash(p: vec2f, w: f32) -> vec3f {
 export async function createLook(context, { state }) {
   /** one of LOOKS */
   const current = () => state().look;
-  const { device, code, layout, group, formats, stats, view, hits } = context;
+  const { device, code, layout, group, formats, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -186,7 +186,7 @@ export async function createLook(context, { state }) {
     over(encoder, to, format, timestampWrites) {
       const far = hits();
       if (!whole || !far) throw new Error('Look: there is no picture to draw from. Call under before over.');
-      const dark = darkness(view());
+      const dark = darkness(pictureValues());
       device.queue.writeBuffer(uniform, 0, Float32Array.of(LOOKS.indexOf(/** @type {any} */ (current())), dark, 0, 0));
       const bound = device.createBindGroup({
         layout: own,

@@ -152,7 +152,7 @@ async function programsOf(
  *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
  */
 export async function createWater(context, { things: { water, rocks }, river: { store }, state, still }) {
-  const { device, group, stats, view, hits } = context;
+  const { device, group, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
   const size = [rings + 1, columns];
@@ -261,7 +261,7 @@ export async function createWater(context, { things: { water, rocks }, river: { 
       if (eye === null) return;
       if (fresh) place(encoder);
       mirror?.prepare(encoder);
-      const now = clockIn(view());
+      const now = clockIn(pictureValues());
       const air = blowing(state());
       if (now === time && air.join() === was.join() && !fresh) return;
       was = air;
@@ -293,7 +293,7 @@ export async function createWater(context, { things: { water, rocks }, river: { 
     },
     touch(way, distance) {
       const now = land && touchOf(land, way, distance);
-      if (now && !still()) touched = { place: now.place, long: now.long, at: clockIn(view()) };
+      if (now && !still()) touched = { place: now.place, long: now.long, at: clockIn(pictureValues()) };
       return now?.there ?? null;
     },
     /** Makes the mirror of the land (mirror.js), which shows from the next picture on; until then the water shows the sky. */

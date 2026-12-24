@@ -27,30 +27,31 @@ import { RING_NUMBERS } from './ring.js';
  *   moving?: () => boolean, setLand?: (land: import('./ground.js').Ground) => void, destroy: () => void}} Layer
  */
 /** how high the sun is, in a picture's values (light.wgsl): the upward part of the way to it, 1 overhead, under 0 when it is
- * down @param {ArrayLike<number>} view */
-export const sunUp = (view) => /** @type {number} */ (view[21]);
-/** how high the moon is, the same @param {ArrayLike<number>} view */
-export const moonUp = (view) => /** @type {number} */ (view[41]);
+ * down @param {ArrayLike<number>} values */
+export const sunUp = (values) => /** @type {number} */ (values[21]);
+/** how high the moon is, the same @param {ArrayLike<number>} values */
+export const moonUp = (values) => /** @type {number} */ (values[41]);
 /** the season's own numbers in a picture's values (season.rs): the grass's colour; the snow, the leaves out, turned and
  * young; the flowers, the growth, the grass's height (between them lie the mist and the sun's disc)
- * @param {Float32Array} view */
-export const seasonIn = (view) => [...view.subarray(28, 31), ...view.subarray(32, 39)];
-/** the scene's clock as this picture has it, seconds @param {ArrayLike<number>} view */
-export const clockIn = (view) => /** @type {number} */ (view[17]);
+ * @param {Float32Array} values */
+export const seasonIn = (values) => [...values.subarray(28, 31), ...values.subarray(32, 39)];
+/** the scene's clock as this picture has it, seconds @param {ArrayLike<number>} values */
+export const clockIn = (values) => /** @type {number} */ (values[17]);
 /** how dark it is, 0 to 1, for what shines by itself: full a little after sunset (the stars and the meteors wait for more,
- * night.js) @param {ArrayLike<number>} view */
-export const darkness = (view) => 1 - smooth(-0.06, 0.1, sunUp(view));
+ * night.js) @param {ArrayLike<number>} values */
+export const darkness = (values) => 1 - smooth(-0.06, 0.1, sunUp(values));
 /**
  * What a layer is made with. `code` goes before its own WGSL (light.wgsl: lightOn, weathered, shown, windAt, clipOf;
  * shadow.wgsl: landPast, groundPast; cover.wgsl: coverAt);
- * `layout` and `group` are bind group 0, which it holds; a layer's own resources are group 1. `view()` is the camera as
- * the kernel gives it (rows of four: forward, right and up per pixel, then the centre and the lens). `hits()` is where
+ * `layout` and `group` are bind group 0, which it holds; a layer's own resources are group 1. `pictureValues()` is
+ * what the kernel worked out for this picture (rows of four: forward, right and up per pixel, the centre and the lens, then
+ * the clock, the ways to the sun and to the light, the season and the moon: light.wgsl says each). `hits()` is where
  * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes. `solids()` is the depth of
  * what is solid, the land with it, in a picture whose layer said it `reads` it, and null else. `ring` is the ring of light
  * that runs out from a touch (ring.js). `lattice` is the noise
  * the soft things read (noise.js, LUMP).
  * @typedef {{device: GPUDevice, code: string, layout: GPUBindGroupLayout, group: GPUBindGroup,
- *   formats: GPUTextureFormat[], depth: typeof DEPTH, shade: import('./shadow.js').ShadeContext, stats: any, view: () => Float32Array,
+ *   formats: GPUTextureFormat[], depth: typeof DEPTH, shade: import('./shadow.js').ShadeContext, stats: any, pictureValues: () => Float32Array,
  *   hits: () => GPUTextureView | null, solids: () => GPUTextureView | null, ring: GPUBuffer, lattice: {view: GPUTextureView, filter: GPUSampler}}} LayerContext
  */
 
@@ -95,7 +96,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, { hi
   const lattice = createLattice(gpu, device);
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
   const ring = gpu.buffer({ label: 'Arising ring', size: 4 * RING_NUMBERS, usage: UNIFORM | COPY_DST });
-  let view = new Float32Array(lengths[0]);
+  let held = new Float32Array(lengths[0]);
 
   function set(values) {
     let at = 0;
@@ -103,7 +104,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, { hi
       device.queue.writeBuffer(buffers[i], 0, values, at, n);
       at += n;
     }
-    view = values.slice(0, lengths[0]);
+    held = values.slice(0, lengths[0]);
   }
   /** @type {LayerContext} */
   const context = {
@@ -115,7 +116,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, { hi
     depth: DEPTH,
     shade: shadow.context,
     stats,
-    view: () => view,
+    pictureValues: () => held,
     hits,
     solids,
     ring,

@@ -46,7 +46,7 @@ fn oval(p: vec2f, middle: vec2f, size: vec2f) -> f32 {
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createWalking(context, { things: { rocks }, still }) {
-  const { device, code, layout, group, formats, depth, stats, view: shown, hits } = context;
+  const { device, code, layout, group, formats, depth, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const own = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
@@ -104,7 +104,7 @@ export async function createWalking(context, { things: { rocks }, still }) {
       seen = picture;
       bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: picture }] });
     }
-    const dark = darkness(shown());
+    const dark = darkness(pictureValues());
     const values = prints.flatMap((one) => [...one.at, lit(one, at), ...one.way, one.side, dark]);
     device.queue.writeBuffer(held, 0, Float32Array.from(values));
   }

@@ -70,7 +70,7 @@ export function mirroredTrees({ plants, reach, behind }, { heights, eye }, level
  * @param {{laid: any, trees: number[], pieces: GPUBuffer, table: GPUBuffer, leaves: GPUTexture}} asked the plants as they are
  *   laid (plants-laid.js), which of them, their pieces and their table, and the foliage's pictures
  */
-export async function createMirroredTrees({ device, code, layout, group, stats, view }, asked) {
+export async function createMirroredTrees({ device, code, layout, group, stats, pictureValues }, asked) {
   const { laid, trees, pieces, table, leaves } = asked;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -129,7 +129,7 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
         device.queue.writeBuffer(rows, 0, values);
       }
       // what a tree's colour hangs on, in steps: the snow, its leaves out, turned and young (light.wgsl, seasonNow)
-      const season = Array.from(view().subarray(32, 36), (x) => Math.round(16 * x)).join();
+      const season = Array.from(pictureValues().subarray(32, 36), (x) => Math.round(16 * x)).join();
       if (season === was) return;
       was = season;
       for (const [k, i] of trees.entries()) {

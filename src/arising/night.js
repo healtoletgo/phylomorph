@@ -173,7 +173,7 @@ export function meteorAt(time, stream) {
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createNight(
-  { device, code, layout, group, formats, depth, stats, view, hits },
+  { device, code, layout, group, formats, depth, stats, pictureValues, hits },
   { state, still },
 ) {
   const gpu = allocator(device, stats);
@@ -227,7 +227,7 @@ export async function createNight(
   let lit = false;
   function fit() {
     // (half the canvas is in the view's numbers)
-    const size = [view()[12], view()[13]].map((half) => Math.ceil((2 * half) / EVERY));
+    const size = [pictureValues()[12], pictureValues()[13]].map((half) => Math.ceil((2 * half) / EVERY));
     if (soft?.width === size[0] && soft.height === size[1]) return soft;
     if (soft) gpu.free(soft);
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
@@ -250,7 +250,7 @@ export async function createNight(
     /** whether anything of it is lit, and so moves */
     moving: () => lit,
     prepare(encoder) {
-      const now = view();
+      const now = pictureValues();
       const { aurora } = state();
       const { cover } = amountsOf(state());
       const dark = (1 - smooth(-0.26, -0.12, sunUp(now))) * Math.max(0, 1 - 1.2 * cover);

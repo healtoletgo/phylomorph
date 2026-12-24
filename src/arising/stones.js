@@ -68,7 +68,7 @@ fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
 
 /** The small stones as a layer of the picture, as ground-cover.ts lays them. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  * @returns {Promise<import('./light.js').Layer>} */
-export async function createStones({ device, code, layout, group, formats, depth, stats, view }, { things }) {
+export async function createStones({ device, code, layout, group, formats, depth, stats, pictureValues }, { things }) {
   const { seed } = estuary.meadow;
   const { stones } = things.cover;
   const gpu = allocator(device, stats);
@@ -130,7 +130,7 @@ export async function createStones({ device, code, layout, group, formats, depth
       pass.setVertexBuffer(0, corners);
       pass.setVertexBuffer(1, each);
       pass.setIndexBuffer(indices, 'uint16');
-      const camera = view();
+      const camera = pictureValues();
       const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
       for (const { draw, box } of stones.draws) if (!outside(...box)) pass.drawIndexed(...draw);
     },

@@ -214,7 +214,7 @@ fn landMirrored(p: vec2f, level: f32, r: vec3f, spread: f32) -> vec4f {
  *   (Mountains.landCode) with what it wants beside it; the snow line, and 1 if there is snow over it, else 0; it draws
  *   nothing until `setTrees` has given it the rows of the trees pictured
  */
-export async function createMirror({ device, code, layout, group, stats, view }, { river, land, snow }) {
+export async function createMirror({ device, code, layout, group, stats, pictureValues }, { river, land, snow }) {
   const module = await compileWGSL(device, 'Arising mirror', code + land + MAKE());
   const COMPUTE = GPUShaderStage.COMPUTE;
   const own = device.createBindGroupLayout({
@@ -269,7 +269,7 @@ export async function createMirror({ device, code, layout, group, stats, view },
     },
     /** @param {GPUCommandEncoder} encoder */
     prepare(encoder) {
-      const now = [...seasonIn(view()), ...snow()];
+      const now = [...seasonIn(pictureValues()), ...snow()];
       const key = now.join();
       if (!fresh && key === was) return;
       device.queue.writeBuffer(lies, 0, Float32Array.from([...snow(), 0, 0]));

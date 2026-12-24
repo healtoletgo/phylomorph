@@ -126,7 +126,7 @@ fn about() -> vec3f {
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createFalling(context, { things: { plants }, state }) {
   const { seed } = estuary.meadow;
-  const { device, code, layout, group, formats, depth, stats, view } = context;
+  const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising falling', code + NOISE + FALLING);
   // (Landfall's z is to the south)
@@ -181,7 +181,7 @@ export async function createFalling(context, { things: { plants }, state }) {
     /** whether anything falls now */
     moving: () => snow > 0 || leaves > 0,
     prepare() {
-      const now = view();
+      const now = pictureValues();
       const [lies, out, turned] = now.subarray(32, 35); // (light.wgsl, Season)
       const { cumulus, windSpeed, windFrom } = state();
       snow = lies * smooth(0.45, 0.8, cumulus);

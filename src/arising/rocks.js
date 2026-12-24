@@ -387,7 +387,7 @@ export function icosphere(depth) {
 
 /** The boulders as a layer of the picture. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createRocks(
-  { device, code, layout, group, formats, depth, shade, stats, view },
+  { device, code, layout, group, formats, depth, shade, stats, pictureValues },
   { things: { rocks }, river },
 ) {
   const { seed } = estuary.meadow;
@@ -548,7 +548,7 @@ export async function createRocks(
     pass.setVertexBuffer(0, forms);
     pass.setVertexBuffer(1, instances);
     pass.setIndexBuffer(indexBuffer, 'uint16');
-    const camera = view();
+    const camera = pictureValues();
     const pixel = Math.hypot(camera[4], camera[5], camera[6]);
     const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
     for (const { draw, box, angle } of standing) if (angle >= pixel && !outside(...box)) pass.drawIndexed(...draw);

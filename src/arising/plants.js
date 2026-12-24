@@ -37,7 +37,7 @@ async function buildSway({ device, code, layout, stats }) {
   stats.pipelineBuilds += pipelines.length;
   return { own, pipelines };
 }
-function createSway({ device, group, stats, view }, { own, pipelines }, { table, limbs, owners, plants }) {
+function createSway({ device, group, stats, pictureValues }, { own, pipelines }, { table, limbs, owners, plants }) {
   const gpu = allocator(device, stats);
   const made = (label, size) => gpu.buffer({ label, size, usage: GPUBufferUsage.STORAGE });
   const winds = made("Arising plants' winds", 8 * plants);
@@ -58,7 +58,7 @@ function createSway({ device, group, stats, view }, { own, pipelines }, { table,
     winds,
     swings,
     prepare(encoder) {
-      const now = clockIn(view());
+      const now = clockIn(pictureValues());
       if (now === time) return;
       time = now;
       const pass = encoder.beginComputePass({ label: "Arising plants' sway" });
@@ -433,11 +433,11 @@ export async function createPlants(context, { things, land, river }) {
   let hiders = []; // the pieces, first and count, of the plants near enough that their leaves hide others
   /** the pieces in view of both lists, the farthest first: all of them, then the solid wood */
   function listed() {
-    const view = context.view();
-    const runs = visible(view, laid.plants, laid.reach, all.first, behind);
+    const values = context.pictureValues();
+    const runs = visible(values, laid.plants, laid.reach, all.first, behind);
     const list = [];
     hiders = [];
-    const pixel = Math.sqrt(view[4] ** 2 + view[5] ** 2 + view[6] ** 2);
+    const pixel = Math.sqrt(values[4] ** 2 + values[5] ** 2 + values[6] ** 2);
     let total = 0;
     for (const [starts, before] of /** @type {const} */ ([
       [all.first, 0],
@@ -482,8 +482,8 @@ export async function createPlants(context, { things, land, river }) {
     ceiling,
     leafAlong: (way) => meetsLeaf(laid, all, way),
     prepare(encoder) {
-      const view = context.view(); // (light.wgsl, seasonNow and grownNow)
-      setGrowth(view[33], view[37]);
+      const values = context.pictureValues(); // (light.wgsl, seasonNow and grownNow)
+      setGrowth(values[33], values[37]);
       sway.prepare(encoder);
       mirrored?.prepare(encoder);
       const { list, total } = listed();

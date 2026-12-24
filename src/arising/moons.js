@@ -159,7 +159,7 @@ const KINDS = [
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createMoons(context, { state, load, fail }) {
-  const { device, code, layout, group, formats, depth, stats, view, hits } = context;
+  const { device, code, layout, group, formats, depth, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising moons', code + FACE + MOONS);
   const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
@@ -261,7 +261,7 @@ export async function createMoons(context, { state, load, fail }) {
     moving: () => shows && (waits || !faced),
     prepare() {
       const { moons, date, hour, latitude } = state();
-      const now = view();
+      const now = pictureValues();
       shows = moons > 0 && moonUp(now) > -0.05;
       if (shows) {
         if (!asked)

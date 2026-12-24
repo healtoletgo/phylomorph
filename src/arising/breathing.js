@@ -54,7 +54,7 @@ export function stageAt({ count, inhale, exhale }, time) {
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createBreathing(
-  { device, code, layout, group, formats, depth, stats, view: seen },
+  { device, code, layout, group, formats, depth, stats, pictureValues },
   { still, wind, breathSound, volume },
 ) {
   const gpu = allocator(device, stats);
@@ -165,7 +165,7 @@ export async function createBreathing(
     drop = now.at.map((x, i) => now.home[i] + (x - now.home[i]) * along + (i === 1 ? lift : 0));
     size = Math.max(DROP.small, Math.sqrt(ink)) * (1 + 0.32 * (quiet ? 0 : swell)) * (0.2 + 0.8 * way);
     drawn = { laid, way, turn, warm, swell };
-    const night = darkness(seen());
+    const night = darkness(pictureValues());
 
     values.fill(0);
     values.set([...drop, size, ...now.right, night, ...now.up, swell]);

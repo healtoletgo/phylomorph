@@ -328,7 +328,7 @@ function paired(a, b, keeps) {
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createBecoming(context, { things: { people }, bodies, still }) {
-  const { device, code, layout, group, formats, depth, stats, view: seen } = context;
+  const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }] });
@@ -417,7 +417,7 @@ export async function createBecoming(context, { things: { people }, bodies, stil
     const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
     left = ease(share / LATE);
     if (now.from.person !== undefined) bodies.left[now.from.person] = left;
-    const night = darkness(seen());
+    const night = darkness(pictureValues());
     device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
   }
   /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
