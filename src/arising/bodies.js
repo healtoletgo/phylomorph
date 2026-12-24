@@ -4,7 +4,7 @@
 import { allocator } from './gpu.js';
 import { message } from './messages.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
-import { FLESH, movesOf, skinned } from './moves.js';
+import { bodySum, FLESH, PLACES, played, skinned } from './playback.js';
 
 const CIRCLE = 9; // seconds a breath takes
 const FINE = 1e-5; // metres to one of the numbers a breath or a shape moves a corner by
@@ -45,47 +45,25 @@ fn carried(by: mat2x4f, p: vec3f) -> vec3f {
 }
 `;
 
-/** each pose's shaping of a person's corners, three numbers each, from people.bin's four (scripts/arising-people.ts)
- * @param {any} person @param {Int16Array} shapes */
-function fitsOf(person, shapes) {
-  return (/** @type {string} */ pose) => {
-    const from = 4 * person.corners * person.shapes[person.poses.indexOf(pose)];
-    return Int16Array.from({ length: 3 * person.corners }, (_, i) => shapes[from + 4 * Math.floor(i / 3) + (i % 3)]);
-  };
+/** what keeps a motion from being theirs: made for another person or round, another body, or other ground
+ * @param {any} person @param {any} made playback.ts's `Made` @param {Float32Array} rest
+ * @param {(east: number, south: number) => number} surface */
+function otherwise(person, made, rest, surface) {
+  const round = (/** @type {any} */ of) => JSON.stringify([of.x, of.z, of.facing, of.poses, of.hold]);
+  if (round(made) !== round(person)) return 'another person or round';
+  if (Math.abs(made.body - bodySum(rest)) > 2) return 'another body';
+  const off = Math.max(...PLACES.map(([east, south], i) => Math.abs(surface(east, south) - made.ground[i])));
+  return off < 0.005 ? '' : `ground up to ${(100 * off).toFixed(1)} cm from this`;
 }
 
-/** a person's bones and skin as their moves are made from them, and where their first pose is
- * @param {any} person @param {(run: [number, number], Kind: any) => any} sized people.bin's numbers */
-function madeOf(person, sized) {
-  const { rig, runs, middle } = person;
-  const clips = Object.entries(rig.clips).map(([key, { p, q }]) => {
-    const places = sized(p, Float32Array);
-    return /** @type {const} */ ([key, { p: places, q: sized(q, Int16Array), n: places.length / 3 }]);
-  });
-  // (the body looks along its own z, and its x is to its left; Landfall's axes, east, up and south)
-  const yaw = Math.PI - (person.facing * Math.PI) / 180;
-  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-  const stands = { yaw, x: -middle[0] * c - middle[1] * s, z: -middle[1] * c + middle[0] * s };
-  const body = {
-    ...{ rest: sized(rig.rest, Float32Array), still: sized(rig.still, Int16Array), clips: new Map(clips) },
-    ...{ lift: rig.lift, h: rig },
-  };
-  const flesh = {
-    ...{ pos: sized(runs.places, Float32Array), skinI: sized(runs.joints, Uint8Array) },
-    skinW: sized(runs.shares, Uint8Array),
-    fit: fitsOf(person, sized(runs.shapes, Int16Array)),
-  };
-  return { body, flesh, stands };
-}
-
-/** what keeps a person from standing as their poses say, where they are: parts that do not reach the ground, and rocks
- * and water, which the ground they are made on knows nothing of
- * @param {any} one @param {import('./ground.js').Ground} given @param {(east: number, south: number) => number} surface
- * @param {any[]} rocks */
-function said(one, given, surface, rocks) {
-  const { x, z, width } = one.person;
+/** what keeps a person from standing as their poses say, where they are: parts that do not reach the ground (found when
+ * their motion was made), and rocks and water, which the ground they are made on knows nothing of
+ * @param {any} person @param {any[]} floating @param {import('./ground.js').Ground} given
+ * @param {(east: number, south: number) => number} surface @param {any[]} rocks */
+function said(person, floating, given, surface, rocks) {
+  const { x, z, width } = person;
   const who = `The person at ${x.toFixed(1)} m east, ${(-z).toFixed(1)} m north`;
-  for (const { pose, bearer, gap } of one.moves.floating)
+  for (const { pose, bearer, gap } of floating)
     message(`${who}: in ${pose} their ${bearer} is ${(100 * gap).toFixed(1)} cm off the ground.`);
   const rock = rocks.find((r) => Math.hypot(r.x - x, r.z - z) < (width + r.width) / 2);
   if (rock)
@@ -100,6 +78,15 @@ function said(one, given, surface, rocks) {
   );
   if (wet) message(`${who} stands in water: their body is laid on the ground under it. Move them.`);
 }
+/** the ground about a person, in their own place (ground.js's height, from theirs)
+ * @param {import('./ground.js').Ground|null} given @param {any} person */
+function surfaceOf(given, { x, z }) {
+  if (!given) throw new Error('Bodies: set the land (setLand) before their moves are given (play).');
+  const floor = given.height(x, -z);
+  return (/** @type {number} */ east, /** @type {number} */ south) => given.height(x + east, -z - south) - floor;
+}
+/** metres from the Eye past which a person is not moved: they are a few dots there */
+const FAR = 150;
 
 /**
  * @param {{device: GPUDevice, stats: any, view: () => Float32Array}} context
@@ -125,16 +112,18 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
   const NUMBERS = 12 + 8 * joints; // a body's: where it is, then each joint's turn and move
   const all = people.map((person) => {
     const { runs } = person;
-    const { body, flesh, stands } = madeOf(person, sized);
+    const frame = { rest: sized(person.rig.rest, Float32Array), parents: person.rig.parents };
+    /** until the rest of their moves has come, the pose they open in */
+    const moves = played(frame, sized(person.opens, Uint8Array));
     const uniform = gpu.buffer({
       label: 'Arising body',
       size: 4 * NUMBERS,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     return {
-      ...{ person, runs, uniform, body, flesh, stands },
-      /** their moves on the land they are on, once it is known @type {ReturnType<typeof movesOf>|null} */
-      moves: null,
+      ...{ person, runs, uniform, frame, moves },
+      /** whether all of their moves has come */
+      whole: false,
       bound: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
       values: new Float32Array(NUMBERS),
       /** how long the clock ran while they were stopped, seconds */
@@ -150,7 +139,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
 
   /** @param {typeof all[number]} one @param {number} t */
   function place(one, t) {
-    if (!land || !one.moves) throw new Error('Bodies: set the land (setLand) before they are drawn.');
+    if (!land) throw new Error('Bodies: set the land (setLand) before they are drawn.');
     const { person } = one;
     const { bones, from, to, amount } = one.moves.at(t);
     let [w, e, n, s, top, far] = [Infinity, -Infinity, -Infinity, Infinity, -Infinity, 0];
@@ -222,7 +211,10 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       if (Number.isNaN(clock)) for (const one of all) one.lost = at;
       clock = at;
       all.forEach((one, i) => {
-        if (still() || stopped[i]) one.lost += gone;
+        const { x, z, hold } = one.person;
+        if (still() || stopped[i] || Math.hypot(x, z) > FAR) one.lost += gone;
+        // (till their moves have come they go no further than the pose they open in is held)
+        if (!one.whole) one.lost = Math.max(one.lost, at - hold);
         one.due = Math.max(0, at - one.lost);
         if (seen(i)) now(i);
       });
@@ -234,13 +226,29 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       land = given;
       for (const one of all) {
         const { x, z, width, height } = one.person;
-        const floor = given.height(x, -z);
-        const surface = (/** @type {number} */ east, /** @type {number} */ south) =>
-          given.height(x + east, -z - south) - floor;
-        one.moves = movesOf(one.body, one.flesh, one.person.poses, one.person.hold, one.stands, surface);
-        said(one, given, surface, rocks);
         one.hidden = given.hides(x, -z, width / 2, given.height(x, -z) - given.eye + height);
+        const surface = surfaceOf(given, one.person);
+        const other = otherwise(one.person, one.moves.made, one.frame.rest, surface);
+        if (other)
+          message(`The motion of the person at ${x.toFixed(1)} m east was made for ${other}. Run npm run arising.`);
+        said(one.person, one.moves.floating, given, surface, rocks);
         place(one, one.due);
+      }
+    },
+    /** All of their moves, motion.bin's, once it has come. @param {ArrayBuffer} motion */
+    play(motion) {
+      for (const one of all) {
+        const [start, count] = one.person.motion;
+        if (start + count > motion.byteLength)
+          throw new Error(`motion.bin holds ${motion.byteLength} bytes, too few. Run npm run arising.`);
+        const moves = played(one.frame, new Uint8Array(motion, start, count));
+        const other = otherwise(one.person, moves.made, one.frame.rest, surfaceOf(land, one.person));
+        if (other) {
+          message(`motion.bin was made for ${other}: they stay in the pose they open in. Run npm run arising.`);
+          continue;
+        }
+        one.moves = moves;
+        one.whole = true;
       }
     },
     /** Their chakras' places, the lowest first. @param {number} i @returns {number[][]} */

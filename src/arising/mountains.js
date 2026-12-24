@@ -9,6 +9,7 @@ import { createDraw } from './draw.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
 import { aboveGround, focal, lenses } from './lens.js';
+import { message } from './messages.js';
 import { NOISE } from './noise.js';
 import { createOwners } from './owners.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
@@ -281,6 +282,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     bodies = createBodies(target.light, { people: things.people, bin: things.bodies, still, rocks: things.rocks });
     bodies.setLand(target.setLevels(river.levels));
     if (gone) return;
+    // (only the pose each person opens in comes with what shows first)
+    unpacked('motion.bin')
+      .then((motion) => bodies?.play(motion))
+      .catch((error) =>
+        message(`The people stay in the pose they open in: their motion did not come. ${error.message}`),
+      );
     target.setCover(things.cover);
     setCover(things.cover.map);
     /** @type {import('./layers.js').Scene} */

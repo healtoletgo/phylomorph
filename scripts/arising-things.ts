@@ -5,7 +5,7 @@ import type { Ends, Grown, Look, Seed } from '../src/landfall/form/eval.ts';
 import { leavesOf } from '../src/landfall/trees.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
-import { type Cover, cover } from './arising-cover.ts';
+import { type Cover, cover, heightOf } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
 import { forPage } from './arising-leaves.ts';
 import { people, type Shown } from './arising-people.ts';
@@ -40,7 +40,7 @@ export async function things(): Promise<{
     cover: Cover;
   };
   /** by the name of the file each is */
-  bins: Record<'people' | 'within' | 'cover', Uint8Array>;
+  bins: Record<'people' | 'within' | 'cover' | 'motion', Uint8Array>;
 }> {
   const rounded = (thing: object): Record<string, unknown> =>
     Object.fromEntries(
@@ -50,7 +50,7 @@ export async function things(): Promise<{
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
-  const { shown, bin, bodies } = people(w.people);
+  const { shown, bin, motion, bodies } = people(w.people, await heightOf());
   const { runs, bin: inside } = await within(bodies);
   // each way of looking once, and each plant's number among them (src/arising/plant-looks.js)
   const looks = new Map<string, number>();
@@ -91,5 +91,5 @@ export async function things(): Promise<{
   };
   // (from the numbers as the page gets them)
   const covered = await cover({ ...json, strokes: json.water.strokes });
-  return { json: { ...json, cover: covered.cover }, bins: { people: bin, within: inside, cover: covered.bin } };
+  return { json: { ...json, cover: covered.cover }, bins: { people: bin, motion, within: inside, cover: covered.bin } };
 }

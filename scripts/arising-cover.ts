@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { buildSync } from 'esbuild';
+// @ts-expect-error (the same)
+import { ground } from '../src/arising/ground.js';
 import { type Asked, groundCover, type Stones } from '../src/arising/ground-cover.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { columns, readLayout, rings } from '../src/arising/radial.js';
@@ -111,6 +113,19 @@ function land(): Land {
   return numbersOf(kept);
 }
 
+/** The land as the page will have it, on the kernel's grid. */
+async function grid(): Promise<Land> {
+  const kernel = await import(join(process.cwd(), OUT, 'arising.js'));
+  kernel.initSync({ module: readFileSync(`${OUT}/arising_bg.wasm`) });
+  readLayout(kernel.terrainLayout());
+  return land();
+}
+/** How high the land stands at a place, as the page asks its own (ground.js). */
+export async function heightOf(): Promise<(east: number, north: number) => number> {
+  const { heights } = await grid();
+  return ground(heights, (heights[0] as number) + estuary.eyeHeight).height;
+}
+
 export async function cover(given: {
   rocks: unknown[];
   plants: unknown[];
@@ -118,10 +133,7 @@ export async function cover(given: {
   seeds: { x: number; z: number }[];
   strokes: WhitewaterStroke[];
 }): Promise<{ cover: Cover; bin: Uint8Array }> {
-  const kernel = await import(join(process.cwd(), OUT, 'arising.js'));
-  kernel.initSync({ module: readFileSync(`${OUT}/arising_bg.wasm`) });
-  readLayout(kernel.terrainLayout());
-  const { heights, courseLevels } = land();
+  const { heights, courseLevels } = await grid();
   const { levels } = waterOf({ sections: estuary.river.sections, levels: [...courseLevels], strokes: given.strokes });
   const { map, stones, table } = groundCover({
     ...{ heights, eye: (heights[0] as number) + estuary.eyeHeight, water: levels },

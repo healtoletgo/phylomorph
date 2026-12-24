@@ -34,7 +34,7 @@ const GIVE = { end: 0.004, trunk: 0.012 };
 /** metres from the knee's joint to the ground it rests on */
 const KNEE = 0.055;
 /** and how much further a thigh's flesh gives under someone sitting */
-const SPREADS = 0.007;
+const SPREADS = 0.0055;
 
 /** a limb's end that is set down: what bears it, and the place on the ground that stays put */
 interface Placed {

@@ -3,7 +3,8 @@
 // those poses, read by the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones
 // for every picture (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
 import { readFileSync } from 'node:fs';
-import { FLESH, movesOf, type Rig } from '../src/arising/moves.ts';
+import { movesOf, type Rig } from '../src/arising/moves.ts';
+import { bake, bodySum, FLESH, type Made, PLACES, played } from '../src/arising/playback.ts';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
 import type { Within } from './arising-within.ts';
 
@@ -33,7 +34,7 @@ export interface Person {
   skin: { color: readonly number[] };
   clothes: { color: readonly number[] };
 }
-/** a run of people.bin: where it starts, in bytes, and how many numbers it has */
+/** a run of people.bin or motion.bin: where it starts, in bytes, and how many numbers it has */
 export type Run = [number, number];
 /** A person as the page draws them: where, the most they ever stand and reach (metres), their colours (sRGB), and
  * their runs of people.bin. A corner has a place at rest and the way it faces (its 4th number: 1 skin, a half an eye,
@@ -56,17 +57,11 @@ export interface Shown {
   shapes: number[];
   corners: number;
   runs: Record<'places' | 'facings' | 'joints' | 'shares' | 'breath' | 'shapes' | 'triangles', Run>;
-  rig: {
-    fps: number;
-    bones: string[];
-    parents: number[];
-    moving: number[];
-    poses: string[];
-    lift: [number, number, number];
-    rest: Run;
-    still: Run;
-    clips: Record<string, { p: Run; q: Run }>;
-  };
+  rig: { parents: number[]; rest: Run };
+  /** their moves, solved on their ground (playback.ts): all of them, a run of motion.bin, and the pose they open in, a
+   * run of people.bin */
+  motion: Run;
+  opens: Run;
   within?: Within;
 }
 
@@ -257,7 +252,12 @@ const fours = (moves: Int16Array | undefined, count: number, last: (v: number) =
   );
 
 /** Every person, and the bodies they are made from (scripts/arising-within.ts lays what is within over the same). */
-export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Array; bodies: Body[] } {
+export function people(
+  given: readonly Person[],
+  height: (east: number, north: number) => number,
+): { shown: Shown[]; bin: Uint8Array; motion: Uint8Array; bodies: Body[] } {
+  const motions: Uint8Array[] = [];
+  let moved = 0;
   const pieces: Uint8Array[] = [];
   let size = 0;
   const put = (numbers: Float32Array | Uint8Array | Int8Array | Int16Array | Uint16Array): Run => {
@@ -273,7 +273,6 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
     const { h } = body();
     const from = atAge(body(), person.age);
     const flesh = { ...from.skin, fit: (pose: string) => from.fits.skin.get(pose) };
-    const moves = movesOf(from as Rig, flesh, person.poses, person.hold);
     bodies.push(from);
     const { skin, clothes } = from;
     const count = skin.pos.length / 3;
@@ -293,9 +292,9 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
       const out = new Float32Array(from[layer].pos.length);
       return skinned(from[layer], fk(from, poseOf(from, clip, 0)), out, 0, fitOf(from, layer, clip, 0));
     };
-    const stands = names.map((key) => both(posed('skin', key), posed('clothes', key)));
+    const shaped = names.map((key) => both(posed('skin', key), posed('clothes', key)));
     const shapes = names.map((key, i) => {
-      const open = openness(stands[i] as Float32Array, triangles);
+      const open = openness(shaped[i] as Float32Array, triangles);
       const fits = both(
         from.fits.skin.get(key) ?? new Int16Array(3 * count),
         from.fits.clothes.get(key) ?? new Int16Array(clothes.pos.length),
@@ -309,24 +308,41 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
     };
     // they rest on the ground, the middle of what the first pose covers over their place
     const middle = [0, 2].map((k) => {
-      const [lo, hi] = spans(stands[0] as Float32Array, k);
+      const [lo, hi] = spans(shaped[0] as Float32Array, k);
       return (lo + hi) / 2;
     }) as [number, number];
+    // (the body looks along its own z, and its x is to its left; Landfall's axes, east, up and south)
+    const yaw = Math.PI - (person.facing * Math.PI) / 180;
+    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    const stands = { yaw, x: -middle[0] * c - middle[1] * s, z: -middle[1] * c + middle[0] * s };
+    const floor = height(person.x, -person.z);
+    const surface = (east: number, south: number) => height(person.x + east, -person.z - south) - floor;
+    const made: Made = {
+      ...{ x: person.x, z: person.z, facing: person.facing, poses: [...person.poses], hold: person.hold },
+      ...{ body: bodySum(from.rest), ground: PLACES.map(([east, south]) => surface(east, south)) },
+    };
+    const solved = movesOf(from as Rig, flesh, person.poses, person.hold, stands, surface);
+    for (const { pose, bearer, gap } of solved.floating)
+      process.stderr.write(
+        `A person cannot be grounded: in ${pose} their ${bearer} is ${(100 * gap).toFixed(1)} cm off.\n`,
+      );
+    const frame = { rest: from.rest, parents: h.parents };
+    const whole = bake(frame, solved, made);
+    const moves = played(frame, whole);
+    const run: Run = [moved, whole.length];
+    motions.push(whole, new Uint8Array(-whole.length & 3));
+    moved += whole.length + (-whole.length & 3);
+    const opens = put(bake(frame, solved, made, true));
     // the most they stand and reach, by their bones, a tenth of a second at a time (and the flesh over them)
-    let [height, reach] = [0, 0];
+    let [tall, reach] = [0, 0];
     for (let t = 0; t < moves.long; t += 0.1)
       for (const [x, y, z] of moves.at(t).bones.wp) {
-        height = Math.max(height, y + FLESH);
+        tall = Math.max(tall, y + FLESH);
         reach = Math.max(reach, Math.hypot(x - middle[0], z - middle[1]) + FLESH);
       }
     const breath = both(skin.breath ?? new Int16Array(3 * count), clothes.breath ?? new Int16Array(clothes.pos.length));
-    const clips = new Set(['poses']);
-    person.poses.forEach((name, i) => {
-      const next = person.poses[(i + 1) % person.poses.length];
-      if (next !== name) clips.add(`${name}>${next}`);
-    });
     return {
-      ...{ x: person.x, z: person.z, facing: person.facing, middle, height, width: 2 * reach },
+      ...{ x: person.x, z: person.z, facing: person.facing, middle, height: tall, width: 2 * reach },
       ...{ skin: [...person.skin.color], clothes: [...person.clothes.color] },
       ...{ poses: person.poses, hold: person.hold, shapes: person.poses.map((name) => names.indexOf(name)) },
       corners,
@@ -343,17 +359,8 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
         shapes: put(shapes.reduce((a, b) => both(a, b))),
         triangles: put(triangles),
       },
-      rig: {
-        ...{ fps: h.fps, bones: h.bones, parents: h.parents, moving: h.moving, poses: h.poses, lift: from.lift },
-        ...{ rest: put(from.rest), still: put(from.still) },
-        clips: Object.fromEntries(
-          [...clips].map((key) => {
-            const clip = from.clips.get(key);
-            if (!clip) throw new Error(`body.bin has no route ${key}. Bake it with scripts/phylomorph-body.ts.`);
-            return [key, { p: put(clip.p), q: put(clip.q) }];
-          }),
-        ),
-      },
+      rig: { parents: h.parents, rest: put(from.rest) },
+      ...{ motion: run, opens },
     };
   });
   const bin = new Uint8Array(size);
@@ -362,5 +369,11 @@ export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Ar
     bin.set(piece, to);
     to += piece.length;
   }
-  return { shown, bin, bodies };
+  const motion = new Uint8Array(moved);
+  let into = 0;
+  for (const piece of motions) {
+    motion.set(piece, into);
+    into += piece.length;
+  }
+  return { shown, bin, motion, bodies };
 }

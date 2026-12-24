@@ -1,21 +1,12 @@
 // How a person goes through their poses: each held a while, then the Human Form's own route to the next, over and over
 // (meta/design/brought-forward.md, A person who moves). The routes are each played where the last one ended.
 
-import {
-  type Body,
-  type Clip,
-  framesOf,
-  hasClip,
-  type Pose,
-  poseOf,
-  type Skeleton,
-  skinned,
-} from '../phylomorph/body.ts';
-import { type Bearer, bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
+import { type Body, type Clip, framesOf, hasClip, type Pose, poseOf, type Skeleton } from '../phylomorph/body.ts';
+import { bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
 import { type Flesh, shapesOf } from './flesh.ts';
 import { gapsOf, type Key, keyOf, knelt, type Maker, made, type Surface } from './grounded.ts';
+import type { Floating, Solved } from './playback.ts';
 
-export { skinned };
 /** what of a body its moves need */
 export type Rig = Pick<Body, 'rest' | 'still' | 'clips' | 'lift'> & {
   h: Pick<Body['h'], 'bones' | 'parents' | 'moving' | 'poses' | 'fps'>;
@@ -36,15 +27,6 @@ interface Part {
   /** the route that came to this pose: where it left off is settled from */
   after: Clip | null;
 }
-/** a person at one time: their bones, and which of their poses they are between (by number) and how far */
-export interface Now {
-  bones: Skeleton;
-  from: number;
-  to: number;
-  amount: number;
-}
-/** metres of flesh over a joint, at most */
-export const FLESH = 0.13;
 const SETTLES = 1.2; // seconds a hand takes to let go what a route left it in
 
 const about = (yaw: number, x: number, z: number): [number, number] => {
@@ -140,12 +122,6 @@ function closing(parts: readonly Part[], poses: readonly string[], place: Place)
 
 /** metres a bearer may stand off the ground before it is said to */
 const FLOATS = 0.01;
-/** a part that should bear a pose and stands off the ground, metres */
-export interface Floating {
-  pose: string;
-  bearer: Bearer;
-  gap: number;
-}
 /** @param flesh the body's skin at rest @param poses the names of the poses, in turn @param hold seconds each is held
  * @param stands where their first pose is @param surface the ground they are on, in the body's own place */
 export function movesOf(
@@ -155,7 +131,7 @@ export function movesOf(
   hold: number,
   stands: Place = { yaw: 0, x: 0, z: 0 },
   surface: Surface = () => 0,
-): { long: number; floating: Floating[]; at: (t: number) => Now } {
+): Solved {
   const body = rig as unknown as Body;
   for (const name of poses)
     if (!rig.h.poses.includes(name))
@@ -185,6 +161,7 @@ export function movesOf(
   return {
     long,
     floating,
+    stretches: parts.map((one) => ({ long: one.long, from: one.from, to: one.to, route: one.clip.kind === 'route' })),
     /** t: seconds since they began the first pose */
     at(t) {
       let left = t - long * Math.floor(t / long);
