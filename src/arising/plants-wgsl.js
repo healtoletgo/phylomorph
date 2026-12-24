@@ -114,41 +114,39 @@ fn turnOf(limb: i32, plant: u32) -> vec3f {
   swings[id.x] = Swing(vec4f(by, p.y), vec4f(turnOf(i32(id.x), plant), 0.0));
 }`;
 
-export const PLANTS_WGSL = /* wgsl */ `${NOISE}${PLANT}${SWAY}
-@group(1) @binding(0) var<storage, read> plants: array<Plant>;
-@group(1) @binding(1) var<storage, read> limbs: array<vec4f>;   // its base; 64 x (limbs back to its parent) + length
-@group(1) @binding(2) var foliage: texture_2d_array<f32>;
-@group(1) @binding(3) var bark: texture_2d_array<f32>;
-@group(1) @binding(4) var smoothly: sampler;
-@group(1) @binding(5) var repeating: sampler;
-@group(1) @binding(6) var<storage, read> winds: array<vec2f>;     // at each plant's foot (sway, above)
-@group(1) @binding(7) var<storage, read> swings: array<Swing>;
-
-struct Piece {
-  @location(0) at: vec3f,      // where it starts, from the Eye
-  @location(1) way: vec3f,
-  @location(2) width: vec4f,   // half its width at each end, its picture (-1: wood, -2: a blade), its phase (wood: its way at its end)
-  @location(3) part: vec2f,    // its plant, its limb (-1: the trunk)
-  @location(4) on: vec3f,      // where it sits on its tuft (middle 0, outside 1); wood: the way it runs at its start
-  @location(5) along: f32,     // wood: metres up its strand where it starts
+// A piece as it is drawn: worked out once a picture for each piece in view (lit_cs), so that its corners only find their
+// places and its pixels look up the rest. Worked out at every corner and handed to the pixels it cost far more: storing 41
+// numbers a corner was the dearest part of the plants (2026-12-24).
+const LIT = /* wgsl */ `
+struct Lit {
+  a: vec4f,        // one end, from the Eye; half its width there as it is drawn
+  b: vec4f,        // the other
+  sideA: vec4f,    // the way across it at each end; then a pixel's size there
+  sideB: vec4f,    // and 32 x its plant + 16 if its bark is a broad tree's + its picture + 2
+  lights: array<vec4u, 3>,   // in halves: the sun, the sky and the air at each end, its colour, what it lets through
+  own: vec4f,      // foliage: the way it faces, its share of a pixel; wood: where in the bark it starts, its foot, metres up its strand
 }
-struct Seen {
-  @builtin(position) position: vec4f,
-  @location(0) uv: vec2f,                              // foliage: in its picture; wood: across (metres), up the plant
-  @location(1) @interpolate(flat) picture: i32,
-  @location(2) @interpolate(flat) tint: vec3f,
-  @location(3) @interpolate(flat) through: vec3f,      // what a leaf lets through
-  @location(4) widths: vec3f,                          // half its width, a pixel, the share of it that is there
-  @location(5) sun: vec3f,
-  @location(6) sky: vec3f,
-  @location(7) air: vec3f,
-  @location(8) clear: vec3f,
-  @location(9) side: vec3f,
-  @location(10) up: vec3f,
-  @location(11) toEye: vec3f,
-  @location(12) round: vec3f,
-  @location(13) @interpolate(flat) skin: vec4f,        // wood: where in the bark's picture it starts, which one, its number
-  @location(14) high: f32,                             // metres over the plant's foot
+struct Pair { a: vec3f, b: vec3f }
+fn paired(a: vec3f, b: vec3f) -> vec3u { return vec3u(pack2x16float(a.xy), pack2x16float(vec2f(a.z, b.x)), pack2x16float(b.yz)); }
+fn parted(p: vec3u) -> Pair {
+  let m = unpack2x16float(p.y);
+  return Pair(vec3f(unpack2x16float(p.x), m.x), vec3f(m.y, unpack2x16float(p.z)));
+}`;
+
+/** Lights every piece in view: `runs` says which (plants.js, visible). */
+export const LIT_WGSL = /* wgsl */ `${PLANT}${SWAY}${LIT}
+@group(1) @binding(0) var<storage, read> plants: array<Plant>;
+@group(1) @binding(1) var<storage, read> limbs: array<vec4f>;    // its base; 64 x (limbs back to its parent) + length
+@group(1) @binding(2) var<storage, read> winds: array<vec2f>;    // at each plant's foot (sway, above)
+@group(1) @binding(3) var<storage, read> swings: array<Swing>;
+@group(1) @binding(4) var<storage, read> pieces: array<Piece>;
+@group(1) @binding(5) var<storage, read> runs: array<vec2u>;     // how many runs, how many pieces; then each run's first place among the lit, and its first piece
+@group(1) @binding(6) var<storage, read_write> lit: array<Lit>;
+struct Piece {
+  at_way: vec4f,       // where it starts, from the Eye; the way it goes, x
+  way_width: vec4f,    // y and z; half its width at each end
+  which: vec4f,        // its picture (-1: wood, -2: a blade), its phase (wood: its way at its end), its plant, its limb (-1: the trunk)
+  on: vec4f,           // where it sits on its tuft (middle 0, outside 1); wood: the way it runs at its start, metres up its strand
 }
 fn unpacked(n: f32) -> vec3f {
   let e = vec2f(floor(n / 4096.0), n - 4096.0 * floor(n / 4096.0)) / 4095.0 * 2.0 - 1.0;
@@ -180,104 +178,202 @@ fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, limb: i32, foot: vec3
   *a += lean * up.x * up.x;
   *b += lean * up.y * up.y;
 }
-@vertex fn vs(@builtin(vertex_index) id: u32, piece: Piece) -> Seen {
-  var o: Seen;
-  let number = u32(piece.part.x);
-  let tree = piece.part.x;
-  let limb = i32(piece.part.y);
-  let leaf = piece.width.z >= 0.0;
-  let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u));
-  let plant = plants[number];
+struct Light { sun: vec3f, sky: vec3f, air: vec3f, round: vec3f }
+// the light at a place of a piece: what the plant's own crown lets past (on: where a tuft's shoot sits; shoot: its phase)
+fn lightAt(at: vec3f, plant: Plant, leaf: bool, on: vec3f, shoot: f32) -> Light {
   let foot = plant.foot;
   let crown = plant.crown;
-  let beat = fract(tree * 0.618) * 6.283;
-  let w = winds[number];
-  var a = piece.at;
-  var b = piece.at + piece.way;
-  carry(&a, &b, limb, foot, plant.height, w, beat);
-  let halves = piece.width.xy;
-  let len = length(b - a);
-  o.picture = i32(piece.width.z);
-  if leaf {
-    b += 0.011 * length(w) * len * sin(clock() * vec3f(6.1, 7.3, 5.2) + 40.0 * piece.width.w + vec3f(0.0, 2.0, 4.0));
-  }
-  let mid = 0.5 * (a + b);
-  let far = length(mid);
-  let px = pixelSize() * far;
-  var toEye = -mid / far;
-  var side = normalize(cross(b - a, toEye) + vec3f(1e-6, 0.0, 0.0));
-  var p: vec3f;
-  let here = mix(a, b, c.y);
-  if leaf {
-    // one under two pixels wide is drawn two wide, and thinner by as much
-    let k = max(1.0, px / halves.x);
-    o.widths = vec3f(0.0, px, 1.0 / (k * k));
-    p = mid + (here - mid) * k + side * c.x * halves.x * k;
-    o.uv = vec2f(0.5 + 0.5 * c.x, 1.0 - c.y);
-  } else {
-    let wide = mix(halves.x, halves.y, c.y);
-    let least = max(wide, 0.5 * px);
-    o.widths = vec3f(least, px, wide / least);
-    o.uv = vec2f(c.x * (least + 0.5 * px), select(piece.along + c.y * len, here.y - foot.y, o.picture == -2));
-    o.high = here.y - foot.y;
-    let q = select(b, a, c.y < 0.5);
-    toEye = normalize(-q);
-    side = normalize(cross(select(unpacked(piece.width.w), piece.on, c.y < 0.5), toEye) + vec3f(1e-6, 0.0, 0.0));
-    p = q + side * o.uv.x;
-  }
-  let pine = crown.w < 0.5;
-  o.skin = vec4f(fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1))), select(1.0, 0.0, pine), tree);
-  o.side = side;
-  o.toEye = toEye;
-  o.up = cross(toEye, side);
-  // the light: what the plant's own crown lets past
   let radii = vec3f(crown.y, crown.z, crown.y);
-  let at = select(here, mid, leaf);
   let from_ = at - foot - vec3f(0.0, crown.x, 0.0);
   let e = from_ / radii;
   let sunward = turned(sunWay());
-  let deep = crownAhead(from_, sunward, radii) * select(0.6, 0.6 + 0.8 * piece.width.w, leaf);
+  let deep = crownAhead(from_, sunward, radii) * select(0.6, 0.6 + 0.8 * shoot, leaf);
   let land = landPast(turned(at), at.y - foot.y);
   var past = land * exp(-crownTakes(radii) * deep);
   let out_ = clamp(length(e), 0.0, 1.0);
   var open = mix(0.3, 1.0, out_ * out_) * (0.75 + 0.25 * clamp(e.y, -1.0, 1.0));
-  o.round = normalize(e / radii + vec3f(0.0, 0.15, 0.0));
+  var round_ = normalize(e / radii + vec3f(0.0, 0.15, 0.0));
   if leaf {
     // a tuft is round to the light: bright toward it, dark beneath and within, where its own shoots stand over it
-    past *= mix(0.12, 1.0, smoothstep(-0.5, 0.65, dot(piece.on, sunward)));
-    open *= mix(0.4, 1.0, smoothstep(-0.7, 0.8, piece.on.y));
-    o.round = normalize(0.5 * o.round + piece.on);
+    past *= mix(0.12, 1.0, smoothstep(-0.5, 0.65, dot(on, sunward)));
+    open *= mix(0.4, 1.0, smoothstep(-0.7, 0.8, on.y));
+    round_ = normalize(0.5 * round_ + on);
   }
-  let place = turned(p);
-  o.sky = lightOn(turned(o.round), 0.0, select(0.6 * open + 0.5, open, leaf), place);
-  o.sun = lightOn(vec3f(0.0, 1.0, 0.0), past, 0.0, place);
+  let place = turned(at);
+  var sky = lightOn(turned(round_), 0.0, select(0.6 * open + 0.5, open, leaf), place);
+  let sun = lightOn(vec3f(0.0, 1.0, 0.0), past, 0.0, place);
   if !leaf {
     // the sunlit meadow lights the wood from all round, most of it low down
     let meadow = lightOn(vec3f(0.0, 1.0, 0.0), land, 0.0, place) * max(sunward.y, 0.0);
-    o.sky += meadow * vec3f(0.17, 0.18, 0.07) * exp(-max(at.y - foot.y, 0.0) / (0.6 * plant.height));
+    sky += meadow * vec3f(0.17, 0.18, 0.07) * exp(-max(at.y - foot.y, 0.0) / (0.6 * plant.height));
   }
-  // the air's share and its colour, worked out at the corners (weathered is a multiple of the colour and a sum)
-  o.air = weathered(vec3f(0.0), place);
-  o.clear = weathered(vec3f(1.0), place) - o.air;
-  let own = fract(tree * 0.754877);
-  let shoot = piece.width.w;
+  // both as they are after the air between (weathered is a multiple of the colour and a sum)
+  let air = weathered(vec3f(0.0), place);
+  let clear = weathered(vec3f(1.0), place) - air;
+  return Light(sun * clear, sky * clear, air, round_);
+}
+fn pieceOf(place: u32) -> u32 {
+  var low = 1u;
+  var high = runs[0].x;
+  while low < high {
+    let middle = (low + high + 1u) / 2u;
+    if runs[middle].x <= place { low = middle; } else { high = middle - 1u; }
+  }
+  return runs[low].y + place - runs[low].x;
+}
+@compute @workgroup_size(64) fn lit_cs(@builtin(global_invocation_id) id: vec3u) {
+  if id.x >= runs[0].y { return; }
+  let piece = pieces[pieceOf(id.x)];
+  let number = u32(piece.which.z);
+  let tree = piece.which.z;
+  let limb = i32(piece.which.w);
+  let picture = i32(piece.which.x);
+  let leaf = picture >= 0;
+  let shoot = piece.which.y;
+  let plant = plants[number];
+  let foot = plant.foot;
+  let crown = plant.crown;
+  let w = winds[number];
+  var a = piece.at_way.xyz;
+  var b = a + vec3f(piece.at_way.w, piece.way_width.xy);
+  carry(&a, &b, limb, foot, plant.height, w, fract(tree * 0.618) * 6.283);
+  let halves = piece.way_width.zw;
   if leaf {
-    if crown.w > 2.5 { o.tint = mix(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), own); }   // a plume
-    else if pine { o.tint = mix(vec3f(0.050, 0.098, 0.030), vec3f(0.085, 0.125, 0.030), own); }
-    else if crown.w > 1.5 { o.tint = mix(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), own); }
-    else { o.tint = mix(vec3f(0.088, 0.200, 0.016), vec3f(0.135, 0.225, 0.016), own); }
-    o.tint *= 0.6 + 0.8 * shoot;
+    b += 0.011 * length(w) * length(b - a) * sin(clock() * vec3f(6.1, 7.3, 5.2) + 40.0 * shoot + vec3f(0.0, 2.0, 4.0));
+  }
+  let mid = 0.5 * (a + b);
+  let far = length(mid);
+  let px = pixelSize() * far;
+  let toEye = -mid / far;
+  let sunward = turned(sunWay());
+  let pine = crown.w < 0.5;
+  let own = fract(tree * 0.754877);
+  var tint: vec3f;
+  var through = vec3f(0.0);
+  if leaf {
+    if crown.w > 2.5 { tint = mix(vec3f(0.16, 0.105, 0.075), vec3f(0.25, 0.185, 0.11), own); }   // a plume
+    else if pine { tint = mix(vec3f(0.050, 0.098, 0.030), vec3f(0.085, 0.125, 0.030), own); }
+    else if crown.w > 1.5 { tint = mix(vec3f(0.080, 0.150, 0.040), vec3f(0.150, 0.195, 0.058), own); }
+    else { tint = mix(vec3f(0.088, 0.200, 0.016), vec3f(0.135, 0.225, 0.016), own); }
+    tint *= 0.6 + 0.8 * shoot;
     // light that comes through toward the eye, most when the light is behind
-    o.through = select(vec3f(0.20, 0.30, 0.010), vec3f(0.05, 0.07, 0.015), pine)
+    through = select(vec3f(0.20, 0.30, 0.010), vec3f(0.05, 0.07, 0.015), pine)
       * (0.35 + 1.3 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
-  } else if o.picture == -2 {
+  } else if picture == -2 {
     // a reed is straw at its foot and green above
     let green = mix(vec3f(0.055, 0.125, 0.032), vec3f(0.105, 0.165, 0.040), own);
-    o.tint = mix(vec3f(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, o.uv.y / plant.height));
-  } else if pine { o.tint = mix(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126), own); }
-  else { o.tint = mix(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140), own); }
-  o.position = clipOf(place);
-  return o;
+    tint = mix(vec3f(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, (mid.y - foot.y) / plant.height));
+  } else if pine { tint = mix(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126), own); }
+  else { tint = mix(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140), own); }
+  var o: Lit;
+  var one: Light;
+  var two: Light;
+  if leaf {
+    // one under two pixels wide is drawn two wide, and thinner by as much
+    let k = max(1.0, px / halves.x);
+    let side = normalize(cross(b - a, toEye) + vec3f(1e-6, 0.0, 0.0));
+    one = lightAt(mid, plant, true, piece.on.xyz, shoot);
+    two = one;
+    o.a = vec4f(mid + (a - mid) * k, halves.x * k);
+    o.b = vec4f(mid + (b - mid) * k, halves.x * k);
+    o.sideA = vec4f(side, px);
+    o.sideB = vec4f(side, 0.0);
+    o.own = vec4f(one.round, 1.0 / (k * k));
+  } else {
+    one = lightAt(a, plant, false, piece.on.xyz, shoot);
+    two = lightAt(b, plant, false, piece.on.xyz, shoot);
+    o.a = vec4f(a, halves.x);
+    o.b = vec4f(b, halves.y);
+    o.sideA = vec4f(normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0)), px);
+    o.sideB = vec4f(normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0)), 0.0);
+    o.own = vec4f(fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1))), foot.y, piece.on.w);
+  }
+  o.sideB.w = f32(32u * number + select(16u, 0u, pine) + u32(picture + 2));
+  let sun = paired(one.sun, two.sun);
+  let sky = paired(one.sky, two.sky);
+  let air = paired(one.air, two.air);
+  o.lights = array(vec4u(sun, sky.x), vec4u(sky.yz, air.xy), vec4u(air.z, paired(tint, through)));
+  lit[id.x] = o;
+}`;
+
+export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
+@group(1) @binding(0) var<storage, read> lit: array<Lit>;
+@group(1) @binding(1) var foliage: texture_2d_array<f32>;
+@group(1) @binding(2) var bark: texture_2d_array<f32>;
+@group(1) @binding(3) var smoothly: sampler;
+@group(1) @binding(4) var repeating: sampler;
+fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
+
+struct Corner {
+  @builtin(position) position: vec4f,
+  @location(0) at: vec3f,                        // foliage: in its picture; wood: across (metres), up the plant; how far from end a to end b
+  @location(1) @interpolate(flat) piece: u32,
+}
+@vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
+  let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u));
+  let l = &lit[number];
+  let end = select((*l).b, (*l).a, c.y < 0.5);
+  let side = select((*l).sideB.xyz, (*l).sideA.xyz, c.y < 0.5);
+  let picture = i32((*l).sideB.w) % 16 - 2;
+  var across = c.x * end.w;
+  var uv = vec2f(0.5 + 0.5 * c.x, 1.0 - c.y);
+  if picture < 0 {
+    let px = (*l).sideA.w;
+    across = c.x * (max(end.w, 0.5 * px) + 0.5 * px);
+    let up = (*l).own.w + c.y * length((*l).b.xyz - (*l).a.xyz);
+    uv = vec2f(across, select(up, end.y - (*l).own.z, picture == -2));
+  }
+  return Corner(clipOf(turned(end.xyz + side * across)), vec3f(uv, c.y), number);
+}
+struct Seen {
+  uv: vec2f,
+  picture: i32,
+  tint: vec3f,
+  through: vec3f,      // what a leaf lets through
+  widths: vec3f,       // half its width, a pixel, the share of it that is there
+  sun: vec3f,          // both lights as they are after the air between, and the air's own
+  sky: vec3f,
+  air: vec3f,
+  side: vec3f,
+  up: vec3f,
+  toEye: vec3f,
+  round: vec3f,
+  skin: vec4f,         // wood: where in the bark's picture it starts, which one, its number
+  high: f32,           // metres over the plant's foot
+}
+fn seenAt(c: Corner) -> Seen {
+  let l = &lit[c.piece];
+  let t = c.at.z;
+  let a = (*l).a;
+  let b = (*l).b;
+  let which = u32((*l).sideB.w);
+  let own = (*l).own;
+  let p = (*l).lights;
+  let sun = parted(p[0].xyz);
+  let sky = parted(vec3u(p[0].w, p[1].xy));
+  let air = parted(vec3u(p[1].zw, p[2].x));
+  let paint = parted(p[2].yzw);
+  var v: Seen;
+  v.uv = c.at.xy;
+  v.picture = i32(which & 15u) - 2;
+  let leaf = v.picture >= 0;
+  v.tint = paint.a;
+  v.through = paint.b;
+  let px = (*l).sideA.w;
+  let wide = mix(a.w, b.w, t);
+  let least = max(wide, 0.5 * px);
+  v.widths = select(vec3f(least, px, wide / least), vec3f(0.0, px, own.w), leaf);
+  v.sun = mix(sun.a, sun.b, t);
+  v.sky = mix(sky.a, sky.b, t);
+  v.air = mix(air.a, air.b, t);
+  v.side = mix((*l).sideA.xyz, (*l).sideB.xyz, t);
+  let at = mix(a.xyz, b.xyz, select(t, 0.5, leaf));
+  v.toEye = -normalize(at);
+  v.up = cross(v.toEye, v.side);
+  v.round = own.xyz;
+  v.skin = vec4f(own.xy, f32((which >> 4u) & 1u), f32(which >> 5u));
+  v.high = at.y - own.z;
+  return v;
 }
 // what a leaf shows: its light, and the share of the pixel it covers
 fn leafSeen(v: Seen, texel: vec4f) -> vec4f {
@@ -340,14 +436,16 @@ fn skinOf(v: Seen) -> Skin {
   let which = i32(v.skin.z);
   return Skin(textureSampleBias(bark, repeating, at, which, -0.7), textureSample(bark, repeating, at * 3.3 + 0.37, which));
 }
-fn finished(v: Seen, col: vec3f) -> vec3f { return shown(col * v.clear + v.air); }
+fn finished(v: Seen, col: vec3f) -> vec3f { return shown(col + v.air); }
 // the solid wood, which hides what is behind it; its edges and its thin twigs are blended after
-@fragment fn solid(v: Seen) -> @location(0) vec4f {
+@fragment fn solid(c: Corner) -> @location(0) vec4f {
+  let v = seenAt(c);
   let s = skinOf(v);
   if woodShare(v) <= 0.99 { discard; }
   return vec4f(finished(v, woodSeen(v, s.skin, s.closer)), 1.0);
 }
-@fragment fn blended(v: Seen) -> @location(0) vec4f {
+@fragment fn blended(c: Corner) -> @location(0) vec4f {
+  let v = seenAt(c);
   let leaf = v.picture >= 0;
   // (both read before any branch: a derivative needs its neighbours)
   let texel = textureSample(foliage, smoothly, v.uv, max(v.picture, 0));
