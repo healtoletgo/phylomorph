@@ -23,14 +23,40 @@ input it could float a body from.
 5. **Nothing under.** The skin, carried as it is drawn, is measured against the ground: a hand or foot goes up by what would
    sink, anything else takes the body up, and the limbs are laid again.
 
-A held pose is made once and kept. A frame of a move costs about 1 ms of CPU a person on this Mac, and the page's opening a
-few tens of ms a person. `bodies.js` still lets soft flesh give way where it meets the ground (under 1 cm).
+## Solved when the scene is built, played on the page
 
-`tests/grounded.test.ts` fails for any pose or move, on flat, a 20° slope and rough ground, whose bearing parts are off the
-ground or that has anything under it, and for a knee or elbow that swings faster than 250° a second.
+The solver is too slow for a phone, so `npm run arising` runs it on the real land (`scripts/arising-motion.ts`) and keeps
+the moments of the round that a blend needs: the solved round is looked at 15 times a second, and split until the blend
+of the kept moments is within 3 mm (`src/arising/playback.ts`). The page reads and blends; it has no solver. The pose a
+person opens in is in `people.bin`; the rest is `motion.bin`, fetched after. If it does not come, or was made for another
+person, round, body or ground, the page says so and they keep the opening pose. A person still, out of view or past 150 m
+is not worked out.
+
+| One person, this Mac (Node) | solved on the page | played |
+|---|---|---|
+| a frame, mean (worst) | 1.1 ms flat, 1.6 rough (7.5) | 0.02 ms (under 2) |
+| set-up as the page opens | 45 ms | 1.5 ms |
+| `npm run arising`, the person, land or solver changed | 3.3 to 3.9 s | 8.9 s |
+| `npm run arising`, only the rest of the scene changed | 3.3 to 3.9 s | 3.7 s |
+| `npm run arising`, nothing changed | 0.3 s | 0.4 s |
+
+`motion.bin` is 104 kB gzipped, and `people.bin` 135 kB less than it was (the page no longer needs the explorer's clips).
+The 8.9 s is over what the quick check allows, the once, when what it is solved from changes: build first. Solving
+stretches of the round beside each other would bring it down.
+
+## What is measured
+`npm run test:grounded` (about 8 s) fails, on flat, a 20° slope and rough ground, for a bearing part off the ground, for
+anything more than 2 cm into it, and for a knee or elbow that swings faster than 250° a second; the moves are checked as
+played, between the moments kept, and lifting a palm, a foot or a knee by 3 cm has to fail. Held poses are checked as
+solved. Flesh may be 1 cm off the ground where it bears (1.8 cm on rough ground).
+
+## What is not reached
+What a pose cannot reach is said, by the build and in the page's messages, over 1 cm: on the scene's ground, nothing; on a
+40° slope the dog's feet float 30 cm. No stance is narrowed or shortened to make up for it. Rocks and water are not part
+of the ground: the page says when a person stands in either.
 
 ## What it does not do
-Joint limits are the poses' own, not enforced. Balance (weight over what bears) is not checked. `hovers` is made but no
+Joint limits are the poses' own, not enforced; a stance that hovers is refused below 0 or if not a number. Balance (weight over what bears) is not checked. `hovers` is made but no
 pose uses it. A new pose with a new kind of support needs a new word here.
 
 Language check

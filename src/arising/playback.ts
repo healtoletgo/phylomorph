@@ -10,7 +10,7 @@ export { skinned } from '../phylomorph/body.ts';
 /** metres of flesh over a joint, at most */
 export const FLESH = 0.13;
 /** how often the solved round is looked at, to keep moments of it */
-const RATE = 30;
+const RATE = 15;
 /** metres a joint of the played motion may be from the solved, at any time looked at */
 const NEAR = 0.003;
 /** metres over which a joint's turn is measured, for what it carries past it */

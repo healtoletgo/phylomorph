@@ -3,9 +3,9 @@
 // those poses, read by the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones
 // for every picture (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
 import { readFileSync } from 'node:fs';
-import { movesOf, type Rig } from '../src/arising/moves.ts';
-import { bake, bodySum, FLESH, type Made, PLACES, played } from '../src/arising/playback.ts';
+import { FLESH, played } from '../src/arising/playback.ts';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
+import { motionOf } from './arising-motion.ts';
 import type { Within } from './arising-within.ts';
 
 /** the ways of the sky a corner is asked about, spread evenly over the half of it above */
@@ -272,7 +272,6 @@ export function people(
   const shown = given.map((person): Shown => {
     const { h } = body();
     const from = atAge(body(), person.age);
-    const flesh = { ...from.skin, fit: (pose: string) => from.fits.skin.get(pose) };
     bodies.push(from);
     const { skin, clothes } = from;
     const count = skin.pos.length / 3;
@@ -311,28 +310,17 @@ export function people(
       const [lo, hi] = spans(shaped[0] as Float32Array, k);
       return (lo + hi) / 2;
     }) as [number, number];
-    // (the body looks along its own z, and its x is to its left; Landfall's axes, east, up and south)
-    const yaw = Math.PI - (person.facing * Math.PI) / 180;
-    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-    const stands = { yaw, x: -middle[0] * c - middle[1] * s, z: -middle[1] * c + middle[0] * s };
-    const floor = height(person.x, -person.z);
-    const surface = (east: number, south: number) => height(person.x + east, -person.z - south) - floor;
-    const made: Made = {
-      ...{ x: person.x, z: person.z, facing: person.facing, poses: [...person.poses], hold: person.hold },
-      ...{ body: bodySum(from.rest), ground: PLACES.map(([east, south]) => surface(east, south)) },
-    };
-    const solved = movesOf(from as Rig, flesh, person.poses, person.hold, stands, surface);
-    for (const { pose, bearer, gap } of solved.floating)
+    const frame = { rest: from.rest, parents: h.parents };
+    const { whole, opens: opening } = motionOf(from, person, middle, height);
+    const moves = played(frame, whole);
+    for (const { pose, bearer, gap } of moves.floating)
       process.stderr.write(
         `A person cannot be grounded: in ${pose} their ${bearer} is ${(100 * gap).toFixed(1)} cm off.\n`,
       );
-    const frame = { rest: from.rest, parents: h.parents };
-    const whole = bake(frame, solved, made);
-    const moves = played(frame, whole);
     const run: Run = [moved, whole.length];
     motions.push(whole, new Uint8Array(-whole.length & 3));
     moved += whole.length + (-whole.length & 3);
-    const opens = put(bake(frame, solved, made, true));
+    const opens = put(opening);
     // the most they stand and reach, by their bones, a tenth of a second at a time (and the flesh over them)
     let [tall, reach] = [0, 0];
     for (let t = 0; t < moves.long; t += 0.1)

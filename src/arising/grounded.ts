@@ -1,6 +1,7 @@
 // A person at one moment, standing on the ground they are given: what a pose says bears them is laid on it, what a move
-// lifts goes over it and comes down onto it, and nothing is under it (meta/design/grounded.md). Nothing corrects this
-// afterwards: the bones made here are the ones that are drawn.
+// lifts goes over it and comes down onto it, and nothing is under it (meta/design/grounded.md). This is run when the
+// scene is built and by the tests; the page blends between the moments kept of it (playback.ts) and nothing there moves
+// the flesh but its bones.
 import { type Body, fk, type Pose, type Skeleton } from '../phylomorph/body.ts';
 import { type Bearer, bearerOf, type Stance } from './bearing.ts';
 import type { LimbShape, Points, Shapes } from './flesh.ts';
