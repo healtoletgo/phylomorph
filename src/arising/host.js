@@ -97,34 +97,31 @@ function studies(scene) {
   };
 }
 
-async function watch(work, action) {
-  const started = performance.now();
-  const timer = setInterval(() => {
-    if (!statusLine.childElementCount)
-      statusLine.textContent = `${action}… ${Math.floor((performance.now() - started) / 1000)} s`;
-  }, 1000);
-  try {
-    return await work;
-  } finally {
-    clearInterval(timer);
-  }
-}
 async function start() {
   const scene = readScene(query, location.hash);
   studies(scene);
   const ui = instruments(canvas);
   enableReport(() => startupReport(operation));
   el('headland').hidden = false;
+  try {
+    await openScene(scene, ui);
+  } finally {
+    ui.monitor.stage('');
+  }
+}
+async function openScene(scene, ui) {
   const old = retired.filter((name) => query.has(name));
   if (old.length) message(`${old.join(', ')} in the address is retired. Showing ${scene.title}.`);
   operation = 'Loading the Arising runtime';
   status(statusLine, 'Loading Arising…');
-  await watch(init(), operation);
+  ui.monitor.stage(operation, statusLine);
+  await init();
   readLayout(terrainLayout());
   operation = 'Preparing the scene';
   message(`${operation} · ${scene.title}`);
   statusLine.textContent = `Preparing ${scene.title}…`;
-  const runtime = await watch(compile(scene, canvas, fail), operation);
+  ui.monitor.stage(operation, statusLine);
+  const runtime = await compile(scene, canvas, fail);
   operation = 'Starting the viewer';
   message(operation);
   // for measurement: the page's scene, its work counts and timings

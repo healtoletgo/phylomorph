@@ -144,7 +144,9 @@ export function formatNumbers(snapshot, flight) {
     side
       ? `${name} ${side.loads.map((load, i) => `${Math.round(load)}% ${['fast', 'medium', 'slow'][i]}`).join(' · ')} · ${side.ms.toFixed(2)} ms`
       : `${name} not measured`;
-  return [row('CPU', snapshot[0]), row('GPU', snapshot[1]), `${flight} in flight`].join('\n');
+  const rows = [row('CPU', snapshot[0]), row('GPU', snapshot[1])];
+  if (flight !== null) rows.push(`${flight} in flight`);
+  return rows.join('\n');
 }
 
 /**
@@ -220,6 +222,12 @@ export function createPressure({ clock, request, paint, visible = () => true }) 
 
   return {
     measure,
+    /** A measurement is no longer current. Leave that side blank until a fresh sample arrives. */
+    clear(processor) {
+      sides[processor] = side();
+      dirty = true;
+      render();
+    },
     /** The scene went idle: pressure settles to zero (only on a side that has been measured). */
     idle() {
       for (const [i, s] of sides.entries()) if (s.time >= 0) apply(i, 0);

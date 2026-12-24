@@ -109,15 +109,35 @@ summary:focus-visible,
   opacity: 0;
 }
 /* Only the menu and its working controls are available while the renderer starts. */
-.loading :is(#orient-toggle, #thoughts-toggle, #reset, #run-benchmark, .needs-scene) {
+.loading :is(#orient-toggle, #reset, #run-benchmark, .needs-scene) {
   display: none;
 }
-.forms-open #headland.loading ~ #status:not(:has(.close, textarea)) {
+:is(.forms-open, .thoughts-open) #headland.loading ~ #status:not(:has(.close, textarea)) {
   display: none;
 }
 #forms-toggle {
   left: var(--left);
   top: var(--top);
+}
+#thoughts-toggle[data-wait] {
+  opacity: 1;
+}
+#thoughts-toggle[data-wait]::before {
+  content: attr(data-wait);
+  position: absolute;
+  bottom: 100%;
+  padding: 2px 6px;
+  background: var(--glass);
+  border-radius: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep the benchmark controls clear of the monitor on phones. */
+@media (orientation: portrait) {
+  .thoughts-open #status {
+    top: var(--top);
+    translate: -50% 0;
+  }
 }
 /* The error badge: a red disc ringed white then near-black, so it reads against a red or purple pressure arc. */
 #thoughts-toggle.problem::after {

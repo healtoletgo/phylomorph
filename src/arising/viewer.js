@@ -11,7 +11,7 @@ import { message, messages } from './messages.js';
 import { navigate } from './navigation.js';
 import { createOwners } from './owners.js';
 import { createPlay } from './play.js';
-import { createPressure, formatNumbers, hexOf, loadPercent, mountRing } from './pressure.js';
+import { formatNumbers, hexOf } from './pressure.js';
 import { reconnect, reconnected } from './reconnect.js';
 import { openScene } from './scene-sheet.js';
 import { validate, validatePatch } from './validation.js';
@@ -179,26 +179,18 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   }
   let lastDraw = 0,
     timer = 0;
-  // Frame pressure: the ring on the Consciousness button. CPU is the frame-producing draw call below; GPU is the
-  // existing timestamp query, one frame at a time, read back asynchronously.
-  const ring = mountRing(el('thoughts-toggle'));
-  const pressure = createPressure({
-    clock: () => performance.now() / 1000,
-    request: (callback) => {
-      const id = requestAnimationFrame(callback);
-      return () => cancelAnimationFrame(id);
-    },
-    paint: ring.paint,
-    visible: () => !document.hidden,
-  });
-  document.addEventListener('visibilitychange', () => (document.hidden ? pressure.suspend() : pressure.resume()));
+  const { monitor } = ui;
+  const { pressure } = monitor;
   runtime.pressure = pressure; // for measurement, with window.arisingRuntime
   // A lost GPU device cannot draw again: stop the frame loop, and open the scene again as it was.
   let deviceLost = false;
   runtime.target?.device?.lost.then(({ reason, message: words }) => {
     if (reason === 'destroyed') return;
     deviceLost = true;
-    pressure.suspend();
+    pressure.clear(0);
+    pressure.clear(1);
+    monitor.frames(0);
+    monitor.stage('');
     reconnect(view, words);
   });
   const gpu = runtime.target;
@@ -210,8 +202,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     gpu
       .finishTiming()
       .then(([ms]) => {
-        pressure.measure(1, loadPercent(ms));
-        consciousness.numbers();
+        if (!deviceLost) monitor.sample(1, ms);
       })
       .catch((error) => {
         gpuTimed = false;
@@ -334,12 +325,13 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     if (submitted) {
       firstAt ??= performance.now();
       choices?.drawn();
-      pressure.measure(0, loadPercent(lastDraw));
-      consciousness.numbers();
+      monitor.sample(0, lastDraw);
       if (timed) readGpu();
-      flight++;
+      monitor.frames(++flight);
       runtime.idle().finally(() => {
         flight--;
+        if (deviceLost) return;
+        monitor.frames(flight);
         if (moves()) schedule();
         else settle();
       });
@@ -380,7 +372,6 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     restore,
     close: ui.close,
     fail,
-    diagnostics: () => ({ flight, pressure }),
   });
   /** The day has passed to an hour, which may not have been drawn. */
   const arrive = (day) => {
@@ -644,7 +635,9 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     unpin();
     consciousness.busy(true);
     busy = true;
-    el('headland').inert = true;
+    monitor.stage('Benchmark');
+    const controlsToPause = [el('forms-toggle'), el('orient-toggle'), el('thought-content')];
+    for (const control of controlsToPause) control.inert = true;
     el('reset').disabled = true;
     status.onclick = null;
     const stopper = new AbortController();
@@ -679,8 +672,10 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       const bench = await import('./eye-test.js');
       const run = {
         signal: stopper.signal,
+        sample: monitor.sample,
         progress: (row, rows) => {
           progress.textContent = `Benchmark · row ${row} of ${rows}`;
+          monitor.stage(progress.textContent);
         },
       };
       const result = {
@@ -703,13 +698,15 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       }
       consciousness.busy(false);
       busy = false;
-      el('headland').inert = false;
+      monitor.stage('');
+      for (const control of controlsToPause) control.inert = false;
       el('reset').disabled = false;
       status.textContent = '';
       await change({});
     }
   }
   document.body.classList.add('headland');
+  monitor.stage('');
   el('headland').classList.remove('loading');
   status.textContent = '';
   drawIfChanged();

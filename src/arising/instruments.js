@@ -1,5 +1,6 @@
 // @ts-check
 import { message } from './messages.js';
+import { monitor } from './monitor.js';
 /** @template {keyof ArisingControls} K @param {K} id @returns {ArisingControls[K]} */
 export function el(id) {
   const element = document.getElementById(id);
@@ -124,7 +125,8 @@ export function instruments(canvas) {
     }
   });
   watchBuild();
-  return { close, open, compact, waking: () => waking };
+  const performanceMonitor = monitor(el('thoughts-toggle'), el('thoughts'), el('diagnostics'));
+  return { close, open, compact, waking: () => waking, monitor: performanceMonitor };
 }
 
 function watchBuild() {

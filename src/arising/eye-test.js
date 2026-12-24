@@ -22,7 +22,7 @@ async function frame(runtime, v) {
   const hits = await runtime.target.readHits();
   return { rgba, hits, owners: owners(hits) };
 }
-async function timed(runtime, count, patch, samples = { host: [], gpu: [] }) {
+async function timed(runtime, count, patch, sample, samples = { host: [], gpu: [] }) {
   const { target } = runtime;
   if (target.timestamp) target.startTiming(count);
   for (let i = 0; i < count; i++) {
@@ -33,6 +33,8 @@ async function timed(runtime, count, patch, samples = { host: [], gpu: [] }) {
   }
   await runtime.idle();
   if (target.timestamp) samples.gpu.push(...(await target.finishTiming()));
+  sample?.(0, samples.host.at(-1));
+  if (target.timestamp) sample?.(1, samples.gpu.at(-1));
   return { host: distribution(samples.host), gpu: target.timestamp ? distribution(samples.gpu) : null };
 }
 
@@ -125,7 +127,7 @@ function apply(runtime, row) {
 }
 
 /** A row's cost with the GPU kept busy: WARM frames, then FRAMES frames queued at once and timed as one span. */
-async function load(runtime, patch) {
+async function load(runtime, patch, sample) {
   const { target } = runtime;
   let cpu = 0;
   let span = null;
@@ -136,19 +138,22 @@ async function load(runtime, patch) {
       if (!runtime.draw({ ...runtime.opening, ...patch(i + 0.01 * lot) })) throw new Error('Missing benchmark frame');
     cpu = (performance.now() - start) / frames;
     if (target.timestamp) {
-      const { parts } = await target.finishTiming();
+      const measured = await target.finishTiming();
+      const { parts } = measured;
+      sample?.(1, measured.at(-1));
       span = (parts.at(-1).end - parts[0].start) / frames;
     } else {
       await runtime.idle();
       span = (performance.now() - start) / frames;
     }
+    sample?.(0, cpu);
     await nextFrame();
   }
   return { n: FRAMES, gpu: target.timestamp ? { median: span } : null, cpu, interval: span };
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
-async function segment(runtime, patch) {
+async function segment(runtime, patch, sample) {
   const { target } = runtime;
   const draw = (i) => {
     if (!runtime.draw({ ...runtime.opening, ...patch(i) })) throw new Error('Missing benchmark frame');
@@ -173,6 +178,8 @@ async function segment(runtime, patch) {
     await nextFrame();
   }
   const measured = target.timestamp ? await target.finishTiming() : null;
+  sample?.(0, host.at(-1));
+  if (measured) sample?.(1, measured.at(-1));
   const gpu = measured?.parts.map(({ start, end }) => end - start);
   const parts = (name) =>
     percentile(
@@ -196,7 +203,7 @@ async function segment(runtime, patch) {
   };
 }
 
-/** @param {{signal?: AbortSignal, progress?: (row: number, rows: number) => void}} [run] */
+/** @param {{signal?: AbortSignal, sample?: (side: number, ms: number) => void, progress?: (row: number, rows: number) => void}} [run] */
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the benchmark reads as one run
 export async function measure(runtime, canvas, view, run = {}) {
   const { signal, progress = () => {} } = run;
@@ -233,7 +240,7 @@ export async function measure(runtime, canvas, view, run = {}) {
         apply(runtime, row);
         const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
         const result = {
-          ...(await (row.blades ? segment : load)(runtime, patch)),
+          ...(await (row.blades ? segment : load)(runtime, patch, run.sample)),
           ...{ row, view: v, at: seconds() },
         };
         result.drawn = { ...runtime.target.bladeStats };
@@ -337,7 +344,7 @@ export async function measure(runtime, canvas, view, run = {}) {
     await runtime.idle();
     const before = stats.hits.builds;
     const builtByNow = stats.pipelineBuilds;
-    light = await timed(runtime, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }));
+    light = await timed(runtime, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }), run.sample);
     rebuilds = stats.hits.builds - before;
     if (stats.revision !== revision || stats.pipelineBuilds !== builtByNow || rebuilds)
       throw new Error('Unexpected rebuild');

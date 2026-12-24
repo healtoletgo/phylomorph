@@ -22,3 +22,7 @@ Implementation handoff specification:   name: Frame Pressure   project: Phylomor
 ## Built, 2026-12-23: the numbers in the Messages panel (step 10)
 
 Shawn decided this on 2026-12-23. The Consciousness (Messages) panel shows one block: CPU and GPU, each as percent of the frame budget averaged fast (0.25 s), medium (2 s) and slow (8 s), plus the latest measured ms of each and the frames in flight. It replaced the panel's earlier one-line "ms · in flight" readout. `formatNumbers` and the controller's `snapshot()` are in `src/arising/pressure.js`; `thoughts.js` shows them only while the panel is open, stops its timer once the text stops changing, and has no `aria-live`.
+
+## During startup and waits, 2026-12-24
+
+The button and readout start with the page. After a second without a frame completing while one is pending, the button shows elapsed seconds. Open the panel for the stage and timings. The monitor uses a timer independent of frame completion, drops stale measurements during waits and takes benchmark samples outside timed batches. The benchmark uses its own queue, so the panel omits the viewer’s frame count during a run. A hidden page suspends updates.

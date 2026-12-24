@@ -1,5 +1,4 @@
 import { message, messages, onMessage } from './messages.js';
-import { formatNumbers } from './pressure.js';
 
 const eventsKept = 36;
 const attachmentLimit = 900 * 1024;
@@ -279,7 +278,7 @@ function recall() {
   };
 }
 
-export function startConsciousness({ id, current, restore, close, diagnostics, fail }) {
+export function startConsciousness({ id, current, restore, close, fail }) {
   const host = document.querySelector('#thought-content');
   const toggle = document.querySelector('#thoughts-toggle');
   const key = `arising-thoughts:${id}`;
@@ -305,11 +304,6 @@ export function startConsciousness({ id, current, restore, close, diagnostics, f
   let previous = null;
   let moving = false;
   const show = recall();
-  const icon = element('span', 'thought-icon');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.append(element('i'), element('i'), element('i'));
-  toggle.prepend(icon);
-
   function persist(next, confirmation) {
     if (!readable) {
       message('Saved notes could not be read. Reload after recovering browser storage to avoid overwriting them.');
@@ -372,31 +366,9 @@ export function startConsciousness({ id, current, restore, close, diagnostics, f
     },
   });
   const panel = document.getElementById('thoughts');
-  const readout = document.getElementById('diagnostics');
-  // The pressure numbers: updated only while this panel is open, and the timer stops once they stop changing.
-  let ticker = 0;
-  let still = 0;
-  function refresh() {
-    ticker = 0;
-    if (panel.hidden) return;
-    const { flight, pressure } = diagnostics();
-    const text = formatNumbers(pressure.snapshot(), flight);
-    still = text === readout.textContent ? still + 1 : 0;
-    readout.textContent = text;
-    if (still < 2 || pressure.pending) ticker = window.setTimeout(refresh, 250);
-  }
-  /** A new measurement or draw: show it now if the panel is open, and start following it again. */
-  function numbers() {
-    still = 0;
-    if (!panel.hidden && !ticker) refresh();
-  }
   host.append(history.viewport, going, back, write.form);
   new MutationObserver(() => {
-    clearTimeout(ticker);
-    ticker = 0;
-    if (panel.hidden) return;
-    refresh();
-    history.latest();
+    if (!panel.hidden) history.latest();
   }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
   history.update(notes, events);
   onMessage(() => history.update(notes, events));
@@ -419,7 +391,6 @@ export function startConsciousness({ id, current, restore, close, diagnostics, f
     select,
     record,
     present,
-    numbers,
     busy: (busy) => toggle.classList.toggle('thought-busy', busy),
   };
 }
