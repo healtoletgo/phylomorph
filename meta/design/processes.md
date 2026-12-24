@@ -31,7 +31,7 @@ score { name = "A bell now and then"; repeat = forever; contents = [bell {}, sil
 ```
 
 - `contents`: one leaf or more; a score may hold scores. A `shoot` is refused: it is a menu.
-- `repeat`: how many times it is played, a whole number of 1 or more, 1 unless said. `forever` is a number of the prelude's: until it is stopped. A part after one that is `forever`, or a `repeat` over 1 round one, is refused, since it could never begin.
+- `repeat`: how many times it is played, a whole number of 1 or more, 1 unless said. `forever` is a number of the prelude's: until it is stopped. A part after one that is `forever`, or a `repeat` over 1 of a score that holds one, is refused, since it could never begin.
 - A `name` is needed where a person picks the leaf, on a seed and in `scores`; in `contents` it may be left out.
 - A practice pressed by itself is a score of one part, so there is one way to run anything with a length.
 
@@ -53,10 +53,10 @@ Two new leaves:
 | a bell's stroke, a `passing`, a state (`view`, `moment`, `weather`, `look` ...) | none: the next part begins with it |
 
 - **Length comes from what is written**, never from what happens to be in view. So every stroke is known ahead.
-- A score ends when its last part with a length has ended, and nothing begun after that part goes on: a bell until its ring dies, a `passing` until it is stopped. So `[silence { duration = 5s }, passing {}]` waits, then passes until stopped, and `[passing {}, breathing {}]` ends with the breathing. When a score ends, everything in it ends.
+- A process ends when its length is over and no ring or `passing` of its own remains. So a bell last rings out, and `[silence { duration = 5s }, passing {}]` waits, then passes until it is stopped.
 - A bell's ring and the last footprints hold nothing up and own nothing. Drops sent home early hurry, and a new becoming's drops wait for them.
-- A `passing` goes on beside the parts after it, until another `passing` or the end of its score.
-- A repeat whose run takes no time is refused.
+- A `passing` goes on beside the parts after it, until another `passing` begins. With a part that has a length after it in its score, it ends at that score's length: `[passing {}, silence { duration = 5s }, bell {}]` passes for 5 s, and the bell rings on. Otherwise it ends with the score around it, or when stopped.
+- A repeat whose round takes no time is refused. (A round is one time through a score that repeats.)
 - **What a state sets is true at once.** The glide there, five seconds for an hour, is only the picture catching up: it delays no part and ends no process. The glide follows the value as it now is, a passing hour included. When you take a thing in mid-glide, it goes on from where the picture is.
 - A part whose thing is out of sight (the sun at night) passes as silence of its length, and Messages says so. A score left with nothing but parts passed over ends.
 
