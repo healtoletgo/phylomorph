@@ -1,33 +1,22 @@
-// The picture's depth, and the order its parts are drawn in. The distances every pixel sees (hits.js) are laid down first,
-// for nothing but the depth; then what is solid (the grass, the stones, the rocks, the wood), nearest wins, each marking the
-// pixels it covers; then the land, the sea and the sky, and what lies on them, only in the pixels left unmarked, since
-// lighting what the grass then covers was wasted work; then what is blended over them all.
+// The picture's depth, and how each of its parts meets it. The distances every pixel sees (hits.js) are laid down first,
+// for nothing but the depth; then the land, the sea and the sky, and what lies on them; then what is solid, nearest wins;
+// then what is blended over them all.
+// Not this: solid things first, marking a stencil, and the land only where it is unmarked. It costs 11 to 24% less on a
+// Mac and is right there in Chrome and in Safari, but Shawn's iPhone left land black (307ed21b, 2026-12-23).
 import { compileWGSL } from './gpu.js';
 
 /** @type {GPUTextureFormat} */
-export const FORMAT = 'depth24plus-stencil8';
-const MARK = 1;
-const marks = /** @type {const} */ ({ compare: 'always', passOp: 'replace' });
-const unmarked = /** @type {const} */ ({ compare: 'equal' });
+export const FORMAT = 'depth32float';
 
 /** @type {Record<'solid' | 'behind' | 'blended', GPUDepthStencilState>} */
 export const DEPTH = {
-  /** hides what is farther, and marks its pixels */
-  solid: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less', stencilFront: marks, stencilBack: marks },
-  /** the land, the sea, the sky and what lies on them: only where nothing solid is */
-  behind: {
-    format: FORMAT,
-    depthWriteEnabled: false,
-    depthCompare: 'always',
-    stencilFront: unmarked,
-    stencilBack: unmarked,
-    stencilWriteMask: 0,
-  },
+  /** hides what is farther */
+  solid: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
+  /** the land, the sea, the sky and what lies on them, whose distances are there already */
+  behind: { format: FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
   /** over all of them, where nothing nearer hides it */
-  blended: { format: FORMAT, depthWriteEnabled: false, depthCompare: 'less', stencilWriteMask: 0 },
+  blended: { format: FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
 };
-export const drawSolid = (pass) => pass.setStencilReference(MARK);
-export const drawBehind = (pass) => pass.setStencilReference(0);
 
 // (the distance, d / (d + 50): 1 for the sky; clipOf in light.wgsl says the same)
 const FLOOR = /* wgsl */ `
@@ -58,7 +47,7 @@ export async function createFloor(device, formats, stats) {
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       vertex: { module, entryPoint: 'whole' },
       fragment: { module, entryPoint: 'floor_fs', targets: [{ format, writeMask: 0 }] },
-      depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'always', stencilWriteMask: 0 },
+      depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
     });
     pipelines.set(format, pipeline);
     stats.pipelineBuilds++;

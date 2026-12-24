@@ -3,9 +3,9 @@ import { allocator } from './gpu.js';
 
 /**
  * What stands on the land and is drawn over the picture, in the picture's own pass, tested against its depth.
- * `solid` is drawn first: it writes depth, and marks its pixels (depth.js). `surface` is drawn next, on the land and the sea
- * themselves, only where nothing solid stands: it tests and writes no depth. `blended` is drawn last, premultiplied, and
- * writes none.
+ * `surface` is drawn first, on the land and the sea themselves, before the grass: it tests and writes no depth, so what
+ * stands there is tested against the ground under it (depth.js).
+ * `solid` writes depth. `blended` is drawn after every layer's solid part, premultiplied, and writes none.
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.

@@ -1,6 +1,6 @@
 import { createBlades } from './blades.js';
 import { createCover } from './cover.js';
-import { createFloor, DEPTH, drawBehind, drawSolid, FORMAT } from './depth.js';
+import { createFloor, DEPTH, FORMAT } from './depth.js';
 import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
@@ -139,7 +139,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         layout,
         vertex: { module: source, entryPoint: 'vs' },
         fragment: { module: source, entryPoint: 'fs', targets: [{ format: targetFormat }] },
-        // the land, the sea and the sky are drawn only where nothing solid stands before them (depth.js)
         depthStencil: fieldSpec?.blades && depth ? DEPTH.behind : undefined,
       });
       into.set(targetFormat, { pipeline, bindings: null });
@@ -224,9 +223,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         depthClearValue: 1,
         depthLoadOp: 'clear',
         depthStoreOp: 'discard',
-        stencilClearValue: 0,
-        stencilLoadOp: 'clear',
-        stencilStoreOp: 'discard',
       };
     }
     const pass = encoder.beginRenderPass({
@@ -236,17 +232,13 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     });
     if (blades && bladesOn && !depthAttached)
       throw new Error('The blades are tested against the picture depth: show them only with depthWrite on.');
-    if (depthStencilAttachment) {
-      floor(pass, targetFormat, retained[0]);
-      drawSolid(pass);
-      if (bladesOn) blades.encode(pass, targetFormat);
-      for (const layer of standing) layer.solid?.(pass, targetFormat);
-      drawBehind(pass);
-    }
+    if (depthStencilAttachment) floor(pass, targetFormat, retained[0]);
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
     pass.draw(3);
     for (const layer of standing) layer.surface?.(pass, targetFormat);
+    if (blades && bladesOn) blades.encode(pass, targetFormat);
+    for (const layer of standing) layer.solid?.(pass, targetFormat);
     for (const layer of standing) layer.blended?.(pass, targetFormat);
     pass.end();
     return encoder;
@@ -321,7 +313,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
           shadow.setSun(values.subarray(24, 27)); // (the view's last row: the way to the light on the land)
         }
       : undefined,
-    /** Draw this layer from now on: its solid part after the blades, its surface where nothing solid stands, its blended part last.
+    /** Draw this layer from now on: its surface on the land and the sea, its solid part after the blades, its blended part last.
      * @param {import('./light.js').Layer} layer */
     addLayer(layer) {
       layers.push(layer);
