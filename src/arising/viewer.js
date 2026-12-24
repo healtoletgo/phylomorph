@@ -26,12 +26,14 @@ function syncControls(view) {
   }
 }
 
-function showSample(canvas, runtime, x, y, way) {
+async function showSample(canvas, runtime, x, y, way) {
   const mountains = !!runtime.study;
   const px = Math.min(canvas.width - 1, Math.max(0, Math.floor(x)));
   const py = Math.min(canvas.height - 1, Math.max(0, Math.floor(y)));
   const { rgb, transmission, height, ...land } = runtime.probe(px, py);
-  const { owner, distance } = runtime.select?.(way, land.distance) ?? land;
+  const found = runtime.select ? await runtime.select(way, land.distance, px, py) : land;
+  if (!found) return null;
+  const { owner, distance } = found;
   const hex = hexOf(rgb);
   const name = document.createElement('strong');
   name.textContent = distance > 0 ? `${owner} · ${distance.toFixed(1)} m` : owner;
@@ -392,13 +394,17 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
       void change({ sun: angles(vector) });
     },
   };
-  const pin = (x, y, id) => {
+  const select = async (x, y, id) => {
     if (ui.waking()) return;
     if (id === undefined && choices?.press(x, y)) return;
     stop();
     if (ui.compact()) ui.close();
     const way = direction(view, x, y, canvas.width, canvas.height);
-    const { owner } = showSample(canvas, runtime, x, y, way);
+    dirty = true;
+    schedule();
+    const found = await showSample(canvas, runtime, x, y, way);
+    if (!found) return; // (something else was selected, or nothing, before the picture could say what this is)
+    const { owner } = found;
     const [az, alt] = angles(way);
     const label = id ?? `${owner} · ${Math.round(az + 360) % 360}° / ${Math.round(alt)}°`;
     const selection = { id: id ?? label, label, x: x / devicePixelRatio, y: y / devicePixelRatio };
@@ -412,6 +418,9 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     };
     el('reflect').onclick = () => ui.open('thoughts');
     consciousness.select(selection);
+  };
+  const pin = (...at) => {
+    select(...at).catch((error) => fail(error, 'Finding what was touched'));
   };
   for (const event of ['pointerdown', 'wheel', 'gesturestart'])
     canvas.addEventListener(event, () => {

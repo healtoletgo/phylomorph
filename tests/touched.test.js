@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { meetsLeaf } from '../src/arising/plants.js';
+import { touched } from '../src/arising/touched.js';
+
+const things = {
+  people: [{ x: 0, z: -10, height: 1.7, width: 0.8 }],
+  rocks: [{ x: 5, z: -10, height: 1, width: 2 }],
+  plants: [
+    { kind: 'tree', habit: 'pine', x: 10, z: -10, height: 10, crownWidth: 4 },
+    { kind: 'shrub', x: 11, z: -10, height: 0.7, width: 1 },
+  ],
+};
+const name = (...place) => touched(things, place)?.name ?? null;
+test('what was touched is told by where it is', () => {
+  assert.equal(name(0.2, 1, 10), 'Someone');
+  assert.equal(name(5.8, 0.4, 10), 'Rock');
+  assert.equal(name(10.1, 0.8, 10), 'Pine');
+  assert.equal(name(8.5, 5, 10), 'Pine');
+  assert.equal(name(11, 0.4, 10), 'Shrub');
+});
+test('the land and its grass are nobody’s', () => {
+  assert.equal(name(8.5, 0.6, 10), null);
+  assert.equal(name(0, 0, 40), null);
+  assert.equal(name(5, 0.01, 10), null);
+});
+test('a way meets the leaf before it, and none that is folded away', () => {
+  // one plant 10 m north, one leaf 2 m up, half a metre wide to either side (Landfall's z is south)
+  const plants = Float32Array.from([0, 0, -10, 4, 0, 0, 0, 0, 0, 0, 1, 1]);
+  const data = new Float32Array(16);
+  data.set([0, 1.5, -10, 0, 1, 0, 0.5, 0.5]);
+  new Uint32Array(data.buffer)[8] = 2;
+  const laid = { plants, reach: Float32Array.of(1, 4) };
+  const pieces = { data, first: Uint32Array.of(0, 1) };
+  const far = Math.hypot(10, 2);
+  assert.ok(Math.abs(meetsLeaf(laid, pieces, [0, 2 / far, 10 / far]) - far) < 1e-3);
+  assert.equal(meetsLeaf(laid, pieces, [0, 0, 1]), Infinity);
+  assert.equal(meetsLeaf(laid, pieces, [0, 0, -1]), Infinity);
+  plants[10] = 0;
+  assert.equal(meetsLeaf(laid, pieces, [0, 2 / far, 10 / far]), Infinity);
+});

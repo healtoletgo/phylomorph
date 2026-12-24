@@ -1,4 +1,5 @@
 import { allocator, compileWGSL } from './gpu.js';
+import { RING } from './ring.js';
 
 // Where attention rests: a soft light on what is selected, the land or the sky, for as long as it is selected. It is light
 // and not a veil: what is there is brightened, and nothing is laid over it (meta/design/brought-forward.md).
@@ -7,13 +8,14 @@ const WIDE = 0.075; // how far it reaches, as a share of the distance to the pla
 const HAND = 0.16; // metres, on a person: as wide as a hand laid there
 const LEAST = 0.35; // metres, and at least so far
 const SKY = 1000; // metres to a place in the sky: any distance, since the sky is measured by direction
-// The land answers a touch: one ring of light runs out over it from the place.
+// What is touched answers: one ring of light runs out over it from the place.
 const WAVE = { long: 3.2, far: 1.7 }; // seconds, and times the distance to the place
+const OVER = { long: 2.6, more: 0.12, far: 1.3 }; // seconds over a thing, and more for each metre of it; times how large it is
 const COMES = 0.9; // seconds to come, and to go
 
 const ATTENTION = /* wgsl */ `
-// place.w: how dark it is; wave: where the ring runs out from, and how far that is; ring: how far it has run, metres
-struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32, wave: vec4f, ring: f32, strong: f32 }
+// place.w: how dark it is
+struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }
 @group(1) @binding(0) var<uniform> resting: Resting;
 @group(1) @binding(1) var ground: texture_2d<f32>;
 @vertex fn resting_vs(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f {
@@ -37,34 +39,39 @@ struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32, wave
   return vec4f(vec3f(1.0, 0.86, 0.62) * lit * mix(1.15, 3.2, resting.place.w), 0.0);
 }`;
 
-const WAVES = /* wgsl */ `
+const WAVES = /* wgsl */ `${RING}
+@group(1) @binding(2) var solids: texture_depth_2d;
+@group(1) @binding(3) var<uniform> ring: Ring;
 @vertex fn wave_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
-  let near = max(resting.wave.w - resting.ring, 0.25 * resting.wave.w);
-  return vec4f(xy[i], near / (near + 50.0), 1.0);
+  return vec4f(xy[i], 0.0, 1.0);
 }
 @fragment fn wave_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let far = abs(textureLoad(ground, vec2i(pixel.xy), 0).x);
-  if far == 0.0 { return vec4f(0.0); }
-  let on = rayOf(pixel.xy) * far - resting.wave.xyz;
-  let wide = 0.05 * resting.wave.w + 0.10 * resting.ring;
-  let off = (length(on.xz) - resting.ring) / wide;
-  // (steep before it, long behind it)
-  let lit = exp(-off * off * select(0.8, 5.0, off > 0.0)) * resting.strong;
-  return vec4f(vec3f(1.0, 0.88, 0.66) * lit * mix(0.55, 2.4, resting.place.w), 0.0);
+  // what shows there, whatever it is: a trunk, a leaf, someone's back or the land (clipOf's depth, the other way about)
+  let depth = textureLoad(solids, vec2i(pixel.xy), 0);
+  if depth >= 1.0 { discard; return vec4f(0.0); }
+  let much = ringAt(rayOf(pixel.xy) * 50.0 * depth / (1.0 - depth), ring);
+  if much < 0.002 { discard; return vec4f(0.0); }
+  return vec4f(ringLight(much, ring), 0.0);
 }`;
 
 const ease = (x) => x * x * (3 - 2 * x);
 
 /** @param {import('./light.js').LayerContext} context @param {{still: () => boolean}} given */
 export async function createAttention(context, { still }) {
-  const { device, code, layout, group, formats, depth, stats, view, hits } = context;
+  const { device, code, layout, group, formats, depth, stats, view, hits, solids, ring } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} },
       { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
+    ],
+  });
+  const over = device.createBindGroupLayout({
+    entries: [
+      { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'depth' } },
+      { binding: 3, visibility: FRAGMENT, buffer: {} },
     ],
   });
   const module = await compileWGSL(device, 'Arising attention', code + ATTENTION + WAVES);
@@ -77,7 +84,7 @@ export async function createAttention(context, { still }) {
     stats.pipelineBuilds++;
     return device.createRenderPipelineAsync({
       label: `Arising attention ${what} ${format}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, what === 'wave' ? over : own] }),
       vertex: { module, entryPoint: `${what}_vs` },
       fragment: { module, entryPoint: `${what}_fs`, targets: [{ format, blend: { color: light, alpha: light } }] },
       primitive: { topology },
@@ -92,7 +99,7 @@ export async function createAttention(context, { still }) {
     pipelines.set(format, { rest, wave });
   }
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
-  const uniform = gpu.buffer({ label: 'Arising attention', size: 64, usage: UNIFORM | COPY_DST });
+  const uniform = gpu.buffer({ label: 'Arising attention', size: 32, usage: UNIFORM | COPY_DST });
   let bound = /** @type {GPUBindGroup|null} */ (null);
   let seen = /** @type {GPUTextureView|null} */ (null);
   /** where it rests: the way there, and metres (0: the sky) @type {{way: number[], distance: number}|null} */
@@ -107,10 +114,11 @@ export async function createAttention(context, { still }) {
   /** how strong the light is, while something leads it */
   let led = 1;
   /** the ring: from where, when it began, how long it takes (s) and how far it goes (m); and how strong it is now */
-  let wave = { from: [0, 0, 0], began: -Infinity, long: 1, far: 0 };
+  let wave = { from: [0, 0, 0], began: -Infinity, long: 1, far: 0, size: 0 };
   let strong = 0;
-  const runOut = (way, distance, far, long) => {
-    wave = { from: way.map((x) => x * distance), began: performance.now() / 1000, long, far };
+  let ringing = false; // whether its buffer says it is there
+  const runOut = (way, distance, far, long, size = 0) => {
+    wave = { from: way.map((x) => x * distance), began: performance.now() / 1000, long, far, size };
   };
   return {
     name: 'attention',
@@ -121,7 +129,14 @@ export async function createAttention(context, { still }) {
       share = Math.min(1, Math.max(0, share + (wanted ? step : -step)));
       const t = (now - wave.began) / wave.long;
       strong = t < 1 && !still() ? Math.sin(Math.PI * Math.sqrt(t)) : 0;
-      if (!place || (share === 0 && strong === 0)) return;
+      const dark = 1 - ease(Math.min(1, Math.max(0, (view()[21] + 0.08) / 0.2)));
+      if (strong > 0 || ringing) {
+        const { from, far, size } = wave;
+        const wide = size ? 0.07 * size + 0.05 * far * t : 0.05 * Math.hypot(...from) + 0.1 * far * t;
+        device.queue.writeBuffer(ring, 0, Float32Array.of(...from, far * Math.min(t, 1), strong, wide, size, dark));
+      }
+      ringing = strong > 0;
+      if (!place || share === 0) return;
       const picture = hits();
       if (picture && picture !== seen) {
         seen = picture;
@@ -132,26 +147,33 @@ export async function createAttention(context, { still }) {
         bound = device.createBindGroup({ layout: own, entries });
       }
       const away = place.distance || SKY;
-      const dark = 1 - ease(Math.min(1, Math.max(0, (view()[21] + 0.08) / 0.2)));
       const values = [...place.way.map((x) => x * away), dark];
       values.push(ease(share) * led, away, reach || Math.max(LEAST, WIDE * away));
       values.push(Number(round || place.distance === 0));
-      values.push(...wave.from, Math.hypot(...wave.from), wave.far * t, strong, 0, 0);
       device.queue.writeBuffer(uniform, 0, Float32Array.from(values));
+    },
+    reads: () => strong > 0,
+    /** the ring, on whatever is solid */
+    onSolids(pass, format) {
+      const depths = solids();
+      const by = pipelines.get(format);
+      if (strong <= 0 || !depths || !by) return;
+      const entries = [
+        { binding: 2, resource: depths },
+        { binding: 3, resource: { buffer: ring } },
+      ];
+      pass.setPipeline(by.wave);
+      pass.setBindGroup(0, group);
+      pass.setBindGroup(1, device.createBindGroup({ layout: over, entries }));
+      pass.draw(3);
     },
     blended(pass, format) {
       const by = pipelines.get(format);
-      if (!place || !bound || !by) return;
+      if (!place || !bound || !by || share <= 0) return;
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
-      if (share > 0) {
-        pass.setPipeline(by.rest);
-        pass.draw(4);
-      }
-      if (strong > 0) {
-        pass.setPipeline(by.wave);
-        pass.draw(3);
-      }
+      pass.setPipeline(by.rest);
+      pass.draw(4);
     },
     destroy() {
       gpu.free(uniform);
@@ -169,11 +191,13 @@ export async function createAttention(context, { still }) {
       wave.began = -Infinity;
       if (waves && distance) runOut(way, distance, WAVE.far * distance, WAVE.long);
     },
-    /** Rest on a place of a person's body, as a hand would. */
-    feel(way, distance) {
+    /** Rest on a place of a thing's surface, and send a ring of light over it. `size`: how large it is, metres; `hand`:
+     * whether the light is as wide as a hand laid there, as on a person. */
+    feel(way, distance, size, hand) {
       this.rest(way, distance, false);
-      reach = HAND;
+      if (hand) reach = HAND;
       round = true;
+      runOut(way, distance, OVER.far * size, OVER.long + OVER.more * size, size);
     },
     /** Be led (attending.js): rest on a place, so strong, 0 to 1, with no coming anew. `wide`: how far
      * it reaches, metres, 0 for the usual. `onPerson`: it is on a body and not on the land. */
@@ -184,7 +208,7 @@ export async function createAttention(context, { still }) {
       led = strength;
       wanted = true;
     },
-    /** Send a ring of light over the land from a place, so far (m) in so long (s). */
+    /** Send a ring of light over the land from a place, so far (m) in so long (s); or over a thing, so large (m). */
     runOut,
     /** Nothing is selected now. */
     clear() {

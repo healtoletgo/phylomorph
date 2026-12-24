@@ -3,7 +3,7 @@
 // then what is blended over them all.
 // Not this: solid things first, marking a stencil, and the land only where it is unmarked. It costs 11 to 24% less on a
 // Mac and is right there in Chrome and in Safari, but Shawn's iPhone left land black (307ed21b, 2026-12-23).
-import { compileWGSL } from './gpu.js';
+import { allocator, compileWGSL } from './gpu.js';
 
 /** @type {GPUTextureFormat} */
 export const FORMAT = 'depth32float';
@@ -123,5 +123,80 @@ export async function createMask(device, formats, stats) {
       }),
     );
     pass.draw(3);
+  };
+}
+
+const REACH = /* wgsl */ `
+@group(0) @binding(0) var solids: texture_depth_2d;
+@group(0) @binding(1) var<uniform> pixel: vec4u;
+@group(0) @binding(2) var<storage, read_write> depth: f32;
+@compute @workgroup_size(1) fn reach() { depth = textureLoad(solids, pixel.xy, 0); }`;
+
+/** How far it is to what shows at a pixel, whatever that is: asked of the picture's own depth when the next picture is drawn.
+ * @param {GPUDevice} device */
+export function createReach(device, stats) {
+  const gpu = allocator(device, stats);
+  const { UNIFORM, STORAGE, COPY_DST, COPY_SRC, MAP_READ } = GPUBufferUsage;
+  const made = compileWGSL(device, 'Arising reach', REACH).then((module) => {
+    stats.pipelineBuilds++;
+    return device.createComputePipelineAsync({
+      label: 'Arising reach',
+      layout: 'auto',
+      compute: { module, entryPoint: 'reach' },
+    });
+  });
+  let pipeline = /** @type {GPUComputePipeline | null} */ (null);
+  /** @type {{at: number[], tell: (metres: number|null) => void, fail: (error: unknown) => void} | null} */
+  let asked = null;
+  async function answer({ tell, fail }, read, held) {
+    try {
+      await Promise.resolve(); // (the picture's own commands are submitted by then)
+      stats.readbacks++;
+      await read.mapAsync(GPUMapMode.READ);
+      const [depth] = new Float32Array(read.getMappedRange());
+      tell(depth < 1 ? (50 * depth) / (1 - depth) : 0);
+    } catch (error) {
+      fail(error);
+    } finally {
+      for (const buffer of held) gpu.free(buffer);
+    }
+  }
+  return {
+    /** Metres to what shows at a pixel of the picture; 0: the sky; null: another was asked for since. @returns {Promise<number|null>} */
+    async at(x, y) {
+      pipeline ??= await made;
+      return new Promise((tell, fail) => {
+        // (one press at a time: an older one is no longer wanted)
+        asked?.tell(null);
+        asked = { at: [x, y], tell, fail };
+      });
+    },
+    wanted: () => asked !== null,
+    /** @param {GPUCommandEncoder} encoder @param {GPUTextureView} solids */
+    encode(encoder, solids, width, height) {
+      if (!asked || !pipeline) return;
+      const one = asked;
+      asked = null;
+      const pixel = gpu.buffer({ label: 'Arising reach pixel', size: 16, usage: UNIFORM | COPY_DST });
+      const place = [Math.min(one.at[0], width - 1), Math.min(one.at[1], height - 1), 0, 0];
+      device.queue.writeBuffer(pixel, 0, Uint32Array.from(place));
+      const depth = gpu.buffer({ label: 'Arising reach', size: 4, usage: STORAGE | COPY_SRC });
+      const read = gpu.buffer({ label: 'Arising reach read', size: 4, usage: COPY_DST | MAP_READ });
+      const bound = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: solids },
+          { binding: 1, resource: { buffer: pixel } },
+          { binding: 2, resource: { buffer: depth } },
+        ],
+      });
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, bound);
+      pass.dispatchWorkgroups(1);
+      pass.end();
+      encoder.copyBufferToBuffer(depth, 0, read, 0, 4);
+      void answer(one, read, [pixel, depth, read]);
+    },
   };
 }

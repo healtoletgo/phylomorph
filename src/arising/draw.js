@@ -1,6 +1,6 @@
 import { createBlades } from './blades.js';
 import { createCover } from './cover.js';
-import { createFloor, createMask, DEPTH, FORMAT } from './depth.js';
+import { createFloor, createMask, createReach, DEPTH, FORMAT } from './depth.js';
 import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { createHits } from './hits.js';
@@ -77,6 +77,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   const layers = [];
   /** the picture's depth, and the mask's (depth.js) */
   const depths = new Map();
+  /** the depth of what is solid in the picture being made, for a blended layer that says it `reads` it */
+  let solidDepth = /** @type {GPUTextureView | null} */ (null);
+  const reach = fieldSpec?.blades ? createReach(device, stats) : null;
   let mask = null;
   let builtMask = null;
   stats.field = field?.stats ?? null;
@@ -164,8 +167,10 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         fail(error, 'Drawing the meadow'),
       );
     }
-    if (fieldSpec?.light)
-      light = createLight(device, fieldSpec.light, hits.grid, shadow, cover, () => retained[0], formats, stats);
+    if (fieldSpec?.light) {
+      const now = { hits: () => retained[0], solids: () => solidDepth };
+      light = createLight(device, fieldSpec.light, hits.grid, shadow, cover, now, formats, stats);
+    }
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
@@ -221,17 +226,23 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
     let pass;
+    // (what is blended may read how far what is solid is: then it has a pass of its own, with the depth kept)
+    const reads = !!reach?.wanted() || standing.some((layer) => layer.reads?.());
     const begin = (opens, closes, held) =>
       encoder.beginRenderPass({
         colorAttachments: [
           { view: aside ?? view, loadOp: opens ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] },
         ],
-        depthStencilAttachment: held && {
-          view: held.createView(),
-          depthClearValue: 1,
-          depthLoadOp: 'clear',
-          depthStoreOp: closes ? 'discard' : 'store',
-        },
+        depthStencilAttachment:
+          held &&
+          (held === solidDepth
+            ? { view: held, depthReadOnly: true }
+            : {
+                view: held.createView(),
+                depthClearValue: 1,
+                depthLoadOp: 'clear',
+                depthStoreOp: closes ? 'discard' : 'store',
+              }),
         timestampWrites: writes && {
           querySet: writes.querySet,
           ...(opens && { beginningOfPassWriteIndex: writes.index + 2 }),
@@ -254,19 +265,27 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       floor(pass, targetFormat, retained[0]);
       solids();
       pass.end();
-      pass = begin(false, true, depthFor('mask', width, height));
+      pass = begin(false, !reads, depthFor('mask', width, height));
       const held = depth.createView();
       mask(pass, targetFormat, 'mask', retained[0], held);
       land();
       mask(pass, targetFormat, 'again', retained[0], held);
     } else {
-      pass = begin(true, true, depth);
+      pass = begin(true, !(reads && depth), depth);
       if (depth) floor(pass, targetFormat, retained[0]);
       land();
       solids();
     }
+    if (reads && depth) {
+      pass.end();
+      solidDepth = depth.createView();
+      reach?.encode(encoder, solidDepth, width, height);
+      pass = begin(false, true, solidDepth);
+      for (const layer of standing) layer.onSolids?.(pass, targetFormat);
+    }
     for (const layer of standing) layer.blended?.(pass, targetFormat);
     pass.end();
+    solidDepth = null;
     // (its pass is then the picture's last, and ends its time)
     const ends = writes && { querySet: writes.querySet, endOfPassWriteIndex: writes.index + 3 };
     if (aside) look?.over?.(encoder, view, targetFormat, ends);
@@ -293,7 +312,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     if (field && !field.stats.handle) return false;
     const resized = width !== lastWidth || height !== lastHeight;
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
-    if (!resized && !hitsChanged && values.every((value, index) => value === last[index])) return false;
+    if (!resized && !hitsChanged && !reach?.wanted() && values.every((value, index) => value === last[index]))
+      return false;
     const view = context.getCurrentTexture().createView();
     submit(encode(values, view, format, width, height, timing.writes()));
     last.set(values);
@@ -417,6 +437,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       for (const layer of layers) layer.setTerrain?.(data);
     },
     readHits: hits?.readHits,
+    /** Metres to what shows at a pixel, whatever stands there; the next picture answers. */
+    reach: reach?.at,
   };
 }
 

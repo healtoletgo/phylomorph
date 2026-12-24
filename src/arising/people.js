@@ -85,37 +85,6 @@ fn way(i: i32) -> vec3f {
 }
 `;
 
-/** How far along a way from the Eye it first meets a person's skin or clothes, metres; Infinity when it goes by them.
- * @param {ArrayBuffer} bin the corners, then the triangles @param {number} corners bytes of the corners
- * @param {{corners: number[], indices: number[], height: number, width: number}} person @param {number[]} foot from the
- *   Eye @param {number[]} way */
-export function meets(bin, corners, person, foot, way) {
-  // (by them altogether, most often)
-  const middle = [foot[0], foot[1] + person.height / 2, foot[2]];
-  const along = way.reduce((sum, w, i) => sum + w * middle[i], 0);
-  if (Math.hypot(...way.map((w, i) => w * along - middle[i])) > Math.hypot(person.height, person.width))
-    return Infinity;
-  const view = new DataView(bin);
-  const triangles = new Uint16Array(bin, corners + 2 * person.indices[0], person.indices[1]);
-  const at = (i) => {
-    const from = (person.corners[0] + i) * CORNER;
-    return [0, 1, 2].map((n) => foot[n] + view.getFloat32(from + 4 * n, true));
-  };
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  let nearest = Infinity;
-  for (let t = 0; t < triangles.length; t += 3) {
-    const [a, b, c] = [at(triangles[t]), at(triangles[t + 1]), at(triangles[t + 2])];
-    // the way passes inside when it has all three edges on one side
-    const sides = [dot(way, cross(a, b)), dot(way, cross(b, c)), dot(way, cross(c, a))];
-    if (!(sides.every((s) => s >= 0) || sides.every((s) => s <= 0))) continue;
-    const face = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
-    const far = dot(face, a) / dot(face, way);
-    if (far > 0 && far < nearest) nearest = far;
-  }
-  return nearest;
-}
-
 /**
  * The people as a layer of the picture. `people` are things.json's, in Landfall's coordinates (metres east and south);
  * `ways` and `bin` are scripts/arising-people.ts's: people.bin, their corners and then their triangles.
@@ -250,13 +219,6 @@ export async function createPeople(
       drawBoxes(pass, people.length);
     },
     setTerrain,
-    /** How far along a way (east, up, north) it meets one of them, metres; null: it meets no one. */
-    meet(way) {
-      let nearest = Infinity;
-      for (const [i, { person, foot, hidden }] of shown.entries())
-        if (foot && !hidden && left[i] < 0.5) nearest = Math.min(nearest, meets(bin, corners, person, foot, way));
-      return nearest === Infinity ? null : nearest;
-    },
     /** How much of them is glass, 0 to 1: what is within shows (within.js). */
     glass(share) {
       clear = share;

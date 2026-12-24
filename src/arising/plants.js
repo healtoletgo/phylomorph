@@ -78,7 +78,7 @@ const LIT_BYTES = 72; // a piece as it is drawn (plants-wgsl.js, Lit)
  * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
  * @param {import('./light.js').LayerContext} context
  */
-async function createLit({ device, code, layout, group, stats, lattice }, { table, limbs, sway, pieces }) {
+async function createLit({ device, code, layout, group, stats, lattice, ring }, { table, limbs, sway, pieces }) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, "Arising plants' light", code + LIT_WGSL);
   const visibility = GPUShaderStage.COMPUTE;
@@ -92,6 +92,7 @@ async function createLit({ device, code, layout, group, stats, lattice }, { tabl
       })),
       { binding: 7, visibility, texture: {} },
       { binding: 8, visibility, sampler: {} },
+      { binding: 9, visibility, buffer: {} },
     ],
   });
   const pipeline = await device.createComputePipelineAsync({
@@ -119,6 +120,7 @@ async function createLit({ device, code, layout, group, stats, lattice }, { tabl
         ...[table, limbs, sway.winds, sway.swings, pieces, runs, lit].map((buffer) => ({ buffer })),
         lattice.view,
         lattice.filter,
+        { buffer: ring },
       ].map((resource, binding) => ({ binding, resource })),
     });
     return true;
@@ -179,6 +181,39 @@ function shownOnes(pieces, first, behind) {
     starts[i + 1] = starts[i] + count;
   }
   return { data: kept.subarray(0, each * starts.at(-1)), first: starts };
+}
+
+const PIECE = 16; // numbers a piece (plants-wgsl.js, Piece)
+const NEAR = 60; // metres to the farthest plant whose leaves are looked through one at a time
+/** How far along a way (east, up, north) it first meets a leaf that is out, metres; Infinity: none.
+ * @param {{plants: Float32Array, reach: Float32Array}} laid @param {{data: Float32Array, first: Uint32Array}} pieces
+ * @param {number[]} way */
+export function meetsLeaf({ plants, reach }, { data, first }, [east, up, north]) {
+  const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
+  const way = [east, up, -north];
+  /** how far along it is, and how far off, of a place (Landfall's way about) */
+  const by = (x, y, z) => {
+    const along = x * way[0] + y * way[1] + z * way[2];
+    return [along, Math.hypot(x - along * way[0], y - along * way[1], z - along * way[2])];
+  };
+  let nearest = Infinity;
+  for (let i = 0; i + 1 < first.length; i++) {
+    if (first[i + 1] === first[i]) continue;
+    const [x, y, z] = plants.subarray(i * PLANT, i * PLANT + 3);
+    const [out, tall] = reach.subarray(2 * i, 2 * i + 2);
+    const ball = Math.hypot(out, tall / 2) + 0.3;
+    const [from, off] = by(x, y + tall / 2, z);
+    if (off > ball || from < -ball || from - ball > Math.min(nearest, NEAR)) continue;
+    // (while a plant grows, or its leaves come and fall, they are not where they were laid)
+    if (plants[i * PLANT + 10] < 0.5 || plants[i * PLANT + 11] < 1) continue;
+    for (let at = PIECE * first[i]; at < PIECE * first[i + 1]; at += PIECE) {
+      if ((words[at + 8] & 31) < 2) continue;
+      const [a, b, c, p, q, r, wide] = data.subarray(at, at + 7);
+      const [far, aside] = by(a + p / 2, b + q / 2, c + r / 2);
+      if (far > 0 && far < nearest && aside < 0.6 * wide) nearest = far;
+    }
+  }
+  return nearest;
 }
 
 /** Half the width of each plant's widest leaf, metres. */
@@ -299,17 +334,10 @@ function growthOf({ plants, starts, late, sizes }, changed) {
   };
 }
 
-/**
- * @param {import('./light.js').LayerContext} context
- * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked things.json's plants and
- *   the land they stand on @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number}>}
- */
-export async function createPlants(context, asked) {
-  const { device, group } = context;
-  const gpu = allocator(device, context.stats);
-  const start = performance.now();
+/** What a piece is drawn with: the lit pieces, the leaves' pictures and the bark's, and the outlines. @param {GPUDevice} device */
+function drawnLayout(device) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
-  const own = device.createBindGroupLayout({
+  return device.createBindGroupLayout({
     label: 'Arising plants',
     entries: [
       { binding: 0, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' } },
@@ -318,6 +346,19 @@ export async function createPlants(context, asked) {
       { binding: 5, visibility: VERTEX, buffer: {} },
     ],
   });
+}
+
+/**
+ * @param {import('./light.js').LayerContext} context
+ * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked things.json's plants and
+ *   the land they stand on @returns {Promise<import('./light.js').Layer & {stats: any, ceiling: number, leafAlong: (way: number[]) => number}>}
+ */
+export async function createPlants(context, asked) {
+  const { device, group } = context;
+  const gpu = allocator(device, context.stats);
+  const start = performance.now();
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const own = drawnLayout(device);
   const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
   const { shade } = context;
   const shadeLayout = device.createBindGroupLayout({
@@ -412,8 +453,7 @@ export async function createPlants(context, asked) {
 
   const widest = widestLeaves(all);
   let wood = 0;
-  /** the pieces, first and count, of the plants near enough that their leaves hide others */
-  let hiders = [];
+  let hiders = []; // the pieces, first and count, of the plants near enough that their leaves hide others
   /** the pieces in view of both lists, the farthest first: all of them, then the solid wood */
   function listed() {
     const view = context.view();
@@ -460,6 +500,7 @@ export async function createPlants(context, asked) {
     name: 'plants',
     stats,
     ceiling,
+    leafAlong: (way) => meetsLeaf(laid, all, way),
     prepare(encoder) {
       const view = context.view(); // (light.wgsl, seasonNow and grownNow)
       setGrowth(view[33], view[37]);

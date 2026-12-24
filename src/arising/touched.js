@@ -1,0 +1,37 @@
+// What of the world stands at a place that was touched: told by where the place is, since a picture knows how far each
+// thing is and not which it is.
+
+/** @typedef {{name: string, size: number, person: boolean}} Stood `size`: how large it is, metres */
+
+const NAMES = { pine: 'Pine', 'white cedar': 'White cedar', 'paper birch': 'Paper birch', deciduous: 'Tree' };
+const OTHERS = { shrub: 'Shrub', fern: 'Fern', reed: 'Reed' };
+const GRASS = 1.1; // metres over the land that a blade beside a trunk may reach
+const ROCK = 0.8; // of a rock's width, how far from its middle its shape may reach, as it leans
+const TRUNK = 0.06; // of a tree's height, how far from its middle its trunk and roots may be
+const LEANS = 1.25; // times its half width, how far out a branch may reach
+
+/**
+ * @param {{people: any[], rocks: any[], plants: any[]}} things things.json's
+ * @param {number[]} place east, up over the land there, and north, metres @returns {Stood|null} null: the land, and its grass
+ */
+export function touched({ people, rocks, plants }, [east, up, north]) {
+  const away = ({ x, z }) => Math.hypot(x - east, -z - north);
+  const someone = people.find((one) => away(one) < one.width / 2 + 0.1 && up < one.height + 0.3);
+  if (someone) return { name: 'Someone', size: Math.max(someone.height, someone.width), person: true };
+  const rock = rocks.find((one) => up > 0.04 && away(one) < ROCK * one.width && up < 1.4 * one.height);
+  if (rock) return { name: 'Rock', size: Math.max(rock.height, rock.width), person: false };
+  let [best, nearest] = [null, 1];
+  for (const one of plants) {
+    if (up > 1.1 * one.height + 0.5) continue;
+    const from = away(one);
+    const wide = (LEANS * (one.crownWidth ?? one.width)) / 2;
+    if (from > wide) continue;
+    if (one.kind === 'tree' && up < GRASS && from > TRUNK * one.height) continue;
+    if (one.kind !== 'tree' && up < 0.08) continue;
+    if (from / wide < nearest) [best, nearest] = [one, from / wide];
+  }
+  if (!best) return null;
+  const name = best.kind === 'tree' ? NAMES[best.habit] : OTHERS[best.kind];
+  if (!name) throw new Error(`Nothing here names a ${best.habit ?? ''} ${best.kind}. Add it to touched.js.`);
+  return { name, size: Math.max(best.height, best.crownWidth ?? best.width), person: false };
+}

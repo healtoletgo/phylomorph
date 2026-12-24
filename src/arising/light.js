@@ -1,6 +1,7 @@
 import { DEPTH } from './depth.js';
 import { allocator } from './gpu.js';
 import { createLattice } from './noise.js';
+import { RING_NUMBERS } from './ring.js';
 
 /**
  * What stands on the land and is drawn over the picture, in the picture's own pass, tested against its depth.
@@ -9,11 +10,14 @@ import { createLattice } from './noise.js';
  * `solid` writes depth. `blended` is drawn after every layer's solid part, premultiplied, and writes none.
  * `under` gives somewhere else to draw the whole picture, or null, and `over` then lays it on the page (look.js).
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
+ * `reads` says whether it reads the depth of what is solid in this picture, which costs a pass of its own; `onSolids` is
+ * then drawn over what is solid, before anything is blended.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
+ *   reads?: () => boolean, onSolids?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
  *     timestampWrites?: GPURenderPassTimestampWrites) => void,
@@ -25,15 +29,17 @@ import { createLattice } from './noise.js';
  * shadow.wgsl: landPast, groundPast; cover.wgsl: coverAt);
  * `layout` and `group` are bind group 0, which it holds; a layer's own resources are group 1. `view()` is the camera as
  * the kernel gives it (rows of four: forward, right and up per pixel, then the centre and the lens). `hits()` is where
- * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes. `lattice` is the noise
+ * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes. `solids()` is the depth of
+ * what is solid, the land with it, in a picture whose layer said it `reads` it, and null else. `ring` is the ring of light
+ * that runs out from a touch (ring.js). `lattice` is the noise
  * the soft things read (noise.js, LUMP).
  * @typedef {{device: GPUDevice, code: string, layout: GPUBindGroupLayout, group: GPUBindGroup,
  *   formats: GPUTextureFormat[], depth: typeof DEPTH, shade: import('./shadow.js').ShadeContext, stats: any, view: () => Float32Array,
- *   hits: () => GPUTextureView | null, lattice: {view: GPUTextureView, filter: GPUSampler}}} LayerContext
+ *   hits: () => GPUTextureView | null, solids: () => GPUTextureView | null, ring: GPUBuffer, lattice: {view: GPUTextureView, filter: GPUSampler}}} LayerContext
  */
 
 /** The light, the lens and the wind the layers share: one bind group, filled once a picture. */
-export function createLight(device, { code, lengths }, grid, shadow, cover, hits, formats, stats) {
+export function createLight(device, { code, lengths }, grid, shadow, cover, { hits, solids }, formats, stats) {
   const gpu = allocator(device, stats);
   const VERTEX = GPUShaderStage.VERTEX;
   const COMPUTE = GPUShaderStage.COMPUTE;
@@ -69,6 +75,8 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, hits
     ],
   });
   const lattice = createLattice(gpu, device);
+  const { UNIFORM, COPY_DST } = GPUBufferUsage;
+  const ring = gpu.buffer({ label: 'Arising ring', size: 4 * RING_NUMBERS, usage: UNIFORM | COPY_DST });
   let view = new Float32Array(lengths[0]);
 
   function set(values) {
@@ -91,13 +99,15 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, hits
     stats,
     view: () => view,
     hits,
+    solids,
+    ring,
     lattice,
   };
   return {
     context,
     set,
     destroy() {
-      for (const made of [...buffers, lattice.texture]) gpu.free(made);
+      for (const made of [...buffers, ring, lattice.texture]) gpu.free(made);
     },
   };
 }

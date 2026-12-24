@@ -1,9 +1,11 @@
 // Landfall's plants (src/landfall/trees.ts, treeProgram) in WGSL, over the light every layer shares (light.wgsl).
 // The shape is worked out in Landfall's frame (x east, y up, z south); `turned` takes a place or a way to the Eye's frame
 // and back. Left out so far: what a growing plant does.
+
 import { BARK_M } from './bark-wgsl.js';
 import { MIST } from './mist.js';
 import { NOISE } from './noise.js';
+import { RING } from './ring.js';
 
 /** a limb no plant in sight has */
 export const NOBODY = 0xffffffff;
@@ -167,7 +169,8 @@ fn wayOut(p: u32) -> vec3f {
 }`;
 
 /** Lights every piece in view: `runs` says which (plants.js, visible). */
-export const LIT_WGSL = /* wgsl */ `${NOISE}${MIST}${PLANT}${SWAY}${LIT}
+export const LIT_WGSL = /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}
+@group(1) @binding(9) var<uniform> ring: Ring;
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
 @group(1) @binding(1) var<storage, read> limbs: array<vec4f>;    // its base; 64 x (limbs back to its parent) + length
 @group(1) @binding(2) var<storage, read> winds: array<vec2f>;    // at each plant's foot (sway, above)
@@ -403,6 +406,10 @@ const BARK_OF = array<u32, 6>(0u, 1u, 1u, 1u, 2u, 3u);
     sideA = normalize(cross(b - a, toEye) + vec3f(1e-6, 0.0, 0.0));
     sideB = sideA;
     one = lightAt(mid, plant, true, piece.on.xyz, shoot);
+    // (a leaf is lit by itself, as what is solid is by its depth: attention.js; and more, for its shoots shade one another)
+    let ringed = 1.0 + mix(5.0, 2.2, ring.dark) * ringLight(ringAt(turned(mid), ring), ring);
+    one.sun *= ringed;
+    one.sky *= ringed;
     two = one;
     a = mid + (a - mid) * k;
     b = mid + (b - mid) * k;

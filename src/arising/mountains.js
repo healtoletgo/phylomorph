@@ -26,6 +26,7 @@ import { createShape, v8 } from './shape.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
 import { amountsOf } from './sky-amounts.js';
 import { createStones } from './stones.js';
+import { touched } from './touched.js';
 import { validate } from './validation.js';
 import { createWalking } from './walking.js';
 import { createWater } from './water.js';
@@ -235,10 +236,14 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let leaves = /** @type {Awaited<ReturnType<typeof createFalling>>|null} */ (null);
   let night = /** @type {Awaited<ReturnType<typeof createNight>>|null} */ (null);
   let attending = /** @type {ReturnType<typeof createAttending>|null} */ (null);
+  /** how far along a way it meets a leaf, once there are plants @type {(way: number[]) => number} */
+  let leafAlong = () => Infinity;
+  let selected = 0; // each selection's own number, so that a late answer is known
   let bell = /** @type {ReturnType<typeof createBell>|null} */ (null);
   let walking = /** @type {Awaited<ReturnType<typeof createWalking>>|null} */ (null);
   let water = /** @type {Awaited<ReturnType<typeof createWater>>|null} */ (null);
-  let people = /** @type {Awaited<ReturnType<typeof createPeople>>|null} */ (null);
+  /** what stands there, things.json's, once it has come */
+  let world = /** @type {any} */ (null);
   let attention = /** @type {Awaited<ReturnType<typeof createAttention>>|null} */ (null);
   /** tells the people's layer how much of one of them has left, once it is made @type {(person: number, share: number) => void} */
   let leave = () => {
@@ -251,6 +256,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
     const things = await loadThings();
+    world = things;
     const { store, levels } = waterOf({
       ...{ sections: v8.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
@@ -310,7 +316,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
       add(createPeople(target.light, { people: things.people, ways: things.ways, bin: things.bodies })).then(
         async (made) => {
-          people = made;
           leave = made.leave;
           const { glass } = made;
           within = await add(
@@ -347,6 +352,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     leaves = falling;
     stats.plants = plants.stats;
     standing = plants.ceiling;
+    leafAlong = plants.leafAlong;
   }
   stats.initialBakeMs = stats.shape.bakeMs;
   function prepare(v, w, h) {
@@ -392,23 +398,40 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     seeds,
     /** the practice of breathing, or null until it is made */
     breathing: () => breathing,
-    /** What is selected answers in itself: water with rings, land with a ring of light, a person with a light where they
-     * are touched. It says what is there, where that is more than the land's probe can tell.
-     * @param {number[]} way there, east, up and north @param {number} distance metres, 0 for the sky */
-    select(way, distance) {
+    /** What is selected answers in itself: water with rings; the land, a tree, a rock and a person with a ring of light
+     * over them, and a light where they were touched. It says what is there, where that is more than the land's probe can
+     * tell, or null when it was unselected or another was selected meanwhile.
+     * @param {number[]} way there, east, up and north @param {number} distance metres to the land or the sea, 0 for the sky
+     * @param {number} x @param {number} y the pixel */
+    async select(way, distance, x, y) {
+      selected++;
+      const own = selected;
       attending?.yield();
       bell?.yield();
-      const met = people?.meet(way);
-      if (met && (met < distance || distance === 0)) {
-        attention?.feel(way, met);
-        return { owner: 'Someone', distance: met };
+      const solid = target.reach ? await target.reach(x, y) : distance;
+      if (solid === null || own !== selected) return null;
+      // (a leaf has no depth in the picture)
+      const leaf = leafAlong(way);
+      const shows = leaf < (solid || Infinity) ? leaf : solid;
+      // (a blade of grass is as good as the land it stands on)
+      if (world && shows > 0 && (distance === 0 || shows < distance - 0.02)) {
+        const [east, up, north] = way.map((n) => n * shows);
+        const land = terrain.height(east, north) - terrain.height(0, 0) - clearance;
+        const met = touched(world, [east, up - land, north]);
+        if (met) {
+          attention?.feel(way, shows, met.size, met.person);
+          return { owner: met.name, distance: shows };
+        }
       }
       const wet = water?.touch(way, distance) ?? null;
       attention?.rest(way, distance, wet === null);
-      return wet;
+      return wet ?? { owner: distance ? 'Land' : 'Sky', distance };
     },
     /** Nothing is selected now. */
-    unselect: () => attention?.clear(),
+    unselect: () => {
+      selected++;
+      attention?.clear();
+    },
     /** the footfalls, or null until they are made */
     walking: () => walking,
     /** the light on one thing after another, or null until it is made */
