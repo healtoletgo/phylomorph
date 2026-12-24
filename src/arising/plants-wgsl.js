@@ -496,10 +496,15 @@ fn seenAt(c: Corner) -> Seen {
   let leaf = v.picture >= 0;
   v.tint = paintOut((*l).tint);
   v.through = paintOut((*l).through);
-  v.sun = mix(paintOut((*l).sun[0]), paintOut((*l).sun[1]), t);
-  v.sky = mix(paintOut((*l).sky[0]), paintOut((*l).sky[1]), t);
+  v.sun = paintOut((*l).sun[0]);
+  v.sky = paintOut((*l).sky[0]);
   v.air = paintOut((*l).air);
-  v.side = mix(wayOut((*l).sideA), wayOut((*l).sideB), t);
+  v.side = wayOut((*l).sideA);
+  if !leaf {   // (a leaf is lit alike all over, and lies one way)
+    v.sun = mix(v.sun, paintOut((*l).sun[1]), t);
+    v.sky = mix(v.sky, paintOut((*l).sky[1]), t);
+    v.side = mix(v.side, wayOut((*l).sideB), t);
+  }
   let at = vec3f((*l).a[0], (*l).a[1], (*l).a[2]) + way * select(t, 0.5, leaf);
   v.toEye = -normalize(at);
   v.up = cross(v.toEye, v.side);
@@ -583,9 +588,13 @@ fn woodSeen(v: Seen, skin: vec4f, closer: vec4f) -> vec3f {
   return col * (v.sun * max(dot(n, sunward), 0.0) + v.sky * (0.85 + 0.25 * n.y));
 }
 struct Skin { skin: vec4f, closer: vec4f }
-@diagnostic(off, derivative_uniformity) fn skinOf(v: Seen) -> Skin {
+const BARK_SHARP = 0.6155722;   // 2^-0.7: the bark is read a little finer than its pixels
+fn barkAt(v: Seen) -> vec2f {
   let q = vec2f(asin(clamp(v.uv.x / max(v.widths.x, 1e-6), -1.0, 1.0)) * v.widths.x, v.uv.y);
-  let at = q / vec2f(${BARK_M[0]}, ${BARK_M[1]}) + v.skin.xy;
+  return q / vec2f(${BARK_M[0]}, ${BARK_M[1]}) + v.skin.xy;
+}
+@diagnostic(off, derivative_uniformity) fn skinOf(v: Seen) -> Skin {
+  let at = barkAt(v);
   let which = i32(v.skin.z);
   return Skin(textureSampleBias(bark, repeating, at, which, -0.7), textureSample(bark, repeating, at * 3.3 + 0.37, which));
 }
@@ -613,9 +622,15 @@ fn finished(v: Seen, col: vec3f) -> vec3f { return shown(byNight(col) + v.air); 
     col = finished(v, seen.rgb);
   } else {
     let v = seenAt(c);
-    let s = skinOf(v);
+    let on = barkAt(v);
+    let x = dpdx(on);
+    let y = dpdy(on);
     share = woodShare(v);
+    // (what is whole is drawn already: only an edge or a thin twig goes on)
     if share > 0.99 || share < 0.004 { return vec4f(0.0); }
+    let which = i32(v.skin.z);
+    let s = Skin(textureSampleGrad(bark, repeating, on, which, x * BARK_SHARP, y * BARK_SHARP),
+      textureSampleGrad(bark, repeating, on * 3.3 + 0.37, which, x * 3.3, y * 3.3));
     col = finished(v, woodSeen(v, s.skin, s.closer));
   }
   return vec4f(col * share, share);
