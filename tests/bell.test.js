@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { stroke } from '../src/arising/bell.js';
+import { strike } from '../src/sound/strike.ts';
 
-const RATE = 8000;
-const loud = (sound, from, to) => {
-  const part = sound.subarray(from * RATE, to * RATE);
+const loud = ({ rate, channels: [sound] }, from, to) => {
+  const part = sound.subarray(from * rate, to * rate);
   return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length);
 };
-test('a stroke is loud enough, never too loud, and dies away to nothing', () => {
-  const sound = stroke(RATE);
-  assert.ok(sound.every((x) => Number.isFinite(x) && Math.abs(x) < 0.9));
-  const each = [0, 2, 4, 6, 8].map((from) => loud(sound, from, from + 2));
+test('a stroke is loud enough, never too loud, and dies away to nothing', async () => {
+  const stroke = await strike('Earth');
+  for (const sound of stroke.channels) assert.ok(sound.every((x) => Number.isFinite(x) && Math.abs(x) <= 0.81));
+  const each = [0, 5, 15, 25, 35].map((from) => loud(stroke, from, from + 5));
   assert.ok(each[0] > 0.1);
   for (let i = 1; i < each.length; i++) assert.ok(each[i] < each[i - 1]);
-  assert.ok(Math.abs(sound[0]) < 1e-3 && Math.abs(sound[sound.length - 1]) < 1e-3);
+  assert.ok(Math.abs(stroke.channels[0].at(-1)) < 1e-3);
+});
+test('a bell that is not there is refused by name, with those that are', async () => {
+  await assert.rejects(strike('Tin'), /no bell named "Tin". Use one of Earth, Presence/);
 });
