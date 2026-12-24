@@ -82,21 +82,30 @@ struct Mesh { corners: u32, rocks: u32, first: u32, edge: f32, seed: u32 }
 @group(1) @binding(2) var<storage, read> rocks: array<f32>;       // this depth's rocks, ${STRIDE} numbers each
 @group(1) @binding(3) var<storage, read_write> forms: array<vec4f>;
 @group(1) @binding(4) var<storage, read> levels: array<f32>;      // the river's, as the grid's heights are laid
-/** how high the water stands at a place: the river's level within its reach, else the sea's */
-fn waterH(w: vec2f) -> f32 {
+// the four points of the grid round a place, and how it lies between them
+struct Cell { at: vec4u, part: vec2f, out: bool }
+fn cellOf(w: vec2f) -> Cell {
   let row = log(1.0 + length(w) / terrainR0) / terrainDu;
-  if (row >= f32(terrainRings)) { return terrainSea; }
   let column = atan2(w.y, w.x) / terrainDu;
-  let i = u32(row) * terrainColumns;
   let n = i32(terrainColumns);
+  let i = min(u32(row), terrainRings - 1u) * terrainColumns;
   let j = u32((i32(floor(column)) + n) % n);
   let k = (j + 1u) % terrainColumns;
-  let t = fract(column);
-  let near = mix(levels[i + j], levels[i + k], t);
-  let far = mix(levels[i + terrainColumns + j], levels[i + terrainColumns + k], t);
-  return max(terrainSea, mix(near, far, fract(row)));
+  let at = vec4u(i + j, i + k, i + terrainColumns + j, i + terrainColumns + k);
+  return Cell(at, fract(vec2f(column, row)), row >= f32(terrainRings));
 }
-fn groundH(w: vec2f) -> f32 { return terrainHeight(vec2f(w.x, -w.y)); }
+fn between(c: Cell, v: vec4f) -> f32 { return mix(mix(v.x, v.y, c.part.x), mix(v.z, v.w, c.part.x), c.part.y); }
+/** how high the water stands at a place: the river's level within its reach, else the sea's */
+fn waterH(w: vec2f) -> f32 {
+  let c = cellOf(w);
+  if (c.out) { return terrainSea; }
+  return max(terrainSea, between(c, vec4f(levels[c.at.x], levels[c.at.y], levels[c.at.z], levels[c.at.w])));
+}
+/** the land's height, under the water its bed's (terrainHeight stops at the sea: a stack would stand on the waves) */
+fn groundH(w: vec2f) -> f32 {
+  let c = cellOf(w);
+  return between(c, vec4f(grid[c.at.x], grid[c.at.y], grid[c.at.z], grid[c.at.w]));
+}
 @compute @workgroup_size(${WORKGROUP}) fn bake(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= mesh.corners || id.y >= mesh.rocks) { return; }
   salt = streamSalt(mesh.seed, S_ROCK_SHAPE);
