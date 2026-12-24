@@ -92,28 +92,71 @@ const endOf = (
   /** @type {number} */ i,
   /** @type {number} */ base,
   /** @type {number | null} */ outer,
-) => (of.parts.slice(i + 1).some((part) => part.length > 0) ? base + of.length : outer);
+) => (of.starts[i] + of.parts[i].length < of.round ? base + of.length : outer);
 
-/** @returns {Generator<Part>} */
-function* begun(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {number | null} */ outer, from, to) {
+/** Select leaves without changing where they begin or end.
+ * @param {Laid} of @param {(leaf: Leaf) => boolean} use @returns {Laid | null} */
+function select(of, use) {
+  if (!of.leaf.score) return use(of.leaf) ? of : null;
+  const parts = [];
+  const starts = [];
+  for (const [i, part] of of.parts.entries()) {
+    const kept = select(part, use);
+    if (kept) {
+      parts.push(kept);
+      starts.push(of.starts[i]);
+    }
+  }
+  return parts.length ? { ...of, parts, starts } : null;
+}
+
+/** Counts of missed parts in a complete old round, with no entry for a round that must be played.
+ * @param {Laid} of @param {(leaf: Leaf) => number | undefined} count @param {Map<Laid, number>} rounds */
+function countRounds(of, count, rounds) {
+  const parts = of.leaf.score ? of.parts.map((part) => countRounds(part, count, rounds)) : [count(of.leaf)];
+  if (parts.some((part) => part === undefined)) return undefined;
+  const total = parts.reduce((sum, part) => (sum ?? 0) + (part ?? 0), 0) ?? 0;
+  rounds.set(of, total);
+  return of.repeat === Infinity ? undefined : total * of.repeat;
+}
+
+/** @typedef {{before: number, rounds: Map<Laid, number>}} Skip
+ * @returns {Generator<Part | number>} */
+function* begun(
+  /** @type {Laid} */ of,
+  /** @type {number} */ base,
+  /** @type {number | null} */ outer,
+  from,
+  to,
+  /** @type {Skip} */ skip = { before: 0, rounds: new Map() },
+) {
   if (!of.leaf.score) {
     const ends = of.length > 0 ? base + of.length : of.beside ? outer : null;
     if (base >= from && base < to) yield { leaf: of.leaf, path: of.path, began: base, ends };
     return;
   }
+  if (from > base + of.length || base >= to) return;
   const first = roundAt(of, base, from);
   for (let k = first; k < of.repeat; k++) {
     // (a part of no length at the very end of a round begins as the next round does: the round before is looked at too)
-    if (k > 0 && k === first && roundFrom(of, base, k) === from) yield* inRound(of, base, outer, k - 1, from, to);
-    if (roundFrom(of, base, k) >= to) return;
-    yield* inRound(of, base, outer, k, from, to);
+    const start = roundFrom(of, base, k);
+    if (k > 0 && k === first && start === from) yield* inRound(of, base, outer, k - 1, from, to, skip);
+    if (start >= to) return;
+    const count = skip.rounds.get(of);
+    const end = Math.min(skip.before, to);
+    if (count !== undefined && of.round > 0 && start >= from && start + of.round < end) {
+      // A trailing instant belongs to this round, including when it shares the next round's start.
+      const rounds = Math.min(of.repeat - k, Math.floor((end - 1 - start) / of.round));
+      yield count * rounds;
+      k += rounds - 1;
+    } else yield* inRound(of, base, outer, k, from, to, skip);
   }
 }
-/** @returns {Generator<Part>} */
-function* inRound(/** @type {Laid} */ of, base, outer, k, from, to) {
+/** @returns {Generator<Part | number>} */
+function* inRound(/** @type {Laid} */ of, base, outer, k, from, to, /** @type {Skip} */ skip) {
   const start = roundFrom(of, base, k);
   for (const [i, part] of of.parts.entries())
-    yield* begun(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), from, to);
+    yield* begun(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), from, to, skip);
 }
 
 /** The part with a length that is on at a time, if there is one. @returns {Part | null} */
@@ -195,8 +238,23 @@ export function clockOf(leaf, lengthOf) {
       if (last < first)
         throw new Error(`Score: asked what begins from ${from} s to ${to} s. The first must come before.`);
       return (function* () {
-        for (const part of begun(laid, 0, null, first, last)) yield told(part);
+        for (const part of begun(laid, 0, null, first, last)) if (typeof part !== 'number') yield told(part);
       })();
+    },
+    /** The exclusive end of a range that includes leaves due at this time. */
+    after: (/** @type {number} */ time) => (Math.floor(time * FINE) + 1) / FINE,
+    /** A stream for selected parts. Reports complete expired rounds as counts where no part must act.
+     * @param {(leaf: Leaf) => boolean} use @param {(leaf: Leaf) => number | undefined} count */
+    select(use, count) {
+      const selected = select(laid, use);
+      return function* (/** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ before) {
+        if (!selected) return;
+        const rounds = new Map();
+        if (from < before) countRounds(selected, count, rounds);
+        const skip = { rounds, before: fine(before, 'before') };
+        for (const part of begun(selected, 0, null, fine(from, 'from'), fine(to, 'to'), skip))
+          yield typeof part === 'number' ? part : told(part);
+      };
     },
   };
 }

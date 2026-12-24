@@ -11,6 +11,7 @@ import { createTime } from './time.js';
  * `step` is asked again and again, seen or not, to do what is due. `lost` is told what another took, and answers whether it goes on
  * without. `needs` and `uses` stand in place of its kind's, for one whose own say what they are. `progress` says how far it is, and `controls` are what changes it, each with its label.
  * @typedef {{view?: View, passed?: string, says?: string, moving: () => boolean, stop: () => void, end: () => void,
+ *   finish?: () => void,
  *   step?: () => void, lost?: (thing: Thing) => boolean, needs?: Thing[], uses?: Thing[],
  *   pause?: () => void, resume?: () => void, stage?: () => any, progress?: () => string, controls?: (HTMLInputElement | HTMLSelectElement)[],
  *   find?: (v: any, w: number, h: number, x: number, y: number, finger: number) => boolean}} Playing

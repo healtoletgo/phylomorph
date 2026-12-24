@@ -37,6 +37,7 @@ const CATCH = 5;
 export function createPassing(
   /** @type {() => boolean} */ still = () => false,
   leave = (/** @type {Day} */ _at) => {},
+  /** @type {(() => Day) | undefined} */ picture = undefined,
 ) {
   /** the one there is: where it last set out from, and when by its own time
    * @type {{from: {date: string, hour: number}, since: number, rate: number, behind: number, caught: number, with_: import('./processes.js').With}|null} */
@@ -52,28 +53,44 @@ export function createPassing(
   return {
     needs: /** @type {import('./owners.js').Thing[]} */ (['hour']),
     uses: /** @type {import('./owners.js').Thing[]} */ ([]),
-    /** @param {{rate: number}} of @param {{date: string, hour: number, aim?: number}} state the scene's, as it begins; `aim`: the hour it is
-     *   still on its way to, and passes from @param {unknown} _view
+    /** @param {{rate: number}} of @param {Day} from the scene's authored day, as it begins
+     * @param {unknown} _view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
-    begin({ rate }, { date, hour, aim = hour }, _view, with_) {
+    begin({ rate }, from, _view, with_) {
       if (!Number.isFinite(rate) || rate === 0)
         throw new RangeError(`The day passes at a rate that is not 0, as passing { rate = 1000 }, and not at ${rate}.`);
-      const mine = { from: { date, hour: aim }, since: 0, rate, behind: wrap(aim - hour, 24), caught: 0, with_ };
+      const { date, hour } = from;
+      const mine = {
+        from: { date, hour },
+        since: 0,
+        rate,
+        behind: wrap(hour - (picture?.().hour ?? hour), 24),
+        caught: 0,
+        with_,
+      };
       now = mine;
       last = rate;
-      const end = () => {
+      const end = (finished = false) => {
         if (now !== mine) return;
         now = null;
-        leave(shown(mine));
+        leave(finished ? reached(mine) : shown(mine));
       };
       const set = (/** @type {number} */ to) => {
         Object.assign(mine, { from: reached(mine), since: with_.time.now(), rate: to });
         last = to;
       };
-      return { moving: () => now === mine, stop: end, end, controls: [rateControl(rate, set)] };
+      return {
+        moving: () => now === mine,
+        stop: end,
+        end,
+        finish: () => end(true),
+        controls: [rateControl(rate, set)],
+      };
     },
     /** whether it changes the picture now */
     moves: () => now !== null && !now.with_.time.paused(),
+    /** The scene's authored day, before display easing. */
+    reached: () => (now ? reached(now) : null),
     /** the date and the hour now, or null when none goes on @returns {{date: string, hour: number}|null} */
     at() {
       let is = /** @type {{date: string, hour: number}|null} */ (null);
@@ -86,8 +103,8 @@ export function createPassing(
     /** Set the one going on to another date or hour, to pass from there. @param {Partial<Day>} to */
     set(to) {
       if (!now) return;
-      const at = shown(now);
-      const from = { ...at, ...to };
+      const at = picture?.() ?? shown(now);
+      const from = { ...reached(now), ...to };
       Object.assign(now, {
         from,
         since: now.with_.time.now(),

@@ -38,19 +38,33 @@ export function createPlay({ owners, clock, rows, current, change, move, arrive,
   });
   const words = createWords(() => processes);
   const states = createStates(motion, change);
-  const passing = createPassing(still, arrive);
+  const passing = createPassing(still, arrive, current);
+  const authored = () => {
+    const day = passing.reached();
+    return { ...current(), ...(day ? { ...day, sun: null } : motion.day()) };
+  };
   /** @type {Record<string, import('./processes.js').Kind>} */
-  const kinds = { passing, silence: createSilence() };
+  const kinds = {
+    passing: {
+      ...passing,
+      begin(...args) {
+        const playing = passing.begin(...args);
+        motion.holdDay();
+        return playing;
+      },
+    },
+    silence: createSilence(),
+  };
   kinds['score'] = createScorePlayer({
-    ...{ kinds, clock, current, sets: states.sets, aim: motion.aim },
+    ...{ kinds, clock, current: authored, sets: states.sets },
     // (the hour is the score's own to move: a passing of its own goes on from there, and only another's takes it, though the score end)
     set(leaf, another) {
-      if (leaf.moment && passing.at()) passing.set(leaf.moment);
-      else states.set(leaf, { change: move, take() {}, taken: () => another('hour') || passing.at() !== null });
+      if (leaf.moment && passing.reached()) passing.set(leaf.moment);
+      else states.set(leaf, { change: move, take() {}, taken: () => another('hour') });
     },
   });
   const processes = createProcesses({
-    ...{ kinds, clock, owners, current, unpin, fail, say: words.say, speak: words.speak },
+    ...{ kinds, clock, owners, current: authored, unpin, fail, say: words.say, speak: words.speak },
     turn: (view, taken) => motion.glide(view, TURN, { change: move, take() {}, taken }),
   });
   const shown = createRows(rows, processes);

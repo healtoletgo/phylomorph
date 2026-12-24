@@ -21,8 +21,12 @@ export function createMotion({ current, change, hour: day, view, still, busy }) 
   let running = 0;
   let growing = 0;
   let changing = 0;
-  /** the hour a run is on its way to */
-  let toward = /** @type {number|null} */ (null);
+  /** The day a run sets, while the picture is on its way there. */
+  let toward = /** @type {(() => {hour: number, sun: null} | {}) | null} */ (null);
+  function holdDay() {
+    cancelAnimationFrame(running);
+    toward = null;
+  }
   /** End the turn to a view; the day's run, the weather and what grows go on. */
   function halt() {
     cancelAnimationFrame(frame);
@@ -50,23 +54,30 @@ export function createMotion({ current, change, hour: day, view, still, busy }) 
   }
   /** Run to a date and an hour, always onward through the day. @param {{date?: string, hour?: number}} to @param {number} seconds */
   function run(to, seconds, hand = { change, ...day }) {
-    cancelAnimationFrame(running);
-    toward = null;
+    holdDay();
     // (before the first step, for a passing hour would be moved by then)
     hand.take();
     if (to.date && to.date !== current().date) hand.change({ date: to.date });
-    if (to.hour === undefined) return;
-    const { hour } = current();
-    const onward = wrap(to.hour - hour, 24);
-    const at = (t) => ({ hour: wrap(hour + onward * t, 24) });
+    const { hour: target } = to;
+    if (target === undefined) return;
+    const { hour: start } = current();
+    const onward = wrap(target - start, 24);
+    const at = (t) => ({ hour: wrap(start + onward * t, 24) });
     if (still()) return void hand.change(at(1));
-    toward = to.hour;
+    let expected = current();
+    const interrupted = () => {
+      const { date, hour, sun } = current();
+      return hand.taken() || date !== expected.date || hour !== expected.hour || sun !== expected.sun;
+    };
+    toward = () => (interrupted() ? {} : { hour: wrap(target, 24), sun: null });
     const keep = (id) => {
       running = id;
     };
-    bring(['hour'], at, seconds, hand.change, keep, hand.taken, () => {
-      toward = null;
-    });
+    const move = (patch) => {
+      hand.change(patch);
+      expected = current();
+    };
+    bring(['hour'], at, seconds, move, keep, interrupted, holdDay);
   }
   /** Turn to a view, the shorter way round: a person's act, or another `hand`'s.
    * @param {{pan?: number, tilt?: number, fov?: number}} to @param {number} seconds */
@@ -141,8 +152,9 @@ export function createMotion({ current, change, hour: day, view, still, busy }) 
       view.take();
     },
     run,
-    /** the hour that a run is still on its way to, as `aim` */
-    aim: () => /** @type {{aim?: number}} */ (toward === null ? {} : { aim: toward }),
+    holdDay,
+    /** Authored values while the picture is catching up. */
+    day: () => toward?.() ?? {},
     grow,
     weather,
   };
