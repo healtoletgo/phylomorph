@@ -4,12 +4,12 @@
 // rain and the lightning bring are nothing here and left out. Its colours are the screen's, as there: a cloud is laid over
 // the picture as the screen shows it.
 
-export const CLOUDS = /* wgsl */ `
+/** the fair-weather cumulus as a field over the sky's plane: what the sky and the shadows both read */
+const FIELD = /* wgsl */ `
 struct Air { drift: f32, change: f32, wind: f32, cover: f32, cumulus: f32, haze: f32, spare: vec2f }
 @group(1) @binding(0) var<uniform> air: Air;
 @group(1) @binding(1) var lattice: texture_2d<f32>;
 @group(1) @binding(2) var smoothly: sampler;
-@group(2) @binding(0) var hits: texture_2d<f32>;
 
 const ALT_LOW = 0.95;
 const FBM_MAX = 0.96875;   // the most five octaves come to
@@ -95,6 +95,86 @@ fn cuField(cuv: vec2f, churn: f32, ldir: vec2f, edge: f32, clear: f32, lit: bool
   let sunlit = clamp(mix((own - toward) * 2.2, top - topL, CU_ENV) * 1.2, -1.0, 1.0);
   return Field(vec4f(whole, sunlit, detail.x, field), q, (detail.y - 0.5) * 2.3 + (top - topL) * 0.8);
 }
+// how full the sky is there: lumps begin over it
+fn edgeAt(plane: vec2f) -> f32 {
+  let patchy = fbm2(plane * 0.045 + 61.0) - 0.5;
+  return 0.88 - air.cumulus * 0.52 + patchy * 0.34 * (1.0 - step_(0.55, 0.9, air.cumulus));
+}
+`;
+
+/** The light the clouds let by (sky/sky/shadow.glsl): a square of the land, SIDE metres across, with the Eye in its middle. */
+export const CLOUD_SHADE = /* wgsl */ `${FIELD}
+struct Fall { sun: vec4f, disc: vec4f, at: vec4f }   // its way and strength; the drawn disc's axes on the square; its middle
+@group(2) @binding(0) var<uniform> fall: Fall;
+@group(2) @binding(1) var made: texture_2d<f32>;
+@group(2) @binding(2) var clamped: sampler;
+const SIDE = 60000.0;
+const HIGH = 1500.0;   // metres: the cumulus's base
+@vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return vec4f(xy[i], 0, 1);
+}
+fn planeOver(land: vec2f, high: f32, alt: f32, wind: f32) -> vec2f {
+  return (land + fall.sun.xz / max(fall.sun.y, 0.05) * high) / high * alt + vec2f(wind, wind * 0.15);
+}
+// toward a point of the sun
+@fragment fn point_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let land = (pixel.xy / 256.0 - 0.5) * SIDE;
+  let churn = clamp(air.wind * 0.9, 0.0, 1.0);
+  let ramp = (0.08 + 0.14) * 0.6;
+  let edge = edgeAt(planeOver(land, HIGH, ALT_LOW * 2.5, air.drift * 0.7));
+  let stretch = vec2f(1.0 / CU_STR, 1.0);
+  let cuv = planeOver(land, HIGH, CU_ALT, air.drift / CU_L) * stretch;
+  let tuv = (planeOver(land, HIGH * (1.0 + CU_K), CU_ALT * (1.0 + CU_K), air.drift / CU_L)
+    + vec2f(CU_LEAN * CU_K * CU_ALT, 0.0)) * stretch;
+  let below = cuField(cuv, churn, vec2f(0.0, 1.0), edge, edge - CU_M - 0.01, false);
+  let over = cuField(tuv, churn, vec2f(0.0, 1.0), edge, edge - CU_SOFT - 0.05, false);
+  var hmax = max(below.d.x, edge - CU_M) - edge;
+  for (var k = 1; k < 4; k++) {
+    let u = f32(k) / 3.0;
+    let lk = cuLump(mix(below.q, over.q, u));
+    hmax = max(hmax, mix(mix(below.d.w, over.d.w, u), lk, CU_ENV) - edge - CU_W * u * u);
+  }
+  return vec4f(1.0 - 0.92 * step_(-CU_SOFT - 0.01, ramp - CU_SOFT, hmax) * step_(0.02, 0.30, air.cumulus));
+}
+// toward the whole disc as it is drawn, many times the sun's true width (shader.ts, DISC_FRAGMENT)
+@fragment fn disc_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let uv = pixel.xy / 128.0;
+  var sum = 0.0;
+  var all = 0.0;
+  for (var i = -12; i <= 12; i++) {
+    for (var j = -4; j <= 4; j++) {
+      let q = vec2f(f32(i) / 12.0, f32(j) / 4.0);
+      let w = max(1.0 - dot(q, q), 0.0);
+      sum += w * textureSampleLevel(made, clamped, uv + q.x * fall.disc.xy + q.y * fall.disc.zw, 0.0).r;
+      all += w;
+    }
+  }
+  return vec4f(sum / all);
+}
+`;
+/** The same light on the ground, written into the shadow map (after shadow.js's code, whose ground it reads). */
+export const CLOUD_FALL = /* wgsl */ `
+struct Fall { sun: vec4f, disc: vec4f, at: vec4f }
+@group(1) @binding(0) var<uniform> fall: Fall;
+@group(1) @binding(1) var made: texture_2d<f32>;
+@group(1) @binding(2) var clamped: sampler;
+@vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return vec4f(xy[i], 0, 1);
+}
+@fragment fn fall_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let p = groundOf(floor(pixel.xy));
+  // down the light's ray to the square's level, the Eye's
+  let at = (p.xz - fall.sun.xz / max(fall.sun.y, 0.05) * p.y - fall.at.xy) / 60000.0;
+  // (past the square, what the clouds let by on the whole)
+  let past = smoothstep(0.38, 0.5, max(abs(at.x), abs(at.y)));
+  return vec4f(mix(1.0, mix(textureSampleLevel(made, clamped, at + 0.5, 0.0).r, fall.at.z, past), fall.sun.w));
+}
+`;
+
+export const CLOUDS = /* wgsl */ `${FIELD}
+@group(2) @binding(0) var hits: texture_2d<f32>;
 // one of a fibre's three grains: turned, sheared, and gone where the picture cannot hold it
 fn grain(p: vec2f, turn: vec2f, scale: vec2f, seed: vec2f) -> f32 {
   let r = vec2f(turn.x * p.x - turn.y * p.y, turn.y * p.x + turn.x * p.y) * scale;
@@ -218,8 +298,7 @@ fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f) -> vec4f {
   let wob = air.wind * 0.01 * vec2f(sin(air.drift * 10.0 + rd.y * 8.0), cos(air.drift * 7.4 + rd.x * 6.0));
   let solid = step_(0.02, 0.30, cu);
   let ramp = (0.08 + 0.14 * (1.0 - up) + 0.14) * 0.6;
-  let patchy = fbm2(planeUV(rd, up, ALT_LOW * 2.5, air.drift * 0.7) * 0.045 + 61.0) - 0.5;
-  let edge = 0.88 - cu * 0.52 + patchy * 0.34 * (1.0 - step_(0.55, 0.9, cu));
+  let edge = edgeAt(planeUV(rd, up, ALT_LOW * 2.5, air.drift * 0.7));
   // a slab: its base, and the climb above it
   let stretch = vec2f(1.0 / CU_STR, 1.0);
   let cuK = min(CU_K, CU_KF / max(length(rd.xz) / up * CU_ALT, 1e-3));

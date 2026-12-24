@@ -13,8 +13,11 @@ const DARK = -0.04;
  * What a layer's shade on the ground is drawn with. `code` goes before its WGSL and `layout` is bind group 0: the ground
  * at a texel of the map, and `boxOf`, the box of the map a thing's shade can reach. A thing is either `solid` (how far
  * over the ground it hides the sun, `Caster`: the highest one wins, so its own top stays lit) or a `veil` (the share of
- * the light it leaves the ground, times what the others leave).
- * @typedef {{code: string, layout: GPUBindGroupLayout, solid: Casting, veil: Casting}} ShadeContext
+ * the light it leaves the ground, times what the others leave). `over` is for what moves (the clouds): the map as it is,
+ * whose last channel a layer writes in a pass of its own each picture, the map having been made before; `group` is bind
+ * group 0 for it.
+ * @typedef {{code: string, layout: GPUBindGroupLayout, group: GPUBindGroup, solid: Casting, veil: Casting,
+ *   over: {view: GPUTextureView, target: GPUColorTargetState}}} ShadeContext
  * @typedef {{target: GPUColorTargetState, depthStencil: GPUDepthStencilState}} Casting
  */
 
@@ -237,6 +240,8 @@ export async function createShadow(device, stats) {
     context: {
       code: code(),
       layout,
+      group,
+      over: { view, target: { format: SHADOW, writeMask: GPUColorWrite.ALPHA } },
       solid: { target: { format: SHADOW, writeMask: GPUColorWrite.RED | GPUColorWrite.GREEN }, depthStencil: highest },
       veil: {
         target: { format: SHADOW, blend: { color: by, alpha: by }, writeMask: GPUColorWrite.BLUE },

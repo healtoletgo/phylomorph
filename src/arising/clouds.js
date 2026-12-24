@@ -1,5 +1,5 @@
 // The clouds of the V8 sky, as Landfall draws them, laid over the picture's sky.
-import { CLOUDS } from './clouds-wgsl.js';
+import { CLOUD_FALL, CLOUD_SHADE, CLOUDS } from './clouds-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 
 const LATTICE = 256;
@@ -22,6 +22,148 @@ export function lattice() {
       data[y * LATTICE + x] = Math.round(part(f(sum * f(a + d))) * 255);
     }
   return data;
+}
+
+/** metres across the square of land their shadows are made for, and its two pictures' sides (shadow.ts) */
+const SIDE = 60_000;
+const POINT = 256;
+const DISC = 128;
+/** metres the shadows go for one unit of the clouds' drift */
+const SLIDE = 1500 / ((0.95 * 2.5) / 2) / 2;
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * The clouds' shadows on the land: the light they let by, made anew when they have changed their shape or the sun has
+ * moved, and slid along with them in between, so a shadow moves in every picture.
+ * @param {import('./light.js').LayerContext} context
+ */
+async function createShade({ device, shade, stats, view }, { own, bindings, cover }) {
+  const gpu = allocator(device, stats);
+  const { FRAGMENT } = GPUShaderStage;
+  const { TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
+  const [making, falling] = await Promise.all([
+    compileWGSL(device, "Arising clouds' light", CLOUD_SHADE),
+    compileWGSL(device, "Arising clouds' shadows", shade.code + CLOUD_FALL),
+  ]);
+  const read = device.createBindGroupLayout({
+    label: "Arising clouds' light",
+    entries: [
+      { binding: 0, visibility: FRAGMENT, buffer: {} },
+      { binding: 1, visibility: FRAGMENT, texture: {} },
+      { binding: 2, visibility: FRAGMENT, sampler: {} },
+    ],
+  });
+  const pipeline = (module, entryPoint, bindGroupLayouts, target) =>
+    device.createRenderPipelineAsync({
+      label: `Arising clouds, ${entryPoint}`,
+      layout: device.createPipelineLayout({ bindGroupLayouts }),
+      vertex: { module, entryPoint: 'whole' },
+      fragment: { module, entryPoint, targets: [target] },
+    });
+  const light = { format: /** @type {const} */ ('r8unorm') };
+  const empty = device.createBindGroupLayout({ entries: [] });
+  const [toPoint, toDisc, fall] = await Promise.all([
+    pipeline(making, 'point_fs', [empty, own, read], light),
+    pipeline(making, 'disc_fs', [empty, own, read], light),
+    pipeline(falling, 'fall_fs', [shade.layout, read], shade.over.target),
+  ]);
+  stats.pipelineBuilds += 3;
+  const picture = (label, side) =>
+    gpu.texture({ label, size: [side, side], ...light, usage: TEXTURE_BINDING | RENDER_ATTACHMENT });
+  const point = picture("Arising clouds' light", POINT);
+  const disc = picture("Arising clouds' light, of the whole sun", DISC);
+  // (a picture cannot be read while it is drawn: the first pass is given another in its place)
+  const blank = picture('Arising no clouds', 1);
+  const values = new Float32Array(12);
+  const uniform = gpu.buffer({
+    label: "Arising clouds' light",
+    size: values.byteLength,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const clamped = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+  const reading = (texture) =>
+    device.createBindGroup({
+      layout: read,
+      entries: [{ buffer: uniform }, texture.createView(), clamped].map((resource, binding) => ({ binding, resource })),
+    });
+  const [fromBlank, fromPoint, fromDisc] = [blank, point, disc].map(reading);
+  const [pointView, discView] = [point, disc].map((texture) => texture.createView());
+  let key = '';
+  let madeAt = 0;
+  return {
+    /** `drift` and `change`: how far the clouds have gone, and how far their shapes have turned */
+    encode(encoder, drift, change) {
+      const now = view();
+      const [x, y, z] = now.subarray(20, 23);
+      const falloff = now[23];
+      // (a sun near the horizon casts them long and out of place, and one that has set none)
+      const strength = smooth(0.03, 0.1, y);
+      const wanted = [Math.round(drift / 0.04), Math.round(change / 0.03), x, y, z].join(' ');
+      const stale = strength > 0 && wanted !== key;
+      if (stale) {
+        key = wanted;
+        madeAt = drift;
+      }
+      const by = (drift - madeAt) * SLIDE;
+      // the drawn disc on the clouds' plane: an ellipse, the longer the lower the sun
+      const sin = Math.max(y, 0.05);
+      const level = Math.max(Math.hypot(x, z), 1e-4);
+      const wide = (1.5 * Math.sqrt(Math.log(2.2) / falloff) * 1500) / sin / SIDE;
+      const [east, north] = [(x / level) * wide, (z / level) * wide];
+      values.set([x, y, z, strength, east / sin, north / sin, -north, east, -by, -0.15 * by, 1 - cover, 0]);
+      device.queue.writeBuffer(uniform, 0, values);
+      stats.uploadedBytes += values.byteLength;
+      const draw = (label, into, pipe, groups, loadOp) => {
+        const pass = encoder.beginRenderPass({
+          label,
+          colorAttachments: [{ view: into, loadOp, storeOp: 'store' }],
+        });
+        pass.setPipeline(pipe);
+        for (const [i, group] of groups) pass.setBindGroup(i, group);
+        pass.draw(3);
+        pass.end();
+      };
+      if (stale) {
+        draw(
+          "Arising clouds' light",
+          pointView,
+          toPoint,
+          [
+            [1, bindings],
+            [2, fromBlank],
+          ],
+          'clear',
+        );
+        draw(
+          "Arising clouds' light, of the whole sun",
+          discView,
+          toDisc,
+          [
+            [1, bindings],
+            [2, fromPoint],
+          ],
+          'clear',
+        );
+        stats.cloudShades = (stats.cloudShades ?? 0) + 1;
+      }
+      draw(
+        "Arising clouds' shadows",
+        shade.over.view,
+        fall,
+        [
+          [0, shade.group],
+          [1, fromDisc],
+        ],
+        'load',
+      );
+    },
+    destroy() {
+      for (const held of [point, disc, blank, uniform]) gpu.free(held);
+    },
+  };
 }
 
 /**
@@ -94,13 +236,16 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
       { binding: 2, resource: smoothly },
     ],
   });
+  const shades = await createShade(context, { own, bindings, cover });
   let hitsGroup, hitsView;
   let time = Number.NaN;
   const at = ([from, still, blown], t) => from + (still + blown * wind) * t;
   return {
     name: 'clouds',
-    prepare() {
+    prepare(encoder) {
       const now = view()[17];
+      // (the shadow map may have been made anew for another sun although the clock is held)
+      if (clouds.cumulus > 0) shades.encode(encoder, at(DRIFT, now), at(CHANGE, now));
       if (now === time) return;
       time = now;
       values.set([at(DRIFT, now), at(CHANGE, now), wind, cover, clouds.cumulus, haze]);
@@ -121,6 +266,7 @@ export async function createClouds(context, { clouds, cover, wind, haze }) {
       pass.draw(3);
     },
     destroy() {
+      shades.destroy();
       gpu.free(noise);
       gpu.free(uniform);
     },
