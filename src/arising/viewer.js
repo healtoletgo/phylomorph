@@ -471,7 +471,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
     const now = performance.now();
     const recent = drawTimes.filter((t) => now - t <= 2000).length;
     const counters = runtime.stats
-      ? ['submissions', 'pipelineBuilds', 'readbacks', 'liveAllocations', 'uploadedBytes']
+      ? ['submissions', 'pipelineBuilds', 'readbacks', 'liveAllocations', 'bufferBytes', 'uploadedBytes']
           .filter((k) => k in runtime.stats)
           .map((k) => `${k} ${runtime.stats[k]}`)
           .join(' · ')

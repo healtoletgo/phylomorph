@@ -49,6 +49,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec) {
     submissions: 0,
     readbacks: 0,
     liveAllocations: 0,
+    bufferBytes: 0,
   };
   const gpu = allocator(device, stats);
 

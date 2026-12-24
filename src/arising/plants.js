@@ -70,7 +70,7 @@ async function createSway({ device, code, layout, group, stats, view }, { table,
   };
 }
 
-const LIT_BYTES = 128; // a piece as it is drawn (plants-wgsl.js, Lit)
+const LIT_BYTES = 72; // a piece as it is drawn (plants-wgsl.js, Lit)
 
 /**
  * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
@@ -94,7 +94,7 @@ async function createLit({ device, code, layout, group, stats }, { table, limbs,
   });
   stats.pipelineBuilds++;
   let runs, lit, bindings;
-  /** room for so many runs and pieces: each time the need passes it, half as much again */
+  /** room for so many runs and pieces: each time the need passes it, an eighth more than that */
   function room(ofRuns, ofPieces) {
     const { STORAGE, COPY_DST } = GPUBufferUsage;
     const short = (buffer, size) => !buffer || buffer.size < size;
@@ -102,7 +102,7 @@ async function createLit({ device, code, layout, group, stats }, { table, limbs,
     const grown = (buffer, label, bytes, count, usage) => {
       if (!short(buffer, bytes * count)) return buffer;
       if (buffer) gpu.free(buffer);
-      return gpu.buffer({ label, size: bytes * Math.ceil(1.5 * Math.max(count, 64)), usage });
+      return gpu.buffer({ label, size: bytes * Math.ceil(1.125 * Math.max(count, 64)), usage });
     };
     runs = grown(runs, 'Arising plants in view', 8, ofRuns, STORAGE | COPY_DST);
     lit = grown(lit, 'Arising plant pieces, lit', LIT_BYTES, ofPieces, STORAGE);
@@ -158,6 +158,19 @@ function hiding(laid, land) {
     ceiling = Math.max(ceiling, Math.atan2(y + 1.05 * up, Math.max(Math.hypot(x, z) - out, 0.01)));
   }
   return { behind, ceiling };
+}
+
+/** The pieces of the plants that some view can show: the others would only fill the GPU. */
+function shownOnes(pieces, first, behind) {
+  const each = pieces.length / Math.max(first.at(-1), 1);
+  const kept = new pieces.constructor(pieces.length);
+  const starts = new Uint32Array(first.length);
+  for (let i = 0; i + 1 < first.length; i++) {
+    const count = behind[i] ? 0 : first[i + 1] - first[i];
+    kept.set(pieces.subarray(each * first[i], each * (first[i] + count)), each * starts[i]);
+    starts[i + 1] = starts[i] + count;
+  }
+  return { data: kept.subarray(0, each * starts.at(-1)), first: starts };
 }
 
 /**
@@ -283,11 +296,14 @@ export async function createPlants(context, asked) {
     buildShade(),
     skin(),
   ]);
+  const { behind, ceiling } = hiding(laid, ground(asked.heights, asked.eye));
+  const all = shownOnes(laid.pieces, laid.first, behind);
+  const solid = shownOnes(laid.wood, laid.firstWood, behind);
   const stats = {
     layMs: ms,
     plants: laid.first.length - 1,
     hidden: laid.hidden,
-    pieces: laid.first[laid.first.length - 1],
+    pieces: all.first.at(-1),
     drawn: 0,
   };
   const buffer = (label, data, usage) => {
@@ -298,14 +314,13 @@ export async function createPlants(context, asked) {
   // every piece, then the solid wood among them again
   const pieces = gpu.buffer({
     label: 'Arising plant pieces',
-    size: laid.pieces.byteLength + laid.wood.byteLength,
+    size: all.data.byteLength + solid.data.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
-  device.queue.writeBuffer(pieces, 0, laid.pieces);
-  device.queue.writeBuffer(pieces, laid.pieces.byteLength, laid.wood);
+  device.queue.writeBuffer(pieces, 0, all.data);
+  device.queue.writeBuffer(pieces, all.data.byteLength, solid.data);
   const table = buffer('Arising plants', laid.plants, GPUBufferUsage.STORAGE);
   const limbs = buffer('Arising limbs', laid.limbs, GPUBufferUsage.STORAGE);
-  const { behind, ceiling } = hiding(laid, ground(asked.heights, asked.eye));
   // (a limb out of sight need not swing)
   const owners = laid.owners.map((plant) => (behind[plant] ? NOBODY : plant));
   const sway = await createSway(context, { table, limbs, owners, plants: stats.plants });
@@ -345,12 +360,12 @@ export async function createPlants(context, asked) {
   let wood = 0;
   /** the pieces in view of both lists, the farthest first: all of them, then the solid wood */
   function listed() {
-    const runs = visible(context.view(), laid.plants, laid.reach, laid.first, behind);
+    const runs = visible(context.view(), laid.plants, laid.reach, all.first, behind);
     const list = [];
     let total = 0;
     for (const [starts, before] of /** @type {const} */ ([
-      [laid.first, 0],
-      [laid.firstWood, stats.pieces],
+      [all.first, 0],
+      [solid.first, stats.pieces],
     ])) {
       wood = total;
       for (const [a, b] of runs) {

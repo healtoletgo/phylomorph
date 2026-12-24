@@ -25,10 +25,23 @@ export function allocator(device, stats) {
     return object;
   };
   return {
-    buffer: (descriptor) => made(device.createBuffer(descriptor)),
+    /** A buffer the GPU has no room for says so by its name: all a later frame would say is that it is invalid. */
+    buffer(descriptor) {
+      device.pushErrorScope('out-of-memory');
+      const buffer = made(device.createBuffer(descriptor));
+      stats.bufferBytes = (stats.bufferBytes ?? 0) + buffer.size;
+      const [held, size] = [stats.bufferBytes, buffer.size].map((bytes) => (bytes / 1e6).toFixed(1));
+      device.popErrorScope().then((error) => {
+        if (!error) return;
+        const what = `The GPU has no room for "${descriptor.label ?? 'an unnamed buffer'}", ${size} MB (${held} MB of buffers in all)`;
+        reportError(new Error(`${what}. Reload the page. ${error.message}`, { cause: error }));
+      });
+      return buffer;
+    },
     texture: (descriptor) => made(device.createTexture(descriptor)),
     querySet: (descriptor) => made(device.createQuerySet(descriptor)),
     free(object) {
+      if (object instanceof GPUBuffer) stats.bufferBytes -= object.size;
       object.destroy();
       stats.liveAllocations--;
     },

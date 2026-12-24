@@ -118,19 +118,42 @@ fn turnOf(limb: i32, plant: u32) -> vec3f {
 // places and its pixels look up the rest. Worked out at every corner and handed to the pixels it cost far more: storing 41
 // numbers a corner was the dearest part of the plants (2026-12-24).
 const LIT = /* wgsl */ `
+// Packed small: half a million may be in view (looking wide over the forest), and a phone has little room.
 struct Lit {
-  a: vec4f,        // one end, from the Eye; half its width there as it is drawn
-  b: vec4f,        // the other
-  sideA: vec4f,    // the way across it at each end; then a pixel's size there
-  sideB: vec4f,    // and 32 x its plant + 16 if its bark is a broad tree's + its picture + 2
-  lights: array<vec4u, 3>,   // in halves: the sun, the sky and the air at each end, its colour, what it lets through
-  own: vec4f,      // foliage: the way it faces, its share of a pixel; wood: where in the bark it starts, its foot, metres up its strand
+  a: array<f32, 3>,    // one end, from the Eye
+  way: array<u32, 2>,  // in halves: from it to the other, and a pixel's size there
+  widths: u32,         // in halves: half its width at each end as it is drawn
+  sideA: u32,          // the way across it at each end (wayIn)
+  sideB: u32,
+  which: u32,          // 32 x its plant + 16 if its bark is a broad tree's + its picture + 2
+  sun: array<u32, 2>,  // colours (paintIn): the lights at each end,
+  sky: array<u32, 2>,
+  air: u32,            // the air before it,
+  tint: u32,           // its own, and what it lets through
+  through: u32,
+  own: u32,            // foliage: the way it faces; wood: where in the bark's picture it starts
+  more: u32,           // foliage: its share of a pixel; wood: metres over the plant's foot at a, metres up its strand, each / 64
 }
-struct Pair { a: vec3f, b: vec3f }
-fn paired(a: vec3f, b: vec3f) -> vec3u { return vec3u(pack2x16float(a.xy), pack2x16float(vec2f(a.z, b.x)), pack2x16float(b.yz)); }
-fn parted(p: vec3u) -> Pair {
-  let m = unpack2x16float(p.y);
-  return Pair(vec3f(unpack2x16float(p.x), m.x), vec3f(m.y, unpack2x16float(p.z)));
+// a colour in one word: nine bits each, with one power of two between them
+fn paintIn(c: vec3f) -> u32 {
+  let high = clamp(max(c.x, max(c.y, c.z)), 1e-6, 60000.0);
+  let power = clamp(floor(log2(high)) + 1.0, -15.0, 16.0);
+  let n = vec3u(clamp(c * exp2(9.0 - power) + 0.5, vec3f(0.0), vec3f(511.0)));
+  return n.x | (n.y << 9u) | (n.z << 18u) | (u32(power + 15.0) << 27u);
+}
+fn paintOut(p: u32) -> vec3f {
+  return vec3f(vec3u(p, p >> 9u, p >> 18u) & vec3u(511u)) * exp2(f32(p >> 27u) - 24.0);
+}
+fn folded(e: vec2f) -> vec2f { return (1.0 - abs(e.yx)) * select(vec2f(-1.0), vec2f(1.0), e >= vec2f(0.0)); }
+fn wayIn(d: vec3f) -> u32 {
+  let e = d.xz / (abs(d.x) + abs(d.y) + abs(d.z));
+  return pack2x16snorm(select(folded(e), e, d.y >= 0.0));
+}
+fn wayOut(p: u32) -> vec3f {
+  let e = unpack2x16snorm(p);
+  let y = 1.0 - abs(e.x) - abs(e.y);
+  let q = select(folded(e), e, y >= 0.0);
+  return normalize(vec3f(q.x, y, q.y));
 }`;
 
 /** Lights every piece in view: `runs` says which (plants.js, visible). */
@@ -265,34 +288,44 @@ fn pieceOf(place: u32) -> u32 {
     tint = mix(vec3f(0.20, 0.17, 0.065), green, smoothstep(0.05, 0.4, (mid.y - foot.y) / plant.height));
   } else if pine { tint = mix(vec3f(0.178, 0.146, 0.122), vec3f(0.160, 0.142, 0.126), own); }
   else { tint = mix(vec3f(0.200, 0.180, 0.150), vec3f(0.175, 0.162, 0.140), own); }
-  var o: Lit;
   var one: Light;
   var two: Light;
+  var sideA: vec3f;
+  var sideB: vec3f;
+  var wide = halves;
+  var o: Lit;
   if leaf {
     // one under two pixels wide is drawn two wide, and thinner by as much
     let k = max(1.0, px / halves.x);
-    let side = normalize(cross(b - a, toEye) + vec3f(1e-6, 0.0, 0.0));
+    sideA = normalize(cross(b - a, toEye) + vec3f(1e-6, 0.0, 0.0));
+    sideB = sideA;
     one = lightAt(mid, plant, true, piece.on.xyz, shoot);
     two = one;
-    o.a = vec4f(mid + (a - mid) * k, halves.x * k);
-    o.b = vec4f(mid + (b - mid) * k, halves.x * k);
-    o.sideA = vec4f(side, px);
-    o.sideB = vec4f(side, 0.0);
-    o.own = vec4f(one.round, 1.0 / (k * k));
+    a = mid + (a - mid) * k;
+    b = mid + (b - mid) * k;
+    wide = vec2f(halves.x * k);
+    o.own = wayIn(one.round);
+    o.more = pack2x16unorm(vec2f(1.0 / (k * k), 0.0));
   } else {
     one = lightAt(a, plant, false, piece.on.xyz, shoot);
     two = lightAt(b, plant, false, piece.on.xyz, shoot);
-    o.a = vec4f(a, halves.x);
-    o.b = vec4f(b, halves.y);
-    o.sideA = vec4f(normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0)), px);
-    o.sideB = vec4f(normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0)), 0.0);
-    o.own = vec4f(fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1))), foot.y, piece.on.w);
+    sideA = normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0));
+    sideB = normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0));
+    o.own = pack2x16unorm(fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1))));
+    o.more = pack2x16snorm(vec2f(a.y - foot.y, piece.on.w) / 64.0);
   }
-  o.sideB.w = f32(32u * number + select(16u, 0u, pine) + u32(picture + 2));
-  let sun = paired(one.sun, two.sun);
-  let sky = paired(one.sky, two.sky);
-  let air = paired(one.air, two.air);
-  o.lights = array(vec4u(sun, sky.x), vec4u(sky.yz, air.xy), vec4u(air.z, paired(tint, through)));
+  let way = b - a;
+  o.a = array(a.x, a.y, a.z);
+  o.way = array(pack2x16float(way.xy), pack2x16float(vec2f(way.z, px)));
+  o.widths = pack2x16float(wide);
+  o.sideA = wayIn(sideA);
+  o.sideB = wayIn(sideB);
+  o.which = 32u * number + select(16u, 0u, pine) + u32(picture + 2);
+  o.sun = array(paintIn(one.sun), paintIn(two.sun));
+  o.sky = array(paintIn(one.sky), paintIn(two.sky));
+  o.air = paintIn(0.5 * (one.air + two.air));
+  o.tint = paintIn(tint);
+  o.through = paintIn(through);
   lit[id.x] = o;
 }`;
 
@@ -312,18 +345,20 @@ struct Corner {
 @vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
   let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u));
   let l = &lit[number];
-  let end = select((*l).b, (*l).a, c.y < 0.5);
-  let side = select((*l).sideB.xyz, (*l).sideA.xyz, c.y < 0.5);
-  let picture = i32((*l).sideB.w) % 16 - 2;
-  var across = c.x * end.w;
+  let far = unpack2x16float((*l).way[1]);   // the way's z, a pixel's size
+  let way = vec3f(unpack2x16float((*l).way[0]), far.x);
+  let end = vec3f((*l).a[0], (*l).a[1], (*l).a[2]) + way * c.y;
+  let wide = unpack2x16float((*l).widths)[id >> 1u];
+  let side = wayOut(select((*l).sideB, (*l).sideA, c.y < 0.5));
+  let picture = i32((*l).which & 15u) - 2;
+  var across = c.x * wide;
   var uv = vec2f(0.5 + 0.5 * c.x, 1.0 - c.y);
   if picture < 0 {
-    let px = (*l).sideA.w;
-    across = c.x * (max(end.w, 0.5 * px) + 0.5 * px);
-    let up = (*l).own.w + c.y * length((*l).b.xyz - (*l).a.xyz);
-    uv = vec2f(across, select(up, end.y - (*l).own.z, picture == -2));
+    across = c.x * (max(wide, 0.5 * far.y) + 0.5 * far.y);
+    let up = 64.0 * unpack2x16snorm((*l).more);
+    uv = vec2f(across, select(up.y + c.y * length(way), up.x + c.y * way.y, picture == -2));
   }
-  return Corner(clipOf(turned(end.xyz + side * across)), vec3f(uv, c.y), number);
+  return Corner(clipOf(turned(end + side * across)), vec3f(uv, c.y), number);
 }
 struct Seen {
   uv: vec2f,
@@ -344,35 +379,34 @@ struct Seen {
 fn seenAt(c: Corner) -> Seen {
   let l = &lit[c.piece];
   let t = c.at.z;
-  let a = (*l).a;
-  let b = (*l).b;
-  let which = u32((*l).sideB.w);
-  let own = (*l).own;
-  let p = (*l).lights;
-  let sun = parted(p[0].xyz);
-  let sky = parted(vec3u(p[0].w, p[1].xy));
-  let air = parted(vec3u(p[1].zw, p[2].x));
-  let paint = parted(p[2].yzw);
+  let far = unpack2x16float((*l).way[1]);
+  let way = vec3f(unpack2x16float((*l).way[0]), far.x);
+  let which = (*l).which;
   var v: Seen;
   v.uv = c.at.xy;
   v.picture = i32(which & 15u) - 2;
   let leaf = v.picture >= 0;
-  v.tint = paint.a;
-  v.through = paint.b;
-  let px = (*l).sideA.w;
-  let wide = mix(a.w, b.w, t);
-  let least = max(wide, 0.5 * px);
-  v.widths = select(vec3f(least, px, wide / least), vec3f(0.0, px, own.w), leaf);
-  v.sun = mix(sun.a, sun.b, t);
-  v.sky = mix(sky.a, sky.b, t);
-  v.air = mix(air.a, air.b, t);
-  v.side = mix((*l).sideA.xyz, (*l).sideB.xyz, t);
-  let at = mix(a.xyz, b.xyz, select(t, 0.5, leaf));
+  v.tint = paintOut((*l).tint);
+  v.through = paintOut((*l).through);
+  v.sun = mix(paintOut((*l).sun[0]), paintOut((*l).sun[1]), t);
+  v.sky = mix(paintOut((*l).sky[0]), paintOut((*l).sky[1]), t);
+  v.air = paintOut((*l).air);
+  v.side = mix(wayOut((*l).sideA), wayOut((*l).sideB), t);
+  let at = vec3f((*l).a[0], (*l).a[1], (*l).a[2]) + way * select(t, 0.5, leaf);
   v.toEye = -normalize(at);
   v.up = cross(v.toEye, v.side);
-  v.round = own.xyz;
-  v.skin = vec4f(own.xy, f32((which >> 4u) & 1u), f32(which >> 5u));
-  v.high = at.y - own.z;
+  let px = far.y;
+  if leaf {
+    v.widths = vec3f(0.0, px, unpack2x16unorm((*l).more).x);
+    v.round = wayOut((*l).own);
+  } else {
+    let ends = unpack2x16float((*l).widths);
+    let wide = mix(ends.x, ends.y, t);
+    let least = max(wide, 0.5 * px);
+    v.widths = vec3f(least, px, wide / least);
+    v.high = 64.0 * unpack2x16snorm((*l).more).x + t * way.y;
+  }
+  v.skin = vec4f(unpack2x16unorm((*l).own), f32((which >> 4u) & 1u), f32(which >> 5u));
   return v;
 }
 // what a leaf shows: its light, and the share of the pixel it covers
