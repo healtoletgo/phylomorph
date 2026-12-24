@@ -148,7 +148,7 @@ const pictureOf = (feathery: boolean, length: number, which: number): number =>
 /** a trunk's radius over its flare, as a share of its tree's height */
 const STOUT: Record<Habit, number> = { pine: 0.024, deciduous: 0.04 };
 /** how far its roots show over the ground, in trunk radii: the grass is thin as far (populations.ts) */
-const ROOTS = 4.5;
+export const ROOTS = 4.5;
 
 /**
  * A trunk's radius over its flare, metres. Pines of one height differ as a wood's do, unevenly: half are slim, fewer

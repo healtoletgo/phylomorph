@@ -10,21 +10,14 @@ import {
   type Plant,
   piecesOf,
   SIDE,
-  type Standing,
   tallEnough,
 } from '../landfall/trees.ts';
-// @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json; Ground below is what is used)
+// @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 // @ts-expect-error (the same)
-import { readLayout, sea } from './radial.js';
+import { readLayout } from './radial.js';
+import { type Ground, standing } from './standing.ts';
 
-/** The land's own rules for where a plant stands (src/landfall/scene.ts, plantTrees). */
-const TREE_LINE = 1386; // metres over the sea
-interface Ground {
-  eye: number;
-  height: (east: number, north: number) => number;
-  hides: (east: number, north: number, reach: number, top: number) => boolean;
-}
 /** what each piece is drawn from: 3 + 3 + 4 + 2 + 3 + 1 numbers */
 const PIECE_FLOATS = 16;
 export interface Laid {
@@ -40,27 +33,6 @@ export interface Laid {
   /** how far each plant comes: out from its foot, and up */
   reach: Float32Array;
   hidden: number;
-}
-
-function standing(plants: readonly Plant[], land: Ground): Standing[] {
-  // (Landfall's z runs south)
-  const height = (x: number, z: number): number => land.height(x, -z);
-  const out: Standing[] = [];
-  for (const p of plants) {
-    const { x, z } = p;
-    const s = Math.max(1, 0.02 * Math.hypot(x, z));
-    const steep = Math.hypot(height(x + s, z) - height(x - s, z), height(x, z + s) - height(x, z - s));
-    if (steep >= 2 * s) continue; // (45 degrees)
-    const h = height(x, z);
-    const over = h - sea;
-    if (p.kind === 'tree' ? over <= 0.5 || over >= TREE_LINE : over <= 0.1) continue;
-    out.push({
-      ...p,
-      foot: [x, h - land.eye, z],
-      slope: [(height(x + 1, z) - height(x - 1, z)) / 2, (height(x, z + 1) - height(x, z - 1)) / 2],
-    });
-  }
-  return out;
 }
 
 /** a plant's pieces without what a grown one has shed, as plants.js reads them */
