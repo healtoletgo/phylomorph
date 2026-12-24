@@ -21,6 +21,7 @@ alone. Both are fast (about a second).
 | `meta.ts` | the defined words (`WORDS`), each with the pattern for how it appears in text |
 | `counts.ts` | the lines and tests of Arising, counted from its sources at each build; a page or status note writes `${LINES}`, `${TESTS}` and so on in a template string |
 | `refs.ts` | reference pictures, each placed at the end of the section whose heading id is its key |
+| `principles.ts` | reads the five principles out of `meta/principles.md`, which is the one place they are written |
 | `build.ts` | validate, derive (changes page, weak points page, back-links, defined words), render |
 | `shore.ts` | the site's shell, shared with the home page; not content |
 

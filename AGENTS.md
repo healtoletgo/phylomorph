@@ -1,8 +1,8 @@
 # Working on Phylomorph
 
 Read `CLAUDE.md` for the repository map and standing conventions. Arising is the active
-work: the Rust kernel in `crates/arising/`, the viewer in `src/arising/`. Its criteria and
-sequence are in `meta/design/arising.md`, and `meta/design/experience.md` is the UX canon.
+work: the Rust kernel in `crates/arising/`, the viewer in `src/arising/`. Judge every
+change by `meta/principles.md`. The sequence of experiments is in `meta/design/arising.md`, and `meta/design/experience.md` is the UX canon.
 Landfall and Bedrock are frozen. `meta/backlog.md` and `meta/design/lighting.md` are Landfall's.
 
 Qwen (opencode): read `meta/agents/qwen.md` first: lessons from your first session.

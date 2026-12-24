@@ -137,16 +137,18 @@ export const page: Page = {
         ],
       ) +
       h3('pl-tests', 'How the results will be judged') +
-      '<p>By the introduction’s one ordered list: when two conflict, the earlier wins. Asked of this scene:</p>' +
+      '<p>By the introduction’s five principles: when two conflict, the earlier wins. Asked of this scene:</p>' +
       table(
-        ['Criterion', 'The question to ask'],
+        ['Principle', 'The question to ask'],
         [
-          ['Simplicity', 'Did we end with fewer ideas than relationships?'],
-          ['Normalcy', 'Would a newcomer guess how to move the thought, and see what follows?'],
-          ['Elegance', 'Do two different relationships share an operation?'],
-          ['Expressiveness', 'Can a fifth relationship be added with nothing new?'],
-          ['Beauty', 'Do people want to keep looking, and keep playing?'],
-          ['Performance', 'Does moving the thought redo only what depends on it?'],
+          [
+            'Simplicity',
+            'Did we end with fewer ideas than relationships? Would a newcomer guess how to move the thought?',
+          ],
+          ['Unity', 'Do two different relationships share an operation?'],
+          ['Expression', 'Can a fifth relationship be added with nothing new?'],
+          ['Economy', 'Does moving the thought redo only what depends on it?'],
+          ['Integrity', 'Does it hold together filmed closely, and do people want to keep looking?'],
         ],
       ) +
       '<p>And what is never traded, checked on the same scene: the thought is part of the scene, seen from the fixed Eye; filmed closely, nothing jumps; a painted and a calculated shadow of equal value give the same grass.</p>' +

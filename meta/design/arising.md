@@ -8,16 +8,9 @@ directions, a zoom changes the footprint, and a probe asks one question.
 The fixed Eye lets us settle some questions of visibility once per landscape.
 Each expression can specialize as soon as its own inputs are known.
 
-## Eight design criteria
+## How it is judged
 
-- **Radical simplicity.** Count concepts and moving parts. Remove each one we can do without.
-- **Radical elegance.** Find the common operation in seemingly different phenomena.
-- **Radical performance.** Eliminate unnecessary work before tuning what remains.
-- **Radical expressive power.** Compose new experiences from existing operations.
-- **Philosophical alignment.** Let phenomena arise relative to the observing Eye.
-- **Artistic sovereignty.** Inference supplies editable defaults. An authored occurrence and an inferred one with identical values have identical semantics.
-- **Radical beauty.** Judge the image, its composition, light, colour and motion alongside the timings.
-- **Radical continuity.** Inspect turns, zoom, edits and transitions in motion. Preserve identity and quality throughout.
+By the [principles](../principles.md). They replaced the eight design criteria that stood here (2026-12-24).
 
 Keep descriptions independent of hardware. The evaluator derives dependencies,
 support and precision needs. Execution supplies concrete representations and

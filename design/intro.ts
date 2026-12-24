@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { LINES, TESTS } from './counts.ts';
 import { arr, B, fig, mid, svg, table, txt } from './lib.ts';
+import { PRINCIPLES } from './principles.ts';
 import { shell } from './shore.ts';
 
 const ring = (r: number, o: number) =>
@@ -221,20 +222,10 @@ ${table(
 )}
 
 ${h2('judge')}
-<p><b>A proposal.</b> One ordered list, used everywhere, in place of the eight criteria, the order for when goals conflict and the plan’s judging table. When two conflict, the earlier wins:</p>
+<p>By five principles. When two conflict, the earlier wins, but for the last, which is a floor under them all:</p>
 ${table(
-  ['', 'The test'],
-  [
-    ['Simplicity', 'Can anything be removed? Count the ideas and the moving parts'],
-    ['Normalcy', 'Would a newcomer guess the word, the gesture, the control?'],
-    ['Elegance', 'Do different things share one mechanism?'],
-    [
-      'Expressiveness',
-      'The fewest ideas with the most power: how much can be said, per idea? Old parts combine into what nobody planned, as when a mountain borrows a flower’s way of opening',
-    ],
-    ['Beauty', 'Do people want to keep looking, and keep playing?'],
-    ['Performance', 'Is any work being done that doesn’t show?'],
-  ],
+  ['', 'What it asks'],
+  PRINCIPLES.map((one) => [...one]),
 )}
 <p>And six things that are never traded for any of them: the fixed Eye; continuity, so nothing pops or crossfades; the artist over physics, so a painted shadow works exactly like a calculated one; accessibility; privacy; and errors that say what happened.</p>
 
@@ -262,7 +253,7 @@ ${h2('check')}
 <p><b>Words.</b> <i>Query</i>, the ordinary word for a question asked of a store of answers, names what attention makes. <i>Node</i> replaces <i>step</i> in the runtime, as the kernel’s code already says, so <i>step</i> keeps one meaning. <i>Phenomenon</i> is retired in favour of <i>form</i>.</p>
 <p><b>Kinds.</b> Form, relationship and attention, met by the person; object and expression, written by the author; node, edge and query, run by the machine. Every form can be named, copied, varied, referred to, selected and undone; attention cannot be written, by design.</p>
 <p><b>Kernel.</b> Object and expression over the existing graph of nodes. Input, function and edit are derived. Nothing grows.</p>
-<p><b>Second paths.</b> Six lists of core ideas become one; three lists of criteria become one.</p>
+<p><b>Second paths.</b> Six lists of core ideas become one; the lists of criteria become five principles, written once.</p>
 <p><b>Holes.</b> The basic operations stay open by choice. The runtime has no lists or pictures as values yet, which grass will need.</p>
 </div>
 </article>`;

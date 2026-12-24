@@ -61,8 +61,7 @@ follow from the record itself.
 - Still open: the basic operations. (Kind versus the menu's "Form" was a false alarm, checked 2026-12-22: the menu's
   "Forms and parts" lists the forms in the scene, which is the model's sense; only the menu's name, "World of Forms",
   is odd, and the open question ux-names already proposes "Menu".)
-- Criteria, in order: simplicity, normalcy, elegance, expressiveness (the fewest ideas with the most power), beauty,
-  performance. Never traded: the fixed Eye, continuity, the artist over physics, accessibility, privacy, honest errors.
+- Criteria: the [principles](../principles.md), since 2026-12-24.
 
 ## Language check
 
