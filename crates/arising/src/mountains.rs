@@ -532,6 +532,7 @@ impl Mountains {
             .collect();
         functions
             + &shadow_code(2 + light::NAMES.len())
+            + &cover::code(4 + light::NAMES.len(), self.ground.seed)
             + day::DISPLAY
             + light::BY_NIGHT
             + include_str!("light.wgsl")

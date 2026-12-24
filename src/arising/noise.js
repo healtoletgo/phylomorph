@@ -21,6 +21,8 @@ export const STREAM = {
   FLOWER_DRIFT: 47,
   FLOWER_KIND: 48,
   FLOWER_TRAIT: 49,
+  AIRBORNE_SEED: 50,
+  FIREFLY: 51,
 };
 
 export const NOISE = /* wgsl */ `

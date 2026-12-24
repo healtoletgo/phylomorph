@@ -1,4 +1,6 @@
 // @ts-check
+
+import { createAirborne } from './airborne.js';
 import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
 import { sunAngles } from './clock.js';
 import { createClouds } from './clouds.js';
@@ -218,7 +220,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false } 
       add(createClouds(target.light, things.sky)),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
-      covered,
+      covered.then(() => add(createAirborne(target.light, { seed: v8.meadow.seed }))),
     ]);
     stats.plants = plants.stats;
     standing = plants.ceiling;

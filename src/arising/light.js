@@ -17,7 +17,7 @@ import { allocator } from './gpu.js';
  */
 /**
  * What a layer is made with. `code` goes before its own WGSL (light.wgsl: lightOn, weathered, shown, windAt, clipOf;
- * shadow.wgsl: landPast, groundPast);
+ * shadow.wgsl: landPast, groundPast; cover.wgsl: coverAt);
  * `layout` and `group` are bind group 0, which it holds; a layer's own resources are group 1. `view()` is the camera as
  * the kernel gives it (rows of four: forward, right and up per pixel, then the centre and the lens). `hits()` is where
  * each pixel's ray meets the land or the sea (hits.js), a new view when the picture's size changes.
@@ -27,7 +27,7 @@ import { allocator } from './gpu.js';
  */
 
 /** The light, the lens and the wind the layers share: one bind group, filled once a picture. */
-export function createLight(device, { code, lengths }, grid, shadow, hits, formats, stats) {
+export function createLight(device, { code, lengths }, grid, shadow, cover, hits, formats, stats) {
   const gpu = allocator(device, stats);
   const VERTEX = GPUShaderStage.VERTEX;
   const COMPUTE = GPUShaderStage.COMPUTE;
@@ -44,6 +44,7 @@ export function createLight(device, { code, lengths }, grid, shadow, hits, forma
       { binding: 1, visibility: VERTEX | COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: last + 1, visibility: EVERY, texture: {} },
       { binding: last + 2, visibility: EVERY, sampler: {} },
+      { binding: last + 3, visibility: EVERY, texture: {} },
     ],
   });
   if (lengths.length !== blocks.length)
@@ -58,6 +59,7 @@ export function createLight(device, { code, lengths }, grid, shadow, hits, forma
       { binding: 1, resource: { buffer: grid } },
       { binding: last + 1, resource: shadow.view },
       { binding: last + 2, resource: shadow.filter },
+      { binding: last + 3, resource: cover.map },
     ],
   });
   let view = new Float32Array(24);

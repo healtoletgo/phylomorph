@@ -1,6 +1,6 @@
 // What every layer that stands on the land may call. Places are metres from the Eye: east, up, north.
 // Bindings, all in group 0: 0 the view, 1 the terrain's grid, 2 to 9 the kernel functions' values (light.rs), 10 and 11 the
-// shadows (shadow.wgsl: landPast, groundPast).
+// shadows (shadow.wgsl: landPast, groundPast), 12 what covers the ground (cover.wgsl: coverAt).
 @group(0) @binding(0) var<uniform> view: array<vec4f, 7>;
 
 /** the way to the sun, as the sky shows it */

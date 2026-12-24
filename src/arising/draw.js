@@ -165,7 +165,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       );
     }
     if (fieldSpec?.light)
-      light = createLight(device, fieldSpec.light, hits.grid, shadow, () => retained[0], formats, stats);
+      light = createLight(device, fieldSpec.light, hits.grid, shadow, cover, () => retained[0], formats, stats);
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
