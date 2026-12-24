@@ -25,6 +25,8 @@ const OFF_ROUGH = 0.018;
 const INTO = 0.02;
 /** degrees a second a knee or elbow may swing about the line from its limb's root to its end */
 const SWING = 250;
+/** metres a second a joint may go: past this it has jumped */
+const FAST = 4;
 const HZ = 20;
 /** how often the skin is measured, in those */
 const EVERY = 4;
@@ -221,6 +223,13 @@ function playedBack(surface: Surface): Moves {
   const made = { x: 0, z: 0, facing: 0, poses: LOOP, hold: HOLD, body: 0, ground: [] };
   return played(frame, bake(frame, movesOf(body, flesh, LOOP, HOLD, undefined, surface), made));
 }
+function jumps(was: number[][], now: number[][], t: number): string[] {
+  const far = was.reduce(
+    (most, p, i) => Math.max(most, Math.hypot(...p.map((x, k) => x - (now[i]?.[k] as number)))),
+    0,
+  );
+  return far * HZ > FAST ? [`a joint jumps ${far.toFixed(2)} m at ${t.toFixed(2)} s`] : [];
+}
 /** all round the loop once, as played, at times between the moments kept: what is off the ground or under it, and what
  * swings */
 function round(surface: Surface, off: number): string[] {
@@ -228,11 +237,13 @@ function round(surface: Surface, off: number): string[] {
   const faults: string[] = [];
   const samples: Sample[] = [];
   let before: ReturnType<typeof about>[] = [];
+  let was: number[][] = [];
   for (let step = 0; step < moves.long * HZ; step++) {
     const t = (step + 1 / 6) / HZ;
     const now = moves.at(t);
     const limbs = CHAINS.map(({ joints }) => about(now.bones.wp, joints));
-    faults.push(...swings(before, limbs, t));
+    faults.push(...swings(before, limbs, t), ...jumps(was, now.bones.wp, t));
+    was = now.bones.wp;
     before = limbs;
     if (step % EVERY) continue;
     const at = skin(moves, LOOP, t);

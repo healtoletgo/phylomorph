@@ -474,6 +474,9 @@ function laidOn(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): Skeleto
   const q = moment.pose.q.slice();
   q.set(sk.wq[0] as Q, 0);
   let done = sk;
+  // (a leg can carry the thighs several times further than the body is moved, so a step may overshoot: the body's
+  // height is held between the highest it has had to go up from and the lowest it has had to come down from)
+  let [off, low, high] = [0, -Infinity, Infinity];
   for (let pass = 0; pass < 8; pass++) {
     make.shapes.limbs.forEach((_, i) => {
       layLimb(make, moment, sk, i, ends[i] as End, q);
@@ -498,9 +501,14 @@ function laidOn(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): Skeleto
     });
     if (!again) break;
     if (Math.abs(rise) > 0.002) {
-      lifted(make, sk, ends, rise);
+      if (rise > 0) low = Math.max(low, off);
+      else high = Math.min(high, off);
+      const to = off + rise > low && off + rise < high ? off + rise : (low + high) / 2;
+      const step = to - off;
+      off = to;
+      lifted(make, sk, ends, step);
       // (hands stay where they are when the body comes down: they are near the ground already)
-      carried(rise > 0 ? ends : ends.filter((_, i) => !make.shapes.limbs[i]?.arm), rise);
+      carried(step > 0 ? ends : ends.filter((_, i) => !make.shapes.limbs[i]?.arm), step);
       q.set(sk.wq[0] as Q, 0);
     }
   }

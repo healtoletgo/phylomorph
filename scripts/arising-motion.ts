@@ -1,6 +1,6 @@
-// A person's moves, solved on their ground when the scene is compiled (src/arising/playback.ts keeps them). Solving takes
-// seconds, so what was solved is kept until something it is made from changes: the person, their round, the land's
-// heights, the body or the solver. A change anywhere else in the scene costs nothing here.
+// A person's moves, solved on their ground when the scene is compiled (src/arising/playback.ts keeps them). Solving
+// takes seconds, so what was solved is kept until something it is made from changes: the person, their round, the
+// land's heights, the body or the solver. A change anywhere else in the scene costs nothing here.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { movesOf, type Rig } from '../src/arising/moves.ts';
