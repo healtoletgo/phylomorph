@@ -10,7 +10,9 @@ import { createClouds } from './clouds.js';
 import { createDraw } from './draw.js';
 import { createFalling } from './falling.js';
 import { aboveGround, focal, lenses } from './lens.js';
+import { createLook } from './look.js';
 import { createMist } from './mist.js';
+import { createMoons } from './moons.js';
 import { createNight } from './night.js';
 import { NOISE } from './noise.js';
 import { createPeople } from './people.js';
@@ -23,6 +25,7 @@ import { createShape, v8 } from './shape.js';
 import { amountsOf } from './sky-amounts.js';
 import { createStones } from './stones.js';
 import { validate } from './validation.js';
+import { createWalking } from './walking.js';
 import { createWater } from './water.js';
 import { waterOf } from './water-store.js';
 import { createWithin } from './within.js';
@@ -109,7 +112,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const windClock = { held: /** @type {number|null} */ (null), breath: 0, gone: 0, at: 0 };
   let becoming = /** @type {Awaited<ReturnType<typeof createBecoming>>|null} */ (null);
   /** the view last observed */
-  let observed = { ...v8.weather, layers: /** @type {string[]} */ ([]) };
+  let observed = { ...v8.weather, layers: /** @type {string[]} */ ([]), look: 'none', moons: v8.moons };
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
@@ -118,6 +121,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     ...v8.weather,
     /** what the people's bodies show of what is within them (within.js) */
     layers: /** @type {string[]} */ ([]),
+    /** how the whole picture is drawn (look.js) */
+    look: 'none',
+    moons: v8.moons,
     latitude: v8.latitude,
     haze: 1,
     grown: v8.growth.grown,
@@ -155,7 +161,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       model.setWind(now, speed, windFrom, windGust, windClock.held === null ? windClock.gone : speed * now);
     }
     model.setGrown(v.grown);
-    if (wind) model.setMist(v.mist);
+    if (wind) {
+      model.setMist(v.mist);
+      model.setMoon(v.moons > 0);
+    }
     model.setLeft(becoming?.left('sun') ?? 0, becoming?.left('moon') ?? 0);
     const values = model.observe(new Float64Array(args));
     return current ? model.variantUniforms(...current) : values;
@@ -223,6 +232,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let gone = false;
   let leaves = /** @type {Awaited<ReturnType<typeof createFalling>>|null} */ (null);
   let night = /** @type {Awaited<ReturnType<typeof createNight>>|null} */ (null);
+  let walking = /** @type {Awaited<ReturnType<typeof createWalking>>|null} */ (null);
   let attention = /** @type {Awaited<ReturnType<typeof createAttention>>|null} */ (null);
   /** tells the people's layer how much of one of them has left, once it is made @type {(person: number, share: number) => void} */
   let leave = () => {
@@ -283,8 +293,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         }),
       ),
       // (the clouds are nearer than the lights of the upper air)
-      add(createNight(target.light, { amounts, still })).then((made) => {
+      add(createNight(target.light, { amounts, still })).then(async (made) => {
         night = made;
+        await add(createMoons(target.light, () => observed));
         return add(createClouds(target.light, { weather: () => amountsOf(observed) }));
       }),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
@@ -309,8 +320,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       air,
     ]);
     attention = await add(createAttention(target.light, { still }));
+    walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still }));
     const [falling, airborne, breath, become] = await air;
     for (const layer of [falling, airborne, become, breath]) await add(layer);
+    await add(createLook(target.light, () => observed.look));
     breathing = breath;
     becoming = become;
     leaves = falling;
@@ -363,6 +376,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     breathing: () => breathing,
     /** the light on what is selected, or null until it is made */
     attention: () => attention,
+    /** the footfalls, or null until they are made */
+    walking: () => walking,
     /** one thing becoming another, or null until it is made */
     becoming: () => becoming,
     /** what is within the people, or null until it is made */
@@ -377,7 +392,14 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       wind &&
       windClock.held === null &&
       (!(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))) ||
-        Boolean(night?.lit() || leaves?.falling() || breathing?.stage() || becoming?.going() || attention?.lit())),
+        Boolean(
+          night?.lit() ||
+            leaves?.falling() ||
+            breathing?.stage() ||
+            becoming?.going() ||
+            walking?.going() ||
+            attention?.lit(),
+        )),
     windClock,
     /**
      * Bench only: build the picture again without the grass, wind and waves (grass false), and the blades' shader without its

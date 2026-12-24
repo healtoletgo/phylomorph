@@ -6,10 +6,12 @@ import { allocator, compileWGSL } from './gpu.js';
 const WIDE = 0.075; // how far it reaches, as a share of the distance to the place: about as wide as a hand held out
 const LEAST = 0.35; // metres, and at least so far
 const SKY = 1000; // metres to a place in the sky: any distance, since the sky is measured by direction
+// The land answers a touch: one ring of light runs out over it from the place.
+const WAVE = { fast: 0.55, long: 3.2, far: 1.7 }; // times the distance a second, seconds, and times the distance it goes
 const COMES = 0.9; // seconds to come, and to go
 
 const ATTENTION = /* wgsl */ `
-struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }   // place.w: how dark it is
+struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32, ring: f32, strong: f32, spare: vec2f }   // place.w: how dark it is; ring: how far the wave has gone, metres
 @group(1) @binding(0) var<uniform> resting: Resting;
 @group(1) @binding(1) var ground: texture_2d<f32>;
 @vertex fn resting_vs(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f {
@@ -33,6 +35,23 @@ struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }   /
   return vec4f(vec3f(1.0, 0.86, 0.62) * lit * mix(0.75, 3.2, resting.place.w), 0.0);
 }`;
 
+const WAVES = /* wgsl */ `
+@vertex fn wave_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  let near = max(resting.away - resting.ring, 0.25 * resting.away);
+  return vec4f(xy[i], near / (near + 50.0), 1.0);
+}
+@fragment fn wave_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let far = abs(textureLoad(ground, vec2i(pixel.xy), 0).x);
+  if far == 0.0 { return vec4f(0.0); }
+  let on = rayOf(pixel.xy) * far - resting.place.xyz;
+  let wide = 0.05 * resting.away + 0.10 * resting.ring;
+  let off = (length(on.xz) - resting.ring) / wide;
+  // (steep before it, long behind it)
+  let lit = exp(-off * off * select(0.8, 5.0, off > 0.0)) * resting.strong;
+  return vec4f(vec3f(1.0, 0.88, 0.66) * lit * mix(0.55, 2.4, resting.place.w), 0.0);
+}`;
+
 const ease = (x) => x * x * (3 - 2 * x);
 
 /** @param {import('./light.js').LayerContext} context @param {{still: () => boolean}} given */
@@ -46,24 +65,32 @@ export async function createAttention(context, { still }) {
       { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
     ],
   });
-  const module = await compileWGSL(device, 'Arising attention', code + ATTENTION);
+  const module = await compileWGSL(device, 'Arising attention', code + ATTENTION + WAVES);
   // light on what is there: the picture times one and the light
   const light = /** @type {const} */ ({ srcFactor: 'dst', dstFactor: 'one' });
+  /** @type {Map<GPUTextureFormat, {rest: GPURenderPipeline, wave: GPURenderPipeline}>} */
   const pipelines = new Map();
-  for (const format of formats) {
-    const pipeline = await device.createRenderPipelineAsync({
-      label: `Arising attention ${format}`,
+  /** @param {'resting' | 'wave'} what @param {GPUPrimitiveTopology} topology @param {GPUTextureFormat} format */
+  const made = (what, topology, format) => {
+    stats.pipelineBuilds++;
+    return device.createRenderPipelineAsync({
+      label: `Arising attention ${what} ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
-      vertex: { module, entryPoint: 'resting_vs' },
-      fragment: { module, entryPoint: 'resting_fs', targets: [{ format, blend: { color: light, alpha: light } }] },
-      primitive: { topology: 'triangle-strip' },
+      vertex: { module, entryPoint: `${what}_vs` },
+      fragment: { module, entryPoint: `${what}_fs`, targets: [{ format, blend: { color: light, alpha: light } }] },
+      primitive: { topology },
       depthStencil: depth.blended,
     });
-    pipelines.set(format, pipeline);
-    stats.pipelineBuilds++;
+  };
+  for (const format of formats) {
+    const [rest, wave] = await Promise.all([
+      made('resting', 'triangle-strip', format),
+      made('wave', 'triangle-list', format),
+    ]);
+    pipelines.set(format, { rest, wave });
   }
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
-  const uniform = gpu.buffer({ label: 'Arising attention', size: 32, usage: UNIFORM | COPY_DST });
+  const uniform = gpu.buffer({ label: 'Arising attention', size: 48, usage: UNIFORM | COPY_DST });
   let bound = /** @type {GPUBindGroup|null} */ (null);
   let seen = /** @type {GPUTextureView|null} */ (null);
   /** where it rests: the way there, and metres (0: the sky) @type {{way: number[], distance: number}|null} */
@@ -71,6 +98,9 @@ export async function createAttention(context, { still }) {
   let wanted = false;
   let share = 0;
   let at = 0;
+  /** when the place was touched, seconds, and how strong its wave is now */
+  let touched = -Infinity;
+  let strong = 0;
   return {
     name: 'attention',
     prepare() {
@@ -78,7 +108,9 @@ export async function createAttention(context, { still }) {
       const step = still() ? 1 : Math.min(0.1, now - at) / COMES;
       at = now;
       share = Math.min(1, Math.max(0, share + (wanted ? step : -step)));
-      if (!place || share === 0) return;
+      const t = (now - touched) / WAVE.long;
+      strong = place?.distance && t < 1 && !still() ? Math.sin(Math.PI * Math.sqrt(t)) : 0;
+      if (!place || (share === 0 && strong === 0)) return;
       const picture = hits();
       if (picture && picture !== seen) {
         seen = picture;
@@ -92,14 +124,22 @@ export async function createAttention(context, { still }) {
       const dark = 1 - ease(Math.min(1, Math.max(0, (view()[21] + 0.08) / 0.2)));
       const values = [...place.way.map((x) => x * away), dark];
       values.push(ease(share), away, Math.max(LEAST, WIDE * away), Number(place.distance === 0));
+      values.push(Math.min(WAVE.fast * WAVE.long * t, WAVE.far) * away, strong, 0, 0);
       device.queue.writeBuffer(uniform, 0, Float32Array.from(values));
     },
     blended(pass, format) {
-      if (!place || share === 0 || !bound) return;
-      pass.setPipeline(pipelines.get(format));
+      const by = pipelines.get(format);
+      if (!place || !bound || !by) return;
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
-      pass.draw(4);
+      if (share > 0) {
+        pass.setPipeline(by.rest);
+        pass.draw(4);
+      }
+      if (strong > 0) {
+        pass.setPipeline(by.wave);
+        pass.draw(3);
+      }
     },
     destroy() {
       gpu.free(uniform);
@@ -110,12 +150,13 @@ export async function createAttention(context, { still }) {
       place = { way, distance };
       share = 0;
       wanted = true;
+      touched = performance.now() / 1000;
     },
     /** Nothing is selected now. */
     clear() {
       wanted = false;
     },
     /** whether it is on its way in or out, or breathing where it is */
-    lit: () => wanted || share > 0,
+    lit: () => wanted || share > 0 || strong > 0,
   };
 }

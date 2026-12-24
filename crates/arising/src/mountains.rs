@@ -315,6 +315,8 @@ pub struct Mountains {
     /// how much of the sun and of the moon is not in the sky, having left it as drops (becoming.js), each 0 to 1
     left: [f32; 2],
     mist: f32,
+    /// whether the night has its moon
+    moon: bool,
     grass: [f32; 2],
     /// the land's own colours and number (land.rs)
     ground: land::Ground,
@@ -412,6 +414,7 @@ impl Mountains {
             grown: 1.,
             left: [0.; 2],
             mist: 0.,
+            moon: true,
             grass: [low, high],
             ground,
             detail: true,
@@ -493,6 +496,11 @@ impl Mountains {
         crate::input::check("Mountains.setLeft", &[sun, moon], &["share of the sun", "share of the moon"])?;
         self.left = [sun as f32, moon as f32];
         Ok(())
+    }
+    /// Whether the night has its moon, and the moon's light.
+    #[wasm_bindgen(js_name=setMoon)]
+    pub fn set_moon(&mut self, moon: bool) {
+        self.moon = moon;
     }
     /// How much mist lies on the land, 0 to 1.
     #[wasm_bindgen(js_name=setMist)]
@@ -703,6 +711,14 @@ impl Mountains {
         let view = crate::input::view([w, h, yaw.rem_euclid(360.), pitch, fov, mode]);
         self.camera = view.camera();
         let light = self.ephemeris.light([days, hour, latitude], sun);
+        // (a night with no moon has no moonlight either: one that is all in the shadow, and new)
+        let moonless;
+        let light = if self.moon {
+            light
+        } else {
+            moonless = crate::orbit::Orbit { phase: 0., eclipse: 1., ..light.clone() };
+            &moonless
+        };
         let mut rows = [[0.; 4]; LIGHT + light::ROWS];
         rows[..day::INPUTS].copy_from_slice(&day::inputs(self.camera, light, view.edge()));
         // (a disc of no size at all has no edge to work out)

@@ -7,12 +7,15 @@ import { createLattice } from './noise.js';
  * `surface` is drawn first, on the land and the sea themselves, before the grass: it tests and writes no depth, so what
  * stands there is tested against the ground under it (depth.js).
  * `solid` writes depth. `blended` is drawn after every layer's solid part, premultiplied, and writes none.
+ * `under` gives somewhere else to draw the whole picture, or null, and `over` then lays it on the page (look.js).
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
+ *   under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
+ *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat) => void,
  *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
  *   setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
  */

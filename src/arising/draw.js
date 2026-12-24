@@ -211,6 +211,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       if (writes) writes.record(prepared);
     }
     const standing = drawn;
+    // the whole picture may be drawn another way: then it is drawn aside first (look.js)
+    const look = standing.find((layer) => layer.under);
+    const aside = look?.under?.(width, height, targetFormat) ?? null;
     if (blades && bladesOn) blades.pick(encoder, retained[0]);
     for (const layer of standing) layer.prepare?.(encoder);
     const { pipeline, bindings } = pipelines.get(targetFormat);
@@ -220,7 +223,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     let pass;
     const begin = (opens, closes, held) =>
       encoder.beginRenderPass({
-        colorAttachments: [{ view, loadOp: opens ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+        colorAttachments: [
+          { view: aside ?? view, loadOp: opens ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] },
+        ],
         depthStencilAttachment: held && {
           view: held.createView(),
           depthClearValue: 1,
@@ -262,6 +267,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     }
     for (const layer of standing) layer.blended?.(pass, targetFormat);
     pass.end();
+    if (aside) look?.over?.(encoder, view, targetFormat);
     return encoder;
   }
 

@@ -497,6 +497,17 @@ world {
         becoming { name = "A circle"; from = flowers; to = circle },
         becoming { name = "Moonlight"; from = moon; to = someone },
         becoming { name = "The sky"; from = someone; to = stars }] },
+      shoot { name = "The moon"; leaves = [
+        sky { name = "One moon" },
+        sky { name = "Two moons"; moons = 2 },
+        sky { name = "Five moons"; moons = 5 },
+        sky { name = "No moon"; moons = 0 }] },
+      shoot { name = "Looks"; leaves = [
+        look { name = "Ink"; style = "ink" },
+        look { name = "Outline"; style = "outline" },
+        look { name = "Glow"; style = "glow" },
+        look { name = "As it is"; style = "none" }] },
+      walking { name = "Footfalls" },
       breathing { name = "Ten breaths" }
     ]
   }

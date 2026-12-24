@@ -1,6 +1,7 @@
 // @ts-check
 import { BODY_LAYERS } from './body-layers.js';
 import { lenses } from './lens.js';
+import { LOOKS } from './looks.js';
 
 const ranges = {
   yaw: [-1e8, 1e8],
@@ -65,6 +66,9 @@ export function validate(v) {
   validateSun(v.sun);
   if ('layers' in v && !(Array.isArray(v.layers) && v.layers.every((one) => BODY_LAYERS.includes(one))))
     invalid('layers', v.layers, `a list of ${BODY_LAYERS.join(', ')}`);
+  if ('look' in v && !LOOKS.includes(v.look)) invalid('look', v.look, LOOKS.join(', '));
+  if ('moons' in v && !(Number.isInteger(v.moons) && v.moons >= 0))
+    invalid('moons', v.moons, 'a whole number of 0 or more');
   if ('snow' in v && typeof v.snow !== 'boolean') invalid('snow', v.snow, 'true or false');
 }
 

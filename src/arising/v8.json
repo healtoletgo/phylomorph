@@ -16,6 +16,7 @@
   "latitude": 40,
   "opening": { "date": "2026-06-21", "hour": 10 },
   "growth": { "grown": 1 },
+  "moons": 1,
   "views": [
     { "name": "Framed saddle", "pan": 9, "tilt": 8, "fov": 40 },
     { "name": "Single summit", "pan": 26, "tilt": 14, "fov": 24 },

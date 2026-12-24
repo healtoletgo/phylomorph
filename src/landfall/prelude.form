@@ -195,8 +195,12 @@ let ocean = object {
   input matter: Matter = matter(color(0.4961, 0.0796, 235.29°, 1), 0, 0.7)
 }
 
-// The day sky: Terrain's gradient, its horizon and zenith (display-encoded, in OKLCH here).
+// The sky: by day Terrain's gradient, its horizon and zenith (display-encoded, in OKLCH here); by night its moons.
+// (a leaf of a seed is a version of the world's own sky, with a name, and may change only the moons)
 let sky = object {
+  input name: Text
+  // a whole number, 0 or more; the first is the one that lights the land
+  input moons: Number = 1
   input horizon: Color = color(0.8493, 0.0651, 241.45°, 1)
   input zenith: Color = color(0.4807, 0.1723, 260.37°, 1)
   // the colour of the air: it tints what the distance takes (white leaves the haze as the gradient has it)
@@ -250,6 +254,18 @@ let becoming = object {
   input name: Text
   input from: Form
   input to: Form
+}
+// A look: how the whole picture is drawn. style: "ink" (washes on paper), "outline" (its edges alone), "glow" (light on
+// the dark) or "none", the picture as it is.
+let look = object {
+  input name: Text
+  input style: Text
+}
+// A walking: footprints of light, one each interval, on the land before you.
+let walking = object {
+  input name: Text
+  input count: Number = 12
+  input interval: Time = 1.2s
 }
 // A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
 // share of a circle.

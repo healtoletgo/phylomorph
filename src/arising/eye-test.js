@@ -77,6 +77,9 @@ const LAYERS = [
   'becoming',
   'attention',
   'mist',
+  'moons',
+  'walking',
+  'look',
 ];
 const SWITCHES = ['grassCode', ...LAYERS];
 const switched = (blades, off) => ({ blades, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) });

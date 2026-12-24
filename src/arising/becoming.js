@@ -113,7 +113,12 @@ const lightOf = (index, size, colour) => ({
     const [bearing, up] = body(v, index);
     return { yaw: bearing, pitch: Math.max(0, 0.72 * up), fov: 78 };
   },
-  hidden: (v) => (body(v, index)[1] <= 0.5 ? `The ${index ? 'moon' : 'sun'} is under the horizon now.` : null),
+  hidden: (v) =>
+    index && v.moons === 0
+      ? 'There is no moon now.'
+      : body(v, index)[1] <= 0.5
+        ? `The ${index ? 'moon' : 'sun'} is under the horizon now.`
+        : null,
   places(v) {
     const [yaw, pitch] = body(v, index).map((x) => x * rad);
     const way = wayOf(yaw, pitch);

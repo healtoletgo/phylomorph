@@ -340,6 +340,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
           breathing: runtime.breathing(),
           within: runtime.within(),
           becoming: runtime.becoming(),
+          walking: runtime.walking(),
           current,
           stop,
         },

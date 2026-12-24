@@ -19,13 +19,13 @@ Shawn, 2026-12-23: "dig through all of the previous demos and all the cool thing
 | Ensō of petals | matter R11 | a `becoming` leaf: the meadow's flowers and the circle | done |
 | The sun dividing into stars | matter R11 | a `becoming` leaf | done |
 | Roots | guide | a layer of the `body` leaf | done |
-| Footfalls | guide | a walk through the grass, a light at each step | |
+| Footfalls | guide | a `walking` leaf, below | done |
 | Attention resting on the sky | guide, lying under the sky | a soft light on what is selected, land or sky | done |
-| Two moons | Arising, a pair of moons | a second moon in the night | |
+| Two moons | Arising, a pair of moons | a `sky` leaf, below | done |
 | Rivers, eddies, standing waves | water labs | the river has them; more to show close up | |
 | Aurora | intention 8 | curtains in the northern night | done |
 | Falling leaves, falling snow | seasons | the trees that shed let their leaves go while they are shedding; in the cold, thick cloud snows | done |
-| Any look on any thing | looks, ink, board | the whole picture as ink on paper, or light on the dark | |
+| Any look on any thing | looks, ink, board | a `look` leaf: the whole picture as ink, as outlines, or as light on the dark | done |
 
 ## Growing, and back
 In the workshops a plant grew where real plants grow, from nothing, and could be run back. Here the whole meadow does it, by the rule Landfall's trees had. `growth { name; grown }` says how much of its growth everything living has: 0 is bare earth, 1 is as it stands. A world may have one, beside its `weather` and its `opening`; without it all is full grown. It is its own form because it is not a time: a moment stays a day and an hour.
@@ -49,18 +49,18 @@ It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest i
 `weather` has a sixth input, `aurora`, 0 to 1: Landfall's curtains of light in the north, seen when it is dark and clear. The scene has some, and the page has a slider. Meteors are part of any dark sky, some hundreds an hour over the whole of it, and have no word.
 
 ## Attention, resting
-A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
+A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. The land answers too: one ring of light runs out over it from the place, once. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
 
 ## Mist
 `weather` has a seventh input, `mist`, 0 to 1: low fog that lies on the land, deepest in the hollows and over the water, and thins with height. It is not the haze, which `visibility` says: the sky and the peaks stay clear above it. It drifts with the wind. The scene has none, the leaf Mist has 0.7 with little wind, and the page has a slider.
 
-## Sky (designed, not built)
-`sky` is the prelude's own form (its horizon, zenith and colour of the air). It gets a `name` and `moons`, a whole number of 0 or more, 1 unless said: how many moons the night has. A `sky` may then be a leaf, a version of the world's own sky as a `weather` leaf is of its weather: `sky { name = "Two moons"; moons = 2 }`. The first is the moon as it is; the others hang elsewhere, each of its own size, all lit by the same sun, so each has its own phase. They light nothing: the light on the land stays the one moon's. With 0 there is no moon and no moonlight, and a becoming from the moon says that it is not there. A leaf that changes the horizon, the zenith or the air's colour is refused by name until the Eye can change them.
+## Sky
+`sky` is the prelude's own form (its horizon, zenith and colour of the air). It gets a `name` and `moons`, a whole number of 0 or more, 1 unless said: how many moons the night has. A `sky` may then be a leaf, a version of the world's own sky as a `weather` leaf is of its weather: `sky { name = "Two moons"; moons = 2 }`. The first is the moon as it is; the others go its way across the sky some hours before it or after it, each of its own size, all lit by the same sun, so each rises, sets and has its own phase. Pressed, your gaze goes to the moon; if it is under the horizon, a note says so. They light nothing: the light on the land stays the one moon's. With 0 there is no moon and no moonlight, and a becoming from the moon says that it is not there. A leaf that changes the horizon, the zenith or the air's colour is refused by name until the Eye can change them.
 
-## Look (designed, not built)
+## Look
 `look { name; style }` is a leaf: how the whole picture is drawn. `style` is one of the ink core's own words: `"ink"` (washes on paper), `"outline"` (only the edges, brushed on paper), `"glow"` (what is bright shines, on the dark), or `"none"`, the picture as it is. (`silhouette` and `transparent` say how one thing hides another, and a whole picture has nothing behind it.) Nothing in the world changes and everything keeps moving. It is a state of the view, comes at once, and applies to all things alike.
 
-## Walking (designed, not built)
+## Walking
 `walking { name; count = 12; interval = 1.2s }` is a leaf and, like `breathing`, a practice with a length: `count` steps, a whole number of 1 or more, one each `interval`, which is over 0. Pressed, footprints of light come one after another, left and right, on the land, from before you along the bearing you were looking; `count` alone says where they end. A step that would fall on water or in a rock is not laid, and the next is. Each lights the grass it falls in and goes out after a while. The Eye stays where it is. Escape or a press on them ends it, and only one practice goes on at a time. With Still they come at once and stay for the length of the walk.
 
 ## Ten breaths
@@ -68,10 +68,10 @@ A press already selects what is under it. The light marks the selection: it come
 
 Language check
 - Words: `growth`, `grown` (the vegetation studies' word for the same share), `breathing`, `inhale`, `exhale`; and `Time`, a type beside `Length` and `Angle` (`4s`). `weather` and `moment` keep their meaning.
-- Kinds: a leaf is one of seven: view, moment, growth, weather, body (states), breathing and becoming (practices); or a shoot, with more leaves. Each has one stated effect.
+- Kinds: a leaf is a state (view, moment, growth, weather, sky, look, body), a practice (breathing, becoming, walking) or a shoot, with more leaves. Each has one stated effect.
 - Kernel: `growth` is one number beside the date and the hour. `breathing` is a practice with a length, not a state of the world.
 - Second paths: `growth` is not the season: a bare branch in winter is a grown tree.
-- Built since: `body`, `layers` and its four words, `aurora`; `becoming`, `from`, `to`, and the prelude's `sun`, `moon`, `stars`, `flowers` and `circle`.
-- Holes: the page has no control yet for `body` or `becoming` beside the seed's leaves. The page has sliders for the clouds, the wind and the aurora, and a Breathe button.
+- Built since: `body`, `layers` and its four words, `aurora`; `becoming`, `from`, `to`, and the prelude's `sun`, `moon`, `stars`, `flowers` and `circle`; `mist`; `sky` as a leaf, `moons`; `look`, `style` and its four words; `walking`, `interval`.
+- Holes: the page has no control yet for `body`, `becoming`, `sky`, `look` or `walking` beside the seed's leaves. The page has sliders for the clouds, the wind and the aurora, and a Breathe button.
 
 Growth, weather and breathing were reviewed by Orin on 2026-12-24 and approved with changes, all taken above; becoming, body and aurora on the same day, with their changes taken too.

@@ -1,6 +1,7 @@
 // @ts-check
 // What the leaves of a seed do, and the page's side of them: a press on the picture, the real buttons laid over the
 // leaves for a keyboard or a screen reader, the turn of the gaze and the running on of the day (meta/design/seed.md).
+import { body } from './clock.js';
 import { createMotion } from './motion.js';
 import { createPractices } from './practices.js';
 
@@ -10,13 +11,31 @@ const RUN = 5;
 /** the least reach of a finger, points */
 const FINGER = 26;
 
+/** where the moon is, with room for others about it; null while it is under the horizon */
+function moonFrom(v) {
+  const [yaw, up] = body(v, 1);
+  return up > 0 ? { yaw, pitch: Math.max(14, 0.8 * up), fov: 95 } : null;
+}
+
 /**
- * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
+ * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, walking: Awaited<ReturnType<typeof import('./walking.js').createWalking>>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
  *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
  */
-export function createChoices({ canvas, seeds, breathing, becoming, within, current, change, stop, still, busy }) {
+export function createChoices({
+  canvas,
+  seeds,
+  breathing,
+  becoming,
+  walking,
+  within,
+  current,
+  change,
+  stop,
+  still,
+  busy,
+}) {
   const box = document.createElement('div');
   box.className = 'choices';
   const back = document.createElement('button');
@@ -53,7 +72,14 @@ export function createChoices({ canvas, seeds, breathing, becoming, within, curr
       before = null;
     }
   }
-  const practices = createPractices({ breathing, becoming, seeds, current, look: (gaze) => glide(gaze, TURN * 1.4) });
+  const practices = createPractices({
+    breathing,
+    becoming,
+    walking,
+    seeds,
+    current,
+    turn: (gaze) => glide(gaze, TURN * 1.4),
+  });
   function give(seed, shown) {
     const { leaf } = shown;
     if (leaf.leaves) {
@@ -69,10 +95,19 @@ export function createChoices({ canvas, seeds, breathing, becoming, within, curr
       back.hidden = false;
     } else if (leaf.becoming) {
       if (practices.become(leaf.becoming, before ?? current())) back.hidden = before === null;
-    } else if (leaf.growth || leaf.weather || leaf.breathing) {
+    } else if (leaf.walking) {
+      if (practices.walk(leaf.walking, before ?? current())) back.hidden = before === null;
+    } else if (leaf.sky) {
+      change({ moons: leaf.sky.moons });
+      const there = leaf.sky.moons > 0 ? moonFrom(current()) : before;
+      if (leaf.sky.moons > 0 && !there) practices.say('The moon is under the horizon now.');
+      glide(there ?? before ?? {}, TURN * 1.4);
+      back.hidden = false;
+    } else if (leaf.growth || leaf.weather || leaf.look || leaf.breathing) {
       // these are seen from where one was
       if (leaf.growth) grow(leaf.growth.grown);
       if (leaf.weather) weather(leaf.weather);
+      if (leaf.look) change({ look: leaf.look.style });
       if (leaf.breathing) practices.breathe(leaf.breathing, before ?? current(), seed);
       if (before) {
         if (!leaf.breathing) glide(before, TURN * 1.4);
@@ -81,9 +116,7 @@ export function createChoices({ canvas, seeds, breathing, becoming, within, curr
     } else glide(leaf.moment, leaf.moment?.hour === undefined ? 0 : RUN);
     lay();
   }
-  back.onclick = () => {
-    if (open) toPlant(open);
-  };
+  back.onclick = () => open && toPlant(open);
 
   // ---- the buttons over the leaves
   /** @type {Map<unknown, HTMLButtonElement>} */
