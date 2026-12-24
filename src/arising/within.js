@@ -32,7 +32,7 @@ struct Bone { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(
 @fragment fn bone_fs(b: Bone) -> @location(0) vec4f {
   let up = b.at.y - body.foot.y;
   let edge = body.bones * (body.height + 0.12) - up;
-  if edge < 0.0 { discard; }
+  if edge < 0.0 { discard; return vec4f(0.0); }
   let v = normalize(-b.at);
   var n = normalize(b.facing);
   if dot(n, v) < 0.0 { n = -n; }
@@ -79,7 +79,7 @@ struct Line {
 @fragment fn line_fs(l: Line) -> @location(0) vec4f {
   let root = l.line.y == 5.0;
   let reached = select(body.foot.w, body.roots, root) * (l.line.x + 0.05) - l.on.x;
-  if reached < 0.0 { discard; }
+  if reached < 0.0 { discard; return vec4f(0.0); }
   let across = abs(l.on.y);
   let core = 1.0 - smoothstep(0.7 * l.line.z, 1.4 * l.line.z, across);
   let halo = exp(-across * across * 7.0) * (1.0 - smoothstep(0.8, 1.0, across));

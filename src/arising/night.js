@@ -17,6 +17,7 @@ const NIGHT = /* wgsl */ `
 struct Meteor { origin: vec4f, along: vec4f, colour: vec4f }  // w: its span on the sky, how far along it is, its light
 struct Night { aurora: f32, dark: f32, meteors: u32, spare: f32, meteor: array<Meteor, ${METEORS}> }
 @group(1) @binding(0) var<uniform> night: Night;
+@group(2) @binding(0) var hits: texture_2d<f32>;
 @vertex fn night_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return vec4f(xy[i], 0, 1);
@@ -41,17 +42,30 @@ fn curtains(rd: vec3f, amount: f32, pixel: vec2f) -> vec3f {
     let p = vec2f(rd.x, rd.z) / rd.y * a;
     let fp = wide * a;
     let near = fp * fp * 0.25 + stepY * stepY * 0.3;
-    let wander = (wave2(vec2f(p.x * 0.22 + t * 0.012, 3.1)) - 0.5) * 2.2
-      + (wave2(vec2f(p.x * 0.9 - t * 0.02, 7.7)) - 0.5) * 0.5;
-    let d = p.y - (stand + wander);
-    let w = (0.035 + 0.12 * pow(wave2(vec2f(p.x * 0.5 + 11.0, t * 0.01)), 2.0)) * (1.0 + 1.6 * k);
-    let we = sqrt(w * w + near);
-    var band = (w / we) * exp(-d * d / (we * we));
+    let spread = 1.0 + 1.6 * k;
+    var band = 0.0;
+    // Past the most a sheet wanders from where it stands (1.35, and the second 1) and 2.7 of its widest it gives no light:
+    // asked before its noise is read, as most of the march is there.
+    let from1 = p.y - stand;
+    let far1 = 2.7 * sqrt(0.155 * 0.155 * spread * spread + near);
+    if abs(from1) < 1.35 + far1 {
+      let wander = (wave2(vec2f(p.x * 0.22 + t * 0.012, 3.1)) - 0.5) * 2.2
+        + (wave2(vec2f(p.x * 0.9 - t * 0.02, 7.7)) - 0.5) * 0.5;
+      let d = from1 - wander;
+      if abs(d) < far1 {
+        let w = (0.035 + 0.12 * pow(wave2(vec2f(p.x * 0.5 + 11.0, t * 0.01)), 2.0)) * spread;
+        let we = sqrt(w * w + near);
+        band = (w / we) * exp(-d * d / (we * we));
+      }
+    }
     // a second, fainter, further north
-    let d2 = p.y - (stand + 1.4 + (wave2(vec2f(p.x * 0.3 - t * 0.009, 19.0)) - 0.5) * 2.0);
-    let w2 = 0.12 * (1.0 + 1.6 * k);
+    let from2 = from1 - 1.4;
+    let w2 = 0.12 * spread;
     let we2 = sqrt(w2 * w2 + near);
-    band += 0.5 * (w2 / we2) * exp(-d2 * d2 / (we2 * we2));
+    if abs(from2) < 1.0 + 2.7 * we2 {
+      let d2 = from2 - (wave2(vec2f(p.x * 0.3 - t * 0.009, 19.0)) - 0.5) * 2.0;
+      band += 0.5 * (w2 / we2) * exp(-d2 * d2 / (we2 * we2));
+    }
     if band < 0.002 { continue; }
     // rays stand along it, each octave its mean where it is finer than can be shown
     let fine = max(fp, stepX);
@@ -68,11 +82,19 @@ fn curtains(rd: vec3f, amount: f32, pixel: vec2f) -> vec3f {
 @fragment fn curtains_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   let way = rayOf(pixel.xy * ${EVERY}.0);
   if way.y < 0.02 { return vec4f(0.0); }
+  // where land is before every pixel that will read it, nothing
+  let middle = vec2i(pixel.xy * ${EVERY}.0);
+  let last = vec2i(textureDimensions(hits)) - 1;
+  var sky = false;
+  for (var i = 0; i < 36 && !sky; i++) {
+    let to = vec2i(i % 6, i / 6) * 4 - 10;
+    sky = textureLoad(hits, clamp(middle + to, vec2i(0), last), 0).x == 0.0;
+  }
+  if !sky { return vec4f(0.0); }
   // (they thin out in the thick air low down)
   return vec4f(curtains(way, night.aurora, pixel.xy) * smoothstep(0.02, 0.12, way.y), 1.0);
 }
 
-@group(2) @binding(0) var hits: texture_2d<f32>;
 @group(2) @binding(1) var soft: texture_2d<f32>;
 @group(2) @binding(2) var smoothly: sampler;
 /** one meteor: its head moves on along a great circle, and the trail marks where it has been */
@@ -92,9 +114,9 @@ fn streak(m: Meteor, rd: vec3f) -> vec3f {
   return mix(m.colour.rgb, vec3f(1.0), (1.0 - smoothstep(0.0, 0.3, w)) * 0.7) * core * shape * m.colour.w;
 }
 @fragment fn night_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0) { discard; }
   let way = rayOf(pixel.xy);
-  if (way.y <= 0.02) { discard; }
+  // (a discard alone does not end the work)
+  if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0 || way.y <= 0.02) { discard; return vec4f(0.0); }
   // (four samples round the pixel take out the grain of the march)
   let texel = 1.0 / vec2f(textureDimensions(soft));
   let uv = pixel.xy / ${EVERY}.0 * texel;
@@ -169,6 +191,9 @@ export async function createNight(
       { binding: 2, visibility: FRAGMENT, sampler: {} },
     ],
   });
+  const land = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
+  });
   const added = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one' });
   const vertex = { module, entryPoint: 'night_vs' };
   const pipelines = new Map();
@@ -185,7 +210,7 @@ export async function createNight(
     );
   const softly = await device.createRenderPipelineAsync({
     label: 'Arising aurora',
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, land] }),
     vertex,
     fragment: { module, entryPoint: 'curtains_fs', targets: [{ format: SOFT }] },
   });
@@ -199,7 +224,8 @@ export async function createNight(
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
   const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
   let soft = /** @type {GPUTexture|null} */ (null);
-  let [seenGroup, seenView] = [/** @type {GPUBindGroup|null} */ (null), /** @type {any} */ (null)];
+  let [seenGroup, landGroup] = Array.from({ length: 2 }, () => /** @type {GPUBindGroup|null} */ (null));
+  let seenView = /** @type {any} */ (null);
   let lit = false;
   function fit() {
     // (half the canvas is in the view's numbers)
@@ -210,6 +236,16 @@ export async function createNight(
     soft = gpu.texture({ label: 'Arising aurora', format: SOFT, size, usage });
     seenView = null;
     return soft;
+  }
+  /** The bindings of what each pixel's way meets, made again when that is or the aurora's picture. */
+  function fitHits(picture) {
+    if (hits() === seenView) return;
+    seenView = hits();
+    landGroup = device.createBindGroup({ layout: land, entries: [{ binding: 0, resource: seenView }] });
+    seenGroup = device.createBindGroup({
+      layout: seen,
+      entries: [seenView, picture.createView(), sampler].map((resource, binding) => ({ binding, resource })),
+    });
   }
   return {
     name: 'night',
@@ -231,31 +267,23 @@ export async function createNight(
       for (const [i, one] of meteors.entries()) values.set(one, 4 + ROW * i);
       device.queue.writeBuffer(uniform, 0, values);
       stats.uploadedBytes += values.byteLength;
+      const picture = fit();
+      fitHits(picture);
       const pass = encoder.beginRenderPass({
         label: 'Arising aurora',
-        colorAttachments: [{ view: fit().createView(), loadOp: 'clear', storeOp: 'store' }],
+        colorAttachments: [{ view: picture.createView(), loadOp: 'clear', storeOp: 'store' }],
       });
       if (aurora > 0) {
         pass.setPipeline(softly);
         pass.setBindGroup(0, group);
         pass.setBindGroup(1, bound);
+        pass.setBindGroup(2, landGroup);
         pass.draw(3);
       }
       pass.end();
     },
     surface(pass, format) {
       if (!lit || !soft) return;
-      if (hits() !== seenView) {
-        seenView = hits();
-        seenGroup = device.createBindGroup({
-          layout: seen,
-          entries: [
-            { binding: 0, resource: seenView },
-            { binding: 1, resource: soft.createView() },
-            { binding: 2, resource: sampler },
-          ],
-        });
-      }
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
