@@ -464,11 +464,37 @@ function listCells(view, grass, terrain) {
 
 /** A blade as blade_cs leaves it (blades.wgsl), and the corners of one of 3, 2 and 1 lengths. */
 const BLADES = { label: 'blades', bytes: 28, corners: [15, 9, 3], most: [30000, 40000, 1500000], binding: 3 };
-/** The bindings the blades and the flowers read, and `build`, which makes the pipelines of a shader. */
-function bladeShaders(device, formats, rendererStats, blades, flowers) {
+/** A seed head as head_cs leaves it (head_shapes.wgsl): one shape. */
+const HEADS = { label: 'seed heads', bytes: 24, corners: [12, 12, 12], most: [200000, 0, 0], binding: 7 };
+const SEED_EVERY = 15; // blades.wgsl's
+const HEAD_LONG = 0.055; // head_shapes.wgsl's
+/** The seed heads a group of blocks may show at this view, as a job for picked.js, or null: none shows. */
+function headsOf(group, { rings, px }) {
+  const ring = rings[group.ring];
+  if (ring.near * px > (1.25 * HEAD_LONG) / 3) return null;
+  return {
+    first: group.first,
+    count: group.count,
+    many: Math.ceil(group.slots / SEED_EVERY) + ring.sub ** 2,
+    shape: 0,
+  };
+}
+/** What stands in the meadow: its record, the compute and vertex stages that pick and draw it, and the job a group of
+ * blocks makes for it. */
+const KINDS = [
+  {
+    of: BLADES,
+    pick: 'blade_cs',
+    draw: 'blade_vs',
+    jobOf: (g) => ({ first: g.first, count: g.count, many: g.slots, shape: 3 - g.segs }),
+  },
+  { of: HEADS, pick: 'head_cs', draw: 'head_vs', jobOf: headsOf },
+  { of: FLOWERS, pick: 'flower_cs', draw: 'flower_vs', jobOf: flowersOf },
+];
+/** The bindings the kinds all read, and `build`, which makes the pipelines of a shader; `layouts` are each kind's own. */
+function bladeShaders(device, formats, rendererStats, layouts) {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const uniforms = [0, 2, 3, 4, 5, 11, 12, 13, 14];
-  // the blades and the flowers read one set of bindings (blades.wgsl)
   const bindings = device.createBindGroupLayout({
     label: 'Arising blades',
     entries: [
@@ -485,14 +511,16 @@ function bladeShaders(device, formats, rendererStats, blades, flowers) {
   async function build(label, source) {
     const module = await compileWGSL(device, label, source);
     const pipelines = new Map();
-    const picker = (entryPoint, { picks }) =>
-      device.createComputePipelineAsync({
-        label: `${label} ${entryPoint}`,
-        layout: layoutOf(bindings, picks),
-        compute: { module, entryPoint },
-      });
-    const [bladePick, flowerPick] = await Promise.all([picker('blade_cs', blades), picker('flower_cs', flowers)]);
-    rendererStats.pipelineBuilds += 2;
+    const picks = await Promise.all(
+      KINDS.map(({ pick }, i) =>
+        device.createComputePipelineAsync({
+          label: `${label} ${pick}`,
+          layout: layoutOf(bindings, layouts[i].picks),
+          compute: { module, entryPoint: pick },
+        }),
+      ),
+    );
+    rendererStats.pipelineBuilds += KINDS.length;
     const make = (format, entryPoint, { drawn }) =>
       device.createRenderPipelineAsync({
         label: `${label} ${entryPoint} ${format}`,
@@ -503,9 +531,9 @@ function bladeShaders(device, formats, rendererStats, blades, flowers) {
         depthStencil: DEPTH.solid,
       });
     for (const format of formats) {
-      const [blade, flower] = await Promise.all([make(format, 'blade_vs', blades), make(format, 'flower_vs', flowers)]);
-      pipelines.set(format, { blade, flower, bladePick, flowerPick });
-      rendererStats.pipelineBuilds += 2;
+      const draws = await Promise.all(KINDS.map(({ draw }, i) => make(format, draw, layouts[i])));
+      pipelines.set(format, { picks, draws });
+      rendererStats.pipelineBuilds += KINDS.length;
     }
     return pipelines;
   }
@@ -520,9 +548,13 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     picked = '';
     problem(error);
   };
-  const standing = createPicked(device, rendererStats, BLADES, short);
-  const flowers = createPicked(device, rendererStats, FLOWERS, short);
-  const { bindings, build } = bladeShaders(device, formats, rendererStats, standing.layouts, flowers.layouts);
+  const standing = KINDS.map(({ of }) => createPicked(device, rendererStats, of, short));
+  const { bindings, build } = bladeShaders(
+    device,
+    formats,
+    rendererStats,
+    standing.map((kind) => kind.layouts),
+  );
   // The shaders this pass can draw: the page's own, and a bench's variants (addVariant).
   const shaders = new Map([['', await build('Arising blades', code)]]);
   let shader = shaders.get('');
@@ -539,7 +571,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   let listed = { rings: [], groups: [] };
   let terrain = null;
   let terrainCount = 0;
-  let picked = ''; // the listing, the ground and the shader the blades and flowers were picked for
+  let picked = ''; // the listing, the ground and the shader what stands was picked for
   let rule = ''; // the values the blades stand by (`drawn_` and `project_`)
   let key = '';
   const stats = {
@@ -556,7 +588,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     drawnRings: 0,
     /** how many stood of each shape at the last pick read back */
     get stood() {
-      return { blades: standing.stood(), flowers: flowers.stood() };
+      return Object.fromEntries(KINDS.map(({ of }, i) => [of.label, standing[i].stood()]));
     },
   };
 
@@ -627,19 +659,19 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   // a bench may draw only the nearest rings (ringShare under 1)
   const shownRings = () => Math.max(1, Math.ceil(listed.rings.length * ringShare));
 
-  /** Find the blades and the flowers that stand, when the listing, the ground or the shader has changed since last time. */
+  /** Find what stands, when the listing, the ground or the shader has changed since last time. */
   function pick(encoder) {
     if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
     const now = `${key}/${rule}/${terrainCount}/${cover.version}/${shaderName}/${ringShare}`;
     if (now === picked) return;
     picked = now;
-    const { bladePick, flowerPick } = shader.values().next().value;
+    const { picks } = shader.values().next().value;
     const shown = shownRings();
     const groups = listed.groups.filter((g) => g.ring < shown && g.count && g.slots);
-    const work = groups.map((g) => ({ first: g.first, count: g.count, many: g.slots, shape: 3 - g.segs }));
-    standing.pick(encoder, bladePick, shared(), instances, work);
-    const flowering = groups.map((g) => flowersOf(g, listed)).filter((job) => job !== null);
-    flowers.pick(encoder, flowerPick, shared(), instances, flowering);
+    KINDS.forEach(({ jobOf }, i) => {
+      const work = groups.map((g) => jobOf(g, listed)).filter((job) => job !== null);
+      standing[i].pick(encoder, picks[i], shared(), instances, work);
+    });
     // of the listing: how many of these stand is known only on the GPU
     stats.drawnRings = Math.min(shown, listed.rings.length);
     stats.drawnInstances = groups.reduce((n, g) => n + g.count, 0);
@@ -649,8 +681,9 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   function encode(pass, format) {
     const pipeline = shader.get(format);
     pass.setBindGroup(0, shared());
-    standing.draw(pass, pipeline.blade);
-    flowers.draw(pass, pipeline.flower);
+    pipeline.draws.forEach((draw, i) => {
+      standing[i].draw(pass, draw);
+    });
   }
 
   /** Bench only: build another shader for this pass (before any timing); `use` swaps to it. */
@@ -676,8 +709,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
   function destroy() {
     for (const b of buffers ?? []) gpu.free(b);
     if (instances) gpu.free(instances);
-    standing.destroy();
-    flowers.destroy();
+    for (const kind of standing) kind.destroy();
     gpu.free(ringBuffer);
   }
   return { set, setTerrain, pick, encode, destroy, stats, addVariant, use, limitRings };

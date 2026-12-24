@@ -473,7 +473,8 @@ impl Mountains {
             land::meadow_code(self.ground.seed),
             concat!(
                 include_str!("blades.wgsl"),
-                include_str!("flower_shapes.wgsl")
+                include_str!("flower_shapes.wgsl"),
+                include_str!("head_shapes.wgsl")
             )
         )
     }
