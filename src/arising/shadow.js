@@ -161,7 +161,8 @@ function createPeopleLight(device, gpu) {
   });
   let on = true;
   const write = () => {
-    const now = numbers.map((x, i) => (i % 8 === 7 && !on ? 0 : x));
+    // (one whose picture is not drawn yet has no ball round them, and shades nothing)
+    const now = numbers.map((x, i) => (i % 8 === 7 && !(on && numbers[i - 4] > 0) ? 0 : x));
     device.queue.writeTexture({ texture: facts }, now, { bytesPerRow: 32 }, [2, most]);
   };
   write();
