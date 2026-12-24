@@ -67,7 +67,8 @@ fn landDrift(g: vec3f, f: f32) -> f32 {
     let salt = streamSalt(MEADOW_SEED, S_FLOWER_DRIFT);
     let climb = g.y / 7.0 + 2.0 * vnoise(g.xz * 0.013 + 31.0, salt);
     var v = 0.5 * vnoise(vec2f(climb, 7.5), salt) + 0.5 * vnoise(g.xz * 0.021 + 57.0, salt);
-    v += 0.16 * (vnoise(g.xz * 0.11, salt) - 0.5) + 0.12 * (vnoise(g.xz * 0.42, salt) - 0.5);
+    // (the two finer ones move it 0.14 at most: where that cannot reach the edge of a drift they are not asked)
+    if abs(v - 0.54) < 0.17 { v += 0.16 * (vnoise(g.xz * 0.11, salt) - 0.5) + 0.12 * (vnoise(g.xz * 0.42, salt) - 0.5); }
     return mix(0.012, 1.0, smoothstep(0.51, 0.57, v)) * flowerClumps(g.xz, f);
 }
 // here: dense stands at the peaks of the drift, small colonies across it, a few strays between

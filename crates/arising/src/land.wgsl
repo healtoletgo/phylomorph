@@ -44,7 +44,7 @@ fn bareGround(land: ptr<function, Land>, m: vec3f, drawn: f32, fp: f32, share: f
     var wide = LAND_NONE;
     var mid = LAND_NONE;
     var fine = LAND_NONE;
-    if a > 0.0 { wide = mix(LAND_NONE, vnoise3Grad(m * 0.4, salt), a); }
+    if a > 0.0 { wide.w = mix(0.5, vnoise3(m * 0.4, salt), a); }
     if b > 0.0 { mid = mix(LAND_NONE, vnoise3Grad(m * 2.5, salt), b); }
     if c > 0.0 { fine = mix(LAND_NONE, vnoise3Grad(m * 20.0, salt), c); }
     let turf = mix(0.5, smoothstep(0.38, 0.62, 0.5 * wide.w + 0.35 * mid.w + 0.15 * fine.w), max(a, b));
@@ -211,12 +211,17 @@ fn landAt(at: vec3f, slope: vec2f, fp: f32, snow: vec2f) -> Land {
     let thick = cover.x * grassy;
     let normal = normalize(vec3f(-g.x, 1.0, -g.y));
     // (the earth under the blades: the grass's own matter, warmer)
-    let earth = LAND_MEADOW * mix(vec3f(1.0), vec3f(1.4, 1.0, 1.5) * (0.95 + 0.1 * meadowGrain(m.xz, fp)), thick);
-    var land = Land(earth, normal, hollow, ragged(thick, coverRag(at.xz, fp)));
+    var grain = 0.5;
+    if thick > 0.004 { grain = meadowGrain(m.xz, fp); }
+    let earth = LAND_MEADOW * mix(vec3f(1.0), vec3f(1.4, 1.0, 1.5) * (0.95 + 0.1 * grain), thick);
+    // (only where it is neither whole nor none has its edge anything to be ragged with)
+    var stand = thick;
+    if thick * (1.0 - thick) > 0.001 { stand = ragged(thick, coverRag(at.xz, fp)); }
+    var land = Land(earth, normal, hollow, stand);
     // where the land is grass and the meadow is not, its bare ground shows; and under the grass at one's feet, darker
     let away = length(at.xz);
     let open = grassy * max(1.0 - smoothstep(0.2, 0.9, land.stand), 1.0 - smoothstep(4.0, 11.0, away));
-    if open > 0.0 {
+    if open > 0.004 {
         var bed = land;
         bareGround(&bed, m, smoothstep(36.0, 44.0, away), fp, open, cover.y); // (nearer, the stones are real: stones.js)
         land.colour = mix(land.colour, bed.colour * (1.0 - 0.3 * thick), open);

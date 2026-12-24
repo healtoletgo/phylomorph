@@ -48,7 +48,8 @@ fn flowersAt(at: vec3f, how: vec3f) -> vec3f {
     let place = vec3f(at.x, at.y + terrainSea, -at.z);
     flowers_there = 0.0;
     if how.z > 0.5 && coverAt(at.xz).z <= 0.05 { flowers_there = flowerCovers(place, how.x, how.y); }
-    if flowers_there <= 0.0 { return vec3f(0.0); }
+    // (so few change no colour by a step)
+    if flowers_there <= 0.002 { flowers_there = 0.0; return vec3f(0.0); }
     return flowerMean(place);
 }
 /** the share of the grass they cover */
