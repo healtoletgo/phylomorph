@@ -553,3 +553,7 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Pre-merge review of the stored motion: an old motion kept under a new key, a damaged one accepted | 107,008 | bodies |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the plant looks, step 2: a message that told one to write what is refused | 76,276 | plant looks |
 | 2026-12-24 | orin (Opus) | Pre-merge review of the plant looks, steps 3 and 4: advice that was refused when followed, two rates of light through a flower, a large flower drawn as a square | 106,790 | plant looks |
+| 2026-12-24 | orin (Opus) | Third lean and loud review of Arising: the page | 267,495 | lean and loud |
+| 2026-12-24 | orin (Opus) | Third lean and loud review of Arising: the kernel and shaders | 294,782 | lean and loud |
+| 2026-12-24 | orin (Opus) | Third lean and loud review of Arising: the drawn layers | 267,926 | lean and loud |
+| 2026-12-24 | orin (Opus) | Third lean and loud review of Arising: the scene language and the build | 226,664 | lean and loud |
