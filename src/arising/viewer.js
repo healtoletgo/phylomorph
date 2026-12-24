@@ -344,7 +344,7 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
           seeds: runtime.seeds,
           within: runtime.within(),
           kinds: runtime.kinds(),
-          ...{ owners: runtime.owners, clock: runtime.clock, fail },
+          ...{ owners: runtime.owners, clock: runtime.clock, fail, rows: consciousness.going },
           current,
           stop,
         },

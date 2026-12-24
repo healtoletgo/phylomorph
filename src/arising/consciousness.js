@@ -82,10 +82,15 @@ function timeline({ revisit, remove }) {
   function syncArrow() {
     down.hidden = list.scrollHeight - list.clientHeight - list.scrollTop <= 1;
   }
-  list.addEventListener('scroll', syncArrow);
+  /** whether the end is in view, and is to stay so as entries come and the list's room changes */
+  let follows = true;
+  list.addEventListener('scroll', () => {
+    follows = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
+    syncArrow();
+  });
   list.addEventListener('toggle', syncArrow, true);
   list.addEventListener('load', syncArrow, true);
-  new ResizeObserver(syncArrow).observe(list);
+  new ResizeObserver(() => (follows ? latest() : syncArrow())).observe(list);
   const mark = (entry) => {
     const row = element('li');
     const time = element('time', 'thought-caption', shortDate.format(entry.time));
@@ -132,7 +137,6 @@ function timeline({ revisit, remove }) {
     return made.row;
   };
   const update = (notes, events) => {
-    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 6;
     const entries = [...notes, ...events, ...messages].sort((a, b) => a.time - b.time);
     const rows = entries.map(rowFor);
     const listed = new Set(rows);
@@ -142,7 +146,7 @@ function timeline({ revisit, remove }) {
       if (row === at) at = at.nextElementSibling;
       else list.insertBefore(row, at);
     }
-    if (atEnd) latest();
+    if (follows) latest();
     else syncArrow();
   };
   return { viewport, latest, update };
@@ -339,6 +343,8 @@ export function startConsciousness({ id, current, restore, close, diagnostics, f
       moving = false;
     }
   }
+  /** where what goes on now is shown: after the last entry */
+  const going = element('div');
   const back = action('Return to previous view', () => {
     if (previous) void revisit(previous, true);
   });
@@ -384,7 +390,7 @@ export function startConsciousness({ id, current, restore, close, diagnostics, f
     still = 0;
     if (!panel.hidden && !ticker) refresh();
   }
-  host.append(history.viewport, back, write.form);
+  host.append(history.viewport, going, back, write.form);
   new MutationObserver(() => {
     clearTimeout(ticker);
     ticker = 0;
@@ -409,6 +415,7 @@ export function startConsciousness({ id, current, restore, close, diagnostics, f
     present(subject);
   }
   return {
+    going,
     select,
     record,
     present,

@@ -5,6 +5,7 @@
 import { createWords } from './breathing-words.js';
 import { body } from './clock.js';
 import { createMotion } from './motion.js';
+import { createRows } from './process-rows.js';
 import { createProcesses } from './processes.js';
 
 /** seconds a turn of the gaze takes, and the day's run to another hour */
@@ -19,8 +20,29 @@ function moonFrom(v) {
   return up > 0 ? { yaw, pitch: Math.max(14, 0.8 * up), fov: 95 } : null;
 }
 
+/** Real buttons, each made once for what it presses (its key). @param {HTMLElement} box */
+function buttonsIn(box) {
+  /** @type {Map<unknown, HTMLButtonElement>} */
+  const buttons = new Map();
+  function button(key, name, press, hold) {
+    let b = buttons.get(key);
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.onfocus = () => hold(true);
+      b.onblur = () => hold(false);
+      buttons.set(key, b);
+      box.append(b);
+    }
+    b.onclick = press;
+    if (b.textContent !== name) b.textContent = name;
+    return b;
+  }
+  return { buttons, button };
+}
+
 /**
- * @param {{canvas: HTMLCanvasElement, kinds: Record<string, import('./processes.js').Kind>, owners: ReturnType<typeof import('./owners.js').createOwners>, clock: () => number, unpin: () => void, fail: (error: unknown, action: string) => void, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
+ * @param {{canvas: HTMLCanvasElement, kinds: Record<string, import('./processes.js').Kind>, owners: ReturnType<typeof import('./owners.js').createOwners>, clock: () => number, unpin: () => void, fail: (error: unknown, action: string) => void, rows: HTMLElement, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
  *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
@@ -32,6 +54,7 @@ export function createChoices({
   owners,
   clock,
   fail,
+  rows,
   within,
   current,
   change,
@@ -87,6 +110,7 @@ export function createChoices({
     turn: (gaze) => glide(gaze, TURN * 1.4),
     lead: (gaze, first) => turn(gaze, TURN * 1.4, first),
   });
+  const shownRows = createRows(rows, processes);
   function give(seed, shown) {
     const { leaf } = shown;
     if (leaf.leaves) {
@@ -123,25 +147,11 @@ export function createChoices({
   back.onclick = () => open && toPlant(open);
 
   // ---- the buttons over the leaves
-  /** @type {Map<unknown, HTMLButtonElement>} */
-  const buttons = new Map();
-  function button(key, name, press, hold) {
-    let b = buttons.get(key);
-    if (!b) {
-      b = document.createElement('button');
-      b.type = 'button';
-      b.onfocus = () => hold(true);
-      b.onblur = () => hold(false);
-      buttons.set(key, b);
-      box.append(b);
-    }
-    b.onclick = press;
-    if (b.textContent !== name) b.textContent = name;
-    return b;
-  }
+  const { buttons, button } = buttonsIn(box);
   /** Lay each button over what it presses, and take away those whose leaf has gone. */
   function lay() {
     words.tell();
+    shownRows.update();
     if (busy()) return;
     const [w, h] = [canvas.width, canvas.height];
     const scale = canvas.clientWidth / w || 1;

@@ -1,6 +1,6 @@
 # Processes: what is going on
 
-Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Shawn answered its four questions the same day. Steps 1 to 3 are built (src/arising/score.js, time.js, processes.js, owners.js); the view's owner is still motion.js's, until step 6.
+Status: a design, 2026-12-24. Orin sent the first draft back and approved the second with changes, all taken here. Shawn answered its four questions the same day. Steps 1 to 4 are built (src/arising/score.js, time.js, processes.js, owners.js, process-rows.js); the view's owner is still motion.js's, until step 6.
 
 Decided by Shawn, 2026-12-24: a **score** is what is written and a **process** is what is running, and there is no *script*; several processes may run at once, with one owner for each thing they move; a view is where you face, and does not keep its hour; the word for it is `view` everywhere; a bell is one stroke; your own act takes only what you touched; "Sun sweep" goes.
 
@@ -109,6 +109,8 @@ Messages stays a log of what happened. After its last entry, always in view, is 
 
 > **Ten breaths** · breath 4 of 10  [Pause] [Stop]
 > **Time passing** · 1,000×  [Pause] [Stop]
+
+A row also carries whatever else controls its process, as the page's own control does: a bell its volume, a `passing` its rate (Shawn, 2026-12-24).
 
 - The rows are state, not entries. Beginning, ending, being stopped and losing a thing are each one entry in the log.
 - A screen reader hears the log and the breath's words, not the rows' counting.

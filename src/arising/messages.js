@@ -26,6 +26,14 @@ export function message(label) {
     messages.push(entry);
     seen.set(label, entry);
   }
+  told();
+}
+/** Log that something happened, in its place in time: the same again is another entry. @param {string} label */
+export function happened(label) {
+  messages.push({ time: Date.now(), label });
+  told();
+}
+function told() {
   if (messages.length > KEPT) {
     // The oldest go; the first entry says how many, and the copied report carries it.
     const [first] = messages;

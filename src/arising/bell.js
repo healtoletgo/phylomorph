@@ -123,7 +123,7 @@ export function createBell({ attention, clock, still, levels, touch, volume }) {
       give();
     }
     return {
-      /** Sound it. Says that it sounds once it does, or that the browser does not let it. */
+      /** Sound it. Says so when it cannot be heard. */
       async begin() {
         try {
           const { context, out } = made();
@@ -139,7 +139,7 @@ export function createBell({ attention, clock, still, levels, touch, volume }) {
           loud.gain.value = loudness();
           loud.connect(out);
           giveOn();
-          say(Number(volume.value) > 0 ? 'The bell sounds.' : 'The bell sounds, and its volume is at 0.');
+          if (Number(volume.value) === 0) say('The bell sounds, and its volume is at 0.');
         } catch (error) {
           alone(() => {
             throw error;
@@ -213,6 +213,7 @@ export function createBell({ attention, clock, still, levels, touch, volume }) {
     const one = {
       sound,
       prepare: () => alone(step),
+      progress: () => (count > 1 && struck >= 0 ? `stroke ${struck + 1} of ${count}` : ''),
       end,
       /** (what is ringing rings out) */
       stop() {
@@ -250,6 +251,8 @@ export function createBell({ attention, clock, still, levels, touch, volume }) {
       return {
         gaze: { yaw: Math.atan2(stone[0], stone[2]) * degrees, pitch: down + 0.24 * fov, fov },
         moving: () => bells.has(one),
+        progress: one.progress,
+        controls: [volume],
         stop: one.stop,
         end: one.end,
         pause: one.sound.pause,

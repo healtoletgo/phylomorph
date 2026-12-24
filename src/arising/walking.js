@@ -173,6 +173,7 @@ export async function createWalking(context, { rocks, levels, still }) {
       return {
         gaze: { yaw: gaze.yaw, pitch, fov: Math.max(46, gaze.fov) },
         moving: () => now === mine,
+        progress: () => `step ${Math.min(count, Math.floor((time.now() - began) / interval) + 1)} of ${count}`,
         /** (they are put out early) */
         stop() {
           if (now === mine && gone === Infinity) gone = time.now();

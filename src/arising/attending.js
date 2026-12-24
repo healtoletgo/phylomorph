@@ -149,6 +149,14 @@ export function createAttending({ attention, people, bodies, levels, still, far 
       const mine = { seen, breaths, inhale, exhale, began: time.now(), with_, time };
       now = mine;
       [index, sent, gone] = [-1, -1, Infinity];
+      /** Which breath it is, as the breathing tells it, or null. */
+      function stage() {
+        if (now !== mine || gone < Infinity) return null;
+        const breath = inhale + exhale;
+        const t = time.now() - mine.began;
+        const doing = t % breath < inhale ? 'in' : 'out';
+        return { doing, breath: Math.floor(t / breath), count: breaths * seen.length };
+      }
       return {
         ...{ gaze: seen[0].gaze, passed },
         moving: () => now === mine,
@@ -161,13 +169,10 @@ export function createAttending({ attention, people, bodies, levels, still, far 
           end();
           attention.clear();
         },
-        /** Which breath it is, as the breathing tells it, or null. */
-        stage() {
-          if (now !== mine || gone < Infinity) return null;
-          const breath = inhale + exhale;
-          const t = time.now() - mine.began;
-          const doing = t % breath < inhale ? 'in' : 'out';
-          return { doing, breath: Math.floor(t / breath), count: breaths * seen.length };
+        stage,
+        progress() {
+          const at = stage();
+          return at ? `breath ${at.breath + 1} of ${at.count}` : '';
         },
         // (no press is on it: a press is a selection, and takes the light)
       };

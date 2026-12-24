@@ -239,6 +239,10 @@ export async function createBreathing({ device, code, layout, group, formats, de
         },
         end: () => now === mine && end(),
         stage: going,
+        progress() {
+          const at = going();
+          return at && at.breath < of.count ? `breath ${at.breath + 1} of ${of.count}` : '';
+        },
         find: (...at) => now === mine && find(...at),
       };
     },

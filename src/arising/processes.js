@@ -1,14 +1,15 @@
 // @ts-check
 // What is going on: each a leaf being played, that someone began and can pause, resume and stop. Several go on at once, with
 // one owner for each thing they move (meta/design/processes.md).
-import { message } from './messages.js';
+import { happened } from './messages.js';
 import { createTime } from './time.js';
 
 /** @typedef {import('./owners.js').Thing} Thing
  * @typedef {{yaw: number, pitch: number, fov: number}} Gaze
  * What a kind gives for one that begins: where to look; `stop`, gracefully, or `end` at once; and while it goes on, `moving`.
+ * `progress` says how far it is, and `controls` are the page's own that change it.
  * @typedef {{gaze: Gaze, passed?: string, says?: string, moving: () => boolean, stop: () => void, end: () => void,
- *   pause?: () => void, resume?: () => void, stage?: () => any,
+ *   pause?: () => void, resume?: () => void, stage?: () => any, progress?: () => string, controls?: HTMLInputElement[],
  *   find?: (v: any, w: number, h: number, x: number, y: number, finger: number) => boolean}} Playing
  * @typedef {{time: import('./time.js').Time, lit: () => boolean, alone: (work: () => void) => void,
  *   lead: (gaze: Gaze) => void, say: (text: string) => void, home: () => number[]}} With what one that begins is given: its
@@ -52,13 +53,18 @@ export function createProcesses({ kinds, clock, owners, current, turn, lead, unp
   }
   /** those that go on: one that has come to its end is let out */
   const going = () => {
-    for (const one of all) if (alone(one, one.playing.moving) === false) over(one);
+    for (const one of all)
+      if (alone(one, one.playing.moving) === false) {
+        over(one);
+        if (!one.stopped) happened(`${one.name} ended.`);
+      }
     return all;
   };
   /** Stop one, gracefully: it has a second or two still to go, so its time goes on, and it needs nothing any more. Whether it was
-   * not stopped already. @param {Process} one */
-  function stop(one) {
+   * not stopped already. @param {Process} one @param {string} why */
+  function stop(one, why = `${one.name} stopped.`) {
     if (one.stopped) return false;
+    happened(why);
     one.time.resume();
     one.stopped = true;
     one.needs = [];
@@ -82,8 +88,10 @@ export function createProcesses({ kinds, clock, owners, current, turn, lead, unp
   return {
     going,
     kindOf,
+    /** How far one is, in a few words. */
+    progress: (/** @type {Process} */ one) => alone(one, () => one.playing.progress?.()) ?? '',
     /** Which breath one is on, or null. @param {Process} one */
-    stage: (one) => alone(one, () => one.playing.stage?.()) ?? null,
+    stage: (/** @type {Process} */ one) => alone(one, () => one.playing.stage?.()) ?? null,
     stop,
     pause,
     resume,
@@ -109,12 +117,11 @@ export function createProcesses({ kinds, clock, owners, current, turn, lead, unp
       /** @type {Process} */
       const one = {
         ...{ kind, name, time, playing, stopped: false, needs: layer.needs, uses: layer.uses },
-        lost(thing, to) {
-          if (stop(one)) message(`${name} ended: ${to} took the ${thing}.`);
-        },
+        lost: (thing, to) => void stop(one, `${name} ended: ${to} took the ${thing}.`),
       };
       if (playing.passed) say(playing.passed);
       if (playing.says) speak(playing.says);
+      happened(`${name} began.`);
       owners.take(one);
       all = [...all, one];
       if (owners.has('light', one)) unpin();
