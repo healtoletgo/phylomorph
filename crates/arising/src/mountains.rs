@@ -106,7 +106,9 @@ fn landscape(
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
     let background = eye_background(a, &sky, pixel);
     let surface = a.when(a.less(hit, c(0.)), background, || {
-        let [r, g, b, rr, rg, rb, mr, mg, mb, sr, sg, sb, angle, width, blend] = *palette else {
+        let [r, g, b, rr, rg, rb, mr, mg, mb, sr, sg, sb, _, _, _, _, _, _, angle, width, blend] =
+        *palette
+    else {
             panic!("invalid landscape palette")
         };
         let p = a.scale(ray, distance);
@@ -349,10 +351,10 @@ impl Mountains {
         grass: &[f32],
         seed: u32,
     ) -> Result<Self, JsError> {
-        if palette.len() != 15 {
+        if palette.len() != 21 {
             return Err(crate::input::length(
                 "Mountain palette",
-                "15",
+                "21",
                 palette.len(),
             ));
         }
@@ -372,6 +374,12 @@ impl Mountains {
                 "snow red",
                 "snow green",
                 "snow blue",
+                "soil red",
+                "soil green",
+                "soil blue",
+                "pebbles red",
+                "pebbles green",
+                "pebbles blue",
                 "angle",
                 "width",
                 "blend",
@@ -391,7 +399,7 @@ impl Mountains {
             &["grass height, low", "grass height, high"],
         )?;
         let ground = {
-            let &[_, _, _, rr, rg, rb, mr, mg, mb, sr, sg, sb, angle, width, blend] = palette
+            let &[_, _, _, rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] = palette
             else {
                 unreachable!()
             };
@@ -400,6 +408,8 @@ impl Mountains {
                 meadow: linear([mr, mg, mb]),
                 rock: linear([rr, rg, rb]),
                 snow: linear([sr, sg, sb]),
+                soil: linear([er, eg, eb]),
+                pebbles: linear([pr, pg, pb]),
                 at: [angle, width],
                 blend,
                 seed,

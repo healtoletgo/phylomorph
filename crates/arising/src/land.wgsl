@@ -48,7 +48,7 @@ fn bareGround(land: ptr<function, Land>, m: vec3f, drawn: f32, fp: f32, share: f
     if b > 0.0 { mid = mix(LAND_NONE, vnoise3Grad(m * 2.5, salt), b); }
     if c > 0.0 { fine = mix(LAND_NONE, vnoise3Grad(m * 20.0, salt), c); }
     let turf = mix(0.5, smoothstep(0.38, 0.62, 0.5 * wide.w + 0.35 * mid.w + 0.15 * fine.w), max(a, b));
-    var col = mix(vec3f(0.2, 0.15, 0.085), vec3f(0.125, 0.13, 0.05), turf) * (0.7 + 0.6 * fine.w) * (0.8 + 0.4 * mid.w);
+    var col = mix(LAND_SOIL, vec3f(0.125, 0.13, 0.05), turf) * (0.7 + 0.6 * fine.w) * (0.8 + 0.4 * mid.w);
     if litter > 0.0 {
         // Moss on the hummocks, the ochre of old needles in between: a colour only, never lines drawn on the ground.
         let moss = smoothstep(0.32, 0.71, 0.7 * mid.w + 0.3 * fine.w);
@@ -84,7 +84,7 @@ fn bareGround(land: ptr<function, Land>, m: vec3f, drawn: f32, fp: f32, share: f
         var s = vec4f(0.0);
         if seen > 0.0 { s = cellAt(m / (size * vec3f(1.2, 0.8, 1.0)) + 9.1 * f32(k), salt); }
         let lies = mix(0.05, step(0.33, s.x) * smoothstep(0.2, 0.32, s.w), seen) * drawn;
-        col = mix(col, vec3f(0.23, 0.205, 0.155) * (0.8 + 0.4 * (s.y + 0.5) * seen) * (0.7 + 0.6 * fine.w), lies);
+        col = mix(col, LAND_PEBBLES * (0.8 + 0.4 * (s.y + 0.5) * seen) * (0.7 + 0.6 * fine.w), lies);
         let edge = smoothstep(0.04, 0.18, s.w) * (1.0 - smoothstep(0.18, 0.26, s.w)); // the shade at its foot
         col *= 1.0 - 0.35 * drawn * seen * step(0.33, s.x) * edge;
         g -= 0.7 * seen * lies * s.xyz;

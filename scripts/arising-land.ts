@@ -148,6 +148,8 @@ const fixture = {
     rockAt: [rock.at, rock.softness],
     snow: snow.matter.color,
     snowAt: [snow.at, snow.softness],
+    soil: world.soil.color,
+    pebbles: world.pebbles.color,
     meadow: meadow.matter.color,
     water: world.ocean.color,
     sky: { air: world.air.color, horizon: world.horizon, zenith: world.zenith },

@@ -108,3 +108,19 @@ test('a transmission is a share, and what lies on a rock has a colour of its own
   const rock = w.rocks.find((r) => Math.round(r.z) === -411);
   assert.ok(rock?.matter.layers[0] && !rock.matter.layers[0].matter.ends);
 });
+
+test('the ground says its soil and its pebbles', () => {
+  const w = built();
+  near(
+    w.soil.color.map((x) => x ** 2.2),
+    [0.2, 0.15, 0.085],
+  );
+  near(
+    w.pebbles.color.map((x) => x ** 2.2),
+    [0.23, 0.205, 0.155],
+  );
+  const of = (soil: string) => () => world(scene.replace('= ground {', `= ground { soil = ${soil};`), prelude);
+  assert.match(scene, /= ground \{/);
+  assert.match(diagOf('part odd = grass { matter = ranged }', ranged).help, /let mine = .* above the world/);
+  for (const soil of ['grassMatter', 'streamMatter']) assert.throws(of(soil), /takes one matter that lets no light by/);
+});

@@ -116,9 +116,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       `bellstone-estuary.form says eyeHeight = ${estuary.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
     );
   const coming = wind ? loadThings() : null; // (asked for first, and used once the land stands)
-  const { base, rock, meadow, snow, rockAt, snowAt } = estuary.materials;
+  const { base, rock, meadow, snow, soil, pebbles, rockAt, snowAt } = estuary.materials;
   const model = new Mountains(
-    new Float32Array([...base, ...rock, ...meadow, ...snow, ...rockAt, snowAt[1]]),
+    new Float32Array([...base, ...rock, ...meadow, ...snow, ...soil, ...pebbles, ...rockAt, snowAt[1]]),
     estuary.sea,
     wind,
     new Float32Array(estuary.meadow.height),

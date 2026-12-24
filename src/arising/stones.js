@@ -12,10 +12,12 @@ import { estuary } from './shape.js';
 const TALL = 0.62;
 const STANDS = 0.2;
 
+/** a colour of the scene's as the land's shader has it (land.rs) @param {number[]} colour */
+const linear = (colour) => `vec3f(${colour.map((x) => (x ** 2.2).toFixed(6)).join(', ')})`;
 const DRAW = /* wgsl */ `
 @group(1) @binding(0) var<uniform> seed: vec4u;
-const SOIL = vec3f(0.2, 0.15, 0.085);
-const STONE = vec3f(0.23, 0.205, 0.155);
+const SOIL = ${linear(estuary.materials.soil)};
+const STONE = ${linear(estuary.materials.pebbles)};
 struct Corner {
   @builtin(position) clip: vec4f,
   @location(0) at: vec3f,

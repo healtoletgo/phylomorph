@@ -11,6 +11,8 @@ pub(crate) struct Ground {
     pub meadow: [f32; 3],
     pub rock: [f32; 3],
     pub snow: [f32; 3],
+    pub soil: [f32; 3],
+    pub pebbles: [f32; 3],
     /// the slope where rock takes over (radians) and how softly
     pub at: [f32; 2],
     /// how softly the snow begins
@@ -37,8 +39,8 @@ pub(crate) fn set(ground: Ground) {
 pub(crate) fn code(ground: &Ground) -> String {
     let v = |c: [f32; 3]| format!("vec3f({:?}, {:?}, {:?})", c[0], c[1], c[2]);
     format!(
-        "const LAND_MEADOW = {};\nconst LAND_ROCK = {};\nconst LAND_SNOW = {};\nconst LAND_AT = vec2f({:?}, {:?});\nconst LAND_BLEND = {:?};\nconst LAND_SEED = {}u;\nconst LAND_WIND = vec2f(-0.989, 0.148); // the snow's drifts lie across the wind (bellstone-estuary.json, from 81.5 degrees)\n{}",
-        v(ground.meadow), v(ground.rock), v(ground.snow), ground.at[0], ground.at[1], ground.blend, ground.seed,
+        "const LAND_MEADOW = {};\nconst LAND_ROCK = {};\nconst LAND_SNOW = {};\nconst LAND_SOIL = {};\nconst LAND_PEBBLES = {};\nconst LAND_AT = vec2f({:?}, {:?});\nconst LAND_BLEND = {:?};\nconst LAND_SEED = {}u;\nconst LAND_WIND = vec2f(-0.989, 0.148); // the snow's drifts lie across the wind (bellstone-estuary.json, from 81.5 degrees)\n{}",
+        v(ground.meadow), v(ground.rock), v(ground.snow), v(ground.soil), v(ground.pebbles), ground.at[0], ground.at[1], ground.blend, ground.seed,
         include_str!("land.wgsl")
     )
 }
@@ -78,13 +80,13 @@ fn at(place: Vec3, slope: Vec2, snow: [f32; 3], ungrown: f32) -> Land {
     let open =
         grassy * (1. - smooth(0.2, 0.9, thick * (1. - ungrown))).max(1. - smooth(4., 11., away));
     if open > 0. {
-        let soil = Vec3::new(0.2, 0.15, 0.085).lerp(Vec3::new(0.125, 0.13, 0.05), 0.5);
+        let soil = Vec3::from(of.soil).lerp(Vec3::new(0.125, 0.13, 0.05), 0.5);
         let duff = Vec3::new(0.138, 0.069, 0.026)
             .lerp(Vec3::new(0.065, 0.106, 0.019), smooth(0.32, 0.71, 0.5));
         let mut bed = soil.lerp(duff * 0.945, needles);
         for _ in 0..2 {
             bed = bed.lerp(
-                Vec3::new(0.23, 0.205, 0.155) * 0.8,
+                Vec3::from(of.pebbles) * 0.8,
                 0.05 * smooth(36., 44., away),
             );
         }

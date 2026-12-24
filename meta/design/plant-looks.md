@@ -107,12 +107,14 @@ Step 1, 2026-12-24. Different from the page Orin approved:
 
 Measured on the desktop at the phone's size: the plants cost the same as before (0.5 ms looking over the river, 1.0 to 1.3 before the grove), with the same 59 programs, and the scene is worked out in the same time. June, October, January and May, near and far, are the same picture as before, to within what two runs of one build differ by.
 
+Step 2, the same day: the ground's `soil` and `pebbles` are the only place either is said (Landfall's own page, which is frozen, keeps its two in its shaders); the far ground, the kernel's own mean of it and the stones underfoot read them. Two more names in the prelude, `soilMatter` and `pebbleMatter`, as within `ground` the word `matter` is the ground's own. Each takes one matter, and light through it or a layer on it is refused. Their roughness is not read. No picture changed.
+
 ## In what order
 
 Each step is published on its own, with the same picture before and after.
 
 1. (Built.) Colours in ranges and in transmission; `foliage`, `bark`, `autumn`, `leafFall`, `plume`; the four kinds of tree.
-2. `soil` and `pebbles`, each said once.
+2. (Built.) `soil` and `pebbles`, each said once.
 3. `flower`, and `flowers` on the grass.
 4. The blades follow the grass's `matter`.
 
@@ -120,7 +122,7 @@ Done when: no colour of a plant, flower or soil is left in the drawing code but 
 
 ## Language check
 
-- **Words:** new are `foliage`, `bark`, `autumn`, `leafFall`, `plume`, `soil`, `pebbles`, `flower` and its `petalCount`, `petalWidth`, `petals`, `cup`, `middle`, `middleWidth`; and the prelude's names, `pine`, `broadleaf`, `whiteCedar`, `paperBirch`, `needleMatter`, `barkMatter`, `poppy`, `buttercup`, `oxeyeDaisy`, `cornflower`, `mallow`. Kept: `matter`, `width`, `habit` (its value "deciduous" becomes "broadleaf"). `flowers` is already the meadow's flowers, as a thing that can become another; the grass's list says which they are.
+- **Words:** new are `foliage`, `bark`, `autumn`, `leafFall`, `plume`, `soil`, `pebbles`, `flower` and its `petalCount`, `petalWidth`, `petals`, `cup`, `middle`, `middleWidth`; and the prelude's names, `pine`, `broadleaf`, `whiteCedar`, `paperBirch`, `needleMatter`, `barkMatter`, `soilMatter`, `pebbleMatter`, `poppy`, `buttercup`, `oxeyeDaisy`, `cornflower`, `mallow`. Kept: `matter`, `width`, `habit` (its value "deciduous" becomes "broadleaf"). `flowers` is already the meadow's flowers, as a thing that can become another; the grass's list says which they are.
 - **Kinds:** one new form, `flower`, and one new kind of value, `Colors` (see "As built"). Every look is a `Matter`, and can be named, passed, overridden and shared as one.
 - **Kernel:** grows by two generalisations: a range may run between colours, and transmission may be a colour or a range of them. That needs Shawn (choice 2).
 - **Second paths:** closed are the soil and stone colours said twice, autumn said twice, the flowers said twice, and the grass's matter that the blades ignore. Opened: none known.

@@ -171,7 +171,9 @@ test('whitewater can be painted independently, with a bend and optional cover', 
       `world {
         seaLevel = 0m
         groundAtEye = 1m
-        part ground = object { output height: Field = flat(1m); input matter: Matter = plain }
+        part ground = object {
+          output height: Field = flat(1m)
+          input matter: Matter = plain; input soil: Matter = plain; input pebbles: Matter = plain }
         part sky = sky
         part ocean = ocean { level = 0m }
         part foam = whitewater { from = @N/1m; ${stroke} }

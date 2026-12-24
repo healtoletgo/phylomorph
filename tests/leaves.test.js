@@ -16,7 +16,9 @@ const withLeaf = (leaf, how = '') =>
         seaLevel = 0m
         groundAtEye = 1m
         views = [north]
-        part ground = object { output height: Field = flat(1m); input matter: Matter = plain }
+        part ground = object {
+          output height: Field = flat(1m)
+          input matter: Matter = plain; input soil: Matter = plain; input pebbles: Matter = plain }
         part sky = sky
         part ocean = ocean { level = 0m }
         part someone = person { where = @N/15m; ${how} }

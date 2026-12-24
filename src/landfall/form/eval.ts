@@ -1391,6 +1391,8 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
 export interface World {
   height: Node;
   matter: Matter; // the ground's
+  soil: Matter; // where no grass stands
+  pebbles: Matter; // the small stones on it
   sea: number;
   ocean: Matter; // the sea's: colour, roughness, transmission
   air: Matter; // the sky's: its colour tints the air
@@ -1600,9 +1602,32 @@ function plainIn(m: Matter, what: string, at: Span): Matter {
       'type-mismatch',
       at,
       `${what} takes one color and a plain transmission.`,
-      'Write matter(color(0.5, 0.05, 90°, 1), 0.8, 0). Ranges are for plants and rocks.',
+      'Write let mine = matter(color(0.5, 0.05, 90°, 1), 0.8, 0) above the world, and mine here. ' +
+        'Ranges are for plants and rocks.',
     );
   for (const l of m.layers) plainIn(l.matter, what, at);
+  return m;
+}
+/** the matter a form gives for a member that takes one colour and a plain transmission */
+const matterIn = (o: Obj, n: string, what: string, at: Span): Matter =>
+  plainIn(worldValue(o, n, 'matter', at), what, o.members.get(n)?.span ?? at);
+/** one that nothing lies on besides, and nothing shines through */
+function bareIn(o: Obj, n: string, what: string, at: Span): Matter {
+  if (!lookup(o, n))
+    fail(
+      'unbound-input',
+      at,
+      `${what} is not said.`,
+      `Write input ${n}: Matter = plain in it, or make it from ground.`,
+    );
+  const m = matterIn(o, n, what, at);
+  if (m.layers.length || m.transmission !== 0)
+    fail(
+      'type-mismatch',
+      o.members.get(n)?.span ?? at,
+      `${what} takes one matter that lets no light by.`,
+      `Write ${n} = mine, with let mine = matter(color(0.54, 0.04, 80°, 1), 0.9, 0) above the world.`,
+    );
   return m;
 }
 /** a rock's matter, and what lies on it: of a range of colours, the one its number gives it */
@@ -2115,9 +2140,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const seeds: Seed[] = [];
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
-  /** the matter of what has no number of its own */
-  const plain = (o: Obj, what: string): Matter =>
-    plainIn(get(o, 'matter', 'matter'), what, o.members.get('matter')?.span ?? at);
+  const plain = (o: Obj, what: string): Matter => matterIn(o, 'matter', what, at);
   const matterOf = (v: Obj): Matter => {
     const m = given(v, 'matter', at);
     return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
@@ -2257,6 +2280,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     scores,
     height: get(ground, 'height', 'field').node,
     matter: plain(ground, 'The ground'),
+    soil: bareIn(ground, 'soil', "The ground's soil", at),
+    pebbles: bareIn(ground, 'pebbles', "The ground's pebbles", at),
     sea: get(ocean, 'level', 'num').v,
     ocean: plain(ocean, 'The sea'),
     air: plain(sky, 'The air'),
