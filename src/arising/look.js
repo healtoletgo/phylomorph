@@ -178,8 +178,9 @@ export async function createLook(context, current) {
       }
       return whole.createView();
     },
-    /** Draw it so, onto `to`. @param {GPUCommandEncoder} encoder @param {GPUTextureView} to @param {GPUTextureFormat} format */
-    over(encoder, to, format) {
+    /** Draw it so, onto `to`. @param {GPUCommandEncoder} encoder @param {GPUTextureView} to @param {GPUTextureFormat} format
+     * @param {GPURenderPassTimestampWrites | undefined} timestampWrites */
+    over(encoder, to, format, timestampWrites) {
       const far = hits();
       if (!whole || !far) throw new Error('Look: there is no picture to draw from. Call under before over.');
       const t = Math.min(1, Math.max(0, (view()[21] + 0.1) / 0.18));
@@ -195,6 +196,7 @@ export async function createLook(context, current) {
       });
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: to, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+        timestampWrites,
       });
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);

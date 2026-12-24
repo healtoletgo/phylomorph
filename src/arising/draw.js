@@ -235,7 +235,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         timestampWrites: writes && {
           querySet: writes.querySet,
           ...(opens && { beginningOfPassWriteIndex: writes.index + 2 }),
-          ...(closes && { endOfPassWriteIndex: writes.index + 3 }),
+          ...(closes && !aside && { endOfPassWriteIndex: writes.index + 3 }),
         },
       });
     const land = () => {
@@ -267,7 +267,9 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     }
     for (const layer of standing) layer.blended?.(pass, targetFormat);
     pass.end();
-    if (aside) look?.over?.(encoder, view, targetFormat);
+    // (its pass is then the picture's last, and ends its time)
+    const ends = writes && { querySet: writes.querySet, endOfPassWriteIndex: writes.index + 3 };
+    if (aside) look?.over?.(encoder, view, targetFormat, ends);
     return encoder;
   }
 

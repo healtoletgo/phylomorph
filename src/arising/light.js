@@ -15,7 +15,8 @@ import { createLattice } from './noise.js';
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
- *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat) => void,
+ *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
+ *     timestampWrites?: GPURenderPassTimestampWrites) => void,
  *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
  *   setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
  */
