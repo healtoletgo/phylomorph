@@ -10,6 +10,7 @@
       "src/**",
       "!src/landfall/sky/sky/{clouds,celestial,ephemeris,weather,camera,lights,parhelia,noise,turrets}.ts",
       "!src/sound/bells/{compile,generate,math,measure,presets,render,residual,room,types,validate}.ts",
+      "!src/sound/body/engine.ts",
       "scripts/**",
       "design/**/*.ts",
       "tests/**",

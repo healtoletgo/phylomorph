@@ -7,6 +7,7 @@ import { createAttention } from './attention.js';
 import { createBecoming } from './becoming.js';
 import { createBell } from './bell.js';
 import { createBodies } from './bodies.js';
+import { createBreathSound } from './breath-sound.js';
 import { createBreathing } from './breathing.js';
 import { sunAngles } from './clock.js';
 import { createClouds } from './clouds.js';
@@ -29,6 +30,7 @@ import { createSeed } from './seed.js';
 import { createShape, v8 } from './shape.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
 import { amountsOf } from './sky-amounts.js';
+import { createSounds } from './sounds.js';
 import { createStones } from './stones.js';
 import { touched } from './touched.js';
 import { validate } from './validation.js';
@@ -272,6 +274,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let breathing = /** @type {Awaited<ReturnType<typeof createBreathing>>|null} */ (null);
   /** the stones that open into leaves (seed.js), once they lie there */
   const seeds = /** @type {Awaited<ReturnType<typeof createSeed>>[]} */ ([]);
+  const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
+  const sounds = createSounds(volume);
+  const breathSound = createBreathSound(sounds);
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
     const things = await coming;
@@ -300,7 +305,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const air = Promise.all([
       createFalling(target.light, { plants: things.plants, seed: v8.meadow.seed, weather: () => observed }),
       createAirborne(target.light, { seed: v8.meadow.seed }),
-      createBreathing(target.light, { still, wind: windClock }),
+      createBreathing(target.light, { still, wind: windClock, sound: breathSound, volume }),
       createBecoming(target.light, {
         ...{ people: things.people, bodies: people, still },
         leave: (person, share) => leave(person, share),
@@ -357,12 +362,15 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
           levels,
           still,
           far,
+          sound: breathSound,
+          volume,
         }),
       ),
     );
     const touch = (way, distance) => (still() ? null : water?.touch(way, distance));
-    const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
-    bell = await add(light.then((made) => createBell({ attention: made, clock, still, levels, touch, volume })));
+    bell = await add(
+      light.then((made) => createBell({ attention: made, clock, still, levels, touch, sounds, volume })),
+    );
     attention = await add(light);
     walking = await add(createWalking(target.light, { rocks: things.rocks, levels, still }));
     const [falling, airborne, breath, become] = await air;
@@ -521,6 +529,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     },
     destroy() {
       gone = true;
+      sounds.destroy();
       terrain.free();
       model.free();
       shape.destroy();

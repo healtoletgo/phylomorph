@@ -29,11 +29,11 @@ const toward = (place) => {
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
 /**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean,
+ * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement,
  *   far: (way: number[]) => number}} given `people` are things.json's, `levels` the water's; `far`: metres to the land or the sea along a way, 0
  *   for the sky
  */
-export function createAttending({ attention, people, bodies, levels, still, far }) {
+export function createAttending({ attention, people, bodies, levels, still, far, sound, volume }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, with_: import('./processes.js').With, time: import('./time.js').Time}|null} */
   let now = null;
@@ -147,29 +147,37 @@ export function createAttending({ attention, people, bodies, levels, still, far 
       if (!seen.length) return { hidden: passed };
       const { time } = with_;
       const mine = { seen, breaths, inhale, exhale, began: time.now(), with_, time };
+      const breath = sound({ count: breaths * seen.length, inhale, exhale }, mine.began, with_);
       now = mine;
       [index, sent, gone] = [-1, -1, Infinity];
       /** Which breath it is, as the breathing tells it, or null. */
       function stage() {
         if (now !== mine || gone < Infinity) return null;
-        const breath = inhale + exhale;
+        const each = inhale + exhale;
         const t = time.now() - mine.began;
-        const doing = t % breath < inhale ? 'in' : 'out';
-        return { doing, breath: Math.floor(t / breath), count: breaths * seen.length };
+        const doing = t % each < inhale ? 'in' : 'out';
+        return { doing, breath: Math.floor(t / each), count: breaths * seen.length };
       }
       return {
         ...{ gaze: seen[0].gaze, passed },
         moving: () => now === mine,
         /** (the light goes early) */
         stop() {
-          if (now === mine && gone === Infinity) gone = time.now();
+          if (now === mine && gone === Infinity) {
+            gone = time.now();
+            breath.end();
+          }
         },
         end() {
+          breath.end();
           if (now !== mine) return;
           end();
           attention.clear();
         },
         stage,
+        pause: breath.pause,
+        resume: breath.resume,
+        controls: [volume],
         progress() {
           const at = stage();
           return at ? `breath ${at.breath + 1} of ${at.count}` : '';

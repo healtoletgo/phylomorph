@@ -2,14 +2,12 @@
 import { compile } from './bells/engine.ts';
 import { BUILT_IN } from './bells/presets.ts';
 import { createRenderer } from './bells/render.ts';
+import { slices } from './slices.ts';
 
 /** numbers a second: the first is enough for every bell but the highest, in half the memory of the second */
 const RATES = [24_000, 48_000];
-/** milliseconds a slice may take, and numbers worked out between looks at the clock */
-const SLICE = 4;
+/** numbers worked out between looks at the clock */
 const BLOCK = 2048;
-/** how loud the loudest moment is, of 1 */
-const PEAK = 0.8;
 
 export interface Stroke {
   rate: number;
@@ -17,7 +15,7 @@ export interface Stroke {
   channels: Float32Array<ArrayBuffer>[];
 }
 
-/** The stroke of a bell, by its name in Bell & Silence ("Earth"), until it is 60 dB down. */
+/** The stroke of a bell, by its name in Bell & Silence ("Earth"), until it is 60 dB down, as loud as it is there. */
 export async function strike(name: string): Promise<Stroke> {
   const patch = BUILT_IN.find(({ bell }) => bell.name === name);
   if (!patch)
@@ -30,17 +28,11 @@ export async function strike(name: string): Promise<Stroke> {
   const channels = Array.from({ length: plan.channels }, () => new Float32Array(plan.length));
   const [left, right] = channels as [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>?];
   const renderer = createRenderer(plan);
-  let until = performance.now() + SLICE;
+  const rest = slices();
   while (!renderer.done) {
     const [from, to] = [renderer.position, Math.min(plan.length, renderer.position + BLOCK)];
     renderer.next(left.subarray(from, to), right?.subarray(from, to) ?? null);
-    if (performance.now() < until) continue;
-    await new Promise((resolve) => setTimeout(resolve));
-    until = performance.now() + SLICE;
+    await rest();
   }
-  let loudest = 0;
-  for (const channel of channels) for (const x of channel) loudest = Math.max(loudest, Math.abs(x));
-  for (const channel of channels)
-    for (let i = 0; i < channel.length; i++) channel[i] = ((channel[i] ?? 0) * PEAK) / loudest;
   return { rate: plan.sampleRate, channels };
 }

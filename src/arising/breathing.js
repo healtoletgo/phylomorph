@@ -56,9 +56,12 @@ export function stageAt({ count, inhale, exhale }, time) {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{still: () => boolean, wind: {breath: number, at: number}}} given `wind.breath` is what the breath adds to the wind (m/s), and `wind.at` the scene's clock (s)
+ * @param {{still: () => boolean, wind: {breath: number, at: number}, sound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement}} given `wind.breath` is what the breath adds to the wind (m/s), and `wind.at` the scene's clock (s)
  */
-export async function createBreathing({ device, code, layout, group, formats, depth, stats, view }, { still, wind }) {
+export async function createBreathing(
+  { device, code, layout, group, formats, depth, stats, view },
+  { still, wind, sound, volume },
+) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising breathing', code + BREATHING);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -92,7 +95,7 @@ export async function createBreathing({ device, code, layout, group, formats, de
 
   /** the one going on: when it began (s), what it is, where it hangs and where its stone is
    * @type {{began: number, of: Breathing, at: number[], right: number[], up: number[], home: number[],
-   *   let: ({at: number} & typeof drawn) | null, time: import('./time.js').Time, alone: (work: () => void) => void} | null} */
+   *   let: ({at: number} & typeof drawn) | null, time: import('./time.js').Time, sound: import('./breath-sound.js').Sounding, alone: (work: () => void) => void} | null} */
   let now = null;
   let drop = /** @type {number[]|null} */ (null);
   /** as last drawn: the share of the circle laid, how far the drop is on its way from the stone, how far the circle has
@@ -213,12 +216,14 @@ export async function createBreathing({ device, code, layout, group, formats, de
     /** Begin. The drop hangs over the land where one looks, so the gaze comes level, and wide enough for the circle.
      * @param {Breathing} of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin(of, _view, { yaw, pitch, fov }, { time, alone, home }) {
+    begin(of, _view, { yaw, pitch, fov }, with_) {
+      const { time, alone, home } = with_;
       const gaze = { yaw, pitch: Math.min(12, Math.max(4, pitch)), fov: Math.max(45, fov) };
       const [a, b] = [gaze.yaw, gaze.pitch].map((x) => (x * Math.PI) / 180);
       const ahead = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
       const mine = {
         ...{ time, alone, began: time.now(), of, at: ahead.map((x) => AWAY * x), home: home(), let: null },
+        sound: sound(of, time.now() + COME, with_),
         right: [Math.cos(a), 0, -Math.sin(a)],
         up: [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)],
       };
@@ -236,8 +241,15 @@ export async function createBreathing({ device, code, layout, group, formats, de
           const doing = going()?.doing;
           if (!now || !doing || ['gathering', 'home'].includes(doing)) return;
           now.let = { at: time.now(), ...drawn };
+          mine.sound.end();
         },
-        end: () => now === mine && end(),
+        end() {
+          mine.sound.end();
+          if (now === mine) end();
+        },
+        pause: mine.sound.pause,
+        resume: mine.sound.resume,
+        controls: [volume],
         stage: going,
         progress() {
           const at = going();

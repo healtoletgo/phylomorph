@@ -8,9 +8,9 @@ const loud = ({ rate, channels: [sound] }, from, to) => {
 };
 test('a stroke is loud enough, never too loud, and dies away to nothing', async () => {
   const stroke = await strike('Earth');
-  for (const sound of stroke.channels) assert.ok(sound.every((x) => Number.isFinite(x) && Math.abs(x) <= 0.81));
+  for (const sound of stroke.channels) assert.ok(sound.every((x) => Number.isFinite(x) && Math.abs(x) <= 0.36));
   const each = [0, 5, 15, 25, 35].map((from) => loud(stroke, from, from + 5));
-  assert.ok(each[0] > 0.1);
+  assert.ok(each[0] > 0.04);
   for (let i = 1; i < each.length; i++) assert.ok(each[i] < each[i - 1]);
   assert.ok(Math.abs(stroke.channels[0].at(-1)) < 1e-3);
 });

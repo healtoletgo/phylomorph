@@ -29,23 +29,23 @@ const toward = (place) => {
 
 /**
  * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, still: () => boolean, levels: Float32Array,
- *   clock: () => number, touch: (way: number[], distance: number) => unknown, volume: HTMLInputElement}} given
+ *   clock: () => number, touch: (way: number[], distance: number) => unknown, sounds: ReturnType<typeof import('./sounds.js').createSounds>, volume: HTMLInputElement}} given
  *   `clock` is the scene's, seconds; `touch` sends rings over the water from a place; `levels`: the water's
  */
-export function createBell({ attention, clock, still, levels, touch, volume }) {
+export function createBell({ attention, clock, still, levels, touch, sounds, volume }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** the bells going on, each by itself @type {Set<ReturnType<typeof ringing>>} */
   const bells = new Set();
-  const sounds = createBellSound(volume);
+  const bellSound = createBellSound(sounds);
   /** seconds a stroke goes on: as long as it rings, or, with no sound, as its light runs */
-  const long = () => sounds.long() ?? RING.long;
+  const long = () => bellSound.long() ?? RING.long;
   /** One bell, going on. @param {{count: number, interval: number}} of @param {number[]} stone
    * @param {import('./processes.js').With} with_ */
   function ringing(of, stone, with_) {
     const { time, lit, alone } = with_;
     const { count, interval } = of;
     const began = time.now() + 0.05;
-    const sound = sounds.begin(of, began, with_);
+    const sound = bellSound.begin(of, began, with_);
     const shore = shoreOf(land, stone);
     const { way, distance } = toward(stone);
     let stopped = false;
@@ -105,7 +105,6 @@ export function createBell({ attention, clock, still, levels, touch, volume }) {
     },
     destroy() {
       for (const one of bells) one.end();
-      sounds.destroy();
     },
     /** Ring it. @param {{count: number, interval: number}} of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
