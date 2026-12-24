@@ -444,7 +444,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       (!(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))) || target.moving()),
     windClock,
     /**
-     * Bench only: build the picture again without the grass, wind and waves (grass false), and the blades' shader without its
+     * Bench only: build the picture again without the grass and wind (grass false), and the blades' shader without its
      * shading or bend, before any timing. Nothing is shared but the terrain and the device. `showPicture` and
      * `showBladeShader` swap to them (all true is the page's own).
      */

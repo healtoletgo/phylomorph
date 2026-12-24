@@ -3,7 +3,6 @@ mod cover;
 mod day;
 mod example;
 mod expr;
-mod filtered;
 mod grass;
 mod input;
 mod land;
@@ -19,7 +18,6 @@ mod ridge;
 mod scalar;
 mod season;
 mod sky;
-mod waves;
 mod wind;
 pub use expr::*;
 #[cfg(target_arch = "wasm32")]

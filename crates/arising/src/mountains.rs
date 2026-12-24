@@ -7,7 +7,7 @@ use crate::{
     grass, land, light, night, season,
     noise::noise,
     sky::{lens_project, lens_ray},
-    waves, wind, Arena, Plan, F, V, VERTEX,
+    wind, Arena, Plan, F, V, VERTEX,
 };
 use wasm_bindgen::prelude::*;
 
@@ -55,8 +55,8 @@ fn level_share(a: &Arena, slope: [F; 2], angle: f32, width: f32) -> F {
         a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope),
     )
 }
-/// What a bench's picture is built with (true as the page ships it): `grass` is all of the Eye's grass, wind and waves
-/// (the stand's mean, its wind, light and hand-off to the blades, and the sea's waves). Off is not built: the code is
+/// What a bench's picture is built with (true as the page ships it): `grass` is all of the Eye's grass and wind
+/// (the stand's mean, its wind, light and hand-off to the blades). Off is not built: the code is
 /// not there, which is as near as the kernel gets to the picture before the grass.
 #[derive(Clone, Copy, PartialEq)]
 struct Switches {
@@ -80,22 +80,11 @@ fn landscape(
     let hit = a.z(a.point());
     let distance = a.abs(hit);
     let water = a.less(c(0.), hit);
-    let sky_ray = a.when(water, ray, || {
-        let calm = reflected(a, ray, pixel);
-        if !windy || !on.grass {
-            return calm;
-        }
-        // The Eye's sea takes the wind: the waves at the place the look meets the sea, as far as the footprint
-        // resolves them.
-        let frame = wind::frame(a, WIND);
-        // A look that meets the sea at a grazing angle covers a stretch 1/sin(grazing) longer than it is wide (the
-        // sea is flat, so sin(grazing) is the ray's height over its length); a footprint of the width alone lets
-        // waves shorter than the stretch alias into rings about the Eye.
-        let at = a.scale(ray, distance);
-        let stretch = a.div(c(1.), a.clamp(a.abs(a.y(ray)), c(0.01), c(1.)));
-        let footprint = a.mul(a.mul(distance, pixel), stretch);
-        waves::turned(a, calm, &waves::slope(a, &frame, at, footprint))
-    });
+    // (the Eye's own water is laid over its sea, water.js: the sea here shows only until that has come)
+    let sky_ray = match windy {
+        true => ray,
+        false => a.when(water, ray, || reflected(a, ray, pixel)),
+    };
     let sky = Daylight::new(a, sky_ray);
     let arriving = light::Arriving::new(a, LIGHT);
     let (way, direct) = (arriving.way, arriving.direct);
@@ -250,7 +239,8 @@ fn landscape(
         arriving.by_night(a, seen)
     });
     let far = a.when(water, surface, || {
-        ocean(a, ray, background, day, [0.94, 0.99, 1.])
+        let mirrored = if windy { horizon } else { background };
+        ocean(a, ray, mirrored, day, [0.94, 0.99, 1.])
     });
     let seen = light::aerial(a, far, horizon, a.x(weather), distance, height);
     sky.expose(a, seen)
@@ -631,7 +621,7 @@ impl Mountains {
             .chain(self.lights.iter().map(|plan| plan.uniforms().len() as u32))
             .collect()
     }
-    /// Bench only: compile one more picture without the grass, wind and waves (when false), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
+    /// Bench only: compile one more picture without the grass and wind (when false), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
     #[wasm_bindgen(js_name=addVariant)]
     pub fn add_variant(&mut self, grass: bool) -> Result<(), JsError> {
         let on = Switches { grass };

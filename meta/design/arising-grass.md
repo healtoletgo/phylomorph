@@ -44,6 +44,8 @@ causes is exactly the nodes that read time.
 
 ## The waves
 
+*(2026-12-24: gone from the kernel. The Eye's water is its own layer, water.js, and covers this sea wholly; until that has loaded the sea is plain, with the horizon's light in it. What follows is as it was built.)*
+
 The sea's surface takes the wind. Landfall's wave bands are ported: each band is drawn as far as the footprint resolves
 it, and the variance it drops goes to the water's roughness. A gust raises the bands it crosses. The water's existing
 look stays, and the wind adds to it.
@@ -88,6 +90,8 @@ where the Eye looks, and they stay put under a turn.
   even if the Eye moved.
 
 ## One filter: what a footprint shows
+
+*(2026-12-24: only the waves read the variance, so `filtered` went with them. The wind keeps the mean of its gusts, written out in wind.rs.)*
 
 The wind, the waves and the grass each have detail finer than a pixel. Each needs one answer to the same question:
 what does a footprint show? It is written once, as one function in the scene library:

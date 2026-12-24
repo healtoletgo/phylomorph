@@ -3,7 +3,7 @@
 // the wind carries along at its own speed, each octave as far as the footprint resolves it. Position is metres east and north of the Eye; the wind blows toward -(sin from, cos from).
 // Differences from the GLSL: the noise is Arising's own lattice noise (no per-stream salts: each octave has its own
 // lattice offset), and time is an f32 input, so the carry keeps its bits for minutes, not days.
-use crate::{filtered::Filtered, noise::noise, Arena, F, V};
+use crate::{noise::noise, Arena, F, V};
 
 /// The input rows the wind reads: [time (s), mean speed (m/s), bearing it comes from (rad)] and [gust amount, how
 /// far it has blown (m)].
@@ -44,13 +44,6 @@ pub(crate) fn frame_with(a: &Arena, first: usize, still: bool) -> Frame {
     }
 }
 
-pub(crate) struct Wind {
-    /// the velocity, east in x and north in z (y is 0)
-    pub velocity: V,
-    /// the speed in m/s
-    pub speed: F,
-}
-
 // (size along the wind, size across it, lattice offset, weight) as GUSTS in wind.ts
 const GUSTS: [(f32, f32, f32, f32); 3] = [
     (21., 44., 0., 0.48),
@@ -58,12 +51,10 @@ const GUSTS: [(f32, f32, f32, f32); 3] = [
     (2.2, 4.4, 5., 0.18),
 ];
 
-pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
+/// The wind's velocity (m/s), east in x and north in z (y is 0), as far as the footprint resolves its gusts.
+pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> V {
     if w.still {
-        return Wind {
-            velocity: a.v([0., 0., 0.]),
-            speed: w.speed,
-        };
+        return a.v([0., 0., 0.]);
     }
     let c = |x| a.f(x);
     let (x, z) = (a.x(at), a.z(at));
@@ -75,7 +66,7 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
     };
     // the veer's cells are 125 m: a footprint under a few tens of metres sees all of it
     let veer_share = a.sub(c(1.), a.smooth(c(30.), c(125.), footprint));
-    let veer = Filtered::band(a, c(0.), veer_at(at), veer_share, c(0.8), 1. / 12.).mean;
+    let veer = a.mul(veer_at(at), veer_share);
     let (cv, sv) = (
         a.sin(a.add(veer, c(std::f32::consts::FRAC_PI_2))),
         a.sin(veer),
@@ -97,15 +88,9 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
         let n = noise(a, u, v);
         let fade = |len: f32| a.sub(c(1.), a.smooth(c(0.5), c(1.), a.div(footprint, c(len))));
         let share = a.mul(fade(size), fade(wide));
-        let octave = Filtered::band(
-            a,
-            c(0.5 * weight),
-            a.mul(c(weight), a.sub(n, c(0.5))),
-            share,
-            c(weight),
-            1. / 12.,
-        );
-        gusts = a.add(gusts, octave.mean);
+        let swing = a.mul(c(weight), a.sub(n, c(0.5)));
+        let octave = a.add(c(0.5 * weight), a.mul(swing, share));
+        gusts = a.add(gusts, octave);
     }
     let g = a.clamp(
         a.add(c(0.5), a.mul(c(1.35), a.sub(gusts, c(0.5)))),
@@ -116,8 +101,5 @@ pub(crate) fn wind(a: &Arena, w: &Frame, at: V, footprint: F) -> Wind {
         w.speed,
         a.add(a.sub(c(1.), w.amount), a.mul(a.mul(c(2.), w.amount), g)),
     );
-    Wind {
-        velocity: a.scale(dir, speed),
-        speed,
-    }
+    a.scale(dir, speed)
 }

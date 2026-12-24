@@ -36,12 +36,7 @@ pub(crate) fn sunlit(a: &Arena, slope: [F; 2], sun: V) -> F {
 /// The lean the wind gives a blade rooted at `at` (x east, z north): the one wind, for the stand's mean and for every
 /// drawn blade (the Eye's `bend_`).
 pub(crate) fn lean(a: &Arena, w: &Frame, at: V, footprint: F) -> V {
-    let c = |x| a.f(x);
-    let gale = wind(a, w, at, footprint);
-    a.scale(
-        a.vec(a.x(gale.velocity), c(0.), a.z(gale.velocity)),
-        c(GRASS_LEAN),
-    )
+    a.scale(wind(a, w, at, footprint), a.f(GRASS_LEAN))
 }
 
 /// A blade is lost when its length spans this many pixels, whole at twice that (populations.ts BLADE_PX).

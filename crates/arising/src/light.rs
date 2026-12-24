@@ -40,7 +40,7 @@ pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 8] {
     let air = aerial(a, point, horizon, a.x(weather), distance, height);
     let exposed = Daylight::new(a, a.v([0., 1., 0.])).expose(a, point);
     let w = wind::frame(a, rows.wind);
-    let blown = wind::wind(a, &w, place, a.x(point)).velocity;
+    let blown = wind::wind(a, &w, place, a.x(point));
     let clear = Daylight::new(a, point).air;
     [
         direct,

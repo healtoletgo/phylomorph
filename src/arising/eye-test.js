@@ -72,7 +72,7 @@ const WARM = 6;
 // frame let its clock fall, the lighter the row the lower (2026-12-24: one picture read 0.95 and 2.20 ms). Its frames are
 // all queued at once, and the row is the whole span over their number; a first lot, not counted, brings the clock up.
 // Every row but the reference is measured with the blades off, so the picture's own cost shows. The switches are values
-// in one table (true = as normal), compiled out, never branched on: grassCode (all the Eye's grass, wind and waves left
+// in one table (true = as normal), compiled out, never branched on: grassCode (all the Eye's grass and its wind left
 // out of the picture: the kernel's nearest to the picture before the grass). The hits pass marches the bare ground (no
 // raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
 // The layers are switched by leaving one's draws out.
