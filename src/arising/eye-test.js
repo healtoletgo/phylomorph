@@ -60,9 +60,9 @@ const FRAMES = 20;
 // picture writes no frag_depth and has no depth attachment) and grassCode (all the Eye's grass, wind and waves left out
 // of the picture: the kernel's nearest to the picture before the grass). The hits pass marches the bare ground (no
 // raised grass layer), so it has no switch. The reference row has the blades on, for their listing.
-// The layers (water, plants, rocks, stones) are switched by leaving one's draws out; with depthWrite off there is no depth
+// The layers (water, plants, rocks, stones, clouds) are switched by leaving one's draws out; with depthWrite off there is no depth
 // to test them against, so all of them are out and its row says so.
-const LAYERS = ['water', 'plants', 'rocks', 'stones'];
+const LAYERS = ['water', 'plants', 'rocks', 'stones', 'clouds'];
 const SWITCHES = ['depthWrite', 'grassCode', ...LAYERS];
 const SAID = { depthWrite: 'depthWrite and every layer' };
 const ROWS = [

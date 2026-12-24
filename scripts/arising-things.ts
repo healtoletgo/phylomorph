@@ -1,6 +1,7 @@
 // What stands on the V8 land: Landfall's own scene (src/landfall/scenes/v8.form), evaluated once at build time, in
 // Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
+import { resolveWeather } from '../src/landfall/sky/sky/weather.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { world } from '../src/landfall/world.ts';
@@ -23,7 +24,19 @@ interface Matter {
   clear: number;
 }
 
-export function things(): { plants: unknown[]; rocks: unknown[]; water: Water } {
+/** The sky's weather as amounts, 0 to 1: each kind of cloud, how much of the sky they hide, the wind, the haze. */
+export interface Sky {
+  clouds: Record<string, number>;
+  cover: number;
+  wind: number;
+  haze: number;
+}
+const skyOf = (weather: object): Sky => {
+  const { clouds, cloudCover, wind, haze } = resolveWeather(weather);
+  return { clouds, cover: cloudCover, wind, haze };
+};
+
+export function things(): { plants: unknown[]; rocks: unknown[]; water: Water; sky: Sky } {
   const w = world(
     readFileSync('src/landfall/scenes/v8.form', 'utf8'),
     readFileSync('src/landfall/prelude.form', 'utf8'),
@@ -38,6 +51,7 @@ export function things(): { plants: unknown[]; rocks: unknown[]; water: Water } 
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
   return {
+    sky: skyOf(v8.weather),
     water: {
       ...{ river: water(w.river), sea: water(w.ocean) },
       strokes: w.whitewater,

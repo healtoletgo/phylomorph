@@ -1,0 +1,375 @@
+// The fair-weather cumulus of Landfall's sky (src/landfall/sky/sky: pass/low.glsl, clouds.glsl, cloudlight.glsl) in WGSL.
+// The model is takustaqu/atmosphere's (MIT, src/landfall/sky/LICENSE), whose reasons stand beside the original. This is
+// what is left of it for a sky whose only cloud is cumulus, drawn dry and with no storm: the terms the other genera, the
+// rain and the lightning bring are nothing here and left out. Its colours are the screen's, as there: a cloud is laid over
+// the picture as the screen shows it.
+
+export const CLOUDS = /* wgsl */ `
+struct Air { drift: f32, change: f32, wind: f32, cover: f32, cumulus: f32, haze: f32, spare: vec2f }
+@group(1) @binding(0) var<uniform> air: Air;
+@group(1) @binding(1) var lattice: texture_2d<f32>;
+@group(1) @binding(2) var smoothly: sampler;
+@group(2) @binding(0) var hits: texture_2d<f32>;
+
+const ALT_LOW = 0.95;
+const FBM_MAX = 0.96875;   // the most five octaves come to
+const CU_ENV = 0.45;
+const CU_L = 2.0;
+const CU_ALT = ALT_LOW * 2.5 / CU_L;
+const CU_STR = 1.15;
+const CU_K = 1.0;
+const CU_KF = 2.0;
+const CU_LEAN = 0.35;
+const CU_M = 0.15;
+const CU_W = 0.06;
+const CU_BACK = 1.0;
+const CU_BACK_DAY = 1.3;
+const CU_FR = 0.16;
+const CU_FTAIL = 0.10;
+const CU_FV = 0.36;
+const CU_SOFT = 0.07;
+
+// GLSL's smoothstep, whose edges may fall as well as rise
+fn step_(a: f32, b: f32, x: f32) -> f32 {
+  let t = clamp((x - a) / (b - a), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+fn lump(p: vec2f) -> f32 {
+  let i = floor(p);
+  var f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return textureSampleLevel(lattice, smoothly, (i + f + 0.5) / 256.0, 0.0).r;
+}
+// the same, blended here (the sampler's few steps would rule a fibre with terraces)
+fn fine(p: vec2f) -> f32 {
+  let i = floor(p);
+  var f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  let c = vec2i(i);
+  let a = textureLoad(lattice, c & vec2i(255), 0).r;
+  let b = textureLoad(lattice, (c + vec2i(1, 0)) & vec2i(255), 0).r;
+  let d = textureLoad(lattice, (c + vec2i(0, 1)) & vec2i(255), 0).r;
+  let e = textureLoad(lattice, (c + vec2i(1, 1)) & vec2i(255), 0).r;
+  return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
+}
+// the sum of the first octaves, and in y its three coarsest alone, the third at twice its weight
+fn sums(at: vec2f, octaves: i32) -> vec2f {
+  var p = at;
+  var v = 0.0;
+  var coarse = 0.0;
+  var a = 0.5;
+  for (var i = 0; i < octaves; i++) {
+    let n = lump(p);
+    v += a * n;
+    if (i == 1) { coarse = v; }
+    if (i == 2) { coarse += 2.0 * a * n; }
+    p = p * 2.03 + vec2f(17.3, 9.1);
+    a *= 0.5;
+  }
+  return vec2f(v, coarse);
+}
+fn fbm(p: vec2f) -> f32 { return sums(p, 5).x; }
+fn fbm4(p: vec2f) -> f32 { return sums(p, 4).x; }
+fn fbm2(p: vec2f) -> f32 { return lump(p) * 0.667 + lump(p * 2.03 + vec2f(17.3, 9.1)) * 0.333; }
+fn drifting() -> vec2f { return vec2f(air.change * 0.33, -air.change * 0.21); }
+
+fn cuLump(q: vec2f) -> f32 { return 0.28 + step_(0.35, 0.80, lump(q * 0.9 + 31.7)) * 0.85; }
+struct Field { d: vec4f, q: vec2f, form: f32 }   // the field with its lumps, how lit, its detail, the field without them
+fn cuField(cuv: vec2f, churn: f32, ldir: vec2f, edge: f32, clear: f32, lit: bool) -> Field {
+  let q = cuv + (0.30 + churn * 0.34) * vec2f(fbm4(cuv * 1.6 + air.change), fbm4(cuv * 1.6 - air.change * 0.8));
+  let top = cuLump(q);
+  let base = fbm(q);
+  let middle = (base * 0.64 + 0.47 * 0.36 - 0.5) * 2.2 + 0.5;
+  let most = mix((base * 0.64 + FBM_MAX * 0.36 - 0.5) * 2.2 + 0.5, top, CU_ENV);
+  if (most <= clear) { return Field(vec4f(most, 0.0, 0.47, middle), q, 0.0); }
+  let inner = step_(edge + 0.08, edge + 0.30, mix(middle, top, CU_ENV)) * 0.8;
+  let drift = drifting();
+  let detail = sums(q * 3.3 + 17.0 + drift, 5);
+  let own = base * 0.64 + mix(detail.x, 0.47, inner) * 0.36;
+  let field = (own - 0.5) * 2.2 + 0.5;
+  let whole = mix(field, top, CU_ENV);
+  if (!lit || whole <= clear) { return Field(vec4f(whole, 0.0, detail.x, field), q, 0.0); }
+  let ql = q + ldir * 0.16;
+  let toward = fbm(ql) * 0.64 + mix(fbm(ql * 3.3 + 17.0 + drift), 0.47, inner) * 0.36;
+  let topL = cuLump(ql);
+  let sunlit = clamp(mix((own - toward) * 2.2, top - topL, CU_ENV) * 1.2, -1.0, 1.0);
+  return Field(vec4f(whole, sunlit, detail.x, field), q, (detail.y - 0.5) * 2.3 + (top - topL) * 0.8);
+}
+// one of a fibre's three grains: turned, sheared, and gone where the picture cannot hold it
+fn grain(p: vec2f, turn: vec2f, scale: vec2f, seed: vec2f) -> f32 {
+  let r = vec2f(turn.x * p.x - turn.y * p.y, turn.y * p.x + turn.x * p.y) * scale;
+  return fine(vec2f(r.x + 0.38 * r.y, r.y) + seed) - 0.5;
+}
+fn held(scale: vec2f, foot: vec2f) -> f32 {
+  return step_(2.0, 5.0, min(1.0 / (scale.x * foot.x), 1.0 / (scale.y * foot.y)));
+}
+fn cuFibre(p: vec2f, foot: vec2f, bend: f32, ripple: bool) -> vec3f {
+  let u = vec2f(p.x, p.y + bend * 1.45 + 0.05 * sin(p.x * 3.3 + p.y * 1.7 + bend * 11.0)
+    + 0.012 * sin(p.x * 9.1 - p.y * 4.3 + bend * 23.0));
+  let f0 = vec2f(1.2, 17.0);
+  let f1 = vec2f(2.0, 47.0);
+  let f2 = vec2f(3.2, 125.0);
+  let h = vec3f(held(f0, foot), held(f1, foot), held(f2, foot));
+  let w = vec3f(0.26, 0.38, 0.46) * h;
+  var v = 0.0;
+  if (h.x > 0.0) { v += w.x * grain(u, vec2f(0.990, -0.139), f0, vec2f(17.3, 9.1)); }
+  if (h.y > 0.0) { v += w.y * grain(u, vec2f(0.994, 0.105), f1, vec2f(34.6, 18.2)); }
+  if (h.z > 0.0) { v += w.z * grain(u, vec2f(0.984, -0.176), f2, vec2f(51.9, 27.3)); }
+  v *= 0.62 / sqrt(max(dot(w, w), 0.015));
+  var r = 0.0;
+  let rows = vec2f(58.0, 5.0);
+  if (ripple) {
+    let k = held(rows, foot);
+    if (k > 0.0) { r = k * grain(vec2f(p.x + bend * 0.7, u.y), vec2f(0.91, -0.42), rows, vec2f(53.1, 29.7)); }
+  }
+  return vec3f(0.5 + v, step_(0.0, 0.5, h.x + h.y), 0.5 + r * 1.3);
+}
+// the ragged pieces a growing lump sheds
+fn cloudField(cuv: vec2f, churn: f32, ldir: vec2f, edge: f32, ramp: f32, clear: f32) -> vec3f {
+  let q = cuv + (0.30 + churn * 0.34) * vec2f(fbm(cuv * 1.6 + air.change), fbm(cuv * 1.6 - air.change * 0.8));
+  let drift = drifting();
+  let base = fbm(q);
+  let most = (base * 0.72 + FBM_MAX * 0.28 - 0.5) * 2.2 + 0.5;
+  if (most <= clear) { return vec3f(0.0, 0.0, most); }
+  let whole = (base * 0.72 + fbm(q * 3.3 + 17.0 + drift) * 0.28 - 0.5) * 2.2 + 0.5;
+  var lit = 0.0;
+  if (whole > clear) {
+    let ql = q + ldir * 0.16;
+    lit = clamp((whole - fbm(ql) * 0.72 - fbm(ql * 3.3 + 17.0 + drift) * 0.28) * 2.5, -1.0, 1.0);
+  }
+  return vec3f(step_(edge - 0.01, edge + ramp, whole), lit, whole);
+}
+fn planeUV(rd: vec3f, up: f32, alt: f32, wind: f32) -> vec2f { return rd.xz / up * alt + vec2f(wind, wind * 0.15); }
+fn planeFoot(rd: vec3f, up: f32, alt: f32) -> vec2f {
+  let level = normalize(rd.xz + vec2f(1e-5));
+  return pixelSize() * alt / up * sqrt(1.0 + (1.0 / (up * up) - 1.0) * level * level);
+}
+fn apart(a: vec3f, b: vec3f, squash: f32) -> f32 {
+  let s = vec3f(1.0, squash, 1.0);
+  return acos(clamp(dot(normalize(a * s), normalize(b * s)), -1.0, 1.0));
+}
+fn corona(a: f32) -> vec3f {
+  let d = a * 57.2958;
+  var c = vec3f(0.86, 0.92, 1.0);
+  c = mix(c, vec3f(1.10, 0.55, 0.32), step_(1.3, 2.2, d) * (1.0 - step_(2.6, 3.4, d)));
+  c = mix(c, vec3f(0.50, 0.95, 0.95), step_(2.8, 3.5, d) * (1.0 - step_(3.8, 4.4, d)));
+  c = mix(c, vec3f(1.05, 0.50, 0.60), step_(4.0, 4.6, d) * (1.0 - step_(5.0, 5.8, d)));
+  return mix(vec3f(1.0), c, exp(-d / 6.0));
+}
+/** what lights a cloud: worked out once a pixel */
+struct Lit {
+  day: f32, sunset: f32, gloom: f32, sunLimb: f32, sunForward: f32,
+  cloudSun: vec3f, ambient: vec3f, glow: vec3f, sun: vec3f, shade: vec3f, moon: vec3f,
+}
+fn litBy(rd: vec3f, sun: vec3f) -> Lit {
+  var l: Lit;
+  l.day = step_(-0.17, 0.14, sun.y);
+  l.sunset = step_(0.35, 0.02, abs(sun.y));
+  l.gloom = air.wind * 0.7;
+  l.cloudSun = mix(vec3f(1.05, 1.0, 0.95), vec3f(1.15, 0.50, 0.22), l.sunset)
+    * mix(vec3f(1.0), vec3f(1.0, 0.72, 0.58), step_(0.02, -0.06, sun.y));
+  // from the drawn disc's edge (celestial.ts, CORONA_LIMB)
+  let angle = acos(clamp(dot(rd, sun), -1.0, 1.0));
+  l.sunLimb = max(angle - 1.05 / sqrt(sunFalloff()), 0.0);
+  l.sunForward = l.day * step_(-0.02, 0.08, sun.y) * (exp(-l.sunLimb / 0.10) + exp(-l.sunLimb / 0.20) * 0.40)
+    * step_(0.30, 0.18, l.sunLimb);
+  let up = step_(-0.035, 0.015, sun.y);
+  l.ambient = mix(vec3f(0.035, 0.045, 0.07), vec3f(0.68, 0.73, 0.82), l.day);
+  l.glow = vec3f(0.30, 0.17, 0.13) * l.sunset * (1.0 - l.day) * (1.0 - up * 0.7);
+  l.sun = l.cloudSun * max(l.day, l.sunset * 0.9) * up;
+  l.shade = (l.ambient + l.glow) * vec3f(0.50, 0.54, 0.64) + vec3f(0.02, 0.03, 0.05);
+  // (no moon yet: a moonless night's)
+  l.moon = vec3f(0.10, 0.12, 0.18) * (1.0 - l.day) * 0.3;
+  return l;
+}
+fn cloudColor(l: Lit, den: f32, lit: f32, thick: f32) -> vec3f {
+  let diffuse = step_(0.55, 0.95, air.cover);
+  let litE = lit * (1.0 - diffuse * 0.75);
+  var c = l.ambient + l.glow + l.sun * (0.42 + 0.45 * litE);
+  let sh = thick * (0.62 - diffuse * 0.28) * (0.75 + 0.25 * (1.0 - litE));
+  c = mix(c, l.shade, clamp(sh, 0.0, 0.85));
+  c += l.moon * (0.3 + 0.4 * litE);
+  let whole = clamp(thick, 0.0, 1.0);
+  let forward = l.sunForward * 0.6 * (1.0 - l.gloom);
+  if (forward > 0.0) {
+    // the colours of a thin edge near the sun
+    let fringe = step_(0.04, 0.30, den) * (1.0 - step_(0.55, 0.95, den)) * (1.0 - whole * 0.6);
+    let phase = l.sunLimb * 1.5 + (1.0 - den) * 3.4 + thick * 0.8;
+    let wide = 1.5 + 4.2 * abs(fract(phase) * 2.0 - 1.0);
+    let hue = mix(corona(l.sunLimb), corona(wide / 57.2958), step_(0.015, 0.05, l.sunLimb));
+    let tint = max(mix(vec3f(1.0), hue / max(dot(hue, vec3f(0.30, 0.59, 0.11)), 0.1), 2.2), vec3f(0.0));
+    let through = (1.0 - whole * 0.85) * (1.0 - den * 0.45);
+    c = mix(c, l.cloudSun * 0.94 * tint, clamp(forward * fringe * through * 1.7, 0.0, 0.85));
+  }
+  c += l.cloudSun * den * (1.0 - den) * 4.0 * max(litE, 0.0) * (1.0 - diffuse) * 0.35 * max(l.day, l.sunset * 0.5);
+  return mix(c, vec3f(0.09, 0.10, 0.12) + vec3f(0.10) * l.day, l.gloom * 0.85);
+}
+
+/** the clouds toward rd (x east, y up, z north): their colour, times what they cover, and the share of the sky they let by */
+fn cloudsToward(rd: vec3f, sun: vec3f, behind: vec3f) -> vec4f {
+  var cC = vec3f(0.0);
+  var cT = 1.0;
+  let up = max(rd.y, 0.03);
+  let cu = air.cumulus;
+  if (rd.y <= 0.0 || cu <= 0.02) { return vec4f(cC, cT); }
+  let l = litBy(rd, sun);
+  let churn = clamp(air.wind * 0.9, 0.0, 1.0);
+  let ldir = normalize(sun.xz + vec2f(1e-4));
+  let wob = air.wind * 0.01 * vec2f(sin(air.drift * 10.0 + rd.y * 8.0), cos(air.drift * 7.4 + rd.x * 6.0));
+  let solid = step_(0.02, 0.30, cu);
+  let ramp = (0.08 + 0.14 * (1.0 - up) + 0.14) * 0.6;
+  let patchy = fbm2(planeUV(rd, up, ALT_LOW * 2.5, air.drift * 0.7) * 0.045 + 61.0) - 0.5;
+  let edge = 0.88 - cu * 0.52 + patchy * 0.34 * (1.0 - step_(0.55, 0.9, cu));
+  // a slab: its base, and the climb above it
+  let stretch = vec2f(1.0 / CU_STR, 1.0);
+  let cuK = min(CU_K, CU_KF / max(length(rd.xz) / up * CU_ALT, 1e-3));
+  let cuv = (planeUV(rd, up, CU_ALT, air.drift / CU_L) + wob) * stretch;
+  let tuv = (planeUV(rd, up, CU_ALT * (1.0 + cuK), air.drift / CU_L) + wob + vec2f(CU_LEAN * cuK * CU_ALT, 0.0)) * stretch;
+  let below = cuField(cuv, churn, ldir, edge, edge - CU_M - 0.01, false);
+  let over = cuField(tuv, churn, ldir, edge, edge - CU_SOFT - 0.05, true);
+  let low = max(below.d.x, edge - CU_M);
+  let tl = over.d;
+  let h0 = low - edge;
+  var hmax = h0;
+  var lm = 0.0;
+  var lt = 0.0;
+  for (var k = 1; k < 4; k++) {
+    let u = f32(k) / 3.0;
+    let lk = cuLump(mix(below.q, over.q, u));
+    if (k == 1) { lm = lk; }
+    lt = lk;
+    hmax = max(hmax, mix(mix(below.d.w, tl.w, u), lk, CU_ENV) - edge - CU_W * u * u);
+  }
+  if (hmax <= -CU_FR - 0.05) { return vec4f(cC, cT); }
+  let uHit = clamp(-h0 / max(hmax - h0, 0.02), 0.0, 1.0);
+  let sunAng = acos(clamp(dot(rd, sun), -1.0, 1.0));
+  // with the sun behind it a cloud is dark within and bright at its rim
+  let dayW = step_(0.30, 0.50, sun.y);
+  let gate = step_(-0.05, 0.03, sun.y) * (1.0 - step_(0.55, 0.95, air.cover));
+  let away = apart(rd, sun, mix(0.5, 1.0, step_(0.15, 0.60, sun.y)));
+  let reach = mix(CU_BACK, CU_BACK_DAY, dayW);
+  let back = (1.0 - step_(0.30, reach, away)) * gate;
+  let backD = (1.0 - step_(0.70, reach, away)) * gate;
+  var shade = vec3f(0.0);
+  var rim = vec3f(0.0);
+  if (back > 0.0) {
+    shade = mix(l.shade, l.ambient + l.glow, 0.40) + l.moon * 0.3;
+    rim = mix(l.cloudSun, vec3f(1.0, 0.86, 0.58), 0.35 * l.sunset) * (1.45 + 0.6 * exp(-sunAng * 5.0));
+  }
+  var den = step_(-CU_SOFT - 0.01, ramp - CU_SOFT, hmax);
+  if (den < 0.97 && l.gloom < 1.0) {
+    let fp = mix(cuv, tuv, 1.0 / 3.0);
+    let bend = fine(vec2f(fp.x * 1.05, fp.y * 1.25 - air.change * 0.014) + vec2f(23.1, 88.3)) - 0.5;
+    let fray = step_(-0.08, 0.22, bend);
+    if (fray > 0.0) {
+      let falls = cuLump(mix(below.q, over.q, 1.0 / 3.0) - vec2f(0.40, 0.06)) - lm;
+      let env = step_(-CU_FR, 0.02, hmax + CU_FTAIL * max(falls, 0.0));
+      if (env > 0.14) {
+        let fb = cuFibre(fp, planeFoot(rd, up, CU_ALT * (1.0 + cuK / 3.0)), bend, env < 0.7);
+        let rp = 0.70 * (1.0 - step_(0.25, 0.70, env));
+        let tex = fb.x * mix(1.0, 0.72 + 0.56 * fb.z, rp);
+        let hold = fb.y * fray * mix(0.55, 1.0, step_(-0.20, 0.12, falls));
+        let thin = max(0.97 - den, 0.0) * (1.0 - step_(0.0, 0.16, hmax));
+        let lo = 0.56 - 0.50 * env;
+        let veil = max(env * sqrt(env) - 0.05, 0.0) * (0.18 + 0.82 * step_(lo, lo + 0.48, tex))
+          * CU_FV * mix(0.8, 1.2, back) * hold * (1.0 - l.gloom);
+        den = 1.0 - (1.0 - den * mix(1.0, 0.12 + 0.88 * step_(0.08, 0.92, tex), thin * hold)) * (1.0 - veil);
+      }
+    }
+  }
+  // the air between: the far ones go into the sky they stand before
+  let hazy = 1.0 - exp(-(0.35 + 0.40 * air.haze) * 0.05 / up);
+  let faded = step_(0.03, 0.12, rd.y);
+  if (den > 0.0) {
+    let az = dot(normalize(rd.xz + vec2f(1e-5)), ldir);
+    let side = (1.0 - step_(0.35, 0.85, sun.y)) * (1.0 - step_(0.15, 0.65, rd.y));
+    let undW = dayW * gate;
+    let undF = step_(-0.02 - 0.13 * undW, 0.04 + 0.10 * undW, h0);
+    let thick = step_(0.0, 0.40, hmax);
+    let tau = (14.0 * max(hmax + CU_SOFT, 0.0) + 0.2) * (1.0 + (tl.z - 0.47) * 1.6 * thick);
+    let hg = 0.64 / pow(1.36 - 1.2 * cos(sunAng), 1.5);
+    let forward = tau * exp(-tau) * hg * gate * (1.0 - l.gloom);
+    let deep = 1.0 - exp(-tau / 2.6);
+    let opq = step_(0.25, 0.85, den);
+    let shadeF = (1.0 - step_(0.12, 0.55, uHit)) * mix(0.20, 0.90, thick) * opq
+      * (1.0 - 0.6 * max(-az, 0.0) * step_(0.05, 0.25, sun.y));
+    let crease = (1.0 - step_(0.30, 0.50, tl.z)) * step_(0.4, 0.8, uHit) * thick;
+    let there = step_(edge - CU_SOFT - 0.05, edge - CU_SOFT + 0.02, tl.x);
+    let steep = clamp(tl.y * 3.0, -1.0, 1.0);
+    var wlit = (tl.y + steep * 1.6 * (1.0 - az * az) * side * 0.5) * there - az * 0.30 * side + 0.30 - crease * 0.45;
+    wlit = mix(wlit, -0.35, shadeF);
+    let thickB = step_(0.10, 0.55, h0) * mix(0.50, 0.90, step_(0.35, 0.75, cu));
+    let under = step_(0.30, 0.02, sun.y);
+    let blit = mix(0.30, mix(-0.35, 0.45, under), opq);
+    let bsh = mix(0.15, 1.0, thickB) * (1.0 - 0.8 * under) * opq;
+    var c = cloudColor(l, den, mix(wlit, blit, undF), mix(shadeF * 0.95 + thick * 0.12 + crease * 0.25, bsh, undF));
+    if (back > 0.0) {
+      var dA = 0.0;
+      var dB = 0.0;
+      if (dayW * backD > 0.0) {
+        let near = step_(0.10, 0.40, up);
+        let form = over.form * there;
+        let lowly = step_(-0.6, 0.1, lm - lt + form * 0.25);
+        let foot = lowly * step_(-0.02, 0.50, hmax + form * 0.06);
+        let crest = 0.83 + 0.45 * max(form, form * mix(0.5, 1.0, lowly)) - 0.14 * thick;
+        let bottom = mix(0.42, 0.08, step_(0.45, 1.1, lm));
+        let T = clamp(mix(crest, bottom, foot * mix(0.55, 1.0, near)), 0.0, 1.0);
+        let M = mix(0.86, 1.0, T) * deep;
+        dA = 0.62 * (1.0 - deep) + 0.60 * T * M;
+        dB = mix(mix(1.0, 0.70, near), 0.52, T) * M;
+      }
+      let dark = mix(rim * 0.62, shade * mix(1.05, 0.88, thick), deep);
+      c = mix(c, mix(dark, rim * dA + shade * dB, dayW), mix(back * back * mix(0.7, 1.0, deep), backD, dayW));
+    }
+    c += mix(l.cloudSun, rim, back * 0.5) * forward * 0.22 * max(l.day, l.sunset);
+    let a = den * solid * faded * 0.97;
+    cC = mix(c, behind, hazy) * a;
+    cT = 1.0 - a;
+  }
+  let shed = step_(edge - CU_M, edge - 0.07, low) * (1.0 - step_(edge - 0.01, edge + 0.08, low));
+  if (shed > 0.0) {
+    let fedge = 0.80 - cu * 0.20;
+    let fl = cloudField(cuv * 2.4 + 51.7, churn * 1.2, ldir, fedge - CU_SOFT, ramp, fedge - CU_SOFT - 0.01);
+    let a = fl.x * shed * solid * faded * 0.9;
+    if (a > 0.0) {
+      var c = cloudColor(l, fl.x, fl.y * 0.6 + 0.2, step_(fedge, fedge + 0.35, fl.z) * 0.4);
+      if (back > 0.0) { c = mix(c, rim * mix(1.0, 0.85, fl.x), back); }
+      cC = mix(cC, mix(c, behind, hazy), a);
+      cT *= 1.0 - a;
+    }
+  }
+  return vec4f(cC, cT);
+}
+@vertex fn clouds_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return vec4f(xy[i], 0, 1);
+}
+fn linear(c: vec3f) -> vec3f {
+  return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c < vec3f(0.04045));
+}
+fn encoded(c: vec3f) -> vec3f {
+  return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c < vec3f(0.0031308));
+}
+// the brightest whites eased, as Landfall's sky ends (tonemap: a knee at 0.8, the screen's white over it)
+fn eased(c: vec3f) -> vec3f {
+  let l = linear(max(c, vec3f(0.0)));
+  let high = max(l - 0.8, vec3f(0.0));
+  return encoded(min(l, vec3f(0.8)) + 0.2 * high / (0.2 + high));
+}
+// how much brighter than the screen's white the sun's disc is (pass/sun.glsl): what lets it burn through a thin cloud
+fn blaze(rd: vec3f, sun: vec3f) -> f32 {
+  let angle = acos(clamp(dot(rd, sun), -1.0, 1.0));
+  let clear = clamp(1.0 - air.cover * 0.75 - air.wind * 0.7 * 0.95, 0.0, 1.0);
+  let disc = 12.0 * clear * clamp(exp(-angle * angle * sunFalloff()) * 2.2, 0.0, 1.0);
+  return max(encoded(vec3f(disc)).x - 1.0, 0.0);
+}
+@fragment fn clouds_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0) { discard; }
+  let way = rayOf(pixel.xy);
+  if (way.y <= 0.0) { discard; }
+  let seen = cloudsToward(way, sunWay(), shown(skyAt(way)));
+  let covered = 1.0 - seen.a;
+  if (covered < 0.002) { discard; }
+  let own = eased(seen.rgb / covered) * covered;
+  return vec4f(own + blaze(way, sunWay()) * seen.a, seen.a);
+}`;
