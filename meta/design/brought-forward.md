@@ -123,6 +123,10 @@ Shawn, 2026-12-24: "the body should have a face by default... We should lead wit
 
 Shawn, 2026-12-24: "what is going on with the upper legs here?" The explorer wrapped both legs as one shape down to 8 cm below the crotch while they lay within 2 cm of each other, with the fabric straight across between the thighs: a flap 20 cm across, and Arising lit it as if it had not moved. The wrap now ends at the crotch, whole from 4 cm over it, so it still spans the cleft of the seat and nothing spans the legs. The longest stretched edge of the trousers, standing, is 6 cm where it was 20.
 
+### The person stands on level ground
+
+They were on a slope of 20°, 58 cm from end to end of their mat, and their floor was the land's height under the middle of the body as it moved. So their feet sank and floated by up to 20 cm, and their shade began away from their heels. They are now at @25°/9m, facing 265°, where the ground varies 9 cm over the mat, clear of the rocks and in plain sight, with the seed really beside them. Their floor is the height at their place for all their moves, so a foot or a hand set down stays where it is. Feet do not yet follow uneven ground: put a person on level ground.
+
 ## Attending
 `attending { name; on; breaths = 1; inhale = 4s; exhale = 6s }` is a leaf and, like `breathing`, a practice with a length. `on` is a list of one thing or more (an empty one is refused by name), and attention rests on each in turn for `breaths` breaths, a whole number of 1 or more; both times are over 0. The light is the one a selection has: it brightens on each breath in and softens on each breath out, and the page says which breath it is, as it does for the breathing. The same thing twice running has two turns.
 

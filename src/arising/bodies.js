@@ -108,7 +108,8 @@ export function createBodies({ device, stats, view }, { people, bin, still, stop
     const [a, b] = [person.shapes[from], person.shapes[to]];
     const low = person.lows[a] + (person.lows[b] - person.lows[a]) * amount;
     const [east, north] = [person.x + (w + e) / 2, -person.z + (s + n) / 2];
-    const up = land.height(east, north) - land.eye;
+    // (one floor for all their moves, so that a foot or a hand set down stays where it is)
+    const up = land.height(person.x, -person.z) - land.eye;
     const height = top - low + FLESH;
     const foot = [person.x, up - low, -person.z];
     const middle = [east, up + height / 2, north];
