@@ -389,12 +389,6 @@ export function poseOf(body: Body, clip: Clip, frame: number): Pose {
 // ---- quaternions, [x, y, z, w]
 type Q = [number, number, number, number];
 type V = [number, number, number];
-const qmul = (a: Q, b: Q): Q => [
-  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-];
 const qrot = (q: Q, v: V): V => {
   const [x, y, z, w] = q;
   const cx = y * v[2] - z * v[1] + w * v[0];
@@ -410,38 +404,68 @@ export interface Skeleton {
   wq: Q[];
   dq: Float32Array;
 }
-/** forward kinematics: each bone where the pose puts it, the whole turned by yaw about the vertical and moved by shift on the floor */
+/** forward kinematics: each bone where the pose puts it, the whole turned by yaw about the vertical and moved by shift on
+ * the floor. A page does this each frame, so it makes nothing but what it returns: the turning is written out. */
 export function fk(body: Body, pose: Pose, yaw = 0, shift: [number, number] = [0, 0]): Skeleton {
   const NB = body.h.bones.length;
   const wp: V[] = [];
   const wq: Q[] = [];
-  const R = yawQ(yaw);
-  const rest = (i: number): V => [body.rest[i * 3] ?? 0, body.rest[i * 3 + 1] ?? 0, body.rest[i * 3 + 2] ?? 0];
-  for (let i = 0; i < NB; i++) {
-    const q: Q = [pose.q[i * 4] ?? 0, pose.q[i * 4 + 1] ?? 0, pose.q[i * 4 + 2] ?? 0, pose.q[i * 4 + 3] ?? 1];
-    const par = body.h.parents[i] ?? -1;
-    if (par < 0) {
-      wq[i] = qmul(R, q);
-      const p = qrot(R, pose.p);
-      wp[i] = [p[0] + shift[0], p[1], p[2] + shift[1]];
-    } else {
-      const pq = wq[par] as Q;
-      const pp = wp[par] as V;
-      wq[i] = qmul(pq, q);
-      const r = rest(i);
-      const rp = rest(par);
-      const d = qrot(pq, [r[0] - rp[0], r[1] - rp[1], r[2] - rp[2]]);
-      wp[i] = [pp[0] + d[0], pp[1] + d[1], pp[2] + d[2]];
-    }
-  }
   const dq = new Float32Array(NB * 8);
+  const { rest } = body;
+  const { q } = pose;
+  const R = yawQ(yaw);
+  const at = qrot(R, pose.p);
   for (let i = 0; i < NB; i++) {
-    const r = wq[i] as Q;
-    const rr = qrot(r, rest(i));
-    const p = wp[i] as V;
-    const t: Q = [p[0] - rr[0], p[1] - rr[1], p[2] - rr[2], 0];
-    const d = qmul(t, r);
-    dq.set([r[0], r[1], r[2], r[3], d[0] * 0.5, d[1] * 0.5, d[2] * 0.5, d[3] * 0.5], i * 8);
+    const x = rest[i * 3] ?? 0;
+    const y = rest[i * 3 + 1] ?? 0;
+    const z = rest[i * 3 + 2] ?? 0;
+    const bx = q[i * 4] ?? 0;
+    const by = q[i * 4 + 1] ?? 0;
+    const bz = q[i * 4 + 2] ?? 0;
+    const bw = q[i * 4 + 3] ?? 1;
+    const par = body.h.parents[i] ?? -1;
+    const pq = par < 0 ? R : (wq[par] as Q);
+    const ax = pq[0];
+    const ay = pq[1];
+    const az = pq[2];
+    const aw = pq[3];
+    const rx = aw * bx + ax * bw + ay * bz - az * by;
+    const ry = aw * by - ax * bz + ay * bw + az * bx;
+    const rz = aw * bz + ax * by - ay * bx + az * bw;
+    const rw = aw * bw - ax * bx - ay * by - az * bz;
+    wq[i] = [rx, ry, rz, rw];
+    let px = at[0] + shift[0];
+    let py = at[1];
+    let pz = at[2] + shift[1];
+    if (par >= 0) {
+      const pp = wp[par] as V;
+      const vx = x - (rest[par * 3] ?? 0);
+      const vy = y - (rest[par * 3 + 1] ?? 0);
+      const vz = z - (rest[par * 3 + 2] ?? 0);
+      const cx = ay * vz - az * vy + aw * vx;
+      const cy = az * vx - ax * vz + aw * vy;
+      const cz = ax * vy - ay * vx + aw * vz;
+      px = pp[0] + (vx + 2 * (ay * cz - az * cy));
+      py = pp[1] + (vy + 2 * (az * cx - ax * cz));
+      pz = pp[2] + (vz + 2 * (ax * cy - ay * cx));
+    }
+    wp[i] = [px, py, pz];
+    // (what carries the skin: the turn, and where it leaves the bone's place at rest)
+    const cx = ry * z - rz * y + rw * x;
+    const cy = rz * x - rx * z + rw * y;
+    const cz = rx * y - ry * x + rw * z;
+    const tx = px - (x + 2 * (ry * cz - rz * cy));
+    const ty = py - (y + 2 * (rz * cx - rx * cz));
+    const tz = pz - (z + 2 * (rx * cy - ry * cx));
+    const k = i * 8;
+    dq[k] = rx;
+    dq[k + 1] = ry;
+    dq[k + 2] = rz;
+    dq[k + 3] = rw;
+    dq[k + 4] = (tx * rw + ty * rz - tz * ry) * 0.5;
+    dq[k + 5] = (-tx * rz + ty * rw + tz * rx) * 0.5;
+    dq[k + 6] = (tx * ry - ty * rx + tz * rw) * 0.5;
+    dq[k + 7] = (-tx * rx - ty * ry - tz * rz) * 0.5;
   }
   return { wp, wq, dq };
 }
