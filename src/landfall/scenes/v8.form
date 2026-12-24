@@ -456,8 +456,13 @@ world {
     lean = 0.9 * disc(@100°/30m, 5m)
   }
 
-  // Someone else, looking at the same mountains.
-  part someone = person { where = @10.5°/15.5m; facing = 50°; pose = "lotus"; age = 45 }
+  // Someone else, among the same mountains.
+  part someone = person {
+    where = @10.5°/15.5m
+    facing = 50°
+    poses = ["lotus", "reach", "dog", "warrior", "triangle"]
+    age = 45
+  }
 
   // A seed in the grass beside them: pressed, it opens into leaves.
   part opener = seed {

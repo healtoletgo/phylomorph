@@ -526,3 +526,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Pre-merge review of the attending: a zoom is kept, the day runs on, the horizon worked out only when asked | 89,102 | attending |
 | 2026-12-24 | orin (Opus) | Design review of words and bell: words fit the circle, the bell says what it cannot know | 42,449 | words |
 | 2026-12-24 | orin (Opus) | Pre-merge review of words and bell: a second press left the first bell ringing, the notes were the wrong way round | 85,190 | bell |
+| 2026-12-24 | orin (Opus) | Design review of a person who moves: most loops do not close by themselves, a pose twice is held twice | 50,880 | people |
+| 2026-12-24 | orin (Opus) | Pre-merge review of the person who moves: the moon's light was taken for the sun's, a picture not yet made read as shade | 144,716 | people |

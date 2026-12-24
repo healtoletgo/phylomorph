@@ -1,14 +1,14 @@
-// The people of the scene as finished surfaces: the Human Form's body (docs/phylomorph/body.bin, MakeHuman's, CC0) at
-// an age and in a pose, read and skinned by the code the earlier pages drew it with (src/phylomorph/body.ts). A corner
-// holds its place from the person's own on the ground (metres: east, up, north), the way it faces, how open it lies to
-// the sky, and which of WAYS ways of the sky the rest of the body leaves free (people.js reads them for its own shade).
+// The people of the scene as the page needs them: the Human Form's body (docs/phylomorph/body.bin, MakeHuman's, CC0) at
+// an age, at rest, with the shape each of their poses gives it, its bones, and its routes between those poses, read by
+// the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones for every picture
+// (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
 import { readFileSync } from 'node:fs';
+import { FLESH, movesOf, type Rig } from '../src/arising/moves.ts';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
-import type { Stood } from './arising-within.ts';
+import type { Within } from './arising-within.ts';
 
-/** the ways of the sky a corner knows: spread evenly over the half of it above. people.js is
- * told how many, and lays them the same way */
-const WAYS = 64;
+/** the ways of the sky a corner is asked about, spread evenly over the half of it above */
+const WAYS = 40;
 const TURN = 2.399963229728653;
 const ways = Array.from({ length: WAYS }, (_, i) => {
   const up = (i + 0.5) / WAYS;
@@ -18,28 +18,51 @@ const ways = Array.from({ length: WAYS }, (_, i) => {
 /** metres: the side of a box of the body's volume the ways are followed through, and how far off the skin they start */
 const BOX = 0.012;
 const OFF = 0.022;
-/** bytes a corner */
-export const CORNER = 24;
 
 export interface Person {
   x: number;
   z: number;
   facing: number;
-  pose: string;
+  poses: readonly string[];
+  hold: number;
   age: number;
   skin: { color: readonly number[] };
   clothes: { color: readonly number[] };
 }
-/** a person as the page draws them: where, how tall and wide, their colours (sRGB), and their run of people.bin */
+/** a run of people.bin: where it starts, in bytes, and how many numbers it has */
+export type Run = [number, number];
+/** A person as the page draws them: where, the most they ever stand and reach (metres), their colours (sRGB), and
+ * their runs of people.bin. A corner has a place at rest and the way it faces (its 4th number under 0: clothes), four
+ * joints and their shares, and how a breath moves it; and for each of `shapes`, how that pose moves it at rest
+ * (10 µm), and how open it lies to the sky there. */
 export interface Shown {
   x: number;
   z: number;
+  facing: number;
+  /** the middle of what their first pose covers (across the body and out from it), and each shape's lowest, metres */
+  middle: [number, number];
+  lows: number[];
   height: number;
   width: number;
   skin: number[];
   clothes: number[];
-  corners: [number, number];
-  indices: [number, number];
+  poses: readonly string[];
+  hold: number;
+  /** each of `poses`' number among the shapes */
+  shapes: number[];
+  corners: number;
+  runs: Record<'places' | 'facings' | 'joints' | 'shares' | 'breath' | 'shapes' | 'triangles', Run>;
+  rig: {
+    fps: number;
+    parents: number[];
+    moving: number[];
+    poses: string[];
+    lift: [number, number, number];
+    rest: Run;
+    still: Run;
+    clips: Record<string, { p: Run; q: Run }>;
+  };
+  within?: Within;
 }
 
 let read: Body | undefined;
@@ -51,37 +74,14 @@ const body = (): Body => {
   return read;
 };
 
-/** a layer's corners, posed, in the Eye's axes and turned to the bearing they face (the body's own front is +z) */
-function placed(from: Body, layer: Exclude<Layer, 'bones'>, pose: string, facing: number): Float32Array {
-  const clip = { kind: 'pose', key: pose } as const;
-  const mesh = from[layer];
-  const out = skinned(
-    mesh,
-    fk(from, poseOf(from, clip, 0)),
-    new Float32Array(mesh.pos.length),
-    0,
-    fitOf(from, layer, clip, 0),
-  );
-  return turned(out, facing);
-}
-/** places in the body's own axes, in place, in the Eye's and turned to a bearing */
-export function turned(out: Float32Array, facing: number): Float32Array {
-  const [c, s] = [Math.cos((facing * Math.PI) / 180), Math.sin((facing * Math.PI) / 180)];
-  for (let i = 0; i < out.length; i += 3) {
-    const [x, z] = [out[i] as number, out[i + 2] as number];
-    out[i] = -x * c + z * s;
-    out[i + 2] = x * s + z * c;
-  }
-  return out;
-}
-/** the way each corner faces: its triangles', by their area (the Eye's axes are left handed: the turn is reversed) */
+/** the way each corner faces: its triangles', by their area */
 export function facings(at: Float32Array, triangles: Uint16Array): Float32Array {
   const n = new Float32Array(at.length);
   for (let t = 0; t < triangles.length; t += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => 3 * (triangles[t + k] as number)) as [number, number, number];
     const u = [0, 1, 2].map((k) => (at[b + k] as number) - (at[a + k] as number)) as [number, number, number];
     const v = [0, 1, 2].map((k) => (at[c + k] as number) - (at[a + k] as number)) as [number, number, number];
-    const cross = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]];
+    const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     for (const corner of [a, b, c])
       for (let k = 0; k < 3; k++) n[corner + k] = (n[corner + k] as number) + (cross[k] as number);
   }
@@ -185,85 +185,138 @@ function volume(at: Float32Array, triangles: Uint16Array): (x: number, y: number
   };
 }
 
-/** Every person's surface, one after another: the corners, then the triangles (counted from their own first corner). */
-export function people(given: readonly Person[]): { ways: number; shown: Shown[]; bin: Uint8Array; stood: Stood[] } {
-  const corners: ArrayBuffer[] = [];
-  const indices: Uint16Array[] = [];
-  const stood: Stood[] = [];
-  let [corner, index] = [0, 0];
+/** the share of the sky the rest of the body leaves each corner, 0 to 1 */
+function openness(at: Float32Array, triangles: Uint16Array): Float32Array {
+  const inside = volume(at, triangles);
+  const facing = facings(at, triangles);
+  return Float32Array.from({ length: at.length / 3 }, (_, v) => {
+    const p = [at[3 * v], at[3 * v + 1], at[3 * v + 2]] as Spot;
+    const n = [facing[3 * v], facing[3 * v + 1], facing[3 * v + 2]] as Spot;
+    let [open, all] = [0, 0];
+    for (const way of ways) {
+      const toward = way[0] * n[0] + way[1] * n[1] + way[2] * n[2];
+      if (toward <= 0) continue;
+      all += toward;
+      let hit: boolean | undefined = false;
+      for (let s = 0; hit === false; s += BOX)
+        hit = inside(p[0] + n[0] * OFF + way[0] * s, p[1] + n[1] * OFF + way[1] * s, p[2] + n[2] * OFF + way[2] * s);
+      if (!hit) open += toward; // (undefined: it left the body's box, so nothing hides it)
+    }
+    return open / Math.max(all, 1e-6);
+  });
+}
+
+const both = <T extends Float32Array | Uint8Array | Int16Array>(a: T, b: T): T => {
+  const out = new (a.constructor as new (n: number) => T)(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
+};
+/** the numbers of a corner's four 16-bit ones: three of a move, and one more */
+const fours = (moves: Int16Array | undefined, count: number, last: (v: number) => number): Int16Array =>
+  Int16Array.from({ length: 4 * count }, (_, i) =>
+    i % 4 === 3 ? last(i >> 2) : (moves?.[3 * (i >> 2) + (i % 4)] ?? 0),
+  );
+
+/** Every person, and the bodies they are made from (scripts/arising-within.ts lays what is within over the same). */
+export function people(given: readonly Person[]): { shown: Shown[]; bin: Uint8Array; bodies: Body[] } {
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  const put = (numbers: Float32Array | Uint8Array | Int8Array | Int16Array | Uint16Array): Run => {
+    const run: Run = [size, numbers.length];
+    const bytes = new Uint8Array(4 * Math.ceil(numbers.byteLength / 4));
+    bytes.set(new Uint8Array(numbers.buffer, numbers.byteOffset, numbers.byteLength));
+    pieces.push(bytes);
+    size += bytes.length;
+    return run;
+  };
+  const bodies: Body[] = [];
   const shown = given.map((person): Shown => {
-    const { poses } = body().h;
-    if (!poses.includes(person.pose))
-      throw new Error(
-        `v8.form: a person's pose is "${person.pose}". Write one of ${poses.map((p) => `"${p}"`).join(', ')}.`,
-      );
+    const { h } = body();
     const from = atAge(body(), person.age);
-    const layers = (['skin', 'clothes'] as const).map((layer) => {
-      const triangles = layer === 'skin' ? from.triangles : from.clothTriangles;
-      const at = placed(from, layer, person.pose, person.facing);
-      return { layer, at, triangles, facing: facings(at, triangles) };
+    const moves = movesOf(from as Rig, person.poses, 1);
+    bodies.push(from);
+    const { skin, clothes } = from;
+    const count = skin.pos.length / 3;
+    const places = both(skin.pos, clothes.pos);
+    const corners = places.length / 3;
+    const triangles = Uint16Array.from([...bare(from), ...from.clothTriangles.map((i) => i + count)]);
+    const facing = both(facings(skin.pos, from.triangles), facings(clothes.pos, from.clothTriangles));
+    const names = [...new Set(person.poses)];
+    const posed = (layer: Exclude<Layer, 'bones'>, key: string): Float32Array => {
+      const clip = { kind: 'pose', key } as const;
+      const out = new Float32Array(from[layer].pos.length);
+      return skinned(from[layer], fk(from, poseOf(from, clip, 0)), out, 0, fitOf(from, layer, clip, 0));
+    };
+    const stands = names.map((key) => both(posed('skin', key), posed('clothes', key)));
+    const shapes = names.map((key, i) => {
+      const open = openness(stands[i] as Float32Array, triangles);
+      const fits = both(
+        from.fits.skin.get(key) ?? new Int16Array(3 * count),
+        from.fits.clothes.get(key) ?? new Int16Array(clothes.pos.length),
+      );
+      return fours(fits, corners, (v) => Math.round(32767 * (open[v] as number)));
     });
-    const [skin, clothes] = layers as [(typeof layers)[number], (typeof layers)[number]];
-    const count = skin.at.length / 3;
-    const at = Float32Array.from([...skin.at, ...clothes.at]);
-    const facing = Float32Array.from([...skin.facing, ...clothes.facing]);
-    const triangles = Uint16Array.from([...bare(from), ...clothes.triangles.map((i) => i + count)]);
-    // they rest on the ground, the middle of what they cover over their place
-    const ends = [0, 1, 2].map((k) => {
+    const spans = (at: Float32Array, k: number): [number, number] => {
       let [lo, hi] = [Infinity, -Infinity];
       for (let i = k; i < at.length; i += 3) [lo, hi] = [Math.min(lo, at[i] as number), Math.max(hi, at[i] as number)];
-      return k === 1 ? lo : (lo + hi) / 2;
-    });
-    for (let i = 0; i < at.length; i++) at[i] = (at[i] as number) - (ends[i % 3] as number);
-    stood.push({ person, from, skin: at.slice(0, 3 * count), ends });
-    const inside = volume(at, triangles);
-    const data = new ArrayBuffer((at.length / 3) * CORNER);
-    const view = new DataView(data);
-    let [height, reach] = [0, 0];
-    for (let v = 0; v < at.length / 3; v++) {
-      const p = [at[3 * v], at[3 * v + 1], at[3 * v + 2]] as [number, number, number];
-      const n = [facing[3 * v], facing[3 * v + 1], facing[3 * v + 2]] as [number, number, number];
-      const free = [0, 0];
-      let [open, all] = [0, 0];
-      for (const [w, way] of ways.entries()) {
-        const toward = way[0] * n[0] + way[1] * n[1] + way[2] * n[2];
-        let hit: boolean | undefined = toward <= 0;
-        for (let s = 0; hit === false; s += BOX)
-          hit = inside(p[0] + n[0] * OFF + way[0] * s, p[1] + n[1] * OFF + way[1] * s, p[2] + n[2] * OFF + way[2] * s);
-        if (toward > 0) all += toward;
-        if (hit) continue; // (undefined: it left the body's box, so nothing hides it)
-        open += toward;
-        free[w >> 5] = ((free[w >> 5] as number) | (1 << (w & 31))) >>> 0;
-      }
-      for (const [k, x] of p.entries()) view.setFloat32(v * CORNER + 4 * k, x, true);
-      for (const [k, x] of n.entries()) view.setInt8(v * CORNER + 12 + k, Math.round(127 * x));
-      // (the sign says what it is: the skin's over 0, the clothes' under it)
-      const share = Math.max(1, Math.round((127 * open) / Math.max(all, 1e-6)));
-      view.setInt8(v * CORNER + 15, v < count ? share : -share);
-      for (const [k, x] of free.entries()) view.setUint32(v * CORNER + 16 + 4 * k, x, true);
-      height = Math.max(height, p[1]);
-      reach = Math.max(reach, Math.hypot(p[0], p[2]));
-    }
-    corners.push(data);
-    indices.push(triangles);
-    const run: Shown = {
-      ...{ x: person.x, z: person.z, height, width: 2 * reach },
-      ...{ skin: [...person.skin.color], clothes: [...person.clothes.color] },
-      ...{ corners: [corner, at.length / 3], indices: [index, triangles.length] },
+      return [lo, hi];
     };
-    corner += at.length / 3;
-    index += triangles.length;
-    return run;
+    // they rest on the ground, the middle of what the first pose covers over their place
+    const middle = [0, 2].map((k) => {
+      const [lo, hi] = spans(stands[0] as Float32Array, k);
+      return (lo + hi) / 2;
+    }) as [number, number];
+    const lows = stands.map((at) => spans(at, 1)[0]);
+    // the most they stand and reach, by their bones, a tenth of a second at a time (and the flesh over them)
+    let [height, reach] = [0, 0];
+    for (let t = 0; t < moves.long; t += 0.1)
+      for (const [x, y, z] of moves.at(t).bones.wp) {
+        height = Math.max(height, y - Math.min(...lows) + FLESH);
+        reach = Math.max(reach, Math.hypot(x - middle[0], z - middle[1]) + FLESH);
+      }
+    const breath = both(skin.breath ?? new Int16Array(3 * count), clothes.breath ?? new Int16Array(clothes.pos.length));
+    const clips = new Set(['poses']);
+    person.poses.forEach((name, i) => {
+      const next = person.poses[(i + 1) % person.poses.length];
+      if (next !== name) clips.add(`${name}>${next}`);
+    });
+    return {
+      ...{ x: person.x, z: person.z, facing: person.facing, middle, lows, height, width: 2 * reach },
+      ...{ skin: [...person.skin.color], clothes: [...person.clothes.color] },
+      ...{ poses: person.poses, hold: person.hold, shapes: person.poses.map((name) => names.indexOf(name)) },
+      corners,
+      runs: {
+        places: put(places),
+        facings: put(
+          Int8Array.from({ length: 4 * corners }, (_, i) =>
+            i % 4 === 3 ? (i >> 2 < count ? 127 : -127) : Math.round(127 * (facing[3 * (i >> 2) + (i % 4)] as number)),
+          ),
+        ),
+        joints: put(both(skin.skinI, clothes.skinI)),
+        shares: put(both(skin.skinW, clothes.skinW)),
+        breath: put(fours(breath, corners, () => 0)),
+        shapes: put(shapes.reduce((a, b) => both(a, b))),
+        triangles: put(triangles),
+      },
+      rig: {
+        ...{ fps: h.fps, parents: h.parents, moving: h.moving, poses: h.poses, lift: from.lift },
+        ...{ rest: put(from.rest), still: put(from.still) },
+        clips: Object.fromEntries(
+          [...clips].map((key) => {
+            const clip = from.clips.get(key);
+            if (!clip) throw new Error(`body.bin has no route ${key}. Bake it with scripts/phylomorph-body.ts.`);
+            return [key, { p: put(clip.p), q: put(clip.q) }];
+          }),
+        ),
+      },
+    };
   });
-  const bin = new Uint8Array(corner * CORNER + 2 * (index + (index % 2)));
+  const bin = new Uint8Array(size);
   let to = 0;
-  for (const c of corners) {
-    bin.set(new Uint8Array(c), to);
-    to += c.byteLength;
+  for (const piece of pieces) {
+    bin.set(piece, to);
+    to += piece.length;
   }
-  for (const t of indices) {
-    bin.set(new Uint8Array(t.buffer, t.byteOffset, t.byteLength), to);
-    to += t.byteLength;
-  }
-  return { ways: WAYS, shown, bin, stood };
+  return { shown, bin, bodies };
 }

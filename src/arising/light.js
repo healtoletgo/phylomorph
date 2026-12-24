@@ -12,6 +12,7 @@ import { RING_NUMBERS } from './ring.js';
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
  * `reads` says whether it reads the depth of what is solid in this picture, which costs a pass of its own; `onSolids` is
  * then drawn over what is solid, before anything is blended.
+ * `movingShade` lays the shade of what moves on the shadow map at every picture; `clean`: none is on it from the last.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
@@ -21,7 +22,7 @@ import { RING_NUMBERS } from './ring.js';
  *   under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
  *     timestampWrites?: GPURenderPassTimestampWrites) => void,
- *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
+ *   shade?: (pass: GPURenderPassEncoder) => void, movingShade?: (pass: GPURenderPassEncoder, clean: boolean) => void, prepare?: (encoder: GPUCommandEncoder) => void,
  *   setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
  */
 /**

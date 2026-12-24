@@ -6,11 +6,13 @@ import { createAttending } from './attending.js';
 import { createAttention } from './attention.js';
 import { createBecoming } from './becoming.js';
 import { createBell } from './bell.js';
+import { createBodies } from './bodies.js';
 import { createBreathing } from './breathing.js';
 import { sunAngles } from './clock.js';
 import { createClouds } from './clouds.js';
 import { createDraw } from './draw.js';
 import { createFalling } from './falling.js';
+import { ground } from './ground.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { createLook } from './look.js';
 import { createMist } from './mist.js';
@@ -245,6 +247,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   /** what stands there, things.json's, once it has come */
   let world = /** @type {any} */ (null);
   let attention = /** @type {Awaited<ReturnType<typeof createAttention>>|null} */ (null);
+  /** the people's bodies as they are now, once they are made @type {ReturnType<typeof createBodies>|null} */
+  let bodies = null;
   /** tells the people's layer how much of one of them has left, once it is made @type {(person: number, share: number) => void} */
   let leave = () => {
     throw new Error('A person cannot leave before the people are made.');
@@ -261,11 +265,21 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ...{ sections: v8.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
     const land = { layout: terrainLayout(), heights: landHeights, eye: stats.eye, water: levels };
+    const people = createBodies(target.light, {
+      ...{ people: things.people, bin: things.bodies, still },
+      stopped: (person) => becoming?.stops(person) ?? false,
+    });
+    people.setLand(ground(landHeights, stats.eye));
+    bodies = people;
     const cover = ask('ground-cover', 'Laying out the ground', {
       ...{
         rocks: things.rocks,
         plants: things.plants,
-        people: [...things.people, ...things.seeds.map(({ x, z }) => ({ x, z, width: 0.55 }))],
+        // (they clear as much as they go over)
+        people: [
+          ...things.people.map((p) => ({ ...p, width: p.width / 2 })),
+          ...things.seeds.map(({ x, z }) => ({ x, z, width: 0.55 })),
+        ],
         ...land,
       },
       ...{ where: v8.meadow.where, seed: v8.meadow.seed },
@@ -288,7 +302,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       createAirborne(target.light, { seed: v8.meadow.seed }),
       createBreathing(target.light, { still, wind: windClock }),
       createBecoming(target.light, {
-        ...{ people: things.people, bin: things.bodies, still },
+        ...{ people: things.people, bodies: people, still },
         leave: (person, share) => leave(person, share),
       }),
     ]);
@@ -314,13 +328,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       }),
       add(createRocks(target.light, { rocks: things.rocks, seed: v8.meadow.seed, water: levels })),
       add(cover.then(({ stones }) => createStones(target.light, { stones, seed: v8.meadow.seed }))),
-      add(createPeople(target.light, { people: things.people, ways: things.ways, bin: things.bodies })).then(
+      add(createPeople(target.light, { people: things.people, bin: things.bodies, bodies: people })).then(
         async (made) => {
           leave = made.leave;
           const { glass } = made;
           within = await add(
             createWithin(target.light, {
-              ...{ people: things.people, still, fail, glass, layers: () => observed.layers },
+              ...{ people: things.people, bodies: people, still, fail, glass, layers: () => observed.layers },
               left: (person) => becoming?.left(person) ?? 0,
               load: async () => (await load('within.bin')).arrayBuffer(),
             }),
@@ -337,7 +351,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const far = (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]);
     const light = createAttention(target.light, { still });
     attending = await add(
-      light.then((made) => createAttending({ attention: made, people: things.people, levels, still, far })),
+      light.then((made) =>
+        createAttending({ attention: made, people: things.people, bodies: people, levels, still, far }),
+      ),
     );
     const touch = (way, distance) => (still() ? null : water?.touch(way, distance));
     const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
@@ -414,10 +430,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       const leaf = leafAlong(way);
       const shows = leaf < (solid || Infinity) ? leaf : solid;
       // (a blade of grass is as good as the land it stands on)
-      if (world && shows > 0 && (distance === 0 || shows < distance - 0.02)) {
+      if (world && bodies && shows > 0 && (distance === 0 || shows < distance - 0.02)) {
         const [east, up, north] = way.map((n) => n * shows);
         const land = terrain.height(east, north) - terrain.height(0, 0) - clearance;
-        const met = touched(world, [east, up - land, north]);
+        const met = touched({ ...world, people: bodies.stand() }, [east, up - land, north]);
         if (met) {
           attention?.feel(way, shows, met.size, met.person);
           return { owner: met.name, distance: shows };

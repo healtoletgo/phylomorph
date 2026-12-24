@@ -7,7 +7,7 @@ import { evaluate, worldOf } from '../src/landfall/form/eval.ts';
 const read = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
 const prelude = read('prelude.form');
 /** a small world whose seed has this leaf */
-const withLeaf = (leaf) =>
+const withLeaf = (leaf, how = '') =>
   worldOf(
     evaluate(
       `let plain = matter(color(0.5, 0.05, 100°, 1), 0.9, 0)
@@ -19,7 +19,7 @@ const withLeaf = (leaf) =>
         part ground = object { output height: Field = flat(1m); input matter: Matter = plain }
         part sky = sky
         part ocean = ocean { level = 0m }
-        part someone = person { where = @N/15m }
+        part someone = person { where = @N/15m; ${how} }
         part opener = seed { where = @N/6m; leaves = [${leaf}] }
       }`,
       {},
@@ -68,4 +68,14 @@ test('a sky, a look and a walking say what they need', () => {
   refused('sky { name = "A"; zenith = color(0.5, 0.1, 20°, 1) }', /zenith of its own/);
   refused('look { name = "A"; style = "cubist" }', /"ink"/);
   refused('walking { name = "A"; interval = 0s }', /"interval" to be a time over 0/);
+});
+
+test('a person goes through a list of poses, and holds each', () => {
+  const how = (words) => withLeaf('north', words).people[0];
+  assert.deepEqual([how('').poses, how('').hold], [['standing'], 10]);
+  assert.deepEqual(how('poses = ["lotus", "lotus", "dog"]; hold = 4s').poses, ['lotus', 'lotus', 'dog']);
+  assert.throws(() => how('poses = []'), /one pose or more/);
+  assert.throws(() => how('poses = [3]'), /names of poses/);
+  assert.throws(() => how('hold = 0s'), /over 0 s/);
+  assert.throws(() => how('pose = "lotus"'), /no input "pose"/);
 });

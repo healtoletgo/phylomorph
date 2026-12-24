@@ -221,6 +221,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     const aside = look?.under?.(width, height, targetFormat) ?? null;
     if (blades && bladesOn) blades.pick(encoder, retained[0]);
     for (const layer of standing) layer.prepare?.(encoder);
+    shadow?.movingShade(encoder, standing);
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);

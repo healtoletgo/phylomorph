@@ -1359,12 +1359,14 @@ export interface Weather {
   aurora: number;
   mist: number;
 }
-/** another person, still: where they are, the bearing they face, their pose and age in years */
+/** another person: where they are and the bearing they face in the first of their poses, the poses they go through and
+ * how long they hold each (s), and their age in years */
 export interface Person {
   x: number;
   z: number;
   facing: number;
-  pose: string;
+  poses: string[];
+  hold: number;
   age: number;
   skin: Matter;
   clothes: Matter;
@@ -1570,16 +1572,18 @@ const between = (
 /** the ages, in years, the body has a shape for (docs/phylomorph/body.bin) */
 const AGES = [1, 90] as const;
 function personOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
-  const pose = given(v, 'pose', at);
+  const written = 'poses = ["lotus", "reach"]';
+  const list = given(v, 'poses', at);
   // (the names are the body's own: scripts/arising-people.ts, which has it, refuses one it does not know)
-  if (pose?.t !== 'str') return wrong('pose', 'the name of a pose', 'pose = "standing"');
+  if (list?.t !== 'list' || !list.items.length) return wrong('poses', 'a list of one pose or more', written);
+  const poses = list.items.map((one) => (one.t === 'str' ? one.v : wrong('poses', 'the names of poses', written)));
   if (lookup(v, 'number')) wrong('number', 'no number, as nothing about them is drawn by one', 'no number in it');
   const matter = (n: 'skin' | 'clothes'): Matter => {
     const m = given(v, n, at);
     return m?.t === 'matter' ? m : wrong(n, `${n} made of a matter`, `${n} = matter(color(0.6, 0.05, 60°, 1), 0.8, 0)`);
   };
   return {
-    ...{ x, z, pose: pose.v },
+    ...{ x, z, poses, hold: secondsOf(v, 'hold', at, wrong) },
     facing: between(v, 'facing', [-360, 360], 'angle', at, wrong, 'facing = 90°'),
     age: between(v, 'age', AGES, 'none', at, wrong, 'age = 30'),
     ...{ skin: matter('skin'), clothes: matter('clothes') },

@@ -29,11 +29,11 @@ const toward = (place) => {
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
 
 /**
- * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], levels: Float32Array, still: () => boolean,
+ * @param {{attention: Awaited<ReturnType<typeof import('./attention.js').createAttention>>, people: any[], bodies: import('./people.js').Bodies, levels: Float32Array, still: () => boolean,
  *   far: (way: number[]) => number}} given `people` are things.json's, `levels` the water's; `far`: metres to the land or the sea along a way, 0
  *   for the sky
  */
-export function createAttending({ attention, people, levels, still, far }) {
+export function createAttending({ attention, people, bodies, levels, still, far }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** @type {{seen: Seen[], breaths: number, inhale: number, exhale: number, began: number, lead: (gaze: Gaze, first: boolean) => void}|null} */
   let now = null;
@@ -79,10 +79,11 @@ export function createAttending({ attention, people, levels, still, far }) {
     }
     const person = people[thing.person];
     if (!person) throw new Error(`Attending: nobody here is number ${thing.person} of ${people.length}.`);
-    const foot = [person.x, land.height(person.x, -person.z) - land.eye, -person.z];
-    // (along the body, whichever way it lies)
-    const along = person.within.chakras.map((one) => foot.map((x, k) => x + one.at[k]));
+    const [on, , out] = bodies.now(thing.person).middle;
+    const foot = [on, land.height(on, out) - land.eye, out];
+    // (along the body, whichever way it lies as the light goes)
     const at = (share) => {
+      const along = bodies.chakras(thing.person);
       const x = Math.min(share, 0.9999) * (along.length - 1);
       const [a, b] = [along[Math.floor(x)], along[Math.floor(x) + 1]];
       return { ...toward(a.map((n, k) => n + (b[k] - n) * (x % 1))), wide: 0, onPerson: true };

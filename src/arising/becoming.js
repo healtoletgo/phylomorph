@@ -246,14 +246,8 @@ function wordsAs(text) {
 }
 
 /** One of the people as a thing: places on what shows of them, as many to a piece of it wherever it is.
- * @param {any} person things.json's @param {ArrayBuffer} bin people.bin @param {number} corners how many it holds */
-function personAs(person, bin, corners) {
-  const CORNER = 24; // bytes (people.js)
-  const data = new DataView(bin);
-  const [first] = person.corners;
-  const at = (v, k) => data.getFloat32((first + v) * CORNER + 4 * k, true);
-  const of_ = (n) => data.getUint16(corners * CORNER + 2 * (person.indices[0] + n), true);
-  let sums = /** @type {Float64Array|null} */ (null);
+ * @param {any} person things.json's @param {number} who their number @param {import('./people.js').Bodies} bodies */
+function personAs(person, who, bodies) {
   return {
     // (they are seen whole, with the land about them)
     gaze(gaze, _, land) {
@@ -263,25 +257,20 @@ function personAs(person, bin, corners) {
       const fov = Math.min(60, Math.max(40, (Math.atan(1.5 / away) * 2) / rad));
       return { ...gaze, yaw: Math.atan2(east, north) / rad, pitch: Math.atan2(up, away) / rad + 4, fov };
     },
-    places(_, __, land, chance) {
-      const many = person.indices[1] / 3;
-      const corner = (t, c) => {
-        const v = of_(3 * t + c);
-        return [at(v, 0), at(v, 1), at(v, 2)];
-      };
-      if (!sums) {
-        sums = new Float64Array(many);
-        let sum = 0;
-        for (let t = 0; t < many; t++) {
-          const [a, b, c] = [0, 1, 2].map((k) => corner(t, k));
-          const [p, q] = [b, c].map((to) => to.map((n, k) => n - a[k]));
-          sum += Math.hypot(p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]);
-          sums[t] = sum;
-        }
+    places(_, __, ___, chance) {
+      const { at, triangles, cloth } = bodies.surface(who);
+      const many = triangles.length / 3;
+      const corner = (t, c) => at.subarray(3 * triangles[3 * t + c], 3 * triangles[3 * t + c] + 3);
+      const sums = new Float64Array(many);
+      let sum = 0;
+      for (let t = 0; t < many; t++) {
+        const [a, b, c] = [corner(t, 0), corner(t, 1), corner(t, 2)];
+        const [px, py, pz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const [qx, qy, qz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        sum += Math.hypot(py * qz - pz * qy, pz * qx - px * qz, px * qy - py * qx);
+        sums[t] = sum;
       }
       const { skin, clothes } = person;
-      const [east, south] = [person.x, person.z];
-      const up = land.height(east, -south) - land.eye;
       return Array.from({ length: DROPS }, () => {
         const wanted = chance() * sums[many - 1];
         let [low, high] = [0, many - 1];
@@ -293,9 +282,8 @@ function personAs(person, bin, corners) {
         let [u, w] = [chance(), chance()];
         if (u + w > 1) [u, w] = [1 - u, 1 - w];
         const [a, b, c] = [0, 1, 2].map((k) => corner(low, k));
-        const place = a.map((n, k) => n + (b[k] - n) * u + (c[k] - n) * w);
-        const cloth = data.getInt8((first + of_(3 * low)) * CORNER + 15) < 0;
-        return [east + place[0], up + place[1], -south + place[2], 0.014, ...(cloth ? clothes : skin), 0];
+        const place = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * w);
+        return [...place, 0.014, ...(cloth(triangles[3 * low]) ? clothes : skin), 0];
       });
     },
   };
@@ -327,16 +315,16 @@ function paired(a, b, keeps) {
   );
 }
 
-/** @typedef {{began: number, from: any, drops: Float32Array, grows: boolean, waits: number,
+/** @typedef {{began: number, from: any, to: any, drops: Float32Array, grows: boolean, waits: number,
  *   home: number, most: number}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{people: any[], bin: ArrayBuffer, still: () => boolean, leave: (person: number, share: number) => void}} given
- *   `people` and `bin` are things.json's and people.bin; `leave` is told how much of a person has left them (0 to 1)
+ * @param {{people: any[], bodies: import('./people.js').Bodies, still: () => boolean, leave: (person: number, share: number) => void}} given
+ *   `people` are things.json's, and `bodies` how they are now; `leave` is told how much of a person has left them (0 to 1)
  */
-export async function createBecoming(context, { people, bin, still, leave }) {
+export async function createBecoming(context, { people, bodies, still, leave }) {
   const { device, code, layout, group, formats, depth, stats, view } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -367,8 +355,7 @@ export async function createBecoming(context, { people, bin, still, leave }) {
   const drops = gpu.buffer({ label: 'Arising drops', size: 8 * ROW * DROPS, usage: ROWS | COPY_DST });
   const uniform = gpu.buffer({ label: 'Arising becoming', size: 16, usage: UNIFORM | COPY_DST });
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
-  const corners = people.reduce((sum, one) => sum + one.corners[1], 0);
-  const persons = people.map((one) => personAs(one, bin, corners));
+  const persons = people.map((one, i) => personAs(one, i, bodies));
   /** @param {string | {person: number} | {words: string}} name */
   function thing(name) {
     if (typeof name === 'object' && 'words' in name) return wordsAs(name.words);
@@ -456,7 +443,7 @@ export async function createBecoming(context, { people, bin, still, leave }) {
       const chance = chanceFrom(20261224);
       const laid = paired(a.places(v, looks, land, chance), b.places(v, looks, land, chance), [a.keeps, b.keeps]);
       const grows = a.grows === true;
-      const going = { from, drops: laid, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1 };
+      const going = { from, to, drops: laid, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1 };
       // (one that is going on goes home first, and quickly)
       if (now) {
         home();
@@ -473,6 +460,8 @@ export async function createBecoming(context, { people, bin, still, leave }) {
     },
     /** Whether one is going on. */
     going: () => now !== null || shows,
+    /** Whether a person is becoming something, or something them: they stop for it. @param {number} person */
+    stops: (person) => [now, next].some((one) => one?.from.person === person || one?.to.person === person),
     /** How much of a thing has left it, 0 to 1: `sun`, `moon`, or a person by their number. @param {string|number} name */
     left: (name) => {
       const from = now?.from;

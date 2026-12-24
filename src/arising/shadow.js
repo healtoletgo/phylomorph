@@ -15,9 +15,10 @@ const DARK = -0.04;
  * over the ground it hides the sun, `Caster`: the highest one wins, so its own top stays lit) or a `veil` (the share of
  * the light it leaves the ground, times what the others leave). `over` is for what moves (the clouds): the map as it is,
  * whose last channel a layer writes in a pass of its own each picture, the map having been made before; `group` is bind
- * group 0 for it.
+ * group 0 for it. A layer that writes the whole of that channel sets `over.clean`; what stands on the land and moves is laid
+ * on it after (a layer's `movingShade`).
  * @typedef {{code: string, layout: GPUBindGroupLayout, group: GPUBindGroup, solid: Casting, veil: Casting,
- *   over: {view: GPUTextureView, target: GPUColorTargetState}}} ShadeContext
+ *   over: {view: GPUTextureView, target: GPUColorTargetState, clean: boolean}}} ShadeContext
  * @typedef {{target: GPUColorTargetState, depthStencil: GPUDepthStencilState}} Casting
  */
 
@@ -197,6 +198,7 @@ export async function createShadow(device, stats) {
   function encode(encoder, layers) {
     if (made) return;
     made = true;
+    over.clean = true;
     if (fresh) {
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: height.createView(), loadOp: 'clear', storeOp: 'store' }],
@@ -231,6 +233,7 @@ export async function createShadow(device, stats) {
     stats.shadowMaps = (stats.shadowMaps ?? 0) + 1;
   }
   const by = { srcFactor: 'zero', dstFactor: 'src' };
+  const over = { view, target: { format: SHADOW, writeMask: GPUColorWrite.ALPHA }, clean: true };
   return {
     view,
     filter,
@@ -244,7 +247,7 @@ export async function createShadow(device, stats) {
       code: code(),
       layout,
       group,
-      over: { view, target: { format: SHADOW, writeMask: GPUColorWrite.ALPHA } },
+      over,
       solid: { target: { format: SHADOW, writeMask: GPUColorWrite.RED | GPUColorWrite.GREEN }, depthStencil: highest },
       veil: {
         target: { format: SHADOW, blend: { color: by, alpha: by }, writeMask: GPUColorWrite.BLUE },
@@ -255,6 +258,19 @@ export async function createShadow(device, stats) {
     setTerrain(grid) {
       fresh = grid;
       made = false;
+    },
+    /** The shade of what moves over the land, laid on the map once the clouds have laid theirs. */
+    movingShade(encoder, layers) {
+      const moving = layers.filter((layer) => layer.movingShade);
+      // (a sun near the horizon and under it: shadow boxes are empty)
+      if (!moving.length || sun[1] <= 0.01) return;
+      const pass = encoder.beginRenderPass({
+        label: 'Arising shadows of what moves',
+        colorAttachments: [{ view, loadOp: 'load', storeOp: 'store' }],
+      });
+      for (const layer of moving) layer.movingShade(pass, over.clean);
+      pass.end();
+      over.clean = false;
     },
     /** what casts shadows changed */
     renew() {

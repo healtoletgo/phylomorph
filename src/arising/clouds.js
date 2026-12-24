@@ -147,6 +147,7 @@ async function createShade({ device, shade, stats, view }, { own, bindings }) {
         ],
         'load',
       );
+      shade.over.clean = true;
     },
     destroy() {
       for (const held of [point, disc, blank, uniform]) gpu.free(held);

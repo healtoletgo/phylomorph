@@ -5,18 +5,19 @@ import { ground } from './ground.js';
 import { clearance, columns, rings } from './radial.js';
 
 // What is within the people: their bones, the meridians with light running along them, the chakras, and roots of light
-// that go out over the ground from where they sit (scripts/arising-within.ts laid the first three out). Each comes by
+// that go out over the ground from their place in the scene (scripts/arising-within.ts laid the first three out). Each comes by
 // its own shape: the bones from the ground up, a line along its length, a chakra from the lowest, a root outward.
 
-const BONE = 16; // bytes a corner, and numbers a length of a line (scripts/arising-within.ts)
-const LENGTH = 10;
+const BONE = 20; // bytes a corner, and numbers a length of a line (scripts/arising-within.ts)
+const LENGTH = 14;
 const COMES = 2.6; // seconds
 const REACH = 2.6; // metres the roots go
 const ROOT = 5; // its colour's number; the first five are the elements'
 
 const WITHIN = /* wgsl */ `
-struct Body { foot: vec4f, height: f32, bones: f32, roots: f32, time: f32 }   // foot.w: how much of the lines is out
-@group(1) @binding(0) var<uniform> body: Body;
+// their place in the scene, and how much of the lines is out; how tall they ever are; how much of the bones and the roots is out
+struct Inside { foot: vec4f, height: f32, bones: f32, roots: f32, time: f32 }
+@group(2) @binding(0) var<uniform> inside: Inside;
 /** where a place is on the screen, with the depth of one \`pull\` metres nearer: what is within shows through the skin */
 fn through(p: vec3f, pull: f32) -> vec4f {
   let far = length(p);
@@ -25,13 +26,14 @@ fn through(p: vec3f, pull: f32) -> vec4f {
   return vec4f(at.xy, near.z / near.w * at.w, at.w);
 }
 struct Bone { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(1) facing: vec3f }
-@vertex fn bone_vs(@location(0) place: vec3f, @location(1) face: vec4f) -> Bone {
-  let at = body.foot.xyz + place;
-  return Bone(through(at, 0.42), at, face.xyz);
+@vertex fn bone_vs(@location(0) place: vec3f, @location(1) face: vec4f, @location(2) joint: u32) -> Bone {
+  let by = body.bones[joint];
+  let at = carried(by, place);
+  return Bone(through(at, 0.42), at, turnedBy(by, face.xyz));
 }
 @fragment fn bone_fs(b: Bone) -> @location(0) vec4f {
   let up = b.at.y - body.foot.y;
-  let edge = body.bones * (body.height + 0.12) - up;
+  let edge = inside.bones * (inside.height + 0.12) - up;
   if edge < 0.0 { discard; return vec4f(0.0); }
   let v = normalize(-b.at);
   var n = normalize(b.facing);
@@ -40,7 +42,7 @@ struct Bone { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(
   let above = 0.5 + 0.5 * n.y;
   // ivory, lit from within the glass, bright where it is just coming
   let own = vec3f(1.0, 0.90, 0.70) * (0.16 + 0.62 * round * round) * (0.65 + 0.35 * above) + vec3f(0.25, 0.4, 0.6) * pow(1.0 - round, 3.0) * 0.5;
-  return vec4f(own + vec3f(1.0, 0.75, 0.35) * exp(-edge / 0.03) * step(body.bones, 0.999), 1.0);
+  return vec4f(own + vec3f(1.0, 0.75, 0.35) * exp(-edge / 0.03) * step(inside.bones, 0.999), 1.0);
 }
 
 const TINT = array(vec3f(0.35, 1.0, 0.45), vec3f(1.0, 0.36, 0.22), vec3f(1.0, 0.78, 0.25), vec3f(0.92, 0.95, 1.0),
@@ -50,15 +52,19 @@ struct Line {
   @location(0) on: vec2f,              // metres along it; across, -1 to 1
   @location(1) @interpolate(flat) line: vec4f,   // how long it is, its colour, its core's share of its width; its light
 }
-@vertex fn line_vs(@builtin(vertex_index) vertex: u32, @location(0) a: vec4f, @location(1) b: vec4f, @location(2) of_: vec2f) -> Line {
+@vertex fn line_vs(@builtin(vertex_index) vertex: u32, @location(0) a: vec4f, @location(1) b: vec4f, @location(2) of_: vec2f,
+  @location(3) joints_a: vec4u, @location(4) shares_a: vec4f, @location(5) joints_b: vec4u, @location(6) shares_b: vec4f) -> Line {
   var out: Line;
   let end = f32(vertex & 1u);
   let side = f32(vertex >> 1u) * 2.0 - 1.0;
   let root = of_.x > 4.5;
   let pull = select(0.45, 0.22, root);
-  let at = body.foot.xyz + mix(a.xyz, b.xyz, end);
-  let from_ = clipOf(body.foot.xyz + a.xyz);
-  let to = clipOf(body.foot.xyz + b.xyz);
+  // (the roots lie on the ground; the lines go with the body)
+  var ends = array(inside.foot.xyz + a.xyz, inside.foot.xyz + b.xyz);
+  if !root { ends = array(carried(carrier(joints_a, shares_a), a.xyz), carried(carrier(joints_b, shares_b), b.xyz)); }
+  let at = ends[vertex & 1u];
+  let from_ = clipOf(ends[0]);
+  let to = clipOf(ends[1]);
   let clip = through(at, pull);
   // across it, as the screen shows it
   let half_ = view[3].xy;
@@ -71,23 +77,23 @@ struct Line {
   out.clip = vec4f(clip.xy + vec2f(-way.y, way.x) * side * (wide / pixel) / half_ * clip.w, clip.zw);
   out.on = vec2f(along, side);
   // (the lines of their far side are seen through them)
-  let behind = length(at) - length(body.foot.xyz + vec3f(0.0, 0.5 * body.height, 0.0));
+  let behind = length(at) - length(body.middle.xyz);
   let light = select(mix(1.0, 0.3, smoothstep(-0.10, 0.12, behind)), 1.0, root);
   out.line = vec4f(of_.y, select(6.0, of_.x, of_.x >= 0.0), core / wide, light);
   return out;
 }
 @fragment fn line_fs(l: Line) -> @location(0) vec4f {
   let root = l.line.y == 5.0;
-  let reached = select(body.foot.w, body.roots, root) * (l.line.x + 0.05) - l.on.x;
+  let reached = select(inside.foot.w, inside.roots, root) * (l.line.x + 0.05) - l.on.x;
   if reached < 0.0 { discard; return vec4f(0.0); }
   let across = abs(l.on.y);
   let core = 1.0 - smoothstep(0.7 * l.line.z, 1.4 * l.line.z, across);
   let halo = exp(-across * across * 7.0) * (1.0 - smoothstep(0.8, 1.0, across));
   // light runs along it, a hand's breadth at a time
   let gap = select(0.42, 1.3, root);
-  let run = fract((l.on.x - body.time * select(0.16, 0.42, root)) / gap);
+  let run = fract((l.on.x - inside.time * select(0.16, 0.42, root)) / gap);
   let beat = exp(-pow((run - 0.5) * 7.0, 2.0));
-  let head = exp(-reached / 0.04) * step(select(body.foot.w, body.roots, root), 0.999);
+  let head = exp(-reached / 0.04) * step(select(inside.foot.w, inside.roots, root), 0.999);
   let tint = TINT[u32(l.line.y)];
   let there = core * 0.92 * l.line.w;
   let bright = 0.62 + 0.55 * beat + head;
@@ -100,7 +106,7 @@ struct Wheel { @builtin(position) clip: vec4f, @location(0) p: vec2f, @location(
 @vertex fn wheel_vs(@builtin(vertex_index) vertex: u32, @location(0) place: vec4f, @location(1) of_: vec4f) -> Wheel {
   var out: Wheel;
   let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;
-  let at = body.foot.xyz + place.xyz;
+  let at = place.xyz;
   let wide = 3.0 * place.w * of_.z / (pixelSize() * length(at));
   let clip = through(at, 0.5);
   out.clip = vec4f(clip.xy + corner * wide / view[3].xy * clip.w, clip.zw);
@@ -111,8 +117,8 @@ struct Wheel { @builtin(position) clip: vec4f, @location(0) p: vec2f, @location(
 @fragment fn wheel_fs(w: Wheel) -> @location(0) vec4f {
   let r = length(w.p);
   let tint = WHEEL[u32(w.of_.x)];
-  let turn = atan2(w.p.y, w.p.x) + body.time * (0.25 + 0.05 * w.of_.x);
-  let breath = 0.85 + 0.15 * sin(body.time * 1.1 + w.of_.x);
+  let turn = atan2(w.p.y, w.p.x) + inside.time * (0.25 + 0.05 * w.of_.x);
+  let breath = 0.85 + 0.15 * sin(inside.time * 1.1 + w.of_.x);
   // a lotus: as many petals as the tradition gives it (the thousand drawn as many fine ones)
   let petals = min(w.of_.y, 32.0);
   let edge = 0.62 + 0.38 * pow(abs(cos(0.5 * petals * turn)), 0.7);
@@ -135,6 +141,7 @@ const KINDS = {
     attributes: [
       { shaderLocation: 0, offset: 0, format: /** @type {const} */ ('float32x3') },
       { shaderLocation: 1, offset: 12, format: /** @type {const} */ ('snorm8x4') },
+      { shaderLocation: 2, offset: 16, format: /** @type {const} */ ('uint32') },
     ],
   },
   line: {
@@ -143,6 +150,10 @@ const KINDS = {
       float4(0, 0),
       float4(1, 16),
       { shaderLocation: 2, offset: 32, format: /** @type {const} */ ('float32x2') },
+      { shaderLocation: 3, offset: 40, format: /** @type {const} */ ('uint8x4') },
+      { shaderLocation: 4, offset: 44, format: /** @type {const} */ ('unorm8x4') },
+      { shaderLocation: 5, offset: 48, format: /** @type {const} */ ('uint8x4') },
+      { shaderLocation: 6, offset: 52, format: /** @type {const} */ ('unorm8x4') },
     ],
   },
   wheel: {
@@ -188,18 +199,19 @@ function rootsOf(up, reach) {
           along + (longest - along) * (0.45 + 0.5 * next()),
         );
     }
-    for (const one of line) lengths.push(...one.slice(0, 9), longest);
+    for (const one of line) lengths.push(...one.slice(0, 9), longest, 0, 0, 0, 0);
   };
   for (let i = 0; i < 11; i++)
     grow(0, 0, ((i + 0.6 * next()) / 11) * 2 * Math.PI, 0.02, reach * (0.55 + 0.45 * next()));
   return Float32Array.from(lengths);
 }
 
-/** the ways each kind is drawn, for each target format @param {import('./light.js').LayerContext} context */
-async function pipelinesOf({ device, code, layout, formats, depth, stats }) {
+/** the ways each kind is drawn, for each target format @param {import('./light.js').LayerContext} context
+ * @param {import('./people.js').Bodies} bodies */
+async function pipelinesOf({ device, code, layout, formats, depth, stats }, bodies) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }] });
-  const module = await compileWGSL(device, 'Arising within', code + WITHIN);
+  const module = await compileWGSL(device, 'Arising within', code + bodies.code + WITHIN);
   const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = { bone: new Map(), line: new Map(), wheel: new Map() };
   for (const format of formats)
@@ -207,7 +219,7 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }) {
       const solid = kind === 'bone';
       const pipeline = await device.createRenderPipelineAsync({
         label: `Arising within ${kind} ${format}`,
-        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, bodies.layout, own] }),
         vertex: { module, entryPoint: `${kind}_vs`, buffers: [buffer] },
         fragment: {
           ...{ module, entryPoint: `${kind}_fs` },
@@ -224,16 +236,16 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }) {
 
 /**
  * @param {import('./light.js').LayerContext} context
- * @param {{people: any[], load: () => Promise<ArrayBuffer>, layers: () => string[], still: () => boolean,
+ * @param {{people: any[], bodies: import('./people.js').Bodies, load: () => Promise<ArrayBuffer>, layers: () => string[], still: () => boolean,
  *   fail: (error: unknown, action: string) => void, glass: (share: number) => void,
  *   left: (person: number) => number}} given `people` are things.json's; `load` brings
  *   within.bin, asked for once, when something of it is first shown; `layers` names what shows now; `glass` is told how
  *   much the skin has cleared (0 to 1); `left` is how much of a person is elsewhere, as drops
  */
-export async function createWithin(context, { people, load, layers, still, fail, glass, left }) {
+export async function createWithin(context, { people, bodies, load, layers, still, fail, glass, left }) {
   const { device, group, stats, view } = context;
   const gpu = allocator(device, stats);
-  const { own, pipelines } = await pipelinesOf(context);
+  const { own, pipelines } = await pipelinesOf(context, bodies);
   const { UNIFORM, VERTEX: CORNERS, INDEX, COPY_DST } = GPUBufferUsage;
   const made = (label, data, usage) => {
     const buffer = gpu.buffer({ label, size: data.byteLength, usage: usage | COPY_DST });
@@ -245,7 +257,7 @@ export async function createWithin(context, { people, load, layers, still, fail,
     const constants = gpu.buffer({ label: 'Arising within', size: 32, usage: UNIFORM | COPY_DST });
     const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: constants } }] });
     return {
-      ...{ person, constants, bound, first: 7 * i, foot: [0, 0, 0], hidden: true },
+      ...{ person, who: i, constants, bound, first: 7 * i, foot: [0, 0, 0] },
       ...{ box: /** @type {number[]} */ ([]), roots: /** @type {GPUBuffer|null} */ (null), lengths: 0 },
     };
   });
@@ -297,8 +309,13 @@ export async function createWithin(context, { people, load, layers, still, fail,
     pass.setPipeline(pipelines[kind].get(format));
     pass.setBindGroup(0, group);
     for (const one of shown) {
-      if (one.hidden || outside(.../** @type {[number, number, number, number, number, number]} */ (one.box))) continue;
-      pass.setBindGroup(1, one.bound);
+      if (
+        bodies.hidden(one.who) ||
+        outside(.../** @type {[number, number, number, number, number, number]} */ (one.box))
+      )
+        continue;
+      pass.setBindGroup(1, bodies.bound(one.who));
+      pass.setBindGroup(2, one.bound);
       draw(one);
     }
   }
@@ -335,7 +352,9 @@ export async function createWithin(context, { people, load, layers, still, fail,
           0,
           Float32Array.of(...foot, out(come.meridians), person.height, out(come.bones), out(come.roots), time),
         );
-        const rows = person.within.chakras.flatMap(({ at, colour, petals }, i) => {
+        const places = come.chakras > 0 ? bodies.chakras(who) : [];
+        const rows = places.flatMap((at, i) => {
+          const { colour, petals } = person.within.chakras[i];
           const open = out(Math.min(1, Math.max(0, come.chakras * 2.4 - i * 0.23)));
           return [...at, 0.028 + 0.012 * Math.min(1, petals / 16), colour, petals, open, 0];
         });
@@ -374,12 +393,11 @@ export async function createWithin(context, { people, load, layers, still, fail,
     setTerrain(packed) {
       land = ground(packed.subarray(0, columns * (rings + 1)), packed[0] + clearance);
       for (const one of shown) {
-        const { x, z, height, width } = one.person;
+        const { x, z, height } = one.person;
         const up = land.height(x, -z) - land.eye;
         const reach = REACH;
         one.foot = [x, up, -z];
         one.box = [x - reach, x + reach, up - 1.5, up + Math.max(height, 1.5), -z - reach, -z + reach];
-        one.hidden = land.hides(x, -z, width / 2, up + height);
         if (one.roots) gpu.free(one.roots);
         one.roots = null;
       }

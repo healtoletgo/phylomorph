@@ -6,7 +6,7 @@ import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { world } from '../src/landfall/world.ts';
 import { people, type Shown } from './arising-people.ts';
-import { within } from './arising-within.ts';
+import { type Within, within } from './arising-within.ts';
 
 const v8 = JSON.parse(readFileSync('src/arising/v8.json', 'utf8'));
 
@@ -34,7 +34,7 @@ const inKilometres = (leaf: Leaf): Leaf => {
 };
 
 export async function things(): Promise<{
-  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; ways: number; water: Water };
+  json: { seeds: Seed[]; plants: unknown[]; rocks: unknown[]; people: Shown[]; water: Water };
   bin: Uint8Array;
   inside: Uint8Array;
 }> {
@@ -51,11 +51,11 @@ export async function things(): Promise<{
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
-  const { ways, shown, bin, stood } = people(w.people);
-  const { runs, bin: inside } = await within(stood);
+  const { shown, bin, bodies } = people(w.people);
+  const { runs, bin: inside } = await within(bodies);
   const json = {
     seeds: w.seeds.map((one) => ({ ...one, leaves: one.leaves.map(inKilometres) })),
-    ...{ people: shown.map((one, i) => ({ ...one, within: runs[i] })), ways },
+    ...{ people: shown.map((one, i) => ({ ...one, within: runs[i] as Within })) },
     water: {
       ...{ river: water(w.river), sea: water(w.ocean) },
       strokes: w.whitewater,

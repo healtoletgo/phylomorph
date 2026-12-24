@@ -305,15 +305,16 @@ let shoot = object {
   input name: Text
   input leaves: List
 }
-// A person: where they are, the bearing they face, how they hold themselves and their age in years, 1 to 90, which
-// their height follows. They keep still. pose: "standing", "seated", "warrior", "triangle", "dog", "reach", "supine" or
-// "lotus".
+// A person: where they are, the bearing they face, the poses they go through, over and over, holding each so long, and
+// their age in years, 1 to 90, which their height follows. where and facing are the first pose's. A pose is "standing",
+// "seated", "warrior", "triangle", "dog", "reach", "supine" or "lotus"; with one, they keep to it.
 let skinMatter = matter(color(0.56, 0.0823, 54.67°, 1), 0.6, 0)
 let clothesMatter = matter(color(0.7577, 0.0486, 72.25°, 1), 0.9, 0)
 let person = object {
   input where: Place
   input facing: Angle = 0°
-  input pose: Text = "standing"
+  input poses: List = ["standing"]
+  input hold: Time = 10s
   input age: Number = 30
   input skin: Matter = skinMatter
   input clothes: Matter = clothesMatter

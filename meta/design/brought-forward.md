@@ -76,6 +76,22 @@ A press already selects what is under it. The light marks the selection: it come
 
 The sound is made on the page, once, with no recording, and every stroke is given to the sound's own clock well before it is due, so a slow picture never holds it up. The page says "The bell sounds" once it does, and that its volume is at 0 if it is; if the browser refuses the sound, or does not let it begin in 3 s, it says that. It cannot know that a phone is on silent; the words are there for that. Volume is a control of the page and not of the scene: it starts at 60%, 0 is silence, and it is not remembered. An app's own bell, when Phylomorph takes signals from an app, is to be this same stroke.
 
+## A person who moves
+Shawn, 2026-12-24: the person goes through a little yoga sequence, in a loop, with the natural transitions the Human Form has.
+
+`person { poses = ["lotus", "reach", "dog", "warrior", "triangle"]; hold = 10s }`. `poses` takes the place of `pose`: a list of one or more of the poses the body knows ("standing", "seated", "warrior", "triangle", "dog", "reach", "supine", "lotus"); by itself it is `["standing"]`. They hold each for `hold`, 10 s by itself, then go on to the next by the Human Form's own route between the two, through the steps a person takes (from the lotus to standing they uncross their legs, draw the feet in and rise through a squat); from the last they go back to the first. How long a route takes is the body's and is not written. The same pose twice running is held twice as long, and one pose is held for good. A name the body does not know is refused, an empty list, and a `hold` that is not over 0. The old `pose` is refused as any input a form does not have is, with `poses` named for it.
+
+`where` and `facing` are the first pose's, and a route may turn them and carry them a step: from the lotus to reaching up they turn a quarter, as the Human Form does. Few loops bring them back exactly, so what is left over, a step or a turn, is spread over the loop's routes and undone as they move: they never jump and never wander off. They stand on the ground under them wherever that takes them. They breathe all the while, one breath in nine seconds.
+
+With Still they stop where they are, which at the start is the first pose, and go on from there. They stop in the same way while they are becoming something, or something them. What reads the body reads it as it now is: the light of an attending, what is within them, the ring of light over them, and a press. The roots within them are the exception: they stay at `where`, as roots do.
+
+Language check
+- Words: `poses` replaces `pose`; there is no second way to say it. `hold` is new: how long each pose is held, as a teacher says it, from when it is reached (an `interval` runs from start to start). A held breath must have another word.
+- Kinds: `person` alone. A person is still named, attended to and become as before.
+- Kernel: a list of texts and a time; nothing new in the language.
+- Second paths: none; a still person is a list of one.
+- Holes: people do not yet move together, and no person walks.
+
 ## Attending
 `attending { name; on; breaths = 1; inhale = 4s; exhale = 6s }` is a leaf and, like `breathing`, a practice with a length. `on` is a list of one thing or more (an empty one is refused by name), and attention rests on each in turn for `breaths` breaths, a whole number of 1 or more; both times are over 0. The light is the one a selection has: it brightens on each breath in and softens on each breath out, and the page says which breath it is, as it does for the breathing. The same thing twice running has two turns.
 
