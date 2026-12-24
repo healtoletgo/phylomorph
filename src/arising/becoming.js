@@ -107,18 +107,19 @@ const PETALS = [
   [0.62, 0.36, 0.95, 6],
 ];
 
+/** why the sun (0) or the moon (1) is out of sight, or null */
+export const outOfSight = (v, index) => {
+  if (index && v.moons === 0) return 'There is no moon now.';
+  return body(v, index)[1] <= 0.5 ? `The ${index ? 'moon' : 'sun'} is under the horizon now.` : null;
+};
+
 /** A disc in the sky, facing the Eye: a light's drops. */
 const lightOf = (index, size, colour) => ({
   gaze: (_, v) => {
     const [bearing, up] = body(v, index);
     return { yaw: bearing, pitch: Math.max(0, 0.72 * up), fov: 78 };
   },
-  hidden: (v) =>
-    index && v.moons === 0
-      ? 'There is no moon now.'
-      : body(v, index)[1] <= 0.5
-        ? `The ${index ? 'moon' : 'sun'} is under the horizon now.`
-        : null,
+  hidden: (v) => outOfSight(v, index),
   places(v) {
     const [yaw, pitch] = body(v, index).map((x) => x * rad);
     const way = wayOf(yaw, pitch);

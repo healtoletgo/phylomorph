@@ -15,11 +15,19 @@ const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself */
 export function createMotion({ current, change, stop, still, busy }) {
   let frame = 0;
+  let turning = 0;
+  /** the gaze as a practice's last turn left it, or null once another hand has moved it */
+  let turned = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
   let growing = 0;
   let changing = 0;
+  function halt() {
+    cancelAnimationFrame(frame);
+    cancelAnimationFrame(turning);
+    turned = null;
+  }
   /** Move to a view, to an hour, or both; any other hand on the view ends it. */
   function glide(patch, seconds) {
-    cancelAnimationFrame(frame);
+    halt();
     stop();
     const from = current();
     if (patch.date && patch.date !== from.date) change({ date: patch.date });
@@ -49,6 +57,44 @@ export function createMotion({ current, change, stop, still, busy }) {
       if (t < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
+  }
+  /** Turn the gaze for a practice, beside whatever else goes on, the day's running too: at once for its `first` turn, and
+   * then only while the gaze is as the last one left it, so whoever looks elsewhere keeps their own. */
+  function turn(gaze, seconds, first) {
+    cancelAnimationFrame(turning);
+    if (first) cancelAnimationFrame(frame);
+    const start = current();
+    if (!first && !(turned && start.yaw === turned.yaw && start.pitch === turned.pitch && start.fov === turned.fov)) {
+      turned = null;
+      return;
+    }
+    const round = wrap(gaze.yaw - start.yaw + 180, 360) - 180;
+    const began = performance.now();
+    const go = (t) => {
+      change({
+        yaw: start.yaw + round * t,
+        pitch: start.pitch + (gaze.pitch - start.pitch) * t,
+        fov: start.fov * (gaze.fov / start.fov) ** t,
+      });
+      // (as it was taken: a lens may bound it)
+      const { yaw, pitch, fov } = current();
+      turned = { yaw, pitch, fov };
+    };
+    if (still()) return go(1);
+    const { yaw, pitch, fov } = start;
+    turned = { yaw, pitch, fov };
+    const step = (now) => {
+      const at = current();
+      if (!turned || at.yaw !== turned.yaw || at.pitch !== turned.pitch || at.fov !== turned.fov) {
+        turned = null;
+        return;
+      }
+      const t = still() ? 1 : Math.min(1, Math.max(0, (now - began) / 1000 / seconds));
+      const waits = busy();
+      if (!waits) go(ease(t));
+      if (t < 1 || waits) turning = requestAnimationFrame(step);
+    };
+    turning = requestAnimationFrame(step);
   }
   /** Let everything living grow, or draw back, to a share of its growth; one may look about meanwhile. */
   function grow(to) {
@@ -98,9 +144,10 @@ export function createMotion({ current, change, stop, still, busy }) {
   }
   return {
     glide,
+    turn,
     grow,
     weather,
     /** end the turn, or the running of the day; the weather and what grows go on */
-    halt: () => cancelAnimationFrame(frame),
+    halt,
   };
 }

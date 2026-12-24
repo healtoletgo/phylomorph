@@ -133,9 +133,9 @@ export async function createWalking(context, { rocks, levels, still }) {
       if (held) gpu.free(held);
     },
     /** Walk along the bearing of `gaze`. What comes back is where to look, or why there is nowhere to walk.
-     * @param {{count: number, interval: number}} of @param {{yaw: number, pitch: number, fov: number}} gaze
+     * @param {{count: number, interval: number}} of @param {any} _view @param {{yaw: number, pitch: number, fov: number}} gaze
      * @returns {{gaze: {yaw: number, pitch: number, fov: number}} | {hidden: string}} */
-    start({ count, interval }, gaze) {
+    start({ count, interval }, _view, gaze) {
       if (!land) throw new Error('Walking: set the terrain (setTerrain) before it starts.');
       const { height, water, eye } = land;
       const way = [Math.sin(gaze.yaw * rad), Math.cos(gaze.yaw * rad)];

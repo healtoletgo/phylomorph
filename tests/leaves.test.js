@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { evaluate, worldOf } from '../src/landfall/form/eval.ts';
+
+// What a leaf of the seed may say, and that what it may not is refused by name (meta/design/brought-forward.md).
+const read = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
+const prelude = read('prelude.form');
+/** a small world whose seed has this leaf */
+const withLeaf = (leaf) =>
+  worldOf(
+    evaluate(
+      `let plain = matter(color(0.5, 0.05, 100°, 1), 0.9, 0)
+      let north = view { name = "North"; pan = 0°; tilt = 0°; fov = 40° }
+      world {
+        seaLevel = 0m
+        groundAtEye = 1m
+        views = [north]
+        part ground = object { output height: Field = flat(1m); input matter: Matter = plain }
+        part sky = sky
+        part ocean = ocean { level = 0m }
+        part someone = person { where = @N/15m }
+        part opener = seed { where = @N/6m; leaves = [${leaf}] }
+      }`,
+      {},
+      prelude,
+    ),
+  );
+const refused = (leaf, says) =>
+  assert.throws(
+    () => withLeaf(leaf),
+    (error) => says.test(String(error.diag?.message ?? error.message)),
+    leaf,
+  );
+
+test('leaves that say what they may', () => {
+  for (const leaf of [
+    'attending { name = "A"; on = [someone, someone, north] }',
+    'sky { name = "A"; moons = 40 }',
+    'sky { name = "A"; moons = 0 }',
+    'look { name = "A"; style = "none" }',
+    'walking { name = "A"; count = 1 }',
+  ])
+    withLeaf(leaf);
+});
+test('an attending takes only what has a place', () => {
+  for (const on of ['', 'circle', '"sun"', 'growth { name = "g"; grown = 1 }'])
+    refused(`attending { name = "A"; on = [${on}] }`, /a list of one thing or more/);
+  refused('attending { name = "A"; on = [sun]; breaths = 0.5 }', /"breaths" to be a whole number/);
+  refused('attending { name = "A"; on = [person { where = @N/4m }] }', /stands nowhere/);
+  refused('attending { name = "A"; on = [view { name = "X"; pan = 3°; tilt = 0°; fov = 20° }] }', /does not list/);
+});
+test('a view leaf is one of the views, by its name too', () => {
+  refused('north { name = "Another" }', /does not list/);
+});
+test('a sky, a look and a walking say what they need', () => {
+  refused('sky { name = "A"; moons = 1.5 }', /"moons" to be a whole number/);
+  refused('sky { name = "A"; zenith = color(0.5, 0.1, 20°, 1) }', /zenith of its own/);
+  refused('look { name = "A"; style = "cubist" }', /"ink"/);
+  refused('walking { name = "A"; interval = 0s }', /"interval" to be a time over 0/);
+});

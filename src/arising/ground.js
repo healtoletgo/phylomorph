@@ -38,16 +38,22 @@ export function ground(heights, eye, levels) {
     const at = (r) => heights[r * columns + j0] * (1 - w) + heights[r * columns + j1] * w;
     return at(i) * (1 - u) + at(i + 1) * u;
   }
-  const horizon = new Float32Array(BINS * AT.length);
-  for (let b = 0; b < BINS; b++) {
-    const a = ((b + 0.5) / BINS) * 2 * Math.PI;
-    let most = Number.NEGATIVE_INFINITY;
-    for (const [k, d] of AT.entries()) {
-      horizon[b * AT.length + k] = most;
-      if (d >= 3) most = Math.max(most, (height(Math.cos(a) * d, Math.sin(a) * d) - eye) / d);
+  /** worked out when it is first asked for: most who ask about the land never do */
+  let steepest = /** @type {Float32Array|null} */ (null);
+  function horizonNow() {
+    const horizon = new Float32Array(BINS * AT.length);
+    for (let b = 0; b < BINS; b++) {
+      const a = ((b + 0.5) / BINS) * 2 * Math.PI;
+      let most = Number.NEGATIVE_INFINITY;
+      for (const [k, d] of AT.entries()) {
+        horizon[b * AT.length + k] = most;
+        if (d >= 3) most = Math.max(most, (height(Math.cos(a) * d, Math.sin(a) * d) - eye) / d);
+      }
     }
+    return horizon;
   }
   function hides(east, north, reach, top) {
+    steepest ??= horizonNow();
     const away = Math.hypot(east, north);
     const near = away - reach;
     const beyond = Math.floor(Math.log(near / REACH) / Math.log(FAR));
@@ -58,7 +64,7 @@ export function ground(heights, eye, levels) {
     const b0 = Math.floor((Math.atan2(north, east) / (2 * Math.PI)) * BINS + BINS);
     for (let o = -span; o <= span; o++) {
       const b = (((b0 + o) % BINS) + BINS) % BINS;
-      if (rise >= horizon[b * AT.length + k] - MARGIN) return false;
+      if (rise >= steepest[b * AT.length + k] - MARGIN) return false;
     }
     return true;
   }

@@ -1,4 +1,4 @@
-// What a breathing says on the page: when to breathe in and out, and which breath it is; and its button among the page's
+// What a breathing or an attending says on the page: when to breathe in and out, and which breath it is; and its button among the page's
 // own controls.
 import { message } from './messages.js';
 
@@ -6,7 +6,7 @@ const SAID = { coming: '', in: 'Breathe in', out: 'Breathe out', closed: 'Rest',
 
 /** `leaves`: each leaf the scene's seeds begin with, and its seed. `begin` starts a breathing from a seed. `tell` is
  * called again and again, for as long as the page is. */
-export function createWords({ breathing, leaves, begin }) {
+export function createWords({ breathing, attending, leaves, begin }) {
   const words = document.createElement('p');
   words.className = 'breathing-words';
   words.setAttribute('role', 'status');
@@ -32,11 +32,12 @@ export function createWords({ breathing, leaves, begin }) {
       note = { text, at: performance.now() };
     },
     tell() {
-      const stage = breathing.stage();
+      const own = breathing.stage();
+      const stage = attending.stage() ?? own;
       const line = stage ? SAID[stage.doing] : '';
       const noted = performance.now() - note.at < 5000 ? note.text : '';
       const next = ['in', 'out'].includes(stage?.doing) ? `${line} · ${stage.breath + 1} of ${stage.count}` : line;
-      button.textContent = stage ? 'Stop breathing' : 'Breathe';
+      button.textContent = own ? 'Stop breathing' : 'Breathe';
       const shown = noted || next;
       if (shown !== told) {
         told = shown;

@@ -1,10 +1,10 @@
-// The practices: what has a length and is taken part in, the breathing, the walking and one thing becoming another. One
-// goes on at a time, so to start one lets the others go.
+// The practices: what has a length and is taken part in, the breathing, the walking, the attending and one thing
+// becoming another. One goes on at a time, so to start one lets the others go.
 import { createWords } from './breathing-words.js';
 
-/** `turn` turns the gaze to { yaw, pitch, fov }; `seeds` are the layers whose leaves start a practice. */
-export function createPractices({ breathing, becoming, walking, seeds, current, turn }) {
-  const all = [breathing, becoming, walking];
+/** `turn` turns the gaze to { yaw, pitch, fov }, and `lead` does it again and again, for as long as no one else moves it; `seeds` are the layers whose leaves start a practice. */
+export function createPractices({ breathing, becoming, walking, attending, seeds, current, turn, lead }) {
+  const all = [breathing, becoming, walking, attending];
   const others = (/** @type {unknown} */ one) => {
     for (const other of all) if (other !== one) other.letGo();
   };
@@ -16,31 +16,28 @@ export function createPractices({ breathing, becoming, walking, seeds, current, 
     turn(gaze);
   }
   const { tell, say } = createWords({
-    ...{ breathing, leaves: seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))) },
+    ...{ breathing, attending, leaves: seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))) },
     begin: (of, seed) => breathe(of, current(), seed),
   });
   return {
     breathe,
-    /** Whether it began: what is out of sight cannot, and the page says so. */
-    become(of, gaze) {
-      const begun = becoming.start(of, current(), gaze);
-      if ('hidden' in begun) {
-        say(begun.hidden);
-        return false;
-      }
-      others(becoming);
-      turn(begun.gaze);
-      return true;
-    },
-    /** Whether it began, as `become`. */
-    walk(of, gaze) {
-      const begun = walking.start(of, gaze);
-      if ('hidden' in begun) {
-        say(begun.hidden);
-        return false;
-      }
-      others(walking);
-      turn(begun.gaze);
+    /** Begin the practice a leaf gives. Whether it began: what is out of sight cannot, and the page says so. `unpin` clears
+     * the selection, whose light the attending takes. */
+    begin(leaf, gaze, unpin) {
+      const [one, of] = leaf.becoming
+        ? [becoming, leaf.becoming]
+        : leaf.walking
+          ? [walking, leaf.walking]
+          : [attending, leaf.attending];
+      const begun = one.start(of, current(), gaze, lead);
+      const note = 'hidden' in begun ? begun.hidden : begun.passed;
+      if (note) say(note);
+      if ('hidden' in begun) return false;
+      others(one);
+      if (one === attending) {
+        unpin();
+        lead(begun.gaze, true);
+      } else turn(begun.gaze);
       return true;
     },
     /** Let the one going on go early. Whether there was one. */

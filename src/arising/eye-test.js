@@ -75,6 +75,7 @@ const LAYERS = [
   'night',
   'within',
   'becoming',
+  'attending',
   'attention',
   'mist',
   'moons',

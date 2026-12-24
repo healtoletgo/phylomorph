@@ -522,3 +522,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Pre-merge review of becoming: the light stays when the disc goes, what is within leaves too, one after another | 92,230 | becoming |
 | 2026-12-24 | orin (Opus) | Design review of mist, moons, look and walking: two new forms and not four | 49,296 | mist |
 | 2026-12-24 | orin (Opus) | Pre-merge review of moons, look and walking: a sky by another name is refused, the moon under the horizon is said | 111,071 | look |
+| 2026-12-24 | orin (Opus) | Design review of the attending: one place a thing, the ring only on land, breaths and not count | 50,440 | attending |
+| 2026-12-24 | orin (Opus) | Pre-merge review of the attending: a zoom is kept, the day runs on, the horizon worked out only when asked | 89,102 | attending |
+| 2026-12-24 | orin (Opus) | Design review of words and bell: words fit the circle, the bell says what it cannot know | 42,449 | words |

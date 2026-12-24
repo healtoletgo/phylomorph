@@ -267,6 +267,15 @@ let walking = object {
   input count: Number = 12
   input interval: Time = 1.2s
 }
+// An attending: attention rests on one thing after another, so many breaths on each. on: people, the sun, the moon, the
+// stars, the flowers, and views the world lists.
+let attending = object {
+  input name: Text
+  input on: List
+  input breaths: Number = 1
+  input inhale: Time = 4s
+  input exhale: Time = 6s
+}
 // A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
 // share of a circle.
 let breathing = object {

@@ -26,6 +26,10 @@ Shawn, 2026-12-23: "dig through all of the previous demos and all the cool thing
 | Aurora | intention 8 | curtains in the northern night | done |
 | Falling leaves, falling snow | seasons | the trees that shed let their leaves go while they are shedding; in the cold, thick cloud snows | done |
 | Any look on any thing | looks, ink, board | a `look` leaf: the whole picture as ink, as outlines, or as light on the dark | done |
+| Widening circles; a scan of the body | guide | an `attending` leaf, below | done |
+| Words in the world, as thoughts | intention 3 and 6, a world that answers | `words`, a thing a becoming may take, below | |
+| A bell: a bloom, one wave, rings on water | ink guide, natural world | a `bell` leaf, below | |
+| Tree pose, a salute to the sun, mudra into ensō, one point | guide | the first three need a person who moves, the last a hand close up: neither yet | |
 
 ## Growing, and back
 In the workshops a plant grew where real plants grow, from nothing, and could be run back. Here the whole meadow does it, by the rule Landfall's trees had. `growth { name; grown }` says how much of its growth everything living has: 0 is bare earth, 1 is as it stands. A world may have one, beside its `weather` and its `opening`; without it all is full grown. It is its own form because it is not a time: a moment stays a day and an hour.
@@ -49,7 +53,7 @@ It takes 4 s to go out, stays for 8 and takes 4 to come home; the drop nearest i
 `weather` has a sixth input, `aurora`, 0 to 1: Landfall's curtains of light in the north, seen when it is dark and clear. The scene has some, and the page has a slider. Meteors are part of any dark sky, some hundreds an hour over the whole of it, and have no word.
 
 ## Attention, resting
-A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. The land answers too: one ring of light runs out over it from the place, once. Water answers as water does: rings go out over its surface, and the sky bends in them. On a person the light is as wide as a hand, and stays where they are touched. The page names what was touched: Someone, River, Sea, Land or Sky. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it.
+A press already selects what is under it. The light marks the selection: it comes to rest there and stays for as long as the selection does, and clearing the selection puts it out. The land answers too: one ring of light runs out over it from the place, once. Water answers as water does: rings go out over its surface, and the sky bends in them. On a person the light is as wide as a hand, and stays where they are touched. The page names what was touched: Someone, River, Sea, Land or Sky. No word in the scene and no new press; a drag still looks about, and a second press elsewhere moves it. By day it is about twice as bright as what it lies on, since at three quarters it could not be seen on a white shirt.
 
 ## Mist
 `weather` has a seventh input, `mist`, 0 to 1: low fog that lies on the land, deepest in the hollows and over the water, and thins with height. It is not the haze, which `visibility` says: the sky and the peaks stay clear above it. It drifts with the wind. The scene has none, the leaf Mist has 0.7 with little wind, and the page has a slider.
@@ -63,15 +67,37 @@ A press already selects what is under it. The light marks the selection: it come
 ## Walking
 `walking { name; count = 12; interval = 1.2s }` is a leaf and, like `breathing`, a practice with a length: `count` steps, a whole number of 1 or more, one each `interval`, which is over 0. Pressed, footprints of light come one after another, left and right, on the land, from before you along the bearing you were looking; `count` alone says where they end. A step that would fall on water or in a rock is not laid, and the next is. Each lights the grass it falls in and goes out after a while. The Eye stays where it is. Escape or a press on them ends it, and only one practice goes on at a time. With Still they come at once and stay for the length of the walk.
 
+## Words (designed, not built)
+`words { text }` is one more thing a becoming may take: `becoming { name = "This too"; from = stars; to = words { text = "This too" } }`. The drops settle as the text, hung in the air before you, in the direction you look, as wide as the breathing's circle; or they leave it for what comes next. It is a form with an input and not a `Text` in the list of things, because a becoming takes things and a thing is a form. `text` is one to forty characters, on as many lines as it is written with. Drops that come to words take their places and keep their own petals and colours, as those that come to the circle do. Like `circle`, words are nowhere until they are laid, so an attending refuses them. The page says the text too, for someone who cannot see it.
+
+## Bell (designed, not built)
+`bell { name; count = 1; interval = 12s }` is a leaf and, like `walking`, a practice with a length: `count` strokes, a whole number of 1 or more, one each `interval`, which is over 0. The seed's stone is the bell. On each stroke it sounds, a low bell that rings for some ten seconds; the stone blooms, and one ring of light runs out from it over the land. Where the ring meets the water, rings go out over the water from there. Your gaze goes back to where the seed was opened from. Escape ends it: no further stroke, and the sound dies away in a second. Only one practice goes on at a time. With Still it sounds and the stone lights, and nothing runs. The sound is made on the page, with no recording; a page that may not sound (a phone on silent, a browser that refuses) says so in its messages, and the light goes on without it. The page has a control for the sound's loudness, 0 to 1.
+
+Language check of these two
+- Words: `words`, `text`, `bell`. `count` and `interval` are the walking's, with the same meaning: so many of what the form is named for, one each interval.
+- Kinds: one more thing (with an input, the first such), one more practice.
+- Kernel: `words` is places for drops, as every thing in a becoming is; `bell` is the attending's ring, and a sound.
+- Second paths: the walking's footprints and the bell's strokes share `count` and `interval`; no other.
+- Holes: no control on the page to write words of one's own.
+
+## Attending
+`attending { name; on; breaths = 1; inhale = 4s; exhale = 6s }` is a leaf and, like `breathing`, a practice with a length. `on` is a list of one thing or more (an empty one is refused by name), and attention rests on each in turn for `breaths` breaths, a whole number of 1 or more; both times are over 0. The light is the one a selection has: it brightens on each breath in and softens on each breath out, and the page says which breath it is, as it does for the breathing. The same thing twice running has two turns.
+
+What may be in the list is closed: the scene's people, `sun`, `moon`, `stars`, `flowers`, and a view the world lists. A tree, a rock or a place is refused by name, and so is `circle`, which is nowhere until it is laid. A thing says where the light is at each share of its time there. Most have one place. The flowers' is on the meadow (nearer, if there is water that way) and the stars' is high in the sky, both in the direction you looked when you pressed. A view's is the middle of what it shows. A person's goes along the body from its root to its crown, once in all their breaths, whichever way the body lies. So a list of one person is a scan of the body, `attending { name = "Body scan"; on = [someone]; breaths = 6 }`, and a list that goes outward is the widening circles, `attending { name = "Widening"; on = [someone, flowers, hillside, summit, stars] }`.
+
+On the last breath out on a thing, a ring of light runs out from it over the land, as far as the next: from a place on the land, or from the ground a person is on; from the sky, none. The gaze turns to each thing as the light goes there. A view is seen with its own field, as its leaf shows it, a person from near, and the stars wide; the others keep the field you had. Look elsewhere by yourself, or zoom, and the gaze is yours until the end. The day may run on meanwhile, or another hour come.
+
+What is out of sight (the stars by day) is passed over, judged once at the press, and a note says so; if nothing is left, it does not begin. An earlier selection is cleared. Escape ends it, as the other practices, and only one goes on at a time. A new selection ends it too, since there is one light. With Still the light is simply at each place in its time, the middle of a person's body, no ring runs, and the gaze is there at once.
+
 ## Ten breaths
 `breathing` is a new kind, a leaf and only that: `input name; input count = 10; input inhale = 4s; input exhale = 6s`. `count` is a whole number of 1 or more, and both times are over 0. Pressed, a drop of light hangs in the air before you, at the Eye's height over the meadow. It swells as you breathe in. On each breath out it lays its share of a circle (one in `count`), and the grass leans with the breath's air. After the last breath the ring closes, turns once, and gathers back into the drop, which goes home to the stone. Your gaze comes level, and wide enough for the ring. Press the drop, or Escape, to let it go early; the next Escape goes back to the leaves, if one of them took you from them, and the last closes the plant. With Still on nothing travels: each arc is simply there when its breath is done, and the drop's light rises and falls. The page has a Breathe button.
 
 Language check
 - Words: `growth`, `grown` (the vegetation studies' word for the same share), `breathing`, `inhale`, `exhale`; and `Time`, a type beside `Length` and `Angle` (`4s`). `weather` and `moment` keep their meaning.
-- Kinds: a leaf is a state (view, moment, growth, weather, sky, look, body), a practice (breathing, becoming, walking) or a shoot, with more leaves. Each has one stated effect.
+- Kinds: a leaf is a state (view, moment, growth, weather, sky, look, body), a practice (breathing, becoming, walking, attending) or a shoot, with more leaves. Each has one stated effect.
 - Kernel: `growth` is one number beside the date and the hour. `breathing` is a practice with a length, not a state of the world.
 - Second paths: `growth` is not the season: a bare branch in winter is a grown tree.
-- Built since: `body`, `layers` and its four words, `aurora`; `becoming`, `from`, `to`, and the prelude's `sun`, `moon`, `stars`, `flowers` and `circle`; `mist`; `sky` as a leaf, `moons`; `look`, `style` and its four words; `walking`, `interval`.
-- Holes: the page has no control yet for `body`, `becoming`, `sky`, `look` or `walking` beside the seed's leaves. The page has sliders for the clouds, the wind and the aurora, and a Breathe button.
+- Built since: `body`, `layers` and its four words, `aurora`; `becoming`, `from`, `to`, and the prelude's `sun`, `moon`, `stars`, `flowers` and `circle`; `mist`; `sky` as a leaf, `moons`; `look`, `style` and its four words; `walking`, `interval`; `attending`, `on`, `breaths` (breaths on each thing; `breathing`'s `count` is all of them).
+- Holes: the page has no control yet for `body`, `becoming`, `sky`, `look`, `walking` or `attending` beside the seed's leaves. The page has sliders for the clouds, the wind and the aurora, and a Breathe button.
 
-Growth, weather and breathing were reviewed by Orin on 2026-12-24 and approved with changes, all taken above; becoming, body and aurora on the same day, with their changes taken too.
+Growth, weather and breathing were reviewed by Orin on 2026-12-24 and approved with changes, all taken above; the others on the same day, with their changes taken too.

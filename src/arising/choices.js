@@ -18,7 +18,7 @@ function moonFrom(v) {
 }
 
 /**
- * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, walking: Awaited<ReturnType<typeof import('./walking.js').createWalking>>, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
+ * @param {{canvas: HTMLCanvasElement, breathing: Awaited<ReturnType<typeof import('./breathing.js').createBreathing>>, becoming: Awaited<ReturnType<typeof import('./becoming.js').createBecoming>>, walking: Awaited<ReturnType<typeof import('./walking.js').createWalking>>, attending: ReturnType<typeof import('./attending.js').createAttending>, unpin: () => void, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>, seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[],
  *   current: () => any, change: (patch: any) => unknown, stop: () => void, still: () => boolean, busy: () => boolean}} given
  *   `stop` ends whatever else moves the view; `still` says that nothing may move by itself
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
@@ -29,12 +29,14 @@ export function createChoices({
   breathing,
   becoming,
   walking,
+  attending,
   within,
   current,
   change,
   stop,
   still,
   busy,
+  unpin,
 }) {
   const box = document.createElement('div');
   box.className = 'choices';
@@ -45,7 +47,7 @@ export function createChoices({
   back.hidden = true;
   document.body.append(box, back);
 
-  const { glide, grow, weather, halt } = createMotion({ current, change, stop, still, busy });
+  const { glide, turn, grow, weather, halt } = createMotion({ current, change, stop, still, busy });
   /** the view a seed was opened from, to return to */
   let before = /** @type {{yaw: number, pitch: number, fov: number}|null} */ (null);
   let open = /** @type {typeof seeds[number]|null} */ (null);
@@ -76,9 +78,10 @@ export function createChoices({
     breathing,
     becoming,
     walking,
-    seeds,
-    current,
+    attending,
+    ...{ seeds, current },
     turn: (gaze) => glide(gaze, TURN * 1.4),
+    lead: (gaze, first) => turn(gaze, TURN * 1.4, first),
   });
   function give(seed, shown) {
     const { leaf } = shown;
@@ -93,10 +96,8 @@ export function createChoices({
       const gaze = within.frame(canvas.width, canvas.height);
       if (gaze) glide(gaze, TURN * 1.4);
       back.hidden = false;
-    } else if (leaf.becoming) {
-      if (practices.become(leaf.becoming, before ?? current())) back.hidden = before === null;
-    } else if (leaf.walking) {
-      if (practices.walk(leaf.walking, before ?? current())) back.hidden = before === null;
+    } else if (leaf.becoming || leaf.walking || leaf.attending) {
+      if (practices.begin(leaf, before ?? current(), unpin)) back.hidden = before === null;
     } else if (leaf.sky) {
       change({ moons: leaf.sky.moons });
       const there = leaf.sky.moons > 0 ? moonFrom(current()) : before;

@@ -507,6 +507,10 @@ world {
         look { name = "Outline"; style = "outline" },
         look { name = "Glow"; style = "glow" },
         look { name = "As it is"; style = "none" }] },
+      shoot { name = "Attending"; leaves = [
+        attending { name = "Widening"; on = [someone, flowers, hillside, summit, stars] },
+        attending { name = "Body scan"; on = [someone]; breaths = 6 },
+        attending { name = "The lights"; on = [sun, moon, stars] }] },
       walking { name = "Footfalls" },
       breathing { name = "Ten breaths" }
     ]

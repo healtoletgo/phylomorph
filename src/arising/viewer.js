@@ -342,10 +342,11 @@ export async function startViewer(canvas, definition, runtime, query, fail) {
           within: runtime.within(),
           becoming: runtime.becoming(),
           walking: runtime.walking(),
+          attending: runtime.attending(),
           current,
           stop,
         },
-        ...{ still: runtime.still, busy: () => busy },
+        ...{ still: runtime.still, busy: () => busy, unpin: () => el('coast-unpin').click() },
         change(patch) {
           // (what grows meanwhile does not end the following of a body)
           if (['yaw', 'pitch', 'fov'].some((field) => field in patch)) follow = null;
