@@ -173,7 +173,7 @@ export async function createWalking(context, { rocks, levels, still }) {
       return true;
     },
     /** Whether one is going on. */
-    going: () => prints.length > 0,
+    moving: () => prints.length > 0,
     /** Whether a point of the picture is on a print that is lit; `finger` is its least reach, pixels. */
     find: (v, w, h, x, y, finger) =>
       prints.some((one) => {

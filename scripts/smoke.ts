@@ -451,11 +451,19 @@ async function smokePage(name: string): Promise<Result> {
       fail(`the redirect kept the query or lost the hash: ${got.slice(0, 120)}`);
   }
   if (base.startsWith('arising/')) {
-    await evaluate(`new Promise((ok,no)=>{
+    // what the page itself caught and shows: its Review errors button, and the messages behind it (host.js, fail)
+    const problem = `const problem=()=>{
+      const button=document.getElementById('problems');
+      if(!button)return new Error('the page has no #problems button, so its failures cannot be seen');
+      if(button.hidden)return null;
+      const told=window.arisingMessages.map((m)=>m.label).filter((label)=>label.includes(' failed · '));
+      return new Error('the page shows a problem: '+told.join('\\n'));
+    };`;
+    await evaluate(`${problem} new Promise((ok,no)=>{
       const start=performance.now();
       function check(){
-        const failure = document.getElementById('failure');
-        if(failure && !failure.hidden)return no(new Error(document.getElementById('reason').textContent));
+        const wrong=problem();
+        if(wrong)return no(wrong);
         if(window.arising?.diagnostics().submissions>0){
           const expected=location.search.slice(1)||'day';
           const menu=document.getElementById('studies');
@@ -489,8 +497,8 @@ async function smokePage(name: string): Promise<Result> {
         await frames(2);
         await window.arisingRuntime.idle?.();
       }
-      const failure = document.getElementById('failure');
-      if(failure && !failure.hidden)throw new Error(document.getElementById('reason').textContent);
+      const wrong=problem();
+      if(wrong)throw wrong;
     })`).catch((e) => fail(String(e)));
   } else if (isT2 || isCoastal) {
     await evaluate(

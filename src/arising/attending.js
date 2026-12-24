@@ -157,7 +157,7 @@ export function createAttending({ attention, people, bodies, levels, still, far 
     yield() {
       now = null;
     },
-    going: () => now !== null,
+    moving: () => now !== null,
     /** Which breath it is, as the breathing tells it, or null. */
     stage() {
       if (!now || gone < Infinity) return null;

@@ -248,8 +248,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   }
   await rebuild(0);
   let gone = false;
-  let leaves = /** @type {Awaited<ReturnType<typeof createFalling>>|null} */ (null);
-  let night = /** @type {Awaited<ReturnType<typeof createNight>>|null} */ (null);
   let attending = /** @type {ReturnType<typeof createAttending>|null} */ (null);
   /** how far along a way it meets a leaf, once there are plants @type {(way: number[]) => number} */
   let leafAlong = () => Infinity;
@@ -319,8 +317,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         water = made;
       }),
       // (the clouds are nearer than the lights of the upper air)
-      add(createNight(target.light, { amounts, still })).then(async (made) => {
-        night = made;
+      add(createNight(target.light, { amounts, still })).then(async () => {
         await add(createMoons(target.light, () => observed));
         return add(createClouds(target.light, { weather: () => amountsOf(observed) }));
       }),
@@ -362,7 +359,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     await add(createLook(target.light, () => observed.look));
     breathing = breath;
     becoming = become;
-    leaves = falling;
     stats.plants = plants.stats;
     standing = plants.ceiling;
     leafAlong = plants.leafAlong;
@@ -464,17 +460,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     moving: (v) =>
       wind &&
       windClock.held === null &&
-      (!(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))) ||
-        Boolean(
-          night?.lit() ||
-            leaves?.falling() ||
-            breathing?.stage() ||
-            becoming?.going() ||
-            walking?.going() ||
-            attending?.going() ||
-            bell?.going() ||
-            attention?.lit(),
-        )),
+      (!(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))) || target.moving()),
     windClock,
     /**
      * Bench only: build the picture again without the grass, wind and waves (grass false), and the blades' shader without its

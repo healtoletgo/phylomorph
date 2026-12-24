@@ -257,6 +257,7 @@ export async function createClouds(context, { weather }) {
   let written = '';
   return {
     name: 'clouds',
+    moving: () => weather().cumulus > 0,
     prepare(encoder) {
       const now = view()[17];
       const before = sky;

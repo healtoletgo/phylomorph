@@ -250,7 +250,7 @@ export async function createNight(
   return {
     name: 'night',
     /** whether anything of it is lit, and so moves */
-    lit: () => lit,
+    moving: () => lit,
     prepare(encoder) {
       const now = view();
       const { aurora, cover } = amounts();

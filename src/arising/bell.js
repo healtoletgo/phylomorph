@@ -200,7 +200,7 @@ export function createBell({ attention, still, levels, touch, volume }) {
     yield() {
       leads = false;
     },
-    going: () => now !== null,
+    moving: () => now !== null,
     find: () => false,
   };
 }

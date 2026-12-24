@@ -14,6 +14,7 @@ import { RING_NUMBERS } from './ring.js';
  * then drawn over what is solid, before anything is blended.
  * `movingShade` lays the shade of what moves on the shadow map at every picture; `clean`: none is on it from the last.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
+ * `moving` says whether it changes by itself now, so that a view without any land needs pictures; none: it does not.
  * `setTerrain` is given the packed height grid (radial.js packGrid) each time the land changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
@@ -23,7 +24,7 @@ import { RING_NUMBERS } from './ring.js';
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
  *     timestampWrites?: GPURenderPassTimestampWrites) => void,
  *   shade?: (pass: GPURenderPassEncoder) => void, movingShade?: (pass: GPURenderPassEncoder, clean: boolean) => void, prepare?: (encoder: GPUCommandEncoder) => void,
- *   setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
+ *   moving?: () => boolean, setTerrain?: (packed: Float32Array) => void, destroy: () => void}} Layer
  */
 /**
  * What a layer is made with. `code` goes before its own WGSL (light.wgsl: lightOn, weathered, shown, windAt, clipOf;

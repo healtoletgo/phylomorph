@@ -215,6 +215,6 @@ export async function createAttention(context, { still }) {
       wanted = false;
     },
     /** whether it is on its way in or out, or breathing where it is */
-    lit: () => wanted || share > 0 || strong > 0,
+    moving: () => wanted || share > 0 || strong > 0,
   };
 }

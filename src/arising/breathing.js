@@ -191,6 +191,7 @@ export async function createBreathing({ device, code, layout, group, formats, de
 
   return {
     name: 'breathing',
+    moving: () => Boolean(stage()),
     prepare,
     blended(pass, format) {
       if (!now) return;

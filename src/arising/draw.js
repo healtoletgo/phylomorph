@@ -373,6 +373,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       shadow.renew();
       lastWidth = 0;
     },
+    /** Whether anything drawn over or on the land changes by itself, wherever one looks. */
+    moving: () => layers.some((layer) => layer.moving?.()),
     /** Bench only: leave the layers and every shadow out of the picture. */
     showLayers(on) {
       layersOn = on;

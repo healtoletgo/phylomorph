@@ -132,6 +132,7 @@ export async function createMist(context, amount) {
   let now = 0;
   return {
     name: 'mist',
+    moving: () => amount() > 0,
     prepare() {
       now = amount();
       if (now <= 0) return;

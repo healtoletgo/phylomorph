@@ -183,7 +183,7 @@ export async function createFalling(context, { plants, seed, weather }) {
   return {
     name: 'falling',
     /** whether anything falls now */
-    falling: () => snow > 0 || leaves > 0,
+    moving: () => snow > 0 || leaves > 0,
     prepare() {
       const now = view();
       const [lies, out, turned] = now.subarray(32, 35); // (light.wgsl, Season)
