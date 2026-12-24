@@ -1415,7 +1415,7 @@ const ROM = {
   cmc: [10, 2, 2, 2, 2, 2], mcp: [90, 45, 20, 20, 5, 5], pip: [100, 0, 0, 0, 0, 0], dip: [90, 10, 0, 0, 0, 0],
   thumbcmc: [50, 20, 70, 5, 20, 20], thumbmcp: [50, 10, 5, 5, 5, 5], thumbip: [80, 20, 0, 0, 0, 0],
   hip: [120, 30, 45, 30, 45, 45], knee: [135, 0, 0, 0, 8, 8], ankle: [30, 50, 10, 10, 15, 35],
-  mtp1: [45, 70, 5, 5, 2, 2], ip1: [90, 0, 0, 0, 0, 0], mtp: [40, 40, 5, 5, 2, 2], pipt: [35, 0, 0, 0, 0, 0], dipt: [60, 0, 0, 0, 0, 0],
+  mtp1: [45, 70, 5, 5, 2, 2], ip1: [90, 0, 0, 0, 0, 0], mtp: [40, 70, 5, 5, 2, 2], pipt: [35, 0, 0, 0, 0, 0], dipt: [60, 0, 0, 0, 0, 0],
 };
 const ROM_ROWS = [ // for the table on the page: [words, class, what the directions mean]
   ['Neck (cervical, total)', 'neck*', 'flexion, extension, side bending, rotation'], ['Spine (thoracolumbar, total)', 'spine*', 'flexion, extension, side bending, rotation'],
@@ -1742,6 +1742,23 @@ function applyToes(key, sides = ['L', 'R']) {
   fk();
 }
 
+/** the toes of a foot on its ball, the heel up: bent back at their joints to lie flat on the floor, as weight bends them. The foot turned past
+    upright rests on its instep, and its toes trail. share: how much of the weight it has, 0 to 1 */
+function layToes(S, share) {
+  const f = BI['foot.' + S], down = Math.asin(clamp(-qrot(WQ[f], [0, 0, 1])[1], -1, 1)) / DEG, w = share * sstep(-0.15, 0.1, qrot(WQ[f], [0, 1, 0])[1]);
+  if (down <= 0 || w <= 0) return;
+  for (let k = 1; k <= 5; k++) { const i = BI[`toe${k}-1.${S}`], e = decompose(i, pose.q[i]); pose.q[i] = compose(i, e.f + (-down * DEG - e.f) * w, e.a, e.t); limitJoint(i, false); }
+  fk();
+}
+/** on a route: each foot whose ball is by the floor, its toes laid and the foot let down onto them by as much as they gave */
+function layRouteToes() {
+  for (const S of ['L', 'R']) {
+    const c = 'leg.' + S, share = 1 - sstep(0.075, 0.12, WP[BI['toe1-1.' + S]][1]); if (share <= 0) continue;
+    const at = 5 + LIMBS.indexOf(c), low = floorLow()[at]; layToes(S, share); const gave = floorLow()[at] - low;
+    if (gave > 1e-4) { const e = CHAINS[c].end, w = WP[e]; placeEnd(c, { p: [w[0], w[1] - gave, w[2]], q: WQ[e].slice() }); }
+  }
+}
+
 // ---- the presets (visual concepts, not instruction): anatomical angles, then reach targets solved by the same limited IK the handles use
 /** the one wide stance Warrior-like and Triangle-like share (the right foot in front, turned out; the left behind), so the move between them keeps both feet */
 const STANCE = { R: [-0.52, 0.08, 0.03], L: [0.62, 0.08, -0.05], feet: { L: -12, R: -85 } };
@@ -2058,7 +2075,7 @@ function buildOnce(key, k) { // k: how many steps of the drop
   if (spec.hands) for (const S of ['L', 'R']) flatHand(S);
   applyFingers(state.fingers, ['L', 'R'], spec.hands ? FLAT : FINGERS[state.fingers]); // (a hand that bears weight lies flat: the palm and all its fingers)
   applyToes(state.toes); applyEyes(state.eyes); applyMouth(state.mouth);
-  Object.assign(hit, limitAll(false));
+  Object.assign(hit, limitAll(false)); for (const S of ['L', 'R']) if ((spec.ik?.['leg.' + S]?.t?.[1] ?? 1) < 0.2) layToes(S, 1);
   ground(); restOnFloor(spec);
   if (spec.seat) leanBack(spec, hit);
   return { pose: clonePose(pose), hit, miss, legMiss };
@@ -4236,7 +4253,7 @@ let SJ = null; const SPEED_J = () => SJ || (SJ = [...IK_JOINTS(), ...['spine05',
 const FLOOR_LIFT = { mm: 0, frames: 0 };
 function playRoute(R, now) {
   const t = Math.min(R.T, (now - R.t0) / 1000); if (R.slack) R.slackW = 1 - mj(t / R.T); // (the room past the new ranges shrinks as the move goes: by its ease)
-  const j = keyAt(R.K, t); fk(); R.k = R.KI[j][0]; R.cur = R.plan.Cs[R.k]; R.limbC = Object.fromEntries(LIMBS.map((c, m) => [c, R.plan.Cs[R.KI[j][1 + (m >> 1)]]]));
+  const j = keyAt(R.K, t); fk(); layRouteToes(); R.k = R.KI[j][0]; R.cur = R.plan.Cs[R.k]; R.limbC = Object.fromEntries(LIMBS.map((c, m) => [c, R.plan.Cs[R.KI[j][1 + (m >> 1)]]]));
   const lo = Math.min(...floorLow()); FLOOR_LIFT.mm = 0; if (lo < -0.002) { pose.root.p[1] += 0.001 - lo; fk(); FLOOR_LIFT.mm = (0.001 - lo) * 1000; FLOOR_LIFT.frames++; }
   return t >= R.T;
 }

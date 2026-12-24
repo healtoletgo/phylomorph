@@ -162,6 +162,8 @@ bears weight hovers or slides.
   flesh that would go under: 4 mm of a palm or a shin, 2 cm of the seat.
 - **Hands.** A hand that bears weight lies flat (`flatHand` in the explorer): the forearm turns it over, the arm gives the rest,
   and the fingers are spread. Plank, cobra, dog and the fold were leaned a few degrees so that straight arms reach.
+- **Toes.** A foot on its ball, the heel up, bends its toes back to lie flat (`layToes` in the explorer), in the poses and all
+  through the routes, as its weight comes and goes; a foot on its instep lets them trail.
 - **Stones.** No small stone lies where a person goes.
 - **Held by a test.** `tests/anchors.test.ts` goes round the scene's whole loop: something always touches the ground (within
   6 mm, for the moment a seat lands), nothing is under it past what flesh gives, and no planted hand slides.

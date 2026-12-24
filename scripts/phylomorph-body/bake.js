@@ -16,6 +16,9 @@ const withEyes = () => {
     throw new Error(`the bake expects the eyes straight after the body: ${count - BODY.NBODY} of ${eyes.length} are`);
   return count;
 };
+/** the routes take the time, and none needs another: each page asked bakes its share of them, `part` of `parts` */
+const [part, parts] = ['part', 'parts'].map((name) => Number(new URLSearchParams(location.search).get(name)));
+const answer = (said) => fetch('/out', { method: 'POST', body: JSON.stringify(said) });
 void (async () => {
   const log = (m) => fetch('/log', { method: 'POST', body: m });
   window.addEventListener('error', (e) => log(`error: ${e.message} @${e.lineno}`));
@@ -99,10 +102,11 @@ void (async () => {
     // routes: from each pose to each other, the explorer's own route, played on a clock of our own
     let clock = 0;
     performance.now = () => clock;
+    let nth = 0;
     const routes = {};
     for (const a of keys)
       for (const b of keys) {
-        if (a === b) continue;
+        if (a === b || nth++ % parts !== part) continue;
         route = null;
         settle(a);
         state.poseName = a;
@@ -127,6 +131,7 @@ void (async () => {
         routes[`${a}>${b}`] = frames;
         await log(`${a}>${b} ${frames.length}`);
       }
+    if (part > 0) return void (await answer({ routes }));
     const arr = (a) => Array.from(a);
     // The explorer's full natural in-breath in rest space, shared by the skin and the cloth over it.
     const breathAt = (v) => {
@@ -186,9 +191,9 @@ void (async () => {
     }
     state.body.age = years;
     applyMorph();
-    await fetch('/out', { method: 'POST', body: JSON.stringify(out) });
+    await answer(out);
     document.title = 'BAKED';
   } catch (e) {
-    await fetch('/out', { method: 'POST', body: JSON.stringify({ error: String(e?.stack ?? e) }) });
+    await answer({ error: String(e?.stack ?? e) });
   }
 })();

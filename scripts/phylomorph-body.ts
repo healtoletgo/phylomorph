@@ -10,7 +10,7 @@
 // then the blocks.
 
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,83 +56,105 @@ interface Baked {
 // BAKE_CACHE names a file to keep the explorer's answer in (and to read it from, when it is there):
 // packing again is then instant
 const CACHE = process.env['BAKE_CACHE'];
-const baked: Baked & { error?: string } =
-  CACHE && existsSync(CACHE)
-    ? (JSON.parse(readFileSync(CACHE, 'utf8')) as Baked)
-    : await new Promise<Baked & { error?: string }>((resolve, reject) => {
-        // the explorer's page ends with its script (no closing body tag): the bake runs after it
-        const page = `${readFileSync(
-          join(HF, 'explorer.html'),
-          'utf8',
-        )}\n<script>${readFileSync(join(ROOT, 'scripts/phylomorph-body/bake.js'), 'utf8')}</script>\n`;
-        let chrome: ReturnType<typeof launchChrome> | null = null;
-        const server = createServer((req, res) => {
-          if (req.method === 'POST' && req.url === '/log') {
-            const parts: Buffer[] = [];
-            req.on('data', (c: Buffer) => parts.push(c));
-            req.on('end', () => {
-              res.end('ok');
-              process.stdout.write(`  ${Buffer.concat(parts).toString('utf8')}\n`);
-            });
-            return;
-          }
-          if (req.method === 'POST') {
-            const parts: Buffer[] = [];
-            req.on('data', (c: Buffer) => parts.push(c));
-            req.on('end', () => {
-              res.end('ok');
-              server.close();
-              chrome?.kill();
-              resolve(JSON.parse(Buffer.concat(parts).toString('utf8')) as Baked & { error?: string });
-            });
-            return;
-          }
-          const name = (req.url ?? '/').split('?')[0]?.slice(1) ?? '';
-          if (name === 'bake.html') {
-            res.setHeader('content-type', 'text/html');
-            res.end(page);
-            return;
-          }
-          if (!/^[\w.-]+$/.test(name)) {
-            res.statusCode = 404;
-            res.end();
-            return;
-          }
-          try {
-            res.end(readFileSync(join(HF, name)));
-          } catch (e) {
-            if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
-              // a missing file is the answer; anything else is reported
-              process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
-            res.statusCode = 404;
-            res.end();
-          }
+type Said = Baked & { error?: string };
+/** pages the routes are baked in at once, each in a Chrome of its own */
+const PAGES = 4;
+const text = (req: IncomingMessage, then: (body: string) => void): void => {
+  const parts: Buffer[] = [];
+  req.on('data', (c: Buffer) => parts.push(c));
+  req.on('end', () => then(Buffer.concat(parts).toString('utf8')));
+};
+/** what one page says of its share: page 0 the body, the poses and its routes, the others their routes alone */
+const bakePage = (part: number): Promise<Said> =>
+  new Promise((resolve, reject) => {
+    // the explorer's page ends with its script (no closing body tag): the bake runs after it
+    const page = `${readFileSync(
+      join(HF, 'explorer.html'),
+      'utf8',
+    )}\n<script>${readFileSync(join(ROOT, 'scripts/phylomorph-body/bake.js'), 'utf8')}</script>\n`;
+    let chrome: ReturnType<typeof launchChrome> | null = null;
+    const late = setTimeout(
+      () => {
+        chrome?.kill();
+        server.close();
+        reject(new Error(`the bake took too long (page ${part + 1} of ${PAGES})`));
+      },
+      Number(process.env['BAKE_MS'] ?? 600_000),
+    );
+    const server = createServer((req, res) => {
+      if (req.method === 'POST' && req.url === '/log') {
+        text(req, (said) => {
+          res.end('ok');
+          process.stdout.write(`  ${said}\n`);
         });
-        server.listen(0, '127.0.0.1', () => {
-          const addr = server.address();
-          const port = typeof addr === 'object' && addr ? addr.port : 0;
-          const profile = mkdtempSync(join(tmpdir(), 'bake-'));
-          chrome = launchChrome(CHROME, [
-            '--headless=new',
-            '--mute-audio',
-            '--use-angle=metal',
-            `--user-data-dir=${profile}`,
-            '--window-size=800,600',
-            '--remote-debugging-port=0',
-            `http://127.0.0.1:${port}/bake.html`,
-          ]);
-          chrome.on('error', reject);
+        return;
+      }
+      if (req.method === 'POST') {
+        text(req, (said) => {
+          res.end('ok');
+          clearTimeout(late);
+          server.close();
+          chrome?.kill();
+          resolve(JSON.parse(said) as Said);
         });
-        setTimeout(
-          () => {
-            chrome?.kill();
-            server.close();
-            reject(new Error('the bake took too long'));
-          },
-          Number(process.env['BAKE_MS'] ?? 600_000),
-        );
-      });
-
+        return;
+      }
+      const name = (req.url ?? '/').split('?')[0]?.slice(1) ?? '';
+      if (name === 'bake.html') {
+        res.setHeader('content-type', 'text/html');
+        res.end(page);
+        return;
+      }
+      if (!/^[\w.-]+$/.test(name)) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      try {
+        res.end(readFileSync(join(HF, name)));
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
+          // a missing file is the answer; anything else is reported
+          process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
+        res.statusCode = 404;
+        res.end();
+      }
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      const profile = mkdtempSync(join(tmpdir(), 'bake-'));
+      chrome = launchChrome(CHROME, [
+        '--headless=new',
+        '--mute-audio',
+        '--use-angle=metal',
+        `--user-data-dir=${profile}`,
+        '--window-size=800,600',
+        '--remote-debugging-port=0',
+        `http://127.0.0.1:${port}/bake.html?part=${part}&parts=${PAGES}`,
+      ]);
+      chrome.on('error', reject);
+    });
+  });
+async function bakeAll(): Promise<Said> {
+  const pages = await Promise.all(Array.from({ length: PAGES }, (_, part) => bakePage(part)));
+  for (const { error } of pages) if (error) throw new Error(`the explorer said: ${error}`);
+  const [first] = pages as [Said, ...Said[]];
+  // (in the order one page would bake them)
+  const all: Baked['routes'] = Object.assign({}, ...pages.map((one) => one.routes));
+  const names = Object.keys(first.poses).flatMap((a) =>
+    Object.keys(first.poses).flatMap((b) => (a === b ? [] : [`${a}>${b}`])),
+  );
+  const routes = Object.fromEntries(
+    names.map((name) => {
+      const frames = all[name];
+      if (!frames) throw new Error(`no page baked the route ${name}`);
+      return [name, frames];
+    }),
+  );
+  return { ...first, routes };
+}
+const baked: Said = CACHE && existsSync(CACHE) ? (JSON.parse(readFileSync(CACHE, 'utf8')) as Said) : await bakeAll();
 if (baked.error) throw new Error(`the explorer said: ${baked.error}`);
 if (CACHE && !existsSync(CACHE)) writeFileSync(CACHE, JSON.stringify(baked));
 // ---- pack: positions as f32, weights and parts as u8, bone indices u8, triangles u16;
