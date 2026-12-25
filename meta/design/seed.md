@@ -50,7 +50,7 @@ and `moment` may have a `name`, which a leaf needs. A leaf may leave out its `da
 
 ## Language check
 
-- Words: `seed` and `shoot`, plant words from the demos' own guide (seed, stem, bud, leaf). A random seed is a `number` in this language, so the word is free. `leaves` is the list. There is no `action`, `link` or `button`: a leaf is the thing it gives.
+- Words: `seed` and `shoot`, plant words from the demos' own guide (seed, stem, bud, leaf). A random seed is a `number` in this language, so the word is free. (Shawn, 2026-12-25: "number" is too vague, and it is to be called a random seed, which nobody confuses with a seed that grows. The language still says `number`; renaming it is not asked for yet.) `leaves` is the list. There is no `action`, `link` or `button`: a leaf is the thing it gives.
 - Kinds: `view` and `moment` are used as they are. A leaf is one of a few kinds, each with one stated effect; another needs its own.
 - Kernel: unchanged; objects with inputs.
 - Second paths: a view used both in `views` and on a leaf is written once with `let`.

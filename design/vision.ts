@@ -2,11 +2,11 @@
 // readers, its author and a coding agent about to work on it. meta/principles.md says how to decide; this says what
 // is being made. The sketches use today's language where it has the word; what they add is named under them.
 //
-// Language check. Words: new in the sketches, and named under them, are thought, about, glow, breath and black. A score is what is written and a process is one being played, so there is no script
-// (processes.md); the random seed is `number`, since a `seed` is the stone that opens (seed.md); "field" stays an
-// expression of place, "form" anything that can appear, "view" where you face, "the model" the design's concepts, so
-// the AI is always "the agent". Waiting on Shawn: archetype or kind, primitive or basic operation, and whether
-// the voice in the mind is the companion.
+// Language check. Words: new in the sketches, and named under them, are thought, about, glow, breath, black and
+// randomSeed. A score is what is written and a process is one being played, so there is no script (processes.md). It is
+// a random seed, never a number or a bare seed (Shawn, 2026-12-25). "Field" stays an expression of place, "form"
+// anything that can appear, "view" where you face, "the model" the design's concepts, and the AI is an agent. The rows
+// under "To choose" wait on Shawn.
 import fs from 'node:fs';
 import { arr, box, fig, svg, table, txt, ul } from './lib.ts';
 import { WORDS } from './meta.ts';
@@ -56,7 +56,7 @@ const sections: [id: string, title: string, body: string][] = [
     'language',
     '2. One language, all the way down',
     `<p>You take archetypes from a library, place them, and change only what you care about. The rest works itself out the way things normally do. Some lines from a scene:</p>
-<pre tabindex="0"><code>number = 7
+<pre tabindex="0"><code>randomSeed = 7
 part river = river { course = course([@NE/4km, @N/60m, @SW/300m]) }
 part rough = whitewater { from = @N/60m; to = @N/52m; width = 1m }
 part meadow = grass { where = disc(@W/20m, 15m); flowers = [poppy, cornflower] }
@@ -68,10 +68,10 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
         '<b>Tiny and regular.</b> Two building blocks, expression and object, that combine freely, and no special cases.',
         '<b>Written mostly by agents.</b> It must be easy for one to understand and to write. An advanced user can write it too. The text may have some numbers in it, because people have a better way to read a scene: its structure, below.',
         '<b>Behaviour is said in it too:</b> what a thing does when touched, and what changes with the breath, the wind or the hour. A <i>score</i> says what happens over time, and a <i>process</i> is a score being played.',
-        '<b>One random seed controls everything.</b> The same seed gives the same scene. In the language it is written <code>number</code>.',
+        '<b>One random seed controls everything.</b> The same random seed gives the same scene.',
         '<b>The kernel is as small as possible.</b> At the bottom, a few primitives may be written in whatever is fastest. Each says what it depends on, because the compiler can’t see inside it.',
       ]) +
-      '<p class="small">The sketches use today’s language where it has the words. A matter for the sun, the name <code>black</code>, <code>thought</code>, <code>glow</code>, <code>breath</code> and one number for the whole scene are not in it yet, and their spelling is not decided.</p>' +
+      '<p class="small">The sketches use today’s language where it has the words. A matter for the sun, the name <code>black</code>, <code>thought</code>, <code>glow</code>, <code>breath</code> and one random seed for the whole scene are not in it yet, and their spelling is not decided.</p>' +
       `<h3 id="structure">You can see what a scene is made of</h3>
 <p>The picture shows how a scene looks. Its structure shows what it is made of: every form, the parts inside it, and how the forms relate, like the object breakdown in a graphics program. You open it from the menu, in a panel beside the picture.</p>` +
       ul([
@@ -202,7 +202,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
     'free',
     'What is fixed, and what is yours to invent',
     '<p>This is for whoever builds it, and above all for the coding agents that write it. The page constrains what matters and leaves you as free as possible in how.</p>' +
-      '<p><b>Fixed:</b> one experience around a fixed Eye. One tiny, regular language, all the way down to a tiny kernel. A scene that a person, a process and an agent can all read and change. The same seed, the same result. Errors that go up the stack. Unbelievable beauty, instant response, and next to nothing for the machine to do.</p>' +
+      '<p><b>Fixed:</b> one experience around a fixed Eye. One tiny, regular language, all the way down to a tiny kernel. A scene that a person, a process and an agent can all read and change. The same random seed, the same result. Errors that go up the stack. Unbelievable beauty, instant response, and next to nothing for the machine to do.</p>' +
       '<p><b>Yours:</b> everything else. Where this page names a technique, it is an example. So:</p>' +
       ul([
         '<b>Don’t do the usual thing because it is usual.</b> Most graphics engines are built for a camera that can go anywhere. This one never moves, and that should change nearly everything. What people touch and read is familiar by default, and unusual only where that is better.',
@@ -304,11 +304,6 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           '<b>Outer</b> and <b>inner</b>. <i>Suggested: keep both. Neither has a definition yet.</i>',
         ],
         [
-          '<b>Number</b>',
-          'The random seed. The same number always gives the same result.',
-          '<b>Seed</b>, the ordinary word, but it already names the stone that opens into leaves. <i>Suggested: seed for the random one, and a new name for the stone.</i>',
-        ],
-        [
           '<b>Attention</b>',
           'What is in focus and how it is framed. You and the agent both control it, and you have the last word.',
           'The design document uses it for the questions each pixel asks as well, which it also calls <b>queries</b>. <i>Suggested: attention for the person, query for the machine.</i>',
@@ -382,6 +377,11 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           '<b>Thought</b>',
           'A form that comes to mind: words, a picture, a sound, a touch.',
           'Message, annotation, overlay',
+        ],
+        [
+          '<b>Random seed</b>',
+          'What fixes every chance detail. The same random seed always gives the same result.',
+          'Number, too vague: ruled out on 25 December, though the running language still says it. A bare seed is one that grows',
         ],
         ['<b>Relationship</b>', meaning('Relationship'), 'Link, dependency'],
         ['<b>Object</b>', meaning('Object'), 'Record'],
