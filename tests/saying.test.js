@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { messages } from '../src/arising/messages.js';
+import { messages, removeRefused } from '../src/arising/messages.js';
 import { createSaying } from '../src/arising/saying.js';
 
 // A line said to the running scene (src/arising/saying.js), on the estuary itself.
@@ -39,7 +39,20 @@ test('a line changes what it says and nothing else', async () => {
   const { on, say } = await page();
   assert.deepEqual(say('weather { mist = 0.6 }'), { changed: [{ name: 'mist', from: 0, to: 0.6 }] });
   assert.deepEqual(on.sent, { mist: 0.6 });
-  assert.match(messages.at(-1).label, /weather \{ mist = 0.6 \}\nThe weather is changing: mist 0 to 0.6\./);
+  assert.match(messages.at(-1).label, /^The weather is changing: mist 0 to 0.6\./);
+});
+test('every line said, and its answer, are lines of the conversation', async () => {
+  const { say } = await page();
+  const from = messages.length;
+  say('weather { mist = 0.6 }');
+  wrong(say, 'make it rain', /syntax-error/);
+  say('bell { }');
+  const [line, answer, refused, why, bell, hidden, ...rest] = messages.slice(from);
+  assert.deepEqual([line.said, answer.to === line, line.wrong], [true, true, false]);
+  assert.deepEqual([refused.label, refused.wrong, why.to === refused, why.wrong], ['make it rain', true, true, true]);
+  assert.deepEqual([hidden.label, hidden.to === bell, rest.length], ['It is hidden.', true, 0]);
+  removeRefused('make it rain');
+  assert.deepEqual(messages.slice(from), [line, answer, bell, hidden]);
 });
 test('it is read in the world as it is now, and in its units', async () => {
   const { say } = await page({ windSpeed: 10 });

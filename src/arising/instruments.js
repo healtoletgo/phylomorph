@@ -16,9 +16,10 @@ export function instruments(canvas) {
     { name: 'orient', panel: el('orient'), button: el('orient-toggle'), dismiss: null },
     { name: 'thoughts', panel: el('thoughts'), button: el('thoughts-toggle'), dismiss: el('thoughts-close') },
   ];
-  /** the line said to the scene: it opens where the orientation's bar does, while the focus is in it */
+  /** where one writes: it opens where the orientation's bar does, while the focus is in it, and is the foot of the messages
+   * while they are open. They open by their own button, and never because one writes */
   const line = /** @type {HTMLFormElement} */ (document.getElementById('say'));
-  const written = /** @type {HTMLInputElement} */ (line.querySelector('input'));
+  const written = /** @type {HTMLTextAreaElement} */ (line.querySelector('textarea'));
   const visibility = el('visibility');
   const still = el('still');
   const momentum = el('momentum');
@@ -75,16 +76,24 @@ export function instruments(canvas) {
     written.blur();
   }
   function open(name) {
-    if (compact()) close();
-    if (name === 'orient') written.blur();
+    // (writing goes on when the messages open over it; the orientation has the same place as both)
+    if (name !== 'thoughts' && (compact() || name === 'orient')) written.blur();
+    const one = ['orient', 'thoughts'];
+    for (const item of panels) if (compact() || (one.includes(name) && one.includes(item.name))) set(item, false);
     set(
       panels.find((item) => item.name === name),
       true,
     );
   }
+  function write() {
+    // (under the orientation's bar the field is hidden, and what is hidden takes no focus)
+    for (const item of panels) if (item.name === 'orient') set(item, false);
+    written.getBoundingClientRect();
+    written.focus({ preventScroll: true });
+  }
   el('scrim').onclick = close;
   line.addEventListener('focusin', () => {
-    for (const item of panels) if (compact() || item.name === 'orient') set(item, false);
+    for (const item of panels) if (item.name !== 'thoughts' && (compact() || item.name === 'orient')) set(item, false);
     root.classList.add('say-open');
     wake();
   });
@@ -94,12 +103,13 @@ export function instruments(canvas) {
   });
   // (what stands on the sheet, and its own button, would move from under the press if the sheet went at once)
   const stays = (/** @type {Event} */ event) =>
-    event.target instanceof Element && event.target.closest('#say, .instrument') !== null;
+    event.target instanceof Element && event.target.closest('#say, #thoughts, .instrument') !== null;
   window.addEventListener('pointerdown', (event) => void (saying() && !stays(event) && written.blur()), true);
   window.addEventListener(
     'mousedown',
     (event) => {
-      if (saying() && stays(event) && event.target !== written) event.preventDefault();
+      if (!saying() || !(event.target instanceof Element) || event.target === written) return;
+      if (event.target.closest('#say, #thoughts-close, .instrument')) event.preventDefault();
     },
     true,
   );
@@ -107,12 +117,12 @@ export function instruments(canvas) {
     item.button.onclick = () => {
       if (!item.panel.hidden) return set(item, false);
       open(item.name);
-      item.dismiss?.focus({ preventScroll: true });
+      if (!saying()) item.dismiss?.focus({ preventScroll: true });
     };
     if (item.dismiss)
       item.dismiss.onclick = () => {
         set(item, false);
-        item.button.focus({ preventScroll: true });
+        if (!saying()) item.button.focus({ preventScroll: true });
       };
   }
   window.addEventListener('resize', () => {
@@ -135,7 +145,7 @@ export function instruments(canvas) {
       close();
       active?.button.focus({ preventScroll: true });
     }
-    if (event.key !== 'Tab' || !compact() || !active || active.name === 'orient') return;
+    if (event.key !== 'Tab' || !compact() || !active || active.name !== 'forms') return;
     const items = Array.from(active.panel.querySelectorAll('button,summary,input,select,textarea,a[href]')).filter(
       (node) =>
         node instanceof HTMLElement && node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length,
@@ -152,7 +162,14 @@ export function instruments(canvas) {
   });
   watchBuild();
   const performanceMonitor = monitor(el('thoughts-toggle'), el('thoughts'), el('diagnostics'));
-  return { close, open, compact, waking: () => waking, monitor: performanceMonitor };
+  return {
+    close,
+    open,
+    write,
+    compact,
+    waking: () => waking,
+    monitor: performanceMonitor,
+  };
 }
 
 function watchBuild() {

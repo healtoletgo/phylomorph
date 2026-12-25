@@ -2,13 +2,13 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Codex (main), 2026-12-25, on `main`.
+**Written by** Claude (Bardo), 2026-12-25, on `main`.
 
 ## Where it stands
 
 - **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
-  `meta/vision-log.md`, the second entry. Arising scores 1, 1, 1, 1, 2, 2.
+  `meta/vision-log.md`. Arising scores 1, 1, 2, 1, 2, 2.
 - **The site has a new look,** with seasons and hours that change (Vajra, ff1836e7): `meta/design/shore.md`. Vajra is done
   and holds no files. Left open: on wide windows the far-right mountains are a mirror image.
 - **Claude Code and Codex share one set of instructions, skills and reviewers,** and this note. `npm run agents` checks it.
@@ -24,8 +24,6 @@
 3. Review again by `meta/review.md`: are we closer, or did we drift? Log it with scores and probes.
 4. Take the next moves from that review, and go round again, without waiting to be asked.
 
-Round 1 is finished: every move, fault and the wild idea of the first review.
-
 Round 2, from the second review (its moves are in `meta/vision-log.md`):
 
 - **Done: move 3.** `arising.say` takes any leaf a seed may have. It doesn't tell yet what is in view: a next step.
@@ -33,10 +31,11 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
   `becoming { from = river; to = words { text = "home" } }` and the same with `rocks.inTheMeadow`.
   Idea 3 closer. Shadows remain. The water layer draws one river, so a source must cover all its authored knots.
   Other regions still shed drops. The library declaring its own regions remains open.
-- **Done: a field at the foot of the scene, where a visitor says a line** (Shawn asked, 2026-12-25): `src/arising/say-field.js`.
+- **Done, as Shawn asked (2026-12-25): one conversation, many views.** One field, at the foot of the scene and of the history
+  (its own button). All that is typed and answered is a line in `messages.js`; what shows on screen is one of them.
 - **Done: move 1,** a shape said as a formula: the mushroom by the stones, two round things (`meta/design/brought-forward.md`).
 - **Done: the wild idea's test, and it passed** (`meta/vision-log.md`): a stone bends into “home” with no drops, under 2 ms.
-- **Done: the third review** (`meta/vision-log.md`), and the said line opens in the sliders' sheet, as Shawn asked.
+- **Done: the third review** (`meta/vision-log.md`).
 - **Done, round 3's move 1:** words stand in the scene (`src/arising/words.js`); “here” is in the far meadow.
 - **Done, move 2:** a stone bends into words where it stands (`src/arising/bending.js`): seed, Becoming, Still.
 - **Next:** 3, a said line may place a form.

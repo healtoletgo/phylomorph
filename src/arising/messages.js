@@ -1,6 +1,13 @@
 // @ts-check
-// Startup can report progress before the viewer and note composer exist.
-/** @type {{time: number, label: string, key?: string, count?: number, dropped?: number}[]} */
+// The conversation: everything said to the scene, everything it answers, and what happens in it, each a line, in order. All
+// that a person reads is a view of it: the history lists the lines, and an answer over the picture is one of them.
+/**
+ * `said`: a person or an agent said it; else the page did. `wrong`: it could not be done; on a line said, that it was refused.
+ * `to`: the line it answers. `more`: what a report needs besides. (Startup can report progress before the viewer and the field exist.)
+ * @typedef {{time: number, label: string, key?: string, count?: number, dropped?: number, said?: boolean, wrong?: boolean,
+ *   to?: Message, more?: string}} Message
+ */
+/** @type {Message[]} */
 export const messages = [];
 const changes = new EventTarget();
 export function onMessage(render) {
@@ -14,25 +21,68 @@ export function status(output, label) {
   output.textContent = label;
   message(label);
 }
-/** Log `label`: the same text again counts (×N). @param {string} label */
-export function message(label) {
-  if (!label) return;
+/** Log `label`: the same text again counts (×N), and is the latest line again. @param {string} label
+ * @param {{wrong?: boolean, more?: string}} [how] @returns {Message | undefined} the line it is */
+export function message(label, how = {}) {
+  if (!label) return undefined;
   const old = seen.get(label);
-  if (old) {
-    old.count = (old.count ?? 1) + 1;
-    old.label = `${label} ×${old.count}`;
-  } else {
-    const entry = { time: Date.now(), label, key: label };
-    messages.push(entry);
+  if (!old) {
+    const entry = { time: Date.now(), label, key: label, ...how };
     seen.set(label, entry);
+    return add(entry);
   }
+  const count = (old.count ?? 1) + 1;
+  Object.assign(old, { time: Date.now(), count, label: `${label} ×${count}`, ...how });
+  messages.splice(messages.indexOf(old), 1);
+  return add(old);
+}
+/** Log that something happened, in its place in time: the same again is another entry. @param {string} label
+ * @param {{wrong?: boolean}} [how] */
+export const happened = (label, how = {}) => add({ time: Date.now(), label, ...how });
+/** @param {Message} entry @returns {Message} */
+function add(entry) {
+  messages.push(entry);
+  told();
+  return entry;
+}
+/** Someone says a line. @param {string} label */
+export const said = (label) => add({ time: Date.now(), label, said: true });
+/** The page answers a line. What the scene has already told of it since is the answer, and is not told twice.
+ * @param {Message} line @param {string} label @param {{wrong?: boolean, more?: string}} [how] @returns {Message} */
+export function answered(line, label, how = {}) {
+  line.wrong = how.wrong === true;
+  const since = messages.slice(messages.indexOf(line) + 1);
+  const made = since.find((one) => !one.said && !one.to && (one.key ?? one.label) === label);
+  if (!made) return add({ time: Date.now(), label, to: line, ...how });
+  Object.assign(made, { to: line, ...how });
+  told();
+  return made;
+}
+/** The answer to a line. @param {Message} line */
+export const answerTo = (line) => messages.findLast((one) => one.to === line);
+/** Take out the lines that said this and were refused, with their answers: it is kept as a private note instead, and is no
+ * longer in what a report copies. @param {string} label */
+export function removeRefused(label) {
+  const gone = messages.filter((one) => one.said && one.wrong && one.label === label);
+  for (const one of messages.filter((it) => gone.includes(it) || (it.to && gone.includes(it.to))))
+    messages.splice(messages.indexOf(one), 1);
   told();
 }
-/** Log that something happened, in its place in time: the same again is another entry. @param {string} label */
-export function happened(label) {
-  messages.push({ time: Date.now(), label });
-  told();
+/** An error's words and stack, and those of each of its causes. @param {any} error */
+export function storyOf(error) {
+  const through = new Set();
+  const chain = [];
+  for (let cause = error; cause != null && !through.has(cause); cause = cause.cause) {
+    through.add(cause);
+    // (Safari's stack leaves the words out)
+    const [words, stack] = [String(cause), String(cause.stack ?? '')];
+    chain.push(stack.includes(words) ? stack : `${words}\n${stack}`);
+  }
+  return chain.join('\nCaused by ');
 }
+/** A message as a report has it. @param {Message} entry */
+export const reported = ({ time, label, said: by, more }) =>
+  `${new Date(time).toISOString()}  ${by ? '> ' : ''}${label}${more ? `\n${more}` : ''}`;
 function told() {
   if (messages.length > KEPT) {
     // The oldest go; the first entry says how many, and the copied report carries it.

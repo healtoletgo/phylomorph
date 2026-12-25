@@ -1,6 +1,6 @@
 import init, { terrainLayout } from './arising.js';
 import { el, instruments } from './instruments.js';
-import { message, messages, status, waitFor } from './messages.js';
+import { message, messages, reported, status, storyOf, waitFor } from './messages.js';
 import { readLayout } from './radial.js';
 import { compile } from './runtime.js';
 import { readScene, retired, scenes } from './scenes.js';
@@ -26,7 +26,6 @@ window.arisingMessages = messages;
 const statusLine = el('status');
 message(statusLine.textContent);
 let operation = 'Opening Arising';
-const repeats = new Map();
 /** The words of the last Rust panic, set by the panic hook before the wasm traps. */
 let panicText = null;
 window.arisingPanic = (text) => {
@@ -36,25 +35,11 @@ function fail(thrown, action = operation) {
   const panicked = panicText !== null && thrown instanceof WebAssembly.RuntimeError;
   const error = panicked ? new Error(`Rust panic: ${panicText}`, { cause: thrown }) : thrown;
   if (panicked) panicText = null;
-  const seen = new Set();
-  const chain = [];
-  for (let cause = error; cause != null && !seen.has(cause); cause = cause.cause) {
-    seen.add(cause);
-    chain.push(cause.stack || cause.message || String(cause));
-  }
-  // The whole story goes to Messages, which the copied report carries.
-  message(
-    [
-      `${action} failed · ${String(error)}`,
-      `page ${document.title} · build BUILD_ID · ${innerWidth} × ${innerHeight} at ${devicePixelRatio}×`,
-      chain.join('\nCaused by '),
-    ].join('\n'),
-  );
   const first = String(error?.message ?? error).split(/(?<=[.!?])\s/)[0];
   const line = `${action} failed: ${first.length > 160 ? `${first.slice(0, 157)}…` : first}`;
-  const times = (repeats.get(line) ?? 0) + 1;
-  repeats.set(line, times);
-  const shown = times > 1 ? `${line} ×${times}` : line;
+  // The whole story goes with the line, into the copied report; the bar shows the line.
+  const story = `page ${document.title} · build BUILD_ID · ${innerWidth} × ${innerHeight} at ${devicePixelRatio}×`;
+  const shown = message(line, { wrong: true, more: `${story}\n${storyOf(error)}` })?.label ?? line;
   const bar = () => showFailureBar(shown, () => startupReport(shown));
   bar();
   el('thoughts-toggle').classList.add('problem');
@@ -71,7 +56,7 @@ function startupReport(shown) {
     shown,
     '',
     `MESSAGES (${messages.length})`,
-    ...messages.map(({ time, label }) => `${new Date(time).toISOString()}  ${label}`),
+    ...messages.map(reported),
   ].join('\n');
 }
 window.addEventListener('unhandledrejection', (event) => fail(event.reason));

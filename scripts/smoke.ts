@@ -456,7 +456,7 @@ async function smokePage(name: string): Promise<Result> {
       const button=document.getElementById('problems');
       if(!button)return new Error('the page has no #problems button, so its failures cannot be seen');
       if(button.hidden)return null;
-      const told=window.arisingMessages.map((m)=>m.label).filter((label)=>label.includes(' failed · '));
+      const told=window.arisingMessages.filter((m)=>/ failed: /.test(m.label)).map((m)=>m.label+'\\n'+(m.more??''));
       return new Error('the page shows a problem: '+told.join('\\n'));
     };`;
     await evaluate(`${problem} new Promise((ok,no)=>{
@@ -504,9 +504,14 @@ async function smokePage(name: string): Promise<Result> {
         await frames(2);
         await window.arisingRuntime.idle?.();
         // a note is written, saved and listed
-        const form=document.querySelector('.thought-write');
+        // (what the scene can't read may be kept as a note: say-field.js)
+        const form=document.querySelector('#say'),keep=form.querySelector('.say-keep');
         form.querySelector('textarea').value='smoke';
         form.requestSubmit();
+        for(let i=0;i<100&&keep.hidden;i++)await new Promise((r)=>setTimeout(r,20));
+        if(keep.hidden)throw new Error('a line the scene cannot read is not offered as a note');
+        keep.click();
+        for(let i=0;i<100&&form.classList.contains('asking');i++)await new Promise((r)=>setTimeout(r,20));
         await frames(4);
         if(document.querySelectorAll('.thought-timeline [data-note]').length!==1)
           throw new Error('a saved note is not listed in Messages');

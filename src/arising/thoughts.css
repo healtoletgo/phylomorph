@@ -97,12 +97,7 @@
   background: #233648;
   box-shadow: 0 2px 9px #0006;
 }
-.thought-entry {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-#thought-content :is(.thought-entry button, .thought-latest) {
+#thought-content .thought-latest {
   display: grid;
   place-items: center;
   flex: none;
@@ -132,21 +127,6 @@
 #thought-content p {
   margin: 0;
 }
-.thought-write {
-  padding: 4px;
-  border: 1px solid #fff3;
-  border-radius: 26px;
-  background: #090f1980;
-}
-.thought-write:focus-within {
-  border-color: var(--gold);
-}
-.thought-chips:has(.thought-chip:not([hidden])) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 5px 5px 7px;
-}
 .thought-chip {
   display: flex;
   align-items: center;
@@ -163,13 +143,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#thought-content .thought-chip svg {
+#say .thought-chip svg {
   width: 16px;
   height: 16px;
   flex: none;
   color: var(--gold);
 }
-#thought-content .thought-chip button {
+#say .thought-chip button {
   display: grid;
   place-items: center;
   flex: none;
@@ -180,30 +160,10 @@
   border-radius: 50%;
   background: transparent;
 }
-#thought-content .thought-chip button:hover {
+#say .thought-chip button:hover {
   background: #fff2;
 }
-.thought-entry textarea:focus-visible {
-  outline: none;
-}
 
-.thought-entry textarea {
-  flex: 1;
-  resize: none;
-  min-height: 44px;
-  max-height: min(150px, 25dvh);
-  padding: 10px 2px;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 1.4;
-  user-select: text;
-  -webkit-user-select: text;
-}
 .thought-actions {
   display: flex;
   flex-wrap: wrap;
@@ -213,11 +173,6 @@
 #thought-content button {
   padding-inline: 10px;
   font-size: 13px;
-}
-#thought-content .thought-save {
-  margin-inline-start: auto;
-  background: var(--gold, #ffdaaa);
-  color: var(--ink, #182333);
 }
 #thought-content button:disabled {
   opacity: 0.58;
@@ -247,6 +202,18 @@
   padding-block: 8px;
   border-top: 1px solid #fff2;
   overflow-wrap: anywhere;
+}
+/* what someone said, and that it was refused: on it, and on the answer */
+.thought-timeline .said .thought-message {
+  color: var(--gold);
+  font-family: ui-monospace, Menlo, monospace;
+}
+.thought-timeline .said .thought-message::before {
+  content: "› ";
+}
+.thought-timeline .wrong:not(.said) .thought-message {
+  padding-left: 9px;
+  border-left: 2px solid #ff9e90;
 }
 .thought-timeline li time {
   font-variant-numeric: tabular-nums;

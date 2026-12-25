@@ -312,8 +312,7 @@ body {
   bottom: 4px;
 }
 
-.forms-open #forms-toggle,
-.thoughts-open #thoughts-toggle {
+.forms-open #forms-toggle {
   visibility: hidden;
 }
 #scrim {
@@ -468,7 +467,7 @@ pre {
   transition: none !important;
 }
 @media (orientation: portrait), (width < 940px), (height < 520px) {
-  :is(.forms-open, .thoughts-open) .instrument {
+  :is(.forms-open .instrument, .thoughts-open .instrument:not(#thoughts-toggle)) {
     visibility: hidden;
   }
   :is(.forms-open, .thoughts-open) #scrim {
@@ -608,11 +607,15 @@ pre,
   display: none;
 }
 
-/* A line said to the scene. It rests between the two instruments at the foot; with the focus in it, it opens into a sheet
-   along the bottom edge, where the orientation's bar would be, and goes back to its place after. */
-.say-open {
+/* Where one writes: a line to the scene, or a note. It rests between the two instruments at the foot; with the focus in it,
+   it opens into a sheet along the bottom edge, where the orientation's bar would be. When the messages are open it is
+   their foot, and it goes from the one place to the other by moving. */
+body {
   --say-foot: max(6px, env(safe-area-inset-bottom) - var(--keyboard, 0px));
-  --say-height: calc(65px + var(--say-foot) + var(--keyboard, 0px));
+  --say-room: calc(max(58px, var(--say-inner, 0px)) + 7px + var(--say-foot));
+}
+.say-open:not(.thoughts-open) {
+  --say-height: calc(var(--say-room) + var(--keyboard, 0px));
 }
 #say {
   --middle: calc((100vw - var(--dock-left) - var(--dock-right)) / 2);
@@ -641,40 +644,99 @@ pre,
     border-color 0.24s ease-out,
     visibility 0.24s;
 }
-.say-open #say {
+:is(.say-open, .thoughts-open) #say {
   z-index: 11;
   bottom: var(--keyboard, 0px);
   left: var(--dock-left);
   right: var(--dock-right);
-  height: calc(65px + var(--say-foot));
+  height: var(--say-room);
   padding: 6px max(8px, env(safe-area-inset-right)) var(--say-foot) max(8px, env(safe-area-inset-left));
   border-top-color: #fff3;
   border-radius: 0;
   background: var(--ink);
 }
-#say[hidden] {
+.thoughts-open #say {
+  z-index: 13;
+  left: calc(100vw - var(--drawer-width));
+  right: 0;
+}
+#thoughts {
+  padding-bottom: calc(var(--say-room) + 8px);
+}
+@media (orientation: portrait) {
+  .thoughts-open #say {
+    left: 0;
+  }
+  #thoughts {
+    bottom: var(--keyboard, 0px);
+    height: var(--messages-high);
+    max-height: none;
+  }
+  body {
+    --messages-high: min(68dvh, 100dvh - var(--keyboard, 0px) - 60px);
+  }
+}
+/* The messages' own button, and how hard the page works round it, stay in sight at the head of them. */
+#thoughts-toggle {
+  transition:
+    translate 0.24s ease-out,
+    bottom 0.24s ease-out,
+    right 0.24s ease-out,
+    opacity 0.15s;
+}
+.thoughts-open #thoughts-toggle {
+  z-index: 14;
+  right: calc(var(--right) + 52px);
+  bottom: calc(100dvh - var(--top) - 46px);
+  box-shadow: none;
+}
+@media (orientation: portrait) {
+  .thoughts-open #thoughts-toggle {
+    bottom: calc(var(--keyboard, 0px) + var(--messages-high) - 58px);
+  }
+}
+#say[hidden],
+#say [hidden] {
   display: none;
 }
 /* under the orientation's bar */
 .orient-open #say {
   visibility: hidden;
 }
-#say input {
+.say-inner {
   flex: 1;
   min-width: 0;
-  height: 100%;
-  padding: 0 4px 0 17px;
+}
+.say-chips:has(.thought-chip:not([hidden])) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 3px 5px 7px;
+}
+.say-entry {
+  display: flex;
+  align-items: flex-end;
+}
+#say textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: min(150px, 25dvh);
+  padding: 11px 4px 11px 17px;
   border: 0;
   outline: 0;
+  resize: none;
   background: none;
   color: inherit;
+  user-select: text;
+  -webkit-user-select: text;
   /* (under 16px a phone zooms the page to the field) */
   font:
-    16px / 1.2 ui-monospace,
+    16px / 20px ui-monospace,
     Menlo,
     monospace;
 }
-#say input::placeholder {
+#say textarea::placeholder {
   color: #f2f5ea;
   opacity: 0.72;
 }
@@ -687,10 +749,43 @@ pre,
   color: var(--gold, #ffdaaa);
   font: inherit;
 }
+#say .say-attach {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  transition: width 0.24s ease-out;
+}
+.say-attach svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+/* at rest it is one line, and nothing goes along with it */
+body:not(.say-open, .thoughts-open) {
+  & #say :is(.say-chips, .say-keep) {
+    display: none;
+  }
+  & #say .say-attach {
+    width: 0;
+    visibility: hidden;
+  }
+  & #say textarea {
+    height: 42px !important;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
 #say.asking button {
   opacity: 0.5;
 }
-#say output {
+.say-answer {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -699,6 +794,7 @@ pre,
   max-height: 40dvh;
   overflow: auto;
   padding: 10px 16px;
+  border: 1px solid transparent;
   border-radius: 16px;
   background: rgb(18 26 18 / 86%);
   overflow-wrap: anywhere;
@@ -706,13 +802,24 @@ pre,
   user-select: text;
   -webkit-user-select: text;
 }
+/* (in the history the same line is there to read, right above) */
+.thoughts-open .say-answer {
+  opacity: 0;
+  pointer-events: none;
+}
 /* (still there when it is empty, or its first words may not be read out) */
-#say output:empty {
+.say-answer:empty {
   padding: 0;
   border: 0;
 }
-#say.wrong output {
-  border: 1px solid var(--gold, #ffdaaa);
+#say .say-keep {
+  min-height: 36px;
+  padding: 0 14px 0 17px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#say.wrong .say-answer {
+  border-color: var(--gold, #ffdaaa);
 }
 
 /* read out, and not seen */

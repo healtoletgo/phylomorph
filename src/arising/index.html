@@ -58,19 +58,27 @@
         <span class="thought-icon" aria-hidden="true"><i></i><i></i><i></i></span>
       </button>
       <form id="say" hidden>
-        <output id="say-answer" for="say-line"></output>
-        <input
-          id="say-line"
-          type="text"
-          aria-label="Say a line to the scene"
-          aria-describedby="say-answer"
-          placeholder="weather { mist = 0.6 }"
-          autocomplete="off"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck="false"
-          enterkeyhint="send"
-        ><button type="submit">Say</button>
+        <output id="say-answer" class="say-answer" for="say-line"></output>
+        <div class="say-inner">
+          <div class="say-chips"></div>
+          <button type="button" class="say-keep" hidden>Keep as a note</button>
+          <div class="say-entry">
+            <textarea
+              id="say-line"
+              rows="1"
+              maxlength="4000"
+              aria-label="Say a line to the scene, or write a note"
+              aria-describedby="say-answer"
+              placeholder="A note"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="send"
+            ></textarea>
+            <button type="submit">Keep</button>
+          </div>
+        </div>
       </form>
       <button type="button" id="scrim" aria-label="Close drawer" tabindex="-1"></button>
       <section id="forms" class="sheet drawer" aria-label="World of Forms" hidden>
