@@ -568,3 +568,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | The structure section of the vision page, before publishing | 85,105 | vision |
 | 2026-12-25 | orin (Opus) | The conversation section of the vision page, before publishing | 76,374 | vision |
 | 2026-12-25 | orin (Opus) | The compiled scene in the vision page, before publishing | 90,643 | vision |
+| 2026-12-25 | orin (Opus) | Agents, conversations and scenes in the vision page, before publishing | 73,391 | vision |

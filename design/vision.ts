@@ -99,6 +99,14 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
         '<b>A conversation isn’t tied to a scene.</b> You may go to your favourite estuary every day, and have many conversations there. One conversation may also move from scene to scene without ending. The scene, its state and what changes in it are part of the conversation.',
         '<b>Some changes last and some pass,</b> probably depending on the kind of thing. A mountain turned blue probably stays blue. A sun turned black probably stays black, and is there when you come back, unless you said “until tomorrow morning”.',
       ]) +
+      `<h3 id="coming-back">Coming back to a scene</h3>
+<p>You change the estuary. Do you still have the old one? Sometimes yes, and sometimes no. This is a direction, and not worked out yet:</p>` +
+      ul([
+        '<b>The latest version is always there.</b> You don’t have to do anything to come back to it.',
+        '<b>You can save the scene you have now as a new one.</b> “I love this. I want to come back here.” This is the more common act, and the critical one: you keep that one, and go on changing things.',
+        '<b>You can look back through the changes,</b> see what each one was before, and probably return to any earlier version. It is a lasting kind of undo.',
+        '<b>Some uses won’t want this.</b> One may be a simple meditation in a fixed scene, without all this power. Another may be an immersive world where you can do whatever you want.',
+      ]) +
       `<h3 id="talking">It is a conversation in the ordinary sense too</h3>
 <p>What you, a process and an agent say and do is one conversation. It appears in two places:</p>` +
       ul([
@@ -286,6 +294,11 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           '<b>World</b>, which is what the running language calls it. <b>Place</b>, the natural word for one you go back to, but already a value in the language, such as a point. <i>Suggested: scene for the whole, and world for one part of it.</i>',
         ],
         [
+          '<b>Version</b>',
+          'A scene as it was at one moment in its history.',
+          '<b>Revision</b>, <b>checkpoint</b>. For one you save as a new scene: <b>variant</b> or <b>copy</b>. <i>Suggested: version for a moment in the history, and simply a new scene for one you save. Later changes to the first don’t reach it, unlike a copy of an archetype.</i> Elsewhere on this page a version is one of Phylomorph itself.',
+        ],
+        [
           '<b>World</b> and <b>mind</b>',
           'The two sources of what arises: what seems to be out there, and what seems to come from within.',
           '<b>Outer</b> and <b>inner</b>. <i>Suggested: keep both. Neither has a definition yet.</i>',
@@ -399,9 +412,10 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'What is interesting enough for the conversation to show, whether that needs an ordinary filter, and how each sort of entry is drawn.',
         'How opening can be instant when some results take longer to download than to work out, and the browser has to build the graphics chip’s programs itself. Sent whole, the leaves alone were over 18 MB. Two of the tools in section 4 are ideas for this, not yet tried.',
         'Which kinds of change pass by themselves, and which last.',
+        'How saving, undo and the history of changes fit together. One idea: the history is what the conversations changed, seen from the scene’s side, so there is no second log. Going back is one more change, so nothing is lost by it. And perhaps the app’s maker sets what a person may change.',
         'How several agents share your attention.',
         'How the structure is best drawn: a tree with links across it, a graph, or both.',
-        'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, an agent is a companion whose words are always marked as its own, and it sees only what it is given.',
+        'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, an agent is a companion whose words are always marked as its own, and it sees only what it is given. They also turn down a Save button, since work is saved by itself.',
         'Whether to keep growing Arising, the current version, or start again from what it taught.',
       ]),
   ],
@@ -419,6 +433,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'Body and view as two separate places for a thought to belong.',
         'Attention as an answer the agent hears.',
         '“One conversation” meaning the one that everyone present shares.',
+        'That a scene’s history is its conversations seen from its side, that going back is one more change, that a saved scene stands alone, and that the app’s maker sets what a person may change.',
         'That experiments may make an answer worse, and that what people touch and read is familiar by default.',
         'The tools in section 4 beyond compiling and laziness, and the places to start looking.',
         'The structure panel worked out from the scene, so that new forms need no new controls.',
