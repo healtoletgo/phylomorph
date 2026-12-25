@@ -85,7 +85,7 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
   [
     'conversation',
     '3. One conversation',
-    '<p>You, a process and a language model all act on the same scene, in the same language. The language model is one of the voices in your head: the subconscious, the conscience, something you are channelling, a hallucination. It is also the engine of the dream, because a scene is another way of saying something, like words. The language lets it do anything. Its prompt sets the limits.</p>' +
+    '<p>You, a process and a language model all act on the same scene, in the same language. The language model is one of the voices in your head. It may be your subconscious, your conscience or a hallucination. Or it may be an entity you are channelling: a spiritual, mystical, alien or supernatural being that is not you, and speaks through you. It is also the engine of the dream, because a scene is another way of saying something, like words. The language lets it do anything. Its prompt sets the limits.</p>' +
       ul([
         '<b>It is aware.</b> It is told what is here, what is in view, what you did and where your attention went. Staying with a thought or turning away from it is already an answer.',
         '<b>It speaks in changes.</b> It says what is different, and never describes the whole world again to make it rain.',
@@ -181,7 +181,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         [
           '<b>Language model</b>',
           'The AI that speaks the language, as a voice in the mind.',
-          '<b>Companion</b>, in earlier pages: someone beside you, whose words are marked as its own. <b>Voice</b>, <b>the subconscious</b>, <b>the mind</b>. <i>Suggested: language model for the technology, and voice for the part it plays. A companion is a different part it could play.</i>',
+          '<b>Companion</b>, in earlier pages: someone beside you, whose words are marked as its own. <b>Voice</b>, <b>the subconscious</b>, <b>the mind</b>, <b>entity</b>, for a being you are channelling. <i>Suggested: language model for the technology, and voice for the part it plays, whether that voice is yours or an entity’s. A companion is a different part it could play.</i>',
         ],
         [
           '<b>Experience</b>',
