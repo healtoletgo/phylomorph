@@ -17,7 +17,7 @@ const DARK = -0.04;
  * whose last channel a layer writes in a pass of its own each picture, the map having been made before; `group` is bind
  * group 0 for it. `people` is the light's picture of each person, which people.js draws.
  * @typedef {{code: string, layout: GPUBindGroupLayout, group: GPUBindGroup, solid: Casting, veil: Casting,
- *   over: {view: GPUTextureView, target: GPUColorTargetState}, people: PeopleLight}} ShadeContext
+ *   over: {view: GPUTextureView, target: GPUColorTargetState}, people: PeopleLight, renew: () => void}} ShadeContext
  * @typedef {{target: GPUColorTargetState, depthStencil: GPUDepthStencilState}} Casting
  */
 

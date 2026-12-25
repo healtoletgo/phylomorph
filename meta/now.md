@@ -38,7 +38,8 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
 - **Done: the wild idea's test, and it passed** (`meta/vision-log.md`): a stone bends into “home” with no drops, under 2 ms.
 - **Done: the third review** (`meta/vision-log.md`), and the said line opens in the sliders' sheet, as Shawn asked.
 - **Done, round 3's move 1:** words stand in the scene (`src/arising/words.js`); “here” is in the far meadow.
-- **Next:** 2, a stone bends into that word; 3, a said line may place a form.
+- **Done, move 2:** a stone bends into words where it stands (`src/arising/bending.js`): seed, Becoming, Still.
+- **Next:** 3, a said line may place a form.
 
 ## Waiting for Shawn
 

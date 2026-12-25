@@ -100,9 +100,36 @@ export function lettersOf(text) {
   return { field, width, height, tall };
 }
 
-const WORDS = /* wgsl */ `
+/** a standing word's numbers, `Words` in WGSL @param {ReturnType<typeof lettersOf>} letters
+ * @param {{x: number, z: number, height: number, colour: number[], roughness: number}} one @param {any} land */
+export function standingAt({ width, height, tall }, one, land) {
+  const [x, z] = [one.x, -one.z];
+  const away = Math.max(Math.hypot(x, z), 1e-3);
+  const pixel = one.height / tall;
+  const wide = (width / 2) * pixel;
+  const [rx, rz] = [(z / away) * wide, (-x / away) * wide];
+  const [left, right] = [land.height(x - rx, z - rz), land.height(x + rx, z + rz)];
+  const line = LINE * pixel;
+  return [
+    ...[x, land.height(x, z) - land.eye, z, (right - left) / (2 * wide)],
+    ...[wide, height * pixel, (DEEP / 2) * line, MARGIN * pixel],
+    ...[...one.colour, one.roughness, WORN * line, 0, 0, 0],
+  ];
+}
+/** The letters' picture on the card. @param {GPUDevice} device @param {ReturnType<typeof lettersOf>} letters */
+export function lettersOn(device, { field, width, height }) {
+  const texture = device.createTexture({
+    ...{ label: 'Arising letters', size: [width, height], format: 'r16float' },
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture({ texture }, field, { bytesPerRow: 2 * width }, [width, height]);
+  return texture;
+}
+
+export const WORDS = /* wgsl */ `
 // foot: the middle of their foot from the Eye (north is z), and how much the ground climbs to their right;
 // size: half their width and their height with the margin, half their depth, and a margin, in metres
+// worn: how far their edges are worn; how much thinner than themselves their shadow is
 struct Words { foot: vec4f, size: vec4f, colour: vec4f, worn: vec4f }
 @group(1) @binding(0) var<uniform> words: Words;
 @group(1) @binding(1) var letters: texture_2d<f32>;
@@ -176,7 +203,8 @@ struct Seen { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
 `;
 
 // Their shadow: the ray from a place on the ground toward the sun, where it crosses the plane they stand in.
-const SHADE = /* wgsl */ `
+export const WORDS_SHADE = /* wgsl */ `
+fn inked(p: vec2f) -> bool { return edge(p) + words.worn.y < 0.0; }
 @vertex fn vs(@builtin(vertex_index) id: u32) -> @builtin(position) vec4f {
   let tall = words.size.y + abs(words.foot.w) * words.size.x;
   return boxOf(words.foot.xz, words.size.x, tall, id);
@@ -197,10 +225,10 @@ const SHADE = /* wgsl */ `
   let base = heightAt(words.foot.xz) + words.foot.w * x;
   let y = heightAt(ground.xz) + along * ray.rise - base;
   let step_ = words.size.w / 4.0;
-  if (y > words.size.y || edge(vec2f(x, max(y, 0.0))) > 0.0) { discard; return Caster(); }
+  if (y > words.size.y || !inked(vec2f(x, max(y, 0.0)))) { discard; return Caster(); }
   // up through the letter, to where the sun shows over it
   var over = max(-y, 0.0) + step_;
-  for (var i = 0; i < 96 && edge(vec2f(x, y + over)) < 0.0; i++) { over += step_; }
+  for (var i = 0; i < 96 && inked(vec2f(x, y + over)); i++) { over += step_; }
   return caster(over, max(along, 0.0) * DISC + 0.5 * size * ray.rise + 0.01);
 }
 `;
@@ -219,13 +247,9 @@ export async function createWords({ device, code, layout, group, formats, depth,
   /** @type {{text: string, x: number, z: number, height: number, colour: number[], roughness: number}[]} */
   const said = things.words;
   const standing = said.map((one) => {
-    const { field, width, height, tall } = lettersOf(one.text);
-    const texture = device.createTexture({
-      ...{ label: `Arising words "${one.text}"`, size: [width, height], format: 'r16float' },
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-    });
-    device.queue.writeTexture({ texture }, field, { bytesPerRow: 2 * width }, [width, height]);
-    stats.uploadedBytes += field.byteLength;
+    const letters = lettersOf(one.text);
+    const texture = lettersOn(device, letters);
+    stats.uploadedBytes += letters.field.byteLength;
     const buffer = gpu.buffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const shape = device.createBindGroup({
       layout: own,
@@ -235,13 +259,13 @@ export async function createWords({ device, code, layout, group, formats, depth,
         { binding: 2, resource: filter },
       ],
     });
-    return { ...one, texture, buffer, shape, pixel: one.height / tall, width, tall: height };
+    return { one, letters, texture, buffer, shape };
   });
   const pipelines = new Map();
   if (standing.length > 0) {
     const [module, shading] = await Promise.all([
       compileWGSL(device, 'Arising words', code + ROCK_LIT + WORDS + DRAW),
-      compileWGSL(device, "Arising words' shadows", shade.code + WORDS + SHADE),
+      compileWGSL(device, "Arising words' shadows", shade.code + WORDS + WORDS_SHADE),
     ]);
     const building = formats.map(async (format) => {
       const pipeline = await device.createRenderPipelineAsync({
@@ -270,22 +294,8 @@ export async function createWords({ device, code, layout, group, formats, depth,
     name: 'words',
     /** Stands them on the terrain now in the grid, their feet along its slope. */
     setLand(land) {
-      for (const one of standing) {
-        const [x, z] = [one.x, -one.z];
-        const away = Math.max(Math.hypot(x, z), 1e-3);
-        const wide = (one.width / 2) * one.pixel;
-        const [rx, rz] = [(z / away) * wide, (-x / away) * wide];
-        const [left, right] = [land.height(x - rx, z - rz), land.height(x + rx, z + rz)];
-        const slope = (right - left) / (2 * wide);
-        const margin = MARGIN * one.pixel;
-        const line = LINE * one.pixel;
-        const numbers = [
-          ...[x, land.height(x, z) - land.eye, z, slope],
-          ...[wide, one.tall * one.pixel, (DEEP / 2) * line, margin],
-          ...[...one.colour, one.roughness, WORN * line, 0, 0, 0],
-        ];
-        device.queue.writeBuffer(one.buffer, 0, Float32Array.from(numbers));
-      }
+      for (const { one, letters, buffer } of standing)
+        device.queue.writeBuffer(buffer, 0, Float32Array.from(standingAt(letters, one, land)));
     },
     solid(pass, format) {
       if (standing.length === 0) return;

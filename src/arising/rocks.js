@@ -22,7 +22,7 @@ const MAX_DEPTH = 5;
 const MAX_PX_ANGLE = (2 * Math.tan((5 * Math.PI) / 360)) / 1000;
 const WORKGROUP = 64;
 
-const SHAPE = /* wgsl */ `
+export const SHAPE = /* wgsl */ `
 const FACES = 13;
 var<private> faces: array<vec4f, FACES>;   // each plane's way out and how far it lies from the middle
 var<private> salt: u32;
@@ -307,7 +307,7 @@ export const rockConstants = (r) => [
   r.roughness,
 ];
 /** An edge spans no more than some 25 pixels at the most zoom: the pixels draw what is finer. */
-const depthOf = (r) => {
+export const depthOf = (r) => {
   const footprint = Math.max(1, Math.hypot(r.x, r.z)) * MAX_PX_ANGLE;
   return Math.min(MAX_DEPTH, Math.max(1, Math.ceil(Math.log2((0.53 * r.width) / (25 * footprint)))));
 };
@@ -571,6 +571,7 @@ export async function createRocks(
   });
   const [bake, shading] = await Promise.all([baking, shadowing, ...building]);
   stats.pipelineBuilds += 2;
+  const inOrder = meshes.flatMap((m) => m.rocks);
   /** What can be seen of the rocks on this terrain: each one's draw, its box from the Eye and its size, without those that
    * nearer land hides (the Eye does not move). */
   let standing = null;
@@ -638,6 +639,13 @@ export async function createRocks(
     leave(which, height) {
       leaving = which;
       if (which) device.queue.writeBuffer(parting, 8, Float32Array.of(height));
+    },
+    /** Draw these rocks' shadows so much smaller. @param {Set<any>} which @param {number} size 0 to 1 */
+    shadows(which, size) {
+      for (const [i, r] of inOrder.entries())
+        if (which.has(r))
+          device.queue.writeBuffer(instances, i * CORNER_BYTES + 8, Float32Array.of(r.height * size, r.width * size));
+      shade.renew();
     },
     solid,
     shade(pass) {

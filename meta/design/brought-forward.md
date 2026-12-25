@@ -61,6 +61,11 @@ An `object` with a `where`, a `height`, a `matter` and a `radius` is a round thi
 
 The letters are the browser's own, read once into a small picture of how far each place is from their edge (`src/arising/words.js`); a pixel follows its ray through the box they fill until it meets them. The same distances are what a stone would bend into. Not yet: standing words can't become, or be said while the scene runs.
 
+## A stone bends into words
+A becoming from rocks or round things (four of them at most, on dry land) to words uses no drops. The thing itself stretches to the words' box, and the letters come out of it from left to right, where it stands. It keeps its own stone, colours, light and depth; its shadow draws in as the letters' grows; then it goes back into the same rock. Anything else still gives itself up as drops.
+
+Its shape and the letters' are both formulas of how far a place is from them, and one program goes from one to the other (`src/arising/bending.js`). A boulder's is worked out once, as it begins, into a small map of how far its surface lies from its middle: read at each step instead, a frame took 9 ms on this Mac at an iPhone's size, as the scene at rest does, and 28 without it. Not yet: trees, people, the river, or words that already stand.
+
 ## The body, seen within
 `body { name; layers }` is a leaf: what the people's bodies show of what is within them, any of `"bones"`, `"meridians"`, `"chakras"` and `"roots"`, the Human Form's own words. An empty list is a body as it usually is. Pressed, your gaze goes to the nearest person, near enough to see it. The skin turns to clear dark glass from the ground up, and what is within shines: the skeleton, the fourteen meridians with light running along them, the seven chakras with the petals the tradition gives them (the crown's thousand drawn as thirty-two). Roots go out over the ground from where they sit, and leave the skin as it is. It is a state of the view, `layers`, as the growth is. The bones and the lines are CC BY-SA 4.0 data, with their credit in About.
 
