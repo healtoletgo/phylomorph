@@ -108,6 +108,10 @@ class Parser {
     return { name: n.v, arg, span: n.span };
   }
 
+  /** whether nothing is left to read */
+  ended(): boolean {
+    return this.tok.k === 'eof';
+  }
   body(): Body {
     const open = this.expect('{', 'to open the body');
     const decls: Decl[] = [];
@@ -115,7 +119,8 @@ class Parser {
     while (!this.isOp('}')) {
       if (this.tok.k === 'eof') fail('syntax-error', open.span, 'This "{" is never closed.', 'Add a "}".');
       decls.push(this.decl());
-      if (!this.isOp('}') && this.tok.k !== 'nl' && !this.isOp(';'))
+      // (one that ends here was never closed, which is told at the top)
+      if (!this.isOp('}') && this.tok.k !== 'nl' && !this.ended() && !this.isOp(';'))
         fail(
           'syntax-error',
           this.tok.span,

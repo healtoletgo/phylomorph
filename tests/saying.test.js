@@ -65,6 +65,7 @@ test('a mistake changes nothing, and says what was wrong and what to write', asy
   wrong(say, 'weather { mist = 3 }', /The weather "line" needs mist from 0 to 1/);
   wrong(say, 'weather { windSpeed = 5 }', /Expected Speed, found a plain number/);
   wrong(say, 'weather { mist = ', /./);
+  wrong(say, 'weather { mist = 0.6', /never closed/);
   wrong(say, 'wether { mist = 1 }', /Did you mean "weather"/);
   wrong(say, 'score { contents = [passing {}]; repeat = 2 }', /./);
   wrong(say, 'river', /one of view, moment/);
