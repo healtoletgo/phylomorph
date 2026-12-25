@@ -158,22 +158,43 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           ],
         ],
       ) +
-      '<p>What makes that possible:</p>' +
+      '<p>These hold however it is built:</p>' +
       ul([
-        '<b>The scene and the picture are separate.</b> The scene is a set of functions, and the picture asks them questions.',
-        '<b>What is already known is worked out in the compile.</b> The place, the random seed and the fixed Eye are known, so most of each function is gone before the scene is ever opened.',
-        '<b>What is left waits until something visible needs it,</b> and is worked out only as often as what it depends on changes. The light when the sun moves, the grass when the wind blows.',
-        '<b>An edit compiles only what it affects.</b> The scene you are in carries on until the change is ready.',
-        '<b>The compiled scene is made from the scene, never edited itself.</b> It can always be made again, and it is kept small, because it has to be loaded.',
-        '<b>Caching while the scene runs is the last resort.</b>',
+        '<b>The scene and the picture are separate.</b> The scene says what is there. It doesn’t have to match anything a 3D engine would hold.',
+        '<b>The compiled scene is made from the scene, never edited itself.</b> It can always be made again.',
         '<b>When nothing changes, nothing runs.</b>',
-      ]),
+        '<b>Caching while the scene runs is the last resort.</b>',
+      ]) +
+      '<h3 id="tools">Tools, not instructions</h3>' +
+      '<p>A few seconds of compiling at every edit is a gift, and this page doesn’t say how to spend it. These are tools within reach. Use them, combine them, or find something better.</p>' +
+      ul([
+        '<b>Work out early what is already known.</b> The place, the random seed and the fixed Eye are known, so most of each function can be gone before the scene is opened.',
+        '<b>Work out late what may never be needed,</b> only when something visible asks, and only as often as what it depends on changes.',
+        '<b>Compile only what an edit affects,</b> while the scene you are in carries on.',
+        '<b>Compile to something smaller, and not to finished results.</b> Keep the simplified functions that make the leaves, and not all the leaves. This needs plants written in the language, so that the compiler can see inside them.',
+        '<b>Draw everything with a few general graphics programs,</b> so that a new scene or an edit seldom has to wait for the browser to build one. That is the small kernel again.',
+      ]) +
+      '<p>Some of these pull against each other. A program made for one scene draws faster, and a general one opens faster. Finding what gives both is the interesting part.</p>',
   ],
   [
     'together',
     'Why this is one idea',
     `<p>Each part makes the others possible. The fixed Eye means that much of the work can be done ahead of time, and the rest on demand. A tiny, regular language lets the compiler see through everything and remove the work. The same regularity lets a language model write it correctly, and lets an error say exactly what is wrong. One shared scene is what lets you, a process and a language model answer each other.</p>
 <p>A special case damages all of it at once: one more thing for the language model to learn, for the compiler to be blind to, and for the kernel to carry.</p>`,
+  ],
+  [
+    'free',
+    'What is fixed, and what is yours to invent',
+    '<p>This is for whoever builds it, and above all for the language models that write the code. The page constrains what matters and leaves you as free as possible in how.</p>' +
+      '<p><b>Fixed:</b> one experience around a fixed Eye. One tiny, regular language, all the way down to a tiny kernel. A scene that a person, a process and a language model can all read and change. The same seed, the same result. Errors that go up the stack. Unbelievable beauty, instant response, and next to nothing for the machine to do.</p>' +
+      '<p><b>Yours:</b> everything else. Where this page names a technique, it is an example. So:</p>' +
+      ul([
+        '<b>Don’t do the usual thing because it is usual.</b> Most graphics engines are built for a camera that can go anywhere. This one never moves, and that should change nearly everything.',
+        '<b>Use what you know, and go and look.</b> Read the research, including from fields that seem unrelated. The connection nobody has made yet may be the one that matters.',
+        '<b>Be as clever as you can, and try wild ideas.</b> Try them small, measure them, and keep what makes an answer below better. Say what failed too.',
+        '<b>Don’t wait to be told how.</b> Finding the technique is your part of the work.',
+      ]) +
+      '<p>Some places to start looking, and not a list to follow: partial evaluation and program specialisation; incremental computation; how databases plan queries; compilers that search for the cheapest equal program; simplifying a shape’s formula for each part of the screen; light fields and other ways to draw from pictures; what the eye fails to notice; and the demoscene, which fits whole worlds into a few kilobytes.</p>',
   ],
   [
     'closer',
@@ -368,7 +389,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'Which controls are forms in the world and which are HTML, and which scenes have Orient or the conversation panel.',
         'What a whole minute of this is like.',
         'What is interesting enough for the conversation to show, whether that needs an ordinary filter, and how each sort of entry is drawn.',
-        'How opening can be instant when some results take longer to download than to work out, and the browser has to build the graphics chip’s programs itself. Sent whole, the leaves alone were over 18 MB.',
+        'How opening can be instant when some results take longer to download than to work out, and the browser has to build the graphics chip’s programs itself. Sent whole, the leaves alone were over 18 MB. Two of the tools in section 4 are ideas for this, not yet tried.',
         'How the structure is best drawn: a tree with links across it, a graph, or both.',
         'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, a language model is a companion whose words are always marked as its own, and it sees only what it is given.',
         'Whether to keep growing Arising, the current version, or start again from what it taught.',
@@ -387,7 +408,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
       ul([
         'Body and view as two separate places for a thought to belong.',
         'Attention as an answer the language model hears.',
-        'An edit compiling only what it affects, and the compiled scene being kept small.',
+        'The tools in section 4 beyond compiling and laziness, and the places to start looking.',
         'The structure panel worked out from the scene, so that new forms need no new controls.',
         'Telling the language model about things that worked but not as meant.',
         'Each primitive saying what it depends on.',
