@@ -66,12 +66,21 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
 <pre tabindex="0"><code>let ghostBirch = paperBirch { height = 30m; crownWidth = 9m; crownBase = 8m; glow = 0.4 * breath }</code></pre>` +
       ul([
         '<b>Tiny and regular.</b> Two building blocks, expression and object, that combine freely, and no special cases.',
-        '<b>Written mostly by language models.</b> It must be easy for one to understand and to write. People need not write it, but it should read well enough to be reflected back to them.',
+        '<b>Written mostly by language models.</b> It must be easy for one to understand and to write. The text may have some numbers in it, because people have a better way to read a scene: its structure, below.',
         '<b>Behaviour is said in it too:</b> what a thing does when touched, and what changes with the breath, the wind or the hour. A <i>score</i> says what happens over time, and a <i>process</i> is a score being played.',
         '<b>One random seed controls everything.</b> The same seed gives the same scene. In the language it is written <code>number</code>.',
         '<b>The kernel is as small as possible.</b> At the bottom, a few primitives may be written in whatever is fastest. Each says what it depends on, because the compiler can’t see inside it.',
       ]) +
-      '<p class="small">The sketches use today’s language where it has the words. A matter for the sun, the name <code>black</code>, <code>thought</code>, <code>glow</code>, <code>breath</code> and one number for the whole scene are not in it yet, and their spelling is not decided.</p>',
+      '<p class="small">The sketches use today’s language where it has the words. A matter for the sun, the name <code>black</code>, <code>thought</code>, <code>glow</code>, <code>breath</code> and one number for the whole scene are not in it yet, and their spelling is not decided.</p>' +
+      `<h3 id="structure">You can see what a scene is made of</h3>
+<p>The picture shows how a scene looks. Its structure shows what it is made of: every form, the parts inside it, and how the forms relate, like the object breakdown in a graphics program. You open it from the menu, in a panel beside the picture.</p>` +
+      ul([
+        '<b>Each lights up the other.</b> Select a river in the panel and the river lights up in the world. Select it in the world and it lights up in the panel. If the panel is closed, it is at that form when you open it.',
+        '<b>You explore by going in.</b> From the scene to a meadow, to the poppies in it. A meadow is one form, and not a million blades.',
+        '<b>You can follow relationships.</b> From a thought to the river it is about, from the grass to the shade that shortens it, or from a birch to the archetype it was copied from.',
+        '<b>You edit in place.</b> A form’s own values are there to change, and the picture follows. Before you change an archetype, you see what else will change. This replaces a menu of unrelated sliders and lists.',
+        '<b>It is worked out from the scene.</b> The picture, the structure and the text show one description, so a new kind of form appears in the panel without anyone building controls for it.',
+      ]),
   ],
   [
     'conversation',
@@ -121,6 +130,10 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           [
             '<b>Can it make something new?</b>',
             'Ask for a thing the library doesn’t have. It should appear without any change to the kernel.',
+          ],
+          [
+            '<b>Can you see what it is made of?</b>',
+            'Pick anything in the picture. Its place in the structure, its values and its relationships should be there to follow and change. Then go the other way.',
           ],
           [
             '<b>Does it look right without details?</b>',
@@ -241,6 +254,11 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           '<b>Orientation</b>, <b>compass</b>. <i>Suggested: Orient, as the design document proposes.</i>',
         ],
         [
+          '<b>Structure</b>',
+          'What a scene is made of: its forms, their parts and their relationships.',
+          '<b>Scene graph</b>, the graphics programmer’s word, but the design document’s graph is the calculations. <b>The World of Forms</b>, the experience page’s name for the whole menu. <b>Forms</b>, <b>outline</b>. <i>Suggested: structure for the idea, and Forms on the menu.</i>',
+        ],
+        [
           '<b>Messages</b>',
           'The list of what has happened, including what went wrong.',
           '<b>Consciousness</b>, what Arising calls the drawer that holds it. <b>Thoughts</b>, proposed instead. <b>History</b>. <i>Suggested: Messages. Consciousness is the whole, and a thought is something else here.</i>',
@@ -285,6 +303,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'How far the language model may go in moving your attention, and when.',
         'Which controls are forms in the world and which are HTML, and which scenes have Orient or Messages.',
         'What a whole minute of this is like.',
+        'How the structure is best drawn: a tree with links across it, a graph, or both.',
         'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, a language model is a companion whose words are always marked as its own, and it sees only what it is given.',
         'Whether to keep growing Arising, the current version, or start again from what it taught.',
       ]),
@@ -293,7 +312,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
     'today',
     'Where it stands, 24 December 2026',
     `<p><a href="../arising/?eye">Arising</a> shows that the picture is possible: a living landscape around a fixed Eye, in a browser, on a phone. Its sky and light are already worked out on demand. Of 5,379 calculations, 2,646 are never needed and only 9 are repeated for the wind.</p>
-<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. The scene is compiled before the page opens, so neither a person nor a language model can change it in the language while it runs. No language model has used the language in a running scene, and some settings are accepted and ignored. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
+<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. The scene is compiled before the page opens, so neither a person nor a language model can change it in the language while it runs. No language model has used the language in a running scene, and some settings are accepted and ignored. The menu is mostly sliders chosen by hand. The scene can be read there as text, but not explored form by form. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
   ],
   [
     'added',
@@ -302,6 +321,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
       ul([
         'Body and view as two separate places for a thought to belong.',
         'Attention as an answer the language model hears.',
+        'The structure panel worked out from the scene, so that new forms need no new controls.',
         'Telling the language model about things that worked but not as meant, and the app speaking when it can’t.',
         'Each primitive saying what it depends on.',
         'The questions and warning signs under “Is this version closer?”.',
