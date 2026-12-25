@@ -469,6 +469,7 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   var over = 0.0;   // the surface's height over the ground
   let inRiver = hit < 0.0;
   if (inRiver) {
+    if (water.seed.z != 0u && crest(ray) > bitcast<f32>(water.seed.y)) { discard; return vec4f(0.0); }
     let q = polarOf(met.xz);
     // (far from the river, one reading tells)
     if (storeAt(i32(round(q.x / DU)), i32(round(q.y / DU))).x < -1e4) {

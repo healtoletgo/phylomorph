@@ -1,6 +1,7 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE, STREAM } from './noise.js';
+import { CREST } from './regions.js';
 import { drawBoxes } from './shadow.js';
 import { estuary } from './shape.js';
 
@@ -275,7 +276,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   return out;
 }
 @fragment fn rock_fs(p: Corner) -> @location(0) vec4f {
-  if (p.dry < 0.0) { discard; return vec4f(0.0); }
+  if (p.dry < 0.0 || (seed.y != 0u && crest(p.at) > bitcast<f32>(seed.z))) { discard; return vec4f(0.0); }
   let v = normalize(-p.at);
   let low = smoothstep(-0.05, 0.35, p.over);
   let open = 1.0 - 0.55 * p.cleft_;
@@ -385,6 +386,24 @@ export function icosphere(depth) {
   return { ways: Float32Array.from(ways.flatMap((p) => [...p, 0])), triangles: Uint16Array.from(faces.flat()) };
 }
 
+function meshesOf(rocks) {
+  // the rocks by the depth of their mesh, each depth's corners one run of the forms
+  let corner = 0;
+  let index = 0;
+  const meshes = Array.from({ length: MAX_DEPTH + 1 }, (_, d) => ({ d, rocks: rocks.filter((r) => depthOf(r) === d) }))
+    .filter((m) => m.rocks.length > 0)
+    .map((m) => {
+      const { ways, triangles } = icosphere(m.d);
+      const mesh = { ...m, ways, triangles, corners: ways.length / 4, first: corner, firstIndex: index };
+      corner += mesh.corners * m.rocks.length;
+      index += triangles.length;
+      return mesh;
+    });
+  const indices = new Uint16Array(index + (index % 2));
+  for (const m of meshes) indices.set(m.triangles, m.firstIndex);
+  return { meshes, indices, corner };
+}
+
 /** The boulders as a layer of the picture. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createRocks(
   { device, code, layout, group, formats, depth, shade, stats, pictureValues },
@@ -393,7 +412,7 @@ export async function createRocks(
   const { seed } = estuary.meadow;
   const gpu = allocator(device, stats);
   const [module, baker, shadeModule] = await Promise.all([
-    compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + ROCK_LIT + DRAW),
+    compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + ROCK_LIT + CREST + DRAW),
     compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE),
     compileWGSL(device, "Arising rocks' shadows", shade.code + ROCK_SHADE),
   ]);
@@ -407,10 +426,15 @@ export async function createRocks(
   });
   const levels = made('Arising river levels', river.levels, GPUBufferUsage.STORAGE);
   const seedBuffer = made('Arising rock seed', Uint32Array.of(seed, 0, 0, 0), GPUBufferUsage.UNIFORM);
-  const seedGroup = device.createBindGroup({
-    layout: seedLayout,
-    entries: [{ binding: 0, resource: { buffer: seedBuffer } }],
-  });
+  const parting = made('Arising parting rocks', Uint32Array.of(seed, 1, 0, 0), GPUBufferUsage.UNIFORM);
+  let leaving = null;
+  const withSeed = (buffer) =>
+    device.createBindGroup({
+      layout: seedLayout,
+      entries: [{ binding: 0, resource: { buffer } }],
+    });
+  const seedGroup = withSeed(seedBuffer);
+  const away = withSeed(parting);
   const attributes = (first) => [0, 1].map((n) => ({ shaderLocation: first + n, offset: 16 * n, format: 'float32x4' }));
   const pipelines = new Map();
   const building = formats.map(async (format) => {
@@ -434,20 +458,7 @@ export async function createRocks(
     );
     stats.pipelineBuilds++;
   });
-  // the rocks by the depth of their mesh, each depth's corners one run of the forms
-  let corner = 0;
-  let index = 0;
-  const meshes = Array.from({ length: MAX_DEPTH + 1 }, (_, d) => ({ d, rocks: rocks.filter((r) => depthOf(r) === d) }))
-    .filter((m) => m.rocks.length > 0)
-    .map((m) => {
-      const { ways, triangles } = icosphere(m.d);
-      const mesh = { ...m, ways, triangles, corners: ways.length / 4, first: corner, firstIndex: index };
-      corner += mesh.corners * m.rocks.length;
-      index += triangles.length;
-      return mesh;
-    });
-  const indices = new Uint16Array(index + (index % 2));
-  for (const m of meshes) indices.set(m.triangles, m.firstIndex);
+  const { meshes, indices, corner } = meshesOf(rocks);
   const indexBuffer = made('Arising rock indices', indices, GPUBufferUsage.INDEX);
   const instances = made(
     'Arising rock constants',
@@ -532,6 +543,7 @@ export async function createRocks(
         const [out, tall] = [0.9 * r.width, 1.6 * r.height + 0.4 * r.width]; // the most a shape reaches, with its lean
         const [east, up, north] = [r.x, land.height(r.x, -r.z) - land.eye, -r.z];
         const rock = {
+          r,
           draw: [m.triangles.length, 1, m.firstIndex, m.first + k * m.corners, instance++],
           box: [east - out, east + out, up - tall, up + tall, north - out, north + out],
           angle: Math.max(r.width, r.height) / Math.max(1e-3, Math.hypot(east, up, north) - out - tall),
@@ -551,13 +563,23 @@ export async function createRocks(
     const camera = pictureValues();
     const pixel = Math.hypot(camera[4], camera[5], camera[6]);
     const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
-    for (const { draw, box, angle } of standing) if (angle >= pixel && !outside(...box)) pass.drawIndexed(...draw);
+    for (const { r, draw, box, angle } of standing)
+      if (angle >= pixel && !outside(...box)) {
+        const goes = leaving?.has(r);
+        if (goes) pass.setBindGroup(1, away);
+        pass.drawIndexed(...draw);
+        if (goes) pass.setBindGroup(1, seedGroup);
+      }
   }
   function destroy() {
-    for (const buffer of [seedBuffer, levels, indexBuffer, instances, forms]) gpu.free(buffer);
+    for (const buffer of [parting, seedBuffer, levels, indexBuffer, instances, forms]) gpu.free(buffer);
   }
   return {
     name: 'rocks',
+    leave(which, height) {
+      leaving = which;
+      if (which) device.queue.writeBuffer(parting, 8, Float32Array.of(height));
+    },
     solid,
     shade(pass) {
       pass.setPipeline(shading);

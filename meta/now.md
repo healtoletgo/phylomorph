@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Bardo (Claude, main), 2026-12-25, on `main`.
+**Written by** Codex (main), 2026-12-25, on `main`.
 
 ## Where it stands
 
@@ -29,13 +29,13 @@ Round 1 is finished: every move, fault and the wild idea of the first review.
 Round 2, from the second review (its moves are in `meta/vision-log.md`):
 
 - **Done: move 3.** `arising.say` takes any leaf a seed may have. It doesn't tell yet what is in view: a next step.
-- **Next: move 2, a becoming takes from its source.** Now a form only sheds drops and stays whole (`shownAs` in
-  `src/arising/becoming.js`, `grows: true`). What leaves must be gone from the thing itself, in the order its drops go, and
-  come back with them. No fade, no alpha. Begin with rocks and the river; what lies behind must be drawn already. Judge it
-  by a film strip of six moments, not by the count of pairs.
-- **Then move 1, a form gives its shape as a formula that the page compiles:** one mushroom by the stones, in about ten lines
+- **Move 2 prototype:** the river and selected rocks part and return in drop order. Six frames each, by saying
+  `becoming { from = river; to = words { text = "home" } }` and the same with `rocks.inTheMeadow`.
+  Idea 3 closer. Shadows remain. The water layer draws one river, so a source must cover all its authored knots.
+  Other regions still shed drops. The library declaring its own regions remains open.
+- **Next: move 1, a form gives its shape as a formula that the page compiles:** one mushroom by the stones, in about ten lines
   of the estuary, with no name for it in the evaluator. New words go through Orin.
-- Then the third review, by someone who didn't write the code, and round again.
+- Then the wild idea (stone to “home” without drops), check the outstanding probes, then the third review, by someone who didn't write the code, and round again.
 
 ## Waiting for Shawn
 
@@ -47,7 +47,7 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
 
 ## At work
 
-- Whoever `npm run lead` names, in the main checkout: the loop above.
+- Codex 01a2add8, main checkout, the loop above.
 
 ## Messages
 

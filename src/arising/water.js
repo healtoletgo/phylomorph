@@ -3,6 +3,7 @@ import { clockIn } from './light.js';
 import { createMirror, MIRROR_LAYERS } from './mirror.js';
 import { PICTURED_ROW } from './plants-wgsl.js';
 import { columns, rings, sea } from './radial.js';
+import { CREST } from './regions.js';
 import { estuary } from './shape.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 
@@ -121,7 +122,7 @@ async function programsOf(
   const [wavesCode, placedCode, surfaceCode] = await Promise.all([
     compileWGSL(device, 'Arising waves', WAVES(perTile)),
     compileWGSL(device, 'Arising placed waves', code + PLACED()),
-    compileWGSL(device, 'Arising water', code + SURFACE()),
+    compileWGSL(device, 'Arising water', code + CREST + SURFACE()),
   ]);
   const compute = (label, module, entryPoint, from) =>
     device.createComputePipelineAsync({ label, layout: from, compute: { module, entryPoint } });
@@ -251,6 +252,11 @@ export async function createWater(context, { things: { water, rocks }, river: { 
   }
   return {
     name: 'water',
+    leave(height) {
+      values[21] = height;
+      values[22] = Number(height < 2);
+      device.queue.writeBuffer(uniform, 84, values, 21, 2);
+    },
     setLand(given) {
       land = given;
       eye = given.eye;

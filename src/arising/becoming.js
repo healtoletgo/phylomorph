@@ -6,7 +6,7 @@ import { DROPS as DROPS_LAST } from './lengths.js';
 import { direction, focal, project } from './lens.js';
 import { darkness } from './light.js';
 import { message } from './messages.js';
-import { isOf, nearIn } from './regions.js';
+import { crest, isOf, nearIn } from './regions.js';
 import { estuary } from './shape.js';
 
 // One thing becoming another: it gives itself up as drops, which leave it from their places on it, travel, and settle at
@@ -23,7 +23,7 @@ const SEA = estuary.sea;
 /** @typedef {import('./regions.js').Region} Region */
 
 const BECOMING = /* wgsl */ `
-// grows: 1 where nothing in the world gives the drops, so they grow there and go; grown: how much of them has grown
+// grows: -1 where the source parts in drop order, 1 where nothing in the world gives the drops, so they grow there and go; grown: how much of them has grown
 struct Going { share: f32, night: f32, grows: f32, grown: f32 }
 @group(1) @binding(0) var<uniform> going: Going;
 struct Drop {
@@ -37,7 +37,7 @@ fn chance(n: f32) -> f32 { return fract(sin(n * 12.9898) * 43758.5453); }
   @location(0) a: vec4f, @location(1) from_: vec4f, @location(2) b: vec4f, @location(3) to: vec4f) -> Drop {
   var out: Drop;
   let own = chance(f32(index) + 0.5);
-  // (they are laid with the nearest to its new place first, and it goes first)
+  // (they are laid with the nearest to its new place first, and it goes first unless they leave along a crest)
   let part = clamp((going.share - ${LATE} * f32(index) / ${DROPS}.0) / ${1 - LATE}, 0.0, 1.0);
   let t = part * part * (3.0 - 2.0 * part);
   // by direction and by distance, so nothing on its way to the sky passes through the Eye
@@ -51,7 +51,7 @@ fn chance(n: f32) -> f32 { return fract(sin(n * 12.9898) * 43758.5453); }
   let settled = 0.004 * vec3f(sin(beat), cos(1.2 * beat), sin(0.8 * beat));
   let at = way * away + settled * min(away, 6.0) * (1.0 - air);
   let px = pixelSize() * away;
-  let radius = mix(a.w, b.w, t) * mix(1.0, 0.8, air) * mix(1.0, going.grown, going.grows);
+  let radius = mix(a.w, b.w, t) * mix(1.0, 0.8, air) * select(1.0, going.grown, going.grows > 0.5);
   let petals = max(from_.w, to.w);
   let open = mix(step(0.5, from_.w), step(0.5, to.w), t);
   let wide = max(radius, 0.75 * px);
@@ -62,7 +62,7 @@ fn chance(n: f32) -> f32 { return fract(sin(n * 12.9898) * 43758.5453); }
   let here = clipOf(at);
   out.clip = vec4f(here.xy + corner * (reach / px) / view[3].xy * here.w, middle.z / middle.w * here.w, here.w);
   // (nothing is drawn of a thing that is still whole)
-  if going.grows < 0.5 && (going.share <= 0.0 || (part <= 0.0 && from_.w < 0.5 && a.w < 0.02)) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  if going.grows < 0.5 && (going.share <= 0.0 || (part <= 0.0 && (going.grows < 0.0 || (from_.w < 0.5 && a.w < 0.02)))) { out.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
   out.p = corner * reach / wide;
   out.colour = mix(from_.rgb, to.rgb, t);
   out.how = vec4f(petals, open, own * 6.28 + 0.3 * sin(0.7 * beat), min(1.0, radius * radius / (wide * wide) * 1.3));
@@ -376,8 +376,8 @@ function shownAs(regions) {
   };
 }
 
-/** The drops of two things paired, so that few paths cross, `keeps` telling which side keeps what comes to it: both are laid from left to right, then the shortest way first. */
-function paired(a, b, keeps) {
+/** The drops of two things paired, so that few paths cross, `keeps` telling which side keeps what comes to it: both are laid from left to right, then the shortest way first unless the surface parts along a crest. */
+function paired(a, b, keeps, takes) {
   const across = ([east, , north]) => Math.atan2(east, north);
   const middle = across(a[0]);
   const from = (one) => {
@@ -389,7 +389,11 @@ function paired(a, b, keeps) {
     const [m, n] = [p, q].map((one) => Math.hypot(one[0], one[1], one[2]));
     return Math.acos(Math.min(1, (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (m * n)));
   };
-  const pairs = left.map(([, one], i) => ({ one, other: right[i][1], far: angle(one, right[i][1]) }));
+  const pairs = left.map(([, one], i) => ({
+    one,
+    other: right[i][1],
+    far: takes ? -crest(one) : angle(one, right[i][1]),
+  }));
   const keep = (to, own, most) =>
     own[7] > 0 ? [...to.slice(0, 3), Math.min(own[3], most * to[3]), ...own.slice(4)] : to;
   return Float32Array.from(
@@ -402,7 +406,7 @@ function paired(a, b, keeps) {
   );
 }
 
-/** @typedef {{began: number, from: any, to: any, drops: Float32Array | null, grows: boolean, waits: number,
+/** @typedef {{began: number, from: any, to: any, stones: Set<any> | undefined, river: boolean, drops: Float32Array | null, grows: boolean, waits: number,
  *   home: number, most: number, time: import('./time.js').Time, alone: (work: () => void) => void}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
@@ -417,9 +421,26 @@ function unseen(one, side, v, land) {
   const why = one.hidden?.(v, land) ?? null;
   return why && one.seen ? `What it ${side} is out of sight from here.` : why;
 }
-/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
-export async function createBecoming(context, { things: { people }, bodies, still, picture, fail }) {
-  const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
+function thingsOf(people, bodies) {
+  const persons = people.map((one, i) => personAs(one, i, bodies));
+  /** @param {string | {person: number} | {words: string} | {shown: Region[]}} name */
+  function thing(name) {
+    if (typeof name === 'object' && 'words' in name) return wordsAs(name.words);
+    if (typeof name === 'object' && 'shown' in name) return shownAs(name.shown);
+    const found = typeof name === 'string' ? THINGS[name] : persons[name.person];
+    if (!found)
+      throw new Error(
+        `Becoming: nothing here is ${JSON.stringify(name)}. Use ${Object.keys(THINGS).join(', ')} or a person.`,
+      );
+    return found;
+  }
+
+  return thing;
+}
+
+/** @param {import('./light.js').LayerContext} context */
+async function dropPipelines(context) {
+  const { device, code, layout, formats, depth, stats } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }] });
@@ -449,19 +470,14 @@ export async function createBecoming(context, { things: { people }, bodies, stil
   const drops = gpu.buffer({ label: 'Arising drops', size: 8 * ROW * DROPS, usage: ROWS | COPY_DST });
   const uniform = gpu.buffer({ label: 'Arising becoming', size: 16, usage: UNIFORM | COPY_DST });
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
-  const persons = people.map((one, i) => personAs(one, i, bodies));
-  /** @param {string | {person: number} | {words: string} | {shown: Region[]}} name */
-  function thing(name) {
-    if (typeof name === 'object' && 'words' in name) return wordsAs(name.words);
-    if (typeof name === 'object' && 'shown' in name) return shownAs(name.shown);
-    const found = typeof name === 'string' ? THINGS[name] : persons[name.person];
-    if (!found)
-      throw new Error(
-        `Becoming: nothing here is ${JSON.stringify(name)}. Use ${Object.keys(THINGS).join(', ')} or a person.`,
-      );
-    return found;
-  }
+  return { gpu, drops, uniform, bound, pipelines };
+}
 
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+export async function createBecoming(context, { things: { people, rocks }, layer, bodies, still, picture, fail }) {
+  const { device, group, pictureValues } = context;
+  const { gpu, drops, uniform, bound, pipelines } = await dropPipelines(context);
+  const thing = thingsOf(people, bodies);
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   let now = /** @type {Going|null} */ (null);
   let share = 0;
@@ -479,6 +495,8 @@ export async function createBecoming(context, { things: { people }, bodies, stil
   }
   /** one is over, and `going` begins, if any */
   function begin(going) {
+    if (now?.river) layer('water').leave(2);
+    if (now?.stones?.size) layer('rocks').leave(null, 2);
     if (now?.from.person !== undefined) bodies.left[now.from.person] = 0;
     now = going;
     next = null;
@@ -512,8 +530,15 @@ export async function createBecoming(context, { things: { people }, bodies, stil
     const grown = still() ? 1 : ease((t + now.waits) / GROWS) * (1 - ease(after / GROWS));
     left = ease(share / LATE);
     if (now.from.person !== undefined) bodies.left[now.from.person] = left;
+    const takes = now.river || now.stones?.size;
+    if (takes) {
+      const i = Math.ceil((share * DROPS) / LATE);
+      const height = i === 0 ? 2 : i >= DROPS ? -2 : crest([...now.drops.subarray(i * 2 * ROW, i * 2 * ROW + 3)]);
+      if (now.river) layer('water').leave(height);
+      if (now.stones?.size) layer('rocks').leave(now.stones, height);
+    }
     const night = darkness(pictureValues());
-    device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, Number(now.grows), grown));
+    device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, takes ? -1 : Number(now.grows), grown));
   }
   /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
   function find(v, w, h, x, y, finger) {
@@ -558,11 +583,36 @@ export async function createBecoming(context, { things: { people }, bodies, stil
       const looks = [a, b].reduce((at, one) => one.view?.(at, v, land) ?? at, view);
       const chance = chanceFrom(20261224);
       const both = [a, b];
-      const pair = ([one, other]) => paired(one, other, [a.keeps, b.keeps]);
+      const regions = from.shown;
+      const sources = regions && new Set(regions.map((r) => [r.x, r.z, r.on].join()));
+      const stones = sources && new Set(rocks.filter((r) => sources.has([r.x, r.z, r.height].join())));
+      // The water layer draws one course. A tributary or a reach cannot take the rest of it.
+      const water = regions?.filter((r) => r.on === 'water');
+      const river = water?.length > 0;
+      if (
+        river &&
+        !estuary.river.authored.knots.every(([x, z]) => water.some((r) => Math.hypot(x - r.x, z - r.z) < r.r))
+      )
+        return { hidden: 'Only the whole river can leave its bed. Write from = river.' };
+      const takes = river || stones?.size > 0;
+      const pair = ([one, other]) => paired(one, other, [a.keeps, b.keeps], takes);
       const known = both.every((one) => one.places);
       const atOnce = known ? pair(both.map((one) => one.places(v, looks, land, chance))) : null;
-      const grows = a.grows === true;
-      const going = { from, to, drops: atOnce, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1, time, alone };
+      const grows = !takes && a.grows === true;
+      const going = {
+        from,
+        to,
+        stones,
+        river,
+        drops: atOnce,
+        grows,
+        waits: a.waits ?? 0,
+        began: 0,
+        home: 0,
+        most: 1,
+        time,
+        alone,
+      };
       const drop = () => {
         if (next === going) next = null;
         else if (now === going) begin(next);

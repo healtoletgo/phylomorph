@@ -35,3 +35,16 @@ export function nearIn(regions) {
     return cell.filter((one) => (x - one.x) ** 2 + (z - one.z) ** 2 < one.r ** 2);
   };
 }
+
+// A crest travels down the picture. Measure on the sphere so a turn or a zoom can't move it.
+// The same height orders the drops and cuts the surface they leave.
+/** @param {number[]} place */
+export function crest([x, y, z]) {
+  const r = Math.hypot(x, y, z);
+  return y / r + 0.012 * Math.sin((35 * x) / r) * Math.cos((39 * z) / r);
+}
+export const CREST = /* wgsl */ `
+fn crest(at: vec3f) -> f32 {
+  let d = normalize(at);
+  return d.y + 0.012*sin(35.0*d.x)*cos(39.0*d.z);
+}`;
