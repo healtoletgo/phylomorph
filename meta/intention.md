@@ -67,6 +67,10 @@ asked for. Each new design is judged against this page.
       states and transformations, each rendered independently.
 
     Make the perceptual origin explicit, so neither is excluded.
+
+    Shawn, 2026-12-25, for some day and not now: he leans to the second. Each person has their own reality, with one main
+    person whose point of view it is, and one may visit another's, seeing its forms from their own point of view
+    ([the vision](../design/vision.ts), "What is still open").
 11. **Direction: continuity.**
     - One experiential space.
     - One conception of matter and form.
