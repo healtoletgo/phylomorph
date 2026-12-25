@@ -1,4 +1,4 @@
-import { createBending } from './bending.js';
+import { createBending, PIECES } from './bending.js';
 import { AWAY, brush, onCircle } from './breathing.js';
 import { body, outOfSight } from './clock.js';
 import { ease } from './curves.js';
@@ -488,6 +488,12 @@ async function dropPipelines(context) {
   return { gpu, drops, uniform, bound, pipelines };
 }
 
+/** What a becoming says as it begins: to those who can't see it, and to all when its stones are too many to bend into the
+ * words, and go as drops. @param {any} a @param {any} b @param {number} stones those that would bend */
+const saidOf = (a, b, stones) => ({
+  says: [a.says, b.says].filter(Boolean).join(', then '),
+  passed: stones > PIECES ? `${stones} stones go as drops: up to ${PIECES} can bend into the words themselves.` : '',
+});
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createBecoming(
   context,
@@ -663,7 +669,7 @@ export async function createBecoming(
         tellBodies();
       } else begin(going);
       return {
-        ...{ view: looks, says: [a.says, b.says].filter(Boolean).join(', then ') },
+        ...{ view: looks, ...saidOf(a, b, to.words && only ? stones.size : 0) },
         moving: () => now === going || next === going,
         /** (the drops are sent home early) */
         stop() {

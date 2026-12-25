@@ -148,6 +148,7 @@ test('what a line makes becomes a part of the scene, by a name', async () => {
   await say('part beside = words { text = "beside"; where = hat.where }');
   assert.equal(Math.round(on.added.words[1].x), 40);
   assert.deepEqual(say('becoming { from = words1; to = stars }'), { began: 'becoming' });
+  assert.equal(messages.at(-1).label, 'becoming: words1 becomes stars.');
   assert.deepEqual([on.played.becoming.from.shown[0].z, on.played.becoming.from.shown[0].on], [-12, 0.8]);
 });
 test('what a line added can be removed, unless another names it', async () => {

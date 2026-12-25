@@ -35,8 +35,11 @@ Round 4, from the fourth review:
   by (`scripts/arising-meetings.ts`); a said line's answer says it too (`src/arising/room.js`).
 - **Done, move 3:** the scene opens with three breaths, `playing = [breathing { … }]` (`meta/design/opening-score.md`). Nothing
   sounds before the first touch. The person's yoga isn't a score yet: no leaf plays a pose.
-- **Next:** the review's other faults (bending over four stones turns to drops untold; “becoming began.” doesn't say what
-  becomes what; keeping a note deletes the refused line), the wild idea, a word only a shadow, then the fifth review.
+- **Done, the faults:** a becoming's answer says what becomes what; over four stones say that they go as drops. A refused line
+  kept as a note stays in the history as that note, so that was left.
+- **The wild idea works:** with the letters hidden, midwinter's noon sun writes “here I am” on the snow. Long grass hides it.
+  Not built: how a scene says that a thing is only its shadow is a question for Orin.
+- **Next:** the fifth review, by a fresh reviewer (`meta/review.md`), logged with scores; then its moves.
 
 ## Waiting for Shawn
 
@@ -61,9 +64,6 @@ None.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung
   again. Stop browser work and tell Shawn.
 - The Mac's timings say which change helps, not how much it helps on the phone.
-
-- The first real hand-over worked, but Codex then ran out too and nobody was told. The watcher now sees a stop within a minute,
-  shows a notification on the Mac and ends Claude's wait.
 
 ## Lessons to file
 

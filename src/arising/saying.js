@@ -67,6 +67,11 @@ function wrongWith(error, by) {
   });
 }
 
+/** One side of a becoming, as it was said: a word's own letters, or the name written. @param {any} thing
+ * @param {'from' | 'to'} which @param {string} line */
+const side = (thing, which, line) =>
+  thing.words ? `“${thing.words.trim()}”` : (new RegExp(`\\b${which}\\s*=\\s*([\\w.]+)`).exec(line)?.[1] ?? 'it');
+
 /** @typedef {{name: string, from: any, to: any}} Change how it is now, and how it will be, in the page's units */
 
 /**
@@ -101,7 +106,7 @@ export async function createSaying({ written, current, room, kept, show, motion,
         'Say it with no part.',
       );
     const its = forPage(leaf);
-    return its.weather ? weather(seen, going, its.weather) : other(its);
+    return its.weather ? weather(seen, going, its.weather) : other(its, line);
   }
   /** the last change to what is added: one at a time, for each begins from what the one before left */
   let last = Promise.resolve();
@@ -214,8 +219,8 @@ export async function createSaying({ written, current, room, kept, show, motion,
       }
     stand(parts); // (one that stands nowhere can be removed as well)
   }
-  /** A leaf that isn't weather: what the page does when it is pressed. @param {any} leaf */
-  function other(leaf) {
+  /** A leaf that isn't weather: what the page does when it is pressed. @param {any} leaf @param {string} line */
+  function other(leaf, line) {
     if (leaf.score) playable(leaf);
     if (!play.can(leaf)) {
       const why = `Nothing here plays a ${kindOf(leaf)} yet: the scene may still be loading.`;
@@ -236,7 +241,11 @@ export async function createSaying({ written, current, room, kept, show, motion,
       return { changed };
     }
     const why = play.begin(leaf);
-    answer(why || `${leaf.name ?? kindOf(leaf)} began.`, { wrong: Boolean(why) });
+    const called = leaf.name ?? kindOf(leaf);
+    const what = leaf.becoming
+      ? `${called}: ${side(leaf.becoming.from, 'from', line)} becomes ${side(leaf.becoming.to, 'to', line)}.`
+      : `${called} began.`;
+    answer(why || what, { wrong: Boolean(why) });
     return why ? { began: null, why } : { began: leaf.name };
   }
   /** @param {any} seen @param {any} going @param {any} to */

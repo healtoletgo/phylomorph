@@ -13,7 +13,7 @@ import { lettersOf, lettersOn, standingAt, WORDS, WORDS_SHADE } from './words.js
 // own stone, light and place in the scene, and its shadow draws in as the letters' grows.
 
 /** how many rocks or round things may bend at once */
-const PIECES = 4;
+export const PIECES = 4;
 /** points to a side of the map of a rock's shape: a centimetre or so on a boulder, finer than its mesh */
 const MAP = 384;
 const RADII = 129;
