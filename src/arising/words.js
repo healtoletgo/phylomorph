@@ -83,7 +83,7 @@ export function lettersOf(text) {
   canvas.width = Math.ceil(wide * scale) + 2 * MARGIN;
   canvas.height = Math.ceil(tall) + 2 * MARGIN;
   if (canvas.width > 4096 || canvas.height > 4096)
-    throw new Error(`Words: "${text.slice(0, 40)}…" is too long to stand in the scene. Write fewer words.`);
+    throw new Error(`“${text.slice(0, 40)}…” is too long to stand in the scene. Write fewer words.`);
   pen.font = FONT;
   pen.setTransform(scale, 0, 0, scale, canvas.width / 2, MARGIN);
   for (const [i, line] of lines.entries()) {
@@ -93,7 +93,7 @@ export function lettersOf(text) {
   const { width, height } = canvas;
   const { data } = pen.getImageData(0, 0, width, height);
   const share = (i) => data[4 * i + 3] / 255;
-  if (!data.some((v, i) => i % 4 === 3 && v > 127)) throw new Error(`Words: "${text}" has no letters to show.`);
+  if (!data.some((v, i) => i % 4 === 3 && v > 127)) throw new Error(`“${text}” has no letters to show.`);
   const out = distances(share, width, height);
   const deep = distances((i) => 1 - share(i), width, height);
   const field = Uint16Array.from(out, (far, i) => half(Math.max(-1, Math.min(1, (far - deep[i]) / MARGIN))));
@@ -233,6 +233,9 @@ fn inked(p: vec2f) -> bool { return edge(p) + words.worn.y < 0.0; }
 }
 `;
 
+/** Words that stand in the scene: metres, x east and z south of the Eye.
+ * @typedef {{text: string, x: number, z: number, height: number, colour: number[], roughness: number}} Said */
+
 /** The standing words as a layer of the picture. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createWords({ device, code, layout, group, formats, depth, shade, stats }, { things }) {
   const gpu = allocator(device, stats);
@@ -244,9 +247,7 @@ export async function createWords({ device, code, layout, group, formats, depth,
     ],
   });
   const filter = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-  /** @type {{text: string, x: number, z: number, height: number, colour: number[], roughness: number}[]} */
-  const said = things.words;
-  const standing = said.map((one) => {
+  const stand = (/** @type {Said} */ one) => {
     const letters = lettersOf(one.text);
     const texture = lettersOn(device, letters);
     stats.uploadedBytes += letters.field.byteLength;
@@ -260,9 +261,10 @@ export async function createWords({ device, code, layout, group, formats, depth,
       ],
     });
     return { one, letters, texture, buffer, shape };
-  });
+  };
   const pipelines = new Map();
-  if (standing.length > 0) {
+  /** The programs, asked for when the first words stand: many scenes have none. */
+  async function build() {
     const [module, shading] = await Promise.all([
       compileWGSL(device, 'Arising words', code + ROCK_LIT + WORDS + DRAW),
       compileWGSL(device, "Arising words' shadows", shade.code + WORDS + WORDS_SHADE),
@@ -290,12 +292,101 @@ export async function createWords({ device, code, layout, group, formats, depth,
     await Promise.all(building);
     stats.pipelineBuilds += formats.length + 1;
   }
+  /** @type {Promise<void> | null} */
+  let built = null;
+  const standing = /** @type {Said[]} */ (things.words).map(stand);
+  if (standing.length > 0) {
+    built = build();
+    await built;
+  }
+  /** @type {import('./ground.js').Ground | null} */
+  let ground = null;
+  const settle = (/** @type {ReturnType<typeof stand>} */ { one, letters, buffer }) => {
+    if (ground) device.queue.writeBuffer(buffer, 0, Float32Array.from(standingAt(letters, one, ground)));
+  };
+  /** What nearer hides words of so many metres across from the Eye: the land, or leaves over a third of them or more.
+   * @param {{x: number, z: number, height: number}} one @param {number} wide @param {(way: number[]) => number} leafAlong
+   * @returns {'land' | 'leaves' | null} */
+  const hiddenBy = ({ x, z, height }, wide, leafAlong) => {
+    if (!ground) return null;
+    const [foot, away] = [ground.height(x, -z) - ground.eye, Math.hypot(x, z)];
+    if (ground.hides(x, -z, 0.5, foot + height)) return 'land';
+    const [rx, rz] = [(-z / away) * wide, (x / away) * wide];
+    const covered = [-0.45, -0.25, 0, 0.25, 0.45].flatMap((across) =>
+      [0.3, 0.8].map((up) => {
+        const way = [x + rx * across, foot + height * up, -(z + rz * across)];
+        const far = Math.hypot(...way);
+        return leafAlong(way.map((v) => v / far)) < far;
+      }),
+    );
+    return covered.filter(Boolean).length * 3 >= covered.length ? 'leaves' : null;
+  };
+  /** how wide words are, in their height @param {ReturnType<typeof lettersOf>} letters */
+  const widthOf = ({ width, tall }) => (width - 2 * MARGIN) / tall;
+  const far = (/** @type {{x: number, z: number}} */ { x, z }) => Math.hypot(x, z);
+  /** the ways from the Eye to their middle, their left and their right, metres
+   * @param {{x: number, z: number, height: number}} one @param {number} wide */
+  const ends = ({ x, z, height }, wide) => {
+    const up = ground ? ground.height(x, -z) - ground.eye + height / 2 : 0;
+    const [rx, rz] = [-z / far({ x, z }), x / far({ x, z })];
+    return [0, -wide / 2, wide / 2].map((across) => [x + rx * across, up, -(z + rz * across)]);
+  };
+  /** Whether words would be seen across others that stand already.
+   * @param {{x: number, z: number, height: number}} one @param {number} wide @param {ReturnType<typeof stand>} other */
+  const meets = (one, wide, { one: old, letters }) => {
+    const [a, b] = [ends(one, wide)[0], ends(old, widthOf(letters) * old.height)[0]];
+    const [m, n] = [far(one), far(old)];
+    const across = Math.acos(Math.min(1, (a[0] * b[0] + a[2] * b[2]) / (m * n)));
+    const up = Math.abs(a[1] / m - b[1] / n);
+    const apart = (wide / m + (widthOf(letters) * old.height) / n) / 2;
+    return across < apart && up < (one.height / m + old.height / n) / 2;
+  };
+  const wet = (/** @type {{x: number, z: number}} */ { x, z }) =>
+    ground !== null && ground.water(x, -z) > ground.height(x, -z);
   return {
     name: 'words',
     /** Stands them on the terrain now in the grid, their feet along its slope. */
     setLand(land) {
-      for (const { one, letters, buffer } of standing)
-        device.queue.writeBuffer(buffer, 0, Float32Array.from(standingAt(letters, one, land)));
+      ground = land;
+      standing.forEach(settle);
+    },
+    /** Where words may stand before someone who looks along a bearing (degrees), and how high: all in the picture, on dry
+     * land, with nothing in front; 15 m away and straight ahead, or as near to that as may be. They look as high wherever that
+     * is, and lower only if they are too many to fit.
+     * @param {{text: string, height: number | null}} words @param {number} pan @param {(way: number[]) => number} leafAlong
+     * @param {(way: number[]) => boolean} within well within the picture */
+    room({ text, height }, pan, leafAlong, within) {
+      const wide = widthOf(lettersOf(text));
+      const at = (/** @type {number} */ away, /** @type {number} */ aside, /** @type {number} */ share) => {
+        const way = ((pan + aside) * Math.PI) / 180;
+        return { x: Math.sin(way) * away, z: -Math.cos(way) * away, height: height ?? (share * away) / 15 };
+      };
+      const shares = height === null ? [1, 0.7, 0.5, 0.35, 0.25] : [1];
+      for (const share of shares)
+        for (const away of [15, 12, 20, 9, 27, 36, 50, 75, 110])
+          for (const aside of [0, 6, -6, 12, -12]) {
+            const one = at(away, aside, share);
+            const across = wide * one.height;
+            if (wet(one) || !ends(one, across).every(within)) continue;
+            if (!standing.some((other) => meets(one, across, other)) && !hiddenBy(one, across, leafAlong)) return one;
+          }
+      return at(15, 0, 1);
+    },
+    /** Stands words there from now on. @param {Said} one @param {(way: number[]) => number} leafAlong */
+    async place(one, leafAlong) {
+      built ??= build().catch((error) => {
+        built = null; // (asked for again by the next)
+        throw error;
+      });
+      await built;
+      const made = stand(one);
+      const across = widthOf(made.letters) * one.height;
+      const nearer = standing.some((other) => meets(one, across, other) && far(other.one) <= far(one));
+      const hidden = nearer ? 'words' : hiddenBy(one, across, leafAlong);
+      settle(made);
+      standing.push(made);
+      shade.renew();
+      return { wet: wet(one), hidden, ways: ends(one, across) };
     },
     solid(pass, format) {
       if (standing.length === 0) return;

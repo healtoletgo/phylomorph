@@ -761,6 +761,13 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     saying ??= import('./saying.js').then(({ createSaying }) =>
       createSaying({
         ...{ written: runtime.written, current: () => view, motion: play.motion },
+        room: (words) => runtime.room(words, view),
+        async place(one) {
+          const stands = await runtime.place(one, view);
+          dirty = true;
+          schedule();
+          return stands;
+        },
         play: {
           ...{ can: play.can, sets: play.states.sets },
           begin: (leaf) => play.begin(leaf, home),

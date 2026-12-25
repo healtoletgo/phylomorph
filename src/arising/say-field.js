@@ -73,7 +73,8 @@ export function createSayField(form, notes) {
   function show(entry) {
     clearTimeout(timer);
     shown = entry;
-    answer.textContent = entry?.label ?? '';
+    // (its first line: the rest is for the history)
+    answer.textContent = entry?.label.split('\n')[0] ?? '';
     const wrong = entry?.wrong === true;
     keeps.hidden = !(wrong && refused()?.label === field.value.trim());
     form.classList.toggle('wrong', wrong);

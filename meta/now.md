@@ -27,10 +27,7 @@
 Round 2, from the second review (its moves are in `meta/vision-log.md`):
 
 - **Done: move 3.** `arising.say` takes any leaf a seed may have. It doesn't tell yet what is in view: a next step.
-- **Move 2 prototype:** the river and selected rocks part and return in drop order. Six frames each, by saying
-  `becoming { from = river; to = words { text = "home" } }` and the same with `rocks.inTheMeadow`.
-  Idea 3 closer. Shadows remain. The water layer draws one river, so a source must cover all its authored knots.
-  Other regions still shed drops. The library declaring its own regions remains open.
+- **Move 2 prototype:** the river and selected rocks part and return in drop order. Other regions still only shed drops.
 - **Done, as Shawn asked (2026-12-25): one conversation, many views.** One field, at the foot of the scene and of the history
   (its own button). All that is typed and answered is a line in `messages.js`; what shows on screen is one of them.
 - **Done: move 1,** a shape said as a formula: the mushroom by the stones, two round things (`meta/design/brought-forward.md`).
@@ -38,7 +35,8 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
 - **Done: the third review** (`meta/vision-log.md`).
 - **Done, round 3's move 1:** words stand in the scene (`src/arising/words.js`); “here” is in the far meadow.
 - **Done, move 2:** a stone bends into words where it stands (`src/arising/bending.js`): seed, Becoming, Still.
-- **Next:** 3, a said line may place a form.
+- **Done, move 3, for words:** `words { text = "open" }` said to the scene stands there; the answer says where. Trees, rocks: not yet.
+- **Next:** the fourth review, by a fresh reviewer; then its moves.
 
 ## Waiting for Shawn
 

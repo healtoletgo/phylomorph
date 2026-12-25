@@ -2382,18 +2382,38 @@ const WEATHER_DIMS: Record<keyof Weather, Dim> = {
 };
 /** what a leaf's names are checked against, of each world read */
 const stood = new WeakMap<Obj, { people: readonly Obj[]; sky: Obj }>();
+/** where words stand that don't say, and how high they are if they don't say that either (`height` is null) */
+type Before = (words: { text: string; height: number | null }) => { x: number; z: number; height: number };
+/** words a line stands in the scene, and what it left to be worked out: where, and how high */
+export interface Stood {
+  stand: Standing;
+  worked: { where: boolean; height: boolean };
+}
+/** The words a line stands: where it says, or else before whoever says it. */
+function stoodBy(v: Obj, before: Before, at: Span): Stood | undefined {
+  const stand = standingWords(v, 'line', at, { x: 0, z: 0 }, before);
+  if (!stand) return undefined;
+  const where = !lookup(v, 'where')?.expr;
+  return { stand, worked: { where, height: where && !saysHeight(v) } };
+}
+/** whether words say how high they are, and don't leave it to the library */
+function saysHeight(v: Obj): boolean {
+  for (let l: Obj | null = v; l && !namedForms.has(l); l = l.base) if (l.members.get('height')?.expr) return true;
+  return false;
+}
 /**
- * The leaf a line says, in a world that has been read (worldOf), with its weather as it is `now`. A name in the line
+ * What a line says, in a world that has been read (worldOf), with its weather as it is `now`: a leaf, or words to stand
+ * in the scene, which stand at `before` if the line gives them no place. A name in the line
  * means what it means in that world, so `river` is its river and `weather` its weather now, and what a line leaves out
  * of a weather stays so. A leaf with no name goes by its form's.
  */
-export function leafSaid(scene: Obj, now: Weather, line: string): Leaf {
+export function readLine(scene: Obj, now: Weather, before: Before, line: string): Leaf | Stood {
   const { lets, scene: said, span } = parse(line);
   const eg = 'Write a leaf, such as weather { mist = 0.6 } or moment { hour = 21 }.';
   if (lets[0]) fail('not-yet', lets[0].span, 'A line said to a scene is one expression, with no let.', eg);
   if (!said) return fail('no-scene', span, 'The line says nothing.', eg);
   const world = stood.get(scene);
-  if (!world) throw new Error('leafSaid: the world must be read by worldOf first.');
+  if (!world) throw new Error('readLine: the world must be read by worldOf first.');
   const part = lookup(scene, 'weather');
   const authored = part ? read(scene, 'weather', part.span) : undefined;
   if (!part || authored?.t !== 'obj') return fail('no-member', said.span, 'This scene has no weather to change.', eg);
@@ -2406,10 +2426,17 @@ export function leafSaid(scene: Obj, now: Weather, line: string): Leaf {
   scene.cache.set('weather', weather);
   try {
     const v = evalExpr(said, { self: scene, parent: part.env });
+    const stands = v.t === 'obj' && stoodBy(v, before, said.span);
+    if (stands) return stands;
     const leaf = leafForm(v);
     if (v.t !== 'obj' || !leaf || leaf === 'shoot') {
       const all = LEAVES.filter((l) => l !== 'shoot').join(', ');
-      return fail('type-mismatch', said.span, `What is said to a scene is one of ${all}; this is ${describe(v)}.`, eg);
+      return fail(
+        'type-mismatch',
+        said.span,
+        `What is said to a scene is words, or one of ${all}; this is ${describe(v)}.`,
+        eg,
+      );
     }
     const name = nameOf(v, said.span) ?? leaf;
     const one = { name, ...givenBy(v, leaf, name, 'line', said.span) };
@@ -2482,19 +2509,35 @@ export interface Standing {
   height: number;
   matter: Matter;
 }
-function standingWords(v: Obj, path: string, own: Span, from: Spot): Standing | undefined {
+/** `before`: where they stand if they don't say; in a scene they must */
+function standingWords(v: Obj, path: string, own: Span, from: Spot, before?: Before): Standing | undefined {
   if (takesPart(v) !== 'words') return undefined;
-  const eg = `part ${path.split('.').at(-1)} = words { text = "Just this"; where = @N/10m }`;
+  // (what a line says is no part of anything)
+  const eg = `${before ? '' : `part ${path.split('.').at(-1)} = `}words { text = "Just this"; where = @N/10m }`;
   const wrong = (n: string, needs: string): never =>
-    fail('type-mismatch', lookup(v, n)?.span ?? own, `The ${n} of "${path}" must be ${needs}.`, `Write ${eg}.`);
-  const [text, where, height] = [given(v, 'text', own), given(v, 'where', own), given(v, 'height', own)];
+    fail(
+      'type-mismatch',
+      lookup(v, n)?.expr ? (lookup(v, n)?.span ?? own) : own,
+      `The ${n} of "${path}" must be ${needs}.`,
+      `Write ${eg}.`,
+    );
+  const [text, place, tall] = [given(v, 'text', own), given(v, 'where', own), given(v, 'height', own)];
   if (text?.t !== 'str' || !text.v.trim()) return wrong('text', 'words that say something');
+  if (tall?.t !== 'num' || tall.dim !== 'length' || !(tall.v > 0)) return wrong('height', 'a length over 0');
+  const asked = { text: text.v, height: saysHeight(v) ? tall.v : null };
+  const room: ReturnType<Before> | null = place === undefined && before ? before(asked) : null;
+  const where = room ? { t: 'place' as const, h: undefined, x: room.x, z: room.z } : place;
   if (where?.t !== 'place' || where.h !== undefined) return wrong('where', 'a place on the ground, for them to stand');
-  if (height?.t !== 'num' || height.dim !== 'length' || !(height.v > 0)) return wrong('height', 'a length over 0');
   const [x, z] = [from.x + where.x, from.z + where.z];
   // (they turn to the Eye, which no way does from where it is)
   if (Math.hypot(x, z) < 0.5) return wrong('where', 'half a metre or more away from you');
-  return { text: text.v, x, z, height: height.v, matter: bareIn(v, 'matter', `The matter of "${path}"`, own) };
+  return {
+    text: text.v,
+    x,
+    z,
+    height: room?.height ?? tall.v,
+    matter: bareIn(v, 'matter', `The matter of "${path}"`, own),
+  };
 }
 /** the views a world lists, each a name and where one looks */
 function viewsIn(scene: Obj, at: Span): World['views'] {

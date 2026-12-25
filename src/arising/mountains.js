@@ -9,7 +9,7 @@ import { createDraw } from './draw.js';
 import { flowersIn } from './flowers.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
-import { aboveGround, focal, lenses } from './lens.js';
+import { aboveGround, focal, lenses, project, wrap } from './lens.js';
 import { message, waitFor } from './messages.js';
 import { NOISE } from './noise.js';
 import { createOwners } from './owners.js';
@@ -437,6 +437,33 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     unselect: () => {
       selected++;
       made.attention?.clear();
+    },
+    /** Where words with no place of their own stand, before who looks so (words.js).
+     * @param {{text: string, height: number | null}} words @param {any} v the view */
+    room(words, v) {
+      // (at the foot of the picture is where one writes)
+      const within = (/** @type {any} */ way) => {
+        const at = project(v, way, canvas.width, canvas.height);
+        const [x, y] = at ? [at[0] / canvas.width, at[1] / canvas.height] : [0, 0];
+        return x > 0.04 && x < 0.96 && y > 0.1 && y < 0.78;
+      };
+      return made['words']?.room(words, v.pan, leafAlong, within) ?? { x: 0, z: -15, height: words.height ?? 1 };
+    },
+    /** Stands words there (words.js); `off`: how far to turn to see them, degrees right and up, if their middle is out of the
+     * picture; `cut`: that an end of them is @param {import('./words.js').Said} one @param {any} v the view */
+    async place(one, v) {
+      if (shownAt === null) throw new Error('The scene is still loading. Say it again when it is there.');
+      const { ways, ...stands } = await made['words'].place(one, leafAlong);
+      const [middle, ...sides] = ways.map((/** @type {any} */ way) => {
+        const at = project(v, way, canvas.width, canvas.height);
+        return at !== null && at[0] > 0 && at[0] < canvas.width && at[1] > 0 && at[1] < canvas.height;
+      });
+      const [east, up, north] = ways[0];
+      const [bearing, rise] = [Math.atan2(east, north), Math.atan2(up, Math.hypot(east, north))].map(
+        (a) => (a * 180) / Math.PI,
+      );
+      const off = middle ? null : [wrap(bearing - v.pan + 180, 360) - 180, rise - v.tilt];
+      return { ...stands, off, cut: !sides.every(Boolean) };
     },
     /** what plays each kind of practice, or null until it is made */
     kinds: () => kinds,

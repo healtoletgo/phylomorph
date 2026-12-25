@@ -8,7 +8,7 @@
 // language itself reads it (form/eval.ts), so its ranges, units and errors are the scene's own. This file, the language and
 // its library come only when a first line is said.
 import { DiagError, diag, formatDiagnostic } from '../landfall/form/diagnostics.ts';
-import { evaluate, leafSaid, worldOf } from '../landfall/form/eval.ts';
+import { evaluate, readLine, worldOf } from '../landfall/form/eval.ts';
 import { kindOf, lengthOf } from './lengths.js';
 import { answered, said, storyOf } from './messages.js';
 import { clockOf } from './score.js';
@@ -37,17 +37,27 @@ function playable(leaf) {
 const UNITS = { windSpeed: ' m/s', windFrom: '°', visibility: ' km' };
 const short = (/** @type {number} */ x) => String(Number(x.toPrecision(3)));
 const told = (/** @type {unknown} */ x) => (typeof x === 'number' ? short(x) : String(x ?? 'not set'));
+/** the greater of two turns, right and up, in degrees @param {number[]} off */
+const turn = ([right, up]) =>
+  Math.abs(right) > Math.abs(up)
+    ? `${Math.round(Math.abs(right))}° to the ${right > 0 ? 'right' : 'left'}`
+    : `${Math.round(Math.abs(up))}° ${up > 0 ? 'up' : 'down'}`;
+const HIDES = { land: 'the land hides', leaves: 'leaves hide', words: 'other words hide' };
 const NAMES = /** @type {const} */ (['cumulus', 'windSpeed', 'windFrom', 'windGust', 'visibility', 'aurora', 'mist']);
 
+/** @typedef {{wet: boolean, hidden: 'land' | 'leaves' | 'words' | null, off: number[] | null, cut: boolean}} Placed how words
+ *   stand there, as one sees them now (mountains.js) */
 /** @typedef {{name: string, from: any, to: any}} Change how it is now, and how it will be, in the page's units */
 
 /**
  * @param {{written: {read: () => Promise<string>, library: () => Promise<string>}, current: () => any,
+ *   room: (words: {text: string, height: number | null}) => {x: number, z: number, height: number}, place: (one: import('./words.js').Said) => Promise<Placed>,
  *   motion: Pick<ReturnType<typeof import('./motion.js').createMotion>, 'weather' | 'coming'>,
  *   play: {can: (leaf: any) => boolean, sets: (leaf: any) => boolean, begin: (leaf: any) => string}}} page
+ *   `room`: where words said with no place stand, `place`: stands them there (both: words.js);
  *   `play.sets`: that a leaf only says how things are; `play.begin`: why it did not begin, or nothing
  */
-export async function createSaying({ written, current, motion, play }) {
+export async function createSaying({ written, current, room, place, motion, play }) {
   const [source, library] = await Promise.all([written.read(), written.library()]);
   const scene = evaluate(source, {}, library);
   worldOf(scene);
@@ -56,13 +66,36 @@ export async function createSaying({ written, current, motion, play }) {
   /** @param {string} label @param {{wrong?: boolean, more?: string}} [how] */
   const answer = (label, how) => answered(reading, label, how);
   /** Say a line. A mistake in it changes nothing. @param {string} line
-   * @returns {{changed: Change[]} | {began: string} | {began: null, why: string}} */
+   * @returns {{changed: Change[]} | {began: string} | {began: null, why: string} | Promise<{placed: string}>} */
   function say(line) {
     const seen = Object.fromEntries(NAMES.map((name) => [name, current()[name]]));
     const going = { ...seen, ...motion.coming() };
-    const leaf = /** @type {any} */ (leafSaid(scene, inMetres(going), line));
+    const leaf = /** @type {any} */ (readLine(scene, inMetres(going), room, line));
+    if (leaf.stand) return stand(leaf, reading);
     const its = forPage(leaf);
     return its.weather ? weather(seen, going, its.weather) : other(its);
+  }
+  /** Words that stand there from now on. @param {import('../landfall/form/eval.ts').Stood} words @param {typeof reading} line */
+  async function stand({ stand: { matter, ...one }, worked }, line) {
+    const looks = { colour: [...matter.color], roughness: matter.roughness };
+    const { wet, hidden, off, cut } = await place({ ...one, ...looks }).catch((error) => {
+      answered(line, `The words don’t stand there. ${error.message}`, { wrong: true, more: storyOf(error) });
+      throw error;
+    });
+    const [away, way] = [Math.hypot(one.x, one.z), (Math.atan2(one.x, -one.z) * 180) / Math.PI];
+    const where = `@${short((way + 360) % 360)}°/${short(away)}m`;
+    const parts = [`“${one.text.trim()}” stands ${short(away)} m away`];
+    if (wet) parts.push('in the water');
+    if (off) parts.push(`out of the picture: look ${turn(off)}`);
+    else if (cut) parts.push('partly out of the picture');
+    // (first what one needs at once; then the whole line, to be said again or written in the scene)
+    const lines = [`${parts.join(', ')}.${hidden ? ` From here ${HIDES[hidden]} it.` : ''}`];
+    const own = line.label.replace(/[;\s]*\}\s*$/, '');
+    if (worked.where)
+      lines.push(`Whole: ${own}; where = ${where}${worked.height ? `; height = ${short(one.height)}m` : ''} }`);
+    lines.push('It goes when the page is opened again.');
+    answered(line, lines.join('\n'));
+    return { placed: where };
   }
   /** A leaf that isn't weather: what the page does when it is pressed. @param {any} leaf */
   function other(leaf) {
