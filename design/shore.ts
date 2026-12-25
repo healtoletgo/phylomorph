@@ -903,7 +903,7 @@ ${p.nav}
 <div class="tools"><button type="button" class="to-top"><span aria-hidden="true">↑</span> Top</button></div>
 </nav>
 <button type="button" class="open-nav" aria-controls="contents" aria-expanded="false" aria-label="Contents"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-<main class="land" id="main" tabindex="-1">${bank()}${p.main}</main>
+<main class="land" id="main" tabindex="-1">${bank()}<div class="band" aria-hidden="true"><div><span></span></div></div>${p.main}</main>
 </div>
 <div id="note" role="status" hidden></div>
 <script>${client()}</script>

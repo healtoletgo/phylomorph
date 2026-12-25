@@ -28,7 +28,7 @@ function show(id){
   // a page itself: back where it was read, or to the top of the land if the banner is already gone
   const land=coast.offsetTop;
   if(!el||el===page){if(!same)scrollTo({top:at[page.id]??Math.min(scrollY,land),behavior:'instant'});else if(scrollY>land)scrollTo({top:land})}
-  else el.scrollIntoView();
+  else window.shoreGo(el);
   page.focus({preventScroll:true});spy();
 }
 function spy(){

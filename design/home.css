@@ -6,6 +6,7 @@ h2{margin:0}
 .go{display:flex;flex-wrap:wrap;gap:10px 26px;font:600 17px "Alegreya Sans",sans-serif}
 .go a{text-decoration-thickness:2px}
 .bar{display:flex;align-items:baseline;gap:4px 18px;flex-wrap:wrap;padding-bottom:14px}.bar p{margin:0;color:var(--ink2);font:15px "Alegreya Sans",sans-serif}
+#demos>.bar{position:sticky;top:calc(var(--band) - 1px);z-index:3;background:var(--grass);padding-block:10px;margin-bottom:4px}
 .move{margin-left:auto;display:flex;gap:8px;align-self:center}.move[hidden]{display:none}
 .move button{width:44px;height:44px;border:1px solid var(--rule);border-radius:50%;background:none;color:var(--ink);font-size:20px;cursor:pointer}.move button:hover{background:var(--grassLit)}.move button:disabled{opacity:.35;cursor:default}
 .strip{display:flex;gap:30px;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 2px 18px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
