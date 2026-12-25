@@ -51,10 +51,13 @@ export function createWords(processes) {
     tell() {
       const now = processes().going().map(processes().stage).findLast(Boolean);
       const line = now ? SAID[now.doing] : '';
+
       const noted = performance.now() - note.at < 5000 ? note.text : '';
       const next = ['in', 'out'].includes(now?.doing) ? `${line} · ${now.breath + 1} of ${now.count}` : line;
       button.textContent = breathing() ? 'Stop breathing' : 'Breathe';
       const shown = noted || next;
+      // (a breathing is seen in its drop, and said only to whoever can't see it; an attending has no drop)
+      words.className = breathing() && !noted ? 'spoken' : 'breathing-words';
       if (shown !== told) {
         told = shown;
         words.textContent = shown;

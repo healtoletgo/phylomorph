@@ -32,8 +32,10 @@ Round 4 is done. **Round 5, from the fifth review** (on top of `meta/vision-log.
 - **Done:** the picture no longer freezes as a thing is added: the language is read in a worker (`reader.js`, `reading.js`).
 - **Done, move 1:** plants are said, removed and become, as rocks are; the kinds have sizes of their own (`plants-stand.js`,
   `plants-added.js`). People can't be added yet.
-- **Now:** move 2, the breath belongs to the view and reads without a caption (its word goes to Orin). Then move 3, a said thing
-  can be changed under its own name; the faults; the wild idea, a breath only the grass and light show.
+- **Done, move 2:** the breath stays before you as you turn, swells more, and has no caption (screen readers hear it). No new
+  word: a breathing simply belongs to the view, as the vision has it.
+- **Now:** move 3, a said thing can be changed under its own name. Then the faults, and the wild idea, a breath only the grass
+  and light show.
 - **Kept from round 4:** a shadow alone writes words on snow (tried, not built). The person's yoga isn't a score yet.
 
 ## Waiting for Shawn
