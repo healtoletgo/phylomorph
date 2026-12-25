@@ -2,7 +2,7 @@
 
 import estuary from './bellstone-estuary.json' with { type: 'json' };
 import { createChoices } from './choices.js';
-import { angles, body, keys } from './clock.js';
+import { angles, body, keys, outOfSight } from './clock.js';
 import { startConsciousness } from './consciousness.js';
 import { eyeControls } from './eye.js';
 import { el } from './instruments.js';
@@ -388,6 +388,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     schedule();
   };
   const play = createPlay({
+    outOfSight,
     ...{ owners, rows: consciousness.going, clock: runtime.clock ?? (() => performance.now() / 1000) },
     ...{
       current,
@@ -751,7 +752,13 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     if (!runtime.written || !definition.wind)
       throw new Error(`${definition.title} has no weather to speak to. Open ?eye and say it there.`);
     saying ??= import('./saying.js').then(({ createSaying }) =>
-      createSaying({ written: runtime.written, current: () => view, motion: play.motion }),
+      createSaying({
+        ...{ written: runtime.written, current: () => view, motion: play.motion },
+        play: {
+          ...{ can: play.can, sets: play.states.sets },
+          begin: (leaf) => play.begin(leaf, home),
+        },
+      }),
     );
     // (one that did not load is asked for again by the next line)
     const read = await saying.catch((error) => {

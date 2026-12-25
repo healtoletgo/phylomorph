@@ -100,11 +100,11 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
       if (view) glide(view, TURN * 1.4);
       back.hidden = false;
     } else if (processes.kindOf(leaf)) {
-      if (processes.begin(leaf, before ?? current(), seed.home)) back.hidden = before === null;
+      if (!processes.begin(leaf, before ?? current(), seed.home)) back.hidden = before === null;
     } else if (leaf.sky) {
       play.states.set(leaf);
       const there = leaf.sky.moons > 0 ? moonFrom(current()) : before;
-      if (leaf.sky.moons > 0 && !there) words.say('The moon is under the horizon now.');
+      play.moonless(leaf);
       glide(there ?? before ?? {}, TURN * 1.4);
       back.hidden = false;
     } else if (leaf.growth || leaf.weather || leaf.look) {

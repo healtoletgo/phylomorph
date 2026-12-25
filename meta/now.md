@@ -8,7 +8,7 @@
 
 - **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
-  `meta/vision-log.md`. Arising scores 1, 1, 1, 1, 2, 2.
+  `meta/vision-log.md`, the second entry. Arising scores 1, 1, 1, 1, 2, 2.
 - **The site has a new look,** with seasons and hours that change (Vajra, ff1836e7): `meta/design/shore.md`. Vajra is done
   and holds no files. Left open: on wide windows the far-right mountains are a mirror image.
 - **Claude Code and Codex share one set of instructions, skills and reviewers,** and this note. `npm run agents` checks it.
@@ -24,15 +24,18 @@
 3. Review again by `meta/review.md`: are we closer, or did we drift? Log it with scores and probes.
 4. Take the next moves from that review, and go round again, without waiting to be asked.
 
-Round 1, from the first review. Done: a line of weather said to the running scene; Reduce motion; the second meadow; the
-nonsense birch; the error that didn't say what to write; move 3 (anything with a place can become another thing; the leaf
-Home shows it). move 2 (an object with a place carries its parts; the three stones,
-placed twice); the wild idea's test. It was slower: one program that reads formulas as data took 10 to 15 ms where the same
-formulas compiled took 1 to 2 (`meta/vision-log.md`). Round 1 is finished, and so is the second review.
+Round 1 is finished: every move, fault and the wild idea of the first review.
 
-Round 2, from the second review, in this order: **move 3 is next,** `arising.say` takes any leaf the seed can play (`becoming`,
-`moment`, `view`), by the leaves' own reader; then move 2, a becoming takes its drops *away* from its source; then move 1, a
-form gives its shape as a formula that the page compiles (a mushroom by the stones). New words go through Orin.
+Round 2, from the second review (its moves are in `meta/vision-log.md`):
+
+- **Done: move 3.** `arising.say` takes any leaf a seed may have. It doesn't tell yet what is in view: a next step.
+- **Next: move 2, a becoming takes from its source.** Now a form only sheds drops and stays whole (`shownAs` in
+  `src/arising/becoming.js`, `grows: true`). What leaves must be gone from the thing itself, in the order its drops go, and
+  come back with them. No fade, no alpha. Begin with rocks and the river; what lies behind must be drawn already. Judge it
+  by a film strip of six moments, not by the count of pairs.
+- **Then move 1, a form gives its shape as a formula that the page compiles:** one mushroom by the stones, in about ten lines
+  of the estuary, with no name for it in the evaluator. New words go through Orin.
+- Then the third review, by someone who didn't write the code, and round again.
 
 ## Waiting for Shawn
 
@@ -44,7 +47,7 @@ form gives its shape as a formula that the page compiles (a mushroom by the ston
 
 ## At work
 
-- **Bardo** (Claude, the lead), main checkout: the loop above.
+- Whoever `npm run lead` names, in the main checkout: the loop above.
 
 ## Messages
 

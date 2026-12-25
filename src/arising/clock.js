@@ -41,3 +41,9 @@ export function sunAngles({ sun }) {
   validateSun(sun);
   return sun;
 }
+
+/** why the sun (0) or the moon (1) is out of sight, or null */
+export const outOfSight = (v, index) => {
+  if (index && v.moons === 0) return 'There is no moon now.';
+  return body(v, index)[1] <= 0.5 ? `The ${index ? 'moon' : 'sun'} is under the horizon now.` : null;
+};

@@ -23,11 +23,26 @@ const TURN = 2.5;
 /**
  * @param {{owners: ReturnType<typeof import('./owners.js').createOwners>, clock: () => number, rows: HTMLElement,
  *   current: () => any, change: (patch: any) => unknown, move: (patch: any) => unknown,
+ *   outOfSight: (v: any, index: number) => string | null,
  *   arrive: (day: import('./passing.js').Day) => void, still: () => boolean, busy: () => boolean, unpin: () => void,
  *   fail: (error: unknown, action: string) => void, told: () => void}} given `change` is a person's act, `move` only moves, and `arrive` is told the hour a passing ended at; `still` says that nothing may move by itself; `told` is
  *   called again and again, as what goes on is shown
  */
-export function createPlay({ owners, clock, rows, current, change, move, arrive, still, busy, unpin, fail, told }) {
+export function createPlay({
+  outOfSight,
+  owners,
+  clock,
+  rows,
+  current,
+  change,
+  move,
+  arrive,
+  still,
+  busy,
+  unpin,
+  fail,
+  told,
+}) {
   const motion = createMotion({
     current,
     change,
@@ -81,14 +96,23 @@ export function createPlay({ owners, clock, rows, current, change, move, arrive,
     shown.update();
     told();
   }
+  /** A leaf that gives moons tells it when none can be seen. @param {any} leaf */
+  function moonless({ sky }) {
+    const why = sky?.moons > 0 && outOfSight({ ...current(), moons: sky.moons }, 1);
+    if (why) words.say(why);
+  }
   window.setInterval(update, 120);
   return {
-    ...{ motion, words, processes, passing, states, update },
-    /** Begin a leaf from the page's own menu: a bell and a breathing begin at the nearest seed. @param {any} leaf @param {() => number[]} home */
+    ...{ motion, words, processes, passing, states, update, moonless },
+    /** Begin a leaf from the page's own menu: a bell and a breathing begin at the nearest seed. @param {any} leaf @param {() => number[]} home
+     * @returns {string} why it did not begin, or nothing */
     begin(leaf, home) {
-      if (states.sets(leaf)) states.set(leaf);
-      else processes.begin(leaf, current(), home);
+      const sets = states.sets(leaf);
+      if (sets) states.set(leaf);
+      moonless(leaf);
+      const why = sets ? '' : processes.begin(leaf, current(), home);
       update();
+      return why;
     },
     /** Whether everything a leaf plays has something here that plays it. */
     can: (/** @type {Leaf} */ leaf) => playedIn(leaf).every((part) => states.sets(part) || kindOf(part) in kinds),

@@ -1,5 +1,5 @@
 import { AWAY, brush, onCircle } from './breathing.js';
-import { body } from './clock.js';
+import { body, outOfSight } from './clock.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { DROPS as DROPS_LAST } from './lengths.js';
@@ -127,12 +127,6 @@ function flowerFrom(chance) {
   const own = chance();
   return [...from.map((x, i) => encoded(x + own * (to[i] - x))), petalCount];
 }
-
-/** why the sun (0) or the moon (1) is out of sight, or null */
-export const outOfSight = (v, index) => {
-  if (index && v.moons === 0) return 'There is no moon now.';
-  return body(v, index)[1] <= 0.5 ? `The ${index ? 'moon' : 'sun'} is under the horizon now.` : null;
-};
 
 /** A disc in the sky, facing the Eye: a light's drops. */
 const lightOf = (index, size, colour) => ({

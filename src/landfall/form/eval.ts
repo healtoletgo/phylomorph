@@ -2255,10 +2255,13 @@ function inViews(
       'Write it once with let, and put it in views too.',
     );
 }
-/** what a leaf names is there: its views are listed, its people stand in the world, its sky is the world's */
+/**
+ * What a leaf names is there: its views are listed (`null`: it may look anywhere), its people stand in the world, its
+ * sky is the world's.
+ */
 function listed(
   leaves: readonly Part[] | readonly Leaf[],
-  views: World['views'],
+  views: World['views'] | null,
   people: readonly Obj[],
   sky: Obj,
   at: Span,
@@ -2282,7 +2285,7 @@ function listed(
         continue;
       }
       if ('view' in thing) {
-        inViews(thing.view, name, () => true, views, at);
+        if (views) inViews(thing.view, name, () => true, views, at);
         continue;
       }
       const form = whose.get(thing);
@@ -2306,7 +2309,7 @@ function listed(
             `Take ${other} out, or give it to the world's own sky.`,
           );
       }
-    if ('view' in leaf) inViews(leaf.view, name, (v) => !leaf.name || v.name === leaf.name, views, at);
+    if ('view' in leaf && views) inViews(leaf.view, name, (v) => !leaf.name || v.name === leaf.name, views, at);
   }
 }
 function weatherOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Weather {
@@ -2322,28 +2325,45 @@ const WEATHER_DIMS: Record<keyof Weather, Dim> = {
   ...{ cumulus: 'none', windSpeed: 'speed', windFrom: 'angle', windGust: 'none' },
   ...{ visibility: 'length', aurora: 'none', mist: 'none' },
 };
+/** what a leaf's names are checked against, of each world read */
+const stood = new WeakMap<Obj, { people: readonly Obj[]; sky: Obj }>();
 /**
- * The weather a line says, in the world as it is now: the scene with its weather part replaced by `now`. A name in the
- * line means what it means in that world, so `weather` is the weather now, and what the line leaves out stays so.
+ * The leaf a line says, in a world that has been read (worldOf), with its weather as it is `now`. A name in the line
+ * means what it means in that world, so `river` is its river and `weather` its weather now, and what a line leaves out
+ * of a weather stays so. A leaf with no name goes by its form's.
  */
-export function weatherSaid(scene: Obj, now: Weather, line: string): Weather {
+export function leafSaid(scene: Obj, now: Weather, line: string): Leaf {
   const { lets, scene: said, span } = parse(line);
-  const eg = 'Write weather { mist = 0.6 }.';
+  const eg = 'Write a leaf, such as weather { mist = 0.6 } or moment { hour = 21 }.';
   if (lets[0]) fail('not-yet', lets[0].span, 'A line said to a scene is one expression, with no let.', eg);
   if (!said) return fail('no-scene', span, 'The line says nothing.', eg);
+  const world = stood.get(scene);
+  if (!world) throw new Error('leafSaid: the world must be read by worldOf first.');
   const part = lookup(scene, 'weather');
   const authored = part ? read(scene, 'weather', part.span) : undefined;
   if (!part || authored?.t !== 'obj') return fail('no-member', said.span, 'This scene has no weather to change.', eg);
-  const [world, weather] = [newObj(scene), newObj(authored)];
+  const weather = newObj(authored);
   for (const [name, v] of Object.entries(now)) {
     const dim = WEATHER_DIMS[name as keyof Weather];
     weather.members.set(name, { ...(lookup(authored, name) as Member), expr: { k: 'num', v, dim, span: part.span } });
   }
-  world.cache.set('weather', weather);
-  const v = evalExpr(said, { self: world, parent: part.env });
-  if (v.t !== 'obj' || leafForm(v) !== 'weather')
-    return fail('type-mismatch', said.span, 'Only weather can be said to a scene so far.', eg);
-  return weatherOf(v, said.span, wrongIn(v, 'line', 'weather', said.span));
+  // (in the world itself, for its parts are told by being the same; only while the line is read is its weather now's)
+  scene.cache.set('weather', weather);
+  try {
+    const v = evalExpr(said, { self: scene, parent: part.env });
+    const leaf = leafForm(v);
+    if (v.t !== 'obj' || !leaf || leaf === 'shoot') {
+      const all = LEAVES.filter((l) => l !== 'shoot').join(', ');
+      return fail('type-mismatch', said.span, `What is said to a scene is one of ${all}; this is ${describe(v)}.`, eg);
+    }
+    const name = nameOf(v, said.span) ?? leaf;
+    const one = { name, ...givenBy(v, leaf, name, 'line', said.span) };
+    // (a menu's views are the page's too; a line may look anywhere)
+    listed([one], null, world.people, world.sky, said.span);
+    return one;
+  } finally {
+    scene.cache.set('weather', authored);
+  }
 }
 function openingOf(v: Obj, at: Span): { date: string; hour: number } {
   const wrong = wrongIn(v, 'moment', 'opening', at);
@@ -2520,6 +2540,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     anywhere: scoresIn(preludeScores.get(scene), 'the prelude', at),
     here: scoresIn(own ? read(scene, 'scores', at) : undefined, 'the world', own?.span ?? at),
   };
+  stood.set(scene, { people: peopleForms, sky });
   for (const leaves of [scores.anywhere, scores.here, ...seeds.map((one) => one.leaves)])
     listed(leaves, views, peopleForms, sky, at);
   return {

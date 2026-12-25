@@ -18,7 +18,15 @@ async function page(more = {}) {
       on.coming = patch;
     },
   };
-  return { on, say: await createSaying({ written: files, current: () => on.now, motion }) };
+  const play = {
+    can: (leaf) => !leaf.heart,
+    sets: (leaf) => ['moment', 'view', 'look'].some((kind) => kind in leaf),
+    begin(leaf) {
+      on.played = leaf;
+      return leaf.bell ? 'It is hidden.' : '';
+    },
+  };
+  return { on, say: await createSaying({ written: files, current: () => on.now, motion, play }) };
 }
 const wrong = (say, line, says) =>
   assert.throws(
@@ -54,13 +62,38 @@ test('a line that changes nothing says so', async () => {
 test('a mistake changes nothing, and says what was wrong and what to write', async () => {
   const { on, say } = await page();
   wrong(say, 'weather { mst = 0.6 }', /"mst".*\n.*mist/s);
-  wrong(say, 'weather { mist = 3 }', /The line "weather" needs mist from 0 to 1/);
+  wrong(say, 'weather { mist = 3 }', /The weather "line" needs mist from 0 to 1/);
   wrong(say, 'weather { windSpeed = 5 }', /Expected Speed, found a plain number/);
   wrong(say, 'weather { mist = ', /./);
   wrong(say, 'wether { mist = 1 }', /Did you mean "weather"/);
-  wrong(say, 'view { pan = 3°; tilt = 0°; fov = 20° }', /Only weather can be said/);
+  wrong(say, 'score { contents = [passing {}]; repeat = 2 }', /./);
+  wrong(say, 'river', /one of view, moment/);
+  wrong(say, 'becoming { from = river; to = weather }', /can tell the place of/);
+  wrong(say, 'becoming { from = rock { where = @N/9m; height = 1m; width = 1m }; to = river }', /stands nowhere/);
   wrong(say, 'let a = 1\nweather { mist = a }', /no let/);
   wrong(say, '', /says nothing/);
   assert.throws(() => say(3), /say needs a line/);
   assert.equal(on.sent, null);
+});
+test('any leaf can be said, with the names of the scene', async () => {
+  const { on, say } = await page({ hour: 14, pan: 0, tilt: 0, fov: 57 });
+  assert.deepEqual(say('moment { hour = 21 }'), { changed: [{ name: 'hour', from: 14, to: 21 }] });
+  assert.deepEqual(on.played, { name: 'moment', moment: { hour: 21 } });
+  assert.equal(say('view { pan = 3°; tilt = 0°; fov = 20° }').changed.length, 2);
+  assert.deepEqual(say('becoming { name = "Stone"; from = rocks.inTheMeadow; to = river }'), { began: 'Stone' });
+  assert.equal(on.played.becoming.from.shown.length, 3);
+  assert.deepEqual(say('becoming { from = someone; to = words { text = "me" } }'), { began: 'becoming' });
+  say('score { contents = [weather { visibility = 40km }, view { pan = 3°; tilt = 0°; fov = 20° }, bell {}] }');
+  assert.equal(on.played.score.contents[0].weather.visibility, 40, 'in the page’s units');
+  on.now.look = 'ink';
+  assert.deepEqual(say('look { style = "ink" }'), { changed: [] });
+  // (the weather it borrowed to read the line is given back)
+  assert.deepEqual(say('weather { mist = 0.5 }').changed.length, 1);
+});
+test('what cannot begin says why', async () => {
+  const { on, say } = await page();
+  assert.deepEqual(say('bell {}'), { began: null, why: 'It is hidden.' });
+  on.played = null;
+  assert.match(say('heart {}').why, /Nothing here plays a heart/);
+  assert.equal(on.played, null);
 });

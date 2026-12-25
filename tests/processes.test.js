@@ -128,7 +128,7 @@ test('an error in one ends it and no other, and is told with its name', () => {
 test('what cannot be seen does not begin, and takes nothing', () => {
   const { begin, names, told } = page();
   begin('attending');
-  assert.equal(begin('attending', { hidden: 'The sun is under the horizon.' }), false);
+  assert.equal(begin('attending', { hidden: 'The sun is under the horizon.' }), 'The sun is under the horizon.');
   assert.deepEqual(names(), ['attending']);
   assert.equal(told.at(-1), 'The sun is under the horizon.');
 });

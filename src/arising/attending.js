@@ -1,5 +1,4 @@
-import { outOfSight } from './becoming.js';
-import { body } from './clock.js';
+import { body, outOfSight } from './clock.js';
 import { ease } from './curves.js';
 import { estuary } from './shape.js';
 

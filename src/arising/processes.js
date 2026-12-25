@@ -111,8 +111,8 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
     stop,
     pause,
     resume,
-    /** Begin what a leaf gives, looked at from a view; `home` is where its seed's stone is. Whether it began: what is out of
-     * sight cannot, and the page says so.
+    /** Begin what a leaf gives, looked at from a view; `home` is where its seed's stone is. Why it did not begin (what is
+     * out of sight cannot, and the page says so), or nothing when it did.
      * @param {any} leaf @param {View} view @param {() => number[]} home */
     begin(leaf, view, home) {
       going();
@@ -129,7 +129,7 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
       });
       if ('hidden' in playing) {
         say(playing.hidden);
-        return false;
+        return playing.hidden;
       }
       /** @type {Process} */
       const one = {
@@ -151,7 +151,7 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
       if (owners.has('light', one)) unpin();
       if (playing.step) alone(one, playing.step);
       if (playing.view) lead(one, playing.view);
-      return true;
+      return '';
     },
     /** Stop the newest that is not stopped yet. Whether there was one. */
     stopNewest() {
