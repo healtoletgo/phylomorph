@@ -1607,7 +1607,10 @@ export interface Region {
  * what stands from its place and height, the ground from its place and radius, and an object from its parts. Nothing,
  * when it says no place.
  */
-function regionsOf(v: Obj, at: Span): Region[] {
+function regionsOf(v: Obj, at: Span, o: Spot = EYE): Region[] {
+  return regionsIn(v, at).map((one) => (one.r < 1e6 ? { ...one, x: one.x + o.x, z: one.z + o.z } : one));
+}
+function regionsIn(v: Obj, at: Span): Region[] {
   const has = (n: string): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
   const metres = (n: string): number | undefined => {
     const x = has(n);
@@ -1636,7 +1639,8 @@ function regionsOf(v: Obj, at: Span): Region[] {
   // (a height at every place is the land's own)
   if (has('height')?.t === 'field') return [{ x: 0, z: 0, r: 1e6, on: 'land' }];
   const where = has('where');
-  if (where?.t === 'place') {
+  const carries = carriesFrom(v, at);
+  if (where?.t === 'place' && !carries) {
     const height = metres('height');
     const radius = metres('radius');
     if (height === undefined) return radius === undefined ? [] : [{ x: where.x, z: where.z, r: radius, on: 'land' }];
@@ -1644,8 +1648,16 @@ function regionsOf(v: Obj, at: Span): Region[] {
   }
   return objParts(v).flatMap((n) => {
     const one = read(v, n, at);
-    return one.t === 'obj' ? regionsOf(one, at) : [];
+    return one.t === 'obj' ? regionsOf(one, at, carries) : [];
   });
+}
+/** where the Eye stands, which places are measured from unless something carries them */
+const EYE: Spot = { x: 0, z: 0 };
+/** an object with a place and parts carries them: their places are measured from its own. Its place, or nothing */
+function carriesFrom(v: Obj, at: Span): Spot | undefined {
+  if (kindOf(v) || lookup(v, 'of') || objParts(v).length === 0 || !lookup(v, 'where')?.expr) return undefined;
+  const w = read(v, 'where', at);
+  return w.t === 'place' && w.h === undefined ? { x: w.x, z: w.z } : undefined;
 }
 const standing = (one: { x: number; z: number; height: number; width?: number; crownWidth?: number }): Region => ({
   ...{ x: one.x, z: one.z, r: (one.crownWidth ?? one.width ?? one.height) / 2, on: one.height },
@@ -1653,15 +1665,18 @@ const standing = (one: { x: number; z: number; height: number; width?: number; c
 /** what attention may rest on: a thing with a place, or the middle of a view the world lists */
 export type Attended = Placed | { person: number } | { view: { pan: number; tilt: number; fov: number } };
 const whose = new WeakMap<object, Obj>();
-/** every form that stands in the world: its parts, and theirs */
-function partsIn(o: Obj, at: Span, found = new Set<Obj>()): Set<Obj> {
+/** of every form that stands in the world, what carries it: the place its own is measured from. One written once with
+ * let and put in two objects has two */
+const carriedAt = new WeakMap<Obj, Spot[]>();
+/** notes it for a form's parts, and theirs */
+function carry(o: Obj, at: Span, from: Spot = EYE): void {
   for (const n of objParts(o)) {
     const v = read(o, n, at);
-    if (v.t !== 'obj' || found.has(v)) continue;
-    found.add(v);
-    partsIn(v, at, found);
+    if (v.t !== 'obj') continue;
+    carriedAt.set(v, [...(carriedAt.get(v) ?? []), from]);
+    const own = carriesFrom(v, at);
+    carry(v, at, own ? { x: from.x + own.x, z: from.z + own.z } : from);
   }
-  return found;
 }
 function takesPart(v: Obj): Named | { person: number } | undefined {
   for (let l: Obj | null = v; l; l = l.base) {
@@ -1877,6 +1892,7 @@ function thingOf(
   path: string,
   at: Span,
   spot?: Spot,
+  from: Spot = EYE,
 ): { plant: Grown } | { rock: Omit<Rock, 'matter'> } | { person: Person } | { seed: Seed } | undefined {
   const kind = kindOf(v);
   if (!kind) return undefined;
@@ -1886,7 +1902,7 @@ function thingOf(
     const w = given(v, 'where', at);
     if (w?.t !== 'place' || w.h !== undefined)
       return wrong('where', 'a place on the ground, with no height of its own', 'where = @N/10m');
-    return { x: w.x, z: w.z };
+    return { x: from.x + w.x, z: from.z + w.z };
   };
   const metres = (n: string, write: string): number => {
     const x = given(v, n, at);
@@ -2191,7 +2207,8 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number], name: string, path: s
       if (taken) return taken as Thing;
       // (to the centimetre: it is written out for the page)
       const cm = (metres: number): number => Math.round(metres * 100) / 100 + 0; // (never -0)
-      const regions = (one?.t === 'obj' ? regionsOf(one, at) : []).map(({ x, z, r, on }) => ({
+      const all = one?.t === 'obj' ? (carriedAt.get(one) ?? [EYE]).flatMap((o) => regionsOf(one, at, o)) : [];
+      const regions = all.map(({ x, z, r, on }) => ({
         ...{ x: cm(x), z: cm(z), r: cm(r), on: typeof on === 'number' ? cm(on) : on },
       }));
       if (one?.t === 'obj' && regions.length > 0) {
@@ -2243,18 +2260,17 @@ function listed(
   people: readonly Obj[],
   sky: Obj,
   at: Span,
-  parts: ReadonlySet<Obj>,
 ): void {
   for (const leaf of leaves) {
     const name = leaf.name ?? 'a part of a score';
-    if ('leaves' in leaf) listed(leaf.leaves, views, people, sky, at, parts);
-    if ('score' in leaf) listed(leaf.score.contents, views, people, sky, at, parts);
+    if ('leaves' in leaf) listed(leaf.leaves, views, people, sky, at);
+    if ('score' in leaf) listed(leaf.score.contents, views, people, sky, at);
     const things = 'becoming' in leaf ? Object.values(leaf.becoming) : 'attending' in leaf ? leaf.attending.on : [];
     for (const thing of things) {
       if (typeof thing !== 'object') continue;
       if ('words' in thing) continue;
       if ('shown' in thing) {
-        if (!parts.has(whose.get(thing) as Obj))
+        if (!carriedAt.has(whose.get(thing) as Obj))
           fail(
             'type-mismatch',
             at,
@@ -2392,12 +2408,26 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
   };
   const stands: Stand[] = [];
-  const unread = (o: Obj, path: string): void => {
+  const unread = (o: Obj, path: string, from = EYE): void => {
     for (const n of objParts(o)) {
       const v = read(o, n, at);
-      if (v.t !== 'obj' || (path === '' && read1.has(n)) || lookup(v, 'relief')) continue;
+      if (v.t !== 'obj' || (path === '' && read1.has(n))) continue;
+      const alone = (what: string): void => {
+        if (from !== EYE)
+          fail(
+            'type-mismatch',
+            lookup(o, n)?.span ?? at,
+            `"${path}${n}" is ${what}, which an object with a place can't carry yet.`,
+            'Write it as a part of the world, with its own place.',
+          );
+      };
+      if (lookup(v, 'relief')) {
+        alone('a range of hills');
+        continue;
+      }
       const stroke = whitewaterOf(v, at);
       if (stroke !== undefined) {
+        alone('white water');
         whitewater.push(stroke);
         continue;
       }
@@ -2410,17 +2440,20 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
           'Write its let above the world, and its name in the flowers of the grass.',
         );
       if (lookup(v, 'of')) {
-        const many = membersOf(v, `${path}${n}`, own);
+        const laid = membersOf(v, `${path}${n}`, own);
+        const moved = <T extends Spot>(one: T): T => ({ ...one, x: one.x + from.x, z: one.z + from.z });
+        const many = { ...laid, plants: laid.plants.map(moved), rocks: laid.rocks.map(moved) };
         rocks.push(...many.rocks.map((r) => ({ ...r, matter: ownIn(matterOf(many.of), r.number, own) })));
         // (one that laid no rocks is told of as one whose plants have nowhere to stand is)
         if (!many.rocks.length) populations.push({ name: `${path}${n}`, plants: many.plants });
         continue;
       }
       if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
+        alone('a meadow');
         stands.push(standOf(v, `${path}${n}`, at));
         continue;
       }
-      const thing = thingOf(v, `${path}${n}`, own);
+      const thing = thingOf(v, `${path}${n}`, own, undefined, from);
       if (thing) {
         if ('plant' in thing) plants.push(thing.plant);
         else if ('person' in thing) {
@@ -2430,13 +2463,27 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         else rocks.push({ ...thing.rock, matter: ownIn(matterOf(v), thing.rock.number, own) });
         continue;
       }
+      const carries = carriesFrom(v, at);
+      if (carries) {
+        unread(v, `${path}${n}.`, { x: from.x + carries.x, z: from.z + carries.z });
+        continue;
+      }
       const where = lookup(v, 'where') ? read(v, 'where', at) : undefined;
+      if (where && objParts(v).length > 0)
+        fail(
+          'type-mismatch',
+          own,
+          `"${path}${n}" has parts to carry, and its where is not a place on the ground.`,
+          'Write a place with no height, as where = @N/10m.',
+        );
+      if (where?.t === 'place' && where.h !== undefined) alone('a pin of the ground');
       if (where?.t === 'place' && where.h !== undefined) continue; // a pin: the ground holds to it
       if (where?.t === 'place') notDrawn.push(`${path}${n}`);
       else if (objParts(v).length === 0) notDrawn.push(`${path}${n}`);
-      else unread(v, `${path}${n}.`);
+      else unread(v, `${path}${n}.`, from);
     }
   };
+  carry(scene, at);
   unread(scene, '');
   unread(ground, 'ground.');
   const rivers = lookup(ground, 'rivers') ? get(ground, 'rivers', 'list').items : [];
@@ -2471,9 +2518,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     anywhere: scoresIn(preludeScores.get(scene), 'the prelude', at),
     here: scoresIn(own ? read(scene, 'scores', at) : undefined, 'the world', own?.span ?? at),
   };
-  const parts = partsIn(scene, at);
   for (const leaves of [scores.anywhere, scores.here, ...seeds.map((one) => one.leaves)])
-    listed(leaves, views, peopleForms, sky, at, parts);
+    listed(leaves, views, peopleForms, sky, at);
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? plain(first, 'A river') : undefined,
     notDrawn,

@@ -23,6 +23,25 @@ with a height to write, and `sun { matter = black }` says that a sun has no inpu
 The first line takes 0.35 s, for the language is fetched then; the next 0.2 ms. Both faults under “Craft” are mended, and
 pictures drawn with motion reduced went from 60 a second to 0.
 
+**Moves 2 and 3 are made too, in their smallest forms.** They aren't scored here; the second review does that.
+
+- Move 3: `becoming { from = river; to = words { text = "home" } }`. Anything the build can tell the place of may take part.
+  The drops start from the points of it in the picture, so no kind needs code of its own. Pairs nobody prepared: 0 → 3 of 5.
+- Move 2: `let stones = object { input where: Place; … }`, put in two places. Everything in it goes along.
+
+**The wild idea, tried for an hour: no, but it points somewhere.** A rock and a mushroom, each a formula of 45 steps, drawn by
+marching rays at the phone's size (1179 × 2556) on this Mac, with a list of what each tile of the screen can see:
+
+| | 2 things | 40 things |
+|---|---|---|
+| One program that reads the formulas as data | 10 ms | 15 ms |
+| The same formulas compiled into a program | 1.4 to 3 ms | 1.3 ms |
+
+Reading them at each pixel costs 7 to 11 times as much, so it can't draw the scene. But compiling both took under 0.2 s, a
+program is needed for each formula and not for each thing, and forty things cost no more than two. So a new kind of thing
+could be a formula in the scene's language that the page compiles, with no code of its own. Not tried: a phone, thin things
+such as grass and leaves, shadows, and standing in the scene's own light.
+
 ## 2026-12-25 · 1f85c727 · the first entry
 
 **The picture is there. The language, the agent and becoming mostly are not.** Reviewed by Orin; the claims marked ✓ were

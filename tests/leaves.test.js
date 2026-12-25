@@ -90,6 +90,42 @@ test('anything with a place can become another thing', () => {
   refused('becoming { name = "A"; from = opener; to = ocean }', /something it can tell the place of/);
   refused('becoming { name = "A"; from = ocean { level = 4m }; to = flowers }', /stands nowhere in the world/);
 });
+test('an object with a place carries its parts', () => {
+  const forms = `let cairn = object {
+    input where: Place
+    part low = rock { where = @N/0m; height = 1m; width = 2m }
+    part side = rock { where = @E/2m; height = 1m; width = 1m } }`;
+  const two = `${forms}
+    part here = cairn { where = @N/10m }
+    part both = object { input where: Place = @E/100m
+      part there = cairn { where = @S/20m } }`;
+  const { rocks, seeds } = withLeaf('becoming { name = "A"; from = both; to = here }', '', two);
+  const places = (all) => all.map(({ x, z }) => [x, z].map((n) => Math.round(n * 100) / 100 + 0));
+  const [here, there] = [
+    [
+      [0, -10],
+      [2, -10],
+    ],
+    [
+      [100, 20],
+      [102, 20],
+    ],
+  ];
+  assert.deepEqual(places(rocks), [...here, ...there]);
+  assert.equal(new Set(rocks.map((one) => one.number)).size, 4, 'each rock has a seed of its own');
+  const { from, to } = seeds[0].leaves[0].becoming;
+  assert.deepEqual([places(to.shown), places(from.shown)], [here, there]);
+  // a group inside goes along, and a carried part named on its own is where it stands
+  const nested = `part far = object { input where: Place = @N/100m
+    part group = object { part a = rock { where = @E/2m; height = 1m; width = 2m } } }`;
+  const deep = withLeaf('becoming { name = "A"; from = far.group.a; to = far.group }', '', nested);
+  const { from: a, to: group } = deep.seeds[0].leaves[0].becoming;
+  for (const all of [deep.rocks, a.shown, group.shown]) assert.deepEqual(places(all), [[2, -100]]);
+  const wrongly = (part, says) => assert.throws(() => withLeaf('bell { name = "B" }', '', part), says);
+  const pin = 'object { input where: Place = @N/3m/2m }';
+  wrongly(`part a = object { input where: Place = @N/9m; part pin = ${pin} }`, /can't carry yet/);
+  wrongly(`part a = object { input where: Place = @N/9m/2m; part b = ${pin} }`, /not a place on the ground/);
+});
 test('a point one sees is told from what is beside it', () => {
   const some = Array.from({ length: 300 }, (_, i) => ({
     x: (i * 37) % 211,

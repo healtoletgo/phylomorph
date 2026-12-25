@@ -26,7 +26,9 @@
 
 Round 1, from the first review. Done: a line of weather said to the running scene; Reduce motion; the second meadow; the
 nonsense birch; the error that didn't say what to write; move 3 (anything with a place can become another thing; the leaf
-Home shows it). **Under way: move 2,** a placed object is its parts: three rocks as one form, placed twice. Then the wild idea's one-hour test (one program that reads formulas as data). Then the second review.
+Home shows it). move 2 (an object with a place carries its parts; the three stones,
+placed twice); the wild idea's test. It was slower: one program that reads formulas as data took 10 to 15 ms where the same
+formulas compiled took 1 to 2 (`meta/vision-log.md`). **Round 1 is finished. Next: the second review.**
 
 ## Waiting for Shawn
 
@@ -38,7 +40,7 @@ Home shows it). **Under way: move 2,** a placed object is its parts: three rocks
 
 ## At work
 
-- **Bardo** (Claude, the lead), main checkout: the loop above, starting with the faults the review found.
+- **Bardo** (Claude, the lead), main checkout: the loop above.
 
 ## Messages
 

@@ -12,6 +12,13 @@ let coastView = view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov 
 let refuge = view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55° }
 let hillside = view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° }
 let mossStone = matter(color(0.39, 0.055, 114°, 1), 0.89, 0)
+// three stones that keep company; wherever they are put, their own places are measured from there
+let stones = object {
+  input where: Place
+  part tall = rock { where = @N/0m; height = 1.1m; width = 0.8m }
+  part broad = rock { where = @E/0.95m; height = 0.5m; width = 1.2m }
+  part small = rock { where = @SW/0.8m; height = 0.26m; width = 0.42m; matter = mossStone }
+}
 world {
   seaLevel = -13.65m
   groundAtEye = -1.65m
@@ -240,6 +247,8 @@ world {
 
   // Rocks stand where they are written, on the ground.
   part rocks = object {
+    part inTheMeadow = stones { where = @44°/14m }
+    part aboveTheSea = stones { where = @252°/16m }
     part onTheHills = object {
       part boulderA = rock { where = @68°/18m; height = 2.1m; width = 3.2m }
       part boulderB = rock { where = @75°/21m; height = 1.3m; width = 2.1m }

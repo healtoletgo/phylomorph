@@ -579,3 +579,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | claude-code-guide (Sonnet) | What Claude Code tells of its usage limits | 59,593 | hand-over |
 | 2026-12-25 | orin (Opus) | Handing the lead to Codex and back, before publishing | 45,841 | hand-over |
 | 2026-12-25 | orin (Opus) | Anything with a place can become another thing, before publishing | 81,377 | vision |
+| 2026-12-25 | orin (Opus) | An object with a place carries its parts, before publishing | 68,141 | vision |
