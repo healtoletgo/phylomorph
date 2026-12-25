@@ -17,6 +17,9 @@ has a probe that shows why. Probes are kept word for word, so that the next revi
 - `await arising.say('weather { fog = 0.6 }')`: refused, naming the inputs there are
 - `await arising.say('view { pan = 3°; tilt = 0°; fov = 20° }')`: refused, “Only weather can be said to a scene so far”
 
+Two of the first entry's probes are now answered as they should be: the birch whose crown starts above its top is refused,
+with a height to write, and `sun { matter = black }` says that a sun has no inputs and is written by its name alone.
+
 The first line takes 0.35 s, for the language is fetched then; the next 0.2 ms. Both faults under “Craft” are mended, and
 pictures drawn with motion reduced went from 60 a second to 0.
 

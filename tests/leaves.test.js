@@ -7,7 +7,7 @@ import { evaluate, worldOf } from '../src/landfall/form/eval.ts';
 const read = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
 const prelude = read('prelude.form');
 /** a small world whose seed has this leaf */
-const withLeaf = (leaf, how = '') =>
+const withLeaf = (leaf, how = '', more = '') =>
   worldOf(
     evaluate(
       `let plain = matter(color(0.5, 0.05, 100°, 1), 0.9, 0)
@@ -23,6 +23,7 @@ const withLeaf = (leaf, how = '') =>
         part ocean = ocean { level = 0m }
         part someone = person { where = @N/15m; ${how} }
         part opener = seed { where = @N/6m; leaves = [${leaf}] }
+        ${more}
       }`,
       {},
       prelude,
@@ -114,4 +115,19 @@ test('a person goes through a list of poses, and holds each', () => {
   assert.throws(() => how('poses = [3]'), /names of poses/);
   assert.throws(() => how('hold = 0s'), /over 0 s/);
   assert.throws(() => how('pose = "lotus"'), /no input "pose"/);
+});
+
+test('a tree whose crown begins above its top is refused, with what to write', () => {
+  const birch = (base) => `part b = paperBirch { where = @N/30m; height = 30m; crownWidth = 9m; crownBase = ${base} }`;
+  assert.throws(
+    () => withLeaf('north', '', birch('40m')),
+    (error) => /crownBase is 40 m, and height 30 m/.test(error.diag?.message) && /7\.5m/.test(error.diag.help),
+  );
+  assert.equal(withLeaf('north', '', birch('7m')).notDrawn.length, 0);
+});
+test('a form with no inputs says to write its name alone', () => {
+  assert.throws(
+    () => withLeaf('north', '', 'part s = sun { matter = plain }'),
+    (error) => /its name alone, with no \{ \}/.test(error.diag?.help),
+  );
 });

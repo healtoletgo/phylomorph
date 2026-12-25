@@ -653,7 +653,11 @@ function declare(o: Obj, base: Obj, d: Decl, env: Env): void {
           'unknown-input',
           d.span,
           `The form has no input "${d.name}".`,
-          g ? `Did you mean "${g}"?` : `Its inputs are ${known().join(', ') || '(none)'}.`,
+          g
+            ? `Did you mean "${g}"?`
+            : known().length > 0
+              ? `Its inputs are ${known().join(', ')}.`
+              : 'It has no inputs: write its name alone, with no { }.',
         );
       }
       if (m.kind !== 'input')
@@ -1844,6 +1848,12 @@ function thingOf(
   if (!known) return wrong('habit', 'a habit something draws', `habit = ${HABITS.map((h) => `"${h}"`).join(' or ')}`);
   const crownWidth = metres('crownWidth', 'crownWidth = 4m');
   const crownBase = metres('crownBase', 'crownBase = 1m');
+  if (crownBase >= height)
+    wrong(
+      'crownBase',
+      `its crown to begin below its top: crownBase is ${crownBase} m, and height ${height} m`,
+      `crownBase = ${Number((height / 4).toPrecision(2))}m`,
+    );
   const stems = whole('stems', 1);
   return {
     plant: { kind, x, z, height, crownWidth, crownBase, habit: known, stems, number, look: lookOf(v, kind, at, wrong) },
