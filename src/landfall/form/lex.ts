@@ -181,10 +181,22 @@ export function lex(src: string): Tok[] {
       i = r.end;
     } else if (c === '"') {
       let j = i + 1;
-      while (j < src.length && src[j] !== '"' && src[j] !== '\n') j++;
+      while (j < src.length && src[j] !== '"' && src[j] !== '\n') j += src[j] === '\\' && src[j + 1] !== '\n' ? 2 : 1;
       if (src[j] !== '"')
         fail('unterminated-string', span(i, j), 'This string is never closed.', 'Add a closing " on the same line.');
-      toks.push({ k: 'str', v: src.slice(i + 1, j), span: span(i, j + 1) });
+      const written = src.slice(i + 1, j).replace(/\\(.)/g, (said, one: string, at: number) => {
+        const means = { n: '\n', '"': '"', '\\': '\\' }[one];
+        return (
+          means ??
+          fail(
+            'unexpected-character',
+            span(i + 1 + at, i + 3 + at),
+            `A string has no "${said}".`,
+            'Write \\n for a new line, \\" for a quote or \\\\ for a backslash.',
+          )
+        );
+      });
+      toks.push({ k: 'str', v: written, span: span(i, j + 1) });
       i = j + 1;
     } else if (c === '@') {
       const start = i;

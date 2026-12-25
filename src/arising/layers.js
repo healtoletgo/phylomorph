@@ -19,6 +19,7 @@ import { createStones } from './stones.js';
 import { createWalking } from './walking.js';
 import { createWater } from './water.js';
 import { createWithin } from './within.js';
+import { createWords } from './words.js';
 
 /**
  * What every layer is given of the scene, beside its context (light.js); each names what it uses. `things` is
@@ -46,6 +47,7 @@ const SHOWN = [
   // (the lights of the upper air are nearer than the moon, and the clouds than they)
   [createMoons, createNight, createClouds],
   [createRocks],
+  [createWords],
   [createStones],
   [createPeople],
 ];

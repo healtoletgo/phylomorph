@@ -35,6 +35,7 @@ export async function things(): Promise<{
     plants: unknown[];
     looks: unknown[];
     rocks: unknown[];
+    words: unknown[];
     people: Shown[];
     water: Water;
     cover: Cover;
@@ -83,6 +84,9 @@ export async function things(): Promise<{
     // (those the scene places one by one stand whatever the ground: standing.ts)
     plants,
     looks: [...looks.keys()].map((said) => JSON.parse(said)),
+    words: w.words.map(({ matter, ...one }) => ({
+      ...{ ...rounded(one), colour: matter.color, roughness: matter.roughness },
+    })),
     rocks: w.rocks.map(({ matter, ...rock }) => {
       // (its look is a rock's, which lets no light through: said here, and not left out without a word)
       if (matter.transmission > 0)

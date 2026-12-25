@@ -266,6 +266,9 @@ world {
     part fringe = whitewater { from = @290.7°/173m; to = @291.2°/153m; width = 8m; bend = 2m; cover = 0.84 }
   }
 
+  // Something the mind says, standing in the meadow as a stone does.
+  part thought = words { text = "here"; where = @13.6°/58m; height = 3m }
+
   // Rocks stand where they are written, on the ground.
   part rocks = object {
     part byTheStones = mushroom { where = @38°/13m }

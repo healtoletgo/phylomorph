@@ -13,6 +13,7 @@ let plain = matter(color(0.5, 0, 0°, 1), 0.5, 0)
 // the meadow's green (2026-12-14, from Shawn's meadow photos; the blades' MD_BASE..MD_TIP at 0.4)
 let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.9)
 let rockMatter = matter(color(0.54, 0.027, 78°, 1), 0.6, 0)
+let letterMatter = matter(color(0.9, 0.035, 85°, 1), 0.7, 0)
 let soilMatter = matter(color(0.5376, 0.0409, 79.8°, 1), 0.9, 0)
 let pebbleMatter = matter(color(0.5882, 0.0234, 86.7°, 1), 0.8, 0)
 let snowMatter = matter(color(0.9335, 0.0074, 264.1363°, 1), 0.3, 0.1)
@@ -344,7 +345,8 @@ let body = object {
   input layers: List
 }
 // What can become something else, beside the people: the lights of the sky, the flowers of the meadow before you, and
-// the breathing's circle; and words, hung in the air before you, on as many lines as they are written with.
+// the breathing's circle; and words, hung in the air before you, on as many lines as they are written with. Words with
+// a `where` stand there instead, as a rock does: `height` from the ground to their top, of their matter, turned to you.
 let sun = object {}
 let moon = object {}
 let stars = object {}
@@ -352,6 +354,9 @@ let flowers = object {}
 let circle = object {}
 let words = object {
   input text: Text
+  input where: Place
+  input height: Length = 1m
+  input matter: Matter = letterMatter
 }
 // A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
 // whole. A person, the sun and the moon leave as they go; anything else stays where it is, and sheds drops.

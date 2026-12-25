@@ -132,6 +132,24 @@ test('an object with a place carries its parts', () => {
   wrongly(`part a = object { input where: Place = @N/9m; part pin = ${pin} }`, /can't carry yet/);
   wrongly(`part a = object { input where: Place = @N/9m/2m; part b = ${pin} }`, /not a place on the ground/);
 });
+test('words with a where stand in the scene', () => {
+  const said = (part) => withLeaf('bell { name = "B" }', '', `part one = ${part}`);
+  const [one] = said('words { text = "just\\n\\"this\\""; where = @N/10m; height = 2m }').words;
+  assert.deepEqual([one.text, one.x, Math.round(one.z), one.height], ['just\n"this"', 0, -10, 2]);
+  const carried = said('object { input where: Place = @E/5m; part a = words { text = "a"; where = @E/1m } }').words;
+  assert.deepEqual([carried.length, Math.round(carried[0].x)], [1, 6]);
+  const wrongly = (part, says) => assert.throws(() => said(part), says);
+  wrongly('words { text = "a" }', /where of "one" must be a place on the ground/);
+  wrongly('words { text = " "; where = @N/10m }', /words that say something/);
+  wrongly('words { text = "a"; where = @N/10m; height = 0m }', /a length over 0/);
+  wrongly('words { text = "a\\t"; where = @N/10m }', /A string has no/);
+  const stands = 'part one = words { text = "a"; where = @N/10m }';
+  assert.throws(() => withLeaf('becoming { name = "A"; from = sun; to = one }', '', stands), /words without a where/);
+  const hung = 'becoming { name = "A"; from = sun; to = words { text = "a"; height = 3m } }';
+  assert.throws(() => withLeaf(hung), /have no height/);
+  wrongly('words { text = "a"; where = @N/0m }', /half a metre or more away/);
+  wrongly('words { text = "a"; where = @N/9m; matter = grassMatter }', /matter of "one"/);
+});
 test('a form gives its shape as a radius at each height', () => {
   const round = (radius, more = 'height = 1m') =>
     `part one = object { input where: Place = @N/10m; let ${more}; let radius = ${radius}; let matter = plain }`;

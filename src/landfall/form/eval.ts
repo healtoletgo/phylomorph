@@ -1413,6 +1413,8 @@ export interface World {
   scores: { anywhere: Leaf[]; here: Leaf[] };
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { radii?: number[]; x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
+  /** the words that stand in it */
+  words: Standing[];
   whitewater: WhitewaterStroke[];
   /** the people the scene writes, and the seeds that open into leaves */
   people: Person[];
@@ -2247,6 +2249,14 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number], name: string, path: s
       const one = given(item, n, at);
       const taken = one?.t === 'obj' ? takesPart(one) : undefined;
       if (one?.t === 'obj' && taken === 'words') {
+        const eg = `${n} = words { text = "Just this" }`;
+        if (lookup(one, 'where')?.expr)
+          return own(n, "words without a where: those that stand in the scene can't become yet", eg);
+        // (what the prelude gives them for standing is no mistake of the writer's)
+        for (let l: Obj | null = one; l && !namedForms.has(l); l = l.base)
+          for (const more of ['height', 'matter'])
+            if (l.members.has(more))
+              return own(n, `words with a text alone: those hung before you have no ${more}`, eg);
         const text = given(one, 'text', at);
         if (text?.t === 'str' && text.v.trim()) return { words: text.v };
         return own(n, 'words that say something', `${n} = words { text = "Just this" }`);
@@ -2464,6 +2474,56 @@ function placedProfile(v: Obj, path: string, own: Span, from: Spot): Rock | unde
 
   return undefined;
 }
+/** words that stand in the world: where, how high, and what they are made of */
+export interface Standing {
+  text: string;
+  x: number;
+  z: number;
+  height: number;
+  matter: Matter;
+}
+function standingWords(v: Obj, path: string, own: Span, from: Spot): Standing | undefined {
+  if (takesPart(v) !== 'words') return undefined;
+  const eg = `part ${path.split('.').at(-1)} = words { text = "Just this"; where = @N/10m }`;
+  const wrong = (n: string, needs: string): never =>
+    fail('type-mismatch', lookup(v, n)?.span ?? own, `The ${n} of "${path}" must be ${needs}.`, `Write ${eg}.`);
+  const [text, where, height] = [given(v, 'text', own), given(v, 'where', own), given(v, 'height', own)];
+  if (text?.t !== 'str' || !text.v.trim()) return wrong('text', 'words that say something');
+  if (where?.t !== 'place' || where.h !== undefined) return wrong('where', 'a place on the ground, for them to stand');
+  if (height?.t !== 'num' || height.dim !== 'length' || !(height.v > 0)) return wrong('height', 'a length over 0');
+  const [x, z] = [from.x + where.x, from.z + where.z];
+  // (they turn to the Eye, which no way does from where it is)
+  if (Math.hypot(x, z) < 0.5) return wrong('where', 'half a metre or more away from you');
+  return { text: text.v, x, z, height: height.v, matter: bareIn(v, 'matter', `The matter of "${path}"`, own) };
+}
+/** the views a world lists, each a name and where one looks */
+function viewsIn(scene: Obj, at: Span): World['views'] {
+  const vat = lookup(scene, 'views')?.span ?? at; // a view's mistake is shown at the views list
+  const viewList = lookup(scene, 'views') ? worldValue(scene, 'views', 'list', at).items : [];
+  return viewList.map((v) => {
+    if (v.t !== 'obj')
+      return fail(
+        'type-mismatch',
+        vat,
+        `A view must be a form, found ${describe(v)}.`,
+        'Write view { name = "...", pan = ..., tilt = ..., fov = ... }.',
+      );
+    const g = (n: string): number => {
+      const x = lookup(v, n) ? read(v, n, vat) : undefined;
+      return x?.t === 'num'
+        ? x.v
+        : fail(
+            'unbound-input',
+            vat,
+            `A view has no number "${n}"${x ? `, found ${describe(x)}` : ''}.`,
+            `Write ${n} = ... in the view.`,
+          );
+    };
+    const nm = lookup(v, 'name') ? read(v, 'name', vat) : undefined;
+    if (nm?.t !== 'str') fail('unbound-input', vat, 'A view has no name.', 'Write name = "..." in the view.');
+    return { name: nm.v, pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
+  });
+}
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
@@ -2481,6 +2541,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river', 'weather', 'opening', 'growth']);
   const notDrawn: string[] = [];
   const rocks: World['rocks'] = [];
+  const words: Standing[] = [];
   const whitewater: World['whitewater'] = [];
   const people: Person[] = [];
   const peopleForms: Obj[] = [];
@@ -2538,6 +2599,11 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         stands.push(standOf(v, `${path}${n}`, at));
         continue;
       }
+      const said = standingWords(v, `${path}${n}`, own, from);
+      if (said) {
+        words.push(said);
+        continue;
+      }
       const profile = placedProfile(v, `${path}${n}`, own, from);
       if (profile) {
         rocks.push(profile);
@@ -2578,31 +2644,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   unread(ground, 'ground.');
   const rivers = lookup(ground, 'rivers') ? get(ground, 'rivers', 'list').items : [];
   const first = rivers[0];
-  const vat = lookup(scene, 'views')?.span ?? at; // a view's mistake is shown at the views list
-  const viewList = lookup(scene, 'views') ? get(scene, 'views', 'list').items : [];
-  const views = viewList.map((v) => {
-    if (v.t !== 'obj')
-      return fail(
-        'type-mismatch',
-        vat,
-        `A view must be a form, found ${describe(v)}.`,
-        'Write view { name = "...", pan = ..., tilt = ..., fov = ... }.',
-      );
-    const g = (n: string): number => {
-      const x = lookup(v, n) ? read(v, n, vat) : undefined;
-      return x?.t === 'num'
-        ? x.v
-        : fail(
-            'unbound-input',
-            vat,
-            `A view has no number "${n}"${x ? `, found ${describe(x)}` : ''}.`,
-            `Write ${n} = ... in the view.`,
-          );
-    };
-    const nm = lookup(v, 'name') ? read(v, 'name', vat) : undefined;
-    if (nm?.t !== 'str') fail('unbound-input', vat, 'A view has no name.', 'Write name = "..." in the view.');
-    return { name: nm.v, pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
-  });
+  const views = viewsIn(scene, at);
   const own = lookup(scene, 'scores');
   const scores = {
     anywhere: scoresIn(preludeScores.get(scene), 'the prelude', at),
@@ -2617,6 +2659,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     rocks,
     whitewater,
     people,
+    words,
     seeds,
     ...standsIn(scene, part, at),
     plants,
