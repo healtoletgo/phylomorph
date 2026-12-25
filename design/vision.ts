@@ -66,7 +66,7 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
 <pre tabindex="0"><code>let ghostBirch = paperBirch { height = 30m; crownWidth = 9m; crownBase = 8m; glow = 0.4 * breath }</code></pre>` +
       ul([
         '<b>Tiny and regular.</b> Two building blocks, expression and object, that combine freely, and no special cases.',
-        '<b>Written mostly by language models.</b> It must be easy for one to understand and to write. The text may have some numbers in it, because people have a better way to read a scene: its structure, below.',
+        '<b>Written mostly by language models.</b> It must be easy for one to understand and to write. An advanced user can write it too. The text may have some numbers in it, because people have a better way to read a scene: its structure, below.',
         '<b>Behaviour is said in it too:</b> what a thing does when touched, and what changes with the breath, the wind or the hour. A <i>score</i> says what happens over time, and a <i>process</i> is a score being played.',
         '<b>One random seed controls everything.</b> The same seed gives the same scene. In the language it is written <code>number</code>.',
         '<b>The kernel is as small as possible.</b> At the bottom, a few primitives may be written in whatever is fastest. Each says what it depends on, because the compiler can’t see inside it.',
@@ -87,14 +87,33 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
     '3. One conversation',
     '<p>You, a process and a language model all act on the same scene, in the same language. The language model is one of the voices in your head. It may be your subconscious, your conscience or a hallucination. Or it may be an entity you are channelling: a spiritual, mystical, alien or supernatural being that is not you, and speaks through you. It is also the engine of the dream, because a scene is another way of saying something, like words. The language lets it do anything. Its prompt sets the limits.</p>' +
       ul([
-        '<b>It is aware.</b> It is told what is here, what is in view, what you did and where your attention went. Staying with a thought or turning away from it is already an answer.',
+        '<b>It is aware.</b> It is told what is here, what is in view, what you did and where your attention went. Staying with a thought or turning away from it is already an answer. It is also told what worked but not as meant: the flowers are behind the hill.',
         '<b>It speaks in changes.</b> It says what is different, and never describes the whole world again to make it rain.',
-        '<b>The language model is the user of the language, so errors go to it first.</b> An error says what is wrong, what was expected and what to write instead, and the language model corrects itself on its next turn. What worked, but not as meant, is reported too: the flowers are behind the hill.',
-        '<b>Your experience carries on meanwhile.</b> If the language model can’t do something, it tells you plainly. If it can’t be reached, Phylomorph tells the app, and the app tells you. Nothing fails silently.',
         '<b>A change may take a moment.</b> It can be compiled before it appears. The picture never stutters while it is.',
       ]) +
-      `<pre tabindex="0"><code>language model: part stream = creek { from = @E/200m }
-Phylomorph: there is no "creek". The nearest is "river".
+      `<h3 id="errors">Errors go up the stack</h3>
+<p>There is one rule for every error, and the language model is not a special case. All the software here runs in a stack of calls, on the main thread or on a worker thread. An error goes up that stack. Each piece of software it reaches can do one of three things:</p>` +
+      ul([
+        '<b>Add to it.</b> Whatever is higher up knows more about what was being attempted, so it wraps the error with that context.',
+        '<b>Try again,</b> having changed something, so that the error no longer matters.',
+        '<b>Let it go on up.</b>',
+      ]) +
+      '<p>What nobody puts right reaches the top, and at the top is you. The code that draws, the structure panel, the code that manages attention and a language model are all software on that stack. So who sees an error first depends only on who asked:</p>' +
+      table(
+        ['Who asked', 'Who gets the error'],
+        [
+          ['You write a line in the language, as an advanced user might', 'You do, as in any program'],
+          ['You make a change in the structure panel that the panel should have prevented, but didn’t', 'You do'],
+          [
+            'A language model writes a line',
+            'The language model does, because it is on the stack below you. It tries again, or the error goes on up to you with what it was trying to do',
+          ],
+        ],
+      ) +
+      `<p>An error says what is wrong, what was expected and what to write instead, in words that serve a person and a language model equally. Nothing is dropped on the way: an error that was put right is still noted in Messages. Meanwhile the last good picture stays.</p>
+<pre tabindex="0"><code>part stream = creek { from = @E/200m }
+
+There is no "creek". The nearest is "river".
 Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</code></pre>
 <p class="small">That is the answer wanted. Today’s is: “creek” is not defined here. Did you mean “crest”?</p>`,
   ],
@@ -125,7 +144,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         [
           [
             '<b>Can a language model say it?</b>',
-            'Give one the language and a wish in plain words. Count the words it writes, and the turns it needs to get it right from the errors alone.',
+            'Give one the language and a wish in plain words. Count the words it writes, and the tries it needs to get it right from the errors alone.',
           ],
           [
             '<b>Can it make something new?</b>',
@@ -322,7 +341,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'Body and view as two separate places for a thought to belong.',
         'Attention as an answer the language model hears.',
         'The structure panel worked out from the scene, so that new forms need no new controls.',
-        'Telling the language model about things that worked but not as meant, and the app speaking when it can’t.',
+        'Telling the language model about things that worked but not as meant.',
         'Each primitive saying what it depends on.',
         'The questions and warning signs under “Is this version closer?”.',
       ]),
