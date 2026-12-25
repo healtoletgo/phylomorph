@@ -560,3 +560,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | general-purpose | Adversary: against the third lean and loud review | 154,982 | lean and loud |
 | 2026-12-24 | general-purpose | Adversary: against the running page | 194,279 | lean and loud |
 | 2026-12-24 | orin (Opus) | Adversary: more radical reworkings | 214,044 | lean and loud |
+| 2026-12-24 | orin (Opus) | Intent review: authoring and expression | 228,216 | principles |
+| 2026-12-24 | orin (Opus) | Intent review: demand and dependencies | 293,503 | principles |
+| 2026-12-24 | critic | Intent review: the experience itself | 172,554 | principles |

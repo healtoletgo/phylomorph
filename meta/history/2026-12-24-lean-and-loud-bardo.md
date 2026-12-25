@@ -4,6 +4,10 @@ By Bardo, at build 9781fef5, with four reviewers: the page, the kernel and shade
 language with its build. Judged by the [principles](../principles.md). Nothing was fixed in this round. Earlier reviews:
 [the first](2026-12-24-lean-and-loud.md) and [Codex's](2026-12-24-lean-and-loud-codex.md).
 
+**Its recommendations were judged again the same evening** against Shawn's full statement, in
+[the intent review](2026-12-24-intent-review.md). Where they differ, that page holds: the expression graph stays, the trial
+is another one, and the plan is replaced.
+
 **Then it was attacked, at Shawn's request:** one adversary against this review, one against the running page, and one
 asked for more radical reworkings. This page is as corrected afterwards; what was wrong is listed under
 [What the attack changed](#what-the-attack-changed).

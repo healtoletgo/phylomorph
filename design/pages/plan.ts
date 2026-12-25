@@ -137,7 +137,7 @@ export const page: Page = {
         ],
       ) +
       h3('pl-tests', 'How the results will be judged') +
-      '<p>By the introduction’s five principles: when two conflict, the earlier wins. Asked of this scene:</p>' +
+      '<p>By the introduction’s five principles. Asked of this scene:</p>' +
       table(
         ['Principle', 'The question to ask'],
         [

@@ -1,6 +1,6 @@
 # Phylomorph: map for builders
 
-**Judge every design and change by the five [principles](meta/principles.md)**, in their order: simplicity, unity, expression, economy, over a floor of integrity. Nothing else restates them.
+**Judge every design and change by the five [principles](meta/principles.md)** and the full statement beneath them: simplicity, unity, expression, economy, integrity. They are not ranked: a conflict is decided by the purpose and by evidence. Nothing else restates them.
 
 [Phylomorph — The experience](meta/design/experience.md) is the UX canon for all worlds and Arising studies.
 

@@ -222,7 +222,7 @@ ${table(
 )}
 
 ${h2('judge')}
-<p>By five principles. When two conflict, the earlier wins, but for the last, which is a floor under them all:</p>
+<p>By five principles. When two conflict, the purpose and the evidence decide:</p>
 ${table(
   ['', 'What it asks'],
   PRINCIPLES.map((one) => [...one]),
