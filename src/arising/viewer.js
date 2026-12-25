@@ -767,7 +767,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
         },
         play: {
           ...{ can: play.can, sets: play.states.sets },
-          begin: (leaf) => play.begin(leaf, home),
+          begin: (leaf) => play.begin(leaf, home, { told: true }),
         },
       }),
     );

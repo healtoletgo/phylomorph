@@ -9,7 +9,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
 import { DiagError, evaluate, worldOf } from '../src/landfall/form/eval.ts';
+import { meetings, type Things } from './arising-meetings.ts';
+
+type World = ReturnType<typeof worldOf>;
 
 const root = new URL('../', import.meta.url).pathname;
 const fail = (message: string): never => {
@@ -36,18 +40,31 @@ const lines = (source: string): number => source.split('\n').filter((l) => l.tri
 
 const ESTUARY = text('src/landfall/scenes/bellstone-estuary.form');
 const PRELUDE = text('src/landfall/prelude.form');
-/** what the language, and then the build, say against a scene; nothing when both take it */
-const against = (source: string): string | undefined => {
+/** what the language, and then the build, say against a scene; nothing when both take it. `also` sees its world */
+const against = (source: string, also?: (world: World) => void): string | undefined => {
   try {
     const world = worldOf(evaluate(source, {}, PRELUDE));
     if (world.notDrawn.length > 0) return `nothing draws ${world.notDrawn.join(', ')}`;
     if (world.stands.length > 1) return `only the first of ${world.stands.length} meadows is drawn`;
+    also?.(world);
     return undefined;
   } catch (e) {
     if (!(e instanceof DiagError)) throw e;
     return `${e.diag.message} ${e.diag.help}`;
   }
 };
+
+/** Says what stands in something else, as the build does, on the scene's own land. */
+async function met(world: World): Promise<void> {
+  const { cover } = await import('./arising-cover.ts');
+  const { land } = await cover({ rocks: [], plants: [], people: [], seeds: [], strokes: world.whitewater });
+  const things = {
+    plants: world.plants.map((one) => ({ ...plantDrawn(one), written: true })),
+    words: world.words.map(wordsDrawn),
+    rocks: world.rocks.map(rockDrawn),
+  };
+  for (const line of meetings(things as unknown as Things, land)) process.stdout.write(`${line}\n`);
+}
 
 if (option === '--try') {
   const file = resolve(given as string);
@@ -57,8 +74,12 @@ if (option === '--try') {
   const inside = wish.search(/^part /m);
   const lets = inside < 0 ? wish : wish.slice(0, inside);
   const parts = inside < 0 ? '' : wish.slice(inside);
-  const no = against(`${lets}\n${ESTUARY.slice(0, ESTUARY.lastIndexOf('}'))}\n${parts}\n}`);
-  if (no !== undefined) fail(`refused: ${no}`);
+  let made: World | undefined;
+  const no = against(`${lets}\n${ESTUARY.slice(0, ESTUARY.lastIndexOf('}'))}\n${parts}\n}`, (world) => {
+    made = world;
+  });
+  if (no !== undefined || !made) fail(`refused: ${no}`);
+  else await met(made);
   process.stdout.write('The words are accepted. Whether the picture shows them was not checked.\n');
   process.exit(0);
 }

@@ -108,12 +108,12 @@ export function createPlay({
   return {
     ...{ motion, words, processes, passing, states, update, moonless },
     /** Begin a leaf from the page's own menu: a bell and a breathing begin at the nearest seed. @param {any} leaf @param {() => number[]} home
-     * @returns {string} why it did not begin, or nothing */
-    begin(leaf, home) {
+     * @param {{told?: boolean}} [how] @returns {string} why it did not begin, or nothing */
+    begin(leaf, home, how) {
       const sets = states.sets(leaf);
       if (sets) states.set(leaf);
       moonless(leaf);
-      const why = sets ? '' : processes.begin(leaf, current(), home);
+      const why = sets ? '' : processes.begin(leaf, current(), home, how);
       update();
       return why;
     },
@@ -124,7 +124,7 @@ export function createPlay({
       for (const leaf of leaves) {
         const why = stays || (can(leaf) ? '' : 'nothing on this page plays it');
         if (why) message(`${leaf.name} did not begin as the scene opened: ${why}.`);
-        else processes.begin(leaf, current(), home, true);
+        else processes.begin(leaf, current(), home, { unasked: true });
       }
       update();
     },

@@ -113,9 +113,10 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
     resume,
     /** Begin what a leaf gives, looked at from a view; `home` is where its seed's stone is. Why it did not begin (what is
      * out of sight cannot, and the page says so), or nothing when it did.
-     * `unasked`: no one began it, so it never turns the view, nor does any part of it.
-     * @param {any} leaf @param {View} view @param {() => number[]} home @param {boolean} [unasked] */
-    begin(leaf, view, home, unasked = false) {
+     * `unasked`: no one began it, so it never turns the view, nor does any part of it. `told`: whoever began it is told so
+     * already, as the answer to their line.
+     * @param {any} leaf @param {View} view @param {() => number[]} home @param {{unasked?: boolean, told?: boolean}} [how] */
+    begin(leaf, view, home, { unasked = false, told = false } = {}) {
       going();
       const kind = kindOf(leaf);
       const layer = kind && kinds[kind];
@@ -148,7 +149,7 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
       playing.controls ??= layer.controls ?? [];
       if (playing.passed) say(playing.passed);
       if (playing.says) speak(playing.says);
-      happened(`${name} began.`);
+      if (!told) happened(`${name} began.`);
       owners.take(one);
       all = [...all, one];
       if (owners.has('light', one)) unpin();
