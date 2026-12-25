@@ -45,8 +45,7 @@ export interface Made {
   x: number;
   z: number;
   facing: number;
-  poses: string[];
-  hold: number;
+  round: string[];
   /** of the body's joints at rest */
   body: number;
   /** metres the ground stands over their place, at `PLACES` about it */

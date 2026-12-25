@@ -118,9 +118,10 @@ export async function createSaying({ reader, current, room, kept, show, motion, 
       const now = current();
       // (the page keeps a look's style as its look)
       const wanted = leaf.look ? [['look', leaf.look.style]] : Object.entries(leaf[kindOf(leaf)]);
-      const changed = wanted
-        .map(([name, to]) => ({ name, from: now[name], to }))
-        .filter(({ from, to }) => JSON.stringify(from) !== JSON.stringify(to));
+      const asked = leaf.change
+        ? [{ name: 'pose', from: now.poses[leaf.change.person], to: leaf.change.pose }]
+        : wanted.map(([name, to]) => ({ name, from: now[name], to }));
+      const changed = asked.filter(({ from, to }) => JSON.stringify(from) !== JSON.stringify(to));
       // (even if it is so now: it may be on its way elsewhere)
       play.begin(leaf);
       const each = changed.map((one) => `${one.name} ${told(one.from)} to ${told(one.to)}`);

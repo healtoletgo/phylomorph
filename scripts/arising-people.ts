@@ -3,7 +3,7 @@
 // those poses, read by the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones
 // for every picture (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
 import { readFileSync } from 'node:fs';
-import { FLESH, played } from '../src/arising/playback.ts';
+import { FLESH, type Played, played } from '../src/arising/playback.ts';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
 import { motionOf } from './arising-motion.ts';
 import type { Within } from './arising-within.ts';
@@ -28,8 +28,7 @@ export interface Person {
   x: number;
   z: number;
   facing: number;
-  poses: readonly string[];
-  hold: number;
+  round: readonly string[];
   age: number;
   skin: { color: readonly number[] };
   clothes: { color: readonly number[] };
@@ -51,9 +50,9 @@ export interface Shown {
   width: number;
   skin: number[];
   clothes: number[];
-  poses: readonly string[];
-  hold: number;
-  /** each of `poses`' number among the shapes */
+  /** the poses they go through, in turn from the one they open in */
+  round: readonly string[];
+  /** each of `round`'s number among the shapes */
   shapes: number[];
   corners: number;
   runs: Record<'places' | 'facings' | 'joints' | 'shares' | 'breath' | 'shapes' | 'triangles', Run>;
@@ -255,6 +254,7 @@ const fours = (moves: Int16Array | undefined, count: number, last: (v: number) =
 export function people(
   given: readonly Person[],
   height: (east: number, north: number) => number,
+  inTime: (person: number, moves: Played) => void,
 ): { shown: Shown[]; bin: Uint8Array; motion: Uint8Array; bodies: Body[] } {
   const motions: Uint8Array[] = [];
   let moved = 0;
@@ -269,7 +269,7 @@ export function people(
     return run;
   };
   const bodies: Body[] = [];
-  const shown = given.map((person): Shown => {
+  const shown = given.map((person, who): Shown => {
     const { h } = body();
     const from = atAge(body(), person.age);
     bodies.push(from);
@@ -285,7 +285,7 @@ export function people(
     roundEyes(from, face, facing);
     const what = (v: number) => (v >= count ? -127 : face[4 * v + 3] === EYE ? 64 : 127);
     const tone = (v: number) => (v >= count ? 0 : ((face[4 * v + 2] as number) - (face[4 * v + 1] as number)) / 255);
-    const names = [...new Set(person.poses)];
+    const names = [...new Set(person.round)];
     const posed = (layer: Exclude<Layer, 'bones'>, key: string): Float32Array => {
       const clip = { kind: 'pose', key } as const;
       const out = new Float32Array(from[layer].pos.length);
@@ -313,6 +313,7 @@ export function people(
     const frame = { rest: from.rest, parents: h.parents };
     const { whole, opens: opening } = motionOf(from, person, middle, height);
     const moves = played(frame, whole);
+    inTime(who, moves);
     for (const { pose, bearer, gap } of moves.floating)
       process.stderr.write(
         `A person cannot be grounded: in ${pose} their ${bearer} is ${(100 * gap).toFixed(1)} cm off.\n`,
@@ -332,7 +333,7 @@ export function people(
     return {
       ...{ x: person.x, z: person.z, facing: person.facing, middle, height: tall, width: 2 * reach },
       ...{ skin: [...person.skin.color], clothes: [...person.clothes.color] },
-      ...{ poses: person.poses, hold: person.hold, shapes: person.poses.map((name) => names.indexOf(name)) },
+      ...{ round: person.round, shapes: person.round.map((name) => names.indexOf(name)) },
       corners,
       runs: {
         places: put(places),

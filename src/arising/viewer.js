@@ -838,8 +838,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
         if (deviceLost) return;
         furnished();
         addAgain();
-        // (a measurement is of the scene at rest)
-        if (study && !query.has('benchmark')) play.open(study.playing, home);
+        if (study) play.open(study.playing, home, query.has('benchmark'));
         ready();
       })
       .catch((error) => fail(error, 'Preparing scene layers'))

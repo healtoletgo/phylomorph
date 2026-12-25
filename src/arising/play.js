@@ -7,7 +7,7 @@ import { message } from './messages.js';
 import { createMotion } from './motion.js';
 import { createPassing } from './passing.js';
 import { createRows } from './process-rows.js';
-import { createProcesses } from './processes.js';
+import { createProcesses, isYours } from './processes.js';
 import { createScorePlayer } from './score-playing.js';
 import { createSilence } from './silence.js';
 import { createStates } from './states.js';
@@ -53,7 +53,7 @@ export function createPlay({
     busy,
   });
   const words = createWords(() => processes);
-  const states = createStates(motion, change);
+  const states = createStates(motion, change, current, owners.act);
   const passing = createPassing(still, arrive, current);
   const authored = () => {
     const day = passing.reached();
@@ -117,12 +117,16 @@ export function createPlay({
       update();
       return why;
     },
-    /** What the scene opens with being played, unless nothing may move or someone has begun something already.
-     * @param {any[]} leaves @param {() => number[]} home */
-    open(leaves, home) {
-      const stays = still() ? 'movement is off' : processes.going().length ? 'something is being played already' : '';
+    /** What the scene opens with being played. One that needs what is yours (the breath, the light) doesn't begin when nothing may move
+     * or you have begun something; nor in a measurement, which is of the scene. The rest is the scene's own life.
+     * @param {any[]} leaves @param {() => number[]} home @param {boolean} measured */
+    open(leaves, home, measured) {
+      const begun = processes.going().length > 0;
       for (const leaf of leaves) {
-        const why = stays || (can(leaf) ? '' : 'nothing on this page plays it');
+        const yours = playedIn(leaf).some((part) => kinds[kindOf(part)]?.needs.some(isYours));
+        if (yours && measured) continue;
+        const stays = still() ? 'movement is off' : begun ? 'something is being played already' : '';
+        const why = (yours && stays) || (can(leaf) ? '' : 'nothing on this page plays it');
         if (why) message(`${leaf.name} did not begin as the scene opened: ${why}.`);
         else processes.begin(leaf, current(), home, { unasked: true });
       }

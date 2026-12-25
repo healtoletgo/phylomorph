@@ -107,10 +107,10 @@ async function loadThings() {
 }
 
 /** @typedef {typeof estuary.weather & {date: string, hour: number, latitude: number, moons: number, snowLine: number,
- *   snow: boolean, look: string, layers: string[]}} State */
+ *   snow: boolean, look: string, layers: string[], poses: string[]}} State */
 const STATE = [
   ...['cumulus', 'windSpeed', 'windFrom', 'windGust', 'visibility', 'aurora', 'mist'],
-  ...['date', 'hour', 'latitude', 'moons', 'snowLine', 'snow', 'look', 'layers'],
+  ...['date', 'hour', 'latitude', 'moons', 'snowLine', 'snow', 'look', 'layers', 'poses'],
 ];
 /** The scene's state: what of a view is not where one looks. It refuses a name that is not its own, for most layers' files
  * are not type checked. @param {State} view @returns {State} */
@@ -166,6 +166,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     ...estuary.weather,
     /** what the people's bodies show of what is within them (within.js) */
     layers: /** @type {string[]} */ ([]),
+    /** the pose each of the people is given */
+    poses: estuary.poses,
     /** how the whole picture is drawn (look.js) */
     look: 'none',
     moons: estuary.moons,
@@ -328,7 +330,13 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const river = waterOf({
       ...{ sections: estuary.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
-    bodies = createBodies(target.light, { people: things.people, bin: things.bodies, still, rocks: things.rocks });
+    bodies = createBodies(target.light, {
+      people: things.people,
+      bin: things.bodies,
+      still,
+      state,
+      rocks: things.rocks,
+    });
     landNow = target.setLevels(river.levels);
     bodies.setLand(landNow);
     if (gone) return;

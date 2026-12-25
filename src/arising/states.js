@@ -9,8 +9,12 @@ const RUN = 5;
 
 /** @typedef {import('./motion.js').Hand} Hand */
 
-/** @param {ReturnType<typeof import('./motion.js').createMotion>} motion @param {(patch: any) => unknown} change */
-export function createStates({ glide, run, grow, weather }, change) {
+/** whose pose there is one of @param {number} person @returns {import('./owners.js').Thing} */
+export const poseThing = (person) => (person ? `pose of person ${person + 1}` : 'pose');
+
+/** @param {ReturnType<typeof import('./motion.js').createMotion>} motion @param {(patch: any) => unknown} change
+ * @param {() => any} current @param {(thing: import('./owners.js').Thing) => void} act what a person takes by it */
+export function createStates({ glide, run, grow, weather }, change, current, act) {
   /** by the kind of leaf @type {Record<string, (of: any, hand?: Hand) => void>} */
   const states = {
     view: ({ pan, tilt, fov }) => glide({ pan, tilt, fov }, TURN),
@@ -19,6 +23,12 @@ export function createStates({ glide, run, grow, weather }, change) {
     weather: (of) => weather(of),
     look: ({ style }) => void change({ look: style }),
     sky: ({ moons }) => void change({ moons }),
+    change({ person, pose }, hand) {
+      if (!hand) act(poseThing(person));
+      const poses = [...current().poses];
+      poses[person] = pose;
+      (hand?.change ?? change)({ poses });
+    },
     body: ({ layers }) => void change({ layers }),
   };
   return {

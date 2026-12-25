@@ -493,14 +493,17 @@ world {
   part someone = person {
     where = @6°/19.5m
     facing = 265°
-    // sitting; a short salute to the sun, without its lunges; then the tree and two more on their feet
-    poses = [
-      "lotus", "standing", "reach", "fold", "plank", "cobra", "dog", "fold", "reach", "standing",
-      "tree", "warrior", "triangle",
-    ]
-    hold = 5s
+    pose = "lotus"
     age = 45
   }
+  // Their yoga: sitting; a short salute to the sun, without its lunges; then the tree and two more on their feet.
+  // Each time is till the next pose is given, the way there and all.
+  let keep = (shape, time) => score {
+    contents = [someone { pose = shape }, silence { duration = time }] }
+  let yoga = score { name = "Yoga"; repeat = forever; contents = [
+    keep("lotus", 16.4s), keep("standing", 10.9s), keep("reach", 7s), keep("fold", 8.6s), keep("plank", 7.6s),
+    keep("cobra", 9s), keep("dog", 9s), keep("fold", 8.3s), keep("reach", 9.2s), keep("standing", 7s),
+    keep("tree", 8s), keep("warrior", 11.7s), keep("triangle", 8.6s)] }
 
   // A seed in the grass beside them: pressed, it opens into leaves.
   part opener = seed {
@@ -569,7 +572,7 @@ world {
   }
 
   // What is being played as it opens.
-  playing = [breathing { name = "Three breaths"; count = 3 }]
+  playing = [yoga, breathing { name = "Three breaths"; count = 3 }]
 
   // Where the eye turns; these never move it.
   views = [

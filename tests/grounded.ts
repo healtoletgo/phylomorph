@@ -220,7 +220,7 @@ function swings(before: ReturnType<typeof about>[], now: ReturnType<typeof about
 /** the solved round as the build keeps it and the page plays it (playback.ts) */
 function playedBack(surface: Surface): Moves {
   const frame = { rest: body.rest, parents: body.h.parents };
-  const made = { key: 'a test', x: 0, z: 0, facing: 0, poses: LOOP, hold: HOLD, body: 0, ground: [] };
+  const made = { key: 'a test', x: 0, z: 0, facing: 0, round: LOOP, body: 0, ground: [] };
   return played(frame, bake(frame, movesOf(body, flesh, LOOP, HOLD, undefined, surface), made));
 }
 function jumps(was: number[][], now: number[][], t: number): string[] {

@@ -231,14 +231,19 @@ test('a scene says what is being played as it opens', () => {
   assert.throws(() => how('bell { name = "One" }'), /Expected List/);
 });
 
-test('a person goes through a list of poses, and holds each', () => {
-  const how = (words) => withLeaf('north', words).people[0];
-  assert.deepEqual([how('').poses, how('').hold], [['standing'], 10]);
-  assert.deepEqual(how('poses = ["lotus", "lotus", "dog"]; hold = 4s').poses, ['lotus', 'lotus', 'dog']);
-  assert.throws(() => how('poses = []'), /one pose or more/);
-  assert.throws(() => how('poses = [3]'), /names of poses/);
-  assert.throws(() => how('hold = 0s'), /over 0 s/);
-  assert.throws(() => how('pose = "lotus"'), /no input "pose"/);
+test('a score gives a person their poses, and no line another than those', () => {
+  const world = (playing, how = 'pose = "lotus"') => withLeaf('north', how, `playing = [${playing}]`);
+  const yoga = (...poses) =>
+    `score { name = "Yoga"; repeat = forever; contents = [${poses.map((one) => `someone { pose = "${one}" }, silence { duration = 9s }`)}] }`;
+  assert.deepEqual(world('', '').people[0].round, ['standing']);
+  assert.deepEqual(world(yoga('dog', 'fold', 'lotus', 'lotus')).people[0].round, ['lotus', 'dog', 'fold']);
+  assert.deepEqual(world(yoga('dog', 'fold')).people[0].round, ['lotus', 'dog', 'fold']);
+  assert.deepEqual(world(yoga('dog')).playing[0].score.contents[0], { change: { person: 0, pose: 'dog' } });
+  assert.throws(() => world(`${yoga('dog', 'fold')}, ${yoga('tree')}`), /Their poses are lotus, dog, fold/);
+  assert.throws(() => world('score { name = "A"; contents = [someone { age = 3 }] }'), /Only a person's pose/);
+  assert.throws(() => world('score { name = "A"; contents = [someone] }'), /changes nothing/);
+  assert.throws(() => world('score { name = "A"; contents = [person { pose = "dog" }] }'), /stands nowhere/);
+  assert.throws(() => world('score { name = "A"; contents = [someone { pose = 3 }] }'), /Expected Text/);
 });
 
 test('a tree whose crown begins above its top is refused, with what to write', () => {

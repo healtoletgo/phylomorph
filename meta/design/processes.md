@@ -15,7 +15,7 @@ Decided by Shawn, 2026-12-24: a **score** is what is written and a **process** i
 
 Wind, clouds and the people's yoga are the scene's own life. A process is something someone began, and can stop.
 
-**Changed by Shawn, 2026-12-25, not built yet:** the yoga is to be a score, and a scene may have a score being played when it opens. So a process is a score being played, whoever or whatever began it, and it shows with the others at the end of the conversation ([the vision](../../design/vision.ts), "It is a conversation in the ordinary sense too"). Where this page says that someone began a process, that a scene cannot begin one by itself, or that the rows are not entries, this holds instead. A scene says what it opens with in [`playing`](opening-score.md). One thing is missing: no part of a score plays a pose.
+**Changed by Shawn, 2026-12-25, built the same day:** the yoga is a score, and a scene may have a score being played when it opens. So a process is a score being played, whoever or whatever began it, and it shows with the others at the end of the conversation ([the vision](../../design/vision.ts), "It is a conversation in the ordinary sense too"). Where this page says that someone began a process, that a scene cannot begin one by itself, or that the rows are not entries, this holds instead. A scene says what it opens with in [`playing`](opening-score.md). The yoga is one since [changes](changes.md).
 
 ## A score
 

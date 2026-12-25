@@ -3,6 +3,7 @@
 // score). A part whose thing has been taken, or that is out of sight, passes as silence.
 import { kindOf, lengthOf } from './lengths.js';
 import { clockOf } from './score.js';
+import { poseThing } from './states.js';
 import { createTime } from './time.js';
 
 /** @typedef {import('./owners.js').Thing} Thing
@@ -16,7 +17,7 @@ const AHEAD = 90;
 const LATE = 2;
 /** The most old changes one step can apply before giving the page a chance to draw. */
 const CATCH_UP = 512;
-/** a moment, whose hour another may take; the rest of what a leaf sets has no owner */
+/** a moment, whose hour another may take, as a change's pose; the rest of what a leaf sets has no owner */
 const MOMENT = 'moment';
 
 /** The leaves of a score that are no score. @param {Leaf} leaf @returns {Leaf[]} */
@@ -82,8 +83,10 @@ function createCursor(read) {
  * @returns {import('./processes.js').Kind}
  */
 export function createScorePlayer({ kinds, clock: page, current, set, sets }) {
-  const needsOf = (/** @type {Leaf} */ leaf) =>
-    kindOf(leaf) === MOMENT ? [/** @type {Thing} */ ('hour')] : (kinds[kindOf(leaf)]?.needs ?? []);
+  const needsOf = (/** @type {any} */ leaf) => {
+    if (leaf.change) return [poseThing(leaf.change.person)];
+    return kindOf(leaf) === MOMENT ? [/** @type {Thing} */ ('hour')] : (kinds[kindOf(leaf)]?.needs ?? []);
+  };
   const usesOf = (/** @type {Leaf} */ leaf) =>
     kindOf(leaf) === 'view' ? [/** @type {Thing} */ ('view')] : (kinds[kindOf(leaf)]?.uses ?? []);
   return {
@@ -116,6 +119,8 @@ export function createScorePlayer({ kinds, clock: page, current, set, sets }) {
       const sounds = createCursor(clock.select(ahead, count));
       const dueLate = leaves.some((leaf) => !ahead(leaf) && lengthOf(leaf) === 0) ? LATE : 0;
       let stopped = false;
+      /** the pose it gave someone last: what a silence after it is for */
+      let given = '';
       /** where one looks as the parts of a step begin: at first as the score was begun from */
       let looks = view;
       let reached = 0; // the time all that was due by has begun
@@ -147,6 +152,7 @@ export function createScorePlayer({ kinds, clock: page, current, set, sets }) {
           const to = /** @type {any} */ (leaf).view;
           if (!to) {
             set(leaf, (thing) => lost.has(thing) || another(thing));
+            given = /** @type {any} */ (leaf).change?.pose ?? given;
             return undefined;
           }
           look(to);
@@ -258,12 +264,13 @@ export function createScorePlayer({ kinds, clock: page, current, set, sets }) {
         lost(thing) {
           lost.add(thing);
           for (const one of on) if (needsOf(one.part.leaf).includes(thing)) let_(one);
-          return goesOn() || on.some((one) => !one.let);
+          return goesOn() || on.some((one) => !one.let && !silent(one.part.leaf));
         },
         stage: () => on.map(({ playing }) => playing.stage?.()).findLast(Boolean) ?? null,
         find: (...at) => on.some(({ playing }) => playing.find?.(...at)),
         progress() {
           const one = shown();
+          if (given && (!one || silent(one.part.leaf))) return given;
           if (!one) return '';
           return [one.part.leaf.name, one.playing.progress?.()].filter(Boolean).join(', ');
         },

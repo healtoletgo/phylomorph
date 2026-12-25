@@ -2,12 +2,12 @@
 // build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
 import { plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
-import type { Grown, Seed } from '../src/landfall/form/eval.ts';
+import type { Grown, Person, Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
-import { forPage } from './arising-leaves.ts';
+import { forPage, rehearse } from './arising-leaves.ts';
 import { meetings, type Things } from './arising-meetings.ts';
 import { people, type Shown } from './arising-people.ts';
 import { type Within, within } from './arising-within.ts';
@@ -46,7 +46,10 @@ export async function things(): Promise<{
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
-  const { shown, bin, motion, bodies } = people(w.people, await heightOf());
+  const begun = [...w.scores.here, ...w.playing, ...w.seeds.flatMap((one) => one.leaves)];
+  const { shown, bin, motion, bodies } = people(w.people, await heightOf(), (i, moves) =>
+    rehearse(begun, i, (w.people[i] as Person).round, moves.stretches),
+  );
   const { runs, bin: inside } = await within(bodies);
   // each way of looking once, and each plant's number among them (src/arising/plant-looks.js)
   const looks = new Map<string, number>();

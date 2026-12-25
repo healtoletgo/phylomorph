@@ -448,16 +448,15 @@ let shoot = object {
   input name: Text
   input leaves: List
 }
-// A person: where they are, the bearing they face, the poses they go through, over and over, holding each so long, and
-// their age in years, 1 to 90, which their height follows. where and facing are the first pose's. The poses' names
-// are the body's; one it does not know is refused with the full list. With one pose, they keep to it.
+// A person: where they are, the bearing they face, the pose they are in, and their age in years, 1 to 90, which their
+// height follows. A score can give them another pose: someone { pose = "tree" }. where and facing are the pose's they
+// open in. The poses' names are the body's; one it does not know is refused with the full list.
 let skinMatter = matter(color(0.56, 0.0823, 54.67°, 1), 0.6, 0)
 let clothesMatter = matter(color(0.7577, 0.0486, 72.25°, 1), 0.9, 0)
 let person = object {
   input where: Place
   input facing: Angle = 0°
-  input poses: List = ["standing"]
-  input hold: Time = 10s
+  input pose: Text = "standing"
   input age: Number = 30
   input skin: Matter = skinMatter
   input clothes: Matter = clothesMatter

@@ -2,6 +2,8 @@
 // takes seconds, so what was solved is kept until something it is made from changes: the person, their round, the
 // land's heights, the body or the solver. A change anywhere else in the scene costs nothing here.
 import { readFileSync } from 'node:fs';
+// @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
+import { REST } from '../src/arising/follows.js';
 import { movesOf, type Rig, smooth } from '../src/arising/moves.ts';
 import { bake, bodySum, type Made, PLACES } from '../src/arising/playback.ts';
 import type { Body } from '../src/phylomorph/body.ts';
@@ -27,8 +29,7 @@ export interface Mover {
   x: number;
   z: number;
   facing: number;
-  poses: readonly string[];
-  hold: number;
+  round: readonly string[];
   age: number;
 }
 /** all of a motion, and only the pose it opens in */
@@ -46,12 +47,12 @@ function solved(from: Body, person: Mover, middle: readonly [number, number], he
   const surface = (east: number, south: number) => height(person.x + east, -person.z - south) - floor;
   const made: Made = {
     key,
-    ...{ x: person.x, z: person.z, facing: person.facing, poses: [...person.poses], hold: person.hold },
+    ...{ x: person.x, z: person.z, facing: person.facing, round: [...person.round] },
     ...{ body: bodySum(from.rest), ground: PLACES.map(([east, south]) => surface(east, south)) },
   };
   const flesh = { ...from.skin, fit: (pose: string) => from.fits.skin.get(pose) };
-  const moves = movesOf(from as Rig, flesh, person.poses, person.hold, stands, surface);
-  smooth(moves, person.poses);
+  const moves = movesOf(from as Rig, flesh, person.round, REST, stands, surface);
+  smooth(moves, person.round);
   const frame = { rest: from.rest, parents: from.h.parents };
   return { whole: bake(frame, moves, made), opens: bake(frame, moves, made, true) };
 }

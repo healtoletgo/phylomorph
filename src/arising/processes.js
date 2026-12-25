@@ -24,6 +24,10 @@ import { createTime } from './time.js';
  * @typedef {import('./owners.js').Owner & {kind: string, time: import('./time.js').Time, playing: Playing, stopped: boolean, unasked?: boolean}} Process
  */
 
+/** what is of the one who looks, and not of the scene @type {readonly Thing[]} */
+const YOURS = ['breath', 'light', 'view'];
+export const isYours = (/** @type {Thing} */ thing) => YOURS.includes(thing);
+
 /**
  * @param {{kinds: Record<string, Kind>, clock: () => number, owners: ReturnType<typeof import('./owners.js').createOwners>,
  *   current: () => any, turn: (view: View, taken: () => boolean) => void, unpin: () => void,
@@ -157,13 +161,14 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
       if (playing.view) lead(one, playing.view);
       return '';
     },
-    /** Someone has said or begun something of their own: what no one began ends, and is out of their way. */
+    /** Someone has said something: they take what is theirs from what no one began. What else goes on in the scene stays. */
     giveWay() {
-      for (const one of going()) if (one.unasked) stop(one, `${one.name} ended, for something was said.`);
+      for (const one of going())
+        if (one.unasked) for (const thing of YOURS) if (owners.has(thing, one)) owners.act(thing);
     },
-    /** Stop the newest that is not stopped yet. Whether there was one. */
+    /** Stop the newest that is not stopped yet, and is yours: begun by you, or that needs what is yours. Whether there was one. */
     stopNewest() {
-      const one = going().findLast(({ stopped }) => !stopped);
+      const one = going().findLast(({ stopped, unasked, needs }) => !stopped && (!unasked || needs.some(isYours)));
       return one ? stop(one) : false;
     },
     /** A press at a place of the picture (pixels): whether it was on one, and stop it. */

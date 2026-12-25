@@ -11,7 +11,7 @@ const body = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.
 const poses = ['standing', 'tree'];
 const solved = movesOf(body, { ...body.skin, fit: () => undefined }, poses, 1);
 const frame = { rest: body.rest, parents: body.h.parents };
-const made = { key: 'a test', x: 0, z: 0, facing: 0, poses, hold: 1, body: bodySum(body.rest), ground: [] };
+const made = { key: 'a test', x: 0, z: 0, facing: 0, round: poses, body: bodySum(body.rest), ground: [] };
 const whole = bake(frame, solved, made);
 type Moves = { at: (t: number) => { bones: { wp: ArrayLike<number>[] } } };
 /** the furthest any joint is in one from where it is in the other, metres */

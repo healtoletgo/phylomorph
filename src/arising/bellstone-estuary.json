@@ -18,6 +18,7 @@
   "opening": { "date": "2026-06-21", "hour": 10 },
   "growth": { "grown": 1 },
   "moons": 1,
+  "poses": ["lotus"],
   "views": [
     { "name": "Framed saddle", "pan": 9, "tilt": 8, "fov": 40 },
     { "name": "Single summit", "pan": 26, "tilt": 14, "fov": 24 },
@@ -55,7 +56,95 @@
     ],
     "here": []
   },
-  "playing": [{ "name": "Three breaths", "breathing": { "count": 3, "inhale": 4, "exhale": 6 } }],
+  "playing": [
+    {
+      "name": "Yoga",
+      "score": {
+        "contents": [
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "lotus" } }, { "silence": { "duration": 16.4 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "standing" } }, { "silence": { "duration": 10.9 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "reach" } }, { "silence": { "duration": 7 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "fold" } }, { "silence": { "duration": 8.6 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "plank" } }, { "silence": { "duration": 7.6 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "cobra" } }, { "silence": { "duration": 9 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "dog" } }, { "silence": { "duration": 9 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "fold" } }, { "silence": { "duration": 8.3 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "reach" } }, { "silence": { "duration": 9.2 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "standing" } }, { "silence": { "duration": 7 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "tree" } }, { "silence": { "duration": 8 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "warrior" } }, { "silence": { "duration": 11.7 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "person": 0, "pose": "triangle" } }, { "silence": { "duration": 8.6 } }],
+              "repeat": 1
+            }
+          }
+        ],
+        "repeat": "forever"
+      }
+    },
+    { "name": "Three breaths", "breathing": { "count": 3, "inhale": 4, "exhale": 6 } }
+  ],
   "materials": {
     "base": [0.3140830650917517, 0.39064294512971115, 0.15937952968794689],
     "rock": [0.4686390719940227, 0.4276089361416342, 0.36615676782501305],

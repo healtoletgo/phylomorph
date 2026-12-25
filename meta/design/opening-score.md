@@ -23,7 +23,8 @@ playing = [breathing { name = "Three breaths"; count = 3 }]
 - **Sound.** A browser lets nothing sound before the first touch. What begins unasked waits for one, and sounds from where it
   then is: no audio is opened before that, and a stroke already past is not sounded late. That is a note in the
   conversation, not words over the picture.
-- Not here: the person's yoga as a score. No leaf plays a pose yet.
+- The person's yoga is one of them ([changes](changes.md)). What needs nothing of yours begins even so when movement is off, and in a
+  benchmark.
 
 ```
 Language check

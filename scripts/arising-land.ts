@@ -151,6 +151,7 @@ const fixture = {
   opening,
   growth,
   moons,
+  poses: world.people.map(({ pose }) => pose),
   views: world.views,
   scores: { anywhere: world.scores.anywhere.map(forPage), here: world.scores.here.map(forPage) },
   playing: world.playing.map(forPage),

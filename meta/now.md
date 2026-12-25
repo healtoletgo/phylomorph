@@ -16,8 +16,10 @@
 
 ## Next
 
-**PAUSED by Shawn, 2026-12-25, after b83da4ea.** Start nothing until he says so; the loop below is how to go on then. The
-report he asked for is `design/report.ts`, live at `/report/`; its review says an agent in the scene comes first.
+**Shawn, 2026-12-25: go ahead with four steps that make the language and the kernel smaller, with the picture and the speed the same or
+better (`meta/design/changes.md`).** They come before the loop below. Step 1 is built: the yoga is a score. It made
+the evaluator 98 lines longer, so step 2 (one way to change something) has to give those back and more: seven leaf kinds to one.
+First settle, with Orin, whether a change is only what is written or the whole thing (that page, “From the review”).
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 
@@ -33,12 +35,10 @@ on screen is one of them.
 Rounds 2 to 5 are done: plants are said, removed and become; the breath stays before you as you turn; a said thing is changed by
 saying `part` and its name again (`meta/design/said-parts.md`). **Round 6, from the sixth review** (on top of `meta/vision-log.md`):
 
-- **Tried, not built:** the breath with no ball, shown by the wind (6 m/s less, 9 more) and the light (16% brighter). In film of
-  one picture a second it reads as a cloud passing; the grass's lean doesn't show at that distance. The ball stays.
 - **Done:** move 3 (the opening breath ends when a line is said) and its plain faults.
 - **Not begun:** its move 1, saying a part again is its becoming, and stays (design to Orin first). Move 2 waits for Shawn: should
   the hour and weather one left be there on return?
-- **Kept from round 4:** a shadow alone writes words on snow (tried, not built). The person's yoga isn't a score yet.
+- **Kept from round 4:** a shadow alone writes words on snow (tried, not built).
 
 ## Waiting for Shawn
 

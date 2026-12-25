@@ -1,6 +1,7 @@
 // The people's bodies as they are now: their bones, worked out once a picture from the poses they go through (moves.ts),
 // which everything that shows them is laid over: their skin and clothes (people.js), what is within them (within.js),
 // their drops (becoming.js), the light that goes down them (attending.js) and what a press finds (touched.js).
+import { createFollowing } from './follows.js';
 import { allocator } from './gpu.js';
 import { message } from './messages.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
@@ -49,7 +50,7 @@ fn carried(by: mat2x4f, p: vec3f) -> vec3f {
  * @param {any} person @param {any} made playback.ts's `Made` @param {Float32Array} rest
  * @param {(east: number, south: number) => number} surface */
 function otherwise(person, made, rest, surface) {
-  const round = (/** @type {any} */ of) => JSON.stringify([of.x, of.z, of.facing, of.poses, of.hold]);
+  const round = (/** @type {any} */ of) => JSON.stringify([of.x, of.z, of.facing, of.round]);
   if (round(made) !== round(person)) return 'another person or round';
   if (Math.abs(made.body - bodySum(rest)) > 2) return 'another body';
   const off = Math.max(...PLACES.map(([east, south], i) => Math.abs(surface(east, south) - made.ground[i])));
@@ -92,10 +93,11 @@ const FAR = 150;
 
 /**
  * @param {{device: GPUDevice, stats: any, view: () => Float32Array}} context
- * @param {{people: any[], bin: ArrayBuffer, still: () => boolean, rocks: any[]}} given things.json's
+ * @param {{people: any[], bin: ArrayBuffer, still: () => boolean, rocks: any[],
+ *   state: () => {poses: string[]}}} given things.json's
  *   and people.bin; all stop where they are with Still, and one while `stopped` says so
  */
-export function createBodies({ device, stats, pictureValues }, { people, bin, still, rocks }) {
+export function createBodies({ device, stats, pictureValues }, { people, bin, still, rocks, state }) {
   /** for each person: how much of them has left as drops, 0 to 1, and whether they stop for it (becoming.js says both) */
   const left = people.map(() => 0);
   const stopped = people.map(() => false);
@@ -128,10 +130,10 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       whole: false,
       bound: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
       values: new Float32Array(NUMBERS),
-      /** how long the clock ran while they were stopped, seconds */
-      lost: 0,
-      /** where in their moves they should be, seconds */
-      due: 0,
+      /** where in their moves they are, on the way to the pose they were given */
+      follows: createFollowing(person.round, moves.stretches),
+      /** how long they have lived, which their breath goes by, seconds */
+      lived: 0,
       hidden: false,
       now: /** @type {Now|null} */ (null),
     };
@@ -139,11 +141,11 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   let clock = NaN;
 
-  /** @param {typeof all[number]} one @param {number} t */
-  function place(one, t) {
+  /** @param {typeof all[number]} one */
+  function place(one) {
     if (!land) throw new Error('Bodies: set the land (setLand) before they are drawn.');
     const { person } = one;
-    const { bones, from, to, amount } = one.moves.at(t);
+    const { bones, from, to, amount } = one.moves.at(one.follows.at());
     let [w, e, n, s, top, far] = [Infinity, -Infinity, -Infinity, Infinity, -Infinity, 0];
     for (const [x, y, z] of bones.wp) {
       [w, e, s, n] = [Math.min(w, x), Math.max(e, x), Math.min(s, -z), Math.max(n, -z)];
@@ -159,9 +161,9 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       far = Math.max(far, Math.hypot(foot[0] + x - east, foot[1] + y - middle[1], foot[2] - z - north));
     const old = one.now;
     const moved = !old || old.dq.some((x, i) => x !== bones.dq[i]);
-    const breath = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / CIRCLE);
+    const breath = 0.5 - 0.5 * Math.cos((2 * Math.PI * one.lived) / CIRCLE);
     one.now = {
-      ...{ t, foot, middle, reach: far + FLESH, height, width: Math.max(e - w, n - s) + 2 * FLESH },
+      ...{ t: one.lived, foot, middle, reach: far + FLESH, height, width: Math.max(e - w, n - s) + 2 * FLESH },
       ...{ from: a, to: b, amount, breath, dq: bones.dq, turns: (old?.turns ?? 0) + Number(moved) },
     };
     one.values.set([...foot, breath, ...middle, far + FLESH, amount]);
@@ -178,7 +180,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
   /** where they are now, seen or not @param {number} i @returns {Now} */
   function now(i) {
     const one = all[i];
-    if (one && one.now?.t !== one.due) place(one, one.due);
+    if (one && one.now?.t !== one.lived) place(one);
     return last(i);
   }
   /** one place of the body at rest where it is now, from the Eye @param {number} i */
@@ -209,15 +211,17 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
      * as they were, and is where they should be when they next show */
     step(seen) {
       const { 17: at } = pictureValues();
-      const gone = Number.isNaN(clock) ? 0 : at - clock;
-      if (Number.isNaN(clock)) for (const one of all) one.lost = at;
+      const gone = Number.isNaN(clock) ? 0 : Math.max(0, at - clock);
       clock = at;
+      const { poses } = state();
       all.forEach((one, i) => {
-        const { x, z, hold } = one.person;
-        if (still() || stopped[i] || Math.hypot(x, z) > FAR) one.lost += gone;
-        // (till their moves have come they go no further than the pose they open in is held)
-        if (!one.whole) one.lost = Math.max(one.lost, at - hold);
-        one.due = Math.max(0, at - one.lost);
+        const { x, z } = one.person;
+        one.follows.take(poses[i]);
+        if (!still() && !stopped[i] && Math.hypot(x, z) <= FAR) {
+          one.lived += gone;
+          // (till their moves have come they stay in the pose they open in)
+          if (one.whole) one.follows.go(gone);
+        }
         if (seen(i)) now(i);
       });
     },
@@ -234,7 +238,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
         if (other)
           message(`The motion of the person at ${x.toFixed(1)} m east was made for ${other}. Run npm run arising.`);
         said(one.person, one.moves.floating, given, surface, rocks);
-        place(one, one.due);
+        place(one);
       }
     },
     /** All of their moves, motion.bin's, once it has come. @param {ArrayBuffer} motion */
