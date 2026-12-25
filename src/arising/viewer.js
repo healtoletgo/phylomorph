@@ -505,7 +505,9 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     const paused = play.day();
     const day = paused === null ? [] : [choice(paused ? 'Let the day go on' : 'Pause the day', play.toggleDay)];
     // (some wait for what plays them to be made)
-    const scores = [...estuary.scores.anywhere, ...(study?.scores.here ?? [])].filter(play.can);
+    const scores = [...estuary.scores.anywhere, ...(study?.scores.here ?? []), ...(study?.playing ?? [])].filter(
+      play.can,
+    );
     const legend = /** @type {Element} */ (menu.querySelector('legend'));
     menu.replaceChildren(legend, ...day, ...scores.map((leaf) => choice(leaf.name, () => play.begin(leaf, home))));
     menu.hidden = false;
@@ -832,6 +834,8 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
         if (deviceLost) return;
         furnished();
         addAgain();
+        // (a measurement is of the scene at rest)
+        if (study && !query.has('benchmark')) play.open(study.playing, home);
         ready();
       })
       .catch((error) => fail(error, 'Preparing scene layers'))

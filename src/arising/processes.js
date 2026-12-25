@@ -113,8 +113,9 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
     resume,
     /** Begin what a leaf gives, looked at from a view; `home` is where its seed's stone is. Why it did not begin (what is
      * out of sight cannot, and the page says so), or nothing when it did.
-     * @param {any} leaf @param {View} view @param {() => number[]} home */
-    begin(leaf, view, home) {
+     * `unasked`: no one began it, so it never turns the view, nor does any part of it.
+     * @param {any} leaf @param {View} view @param {() => number[]} home @param {boolean} [unasked] */
+    begin(leaf, view, home, unasked = false) {
       going();
       const kind = kindOf(leaf);
       const layer = kind && kinds[kind];
@@ -131,10 +132,12 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
         say(playing.hidden);
         return playing.hidden;
       }
+      const has = (/** @type {readonly import('./owners.js').Thing[]} */ things) =>
+        unasked ? things.filter((thing) => thing !== 'view') : things;
       /** @type {Process} */
       const one = {
-        ...{ kind, name, time, playing, stopped: false, needs: playing.needs ?? layer.needs },
-        uses: playing.uses ?? layer.uses,
+        ...{ kind, name, time, playing, stopped: false, needs: has(playing.needs ?? layer.needs) },
+        uses: has(playing.uses ?? layer.uses),
         lost(thing, to) {
           if (one.stopped) return;
           if (alone(one, () => one.playing.lost?.(thing)))

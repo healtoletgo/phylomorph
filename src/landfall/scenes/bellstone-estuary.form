@@ -568,6 +568,9 @@ world {
     ]
   }
 
+  // What is being played as it opens.
+  playing = [breathing { name = "Three breaths"; count = 3 }]
+
   // Where the eye turns; these never move it.
   views = [
     view { name = "Framed saddle"; pan = 9°; tilt = 8°; fov = 40° },

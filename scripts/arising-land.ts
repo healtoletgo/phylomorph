@@ -153,6 +153,7 @@ const fixture = {
   moons,
   views: world.views,
   scores: { anywhere: world.scores.anywhere.map(forPage), here: world.scores.here.map(forPage) },
+  playing: world.playing.map(forPage),
   materials: {
     base: world.matter.color,
     rock: rock.matter.color,

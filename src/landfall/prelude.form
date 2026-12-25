@@ -457,7 +457,9 @@ let world = object {
   input eyeHeight: Length = 1.7m
   input latitude: Angle = 40°
   input views: List = []
+  // scores: what may be begun in it, beside those of any world. playing: what is being played already as it opens
   input scores: List = []
+  input playing: List = []
   input matter: Matter = plain
 }
 

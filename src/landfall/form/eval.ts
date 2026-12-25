@@ -1411,6 +1411,8 @@ export interface World {
   views: { name: string; pan: number; tilt: number; fov: number }[];
   /** what can be begun from the page's own menu: the prelude's scores, in any world, and this one's own */
   scores: { anywhere: Leaf[]; here: Leaf[] };
+  /** what is being played as the scene opens */
+  playing: Leaf[];
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { radii?: number[]; x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
   /** the words that stand in it */
@@ -2148,6 +2150,22 @@ function scoresIn(list: Value | undefined, owner: string, at: Span): Leaf[] {
     leafForm(item) === 'shoot' ? wrong('no shoot, which is a menu') : namedLeaf(item, wrong, 'scores', at),
   );
 }
+/** the leaves that only say how things are, or where one looks: nothing plays one by itself */
+const STATES: readonly string[] = ['view', 'moment', 'growth', 'weather', 'body', 'sky', 'look', 'shoot'];
+/** What a scene opens with being played (meta/design/opening-score.md). */
+function playingIn(scene: Obj): Leaf[] {
+  const own = lookup(scene, 'playing');
+  if (!own) return [];
+  const eg = 'Write playing = [breathing { name = "Three breaths"; count = 3 }].';
+  const wrong = (written: string): never =>
+    fail('type-mismatch', own.span, `What the world opens with (playing) needs ${written}.`, eg);
+  return worldValue(scene, 'playing', 'list', own.span).items.map((item) => {
+    const leaf = leafForm(item);
+    if (leaf && STATES.includes(leaf))
+      wrong(`what goes on for a time, and a ${leaf} does not; a score can hold one, unless it is a shoot`);
+    return namedLeaf(item, wrong, 'playing', own.span);
+  });
+}
 function nameOf(item: Obj, at: Span): string | undefined {
   const said = lookup(item, 'name')?.expr ? given(item, 'name', at) : undefined;
   return said?.t === 'str' && said.v.trim() ? said.v : undefined;
@@ -2727,8 +2745,9 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     anywhere: scoresIn(preludeScores.get(scene), 'the prelude', at),
     here: scoresIn(own ? read(scene, 'scores', at) : undefined, 'the world', own?.span ?? at),
   };
+  const playing = playingIn(scene);
   stood.set(scene, { people: peopleForms, sky });
-  for (const leaves of [scores.anywhere, scores.here, ...seeds.map((one) => one.leaves)])
+  for (const leaves of [scores.anywhere, scores.here, playing, ...seeds.map((one) => one.leaves)])
     listed(leaves, views, peopleForms, sky, at);
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? plain(first, 'A river') : undefined,
@@ -2745,6 +2764,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     stands,
     views,
     scores,
+    playing,
     height: get(ground, 'height', 'field').node,
     matter: plain(ground, 'The ground'),
     soil: bareIn(ground, 'soil', "The ground's soil", at),

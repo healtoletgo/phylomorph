@@ -43,6 +43,24 @@ function createHold() {
   };
 }
 
+/** Do this at the first touch or key, in that very event, as an iPhone needs; at once if there has been one. No browser lets a
+ * page sound before. @param {() => void} act @returns {boolean} whether it was done at once */
+function onceTouched(act) {
+  const touched = () => navigator.userActivation?.hasBeenActive ?? true;
+  if (touched()) {
+    act();
+    return true;
+  }
+  const kinds = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+  function tried() {
+    if (!touched()) return; // (a finger that drags is not one, to a browser)
+    for (const kind of kinds) window.removeEventListener(kind, tried, true);
+    act();
+  }
+  for (const kind of kinds) window.addEventListener(kind, tried, true);
+  return false;
+}
+
 /** @param {HTMLInputElement} volume the page's own control */
 export function createSounds(volume) {
   let audio = /** @type {{context: AudioContext, out: AudioNode, hold: ReturnType<typeof createHold>}|null} */ (null);
@@ -127,11 +145,14 @@ export function createSounds(volume) {
     };
     all.add(one);
     // (its error ends what sounds, which has begun by then)
-    sound().catch((error) =>
-      alone(() => {
-        throw error;
-      }),
-    );
+    const start = () =>
+      void sound().catch((error) =>
+        alone(() => {
+          throw error;
+        }),
+      );
+    // (what began by itself is let sound by the first touch, from where it then is)
+    if (!onceTouched(() => over || start())) message(`${name} will sound once you touch the page.`);
     return one;
   }
   // (a call, or another app, may have taken the sound while the page was out of sight)

@@ -222,6 +222,15 @@ test("the prelude's scores can be begun in any world", () => {
   assert.deepEqual(scores.here, []);
 });
 
+test('a scene says what is being played as it opens', () => {
+  assert.deepEqual(withLeaf('north').playing, []);
+  const how = (list) => withLeaf('north', '', `playing = ${list}`).playing;
+  assert.equal(how('[breathing { name = "Three"; count = 3 }]')[0].breathing.count, 3);
+  assert.throws(() => how('[north]'), /goes on for a time, and a view does not/);
+  assert.throws(() => how('[bell {}]'), /a name for each leaf/);
+  assert.throws(() => how('bell { name = "One" }'), /Expected List/);
+});
+
 test('a person goes through a list of poses, and holds each', () => {
   const how = (words) => withLeaf('north', words).people[0];
   assert.deepEqual([how('').poses, how('').hold], [['standing'], 10]);

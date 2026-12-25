@@ -3,6 +3,7 @@
 // begins. Every scene has them; what may be begun grows as what stands in it is made (choices.js).
 import { createWords } from './breathing-words.js';
 import { kindOf } from './lengths.js';
+import { message } from './messages.js';
 import { createMotion } from './motion.js';
 import { createPassing } from './passing.js';
 import { createRows } from './process-rows.js';
@@ -101,6 +102,8 @@ export function createPlay({
     const why = sky?.moons > 0 && outOfSight({ ...current(), moons: sky.moons }, 1);
     if (why) words.say(why);
   }
+  /** Whether everything a leaf plays has something here that plays it. @param {Leaf} leaf */
+  const can = (leaf) => playedIn(leaf).every((part) => states.sets(part) || kindOf(part) in kinds);
   window.setInterval(update, 120);
   return {
     ...{ motion, words, processes, passing, states, update, moonless },
@@ -114,8 +117,18 @@ export function createPlay({
       update();
       return why;
     },
-    /** Whether everything a leaf plays has something here that plays it. */
-    can: (/** @type {Leaf} */ leaf) => playedIn(leaf).every((part) => states.sets(part) || kindOf(part) in kinds),
+    /** What the scene opens with being played, unless nothing may move or someone has begun something already.
+     * @param {any[]} leaves @param {() => number[]} home */
+    open(leaves, home) {
+      const stays = still() ? 'movement is off' : processes.going().length ? 'something is being played already' : '';
+      for (const leaf of leaves) {
+        const why = stays || (can(leaf) ? '' : 'nothing on this page plays it');
+        if (why) message(`${leaf.name} did not begin as the scene opened: ${why}.`);
+        else processes.begin(leaf, current(), home, true);
+      }
+      update();
+    },
+    can,
     /** Whether the day passes: `null` with none, or whether it is paused. */
     day: () => day()?.time.paused() ?? null,
     /** The play button: begin the day's passing, or pause it, or let it go on. */

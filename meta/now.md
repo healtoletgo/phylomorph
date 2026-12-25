@@ -33,7 +33,10 @@ Round 4, from the fourth review:
   Plants and people can't be added yet.
 - **Done, move 2:** the build says so when the scene places a plant or words in water or in a rock, and where it is clear near
   by (`scripts/arising-meetings.ts`); a said line's answer says it too (`src/arising/room.js`).
-- **Next:** move 3, something from the body at the opening, from a leaf that exists; then the wild idea, a word only a shadow.
+- **Done, move 3:** the scene opens with three breaths, `playing = [breathing { … }]` (`meta/design/opening-score.md`). Nothing
+  sounds before the first touch. The person's yoga isn't a score yet: no leaf plays a pose.
+- **Next:** the review's other faults (bending over four stones turns to drops untold; “becoming began.” doesn't say what
+  becomes what; keeping a note deletes the refused line), the wild idea, a word only a shadow, then the fifth review.
 
 ## Waiting for Shawn
 
