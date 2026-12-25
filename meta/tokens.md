@@ -563,3 +563,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-24 | orin (Opus) | Intent review: authoring and expression | 228,216 | principles |
 | 2026-12-24 | orin (Opus) | Intent review: demand and dependencies | 293,503 | principles |
 | 2026-12-24 | critic | Intent review: the experience itself | 172,554 | principles |
+| 2026-12-25 | orin (Opus) | The words of the vision page | 140,983 | vision |
+| 2026-12-25 | orin (Opus) | The corrected vision page and its glossary, before publishing | 135,299 | vision |

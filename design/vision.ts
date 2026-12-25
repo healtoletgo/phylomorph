@@ -1,78 +1,93 @@
 // The vision, at /vision/: what Phylomorph is for and the shape every version should come closer to. Written for two
 // readers, its author and a language model about to work on it. meta/principles.md says how to decide; this says what
-// is being made. The sketches show the kind of language wanted: their spelling is not decided.
+// is being made. The sketches use today's language where it has the word; what they add is named under them.
+//
+// Language check. Words: new in the sketches, and named under them, are thought, about, glow, breath and black. A score is what is written and a process is one being played, so there is no script
+// (processes.md); the random seed is `number`, since a `seed` is the stone that opens (seed.md); "field" stays an
+// expression of place, "form" anything that can appear, "view" where you face, "the model" the design's concepts, so
+// the AI is always "the language model". Waiting on Shawn: archetype or kind, primitive or basic operation, and whether
+// the voice in the mind is the companion.
 import fs from 'node:fs';
 import { arr, box, fig, svg, table, txt, ul } from './lib.ts';
+import { WORDS } from './meta.ts';
 import { searchTheDesign, shell } from './shore.ts';
 
 const shape = svg(
   900,
   372,
-  'You, a script and a language model all speak one language to one scene. The scene is worked out, as it is asked for, into the field you experience. Where your attention goes, and what went wrong, come back to the speakers.',
+  'You, a score being played, and a language model all speak one language to one scene. The scene is worked out, as it is asked for, into what you experience. Where your attention goes, and what went wrong, come back to the speakers.',
   box(10, 40, 210, 70, 'You', 'look, touch, speak') +
-    box(10, 136, 210, 70, 'A script', 'acts as time passes') +
+    box(10, 136, 210, 70, 'A process', 'a score being played') +
     box(10, 232, 210, 70, 'A language model', 'a voice in the mind') +
     arr('M220 75 344 140') +
     arr('M220 171H344') +
     arr('M220 267 344 202') +
     txt(236, 60, 'one language', 'style="font-size:14px"') +
-    box(350, 116, 200, 110, 'The scene', 'a world, a mind,|and attention', 'good') +
+    box(350, 116, 200, 110, 'The scene', 'forms of world and mind,|and how they relate', 'good') +
     arr('M550 171H680', 'worked out only', 615, 140) +
     txt(615, 158, 'as it’s asked for', 'text-anchor="middle" style="font-size:14px"') +
-    box(686, 116, 204, 110, 'The field', 'what you see, hear|and feel around you') +
+    box(686, 116, 204, 110, 'The experience', 'what you see, hear|and feel around you') +
     arr('M788 226V340H115V308', 'what is here, where your attention went, and what didn’t work', 452, 330),
 );
 
+/** a word's meaning from the design's own list (meta.ts), so a definition is written once */
+const meaning = (term: string) => {
+  const w = WORDS.find((x) => x.term === term);
+  if (!w)
+    throw new Error(`design/vision.ts: the glossary takes "${term}" from WORDS in design/meta.ts, and it isn't there`);
+  return w.meaning;
+};
+const words = (rows: string[][]) => table(['Word', 'What it means here', 'Alternatives'], rows);
+
 const sections: [id: string, title: string, body: string][] = [
   [
-    'field',
-    '1. One field around a still eye',
-    '<p>A moment of experience is a composition. Some of it comes from the world: mountains, water, light, sound. Some comes from the mind: images, words, voices, a bell, a pulse in the hand. <b>Attention</b> decides what is in focus and how it is framed. The scene describes all three, so the world is only one part of a scene.</p>' +
+    'experience',
+    '1. One experience around a fixed Eye',
+    '<p>A moment of experience is a composition. Some of it comes from the world: mountains, water, light, sound. Some comes from the mind: images, words, voices, a bell, a pulse in the hand. <b>Attention</b> decides what is in focus and how it is framed. A scene describes what may arise from both and what may draw your attention, so the world is only one part of a scene.</p>' +
       ul([
-        '<b>The eye never moves.</b> You turn, and you zoom. The picture is the inside of a sphere, and nothing has to be a 3D mesh. Shadows, reflections, haze and what hides what still have to be right.',
+        '<b>The Eye never moves.</b> You turn, and you zoom. The picture is the inside of a sphere, and nothing has to be a 3D mesh. Shadows, reflections, haze and what hides what still have to be right.',
         '<b>Nature comes first,</b> because we are made for it and it keeps us in the immediate. When nature is convincing, a river running uphill or a black sun that still gives light feels like a dream and not a mistake.',
-        '<b>A thought is anything that arises:</b> a sentence, a face, a sound, a warning. Three settings tell one from another. <i>Where it belongs:</i> to the world, like a memory on a mountain that leaves as you turn away; to your body, like your hands; or to your gaze, wherever you look. <i>How strongly it draws you:</i> from a glimmer at the edge to words in the centre. <i>How it ends:</i> by itself, when you dismiss it, or when whatever put it there stops.',
-        '<b>Attention is shared.</b> The mind can draw it, by placing a thought or by turning and zooming the view. You can always turn away. It may draw you, but never hold you.',
-        '<b>Controls belong to the scene too.</b> Some are objects in the world, like a menu made of leaves. Some are ordinary HTML, like a drawer, because that is better for reading and typing. One scene has a compass and another has nothing at all.',
+        '<b>A thought is a form that comes to mind:</b> a sentence, a face, a sound, a warning. Three settings tell one from another. <i>Where it belongs:</i> to the world, like a memory on a mountain that leaves as you turn away; to your body, like your hands; or to your view, wherever you turn. <i>How strongly it draws you:</i> from a glimmer at the edge to words in the centre. <i>How it ends:</i> by itself, when you dismiss it, or when whatever put it there stops.',
+        '<b>You and a language model share control of attention.</b> You turn, zoom, select and dismiss. The language model works behind the scenes: it places thoughts, makes them stronger or fainter, and turns or zooms the view to frame something. Either can act at any time. When both do, you win: the moment you move, its movement stops.',
+        '<b>Controls belong to the scene too.</b> Some are forms in the world, like a menu made of leaves. Some are ordinary HTML, like a drawer, because that is better for reading and typing. One scene has Orient, the instrument for turning and choosing the hour, and another has nothing at all.',
       ]),
   ],
   [
     'language',
     '2. One language, all the way down',
-    `<p>You take archetypes from a library, place them, and change only what you care about. The rest works itself out the way things normally do.</p>
-<pre tabindex="0"><code>scene {
-  seed = 7
-  part river = river { from = @NE/4km  to = @SW/300m }
-  part rough = turbulence { in = river  at = @N/60m }
-  part flowers = wildflowers { where = @W/5m..40m }
-  part sun = sun { colour = black }  // and it still gives light
-  part memory = thought { about = river  text = "we swam here" }
-}</code></pre>
-<p>The birch in the library is written in that same language. So a language model can open one up, change it, or make a kind of thing that never existed, and the kernel doesn’t change:</p>
-<pre tabindex="0"><code>let ghostBirch = birch { leaves = none  glow = 0.4 * breath }</code></pre>` +
+    `<p>You take archetypes from a library, place them, and change only what you care about. The rest works itself out the way things normally do. Some lines from a scene:</p>
+<pre tabindex="0"><code>number = 7
+part river = river { course = course([@NE/4km, @N/60m, @SW/300m]) }
+part rough = whitewater { from = @N/60m; to = @N/52m; width = 1m }
+part meadow = grass { where = disc(@W/20m, 15m); flowers = [poppy, cornflower] }
+part sun = sun { matter = black }  // and it still gives light
+part memory = thought { about = river; text = "we swam here" }</code></pre>
+<p>The birch in the library is a few lines of that same language. So a language model can open one up, change it, or make a kind of thing that never existed, and the kernel doesn’t change:</p>
+<pre tabindex="0"><code>let ghostBirch = paperBirch { height = 30m; crownWidth = 9m; crownBase = 8m; glow = 0.4 * breath }</code></pre>` +
       ul([
-        '<b>Tiny and regular.</b> A few general forms that combine freely, and no special cases.',
+        '<b>Tiny and regular.</b> Two building blocks, expression and object, that combine freely, and no special cases.',
         '<b>Written mostly by language models.</b> It must be easy for one to understand and to write. People need not write it, but it should read well enough to be reflected back to them.',
-        '<b>Behaviour is said in it too:</b> what a thing does when touched, and what changes with the breath, the wind or the hour.',
-        '<b>A seed controls everything.</b> The same seed gives the same scene.',
+        '<b>Behaviour is said in it too:</b> what a thing does when touched, and what changes with the breath, the wind or the hour. A <i>score</i> says what happens over time, and a <i>process</i> is a score being played.',
+        '<b>One random seed controls everything.</b> The same seed gives the same scene. In the language it is written <code>number</code>.',
         '<b>The kernel is as small as possible.</b> At the bottom, a few primitives may be written in whatever is fastest. Each says what it depends on, because the compiler can’t see inside it.',
       ]) +
-      '<p class="small">The sketches show the kind of language wanted. Their exact words are not decided.</p>',
+      '<p class="small">The sketches use today’s language where it has the words. A matter for the sun, the name <code>black</code>, <code>thought</code>, <code>glow</code>, <code>breath</code> and one number for the whole scene are not in it yet, and their spelling is not decided.</p>',
   ],
   [
     'conversation',
     '3. One conversation',
-    '<p>You, a script and a language model all act on the same scene, in the same language. The model is one of the voices in your head: the subconscious, the conscience, something you are channelling, a hallucination. It is also the engine of the dream, because a scene is another form of expression, like words. The language lets it do anything. Its prompt sets the limits.</p>' +
+    '<p>You, a process and a language model all act on the same scene, in the same language. The language model is one of the voices in your head: the subconscious, the conscience, something you are channelling, a hallucination. It is also the engine of the dream, because a scene is another way of saying something, like words. The language lets it do anything. Its prompt sets the limits.</p>' +
       ul([
         '<b>It is aware.</b> It is told what is here, what is in view, what you did and where your attention went. Staying with a thought or turning away from it is already an answer.',
         '<b>It speaks in changes.</b> It says what is different, and never describes the whole world again to make it rain.',
-        '<b>The model is the user of the language, so errors go to the model.</b> An error says what is wrong, what was expected and what to write instead, and the model corrects itself on its next turn. What worked, but not as meant, is reported too: the flowers are behind the hill.',
-        '<b>Your experience carries on meanwhile.</b> If the model can’t do something, it tells you plainly. If the model itself can’t be reached, the library tells you. Nothing fails silently.',
+        '<b>The language model is the user of the language, so errors go to it first.</b> An error says what is wrong, what was expected and what to write instead, and the language model corrects itself on its next turn. What worked, but not as meant, is reported too: the flowers are behind the hill.',
+        '<b>Your experience carries on meanwhile.</b> If the language model can’t do something, it tells you plainly. If it can’t be reached, Phylomorph tells the app, and the app tells you. Nothing fails silently.',
         '<b>A change may take a moment.</b> It can be compiled before it appears. The picture never stutters while it is.',
       ]) +
-      `<pre tabindex="0"><code>model: part brook = brook { from = @E/200m }
-library: there is no "brook". The nearest is "creek".
-Write: part brook = creek { from = @E/200m }</code></pre>`,
+      `<pre tabindex="0"><code>language model: part stream = creek { from = @E/200m }
+Phylomorph: there is no "creek". The nearest is "river".
+Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</code></pre>
+<p class="small">That is the answer wanted. Today’s is: “creek” is not defined here. Did you mean “crest”?</p>`,
   ],
   [
     'work',
@@ -81,7 +96,7 @@ Write: part brook = creek { from = @E/200m }</code></pre>`,
       ul([
         '<b>The scene and the picture are separate.</b> The scene is a set of functions. The picture asks them questions, and nothing is worked out until something visible needs the answer.',
         '<b>Each thing is worked out only as often as what it depends on changes.</b> A mountain’s shape once, its light when the sun moves, the grass when the wind blows.',
-        '<b>What is already known is folded in ahead of time.</b> The place, the seed and the still eye are known, so most of each function is gone before anything is drawn.',
+        '<b>What is already known is folded in ahead of time.</b> The place, the random seed and the fixed Eye are known, so most of each function is gone before anything is drawn.',
         '<b>Caching is the last resort.</b>',
         '<b>When nothing changes, nothing runs.</b>',
       ]),
@@ -89,8 +104,8 @@ Write: part brook = creek { from = @E/200m }</code></pre>`,
   [
     'together',
     'Why this is one idea',
-    `<p>Each part makes the others possible. The still eye makes the picture simple enough to work out on demand. A tiny, regular language lets the compiler see through everything and remove the work. The same regularity lets a language model write it correctly, and lets an error say exactly what is wrong. One shared scene is what lets you, a script and a model answer each other.</p>
-<p>A special case damages all of it at once: one more thing for the model to learn, for the compiler to be blind to, and for the kernel to carry.</p>`,
+    `<p>Each part makes the others possible. The fixed Eye makes the picture simple enough to work out on demand. A tiny, regular language lets the compiler see through everything and remove the work. The same regularity lets a language model write it correctly, and lets an error say exactly what is wrong. One shared scene is what lets you, a process and a language model answer each other.</p>
+<p>A special case damages all of it at once: one more thing for the language model to learn, for the compiler to be blind to, and for the kernel to carry.</p>`,
   ],
   [
     'closer',
@@ -100,8 +115,8 @@ Write: part brook = creek { from = @E/200m }</code></pre>`,
         ['Question', 'How to find out'],
         [
           [
-            '<b>Can a model say it?</b>',
-            'Give a model the language and a wish in plain words. Count the words it writes, and the turns it needs to get it right from the errors alone.',
+            '<b>Can a language model say it?</b>',
+            'Give one the language and a wish in plain words. Count the words it writes, and the turns it needs to get it right from the errors alone.',
           ],
           [
             '<b>Can it make something new?</b>',
@@ -117,7 +132,7 @@ Write: part brook = creek { from = @E/200m }</code></pre>`,
           ],
           [
             '<b>Did the kernel shrink?</b>',
-            'Count its forms and primitives. If it grew, say why nothing smaller would do.',
+            'Count its building blocks and primitives. If it grew, say why nothing smaller would do.',
           ],
           [
             '<b>Does it feel like a mind?</b>',
@@ -135,31 +150,159 @@ Write: part brook = creek { from = @E/200m }</code></pre>`,
       ]),
   ],
   [
+    'words',
+    'The words',
+    '<p>Every word this page leans on, for review. Each should have one meaning everywhere: in the language, the code, the controls and these pages.</p>' +
+      '<h3 id="words-choose">To choose</h3><p>Earlier pages disagree about these, or they are new. The word this page uses comes first.</p>' +
+      words([
+        [
+          '<b>Archetype</b>',
+          'A thing in the library that others copy and change, such as a birch.',
+          '<b>Kind</b>, in the design document. <b>Prototype</b>, the programmer’s word. <i>Suggested: archetype, the word in the principles.</i>',
+        ],
+        [
+          '<b>Primitive</b>',
+          'One of the few operations at the bottom that the language can’t open up.',
+          '<b>Basic operation</b>, in the design document. <i>Suggested: primitive, the ordinary word, also in the principles.</i>',
+        ],
+        [
+          '<b>Language model</b>',
+          'The AI that speaks the language, as a voice in the mind.',
+          '<b>Companion</b>, in earlier pages: someone beside you, whose words are marked as its own. <b>Voice</b>, <b>the subconscious</b>, <b>the mind</b>. <i>Suggested: language model for the technology, and voice for the part it plays. A companion is a different part it could play.</i>',
+        ],
+        [
+          '<b>Experience</b>',
+          'Everything that is present to you at one moment: world, thoughts, sound, touch.',
+          '<b>Field</b> or <b>visual field</b>: but a field is already a value that varies over a place, such as mist. <b>Composition</b>. <i>Suggested: experience.</i>',
+        ],
+        [
+          '<b>Scene</b>',
+          'What is written: the forms, how they relate, and their state now.',
+          '<b>World</b>, which is what the running language calls it. <i>Suggested: scene for the whole, and world for one part of it.</i>',
+        ],
+        [
+          '<b>World</b> and <b>mind</b>',
+          'The two sources of what arises: what seems to be out there, and what seems to come from within.',
+          '<b>Outer</b> and <b>inner</b>. <i>Suggested: keep both. Neither has a definition yet.</i>',
+        ],
+        [
+          '<b>Number</b>',
+          'The random seed. The same number always gives the same result.',
+          '<b>Seed</b>, the ordinary word, but it already names the stone that opens into leaves. <i>Suggested: seed for the random one, and a new name for the stone.</i>',
+        ],
+        [
+          '<b>Attention</b>',
+          'What is in focus and how it is framed. You and the language model both control it, and you have the last word.',
+          'The design document uses it for the questions each pixel asks as well, which it also calls <b>queries</b>. <i>Suggested: attention for the person, query for the machine.</i>',
+        ],
+        [
+          '<b>Of the world, body or view</b>',
+          'Where a thought belongs, and so what it moves with.',
+          'For view: <b>gaze</b>, <b>head-up</b>, <b>in mind</b>. <i>Suggested: view, already the word for where you face.</i>',
+        ],
+        [
+          '<b>Draws</b> and <b>ends</b>',
+          'How strongly a thought pulls at attention, and what makes it go.',
+          'No settled words. <b>Strength</b>, <b>prominence</b> or <b>pull</b>; <b>ending</b>, <b>release</b> or <b>dismissal</b>. <i>Suggested: pull and ending.</i>',
+        ],
+        [
+          '<b>The language</b>',
+          'The one language everything here is written in.',
+          '<b>Form</b>, the name of the one that runs today, but a form is anything that can appear. <b>Scene language</b>, in the design document, for one not built yet. <i>Suggested: call it the language, and retire Form as its name.</i>',
+        ],
+        [
+          '<b>Building block</b>',
+          'One of the two things everything in the language is made from: an expression or an object.',
+          'The design document also uses it for the operations at the bottom. <i>Suggested: building block for these two, primitive for those.</i>',
+        ],
+        [
+          '<b>Kernel</b>',
+          'The building blocks, the primitives, and the small program that works them out.',
+          '<b>Core</b>, <b>engine</b>, <b>evaluator</b>. The design document means only the program. <i>Suggested: kernel, with this wider meaning, since it is what must stay small.</i>',
+        ],
+        [
+          '<b>Library</b>',
+          'Two things: Phylomorph as a whole, and the archetypes that come with it.',
+          'For the archetypes: <b>catalog</b> or <b>prelude</b>, both used in the code. <i>Suggested: library for Phylomorph, catalog for the archetypes.</i>',
+        ],
+        [
+          '<b>Picture</b>',
+          'What is drawn on the screen.',
+          '<b>Appearance</b>, which the design document uses for how one form looks from the Eye. <b>Render</b>. <i>Suggested: picture for the whole, appearance for one form.</i>',
+        ],
+        [
+          '<b>Control</b>',
+          'Something you use to act: a menu, a drawer, a button.',
+          '<b>Instrument</b>, <b>interface</b>. This page also says you and the language model share control of attention, the ordinary sense. <i>Suggested: keep both.</i>',
+        ],
+        [
+          '<b>Orient</b>',
+          'The control for turning, and for choosing the time and place.',
+          '<b>Orientation</b>, <b>compass</b>. <i>Suggested: Orient, as the design document proposes.</i>',
+        ],
+        [
+          '<b>Messages</b>',
+          'The list of what has happened, including what went wrong.',
+          '<b>Consciousness</b>, what Arising calls the drawer that holds it. <b>Thoughts</b>, proposed instead. <b>History</b>. <i>Suggested: Messages. Consciousness is the whole, and a thought is something else here.</i>',
+        ],
+      ]) +
+      '<h3 id="words-settled">Settled</h3><p>These already have one meaning in the project. They can still be changed.</p>' +
+      words([
+        [
+          '<b>The Eye</b>',
+          'The fixed point that everything is seen from. It never moves.',
+          'Camera, observer, experiencer',
+        ],
+        ['<b>View</b>', 'Where you face, how wide you see, and the lens.', 'Gaze, camera'],
+        ['<b>Form</b>', meaning('Form'), 'Thing, phenomenon, manifestation'],
+        [
+          '<b>Thought</b>',
+          'A form that comes to mind: words, a picture, a sound, a touch.',
+          'Message, annotation, overlay',
+        ],
+        ['<b>Relationship</b>', meaning('Relationship'), 'Link, dependency'],
+        ['<b>Object</b>', meaning('Object'), 'Record'],
+        ['<b>Expression</b>', meaning('Expression'), 'Formula'],
+        [
+          '<b>Score</b>',
+          'What is written to happen over time: a list of parts, played in order.',
+          'Script, ruled out on 24 December. Practice, for one a person does. Timeline',
+        ],
+        ['<b>Process</b>', 'A score being played, until it ends or is stopped.', 'Performance, playback'],
+        [
+          '<b>Compile</b>',
+          'To turn a scene into the calculations that draw it, leaving out what is never needed.',
+          'Build, prepare',
+        ],
+      ]),
+  ],
+  [
     'open',
     'What is still open',
     '<p>These are for experiments to answer. Don’t settle them by assumption.</p>' +
       ul([
         'What thoughts look like over the world. Quotes laid over a simple scene, as in Bell &amp; Silence, were all right. This should be much better.',
-        'How strongly the mind may pull at your attention, and when.',
-        'Which controls are objects in the world and which are HTML, and which scenes have a compass or a messages panel.',
+        'How far the language model may go in moving your attention, and when.',
+        'Which controls are forms in the world and which are HTML, and which scenes have Orient or Messages.',
         'What a whole minute of this is like.',
+        'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, a language model is a companion whose words are always marked as its own, and it sees only what it is given.',
         'Whether to keep growing Arising, the current version, or start again from what it taught.',
       ]),
   ],
   [
     'today',
     'Where it stands, 24 December 2026',
-    `<p><a href="../arising/?eye">Arising</a> shows that the picture is possible: a living landscape around a still eye, in a browser, on a phone. Its sky and light are already worked out on demand. Of 5,379 calculations, 2,646 are never needed and only 9 are repeated for the wind.</p>
-<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. The scene is compiled before the page opens, so neither a person nor a model can change it in the language while it runs. No language model has used the language in a running scene, and some settings are accepted and ignored.</p>`,
+    `<p><a href="../arising/?eye">Arising</a> shows that the picture is possible: a living landscape around a fixed Eye, in a browser, on a phone. Its sky and light are already worked out on demand. Of 5,379 calculations, 2,646 are never needed and only 9 are repeated for the wind.</p>
+<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. The scene is compiled before the page opens, so neither a person nor a language model can change it in the language while it runs. No language model has used the language in a running scene, and some settings are accepted and ignored. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
   ],
   [
     'added',
     'What Claude added',
     '<p>This page was drawn out of a long conversation between Phylomorph’s author and Claude. Most of it is the author’s. These parts are Claude’s suggestions, to keep or strike:</p>' +
       ul([
-        'Body and gaze as two separate places for a thought to belong.',
-        '“It may draw you, but never hold you”, and attention as an answer the model hears.',
-        'Telling the model about things that worked but not as meant, and the library speaking when the model can’t.',
+        'Body and view as two separate places for a thought to belong.',
+        'Attention as an answer the language model hears.',
+        'Telling the language model about things that worked but not as meant, and the app speaking when it can’t.',
         'Each primitive saying what it depends on.',
         'The questions and warning signs under “Is this version closer?”.',
       ]),
@@ -175,15 +318,15 @@ export const vision = () =>
   shell({
     title: 'The vision · Phylomorph',
     description:
-      'What Phylomorph is for: one tiny language in which a person, a script or a language model describes a moment of subjective experience, drawn beautifully for almost no work.',
+      'What Phylomorph is for: one tiny language in which a person or a language model describes a moment of subjective experience, drawn beautifully for almost no work.',
     head: '<meta property="og:title" content="Phylomorph: the vision"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg"><link rel="icon" href="../img/mark.svg" type="image/svg+xml">',
     home: ['../', 'Phylomorph, home'],
     nav: `<span class="label">The vision</span><ul>${sections.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul>
 <span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li><li><a href="../design/">Read the design</a></li></ul>`,
     main: `<article class="doc">
 <div class="head"><h1>The vision</h1></div>
-<p class="lead">Phylomorph is a library for making interfaces that feel like being someone: a point of view in which a world, thoughts and sensations arise. A person, a script or a language model describes it in one tiny language, and it is drawn beautifully for almost no work.</p>
-<p>It comes down to four ideas that depend on each other: <a href="#field">one field</a>, <a href="#language">one language</a>, <a href="#conversation">one conversation</a>, and <a href="#work">almost no work</a>.</p>
+<p class="lead">Phylomorph is a library for making interfaces that feel like being someone: a point of view in which a world, thoughts and sensations arise. A person or a language model describes it in one tiny language, and it is drawn beautifully for almost no work.</p>
+<p>It comes down to four ideas that depend on each other: <a href="#experience">one experience</a>, <a href="#language">one language</a>, <a href="#conversation">one conversation</a>, and <a href="#work">almost no work</a>.</p>
 ${fig(shape, 'Everyone speaks to one scene. The scene becomes what you experience, and what happens there comes back to whoever is speaking.')}
 ${sections.map(([id, t, body]) => `<section class="part"><h2 id="${id}">${t}</h2>${body}</section>`).join('\n')}
 </article>`,
