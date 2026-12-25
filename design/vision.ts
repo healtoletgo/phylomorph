@@ -91,7 +91,23 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
         '<b>It speaks in changes.</b> It says what is different, and never describes the whole world again to make it rain.',
         '<b>A change may take a moment.</b> It can be compiled before it appears. The picture never stutters while it is.',
       ]) +
-      `<h3 id="errors">Errors go up the stack</h3>
+      `<h3 id="talking">It is a conversation in the ordinary sense too</h3>
+<p>What you, a process and a language model say and do is one conversation. It appears in two places:</p>` +
+      ul([
+        '<b>In the experience.</b> This is the usual one. Words and other thoughts appear and disappear before you. How they are laid out and what they look like is still an open experiment.',
+        '<b>In a panel.</b> What Arising calls the Consciousness button is really the conversation button. It opens an ordinary conversation: a list of what has happened.',
+      ]) +
+      '<p>The list is made to be useful, and is not a log of dated events:</p>' +
+      ul([
+        '<b>It shows what is interesting.</b> The rest is left out unless you look for it.',
+        '<b>Each entry is drawn as what it is,</b> and not only as text: with colour, font, layout, an icon or a small vector drawing, and a little picture where that is cheap enough.',
+        '<b>You can go into an entry,</b> to see the thought or the thing it is about.',
+        '<b>The same thing happening again and again is one entry.</b>',
+        '<b>Dates stay in the background.</b> They are seldom what you want to know.',
+        '<b>A running process is an entry too.</b> It has no date, because it is still going on, so it stands at the end. It may be on the screen as well, as recent entries may.',
+      ]) +
+      `<p>In the estuary, someone is doing yoga. That should be a score, already being played when the scene opens, and so an entry at the end of the conversation.</p>
+<h3 id="errors">Errors go up the stack</h3>
 <p>There is one rule for every error, and the language model is not a special case. All the software here runs in a stack of calls, on the main thread or on a worker thread. An error goes up that stack. Each piece of software it reaches can do one of three things:</p>` +
       ul([
         '<b>Add to it.</b> Whatever is higher up knows more about what was being attempted, so it wraps the error with that context.',
@@ -110,7 +126,7 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
           ],
         ],
       ) +
-      `<p>An error says what is wrong, what was expected and what to write instead, in words that serve a person and a language model equally. Nothing is dropped on the way: an error that was put right is still noted in Messages. Meanwhile the last good picture stays.</p>
+      `<p>An error says what is wrong, what was expected and what to write instead, in words that serve a person and a language model equally. Nothing is dropped on the way: an error that was put right is still kept in the conversation, for anyone who looks. Meanwhile the last good picture stays.</p>
 <pre tabindex="0"><code>part stream = creek { from = @E/200m }
 
 There is no "creek". The nearest is "river".
@@ -278,9 +294,9 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           '<b>Scene graph</b>, the graphics programmer’s word, but the design document’s graph is the calculations. <b>The World of Forms</b>, the experience page’s name for the whole menu. <b>Forms</b>, <b>outline</b>. <i>Suggested: structure for the idea, and Forms on the menu.</i>',
         ],
         [
-          '<b>Messages</b>',
-          'The list of what has happened, including what went wrong.',
-          '<b>Consciousness</b>, what Arising calls the drawer that holds it. <b>Thoughts</b>, proposed instead. <b>History</b>. <i>Suggested: Messages. Consciousness is the whole, and a thought is something else here.</i>',
+          '<b>Conversation</b>',
+          'What you, processes and a language model say and do, in the experience and in the panel that lists it.',
+          '<b>Consciousness</b>, what Arising calls the button and its panel. <b>Messages</b>, the list inside it. <b>Thoughts</b>, proposed for the button. <b>History</b>. <i>Suggested: conversation. Consciousness is the whole, and a thought is one thing in it. Earlier pages also use conversation for one exchange about one thing.</i>',
         ],
       ]) +
       '<h3 id="words-settled">Settled</h3><p>These already have one meaning in the project. They can still be changed.</p>' +
@@ -320,8 +336,9 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
       ul([
         'What thoughts look like over the world. Quotes laid over a simple scene, as in Bell &amp; Silence, were all right. This should be much better.',
         'How far the language model may go in moving your attention, and when.',
-        'Which controls are forms in the world and which are HTML, and which scenes have Orient or Messages.',
+        'Which controls are forms in the world and which are HTML, and which scenes have Orient or the conversation panel.',
         'What a whole minute of this is like.',
+        'What is interesting enough for the conversation to show, whether that needs an ordinary filter, and how each sort of entry is drawn.',
         'How the structure is best drawn: a tree with links across it, a graph, or both.',
         'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, a language model is a companion whose words are always marked as its own, and it sees only what it is given.',
         'Whether to keep growing Arising, the current version, or start again from what it taught.',
@@ -329,9 +346,9 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
   ],
   [
     'today',
-    'Where it stands, 24 December 2026',
+    'Where it stands, 25 December 2026',
     `<p><a href="../arising/?eye">Arising</a> shows that the picture is possible: a living landscape around a fixed Eye, in a browser, on a phone. Its sky and light are already worked out on demand. Of 5,379 calculations, 2,646 are never needed and only 9 are repeated for the wind.</p>
-<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. The scene is compiled before the page opens, so neither a person nor a language model can change it in the language while it runs. No language model has used the language in a running scene, and some settings are accepted and ignored. The menu is mostly sliders chosen by hand. The scene can be read there as text, but not explored form by form. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
+<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. The scene is compiled before the page opens, so neither a person nor a language model can change it in the language while it runs. No language model has used the language in a running scene, and some settings are accepted and ignored. The conversation is mostly a log of dated events, nearly all plain text. Repeated messages are counted together and running processes stand at the end, but every selection and turn is listed. The person doing yoga goes round a list of poses of their own, and not a score, so nothing shows it as going on. The menu is mostly sliders chosen by hand. The scene can be read there as text, but not explored form by form. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
   ],
   [
     'added',
