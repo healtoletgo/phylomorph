@@ -471,6 +471,71 @@ function visibleMeshes(meshes, land) {
     }),
   );
 }
+/** Makes rocks ready to draw, some at a time: the scene's own, and those added since. */
+function lotsBy({ device, gpu, bake, group, levels, seed, made }) {
+  /** Rocks and what they are drawn from. @param {any[]} own */
+  return function lotOf(own) {
+    const { meshes, indices, corner } = meshesOf(own);
+    const indexBuffer = made('Arising rock indices', indices, GPUBufferUsage.INDEX);
+    const instances = made(
+      'Arising rock constants',
+      Float32Array.from(
+        meshes.flatMap((m) => m.rocks.flatMap((r) => [r.x, r.z, r.height, r.width, ...r.colour, r.roughness])),
+      ),
+      GPUBufferUsage.VERTEX,
+    );
+    const forms = gpu.buffer({
+      label: 'Arising rock forms',
+      size: corner * CORNER_BYTES,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    /** What can be seen of the rocks on this terrain: each one's draw, its box from the Eye and its size, without those that
+     * nearer land hides (the Eye does not move). */
+    let standing = null;
+    /** Work out every rock's shape on the terrain now in the grid. */
+    function settle(land) {
+      const encoder = device.createCommandEncoder({ label: 'Arising rock shapes' });
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(bake);
+      pass.setBindGroup(0, group);
+      const held = [];
+      for (const m of meshes) {
+        if (!m.ways) {
+          for (const [i, r] of m.rocks.entries())
+            device.queue.writeBuffer(forms, (m.first + i * m.corners) * CORNER_BYTES, revolved(r, land));
+          continue;
+        }
+        const mesh = new ArrayBuffer(32);
+        new Uint32Array(mesh).set([m.corners, m.rocks.length, m.first, 0, seed]);
+        new Float32Array(mesh)[3] = 1.1 / 2 ** m.d;
+        const buffers = [
+          made('Arising rock mesh', new Uint8Array(mesh), GPUBufferUsage.UNIFORM),
+          made('Arising rock corners', m.ways, GPUBufferUsage.STORAGE),
+          made('Arising rock numbers', Float32Array.from(m.rocks.flatMap(rockConstants)), GPUBufferUsage.STORAGE),
+        ];
+        held.push(...buffers);
+        pass.setBindGroup(
+          1,
+          device.createBindGroup({
+            layout: bake.getBindGroupLayout(1),
+            entries: [...buffers, forms, levels].map((buffer, binding) => ({ binding, resource: { buffer } })),
+          }),
+        );
+        pass.dispatchWorkgroups(Math.ceil(m.corners / WORKGROUP), m.rocks.length);
+      }
+      pass.end();
+      device.queue.submit([encoder.finish()]);
+      for (const buffer of held) gpu.free(buffer);
+      standing = visibleMeshes(meshes, land);
+    }
+    return {
+      ...{ indexBuffer, instances, forms, settle },
+      inOrder: meshes.flatMap((m) => m.rocks),
+      standing: () => standing,
+      free: () => [indexBuffer, instances, forms].forEach(gpu.free),
+    };
+  };
+}
 /** The boulders as a layer of the picture. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createRocks(
   { device, code, layout, group, formats, depth, shade, stats, pictureValues },
@@ -525,20 +590,6 @@ export async function createRocks(
     );
     stats.pipelineBuilds++;
   });
-  const { meshes, indices, corner } = meshesOf(rocks);
-  const indexBuffer = made('Arising rock indices', indices, GPUBufferUsage.INDEX);
-  const instances = made(
-    'Arising rock constants',
-    Float32Array.from(
-      meshes.flatMap((m) => m.rocks.flatMap((r) => [r.x, r.z, r.height, r.width, ...r.colour, r.roughness])),
-    ),
-    GPUBufferUsage.VERTEX,
-  );
-  const forms = gpu.buffer({
-    label: 'Arising rock forms',
-    size: corner * CORNER_BYTES,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-  });
   const baking = device.createComputePipelineAsync({
     label: 'Arising rock shapes',
     layout: device.createPipelineLayout({
@@ -571,68 +622,38 @@ export async function createRocks(
   });
   const [bake, shading] = await Promise.all([baking, shadowing, ...building]);
   stats.pipelineBuilds += 2;
-  const inOrder = meshes.flatMap((m) => m.rocks);
-  /** What can be seen of the rocks on this terrain: each one's draw, its box from the Eye and its size, without those that
-   * nearer land hides (the Eye does not move). */
-  let standing = null;
-
-  /** Work out every rock's shape on the terrain now in the grid. */
+  const lotOf = lotsBy({ device, gpu, bake, group, levels, seed, made });
+  /** the scene's own rocks, and those added since, if any */
+  const lots = [lotOf(rocks)];
+  let ground = null;
   function setLand(land) {
-    const encoder = device.createCommandEncoder({ label: 'Arising rock shapes' });
-    const pass = encoder.beginComputePass();
-    pass.setPipeline(bake);
-    pass.setBindGroup(0, group);
-    const held = [];
-    for (const m of meshes) {
-      if (!m.ways) {
-        for (const [i, r] of m.rocks.entries())
-          device.queue.writeBuffer(forms, (m.first + i * m.corners) * CORNER_BYTES, revolved(r, land));
-        continue;
-      }
-      const mesh = new ArrayBuffer(32);
-      new Uint32Array(mesh).set([m.corners, m.rocks.length, m.first, 0, seed]);
-      new Float32Array(mesh)[3] = 1.1 / 2 ** m.d;
-      const buffers = [
-        made('Arising rock mesh', new Uint8Array(mesh), GPUBufferUsage.UNIFORM),
-        made('Arising rock corners', m.ways, GPUBufferUsage.STORAGE),
-        made('Arising rock numbers', Float32Array.from(m.rocks.flatMap(rockConstants)), GPUBufferUsage.STORAGE),
-      ];
-      held.push(...buffers);
-      pass.setBindGroup(
-        1,
-        device.createBindGroup({
-          layout: bake.getBindGroupLayout(1),
-          entries: [...buffers, forms, levels].map((buffer, binding) => ({ binding, resource: { buffer } })),
-        }),
-      );
-      pass.dispatchWorkgroups(Math.ceil(m.corners / WORKGROUP), m.rocks.length);
-    }
-    pass.end();
-    device.queue.submit([encoder.finish()]);
-    for (const buffer of held) gpu.free(buffer);
-    standing = visibleMeshes(meshes, land);
+    ground = land;
+    for (const lot of lots) lot.settle(land);
   }
   function solid(pass, format) {
-    if (!standing) throw new Error('Rocks: set the land (setLand) before drawing them.');
+    if (!ground) throw new Error('Rocks: set the land (setLand) before drawing them.');
     pass.setPipeline(pipelines.get(format));
     pass.setBindGroup(0, group);
     pass.setBindGroup(1, seedGroup);
-    pass.setVertexBuffer(0, forms);
-    pass.setVertexBuffer(1, instances);
-    pass.setIndexBuffer(indexBuffer, 'uint16');
     const camera = pictureValues();
     const pixel = Math.hypot(camera[4], camera[5], camera[6]);
     const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
-    for (const { r, draw, box, angle } of standing)
-      if (angle >= pixel && !outside(...box)) {
-        const goes = leaving?.has(r);
-        if (goes) pass.setBindGroup(1, away);
-        pass.drawIndexed(...draw);
-        if (goes) pass.setBindGroup(1, seedGroup);
-      }
+    for (const lot of lots) {
+      pass.setVertexBuffer(0, lot.forms);
+      pass.setVertexBuffer(1, lot.instances);
+      pass.setIndexBuffer(lot.indexBuffer, 'uint16');
+      for (const { r, draw, box, angle } of lot.standing())
+        if (angle >= pixel && !outside(...box)) {
+          const goes = leaving?.has(r);
+          if (goes) pass.setBindGroup(1, away);
+          pass.drawIndexed(...draw);
+          if (goes) pass.setBindGroup(1, seedGroup);
+        }
+    }
   }
   function destroy() {
-    for (const buffer of [parting, seedBuffer, levels, indexBuffer, instances, forms]) gpu.free(buffer);
+    for (const lot of lots) lot.free();
+    for (const buffer of [parting, seedBuffer, levels]) gpu.free(buffer);
   }
   return {
     name: 'rocks',
@@ -642,16 +663,30 @@ export async function createRocks(
     },
     /** Draw these rocks' shadows so much smaller. @param {Set<any>} which @param {number} size 0 to 1 */
     shadows(which, size) {
-      for (const [i, r] of inOrder.entries())
-        if (which.has(r))
-          device.queue.writeBuffer(instances, i * CORNER_BYTES + 8, Float32Array.of(r.height * size, r.width * size));
+      for (const { inOrder, instances } of lots)
+        for (const [i, r] of inOrder.entries())
+          if (which.has(r))
+            device.queue.writeBuffer(instances, i * CORNER_BYTES + 8, Float32Array.of(r.height * size, r.width * size));
       shade.renew();
     },
     solid,
     shade(pass) {
       pass.setPipeline(shading);
-      pass.setVertexBuffer(0, instances);
-      drawBoxes(pass, rocks.length);
+      for (const { instances, inOrder } of lots) {
+        pass.setVertexBuffer(0, instances);
+        drawBoxes(pass, inOrder.length);
+      }
+    },
+    /** Stands these beside the scene's own, in place of those added before. @param {any[]} added */
+    add(added) {
+      const gone = lots.splice(1);
+      if (added.length > 0) lots.push(lotOf(added));
+      if (ground) lots[1]?.settle(ground);
+      // (what the card is drawing now may still be of them)
+      device.queue.onSubmittedWorkDone().finally(() => {
+        for (const lot of gone) lot.free();
+      });
+      shade.renew();
     },
     setLand,
     destroy,

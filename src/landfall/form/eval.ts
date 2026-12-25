@@ -2029,6 +2029,18 @@ function personOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<type
     ...{ skin: matter('skin'), clothes: matter('clothes') },
   };
 }
+/** Where a population's members are follows from these numbers alone, and is most of the work of reading a scene. One
+ * read again with a line more has the same populations, so the latest are kept. */
+const laidBefore = new Map<string, ReturnType<typeof lay>>();
+const LAID = 64;
+function laidOnce(asked: Parameters<typeof lay>[0]): ReturnType<typeof lay> {
+  const key = JSON.stringify(asked, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v));
+  const laid = laidBefore.get(key) ?? lay(asked);
+  laidBefore.delete(key);
+  laidBefore.set(key, laid);
+  if (laidBefore.size > LAID) laidBefore.delete(laidBefore.keys().next().value as string);
+  return laid;
+}
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
 function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
   const wrong = wrongIn(v, 'population', path, at);
@@ -2058,7 +2070,7 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
   const scale = given(v, 'scale', at);
   if (scale?.t !== 'range' || scale.dim !== 'none' || !(scale.lo > 0))
     return wrong('scale', 'a range of plain numbers over 0 to scale by', 'scale = 0.7..1.3');
-  const laid = lay({
+  const laid = laidOnce({
     where: where.node,
     spacing: gap.v,
     edge: edge.v,
@@ -2170,6 +2182,21 @@ function scoreOf(
   const forever = repeat?.t === 'num' && repeat.v === Number.POSITIVE_INFINITY;
   return { contents, repeat: forever ? 'forever' : wholeOf(v, 'repeat', 1, at, wrong) };
 }
+/** a thing by the places it is at, to the centimetre: they are written out for the page */
+function shownBy(one: Obj, all: Region[]): Thing {
+  const cm = (metres: number): number => Math.round(metres * 100) / 100 + 0; // (never -0)
+  const regions = all.map(({ x, z, r, on }) => ({
+    ...{ x: cm(x), z: cm(z), r: cm(r), on: typeof on === 'number' ? cm(on) : on },
+  }));
+  const shown = { shown: regions };
+  whose.set(shown, one);
+  return shown;
+}
+/** where standing words are: as wide as so many letters may be */
+const wordsRegion = ({ text, x, z, height }: Standing): Region => {
+  const letters = Math.max(...text.split('\n').map((line) => line.length));
+  return { x, z, r: 0.4 * height * letters + 0.3, on: height };
+};
 /** what a leaf gives, by its form */
 function givenBy(item: Obj, leaf: (typeof LEAVES)[number], name: string, path: string, at: Span): Given {
   const own = wrongIn(item, leaf, path, at);
@@ -2250,8 +2277,12 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number], name: string, path: s
       const taken = one?.t === 'obj' ? takesPart(one) : undefined;
       if (one?.t === 'obj' && taken === 'words') {
         const eg = `${n} = words { text = "Just this" }`;
-        if (lookup(one, 'where')?.expr)
-          return own(n, "words without a where: those that stand in the scene can't become yet", eg);
+        if (lookup(one, 'where')?.expr) {
+          const stands = standingWords(one, n, at, carriedAt.get(one)?.[0] ?? EYE);
+          if (n === 'to' || !stands)
+            return own(n, 'words without a where: nothing can become those that stand in the scene yet', eg);
+          return shownBy(one, [wordsRegion(stands)]);
+        }
         // (what the prelude gives them for standing is no mistake of the writer's)
         for (let l: Obj | null = one; l && !namedForms.has(l); l = l.base)
           for (const more of ['height', 'matter'])
@@ -2262,17 +2293,8 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number], name: string, path: s
         return own(n, 'words that say something', `${n} = words { text = "Just this" }`);
       }
       if (taken) return taken as Thing;
-      // (to the centimetre: it is written out for the page)
-      const cm = (metres: number): number => Math.round(metres * 100) / 100 + 0; // (never -0)
       const all = one?.t === 'obj' ? (carriedAt.get(one) ?? [EYE]).flatMap((o) => regionsOf(one, at, o)) : [];
-      const regions = all.map(({ x, z, r, on }) => ({
-        ...{ x: cm(x), z: cm(z), r: cm(r), on: typeof on === 'number' ? cm(on) : on },
-      }));
-      if (one?.t === 'obj' && regions.length > 0) {
-        const shown = { shown: regions };
-        whose.set(shown, one);
-        return shown;
-      }
+      if (one?.t === 'obj' && all.length > 0) return shownBy(one, all);
       const can = 'a course and a depth, a level, a place with a height or a radius, or parts that have them';
       return own(n, `something it can tell the place of (by ${can}), or ${NAMES.join(', ')}`, `${n} = flowers`);
     };
@@ -2382,32 +2404,49 @@ const WEATHER_DIMS: Record<keyof Weather, Dim> = {
 };
 /** what a leaf's names are checked against, of each world read */
 const stood = new WeakMap<Obj, { people: readonly Obj[]; sky: Obj }>();
-/** where words stand that don't say, and how high they are if they don't say that either (`height` is null) */
-type Before = (words: { text: string; height: number | null }) => { x: number; z: number; height: number };
-/** words a line stands in the scene, and what it left to be worked out: where, and how high */
-export interface Stood {
-  stand: Standing;
-  worked: { where: boolean; height: boolean };
+/** A thing a line adds to its scene: the name of the form it is made from, the text and the height it has (null: words
+ * that leave their height to the library), and whether it says where. */
+export interface Addition {
+  adds: string;
+  text: string | null;
+  height: number | null;
+  placed: boolean;
 }
-/** The words a line stands: where it says, or else before whoever says it. */
-function stoodBy(v: Obj, before: Before, at: Span): Stood | undefined {
-  const stand = standingWords(v, 'line', at, { x: 0, z: 0 }, before);
-  if (!stand) return undefined;
-  const where = !lookup(v, 'where')?.expr;
-  return { stand, worked: { where, height: where && !saysHeight(v) } };
+/** What a line adds, if it makes a thing that stands somewhere. */
+function additionOf(v: Obj, made: Expr, at: Span): Addition | undefined {
+  if (made.k !== 'derive' || leafForm(v) || !lookup(v, 'where')) return undefined;
+  let base: Expr = made;
+  while (base.k === 'derive') base = base.base;
+  const adds = base.k === 'name' || base.k === 'member' ? base.name : 'thing';
+  const [text, height] = [
+    takesPart(v) === 'words' ? given(v, 'text', at) : undefined,
+    lookup(v, 'height') && given(v, 'height', at),
+  ];
+  const metres = height && height.t === 'num' && height.dim === 'length' ? height.v : 1;
+  return {
+    ...{ adds, text: text?.t === 'str' ? text.v : null, placed: lookup(v, 'where')?.expr !== undefined },
+    height: takesPart(v) === 'words' && !saysHeight(v) ? null : metres,
+  };
 }
 /** whether words say how high they are, and don't leave it to the library */
 function saysHeight(v: Obj): boolean {
   for (let l: Obj | null = v; l && !namedForms.has(l); l = l.base) if (l.members.get('height')?.expr) return true;
   return false;
 }
+/** Whether a name means something in a scene already: its own, one written above it, or the library's. */
+export function isNamed(scene: Obj, name: string): boolean {
+  if (lookup(scene, name)) return true;
+  for (let e: Env | null = lookup(scene, 'weather')?.env ?? null; e; e = e.parent)
+    if (e.vars?.has(name) || (e.self && lookup(e.self, name))) return true;
+  return false;
+}
 /**
- * What a line says, in a world that has been read (worldOf), with its weather as it is `now`: a leaf, or words to stand
- * in the scene, which stand at `before` if the line gives them no place. A name in the line
+ * What a line says, in a world that has been read (worldOf), with its weather as it is `now`: a leaf, or a
+ * thing it adds to the scene. A name in the line
  * means what it means in that world, so `river` is its river and `weather` its weather now, and what a line leaves out
  * of a weather stays so. A leaf with no name goes by its form's.
  */
-export function readLine(scene: Obj, now: Weather, before: Before, line: string): Leaf | Stood {
+export function readLine(scene: Obj, now: Weather, line: string): Leaf | Addition {
   const { lets, scene: said, span } = parse(line);
   const eg = 'Write a leaf, such as weather { mist = 0.6 } or moment { hour = 21 }.';
   if (lets[0]) fail('not-yet', lets[0].span, 'A line said to a scene is one expression, with no let.', eg);
@@ -2426,15 +2465,15 @@ export function readLine(scene: Obj, now: Weather, before: Before, line: string)
   scene.cache.set('weather', weather);
   try {
     const v = evalExpr(said, { self: scene, parent: part.env });
-    const stands = v.t === 'obj' && stoodBy(v, before, said.span);
-    if (stands) return stands;
+    const adds = v.t === 'obj' && additionOf(v, said, said.span);
+    if (adds) return adds;
     const leaf = leafForm(v);
     if (v.t !== 'obj' || !leaf || leaf === 'shoot') {
       const all = LEAVES.filter((l) => l !== 'shoot').join(', ');
       return fail(
         'type-mismatch',
         said.span,
-        `What is said to a scene is words, or one of ${all}; this is ${describe(v)}.`,
+        `What is said to a scene is a thing that stands in it, or one of ${all}; this is ${describe(v)}.`,
         eg,
       );
     }
@@ -2509,11 +2548,9 @@ export interface Standing {
   height: number;
   matter: Matter;
 }
-/** `before`: where they stand if they don't say; in a scene they must */
-function standingWords(v: Obj, path: string, own: Span, from: Spot, before?: Before): Standing | undefined {
+function standingWords(v: Obj, path: string, own: Span, from: Spot): Standing | undefined {
   if (takesPart(v) !== 'words') return undefined;
-  // (what a line says is no part of anything)
-  const eg = `${before ? '' : `part ${path.split('.').at(-1)} = `}words { text = "Just this"; where = @N/10m }`;
+  const eg = `part ${path.split('.').at(-1)} = words { text = "Just this"; where = @N/10m }`;
   const wrong = (n: string, needs: string): never =>
     fail(
       'type-mismatch',
@@ -2521,12 +2558,9 @@ function standingWords(v: Obj, path: string, own: Span, from: Spot, before?: Bef
       `The ${n} of "${path}" must be ${needs}.`,
       `Write ${eg}.`,
     );
-  const [text, place, tall] = [given(v, 'text', own), given(v, 'where', own), given(v, 'height', own)];
+  const [text, where, tall] = [given(v, 'text', own), given(v, 'where', own), given(v, 'height', own)];
   if (text?.t !== 'str' || !text.v.trim()) return wrong('text', 'words that say something');
   if (tall?.t !== 'num' || tall.dim !== 'length' || !(tall.v > 0)) return wrong('height', 'a length over 0');
-  const asked = { text: text.v, height: saysHeight(v) ? tall.v : null };
-  const room: ReturnType<Before> | null = place === undefined && before ? before(asked) : null;
-  const where = room ? { t: 'place' as const, h: undefined, x: room.x, z: room.z } : place;
   if (where?.t !== 'place' || where.h !== undefined) return wrong('where', 'a place on the ground, for them to stand');
   const [x, z] = [from.x + where.x, from.z + where.z];
   // (they turn to the Eye, which no way does from where it is)
@@ -2535,7 +2569,7 @@ function standingWords(v: Obj, path: string, own: Span, from: Spot, before?: Bef
     text: text.v,
     x,
     z,
-    height: room?.height ?? tall.v,
+    height: tall.v,
     matter: bareIn(v, 'matter', `The matter of "${path}"`, own),
   };
 }

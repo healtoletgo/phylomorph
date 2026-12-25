@@ -348,3 +348,14 @@
 .thought-timeline summary {
   padding: 4px 0;
 }
+#thought-content .thought-remove {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

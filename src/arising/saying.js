@@ -8,9 +8,11 @@
 // language itself reads it (form/eval.ts), so its ranges, units and errors are the scene's own. This file, the language and
 // its library come only when a first line is said.
 import { DiagError, diag, formatDiagnostic } from '../landfall/form/diagnostics.ts';
-import { evaluate, readLine, worldOf } from '../landfall/form/eval.ts';
+import { readLine } from '../landfall/form/eval.ts';
+import { createAdded } from './added.js';
 import { kindOf, lengthOf } from './lengths.js';
-import { answered, said, storyOf } from './messages.js';
+import { answered, happened, message, recalled, said, storyOf, told as toldAgain } from './messages.js';
+import { Mistake } from './mistake.ts';
 import { clockOf } from './score.js';
 
 /** The page says how far one sees in kilometres, the language in metres. @param {any} weather */
@@ -34,6 +36,9 @@ function playable(leaf) {
     throw new DiagError(diag('type-mismatch', start, words, 'Mend the score, and say it again.'));
   }
 }
+/** a mistake in a line that the language itself does not see @param {string} problem @param {string} help */
+const mistaken = (problem, help) =>
+  new DiagError(diag('type-mismatch', { start: 0, end: 0, line: 1, col: 1 }, problem, help));
 const UNITS = { windSpeed: ' m/s', windFrom: '°', visibility: ' km' };
 const short = (/** @type {number} */ x) => String(Number(x.toPrecision(3)));
 const told = (/** @type {unknown} */ x) => (typeof x === 'number' ? short(x) : String(x ?? 'not set'));
@@ -42,60 +47,154 @@ const turn = ([right, up]) =>
   Math.abs(right) > Math.abs(up)
     ? `${Math.round(Math.abs(right))}° to the ${right > 0 ? 'right' : 'left'}`
     : `${Math.round(Math.abs(up))}° ${up > 0 ? 'up' : 'down'}`;
-const HIDES = { land: 'the land hides', leaves: 'leaves hide', words: 'other words hide' };
 const NAMES = /** @type {const} */ (['cumulus', 'windSpeed', 'windFrom', 'windGust', 'visibility', 'aurora', 'mist']);
 
-/** @typedef {{wet: boolean, hidden: 'land' | 'leaves' | 'words' | null, off: number[] | null, cut: boolean}} Placed how words
- *   stand there, as one sees them now (mountains.js) */
 /** @typedef {{name: string, from: any, to: any}} Change how it is now, and how it will be, in the page's units */
 
 /**
  * @param {{written: {read: () => Promise<string>, library: () => Promise<string>}, current: () => any,
- *   room: (words: {text: string, height: number | null}) => {x: number, z: number, height: number}, place: (one: import('./words.js').Said) => Promise<Placed>,
+ *   room: ReturnType<typeof import('./room.js').createRoom>, kept: ReturnType<typeof import('./kept.js').createKept>,
+ *   show: (added: import('./added.js').Added) => Promise<void>,
  *   motion: Pick<ReturnType<typeof import('./motion.js').createMotion>, 'weather' | 'coming'>,
  *   play: {can: (leaf: any) => boolean, sets: (leaf: any) => boolean, begin: (leaf: any) => string}}} page
- *   `room`: where words said with no place stand, `place`: stands them there (both: words.js);
- *   `play.sets`: that a leaf only says how things are; `play.begin`: why it did not begin, or nothing
+ *   `show`: gives the layers what lines have added; `play.sets`: that a leaf only says how things are; `play.begin`: why it
+ *   did not begin, or nothing
  */
-export async function createSaying({ written, current, room, place, motion, play }) {
+export async function createSaying({ written, current, room, kept, show, motion, play }) {
   const [source, library] = await Promise.all([written.read(), written.library()]);
-  const scene = evaluate(source, {}, library);
-  worldOf(scene);
+  const added = await createAdded(source, library, show);
   /** the line being read @type {import('./messages.js').Message} */
   let reading;
   /** @param {string} label @param {{wrong?: boolean, more?: string}} [how] */
   const answer = (label, how) => answered(reading, label, how);
-  /** Say a line. A mistake in it changes nothing. @param {string} line
-   * @returns {{changed: Change[]} | {began: string} | {began: null, why: string} | Promise<{placed: string}>} */
-  function say(line) {
+  /** Say a line. A mistake in it changes nothing. @param {string} line @param {typeof reading} by
+   * @returns {{changed: Change[]} | {began: string} | {began: null, why: string} | Promise<{added: string}>} */
+  function say(line, by) {
     const seen = Object.fromEntries(NAMES.map((name) => [name, current()[name]]));
     const going = { ...seen, ...motion.coming() };
-    const leaf = /** @type {any} */ (readLine(scene, inMetres(going), room, line));
-    if (leaf.stand) return stand(leaf, reading);
+    const part = /^\s*part\s+(\w+)\s*=\s*/.exec(line);
+    const leaf = /** @type {any} */ (
+      readLine(added.scene(), inMetres(going), part ? line.slice(part[0].length) : line)
+    );
+    if (leaf.adds) return inTurn(() => add(leaf, line, part, by));
+    if (part)
+      throw mistaken(
+        `“${part[1]}” would be a ${leaf.name}, which happens and doesn’t stand anywhere.`,
+        'Say it with no part.',
+      );
     const its = forPage(leaf);
     return its.weather ? weather(seen, going, its.weather) : other(its);
   }
-  /** Words that stand there from now on. @param {import('../landfall/form/eval.ts').Stood} words @param {typeof reading} line */
-  async function stand({ stand: { matter, ...one }, worked }, line) {
-    const looks = { colour: [...matter.color], roughness: matter.roughness };
-    const { wet, hidden, off, cut } = await place({ ...one, ...looks }).catch((error) => {
-      answered(line, `The words don’t stand there. ${error.message}`, { wrong: true, more: storyOf(error) });
+  /** the last change to what is added: one at a time, for each begins from what the one before left */
+  let last = Promise.resolve();
+  /** @template T @param {() => Promise<T>} change @returns {Promise<T>} */
+  function inTurn(change) {
+    const done = last.then(change);
+    last = done.then(
+      () => {},
+      () => {}, // (told by whoever asked for it: it is no fault of the next)
+    );
+    return done;
+  }
+  /** Have these parts, then keep the change to what is kept: a line that no longer reads is kept too, and stands nowhere.
+   * @param {import('./kept.js').Part[]} parts @param {(was: import('./kept.js').Kept) => import('./kept.js').Kept} change */
+  async function have(parts, change) {
+    const fresh = await added.set(parts);
+    return { fresh, unkept: kept.write(change(kept.read())) };
+  }
+  /** Add a part to the scene. @param {import('../landfall/form/eval.ts').Addition} thing @param {string} line
+   * @param {RegExpExecArray | null} part @param {typeof reading} by */
+  async function add(thing, line, part, by) {
+    try {
+      if (!room.ready()) throw mistaken('The scene is still loading.', 'Say it again when it is there.');
+      let { next, parts: known } = kept.read();
+      const free = (/** @type {string} */ it) => added.free(it) && !known.some(({ name: old }) => old === it);
+      let name = part?.[1] ?? `${thing.adds}${next}`;
+      if (part && !free(name)) throw mistaken(`There is a “${name}” already.`, 'Write another name for it.');
+      while (!part && !free(name)) name = `${thing.adds}${++next}`;
+      let made = (part ? line.slice(part[0].length) : line).trim();
+      if (!thing.placed) {
+        const at = room.find(thing, current());
+        const [away, way] = [Math.hypot(at.x, at.z), (Math.atan2(at.x, -at.z) * 180) / Math.PI];
+        const worked = `where = @${short((way + 360) % 360)}°/${short(away)}m${thing.height === null ? `; height = ${short(at.height)}m` : ''}`;
+        const open = /[;\s]*\}$/;
+        made = /\{\s*\}$/.test(made) ? made.replace(/\{\s*\}$/, `{ ${worked} }`) : made.replace(open, `; ${worked} }`);
+      }
+      const whole = `part ${name} = ${made}`;
+      const one = { name, line: whole, time: by.time };
+      const { fresh, unkept } = await have([...added.parts(), one], (was) => ({
+        ...{ next: part ? next : next + 1, parts: [...was.parts, one] },
+      }));
+      if (!fresh[0]) throw mistaken(`“${name}” adds nothing that shows.`, 'Write a thing with a place and a height.');
+      by.part = { name, remove: () => inTurn(() => remove(name)) };
+      const seen = seenThere(fresh, thing.text);
+      answered(
+        by,
+        [`${thing.text === null ? name : `“${thing.text.trim()}”`} ${seen}`, whole, unkept].filter(Boolean).join('\n'),
+      );
+      return { added: name };
+    } catch (error) {
+      wrongWith(error, by);
       throw error;
-    });
-    const [away, way] = [Math.hypot(one.x, one.z), (Math.atan2(one.x, -one.z) * 180) / Math.PI];
-    const where = `@${short((way + 360) % 360)}°/${short(away)}m`;
-    const parts = [`“${one.text.trim()}” stands ${short(away)} m away`];
+    }
+  }
+  /** What one needs to know of how things stand there. @param {any[]} things @param {string | null} text */
+  function seenThere(things, text) {
+    const [{ x, z }] = things;
+    const height = Math.max(...things.map((it) => it.height));
+    const { wet, hidden, inside, off, cut } = room.seen({ x, z, height }, text, current(), things);
+    const parts = [`stands ${short(Math.hypot(x, z))} m away`];
+    if (inside) parts.push(`in ${inside}`);
     if (wet) parts.push('in the water');
     if (off) parts.push(`out of the picture: look ${turn(off)}`);
     else if (cut) parts.push('partly out of the picture');
-    // (first what one needs at once; then the whole line, to be said again or written in the scene)
-    const lines = [`${parts.join(', ')}.${hidden ? ` From here ${HIDES[hidden]} it.` : ''}`];
-    const own = line.label.replace(/[;\s]*\}\s*$/, '');
-    if (worked.where)
-      lines.push(`Whole: ${own}; where = ${where}${worked.height ? `; height = ${short(one.height)}m` : ''} }`);
-    lines.push('It goes when the page is opened again.');
-    answered(line, lines.join('\n'));
-    return { placed: where };
+    return `${parts.join(', ')}.${hidden && hidden !== inside ? ` It is behind ${hidden} from here.` : ''}`;
+  }
+  /** Take a part out of the scene; the line that added it stays where it was said. @param {string} name */
+  async function remove(name) {
+    try {
+      const less = (/** @type {import('./kept.js').Part[]} */ all) => all.filter((it) => it.name !== name);
+      const { unkept } = await have(less(added.parts()), (was) => ({ ...was, parts: less(was.parts) }));
+      toldAgain((it) => {
+        if (it.part?.name === name) delete it.part;
+      });
+      happened([`${name} is removed.`, unkept].filter(Boolean).join('\n'));
+    } catch (error) {
+      const why = error instanceof DiagError ? `Another line uses it: ${error.diag.message}` : String(error);
+      message(`${name} can’t be removed. ${why}`, { wrong: true, more: storyOf(error) });
+    }
+  }
+  /** What lines added before, when the page opens again: they stand as they did, and are in the history where they were. */
+  async function again() {
+    const { parts } = kept.read();
+    if (parts.length === 0) return;
+    const lines = new Map(parts.map((it) => [it.name, recalled(it.line, it.time)]));
+    const stand = (/** @type {typeof parts} */ those) => {
+      for (const { name } of those) {
+        const line = lines.get(name);
+        if (line) line.part = { name, remove: () => inTurn(() => remove(name)) };
+      }
+      toldAgain(() => {});
+    };
+    try {
+      await added.set(parts);
+      return stand(parts);
+    } catch (error) {
+      message(`Not all that was added to this scene can stand there now, so each is tried by itself. ${String(error)}`);
+    }
+    // (one that no longer reads doesn't take the others with it; it is kept, for the scene may have its name again)
+    /** @type {typeof parts} */
+    const good = [];
+    for (const part of parts)
+      try {
+        await added.set([...good, part]);
+        good.push(part);
+      } catch (error) {
+        const line = lines.get(part.name);
+        const why = error instanceof DiagError ? `${error.diag.message} ${error.diag.help}` : String(error);
+        if (line) answered(line, `This no longer stands in the scene. ${why}`, { wrong: true, more: storyOf(error) });
+      }
+    stand(parts); // (one that stands nowhere can be removed as well)
   }
   /** A leaf that isn't weather: what the page does when it is pressed. @param {any} leaf */
   function other(leaf) {
@@ -138,29 +237,34 @@ export async function createSaying({ written, current, room, place, motion, play
     } else answer('Nothing changes: the weather is so already.');
     return { changed };
   }
+  /** The answer to a line that was wrong. @param {any} error @param {typeof reading} by */
+  function wrongWith(error, by) {
+    if (error instanceof Mistake) return answered(by, error.message, { wrong: true });
+    if (!(error instanceof DiagError))
+      return answered(by, `This is a fault in the page. ${String(error)}`, { wrong: true, more: storyOf(error) });
+    return answered(by, `${error.diag.message} ${error.diag.help}`, {
+      wrong: true,
+      more: formatDiagnostic(error.diag),
+    });
+  }
   /** `by`: the line of the conversation this is, if it is in it already
    * @param {unknown} line @param {import('./messages.js').Message} [by] */
-  return (line, by) => {
+  const read = (line, by) => {
     if (typeof line !== 'string')
       throw new TypeError(`say needs a line of the language, not ${typeof line}. Write 'weather { mist = 0.6 }'.`);
     reading = by ?? said(line);
     try {
-      return say(line);
+      return say(line, reading);
     } catch (error) {
-      const mistake = error instanceof DiagError;
-      const words = mistake ? formatDiagnostic(error.diag) : String(error);
-      if (!mistake) {
-        answer(`This is a fault in the page. ${words}`, { wrong: true, more: storyOf(error) });
-        throw error;
-      }
-      answer(`${error.diag.message} ${error.diag.help}`, { wrong: true, more: words });
-      const { message, help, span } = error.diag;
-      throw Object.assign(new Error(words, { cause: error }), {
-        problem: message,
-        help,
-        line: span.line,
-        col: span.col,
+      wrongWith(error, reading);
+      if (!(error instanceof DiagError)) throw error;
+      const { message: problem, help, span } = error.diag;
+      throw Object.assign(new Error(formatDiagnostic(error.diag), { cause: error }), {
+        ...{ problem, help, line: span.line, col: span.col },
       });
     }
   };
+  // (before any line is read: it may use their names, and is kept beside them)
+  await inTurn(again);
+  return read;
 }

@@ -6,6 +6,7 @@ import { angles, body, keys, outOfSight } from './clock.js';
 import { startConsciousness } from './consciousness.js';
 import { eyeControls } from './eye.js';
 import { el } from './instruments.js';
+import { createKept } from './kept.js';
 import { boundedTilt, direction, maxField, VIEW, viewOf } from './lens.js';
 import { answered, message, messages, reported, said, storyOf } from './messages.js';
 import { navigate } from './navigation.js';
@@ -748,6 +749,32 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   drawIfChanged();
   /** what reads a line said to the scene, once one has been @type {ReturnType<typeof import('./saying.js').createSaying>|null} */
   let saying = null;
+  const kept = createKept(definition.id);
+  const sayingFrom = () =>
+    import('./saying.js').then(({ createSaying }) =>
+      createSaying({
+        ...{ written: runtime.written, current: () => view, motion: play.motion, room: runtime.room, kept },
+        async show(added) {
+          await runtime.furnished; // (what draws them is made by then)
+          await runtime.show(added);
+          dirty = true;
+          schedule();
+        },
+        play: {
+          ...{ can: play.can, sets: play.states.sets },
+          begin: (leaf) => play.begin(leaf, home),
+        },
+      }),
+    );
+  /** What lines added to the scene before stands there again. (The language comes for it only if there is any.) */
+  function addAgain() {
+    if (!runtime.written || kept.read().parts.length === 0) return;
+    saying ??= sayingFrom();
+    saying.catch((error) => {
+      saying = null; // (the next line asks for it again)
+      fail(error, 'Adding what you said before to the scene');
+    });
+  }
   /** Say a line of the language to the scene; it gives what changes, or fails with what was wrong (saying.js). The line and
    * its answer are two lines of the conversation, whoever says it. `by`: the first of them, if it is there already.
    * @param {string} line @param {import('./messages.js').Message} [by] */
@@ -758,22 +785,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     };
     if (!runtime.written || !definition.wind)
       throw refuse(`${definition.title} has no weather to speak to. Open ?eye and say it there.`);
-    saying ??= import('./saying.js').then(({ createSaying }) =>
-      createSaying({
-        ...{ written: runtime.written, current: () => view, motion: play.motion },
-        room: (words) => runtime.room(words, view),
-        async place(one) {
-          const stands = await runtime.place(one, view);
-          dirty = true;
-          schedule();
-          return stands;
-        },
-        play: {
-          ...{ can: play.can, sets: play.states.sets },
-          begin: (leaf) => play.begin(leaf, home),
-        },
-      }),
-    );
+    saying ??= sayingFrom();
     // (one that did not load is asked for again by the next line)
     const read = await saying.catch((error) => {
       saying = null;
@@ -807,9 +819,9 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     reset,
   };
   Object.assign(window, { arising: api });
-  reconnected((kept) => {
-    validatePatch(kept, opening);
-    void change(kept);
+  reconnected((was) => {
+    validatePatch(was, opening);
+    void change(was);
   });
   const ready = () => message(`${definition.title} ready · ${api.build}`);
   if (runtime.furnished) {
@@ -819,6 +831,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       .then(() => {
         if (deviceLost) return;
         furnished();
+        addAgain();
         ready();
       })
       .catch((error) => fail(error, 'Preparing scene layers'))

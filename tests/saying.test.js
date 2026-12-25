@@ -8,9 +8,10 @@ import { createSaying } from '../src/arising/saying.js';
 const read = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
 const files = { read: async () => read('scenes/bellstone-estuary.form'), library: async () => read('prelude.form') };
 /** a page whose weather is `now`, and on its way to `coming` */
-async function page(more = {}) {
+async function page(more = {}, before = { next: 1, parts: [] }) {
   const now = { cumulus: 0.28, windSpeed: 7, windFrom: 81.5, windGust: 0.75, visibility: 300, aurora: 0.45, mist: 0 };
   const on = { sent: null, coming: {}, now: { ...now, ...more } };
+  on.kept = before;
   const motion = {
     coming: () => on.coming,
     weather: (patch) => {
@@ -26,13 +27,28 @@ async function page(more = {}) {
       return leaf.bell ? 'It is hidden.' : '';
     },
   };
-  const room = ({ height }) => ({ x: 0, z: -12, height: height ?? 0.8 });
-  const place = (one) => {
-    if (one.text === 'no') return Promise.reject(new Error('It is too long.'));
-    on.placed = one;
-    return Promise.resolve({ wet: false, hidden: null, cut: false, off: one.x > 20 ? [100, -3] : null });
+  // (how the page tells where there is room, and what a layer that can't draw something does)
+  const room = {
+    ready: () => true,
+    find: ({ height }) => ({ x: 0, z: -12, height: height ?? 0.8 }),
+    seen: ({ x }) => ({ wet: false, hidden: null, inside: null, cut: false, off: x > 20 ? [100, -3] : null }),
   };
-  return { on, say: await createSaying({ written: files, current: () => on.now, room, place, motion, play }) };
+  const show = (added) => {
+    if (added.words.some(({ text }) => text === 'no')) return Promise.reject(new Error('It is too long.'));
+    on.added = added;
+    return Promise.resolve();
+  };
+  const kept = {
+    read: () => on.kept,
+    write(next) {
+      on.kept = next;
+      return '';
+    },
+  };
+  const say = await createSaying({
+    ...{ written: files, current: () => on.now, room, kept, show, motion, play },
+  });
+  return { on, say };
 }
 const wrong = (say, line, says) =>
   assert.throws(
@@ -110,24 +126,85 @@ test('any leaf can be said, with the names of the scene', async () => {
   // (the weather it borrowed to read the line is given back)
   assert.deepEqual(say('weather { mist = 0.5 }').changed.length, 1);
 });
-test('words can be stood in the scene, and the answer says where', async () => {
-  const { on, say } = await page({ pan: 350, fov: 40 });
-  assert.deepEqual(await say('words { text = "hello" }'), { placed: '@0°/12m' });
-  assert.deepEqual([on.placed.text, on.placed.x, on.placed.z, on.placed.height], ['hello', 0, -12, 0.8]);
-  assert.match(messages.at(-1).label, /^“hello” stands 12 m away\.\n/);
-  // (what it says is the whole line can be said)
-  const whole = messages.at(-1).label.match(/Whole: (.*)/)[1];
-  assert.equal(whole, 'words { text = "hello"; where = @0°/12m; height = 0.8m }');
-  assert.deepEqual(await say(whole), { placed: '@0°/12m' });
-  await say('words { text = "tall"; height = 3m }');
-  assert.equal(on.placed.height, 3);
-  await say('words { text = "far"; where = @E/40m; height = 3m }');
-  assert.deepEqual([Math.round(on.placed.x), on.placed.height], [40, 3]);
-  assert.match(messages.at(-1).label, /out of the picture: look 100° to the right/);
-  wrong(say, 'words { }', /text.*\n.*Write words \{/s);
-  wrong(say, 'words { text = "up"; where = @E/0.1m }', /half a metre/);
-  await assert.rejects(say('words { text = "no" }'), /too long/);
-  assert.deepEqual([messages.at(-1).wrong, messages.at(-1).to.label], [true, 'words { text = "no" }']);
+test('what a line makes becomes a part of the scene, by a name', async () => {
+  const { on, say } = await page();
+  assert.deepEqual(await say('words { text = "hello" }'), { added: 'words1' });
+  const [first] = on.added.words;
+  assert.deepEqual([first.text, first.x, first.z, first.height], ['hello', 0, -12, 0.8]);
+  const whole = 'part words1 = words { text = "hello"; where = @0°/12m; height = 0.8m }';
+  assert.equal(messages.at(-1).label, `“hello” stands 12 m away.\n${whole}`);
+  // (a mushroom is two round things, and comes by the same path)
+  assert.deepEqual(await say('part hat = mushroom { where = @E/40m }'), { added: 'hat' });
+  assert.deepEqual([on.added.words.length, on.added.rocks.length], [1, 2]);
+  assert.match(messages.at(-1).label, /^hat stands 40 m away, out of the picture: look 100° to the right\./);
+  await say('rock { height = 1m; width = 1m }');
+  assert.equal(on.added.rocks.length, 3);
+  assert.deepEqual(
+    on.kept.parts.map(({ name }) => name),
+    ['words1', 'hat', 'rock2'],
+  );
+  // (its name means it from now on)
+  await say('part beside = words { text = "beside"; where = hat.where }');
+  assert.equal(Math.round(on.added.words[1].x), 40);
+  assert.deepEqual(say('becoming { from = words1; to = stars }'), { began: 'becoming' });
+  assert.deepEqual([on.played.becoming.from.shown[0].z, on.played.becoming.from.shown[0].on], [-12, 0.8]);
+});
+test('what a line added can be removed, unless another names it', async () => {
+  const { on, say } = await page();
+  await say('part one = words { text = "one"; where = @N/9m }');
+  const line = messages.findLast((it) => it.said);
+  await say('part two = words { text = "two"; where = one.where }');
+  await line.part.remove();
+  assert.match(messages.at(-1).label, /one can’t be removed\. Another line uses it/);
+  assert.equal(on.added.words.length, 2);
+  await messages.findLast((it) => it.said).part.remove();
+  await line.part.remove();
+  assert.deepEqual([on.added.words.length, on.kept.parts.length, line.part], [0, 0, undefined]);
+});
+test('a line that can’t add anything changes nothing', async () => {
+  const { on, say } = await page();
+  wrong(say, 'words { text = 3 }', /./);
+  for (const [line, says] of [
+    ['words { }', /text.*Write part words1 = words/],
+    ['words { text = "up"; where = @E/0.1m }', /half a metre/],
+    ['part words = words { text = "x" }', /There is a “words” already/],
+    ['part thought = words { text = "x" }', /There is a “thought” already/],
+    ['paperBirch { where = @N/9m; height = 9m; crownWidth = 4m; crownBase = 3m }', /plant can’t be added/],
+    ['words { text = "no" }', /too long/],
+  ]) {
+    await assert.rejects(async () => say(line), line);
+    assert.match(messages.at(-1).label, says, line);
+    assert.equal(messages.at(-1).wrong, true);
+  }
+  assert.deepEqual([on.kept.parts.length, on.added?.words.length ?? 0], [0, 0]);
+});
+test('what lines added stands again when the page opens, without one that no longer reads', async () => {
+  const part = (name, rest) => ({ name, line: `part ${name} = ${rest}`, time: 5 });
+  const parts = [
+    part('a', 'words { text = "a"; where = @N/9m }'),
+    part('b', 'gone {}'),
+    part('c', 'mushroom { where = @N/9m }'),
+  ];
+  const from = messages.length;
+  const { on, say } = await page({}, { next: 4, parts });
+  assert.deepEqual([on.added.words.length, on.added.rocks.length, on.kept.parts.length], [1, 2, 3]);
+  assert.match(
+    messages.filter((it) => it.to).find((it) => it.to.label === parts[1].line).label,
+    /no longer stands.*gone/,
+  );
+  assert.equal(messages.findLast((it) => it.label === parts[0].line).part.name, 'a');
+  // (a line more, or one less, keeps the one that stands nowhere; and it can be removed)
+  const names = () => on.kept.parts.map(({ name }) => name).join();
+  const [a] = on.added.words;
+  await say('words { text = "new" }');
+  assert.equal(names(), 'a,b,c,words4');
+  assert.equal(on.added.words[0], a, 'the same thing, for a layer may be moving it');
+  await assert.rejects(say('part b = mushroom {}'), /There is a “b” already/);
+  await messages
+    .slice(from)
+    .find((it) => it.label === parts[1].line)
+    .part.remove();
+  assert.equal(names(), 'a,c,words4');
 });
 test('what cannot begin says why', async () => {
   const { on, say } = await page();

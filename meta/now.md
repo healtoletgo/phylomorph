@@ -31,19 +31,19 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
 - **Done, as Shawn asked (2026-12-25): one conversation, many views.** One field, at the foot of the scene and of the history
   (its own button). All that is typed and answered is a line in `messages.js`; what shows on screen is one of them.
 - **Done: move 1,** a shape said as a formula: the mushroom by the stones, two round things (`meta/design/brought-forward.md`).
-- **Done: the wild idea's test, and it passed** (`meta/vision-log.md`): a stone bends into “home” with no drops, under 2 ms.
-- **Done: the third review** (`meta/vision-log.md`).
 - **Done, round 3's move 1:** words stand in the scene (`src/arising/words.js`); “here” is in the far meadow.
 - **Done, move 2:** a stone bends into words where it stands (`src/arising/bending.js`): seed, Becoming, Still.
-- **Done, move 3, for words:** `words { text = "open" }` said to the scene stands there; the answer says where. Trees, rocks: not yet.
-- **Done: the fourth review.** Its moves and faults are round 4, from `meta/vision-log.md`. **Next:** move 1, a said line
-  becomes a part of the scene.
+- **Done: the fourth review.** Its moves and faults are round 4, from `meta/vision-log.md`.
+- **Done, round 4's move 1:** a said line becomes a part of the scene, with a name, kept on the device (`meta/design/said-parts.md`).
+  Plants and people can't be added yet.
+- **Next:** move 2, one check of what is already there for everything placed (`src/arising/room.js` has it for said things).
 
 ## Waiting for Shawn
 
 - The words marked “To choose” at the end of the vision page, above all the language's own name.
 - Whether to delete unused Landfall source and freeze the old studies, and the rest of the plan in
   `meta/history/2026-12-24-intent-review.md`.
+- Whether what one says to a scene should last. It does, on the device only, until he says otherwise.
 - A phone benchmark of 01d4145a or later. Performance work starts from its list.
 
 ## At work

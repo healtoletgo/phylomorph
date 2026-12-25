@@ -9,12 +9,13 @@ import { createDraw } from './draw.js';
 import { flowersIn } from './flowers.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
-import { aboveGround, focal, lenses, project, wrap } from './lens.js';
+import { aboveGround, focal, lenses } from './lens.js';
 import { message, waitFor } from './messages.js';
 import { NOISE } from './noise.js';
 import { createOwners } from './owners.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { ROCK_SKIN } from './rocks.js';
+import { createRoom, wideOf } from './room.js';
 import { createShape, estuary } from './shape.js';
 import { createSounds } from './sounds.js';
 import { touched } from './touched.js';
@@ -291,6 +292,10 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let selected = 0; // each selection's own number, so that a late answer is known
   /** what stands there, things.json's, once it has come */
   let world = /** @type {any} */ (null);
+  /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number} | null} */
+  let authored = null;
+  /** the land with its water, once both are there @type {import('./ground.js').Ground | null} */
+  let landNow = null;
   /** the people's bodies as they are now, once they are made @type {ReturnType<typeof createBodies>|null} */
   let bodies = null;
   const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
@@ -310,7 +315,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ...{ sections: estuary.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
     bodies = createBodies(target.light, { people: things.people, bin: things.bodies, still, rocks: things.rocks });
-    bodies.setLand(target.setLevels(river.levels));
+    landNow = target.setLevels(river.levels);
+    bodies.setLand(landNow);
     if (gone) return;
     // (only the pose each person opens in comes with what shows first)
     unpacked('motion.bin')
@@ -438,32 +444,24 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       selected++;
       made.attention?.clear();
     },
-    /** Where words with no place of their own stand, before who looks so (words.js).
-     * @param {{text: string, height: number | null}} words @param {any} v the view */
-    room(words, v) {
-      // (at the foot of the picture is where one writes)
-      const within = (/** @type {any} */ way) => {
-        const at = project(v, way, canvas.width, canvas.height);
-        const [x, y] = at ? [at[0] / canvas.width, at[1] / canvas.height] : [0, 0];
-        return x > 0.04 && x < 0.96 && y > 0.1 && y < 0.78;
-      };
-      return made['words']?.room(words, v.pan, leafAlong, within) ?? { x: 0, z: -15, height: words.height ?? 1 };
-    },
-    /** Stands words there (words.js); `off`: how far to turn to see them, degrees right and up, if their middle is out of the
-     * picture; `cut`: that an end of them is @param {import('./words.js').Said} one @param {any} v the view */
-    async place(one, v) {
-      if (shownAt === null) throw new Error('The scene is still loading. Say it again when it is there.');
-      const { ways, ...stands } = await made['words'].place(one, leafAlong);
-      const [middle, ...sides] = ways.map((/** @type {any} */ way) => {
-        const at = project(v, way, canvas.width, canvas.height);
-        return at !== null && at[0] > 0 && at[0] < canvas.width && at[1] > 0 && at[1] < canvas.height;
-      });
-      const [east, up, north] = ways[0];
-      const [bearing, rise] = [Math.atan2(east, north), Math.atan2(up, Math.hypot(east, north))].map(
-        (a) => (a * 180) / Math.PI,
-      );
-      const off = middle ? null : [wrap(bearing - v.pan + 180, 360) - 180, rise - v.tilt];
-      return { ...stands, off, cut: !sides.every(Boolean) };
+    /** where there is room for a thing a line adds, and how it is seen (room.js) */
+    room: createRoom({
+      ...{ canvas, leafAlong: (way) => leafAlong(way) },
+      land: () => (shownAt === null ? null : landNow),
+      bodies: () => [
+        ...world.words.map((of) => ({ ...of, width: wideOf(of.text, of.height), is: 'other words', of })),
+        ...world.rocks.map((of) => ({ ...of, is: of.radii ? 'something round' : 'a rock', of })),
+        ...world.people.map((of) => ({ x: of.x, z: of.z, width: 0.8, height: 1, is: 'a person', of })),
+      ],
+    }),
+    /** Draws what lines have added, beside the scene's own (added.js). @param {import('./added.js').Added} added */
+    async show(added) {
+      authored ??= { words: world.words.length, rocks: world.rocks.length };
+      await made['words'].add(added.words);
+      made['rocks'].add(added.rocks);
+      for (const kind of /** @type {const} */ (['words', 'rocks']))
+        world[kind].splice(authored[kind], Infinity, ...added[kind]);
+      target.redraw();
     },
     /** what plays each kind of practice, or null until it is made */
     kinds: () => kinds,

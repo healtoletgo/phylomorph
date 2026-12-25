@@ -1,6 +1,7 @@
 // What stands on the estuary: Landfall's own scene (src/landfall/scenes/bellstone-estuary.form), evaluated once at
 // build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
+import { rockDrawn, rounded, wordsDrawn } from '../src/arising/drawn.ts';
 import type { Ends, Grown, Look, Seed } from '../src/landfall/form/eval.ts';
 import { leavesOf } from '../src/landfall/trees.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
@@ -12,8 +13,6 @@ import { people, type Shown } from './arising-people.ts';
 import { type Within, within } from './arising-within.ts';
 
 const estuary = JSON.parse(readFileSync('src/arising/bellstone-estuary.json', 'utf8'));
-
-const cm = (n: number): number => Math.round(n * 100) / 100;
 
 /** What the water is made of: the river's and the sea's own colours (sRGB) and feel, its painted whitewater, and the
  * wind's waves in each of the wave picture's tiles (waves.ts). */
@@ -43,10 +42,6 @@ export async function things(): Promise<{
   /** by the name of the file each is */
   bins: Record<'people' | 'within' | 'cover' | 'motion', Uint8Array>;
 }> {
-  const rounded = (thing: object): Record<string, unknown> =>
-    Object.fromEntries(
-      Object.entries(thing).map(([key, value]) => [key, typeof value === 'number' ? cm(value) : value]),
-    );
   if (!w.river) throw new Error('bellstone-estuary.form: the scene has no river.');
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
@@ -84,18 +79,8 @@ export async function things(): Promise<{
     // (those the scene places one by one stand whatever the ground: standing.ts)
     plants,
     looks: [...looks.keys()].map((said) => JSON.parse(said)),
-    words: w.words.map(({ matter, ...one }) => ({
-      ...{ ...rounded(one), colour: matter.color, roughness: matter.roughness },
-    })),
-    rocks: w.rocks.map(({ matter, ...rock }) => {
-      // (its look is a rock's, which lets no light through: said here, and not left out without a word)
-      if (matter.transmission > 0)
-        throw new Error(
-          `A ${rock.radii ? 'round thing' : 'rock'} ${rock.height} m high is made of matter that lets light through, ` +
-            'and nothing draws that yet. Write 0 for its transmission: matter(color(...), 0.7, 0).',
-        );
-      return { ...rounded(rock), colour: matter.color, roughness: matter.roughness };
-    }),
+    words: w.words.map(wordsDrawn),
+    rocks: w.rocks.map(rockDrawn),
   };
   // (from the numbers as the page gets them)
   const covered = await cover({ ...json, strokes: json.water.strokes });

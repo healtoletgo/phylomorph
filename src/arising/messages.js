@@ -3,9 +3,9 @@
 // that a person reads is a view of it: the history lists the lines, and an answer over the picture is one of them.
 /**
  * `said`: a person or an agent said it; else the page did. `wrong`: it could not be done; on a line said, that it was refused.
- * `to`: the line it answers. `more`: what a report needs besides. (Startup can report progress before the viewer and the field exist.)
+ * `to`: the line it answers. `part`: what a line added to the scene that is there still. `more`: what a report needs besides. (Startup can report progress before the viewer and the field exist.)
  * @typedef {{time: number, label: string, key?: string, count?: number, dropped?: number, said?: boolean, wrong?: boolean,
- *   to?: Message, more?: string}} Message
+ *   to?: Message, more?: string, part?: {name: string, remove: () => Promise<void>}}} Message
  */
 /** @type {Message[]} */
 export const messages = [];
@@ -42,11 +42,18 @@ export const happened = (label, how = {}) => add({ time: Date.now(), label, ...h
 /** @param {Message} entry @returns {Message} */
 function add(entry) {
   messages.push(entry);
-  told();
+  tell();
   return entry;
 }
 /** Someone says a line. @param {string} label */
 export const said = (label) => add({ time: Date.now(), label, said: true });
+/** A line said before the page was opened, whose part is in the scene again. @param {string} label @param {number} time */
+export const recalled = (label, time) => add({ time, label, said: true });
+/** Change what the messages say of themselves, and have them shown again. @param {(one: Message) => void} change */
+export function told(change) {
+  messages.forEach(change);
+  tell();
+}
 /** The page answers a line. What the scene has already told of it since is the answer, and is not told twice.
  * @param {Message} line @param {string} label @param {{wrong?: boolean, more?: string}} [how] @returns {Message} */
 export function answered(line, label, how = {}) {
@@ -55,7 +62,7 @@ export function answered(line, label, how = {}) {
   const made = since.find((one) => !one.said && !one.to && (one.key ?? one.label) === label);
   if (!made) return add({ time: Date.now(), label, to: line, ...how });
   Object.assign(made, { to: line, ...how });
-  told();
+  tell();
   return made;
 }
 /** The answer to a line. @param {Message} line */
@@ -66,7 +73,7 @@ export function removeRefused(label) {
   const gone = messages.filter((one) => one.said && one.wrong && one.label === label);
   for (const one of messages.filter((it) => gone.includes(it) || (it.to && gone.includes(it.to))))
     messages.splice(messages.indexOf(one), 1);
-  told();
+  tell();
 }
 /** An error's words and stack, and those of each of its causes. @param {any} error */
 export function storyOf(error) {
@@ -83,7 +90,7 @@ export function storyOf(error) {
 /** A message as a report has it. @param {Message} entry */
 export const reported = ({ time, label, said: by, more }) =>
   `${new Date(time).toISOString()}  ${by ? '> ' : ''}${label}${more ? `\n${more}` : ''}`;
-function told() {
+function tell() {
   if (messages.length > KEPT) {
     // The oldest go; the first entry says how many, and the copied report carries it.
     const [first] = messages;

@@ -82,6 +82,12 @@ function timeline({ revisit, remove }) {
       row.classList.toggle('said', entry.said === true);
       row.classList.toggle('wrong', entry.wrong === true);
       row.append(element('span', 'thought-message', entry.label), time);
+      if (entry.part) {
+        const { name, remove: take } = entry.part;
+        const button = action('Remove', () => void take(), 'thought-remove');
+        button.setAttribute('aria-label', `Remove ${name} from the scene`);
+        row.append(button);
+      }
       return row;
     }
     if (!entry.note) {
@@ -114,9 +120,9 @@ function timeline({ revisit, remove }) {
   const rowFor = (entry) => {
     let made = rowOf.get(entry);
     // (a note has no label, so a missing row is asked for by itself)
-    if (!made || made.label !== entry.label || made.wrong !== entry.wrong) {
+    if (!made || made.label !== entry.label || made.wrong !== entry.wrong || made.part !== entry.part) {
       made?.row.remove(); // a repeated or recounted message: draw its row again
-      made = { row: mark(entry), label: entry.label, wrong: entry.wrong };
+      made = { row: mark(entry), label: entry.label, wrong: entry.wrong, part: entry.part };
       rowOf.set(entry, made);
     }
     return made.row;
