@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { home } from './home.ts';
 import { IMAGES } from './intro.ts';
+import { REPORT_IMAGES, report } from './report.ts';
 import { vision } from './vision.ts';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -12,4 +13,7 @@ for (const f of IMAGES) fs.copyFileSync(at(`img/${f}`), at(`../docs/phylomorph/i
 fs.writeFileSync(at('../docs/phylomorph/index.html'), home(at('../docs/phylomorph'), at('../docs')));
 fs.mkdirSync(at('../docs/phylomorph/vision'), { recursive: true });
 fs.writeFileSync(at('../docs/phylomorph/vision/index.html'), vision());
+fs.mkdirSync(at('../docs/phylomorph/report'), { recursive: true });
+for (const f of REPORT_IMAGES) fs.copyFileSync(at(`img/${f}`), at(`../docs/phylomorph/report/${f}`));
+fs.writeFileSync(at('../docs/phylomorph/report/index.html'), report());
 execFileSync(process.execPath, [at('build.ts'), at('../docs/phylomorph/design'), '--site'], { stdio: 'inherit' });
