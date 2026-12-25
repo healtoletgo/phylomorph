@@ -68,6 +68,7 @@ test('every line said, and its answer, are lines of the conversation', async () 
   const from = messages.length;
   void say('weather { mist = 0.6 }');
   wrong(say, 'make it rain', /syntax-error/);
+  assert.match(messages.at(-1).label, /can’t read plain words yet/);
   void say('bell { }');
   const [line, answer, refused, why, bell, hidden, ...rest] = messages.slice(from);
   assert.deepEqual([line.said, answer.to === line, line.wrong], [true, true, false]);

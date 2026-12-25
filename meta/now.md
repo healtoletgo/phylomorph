@@ -24,19 +24,16 @@
 3. Review again by `meta/review.md`: are we closer, or did we drift? Log it with scores and probes.
 4. Take the next moves from that review, and go round again, without waiting to be asked.
 
-Round 2, from the second review (its moves are in `meta/vision-log.md`):
+Rounds 2 and 3 are done, and so is the fourth review; what they left open is in `meta/vision-log.md`. Keep: one conversation,
+many views (Shawn, 2026-12-25). All that is typed and answered is a line in `messages.js`; what shows on screen is one of them.
 
-- **Done: move 3.** `arising.say` takes any leaf a seed may have. It doesn't tell yet what is in view: a next step.
-- **Move 2 prototype:** the river and selected rocks part and return in drop order. Other regions still only shed drops.
-- **Done, as Shawn asked (2026-12-25): one conversation, many views.** One field, at the foot of the scene and of the history
-  (its own button). All that is typed and answered is a line in `messages.js`; what shows on screen is one of them.
-- **Done: move 1,** a shape said as a formula: the mushroom by the stones, two round things (`meta/design/brought-forward.md`).
-- **Done, round 3's move 1:** words stand in the scene (`src/arising/words.js`); “here” is in the far meadow.
-- **Done, move 2:** a stone bends into words where it stands (`src/arising/bending.js`): seed, Becoming, Still.
-- **Done: the fourth review.** Its moves and faults are round 4, from `meta/vision-log.md`.
+Round 4, from the fourth review:
+
 - **Done, round 4's move 1:** a said line becomes a part of the scene, with a name, kept on the device (`meta/design/said-parts.md`).
   Plants and people can't be added yet.
-- **Next:** move 2, one check of what is already there for everything placed (`src/arising/room.js` has it for said things).
+- **Done, move 2:** the build says so when the scene places a plant or words in water or in a rock, and where it is clear near
+  by (`scripts/arising-meetings.ts`); a said line's answer says it too (`src/arising/room.js`).
+- **Next:** move 3, something from the body at the opening, from a leaf that exists; then the wild idea, a word only a shadow.
 
 ## Waiting for Shawn
 

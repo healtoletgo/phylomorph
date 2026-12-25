@@ -9,6 +9,7 @@ import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
 import { forPage } from './arising-leaves.ts';
+import { meetings, type Things } from './arising-meetings.ts';
 import { people, type Shown } from './arising-people.ts';
 import { type Within, within } from './arising-within.ts';
 
@@ -84,5 +85,7 @@ export async function things(): Promise<{
   };
   // (from the numbers as the page gets them)
   const covered = await cover({ ...json, strokes: json.water.strokes });
+  for (const met of meetings(json as unknown as Things, covered.land))
+    process.stderr.write(`bellstone-estuary.form: ${met}\n`);
   return { json: { ...json, cover: covered.cover }, bins: { people: bin, motion, within: inside, cover: covered.bin } };
 }

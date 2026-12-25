@@ -18,6 +18,7 @@ import { columns, readLayout, rings } from '../src/arising/radial.js';
 import { estuary, shapeInputs } from '../src/arising/shape.js';
 // @ts-expect-error (the same)
 import { shaping } from '../src/arising/shaping-wgsl.js';
+import type { Ground } from '../src/arising/standing.ts';
 // @ts-expect-error (the same)
 import { waterOf } from '../src/arising/water-store.js';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
@@ -132,7 +133,7 @@ export async function cover(given: {
   people: { x: number; z: number; width: number }[];
   seeds: { x: number; z: number }[];
   strokes: WhitewaterStroke[];
-}): Promise<{ cover: Cover; bin: Uint8Array }> {
+}): Promise<{ cover: Cover; bin: Uint8Array; land: Ground }> {
   const { heights, courseLevels } = await grid();
   const { levels } = waterOf({ sections: estuary.river.sections, levels: [...courseLevels], strokes: given.strokes });
   const { map, stones, table } = groundCover({
@@ -160,5 +161,9 @@ export async function cover(given: {
   for (const [[at], data] of parts) bin.set(data, at);
   const stamp = createHash('sha256').update(bin.subarray(HASH)).digest();
   bin.set(stamp);
-  return { cover: { stamp: stamp.toString('hex'), bytes, runs, draws }, bin };
+  return {
+    cover: { stamp: stamp.toString('hex'), bytes, runs, draws },
+    bin,
+    land: ground(heights, (heights[0] as number) + estuary.eyeHeight, levels),
+  };
 }

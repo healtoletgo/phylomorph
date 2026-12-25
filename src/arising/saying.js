@@ -49,6 +49,24 @@ const turn = ([right, up]) =>
     : `${Math.round(Math.abs(up))}° ${up > 0 ? 'up' : 'down'}`;
 const NAMES = /** @type {const} */ (['cumulus', 'windSpeed', 'windFrom', 'windGust', 'visibility', 'aurora', 'mist']);
 
+/** The answer to a line that was wrong. @param {any} error @param {import('./messages.js').Message} by */
+function wrongWith(error, by) {
+  if (error instanceof Mistake) return answered(by, error.message, { wrong: true });
+  if (!(error instanceof DiagError))
+    return answered(by, `This is a fault in the page. ${String(error)}`, { wrong: true, more: storyOf(error) });
+  // (someone who writes to it as to a person is no help with a document's grammar)
+  if (error.diag.code === 'syntax-error' && !/[{}=(]/.test(by.label))
+    return answered(
+      by,
+      'The scene can’t read plain words yet, only its own language. Write weather { mist = 0.6 } or words { text = "hello" }, or keep this as a note.',
+      { wrong: true, more: formatDiagnostic(error.diag) },
+    );
+  return answered(by, `${error.diag.message} ${error.diag.help}`, {
+    wrong: true,
+    more: formatDiagnostic(error.diag),
+  });
+}
+
 /** @typedef {{name: string, from: any, to: any}} Change how it is now, and how it will be, in the page's units */
 
 /**
@@ -236,16 +254,6 @@ export async function createSaying({ written, current, room, kept, show, motion,
       answer(`The weather is changing: ${each.join(', ')}.`);
     } else answer('Nothing changes: the weather is so already.');
     return { changed };
-  }
-  /** The answer to a line that was wrong. @param {any} error @param {typeof reading} by */
-  function wrongWith(error, by) {
-    if (error instanceof Mistake) return answered(by, error.message, { wrong: true });
-    if (!(error instanceof DiagError))
-      return answered(by, `This is a fault in the page. ${String(error)}`, { wrong: true, more: storyOf(error) });
-    return answered(by, `${error.diag.message} ${error.diag.help}`, {
-      wrong: true,
-      more: formatDiagnostic(error.diag),
-    });
   }
   /** `by`: the line of the conversation this is, if it is in it already
    * @param {unknown} line @param {import('./messages.js').Message} [by] */
