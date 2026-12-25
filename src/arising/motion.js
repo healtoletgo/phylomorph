@@ -21,6 +21,8 @@ export function createMotion({ current, change, hour: day, view, still, busy }) 
   let running = 0;
   let growing = 0;
   let changing = 0;
+  /** what of the weather is on its way, and where to @type {Record<string, number>} */
+  let coming = {};
   /** The day a run sets, while the picture is on its way there. */
   let toward = /** @type {(() => {hour: number, sun: null} | {}) | null} */ (null);
   function holdDay() {
@@ -119,6 +121,7 @@ export function createMotion({ current, change, hour: day, view, still, busy }) 
   /** Let the weather come to another. One may look about meanwhile. */
   function weather(patch) {
     cancelAnimationFrame(changing);
+    coming = {};
     if (still()) return void change(patch);
     const start = current();
     const began = performance.now();
@@ -133,14 +136,19 @@ export function createMotion({ current, change, hour: day, view, still, busy }) 
         }),
       );
     let expected = start;
+    coming = patch;
     const step = (now) => {
       // (a hand on one of its sliders ends it)
-      if (Object.keys(patch).some((name) => current()[name] !== expected[name])) return;
+      if (Object.keys(patch).some((name) => current()[name] !== expected[name])) {
+        coming = {};
+        return;
+      }
       const t = still() ? 1 : Math.min(1, Math.max(0, (now - began) / 1000 / CHANGE));
       const waits = busy();
       if (!waits) change(t < 1 ? at(ease(t)) : patch);
       expected = current();
       if (t < 1 || waits) changing = requestAnimationFrame(step);
+      else coming = {};
     };
     changing = requestAnimationFrame(step);
   }
@@ -157,5 +165,7 @@ export function createMotion({ current, change, hour: day, view, still, busy }) 
     day: () => toward?.() ?? {},
     grow,
     weather,
+    /** Where the weather is going, for what is still on its way. */
+    coming: () => coming,
   };
 }

@@ -743,7 +743,27 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   el('headland').classList.remove('loading');
   status.textContent = '';
   drawIfChanged();
+  /** what reads a line said to the scene, once one has been @type {ReturnType<typeof import('./saying.js').createSaying>|null} */
+  let saying = null;
+  /** Say a line of the language to the scene; it gives what changes, or fails with what was wrong (saying.js).
+   * @param {string} line */
+  async function say(line) {
+    if (!runtime.written || !definition.wind)
+      throw new Error(`${definition.title} has no weather to speak to. Open ?eye and say it there.`);
+    saying ??= import('./saying.js').then(({ createSaying }) =>
+      createSaying({ written: runtime.written, current: () => view, motion: play.motion }),
+    );
+    // (one that did not load is asked for again by the next line)
+    const read = await saying.catch((error) => {
+      saying = null;
+      message(`The line was not said: the language did not load. ${error}`);
+      throw error;
+    });
+    if (busy) throw new Error('A benchmark is running. Say the line when it is done.');
+    return read(line);
+  }
   const api = {
+    say,
     result: /** @type {unknown} */ (undefined),
     report,
     build: 'BUILD_ID',

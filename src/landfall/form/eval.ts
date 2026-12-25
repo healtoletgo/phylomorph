@@ -17,9 +17,11 @@
 // is a `not-lowerable` error at its span; the
 // evaluation is lazy, so `check` forces every member and that is the checker.
 
-// @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
+// biome-ignore lint/suspicious/noTsIgnore: an error to one tsconfig and none to the other
+// @ts-ignore (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { BODY_LAYERS } from '../../arising/body-layers.js';
-// @ts-expect-error (as above)
+// biome-ignore lint/suspicious/noTsIgnore: an error to one tsconfig and none to the other
+// @ts-ignore (as above)
 import { LOOKS } from '../../arising/looks.js';
 import {
   add,
@@ -2197,6 +2199,33 @@ function weatherOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Weather
     windFrom: between(v, 'windFrom', [0, 360], 'angle', at, wrong, 'windFrom = 270°'),
     visibility: between(v, 'visibility', [100, 1e6], 'length', at, wrong, 'visibility = 40km'),
   };
+}
+const WEATHER_DIMS: Record<keyof Weather, Dim> = {
+  ...{ cumulus: 'none', windSpeed: 'speed', windFrom: 'angle', windGust: 'none' },
+  ...{ visibility: 'length', aurora: 'none', mist: 'none' },
+};
+/**
+ * The weather a line says, in the world as it is now: the scene with its weather part replaced by `now`. A name in the
+ * line means what it means in that world, so `weather` is the weather now, and what the line leaves out stays so.
+ */
+export function weatherSaid(scene: Obj, now: Weather, line: string): Weather {
+  const { lets, scene: said, span } = parse(line);
+  const eg = 'Write weather { mist = 0.6 }.';
+  if (lets[0]) fail('not-yet', lets[0].span, 'A line said to a scene is one expression, with no let.', eg);
+  if (!said) return fail('no-scene', span, 'The line says nothing.', eg);
+  const part = lookup(scene, 'weather');
+  const authored = part ? read(scene, 'weather', part.span) : undefined;
+  if (!part || authored?.t !== 'obj') return fail('no-member', said.span, 'This scene has no weather to change.', eg);
+  const [world, weather] = [newObj(scene), newObj(authored)];
+  for (const [name, v] of Object.entries(now)) {
+    const dim = WEATHER_DIMS[name as keyof Weather];
+    weather.members.set(name, { ...(lookup(authored, name) as Member), expr: { k: 'num', v, dim, span: part.span } });
+  }
+  world.cache.set('weather', weather);
+  const v = evalExpr(said, { self: world, parent: part.env });
+  if (v.t !== 'obj' || leafForm(v) !== 'weather')
+    return fail('type-mismatch', said.span, 'Only weather can be said to a scene so far.', eg);
+  return weatherOf(v, said.span, wrongIn(v, 'line', 'weather', said.span));
 }
 function openingOf(v: Obj, at: Span): { date: string; hour: number } {
   const wrong = wrongIn(v, 'moment', 'opening', at);

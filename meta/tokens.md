@@ -575,3 +575,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | Trial of the vision review on Arising, and the review prompt itself | 163,833 | reviews |
 | 2026-12-25 | orin (Opus) | One start for Claude Code and Codex, before publishing | 85,373 | reviews |
 | 2026-12-25 | codex exec (GPT-6.3 Astra), twice | The takeover quiz, before and after | 88,889 | reviews |
+| 2026-12-25 | orin (Opus) | A line said to the running scene, the design before it was built | 74,749 | vision |

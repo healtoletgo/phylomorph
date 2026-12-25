@@ -495,7 +495,11 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     },
     diagnostics: () => ({ plan: [...model.stats()] }),
     /** the scene as its author wrote it, comments and all (scripts/arising.ts publishes it) */
-    written: { file: estuary.provenance.source, read: () => load('scene.form', (answer) => answer.text()) },
+    written: {
+      file: estuary.provenance.source,
+      read: () => load('scene.form', (answer) => answer.text()),
+      library: () => load('prelude.form', (answer) => answer.text()),
+    },
     target,
     prepare,
     probe,

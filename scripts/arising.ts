@@ -20,6 +20,8 @@ execFileSync(process.execPath, ['scripts/arising-controls.ts', '--generate'], { 
 const scene = await compiledScene();
 // the scene as it is written, for the page to show
 copyFileSync(JSON.parse(scene.land).provenance.source, `${out}/scene.form`);
+// and the language's library, for a line said to it (src/arising/saying.js)
+copyFileSync(JSON.parse(scene.land).provenance.prelude, `${out}/prelude.form`);
 const id = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
 const glue = `${out}/arising.js`;
 writeFileSync(glue, readFileSync(glue, 'utf8').replace('arising_bg.wasm', `arising_bg.wasm?v=${id}`));

@@ -3,6 +3,23 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-25 · since the first entry
+
+**The first move is made, in its smallest form.** Bardo's own account, not a review: only idea 2 is scored again.
+
+| Idea | Score | Why |
+|---|---|---|
+| 2. Other voices share it with you | 0 → 1 | A line of weather can be said to the running scene, and it answers. By a call only: no agent lives in the page, and a person has nowhere to say it. |
+
+**Probes** (in the page's console, or `npm run shot -- 'arising/index.html?eye' --js '…'`)
+
+- `await arising.say('weather { mist = 0.9; windSpeed = weather.windSpeed * 2 }')`: changes both, and says from what to what
+- `await arising.say('weather { fog = 0.6 }')`: refused, naming the inputs there are
+- `await arising.say('view { pan = 3°; tilt = 0°; fov = 20° }')`: refused, “Only weather can be said to a scene so far”
+
+The first line takes 0.35 s, for the language is fetched then; the next 0.2 ms. Both faults under “Craft” are mended, and
+pictures drawn with motion reduced went from 60 a second to 0.
+
 ## 2026-12-25 · 1f85c727 · the first entry
 
 **The picture is there. The language, the agent and becoming mostly are not.** Reviewed by Orin; the claims marked ✓ were
