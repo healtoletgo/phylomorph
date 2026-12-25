@@ -375,6 +375,12 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     close: ui.close,
     fail,
   });
+  // (with Reduce motion nothing is drawn until something changes: ticked or not, by hand or by the device, it is a change)
+  for (const setting of [el('still'), matchMedia('(prefers-reduced-motion: reduce)')])
+    setting.addEventListener('change', () => {
+      dirty = true;
+      schedule();
+    });
   /** The day has passed to an hour, which may not have been drawn. */
   const arrive = (day) => {
     setView({ ...view, ...day, sun: null });

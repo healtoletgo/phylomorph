@@ -318,6 +318,12 @@ export async function createWithin(context, { things: { people }, bodies, load, 
   }
   return {
     name: 'within',
+    /** whether any of it is on its way in or out, or still loading */
+    moving: () =>
+      loading ||
+      BODY_LAYERS.some(
+        (name) => come[name] !== Number(state().layers.includes(name) && (held !== null || name === 'roots')),
+      ),
     prepare() {
       const wanted = state().layers;
       const now = performance.now();

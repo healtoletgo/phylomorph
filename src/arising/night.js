@@ -248,7 +248,7 @@ export async function createNight(
   return {
     name: 'night',
     /** whether anything of it is lit, and so moves */
-    moving: () => lit,
+    moving: () => !still() && lit,
     prepare(encoder) {
       const now = pictureValues();
       const { aurora } = state();

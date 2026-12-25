@@ -101,7 +101,7 @@ struct Shell { @builtin(position) clip: vec4f, @location(0) @interpolate(flat) f
 }`;
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
-export async function createMist(context, { state }) {
+export async function createMist(context, { state, still }) {
   const { device, code, layout, group, formats, depth, stats, hits, lattice } = context;
   const visibility = GPUShaderStage.FRAGMENT;
   const own = device.createBindGroupLayout({
@@ -130,7 +130,7 @@ export async function createMist(context, { state }) {
   let now = 0;
   return {
     name: 'mist',
-    moving: () => state().mist > 0,
+    moving: () => !still() && state().mist > 0,
     prepare() {
       now = state().mist;
       if (now <= 0) return;

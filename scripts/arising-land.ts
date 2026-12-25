@@ -111,6 +111,12 @@ const pins = groups(controls.k, 4).map(([x, z, correction, radius]) => {
   return { ...authored, correction, radius };
 });
 const { weather, opening, growth, moons, notDrawn } = world;
+const [first, ...others] = world.stands.map((one) => one.path);
+if (others.length)
+  throw new Error(
+    `${source}: Arising draws one meadow, ${first}, and would leave out ${others.join(', ')}. ` +
+      `Take out all but one, or change the height, flowers and where of ${first}.`,
+  );
 if (notDrawn.length)
   throw new Error(
     `${source}: nothing draws ${notDrawn.join(', ')}. Take it out, or make it from a form the prelude has.`,

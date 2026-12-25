@@ -16,10 +16,9 @@
 
 ## Next
 
-Shawn chooses which of the review's three moves to build first (`meta/vision-log.md`). The advice: run the language's
-evaluator in the page, with one `weather` line said to the running scene as the smallest proof. **Don't start it before he
-says so.** Two small faults need no choice: Reduce motion doesn't stop the wind drawing 60 pictures a second
-(`src/arising/mountains.js:443`), and a second meadow is dropped without a word (`src/landfall/form/eval.ts:2357`).
+The two faults are mended: Reduce motion now lets the scene rest (0 pictures a second until something changes), and a second
+meadow stops Arising's build by name. The `weather` line is under way (At work). After it Shawn chooses again from
+`meta/vision-log.md`.
 
 ## Waiting for Shawn
 
@@ -30,7 +29,9 @@ says so.** Two small faults need no choice: Reduce motion doesn't stop the wind 
 
 ## At work
 
-- **Bardo** (Claude, the lead), main checkout: nothing under way.
+- **Bardo** (Claude, the lead), main checkout: Shawn said yes (2026-12-25) to the two small faults and to the review's first
+  move, one `weather` line said to the running scene. Orin said build it, with six changes: weather only, an agent's
+  call and no button yet. Files: `src/arising/`, `src/landfall/form/eval.ts`, `scripts/arising-*`.
 
 ## Messages
 

@@ -149,6 +149,9 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   // `breath` is what someone's breathing adds to its speed (m/s), and `gone` how far it has blown (m): it blows on from
   // where it is when its speed changes.
   const windClock = { held: /** @type {number|null} */ (null), breath: 0, gone: 0, at: 0 };
+  /** what the picture's own clock has missed (s) while nothing was to move by itself (Reduce motion), and whether it rests: the
+   * wind, the waves and the clouds go on from where they were. What someone begins keeps the scene's clock. */
+  const rest = { missed: 0, on: still() };
   /** who has the light, the breath and the rest that there is one of */
   const owners = createOwners();
   /** the layer by which one thing becomes another, once it is made (becoming.js) @type {any} */
@@ -197,7 +200,11 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     if (wind) {
       const { windSpeed, windFrom, windGust } = v;
       observed = v;
-      const now = clock();
+      const at = clock() - rest.missed;
+      // (all the time since the last picture was rest, if it was drawn at rest)
+      if (rest.on && windClock.held === null) rest.missed += Math.max(0, at - windClock.at);
+      rest.on = still();
+      const now = windClock.held ?? clock() - rest.missed;
       const speed = windSpeed + windClock.breath;
       if (windClock.held === null) windClock.gone += speed * Math.max(0, now - windClock.at);
       windClock.at = now;
@@ -439,11 +446,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     shownAt: () => shownAt,
     came: layers.came,
     /** The wind moves the grass and the waves: a view that shows neither land nor sea needs a frame for it only while
-     * something is in the air. */
+     * something is in the air. With Reduce motion it moves nothing, and only what someone began does. */
     moving: (v) =>
       wind &&
       windClock.held === null &&
-      (!(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing))) || target.moving()),
+      ((!still() && !(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing)))) ||
+        target.moving()),
     windClock,
     /**
      * Bench only: build the picture again without the grass and wind (grass false), and the blades' shader without its
@@ -494,6 +502,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     rebuild,
     idle: target.idle,
     draw(v) {
+      // (at rest the clock no longer tells two pictures apart, and one is asked for only when something has changed)
+      if (still()) target.redraw();
       return target.draw(prepare(v, canvas.width, canvas.height));
     },
     destroy() {

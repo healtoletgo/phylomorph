@@ -158,7 +158,7 @@ async function createShade({ device, shade, stats, pictureValues }, { own, bindi
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  * @returns {Promise<import('./light.js').Layer>} */
-export async function createClouds(context, { state }) {
+export async function createClouds(context, { state, still }) {
   /** how much cloud there is, how much of the sky it hides, how hard the wind blows and how thick the haze is, each 0 to 1 */
   const weather = () => amountsOf(state());
   const { device, code, layout, group, formats, depth, stats, pictureValues, hits } = context;
@@ -256,7 +256,7 @@ export async function createClouds(context, { state }) {
   let written = '';
   return {
     name: 'clouds',
-    moving: () => weather().cumulus > 0,
+    moving: () => !still() && weather().cumulus > 0,
     prepare(encoder) {
       const now = clockIn(pictureValues());
       const before = sky;

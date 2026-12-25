@@ -126,7 +126,7 @@ fn about() -> vec3f {
 }`;
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
-export async function createFalling(context, { things: { plants, looks }, state }) {
+export async function createFalling(context, { things: { plants, looks }, state, still }) {
   const { seed } = estuary.meadow;
   const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
@@ -180,7 +180,7 @@ export async function createFalling(context, { things: { plants, looks }, state 
   return {
     name: 'falling',
     /** whether anything falls now */
-    moving: () => snow > 0 || leaves > 0,
+    moving: () => !still() && (snow > 0 || leaves > 0),
     prepare() {
       const now = pictureValues();
       const [lies, out, turned] = now.subarray(32, 35); // (light.wgsl, Season)
