@@ -81,6 +81,8 @@ export function createRoom({ canvas, land: landNow, leafAlong, bodies }) {
   return {
     /** whether all that stands there is there, so that it can be told */
     ready: () => landNow() !== null,
+    /** how high words are that leave it to the scene, so far away @param {Spot | {x: number, z: number}} one */
+    highAt: (one) => far(one) * LOOKS,
     /** Where a thing with no place of its own stands before who looks so: whole in the picture, on dry land, with nothing in
      * the way; straight ahead and at a distance that suits its height, or as near to that as may be. Words with no height look
      * as high wherever that is, and lower only if they are too many to fit.

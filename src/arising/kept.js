@@ -3,11 +3,16 @@
 // of which only the latest are kept.
 import { message } from './messages.js';
 
-/** @typedef {{name: string, line: string, time: number}} Part a part a line added: its name, the whole line, when it was said */
+/** @typedef {{line: string, time: number}} Said */
+/** @typedef {Said & {name: string, before?: Said[]}} Part a part a line added: its name, the whole line, when it was said; and the
+ * lines that said it before, the first of them first */
 /** @typedef {{next: number, parts: Part[]}} Kept `next`: the number of the next name that is worked out, so none is used twice */
 
+const isSaid = (/** @type {any} */ one) => typeof one?.line === 'string' && Number.isFinite(one.time);
 const isPart = (/** @type {any} */ one) =>
-  typeof one?.name === 'string' && typeof one.line === 'string' && Number.isFinite(one.time);
+  isSaid(one) &&
+  typeof one.name === 'string' &&
+  (one.before === undefined || (Array.isArray(one.before) && one.before.every(isSaid)));
 
 /** @param {string} id the scene's */
 export function createKept(id) {

@@ -34,8 +34,8 @@ Round 4 is done. **Round 5, from the fifth review** (on top of `meta/vision-log.
   `plants-added.js`). People can't be added yet.
 - **Done, move 2:** the breath stays before you as you turn, swells more, and has no caption (screen readers hear it). No new
   word: a breathing simply belongs to the view, as the vision has it.
-- **Now:** move 3, a said thing can be changed under its own name. Then the faults, and the wild idea, a breath only the grass
-  and light show.
+- **Done, move 3:** a said thing is changed by saying `part` and its name again (`said-lines.js`, `saying-parts.js`).
+- **Now:** the wild idea, a breath only the grass and light show. Then a sixth review by a fresh reviewer.
 - **Kept from round 4:** a shadow alone writes words on snow (tried, not built). The person's yoga isn't a score yet.
 
 ## Waiting for Shawn

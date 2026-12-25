@@ -70,5 +70,5 @@ export function askReader(source, library) {
         throw error;
       }
     };
-  return { line: question('line'), named: question('named'), added: question('added') };
+  return { line: question('line'), named: question('named'), added: question('added'), own: question('own') };
 }

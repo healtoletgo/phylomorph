@@ -17,6 +17,8 @@ export function createAdded(reader, show) {
   let now = { parts: /** @type {Part[]} */ ([]), added: /** @type {Added} */ ({ words: [], rocks: [], plants: [] }) };
   return {
     parts: () => now.parts,
+    /** the very things the layers have, of these that say the same @param {any[]} things */
+    these: (things) => kept(things, Object.values(now.added).flat()),
     /** Have these parts and no others. A mistake in them, or a layer that can't draw them, changes nothing. It gives what is
      * there now and was not before. @param {Part[]} parts */
     async set(parts) {

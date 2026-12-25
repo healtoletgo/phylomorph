@@ -5,6 +5,7 @@
 import { DiagError, diag } from '../landfall/form/diagnostics.ts';
 import { evaluate, isNamed, readLine, worldOf } from '../landfall/form/eval.ts';
 import { plantDrawn, rockDrawn, wordsDrawn } from './drawn.ts';
+import { sourceOf } from './said-lines.js';
 
 /** @typedef {import('./kept.js').Part} Part */
 /** @typedef {{words: any[], rocks: any[], plants: any[]}} Added what the layers draw besides the file's */
@@ -40,9 +41,9 @@ export function createReader(source, library) {
   const base = reading('');
   const told = Object.fromEntries(Object.entries(base.world).map(([name, value]) => [name, JSON.stringify(value)]));
   let latest = base;
-  /** The scene with these parts. @param {Part[]} parts */
-  function sceneWith(parts) {
-    const lines = parts.map(({ line }) => `${line}\n`).join('');
+  /** The scene with these parts, one of them perhaps not drawn. @param {Part[]} parts @param {string} [hidden] */
+  function sceneWith(parts, hidden) {
+    const lines = parts.map((part) => sourceOf(part, part.name !== hidden)).join('');
     if (lines === '') return base;
     if (lines !== latest.lines) latest = reading(lines);
     return latest;
@@ -70,6 +71,15 @@ export function createReader(source, library) {
         rocks: without(world.rocks, base.world.rocks).map(rockDrawn),
         plants: without(world.plants, base.world.plants).map(plantDrawn),
       };
+    },
+    /** What one of these parts draws by itself. @param {Part[]} parts @param {string} name @returns {any[]} */
+    own(parts, name) {
+      const [{ world }, { world: rest }] = [sceneWith(parts), sceneWith(parts, name)];
+      return [
+        ...without(world.words, rest.words).map(wordsDrawn),
+        ...without(world.rocks, rest.rocks).map(rockDrawn),
+        ...without(world.plants, rest.plants).map(plantDrawn),
+      ];
     },
   };
 }

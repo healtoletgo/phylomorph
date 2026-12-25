@@ -31,6 +31,7 @@ async function page(more = {}, before = { next: 1, parts: [] }) {
   // (how the page tells where there is room, and what a layer that can't draw something does)
   const room = {
     ready: () => true,
+    highAt: ({ x, z }) => Math.hypot(x, z) / 15,
     find: ({ height }) => ({ x: 0, z: -12, height: height ?? 0.8 }),
     seen: ({ x }) => ({ wet: false, hidden: null, inside: null, cut: false, off: x > 20 ? [100, -3] : null }),
   };
@@ -52,7 +53,7 @@ async function page(more = {}, before = { next: 1, parts: [] }) {
     (name) =>
     async (...of) =>
       structuredClone(asked[name](...of));
-  const reader = { line: later('line'), named: later('named'), added: later('added') };
+  const reader = { line: later('line'), named: later('named'), added: later('added'), own: later('own') };
   const say = await createSaying({
     ...{ reader, current: () => on.now, room, kept, show, motion, play },
   });
@@ -214,11 +215,11 @@ test('what lines added stands again when the page opens, without one that no lon
   await say('words { text = "new" }');
   assert.equal(names(), 'a,b,c,words4');
   assert.equal(on.added.words[0], a, 'the same thing, for a layer may be moving it');
-  await assert.rejects(say('part b = mushroom {}'), /There is a “b” already/);
-  await messages
-    .slice(from)
-    .find((it) => it.label === parts[1].line)
-    .part.remove();
+  // (and to say it again mends it)
+  assert.match((await say('part b = mushroom {}')).changed[0].from, /gone/);
+  assert.equal(on.added.rocks.length, 4);
+  assert.equal(messages.slice(from).find((it) => it.label === parts[1].line).part, undefined);
+  await messages.findLast((it) => it.part?.name === 'b').part.remove();
   assert.equal(names(), 'a,c,words4');
 });
 test('what cannot begin says why', async () => {
@@ -227,4 +228,48 @@ test('what cannot begin says why', async () => {
   on.played = null;
   assert.match((await say('heart {}')).why, /Nothing here plays a heart/);
   assert.equal(on.played, null);
+});
+
+test('a part said again is changed, in its place, and what is made from it follows', async () => {
+  const { on, say } = await page();
+  await say('part b = paperBirch { where = @N/14m }');
+  await say('part c = b { where = @E/20m }');
+  const heights = () => on.added.plants.map(({ height }) => Number(height.toFixed(2)));
+  const label = () => messages.at(-1).label;
+  // (in the line, b is what it was)
+  await say('part b = b { height = b.height * 1.5 } // tall');
+  assert.deepEqual(heights(), [18, 18]);
+  assert.match(
+    label(),
+    /^b is changed\. It stands 14 m away\.\n[\s\S]*c is made from it[\s\S]*It was: part b = paperBirch/,
+  );
+  await say('part b = b { height = b.height / 2 }');
+  assert.deepEqual(heights(), [9, 9]);
+  assert.deepEqual([on.kept.parts.length, on.kept.parts[0].before.length], [2, 2]);
+  assert.equal(messages.filter((it) => it.part?.name === 'b').length, 1, 'one Remove');
+  await say('part b = b {}');
+  assert.match(label(), /^Nothing changes/);
+  // (as it was kept, it stands the same when the page opens again, and all that was said is there)
+  const from = messages.length;
+  const again = await page({}, structuredClone(on.kept));
+  assert.deepEqual(again.on.added.plants, on.added.plants);
+  assert.equal(messages.slice(from).filter((it) => it.said && /^part b/.test(it.label)).length, 3);
+  // (a mistake changes nothing, and says whose it is)
+  const before = JSON.stringify(on.kept);
+  await wrong(say, 'part b = c { height = 3m }', /b can’t be made from c/);
+  await wrong(say, 'part b = b { height = tall }', /tall/);
+  await say('part c = b { crownWidth = 3m }');
+  await wrong(say, 'part b = words { text = "hi" }', /c is made from b, and could not be from this/);
+  await wrong(say, 'part river = pine {}', /only what was said can be changed/);
+  assert.equal(on.kept.parts[0].line, JSON.parse(before).parts[0].line);
+});
+
+test('words said again stand where they stood, as high as they look there', async () => {
+  const { on, say } = await page();
+  await say('part m = words { text = "remember"; where = @N/60m }');
+  await say('part m = words { text = "we swam here" }');
+  assert.deepEqual(
+    on.added.words.map(({ text, x, z, height }) => [text, x, z, height]),
+    [['we swam here', 0, -60, 4]],
+  );
 });
