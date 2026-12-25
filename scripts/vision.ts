@@ -57,7 +57,7 @@ const against = (source: string, also?: (world: World) => void): string | undefi
 /** Says what stands in something else, as the build does, on the scene's own land. */
 async function met(world: World): Promise<void> {
   const { cover } = await import('./arising-cover.ts');
-  const { land } = await cover({ rocks: [], plants: [], people: [], seeds: [], strokes: world.whitewater });
+  const { land } = await cover({ rocks: [], plants: [], looks: [], people: [], seeds: [], strokes: world.whitewater });
   const things = {
     plants: world.plants.map((one) => ({ ...plantDrawn(one), written: true })),
     words: world.words.map(wordsDrawn),
@@ -98,10 +98,7 @@ const listed = (path: string, name: string): string[] => {
   if (names.length === 0) fail(`nothing could be read from ${name} in ${path}`);
   return names.map((m) => m[1] as string);
 };
-const known = new Set([
-  ...listed('src/landfall/trees.ts', 'PLANTS'),
-  ...['THINGS', 'LEAVES', 'NAMED'].flatMap((name) => listed(EVAL, name)),
-]);
+const known = new Set([...['THINGS', 'LEAVES', 'NAMED'].flatMap((name) => listed(EVAL, name))]);
 
 const words = (source: string): number => source.replace(/\/\/.*$/gm, '').match(/"[^"]*"|[\w@°.%/]+/g)?.length ?? 0;
 

@@ -82,7 +82,7 @@ export function createLayers(target, gone) {
     if (far < 0.5)
       throw new Error('It stands where you are, with no room for a plant before it. Place it 1 m away or more.');
     // (before a trunk, not before its crown)
-    const out = Math.min(0.6 * (thing.crownWidth ? 0.1 * thing.height : (thing.width ?? 0.4)) + 0.3, far / 2);
+    const out = Math.min(0.6 * (thing.trunkWidth ? 0.1 * thing.height : (thing.width ?? 0.4)) + 0.3, far / 2);
     const foot = { x: x * (1 - out / far), z: z * (1 - out / far), touched };
     const seed = await createSeed(target.light, scene, foot, false);
     lay(seed);

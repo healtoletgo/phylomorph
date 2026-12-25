@@ -3,33 +3,51 @@
 // rest is worked out once, then and there. So a form is read once, and its program runs for ten thousand plants.
 //
 // A line goes in the innermost loop that what it uses is in: nothing is worked out in a loop that it doesn't change in.
-// So it may be worked out where an `if` would have kept it from being, and never fails there: what makes no sense is
-// not a number (NaN), and is refused where it is used, by a test, a count or the pen.
+// So it may be worked out where an `if` would have kept it from being. A sum never fails there: one that makes no sense
+// is not a number (NaN), and is refused where it is used, by a test, a count or the pen. (A test that is used under two
+// ifs is worked out before both, and so is refused though the outer one would have kept it from being asked.)
 
 import { FieldError } from '../field.ts';
 import { hash3, STREAM } from '../hash.ts';
 import type { Dim } from './ast.ts';
-import type { Bool, Num, Place, Value } from './eval.ts';
+import { DiagError } from './diagnostics.ts';
+import type { Bool, List, Num, Place, Value } from './eval.ts';
 
-/** what a program is made of: the same functions work out a number that is known */
+/** each sum as a program has it: so nothing is called for one, in the middle of ten thousand plants */
+const SUMS = {
+  add: (a: string, b: string) => `${a} + ${b}`,
+  sub: (a: string, b: string) => `${a} - ${b}`,
+  mul: (a: string, b: string) => `${a} * ${b}`,
+  div: (a: string, b: string) => `${a} / ${b}`,
+  neg: (a: string) => `-${a}`,
+  high: (...a: string[]) => `Math.max(${a.join()})`,
+  low: (...a: string[]) => `Math.min(${a.join()})`,
+  whole: (a: string) => `Math.round(${a})`,
+  sin: (a: string) => `Math.sin((${a} * Math.PI) / 180)`,
+  cos: (a: string) => `Math.cos((${a} * Math.PI) / 180)`,
+  power: (a: string, b: string) => `${a} ** ${b}`,
+  pick: (test: string, a: string, b: string) => `${test} ? ${a} : ${b}`,
+};
+type Sum = keyof typeof SUMS;
+/** the same ones, for numbers that are known */
+const known = new Map<Sum, (...a: number[]) => number>();
+function sumOf(op: Sum): (...a: number[]) => number {
+  const had = known.get(op);
+  if (had) return had;
+  const write = SUMS[op] as (...a: string[]) => string;
+  const names = write.length === 0 ? ['...a'] : ['a', 'b', 'c'].slice(0, write.length);
+  const sum = new Function(...names, `return ${write(...names)}`) as (...a: number[]) => number;
+  known.set(op, sum);
+  return sum;
+}
+/** what a program calls: "w" in it */
 export const WORK = {
-  add: (a: number, b: number) => a + b,
-  sub: (a: number, b: number) => a - b,
-  mul: (a: number, b: number) => a * b,
-  div: (a: number, b: number) => a / b,
-  neg: (a: number) => -a,
-  high: (...a: number[]) => Math.max(...a),
-  low: (...a: number[]) => Math.min(...a),
-  whole: (a: number) => Math.round(a),
-  sin: (a: number) => Math.sin((a * Math.PI) / 180),
-  cos: (a: number) => Math.cos((a * Math.PI) / 180),
-  sqrt: (a: number) => Math.sqrt(a),
   mix: (a: number, b: number) =>
     Number.isInteger(a) && Number.isInteger(b) ? hash3(a | 0, STREAM.TREE_SHAPE, b) : Number.NaN,
   share: (a: number) => (Number.isNaN(a) ? a : (a >>> 0) / 4294967296),
-  pick: (test: number, a: number, b: number) => (test ? a : b),
   sure: (a: number) => {
-    if (Number.isNaN(a)) throw new FieldError('A test compares something that is not a number, as sqrt of less than 0');
+    if (Number.isNaN(a))
+      throw new FieldError('A test compares something that is not a number, as a root of less than 0');
     return a;
   },
   count: (a: number) => {
@@ -54,35 +72,105 @@ const NESTED = 60;
 const MOST = 10000;
 
 /** the program being written: its loops, the outermost first, each the lines so far */
-let loops: string[][] = [];
+interface Block {
+  head: string;
+  lines: (Line | Block)[];
+  made: Map<string, string>;
+}
+/** `name`: what it works out, if it is that and no more; `uses`: the names in it */
+interface Line {
+  name?: string;
+  code: string;
+  uses: string[];
+}
+let loops: Block[] = [];
+const block = (head = ''): Block => ({ head, lines: [], made: new Map() });
+const namesIn = (code: string): string[] => code.match(/\bv\d+\b/g) ?? [];
+/** A block as the program has it, without what nothing uses; what only an `if` in it uses is worked out in there. */
+function textOf({ head, lines }: Block): string {
+  /** by each name, which lines use it, and whether one of them is a block's own head */
+  const users = new Map<string, Set<Line | Block>>();
+  const use = (used: Iterable<string>, by: Line | Block): void => {
+    for (const n of used) users.set(n, (users.get(n) ?? new Set()).add(by));
+  };
+  const all = (one: Line | Block): string[] =>
+    'uses' in one ? one.uses : [...namesIn(one.head), ...one.lines.flatMap(all)];
+  const kept: (Line | Block)[] = [];
+  for (const one of lines.toReversed()) {
+    if ('uses' in one && one.name) {
+      const by = users.get(one.name);
+      if (!by) continue;
+      const [only] = by;
+      if (
+        by.size === 1 &&
+        only &&
+        'head' in only &&
+        only.head.startsWith('if') &&
+        !namesIn(only.head).includes(one.name)
+      ) {
+        only.lines.unshift(one);
+        use(one.uses, only);
+        continue;
+      }
+    }
+    use(all(one), one);
+    kept.push(one);
+  }
+  const text = kept.reverse().map((one) => ('uses' in one ? one.code : textOf(one)));
+  return head ? `${head}{${text.join('\n')}}` : text.join('\n');
+}
 let names = 0;
 
+/** whether what was asked for since a loop was begun is known only as each one is made */
+let unsettled = false;
+/** Says so, wherever something is refused for that. */
+export const notSettled = (): void => {
+  unsettled = true;
+};
 const OPEN = 'This number is known only as each one is made, and what it is given to needs it now';
-const unknown = (code: string, dim: Dim, deep: number): Num => ({
-  t: 'num',
-  dim,
-  code,
-  deep,
+/** a number not known yet: how the program has it, and which loop that is in (a class: there are a great many) */
+class Unknown implements Num {
+  readonly t = 'num';
+  readonly dim: Dim;
+  readonly code: string;
+  readonly deep: number;
+  constructor(code: string, dim: Dim, deep: number) {
+    this.code = code;
+    this.dim = dim;
+    this.deep = deep;
+  }
   get v(): number {
+    notSettled();
     throw new FieldError(OPEN);
-  },
-});
+  }
+}
+const unknown = (code: string, dim: Dim, deep: number): Num => new Unknown(code, dim, deep);
 export const codeOf = (n: Num): string => n.code ?? (n.v < 0 ? `(${n.v})` : `${n.v}`);
 
+/** a line of the program, in one of its loops; one that is there already does for both */
 const line = (code: string, deep: number): string => {
+  const { lines, made } = loops[deep] as Block;
+  const had = made.get(code);
+  if (had) return had;
   const name = `v${names++}`;
-  (loops[deep] as string[]).push(`const ${name}=${code};`);
+  lines.push({ name, code: `const ${name}=${code};`, uses: namesIn(code) });
+  made.set(code, name);
   return name;
 };
 /** One sum: worked out if all it uses is known, else written down. */
-export function worked(op: keyof typeof WORK, dim: Dim, ...of: Num[]): Num {
+export function worked(op: Sum | 'mix' | 'share' | 'count', dim: Dim, ...of: Num[]): Num {
   if (of.every((n) => n.code === undefined)) {
-    const v = (WORK[op] as (...a: number[]) => number)(...of.map((n) => n.v));
+    const sum = op in WORK ? (WORK[op as 'mix'] as (...a: number[]) => number) : sumOf(op as Sum);
+    const v = sum(...of.map((n) => n.v));
     if (Number.isNaN(v)) throw new FieldError(`${op} of ${of.map((n) => n.v).join(' and ')} is not a number`);
     return { t: 'num', v, dim };
   }
   const deep = Math.max(...of.map((n) => n.deep ?? 0));
-  return unknown(line(`w.${op}(${of.map(codeOf).join()})`, deep), dim, deep);
+  const code =
+    op in WORK
+      ? `w.${op}(${of.map(codeOf).join()})`
+      : (SUMS[op as Sum] as (...a: string[]) => string)(...of.map(codeOf));
+  return unknown(line(code, deep), dim, deep);
 }
 /** A yes or no that isn't known yet. It is worked out where it is asked, and so only if it is. */
 const open = (code: string, ...of: { deep?: number }[]): Bool => ({
@@ -90,6 +178,7 @@ const open = (code: string, ...of: { deep?: number }[]): Bool => ({
   code: `(${code})`,
   deep: Math.max(...of.map((one) => one.deep ?? 0)),
   get v(): boolean {
+    notSettled();
     throw new FieldError(OPEN);
   },
 });
@@ -116,6 +205,7 @@ export function settled(v: Value): Value {
 export function placed(x: Num, z: Num, h: Num | undefined): Place {
   if ([x, z, h].every((n) => n?.code === undefined)) return { t: 'place', x: x.v, z: z.v, h: h?.v };
   const refuse = (): number => {
+    notSettled();
     throw new FieldError(OPEN);
   };
   return Object.defineProperties({ t: 'place', of: [x, z, h] } as unknown as Place, {
@@ -130,6 +220,14 @@ export const partsOf = (p: Place): [Num, Num, Num | undefined] =>
 
 /** what `each` gives for a number not known: the list is made in a loop, where it is drawn */
 export type Many = { t: 'many'; count: Num; make: (i: Num) => Value };
+/** whether a program is being written */
+export const writing = (): boolean => loops.length > 0;
+/** So many things, a number that is known: what draws them does it in a loop, and what needs each has the list. */
+export function counted(count: Num, make: (i: Num) => Value, items: () => Value[]): List {
+  const list = { t: 'list' as const, counted: { t: 'many' as const, count, make } };
+  let had: Value[] | undefined;
+  return Object.defineProperty(list as unknown as List, 'items', { get: () => (had ??= items()) });
+}
 /** what `if` gives where the test isn't known */
 export type Either = { t: 'either'; test: Bool; yes: () => Value; no: () => Value };
 
@@ -138,36 +236,57 @@ const inside = (head: string, write: (deep: number) => void): void => {
     throw new FieldError(
       `Lists and ifs are more than ${NESTED} deep: a function must end by numbers known from the start`,
     );
-  loops.push([]);
-  write(loops.length - 1);
-  const lines = loops.pop() as string[];
-  loops[loops.length - 1]?.push(`${head}{${lines.join('\n')}}`);
+  const deep = loops.push(block(head)) - 1;
+  try {
+    write(deep);
+    loops[deep - 1]?.lines.push(loops[deep] as Block);
+  } finally {
+    loops.length = deep;
+  }
 };
-/** Writes what is done for each thing in a list, however it is counted. */
-export function through(v: Value, one: (v: Value) => void): void {
-  if (v.t === 'list') for (const item of v.items) through(item, one);
+/** Writes what is done for each thing in a list, however it is counted. `kept` gives a way to undo what `one` notes
+ * from then on, for a loop that could not be written. */
+export function through(v: Value, one: (v: Value) => void, kept: () => () => void): void {
+  if (v.t === 'list' && v.counted) {
+    // (a loop is the shorter way to write it: what needs to know which it is at has each written out instead, and that
+    // says what is wrong, if anything is)
+    const [back, before] = [kept(), unsettled];
+    unsettled = false;
+    try {
+      through(v.counted, one, kept);
+      return;
+    } catch (e) {
+      // (any other mistake would only be made again)
+      if (!unsettled || !(e instanceof FieldError || e instanceof DiagError)) throw e;
+      back();
+    } finally {
+      unsettled ||= before;
+    }
+    for (const item of v.items) through(item, one, kept);
+  } else if (v.t === 'list') for (const item of v.items) through(item, one, kept);
   else if (v.t === 'many') {
     const i = `v${names++}`;
     const { make, count } = v;
     const head = `for(let ${i}=0,n=w.count(${codeOf(count)});${i}<n;${i}++)`;
-    inside(head, (deep) => through(make(unknown(i, 'none', deep)), one));
+    inside(head, (deep) => through(make(unknown(i, 'none', deep)), one, kept));
   } else if (v.t === 'either') {
-    inside(`if(${testOf(v.test)})`, () => through(v.yes(), one));
-    inside(`if(!${testOf(v.test)})`, () => through(v.no(), one));
+    inside(`if(${testOf(v.test)})`, () => through(v.yes(), one, kept));
+    inside(`if(!${testOf(v.test)})`, () => through(v.no(), one, kept));
   } else one(v);
 }
 /** Does something in the program, in order. */
-export const doing = (code: string): void => void (loops[loops.length - 1] as string[]).push(code);
+export const doing = (code: string): void =>
+  void (loops[loops.length - 1] as Block).lines.push({ code, uses: namesIn(code) });
 
 /** The program that `write` writes, a function's body: its open numbers are `one.name`, its sums `w`, its pen `pen`. */
 export function programOf(given: Record<string, Dim>, write: (numbers: Record<string, Num>) => void): string {
   if (loops.length > 0) throw new Error('A program is being written inside another.');
-  loops = [[]];
+  loops = [block()];
   names = 0;
   afresh();
   try {
     write(Object.fromEntries(Object.entries(given).map(([n, dim]) => [n, unknown(line(`one.${n}`, 0), dim, 0)])));
-    return (loops[0] as string[]).join('\n');
+    return textOf(loops[0] as Block);
   } finally {
     loops = [];
   }

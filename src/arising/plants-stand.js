@@ -201,7 +201,7 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn) 
         if (plants.length > 0) {
           const more = await layPlants({ plants, looks: known, ...land, water: river.levels }, { few: true });
           next = together(asLaid, more);
-          shows ||= mirroredTrees(more, known, land, river.levels).length > 0;
+          shows ||= mirroredTrees(more, land, river.levels).length > 0;
         }
       } catch (error) {
         known = knew;

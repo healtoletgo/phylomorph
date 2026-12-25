@@ -1,7 +1,6 @@
 // What the rocks' and the words' layers are given of a scene's own: the build writes it into things.json, and the page works
 // it out in the same way for what a line adds to the scene (added.js).
 import type { Ends, Grown, Look, World } from '../landfall/form/eval.ts';
-import { leavesOf } from '../landfall/trees.ts';
 import { Mistake } from './mistake.ts';
 
 /** to the centimetre */
@@ -23,14 +22,15 @@ export function rockDrawn({ matter, ...rock }: World['rocks'][number]) {
 }
 
 /** A plant, with how it looks: many share one, and the build and the page number them (plant-looks.js). */
-export function plantDrawn({ look, ...whole }: Grown) {
-  // (its program is said once for all that share it, with their look)
-  const { program, ...plant } = 'program' in whole ? whole : { ...whole, program: undefined };
+export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown) {
   const five = (ends: Ends) => ends.map((c) => c.map((x) => Number(x.toPrecision(5))));
-  const { leafFall, ...matters } = look;
-  const each = Object.entries(matters satisfies Omit<Look, 'leafFall'>).map(([name, { color, transmission }]) => [
-    name,
-    { color: five(color), transmission: five(transmission) },
-  ]);
-  return { ...rounded(plant), look: { leaves: leavesOf(whole), leafFall, program, ...Object.fromEntries(each) } };
+  const matter = ({ color, transmission }: Look['foliage']) => ({
+    ...{ color: five(color), transmission: five(transmission) },
+  });
+  const { foliage, autumn, more, ...rest } = look;
+  return {
+    ...rounded(plant),
+    ...{ trunkWidth: Number(trunkWidth.toFixed(4)), ...(Object.keys(given).length > 0 && { given: rounded(given) }) },
+    look: { ...rest, foliage: matter(foliage), ...(autumn && { autumn: matter(autumn) }), more: more.map(matter) },
+  };
 }

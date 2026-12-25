@@ -193,7 +193,7 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
       draw(depths, 'Open anything, and it is written in the same language, down to the bottom.') +
       `<p><b>It is the same language all the way down.</b> The birch in the library is a few lines of it. So an agent can open it up, change it, or make a kind of thing that never existed:</p>
 <pre tabindex="0"><code>let ghostBirch = paperBirch {
-  height = 30m; crownWidth = 9m; crownBase = 8m
+  height = 30m; width = 9m; crownBase = 8m
   glow = 0.4 * breath
 }</code></pre>
 <p><b>It is tiny and regular.</b> There are two building blocks: an <i>expression</i>, which works something out, and an <i>object</i>, which gathers named values into one thing. They combine freely, with no special cases. At the very bottom are a few <i>primitives</i>, operations that the language can’t open up, which may be written in whatever is fastest. Each says what it depends on, because the compiler, which prepares a scene ahead of time, can’t see inside it. All of these, and the small program that works them out, are the <b>kernel</b>. It is as small as possible, and a new kind of thing never changes it.</p>

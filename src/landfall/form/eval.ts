@@ -52,7 +52,7 @@ import {
 } from '../field.ts';
 import { lay, MOST_CELLS } from '../lay.ts';
 import { scatterCones } from '../scatter.ts';
-import { HABITS, PLANTS, type Plant } from '../trees.ts';
+import { BARK_PICTURES, type Kin, type Plant, plantOf, SHOOT_PICTURES } from '../trees.ts';
 import type { WhitewaterStroke } from '../waters.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
@@ -61,17 +61,21 @@ import {
   both,
   codeOf,
   compared,
+  counted,
   doing,
   type Either,
   type Many,
   not,
+  notSettled,
   partsOf,
   placed,
   programOf,
   settled,
   spend,
   through,
+  WORK,
   worked,
+  writing,
 } from './later.ts';
 import { parse } from './parse.ts';
 import { posesIn, roundOf } from './rounds.ts';
@@ -115,6 +119,8 @@ export interface Bool {
 }
 export interface List {
   t: 'list';
+  /** how many, and each by its number, of a list that `each` made in a program (later.ts) */
+  counted?: Many;
   items: Value[];
 }
 export interface Fn {
@@ -214,6 +220,8 @@ export interface Obj {
 export interface Env {
   vars?: Map<string, Value>;
   self?: Obj;
+  /** which layer of `self` what is read is written in: itself, or what it is made from */
+  layer?: Obj;
   parent: Env | null;
 }
 
@@ -225,6 +233,13 @@ const DIMS: Record<Dim, string> = {
   time: 'a time',
   none: 'a plain number',
 };
+/** (what is refused for it may do when each is written out: later.ts, through) */
+function unknownYet(what: string): string {
+  notSettled();
+  return what;
+}
+const ROUND = 'Put the if, or the each, round the whole strand or shoot.';
+const isOpen = (v: Value): boolean => v.t === 'many' || v.t === 'either';
 const describe = (v: Value): string =>
   v.t === 'num'
     ? DIMS[v.dim]
@@ -251,21 +266,27 @@ const describe = (v: Value): string =>
                         : v.t === 'bool'
                           ? 'a yes/no'
                           : v.t === 'many'
-                            ? 'a list counted only as each one is made'
+                            ? unknownYet('a list counted only as each one is made')
                             : v.t === 'either'
-                              ? 'an if settled only as each one is made'
+                              ? unknownYet('an if settled only as each one is made')
                               : 'a list';
 
 // ---- objects ----
 const newObj = (base: Obj | null): Obj => ({ t: 'obj', base, members: new Map(), cache: new Map(), busy: new Set() });
-/** The member a name means on `o`: the nearest layer that wrote it; an omit ends the search. */
-export function lookup(o: Obj, name: string): Member | null {
+/** The layer of `o` that a name means a member of: the nearest that wrote it; an omit ends the search. */
+function layerOf(o: Obj, name: string): Obj | null {
   for (let l: Obj | null = o; l; l = l.base) {
     const m = l.members.get(name);
-    if (m !== undefined) return m;
+    if (m !== undefined) return m && l;
   }
   return null;
 }
+export const lookup = (o: Obj, name: string): Member | null => layerOf(o, name)?.members.get(name) ?? null;
+/** whether `under` is one of those that `o` is made from */
+const isUnder = (o: Obj, under: Obj): boolean => {
+  for (let l = o.base; l; l = l.base) if (l === under) return true;
+  return false;
+};
 export function memberNames(o: Obj): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -307,7 +328,7 @@ function checkType(t: TypeRef, v: Value, at: Span): void {
       'type-mismatch',
       at,
       `Expected ${t.name}, found ${describe(v)}.`,
-      `Write ${t.name === 'Length' ? 'a number with a unit, like 5000m' : `a ${t.name}`} here.`,
+      isOpen(v) ? ROUND : `Write ${t.name === 'Length' ? 'a number with a unit, like 5000m' : `a ${t.name}`} here.`,
     );
   }
 }
@@ -323,24 +344,50 @@ function notLowerable(v: Value, at: Span): never {
 const asField = (v: Value, at: Span): Node => (v.t === 'field' ? v.node : notLowerable(v, at));
 
 // ---- evaluation ----
-function resolve(env: Env | null, name: string, at: Span): Value {
+let nativesByName: Map<string, Value> | undefined;
+const natives = (): Map<string, Value> => (nativesByName ??= new Map(NATIVES));
+/** every name that can be used here */
+function namesIn(env: Env | null): string[] {
   const known: string[] = [];
+  for (let e = env; e; e = e.parent) {
+    if (e.self) known.push(...memberNames(e.self));
+    if (e.vars) known.push(...e.vars.keys());
+  }
+  return known;
+}
+const NOWHERE: Span = { start: 0, end: 0, line: 1, col: 1 };
+/** What a call means by a name, when the nearest thing of that name can't be called: a strand has a `matter`, and there
+ * matter() is still a function. */
+function callable(env: Env | null, name: string): Value | undefined {
+  const built = natives().get(name);
+  if (built?.t !== 'native') return undefined;
+  const other = (v: Value | undefined): boolean => v !== built && (v?.t === 'fn' || v?.t === 'native');
+  for (let e = env; e; e = e.parent) {
+    if (other(e.vars?.get(name))) return undefined;
+    if (e.self && !e.self.busy.has(name) && lookup(e.self, name)?.expr && other(read(e.self, name, NOWHERE)))
+      return undefined;
+  }
+  return built;
+}
+function resolve(env: Env | null, name: string, at: Span): Value {
   let loop: Obj | undefined;
+  // (a let is its form's own: whoever makes something from the form can use it, but no name of theirs gives way to it)
+  let inherited: Obj | undefined;
   for (let e = env; e; e = e.parent) {
     const v = e.vars?.get(name);
-    if (v) return v;
+    if (v && !(inherited && natives().get(name) === v)) return v;
     if (e.self) {
-      const m = lookup(e.self, name);
+      const wrote = layerOf(e.self, name);
+      const m = wrote?.members.get(name);
       // a name inside its own definition means the one outside (part ground = ground { ...
       // }); with none outside, it is a loop
       if (m && e.self.busy.has(name)) loop ??= e.self;
+      else if (m && wrote && m.kind === 'let' && e.layer && isUnder(e.layer, wrote)) inherited ??= e.self;
       else if (m) return read(e.self, name, at);
-      known.push(...memberNames(e.self));
     }
-    if (e.vars) known.push(...e.vars.keys());
   }
-  if (loop) return read(loop, name, at);
-  const guess = nearest(name, known);
+  if (inherited ?? loop) return read((inherited ?? loop) as Obj, name, at);
+  const guess = nearest(name, namesIn(env));
   return fail(
     'unknown-name',
     at,
@@ -371,7 +418,7 @@ export function read(o: Obj, name: string, at: Span): Value {
     );
   o.busy.add(name);
   try {
-    let v = evalExpr(m.expr, { self: o, parent: m.env });
+    let v = evalExpr(m.expr, { self: o, layer: layerOf(o, name) ?? o, parent: m.env });
     if (m.type) v = settled(v);
     if (m.type) checkType(m.type, v, m.expr.span);
     o.cache.set(name, v);
@@ -382,11 +429,11 @@ export function read(o: Obj, name: string, at: Span): Value {
 }
 
 const sameDim = (a: Num, b: Num): boolean => a.dim === b.dim;
-const stepped = (a: ReturnType<typeof partsOf>, b: ReturnType<typeof partsOf>): Place =>
+const stepped = (op: 'add' | 'sub', a: ReturnType<typeof partsOf>, b: ReturnType<typeof partsOf>): Place =>
   placed(
-    worked('add', 'length', a[0], b[0]),
-    worked('add', 'length', a[1], b[1]),
-    a[2] && b[2] ? worked('add', 'length', a[2], b[2]) : (a[2] ?? b[2]),
+    worked(op, 'length', a[0], b[0]),
+    worked(op, 'length', a[1], b[1]),
+    a[2] || b[2] ? worked(op, 'length', a[2] ?? num(0, 'length'), b[2] ?? num(0, 'length')) : undefined,
   );
 function arith(op: string, left: Value, right: Value, span: Span): Value {
   const [l, r] = [settled(left), settled(right)];
@@ -430,8 +477,18 @@ function arith(op: string, left: Value, right: Value, span: Span): Value {
   }
   if (l.t === 'bool' && r.t === 'bool' && op === '&&')
     return (l.code ?? r.code) ? both(l, r) : { t: 'bool', v: l.v && r.v };
+  // a step so many times over
+  for (const [step, times] of [
+    [l, r],
+    [r, l],
+  ])
+    if (op === '*' && step?.t === 'place' && times?.t === 'num' && times.dim === 'none') {
+      const [x, z, h] = partsOf(step).map((n) => n && worked('mul', 'length', n, times));
+      return placed(x as Num, z as Num, h);
+    }
   // places add as steps do: so far east, south and up
-  if (l.t === 'place' && r.t === 'place' && op === '+') return stepped(partsOf(l), partsOf(r));
+  if (l.t === 'place' && r.t === 'place' && (op === '+' || op === '-'))
+    return stepped(op === '+' ? 'add' : 'sub', partsOf(l), partsOf(r));
   if (l.t !== 'num' || r.t !== 'num')
     return fail(
       'type-mismatch',
@@ -486,6 +543,8 @@ function arith(op: string, left: Value, right: Value, span: Span): Value {
 
 /** how many calls may be inside each other: a function that never stops calling itself is told so */
 const DEEPEST = 200;
+/** and in a plant's program, where each is many times the work */
+const DEEPEST_WRITTEN = 60;
 let deep = 0;
 function applied(f: Fn, args: Value[], at: Span): Value {
   if (args.length !== f.params.length)
@@ -495,8 +554,11 @@ function applied(f: Fn, args: Value[], at: Span): Value {
       `This function takes ${f.params.length} argument${f.params.length === 1 ? '' : 's'}, got ${args.length}.`,
       `Write ${f.params.join(', ')}.`,
     );
-  if (deep >= DEEPEST)
-    fail('cycle', at, `Functions call each other more than ${DEEPEST} deep here.`, 'Give it an end, with if.');
+  const deepest = writing() ? DEEPEST_WRITTEN : DEEPEST;
+  if (deep >= deepest) {
+    notSettled(); // (it may have an end by which one of a list it is, once that is known)
+    fail('cycle', at, `Functions call each other more than ${deepest} deep here.`, 'Give it an end, with if.');
+  }
   deep++;
   try {
     spend(1);
@@ -537,7 +599,7 @@ function evalExpr(e: Expr, env: Env): Value {
       return read(o, e.name, e.span);
     }
     case 'call': {
-      const f = evalExpr(e.fn, env);
+      const f = (e.fn.k === 'name' && callable(env, e.fn.name)) || evalExpr(e.fn, env);
       const args = e.args.map((a) => evalExpr(a, env));
       if (f.t === 'native') {
         try {
@@ -552,14 +614,7 @@ function evalExpr(e: Expr, env: Env): Value {
         }
       }
       if (f.t === 'fn') return applied(f, args, e.span);
-      return fail(
-        'bad-call',
-        e.span,
-        `${describe(f)} cannot be called.`,
-        e.fn.k === 'name' && BUILT_IN.has(e.fn.name)
-          ? `Something round this has its own "${e.fn.name}". Write let mine = ${e.fn.name}(...) outside it.`
-          : 'Call a function.',
-      );
+      return fail('bad-call', e.span, `${describe(f)} cannot be called.`, 'Call a function.');
     }
     case 'if': {
       const test = evalExpr(e.test, env);
@@ -1379,7 +1434,8 @@ const NATIVES: [string, Value][] = [
           return fail('bad-call', at, 'each takes a number and a function.', 'Write each(3, (i) => ...).');
         if (n.code) return { t: 'many', count: n, make: (i) => applied(make, [i], at) };
         const { v } = worked('count', 'none', n);
-        return { t: 'list', items: Array.from({ length: v }, (_, i) => applied(make, [num(i)], at)) };
+        const things = (): Value[] => Array.from({ length: v }, (_, i) => applied(make, [num(i)], at));
+        return writing() ? counted(n, (i) => applied(make, [i], at), things) : { t: 'list', items: things() };
       },
     },
   ],
@@ -1411,7 +1467,8 @@ const NATIVES: [string, Value][] = [
     },
   ],
   fn('whole', ['none'], 0, ([a]) => worked('whole', 'none', a as Num)),
-  fn('sqrt', ['none'], 0, ([a]) => worked('sqrt', 'none', a as Num)),
+  fn('power', ['none', 'none'], 0, ([a, b]) => worked('power', 'none', a as Num, b as Num)),
+  fn('cos', ['angle'], 0, ([a]) => worked('cos', 'none', a as Num)),
   // a place worked out: @bearing/distance/height, from numbers
   fn('place', ['angle', 'length', 'length'], 1, ([b, d, h]) => {
     const [bearing, away] = [b as Num, d as Num];
@@ -1420,7 +1477,6 @@ const NATIVES: [string, Value][] = [
   }),
   ['object', newObj(null)],
 ];
-const BUILT_IN = new Set(NATIVES.filter(([, v]) => v.t === 'native').map(([name]) => name));
 
 /** A member's value; an input nobody gave, missed by a default the form came with, is the mistake of who wrote it. */
 function readWritten(o: Obj, n: string, at: Span): Value {
@@ -1448,8 +1504,8 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
     if (m.expr === undefined) continue;
     // (what a touch does is of the thing it is written on: one it changes would have it again, and so for ever)
     if (n === 'touched' && !o.members.has(n)) continue;
-    // (a plant's, and the lets it is made with, are read with its numbers left open: madeOf)
-    if ((n === 'contents' || m.kind === 'let') && kindOf(o) === 'plant') continue;
+    // (a plant's, its trunk's width and the lets it is made with are read with its numbers left open: madeOf)
+    if ((n === 'contents' || n === 'trunkWidth' || m.kind === 'let') && kindOf(o) === 'plant') continue;
     const v = readWritten(o, n, at);
     if (v.t === 'obj') check(v, m.span, seen);
     else if (v.t === 'list') for (const it of v.items) if (it.t === 'obj') check(it, m.span, seen);
@@ -1461,13 +1517,15 @@ const sceneSpans = new WeakMap<Obj, Span>();
 /** the prelude's own list of scores, for each evaluated scene */
 const preludeScores = new WeakMap<Obj, Value>();
 
-/** Evaluate a document to its scene object; the document's lets are visible to every expression. */
-export function evaluate(src: string, overrides: Overrides = {}, prelude?: string): Obj {
-  afresh();
-  const doc = parse(src);
+/** each library that was read, by its text: it reads the same however many scenes stand on it */
+const libraries = new Map<string, Env>();
+/** The natives and the prelude's forms, which a scene can use. */
+function libraryOf(prelude: string | undefined): Env {
+  const had = libraries.get(prelude ?? '');
+  if (had) return had;
   const env: Env = { vars: new Map(NATIVES), parent: null };
   if (prelude !== undefined) {
-    // the prelude's forms are lets visible to the scene; a fault in it is the prelude's, not the scene's
+    // (a fault in it is the prelude's, not the scene's)
     let pre: ReturnType<typeof parse>;
     try {
       pre = parse(prelude);
@@ -1490,7 +1548,17 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
       throw e;
     }
   }
-  const scores = env.vars?.get('scores');
+  libraries.set(prelude ?? '', env);
+  return env;
+}
+
+/** Evaluate a document to its scene object; the document's lets are visible to every expression. */
+export function evaluate(src: string, overrides: Overrides = {}, prelude?: string): Obj {
+  afresh();
+  const doc = parse(src);
+  const parent = libraryOf(prelude);
+  const env: Env = { vars: new Map(), parent };
+  const scores = parent.vars?.get('scores');
   for (const l of doc.lets) env.vars?.set(l.name, evalExpr(l.expr, env));
   if (!doc.scene) fail('no-scene', doc.span, 'The document has no final expression.', 'End it with the form to show.');
   let scene = evalExpr(doc.scene, env);
@@ -1691,7 +1759,7 @@ const wrongIn =
 /** what a form gives for a member; nothing where an input is declared and nobody gave it a value */
 const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
 /** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
-const THINGS = ['rock', 'person', 'seed', ...PLANTS] as const;
+const THINGS = ['rock', 'person', 'seed', 'plant'] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
 const PIECES = ['strand', 'shoot'] as const;
 /** what a plant is drawn as: the prelude's forms, by the form itself */
@@ -1823,7 +1891,7 @@ function regionsIn(v: Obj, at: Span): Region[] {
     const height = metres('height');
     const radius = metres('radius');
     if (height === undefined) return radius === undefined ? [] : [{ x: where.x, z: where.z, r: radius, on: 'land' }];
-    return [standing({ x: where.x, z: where.z, height, width: metres('crownWidth') ?? metres('width') ?? height })];
+    return [standing({ x: where.x, z: where.z, height, width: metres('width') ?? height })];
   }
   return objParts(v).flatMap((n) => {
     const one = read(v, n, at);
@@ -1838,8 +1906,8 @@ function carriesFrom(v: Obj, at: Span): Spot | undefined {
   const w = read(v, 'where', at);
   return w.t === 'place' && w.h === undefined ? { x: w.x, z: w.z } : undefined;
 }
-const standing = (one: { x: number; z: number; height: number; width?: number; crownWidth?: number }): Region => ({
-  ...{ x: one.x, z: one.z, r: (one.crownWidth ?? one.width ?? one.height) / 2, on: one.height },
+const standing = (one: { x: number; z: number; height: number; width?: number }): Region => ({
+  ...{ x: one.x, z: one.z, r: (one.width ?? one.height) / 2, on: one.height },
 });
 /** what attention may rest on: a thing with a place, or the middle of a view the world lists */
 export type Attended = Placed | { person: number } | { view: { pan: number; tilt: number; fov: number } };
@@ -1925,38 +1993,21 @@ function ownIn(m: Matter, number: number, at: Span): Matter {
   const [lo, hi] = ends.color;
   return { ...rest, layers, color: encoded(lo.map((x, i) => x + share * ((hi[i] as number) - x)) as Rgb) };
 }
-/** What a plant looks like: its leaves, needles or fronds; its bark; what its foliage turns to in autumn, nothing if it
- * does not; the share of it that falls; a plant's plume. Each a colour and the light it lets by, between two. */
-export interface Look {
-  foliage: { color: Ends; transmission: Ends };
-  bark?: { color: Ends; transmission: Ends };
-  autumn?: { color: Ends; transmission: Ends };
-  plume?: { color: Ends; transmission: Ends };
+type Ended = NonNullable<Matter['ends']>;
+/** What a plant looks like, and all else that those written alike share: its foliage, what that turns to in
+ * autumn, if it does, and the share of it that falls; what else its strands and shoots are of. Each is a colour and the
+ * light it lets by, between two. */
+export interface Look extends Kin {
+  foliage: Ended;
+  autumn?: Ended;
   leafFall: number;
+  more: Ended[];
 }
-function lookOf(v: Obj, kind: Plant['kind'], at: Span, wrong: ReturnType<typeof wrongIn>): Look {
-  const matter = (n: string): NonNullable<Matter['ends']> => {
-    const m = given(v, n, at);
-    if (m?.t !== 'matter' || m.layers.length)
-      return wrong(n, `${n} made of one matter`, `${n} = matter(color(0.48, 0.09, 130°, 1), 0.8, 0.2)`);
-    return m.ends ?? { color: [linear(m.color), linear(m.color)], transmission: endsOf(num(m.transmission)) };
-  };
-  /** one that nothing shines through */
-  const solid = (n: string): ReturnType<typeof matter> => {
-    const m = matter(n);
-    if (m.transmission.flat().some((x) => x !== 0))
-      return wrong(n, `${n} that lets no light by`, `${n} = matter(color(0.55, 0.01, 60°, 1), 0.9, 0)`);
-    return m;
-  };
-  const foliage = (kind === 'plant' ? solid : matter)('foliage');
-  if (kind === 'fern') return { foliage, leafFall: 0 };
-  const turned = (kind === 'plant' ? solid : matter)('autumn');
-  // (its autumn is its own foliage: it does not turn)
-  const autumn = JSON.stringify(turned) === JSON.stringify(foliage) ? {} : { autumn: turned };
-  if (kind === 'plant') return { foliage, ...autumn, plume: matter('plume'), leafFall: 0 };
-  const leafFall = between(v, 'leafFall', [0, 1], 'none', at, wrong, 'leafFall = 1');
-  return { foliage, ...autumn, bark: solid('bark'), leafFall };
-}
+/** how many matters a plant may have beside its foliage and its autumn (plant-looks.js) */
+const MORE = 2;
+const endedOf = (m: Matter): Ended =>
+  m.ends ?? { color: [linear(m.color), linear(m.color)], transmission: endsOf(num(m.transmission)) };
+const alike = (a: Ended, b: Ended): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** with more, each has patches finer than a far pixel (crates/arising/src/meadow.rs, MOST) */
 const FLOWERS_MOST = 12;
 /** the kinds of flower a stand of grass has */
@@ -2071,7 +2122,12 @@ function thingOf(
   at: Span,
   spot?: Spot,
   from: Spot = EYE,
-): { plant: Grown } | { rock: Omit<Rock, 'matter'> } | { person: Person } | { seed: Seed } | undefined {
+):
+  | { plant: Grown; trunkWidth: TrunkWidth }
+  | { rock: Omit<Rock, 'matter'> }
+  | { person: Person }
+  | { seed: Seed }
+  | undefined {
   const kind = kindOf(v);
   if (!kind) return undefined;
   const wrong = wrongIn(v, kind, path, at);
@@ -2094,64 +2150,127 @@ function thingOf(
   }
   const number = numberOf(v, path, at);
   const height = metres('height', 'height = 1m');
-  if (kind === 'plant') {
-    const water = given(v, 'aboveWater', at);
-    if (water?.t !== 'range' || water.dim !== 'length')
-      return wrong('aboveWater', 'a range of heights over the water', 'aboveWater = 0.1m..100m');
-    const name = given(v, 'name', at);
-    if (name?.t !== 'str') return wrong('name', 'a name', 'name = "Reed"');
-    return {
-      plant: {
-        ...{ kind, name: name.v, x, z, height, width: metres('width', 'width = 1m'), number },
-        ...{ aboveWater: [water.lo, water.hi], look: lookOf(v, kind, at, wrong), ...madeOf(v, at, wrong) },
-      },
-    };
-  }
-  if (kind === 'fern' || kind === 'shrub') {
-    const count = kind === 'fern' ? 'fronds' : 'stems';
-    const n = wholeOf(v, count, 1, at, wrong);
-    const body = { x, z, height, width: metres('width', 'width = 1m'), number };
-    const look = lookOf(v, kind, at, wrong);
-    return { plant: kind === 'fern' ? { ...body, look, kind, fronds: n } : { ...body, look, kind, stems: n } };
-  }
   if (kind === 'rock') return { rock: { x, z, height, width: metres('width', 'width = 1m'), number } };
-  const habit = given(v, 'habit', at);
-  const known = HABITS.find((h) => habit?.t === 'str' && h === habit.v);
-  if (!known) return wrong('habit', 'a habit something draws', `habit = ${HABITS.map((h) => `"${h}"`).join(' or ')}`);
-  const crownWidth = metres('crownWidth', 'crownWidth = 4m');
-  const crownBase = metres('crownBase', 'crownBase = 1m');
-  if (crownBase >= height)
+  const crownBase = given(v, 'crownBase', at);
+  if (crownBase?.t !== 'num' || crownBase.dim !== 'length' || !(crownBase.v >= 0))
+    return wrong('crownBase', 'a crownBase in metres, 0 or more', 'crownBase = 1m');
+  if (crownBase.v >= height)
     wrong(
       'crownBase',
-      `its crown to begin below its top: crownBase is ${crownBase} m, and height ${height} m`,
+      `its crown to begin below its top: crownBase is ${crownBase.v} m, and height ${height} m`,
       `crownBase = ${Number((height / 4).toPrecision(2))}m`,
     );
-  const stems = wholeOf(v, 'stems', 1, at, wrong);
-  return {
-    plant: { kind, x, z, height, crownWidth, crownBase, habit: known, stems, number, look: lookOf(v, kind, at, wrong) },
+  const { look, given: own, trunkWidth } = madeOf(v, at, wrong);
+  const one = {
+    kind,
+    x,
+    z,
+    height,
+    width: metres('width', 'width = 1m'),
+    crownBase: crownBase.v,
+    number,
+    look,
+    given: own,
   };
+  const plant = { ...one, trunkWidth: trunkWidth(one) };
+  tried(plant, at);
+  return { plant, trunkWidth };
 }
-/** what the kernel gives a plant's program itself, beside `finest` */
-const COMMON = ['height', 'width', 'number', 'finest'];
-/**
- * A plant's `contents` as a program (later.ts) that draws it with a pen, once for all that are written alike, and the
- * numbers of its own that this one runs it with.
- */
-function madeOf(
-  v: Obj,
-  at: Span,
-  wrong: ReturnType<typeof wrongIn>,
-): { program: string; given: Record<string, number> } {
-  const list = lookup(v, 'contents');
-  if (!list?.expr)
-    return wrong('contents', 'contents: the strands and shoots it is made of', 'contents = [strand {...}]');
-  const from = list.span;
-  const own = memberNames(v).flatMap((n): [string, Num][] => {
-    if (n === 'number' || n === 'contents') return [];
-    const x = lookup(v, n)?.kind === 'input' ? given(v, n, at) : undefined;
-    if (x?.t === 'num' && !Number.isFinite(x.v)) return wrong(n, `"${n}" to be a number, and it is ${x.v}`, `${n} = 1`);
-    return x?.t === 'num' ? [[n, x]] : [];
-  });
+/** the plants drawn once already, by their programs and what these were run with: so many are remembered */
+const drawnOnce = new Map<string, Set<string>>();
+const REMEMBERED = 2000;
+let remembered = 0;
+/** Draws a plant once, as it is read: what can't be drawn is told where it is written, and not when it is seen. */
+function tried(plant: Grown, at: Span): void {
+  const { look, x, z, height, width, crownBase, number, given: its } = plant;
+  const had = drawnOnce.get(look.program) ?? new Set();
+  const one = JSON.stringify([look.given, its, x, z, height, width, crownBase, number]);
+  if (had.has(one)) return;
+  try {
+    plantOf({ ...plant, foot: [x, -1.7, z], slope: [0, 0] });
+  } catch (e) {
+    if (e instanceof FieldError)
+      fail(
+        'bad-call',
+        at,
+        `${e.message}.`,
+        'Look at the places, widths, lengths and counts its strands and shoots are given.',
+      );
+    throw e;
+  }
+  if (++remembered > REMEMBERED) {
+    drawnOnce.clear();
+    remembered = 0;
+  }
+  drawnOnce.set(look.program, had.add(one));
+}
+/** how wide a plant's trunk is, by its own number and lengths */
+type TrunkWidth = (one: Omit<Grown, 'trunkWidth'>) => number;
+/** what each plant has of its own, beside what its form adds */
+const OWN = ['height', 'width', 'crownBase', 'trunkWidth'];
+function matterOf(o: Obj, n: string, from: Span): Ended {
+  const m = read(o, n, from);
+  return m.t === 'matter' && !m.layers.length
+    ? endedOf(m)
+    : fail(
+        'type-mismatch',
+        lookup(o, n)?.span ?? from,
+        `The ${n} is ${describe(m)}, and must be one matter.`,
+        isOpen(m) ? ROUND : 'Use matter().',
+      );
+}
+/** Writes a plant's pieces in its program: what draws one on a limb, a number of it, and the matters they are of. */
+function piecesFrom(
+  from: Span,
+  foliage: Ended,
+): {
+  draw: (one: Value, limb: string) => void;
+  number: (o: Obj, n: string, dim: Dim) => string;
+  others: Ended[];
+  kept: () => () => void;
+} {
+  const others: Ended[] = [];
+  const kept = (): (() => void) => {
+    const many = others.length;
+    return () => {
+      others.length = many;
+    };
+  };
+  /** which of the plant's matters a piece is of: its foliage, if it says nothing; a strand lets no light by */
+  const matter = (o: Obj, solid: boolean): number => {
+    const its = lookup(o, 'matter')?.expr ? matterOf(o, 'matter', from) : foliage;
+    const at_ = lookup(o, 'matter')?.span ?? from;
+    if (solid && its.transmission.flat().some((x) => x !== 0))
+      fail(
+        'type-mismatch',
+        at_,
+        'A strand lets no light by, and its matter does.',
+        'Write a matter whose last part is 0.',
+      );
+    if (alike(its, foliage)) return 0;
+    const known = others.findIndex((one) => alike(one, its));
+    if (known >= 0) return 2 + known;
+    if (others.length === MORE)
+      fail(
+        'not-yet',
+        at_,
+        `A plant is of its foliage and ${MORE} more matters at most.`,
+        'Let some of them be the same.',
+      );
+    return 1 + others.push(its);
+  };
+  const picture = (o: Obj, known: readonly string[]): number => {
+    const x = lookup(o, 'picture')?.expr ? read(o, 'picture', from) : undefined;
+    const which = x?.t === 'str' ? known.indexOf(x.v) : -1;
+    if (x && which < 0)
+      fail(
+        'type-mismatch',
+        lookup(o, 'picture')?.span ?? from,
+        `There is no picture ${x.t === 'str' ? `"${x.v}"` : `by ${describe(x)}`} here.`,
+        isOpen(x) ? ROUND : `Write one of ${known.map((one) => `"${one}"`).join(', ')}.`,
+      );
+    return which;
+  };
   const number = (o: Obj, n: string, dim: Dim): string => {
     const x = settled(read(o, n, from));
     if (x.t !== 'num' || x.dim !== dim)
@@ -2174,23 +2293,24 @@ function madeOf(
         'Use place().',
       );
     const [x, z, h] = partsOf(p);
-    return [x, h ?? num(0), z].map(codeOf).join();
+    return `[${[x, h ?? num(0), z].map(codeOf).join()}]`;
   };
   let limbs = 0;
-  const draw = (one: Value, limb: string): void => {
+  const draw = (one: Value, limb: string): undefined => {
     let piece: (typeof PIECES)[number] | undefined;
     for (let l = one.t === 'obj' ? one : null; l && !piece; l = l.base) piece = pieceForms.get(l);
     if (one.t !== 'obj' || !piece)
-      fail(
+      return fail(
         'type-mismatch',
         from,
         `A plant is made of strands and shoots, not ${describe(one)}.`,
         'Write strand {...}.',
       );
     if (piece === 'shoot') {
+      const which = picture(one, SHOOT_PICTURES);
+      const how = [number(one, 'starts', 'length'), matter(one, false), which, place(one, 'outward')].join();
       doing(
-        `pen.shoot([${place(one, 'where')}],[${place(one, 'toward')}],${number(one, 'length', 'length')},${limb},` +
-          `${number(one, 'starts', 'length')});`,
+        `pen.shoot(${place(one, 'where')},${place(one, 'toward')},${number(one, 'length', 'length')},${limb},${how});`,
       );
       return;
     }
@@ -2198,36 +2318,172 @@ function madeOf(
     if (line.t === 'many' || line.t === 'either')
       fail('type-mismatch', from, `A strand's places can't be ${describe(line)}.`, 'Count them by a plain number.');
     if (line.t !== 'list' || line.items.length < 2)
-      fail('type-mismatch', from, 'A strand runs through two places or more.', 'through = [{ where; width }, ...]');
-    const knots = line.items.map((k) =>
+      return fail(
+        'type-mismatch',
+        from,
+        'A strand runs through two places or more.',
+        'through = [{ where; width }, ...]',
+      );
+    const all = (l: List): Value[] => l.items.flatMap((k) => (k.t === 'list' ? all(k) : [k]));
+    const knots = all(line).map((k) =>
       k.t === 'obj'
-        ? `[[${place(k, 'where')}],${number(k, 'width', 'length')}]`
+        ? `[${place(k, 'where')},${number(k, 'width', 'length')}]`
         : fail('type-mismatch', from, `A strand runs through { where; width }, not ${describe(k)}.`, 'Give both.'),
     );
+    const spreads = read(one, 'spreads', from);
+    if (spreads.t === 'bool' && spreads.code) notSettled();
+    if (spreads.t !== 'bool' || spreads.code)
+      return fail(
+        'type-mismatch',
+        from,
+        'Whether a strand spreads is true or false, from the start.',
+        'spreads = true',
+      );
+    if (spreads.v && (one.members.has('starts') || one.members.has('pace')))
+      fail(
+        'type-mismatch',
+        from,
+        'A strand that spreads is there from the start.',
+        'Write no starts and no pace in it.',
+      );
     const inside = read(one, 'contents', from);
     const holds = inside.t !== 'list' || inside.items.length > 0;
     const held = holds ? `limb${limbs++}` : limb;
-    const how = [number(one, 'starts', 'length'), number(one, 'pace', 'none')].join();
-    doing(`${holds ? `const ${held}=` : ''}pen.strand([${knots.join()}],${limb},${how},${holds});`);
-    through(inside, (x) => draw(x, held));
+    const how = [number(one, 'starts', 'length'), number(one, 'pace', 'none'), matter(one, true)];
+    how.push(`${picture(one, BARK_PICTURES)}`, `{holds:${holds},spreads:${spreads.v}}`);
+    doing(`${holds ? `const ${held}=` : ''}pen.strand([${knots.join()}],${limb},${how.join()});`);
+    through(inside, (x) => draw(x, held), kept);
   };
+  return { draw, number, others, kept };
+}
+/** a form's programs, the matters its pieces are of beside its foliage, and the members they were written from */
+interface Written {
+  program: string;
+  trunk: (one: Record<string, number>, w: typeof WORK) => number;
+  more: Ended[];
+}
+/** what one plant's programs may read beside its open numbers: another that has the same can share them */
+interface Read {
+  same: string;
+  members: Map<string, Member | null>;
+}
+const programsOf = new WeakMap<Member, (Read & { of: Written })[]>();
+/** how many of one form's are kept: the latest */
+const PROGRAMS = 8;
+/** A form's programs, written once for all plants that say the same in all but their own numbers, which are open. */
+function writtenOnce(
+  v: Obj,
+  open: Record<string, Dim>,
+  foliage: Ended,
+  write: (reads: Set<string>) => Written,
+): Written {
+  const contents = lookup(v, 'contents') as Member;
+  const names = memberNames(v)
+    .filter((n) => !(n in open))
+    .sort();
+  const same = JSON.stringify([open, names, foliage]);
+  const had = programsOf.get(contents) ?? [];
+  const shared = had.find(
+    (kin) => kin.same === same && [...kin.members].every(([n, member]) => lookup(v, n) === member),
+  );
+  if (shared) return shared.of;
+  const reads = new Set<string>();
+  const of = write(reads);
+  // (each stands in its own place, and is touched in its own way: that matters only if a program reads it)
+  const mine = names.filter((n) => reads.has(n) || (n !== 'where' && n !== 'touched'));
+  const one = { same, members: new Map(mine.map((n) => [n, lookup(v, n)])), of };
+  programsOf.set(contents, [one, ...had].slice(0, PROGRAMS));
+  return of;
+}
+/**
+ * A plant's `contents` as a program (later.ts) that draws it with a pen, once for all that are written alike: its look,
+ * which they share, its own lengths, which this one runs it with, and what tells how wide its trunk is.
+ */
+function madeOf(
+  v: Obj,
+  at: Span,
+  wrong: ReturnType<typeof wrongIn>,
+): { look: Look; given: Record<string, number>; trunkWidth: TrunkWidth } {
+  const list = lookup(v, 'contents');
+  if (!list?.expr)
+    return wrong('contents', 'contents: the strands and shoots it is made of', 'contents = [strand {...}]');
   if (given(v, 'finest', at))
     wrong('finest', 'no finest written: it is given one, by how far off it stands', 'no finest in it');
-  const open = {
-    number: 'none' as Dim,
-    finest: 'length' as Dim,
-    ...Object.fromEntries(own.map(([n, x]) => [n, x.dim])),
+  if (lookup(v, 'slope'))
+    wrong('slope', 'no slope of its own: it is given one, how steep the ground is where it stands', 'another name');
+  const from = list.span;
+  const text = (n: string): string => {
+    const x = given(v, n, at);
+    return x?.t === 'str' ? x.v : wrong(n, `"${n}" to be text`, `${n} = "Reed"`);
   };
-  try {
-    const program = programOf(open, (numbers) => {
+  const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 1`);
+  const water = given(v, 'aboveWater', at);
+  if (water?.t !== 'range' || water.dim !== 'length')
+    return wrong('aboveWater', 'a range of heights over the water', 'aboveWater = 0.1m..100m');
+  // (in one order, whichever each plant writes them in: what says the same is the same)
+  const own = memberNames(v)
+    .sort()
+    .flatMap((n): [string, Num][] => {
+      if (n === 'number' || n === 'contents' || n === 'trunkWidth') return [];
+      const x = lookup(v, n)?.kind === 'input' ? given(v, n, at) : undefined;
+      if (x?.t === 'num' && !Number.isFinite(x.v))
+        return wrong(n, `"${n}" to be a number, and it is ${x.v}`, `${n} = 1`);
+      return x?.t === 'num' ? [[n, x]] : [];
+    });
+  const foliage = matterOf(v, 'foliage', from);
+  const autumn = matterOf(v, 'autumn', from);
+  const { draw, number, others, kept } = piecesFrom(from, foliage);
+  /** a program of the form with its numbers left open */
+  const written = (left: Record<string, Dim>, reads: Set<string>, write: (one: Obj) => void): string =>
+    programOf(left, (known) => {
       const one = newObj(v);
-      for (const [n, x] of Object.entries(numbers)) {
+      const give = (n: string, x: Value): void => {
         one.members.set(n, { kind: 'input', span: from, env: { parent: null } });
         one.cache.set(n, x);
-      }
-      through(read(one, 'contents', from), (x) => draw(x, '-1'));
+      };
+      for (const [n, x] of Object.entries(known)) give(n, x);
+      const { climbEast, climbSouth } = known;
+      if (climbEast && climbSouth)
+        give('slope', {
+          t: 'native',
+          name: 'slope',
+          call(args, spans, called) {
+            const [bearing] = checkArgs('slope', args, spans, called, ['angle']) as [Num];
+            const south = worked('mul', 'none', climbSouth, worked('cos', 'none', bearing));
+            return worked('sub', 'none', worked('mul', 'none', climbEast, worked('sin', 'none', bearing)), south);
+          },
+        });
+      write(one);
+      for (const n of one.cache.keys()) if (!(n in known) && n !== 'slope') reads.add(n);
     });
-    return { program, given: Object.fromEntries(own.filter(([n]) => !COMMON.includes(n)).map(([n, x]) => [n, x.v])) };
+  const open: Record<string, Dim> = { number: 'none', ...Object.fromEntries(own.map(([n, x]) => [n, x.dim])) };
+  const numbers = (lengths: boolean): Record<string, number> =>
+    Object.fromEntries(
+      own.filter(([n, x]) => !OWN.includes(n) && (x.dim === 'length') === lengths).map(([n, x]) => [n, x.v]),
+    );
+  try {
+    const every = { ...open, trunkWidth: 'length', finest: 'length', climbEast: 'none', climbSouth: 'none' } as const;
+    const { trunk, program, more } = writtenOnce(v, open, foliage, (reads) => {
+      const wide = written(open, reads, (one) => doing(`return ${number(one, 'trunkWidth', 'length')};`));
+      return {
+        trunk: new Function('one', 'w', wide) as Written['trunk'],
+        program: written(every, reads, (one) => through(read(one, 'contents', from), (x) => draw(x, '-1'), kept)),
+        more: others,
+      };
+    });
+    const trunkWidth: TrunkWidth = ({ look: kin, given: its, height, width, crownBase, number: random }) => {
+      const x = trunk({ ...kin.given, ...its, height, width, crownBase, number: random }, WORK);
+      return x >= 0 && x < Infinity
+        ? x
+        : wrong('trunkWidth', `a trunkWidth of 0 or more, and it is ${x}`, 'trunkWidth = 20cm');
+    };
+    const look: Look = {
+      ...{ name: text('name'), aboveWater: [water.lo, water.hi], crownTaper: share('crownTaper') },
+      ...{ needleLitter: share('needleLitter'), leafFall: share('leafFall'), program, given: numbers(false) },
+      // (its autumn is its own foliage: it does not turn)
+      ...{ foliage, ...(!alike(autumn, foliage) && { autumn }), more },
+    };
+    return { look, given: numbers(true), trunkWidth };
   } catch (e) {
     if (e instanceof FieldError) return fail('bad-call', from, `${e.message}.`, 'Work it out from what is known.');
     throw e;
@@ -2286,7 +2542,7 @@ function laidOnce(asked: Parameters<typeof lay>[0]): ReturnType<typeof lay> {
 function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
   const wrong = wrongIn(v, 'population', path, at);
   const of = given(v, 'of', at);
-  const written = 'something that stands in a place: a rock, a tree, a fern, a shrub or another plant';
+  const written = 'something that stands in a place: a rock, a tree or another plant';
   if (of?.t !== 'obj') return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   if (lookup(of, 'of')) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   for (const n of ['where', 'number'])
@@ -2324,23 +2580,23 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
     return wrong('where', 'a field that ends somewhere', 'where = within(@N/100m, 30m), or a sum with one in it');
   if (laid === 'too many')
     return wrong('spacing', `fewer than ${MOST_CELLS} places to look in`, 'a wider spacing, or a smaller where');
-  const grown = <T extends { height: number }>(one: T, l: (typeof laid)[number]): T => {
-    const out = { ...one, x: l.x, z: l.z, number: l.number, height: one.height * l.scale } as T &
-      Record<string, number>;
-    for (const n of ['width', 'crownWidth', 'crownBase'] as const)
-      if (typeof out[n] === 'number') (out as Record<string, number>)[n] = (out[n] as number) * l.scale;
-    // (and all the lengths a plant has of its own)
-    const own = (one as { given?: Record<string, number> }).given;
-    const isLength = (n: string): boolean => (read(of, n, at) as Num).dim === 'length';
-    if (own)
-      Object.assign(out, {
-        given: Object.fromEntries(Object.entries(own).map(([n, x]) => [n, isLength(n) ? x * l.scale : x])),
-      });
-    return out;
-  };
-  return 'plant' in thing
-    ? { of, rocks: [], plants: laid.map((l) => grown(thing.plant, l)) }
-    : { of, plants: [], rocks: laid.map((l) => grown(thing.rock, l)) };
+  if ('rock' in thing) {
+    const grown = ({ x, z, number, scale: by }: (typeof laid)[number]) => ({
+      ...{ ...thing.rock, x, z, number, height: thing.rock.height * by, width: thing.rock.width * by },
+    });
+    return { of, plants: [], rocks: laid.map(grown) };
+  }
+  const { plant, trunkWidth } = thing;
+  const plants = laid.map(({ x, z, number, scale: by }) => {
+    const [height, width, crownBase] = [plant.height * by, plant.width * by, plant.crownBase * by];
+    const its = Object.fromEntries(Object.entries(plant.given).map(([n, length]) => [n, length * by]));
+    const one = { ...plant, x, z, number, height, width, crownBase, given: its };
+    return { ...one, trunkWidth: trunkWidth(one) };
+  });
+  // (the smallest and the largest are drawn once, as one that is written is)
+  const bySize = plants.toSorted((a, b) => a.height - b.height);
+  for (const one of new Set([bySize[0], bySize.at(-1)])) if (one) tried(one, at);
+  return { of, rocks: [], plants };
 }
 const dayOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): string => {
   const date = given(v, 'date', at);
@@ -2895,7 +3151,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
   const plain = (o: Obj, what: string): Matter => matterIn(o, 'matter', what, at);
-  const matterOf = (v: Obj): Matter => {
+  const itsMatter = (v: Obj): Matter => {
     const m = given(v, 'matter', at);
     return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
   };
@@ -2935,7 +3191,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         const laid = membersOf(v, `${path}${n}`, own);
         const moved = <T extends Spot>(one: T): T => ({ ...one, x: one.x + from.x, z: one.z + from.z });
         const many = { ...laid, plants: laid.plants.map(moved), rocks: laid.rocks.map(moved) };
-        rocks.push(...many.rocks.map((r) => ({ ...r, matter: ownIn(matterOf(many.of), r.number, own) })));
+        rocks.push(...many.rocks.map((r) => ({ ...r, matter: ownIn(itsMatter(many.of), r.number, own) })));
         // (one that laid no rocks is told of as one whose plants have nowhere to stand is)
         if (!many.rocks.length) populations.push({ name: `${path}${n}`, plants: many.plants });
         continue;
@@ -2964,7 +3220,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
           people.push({ ...thing.person, ...touch });
           peopleForms.push(v);
         } else if ('seed' in thing) seeds.push({ ...thing.seed, ...touch });
-        else rocks.push({ ...thing.rock, ...touch, matter: ownIn(matterOf(v), thing.rock.number, own) });
+        else rocks.push({ ...thing.rock, ...touch, matter: ownIn(itsMatter(v), thing.rock.number, own) });
         continue;
       }
       if (touch.touched)

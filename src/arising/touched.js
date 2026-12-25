@@ -5,8 +5,6 @@ import { wideOf } from './room.js';
 
 /** @typedef {{name: string, size: number, person: boolean, thing: any}} Stood `size`: how large it is, metres; `thing`: which of them it is */
 
-const NAMES = { pine: 'Pine', 'white cedar': 'White cedar', 'paper birch': 'Paper birch', broadleaf: 'Tree' };
-const OTHERS = { shrub: 'Shrub', fern: 'Fern' };
 const GRASS = 1.1; // metres over the land that a blade beside a trunk may reach
 const ROCK = 0.8; // of a rock's width, how far from its middle its shape may reach, as it leans
 const TRUNK = 0.06; // of a tree's height, how far from its middle its trunk and roots may be
@@ -16,10 +14,10 @@ const LEANS = 1.25; // times its half width, how far out a branch may reach
 export const standing = ({ seeds, rocks, plants, words, people }) => [seeds, rocks, plants, words, people].flat();
 
 /**
- * @param {{people: any[], rocks: any[], plants: any[], words?: any[]}} things things.json's
+ * @param {{people: any[], rocks: any[], plants: any[], looks?: any[], words?: any[]}} things things.json's
  * @param {number[]} place east, up over the land there, and north, metres @returns {Stood|null} null: the land, and its grass
  */
-export function touched({ people, rocks, plants, words = [] }, [east, up, north]) {
+export function touched({ people, rocks, plants, looks = [], words = [] }, [east, up, north]) {
   const away = ({ x, z }) => Math.hypot(x - east, -z - north);
   const someone = people.find((one) => away(one) < one.width / 2 + 0.1 && up < one.height + 0.3);
   if (someone)
@@ -42,14 +40,13 @@ export function touched({ people, rocks, plants, words = [] }, [east, up, north]
   for (const one of plants) {
     if (up > 1.1 * one.height + 0.5) continue;
     const from = away(one);
-    const wide = (LEANS * (one.crownWidth ?? one.width)) / 2;
+    const wide = (LEANS * one.width) / 2;
     if (from > wide) continue;
-    if (one.kind === 'tree' && up < GRASS && from > TRUNK * one.height) continue;
-    if (one.kind !== 'tree' && up < 0.08) continue;
+    if (one.trunkWidth > 0 && up < GRASS && from > TRUNK * one.height) continue;
+    if (!(one.trunkWidth > 0) && up < 0.08) continue;
     if (from / wide < nearest) [best, nearest] = [one, from / wide];
   }
   if (!best) return null;
-  const name = best.kind === 'tree' ? NAMES[best.habit] : (best.name ?? OTHERS[best.kind]);
-  if (!name) throw new Error(`Nothing here names a ${best.habit ?? ''} ${best.kind}. Add it to touched.js.`);
-  return { name, size: Math.max(best.height, best.crownWidth ?? best.width), person: false, thing: best };
+  const { name } = typeof best.look === 'number' ? looks[best.look] : best.look;
+  return { name, size: Math.max(best.height, best.width), person: false, thing: best };
 }

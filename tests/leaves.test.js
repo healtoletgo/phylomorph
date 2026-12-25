@@ -255,7 +255,7 @@ test('a score gives a person their poses, and no line another than those', () =>
 });
 
 test('a tree whose crown begins above its top is refused, with what to write', () => {
-  const birch = (base) => `part b = paperBirch { where = @N/30m; height = 30m; crownWidth = 9m; crownBase = ${base} }`;
+  const birch = (base) => `part b = paperBirch { where = @N/30m; height = 30m; width = 9m; crownBase = ${base} }`;
   assert.throws(
     () => withLeaf('north', '', birch('40m')),
     (error) => /crownBase is 40 m, and height 30 m/.test(error.diag?.message) && /7\.5m/.test(error.diag.help),

@@ -9,12 +9,12 @@ import { evalField, type Node, standsWhere } from '../landfall/field.ts';
 import { hash3, STREAM, streamSalt } from '../landfall/hash.ts';
 import type { Rock } from '../landfall/populations.ts';
 import { form, NEAR_FINE, placeStones, VARIANTS } from '../landfall/stone-forms.ts';
-import { type Plant, ROOTS, shedsNeedles, trunkOf } from '../landfall/trees.ts';
+import { type Kin, ROOTS } from '../landfall/trees.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 // @ts-expect-error (the same)
 import { columns, du, r0, rings, sea } from './radial.js';
-import { standing } from './standing.ts';
+import { type Shown, standing, withLooks } from './standing.ts';
 
 /** metres: grass keeps this far off the water */
 const RIVER_MARGIN = 0.65;
@@ -29,7 +29,8 @@ export interface Asked {
   seed: number;
   /** in Landfall's coordinates (z south) */
   rocks: (Omit<Rock, 'color'> & { colour: Rock['color'] })[];
-  plants: Plant[];
+  plants: Shown[];
+  looks: Kin[];
   /** the grass is pressed down where they are, as it is round a small rock, and the small stones are out of their way */
   people: { x: number; z: number; width: number }[];
   /** the water's level at each point of the grid, metres, as the heights are laid; none while there is no river */
@@ -123,12 +124,12 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
   const needles = new Float32Array(count);
   const land = ground(heights, asked.eye, water);
   const ring = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)] as const);
-  for (const plant of standing(asked.plants, land)) {
-    const reach = ROOTS * trunkOf(plant);
+  for (const plant of standing(withLooks(asked.plants, asked.looks), land)) {
+    const reach = ROOTS * 0.5 * plant.trunkWidth;
     if (reach <= 0) continue;
-    const pine = shedsNeedles(plant);
-    near(plant.x, plant.z, (pine ? 6 : 2) * reach, (at, d) => {
-      if (pine) needles[at] = Math.max(needles[at] as number, 1 - smooth(0.8, 6, d / reach));
+    const { needleLitter } = plant.look;
+    near(plant.x, plant.z, (needleLitter > 0 ? 6 : 2) * reach, (at, d) => {
+      needles[at] = Math.max(needles[at] as number, needleLitter * (1 - smooth(0.8, 6, d / reach)));
       if (d < 2 * reach) left[at] = Math.min(left[at] as number, mix(0.12, 1, smooth(0.5, 1.5, d / reach)));
     });
   }

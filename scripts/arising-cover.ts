@@ -130,6 +130,7 @@ export async function heightOf(): Promise<(east: number, north: number) => numbe
 export async function cover(given: {
   rocks: unknown[];
   plants: unknown[];
+  looks: unknown[];
   people: { x: number; z: number; width: number }[];
   seeds: { x: number; z: number }[];
   strokes: WhitewaterStroke[];
@@ -140,6 +141,7 @@ export async function cover(given: {
     ...{ heights, eye: (heights[0] as number) + estuary.eyeHeight, water: levels },
     ...{ where: estuary.meadow.where, seed: estuary.meadow.seed },
     ...{ rocks: given.rocks as Asked['rocks'], plants: given.plants as Asked['plants'] },
+    looks: given.looks as Asked['looks'],
     // (they clear as much as they go over)
     people: [
       ...given.people.map(({ x, z, width }) => ({ x, z, width: width / 2 })),

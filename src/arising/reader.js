@@ -19,14 +19,31 @@ import { sourceOf } from './said-lines.js';
 function without(all, less) {
   /** @type {Map<string, number>} */
   const had = new Map();
-  for (const one of less.map((it) => JSON.stringify(it))) had.set(one, (had.get(one) ?? 0) + 1);
+  for (const one of less.map((it) => told(it))) had.set(one, (had.get(one) ?? 0) + 1);
   return all.filter((one) => {
-    const key = JSON.stringify(one);
+    const key = told(one);
     const left = had.get(key) ?? 0;
     if (left > 0) had.set(key, left - 1);
     return left === 0;
   });
 }
+/** each way a plant looks, by a number: thousands share one, and it is long @type {Map<string, number>} */
+const looks = new Map();
+/** @type {WeakMap<object, number>} */
+const numbered = new WeakMap();
+/** @param {any} look */
+function numberOf(look) {
+  const had = numbered.get(look);
+  if (had !== undefined) return had;
+  const said = JSON.stringify(look);
+  const number = looks.get(said) ?? looks.size;
+  looks.set(said, number);
+  numbered.set(look, number);
+  return number;
+}
+/** A thing as text, to tell whether it is the same as another. @param {unknown} thing */
+const told = (thing) =>
+  JSON.stringify(thing, (key, value) => (key === 'look' && value?.program ? numberOf(value) : value));
 /** a mistake a person can mend @param {string} problem @param {string} help */
 const mistake = (problem, help) => new DiagError(diag('not-yet', { start: 0, end: 0, line: 1, col: 1 }, problem, help));
 
@@ -39,7 +56,7 @@ export function createReader(source, library) {
     return { lines, scene, world: /** @type {any} */ (worldOf(scene)) };
   }
   const base = reading('');
-  const told = Object.fromEntries(Object.entries(base.world).map(([name, value]) => [name, JSON.stringify(value)]));
+  const known = Object.fromEntries(Object.entries(base.world).map(([name, value]) => [name, told(value)]));
   let latest = base;
   /** The scene with these parts, one of them perhaps not drawn. @param {Part[]} parts @param {string} [hidden] */
   function sceneWith(parts, hidden) {
@@ -60,7 +77,7 @@ export function createReader(source, library) {
       const { world } = sceneWith(parts);
       const last = parts.at(-1)?.name;
       for (const [name, value] of Object.entries(world)) {
-        if (name === 'words' || name === 'rocks' || name === 'plants' || JSON.stringify(value) === told[name]) continue;
+        if (name === 'words' || name === 'rocks' || name === 'plants' || told(value) === known[name]) continue;
         if (name === 'notDrawn')
           throw mistake(`Nothing draws “${last}”.`, 'Write words, a rock, a plant, or a form with a radius.');
         const what = name === 'people' ? 'A person' : `What changes the scene’s ${name}`;

@@ -133,7 +133,7 @@ export async function createFalling(context, { things: { plants, looks }, state,
   const module = await compileWGSL(device, 'Arising falling', code + NOISE + FALLING);
   // (Landfall's z is to the south)
   const shed = plants.filter(
-    ({ kind, look, x, z }) => kind === 'tree' && looks[look].leafFall > 0 && Math.hypot(x, z) < REACH,
+    ({ trunkWidth, look, x, z }) => trunkWidth > 0 && looks[look].leafFall > 0 && Math.hypot(x, z) < REACH,
   );
   const rows = new Float32Array(TREE * Math.max(1, shed.length));
   const numbers = new Uint32Array(rows.buffer);
@@ -204,11 +204,11 @@ export async function createFalling(context, { things: { plants, looks }, state,
       stats.uploadedBytes += values.byteLength;
     },
     setLand(land) {
-      for (const [i, { x, z, height, crownWidth, crownBase, look, number }] of shed.entries()) {
+      for (const [i, { x, z, height, width, crownBase, look, number }] of shed.entries()) {
         const up = land.height(x, -z) - land.eye;
         const { leafFall, autumn, foliage } = looks[look];
         const [from, to] = (autumn ?? foliage).color;
-        rows.set([x, up, -z, height, crownWidth, crownBase, leafFall, 0, ...from, 0, ...to], TREE * i);
+        rows.set([x, up, -z, height, width, crownBase, leafFall, 0, ...from, 0, ...to], TREE * i);
         numbers[TREE * i + 7] = number;
       }
       device.queue.writeBuffer(trees, 0, rows);

@@ -130,23 +130,23 @@ test('the whole estuary scene: its river is cut into the ground, its views are w
   assert.deepEqual([atSea, w.whitewater.length - atSea], [7, 24]);
   assert.deepEqual(w.notDrawn, [], 'no form waits');
   assert.deepEqual([w.plants.length, w.populations.length], [38, 14]);
-  const habits = new Set(w.plants.flatMap((t) => (t.kind === 'tree' ? [t.habit] : [])));
-  assert.deepEqual([...habits].sort(), ['broadleaf', 'paper birch', 'pine', 'white cedar']);
+  const names = new Set(w.plants.map((t) => t.look.name));
+  assert.deepEqual([...names].sort(), ['Fern', 'Paper birch', 'Pine', 'Shrub', 'Tree', 'White cedar']);
   const clump = 'stems = 3';
   assert.ok(file('scenes/bellstone-estuary.form').includes(clump));
   assert.throws(
     () => world(file('scenes/bellstone-estuary.form').replace(clump, 'stems = 2.5'), prelude),
-    /"stems" to be a whole number, 1 or more/,
+    /“Paper birch”.*each counts 0 to 10000, whole, not 2.5/,
   );
   // a plant is told by the form it is made from: a reed and a shrub both write their stems
-  const kinds = new Set(w.populations.flatMap((p) => p.plants.map((t) => t.kind)));
-  assert.deepEqual([...kinds].sort(), ['plant', 'shrub', 'tree']);
+  const kinds = new Set(w.populations.flatMap((p) => p.plants.map((t) => t.look.name)));
+  assert.deepEqual([...kinds].sort(), ['Paper birch', 'Pine', 'Reed', 'Shrub', 'White cedar']);
   // and a form made from neither a rock nor a plant is neither, whatever it writes
   const reeds = 'of = reed { height = 1.9m; width = 1m }';
   const estuary = file('scenes/bellstone-estuary.form');
   assert.ok(estuary.includes(reeds));
   const own = estuary.replace(reeds, 'of = object { input height: Length = 1.9m; input width: Length = 1m }');
-  assert.throws(() => world(own, prelude), /a rock, a tree, a fern, a shrub or another plant/);
+  assert.throws(() => world(own, prelude), /a rock, a tree or another plant/);
   assert.ok(w.rocks.length > 83, 'the rocks it writes and those of the banks');
   assert.ok(w.meadow, 'the meadow is drawn');
   // the meadow stands inland of the coast: its share is positive on the land and none at sea, and the field Landfall

@@ -176,22 +176,55 @@ has changed once, for a random number is now a function of its place.
 - `limb` is gone: a strand with contents is one.
 - `finest`, one length, is all a form is told of its distance: the smallest worth drawing there.
 
-## Next, in this order
+## The other six, together
 
-1. **The birch,** for it is the first with limbs on limbs, bark, and more than one matter. Each strand and shoot then says its own `matter`, and `foliage` and
-   `plume` stop meaning strands and shoots.
-2. The fern and the shrub, then the cedar and the pine. The trees near the Eye must stay the trees they are.
-3. The broadleaf last: it divides its tufts in two again and again, which needs recursion over lists. Orin suggests one general way to branch from a
-   place to many, which rivers and veins could use.
+*Built, with Orin's changes to the words.* Shawn, 2026-12-25: every tree, shrub and fern may take a new arrangement of branches, once. So none
+needed the old order of random numbers, and the broadleaf is a function that forks and calls itself.
+
+`pine`, `broadleaf`, `whiteCedar`, `paperBirch`, `fern` and `shrub` are `plant`s in the library. The kinds `tree`, `fern` and `shrub` are gone, with
+`habit` and its four names, and everything the kernel picked by them. Each of those is now a value that a plant gives:
+
+| What the kernel picked by kind | What a plant says |
+|---|---|
+| bark or green blade; a reed's plume | `matter` on `strand` and `shoot`: any matter, its plant's `foliage` if it says nothing. Only what is of `foliage` turns and falls. A plant has its foliage and two more at most; a strand's lets no light by |
+| which picture of leaves | `picture` on `shoot`: `"needles"`, `"leaves"`, `"sprays"` or `"small leaves"` |
+| which picture of bark | `picture` on `strand`: `"pine bark"`, `"plain bark"`, `"cedar bark"` or `"birch bark"`; none: a smooth blade |
+| where a shoot sits on its round tuft, for the light | `outward` on `shoot`: a place, 0 at the middle and 1 m at the outside |
+| the crown, for shade and falling leaves | `width` (`crownWidth` is gone), and `crownBase`, 0 m if it says nothing |
+| a cone or a round crown | `crownTaper` on `plant`, 0 to 1 |
+| how thick its trunk is | `trunkWidth` on `plant`, across; 0 m if it has none. It may use `number` |
+| needles on the ground under it | `needleLitter` on `plant`, 0 to 1 |
+| where it may stand | `aboveWater`, as for the reed; its top is the tree line |
+
+- **`tree` is an ordinary form now**, a plant with `stems`, a trunk, a lean and roots. What a kind of tree has on it is its `crown(i)`, so anyone
+  can write a new kind: the test's palm is three lines.
+- **Roots** are strands that say `spreads = true`: there from the start, and going out from the foot as the plant grows.
+- **The ground's slope** is a function a plant is given where it stands, as `finest` is: `slope(bearing)`, metres up for each metre that way.
+- **Places** also take `-` and `* number`. `power(a, b)` took `sqrt`'s place, and `cos` is there for angles.
+- **What was shed as a tree grew** is gone from the plants. Arising never drew it. Landfall's unused shaders still have it, until they go.
+- **Whose name it is.** A form's `let` is its own. Whoever makes something from the form can use it, but a name of theirs, or of their scene,
+  always comes first; an inherited `let` stands only before the evaluator's own functions. Without this, `tree`'s own `tall` would have stood
+  before a scene's.
+- **What is called is a function.** `matter(…)` works inside anything that has a `matter` of its own. It had to be written outside before.
+- **A mistake in a plant is told where it is written.** Each plant that is written is drawn once as the scene is read, and the smallest and
+  largest of each population. One between them whose size makes no sense is still refused only as it is drawn.
+- **The programs:** sums are written as sums and not calls, what nothing uses is left out, what only one `if` uses is worked out in it, and a
+  known `each` is a loop where it can be, and is written out where a thing must know which it is. Plants that say the same in all but their
+  own numbers share one program, and the library is read once. Calls in a plant go 60 deep at most.
+
+How a shoot's brightness varies (0.9 for the cedar, 0.8 for the birch, 1 for the rest) is 1 for all.
 
 The menu's plant is grown by hand as one touches it, so it stays as it is for now.
 
 ```
 Language check
-- Words: `plant` and its `name`, `strand`, `shoot`, `starts`, `pace`, `through`, `toward`, `finest`, `aboveWater`; each, random, whole, sqrt, place; if.
-- Kinds: `reed` is one no longer. `plant` is one, and strand and shoot are what it is drawn as.
-- Kernel: reads numbers left open, and draws strands and shoots.
-- Second paths: none for the reed. The other three kinds of plant still have code of their own.
-- Holes: closes "a plant nobody prepared can't be written". Open: strands are all of `foliage` and shoots of `plume`; and a said plant whose
-  sizes go wrong only as it is drawn is refused with "Reload the page", which won't help.
+- Words: `tree` and its `stems`, `bark`, `barkPicture`, `roots`, `lean`, `sweep`, `apart`, `narrows`, and the `crown(i)` and `bole(i)` a kind of
+  tree gives; a fern's `fronds`, a reed's `plume`; `plant` and its `name`, `width`, `crownBase`, `crownTaper`, `trunkWidth`, `needleLitter`, `leafFall`, `aboveWater`; `strand` and its
+  `picture`, `matter`, `starts`, `pace`, `spreads` (and then neither `starts` nor `pace`); `shoot` and its `picture`, `matter`, `outward`; `slope`, `finest`; power, cos, whole, each,
+  random, place. `sqrt`, `crownWidth` and `habit` are gone.
+- Kinds: four kinds of thing are left (rock, person, seed, plant) of the seven there were. Strand and shoot are what a plant is drawn as.
+- Kernel: reads numbers left open, and draws strands and shoots. It knows no plant by name.
+- Second paths: none.
+- Holes: closes "a said plant whose sizes go wrong only as it is drawn is refused with Reload the page". Open: a plant's own matters are
+  two at most beside its foliage; the eight pictures are the kernel's, and nobody can write a ninth.
 ```

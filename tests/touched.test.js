@@ -8,9 +8,10 @@ const things = {
   people: [{ x: 0, z: -10, height: 1.7, width: 0.8 }],
   rocks: [{ x: 5, z: -10, height: 1, width: 2 }],
   plants: [
-    { kind: 'tree', habit: 'pine', x: 10, z: -10, height: 10, crownWidth: 4 },
-    { kind: 'shrub', x: 11, z: -10, height: 0.7, width: 1 },
+    { look: 0, x: 10, z: -10, height: 10, width: 4, trunkWidth: 0.4 },
+    { look: 1, x: 11, z: -10, height: 0.7, width: 1, trunkWidth: 0 },
   ],
+  looks: [{ name: 'Pine' }, { name: 'Shrub' }],
 };
 const name = (...place) => touched(things, place)?.name ?? null;
 test('what was touched is told by where it is', () => {

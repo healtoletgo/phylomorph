@@ -302,7 +302,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     const all =
       near ??
       world.plants
-        .filter((of, i) => of.kind === 'tree' && (of.written || i >= (authored?.plants ?? Infinity)))
+        .filter((of, i) => of.trunkWidth > 0 && (of.written || i >= (authored?.plants ?? Infinity)))
         .filter(({ x, z }) => Math.hypot(x, z) < 100)
         .map((of) => ({ x: of.x, z: of.z, height: of.height, width: 0.05 * of.height, is: 'a tree', of }));
     near = all;

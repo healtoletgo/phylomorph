@@ -6,15 +6,14 @@ import {
   byDistance,
   crownOf,
   drawPicture,
+  type Kin,
   PICTURES,
   type Piece,
-  type Plant,
   plantOf,
   SIDE,
   sizeAt,
   startsOf,
   tallEnough,
-  trunkOf,
 } from '../landfall/trees.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
@@ -22,10 +21,8 @@ import { ground } from './ground.js';
 import { NOBODY } from './plants-wgsl.js';
 // @ts-expect-error (the same)
 import { readLayout } from './radial.js';
-import { type Ground, standing } from './standing.ts';
+import { type Given, type Ground, type Shown, standing, withLooks } from './standing.ts';
 
-/** a plant as the page has it: `look` is its number in the list of looks (plant-looks.js) */
-type Shown = Plant & { look: number };
 /** what each piece is drawn from: 3 + 3 + 4 + 2 + 3 + 1 numbers */
 const PIECE_FLOATS = 16;
 /** steps in the time of a plant's growth, 0 to 1, that a piece's birth is kept in */
@@ -81,7 +78,8 @@ class Packed {
     data[k + 9] = p.phase;
     data[k + 10] = plant;
     data[k + 11] = p.limb >= 0 ? p.limb + limb : p.limb;
-    data[k + 15] = p.along;
+    // (its bark and its matter share a number with how far along it is: plants-wgsl.js, barkOf)
+    data[k + 15] = (p.along % 64) + 64 * p.bark + 256 * p.matter;
   }
   whole(): Float32Array<ArrayBuffer> {
     return this.data.slice(0, PIECE_FLOATS * this.count);
@@ -105,7 +103,7 @@ function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<A
 }
 
 /** The plants that stand on this land, those of one share with their pieces. */
-function layPlants(plants: readonly Shown[], land: Ground, { at, of }: Asked['share']): Laid {
+function layPlants(plants: readonly Given[], land: Ground, { at, of }: Asked['share']): Laid {
   let [hidden, turn] = [0, 0];
   const order = byDistance(standing(plants, land));
   const [first, firstWood] = [new Uint32Array(order.length + 1), new Uint32Array(order.length + 1)];
@@ -115,10 +113,10 @@ function layPlants(plants: readonly Shown[], land: Ground, { at, of }: Asked['sh
   const limbs: number[] = [];
   for (const [i, t] of order.entries()) {
     if (turn++ % of === at) {
-      const wide = 0.6 * (t.kind === 'tree' ? t.crownWidth : t.width) + 0.15 * t.height;
+      const wide = 0.6 * t.width + 0.15 * t.height;
       if (!tallEnough(t) && land.hides(t.foot[0], -t.foot[2], wide, t.foot[1] + 1.1 * t.height)) hidden++;
       else {
-        const built = plantOf(t, true);
+        const built = plantOf(t);
         const base = limbs.length / 4;
         addLimbs(limbs, built.limbs);
         for (const p of built.pieces) {
@@ -142,9 +140,9 @@ function layPlants(plants: readonly Shown[], land: Ground, { at, of }: Asked['sh
     owners: ownersOf(limbs, data),
     plants: Float32Array.from(
       // (what stands is what was asked for, with its foot: standing.ts)
-      (order as ((typeof order)[number] & Shown)[]).flatMap((t, i) => {
+      (order as ((typeof order)[number] & { looks: number })[]).flatMap((t, i) => {
         const drawn = first[i] === first[i + 1] ? 0 : 1;
-        return [...t.foot, t.height, ...crownOf(t), t.look, trunkOf(t), drawn, 1, 1];
+        return [...t.foot, t.height, ...crownOf(t), t.looks, t.trunkWidth / 2, drawn, 1, 1];
       }),
     ),
     reach,
@@ -209,8 +207,7 @@ function outlineOf(data: Uint8ClampedArray, picture: number): number[] {
 /** what plants.js asks for: the plants as the scene has them, and the land they stand on (radial.js, shape.js) */
 interface Asked {
   plants: Shown[];
-  /** by the number of a look: the program that draws the plants that look so, where a form says it */
-  programs: (string | undefined)[];
+  looks: Kin[];
   layout: Float64Array;
   heights: Float32Array;
   eye: number;
@@ -230,15 +227,9 @@ export interface Answer {
 }
 self.onmessage = (event: MessageEvent<Asked>) => {
   const start = performance.now();
-  const { plants, programs, layout, heights, eye, water, share, pictures: paints } = event.data;
+  const { plants, looks, layout, heights, eye, water, share, pictures: paints } = event.data;
   readLayout(layout);
-  for (const one of plants) {
-    if (one.kind !== 'plant') continue;
-    const program = programs[one.look];
-    if (!program) throw new Error(`The plant “${one.name}” came with no program to draw it (look ${one.look}).`);
-    one.program = program;
-  }
-  const laid = layPlants(plants, ground(heights, eye, water), share);
+  const laid = layPlants(withLooks(plants, looks), ground(heights, eye, water), share);
   const pictures = paints ? foliage() : undefined;
   const answer: Answer = { laid, ...(pictures && { foliage: pictures }), ms: performance.now() - start };
   const arrays = [

@@ -11,13 +11,13 @@ const plants = (of) => {
   assert.ok(estuary.includes(REEDS));
   return worldOf(evaluate(estuary.replace(REEDS, `of = ${of}`), {}, prelude))
     .populations.flatMap((one) => one.plants)
-    .filter((one) => one.kind === 'plant');
+    .filter((one) => one.look.name === 'Plant' || one.look.name === 'Reed');
 };
-const stand = (one) => plantOf({ ...one, foot: [3, -1, -20], slope: [0, 0] }, true).pieces;
+const stand = (one) => plantOf({ ...one, foot: [3, -1, -20], slope: [0, 0] }).pieces;
 
 test('a reed is drawn by its form, the same each time, and each by its own number', () => {
   const [one, other] = plants('reed { height = 1.9m; width = 1m }');
-  assert.equal(one.program, other.program);
+  assert.equal(one.look.program, other.look.program);
   assert.deepEqual(stand(one), stand(one));
   assert.notDeepEqual(stand(one)[0].at, stand(other)[0].at);
   assert.ok(stand(one).every((piece) => piece.at.every(Number.isFinite) && piece.w0 >= 0));
@@ -53,7 +53,7 @@ const drawn = (contents, fixed) => {
 
 test('a number left open comes to what it would if it were known', () => {
   for (const contents of [
-    `each(3, (i) => if number * 0 + i < 1 then [] else ${strand('1cm * sqrt(number * 0 + i - 1)')})`,
+    `each(3, (i) => if number * 0 + i < 1 then [] else ${strand('1cm * power(number * 0 + i - 1, 0.5)')})`,
     `if height > 5m then each(whole((height - 5m) / 1m), (i) => ${strand('1cm')}) else ${strand('2cm')}`,
     `[${strand('if height > 1m then 1cm else 2cm')}, ${strand('if height < 1m then 1cm else 2cm')}]`,
     `each(whole(height / 50cm), (i) => if !(i < 1) && i < 3 then ${strand('1cm * i')} else [])`,
@@ -67,7 +67,7 @@ test('a plant that makes no sense, or has no end, is refused by name', () => {
   const refused = (contents, why) => assert.throws(() => drawn(contents, false), why, contents);
   refused(`[${strand('1cm * (height / 0m)')}]`, /“Plant”.*width.* is Infinity/);
   refused(`[${strand('0cm - height')}]`, /“Plant”.*width.* is -2/);
-  refused(`[${strand('1cm * sqrt(0 - height / 1m)')}]`, /“Plant”.*NaN/);
+  refused(`[${strand('1cm * power(0 - height / 1m, 0.5)')}]`, /“Plant”.*NaN/);
   refused(`[${strand('1cm * random(number, 0.5)')}]`, /random takes whole numbers, found 0.5/);
   const endless = (f) => () => plants(`plant { height = 2m; let f = ${f}; contents = f(28) }`);
   assert.throws(endless('(k) => if k < 1 then [] else [f(k - 1), f(k - 1)]'), /more than 200000/);
@@ -76,4 +76,56 @@ test('a plant that makes no sense, or has no end, is refused by name', () => {
   assert.throws(() => plants('plant { height = 2m; input k: Number = 1 / 0; contents = [] }'), /k.*Infinity/);
   refused('each(10000, (i) => each(10000, (k) => []))', /more than 200000 things/);
   refused('each(whole(5000 * height / 1m), (i) => each(whole(5000 * height / 1m), (k) => []))', /more than 200000/);
+});
+
+test('a kind of tree nobody prepared is made from a tree, and a name of the scene stands before one of the tree’s own', () => {
+  const said = (more) => worldOf(evaluate(estuary.replace(/\}\s*$/, `${more} }`), {}, prelude)).plants.at(-1);
+  const palm = `tree { height = tall; where = @N/12m; name = "Palm"
+    let crown = (i) => each(9, (k) => shoot { where = trunk(i, tall); toward = place(40° * k, 1m, 0.2m); length = 2m }) }`;
+  const one = said(`let tall = 7m\n part palm = ${palm}`);
+  assert.deepEqual([one.look.name, one.height], ['Palm', 7]);
+  const leaves = stand(one).filter((piece) => piece.picture >= 0);
+  assert.equal(leaves.length, 9);
+  assert.throws(() => said('part odd = pine { where = @N/12m; stems = 1.5 }'), /“Pine”.*whole, not 1.5/);
+});
+
+const own = (more, lets = '') =>
+  worldOf(evaluate(estuary.replace(/\}\s*$/, `${more}\n}`).replace(/^let /m, `${lets}\nlet `), {}, prelude)).plants;
+const shown = (one) => [one.look.program, one.look.more, one.look.foliage];
+const upright = (more) =>
+  `strand { through = [{ where = place(0°, 0m, 0m); width = 1cm }, { where = place(0°, 0m, 1m); width = 1cm }]; ${more} }`;
+test('plants share a program only when all they say is the same', () => {
+  const colours = 'let mA = matter(color(0.5, 0.1, 20°, 1), 0.8, 0)\nlet mB = matter(color(0.6, 0.1, 90°, 1), 0.8, 0)';
+  const kin = `${colours}\nlet kin = plant { height = 1m; input warm: Bool = true; foliage = if warm then mA else mB; contents = [${upright('matter = mA')}] }`;
+  const [first, second] = ['where = @N/9m', 'where = @N/12m; warm = false'].map((said) => `part odd = kin { ${said} }`);
+  const alone = own(second, kin).at(-1);
+  own(first, kin);
+  assert.deepEqual(shown(own(second, kin).at(-1)), shown(alone));
+  assert.deepEqual(shown(own(`${first}\n${second.replace('odd', 'even')}`, kin).at(-1)), shown(alone));
+  const basic = `let size = 1cm
+    let basic = plant { height = 1m; let size = 5cm; contents = [${upright('').replace('width = 1cm', 'width = size')}] }
+    let mine = basic { let c = (i) => ${upright('').replace('width = 1cm', 'width = size')}; contents = [c(0)] }`;
+  const [plain, wide] = own(
+    'part odd = mine { where = @N/9m }\npart even = mine { where = @N/9m; let size = 9cm }',
+    basic,
+  ).slice(-2);
+  assert.deepEqual([stand(plain)[0].w0, stand(wide)[0].w0], [0.005, 0.045]);
+});
+test('a mistake deep in lists is told at once, and a loop that can’t be written leaves nothing behind', () => {
+  const nested = Array.from({ length: 24 }).reduce((inner) => `each(1, (i) => ${inner})`, 'nothing_here');
+  const began = performance.now();
+  assert.throws(() => drawn(nested, false), /nothing_here/);
+  assert.ok(performance.now() - began < 1500);
+  const one = own(`part odd = plant { where = @N/9m; height = 1m
+    let m = (h) => matter(color(0.5, 0.1, h, 1), 0.8, 0)
+    contents = each(2, (i) => strand { through = [{ where = place(0°, 0m, 0m); width = 1cm }, { where = place(0°, 0m, 1m); width = 1cm }]
+      matter = if i > 5 then m(10°) else if i < 1 then m(50°) else m(90°) }) }`).at(-1);
+  assert.equal(one.look.more.length, 2);
+});
+test('a plant’s own slope is refused, and matter() can be called inside a strand', () => {
+  assert.throws(() => plants('plant { height = 1m; let slope = 20°; contents = [] }'), /no slope of its own/);
+  const [one] = plants(
+    `plant { height = 1m; contents = [${upright('contents = [shoot { where = place(0°, 0m, 1m); toward = place(0°, 0m, 1m); length = 1cm; matter = matter(color(0.5, 0.1, 20°, 1), 0.8, 0.1) }]')}] }`,
+  );
+  assert.equal(one.look.more.length, 1);
 });

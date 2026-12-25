@@ -153,7 +153,6 @@ const WEATHER = {
 const SKY = { weather: WEATHER, magnification: { sun: DEFAULT_MOON_MAGNIFICATION } };
 // the world's number: the wind's and the water's noise are streams of it (hash.ts). One number, here for now; the language backlog's "one world" moves it into the scene text.
 const WORLD_NUMBER = 1;
-const TREE_LINE = 1386; // metres over the sea: no population's tree grows higher (the V8 world's own rule; Form has no word for it)
 /** the deepest water a reed stands in, metres */
 const REED_DEPTH = 0.5;
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
@@ -1222,15 +1221,16 @@ export class Spine {
       const h = this.storeHeight(x, z);
       if (steep >= 2 * s) return false; // (45 degrees)
       const over = h - level(x, z);
-      if (p.kind === 'plant') return over > p.aboveWater[0] && over < p.aboveWater[1];
-      return p.kind === 'tree' ? over > 0.5 && h < this.sea + TREE_LINE : over > 0.1;
+      return over > p.look.aboveWater[0] && over < p.look.aboveWater[1];
     };
     const up = this.ground + EYE_HEIGHT;
     const rise = (t: Plant, dx: number, dz: number): number =>
       this.storeHeight(t.x + dx, t.z + dz) - this.storeHeight(t.x - dx, t.z - dz);
     // (a reed in the water is drawn from its surface up: the water is drawn first, so what is under it would lie over it)
     const footOf = (t: Plant): number =>
-      t.kind === 'plant' ? Math.max(this.storeHeight(t.x, t.z), level(t.x, t.z) - 0.04) : this.storeHeight(t.x, t.z);
+      t.look.aboveWater[0] < 0
+        ? Math.max(this.storeHeight(t.x, t.z), level(t.x, t.z) - 0.04)
+        : this.storeHeight(t.x, t.z);
     const standing = (t: Plant): Standing => ({
       ...t,
       slope: [rise(t, 1, 0) / 2, rise(t, 0, 1) / 2],
@@ -1238,7 +1238,7 @@ export class Spine {
     });
     const grown = w.populations.map((p) => p.plants.filter(stands));
     const sunk = w.plants.filter(
-      (t) => t.kind === 'plant' && this.storeHeight(t.x, t.z) < level(t.x, t.z) - REED_DEPTH,
+      (t) => t.look.aboveWater[0] < 0 && this.storeHeight(t.x, t.z) < level(t.x, t.z) - REED_DEPTH,
     );
     if (sunk.length)
       note(

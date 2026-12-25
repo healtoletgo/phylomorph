@@ -90,7 +90,8 @@ export async function things(): Promise<{
   };
   // (from the numbers as the page gets them)
   const covered = await cover({ ...json, strokes: json.water.strokes });
-  for (const met of meetings(json as unknown as Things, covered.land))
+  const stand = { ...json, plants: json.plants.map((one) => ({ ...one, look: json.looks[one['look'] as number] })) };
+  for (const met of meetings(stand as unknown as Things, covered.land))
     process.stderr.write(`bellstone-estuary.form: ${met}\n`);
   return { json: { ...json, cover: covered.cover }, bins: { people: bin, motion, within: inside, cover: covered.bin } };
 }

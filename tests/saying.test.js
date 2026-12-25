@@ -149,7 +149,7 @@ test('what a line makes becomes a part of the scene, by a name', async () => {
   // (so does a plant, as big as its kind grows)
   assert.deepEqual(await say('part b = paperBirch { height = 10m }'), { added: 'b' });
   const [birch] = on.added.plants;
-  assert.deepEqual([birch.height, birch.crownWidth, birch.crownBase, birch.x, birch.z], [10, 4.5, 3.5, 0, -12]);
+  assert.deepEqual([birch.height, birch.width, birch.crownBase, birch.x, birch.z], [10, 4.5, 3.5, 0, -12]);
   assert.equal(birch.look.leafFall, 1);
   // (its name means it from now on)
   await say('part beside = words { text = "beside"; where = hat.where }');
@@ -250,8 +250,8 @@ test('a part said again is changed, in its place, and what is made from it follo
   // (a mistake changes nothing, and says whose it is)
   const before = JSON.stringify(on.kept);
   await wrong(say, 'part b = c { height = 3m }', /b can’t be made from c/);
-  await wrong(say, 'part b = b { height = tall }', /tall/);
-  await say('part c = b { crownWidth = 3m }');
+  await wrong(say, 'part b = b { height = lofty }', /lofty/);
+  await say('part c = b { width = 3m }');
   await wrong(say, 'part b = words { text = "hi" }', /c is made from b, and could not be from this/);
   await wrong(say, 'part river = pine {}', /only what was said can be changed/);
   assert.equal(on.kept.parts[0].line, JSON.parse(before).parts[0].line);

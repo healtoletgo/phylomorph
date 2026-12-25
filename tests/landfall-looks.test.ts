@@ -29,12 +29,12 @@ test('a red maple is a broadleaf with an autumn of its own', () => {
   const w = built(
     'part maple = redMaple { where = @171°/40m }',
     `let redMaple = broadleaf {
-      height = 11m; crownWidth = 9m; crownBase = 2.6m
+      height = 11m; width = 9m; crownBase = 2.6m
       autumn = matter(color(0.50, 0.17, 27°, 1)..color(0.58, 0.18, 38°, 1), 0.8, 0.1) }`,
   );
   const maple = w.plants.at(-1);
-  assert.ok(maple?.kind === 'tree' && maple.habit === 'broadleaf' && maple.look.leafFall === 1);
-  const other = w.plants.find((p) => p.kind === 'tree' && p.habit === 'broadleaf');
+  assert.ok(maple?.look.name === 'Tree' && maple.look.leafFall === 1);
+  const other = w.plants.find((p) => p.look.name === 'Tree');
   assert.deepEqual(maple.look.foliage, other?.look.foliage);
   assert.notDeepEqual(maple.look.autumn, other?.look.autumn);
   assert.deepEqual(maple.look.autumn?.transmission, [
@@ -45,11 +45,11 @@ test('a red maple is a broadleaf with an autumn of its own', () => {
 
 test('the colours are those the drawing had, in linear light', () => {
   const w = built();
-  const birch = w.plants.find((p) => p.kind === 'tree' && p.habit === 'paper birch');
+  const birch = w.plants.find((p) => p.look.name === 'Paper birch');
   near(birch?.look.foliage.color[0] ?? [], [0.058, 0.128, 0.028]);
   near(birch?.look.foliage.transmission[1] ?? [], [0.15, 0.24, 0.02]);
   near(birch?.look.autumn?.color[1] ?? [], [0.6, 0.42, 0.028]);
-  const pine = w.plants.find((p) => p.kind === 'tree' && p.habit === 'pine');
+  const pine = w.plants.find((p) => p.look.name === 'Pine');
   assert.equal(pine?.look.autumn, undefined, 'an evergreen does not turn');
   assert.equal(pine?.look.leafFall, 0);
 });
@@ -66,14 +66,15 @@ test('a rock is somewhere in a range of colours, by its number', () => {
 
 test('a mistake in a look is refused, with what to write', () => {
   const tree = (of: string, more: string) =>
-    `part odd = ${of} { where = @N/40m; height = 9m; crownWidth = 5m; crownBase = 1m; ${more} }`;
+    `part odd = ${of} { where = @N/40m; height = 9m; width = 5m; crownBase = 1m; ${more} }`;
   const wrong = [
-    [tree('tree', ''), /"foliage" has no value/, /foliage = /],
+    [tree('pine', 'trunkWidth = 0m - 1m'), /trunkWidth of 0 or more/, /trunkWidth = /],
+    [tree('pine', 'barkPicture = "oak bark"'), /no picture "oak bark"/, /"pine bark"/],
     [tree('paperBirch', 'leafFall = 1.4'), /leafFall from 0 to 1/, /leafFall = 1/],
     ['part odd = pin { where = 1m..color(0.5, 0, 0°, 1) }', /two numbers or two colors/, /color/],
     ['part odd = person { where = @N/9m; clothes = ranged }', /clothes takes one color/, /matter\(/],
     ['part odd = grass { matter = ranged }', /Grass takes one color/, /matter\(/],
-    [tree('pine', 'bark = glowing'), /bark that lets no light by/, /bark = matter/],
+    [tree('pine', 'bark = glowing'), /strand lets no light by/, /last part is 0/],
     ['part odd = rock { where = @N/9m; height = 1m; width = 1m; matter = glowing }', /plain transmission/, /number/],
     ['part odd = object { input c: Range = ranged2 }', /Range/, /Range/],
   ] as const;
@@ -85,13 +86,11 @@ test('a mistake in a look is refused, with what to write', () => {
     assert.match(d.message, said, more);
     assert.match(d.help, help, more);
   }
-  // (a name is looked for from the inside out: the world has a matter of its own)
-  assert.match(
-    diagOf(
-      'let mine = matter(color(1, 0, 0°, 1), 0, 0)\npart odd = rock { where = @N/9m; height = 1m; width = 1m; matter = mine }',
-    ).help,
-    /outside it/,
+  // (the world has a matter of its own, and matter() can be called in it all the same)
+  const w = built(
+    'let mine = matter(color(1, 0, 0°, 1), 0, 0)\npart odd = rock { where = @N/9m; height = 1m; width = 1m; matter = mine }',
   );
+  assert.ok(w.rocks.some((r) => r.matter.color.every((c) => Math.abs(c - 1) < 1e-3)));
 });
 
 test('a transmission is a share, and what lies on a rock has a colour of its own too', () => {

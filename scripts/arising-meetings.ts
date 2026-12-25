@@ -8,7 +8,7 @@ interface Placed {
   height: number;
 }
 export interface Things {
-  plants: (Placed & { kind: string; habit?: string; aboveWater?: number[]; written?: boolean })[];
+  plants: (Placed & { look: { name: string; aboveWater: number[] }; written?: boolean })[];
   words: (Placed & { text: string })[];
   rocks: (Placed & { width: number; radii?: number[] })[];
 }
@@ -28,17 +28,19 @@ export function meetings({ plants, words, rocks }: Things, land: Ground): string
   const each = [
     ...plants
       .filter((p) => p.written)
-      .map((p) => ({ ...p, is: `the ${p.habit ?? ''} ${p.kind}`.replace(/ +/g, ' '), foot: 0.02 * p.height })),
+      .map((p) => ({
+        ...{ ...p, is: `the ${p.look.name.toLowerCase()}` },
+        ...{ foot: 0.02 * p.height, deepest: -(p.look.aboveWater[0] ?? 0) },
+      })),
     ...words.map((one) => ({
       ...one,
       is: `“${one.text.trim()}”`,
       foot: 0.5 * one.height,
-      kind: 'words',
-      aboveWater: undefined,
+      deepest: 0,
     })),
   ];
   return each.flatMap((one) => {
-    const bears = Math.max(WET, -(one.aboveWater?.[0] ?? 0));
+    const bears = Math.max(WET, one.deepest);
     const inRock = (x: number, z: number) =>
       rocks.find((r) => r.height > 0.3 && Math.hypot(r.x - x, r.z - z) < 0.45 * r.width + one.foot);
     const [wet, rock] = [depth(one.x, one.z), inRock(one.x, one.z)];

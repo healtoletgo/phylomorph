@@ -19,8 +19,9 @@
 better (`meta/design/changes.md`).** They come before the loop below. Steps 1 to 3 are built: the yoga is a
 score; whatever gives one of the world's values (`src/arising/values.js`) is a change of it; anything that stands says what a touch does
 (`touched`), and a `menu` is a leaf. **Step 4** is
-under way: plants described in the language (step 4 of that page). The reed is live as a form (c2f53c8f), run by `form/later.ts`. Next is the
-birch, which waits for Shawn's answer below. The evaluator grows with each step: say so plainly.
+built too: plants described in the language (step 4 of that page). The reed is live as a form (c2f53c8f), run by `form/later.ts`. Shawn, 2026-12-25: every
+tree, shrub and fern may take a new arrangement of branches, once. So are the other six: the kernel knows no plant by name. That was
+the last of the four; then the loop below. The evaluator grew with them: say so plainly.
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 
@@ -42,8 +43,6 @@ saying `part` and its name again (`meta/design/said-parts.md`). **Round 6, from 
 
 ## Waiting for Shawn
 
-- **May each tree, shrub and fern grow a new arrangement of branches, once, as the reeds did?** Same kind, size, place and colour. Their old
-  shapes hang on the order random numbers were drawn in, which a form doesn't have.
 - The words marked “To choose” at the end of the vision page, above all the language's own name.
 - Whether to delete unused Landfall source and freeze the old studies, and the rest of the plan in
   `meta/history/2026-12-24-intent-review.md`.

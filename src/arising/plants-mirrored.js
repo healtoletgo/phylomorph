@@ -9,17 +9,16 @@ import { columns, du, r0, rings, sea } from './radial.js';
 const SIDE = 128;
 const TALL = 0.04; // the least height over distance of a tree that is pictured (trees.ts, SEEN_FROM)
 const WAVES = 0.12; // how much lower than off a level surface the waves may send a ray, its climb a metre
-const TREES = [0, 1, 4, 5]; // the leaves that trees have (trees.ts, leavesOf)
 const LEAST = 2; // metres, the least of a tree: a fern has the pine's number, and is lower
 const ROOM = 1.08; // how much larger than the tree its picture is, so its edge is never the picture's
 const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 /**
  * The trees that some water the Eye sees can turn back to it, by their numbers in the table, the farthest first.
  * @param {{plants: Float32Array, reach: Float32Array, behind: Uint8Array}} laid
- * @param {import('./plant-looks.js').Look[]} looks @param {{heights: Float32Array, eye: number}} land
+ * @param {{heights: Float32Array, eye: number}} land
  * @param {Float32Array} levels the river's, as the heights are laid (water-store.js)
  */
-export function mirroredTrees({ plants, reach, behind }, looks, { heights, eye }, levels) {
+export function mirroredTrees({ plants, reach, behind }, { heights, eye }, levels) {
   const radius = Float64Array.from({ length: rings + 1 }, (_, i) => r0 * Math.expm1(i * du));
   const wrap = (/** @type {number} */ c) => ((c % columns) + columns) % columns;
   /** @type {Map<number, number[][]>} the water seen along a bearing: how far it is, and its level over the Eye */
@@ -43,7 +42,7 @@ export function mirroredTrees({ plants, reach, behind }, looks, { heights, eye }
   for (let i = 0; i < behind.length; i++) {
     const [x, y, z, height] = plants.subarray(i * PLANT, i * PLANT + 4);
     const far = Math.hypot(x, z);
-    if (behind[i] || !TREES.includes(looks[plants[i * PLANT + 7]].leaves)) continue;
+    if (behind[i] || plants[i * PLANT + 8] === 0) continue;
     if (height < Math.max(LEAST, TALL * Math.hypot(far, y))) continue;
     const middle = Math.round(Math.atan2(z, x) / du);
     const half = ROOM * reach[2 * i];

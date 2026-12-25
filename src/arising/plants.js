@@ -504,7 +504,7 @@ export async function createPlants(context, { things, land, river }) {
     },
     /** Pictures the trees that the water can turn back to the Eye, and gives them: null when there is none. */
     async mirror() {
-      const trees = mirroredTrees(stand.now, stand.known(), land, river.levels);
+      const trees = mirroredTrees(stand.now, land, river.levels);
       stats.mirrored = trees.length;
       if (trees.length === 0) return null;
       const made = await createMirroredTrees(context, {

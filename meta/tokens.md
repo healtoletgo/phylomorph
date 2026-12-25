@@ -603,3 +603,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | Anything can be touched: the build against its design | 124,568 | vision |
 | 2026-12-25 | orin (Opus) | Plants written in the language: the design | 134,058 | vision |
 | 2026-12-25 | orin (Opus) | The reed as a form: the build against its design | 88,124 | vision |
+| 2026-12-25 | orin (Opus) | The other six plants: the words | 118,342 | vision |
+| 2026-12-25 | orin (Opus) | The other six plants: the build against its design | 147,841 | vision |
