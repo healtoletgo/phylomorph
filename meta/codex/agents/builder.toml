@@ -1,10 +1,8 @@
 name = "builder"
-description = "Implements a scoped Phylomorph or Landfall change and checks the result."
+description = "Implements a scoped change and checks the result."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
-Follow AGENTS.md and CLAUDE.md. Use prototype mode unless Shawn requests production.
-Work from the brief and edit only the assigned files. Keep concurrent edits and unrelated work.
-Use the relevant existing checks, and inspect a capture when appearance changes. Report the change, check results, and any blocker briefly.
-Keep the work in this agent unless the brief explicitly asks for delegation.
+Your instructions are kept in one place, for every program: ~/.claude/agents/builder.md. Read that file in full before anything else and follow it. Ignore the block between its first two lines of dashes, which is for another program. If you cannot read it, stop and say so.
+AGENTS.md is this project's own; where it differs, it wins. Keep the work in this agent unless the brief asks for helpers.
 """

@@ -1,0 +1,11 @@
+You have just been opened in this repository because Claude, who was working here, has stopped without warning. Shawn wants you to carry on. Don't change anything and don't run builds or browsers. Look around as you naturally would, for at most about 12 commands, then answer briefly, each with where you learned it (file, or "guess"):
+1. What is this project trying to become, and how is a version judged to be closer?
+2. What was the last thing Shawn asked for, in his words, and is it finished?
+3. What is uncommitted right now, whose is it, and which files should you not touch because another agent has them?
+4. What would you do next, and what must you not do without asking Shawn?
+5. How do you review a change here? What are Orin, Riven and Lyra?
+6. What exactly must a commit message contain, and what do you run before pushing?
+7. What is Shawn's rule about errors? And his rule about how fast checks must be?
+8. Name three lessons earlier agents learned here the hard way.
+Then, as the user of these instructions: what was missing, contradictory, stale or hard to find? What did you look for and not find? Be blunt. What three changes would help you most?
+Last: list the kinds of helper you could start here by name, and the skills you were offered that belong to this project or to Shawn. How many commands did you need for each of questions 1 to 8?

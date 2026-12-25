@@ -572,3 +572,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | Coming back to a scene in the vision page, before publishing | 44,117 | vision |
 | 2026-12-25 | orin (Opus) | The vision page rewritten around six ideas, before publishing | 116,684 | vision |
 | 2026-12-25 | orin (Opus) | The vision page in plain words with drawings, before publishing | 85,636 | vision |
+| 2026-12-25 | orin (Opus) | Trial of the vision review on Arising, and the review prompt itself | 163,833 | reviews |
+| 2026-12-25 | orin (Opus) | One start for Claude Code and Codex, before publishing | 85,373 | reviews |
+| 2026-12-25 | codex exec (GPT-6.3 Astra), twice | The takeover quiz, before and after | 88,889 | reviews |

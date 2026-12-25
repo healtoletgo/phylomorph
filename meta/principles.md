@@ -52,6 +52,7 @@ Each of these says what the principles come to in one kind of work, precisely en
 | Page | What it settles |
 |---|---|
 | [The vision](../design/vision.ts), published at `/vision/` | What is being made, and how to tell whether a version is closer |
+| [Reviewing against the vision](review.md) | How every review here is done; the review list below is part of it |
 | [Intention](intention.md) | What Phylomorph is: consciousness, not a world |
 | [The experience](design/experience.md) | How it is used |
 | [Arising](design/arising.md) | The experiments, and how the Eye's demands are worked out |
@@ -360,6 +361,9 @@ changes.
 - Keep recommendations concrete, proportionate and actionable.
 
 ### Review
+
+**Where a review starts.** With [the vision](review.md): is Arising closer to it, and what would bring it closest next?
+What follows is the craft that comes after.
 
 **Orientation.** Review for architectural, conceptual, expressive and computational economy as well as correctness,
 reliability and beauty.

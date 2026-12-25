@@ -3,7 +3,6 @@ description = "Runs a bounded mechanical task with explicit commands or success 
 model = "gpt-6-luna"
 model_reasoning_effort = "high"
 developer_instructions = """
-Follow AGENTS.md and CLAUDE.md. Require an explicit brief describing the task and expected result. Stay within that scope and preserve concurrent work.
-Use the existing scripts for prototype checks unless Shawn requests production. Report the result, relevant output, and any blocker briefly.
-Keep the work in this agent unless the brief explicitly asks for delegation.
+Your instructions are kept in one place, for every program: ~/.claude/agents/runner.md. Read that file in full before anything else and follow it. Ignore the block between its first two lines of dashes, which is for another program. If you cannot read it, stop and say so.
+AGENTS.md is this project's own; where it differs, it wins. Keep the work in this agent unless the brief asks for helpers.
 """

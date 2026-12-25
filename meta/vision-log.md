@@ -1,0 +1,60 @@
+# How close Arising is to the vision
+
+One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
+has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
+
+## 2026-12-25 · 1f85c727 · the first entry
+
+**The picture is there. The language, the agent and becoming mostly are not.** Reviewed by Orin; the claims marked ✓ were
+checked again by Bardo.
+
+| Idea | Score | Why |
+|---|---|---|
+| 1. You are the still point | 1 | Everything at the opening comes from the world. Nothing comes from the body or the mind until the seed is pressed. |
+| 2. Other voices share it with you | 0 | The evaluator isn't in the page, so nothing can be said to a running scene. |
+| 3. Anything can become anything | 1 | Only people and six named things can take part. None of the five pairs nobody prepared is accepted ✓. |
+| 4. Say only what matters | 1 | Mistakes are refused with words that say what to write ✓, but some nonsense passes. |
+| 5. One tiny language says everything | 1 | A mushroom can't be made, except as a renamed shrub. |
+| 6. Almost no work shows it | 1 | Changing the hour rebuilds no land, but with motion reduced it still draws 60 pictures a second ✓. |
+
+| Number (`npm run vision`) | Value |
+|---|---|
+| Pairs nobody prepared that can become one another | 0 of 5 |
+| Words that say the estuary, and its library | 2,974 + 1,458 |
+| Names of things in four of the evaluator's lists | 30 |
+| Lines of the evaluator and parser | 3,158 |
+| Graphics lines written by hand | 5,122 |
+| Opening it from disk, until everything stands | 1.0 s |
+| Graphics programs built at each opening | 78 |
+| Loaded to open it | 6.2 MB |
+| Pictures drawn a second, untouched / motion reduced | 60 / 60 |
+
+**Probes** (`npm run vision -- --try`)
+
+- `part m = mushroom { where = @N/30m }`: refused, not defined ✓
+- `let mushroom = object { input where: Place; height = 10cm }` and `part m = mushroom { where = @N/30m }`: refused ✓
+- `part s = sun { matter = black }`: refused, “Its inputs are (none)”, which doesn't say what to write ✓
+- `part b = paperBirch { where = @N/30m; height = 30m; crownWidth = 9m; crownBase = 40m }`, a crown that starts above the
+  top of its tree: accepted without a word ✓
+
+**In the way:** `worldOf` (`src/landfall/form/eval.ts:2237`) turns the language into a fixed record when the page is built,
+with a place for each kind of thing, each drawn by code of its own. So nothing can be said live, put together freely, or
+become something that isn't listed.
+
+**Moves suggested, none taken yet** (they are Shawn's to choose)
+
+1. **Run the evaluator in the page.** Smallest proof: one `weather` line said to the running scene, which answers with what
+   changed or with the error. Lifts 2 and 4.
+2. **Let a placed object be its parts.** Smallest proof: three rocks as one form, placed twice. Lifts 5 and 4.
+3. **Let a becoming take its drops from where a form shows in the picture,** in place of a list of things. Smallest proof:
+   the river becomes “home”. Lifts 3.
+
+**Wild idea:** one general graphics program that reads expressions as data, simplified for each tile of the screen, in
+place of 78 programs. An hour's test: a rock and a mushroom as formulas, timed at the phone's size.
+
+**Stop:** adding kinds of leaf, pairs of becomings and habits of trees.
+
+**Craft:** Reduce motion doesn't stop the wind from asking for pictures: `moving` never asks `still()`
+(`src/arising/mountains.js:443`) ✓. A second meadow is read and never drawn, without a word (`eval.ts:2357`).
+
+**Not checked:** a phone, sound, and motion beyond still pictures.

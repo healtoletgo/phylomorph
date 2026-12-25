@@ -31,6 +31,9 @@
     "smoke": "node scripts/smoke.ts",
     "cost": "node scripts/frame-cost.ts",
     "bench": "node scripts/bench.ts",
+    "vision": "node scripts/vision.ts",
+    "now": "node scripts/now.ts",
+    "agents": "node scripts/agents.ts",
     "shaders": "node scripts/shaders.ts",
     "quick": "node scripts/quick.ts",
     "check": "node scripts/check.ts"

@@ -1,22 +1,40 @@
 # Codex agents for Phylomorph
 
-`AGENTS.md` tells the lead when to delegate. The profiles here set the models,
-effort, and responsibilities for builders, runners, critics, designers, and
-reviewers. The project default for other subagents is Sol at medium effort. The
-lead can use the model selected in the app or CLI.
+Codex and Claude Code are given the same instructions, skills and reviewers. There is one copy of each text, and links
+from where Codex looks:
 
-## Set up this checkout
+| What | The one copy | Where Codex finds it |
+|---|---|---|
+| Shawn's own rules, for every project | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md`, a link |
+| This project's instructions | `AGENTS.md` | the same file; `CLAUDE.md` includes it |
+| Shawn's own skills | `~/.claude/skills/` | `~/.agents/skills/`, a link for each |
+| This project's skills | `.claude/skills/` | `.agents/skills`, a link |
+| Orin, Riven and Lyra | `~/.claude/agents/*.md` | `~/.codex/agents/*.toml`, which say to read them |
+| Builder, runner and critic | `~/.claude/agents/*.md` | `meta/codex/agents/*.toml`, which say to read them and add the model |
+| Designer and reviewer, which only Codex has | `meta/codex/agents/` | `.codex/agents`, a link |
+| Where the work stands | `meta/now.md`, with `npm run now` | the same |
 
-Run `python3 meta/codex/workflow.py install` from a macOS or Linux terminal with
-write access to the main checkout's `.codex` directory. It copies the project
-settings and roles there and generates the hook definition for a versioned copy
-of the recorder. Existing files with different contents require a manual merge.
-The tracked sources stay here so a new checkout can install them again.
+`npm run agents` asks Codex what it is given and says what is missing. `npm run agents -- --link` makes the links on a new
+machine. The full check runs it too.
 
-Open a new Codex thread in this project. In the CLI, open `/hooks` and review and
-trust the `PostModelRequest` hook. In the desktop app, use **Review hooks** in
-the composer or **Settings > Hooks**. The role briefs also work through the
-built-in agents and explicit model settings when custom profiles are unavailable.
+## Which model takes which role
+
+Orin, Riven and Lyra use the lead's model. The others are set in their own files here.
+
+| Role | Model | Effort | For |
+|---|---|---|---|
+| builder | GPT-6.2 Sol | medium | a scoped change, from a brief |
+| runner | GPT-6 Luna | high | bounded mechanical work |
+| critic | GPT-6.1 Terra | medium | pictures |
+| designer, reviewer | GPT-6.3 Astra | high | decisions about structure, and reviews that matter |
+
+When a named role is not available, use the built-in helper with the same model and effort. A fix takes about six tool
+calls and 40 words back, a prototype about 15 and 80. Ask for what was found so far when the limit is reached.
+
+## Record usage (optional)
+
+`python3 meta/codex/workflow.py install`, from a terminal in the main checkout, adds a hook that counts tokens. Codex skips
+it until Shawn trusts it: `/hooks` in the CLI, or **Settings > Hooks** in the app.
 
 ## Read actual usage
 

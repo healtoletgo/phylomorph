@@ -1,4 +1,4 @@
-"""Install Phylomorph's Codex profiles and report recorded model usage."""
+"""Install Phylomorph's Codex usage hook and report recorded model usage."""
 
 import argparse
 import hashlib
@@ -47,9 +47,6 @@ def ledger_path():
 def install():
     main = main_checkout()
     target = main / ".codex"
-    roles = sorted((TEMPLATES / "agents").glob("*.toml"))
-    sources = [TEMPLATES / "config.toml", *roles]
-    files = [(target / source.relative_to(TEMPLATES), source.read_bytes()) for source in sources]
     script = (TEMPLATES / "workflow.py").read_bytes()
     version = hashlib.sha256(script).hexdigest()[:12]
     recorder = target / f"phylomorph-usage-{version}.py"
@@ -61,9 +58,9 @@ def install():
             "timeout": 5,
         }]}]},
     }
-    files += [(recorder, script), (target / "hooks.json", (json.dumps(hook, indent=2) + "\n").encode())]
-    if target.is_symlink() or (target / "agents").is_symlink():
-        raise SystemExit("Use a project-local .codex directory and agents directory for installation.")
+    files = [(recorder, script), (target / "hooks.json", (json.dumps(hook, indent=2) + "\n").encode())]
+    if target.is_symlink():
+        raise SystemExit("Use a project-local .codex directory for installation.")
     conflicts = [
         str(path.relative_to(main)) for path, content in files
         if path.is_symlink() or (path.exists() and (not path.is_file() or path.read_bytes() != content))
@@ -75,7 +72,7 @@ def install():
         if not path.exists():
             with path.open("xb") as output:
                 output.write(content)
-    print(f"Installed the Phylomorph agent profiles and usage hook in {target}")
+    print(f"Installed the Phylomorph usage hook in {target}")
     print("Open a new Codex thread in this project and review the usage hook in /hooks or Settings > Hooks.")
 
 
