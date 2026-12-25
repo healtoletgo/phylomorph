@@ -25,6 +25,7 @@ export type Expr =
   | { k: 'index'; obj: Expr; index: Expr; span: Span }
   | { k: 'unary'; op: '-' | '!'; arg: Expr; span: Span }
   | { k: 'binary'; op: string; l: Expr; r: Expr; span: Span }
+  | { k: 'if'; test: Expr; yes: Expr; no: Expr; span: Span }
   | { k: 'range'; lo: Expr; hi: Expr; span: Span }
   | { k: 'lambda'; params: string[]; body: Expr; span: Span }
   | { k: 'list'; items: Expr[]; span: Span }

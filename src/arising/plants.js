@@ -361,7 +361,7 @@ export async function createPlants(context, { things, land, river }) {
   const { shade } = context;
   const bark = pictures(gpu, 'Arising bark', BARK_SIDE, BARKS);
   const [[laid, laidAt], [[pipelines, forSway, forLit, { shadeLayout, shading }], builtAt]] = await Promise.all([
-    timed(layPlants({ plants: things.plants, ...land, water: river.levels })),
+    timed(layPlants({ plants: things.plants, looks: things.looks, ...land, water: river.levels })),
     timed(
       Promise.all([
         createPipelines(context, own),

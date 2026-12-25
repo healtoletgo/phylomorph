@@ -6,7 +6,7 @@ import { wideOf } from './room.js';
 /** @typedef {{name: string, size: number, person: boolean, thing: any}} Stood `size`: how large it is, metres; `thing`: which of them it is */
 
 const NAMES = { pine: 'Pine', 'white cedar': 'White cedar', 'paper birch': 'Paper birch', broadleaf: 'Tree' };
-const OTHERS = { shrub: 'Shrub', fern: 'Fern', reed: 'Reed' };
+const OTHERS = { shrub: 'Shrub', fern: 'Fern' };
 const GRASS = 1.1; // metres over the land that a blade beside a trunk may reach
 const ROCK = 0.8; // of a rock's width, how far from its middle its shape may reach, as it leans
 const TRUNK = 0.06; // of a tree's height, how far from its middle its trunk and roots may be
@@ -49,7 +49,7 @@ export function touched({ people, rocks, plants, words = [] }, [east, up, north]
     if (from / wide < nearest) [best, nearest] = [one, from / wide];
   }
   if (!best) return null;
-  const name = best.kind === 'tree' ? NAMES[best.habit] : OTHERS[best.kind];
+  const name = best.kind === 'tree' ? NAMES[best.habit] : (best.name ?? OTHERS[best.kind]);
   if (!name) throw new Error(`Nothing here names a ${best.habit ?? ''} ${best.kind}. Add it to touched.js.`);
   return { name, size: Math.max(best.height, best.crownWidth ?? best.width), person: false, thing: best };
 }

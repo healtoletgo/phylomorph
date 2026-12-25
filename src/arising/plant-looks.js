@@ -5,7 +5,8 @@
 /** two colours in linear light, which a plant is somewhere between @typedef {number[][]} Ends */
 /** `leaves`: which leaves and bark it has (trees.ts, leavesOf)
  * @typedef {{color: Ends, transmission: Ends}} Matter
- * @typedef {{leaves: number, leafFall: number, foliage: Matter, bark?: Matter, autumn?: Matter, plume?: Matter}} Look */
+ * @typedef {{leaves: number, leafFall: number, foliage: Matter, bark?: Matter, autumn?: Matter, plume?: Matter,
+ *   program?: string}} Look `program`: what draws its shape, where a form says it (form/later.ts) */
 
 const MATTERS = /** @type {const} */ (['foliage', 'bark', 'autumn', 'plume']);
 const ROW = 4 * (4 * MATTERS.length + 1); // numbers a look

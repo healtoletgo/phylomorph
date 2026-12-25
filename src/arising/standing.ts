@@ -5,8 +5,6 @@ import { sea } from './radial.js';
 
 /** The land's own rules for where a plant stands (src/landfall/scene.ts, plantTrees). */
 const TREE_LINE = 1386; // metres over the sea
-const REED_DEPTH = 0.5; // reeds stand in no deeper water
-const REED_OVER = 0.25; // nor so far over it
 /** `written`: the scene places it itself, so it stands there whatever the ground; the others only where the ground suits */
 export type Given = Plant & { written?: boolean };
 export interface Ground {
@@ -23,7 +21,7 @@ function suits(p: Plant, h: number, level: number, height: (x: number, z: number
   const steep = Math.hypot(height(x + s, z) - height(x - s, z), height(x, z + s) - height(x, z - s));
   if (steep >= 2 * s) return false; // (45 degrees)
   const over = h - level;
-  if (p.kind === 'reed') return over > -REED_DEPTH && over < REED_OVER;
+  if (p.kind === 'plant') return over > p.aboveWater[0] && over < p.aboveWater[1] && h < sea + TREE_LINE;
   return p.kind === 'tree' ? over > 0.5 && h < sea + TREE_LINE : over > 0.1;
 }
 
@@ -36,8 +34,8 @@ export function standing(plants: readonly Given[], land: Ground): Standing[] {
     const h = height(x, z);
     const level = land.water(x, -z);
     if (!p.written && !suits(p, h, level, height)) continue;
-    // a reed in the water is drawn from its surface up: what is under it would lie over it
-    const foot = p.kind === 'reed' ? Math.max(h, level - 0.04) : h;
+    // one in the water is drawn from its surface up: what is under it would lie over it
+    const foot = p.kind === 'plant' && p.aboveWater[0] < 0 ? Math.max(h, level - 0.04) : h;
     out.push({
       ...p,
       foot: [x, foot - land.eye, z],

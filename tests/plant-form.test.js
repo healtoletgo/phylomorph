@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { evaluate, worldOf } from '../src/landfall/form/eval.ts';
+import { plantOf } from '../src/landfall/trees.ts';
+
+const file = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
+const [estuary, prelude] = [file('scenes/bellstone-estuary.form'), file('prelude.form')];
+const REEDS = 'of = reed { height = 1.9m; width = 1m }';
+const plants = (of) => {
+  assert.ok(estuary.includes(REEDS));
+  return worldOf(evaluate(estuary.replace(REEDS, `of = ${of}`), {}, prelude))
+    .populations.flatMap((one) => one.plants)
+    .filter((one) => one.kind === 'plant');
+};
+const stand = (one) => plantOf({ ...one, foot: [3, -1, -20], slope: [0, 0] }, true).pieces;
+
+test('a reed is drawn by its form, the same each time, and each by its own number', () => {
+  const [one, other] = plants('reed { height = 1.9m; width = 1m }');
+  assert.equal(one.program, other.program);
+  assert.deepEqual(stand(one), stand(one));
+  assert.notDeepEqual(stand(one)[0].at, stand(other)[0].at);
+  assert.ok(stand(one).every((piece) => piece.at.every(Number.isFinite) && piece.w0 >= 0));
+});
+
+test('a plant nobody prepared is drawn, and its own lengths are scaled with it', () => {
+  const [one] = plants(`plant { height = 2m; width = 1m; input knot: Length = 50cm; contents = each(height / knot,
+    (i) => strand { through = [{ where = place(0°, 0m, knot * i); width = 2cm },
+      { where = place(90° * i, 20cm, knot * i); width = 1cm }] }) }`);
+  assert.equal(new Set(stand(one).map((piece) => piece.at[1].toFixed(4))).size > 3, true);
+  assert.ok(Math.abs(one.height / one.given.knot - 4) < 1e-9);
+});
+
+test('a plant that can’t be drawn is refused, with what to write', () => {
+  const contents = (said) => () => plants(`plant { height = 1m; contents = [${said}] }`);
+  assert.throws(contents('[bell {}]'), /made of strands and shoots/);
+  assert.throws(contents('[strand { through = [] }]'), /two places or more/);
+  assert.throws(contents('each([1, 2][whole(height / 1m)], (i) => strand {})'), /known only as each one is made/);
+  assert.throws(contents('each(20000, (i) => strand {})'), /each counts 0 to 10000/);
+  assert.throws(() => plants('plant { height = 1m }'), /contents/);
+  assert.throws(() => plants('plant { height = 1m; let f = (i) => f(i + 1); contents = f(0) }'), /deep/);
+});
+
+const LINE = '{ through = [{ where = place(0°, 0m, 0m); width = 1cm }, { where = place(0°, 0m, 1m); width = W }] }';
+const strand = (width) => `strand ${LINE.replace('W', width)}`;
+/** one plant 2 m high, its pieces' places and widths: drawn with its numbers open, or with `height` written in as 2m */
+const drawn = (contents, fixed) => {
+  const said = fixed ? contents.replaceAll('height', '2m').replaceAll('number', '7') : contents;
+  const [one] = plants(`plant { height = 2m; contents = [${said}] }`);
+  const as = { ...one, height: 2, width: 1, number: 7 };
+  return stand(as).map(({ at, way, w0, w1 }) => [at, way, w0, w1]);
+};
+
+test('a number left open comes to what it would if it were known', () => {
+  for (const contents of [
+    `each(3, (i) => if number * 0 + i < 1 then [] else ${strand('1cm * sqrt(number * 0 + i - 1)')})`,
+    `if height > 5m then each(whole((height - 5m) / 1m), (i) => ${strand('1cm')}) else ${strand('2cm')}`,
+    `[${strand('if height > 1m then 1cm else 2cm')}, ${strand('if height < 1m then 1cm else 2cm')}]`,
+    `each(whole(height / 50cm), (i) => if !(i < 1) && i < 3 then ${strand('1cm * i')} else [])`,
+    `each(2, (i) => each(whole(height / 1m), (k) => ${strand('1cm * random(number, i, k)')}))`,
+    `if height < 1m then [] else if height <= 2m then ${strand('low([height / 100, 1cm])')} else ${strand('3cm')}`,
+  ])
+    assert.deepEqual(drawn(contents, false), drawn(contents, true), contents);
+});
+
+test('a plant that makes no sense, or has no end, is refused by name', () => {
+  const refused = (contents, why) => assert.throws(() => drawn(contents, false), why, contents);
+  refused(`[${strand('1cm * (height / 0m)')}]`, /“Plant”.*width.* is Infinity/);
+  refused(`[${strand('0cm - height')}]`, /“Plant”.*width.* is -2/);
+  refused(`[${strand('1cm * sqrt(0 - height / 1m)')}]`, /“Plant”.*NaN/);
+  refused(`[${strand('1cm * random(number, 0.5)')}]`, /random takes whole numbers, found 0.5/);
+  const endless = (f) => () => plants(`plant { height = 2m; let f = ${f}; contents = f(28) }`);
+  assert.throws(endless('(k) => if k < 1 then [] else [f(k - 1), f(k - 1)]'), /more than 200000/);
+  assert.throws(endless('(k) => if k < height / 1m then [] else [f(k + 1)]'), /deep/);
+  assert.throws(() => plants('plant { height = 2m; finest = 50cm; contents = [] }'), /no finest written/);
+  assert.throws(() => plants('plant { height = 2m; input k: Number = 1 / 0; contents = [] }'), /k.*Infinity/);
+  refused('each(10000, (i) => each(10000, (k) => []))', /more than 200000 things/);
+  refused('each(whole(5000 * height / 1m), (i) => each(whole(5000 * height / 1m), (k) => []))', /more than 200000/);
+});

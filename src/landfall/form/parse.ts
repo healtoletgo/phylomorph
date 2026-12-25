@@ -283,6 +283,22 @@ class Parser {
     }
   }
 
+  /** if a then b else c: only the side it takes is worked out */
+  choice(): Expr {
+    const s = this.tok.span;
+    const side = (word: string): Expr => {
+      this.skipNl();
+      const t = this.tok;
+      if (t.k !== 'name' || t.v !== word)
+        fail('syntax-error', t.span, `Expected "${word}", found ${this.describe(t)}.`, 'Write if a then b else c.');
+      this.i++;
+      this.skipNl();
+      return this.expr(0);
+    };
+    const [test, yes, no] = [side('if'), side('then'), side('else')];
+    return { k: 'if', test, yes, no, span: join(s, no.span) };
+  }
+
   primary(): Expr {
     const t = this.tok;
     switch (t.k) {
@@ -297,13 +313,7 @@ class Parser {
         return { k: 'polar', bearing: t.bearing, distance: t.distance, elevation: t.elevation, span: t.span };
       case 'name': {
         if (KEYWORDS.includes(t.v)) {
-          if (t.v === 'if' || t.v === 'then' || t.v === 'else')
-            fail(
-              'not-yet',
-              t.span,
-              'if/then/else is not in this version of the language.',
-              'Use && ! and comparisons, or separate forms.',
-            );
+          if (t.v === 'if') return this.choice();
           fail('syntax-error', t.span, `"${t.v}" is a keyword and cannot be used as a value.`, 'Pick another name.');
         }
         this.i++;

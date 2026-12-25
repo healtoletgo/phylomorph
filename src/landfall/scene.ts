@@ -156,8 +156,6 @@ const WORLD_NUMBER = 1;
 const TREE_LINE = 1386; // metres over the sea: no population's tree grows higher (the V8 world's own rule; Form has no word for it)
 /** the deepest water a reed stands in, metres */
 const REED_DEPTH = 0.5;
-/** and how far over the water the ground may be that it stands on */
-const REED_OVER = 0.25;
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
 function basisOf(
   yaw: number,
@@ -1224,7 +1222,7 @@ export class Spine {
       const h = this.storeHeight(x, z);
       if (steep >= 2 * s) return false; // (45 degrees)
       const over = h - level(x, z);
-      if (p.kind === 'reed') return over > -REED_DEPTH && over < REED_OVER;
+      if (p.kind === 'plant') return over > p.aboveWater[0] && over < p.aboveWater[1];
       return p.kind === 'tree' ? over > 0.5 && h < this.sea + TREE_LINE : over > 0.1;
     };
     const up = this.ground + EYE_HEIGHT;
@@ -1232,14 +1230,16 @@ export class Spine {
       this.storeHeight(t.x + dx, t.z + dz) - this.storeHeight(t.x - dx, t.z - dz);
     // (a reed in the water is drawn from its surface up: the water is drawn first, so what is under it would lie over it)
     const footOf = (t: Plant): number =>
-      t.kind === 'reed' ? Math.max(this.storeHeight(t.x, t.z), level(t.x, t.z) - 0.04) : this.storeHeight(t.x, t.z);
+      t.kind === 'plant' ? Math.max(this.storeHeight(t.x, t.z), level(t.x, t.z) - 0.04) : this.storeHeight(t.x, t.z);
     const standing = (t: Plant): Standing => ({
       ...t,
       slope: [rise(t, 1, 0) / 2, rise(t, 0, 1) / 2],
       foot: [t.x - this.eye[0], footOf(t) - up, t.z - this.eye[1]],
     });
     const grown = w.populations.map((p) => p.plants.filter(stands));
-    const sunk = w.plants.filter((t) => t.kind === 'reed' && this.storeHeight(t.x, t.z) < level(t.x, t.z) - REED_DEPTH);
+    const sunk = w.plants.filter(
+      (t) => t.kind === 'plant' && this.storeHeight(t.x, t.z) < level(t.x, t.z) - REED_DEPTH,
+    );
     if (sunk.length)
       note(
         `${sunk.length} reeds written one by one stand in more than ${REED_DEPTH} m of water: drawn from its surface up`,

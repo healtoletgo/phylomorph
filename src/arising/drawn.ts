@@ -23,12 +23,14 @@ export function rockDrawn({ matter, ...rock }: World['rocks'][number]) {
 }
 
 /** A plant, with how it looks: many share one, and the build and the page number them (plant-looks.js). */
-export function plantDrawn({ look, ...plant }: Grown) {
+export function plantDrawn({ look, ...whole }: Grown) {
+  // (its program is said once for all that share it, with their look)
+  const { program, ...plant } = 'program' in whole ? whole : { ...whole, program: undefined };
   const five = (ends: Ends) => ends.map((c) => c.map((x) => Number(x.toPrecision(5))));
   const { leafFall, ...matters } = look;
   const each = Object.entries(matters satisfies Omit<Look, 'leafFall'>).map(([name, { color, transmission }]) => [
     name,
     { color: five(color), transmission: five(transmission) },
   ]);
-  return { ...rounded(plant), look: { leaves: leavesOf(plant), leafFall, ...Object.fromEntries(each) } };
+  return { ...rounded(plant), look: { leaves: leavesOf(whole), leafFall, program, ...Object.fromEntries(each) } };
 }

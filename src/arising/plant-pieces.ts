@@ -209,6 +209,8 @@ function outlineOf(data: Uint8ClampedArray, picture: number): number[] {
 /** what plants.js asks for: the plants as the scene has them, and the land they stand on (radial.js, shape.js) */
 interface Asked {
   plants: Shown[];
+  /** by the number of a look: the program that draws the plants that look so, where a form says it */
+  programs: (string | undefined)[];
   layout: Float64Array;
   heights: Float32Array;
   eye: number;
@@ -228,8 +230,14 @@ export interface Answer {
 }
 self.onmessage = (event: MessageEvent<Asked>) => {
   const start = performance.now();
-  const { plants, layout, heights, eye, water, share, pictures: paints } = event.data;
+  const { plants, programs, layout, heights, eye, water, share, pictures: paints } = event.data;
   readLayout(layout);
+  for (const one of plants) {
+    if (one.kind !== 'plant') continue;
+    const program = programs[one.look];
+    if (!program) throw new Error(`The plant “${one.name}” came with no program to draw it (look ${one.look}).`);
+    one.program = program;
+  }
   const laid = layPlants(plants, ground(heights, eye, water), share);
   const pictures = paints ? foliage() : undefined;
   const answer: Answer = { laid, ...(pictures && { foliage: pictures }), ms: performance.now() - start };

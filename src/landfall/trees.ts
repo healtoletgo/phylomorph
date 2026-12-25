@@ -5,6 +5,7 @@
 // zoom.
 // The pictures hold no light: leaf tint, the way each leaf faces, and coverage. Light, air and wind are the frame's.
 import { BARK_M } from './bark.ts';
+import { afresh, WORK } from './form/later.ts';
 import { checkError, checkFramebuffer, type Prog, type Textures } from './gl.ts';
 import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 import { DU, NT, NU, R0, U_MAX } from './grid.ts';
@@ -49,20 +50,24 @@ export interface Shrub {
   stems: number;
   number: number;
 }
-/** Upright stems from one root, each with long leaves and a plume at its tip. */
-export interface Reed {
-  kind: 'reed';
+/** Whatever a form says it is made of (form/eval.ts, madeOf): a program that draws it, and the numbers it runs with. */
+export interface Described {
+  kind: 'plant';
+  name: string;
   x: number;
   z: number;
   height: number;
   width: number;
-  stems: number;
   number: number;
+  /** how far over the water the ground it stands on by itself may be */
+  aboveWater: [number, number];
+  program: string;
+  given: Record<string, number>;
 }
-export type Plant = Tree | Fern | Shrub | Reed;
+export type Plant = Tree | Fern | Shrub | Described;
 /** the forms of the prelude that are plants */
-export const PLANTS = ['tree', 'fern', 'shrub', 'reed'] as const satisfies readonly Plant['kind'][];
-/** the first of its leaves' pictures: the pine's (a fern's too, and a reed's plume), or the broad leaf's */
+export const PLANTS = ['tree', 'fern', 'shrub', 'plant'] as const satisfies readonly Plant['kind'][];
+/** the first of its leaves' pictures: the pine's (a fern's too, and a plant's plume), or the broad leaf's */
 const leafage = (t: Plant): number => (t.kind === 'tree' ? HABIT[t.habit].pictures : t.kind === 'shrub' ? 4 : 0);
 /** which leaves and wood it has, for the shader: needles and fronds, broad leaves, a shrub's, a reed's, a cedar's,
  * a birch's */
@@ -74,7 +79,7 @@ export const leavesOf = (t: Plant): number => {
       return HABIT[t.habit].leaves;
     case 'shrub':
       return 2;
-    case 'reed':
+    case 'plant':
       return 3;
   }
 };
@@ -123,7 +128,7 @@ export type Piece = {
   away: number;
 };
 const WOOD = -1;
-/** a reed's stems and leaves: strips too, but green and smooth */
+/** a plant's strands: strips too, but green and smooth */
 const BLADE = -2;
 /**
  * A limb: what the wind bends as one. It is held at its base, where it leaves what it grows from (`from`: another limb,
@@ -918,62 +923,55 @@ function shrub(t: Standing<Shrub>, far: number, pen: Pick<Hand, 'limb' | 'wood' 
   return (m) => m / whole;
 }
 
-/**
- * A reed: its stems rise side by side and lean out a little at the top. Long leaves leave each by turns up its length,
- * rise, and bend over under their own weight; its plume nods at the tip.
- */
-function reed(t: Standing<Reed>, far: number, pen: Pick<Hand, 'limb' | 'strand' | 'foliage'>): Clock {
-  const [H, R] = [t.height, t.width / 2];
-  const next = draws(t.number, 2);
-  const leafy = draws(t.number, 3);
-  const up: Growing = { born: (p) => Math.max(0, p[1] - t.foot[1]) };
-  // (a far one's leaves are fewer and as much wider)
-  const coarse = Math.min(2.5, Math.max(1, far / 45));
-  for (let i = 0; i < t.stems; i++) {
-    const a = i * 2.39996 + next();
-    const out_ = 0.62 * R * Math.sqrt((i + next()) / t.stems);
-    const tall = H * (0.68 + 0.32 * next());
-    const root = add(t.foot, [out_ * Math.cos(a), -0.05, out_ * Math.sin(a)]);
-    const lean = (0.1 + 0.28 * next()) * R;
-    const at = (f: number): V3 => add(root, [lean * f * f * Math.cos(a), tall * f, lean * f * f * Math.sin(a)]);
-    const own = pen.limb(root, tall, TRUNK);
-    const thick = 0.0055 * Math.min(1.3, Math.max(0.7, tall / 2));
-    pen.strand(
-      [0, 0.35, 0.7, 1].map((f): Knot => [at(f), thick * (1 - 0.6 * f)]),
-      own,
-      up,
-      BLADE,
-    );
-    const leaves = Math.max(3, Math.round((5 + 2 * leafy()) / coarse));
-    for (let k = 0; k < leaves; k++) {
-      const f = 0.16 + (0.7 * (k + 0.6 * leafy())) / leaves;
-      const b = a + Math.PI * k + 1.2 * (leafy() - 0.5); // (to one side and the other)
-      const long = tall * (0.24 + 0.12 * leafy());
-      const wide = Math.min(0.016, 0.007 * tall) * (0.8 + 0.4 * leafy()) * coarse;
-      const droop = 0.15 + 0.6 * leafy();
-      const from = at(f);
-      const reach = (s: number, rise: number): V3 =>
-        add(from, [long * s * Math.cos(b), long * rise, long * s * Math.sin(b)]);
-      const when: Growing = { born: (p) => tall * f + 0.5 * Math.hypot(...sub(p, from)) };
-      pen.strand(
-        [
-          [from, 0.4 * wide],
-          [reach(0.2, 0.42), wide],
-          [reach(0.5, 0.68 - 0.2 * droop), 0.8 * wide],
-          [reach(0.85, 0.72 - 0.75 * droop), 0.05 * wide],
-        ],
-        own,
-        when,
-        BLADE,
-      );
-    }
-    // not every stem has flowered
-    if (next() < 0.25) continue;
-    const plume = Math.max(0.15 * tall, LEAST * far);
-    const nod: V3 = [0.35 * Math.cos(a), 1, 0.35 * Math.sin(a)];
-    pen.foliage(add(at(1), nod, -0.2 * plume), nod, plume, next, [0, 0.8, 0], own, { born: () => 0.96 * tall });
+/** what a plant's program draws with: places from its foot, and the limb each piece is on */
+interface MadePen {
+  strand: (knots: Knot[], limb: number, starts: number, pace: number, holds: boolean) => number;
+  shoot: (where: V3, toward: V3, length: number, limb: number, starts: number) => void;
+}
+type Program = (one: Record<string, number>, w: typeof WORK, pen: MadePen) => void;
+/** each program once, by what it says */
+const programs = new Map<string, Program>();
+/** A plant that a form describes, drawn by its program. */
+function described(t: Standing<Described>, far: number, pen: Pick<Hand, 'limb' | 'strand' | 'foliage'>): Clock {
+  let run = programs.get(t.program);
+  if (!run) {
+    run = new Function('one', 'w', 'pen', t.program) as Program;
+    programs.set(t.program, run);
   }
-  return (m) => m / H;
+  const next = draws(t.number, 3);
+  const one = { ...t.given, height: t.height, width: t.width, number: t.number, finest: LEAST * far };
+  /** what isn't a number, or is a size under 0, is never drawn */
+  const sound = (what: string, sizes: number[], places: V3[] = []): void => {
+    const bad = sizes.find((x) => !(x >= 0 && x < Infinity)) ?? places.flat().find((x) => !Number.isFinite(x));
+    if (bad !== undefined) throw new Error(`${what} is ${bad}: sizes are 0 or more, and places are numbers`);
+  };
+  afresh();
+  try {
+    run(one, WORK, {
+      strand(knots, on, starts, pace, holds) {
+        sound('A width, starts or pace of a strand', [...knots.map((k) => k[1]), starts, pace]);
+        sound(
+          'A place of a strand',
+          [],
+          knots.map((k) => k[0]),
+        );
+        const line = knots.map(([at, width]): Knot => [add(t.foot, at), width / 2]);
+        const [root, tip] = [(line[0] as Knot)[0], (line[line.length - 1] as Knot)[0]];
+        const own = holds ? pen.limb(root, Math.hypot(...sub(tip, root)), on) : on;
+        pen.strand(line, own, { born: (p) => starts + pace * Math.hypot(...sub(p, root)) }, BLADE);
+        return own;
+      },
+      shoot(where, toward, length, on, starts) {
+        sound('A length or starts of a shoot', [length, starts]);
+        sound('A place of a shoot', [], [where, toward]);
+        pen.foliage(add(t.foot, where), toward, length, next, [0, 0.8, 0], on, { born: () => starts });
+      },
+    });
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    throw new Error(`Drawing the plant “${t.name}”, ${t.height.toFixed(2)} m high: ${why}.`, { cause: e });
+  }
+  return (m) => m / t.height;
 }
 
 type Pen = Pick<Hand, 'limb' | 'wood' | 'strand' | 'foliage'>;
@@ -1129,8 +1127,8 @@ function build(t: Standing, grown: boolean): { pieces: Piece[]; limbs: Limb[] } 
         return fern(t, foliage);
       case 'shrub':
         return shrub(t, far, pen);
-      case 'reed':
-        return reed(t, far, pen);
+      case 'plant':
+        return described(t, far, pen);
       case 'tree':
         return treeOf(t, far, pen);
     }

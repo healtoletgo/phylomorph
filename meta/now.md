@@ -9,8 +9,7 @@
 - **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
   `meta/vision-log.md`. Arising scores 1, 2, 2, 2, 2, 2.
-- **The site has a new look,** with seasons and hours that change (Vajra, ff1836e7): `meta/design/shore.md`. Vajra is done
-  and holds no files. Left open: on wide windows the far-right mountains are a mirror image.
+- **The site's look** is in `meta/design/shore.md`. Left open: on wide windows the far-right mountains are a mirror image.
 - **Claude Code and Codex share one set of instructions, skills and reviewers,** and this note. `npm run agents` checks it.
   `meta/agents/takeover.md` has the quiz for a newcomer, its results, and what was learned from how others do this.
 
@@ -19,8 +18,9 @@
 **Shawn, 2026-12-25: go ahead with four steps that make the language and the kernel smaller, with the picture and the speed the same or
 better (`meta/design/changes.md`).** They come before the loop below. Steps 1 to 3 are built: the yoga is a
 score; whatever gives one of the world's values (`src/arising/values.js`) is a change of it; anything that stands says what a touch does
-(`touched`), and a `menu` is a leaf. The evaluator is 3,646 lines; it was 3,580 before step 1, so step 4 owes it 66. **Next is
-step 4:** plants described in the language, starting with the reed or the menu's plant. Trees must look the same. Design to Orin first.
+(`touched`), and a `menu` is a leaf. **Step 4** is
+under way: plants described in the language (step 4 of that page). The reed is a form in the library now, run by `form/later.ts`; next is the birch,
+then the order there. The trees near the Eye must not change. The evaluator has grown with each step: tell Shawn so plainly.
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 

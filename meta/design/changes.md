@@ -139,3 +139,59 @@ Language check
 - Second paths: goes: a seed's own list. A touch, a menu, a score and a line all begin a leaf.
 - Holes: closes "only a seed answers a touch". Opens those above.
 ```
+
+# Step 4: plants written in the language
+
+*Orin reviewed the design: build it, one reed first, and stop if that fails. The reed is built, as below; the rest is to come.*
+
+## What was there
+
+A `tree`, a `fern`, a `shrub` and a `reed` were kinds, and a tree has one of four habits. Each of the seven was a function of its own in
+`src/landfall/trees.ts`, chosen by name. All seven do the same few things: count, draw random numbers, lay strands through a few places, and set pictures
+of leaves.
+
+## The reed, as built
+
+**A plant is a form that says what it is made of.** The kernel knows one kind, `plant`, whose `contents` are drawn as two things:
+
+- **`strand { through; starts; pace; contents }`:** a line that narrows and widens through places. What it contains bends with it in the wind.
+- **`shoot { where; toward; length; starts }`:** a picture of a tuft of leaves.
+
+`reed` is a `plant` in the library, 50 lines anyone can read. A horsetail said in one line grew with nothing about it in the kernel. What the language
+gained is about no plant: `if a then b else c`, `each(n, (i) => …)`, `random(number, i, …)`, `whole`, `sqrt`, `place(bearing, distance, height)`, places that add,
+and `high` and `low` of numbers as well as fields.
+
+**One meaning, and fast.** Read as it stands, the form took 9.5 s for the 2,610 reeds, against 0.1 s by hand. So the evaluator reads it once with the plant's
+numbers left open, and whatever depends on them is written down as a line of a program instead of worked out (`src/landfall/form/later.ts`). That is
+the evaluator itself, not a compiler beside it, and tests hold the two to the same answer. The program takes 0.09 s, and opening takes as long as before. A line said to the
+scene goes the same way. What can't be left open is refused by name. So is a plant with no end, one that makes more than 200,000 things, and
+a size that is under 0 or no number.
+
+**Checked:** 311,036 numbers of 400 reeds, against the old code drawing the same random numbers: the farthest apart is 0.005 mm. Which reed leans which way
+has changed once, for a random number is now a function of its place.
+
+## Changed from the design
+
+- `draw` is `random`, `leaf` is `shoot` and `made` is `contents`, for the first of each pair had another meaning here already (Orin).
+- `limb` is gone: a strand with contents is one.
+- `finest`, one length, is all a form is told of its distance: the smallest worth drawing there.
+
+## Next, in this order
+
+1. **The birch,** for it is the first with limbs on limbs, bark, and more than one matter. Each strand and shoot then says its own `matter`, and `foliage` and
+   `plume` stop meaning strands and shoots.
+2. The fern and the shrub, then the cedar and the pine. The trees near the Eye must stay the trees they are.
+3. The broadleaf last: it divides its tufts in two again and again, which needs recursion over lists. Orin suggests one general way to branch from a
+   place to many, which rivers and veins could use.
+
+The menu's plant is grown by hand as one touches it, so it stays as it is for now.
+
+```
+Language check
+- Words: `plant` and its `name`, `strand`, `shoot`, `starts`, `pace`, `through`, `toward`, `finest`, `aboveWater`; each, random, whole, sqrt, place; if.
+- Kinds: `reed` is one no longer. `plant` is one, and strand and shoot are what it is drawn as.
+- Kernel: reads numbers left open, and draws strands and shoots.
+- Second paths: none for the reed. The other three kinds of plant still have code of their own.
+- Holes: closes "a plant nobody prepared can't be written". Open: strands are all of `foliage` and shoots of `plume`; and a said plant whose
+  sizes go wrong only as it is drawn is refused with "Reload the page", which won't help.
+```

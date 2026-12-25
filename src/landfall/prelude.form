@@ -276,20 +276,91 @@ let shrub = object {
   input leafFall: Number = 1
   input touched: Form
 }
-// A reed: a clump of upright stems from one root, each with long leaves and a plume at its tip.
-let reed = object {
+// Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. Its
+// numbers and lengths may be used there; `finest` is given to it, the smallest length worth drawing at its distance.
+// Its strands are of its `foliage`, which dries to `autumn`; its shoots are of its `plume`. `aboveWater` is how far
+// over the water the ground it stands on by itself may be: under 0, it stands in it.
+let plant = object {
+  input name: Text = "Plant"
   input where: Place
-  input height: Length = 1.8m
+  input height: Length
   input width: Length = 0.5 * height
-  input stems: Number = 12
-  // its stems and long leaves, which dry to `autumn` and stand all winter
+  input number: Number
+  input finest: Length
+  input aboveWater: Range = 0.1m..9000m
   input foliage: Matter = matter(color(0.4618, 0.0839, 136.1°, 1)..color(0.5169, 0.0856, 126.5°, 1), 0.8, 0)
-  input autumn: Matter = matter(color(0.5518, 0.0537, 89.7°, 1), 0.8, 0)
-  input plume: Matter = matter(color(0.4879, 0.034, 56.1°, 1)..color(0.5794, 0.0437, 77°, 1), 0.8,
-    color(0.6279, 0.143, 121.4°, 1))
+  input autumn: Matter = foliage
+  input plume: Matter = foliage
   input touched: Form
+  input contents: List
 }
-// Many of one thing (a rock, a tree, a fern, a shrub or a reed, written without a `where` or a `number`): one about
+// A line that narrows and widens through places, each `{ where; width }`. What it contains bends with it in the wind.
+// It starts when the plant has grown `starts`, and is there `pace` later for each metre along it.
+let strand = object {
+  input through: List
+  input starts: Length = 0m
+  input pace: Number = 1
+  input contents: List = []
+}
+// A picture of a tuft of leaves, from `where`, reaching `toward`.
+let shoot = object {
+  input where: Place
+  input toward: Place
+  input length: Length
+  input starts: Length = 0m
+}
+// A reed: upright stems from one root, which lean out a little at the top. Long leaves leave each by turns, rise, and
+// bend over under their own weight; its plume nods at the tip. It dries to `autumn` and stands all winter.
+let reed = plant {
+  name = "Reed"
+  height = 1.8m
+  input stems: Number = 12
+  aboveWater = -0.5m..0.25m
+  autumn = matter(color(0.5518, 0.0537, 89.7°, 1), 0.8, 0)
+  plume = matter(color(0.4879, 0.034, 56.1°, 1)..color(0.5794, 0.0437, 77°, 1), 0.8, color(0.6279, 0.143, 121.4°, 1))
+  // (a far one's leaves are fewer, and as much wider)
+  let coarse = low([2.5, high([1, finest / 15.75cm])])
+  contents = each(stems, (i) => strand {
+    let own = (k) => random(number, i, k)
+    let bearing = 137.5° * i + 57° * own(0)
+    let out = 0.31 * width * sqrt((i + own(1)) / stems)
+    let tall = height * (0.68 + 0.32 * own(2))
+    let lean = width * (0.05 + 0.14 * own(3))
+    let at = (f) => place(bearing, out + lean * f * f, tall * f - 5cm)
+    let thick = 11mm * low([1.3, high([0.7, tall / 2m])])
+    let leaves = high([3, whole((5 + 2 * own(4)) / coarse)])
+    let tuft = high([0.15 * tall, finest])
+    through = each(4, (k) => { where = at([0, 0.35, 0.7, 1][k]); width = thick * [1, 0.79, 0.58, 0.4][k] })
+    contents = [
+      each(leaves, (k) => strand {
+        let own = (j) => random(number, i, k, j)
+        let f = 0.16 + 0.7 * (k + 0.6 * own(0)) / leaves
+        // (to one side and the other)
+        let side = bearing + 180° * k + 69° * (own(1) - 0.5)
+        let long = tall * (0.24 + 0.12 * own(2))
+        let wide = coarse * low([32mm, 0.014 * tall]) * (0.8 + 0.4 * own(3))
+        let droop = 0.15 + 0.6 * own(4)
+        let along = (s, rise) => at(f) + place(side, long * s, long * rise)
+        starts = tall * f
+        pace = 0.5
+        through = [
+          { where = at(f); width = 0.4 * wide },
+          { where = along(0.2, 0.42); width = wide },
+          { where = along(0.5, 0.68 - 0.2 * droop); width = 0.8 * wide },
+          { where = along(0.85, 0.72 - 0.75 * droop); width = 0.05 * wide }
+        ]
+      }),
+      // (not every stem has flowered)
+      if own(5) < 0.25 then [] else shoot {
+        where = at(1) + place(bearing, -0.07 * tuft, -0.2 * tuft)
+        toward = place(bearing, 35cm, 1m)
+        length = tuft
+        starts = 0.96 * tall
+      }
+    ]
+  })
+}
+// Many of one thing (a rock, a tree or any plant, written without a `where` or a `number`): one about
 // every `spacing` wherever `where` is over 0, thinning out over the last `edge` of it, each with its own draw from
 // `scale` times the thing's lengths. `where` must end somewhere, as within(a place or a course, a reach) does, whatever
 // is added to it. Rocks lie anywhere; plants stand where the ground is no steeper than 45 degrees, reeds at the water's

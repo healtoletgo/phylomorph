@@ -8,13 +8,12 @@ interface Placed {
   height: number;
 }
 export interface Things {
-  plants: (Placed & { kind: string; habit?: string; written?: boolean })[];
+  plants: (Placed & { kind: string; habit?: string; aboveWater?: number[]; written?: boolean })[];
   words: (Placed & { text: string })[];
   rocks: (Placed & { width: number; radii?: number[] })[];
 }
-/** water this deep is no more than wet ground, metres; a reed stands in more */
+/** water this deep is no more than wet ground, metres */
 const WET = 0.05;
-const REED = 0.5;
 /** how far round a place is looked at for a better one, metres */
 const NEAR = 40;
 
@@ -30,10 +29,16 @@ export function meetings({ plants, words, rocks }: Things, land: Ground): string
     ...plants
       .filter((p) => p.written)
       .map((p) => ({ ...p, is: `the ${p.habit ?? ''} ${p.kind}`.replace(/ +/g, ' '), foot: 0.02 * p.height })),
-    ...words.map((one) => ({ ...one, is: `“${one.text.trim()}”`, foot: 0.5 * one.height, kind: 'words' })),
+    ...words.map((one) => ({
+      ...one,
+      is: `“${one.text.trim()}”`,
+      foot: 0.5 * one.height,
+      kind: 'words',
+      aboveWater: undefined,
+    })),
   ];
   return each.flatMap((one) => {
-    const bears = one.kind === 'reed' ? REED : WET;
+    const bears = Math.max(WET, -(one.aboveWater?.[0] ?? 0));
     const inRock = (x: number, z: number) =>
       rocks.find((r) => r.height > 0.3 && Math.hypot(r.x - x, r.z - z) < 0.45 * r.width + one.foot);
     const [wet, rock] = [depth(one.x, one.z), inRock(one.x, one.z)];

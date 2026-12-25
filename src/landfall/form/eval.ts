@@ -56,6 +56,23 @@ import { HABITS, PLANTS, type Plant } from '../trees.ts';
 import type { WhitewaterStroke } from '../waters.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
+import {
+  afresh,
+  both,
+  codeOf,
+  compared,
+  doing,
+  type Either,
+  type Many,
+  not,
+  partsOf,
+  placed,
+  programOf,
+  settled,
+  spend,
+  through,
+  worked,
+} from './later.ts';
 import { parse } from './parse.ts';
 import { posesIn, roundOf } from './rounds.ts';
 
@@ -74,11 +91,16 @@ export type Value =
   | Colors
   | Course
   | Matter
-  | Color;
+  | Color
+  | Many
+  | Either;
 export interface Num {
   t: 'num';
   v: number;
   dim: Dim;
+  /** not known yet (later.ts): its name in the program being written, and which loop it is in */
+  code?: string;
+  deep?: number;
 }
 export interface Str {
   t: 'str';
@@ -87,6 +109,9 @@ export interface Str {
 export interface Bool {
   t: 'bool';
   v: boolean;
+  /** not known yet: how the program asks it, and which loop that is in */
+  code?: string;
+  deep?: number;
 }
 export interface List {
   t: 'list';
@@ -111,6 +136,8 @@ export interface Place {
   x: number;
   z: number;
   h?: number | undefined;
+  /** its numbers, where some aren't known yet */
+  of?: [Num, Num, Num | undefined];
 }
 /** a..b: the ends of a span, one unit kind; a distribution takes one later */
 export interface Range {
@@ -223,7 +250,11 @@ const describe = (v: Value): string =>
                         ? 'text'
                         : v.t === 'bool'
                           ? 'a yes/no'
-                          : 'a list';
+                          : v.t === 'many'
+                            ? 'a list counted only as each one is made'
+                            : v.t === 'either'
+                              ? 'an if settled only as each one is made'
+                              : 'a list';
 
 // ---- objects ----
 const newObj = (base: Obj | null): Obj => ({ t: 'obj', base, members: new Map(), cache: new Map(), busy: new Set() });
@@ -257,7 +288,7 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Text: (v) => v.t === 'str',
   Bool: (v) => v.t === 'bool',
   Field: (v) => v.t === 'field' || (v.t === 'num' && v.dim === 'none'),
-  List: (v) => v.t === 'list',
+  List: (v) => v.t === 'list' || v.t === 'many' || v.t === 'either',
   Place: (v) => v.t === 'place',
   Range: (v) => v.t === 'range',
   Course: (v) => v.t === 'course',
@@ -340,7 +371,8 @@ export function read(o: Obj, name: string, at: Span): Value {
     );
   o.busy.add(name);
   try {
-    const v = evalExpr(m.expr, { self: o, parent: m.env });
+    let v = evalExpr(m.expr, { self: o, parent: m.env });
+    if (m.type) v = settled(v);
     if (m.type) checkType(m.type, v, m.expr.span);
     o.cache.set(name, v);
     return v;
@@ -350,7 +382,14 @@ export function read(o: Obj, name: string, at: Span): Value {
 }
 
 const sameDim = (a: Num, b: Num): boolean => a.dim === b.dim;
-function arith(op: string, l: Value, r: Value, span: Span): Value {
+const stepped = (a: ReturnType<typeof partsOf>, b: ReturnType<typeof partsOf>): Place =>
+  placed(
+    worked('add', 'length', a[0], b[0]),
+    worked('add', 'length', a[1], b[1]),
+    a[2] && b[2] ? worked('add', 'length', a[2], b[2]) : (a[2] ?? b[2]),
+  );
+function arith(op: string, left: Value, right: Value, span: Span): Value {
+  const [l, r] = [settled(left), settled(right)];
   if (l.t === 'field' && r.t === 'field' && op === '+' && l.dim === 'length' && r.dim === 'length')
     return { t: 'field', dim: 'length', node: add(l.node, r.node) };
   if (l.t === 'field' || r.t === 'field') {
@@ -389,7 +428,10 @@ function arith(op: string, l: Value, r: Value, span: Span): Value {
       );
     return { t: 'field', dim: op === '*' && a.dim === 'none' ? b.dim : a.dim, node: calc(op, a.node, b.node) };
   }
-  if (l.t === 'bool' && r.t === 'bool' && op === '&&') return { t: 'bool', v: l.v && r.v };
+  if (l.t === 'bool' && r.t === 'bool' && op === '&&')
+    return (l.code ?? r.code) ? both(l, r) : { t: 'bool', v: l.v && r.v };
+  // places add as steps do: so far east, south and up
+  if (l.t === 'place' && r.t === 'place' && op === '+') return stepped(partsOf(l), partsOf(r));
   if (l.t !== 'num' || r.t !== 'num')
     return fail(
       'type-mismatch',
@@ -408,7 +450,7 @@ function arith(op: string, l: Value, r: Value, span: Span): Value {
           `Cannot ${op === '+' ? 'add' : 'subtract'} ${describe(l)} and ${describe(r)}.`,
           'Give both sides the same unit.',
         );
-      return num(op === '+' ? l.v + r.v : l.v - r.v, l.dim);
+      return worked(op === '+' ? 'add' : 'sub', l.dim, l, r);
     case '*':
       if (l.dim !== 'none' && r.dim !== 'none')
         fail(
@@ -417,7 +459,7 @@ function arith(op: string, l: Value, r: Value, span: Span): Value {
           `Cannot multiply ${describe(l)} by ${describe(r)}.`,
           'One side of a product must be a plain number.',
         );
-      return num(l.v * r.v, l.dim === 'none' ? r.dim : l.dim);
+      return worked('mul', l.dim === 'none' ? r.dim : l.dim, l, r);
     case '/':
       if (r.dim !== 'none' && !same)
         fail(
@@ -426,7 +468,7 @@ function arith(op: string, l: Value, r: Value, span: Span): Value {
           `Cannot divide ${describe(l)} by ${describe(r)}.`,
           'Divide by a plain number or by the same unit.',
         );
-      return num(l.v / r.v, same ? 'none' : l.dim);
+      return worked('div', same ? 'none' : l.dim, l, r);
     default: {
       if (!same)
         fail(
@@ -435,9 +477,35 @@ function arith(op: string, l: Value, r: Value, span: Span): Value {
           `Cannot compare ${describe(l)} with ${describe(r)}.`,
           'Give both sides the same unit.',
         );
+      if (l.code ?? r.code) return compared(op, l, r);
       const v = op === '<' ? l.v < r.v : op === '<=' ? l.v <= r.v : op === '>' ? l.v > r.v : l.v >= r.v;
       return { t: 'bool', v };
     }
+  }
+}
+
+/** how many calls may be inside each other: a function that never stops calling itself is told so */
+const DEEPEST = 200;
+let deep = 0;
+function applied(f: Fn, args: Value[], at: Span): Value {
+  if (args.length !== f.params.length)
+    fail(
+      'bad-call',
+      at,
+      `This function takes ${f.params.length} argument${f.params.length === 1 ? '' : 's'}, got ${args.length}.`,
+      `Write ${f.params.join(', ')}.`,
+    );
+  if (deep >= DEEPEST)
+    fail('cycle', at, `Functions call each other more than ${DEEPEST} deep here.`, 'Give it an end, with if.');
+  deep++;
+  try {
+    spend(1);
+    return evalExpr(f.body, { vars: new Map(f.params.map((p, i) => [p, args[i] as Value])), parent: f.env });
+  } catch (e) {
+    if (e instanceof FieldError) fail('bad-call', at, `${e.message}.`, 'Check what this function is given.');
+    throw e;
+  } finally {
+    deep--;
   }
 }
 
@@ -474,7 +542,7 @@ function evalExpr(e: Expr, env: Env): Value {
       if (f.t === 'native') {
         try {
           return f.call(
-            args,
+            args.map(settled),
             e.args.map((a) => a.span),
             e.span,
           );
@@ -483,27 +551,26 @@ function evalExpr(e: Expr, env: Env): Value {
           throw err;
         }
       }
-      if (f.t !== 'fn')
-        return fail(
-          'bad-call',
-          e.span,
-          `${describe(f)} cannot be called.`,
-          e.fn.k === 'name' && BUILT_IN.has(e.fn.name)
-            ? `Something round this has its own "${e.fn.name}". Write let mine = ${e.fn.name}(...) outside it.`
-            : 'Call a function.',
-        );
-      if (args.length !== f.params.length)
-        fail(
-          'bad-call',
-          e.span,
-          `This function takes ${f.params.length} argument${f.params.length === 1 ? '' : 's'}, got ${args.length}.`,
-          `Write ${f.params.join(', ')}.`,
-        );
-      return evalExpr(f.body, { vars: new Map(f.params.map((p, i) => [p, args[i] as Value])), parent: f.env });
+      if (f.t === 'fn') return applied(f, args, e.span);
+      return fail(
+        'bad-call',
+        e.span,
+        `${describe(f)} cannot be called.`,
+        e.fn.k === 'name' && BUILT_IN.has(e.fn.name)
+          ? `Something round this has its own "${e.fn.name}". Write let mine = ${e.fn.name}(...) outside it.`
+          : 'Call a function.',
+      );
+    }
+    case 'if': {
+      const test = evalExpr(e.test, env);
+      if (test.t !== 'bool')
+        return fail('type-mismatch', e.test.span, `Expected a yes/no, found ${describe(test)}.`, 'Write a < b.');
+      if (test.code) return { t: 'either', test, yes: () => evalExpr(e.yes, env), no: () => evalExpr(e.no, env) };
+      return evalExpr(test.v ? e.yes : e.no, env);
     }
     case 'index': {
       const l = evalExpr(e.obj, env);
-      const i = evalExpr(e.index, env);
+      const i = settled(evalExpr(e.index, env));
       if (l.t !== 'list') return fail('bad-index', e.span, `${describe(l)} cannot be indexed.`, 'Index a list.');
       if (i.t !== 'num' || !Number.isInteger(i.v) || i.v < 0 || i.v >= l.items.length)
         return fail(
@@ -515,10 +582,10 @@ function evalExpr(e: Expr, env: Env): Value {
       return l.items[i.v] as Value;
     }
     case 'unary': {
-      const a = evalExpr(e.arg, env);
+      const a = settled(evalExpr(e.arg, env));
       if (a.t === 'field') return notLowerable(a, e.span);
-      if (e.op === '-' && a.t === 'num') return num(-a.v, a.dim);
-      if (e.op === '!' && a.t === 'bool') return { t: 'bool', v: !a.v };
+      if (e.op === '-' && a.t === 'num') return worked('neg', a.dim, a);
+      if (e.op === '!' && a.t === 'bool') return a.code ? not(a) : { t: 'bool', v: !a.v };
       return fail(
         'type-mismatch',
         e.span,
@@ -886,6 +953,17 @@ function endsOf(v: Value | undefined): Ends {
   ];
 }
 const rangeOf = (v: Value | undefined): [number, number] => [(v as Range).lo, (v as Range).hi];
+/** the highest, or the lowest, of a list: of fields wherever you stand, or of numbers of one unit */
+function extreme(name: 'high' | 'low', of: typeof high, l: List, at: Span): Value {
+  const [first] = l.items;
+  if (!first) return fail('bad-call', at, `${name} of an empty list.`, `Give ${name} at least one value.`);
+  if (l.items.some((v) => v.t === 'field'))
+    return { t: 'field', dim: 'length', node: of(...l.items.map((v) => asField(v, at))) };
+  for (const v of l.items)
+    if (v.t !== 'num' || v.dim !== (first as Num).dim)
+      fail('type-mismatch', at, `${name} found ${describe(first)} beside ${describe(v)}.`, 'Use one unit, or fields.');
+  return worked(name, (first as Num).dim, ...(l.items as Num[]));
+}
 const NATIVES: [string, Value][] = [
   [
     'noise',
@@ -907,19 +985,9 @@ const NATIVES: [string, Value][] = [
     v: Math.max(...summitsOf(a[0] as List, spans[0] as Span).map((p) => (p.h as number) - nn(a[1])), 0),
     dim: 'length',
   })),
-  fn('high', ['list'], 0, (a, spans) => {
-    const l = a[0] as List;
-    if (l.items.length === 0)
-      fail('bad-call', spans[0] as Span, 'high of an empty list.', 'Give high at least one field.');
-    return { t: 'field', dim: 'length', node: high(...l.items.map((v) => asField(v, spans[0] as Span))) };
-  }),
+  fn('high', ['list'], 0, (a, spans) => extreme('high', high, a[0] as List, spans[0] as Span)),
   // where all of some fields hold: the lowest of them
-  fn('low', ['list'], 0, (a, spans) => {
-    const l = a[0] as List;
-    if (l.items.length === 0)
-      fail('bad-call', spans[0] as Span, 'low of an empty list.', 'Give low at least one field.');
-    return { t: 'field', dim: 'length', node: low(...l.items.map((v) => asField(v, spans[0] as Span))) };
-  }),
+  fn('low', ['list'], 0, (a, spans) => extreme('low', low, a[0] as List, spans[0] as Span)),
   fn('curve', ['field', 'none', 'none', 'length'], 0, (a) => ({
     t: 'field',
     dim: 'length',
@@ -1300,6 +1368,56 @@ const NATIVES: [string, Value][] = [
     }
     return { t: 'field', dim: 'length', node };
   }),
+  // so many things, each made from its number: 0, 1, 2 ...
+  [
+    'each',
+    {
+      t: 'native',
+      name: 'each',
+      call([n, make], _spans, at) {
+        if (n?.t !== 'num' || n.dim !== 'none' || make?.t !== 'fn')
+          return fail('bad-call', at, 'each takes a number and a function.', 'Write each(3, (i) => ...).');
+        if (n.code) return { t: 'many', count: n, make: (i) => applied(make, [i], at) };
+        const { v } = worked('count', 'none', n);
+        return { t: 'list', items: Array.from({ length: v }, (_, i) => applied(make, [num(i)], at)) };
+      },
+    },
+  ],
+  // a number from 0 to 1, always the same for the same numbers: a thing's own, then which part and which of its draws
+  [
+    'random',
+    {
+      t: 'native',
+      name: 'random',
+      call(args, _spans, at) {
+        const [own, ...rest] = args.map((v) =>
+          v.t === 'num' && v.dim === 'none' && (v.code !== undefined || Number.isInteger(v.v))
+            ? v
+            : fail(
+                'bad-call',
+                at,
+                `random takes whole numbers, found ${v.t === 'num' ? v.v : describe(v)}.`,
+                'Write random(number, 1).',
+              ),
+        );
+        if (!own || !rest[0])
+          return fail('bad-call', at, 'random takes two numbers or more.', 'Write random(number, 1).');
+        return worked(
+          'share',
+          'none',
+          rest.reduce((h, n) => worked('mix', 'none', h, n), own),
+        );
+      },
+    },
+  ],
+  fn('whole', ['none'], 0, ([a]) => worked('whole', 'none', a as Num)),
+  fn('sqrt', ['none'], 0, ([a]) => worked('sqrt', 'none', a as Num)),
+  // a place worked out: @bearing/distance/height, from numbers
+  fn('place', ['angle', 'length', 'length'], 1, ([b, d, h]) => {
+    const [bearing, away] = [b as Num, d as Num];
+    const z = worked('mul', 'length', away, worked('cos', 'none', bearing));
+    return placed(worked('mul', 'length', away, worked('sin', 'none', bearing)), worked('neg', 'length', z), h as Num);
+  }),
   ['object', newObj(null)],
 ];
 const BUILT_IN = new Set(NATIVES.filter(([, v]) => v.t === 'native').map(([name]) => name));
@@ -1330,6 +1448,8 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
     if (m.expr === undefined) continue;
     // (what a touch does is of the thing it is written on: one it changes would have it again, and so for ever)
     if (n === 'touched' && !o.members.has(n)) continue;
+    // (a plant's, and the lets it is made with, are read with its numbers left open: madeOf)
+    if ((n === 'contents' || m.kind === 'let') && kindOf(o) === 'plant') continue;
     const v = readWritten(o, n, at);
     if (v.t === 'obj') check(v, m.span, seen);
     else if (v.t === 'list') for (const it of v.items) if (it.t === 'obj') check(it, m.span, seen);
@@ -1343,6 +1463,7 @@ const preludeScores = new WeakMap<Obj, Value>();
 
 /** Evaluate a document to its scene object; the document's lets are visible to every expression. */
 export function evaluate(src: string, overrides: Overrides = {}, prelude?: string): Obj {
+  afresh();
   const doc = parse(src);
   const env: Env = { vars: new Map(NATIVES), parent: null };
   if (prelude !== undefined) {
@@ -1357,6 +1478,8 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
         if (kind && v.t === 'obj') thingForms.set(v, kind);
         if (l.name === 'flower' && v.t === 'obj') flowerForms.add(v);
         if (v.t === 'obj') library.add(v);
+        const piece = PIECES.find((k) => k === l.name);
+        if (piece && v.t === 'obj') pieceForms.set(v, piece);
         const leaf = LEAVES.find((k) => k === l.name);
         if (leaf && v.t === 'obj') leafForms.set(v, leaf);
         const named = NAMES.find((k) => k === l.name);
@@ -1531,10 +1654,8 @@ export interface Stand {
  * number by the path is the proposal); this is today's, the path's hash alone.
  */
 const numberOf = (o: Obj, path: string, at: Span): number => {
-  if (lookup(o, 'number')) {
-    const v = read(o, 'number', at);
-    if (v.t === 'num') return v.v;
-  }
+  const v = given(o, 'number', at);
+  if (v?.t === 'num') return v.v;
   return Number.parseInt(cyrb53(path).slice(-7), 16) % 1_000_003;
 };
 const worldValue = <K extends Value['t']>(o: Obj, name: string, t: K, at: Span): Extract<Value, { t: K }> => {
@@ -1572,6 +1693,9 @@ const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?
 /** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
 const THINGS = ['rock', 'person', 'seed', ...PLANTS] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
+const PIECES = ['strand', 'shoot'] as const;
+/** what a plant is drawn as: the prelude's forms, by the form itself */
+const pieceForms = new WeakMap<Obj, (typeof PIECES)[number]>();
 /** the prelude's forms a seed's leaf may be, by the form itself, beside what gives other values (values.js) */
 const LEAVES = [
   'breathing',
@@ -1802,7 +1926,7 @@ function ownIn(m: Matter, number: number, at: Span): Matter {
   return { ...rest, layers, color: encoded(lo.map((x, i) => x + share * ((hi[i] as number) - x)) as Rgb) };
 }
 /** What a plant looks like: its leaves, needles or fronds; its bark; what its foliage turns to in autumn, nothing if it
- * does not; the share of it that falls; a reed's plume. Each a colour and the light it lets by, between two. */
+ * does not; the share of it that falls; a plant's plume. Each a colour and the light it lets by, between two. */
 export interface Look {
   foliage: { color: Ends; transmission: Ends };
   bark?: { color: Ends; transmission: Ends };
@@ -1824,12 +1948,12 @@ function lookOf(v: Obj, kind: Plant['kind'], at: Span, wrong: ReturnType<typeof 
       return wrong(n, `${n} that lets no light by`, `${n} = matter(color(0.55, 0.01, 60°, 1), 0.9, 0)`);
     return m;
   };
-  const foliage = (kind === 'reed' ? solid : matter)('foliage');
+  const foliage = (kind === 'plant' ? solid : matter)('foliage');
   if (kind === 'fern') return { foliage, leafFall: 0 };
-  const turned = (kind === 'reed' ? solid : matter)('autumn');
+  const turned = (kind === 'plant' ? solid : matter)('autumn');
   // (its autumn is its own foliage: it does not turn)
   const autumn = JSON.stringify(turned) === JSON.stringify(foliage) ? {} : { autumn: turned };
-  if (kind === 'reed') return { foliage, ...autumn, plume: matter('plume'), leafFall: 0 };
+  if (kind === 'plant') return { foliage, ...autumn, plume: matter('plume'), leafFall: 0 };
   const leafFall = between(v, 'leafFall', [0, 1], 'none', at, wrong, 'leafFall = 1');
   return { foliage, ...autumn, bark: solid('bark'), leafFall };
 }
@@ -1970,7 +2094,20 @@ function thingOf(
   }
   const number = numberOf(v, path, at);
   const height = metres('height', 'height = 1m');
-  if (kind === 'fern' || kind === 'shrub' || kind === 'reed') {
+  if (kind === 'plant') {
+    const water = given(v, 'aboveWater', at);
+    if (water?.t !== 'range' || water.dim !== 'length')
+      return wrong('aboveWater', 'a range of heights over the water', 'aboveWater = 0.1m..100m');
+    const name = given(v, 'name', at);
+    if (name?.t !== 'str') return wrong('name', 'a name', 'name = "Reed"');
+    return {
+      plant: {
+        ...{ kind, name: name.v, x, z, height, width: metres('width', 'width = 1m'), number },
+        ...{ aboveWater: [water.lo, water.hi], look: lookOf(v, kind, at, wrong), ...madeOf(v, at, wrong) },
+      },
+    };
+  }
+  if (kind === 'fern' || kind === 'shrub') {
     const count = kind === 'fern' ? 'fronds' : 'stems';
     const n = wholeOf(v, count, 1, at, wrong);
     const body = { x, z, height, width: metres('width', 'width = 1m'), number };
@@ -1993,6 +2130,108 @@ function thingOf(
   return {
     plant: { kind, x, z, height, crownWidth, crownBase, habit: known, stems, number, look: lookOf(v, kind, at, wrong) },
   };
+}
+/** what the kernel gives a plant's program itself, beside `finest` */
+const COMMON = ['height', 'width', 'number', 'finest'];
+/**
+ * A plant's `contents` as a program (later.ts) that draws it with a pen, once for all that are written alike, and the
+ * numbers of its own that this one runs it with.
+ */
+function madeOf(
+  v: Obj,
+  at: Span,
+  wrong: ReturnType<typeof wrongIn>,
+): { program: string; given: Record<string, number> } {
+  const list = lookup(v, 'contents');
+  if (!list?.expr)
+    return wrong('contents', 'contents: the strands and shoots it is made of', 'contents = [strand {...}]');
+  const from = list.span;
+  const own = memberNames(v).flatMap((n): [string, Num][] => {
+    if (n === 'number' || n === 'contents') return [];
+    const x = lookup(v, n)?.kind === 'input' ? given(v, n, at) : undefined;
+    if (x?.t === 'num' && !Number.isFinite(x.v)) return wrong(n, `"${n}" to be a number, and it is ${x.v}`, `${n} = 1`);
+    return x?.t === 'num' ? [[n, x]] : [];
+  });
+  const number = (o: Obj, n: string, dim: Dim): string => {
+    const x = settled(read(o, n, from));
+    if (x.t !== 'num' || x.dim !== dim)
+      return fail(
+        'type-mismatch',
+        lookup(o, n)?.span ?? from,
+        `Expected ${DIMS[dim]}, found ${describe(x)}.`,
+        'Give one.',
+      );
+    return codeOf(x);
+  };
+  /** east, up and south of its foot */
+  const place = (o: Obj, n: string): string => {
+    const p = settled(read(o, n, from));
+    if (p.t !== 'place')
+      return fail(
+        'type-mismatch',
+        lookup(o, n)?.span ?? from,
+        `Expected a place, found ${describe(p)}.`,
+        'Use place().',
+      );
+    const [x, z, h] = partsOf(p);
+    return [x, h ?? num(0), z].map(codeOf).join();
+  };
+  let limbs = 0;
+  const draw = (one: Value, limb: string): void => {
+    let piece: (typeof PIECES)[number] | undefined;
+    for (let l = one.t === 'obj' ? one : null; l && !piece; l = l.base) piece = pieceForms.get(l);
+    if (one.t !== 'obj' || !piece)
+      fail(
+        'type-mismatch',
+        from,
+        `A plant is made of strands and shoots, not ${describe(one)}.`,
+        'Write strand {...}.',
+      );
+    if (piece === 'shoot') {
+      doing(
+        `pen.shoot([${place(one, 'where')}],[${place(one, 'toward')}],${number(one, 'length', 'length')},${limb},` +
+          `${number(one, 'starts', 'length')});`,
+      );
+      return;
+    }
+    const line = read(one, 'through', from);
+    if (line.t === 'many' || line.t === 'either')
+      fail('type-mismatch', from, `A strand's places can't be ${describe(line)}.`, 'Count them by a plain number.');
+    if (line.t !== 'list' || line.items.length < 2)
+      fail('type-mismatch', from, 'A strand runs through two places or more.', 'through = [{ where; width }, ...]');
+    const knots = line.items.map((k) =>
+      k.t === 'obj'
+        ? `[[${place(k, 'where')}],${number(k, 'width', 'length')}]`
+        : fail('type-mismatch', from, `A strand runs through { where; width }, not ${describe(k)}.`, 'Give both.'),
+    );
+    const inside = read(one, 'contents', from);
+    const holds = inside.t !== 'list' || inside.items.length > 0;
+    const held = holds ? `limb${limbs++}` : limb;
+    const how = [number(one, 'starts', 'length'), number(one, 'pace', 'none')].join();
+    doing(`${holds ? `const ${held}=` : ''}pen.strand([${knots.join()}],${limb},${how},${holds});`);
+    through(inside, (x) => draw(x, held));
+  };
+  if (given(v, 'finest', at))
+    wrong('finest', 'no finest written: it is given one, by how far off it stands', 'no finest in it');
+  const open = {
+    number: 'none' as Dim,
+    finest: 'length' as Dim,
+    ...Object.fromEntries(own.map(([n, x]) => [n, x.dim])),
+  };
+  try {
+    const program = programOf(open, (numbers) => {
+      const one = newObj(v);
+      for (const [n, x] of Object.entries(numbers)) {
+        one.members.set(n, { kind: 'input', span: from, env: { parent: null } });
+        one.cache.set(n, x);
+      }
+      through(read(one, 'contents', from), (x) => draw(x, '-1'));
+    });
+    return { program, given: Object.fromEntries(own.filter(([n]) => !COMMON.includes(n)).map(([n, x]) => [n, x.v])) };
+  } catch (e) {
+    if (e instanceof FieldError) return fail('bad-call', from, `${e.message}.`, 'Work it out from what is known.');
+    throw e;
+  }
 }
 /** a number a form gives that must lie between two others, in the unit it is written in */
 const between = (
@@ -2047,7 +2286,7 @@ function laidOnce(asked: Parameters<typeof lay>[0]): ReturnType<typeof lay> {
 function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
   const wrong = wrongIn(v, 'population', path, at);
   const of = given(v, 'of', at);
-  const written = 'something that stands in a place: a rock, a tree, a fern, a shrub or a reed';
+  const written = 'something that stands in a place: a rock, a tree, a fern, a shrub or another plant';
   if (of?.t !== 'obj') return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   if (lookup(of, 'of')) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   for (const n of ['where', 'number'])
@@ -2090,6 +2329,13 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
       Record<string, number>;
     for (const n of ['width', 'crownWidth', 'crownBase'] as const)
       if (typeof out[n] === 'number') (out as Record<string, number>)[n] = (out[n] as number) * l.scale;
+    // (and all the lengths a plant has of its own)
+    const own = (one as { given?: Record<string, number> }).given;
+    const isLength = (n: string): boolean => (read(of, n, at) as Num).dim === 'length';
+    if (own)
+      Object.assign(out, {
+        given: Object.fromEntries(Object.entries(own).map(([n, x]) => [n, isLength(n) ? x * l.scale : x])),
+      });
     return out;
   };
   return 'plant' in thing
@@ -2477,6 +2723,7 @@ export function isNamed(scene: Obj, name: string): boolean {
  * form's.
  */
 export function readLine(scene: Obj, now: Weather, line: string): Leaf | Addition {
+  afresh();
   const { lets, scene: said, span } = parse(line);
   const eg = 'Write a leaf, such as weather { mist = 0.6 } or moment { hour = 21 }.';
   if (lets[0]) fail('not-yet', lets[0].span, 'A line said to a scene is one expression, with no let.', eg);
@@ -2621,6 +2868,7 @@ function viewsIn(scene: Obj, at: Span): World['views'] {
   });
 }
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
+  afresh();
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
     const v = read(o, name, at);
