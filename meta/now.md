@@ -8,7 +8,7 @@
 
 - **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
-  `meta/vision-log.md`. Arising scores 1, 1, 2, 1, 2, 2.
+  `meta/vision-log.md`. Arising scores 1, 2, 2, 1, 2, 2.
 - **The site has a new look,** with seasons and hours that change (Vajra, ff1836e7): `meta/design/shore.md`. Vajra is done
   and holds no files. Left open: on wide windows the far-right mountains are a mirror image.
 - **Claude Code and Codex share one set of instructions, skills and reviewers,** and this note. `npm run agents` checks it.
@@ -36,7 +36,8 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
 - **Done, round 3's move 1:** words stand in the scene (`src/arising/words.js`); “here” is in the far meadow.
 - **Done, move 2:** a stone bends into words where it stands (`src/arising/bending.js`): seed, Becoming, Still.
 - **Done, move 3, for words:** `words { text = "open" }` said to the scene stands there; the answer says where. Trees, rocks: not yet.
-- **Next:** the fourth review, by a fresh reviewer; then its moves.
+- **Done: the fourth review.** Its moves and faults are round 4, from `meta/vision-log.md`. **Next:** move 1, a said line
+  becomes a part of the scene.
 
 ## Waiting for Shawn
 

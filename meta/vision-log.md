@@ -3,6 +3,41 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-25 · d2a40e60 · the fourth entry
+
+**Closer, in what can be said and in one becoming. Ideas 1, 4 and 6 stand still.** Two rounds went to one kind of thing:
+words. By a fresh Orin. Scores 1, 2, 2, 1, 2, 2 (before: 1, 1, 2, 1, 2, 2).
+
+- 1, opening: “here” comes from the mind, but reads as grey signage behind a pine. Nothing comes from the body. A line of
+  code still lies over the picture. A 2: something from the body arises unasked, written in the scene.
+- 2, said (1 → 2): a memory is placed by saying it, and the answer says where. A 3: “make it rain” gets a useful answer;
+  what was said can be named, changed and removed.
+- 3, becoming: three stones nobody paired became one solid “home”. Eleven became gold beads, as did a birch. A 3: a tree
+  goes too, with its shadow.
+- 4, meeting: a birch in mid-river or inside the mushroom is accepted without a word. So are words through the mushroom. A
+  2: they settle beside, or you are told.
+- 5, language: a lantern is still refused, for want of `max`. A 3: it can be written from the errors alone.
+- 6, work: 60 pictures a second, 0 with motion reduced, 1.1 s, 6.3 MB. Worse: programs 78 to 83, graphics lines 5,122 to
+  5,398, the evaluator 3,334 to 3,526.
+
+**In the way:** a said thing never joins the scene. It has no name, can't become, and goes on reload.
+
+**Moves:** 1, a said line becomes a part of the scene: `part memory = words { … }` survives a reload, `becoming { from =
+memory; to = stars }` takes it, and `mushroom { where = @N/6m }` stands by the same path. 2, one check of what is already
+there, for everything placed. 3, something from the body at the opening, from a leaf that exists; done when a stranger names
+it from ten seconds of it. **Wild idea:** a word that is only a shadow, which a low sun writes on the grass. **Stop:**
+features for words alone, bending for rocks alone, polishing the field.
+
+**Faults:** words with no room left stand on others; a person or a rock isn't counted as in the way; words said after a
+`view` stand where one was looking before; over four stones, bending turns to drops untold; “make it rain” is answered “A
+document is lets, then one final expression”; “becoming began.” doesn't say what becomes what; keeping a note takes the
+refused line out of the history.
+
+**Probes new here:** on a phone, “open”, “listen”, then “we swam here”: the third lands on the first. `words { text = "in
+rock"; where = @38°/13m }`: no warning. `becoming { from = rocks.inTheMeadow; to = words { text = "home" } }`: solid letters;
+the same from `rocks.byTheRiver` and `ottawa.birchNear`: gold beads. `becoming { from = thought; to = stars }` and `rock {
+where = @N/12m }`: refused.
+
 ## 2026-12-25 · 4a29a38e · the third entry
 
 **Slightly closer, in becoming and in what can be said. The opening has drifted:** its one new thing is a line of code over

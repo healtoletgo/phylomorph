@@ -590,3 +590,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | Words that stand in the scene, before publishing | 60,467 | vision |
 | 2026-12-25 | orin (Opus) | One conversation with many views, before publishing | 77,210 | vision |
 | 2026-12-25 | orin (Opus) | Words said into the scene, before publishing | 72,386 | vision |
+| 2026-12-25 | orin (Opus) | The fourth vision review | not reported | vision |
