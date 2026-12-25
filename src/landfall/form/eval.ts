@@ -1412,7 +1412,7 @@ export interface World {
   /** what can be begun from the page's own menu: the prelude's scores, in any world, and this one's own */
   scores: { anywhere: Leaf[]; here: Leaf[] };
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
-  rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
+  rocks: { radii?: number[]; x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
   whitewater: WhitewaterStroke[];
   /** the people the scene writes, and the seeds that open into leaves */
   people: Person[];
@@ -1610,6 +1610,49 @@ export interface Region {
 function regionsOf(v: Obj, at: Span, o: Spot = EYE): Region[] {
   return regionsIn(v, at).map((one) => (one.r < 1e6 ? { ...one, x: one.x + o.x, z: one.z + o.z } : one));
 }
+// A radius at each height. Join 128 equal intervals by straight lines. The page revolves
+// these samples, and the same widest ring bounds the form when it becomes another.
+function profileOf(v: Obj, at: Span) {
+  if (kindOf(v) || !lookup(v, 'radius') || !lookup(v, 'height') || !lookup(v, 'where')) return;
+  if (objParts(v).length)
+    return fail(
+      'type-mismatch',
+      at,
+      'A form with a radius and a height is a round thing itself, so it cannot carry parts.',
+      'Write its radius and height in a part of their own, beside the others.',
+    );
+  const h = given(v, 'height', at);
+  const radius = given(v, 'radius', at);
+  const span = lookup(v, 'radius')?.span ?? at;
+  if (h?.t !== 'num' || h.dim !== 'length' || !Number.isFinite(h.v) || h.v <= 0)
+    return fail('type-mismatch', at, 'A round form needs a positive height.', 'Write height = 1m.');
+  if (!radius || (radius.t === 'fn' && radius.params.length !== 1))
+    return fail('type-mismatch', span, 'Give a radius or a function of one height.', 'Write radius = (y) => 2cm.');
+  const radii = Array.from({ length: 129 }, (_, i) => {
+    const y = (h.v * i) / 128;
+    const r =
+      radius.t === 'fn'
+        ? evalExpr(radius.body, {
+            vars: new Map<string, Value>([[radius.params[0] as string, { t: 'num', dim: 'length', v: y }]]),
+            parent: radius.env,
+          })
+        : radius;
+    if (r.t !== 'num' || r.dim !== 'length' || !Number.isFinite(r.v) || r.v < 0)
+      return fail(
+        'type-mismatch',
+        span,
+        `At a height of ${Number(y.toPrecision(3))} m the radius must be a length of 0 or more, and it is ${
+          r.t === 'num' && r.dim === 'length' ? `${Number(r.v.toPrecision(3))} m` : describe(r)
+        }.`,
+        'Write a formula that stays at 0 or over, as radius = (y) => 2cm.',
+      );
+    return r.v;
+  });
+  const width = 2 * Math.max(...radii);
+  if (!width) return fail('type-mismatch', span, 'Every radius is zero.', 'Give the form some width, as radius = 2cm.');
+  return { height: h.v, width, radii };
+}
+
 function regionsIn(v: Obj, at: Span): Region[] {
   const has = (n: string): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
   const metres = (n: string): number | undefined => {
@@ -1643,6 +1686,8 @@ function regionsIn(v: Obj, at: Span): Region[] {
   const where = has('where');
   const carries = carriesFrom(v, at);
   if (where?.t === 'place' && !carries) {
+    const profile = profileOf(v, at);
+    if (profile) return [standing({ x: where.x, z: where.z, ...profile })];
     const height = metres('height');
     const radius = metres('radius');
     if (height === undefined) return radius === undefined ? [] : [{ x: where.x, z: where.z, r: radius, on: 'land' }];
@@ -2401,6 +2446,24 @@ function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
     opening: lookup(scene, 'opening') ? openingOf(part(scene, 'opening'), at) : undefined,
   };
 }
+function placedProfile(v: Obj, path: string, own: Span, from: Spot): Rock | undefined {
+  const profile = profileOf(v, own);
+  if (profile) {
+    const where = given(v, 'where', own);
+    if (where?.t !== 'place' || where.h !== undefined)
+      fail('type-mismatch', own, `Give ${path} a place on the ground.`, 'Write where = @N/10m.');
+    const number = numberOf(v, `${path}`, own);
+    return {
+      ...profile,
+      x: from.x + where.x,
+      z: from.z + where.z,
+      number,
+      matter: ownIn(matterIn(v, 'matter', path, own), number, own),
+    };
+  }
+
+  return undefined;
+}
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
@@ -2473,6 +2536,11 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
         alone('a meadow');
         stands.push(standOf(v, `${path}${n}`, at));
+        continue;
+      }
+      const profile = placedProfile(v, `${path}${n}`, own, from);
+      if (profile) {
+        rocks.push(profile);
         continue;
       }
       const thing = thingOf(v, `${path}${n}`, own, undefined, from);

@@ -132,6 +132,22 @@ test('an object with a place carries its parts', () => {
   wrongly(`part a = object { input where: Place = @N/9m; part pin = ${pin} }`, /can't carry yet/);
   wrongly(`part a = object { input where: Place = @N/9m/2m; part b = ${pin} }`, /not a place on the ground/);
 });
+test('a form gives its shape as a radius at each height', () => {
+  const round = (radius, more = 'height = 1m') =>
+    `part one = object { input where: Place = @N/10m; let ${more}; let radius = ${radius}; let matter = plain }`;
+  const { rocks } = withLeaf('bell { name = "B" }', '', round('(y) => 20cm * (1 - y / height)'));
+  assert.equal(rocks.length, 1);
+  assert.deepEqual([rocks[0].height, rocks[0].width, rocks[0].radii.length], [1, 0.4, 129]);
+  assert.deepEqual([rocks[0].radii[64], rocks[0].radii[128]], [0.1, 0]);
+  assert.equal(withLeaf('bell { name = "B" }', '', round('30cm')).rocks[0].width, 0.6, 'a pillar');
+  const wrongly = (part, says) => assert.throws(() => withLeaf('bell { name = "B" }', '', part), says);
+  wrongly(round('(y) => 10cm - y'), /At a height of 0\.1\d* m the radius must be a length of 0 or more, and it is -/);
+  wrongly(round('(y) => 3'), /must be a length/);
+  wrongly(round('0cm'), /Every radius is zero/);
+  wrongly(round('20cm', 'height = 0m'), /positive height/);
+  const extra = 'height = 1m; part two = rock { where = @N/1m; height = 1m; width = 1m }';
+  wrongly(round('20cm', extra), /cannot carry parts/);
+});
 test('a point one sees is told from what is beside it', () => {
   const some = Array.from({ length: 300 }, (_, i) => ({
     x: (i * 37) % 211,

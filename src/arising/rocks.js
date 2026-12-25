@@ -383,18 +383,69 @@ export function icosphere(depth) {
       ];
     });
   }
-  return { ways: Float32Array.from(ways.flatMap((p) => [...p, 0])), triangles: Uint16Array.from(faces.flat()) };
+  return {
+    corners: ways.length,
+    ways: Float32Array.from(ways.flatMap((p) => [...p, 0])),
+    triangles: Uint16Array.from(faces.flat()),
+  };
 }
 
+// Revolve the scene's radius at each height. A ring of zero radius closes each end.
+// Use the same corner layout, lighting, shadow, depth and departure as the baked meshes.
+const sides = 96;
+function revolved(r, land) {
+  const base = land.height(r.x, -r.z) - land.eye;
+  const rings = [0, ...r.radii, 0];
+  const last = rings.length - 1;
+  const y = (i) => r.height * Math.min(1, Math.max(0, (i - 1) / (last - 2)));
+  const data = new Float32Array(rings.length * sides * 8);
+  for (let i = 0; i <= last; i++) {
+    const a = Math.max(0, i - 1),
+      b = Math.min(last, i + 1);
+    const slope = Math.atan2(rings[a] - rings[b], y(b) - y(a));
+    for (let j = 0; j < sides; j++) {
+      const angle = (j * 2 * Math.PI) / sides;
+      const x = Math.cos(angle),
+        z = Math.sin(angle);
+      data.set(
+        [
+          r.x + x * rings[i],
+          base + y(i),
+          r.z + z * rings[i],
+          Math.floor((4096 * y(i)) / r.height) + 0.75,
+          x * Math.cos(slope),
+          Math.sin(slope),
+          z * Math.cos(slope),
+          128,
+        ],
+        8 * (i * sides + j),
+      );
+    }
+  }
+  return data;
+}
+function surfaceOf(rows) {
+  const triangles = [];
+  for (let i = 0; i < rows - 1; i++)
+    for (let j = 0; j < sides; j++) {
+      const a = i * sides + j,
+        b = i * sides + ((j + 1) % sides);
+      triangles.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  return { triangles, corners: rows * sides };
+}
 function meshesOf(rocks) {
   // the rocks by the depth of their mesh, each depth's corners one run of the forms
   let corner = 0;
   let index = 0;
-  const meshes = Array.from({ length: MAX_DEPTH + 1 }, (_, d) => ({ d, rocks: rocks.filter((r) => depthOf(r) === d) }))
+  const meshes = Array.from({ length: MAX_DEPTH + 2 }, (_, d) => ({
+    d,
+    rocks: rocks.filter((r) => (r.radii ? MAX_DEPTH + 1 : depthOf(r)) === d),
+  }))
     .filter((m) => m.rocks.length > 0)
     .map((m) => {
-      const { ways, triangles } = icosphere(m.d);
-      const mesh = { ...m, ways, triangles, corners: ways.length / 4, first: corner, firstIndex: index };
+      const { ways, triangles, corners } = m.d > MAX_DEPTH ? surfaceOf(m.rocks[0].radii.length + 2) : icosphere(m.d);
+      const mesh = { ...m, ways, triangles, corners, first: corner, firstIndex: index };
       corner += mesh.corners * m.rocks.length;
       index += triangles.length;
       return mesh;
@@ -404,6 +455,22 @@ function meshesOf(rocks) {
   return { meshes, indices, corner };
 }
 
+function visibleMeshes(meshes, land) {
+  let instance = 0;
+  return meshes.flatMap((m) =>
+    m.rocks.flatMap((r, k) => {
+      const [out, tall] = [0.9 * r.width, 1.6 * r.height + 0.4 * r.width]; // the most a shape reaches, with its lean
+      const [east, up, north] = [r.x, land.height(r.x, -r.z) - land.eye, -r.z];
+      const rock = {
+        r,
+        draw: [m.triangles.length, 1, m.firstIndex, m.first + k * m.corners, instance++],
+        box: [east - out, east + out, up - tall, up + tall, north - out, north + out],
+        angle: Math.max(r.width, r.height) / Math.max(1e-3, Math.hypot(east, up, north) - out - tall),
+      };
+      return land.hides(east, north, out, up + tall) ? [] : [rock];
+    }),
+  );
+}
 /** The boulders as a layer of the picture. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createRocks(
   { device, code, layout, group, formats, depth, shade, stats, pictureValues },
@@ -470,7 +537,7 @@ export async function createRocks(
   const forms = gpu.buffer({
     label: 'Arising rock forms',
     size: corner * CORNER_BYTES,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   const baking = device.createComputePipelineAsync({
     label: 'Arising rock shapes',
@@ -516,6 +583,11 @@ export async function createRocks(
     pass.setBindGroup(0, group);
     const held = [];
     for (const m of meshes) {
+      if (!m.ways) {
+        for (const [i, r] of m.rocks.entries())
+          device.queue.writeBuffer(forms, (m.first + i * m.corners) * CORNER_BYTES, revolved(r, land));
+        continue;
+      }
       const mesh = new ArrayBuffer(32);
       new Uint32Array(mesh).set([m.corners, m.rocks.length, m.first, 0, seed]);
       new Float32Array(mesh)[3] = 1.1 / 2 ** m.d;
@@ -537,20 +609,7 @@ export async function createRocks(
     pass.end();
     device.queue.submit([encoder.finish()]);
     for (const buffer of held) gpu.free(buffer);
-    let instance = 0;
-    standing = meshes.flatMap((m) =>
-      m.rocks.flatMap((r, k) => {
-        const [out, tall] = [0.9 * r.width, 1.6 * r.height + 0.4 * r.width]; // the most a shape reaches, with its lean
-        const [east, up, north] = [r.x, land.height(r.x, -r.z) - land.eye, -r.z];
-        const rock = {
-          r,
-          draw: [m.triangles.length, 1, m.firstIndex, m.first + k * m.corners, instance++],
-          box: [east - out, east + out, up - tall, up + tall, north - out, north + out],
-          angle: Math.max(r.width, r.height) / Math.max(1e-3, Math.hypot(east, up, north) - out - tall),
-        };
-        return land.hides(east, north, out, up + tall) ? [] : [rock];
-      }),
-    );
+    standing = visibleMeshes(meshes, land);
   }
   function solid(pass, format) {
     if (!standing) throw new Error('Rocks: set the land (setLand) before drawing them.');

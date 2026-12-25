@@ -48,6 +48,8 @@ type Lead = {
   codex?: { pane: string; thread: string };
   /** when Claude's usage is back, ms; none when it isn't short of it */
   resetsAt?: number;
+  /** Shawn said not to wake Codex: Claude works alone until this is taken out of the record */
+  alone?: boolean;
   /** what went wrong while Codex led, until the lead is taken again */
   error?: string;
 };
@@ -257,6 +259,8 @@ const codexWords = (why: string, back: number | undefined, name: string): string
     .join(' ');
 };
 async function toCodex(lead: Lead, why: string, least: number): Promise<Lead> {
+  if (lead.alone)
+    throw new Error(`Shawn said not to wake Codex. When he says otherwise, take "alone" out of ${RECORD}`);
   const spent = codexSpent();
   if (spent && spent.used >= SPENT)
     throw new Error(
@@ -363,6 +367,7 @@ function report(): string {
   const heard = existsSync(HEARD) ? statSync(HEARD).mtimeMs : 0;
   if (lead.lead === 'Claude' && Date.now() - heard > 1800000)
     lines.push(`NOT WATCHED: the hook that warns Claude ${heard ? `last ran ${clock(heard)}` : 'has never run'}`);
+  if (lead.alone) lines.push('Codex is not to be woken: Shawn said so.');
   if (lead.error) lines.push(`WRONG: ${lead.error}`);
   else if (lead.lead === 'Codex')
     lines.push(
@@ -412,6 +417,7 @@ async function hook(): Promise<void> {
       );
     return;
   }
+  if (lead.alone) return;
   for (const [name, one] of usage()) {
     const passed = LOW[name].filter((least) => one.used_percentage >= least).at(-1);
     if (passed && once(`low ${name} ${one.resets_at} ${passed}`))

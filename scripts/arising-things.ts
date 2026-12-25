@@ -83,11 +83,15 @@ export async function things(): Promise<{
     // (those the scene places one by one stand whatever the ground: standing.ts)
     plants,
     looks: [...looks.keys()].map((said) => JSON.parse(said)),
-    rocks: w.rocks.map(({ matter, ...rock }) => ({
-      ...rounded(rock),
-      colour: matter.color,
-      roughness: matter.roughness,
-    })),
+    rocks: w.rocks.map(({ matter, ...rock }) => {
+      // (its look is a rock's, which lets no light through: said here, and not left out without a word)
+      if (matter.transmission > 0)
+        throw new Error(
+          `A ${rock.radii ? 'round thing' : 'rock'} ${rock.height} m high is made of matter that lets light through, ` +
+            'and nothing draws that yet. Write 0 for its transmission: matter(color(...), 0.7, 0).',
+        );
+      return { ...rounded(rock), colour: matter.color, roughness: matter.roughness };
+    }),
   };
   // (from the numbers as the page gets them)
   const covered = await cover({ ...json, strokes: json.water.strokes });

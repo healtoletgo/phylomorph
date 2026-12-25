@@ -12,6 +12,27 @@ let coastView = view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov 
 let refuge = view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55° }
 let hillside = view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° }
 let mossStone = matter(color(0.39, 0.055, 114°, 1), 0.89, 0)
+// a mushroom: a stem and a cap, each a height and how wide it is at each height
+let mushroom = object {
+  input where: Place
+  input height: Length = 68cm
+  part stem = object {
+    input where: Place = @N/0m
+    let height = 0.8 * mushroom.height
+    let radius = (y) => 5cm + 3cm * (1 - y / height) * (1 - y / height)
+    let matter = matter(color(0.86, 0.03, 90°, 1), 0.7, 0)
+  }
+  part cap = object {
+    input where: Place = @N/0m
+    let height = mushroom.height
+    let square = (x) => x * x
+    let eighth = (x) => square(square(square(x)))
+    // nothing up to its rim, at 0.6 of the height, then a dome
+    let under = (t) => 1 / (1 + square(eighth(0.6 / t)))
+    let radius = (y) => 0.5 * height * under(y / height + 0.001) * (1 - eighth(y / height))
+    let matter = matter(color(0.6, 0.19, 32°, 1), 0.5, 0)
+  }
+}
 // three stones that keep company; wherever they are put, their own places are measured from there
 let stones = object {
   input where: Place
@@ -247,6 +268,7 @@ world {
 
   // Rocks stand where they are written, on the ground.
   part rocks = object {
+    part byTheStones = mushroom { where = @38°/13m }
     part inTheMeadow = stones { where = @44°/14m }
     part aboveTheSea = stones { where = @252°/16m }
     part onTheHills = object {

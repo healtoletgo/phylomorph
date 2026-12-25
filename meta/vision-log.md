@@ -3,6 +3,23 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-25 · since the second entry
+
+**All three moves are made, in their smallest forms, and the wild idea is tried.** Bardo's account, not a review: no scores.
+
+- Move 3: `say` takes any leaf, and a visitor has a field to say it in.
+- Move 2 (Codex): the river and the rocks part as their drops leave, and gather as they return. Other things still shed drops.
+- Move 1 (Codex, then Bardo): an object with a height and a radius, which may be a formula, is a round thing that stands
+  there. The scene's mushroom is two of them. It can be carried, and it can become: `becoming { from = rocks.byTheStones; to =
+  words { text = "cap" } }` takes the mushroom away and brings it back. The two old mushroom probes still ask for a form
+  that isn't written there.
+
+**The wild idea, tried for an hour: yes.** One compiled program bends a stone into the word “home”, with no drops and no
+fade. The stone stretches to the word's box, and the letters come out of it from left to right. At 1179 × 2556 on this Mac,
+eight moments took 0.5 to 1.6 ms each; the test asked for under 3. The program builds in 0.2 s, and the word's distances
+are worked out from the browser's own letters in 19 ms. In every moment one can see which stone becomes which letter. Not
+tried: a phone, a source that isn't already a formula (a tree, the river), the scene's own light and depth.
+
 ## 2026-12-25 · d477f0f3 · the second entry
 
 **Slightly closer: in the language and at rest, not in becoming.** Move 3 of the first round served its number more than the

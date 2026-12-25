@@ -34,10 +34,10 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
   Idea 3 closer. Shadows remain. The water layer draws one river, so a source must cover all its authored knots.
   Other regions still shed drops. The library declaring its own regions remains open.
 - **Done: a field at the foot of the scene, where a visitor says a line** (Shawn asked, 2026-12-25): `src/arising/say-field.js`.
-- **Next: finish move 1.** Codex had it nearly done when its usage ran out: a radius that is a length or a function of the
-  height, which the page revolves; a mushroom by the stones. It is on the branch `codex-mushroom` (one commit, on 9d3de54b):
-  `git cherry-pick -n -m 1 codex-mushroom`. Its design was approved by Orin; its last review never came. Look, check, review, publish.
-- Then the wild idea (stone to “home” without drops), check the outstanding probes, then the third review, by someone who didn't write the code, and round again.
+- **Done: move 1,** a shape said as a formula: the mushroom by the stones, two round things (`meta/design/brought-forward.md`).
+- **Done: the wild idea's test, and it passed** (`meta/vision-log.md`): a stone bends into “home” with no drops, under 2 ms.
+- **Next: the third review,** by someone who didn't write the code. Then round 3 from its moves; bending one thing into
+  another in the scene itself is the likely first.
 
 ## Waiting for Shawn
 
@@ -56,6 +56,7 @@ None.
 
 ## Traps
 
+- **Shawn, 2026-12-25: don't wake Codex; Claude goes on alone.** `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
 - `docs/phylomorph/landfall/meadow/` and `landfall/next/*` show as new files. They are built output: don't commit them.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung
   again. Stop browser work and tell Shawn.
