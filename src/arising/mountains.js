@@ -206,7 +206,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       if (rest.on && windClock.held === null) rest.missed += Math.max(0, at - windClock.at);
       rest.on = still();
       const now = windClock.held ?? clock() - rest.missed;
-      const speed = windSpeed + windClock.breath;
+      // (a breath in draws the air back, and in still air there is none to draw)
+      const speed = Math.max(0, windSpeed + windClock.breath);
       if (windClock.held === null) windClock.gone += speed * Math.max(0, now - windClock.at);
       windClock.at = now;
       model.setWind(now, speed, windFrom, windGust, windClock.held === null ? windClock.gone : speed * now);
@@ -292,6 +293,19 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let selected = 0; // each selection's own number, so that a late answer is known
   /** what stands there, things.json's, once it has come */
   let world = /** @type {any} */ (null);
+  /** the trunks near by, until others stand @type {import('./room.js').Body[] | null} */
+  let near = null;
+  /** The trees that are placed one by one: a trunk is in the way, and its leaves are looked through (room.js, leafAlong). */
+  const trunks = () => {
+    const all =
+      near ??
+      world.plants
+        .filter((of, i) => of.kind === 'tree' && (of.written || i >= (authored?.plants ?? Infinity)))
+        .filter(({ x, z }) => Math.hypot(x, z) < 100)
+        .map((of) => ({ x: of.x, z: of.z, height: of.height, width: 0.05 * of.height, is: 'a tree', of }));
+    near = all;
+    return all;
+  };
   /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number, plants: number}} */
   let authored;
   /** the land with its water, once both are there @type {import('./ground.js').Ground | null} */
@@ -454,6 +468,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       bodies: () => [
         ...world.words.map((of) => ({ ...of, width: wideOf(of.text, of.height), is: 'other words', of })),
         ...world.rocks.map((of) => ({ ...of, is: of.radii ? 'something round' : 'a rock', of })),
+        ...trunks(),
         ...world.people.map((of) => ({ x: of.x, z: of.z, width: 0.8, height: 1, is: 'a person', of })),
       ],
     }),
@@ -467,6 +482,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       made['rocks'].add(added.rocks);
       for (const kind of /** @type {const} */ (['words', 'rocks', 'plants']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
+      near = null;
       standing = made.plants.ceiling;
       target.redraw();
       if (shows) picturedTrees();

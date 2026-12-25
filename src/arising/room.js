@@ -60,7 +60,11 @@ export function createRoom({ canvas, land: landNow, leafAlong, bodies }) {
     const ground = land();
     const [foot] = [ground.height(one.x, -one.z) - ground.eye];
     if (ground.hides(one.x, -one.z, 0.5, foot + one.height)) return 'the land';
-    const nearer = standing(one).find((other) => far(other) < far(one) && across(one, 0.6 * wide, other));
+    // (what covers next to nothing of it hides nothing: a trunk before a far tree)
+    const nearer = standing(one).find(
+      (other) =>
+        far(other) < far(one) && other.width / far(other) > (0.08 * wide) / far(one) && across(one, 0.6 * wide, other),
+    );
     if (nearer) return nearer.is;
     const [middle, , right] = ends(one, wide);
     const covered = [-0.9, -0.5, 0, 0.5, 0.9].flatMap((side) =>

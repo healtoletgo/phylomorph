@@ -21,7 +21,9 @@ function placed(thing, made, at) {
   if (thing.placed) return made;
   const [away, way] = [Math.hypot(at.x, at.z), (Math.atan2(at.x, -at.z) * 180) / Math.PI];
   const high = thing.height === null ? `; height = ${short(at.height)}m` : '';
-  return saidIn(made, `where = @${short((way + 360) % 360)}°/${short(away)}m${high}`);
+  const says = `where = @${short((way + 360) % 360)}°/${short(away)}m${high}`;
+  // (a form that takes a place as its input is given it from outside)
+  return /\binput\s+where\b/.test(made) ? `${made} { ${says} }` : saidIn(made, says);
 }
 
 /**

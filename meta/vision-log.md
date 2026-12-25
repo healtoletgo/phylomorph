@@ -3,6 +3,43 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-25 · 03da12b7 · the sixth entry
+
+**Closer: plants join, become and can be said again. But nothing that happens lasts, and a calm evening stops the picture.** By a
+fresh Orin. Scores 1, 2, 2, 2, 2, 2 (before: the same).
+
+- 1, opening: the breath now turns with you. Without its caption it is an orange ball, then a ring, over the mountains for some
+  40 s. A 2: a stranger calls it breath.
+- 2, said: I lived there for 16 lines: dusk, mist, a birch for Anna, her name, stars, dawn, a stone where it stood. `windSpeed =
+  1m/s` froze the picture: 1,036 errors, while `say` went on answering. With 3 m/s it played, but the birch was back by dawn. A 3:
+  that wish ends as wished.
+- 3, becoming: a birch goes, shadow too, and returns within 18 s. `ground.hills` and `sky` are refused. A 3: a hill goes, and what
+  became stays.
+- 4, meeting: a bare birch stands, last time's test for a 3. But “Anna” at its foot is cut by the trunk, untold. A 3: trees count
+  as in the way.
+- 5, language: a cone nobody prepared stood, said live. A lantern still wants `max` and `sqrt`; the errors don't offer `high`. A 3:
+  as before.
+- 6, work: 60 pictures a second, 0 with motion reduced, 1.0 s, 83 programs, 6.3 MB; evaluator 3,580. Adding now holds a picture
+  0.14 s at most, not 1.4.
+
+**In the way:** change is split in two. `becoming` transforms, then undoes itself (`becoming.js:546`). `part b = words { … }` turns
+a birch into a word for good, but in one cut.
+
+**Moves:** 1, saying a part again is its becoming, and stays. Lifts 2 and 3; removes the going home. Done when `part b = words {
+text = "Anna" }` is followed by eye from the birch, and stands after a reload. 2, the evening lasts too: only parts are kept, not
+hour or weather (what lasts is Shawn's to settle). Done when one returns to one's own dusk. 3, the breath ends when anything is
+said. Done when no ball covers the answer. **Wild idea:** in dreams, text changes when you look away. Let a said thing become while
+out of view. An hour: does a stranger, turning back, call it a dream or a fault? **Stop:** more kinds that can be said; polishing
+the ball. Astonishing: aurora and stars over the misted birch. To come back for tomorrow: nothing yet.
+
+**Faults:** wind under 1.2 m/s goes negative on the in-breath (`breathing.js:165`, `mountains.js:209`); `room` leaves out plants
+(`mountains.js:454`); a becoming turns the view unasked, untold; “Write let … outside it”, then `let` is refused (`eval.ts:2470`);
+a said form with `input where` is told “declared twice” (`eval.ts:617`); no line removes a thing; “in other words” doesn't say whose.
+
+**Probes new here:** `weather { windSpeed = 1m/s }` during the breath. `part b = words { text = "birch"; height = 3m }` over a birch.
+`object { let where = @12°/9m; let height = 2m; let radius = (y) => 0.3m * (1 - y / height) + 0.02m; let matter = mossStone }`:
+stands. `breathing { count = 0 }`: refused. Not checked: a real phone, sound, bench, a reload, Remove.
+
 ## 2026-12-25 · 23607f4d · the fifth entry
 
 **Slightly closer: said things now join, last and become. The opening gained an animated guide, not a body.** By a fresh

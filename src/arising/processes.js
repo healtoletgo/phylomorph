@@ -21,7 +21,7 @@ import { createTime } from './time.js';
  * `ahead`: it sounds ahead, so it may be begun before its time is 0. `controls` are those of every one of its kind.
  * @typedef {{needs: Thing[], uses: Thing[], ahead?: boolean, controls?: HTMLInputElement[],
  *   begin: (of: any, state: any, view: View, with_: With) => Playing | {hidden: string}}} Kind
- * @typedef {import('./owners.js').Owner & {kind: string, time: import('./time.js').Time, playing: Playing, stopped: boolean}} Process
+ * @typedef {import('./owners.js').Owner & {kind: string, time: import('./time.js').Time, playing: Playing, stopped: boolean, unasked?: boolean}} Process
  */
 
 /**
@@ -137,7 +137,7 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
         unasked ? things.filter((thing) => thing !== 'view') : things;
       /** @type {Process} */
       const one = {
-        ...{ kind, name, time, playing, stopped: false, needs: has(playing.needs ?? layer.needs) },
+        ...{ kind, name, time, playing, unasked, stopped: false, needs: has(playing.needs ?? layer.needs) },
         uses: has(playing.uses ?? layer.uses),
         lost(thing, to) {
           if (one.stopped) return;
@@ -156,6 +156,10 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
       if (playing.step) alone(one, playing.step);
       if (playing.view) lead(one, playing.view);
       return '';
+    },
+    /** Someone has said or begun something of their own: what no one began ends, and is out of their way. */
+    giveWay() {
+      for (const one of going()) if (one.unasked) stop(one, `${one.name} ended, for something was said.`);
     },
     /** Stop the newest that is not stopped yet. Whether there was one. */
     stopNewest() {

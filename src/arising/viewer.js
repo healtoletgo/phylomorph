@@ -797,6 +797,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       throw refuse(`The language did not load, so the line was not read. Say it again. ${error}`, error);
     });
     if (busy) throw refuse('A benchmark is running. Say the line when it is done.');
+    play.processes.giveWay();
     return read(line, by);
   }
   if (runtime.written && definition.wind) consciousness.listens(say);

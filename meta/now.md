@@ -24,18 +24,17 @@
 3. Review again by `meta/review.md`: are we closer, or did we drift? Log it with scores and probes.
 4. Take the next moves from that review, and go round again, without waiting to be asked.
 
-Rounds 2 and 3 are done, and so is the fourth review; what they left open is in `meta/vision-log.md`. Keep: one conversation,
-many views (Shawn, 2026-12-25). All that is typed and answered is a line in `messages.js`; what shows on screen is one of them.
+Keep: one conversation, many views (Shawn, 2026-12-25). All that is typed and answered is a line in `messages.js`; what shows
+on screen is one of them.
 
-Round 4 is done. **Round 5, from the fifth review** (on top of `meta/vision-log.md`):
+Rounds 2 to 5 are done: plants are said, removed and become; the breath stays before you as you turn; a said thing is changed by
+saying `part` and its name again (`meta/design/said-parts.md`). **Round 6, from the sixth review** (on top of `meta/vision-log.md`):
 
-- **Done:** the picture no longer freezes as a thing is added: the language is read in a worker (`reader.js`, `reading.js`).
-- **Done, move 1:** plants are said, removed and become, as rocks are; the kinds have sizes of their own (`plants-stand.js`,
-  `plants-added.js`). People can't be added yet.
-- **Done, move 2:** the breath stays before you as you turn, swells more, and has no caption (screen readers hear it). No new
-  word: a breathing simply belongs to the view, as the vision has it.
-- **Done, move 3:** a said thing is changed by saying `part` and its name again (`said-lines.js`, `saying-parts.js`).
-- **Now:** the wild idea, a breath only the grass and light show. Then a sixth review by a fresh reviewer.
+- **Tried, not built:** the breath with no ball, shown by the wind (6 m/s less, 9 more) and the light (16% brighter). In film of
+  one picture a second it reads as a cloud passing; the grass's lean doesn't show at that distance. The ball stays.
+- **Done:** move 3 (the opening breath ends when a line is said) and its plain faults.
+- **Now:** its move 1, saying a part again is its becoming, and stays (design to Orin first). Move 2 waits for Shawn: should
+  the hour and weather one left be there on return?
 - **Kept from round 4:** a shadow alone writes words on snow (tried, not built). The person's yoga isn't a score yet.
 
 ## Waiting for Shawn

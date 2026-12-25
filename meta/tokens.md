@@ -596,3 +596,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | `playing`: what a scene opens with | 76,111 | vision |
 | 2026-12-25 | orin (Opus) | Fifth review of Arising | 138,321 | vision |
 | 2026-12-25 | orin (Opus) | A said thing is changed by saying its name again | 66,763 | vision |
+| 2026-12-25 | orin (Opus) | Sixth review of Arising | 144,196 | vision |
