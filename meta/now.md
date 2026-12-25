@@ -6,7 +6,7 @@
 
 ## Where it stands
 
-- **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
+- **The vision page is finished:** `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
   `meta/vision-log.md`. Arising scores 1, 2, 2, 2, 2, 2.
 - **The site's look** is in `meta/design/shore.md`. Left open: on wide windows the far-right mountains are a mirror image.
@@ -19,8 +19,8 @@
 better (`meta/design/changes.md`).** They come before the loop below. Steps 1 to 3 are built: the yoga is a
 score; whatever gives one of the world's values (`src/arising/values.js`) is a change of it; anything that stands says what a touch does
 (`touched`), and a `menu` is a leaf. **Step 4** is
-under way: plants described in the language (step 4 of that page). The reed is a form in the library now, run by `form/later.ts`; next is the birch,
-then the order there. The trees near the Eye must not change. The evaluator has grown with each step: tell Shawn so plainly.
+under way: plants described in the language (step 4 of that page). The reed is live as a form (c2f53c8f), run by `form/later.ts`. Next is the
+birch, which waits for Shawn's answer below. The evaluator grows with each step: say so plainly.
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 
@@ -39,10 +39,11 @@ saying `part` and its name again (`meta/design/said-parts.md`). **Round 6, from 
 - **Done:** move 3 (the opening breath ends when a line is said) and its plain faults.
 - **Not begun:** its move 1, saying a part again is its becoming, and stays (design to Orin first). Move 2 waits for Shawn: should
   the hour and weather one left be there on return?
-- **Kept from round 4:** a shadow alone writes words on snow (tried, not built).
 
 ## Waiting for Shawn
 
+- **May each tree, shrub and fern grow a new arrangement of branches, once, as the reeds did?** Same kind, size, place and colour. Their old
+  shapes hang on the order random numbers were drawn in, which a form doesn't have.
 - The words marked “To choose” at the end of the vision page, above all the language's own name.
 - Whether to delete unused Landfall source and freeze the old studies, and the rest of the plan in
   `meta/history/2026-12-24-intent-review.md`.
