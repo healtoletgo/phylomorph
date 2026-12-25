@@ -50,3 +50,5 @@ target/
 docs/phylomorph/bedrock/
 crates/bedrock/src/generated/
 docs/phylomorph/arising/
+# who leads this minute (scripts/lead.ts)
+.lead.json*

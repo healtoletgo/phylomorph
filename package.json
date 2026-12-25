@@ -32,6 +32,7 @@
     "cost": "node scripts/frame-cost.ts",
     "bench": "node scripts/bench.ts",
     "vision": "node scripts/vision.ts",
+    "lead": "node scripts/lead.ts",
     "now": "node scripts/now.ts",
     "agents": "node scripts/agents.ts",
     "shaders": "node scripts/shaders.ts",

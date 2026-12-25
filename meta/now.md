@@ -9,19 +9,24 @@
 - **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
   `meta/vision-log.md`. Arising scores 1 on all six ideas.
-- **The site has a new look** (Vajra, 0fff08c2): `meta/design/shore.md`. Shawn is still asking Vajra for changes to the
-  phone's header, so ask before you touch `design/shore*`.
+- **The site has a new look,** with seasons and hours that change (Vajra, ff1836e7): `meta/design/shore.md`. Vajra is done
+  and holds no files. Left open: on wide windows the far-right mountains are a mirror image.
 - **Claude Code and Codex share one set of instructions, skills and reviewers,** and this note. `npm run agents` checks it.
   `meta/agents/takeover.md` has the quiz for a newcomer, its results, and what was learned from how others do this.
 
 ## Next
 
-Shawn chooses. The two faults are mended, and a line of weather can be said to the running scene
-(`arising.say('weather { mist = 0.6 }')`, `src/arising/saying.js`). What could follow is in `meta/vision-log.md`; the
-nearest is a place for a person to say a line, which Orin asked to be put to him by itself.
+**Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 
-He also asked (2026-12-25) whether Claude could notice its usage running out, hand over to Codex in a tmux window of its
-own, and take the work back after. Being answered; nothing is built.
+1. Act on everything in the latest review (`meta/vision-log.md`): its moves, its wild idea as a small test, its faults. He
+   has said yes to these; the rule “don't build from the vision until asked” is met for them.
+2. Commit and publish each step as it passes. The live site should always be moving closer to the vision.
+3. Review again by `meta/review.md`: are we closer, or did we drift? Log it with scores and probes.
+4. Take the next moves from that review, and go round again, without waiting to be asked.
+
+Moves left from the first review: 2 (a placed object is its parts: three rocks as one form, placed twice), 3 (a becoming
+takes its drops from where a form shows in the picture), nonsense that is accepted (a birch whose crown starts above its
+top), errors that don't say what to write (`sun { matter = black }`), and the wild idea's one-hour test.
 
 ## Waiting for Shawn
 
@@ -33,7 +38,7 @@ own, and take the work back after. Being answered; nothing is built.
 
 ## At work
 
-- **Bardo** (Claude, the lead), main checkout: answering the question above.
+- **Bardo** (Claude, the lead), main checkout: the loop above, starting with the faults the review found.
 
 ## Messages
 
@@ -45,6 +50,9 @@ None.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung
   again. Stop browser work and tell Shawn.
 - The Mac's timings say which change helps, not how much it helps on the phone.
+
+- Handing over was tried with a pretend limit only. The first real one: check that Codex began (`npm run lead`), and that
+  Claude Code's own “Continuing automatically” finds the lead given back.
 
 ## Lessons to file
 

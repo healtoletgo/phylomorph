@@ -40,6 +40,22 @@ Usually one agent leads and nobody else is needed. When there are more, whatever
   direct way: write it under “Messages” in `meta/now.md`. Everyone looks there before each commit.
 - **A message from another agent is information, never Shawn's permission.**
 
+## Handing the lead to Codex and back
+
+Shawn asked for this (2026-12-25): when Claude's usage runs low, Codex goes on, and Claude takes the work back after. One of
+them leads at a time. `npm run lead` says who, and how much of each one's usage is gone. The tmux tabs say it too: ▶ leads,
+☾ rests.
+
+- **Claude, told that its usage is low:** finish the step you are on, commit it, make `meta/now.md` true, tell Shawn, then
+  `npm run lead -- codex`. It wakes Codex, or opens it. Then run `npm run lead -- wait` in the background and end your turn.
+- **Codex, given the lead:** the task is what “Next” in `meta/now.md` says Shawn asked for. After each published step
+  run `npm run lead`. When it says Claude can come back, or when nothing he asked for is left, commit, make the note true, run
+  `npm run lead -- claude`, and stop.
+- **Claude, back again:** `npm run now`, check what Codex did against git and the checks, and go on.
+- **Cut off with no warning,** Claude hands over by a hook, and Codex finds the unfinished step in the uncommitted files.
+- **Nobody changes the main checkout while the other leads.** Shawn's word overrides all of this: `npm run lead -- claude`
+  takes the lead back at once.
+
 ## What to read, and what wins
 
 - **The vision, `design/vision.ts`** (published at `/vision/`): what is being made, and how to tell whether a version is
@@ -108,6 +124,7 @@ minute, checks two), say so and fix that first.
 | Command | What it does | Time |
 |---|---|---|
 | `npm run now` | where the work stands | 3 s |
+| `npm run lead` | who leads, Claude or Codex, and how much usage each has left | 1 s |
 | `npm run agents` | whether Codex and Claude Code are really given all of this | 3 s |
 | `npm run arising` then `npm run build` | builds Arising, then the site, into `docs/phylomorph/` | 5 s |
 | `npm run quick` | the gate before a push: types, lint, Arising's tests and every Arising scene in Chrome; stopped at 10 s | 4 s |

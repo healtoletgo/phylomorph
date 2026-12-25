@@ -44,6 +44,14 @@ if (!existsSync(join(main, NOTE))) {
 }
 say(readFileSync(join(main, NOTE), 'utf8').trimEnd());
 
+// ---- who leads
+say('\n# Who leads\n');
+try {
+  say(execFileSync(process.execPath, [join(main, 'scripts/lead.ts')], { encoding: 'utf8' }).trimEnd());
+} catch (error) {
+  say(`(NOT KNOWN: npm run lead failed: ${String(error)})`);
+}
+
 // ---- what was said
 type Said = { at: number; to: string; text: string };
 type Session = { who: string; file: string; shawn: Said[]; last?: Said };

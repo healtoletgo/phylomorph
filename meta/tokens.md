@@ -576,3 +576,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | One start for Claude Code and Codex, before publishing | 85,373 | reviews |
 | 2026-12-25 | codex exec (GPT-6.3 Astra), twice | The takeover quiz, before and after | 88,889 | reviews |
 | 2026-12-25 | orin (Opus) | A line said to the running scene, the design before it was built | 74,749 | vision |
+| 2026-12-25 | claude-code-guide (Sonnet) | What Claude Code tells of its usage limits | 59,593 | hand-over |
+| 2026-12-25 | orin (Opus) | Handing the lead to Codex and back, before publishing | 45,841 | hand-over |
