@@ -593,7 +593,7 @@ pre,
 }
 .choices-back {
   position: fixed;
-  bottom: calc(22px + env(safe-area-inset-bottom));
+  bottom: calc(76px + env(safe-area-inset-bottom));
   left: 50%;
   min-height: 44px;
   padding: 0 18px;
@@ -608,6 +608,89 @@ pre,
   display: none;
 }
 
+/* a line said to the scene, between the two instruments at the foot */
+#say {
+  position: fixed;
+  z-index: 2;
+  bottom: calc(var(--bottom) + var(--keyboard, 0px));
+  left: 50%;
+  display: flex;
+  width: min(440px, calc(100vw - var(--left) - var(--right) - 120px));
+  min-height: 44px;
+  border-radius: 22px;
+  background: rgb(18 26 18 / 42%);
+  color: #f2f5ea;
+  transform: translateX(-50%);
+}
+#say[hidden] {
+  display: none;
+}
+#say:focus-within {
+  background: rgb(18 26 18 / 78%);
+  outline: 1px solid var(--gold, #ffdaaa);
+}
+@media (orientation: portrait) {
+  /* (room to see the line, over the instruments, while it is written) */
+  #say:focus-within {
+    bottom: calc(var(--bottom) + 56px + var(--keyboard, 0px));
+    width: calc(100vw - 24px);
+  }
+}
+#say input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px 0 18px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  /* (under 16px a phone zooms the page to the field) */
+  font:
+    16px / 1.2 ui-monospace,
+    Menlo,
+    monospace;
+}
+#say input::placeholder {
+  color: #f2f5ea;
+  opacity: 0.72;
+}
+#say button {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  background: none;
+  color: var(--gold, #ffdaaa);
+  font: inherit;
+}
+#say.asking button {
+  opacity: 0.5;
+}
+#say output {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  max-height: 40dvh;
+  overflow: auto;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgb(18 26 18 / 86%);
+  overflow-wrap: anywhere;
+  transform: translateX(-50%);
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* (still there when it is empty, or its first words may not be read out) */
+#say output:empty {
+  padding: 0;
+  border: 0;
+}
+#say.wrong output {
+  border: 1px solid var(--gold, #ffdaaa);
+}
+
 /* read out, and not seen */
 .spoken {
   position: fixed;
@@ -620,7 +703,7 @@ pre,
 
 .breathing-words {
   position: fixed;
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  bottom: calc(132px + env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   margin: 0;

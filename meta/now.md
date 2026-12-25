@@ -33,8 +33,10 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
   `becoming { from = river; to = words { text = "home" } }` and the same with `rocks.inTheMeadow`.
   Idea 3 closer. Shadows remain. The water layer draws one river, so a source must cover all its authored knots.
   Other regions still shed drops. The library declaring its own regions remains open.
-- **Next: move 1, a form gives its shape as a formula that the page compiles:** one mushroom by the stones, in about ten lines
-  of the estuary, with no name for it in the evaluator. New words go through Orin.
+- **Done: a field at the foot of the scene, where a visitor says a line** (Shawn asked, 2026-12-25): `src/arising/say-field.js`.
+- **Next: finish move 1.** Codex had it nearly done when its usage ran out: a radius that is a length or a function of the
+  height, which the page revolves; a mushroom by the stones. It is on the branch `codex-mushroom` (one commit, on 9d3de54b):
+  `git cherry-pick -n -m 1 codex-mushroom`. Its design was approved by Orin; its last review never came. Look, check, review, publish.
 - Then the wild idea (stone to “home” without drops), check the outstanding probes, then the third review, by someone who didn't write the code, and round again.
 
 ## Waiting for Shawn
@@ -42,12 +44,11 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
 - The words marked “To choose” at the end of the vision page, above all the language's own name.
 - Whether to delete unused Landfall source and freeze the old studies, and the rest of the plan in
   `meta/history/2026-12-24-intent-review.md`.
-- Whether a person should have a place to say a line to the scene: a field of its own, not the private note's.
 - A phone benchmark of 01d4145a or later. Performance work starts from its list.
 
 ## At work
 
-- Codex 01a2add8, main checkout, the loop above.
+- Whoever `npm run lead` names, in the main checkout: the loop above.
 
 ## Messages
 
@@ -60,8 +61,8 @@ None.
   again. Stop browser work and tell Shawn.
 - The Mac's timings say which change helps, not how much it helps on the phone.
 
-- Handing over was tried with a pretend limit only. The first real one: check that Codex began (`npm run lead`), and that
-  Claude Code's own “Continuing automatically” finds the lead given back.
+- The first real hand-over worked, but Codex then ran out too and nobody was told. The watcher now sees a stop within a minute,
+  shows a notification on the Mac and ends Claude's wait.
 
 ## Lessons to file
 

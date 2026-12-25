@@ -57,6 +57,21 @@
       >
         <span class="thought-icon" aria-hidden="true"><i></i><i></i><i></i></span>
       </button>
+      <form id="say" hidden>
+        <output id="say-answer" for="say-line"></output>
+        <input
+          id="say-line"
+          type="text"
+          aria-label="Say a line to the scene"
+          aria-describedby="say-answer"
+          placeholder="weather { mist = 0.6 }"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="send"
+        ><button type="submit">Say</button>
+      </form>
       <button type="button" id="scrim" aria-label="Close drawer" tabindex="-1"></button>
       <section id="forms" class="sheet drawer" aria-label="World of Forms" hidden>
         <header>

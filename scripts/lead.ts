@@ -119,10 +119,24 @@ function rowsOf(path: string, head = false): Row[] {
     }
   });
 }
+/** when Codex may go on, ms, if this row says that its usage ran out; its words are "… or try again at 1:01 PM." */
+function limited({ payload }: Row): number | undefined {
+  const error = payload?.['error'] as { message?: string; codex_error_info?: string } | null | undefined;
+  if (error?.codex_error_info !== 'usage_limit_exceeded') return undefined;
+  const ended = Number(payload?.['completed_at']) * 1000;
+  const said = /try again at (.+?)\.?$/.exec(error.message ?? '')?.[1] ?? '';
+  const at = Date.parse(/^[\d:]+ [AP]M$/.test(said) ? `${new Date(ended).toDateString()} ${said}` : said);
+  // (an hour before it ended is tomorrow's; words that can't be read: its window is five hours at most)
+  if (Number.isNaN(at)) return ended + 5 * 3600000;
+  return at < ended ? at + 86400000 : at;
+}
 /** how much of its usage Codex has left, as it last heard */
 function codexSpent(): { used: number; resetsAt: number } | undefined {
   for (const path of logsOf(7).slice(0, 5))
-    for (const { payload } of rowsOf(path)) {
+    for (const row of rowsOf(path)) {
+      const { payload } = row;
+      const back = limited(row);
+      if (back !== undefined) return back > Date.now() ? { used: 100, resetsAt: back } : undefined;
       const limits = payload?.['rate_limits'] as
         | Record<string, { used_percent: number; resets_at: number }>
         | undefined;
@@ -137,12 +151,13 @@ function codexSpent(): { used: number; resetsAt: number } | undefined {
 }
 const isOpen = (pane: string | undefined): boolean =>
   pane !== undefined && tmux('list-panes', '-a', '-F', '#{pane_id}').split('\n').includes(pane);
-/** whether Codex is at work on something this minute, by its own log */
-function works(thread: string): boolean {
+/** the last thing Codex's log says of its work: that it began, ended or was stopped */
+function lastOf(thread: string): Row | undefined {
   const log = logsOf(2).find((path) => path.includes(thread));
-  const last = log && rowsOf(log).find(({ payload }) => /^(task_|turn_aborted)/.test(String(payload?.['type'])));
-  return last !== undefined && last !== '' && last.payload?.['type'] === 'task_started';
+  return log ? rowsOf(log).find(({ payload }) => /^(task_|turn_aborted)/.test(String(payload?.['type']))) : undefined;
 }
+/** whether Codex is at work on something this minute, by its own log */
+const works = (thread: string): boolean => lastOf(thread)?.payload?.['type'] === 'task_started';
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 /** Whether something comes true within so many seconds. */
 async function until(is: () => boolean, seconds: number): Promise<boolean> {
@@ -210,6 +225,14 @@ const tell = (words: string): void => {
     tmux('display-message', '-c', client, '-d', '0', words);
 };
 
+/** Tell the person at this Mac, wherever they look. */
+function notify(words: string): void {
+  tell(words);
+  const script =
+    'on run argv\ndisplay notification (item 1 of argv) with title "Phylomorph" sound name "Glass"\nend run';
+  run('osascript', '-e', script, words);
+}
+
 // ---- handing over
 const codexWords = (why: string, back: number | undefined, name: string): string => {
   const record = process.env['LEAD_RECORD'];
@@ -263,13 +286,22 @@ async function toCodex(lead: Lead, why: string, least: number): Promise<Lead> {
 /** While Codex leads: keep the tabs true, and notice if it goes away. */
 async function watch(since: number): Promise<void> {
   let shown = '';
+  let idle = 0;
   for (;;) {
     const lead = read();
     if (lead.lead === 'Codex' && lead.since !== since) return; // (a later hand-over has a watcher of its own)
     if (lead.lead === 'Codex' && lead.codex && !isOpen(lead.codex.pane) && !lead.error) {
       const error = `Codex's window closed at ${clock(Date.now())} before it gave the lead back. Nobody is at work.`;
       write({ ...lead, error });
-      tell(error);
+      notify(error);
+    }
+    // (a pause between two turns is short; one of a minute is a stop)
+    idle = lead.lead === 'Codex' && lead.codex && !lead.error && !works(lead.codex.thread) ? idle + 1 : 0;
+    if (idle > 20 && lead.codex) {
+      const why = (lastOf(lead.codex.thread)?.payload?.['error'] as { message?: string } | null)?.message;
+      const error = `Codex stopped before it gave the lead back. ${why ?? 'It ended its turn and gave no error.'}`;
+      write({ ...lead, error });
+      notify(error);
     }
     const rests = (lead.resetsAt ?? 0) > Date.now();
     const now = [lead.lead, rests, lead.codex && lead.lead === 'Codex' && works(lead.codex.thread)].join();
@@ -411,7 +443,11 @@ try {
     for (;;) {
       const lead = read();
       const rests = (lead.resetsAt ?? 0) > Date.now();
-      if (!rests && lead.error) throw new Error(`${lead.error} Take the lead: npm run lead -- claude`);
+      // (told at once, though Claude rests: it may have enough left to tell Shawn, or to go on)
+      if (lead.error)
+        throw new Error(
+          `${lead.error} Nobody is at work. Tell Shawn now; when you have usage, take the lead: npm run lead -- claude`,
+        );
       if (!rests && lead.lead === 'Claude') break;
       await sleep(3000);
     }

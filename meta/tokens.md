@@ -583,3 +583,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | The second vision review of the whole of Arising | 140,316 | reviews |
 | 2026-12-25 | orin (Opus) | Any leaf said to the running scene, before publishing | 66,647 | vision |
 | 2026-12-25 | riven (Codex) | Check the river and stones giving up their drops | 1,143,121 | vision |
+| 2026-12-25 | orin (Opus) | The field where a visitor says a line, before publishing | 43,619 | vision |

@@ -13,6 +13,7 @@ import { createOwners } from './owners.js';
 import { createPlay } from './play.js';
 import { formatNumbers, hexOf, loadPercent, smoothedLoad } from './pressure.js';
 import { reconnect, reconnected } from './reconnect.js';
+import { createSayField } from './say-field.js';
 import { openScene } from './scene-sheet.js';
 import { validate, validatePatch } from './validation.js';
 
@@ -525,6 +526,8 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     'keydown',
     (event) => {
       if (event.key !== 'Escape') return;
+      // (in the field, it only leaves the field)
+      if (event.target instanceof Element && event.target.id === 'say-line') return;
       if (!menu.hidden) closeMenu();
       else if (document.querySelector(OPEN) || !(play.processes.stopNewest() || choices?.escape())) return;
       event.preventDefault();
@@ -769,6 +772,8 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     if (busy) throw new Error('A benchmark is running. Say the line when it is done.');
     return read(line);
   }
+  if (runtime.written && definition.wind)
+    createSayField(/** @type {HTMLFormElement} */ (document.getElementById('say')), say);
   const api = {
     say,
     result: /** @type {unknown} */ (undefined),
