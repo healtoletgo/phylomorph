@@ -1,12 +1,15 @@
-// The site's home page and, beside it, the design document. Run by scripts/build.ts.
+// The site's home page and, beside it, the vision and the design document. Run by scripts/build.ts.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { home } from './home.ts';
 import { IMAGES } from './intro.ts';
+import { vision } from './vision.ts';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 fs.mkdirSync(at('../docs/phylomorph/img/intro'), { recursive: true });
 for (const f of IMAGES) fs.copyFileSync(at(`img/${f}`), at(`../docs/phylomorph/img/intro/${f}`));
 fs.writeFileSync(at('../docs/phylomorph/index.html'), home(at('../docs/phylomorph'), at('../docs')));
+fs.mkdirSync(at('../docs/phylomorph/vision'), { recursive: true });
+fs.writeFileSync(at('../docs/phylomorph/vision/index.html'), vision());
 execFileSync(process.execPath, [at('build.ts'), at('../docs/phylomorph/design'), '--site'], { stdio: 'inherit' });

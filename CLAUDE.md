@@ -1,5 +1,9 @@
 # Phylomorph: map for builders
 
+**Read the vision first:** `design/vision.ts`, published at `/vision/` (Shawn, 2026-12-24). It says what is being made and
+how to tell whether a version is closer. Where an older page differs on what Phylomorph is for, the vision holds; the
+parts it lists as Claude's are suggestions until Shawn keeps them.
+
 **Judge every design and change by the five [principles](meta/principles.md)** and the full statement beneath them: simplicity, unity, expression, economy, integrity. They are not ranked: a conflict is decided by the purpose and by evidence. Nothing else restates them.
 
 [Phylomorph — The experience](meta/design/experience.md) is the UX canon for all worlds and Arising studies.

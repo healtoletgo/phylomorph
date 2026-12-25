@@ -878,6 +878,10 @@ export type Shell = {
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap';
 
+/** the search field of a page outside the design document: Enter searches the document, at `design` */
+export const searchTheDesign = (design: string) =>
+  `{const f=document.getElementById('find');f.placeholder='Search the design';f.addEventListener('keydown',e=>{const q=f.value.trim();if(e.key==='Enter'&&q)location.href='${design}?q='+encodeURIComponent(q)})}`;
+
 export function shell(p: Shell): string {
   const problems = checkContrast();
   if (problems.length) throw new Error(`The site's colours fail their contrast check:\n${problems.join('\n')}`);

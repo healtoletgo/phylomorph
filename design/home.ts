@@ -1,7 +1,7 @@
 // The site's first page: Arising, every demo in one strip, and the way into the design document.
 import fs from 'node:fs';
 import { essay } from './intro.ts';
-import { shell } from './shore.ts';
+import { searchTheDesign, shell } from './shore.ts';
 
 // newest first; every one of these must open and run
 type Demo = [href: string, img: string, name: string, line: string];
@@ -106,7 +106,7 @@ export function home(docs: string, beside: string) {
     head: '<meta property="og:title" content="Phylomorph"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg"><link rel="icon" href="img/mark.svg" type="image/svg+xml">',
     home: ['./', 'Phylomorph, home'],
     nav: `${text.contents.replace('</ul>', '<li><a href="#demos">Every version</a></li><li><a href="#notes">Older notes</a></li></ul>')}
-<span class="label">Go</span><ul><li><a href="arising/?eye">Open Arising</a></li><li><a href="design/">Read the design</a></li><li><a href="https://github.com/healtoletgo/phylomorph">Source</a></li><li><a href="https://healtoletgo.com/">Heal to Let Go</a></li></ul>`,
+<span class="label">Go</span><ul><li><a href="vision/">The vision</a></li><li><a href="arising/?eye">Open Arising</a></li><li><a href="design/">Read the design</a></li><li><a href="https://github.com/healtoletgo/phylomorph">Source</a></li><li><a href="https://healtoletgo.com/">Heal to Let Go</a></li></ul>`,
     main: `<section class="essay" id="start">${text.main}</section>
 <section id="demos" aria-labelledby="d"><div class="bar"><h2 id="d">Every version still runs</h2><p>${count} demos, newest first</p><span class="move" hidden><button type="button" data-by="-1" aria-label="Newer demos">←</button><button type="button" data-by="1" aria-label="Older demos">→</button></span></div>
 <div class="strip" tabindex="0" role="group" aria-label="Demos, scroll sideways">${DEMOS.map(([t, when, l]) => `<section><h3>${t} <span>${when}</span></h3><ul>${l.map(card).join('')}</ul></section>`).join('')}</div></section>
@@ -114,7 +114,7 @@ export function home(docs: string, beside: string) {
     style:
       fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') +
       fs.readFileSync(new URL('home.css', import.meta.url), 'utf8'),
-    script: `{const f=document.getElementById('find');f.placeholder='Search the design';f.addEventListener('keydown',e=>{const q=f.value.trim();if(e.key==='Enter'&&q)location.href='design/?q='+encodeURIComponent(q)})}
+    script: `${searchTheDesign('design/')}
 {const s=document.querySelector('.strip'),m=document.querySelector('.move'),[a,b]=m.children;
 const show=()=>{m.hidden=s.scrollWidth<=s.clientWidth+1;a.disabled=s.scrollLeft<2;b.disabled=s.scrollLeft>s.scrollWidth-s.clientWidth-2};
 m.addEventListener('click',e=>{const k=e.target.closest('button');if(k)s.scrollBy({left:k.dataset.by*s.clientWidth*.8,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});

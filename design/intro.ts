@@ -71,7 +71,7 @@ const h2 = (id: string) => `<h2 id="${id}">${sections.find((s) => s[0] === id)?.
 export const essay = (img: string, doc: string) => {
   const main = `<article class="doc">
 <div class="head"><h1>Phylomorph</h1></div>
-<p class="aside"><b>22 December 2026.</b> The first page of the design: one essay in place of the overview, and one model in place of six lists. The rest of the design now follows the same shape.</p>
+<p class="aside"><b>22 December 2026.</b> The first page of the design: one essay in place of the overview, and one model in place of six lists. The rest of the design now follows the same shape. <b>24 December:</b> <a href="https://phylomorph.healtoletgo.com/vision/">the vision</a> says what every version should come closer to.</p>
 <div class="hero"><img src="${img}dusk.jpg" alt="Snowy mountains turned pink by a low Sun, over a dark meadow, drawn live by Arising"></div>
 <p class="lead">A library for building places like dreams. Describe things and how they relate, and it draws them around one fixed point of view, working out only what that view needs.</p>
 

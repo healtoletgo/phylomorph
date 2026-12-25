@@ -51,6 +51,7 @@ Each of these says what the principles come to in one kind of work, precisely en
 
 | Page | What it settles |
 |---|---|
+| [The vision](../design/vision.ts), published at `/vision/` | What is being made, and how to tell whether a version is closer |
 | [Intention](intention.md) | What Phylomorph is: consciousness, not a world |
 | [The experience](design/experience.md) | How it is used |
 | [Arising](design/arising.md) | The experiments, and how the Eye's demands are worked out |
