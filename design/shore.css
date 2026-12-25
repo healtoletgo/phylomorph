@@ -9,7 +9,7 @@ html{scroll-behavior:smooth;background:var(--sky);-webkit-text-size-adjust:100%}
 /* --unit is the size of one of the painting's pixels: the whole tree fits the banner, and the painting always
    reaches both edges of the screen; a very wide screen gets a taller banner rather than a cropped tree */
 [data-landscape=tall]{--banner:clamp(200px,32svh,400px)}[data-landscape=middle]{--banner:clamp(180px,27svh,330px)}[data-landscape=low]{--banner:clamp(170px,24svh,290px)}
-body{--shown:306;--high:max(var(--banner),calc((100vw - var(--coast)) / FRAME_LAND * var(--shown)));--unit:calc(var(--high) / var(--shown));
+body{--shown:462;--high:max(var(--banner),calc((100vw - var(--coast)) / FRAME_LAND * var(--shown)),calc(var(--coast) / FRAME_COAST * var(--shown)));--unit:calc(var(--high) / var(--shown));
  position:relative;margin:0;background:var(--paper);color:var(--ink);font:clamp(18px,.55vw + 11.5px,21px)/1.6 var(--serif);font-optical-sizing:auto;overflow-x:clip}
 :focus-visible:not(.page,.land){outline:2.5px solid var(--focus);outline-offset:3px}
 .banner :focus-visible{outline-color:var(--brand)}.sea-nav :focus-visible{outline-color:var(--current);outline-offset:2px}
@@ -17,7 +17,7 @@ body{--shown:306;--high:max(var(--banner),calc((100vw - var(--coast)) / FRAME_LA
 
 /* the painting: it scrolls away with the page, and dissolves at its foot into the water and the paper below */
 .banner{position:relative;height:var(--high);z-index:1}
-.art{position:absolute;inset:0;overflow:hidden;background:var(--art) no-repeat;background-size:auto calc(var(--unit) * FRAME_HEIGHT);background-position:calc(var(--art-coast) - var(--unit) * FRAME_COAST) 100%}
+.art{position:absolute;inset:0;overflow:hidden;background:var(--art) no-repeat;background-size:auto var(--drawn);background-position:var(--drawn-left) 100%}
 .brand{position:absolute;left:var(--edge);top:clamp(16px,2.1vw,30px);height:clamp(36px,3.3vw,54px);display:block}
 .logo{display:flex;align-items:center;gap:.2em;height:100%}.logo svg{height:100%;width:auto;display:block}.logo svg+svg{height:68%}
 .corner{position:absolute;right:calc(var(--edge) - 11px);top:clamp(12px,1.9vw,28px);display:flex;gap:clamp(2px,.7vw,11px)}
@@ -27,11 +27,17 @@ body{--shown:306;--high:max(var(--banner),calc((100vw - var(--coast)) / FRAME_LA
 /* the hour and the season buttons: each shows the state it is in */
 .hour:not([data-now=Dawn]) .i-sun,.hour:not([data-now=Dusk]) .i-moon,.season:not([data-now=Spring]) .i-spring,.season:not([data-now=Summer]) .i-summer,.season:not([data-now=Fall]) .i-fall,.season:not([data-now=Winter]) .i-winter{display:none}
 
-/* the quiet sea down the page's left, and the line of foam and sand where it meets the paper */
-.sea{position:absolute;left:0;top:0;bottom:0;width:var(--coast);background:var(--sea) var(--water) 0 0/640px}
-.sea::after{content:"";position:absolute;right:-19px;width:48px;top:calc(var(--high) - var(--unit) * 74);bottom:0;background:var(--foam) 0 0/48px auto repeat-y}
-:root[data-mode=dark] .sea::after{right:-18px;width:40px;background-size:40px auto}
-@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea::after{right:-18px;width:40px;background-size:40px auto}}
+/* the quiet sea down the page's left, and the line of foam and sand where it meets the paper: dusk's lies over dawn's,
+   and --night is how much of it is there, so the light can change on the water */
+.sea{position:absolute;left:0;top:0;bottom:0;width:var(--coast);background:var(--sea)}
+.sea i{position:absolute;inset:0;background:var(--water-dawn) 0 0/640px;opacity:calc(1 - var(--night))}.sea .dusk{background-image:var(--water-dusk);opacity:var(--night)}
+.sea i::after{content:"";position:absolute;right:-19px;width:48px;top:calc(var(--high) - var(--unit) * 104);bottom:0;background:var(--foam-dawn) 0 0/48px auto repeat-y}
+.sea .dusk::after{right:-18px;width:40px;background:var(--foam-dusk) 0 0/40px auto repeat-y}
+/* a painting that is changing is drawn on a canvas in its place (shore-turn.ts), which reads where it goes from here */
+@property --drawn{syntax:"<length>";inherits:true;initial-value:0px}
+@property --drawn-left{syntax:"<length>";inherits:true;initial-value:0px}
+.art{--drawn:calc(var(--unit) * FRAME_HEIGHT);--drawn-left:calc(var(--art-coast) - var(--unit) * FRAME_COAST)}
+.art canvas{position:absolute;inset:0;width:100%;height:100%}.art.changing{background-image:none}
 
 .shore{position:relative;display:grid;grid-template-columns:var(--coast) minmax(0,1fr);min-height:100vh;overflow-x:clip}
 .sea-nav{grid-column:1;grid-row:1;position:sticky;top:0;align-self:start;z-index:2;max-height:100vh;max-height:100dvh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#fff4 transparent;
@@ -82,8 +88,8 @@ small,.small{font-size:.86em;line-height:1.5}
 /* no room for the sea beside a comfortable line: the paper takes the width, and the contents open over the water */
 @media(max-width:899px){
  :root{--coast:0px;--gutter:clamp(20px,4vw,40px);--edge:clamp(18px,3vw,28px);--band:25px}
- /* the painting with no sea: its Sun and Moon stand over the meadow, 130 of its pixels from where the coast would be */
- body{--shown:372;--art-coast:calc(var(--unit) * 210);font-size:18px}.art{background-image:var(--inland)}
+ /* the painting with no sea: its Sun and Moon stand over the meadow, left of the tree */
+ body{--shown:561;--art-coast:calc(var(--unit) * 317);font-size:18px}.art:not(.changing){background-image:var(--inland)}
  [data-landscape=tall]{--banner:clamp(170px,23svh,300px)}[data-landscape=middle],[data-landscape=low]{--banner:clamp(150px,20svh,260px)}
  .sea{display:none}
  .shore{grid-template-columns:minmax(0,1fr)}.land{grid-column:1;padding:16px var(--gutter) 100px}

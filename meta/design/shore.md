@@ -1,7 +1,7 @@
 # The Living Shore: the site's look (redesigned 2026-12-25)
 
 The canon is Shawn's brief of 2026-12-25 and its three reference paintings, kept in `meta/design/shore-art/` (`brief.yaml`,
-`references/`). This note records how it lands in the code, and what was decided on the way. The look before it (scenery
+`references/`), with the four paintings he had made from them (`masters/`: summer and winter, dawn and dusk). This note records how it lands in the code, and what was decided on the way. The look before it (scenery
 drawn in SVG, a glass pane under the contents, 2026-12-22) is in git before this change.
 
 ## Shape
@@ -39,9 +39,19 @@ drawn in SVG, a glass pane under the contents, 2026-12-22) is in git before this
 - Every state of the contents is a page; Top; "/" goes to the search; an over-drag at the top shows sky.
 - Any failure in a page is shown in its note.
 
-## Lost on purpose
-- The Sun setting and the Moon rising when the hour changes: the painting changes at once. To have it back, the Sun and the
-  Moon would have to be painted apart from their skies.
+## A change of season or hour
+- `shore-turn.ts` draws it on a canvas in the painting's place for about three seconds, and then the still picture is back:
+  an idle page draws nothing. Nothing fades as a whole. At nightfall the Sun goes down behind the horizon, the far sky
+  darkens first and the Moon comes up; dawn is the reverse. A season comes a cluster at a time, on the wind: petals fall as
+  spring ends, leaves in fall, leaves and snow as winter comes.
+- The paper and the sea move with the light (`.turning`, shore.ts). The inks cross in a fifth of a second at the middle, when
+  the paper is between the two and takes either, so the words can be read all the way through.
+- Pressed again before it is over, it goes on from what is on the screen. With reduced motion, or no WebGL 2, the change is
+  at once, and the second says so in the page's note.
+- It works because the masters lie over one another: `register.py` measures how far each is out from the summer dawn and
+  corrects it. A new painting must be an edit of `masters/summer-dawn.webp`, and `register.py` prints how well it fits.
+  `FRAME` in shore.ts says where the coast, the horizon, the Sun and the Moon are.
+- Spring and fall are the summer paintings with their leaves and grass recoloured (`seasons.py`).
 
 ## Language check
 - No new word on any page. In the code: `art` and `landscape` (tall, middle, low) on `Shell`; `paper`, `sea`, `current` and

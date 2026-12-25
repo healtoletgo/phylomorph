@@ -1,5 +1,10 @@
-// The Living Shore in the browser: the hour (Dawn, Dusk), Top, Contents on narrow screens,
+// The Living Shore in the browser: the hour (Dawn, Dusk) and the season, Top, Contents on narrow screens,
 // and the search field.
+
+import { type Change, type Frame, turner } from './shore-turn.ts';
+
+/** the paintings' frame, put here when the site is built (shore.ts) */
+declare const FRAME: Frame;
 {
   const root = document.documentElement;
   const nav = document.querySelector<HTMLElement>('.sea-nav');
@@ -50,33 +55,77 @@
     say(hour, now.dusk ? 'Dusk' : 'Dawn', now.dusk ? 'dawn' : 'dusk');
     say(season, capital(now.season), after(now.season));
   };
-  /** changes the page once the new painting is ready to show, so the sky is never empty; the newest press wins */
-  let asked: Look | null = null;
-  const change = async (to: Look, attribute: 'mode' | 'season', value: string, what: string) => {
-    asked = to;
+  const picturePlace = document.querySelector<HTMLElement>('.art');
+  if (!picturePlace) throw new Error('shore: the banner lacks .art; render it through shell()');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const inland = matchMedia('(max-width: 899px)');
+  const painting = async (at: Look) => {
     const picture = new Image();
-    picture.src = `${art}${to.season}-${to.dusk ? 'dusk' : 'dawn'}${matchMedia('(max-width: 899px)').matches ? '-inland' : ''}.webp`;
+    picture.src = `${art}${at.season}-${at.dusk ? 'dusk' : 'dawn'}${inland.matches ? '-inland' : ''}.webp`;
+    await picture.decode();
+    return picture;
+  };
+  /** what is in the air as each season comes */
+  const AIR: Record<string, Change['falling']> = {
+    summer: ['petals'],
+    fall: ['leaves'],
+    winter: ['leaves', 'snow'],
+    spring: [],
+  };
+  let turn: ReturnType<typeof turner> | null = null;
+  let cannot = false;
+  /** draws the change in the painting's place. Where the browser can't, it says so once, and the painting changes at once */
+  const show = (was: Look, is: Look, from: HTMLImageElement, to: HTMLImageElement, seconds: number) => {
+    if (cannot) return;
     try {
-      await picture.decode();
+      turn ??= turner(picturePlace, FRAME);
+      const kind = was.dusk === is.dusk ? 'season' : is.dusk ? 'dusk' : 'dawn';
+      const falling = was.season === is.season ? [] : (AIR[is.season] ?? []);
+      turn(from, to, { kind, falling, inland: inland.matches, seconds }, () =>
+        picturePlace.classList.remove('changing'),
+      );
+      picturePlace.classList.add('changing');
     } catch (e) {
-      note(`The painting for this ${what} would not load, so its place may be empty: ${(e as Error).message}`);
-    }
-    root.dataset[attribute] = value;
-    if (asked === to) asked = null;
-    try {
-      localStorage.setItem(`phylomorph-${attribute}`, value);
-    } catch (e) {
-      note(`The ${what} changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
+      cannot = true;
+      picturePlace.classList.remove('changing');
+      note(`The painting changes at once here, without its animation: ${(e as Error).message}`);
     }
   };
-  hour.addEventListener('click', () => {
-    const now = asked ?? look();
-    void change({ ...now, dusk: !now.dusk }, 'mode', now.dusk ? 'light' : 'dark', 'hour');
-  });
-  season.addEventListener('click', () => {
-    const now = asked ?? look();
-    void change({ ...now, season: after(now.season) }, 'season', after(now.season), 'season');
-  });
+  /** changes the page once the new painting is ready to show, so the sky is never empty; the newest press wins */
+  let asked: Look | null = null;
+  let settled = 0;
+  const change = async (part: Partial<Look>) => {
+    const to = { ...(asked ?? look()), ...part };
+    asked = to;
+    let pictures: [HTMLImageElement, HTMLImageElement] | null = null;
+    try {
+      pictures = await Promise.all([painting(look()), painting(to)]);
+    } catch (e) {
+      note(`The painting of ${to.season} would not load, so its place may be empty: ${(e as Error).message}`);
+    }
+    if (asked !== to) return; // pressed again meanwhile: that press carries this one with it
+    asked = null;
+    const from = look();
+    if (pictures && !reduced.matches) {
+      const seconds = from.dusk === to.dusk ? 3 : 3.4;
+      root.style.setProperty('--turn', `${seconds}s`);
+      root.classList.add('turning');
+      clearTimeout(settled);
+      settled = window.setTimeout(() => root.classList.remove('turning'), seconds * 1000 + 100);
+      if (scrollY < picturePlace.clientHeight) show(from, to, ...pictures, seconds);
+    }
+    const kept: [string, string][] = [];
+    if (from.dusk !== to.dusk) kept.push(['mode', to.dusk ? 'dark' : 'light']);
+    if (from.season !== to.season) kept.push(['season', to.season]);
+    for (const [name, value] of kept) root.dataset[name] = value;
+    try {
+      for (const [name, value] of kept) localStorage.setItem(`phylomorph-${name}`, value);
+    } catch (e) {
+      note(`This changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
+    }
+  };
+  hour.addEventListener('click', () => void change({ dusk: !(asked ?? look()).dusk }));
+  season.addEventListener('click', () => void change({ season: after((asked ?? look()).season) }));
   dark.addEventListener('change', showLook);
   new MutationObserver(showLook).observe(root, { attributes: true, attributeFilter: ['data-mode', 'data-season'] });
   showLook();

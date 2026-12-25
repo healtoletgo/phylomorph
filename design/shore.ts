@@ -6,8 +6,10 @@
 // share one frame (FRAME), so the tree, the coast and the horizon stay where they are when the season changes.
 
 import fs from 'node:fs';
-import { transformSync } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { buildSync } from 'esbuild';
 import { STYLE as LOGO_STYLE, logo } from './logo.ts';
+import type { Frame } from './shore-turn.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Palette: every colour at dawn (the light scheme) and at dusk (the dark one)
@@ -103,7 +105,16 @@ export function checkContrast(): string[] {
 // The paintings
 
 /** the frame every painting shares, in its own pixels: where the coast and the horizon are, and how much there is */
-const FRAME = { width: 2972, height: 452, coast: 841, horizon: 373 };
+const FRAME: Frame = {
+  width: 3972,
+  height: 683,
+  coast: 1051,
+  horizon: 563,
+  crest: 560, // the meadow's top under the Sun, in the paintings with no sea
+  sun: [899, 565, 37],
+  inlandSun: [899, 535, 37],
+  moon: [894, 338, 40],
+};
 /** each season and hour twice: with the sea, and inland, for a screen too narrow to have the sea beside the paper */
 const PAINTINGS = SEASONS.flatMap((s) => HOURS.flatMap((h) => [`${s}-${h}.webp`, `${s}-${h}-inland.webp`]));
 const ART = [...PAINTINGS, ...HOURS.flatMap((h) => [`sea-${h}.webp`, `shore-${h}.webp`])];
@@ -126,17 +137,33 @@ function banner(homeHref: string, homeLabel: string, art: string): string {
 </header>`;
 }
 
+/** every colour is known to the browser as a colour, so it can move from one to the next */
+const COLOURS = `${Object.entries(PALETTE)
+  .map(([k, v]) => `@property --${k}{syntax:"<color>";inherits:true;initial-value:${v[0]}}`)
+  .join('')}@property --night{syntax:"<number>";inherits:true;initial-value:0}`;
+/**
+ * a change of season or hour (shore-client.ts sets .turning and --turn): the paper, the sea and the sky move with the
+ * painting's light. The inks cross in a moment at the middle, when the paper is between the two and takes either
+ */
+const GROUNDS = ['paper', 'sky', 'sea', 'codePaper', 'rule'];
+const TURNING = `:root.turning{transition:${[...GROUNDS, 'night'].map((k) => `--${k} var(--turn) cubic-bezier(.4,.05,.6,.95)`).join()},${Object.keys(
+  PALETTE,
+)
+  .filter((k) => !GROUNDS.includes(k))
+  .map((k) => `--${k} .2s linear calc(var(--turn)/2 - .1s)`)
+  .join()}}`;
+
 /** the look's CSS: the palette and the painting at each season and hour, then shore.css */
 function css(art: string): string {
   const colours = (own: Partial<Record<Material, [Hex, Hex]>>, i: 0 | 1) =>
     Object.entries(own)
       .map(([k, v]) => `--${k}:${v[i]};`)
       .join('');
-  const water = (i: 0 | 1) => `--water:url(${art}sea-${HOURS[i]}.webp);--foam:url(${art}shore-${HOURS[i]}.webp)`;
+  const night = (i: 0 | 1) => `--night:${i};--water:var(--water-${HOURS[i]})`;
   /** one rule for each hour: dusk when the button says so, or when the system does and the button has said nothing */
   const hours = (root: string, at: (i: 0 | 1) => string) =>
     `${root}{${at(0)}}@media(prefers-color-scheme:dark){${root}:not([data-mode=light]){${at(1)}}}${root}[data-mode=dark]{${at(1)}}`;
-  return `${hours(':root', (i) => `${colours(PALETTE, i)}${water(i)};color-scheme:${i ? 'dark' : 'light'}`)}
+  return `${COLOURS}${TURNING}:root{${HOURS.map((h) => `--water-${h}:url(${art}sea-${h}.webp);--foam-${h}:url(${art}shore-${h}.webp)`).join(';')}}${hours(':root', (i) => `${colours(PALETTE, i)}${night(i)};color-scheme:${i ? 'dark' : 'light'}`)}
 ${SEASONS.map((s) => hours(`:root[data-season=${s}]`, (i) => `${colours(SEASON_COLOURS[s], i)}--art:url(${art}${s}-${HOURS[i]}.webp);--inland:url(${art}${s}-${HOURS[i]}-inland.webp)`)).join('\n')}
 ${fs
   .readFileSync(new URL('shore.css', import.meta.url), 'utf8')
@@ -148,8 +175,14 @@ ${fs
 
 /** the browser half: the hour, the season, Contents, search and where you are */
 function client(): string {
-  const ts = fs.readFileSync(new URL('shore-client.ts', import.meta.url), 'utf8');
-  return transformSync(ts, { loader: 'ts', format: 'iife' }).code;
+  const built = buildSync({
+    entryPoints: [fileURLToPath(new URL('shore-client.ts', import.meta.url))],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    define: { FRAME: JSON.stringify(FRAME) },
+  });
+  return (built.outputFiles[0] as { text: string }).text;
 }
 
 /** read before the first paint, so the page never flashes the other hour */
@@ -200,7 +233,7 @@ ${p.head}
 <style>${css(p.art)}${LOGO_STYLE}${p.style}</style>
 <script>${MODE_FIRST}</script></head><body data-landscape="${p.landscape}">
 <a class="skip" href="#main">Skip to the text</a>
-<div class="sea" aria-hidden="true"></div>
+<div class="sea" aria-hidden="true"><i class="dawn"></i><i class="dusk"></i></div>
 ${banner(...p.home, p.art)}
 <div class="shore">
 <nav class="sea-nav" id="contents" aria-label="Contents">
