@@ -8,7 +8,7 @@
 
 - **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
-  `meta/vision-log.md`. Arising scores 1 on all six ideas.
+  `meta/vision-log.md`. Arising scores 1, 1, 1, 1, 2, 2.
 - **The site has a new look,** with seasons and hours that change (Vajra, ff1836e7): `meta/design/shore.md`. Vajra is done
   and holds no files. Left open: on wide windows the far-right mountains are a mirror image.
 - **Claude Code and Codex share one set of instructions, skills and reviewers,** and this note. `npm run agents` checks it.
@@ -28,7 +28,11 @@ Round 1, from the first review. Done: a line of weather said to the running scen
 nonsense birch; the error that didn't say what to write; move 3 (anything with a place can become another thing; the leaf
 Home shows it). move 2 (an object with a place carries its parts; the three stones,
 placed twice); the wild idea's test. It was slower: one program that reads formulas as data took 10 to 15 ms where the same
-formulas compiled took 1 to 2 (`meta/vision-log.md`). **Round 1 is finished. Next: the second review.**
+formulas compiled took 1 to 2 (`meta/vision-log.md`). Round 1 is finished, and so is the second review.
+
+Round 2, from the second review, in this order: **move 3 is next,** `arising.say` takes any leaf the seed can play (`becoming`,
+`moment`, `view`), by the leaves' own reader; then move 2, a becoming takes its drops *away* from its source; then move 1, a
+form gives its shape as a formula that the page compiles (a mushroom by the stones). New words go through Orin.
 
 ## Waiting for Shawn
 

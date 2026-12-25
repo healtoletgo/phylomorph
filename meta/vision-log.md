@@ -3,6 +3,57 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-25 · d477f0f3 · the second entry
+
+**Slightly closer: in the language and at rest, not in becoming.** Move 3 of the first round served its number more than the
+vision. What a visitor opens is still a landscape with an app around it. (Orin's review; Bardo checked the hills, the count
+and what stays of the river.)
+
+| Idea | Score | Why |
+|---|---|---|
+| 1. You are the still point | 1 | By day and by night the opening shows only the world: nothing from the body or the mind. |
+| 2. Other voices share it with you | 1 | Only weather can be said. The scene can't tell what is in view. |
+| 3. Anything can become anything | 1 | The river stays whole while gold beads spell “home”: a form sheds drops and loses nothing. |
+| 4. Say only what matters | 1 | The impossible birch is refused. A birch in the river, or in a rock, is accepted without a word. |
+| 5. One tiny language says everything | 1 → 2 | A birch with a bed of ferns and a size, placed twice, worked at the first try. A mushroom still can't be written. |
+| 6. Almost no work shows it | 1 → 2 | Motion reduced: 0 pictures at rest, 1 for a change of mist. Untouched, still 60 a second. |
+
+| Number | Before | Now |
+|---|---|---|
+| Pairs nobody prepared that the language accepts (it was called “can become one another”, which it never measured) | 0 of 5 | 3 of 5 |
+| Words that say the estuary (three stones and a leaf more) | 2,974 | 3,028 |
+| Lines of the evaluator and parser (worse: regions, and carrying) | 3,158 | 3,334 |
+| Names of things in the evaluator's lists | 30 | 30 |
+| Graphics lines written by hand | 5,122 | 5,122 |
+
+**Probes**
+
+- All the earlier ones, word for word: the three lines said, the birch and `sun { matter = black }` answer as logged. Both
+  mushrooms are still refused.
+- `becoming { from = ground.hills; to = words { text = "home" } }`: accepted, and it was the sea that became “home”. Anything
+  with a `level` was taken for the sea. Mended: it is refused.
+- `arising.say('moment { hour = 21 }')`: “Only weather can be said”
+- `arising.say('weather { rain = 0.8 }')`: refused, there is no such input
+- `part b = paperBirch { where = @SSW.10111736/42.953m; … }`, in the middle of the river: accepted without a word
+
+**In the way:** still `worldOf` in `src/landfall/form/eval.ts`: a slot for each kind and a drawing by hand for each. Round 1
+went around it, and each step added a list of its own of what counts.
+
+**Moves**
+
+1. **A form may give its shape as a formula, and the page compiles it.** Smallest proof: one mushroom by the stones, in ten
+   lines of the estuary, with no name for it in the evaluator. Lifts 5, opens 3 and 4.
+2. **A becoming takes from its source.** What leaves is gone from it, in the order its drops go. First rocks and the river.
+   Each form of the library says where it is, in place of guesses from the names of its inputs. Lifts 3.
+3. **`say` takes any leaf the seed can play,** and answers with what changed and what is in view. Lifts 2.
+
+**Wild idea:** no drops. Stone and word are both formulas, and one compiled program bends the first into the second. An
+hour's test: stone to “home” at the phone's size. Yes if it takes under 3 ms and a stranger can follow it.
+
+**Stop:** counting accepted pairs as progress; adding leaves to Becoming; adding cases to what may be carried or become.
+
+**Not checked:** a phone, sound, motion beyond stills, `npm run bench`.
+
 ## 2026-12-25 · since the first entry
 
 **The first move is made, in its smallest form.** Bardo's own account, not a review: only idea 2 is scored again.

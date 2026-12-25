@@ -89,6 +89,12 @@ test('anything with a place can become another thing', () => {
   refused('becoming { name = "A"; from = sky; to = ocean }', /something it can tell the place of/);
   refused('becoming { name = "A"; from = opener; to = ocean }', /something it can tell the place of/);
   refused('becoming { name = "A"; from = ocean { level = 4m }; to = flowers }', /stands nowhere in the world/);
+  const hills = 'part hills = object { input level: Length = 0m; output relief: Field = flat(3m) }';
+  assert.throws(
+    () => withLeaf('becoming { name = "A"; from = hills; to = flowers }', '', hills),
+    /can tell the place of/,
+    'hills are not the sea',
+  );
 });
 test('an object with a place carries its parts', () => {
   const forms = `let cairn = object {

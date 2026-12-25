@@ -109,7 +109,7 @@ const byHand =
 if (byHand === 0) fail('the graphics programs could not be read');
 
 const rows: [idea: string, what: string, value: string, better: string][] = [
-  ['3', 'pairs nobody prepared that can become one another', `${becomes} of ${UNPREPARED.length}`, 'all'],
+  ['3', 'pairs nobody prepared that the language accepts', `${becomes} of ${UNPREPARED.length}`, 'all'],
   ['4', 'words that say the estuary, and its library', `${words(ESTUARY)} + ${words(PRELUDE)}`, 'fewer, for as much'],
   ['5', "names of things in four of the evaluator's lists (a floor)", String(known.size), '0'],
   [

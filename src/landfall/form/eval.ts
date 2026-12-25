@@ -1631,6 +1631,8 @@ function regionsIn(v: Obj, at: Span): Region[] {
       });
     });
   }
+  // (hills have a level they rise from, and no one place)
+  if (lookup(v, 'relief')) return [];
   if (lookup(v, 'level') && !lookup(v, 'where') && !lookup(v, 'shoreline')) return [{ x: 0, z: 0, r: 1e6, on: 'sea' }];
   if (lookup(v, 'of')) {
     const { plants, rocks } = membersOf(v, 'where it is', at);
