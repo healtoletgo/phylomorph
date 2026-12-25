@@ -507,6 +507,7 @@ world {
         becoming { name = "A circle"; from = flowers; to = circle },
         becoming { name = "Moonlight"; from = moon; to = someone },
         becoming { name = "The sky"; from = someone; to = stars },
+        becoming { name = "Home"; from = river; to = words { text = "home" } },
         becoming { name = "Just this"; from = flowers; to = words { text = "Just this" } },
         becoming { name = "A thought"; from = words { text = "a thought" }; to = stars }] },
       shoot { name = "The moon"; leaves = [

@@ -32,6 +32,7 @@ import { createWithin } from './within.js';
  *   wind: {held: number | null, breath: number, gone: number, at: number}, still: () => boolean,
  *   sounds: ReturnType<typeof import('./sounds.js').createSounds>,
  *   breathSound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement,
+ *   picture: (v: any) => Promise<{width: number, height: number, colours: Uint8Array, far: Float32Array}>,
  *   far: (way: number[]) => number, load: (name: string) => Promise<ArrayBuffer>,
  *   fail: (error: unknown, action: string) => void, layer: (name: string) => any}} Scene
  */

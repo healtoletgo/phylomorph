@@ -3,8 +3,10 @@ import { body } from './clock.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { DROPS as DROPS_LAST } from './lengths.js';
-import { project } from './lens.js';
+import { direction, focal, project } from './lens.js';
 import { darkness } from './light.js';
+import { message } from './messages.js';
+import { isOf, nearIn } from './regions.js';
 import { estuary } from './shape.js';
 
 // One thing becoming another: it gives itself up as drops, which leave it from their places on it, travel, and settle at
@@ -17,6 +19,8 @@ const { out: OUT, stay: STAY, read: READ, grows: GROWS } = DROPS_LAST;
 const LATE = 0.45; // the share of the going that the last drop waits before it leaves
 const FAR = 60; // metres to where the things of the sky are laid: past what stands near, before the land beyond
 const rad = Math.PI / 180;
+const SEA = estuary.sea;
+/** @typedef {import('./regions.js').Region} Region */
 
 const BECOMING = /* wgsl */ `
 // grows: 1 where nothing in the world gives the drops, so they grow there and go; grown: how much of them has grown
@@ -301,6 +305,83 @@ function personAs(person, who, bodies) {
   };
 }
 
+/**
+ * Anything that shows in the picture as a thing: its places are the points of it one sees, in the colours they have there. So
+ * nothing has to be known of it but where in the world it is. @param {Region[]} regions
+ */
+function shownAs(regions) {
+  const near = nearIn(regions);
+  /** where to look for it: the places of it no land hides, east, up, north, and how large each looks */
+  const inSight = (land) =>
+    regions
+      .flatMap((one) => {
+        // (what is everywhere is looked for all round)
+        if (one.r < 1e6) return [one];
+        return Array.from({ length: 108 }, (_, i) => {
+          const [away, a] = [[120, 400, 1500][i % 3], (Math.floor(i / 3) * Math.PI) / 18];
+          return { ...one, x: away * Math.sin(a), z: away * Math.cos(a), r: away / 6 };
+        });
+      })
+      .flatMap((one) => {
+        const [east, north] = [one.x, -one.z];
+        const [ground, level] = [land.height(east, north), land.water(east, north)];
+        const wet = one.on === 'water' || one.on === 'sea';
+        if (wet && !(level > ground && (one.on === 'water' || level === SEA))) return [];
+        const half = typeof one.on === 'number' ? 0.5 * one.on : 0;
+        const up = (wet ? level : ground + half) - land.eye;
+        const away = Math.hypot(east, north);
+        if (away > 6000 || land.hides(east, north, one.r, up + half)) return [];
+        // (how much of the view it fills: what lies flat is seen aslant)
+        const tall = half || (one.r * Math.abs(up)) / away;
+        const size = Math.min(1, one.r / away) * Math.min(1, tall / away);
+        return [{ pan: Math.atan2(east, north) / rad, tilt: Math.atan2(up, away) / rad, size }];
+      });
+  const off = (a, b) => Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180);
+  return {
+    grows: true,
+    waits: READ, // (till one has turned to it, and has seen it)
+    hidden: (_, land) => (inSight(land).length ? null : 'It is out of sight from here.'),
+    /** toward where most of it is */
+    view(view, _, land) {
+      const all = inSight(land);
+      const around = (way) => all.filter((one) => off(one.pan, way) < 24);
+      const sum = (some) => some.reduce((n, one) => n + one.size, 0);
+      const ways = Array.from({ length: 60 }, (_way, i) => ({ pan: 6 * i, much: sum(around(6 * i)) }));
+      const { pan } = ways.reduce((a, b) => (b.much > a.much ? b : a));
+      const those = around(pan);
+      const tilt = those.reduce((n, one) => n + one.tilt * one.size, 0) / sum(those);
+      return { ...view, pan, tilt, fov: 57 };
+    },
+    /** @param {any} v the scene, looked at so @param {import('./ground.js').Ground} land @param {() => number} chance
+     * @param {import('./layers.js').Scene['picture']} picture @returns {Promise<number[][]>} none, when none of it shows */
+    async seen(v, land, chance, picture) {
+      const { width, height, colours, far } = await picture(v);
+      const found = [];
+      for (let i = 0; i < far.length; i++) {
+        const away = far[i];
+        if (away === Number.POSITIVE_INFINITY) continue;
+        const way = direction(v, (i % width) + 0.5, Math.floor(i / width) + 0.5, width, height);
+        const [east, up, north] = way.map((x) => x * away);
+        const here = near(east, -north);
+        if (here.length === 0) continue;
+        const [ground, level] = [land.height(east, north), land.water(east, north)];
+        const slack = 0.15 + 0.01 * away;
+        if (here.some((one) => isOf(one, up + land.eye, ground, level, SEA, slack))) found.push(i);
+      }
+      if (found.length < 40) return [];
+      // (as wide as it takes for all of them to cover it)
+      const pixel = 1 / focal(v, width, height);
+      const wide = 0.62 * pixel * Math.sqrt(found.length / DROPS);
+      return Array.from({ length: DROPS }, (_, n) => {
+        const i = found[Math.floor(((n + chance()) / DROPS) * found.length)];
+        const [x, y] = [(i % width) + chance(), Math.floor(i / width) + chance()];
+        const colour = [0, 1, 2].map((k) => colours[4 * i + k] / 255);
+        return [...direction(v, x, y, width, height).map((w) => w * far[i] * 0.995), wide * far[i], ...colour, 0];
+      });
+    },
+  };
+}
+
 /** The drops of two things paired, so that few paths cross, `keeps` telling which side keeps what comes to it: both are laid from left to right, then the shortest way first. */
 function paired(a, b, keeps) {
   const across = ([east, , north]) => Math.atan2(east, north);
@@ -327,12 +408,23 @@ function paired(a, b, keeps) {
   );
 }
 
-/** @typedef {{began: number, from: any, to: any, drops: Float32Array, grows: boolean, waits: number,
+/** @typedef {{began: number, from: any, to: any, drops: Float32Array | null, grows: boolean, waits: number,
  *   home: number, most: number, time: import('./time.js').Time, alone: (work: () => void) => void}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
+/** a thing's places; of a form, what shows of it where one will look, or else where it shows best */
+async function placesOf(one, v, looks, land, chance, picture) {
+  if (one.places) return one.places(v, looks, land, chance);
+  const at = await one.seen({ ...v, ...looks }, land, chance, picture);
+  return at.length ? at : one.seen({ ...v, ...one.view(looks, v, land) }, land, chance, picture);
+}
+/** why one side of a becoming can't be seen, or null; for a form of the scene, which side it is */
+function unseen(one, side, v, land) {
+  const why = one.hidden?.(v, land) ?? null;
+  return why && one.seen ? `What it ${side} is out of sight from here.` : why;
+}
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
-export async function createBecoming(context, { things: { people }, bodies, still }) {
+export async function createBecoming(context, { things: { people }, bodies, still, picture, fail }) {
   const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -364,9 +456,10 @@ export async function createBecoming(context, { things: { people }, bodies, stil
   const uniform = gpu.buffer({ label: 'Arising becoming', size: 16, usage: UNIFORM | COPY_DST });
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
   const persons = people.map((one, i) => personAs(one, i, bodies));
-  /** @param {string | {person: number} | {words: string}} name */
+  /** @param {string | {person: number} | {words: string} | {shown: Region[]}} name */
   function thing(name) {
     if (typeof name === 'object' && 'words' in name) return wordsAs(name.words);
+    if (typeof name === 'object' && 'shown' in name) return shownAs(name.shown);
     const found = typeof name === 'string' ? THINGS[name] : persons[name.person];
     if (!found)
       throw new Error(
@@ -399,8 +492,11 @@ export async function createBecoming(context, { things: { people }, bodies, stil
     share = 0;
     left = 0;
     haste = 1;
-    if (!now) return;
-    device.queue.writeBuffer(drops, 0, now.drops);
+    if (now?.drops) start(now.drops);
+  }
+  /** its drops are laid, and it goes */
+  function start(laid) {
+    device.queue.writeBuffer(drops, 0, laid);
     now.began = now.time.now();
     now.home = now.began + now.waits + OUT + STAY;
   }
@@ -411,7 +507,7 @@ export async function createBecoming(context, { things: { people }, bodies, stil
     return true;
   };
   function prepare() {
-    if (!now) return;
+    if (!now?.drops) return;
     const t = now.time.now() - now.began - now.waits;
     const held = now.most - (haste * Math.max(0, now.time.now() - now.home)) / OUT;
     share = Math.max(0, Math.min(held, t / OUT));
@@ -427,7 +523,7 @@ export async function createBecoming(context, { things: { people }, bodies, stil
   }
   /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
   function find(v, w, h, x, y, finger) {
-    if (!now || (share <= 0 && !now.grows)) return false;
+    if (!now?.drops || (share <= 0 && !now.grows)) return false;
     const side = share > 0.5 ? ROW : 0;
     for (let i = side; i < now.drops.length; i += 2 * ROW * 5) {
       const at = project(v, /** @type {[number, number, number]} */ ([...now.drops.subarray(i, i + 3)]), w, h);
@@ -445,7 +541,7 @@ export async function createBecoming(context, { things: { people }, bodies, stil
       now?.alone(prepare);
     },
     blended(pass, format) {
-      if (!now || (share <= 0 && !now.grows)) return;
+      if (!now?.drops || (share <= 0 && !now.grows)) return;
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
       pass.setPipeline(pipelines.get(format));
@@ -463,13 +559,35 @@ export async function createBecoming(context, { things: { people }, bodies, stil
     begin({ from, to }, v, view, { time, alone }) {
       if (!land) throw new Error('Becoming: set the land (setLand) before it starts.');
       const [a, b] = [thing(from), thing(to)];
-      const hidden = a.hidden?.(v) ?? b.hidden?.(v);
+      const hidden = unseen(a, 'comes from', v, land) ?? unseen(b, 'becomes', v, land);
       if (hidden) return { hidden };
       const looks = [a, b].reduce((at, one) => one.view?.(at, v, land) ?? at, view);
       const chance = chanceFrom(20261224);
-      const laid = paired(a.places(v, looks, land, chance), b.places(v, looks, land, chance), [a.keeps, b.keeps]);
+      const both = [a, b];
+      const pair = ([one, other]) => paired(one, other, [a.keeps, b.keeps]);
+      const known = both.every((one) => one.places);
+      const atOnce = known ? pair(both.map((one) => one.places(v, looks, land, chance))) : null;
       const grows = a.grows === true;
-      const going = { from, to, drops: laid, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1, time, alone };
+      const going = { from, to, drops: atOnce, grows, waits: a.waits ?? 0, began: 0, home: 0, most: 1, time, alone };
+      const drop = () => {
+        if (next === going) next = null;
+        else if (now === going) begin(next);
+      };
+      if (!known)
+        Promise.all(both.map((one) => placesOf(one, v, looks, land, chance, picture)))
+          .then((laid) => {
+            if (laid.some((all) => all.length === 0)) {
+              const side = laid[0].length === 0 ? 'comes from' : 'becomes';
+              message(`Nothing shows from here of what it ${side}, so it did not begin.`);
+              return drop();
+            }
+            going.drops = pair(laid);
+            if (now === going) start(going.drops);
+          })
+          .catch((error) => {
+            drop();
+            fail(error, 'Finding what shows of it');
+          });
       // (one that is going on goes home first, and quickly)
       if (now) {
         now.time.resume();
@@ -486,7 +604,8 @@ export async function createBecoming(context, { things: { people }, bodies, stil
           if (next === going) {
             next = null;
             tellBodies();
-          } else if (now === going) home();
+          } else if (now === going && !going.drops) begin(next);
+          else if (now === going) home();
         },
         end() {
           if (now === going) begin(next);

@@ -326,6 +326,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       ...{ things, river, bodies, state, clock, wind: windClock, still, sounds, breathSound, volume, fail },
       land: { layout: terrainLayout(), heights: landHeights, eye: stats.eye },
       far: (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]),
+      // (as wide to its height as the page's own, so that it shows what a person will see)
+      async picture(v) {
+        const least = 512 / Math.max(canvas.width, canvas.height);
+        const [width, height] = [canvas.width, canvas.height].map((x) => Math.max(1, Math.round(x * least)));
+        return { width, height, ...(await target.seen(prepare(v, width, height), width, height)) };
+      },
       ...{ load: unpacked, layer: layers.layer },
     };
     await waitFor('the visible layers', layers.shown(scene), 60);

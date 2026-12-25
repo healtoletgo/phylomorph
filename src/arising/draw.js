@@ -80,6 +80,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   const layers = [];
   /** the picture's depth, and the mask's (depth.js) */
   const depths = new Map();
+  /** whether the picture's depth is to be read back (seen) */
+  let copied = false;
   /** the depth of what is solid in the picture being made, for a blended layer that says it `reads` it */
   let solidDepth = /** @type {GPUTextureView | null} */ (null);
   const reach = fieldSpec?.blades ? createReach(device, stats) : null;
@@ -195,13 +197,14 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
 
   function depthFor(name, width, height) {
     let held = depths.get(name);
-    if (held?.width === width && held.height === height) return held;
+    if (held?.width === width && held.height === height && !copied) return held;
     if (held) gpu.free(held);
     held = gpu.texture({
       label: `Arising ${name} depth`,
       size: [width, height],
       format: FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | (copied ? GPUTextureUsage.COPY_SRC : 0),
     });
     depths.set(name, held);
     return held;
@@ -363,6 +366,34 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   return {
     draw,
     ...createReadback(device, format, stats, encode, submit),
+    /** A picture to read: its colours as the screen has them, four bytes a pixel, and how far what each pixel shows is,
+     * metres (Infinity: the sky). @returns {Promise<{colours: Uint8Array, far: Float32Array}>} */
+    async seen(values, width, height) {
+      const size = [width, height];
+      const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC;
+      const picture = device.createTexture({ label: 'Arising seen', size, format, usage });
+      try {
+        copied = true;
+        let encoder;
+        try {
+          encoder = encode(values, picture.createView(), format, width, height);
+        } finally {
+          copied = false;
+        }
+        // (the colours go with the picture's own commands; its depth is kept until the next picture of another size)
+        const colours = readTexture(device, picture, 4, encoder, submit);
+        const depth = readTexture(device, depths.get('picture'), 4);
+        stats.readbacks += 2;
+        const [bytes, deep] = await Promise.all([colours, depth]);
+        if (format === 'bgra8unorm')
+          for (let i = 0; i < bytes.length; i += 4) [bytes[i], bytes[i + 2]] = [bytes[i + 2], bytes[i]];
+        const far = new Float32Array(deep.buffer).map((d) => (d < 1 ? (50 * d) / (1 - d) : Number.POSITIVE_INFINITY));
+        return { colours: bytes, far };
+      } finally {
+        picture.destroy();
+        lastWidth = 0;
+      }
+    },
     stats,
     idle,
     timestamp: timing.timestamp,

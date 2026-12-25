@@ -1591,10 +1591,78 @@ const NAMES = Object.keys(NAMED) as Named[];
 const isPlaced = (one: Named): one is Placed => NAMED[one] === 'placed';
 const namedForms = new WeakMap<Obj, Named>();
 /** one of them, words by what they say, or a person by their number among the world's people */
-export type Thing = Exclude<Named, 'words'> | { words: string } | { person: number };
+export type Thing = Exclude<Named, 'words'> | { words: string } | { person: number } | { shown: Region[] };
+/**
+ * A round piece of the world, metres east and south: what a form takes up there. `on` says what of it is the form's:
+ * the water of a stream, the sea, the land itself, or what rises from the land to so many metres.
+ */
+export interface Region {
+  x: number;
+  z: number;
+  r: number;
+  on: 'water' | 'sea' | 'land' | number;
+}
+/**
+ * Where a form is, read from what it says of itself and not from what kind it is: water from its course or its level,
+ * what stands from its place and height, the ground from its place and radius, and an object from its parts. Nothing,
+ * when it says no place.
+ */
+function regionsOf(v: Obj, at: Span): Region[] {
+  const has = (n: string): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
+  const metres = (n: string): number | undefined => {
+    const x = has(n);
+    return x?.t === 'num' && x.dim === 'length' ? x.v : undefined;
+  };
+  const course = has('course');
+  if (course?.t === 'course' && lookup(v, 'depth')) {
+    const own = course.values as Record<string, number[] | undefined>;
+    const wide = own['width'] ?? course.knots.map(() => metres('width') ?? 6);
+    return course.knots.slice(1).flatMap(([x1, z1], i) => {
+      const [x0, z0] = course.knots[i] as [number, number];
+      const [w0, w1] = [wide[i] as number, wide[i + 1] as number];
+      const many = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / Math.max(w0, w1));
+      return Array.from({ length: many }, (_, k): Region => {
+        const t = (k + 0.5) / many;
+        // (wide enough for the bends between two places it is written at)
+        return { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, r: 1.2 * (w0 + (w1 - w0) * t), on: 'water' };
+      });
+    });
+  }
+  if (lookup(v, 'level') && !lookup(v, 'where') && !lookup(v, 'shoreline')) return [{ x: 0, z: 0, r: 1e6, on: 'sea' }];
+  if (lookup(v, 'of')) {
+    const { plants, rocks } = membersOf(v, 'where it is', at);
+    return [...plants, ...rocks].map(standing);
+  }
+  // (a height at every place is the land's own)
+  if (has('height')?.t === 'field') return [{ x: 0, z: 0, r: 1e6, on: 'land' }];
+  const where = has('where');
+  if (where?.t === 'place') {
+    const height = metres('height');
+    const radius = metres('radius');
+    if (height === undefined) return radius === undefined ? [] : [{ x: where.x, z: where.z, r: radius, on: 'land' }];
+    return [standing({ x: where.x, z: where.z, height, width: metres('crownWidth') ?? metres('width') ?? height })];
+  }
+  return objParts(v).flatMap((n) => {
+    const one = read(v, n, at);
+    return one.t === 'obj' ? regionsOf(one, at) : [];
+  });
+}
+const standing = (one: { x: number; z: number; height: number; width?: number; crownWidth?: number }): Region => ({
+  ...{ x: one.x, z: one.z, r: (one.crownWidth ?? one.width ?? one.height) / 2, on: one.height },
+});
 /** what attention may rest on: a thing with a place, or the middle of a view the world lists */
 export type Attended = Placed | { person: number } | { view: { pan: number; tilt: number; fov: number } };
 const whose = new WeakMap<object, Obj>();
+/** every form that stands in the world: its parts, and theirs */
+function partsIn(o: Obj, at: Span, found = new Set<Obj>()): Set<Obj> {
+  for (const n of objParts(o)) {
+    const v = read(o, n, at);
+    if (v.t !== 'obj' || found.has(v)) continue;
+    found.add(v);
+    partsIn(v, at, found);
+  }
+  return found;
+}
 function takesPart(v: Obj): Named | { person: number } | undefined {
   for (let l: Obj | null = v; l; l = l.base) {
     const named = namedForms.get(l);
@@ -2120,8 +2188,19 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number], name: string, path: s
         if (text?.t === 'str' && text.v.trim()) return { words: text.v };
         return own(n, 'words that say something', `${n} = words { text = "Just this" }`);
       }
-      const all = `one of the scene's people, ${NAMES.join(', ')}`;
-      return (taken as Thing | undefined) ?? own(n, `a thing that takes part: ${all}`, `${n} = flowers`);
+      if (taken) return taken as Thing;
+      // (to the centimetre: it is written out for the page)
+      const cm = (metres: number): number => Math.round(metres * 100) / 100 + 0; // (never -0)
+      const regions = (one?.t === 'obj' ? regionsOf(one, at) : []).map(({ x, z, r, on }) => ({
+        ...{ x: cm(x), z: cm(z), r: cm(r), on: typeof on === 'number' ? cm(on) : on },
+      }));
+      if (one?.t === 'obj' && regions.length > 0) {
+        const shown = { shown: regions };
+        whose.set(shown, one);
+        return shown;
+      }
+      const can = 'a course and a depth, a level, a place with a height or a radius, or parts that have them';
+      return own(n, `something it can tell the place of (by ${can}), or ${NAMES.join(', ')}`, `${n} = flowers`);
     };
     const [from, to] = [thing('from'), thing('to')];
     const who = (one: Thing) => (typeof one !== 'object' ? one : 'words' in one ? one.words : whose.get(one));
@@ -2164,15 +2243,26 @@ function listed(
   people: readonly Obj[],
   sky: Obj,
   at: Span,
+  parts: ReadonlySet<Obj>,
 ): void {
   for (const leaf of leaves) {
     const name = leaf.name ?? 'a part of a score';
-    if ('leaves' in leaf) listed(leaf.leaves, views, people, sky, at);
-    if ('score' in leaf) listed(leaf.score.contents, views, people, sky, at);
+    if ('leaves' in leaf) listed(leaf.leaves, views, people, sky, at, parts);
+    if ('score' in leaf) listed(leaf.score.contents, views, people, sky, at, parts);
     const things = 'becoming' in leaf ? Object.values(leaf.becoming) : 'attending' in leaf ? leaf.attending.on : [];
     for (const thing of things) {
       if (typeof thing !== 'object') continue;
       if ('words' in thing) continue;
+      if ('shown' in thing) {
+        if (!parts.has(whose.get(thing) as Obj))
+          fail(
+            'type-mismatch',
+            at,
+            `The leaf "${name}" names a form that stands nowhere in the world.`,
+            'Write the name of one of the world’s parts, such as river, or make the form a part first.',
+          );
+        continue;
+      }
       if ('view' in thing) {
         inViews(thing.view, name, () => true, views, at);
         continue;
@@ -2381,8 +2471,9 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     anywhere: scoresIn(preludeScores.get(scene), 'the prelude', at),
     here: scoresIn(own ? read(scene, 'scores', at) : undefined, 'the world', own?.span ?? at),
   };
+  const parts = partsIn(scene, at);
   for (const leaves of [scores.anywhere, scores.here, ...seeds.map((one) => one.leaves)])
-    listed(leaves, views, peopleForms, sky, at);
+    listed(leaves, views, peopleForms, sky, at, parts);
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? plain(first, 'A river') : undefined,
     notDrawn,

@@ -25,9 +25,8 @@
 4. Take the next moves from that review, and go round again, without waiting to be asked.
 
 Round 1, from the first review. Done: a line of weather said to the running scene; Reduce motion; the second meadow; the
-nonsense birch; the error that didn't say what to write. **Under way: move 3,** a becoming takes its drops from where a form
-shows in the picture, first the river becoming “home”. Then move 2 (a placed object is its parts: three rocks as one form,
-placed twice), and the wild idea's one-hour test (one program that reads formulas as data). Then the second review.
+nonsense birch; the error that didn't say what to write; move 3 (anything with a place can become another thing; the leaf
+Home shows it). **Under way: move 2,** a placed object is its parts: three rocks as one form, placed twice. Then the wild idea's one-hour test (one program that reads formulas as data). Then the second review.
 
 ## Waiting for Shawn
 

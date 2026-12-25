@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { isOf, nearIn } from '../src/arising/regions.js';
 import { evaluate, worldOf } from '../src/landfall/form/eval.ts';
 
 // What a leaf of the seed may say, and that what it may not is refused by name (meta/design/brought-forward.md).
@@ -69,6 +70,44 @@ test('words say something, and a becoming changes something', () => {
   refused('becoming { name = "A"; from = someone; to = someone }', /become what it is/);
   refused('attending { name = "A"; on = [words { text = "a" }] }', /a list of one thing or more/);
   refused('bell { name = "A"; count = 3 }', /no input "count"/);
+});
+test('anything with a place can become another thing', () => {
+  const rocks = `part pair = object {
+    part a = rock { where = @N/12m; height = 1m; width = 2m }
+    part b = rock { where = @E/20m; height = 2m; width = 3m } }`;
+  const { seeds } = withLeaf('becoming { name = "A"; from = pair; to = ocean }', '', rocks);
+  assert.deepEqual(seeds[0].leaves[0].becoming, {
+    from: {
+      shown: [
+        { x: 0, z: -12, r: 1, on: 1 },
+        { x: 20, z: 0, r: 1.5, on: 2 },
+      ],
+    },
+    to: { shown: [{ x: 0, z: 0, r: 1e6, on: 'sea' }] },
+  });
+  refused('becoming { name = "A"; from = ocean; to = ocean }', /become what it is/);
+  refused('becoming { name = "A"; from = sky; to = ocean }', /something it can tell the place of/);
+  refused('becoming { name = "A"; from = opener; to = ocean }', /something it can tell the place of/);
+  refused('becoming { name = "A"; from = ocean { level = 4m }; to = flowers }', /stands nowhere in the world/);
+});
+test('a point one sees is told from what is beside it', () => {
+  const some = Array.from({ length: 300 }, (_, i) => ({
+    x: (i * 37) % 211,
+    z: -((i * 53) % 197),
+    r: 1 + (i % 23),
+    on: 3,
+  }));
+  const all = [...some, { x: 0, z: 0, r: 1e6, on: /** @type {const} */ ('sea') }];
+  const near = nearIn(all);
+  for (let i = 0; i < 400; i++) {
+    const [x, z] = [((i * 29) % 260) - 20, 20 - ((i * 31) % 240)];
+    const plain = all.filter((one) => (x - one.x) ** 2 + (z - one.z) ** 2 < one.r ** 2);
+    assert.deepEqual(new Set(near(x, z)), new Set(plain), `at ${x}, ${z}`);
+  }
+  const at = (on, up, ground, level) => isOf({ x: 0, z: 0, r: 1, on }, up, ground, level, 0, 0.2);
+  assert.deepEqual([at(3, 2, 0, 0), at(3, 0, 0, 0), at(3, 4, 0, 0)], [true, false, false]);
+  assert.deepEqual([at('water', 5, 4, 5), at('sea', 5, 4, 5), at('sea', 0, -2, 0)], [true, false, true]);
+  assert.deepEqual([at('land', 1, 1, 0), at('land', 2, 1, 0)], [true, false]);
 });
 test('a view leaf is one of the views, by its name too', () => {
   refused('north { name = "Another" }', /does not list/);

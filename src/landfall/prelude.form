@@ -354,7 +354,7 @@ let words = object {
   input text: Text
 }
 // A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
-// whole.
+// whole. A person, the sun and the moon leave as they go; anything else stays where it is, and sheds drops.
 let becoming = object {
   input name: Text
   input from: Form

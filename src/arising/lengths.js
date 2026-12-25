@@ -5,7 +5,7 @@
 
 /** a breathing's drop: seconds it takes to come, and to go home */
 export const DROP = { comes: 3, home: 2.6 };
-/** a becoming's drops: to go out, and again to come home; to stay; for words to be read before they leave; and to grow where they
+/** a becoming's drops: to go out, and again to come home; to stay; for words to be read, or a thing to be seen, before they leave; and to grow where they
  * start, when nothing in the world gives them */
 export const DROPS = { out: 4, stay: 8, read: 2.6, grows: 0.6 };
 const GROWN = ['stars', 'flowers', 'circle'];
@@ -22,8 +22,8 @@ const LASTS = {
   attending: ({ on, breaths, inhale, exhale }) => on.length * breaths * (inhale + exhale),
   walking: ({ count, interval }) => count * interval,
   becoming({ from }) {
-    const words = from.words !== undefined;
-    return 2 * DROPS.out + DROPS.stay + (words ? DROPS.read : 0) + (words || GROWN.includes(from) ? DROPS.grows : 0);
+    const waits = from.words !== undefined || from.shown !== undefined;
+    return 2 * DROPS.out + DROPS.stay + (waits ? DROPS.read : 0) + (waits || GROWN.includes(from) ? DROPS.grows : 0);
   },
 };
 
