@@ -1,12 +1,14 @@
-// The vision, at /vision/: what Phylomorph is for and the shape every version should come closer to. Written for two
+// The vision, at /vision/: what Phylomorph is for and the shape every version should come closer to. The core is six
+// ideas and a word to whoever builds it; keep it short, and put detail in the sections after it. Written for two
 // readers, its author and a coding agent about to work on it. meta/principles.md says how to decide; this says what
 // is being made. The sketches use today's language where it has the word; what they add is named under them.
 //
 // Language check. Words: new in the sketches, and named under them, are thought, about, glow, breath, black and
-// randomSeed. A score is what is written and a process is one being played, so there is no script (processes.md). It is
-// a random seed, never a number or a bare seed (Shawn, 2026-12-25). "Field" stays an expression of place, "form"
-// anything that can appear, "view" where you face, "the model" the design's concepts, and the AI is an agent. The rows
-// under "To choose" wait on Shawn.
+// randomSeed. Becoming is the running language's word, for what the design document calls a transition. A score is what
+// is written and a process is one being played, so there is no script (processes.md). It is a random seed, never a
+// number or a bare seed (Shawn, 2026-12-25). "Field" stays an expression of place, "form" anything that can appear,
+// "view" where you face, "the model" the design's concepts, and the AI is an agent. The rows under "To choose" wait on
+// Shawn.
 import fs from 'node:fs';
 import { arr, box, fig, svg, table, txt, ul } from './lib.ts';
 import { WORDS } from './meta.ts';
@@ -39,23 +41,129 @@ const meaning = (term: string) => {
 };
 const words = (rows: string[][]) => table(['Word', 'What it means here', 'Alternatives'], rows);
 
-const sections: [id: string, title: string, body: string][] = [
+type Section = [id: string, title: string, body: string];
+
+/** the vision itself, short enough to read in a minute; everything after it is detail (Shawn, 2026-12-25) */
+const core: Section[] = [
+  [
+    'ideas',
+    'Six ideas, each taken as far as it will go',
+    `<p><b><a href="#experience">1. You are the still point.</a></b> Everything appears around one Eye that never moves. You turn and look closer, but never travel. Mountains, your hands, a voice, a memory and a menu all arise in one space. It is a mind with a world in it.</p>
+<p><b><a href="#conversation">2. Other voices share it with you.</a></b> Agents live here too, as parts of your mind or as beings that speak through you. They notice what you attend to, and can answer with a word, a storm or a whole new world. You always have the last word. What you make together can last, and you can come back to it.</p>
+<p><b><a href="#becoming">3. Anything can become anything.</a></b> Everything that appears is a form, and forms arise, transform and dissolve. The sun can become a sentence. A thought can take root and flower. Nothing just fades out while something else fades in: one thing truly becomes the other.</p>
+<p><b><a href="#rest">4. Say only what matters, and the rest works itself out.</a></b> Ask for a birch by the river and you get a breathtaking one: its lean, its roots in the bank, the light through its leaves. Whatever you say holds absolutely, and everything else settles around it, the way nature would. So make the river run uphill, or the sun black and still shining. Because the rest is right, it feels like a dream and not a mistake.</p>
+<p><b><a href="#language">5. One tiny language says everything.</a></b> How things look, how they relate, what they do and what happens over time. A handful of building blocks combine without limit and without a single special case. The birch is written in it too, so you can open it, change it, or make something nobody has ever seen. <b>The least said, for the most experienced.</b></p>
+<p><b><a href="#work">6. Almost no work shows it.</a></b> Opening, turning and touching are instant, while the processor, graphics chip, memory and network sit nearly idle. Work is done once, ahead of time, or never. When nothing changes, nothing runs. Beauty is never lowered to save work. <b>The least done, for the most beauty.</b></p>
+<p><b><a href="#together">They are one idea.</a></b> The still Eye and the tiny language are what make the work avoidable, and the language is what lets an agent dream with you. One special case weakens all six.</p>`,
+  ],
+  [
+    'free',
+    'To whoever builds it',
+    '<p><b>The six ideas are fixed. How you reach them is wide open, so go nuts.</b> The constraints are there to make you free. Be radical: aim for a hundred times less work, not ten percent.</p>' +
+      '<p><b>You have unfair advantages. Exploit them ruthlessly:</b></p>' +
+      ul([
+        '<b>The Eye never moves.</b> Nearly every graphics engine is built for a camera that does.',
+        '<b>Chance is fixed.</b> One random seed decides it all, so it can be known ahead.',
+        '<b>An edit can take a moment.</b> Seconds of compiling can buy instant everything after.',
+        '<b>The language hides nothing.</b> The compiler can see through all of it.',
+        '<b>You stand on the shoulders of giants.</b> Centuries of ideas, from every field people have ever cared about, are within your reach. Mathematics, painting, compilers, biology, the science of perception, stage magic. Go and look. The connection nobody has made yet may be the one.',
+      ]) +
+      '<p><b>Try things that probably won’t work.</b> Try them small and fast, measure honestly, keep what’s astonishing, and say what failed. A failed wild idea is worth more here than a safe, ordinary one.</p>' +
+      '<p><b>A version is closer when more can be experienced, with less said, less built and less done.</b></p>' +
+      '<p class="small">That is the whole vision, written above all for the coding agents that build it. The rest of the page is its detail: each idea in full, how to test a version, what is still open, and where it stands today.</p>',
+  ],
+];
+
+const detail: Section[] = [
   [
     'experience',
-    '1. One experience around a fixed Eye',
-    '<p>A moment of experience is a composition. Some of it comes from the world: mountains, water, light, sound. Some comes from the mind: images, words, voices, a bell, a pulse in the hand. <b>Attention</b> decides what is in focus and how it is framed. A scene describes what may arise from both and what may draw your attention, so the world is only one part of a scene.</p>' +
+    '1. You are the still point',
+    '<p>Phylomorph is a library for making interfaces that feel like being someone: a point of view in which a world, thoughts and sensations arise. A moment of experience is a composition. Some of it comes from the world: mountains, water, light, sound. Some comes from the mind: images, words, voices, a bell, a pulse in the hand. <b>Attention</b> decides what is in focus and how it is framed. A scene describes what may arise from both and what may draw your attention, so the world is only one part of a scene.</p>' +
       ul([
         '<b>The Eye never moves.</b> You turn, and you zoom. The picture is the inside of a sphere, and nothing has to be a 3D mesh. Shadows, reflections, haze and what hides what still have to be right.',
-        '<b>Nature comes first,</b> because we are made for it and it keeps us in the immediate. When nature is convincing, a river running uphill or a black sun that still gives light feels like a dream and not a mistake.',
-        '<b>A thought is a form that comes to mind:</b> a sentence, a face, a sound, a warning. Three settings tell one from another. <i>Where it belongs:</i> to the world, like a memory on a mountain that leaves as you turn away; to your body, like your hands; or to your view, wherever you turn. <i>How strongly it draws you:</i> from a glimmer at the edge to words in the centre. <i>How it ends:</i> by itself, when you dismiss it, or when whatever put it there stops.',
-        '<b>You and an agent share control of attention.</b> You turn, zoom, select and dismiss. The agent works behind the scenes: it places thoughts, makes them stronger or fainter, and turns or zooms the view to frame something. Either can act at any time. When both do, you win: the moment you move, its movement stops.',
+        '<b>A thought is a form that comes to mind:</b> a sentence, a face, a sound, a warning.',
         '<b>Controls belong to the scene too.</b> Some are forms in the world, like a menu made of leaves. Some are ordinary HTML, like a drawer, because that is better for reading and typing. One scene has Orient, the instrument for turning and choosing the hour, and another has nothing at all.',
-      ]),
+      ]) +
+      '<p>Three settings tell one thought from another:</p>' +
+      table(
+        ['Setting', 'What it can be'],
+        [
+          [
+            '<b>Where it belongs</b>',
+            'To the world, like a memory on a mountain that leaves as you turn away. To your body, like your hands. Or to your view, wherever you turn.',
+          ],
+          ['<b>How strongly it draws you</b>', 'From a glimmer at the edge to words in the centre.'],
+          ['<b>How it ends</b>', 'By itself, when you dismiss it, or when whatever put it there stops.'],
+        ],
+      ),
+  ],
+  [
+    'conversation',
+    '2. Other voices share it with you',
+    '<p>An agent is an AI that acts in here, and it is one of the voices in your head. It may be your subconscious, your conscience or a hallucination. Or it may be an entity you are channelling: a spiritual, mystical, alien or supernatural being that is not you, and speaks through you. It is also the engine of the dream, because a scene is another way of saying something, like words. The language lets it do anything. Its prompt sets the limits.</p>' +
+      ul([
+        '<b>It is aware.</b> It is told what is here, what is in view, what you did and where your attention went. Staying with a thought or turning away from it is already an answer. It is also told what worked but not as meant: the flowers are behind the hill.',
+        '<b>It speaks in changes.</b> It says what is different, and never describes the whole world again to make it rain.',
+        '<b>A change may take a moment.</b> It is <a href="#work">compiled</a> before it appears, and the picture never stutters while it is.',
+        '<b>You share control of attention with it.</b> You turn, zoom, select and dismiss. The agent works behind the scenes: it places thoughts, makes them stronger or fainter, and turns or zooms the view to frame something. Either can act at any time. When both do, you win: the moment you move, its movement stops.',
+      ]) +
+      `<h3 id="agents">Agents, conversations and scenes</h3>
+<p>You, a process and an agent all act on the same scene, in the same language. Agents run inside Phylomorph, which is in effect a new kind of agent harness, though we don’t call it that.</p>` +
+      ul([
+        '<b>There can be several agents.</b> One can also start others, to work on something by themselves.',
+        '<b>There can be several conversations,</b> past ones and new ones, as in a chatbot. Everyone present shares the one that is going on.',
+        '<b>A conversation isn’t tied to a scene.</b> You may go to your favourite estuary every day, and have many conversations there. One conversation may also move from scene to scene without ending. The scene, its state and what changes in it are part of the conversation.',
+        '<b>Some changes last and some pass,</b> probably depending on the kind of thing. A mountain turned blue probably stays blue. A sun turned black probably stays black, and is there when you come back, unless you said “until tomorrow morning”.',
+      ]) +
+      `<h3 id="coming-back">Coming back to a scene</h3>
+<p>You change the estuary. Do you still have the old one? Sometimes yes, and sometimes no. This is a direction, and not worked out yet:</p>` +
+      ul([
+        '<b>The latest version is always there.</b> You don’t have to do anything to come back to it.',
+        '<b>You can save the scene you have now as a new one.</b> “I love this. I want to come back here.” This is the more common act, and the critical one: you keep that one, and go on changing things.',
+        '<b>You can look back through the changes,</b> see what each one was before, and probably return to any earlier version. It is a lasting kind of undo.',
+        '<b>Some uses won’t want this.</b> One may be a simple meditation in a fixed scene, without all this power. Another may be an immersive world where you can do whatever you want.',
+      ]) +
+      `<h3 id="talking">The conversation, and where it appears</h3>
+<p>What you, a process and an agent say and do is one conversation, in the ordinary sense too. It appears in two places:</p>` +
+      ul([
+        '<b>In the experience.</b> This is the usual one. Words and other thoughts appear and disappear before you. How they are laid out and what they look like is still an open experiment.',
+        '<b>In a panel.</b> What Arising calls the Consciousness button is really the conversation button. It opens an ordinary conversation: a list of what has happened.',
+      ]) +
+      '<p>The list is made to be useful, and is not a log of dated events:</p>' +
+      ul([
+        '<b>It shows what is interesting.</b> The rest is left out unless you look for it.',
+        '<b>Each entry is drawn as what it is,</b> and not only as text: with colour, font, layout, an icon or a small vector drawing, and a little picture where that is cheap enough.',
+        '<b>You can go into an entry,</b> to see the thought or the thing it is about.',
+        '<b>The same thing happening again and again is one entry.</b>',
+        '<b>Dates stay in the background.</b> They are seldom what you want to know.',
+        '<b>A running process is an entry too.</b> It has no date, because it is still going on, so it stands at the end. It may be on the screen as well, as recent entries may.',
+      ]) +
+      '<p>In the estuary, someone is doing yoga. That should be a score, already being played when the scene opens, and so an entry at the end of the conversation.</p>',
+  ],
+  [
+    'becoming',
+    '3. Anything can become anything',
+    '<p>In a dream a thing can turn into another, and nobody is surprised. So everything that appears can become something else: bodies and their parts, plants, land, water and air, the sun, moon and stars, words, and the controls themselves. A thought is a form just as a mountain is, so a mountain becoming a word is no special case.</p>' +
+      ul([
+        '<b>One thing becomes the other.</b> You can follow it all the way through. Two finished pictures never fade into each other.',
+        '<b>It can cross from the world into the mind.</b> The sun, as far away as anything can be, becomes a sentence right in front of you, and can keep its direction and its size. It doesn’t fly at you. Only what it is, and how near it feels, have changed. And a thought can go the other way, and stand in the meadow as a flower.',
+        '<b>Nothing has to add up.</b> A sentence can become a thousand birds.',
+        '<b>Most change is simpler.</b> A mountain that grows, or an oak that ages, is the same form with different values, and needs nothing special.',
+        '<b>How it happens is where the beauty is.</b> It may scatter and gather, flow and part like mercury, bend its outline, or grow out of the old thing. Or nothing moves, and the ridge had been handwriting all along. Ink is one of these ways, and one look a thing can have. Things aren’t made of it.',
+        '<b>It costs nothing until it happens.</b> A mountain isn’t built out of pieces in case it may one day be a word.',
+      ]) +
+      '<p>The design document <a href="../design/#transform">works this out further</a>, and suggests four more rules. The two ends are exact: a mountain at the start, and at the end a word sharp enough to read. It can be stopped, saved, played backwards or left halfway for good. Both ends stay alive, so if the sun sets halfway, the part that is still mountain turns pink. And what has become something else is gone from where it was, with its shadow and its reflection.</p>',
+  ],
+  [
+    'rest',
+    '4. Say only what matters, and the rest works itself out',
+    '<p>You take archetypes from a library, place them, and change only what you care about. The rest works itself out the way things normally do.</p>' +
+      '<p><b>Nature comes first,</b> because we are made for it and it keeps us in the immediate. The strange feels like a dream only when the nature around it is convincing.</p>',
   ],
   [
     'language',
-    '2. One language, all the way down',
-    `<p>You take archetypes from a library, place them, and change only what you care about. The rest works itself out the way things normally do. Some lines from a scene:</p>
+    '5. One tiny language says everything',
+    `<p>Some lines from a scene:</p>
 <pre tabindex="0"><code>randomSeed = 7
 part river = river { course = course([@NE/4km, @N/60m, @SW/300m]) }
 part rough = whitewater { from = @N/60m; to = @N/52m; width = 1m }
@@ -65,7 +173,7 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
 <p>The birch in the library is a few lines of that same language. So an agent can open one up, change it, or make a kind of thing that never existed, and the kernel doesn’t change:</p>
 <pre tabindex="0"><code>let ghostBirch = paperBirch { height = 30m; crownWidth = 9m; crownBase = 8m; glow = 0.4 * breath }</code></pre>` +
       ul([
-        '<b>Tiny and regular.</b> Two building blocks, expression and object, that combine freely, and no special cases.',
+        '<b>Tiny and regular, all the way down.</b> Two building blocks, expression and object, that combine freely, and no special cases.',
         '<b>Written mostly by agents.</b> It must be easy for one to understand and to write. An advanced user can write it too. The text may have some numbers in it, because people have a better way to read a scene: its structure, below.',
         '<b>Behaviour is said in it too:</b> what a thing does when touched, and what changes with the breath, the wind or the hour. A <i>score</i> says what happens over time, and a <i>process</i> is a score being played.',
         '<b>One random seed controls everything.</b> The same random seed gives the same scene.',
@@ -80,50 +188,8 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
         '<b>You can follow relationships.</b> From a thought to the river it is about, from the grass to the shade that shortens it, or from a birch to the archetype it was copied from.',
         '<b>You edit in place.</b> A form’s own values are there to change, and the picture follows. Before you change an archetype, you see what else will change. This replaces a menu of unrelated sliders and lists.',
         '<b>It is worked out from the scene.</b> The picture, the structure and the text show one description, so a new kind of form appears in the panel without anyone building controls for it.',
-      ]),
-  ],
-  [
-    'conversation',
-    '3. One conversation',
-    '<p>You, a process and an agent all act on the same scene, in the same language. An agent is one of the voices in your head. It may be your subconscious, your conscience or a hallucination. Or it may be an entity you are channelling: a spiritual, mystical, alien or supernatural being that is not you, and speaks through you. It is also the engine of the dream, because a scene is another way of saying something, like words. The language lets it do anything. Its prompt sets the limits.</p>' +
-      ul([
-        '<b>It is aware.</b> It is told what is here, what is in view, what you did and where your attention went. Staying with a thought or turning away from it is already an answer. It is also told what worked but not as meant: the flowers are behind the hill.',
-        '<b>It speaks in changes.</b> It says what is different, and never describes the whole world again to make it rain.',
-        '<b>A change may take a moment.</b> It is <a href="#work">compiled</a> before it appears, and the picture never stutters while it is.',
       ]) +
-      `<h3 id="agents">Agents, conversations and scenes</h3>
-<p>An agent is an AI that acts in here. It runs inside Phylomorph, which is in effect a new kind of agent harness, though we don’t call it that.</p>` +
-      ul([
-        '<b>There can be several agents.</b> One can also start others, to work on something by themselves.',
-        '<b>There can be several conversations,</b> past ones and new ones, as in a chatbot. This section says one conversation because everyone present shares it.',
-        '<b>A conversation isn’t tied to a scene.</b> You may go to your favourite estuary every day, and have many conversations there. One conversation may also move from scene to scene without ending. The scene, its state and what changes in it are part of the conversation.',
-        '<b>Some changes last and some pass,</b> probably depending on the kind of thing. A mountain turned blue probably stays blue. A sun turned black probably stays black, and is there when you come back, unless you said “until tomorrow morning”.',
-      ]) +
-      `<h3 id="coming-back">Coming back to a scene</h3>
-<p>You change the estuary. Do you still have the old one? Sometimes yes, and sometimes no. This is a direction, and not worked out yet:</p>` +
-      ul([
-        '<b>The latest version is always there.</b> You don’t have to do anything to come back to it.',
-        '<b>You can save the scene you have now as a new one.</b> “I love this. I want to come back here.” This is the more common act, and the critical one: you keep that one, and go on changing things.',
-        '<b>You can look back through the changes,</b> see what each one was before, and probably return to any earlier version. It is a lasting kind of undo.',
-        '<b>Some uses won’t want this.</b> One may be a simple meditation in a fixed scene, without all this power. Another may be an immersive world where you can do whatever you want.',
-      ]) +
-      `<h3 id="talking">It is a conversation in the ordinary sense too</h3>
-<p>What you, a process and an agent say and do is one conversation. It appears in two places:</p>` +
-      ul([
-        '<b>In the experience.</b> This is the usual one. Words and other thoughts appear and disappear before you. How they are laid out and what they look like is still an open experiment.',
-        '<b>In a panel.</b> What Arising calls the Consciousness button is really the conversation button. It opens an ordinary conversation: a list of what has happened.',
-      ]) +
-      '<p>The list is made to be useful, and is not a log of dated events:</p>' +
-      ul([
-        '<b>It shows what is interesting.</b> The rest is left out unless you look for it.',
-        '<b>Each entry is drawn as what it is,</b> and not only as text: with colour, font, layout, an icon or a small vector drawing, and a little picture where that is cheap enough.',
-        '<b>You can go into an entry,</b> to see the thought or the thing it is about.',
-        '<b>The same thing happening again and again is one entry.</b>',
-        '<b>Dates stay in the background.</b> They are seldom what you want to know.',
-        '<b>A running process is an entry too.</b> It has no date, because it is still going on, so it stands at the end. It may be on the screen as well, as recent entries may.',
-      ]) +
-      `<p>In the estuary, someone is doing yoga. That should be a score, already being played when the scene opens, and so an entry at the end of the conversation.</p>
-<h3 id="errors">Errors go up the stack</h3>
+      `<h3 id="errors">Errors go up the stack</h3>
 <p>There is one rule for every error, and the agent is not a special case. All the software here runs in a stack of calls, on the main thread or on a worker thread. An error goes up that stack. Each piece of software it reaches can do one of three things:</p>` +
       ul([
         '<b>Add to it.</b> Whatever is higher up knows more about what was being attempted, so it wraps the error with that context.',
@@ -151,8 +217,8 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
   ],
   [
     'work',
-    '4. Almost no work',
-    '<p>It should be fluid and unbelievably beautiful, as photorealistic or as dreamlike as you like, while the processor, the graphics chip, memory and the network have next to nothing to do. The way there is to avoid work, and never to lower the quality.</p>' +
+    '6. Almost no work shows it',
+    '<p>It should be fluid and unbelievably beautiful, as photorealistic or as dreamlike as you like, while the machine has next to nothing to do. The way there is to avoid work, and never to lower the quality.</p>' +
       '<p>Most of the work is done once, when the scene is edited. The result is kept as a <b>compiled scene</b>, beside the scene itself, and everything after that uses it:</p>' +
       table(
         ['When', 'What happens', 'How long it takes'],
@@ -182,7 +248,8 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         '<b>Caching while the scene runs is the last resort.</b>',
       ]) +
       '<h3 id="tools">Tools, not instructions</h3>' +
-      '<p>A few seconds of compiling at every edit is a gift, and this page doesn’t say how to spend it. These are tools within reach. Use them, combine them, or find something better.</p>' +
+      '<p>A few seconds of compiling at every edit is a gift, and this page doesn’t say how to spend it. Where it names a technique, that is an example. These are tools within reach. Use them, combine them, or find something better: finding the technique is your part of the work, so don’t wait to be told how.</p>' +
+      '<p><b>These are fixed along with the six ideas:</b> a person, a process and an agent can all read and change the scene. The same random seed gives the same result. Errors go up the stack.</p>' +
       ul([
         '<b>Work out early what is already known.</b> The place, the random seed and the fixed Eye are known, so most of each function can be gone before the scene is opened.',
         '<b>Work out late what may never be needed,</b> only when something visible asks, and only as often as what it depends on changes.',
@@ -190,32 +257,25 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         '<b>Compile to something smaller, and not to finished results.</b> Keep the simplified functions that make the leaves, and not all the leaves. This needs plants written in the language, so that the compiler can see inside them.',
         '<b>Draw everything with a few general graphics programs,</b> so that a new scene or an edit seldom has to wait for the browser to build one. That is the small kernel again.',
       ]) +
-      '<p>Some of these pull against each other. A program made for one scene draws faster, and a general one opens faster. Finding what gives both is the interesting part.</p>',
+      '<p>Some of these pull against each other. A program made for one scene draws faster, and a general one opens faster. Finding what gives both is the interesting part.</p>' +
+      '<h3 id="looking">Places to start looking</h3>' +
+      '<p>Read the research, including from fields that seem unrelated. This is not a list to follow: partial evaluation and program specialisation; incremental computation; how databases plan queries; compilers that search for the cheapest equal program; simplifying a shape’s formula for each part of the screen; light fields and other ways to draw from pictures; what the eye fails to notice; and the demoscene, which fits whole worlds into a few kilobytes.</p>' +
+      '<p><b>Don’t do the usual thing because it is usual.</b> An Eye that never moves should change nearly everything. But what people touch and read is familiar by default, and unusual only where that is better.</p>',
   ],
   [
     'together',
-    'Why this is one idea',
+    'Why they are one idea',
     `<p>Each part makes the others possible. The fixed Eye means that much of the work can be done ahead of time, and the rest on demand. A tiny, regular language lets the compiler see through everything and remove the work. The same regularity lets an agent write it correctly, and lets an error say exactly what is wrong. One shared scene is what lets you, a process and an agent answer each other.</p>
 <p>A special case damages all of it at once: one more thing for the agent to learn, for the compiler to be blind to, and for the kernel to carry.</p>`,
   ],
-  [
-    'free',
-    'What is fixed, and what is yours to invent',
-    '<p>This is for whoever builds it, and above all for the coding agents that write it. The page constrains what matters and leaves you as free as possible in how.</p>' +
-      '<p><b>Fixed:</b> one experience around a fixed Eye. One tiny, regular language, all the way down to a tiny kernel. A scene that a person, a process and an agent can all read and change. The same random seed, the same result. Errors that go up the stack. Unbelievable beauty, instant response, and next to nothing for the machine to do.</p>' +
-      '<p><b>Yours:</b> everything else. Where this page names a technique, it is an example. So:</p>' +
-      ul([
-        '<b>Don’t do the usual thing because it is usual.</b> Most graphics engines are built for a camera that can go anywhere. This one never moves, and that should change nearly everything. What people touch and read is familiar by default, and unusual only where that is better.',
-        '<b>Use what you know, and go and look.</b> Read the research, including from fields that seem unrelated. The connection nobody has made yet may be the one that matters.',
-        '<b>Be as clever as you can, and try wild ideas.</b> Try them small, measure them, and keep what makes an answer below better. Say what failed too.',
-        '<b>Don’t wait to be told how.</b> Finding the technique is your part of the work.',
-      ]) +
-      '<p>Some places to start looking, and not a list to follow: partial evaluation and program specialisation; incremental computation; how databases plan queries; compilers that search for the cheapest equal program; simplifying a shape’s formula for each part of the screen; light fields and other ways to draw from pictures; what the eye fails to notice; and the demoscene, which fits whole worlds into a few kilobytes.</p>',
-  ],
+];
+
+/** how to test it, what is open, where it stands, its words, and what is Claude's */
+const beside: Section[] = [
   [
     'closer',
     'Is this version closer?',
-    '<p>Ask these of every version. A version worth keeping makes at least one answer better and none worse. An experiment may make any of them worse while you find out.</p>' +
+    '<p>A version is closer when more can be experienced, with less said, less built and less done. These questions find out. A version worth keeping makes at least one answer better and none worse. An experiment may make any of them worse while you find out.</p>' +
       table(
         ['Question', 'How to find out'],
         [
@@ -248,6 +308,10 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
             'Count its building blocks and primitives. If it grew, say why nothing smaller would do.',
           ],
           [
+            '<b>Can anything become anything?</b>',
+            'Pick two forms that nobody has paired before, and have one become the other. It should need no code for that pair, and you should be able to follow it all the way.',
+          ],
+          [
             '<b>Does it feel like a mind?</b>',
             'World, thoughts and attention should read as one experience, and not as a landscape with captions.',
           ],
@@ -261,6 +325,34 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'A feature that works for one kind of thing only.',
         'A setting that is accepted and then ignored.',
       ]),
+  ],
+  [
+    'open',
+    'What is still open',
+    '<p>These are for experiments to answer. Don’t settle them by assumption.</p>' +
+      ul([
+        'What thoughts look like over the world. Quotes laid over a simple scene, as in Bell &amp; Silence, were all right. This should be much better.',
+        'How far the agent may go in moving your attention, and when.',
+        'Which controls are forms in the world and which are HTML, and which scenes have Orient or the conversation panel. And whether an HTML control can become something else.',
+        'What a whole minute of this is like.',
+        'Whether one thing becoming another looks like a dream or like a special effect, and how something is held halfway between the world and your view.',
+        'What is interesting enough for the conversation to show, whether that needs an ordinary filter, and how each sort of entry is drawn.',
+        'How opening can be instant when some results take longer to download than to work out, and the browser has to build the graphics chip’s programs itself. Sent whole, the leaves alone were over 18 MB. Two of the <a href="#tools">tools</a> are ideas for this, not yet tried: compiling to something smaller, and a few general graphics programs.',
+        'Which kinds of change pass by themselves, and which last.',
+        'How saving, undo and the history of changes fit together. One idea: the history is what the conversations changed, seen from the scene’s side, so there is no second log. Going back is one more change, so nothing is lost by it. And perhaps the app’s maker sets what a person may change.',
+        'How several agents share your attention.',
+        '<b>Other people, some day.</b> Not something to build now. An agent is in a sense part of you, but another person is another consciousness. Each has their own subjective reality, with one main person whose point of view it is, and they can communicate. You might visit someone’s world: its forms are there for you to see, but from your own point of view, and perhaps drawn quite differently. Changing it in ways they can’t see is probably too confusing to be worth it. One idea for how: a visit is a living copy of their scene, with your differences on top, and without their thoughts unless they share them. Until then, don’t build in the assumption that there is only ever one Eye.',
+        'How the structure is best drawn: a tree with links across it, a graph, or both.',
+        'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, an agent is a companion whose words are always marked as its own, and it sees only what it is given. They also turn down a Save button, since work is saved by itself.',
+        'Whether to keep growing Arising, the current version, or start again from what it taught.',
+      ]),
+  ],
+  [
+    'today',
+    'Where it stands, 25 December 2026',
+    `<p><a href="../arising/?eye">Arising</a> shows that the picture is possible: a living landscape around a fixed Eye, in a browser, on a phone. Its sky and light are already worked out on demand. Of 5,379 calculations, 2,646 are never needed and only 9 are repeated for the wind.</p>
+<p>One thing can already become another, a little. The Sun, the Moon or a person can give themselves up as drops, which gather as stars, flowers or someone else. Drops can also grow among the flowers or from words, and gather as a ring, words or stars, but those flowers and words lose nothing. It happens only in seven set pairs, and each goes home again. A mountain, a tree or a river can’t do it yet.</p>
+<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. Only part of the scene is compiled ahead of time, and only by a developer’s build, so neither a person nor an agent can change it in the language while it runs. Each opening still builds the graphics chip’s programs, and works out the land’s heights, the rocks and every leaf. No agent has used the language in a running scene, and some settings are accepted and ignored. The conversation is mostly a log of dated events, nearly all plain text. Repeated messages are counted together and running processes stand at the end, but every selection and turn is listed. The person doing yoga goes round a list of poses of their own, and not a score, so nothing shows it as going on. The menu is mostly sliders chosen by hand. The scene can be read there as text, but not explored form by form. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
   ],
   [
     'words',
@@ -281,7 +373,12 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         [
           '<b>Agent</b>',
           'An AI that acts inside Phylomorph: it reads the scene, speaks the language and takes part in a conversation.',
-          '<b>Language model</b>, the technology it runs on today, and easily confused with the language here. <b>Companion</b>, in earlier pages: someone beside you, whose words are marked as its own. <b>Voice</b> or <b>entity</b>, for how one appears to you. <i>Suggested: agent for what acts, voice for how it appears, and coding agent for one that builds Phylomorph.</i>',
+          '<b>Language model</b>, the technology it runs on today, and easily confused with the language here. <b>Companion</b>, in earlier pages: someone beside you, whose words are marked as its own. <b>Voice</b>, <b>being</b> or <b>entity</b>, for how one appears to you. <i>Suggested: agent for what acts, voice for how it appears, and coding agent for one that builds Phylomorph.</i>',
+        ],
+        [
+          '<b>Becoming</b>',
+          'One form turning into another. A form whose own values change is only changing.',
+          '<b>Transition</b>, in the design document, which also covers appearing and vanishing. <b>Morph</b>. <i>Suggested: becoming, already the running language’s word.</i>',
         ],
         [
           '<b>Experience</b>',
@@ -369,7 +466,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         [
           '<b>The Eye</b>',
           'The fixed point that everything is seen from. It never moves.',
-          'Camera, observer, experiencer',
+          'Camera, observer, experiencer. <b>The still point</b> is a way of saying what it is like, and not a second name',
         ],
         ['<b>View</b>', 'Where you face, how wide you see, and the lens.', 'Gaze, camera'],
         ['<b>Form</b>', meaning('Form'), 'Thing, phenomenon, manifestation'],
@@ -401,35 +498,9 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
       ]),
   ],
   [
-    'open',
-    'What is still open',
-    '<p>These are for experiments to answer. Don’t settle them by assumption.</p>' +
-      ul([
-        'What thoughts look like over the world. Quotes laid over a simple scene, as in Bell &amp; Silence, were all right. This should be much better.',
-        'How far the agent may go in moving your attention, and when.',
-        'Which controls are forms in the world and which are HTML, and which scenes have Orient or the conversation panel.',
-        'What a whole minute of this is like.',
-        'What is interesting enough for the conversation to show, whether that needs an ordinary filter, and how each sort of entry is drawn.',
-        'How opening can be instant when some results take longer to download than to work out, and the browser has to build the graphics chip’s programs itself. Sent whole, the leaves alone were over 18 MB. Two of the tools in section 4 are ideas for this, not yet tried.',
-        'Which kinds of change pass by themselves, and which last.',
-        'How saving, undo and the history of changes fit together. One idea: the history is what the conversations changed, seen from the scene’s side, so there is no second log. Going back is one more change, so nothing is lost by it. And perhaps the app’s maker sets what a person may change.',
-        'How several agents share your attention.',
-        '<b>Other people, some day.</b> Not something to build now. An agent is in a sense part of you, but another person is another consciousness. Each has their own subjective reality, with one main person whose point of view it is, and they can communicate. You might visit someone’s world: its forms are there for you to see, but from your own point of view, and perhaps drawn quite differently. Changing it in ways they can’t see is probably too confusing to be worth it. One idea for how: a visit is a living copy of their scene, with your differences on top, and without their thoughts unless they share them. Until then, don’t build in the assumption that there is only ever one Eye.',
-        'How the structure is best drawn: a tree with links across it, a graph, or both.',
-        'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, an agent is a companion whose words are always marked as its own, and it sees only what it is given. They also turn down a Save button, since work is saved by itself.',
-        'Whether to keep growing Arising, the current version, or start again from what it taught.',
-      ]),
-  ],
-  [
-    'today',
-    'Where it stands, 25 December 2026',
-    `<p><a href="../arising/?eye">Arising</a> shows that the picture is possible: a living landscape around a fixed Eye, in a browser, on a phone. Its sky and light are already worked out on demand. Of 5,379 calculations, 2,646 are never needed and only 9 are repeated for the wind.</p>
-<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. Only part of the scene is compiled ahead of time, and only by a developer’s build, so neither a person nor an agent can change it in the language while it runs. Each opening still builds the graphics chip’s programs, and works out the land’s heights, the rocks and every leaf. No agent has used the language in a running scene, and some settings are accepted and ignored. The conversation is mostly a log of dated events, nearly all plain text. Repeated messages are counted together and running processes stand at the end, but every selection and turn is listed. The person doing yoga goes round a list of poses of their own, and not a score, so nothing shows it as going on. The menu is mostly sliders chosen by hand. The scene can be read there as text, but not explored form by form. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
-  ],
-  [
     'added',
     'What Claude added',
-    '<p>This page was drawn out of a long conversation between Phylomorph’s author and Claude. Most of it is the author’s. These parts are Claude’s suggestions, to keep or strike:</p>' +
+    '<p>This page was drawn out of a long conversation between Phylomorph’s author and Claude. Most of it is the author’s. The six ideas and the words to whoever builds it were drafted by Claude over several rounds, and the author approved them as a whole and chose their order. These parts are Claude’s suggestions, to keep or strike:</p>' +
       ul([
         'Body and view as two separate places for a thought to belong.',
         'Attention as an answer the agent hears.',
@@ -437,7 +508,9 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'That a scene’s history is its conversations seen from its side, that going back is one more change, that a saved scene stands alone, and that the app’s maker sets what a person may change.',
         'How a visit to someone else’s world might work.',
         'That experiments may make an answer worse, and that what people touch and read is familiar by default.',
-        'The tools in section 4 beyond compiling and laziness, and the places to start looking.',
+        'The figure of a hundred times less work. It is in the approved text, but Claude chose the number.',
+        'For one thing becoming another: the line between changing and becoming, most of the ways it may happen, and four further rules, all from the design document, and the question that tests it.',
+        'The <a href="#tools">tools</a> beyond compiling and laziness, and the places to start looking.',
         'The structure panel worked out from the scene, so that new forms need no new controls.',
         'Telling the agent about things that worked but not as meant.',
         'Each primitive saying what it depends on.',
@@ -445,6 +518,10 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
       ]),
   ],
 ];
+
+const part = ([id, title, body]: Section) => `<section class="part"><h2 id="${id}">${title}</h2>${body}</section>`;
+const toc = (label: string, list: Section[]) =>
+  `<span class="label">${label}</span><ul>${list.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul>`;
 
 /** room under a sample before a list, and on a phone the samples wrap, so no line is cut off */
 const CODE =
@@ -455,17 +532,17 @@ export const vision = () =>
   shell({
     title: 'The vision · Phylomorph',
     description:
-      'What Phylomorph is for: one tiny language in which a person or an agent describes a moment of subjective experience, drawn beautifully for almost no work.',
+      'Phylomorph makes experiences that feel like being someone, in a dream. Six ideas, each taken as far as it will go.',
     head: '<meta property="og:title" content="Phylomorph: the vision"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg"><link rel="icon" href="../img/mark.svg" type="image/svg+xml">',
     home: ['../', 'Phylomorph, home'],
-    nav: `<span class="label">The vision</span><ul>${sections.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul>
+    nav: `${toc('The vision', core)}${toc('In detail', detail)}${toc('Beside it', beside)}
 <span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li><li><a href="../design/">Read the design</a></li></ul>`,
     main: `<article class="doc">
 <div class="head"><h1>The vision</h1></div>
-<p class="lead">Phylomorph is a library for making interfaces that feel like being someone: a point of view in which a world, thoughts and sensations arise. A person or an agent describes it in one tiny language, and it is drawn beautifully for almost no work.</p>
-<p>It comes down to four ideas that depend on each other: <a href="#experience">one experience</a>, <a href="#language">one language</a>, <a href="#conversation">one conversation</a>, and <a href="#work">almost no work</a>.</p>
+<p class="lead"><b>Phylomorph makes experiences that feel like being someone, in a dream.</b> You or an agent describe one in a few lines, and it appears around you: astonishingly beautiful, alive and immediate.</p>
+${core.map(part).join('\n')}
 ${fig(shape, 'Everyone speaks to one scene. The scene becomes what you experience, and what happens there comes back to whoever is speaking.')}
-${sections.map(([id, t, body]) => `<section class="part"><h2 id="${id}">${t}</h2>${body}</section>`).join('\n')}
+${[...detail, ...beside].map(part).join('\n')}
 </article>`,
     style: fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') + CODE,
     script: searchTheDesign('../design/'),

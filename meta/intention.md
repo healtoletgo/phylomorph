@@ -48,6 +48,9 @@ asked for. Each new design is judged against this page.
 
    Forms organise matter differently, and any form can surrender its matter to another. The motion is mercury-like:
    flowing, necking, joining, parting. Never a crossfade.
+
+   Shawn, 2026-12-21: this went too far. Things are not made of ink. Ink is one look and one manner of becoming; that
+   anything can become anything still holds ([the vision](../design/vision.ts), idea 3).
 6. **Across subjective distance.** The sun at perceptual infinity can become a sentence at depth 0, continuously, keeping
    its angular size if wanted. Its radiance, material, shape and form change independently. It need not fly at the
    viewer as a huge object; it simply becomes a thought, as things do in dreams.

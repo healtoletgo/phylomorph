@@ -570,3 +570,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | The compiled scene in the vision page, before publishing | 90,643 | vision |
 | 2026-12-25 | orin (Opus) | Agents, conversations and scenes in the vision page, before publishing | 73,391 | vision |
 | 2026-12-25 | orin (Opus) | Coming back to a scene in the vision page, before publishing | 44,117 | vision |
+| 2026-12-25 | orin (Opus) | The vision page rewritten around six ideas, before publishing | 116,684 | vision |
