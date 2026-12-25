@@ -29,16 +29,8 @@ function show(id){
   const land=coast.offsetTop;
   if(!el||el===page){if(!same)scrollTo({top:at[page.id]??Math.min(scrollY,land),behavior:'instant'});else if(scrollY>land)scrollTo({top:land})}
   else window.shoreGo(el);
-  page.focus({preventScroll:true});spy();
+  page.focus({preventScroll:true});window.shoreSpy();
 }
-function spy(){
-  if(!now)return;
-  const line=innerHeight*.25;let cur;
-  for(const h of now.querySelectorAll('h2[id]'))if(h.getBoundingClientRect().top<=line)cur=h.id;
-  for(const a of document.querySelectorAll('.grp li.on .toc a')){const y=a.hash==='#'+cur;if(y)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}
-}
-let queued=false;
-addEventListener('scroll',()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;spy()})},{passive:true});
 document.addEventListener('click',e=>{
   const a=e.target.closest('a[href^="#"]');
   if(a&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){

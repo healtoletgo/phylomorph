@@ -25,44 +25,61 @@
       `The browser would not say which hour and season you chose last time, so this shows summer at your system's hour: ${root.dataset['modeError']}`,
     );
 
-  // ---- the hour
-  const dark = matchMedia('(prefers-color-scheme: dark)');
-  const dusk = () => (root.dataset['mode'] ? root.dataset['mode'] === 'dark' : dark.matches);
-  const hour = document.querySelector<HTMLButtonElement>('.hour');
-  const showHour = () => {
-    hour?.setAttribute('aria-label', dusk() ? 'Dusk' : 'Dawn');
-  };
-  hour?.addEventListener('click', () => {
-    const mode = dusk() ? 'light' : 'dark';
-    root.dataset['mode'] = mode;
-    try {
-      localStorage.setItem('phylomorph-mode', mode);
-    } catch (e) {
-      note(`The hour changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
-    }
-  });
-  dark.addEventListener('change', showHour);
-  new MutationObserver(showHour).observe(root, { attributes: true, attributeFilter: ['data-mode'] });
-
-  // ---- the season: each press moves to the next, spring, summer, fall, winter, and round again
+  // ---- the hour and the season: each button shows the state it is in, and says what a press changes it to
+  type Look = { season: string; dusk: boolean };
   const SEASONS = ['spring', 'summer', 'fall', 'winter'];
-  const seasonEl = document.querySelector<HTMLButtonElement>('.season');
-  const showSeason = () => {
-    const s = root.dataset['season'] ?? 'summer';
-    seasonEl?.setAttribute('aria-label', s.charAt(0).toUpperCase() + s.slice(1));
-  };
-  seasonEl?.addEventListener('click', () => {
-    const at = SEASONS.indexOf(root.dataset['season'] ?? 'summer');
-    const next = SEASONS[(at + 1) % SEASONS.length] as string;
-    root.dataset['season'] = next;
-    try {
-      localStorage.setItem('phylomorph-season', next);
-    } catch (e) {
-      note(`The season changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
-    }
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const look = (): Look => ({
+    season: root.dataset['season'] ?? 'summer',
+    dusk: root.dataset['mode'] ? root.dataset['mode'] === 'dark' : dark.matches,
   });
-  new MutationObserver(showSeason).observe(root, { attributes: true, attributeFilter: ['data-season'] });
-  showSeason();
+  const after = (name: string) => SEASONS[(SEASONS.indexOf(name) + 1) % SEASONS.length] as string;
+  const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const hour = document.querySelector<HTMLButtonElement>('.hour');
+  const season = document.querySelector<HTMLButtonElement>('.season');
+  const art = document.querySelector<HTMLElement>('.banner')?.dataset['art'];
+  if (!hour || !season || art === undefined)
+    throw new Error('shore: the banner lacks .hour, .season or its data-art; render it through shell()');
+  const say = (button: HTMLButtonElement, now: string, next: string) => {
+    button.dataset['now'] = now;
+    button.setAttribute('aria-label', `${now}. Change to ${next}`);
+    button.title = `${now}. Change to ${next}`;
+  };
+  const showLook = () => {
+    const now = look();
+    say(hour, now.dusk ? 'Dusk' : 'Dawn', now.dusk ? 'dawn' : 'dusk');
+    say(season, capital(now.season), after(now.season));
+  };
+  /** changes the page once the new painting is ready to show, so the sky is never empty; the newest press wins */
+  let asked: Look | null = null;
+  const change = async (to: Look, attribute: 'mode' | 'season', value: string, what: string) => {
+    asked = to;
+    const picture = new Image();
+    picture.src = `${art}${to.season}-${to.dusk ? 'dusk' : 'dawn'}${matchMedia('(max-width: 899px)').matches ? '-inland' : ''}.webp`;
+    try {
+      await picture.decode();
+    } catch (e) {
+      note(`The painting for this ${what} would not load, so its place may be empty: ${(e as Error).message}`);
+    }
+    root.dataset[attribute] = value;
+    if (asked === to) asked = null;
+    try {
+      localStorage.setItem(`phylomorph-${attribute}`, value);
+    } catch (e) {
+      note(`The ${what} changed for this visit only; the browser refused to remember it: ${(e as Error).message}`);
+    }
+  };
+  hour.addEventListener('click', () => {
+    const now = asked ?? look();
+    void change({ ...now, dusk: !now.dusk }, 'mode', now.dusk ? 'light' : 'dark', 'hour');
+  });
+  season.addEventListener('click', () => {
+    const now = asked ?? look();
+    void change({ ...now, season: after(now.season) }, 'season', after(now.season), 'season');
+  });
+  dark.addEventListener('change', showLook);
+  new MutationObserver(showLook).observe(root, { attributes: true, attributeFilter: ['data-mode', 'data-season'] });
+  showLook();
 
   // ---- Top: back up to the sky
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -109,8 +126,8 @@
     openSearch();
   });
 
-  // ---- Contents, on narrow screens: the same ocean, drawn in from the left
-  const narrow = matchMedia('(max-width: 760px)');
+  // ---- Contents, on narrow screens: the same water, drawn in from the left
+  const narrow = matchMedia('(max-width: 899px)');
   const setOpen = (open: boolean) => {
     nav.classList.add('slide');
     nav.classList.toggle('open', open);
@@ -131,31 +148,6 @@
   narrow.addEventListener('change', () => {
     if (!narrow.matches) nav.classList.remove('open');
   });
-
-  // ---- the glass fits its words, and eases to a new width when they change (another part opens)
-  const fit = () => {
-    if (narrow.matches) {
-      nav.style.width = '';
-      return;
-    }
-    const was = nav.getBoundingClientRect().width;
-    nav.style.transition = 'none';
-    nav.style.width = '';
-    const want = nav.getBoundingClientRect().width;
-    nav.style.width = `${was}px`;
-    void nav.offsetWidth; // commit the old width, so the change below animates
-    nav.style.transition = '';
-    nav.style.width = `${want}px`;
-  };
-  new MutationObserver(fit).observe(nav, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['class', 'hidden'],
-  });
-  addEventListener('resize', fit);
-  narrow.addEventListener('change', fit);
-  fit();
 
   // ---- where you are, at the top of the page (shore.css, .band)
   // each heading is put in a box with what it heads, so that it leaves with it
@@ -184,11 +176,14 @@
 
   /** scrolls to a heading's own place, below what stays at the top (a heading that is stuck says it is there already) */
   const go = (el: Element) => {
-    const part =
-      el.parentElement?.matches('.sec, .sub') && el.parentElement.firstElementChild === el ? el.parentElement : el;
-    // the heading above is measured now: a page only just shown has not told --h2 yet
-    const over = part.closest('.sec')?.querySelector<HTMLElement>(':scope > h2');
-    const stuck = over && over !== el && getComputedStyle(over).position === 'sticky' ? over.offsetHeight : 0;
+    const part = boxOf(el);
+    // the headings above are measured now: a page only just shown has not told --h2 yet
+    // (a heading in a figure or a list keeps both the section's and the subsection's above it)
+    const over = [part.closest('.sec')?.querySelector<HTMLElement>(':scope > h2')];
+    if (!part.matches('.sub')) over.push(part.closest('.sub')?.querySelector<HTMLElement>(':scope > h3'));
+    const stuck = over
+      .filter((h) => h && h !== el && getComputedStyle(h).position === 'sticky')
+      .reduce((sum, h) => sum + (h?.offsetHeight ?? 0), 0);
     const above = Number.parseFloat(getComputedStyle(part).getPropertyValue('--band')) + stuck;
     scrollTo({ top: part.getBoundingClientRect().top + scrollY - above, behavior: still.matches ? 'auto' : 'smooth' });
   };
@@ -221,19 +216,22 @@
     if (!h1) return;
     const css = getComputedStyle(h1);
     const [at, tall] = [h1.getBoundingClientRect(), band.firstElementChild?.clientHeight ?? 0];
-    // small enough for the band, on as many lines as the title has
-    const small = Math.min(14 / Number.parseFloat(css.fontSize), (tall - 4) / at.height);
-    const rest = (tall - at.height * small) / 2;
+    const size = Number.parseFloat(css.fontSize);
+    const line = Number.parseFloat(css.lineHeight);
+    const long = at.height > line * 1.5; // on more than one line, which the band has no room for
+    const small = Math.min(15 / size, (tall - 4) / line);
+    const rest = (tall - line * small) / 2;
     // it begins to shrink where it would leave the top, and is in the band before what follows gets there
     const run = Math.max(1, at.height + Number.parseFloat(css.marginBottom) + rest - tall);
     let done = Math.min(1, Math.max(0, (rest - at.top) / run));
-    if (still.matches && done < 1) done = 0;
+    // a long title is not shrunk: it leaves with the page, and is in the band, on one line, once it has gone
+    if ((still.matches || long) && done < 1) done = 0;
     band.classList.toggle('on', done === 1);
     h1.style.opacity = done ? '0' : '';
     words.style.visibility = done ? 'visible' : '';
     if (!done) return;
     if (words.textContent !== h1.textContent) words.textContent = h1.textContent;
-    words.style.width = `${at.width}px`;
+    words.style.width = long ? 'max-content' : `${at.width}px`;
     words.style.font = css.font;
     words.style.transform = `translateY(${rest}px) scale(${1 - done * (1 - small)})`;
   };
@@ -250,10 +248,67 @@
   addEventListener('hashchange', settleSoon);
   new ResizeObserver(settleSoon).observe(document.querySelector('.land') as HTMLElement);
 
-  // the canvas beyond the page: sky above the middle of the page, grass below (an over-drag shows what is there)
-  const low = () =>
-    document.documentElement.classList.toggle('low', scrollY > document.documentElement.scrollHeight / 2);
+  // ---- one rule under the headings kept at the top, below the lowest of them (shore.css says how each is drawn)
+  const rules = () => {
+    let last: Element = band;
+    for (const h of document.querySelectorAll<HTMLElement>('.sec>h2:first-child, .sub>h3:first-child')) {
+      const style = h.offsetParent ? getComputedStyle(h) : null;
+      const top = h.getBoundingClientRect().top;
+      const held = style?.position === 'sticky' && top <= Number.parseFloat(style.top) + 1 && top > -h.offsetHeight;
+      h.classList.toggle('stuck', held);
+      h.classList.remove('above');
+      if (!held) continue;
+      last.classList.add('above');
+      last = h;
+    }
+    if (last === band) band.classList.remove('above');
+  };
+
+  // ---- the current place in the contents: the last heading that has reached the top, or the last of all at the end
+  /** what a heading heads: its own section or subsection, or only itself where it has neither */
+  const boxOf = (el: Element) =>
+    el.parentElement?.matches('.sec, .sub') && el.parentElement.firstElementChild === el ? el.parentElement : el;
+  let current: HTMLAnchorElement | undefined;
+  const spy = () => {
+    rules();
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].filter(
+      (a) => a.offsetParent && !a.matches('.label, .back-all, [data-t], [aria-current="page"]'),
+    );
+    const places = links.flatMap((a) => {
+      const el = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+      return el && (el.closest('.sec, .sub, section') || el.tagName === 'H2') ? [{ a, box: boxOf(el) }] : [];
+    });
+    const line = (band.firstElementChild?.clientHeight ?? 0) + 90;
+    const end = scrollY + innerHeight >= root.scrollHeight - 2 && scrollY > 0;
+    const at = end
+      ? places.at(-1)?.a
+      : places.filter(({ box: el }) => el.getBoundingClientRect().top <= line).at(-1)?.a;
+    if (at === current && at?.hasAttribute('aria-current')) return;
+    for (const { a } of places) if (a !== at) a.removeAttribute('aria-current');
+    at?.setAttribute('aria-current', 'location');
+    current = at;
+    // brought into sight in the contents, unless someone is using them
+    if (!at || nav.matches(':hover, :focus-within')) return;
+    const [link, pane] = [at.getBoundingClientRect(), nav.getBoundingClientRect()];
+    if (link.top < pane.top + 10) nav.scrollTop -= pane.top + 60 - link.top;
+    else if (link.bottom > pane.bottom - 10) nav.scrollTop += link.bottom - pane.bottom + 60;
+  };
+  (window as unknown as { shoreSpy: typeof spy }).shoreSpy = spy;
+  let looking = false;
+  const spySoon = () => {
+    if (looking) return;
+    looking = true;
+    requestAnimationFrame(() => {
+      looking = false;
+      spy();
+    });
+  };
+  addEventListener('scroll', spySoon, { passive: true });
+  addEventListener('resize', spySoon);
+  spySoon();
+
+  // the canvas beyond the page: sky above the middle of the page, paper below (an over-drag shows what is there)
+  const low = () => root.classList.toggle('low', scrollY > root.scrollHeight / 2);
   addEventListener('scroll', low, { passive: true });
   low();
-  showHour();
 }

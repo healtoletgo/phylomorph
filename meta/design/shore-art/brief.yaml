@@ -1,0 +1,238 @@
+brief: Phylomorph website — a living illustrated book
+version: 1
+agent:
+  role: Front-end implementer and art director. Exercise independent visual judgment.
+  target: https://phylomorph.healtoletgo.com/
+  repository: https://github.com/healtoletgo/phylomorph
+  scope: Shared site shell, documentation typography, supporting artwork and responsive behaviour.
+  preserve: [content, URLs, anchors, history, search, keyboard shortcuts, source links, demos, diagrams, theme preferences, build workflow]
+  boundaries: Leave Arising, Landfall and the rendering library unchanged. Avoid rewriting technical claims or publishing without authorization.
+  first: Inspect current repository instructions, shared templates, generated pages, existing assets, theme state and sticky logic. Capture live baselines before edits. Edit sources, regenerate outputs using project conventions.
+  priority: [readability and correct behaviour, coherent place, simplicity, fidelity to artwork, low runtime cost]
+  discretion: Numeric values are starting targets in CSS px unless specified. Tune against rendered evidence. Record meaningful departures.
+references:
+  directory: references/
+  files:
+    01-summer-home.png: "A · / · summer dawn · top. Owns paint quality, tree, horizon, light, homepage hierarchy."
+    02-reading.png: "B · /design/ · summer dawn · scrolled. Owns seam, quiet sea, active navigation, callout, sticky hierarchy."
+    03-winter-vision.png: "C · /vision/ · winter dusk · top. Owns night values, bare tree, snow, moon, type colours."
+  authority: Use final three frames only. Existing site owns real text and interactions. This brief resolves discrepancies across frames.
+  exceptions: [reduce oversized display headings about 15 percent, align article edges, remove decorative gold rules, compact sticky stack, retain real demo imagery]
+  forbidden: [flattened screenshot as UI, generated text in production art, invented diagram semantics, copied example prose replacing live copy]
+  absent: Ask for the three frames by name if unavailable. Continue layout and behaviour work from this brief.
+principles:
+  - The landscape welcomes the reader and scrolls completely away.
+  - Geography divides the interface. Sea holds navigation. Meadow becomes paper.
+  - Light, weather and season change the place. Reading conditions remain stable.
+  - Gold identifies current attention. Reserve decoration for the landscape.
+  - Paint detail where the eye should travel. Reduce detail underneath controls and text.
+composition:
+  coordinates: Percentages measured from viewport left and initial viewport top. Use a shared CSS variable for coast x across header, sea and paper.
+  desktop:
+    coast: "Start clamp(270px,27vw,460px). Preserve enough room for longest real nav labels. Permit wrapping."
+    article: "Left inset clamp(40px,6vw,112px) from coast. Right inset clamp(32px,5vw,96px). Align title, prose, rules, figures and callouts."
+    measure: "Prose 60–72ch, lead 48–62ch, figures/tables up to 1050px. Keep ragged right. Give ultrawide surplus to margins."
+    horizon: "Sun near 68–72% of sea width. Tree root one tenth of land width inland. Highest peaks around 70% and 85% of viewport. Keep sky clear behind controls."
+    height:
+      home: "clamp(190px,32svh,400px)"
+      vision: "clamp(150px,26svh,315px)"
+      design: "clamp(130px,21svh,250px)"
+      reference: "clamp(100px,16svh,190px)"
+      adjustment: On short screens cap height so the opening text remains visible. Preserve tree proportions using cropping and separate positioning.
+    masthead: "Sprout and original wordmark upper left, search/GitHub/season/light upper right. 28–48px edge inset, aligned centres. Dark ink by day, warm ivory by night. Thin consistent icons in 44px targets."
+  home:
+    order: [landscape with wordmark, opening statement, short explanation, entry links, existing demonstration and essay, dated updates lower down]
+    headline: A library for building places like dreams.
+    wrap: Prefer a natural break before “places like dreams.” Avoid forced breaks on narrow screens.
+    lead: Describe things and how they relate, and it draws them around one fixed point of view, working out only what that view needs.
+    links: [Open Arising, The vision, Read the design]
+    treatment: Emphasize Open Arising in bold teal. Underline secondary links. Keep existing destinations. Avoid a duplicate Phylomorph heading or a second mountain panorama immediately against the first.
+  vision: Keep the current full essay, six ideas, section groups and authentic diagrams. Use the live hierarchy even where C abbreviates it.
+  design: Preserve nested contents, disclosures, examples, technical notation, real screenshots and captions. Let wide figures use the larger measure.
+scroll:
+  model: Native document flow. Header including controls leaves at normal speed. Reappears only as its original position returns. No miniature banner, shrinking scene, parallax, scroll interception or upward-scroll reveal.
+  transition: "Attach horizon reflection and headland to header flow. Feather reflection into the same quiet sea used below. Align the cap with the thin seam at every width. No visible cut at y=0 when header exits."
+  sea: Persistent quiet texture fills remaining left column to viewport edges. Once header clears, shore and background stay still. No repeating headlands.
+  contents: "Begin below bright reflection. Stick near top after scrolling, max-height calc(100dvh - 24px), overflow auto. Keep lower links keyboard reachable. Avoid nested wheel traps."
+  headings: "Retain current sticky hierarchy over article only. Small document or chapter title above current section. Opaque paper, one faint baseline rule, no shadow. Two levels maximum, target 55–75px combined desktop. Next peer replaces prior cleanly."
+  long_titles: Allow wrap, drop parent first if height excessive. Preserve accessible full name. No overlay on the next heading.
+  anchors: "Use actual stacked height for scroll-padding or target scroll-margin, count offset once. Check direct loads, # links, search results, focus, zoom, font load, back/forward and restored scroll. Do not replay arrival."
+  active: "Track section crossing immediately beneath sticky stack. At page end select last visible destination. Mark current link with aria-current=location, gold text and short gold stroke. Reveal in contents only if outside view and user is not independently browsing it."
+  implementation: Prefer existing sticky CSS and observers. Avoid sticky-breaking overflow ancestors. Recompute only on layout or section changes. Preserve native find and selectable text.
+responsive:
+  rule: Switch when sidebar plus a comfortable measure no longer fits. Start near 900px and test with real labels and zoom.
+  narrow:
+    header: "Compose separately at 16–23svh. Keep tree, one peak and light visible. Simplify logo spacing. Avoid squeezing the full panorama."
+    reading: Single full-width paper, 18–24px gutters, no persistent ocean column or vertical seam. Use a short transition from foreground into paper.
+    navigation: Retain accessible mobile contents control after scrolling. Present links over quiet ocean in an accessible drawer or existing disclosure. Support Escape and focus return. Trap focus only when modal.
+    sticky: Prefer current section only, one or two lines. Prioritize readable content. Collapse redundant context before shrinking type.
+    media: Stack figure after related text. Scroll wide tables and code locally. Preserve diagram labels via zoom or enlargement. Avoid viewport overflow.
+art:
+  medium: Fine contemporary gouache with photographic observation of atmosphere and light. Dry broken edges, natural silhouettes, restrained pigment, subtle grain. No cartoon geometry, glossy 3D, heavy sepia, HDR or antique ornament.
+  lighting: One source over left sea. Match facing edges of leaves, snow, ridges, ripples and grasses. Shadows travel right. Keep high contrast local.
+  sky: Soft layered gradient, a few horizontal wisps, open corners, no banding. Keep stars sparse and irregular at dusk.
+  mountains: Several overlapping uneven ridge lines. Lose contrast, warmth, edge sharpness and texture with distance. Snow follows real facets. Avoid repeated triangles.
+  tree: "One recognisable mature tree. Root, twist, fork, lateral reach and wind direction survive every change. Air between branch groups, irregular canopy, small rim highlights. Root shadow grounds it."
+  meadow: "Highest detail around root and crest. Broken grasses and sparse seedheads dissolve into paper within roughly 25–75px. No brush strokes under first heading."
+  ocean: "Fine broken horizontal glints. Bright path directly below source, rapidly attenuated before text. Deep petrol/navy behind links, no high-contrast stripes. Local dark glaze if needed, no glass rectangle."
+  coast: "One hand-painted irregular hairline of foam and sliver of sand, typically 6–10px overall, max 16px, drift ±2–4px. Only headland can be wider. No continuous cliff face, rocks, flowers, waves or marching repeat."
+  seasons:
+    spring: "Emerging leaf clusters and scattered pale pink blossom, cool mist, fresh grasses, residual summit snow, clear water. Leave dark branching visible."
+    summer: "A. Full olive crown, warm edge light, dry gold grass, atmospheric blue ridges, deep petrol sea."
+    fall: "Patchy copper, straw, russet and surviving green. Exposed twigs, seed heads, colder water. No leaf animation or orange wash."
+    winter: "C. Bare fine branches with sparse upper-edge snow, low drifts, silver grass, cold peaks, crisp stars, quiet negative space."
+  light:
+    Dawn: "Day reading mode. Low warm sun at horizon, pale blue to apricot, fine broken golden reflection. Keep brightest yellow away from navigation."
+    Dusk: "Night reading mode. Deep indigo, restrained lavender and peach near horizon, one fine crescent, silver water and cool rim light. No second sun."
+  controls: Keep existing season cycle and Dawn/Dusk toggle, persistence and defaults. Expose current state and next action with accessible names. Preserve scroll and focus through changes.
+tokens:
+  order: [Dawn, Dusk]
+  paper:
+    spring: ['#F5F5E9','#192623']
+    summer: ['#FAF3E3','#20251F']
+    fall: ['#FAEFDC','#29221F']
+    winter: ['#F2F5F6','#192333']
+  ink: ['#23251F','#E9E6DC']
+  headings: ['#171C19','#F6F2E8']
+  links: ['#17605D','#91D5CD']
+  sea_under_text: ['#103C50','#0C192B']
+  nav: ['#F5F3EA','#E6EAF0']
+  current: '#FFD477'
+  policy: Starting swatches only. Test actual composites. Use dark teal for focus on light paper where gold loses contrast.
+type:
+  strategy: Audit existing fonts first. Choose one expressive readable book serif with open counters and real italics, one humanist sans for navigation and utility text. Retain monospace for code. Avoid excess font downloads.
+  scale: "Desktop px / unitless leading. Tune optical size to selected face."
+  home: "clamp(44px,5vw,86px) / 1.03, semibold, slight negative tracking"
+  h1: "clamp(40px,4.3vw,74px) / 1.08"
+  h2: "30–42 / 1.18"
+  h3: "23–30 / 1.25"
+  body: "18–22 / 1.5–1.65, regular. Mobile 17–19. Paragraph gap 0.9–1.2em."
+  lead: "1.1–1.2em / 1.42"
+  nav: "15–17 / 1.4, medium, 8–13px between links. Group labels 12–14, uppercase, tracking .1em. Indent one level 14–20px."
+  sticky: "Parent 13–15, section 20–24. Keep hierarchy quieter than article headings."
+  links: Underline in prose with offset and skip-ink. Distinct hover, focus and visited states. No link meaning by colour alone.
+  callouts:
+    format: "Align to measure. Flat tint, square corners, 3px left rule, 18–28px padding, small sans label, ordinary body size, no shadow. Use real semantic labels."
+    roles: {example: sage and teal, information: mist and blue, important: honey and ochre, warning: peach and rust, question: lavender and violet}
+    dark: Tint dark paper locally. Use a lighter related rule and label. Check links inside every role.
+  figures: Preserve every node, edge, feedback loop, unit and caption. Style technical artwork with restrained ink and hairlines. Hand-code precise diagrams. Keep real demonstration imagery truthful.
+asset_direction:
+  mandate: >
+    You may ask the user, in several rounds, to run an image generator for specific photographic or painted components.
+    You choose which assets are needed after inspecting the implementation. Supply complete paste-ready prompts.
+    The user can return one or several candidates, request a change or skip a request. Inspect actual pixels yourself.
+    You may reject any candidate that fails in context. Explain the visible issue and immediately provide a better prompt.
+    Continue until usable, the user stops, or a different construction solves the problem. Never imply that a returned image must be used.
+  workflow:
+    - Inventory usable artwork. Prototype with CSS colour fields and real text. Measure slots at desktop and phone crops before requesting files.
+    - Decide whether each material benefits from photography, paint, a mask, CSS or SVG. Use photography for believable structure or texture. Match the painted finish before shipping.
+    - Request the smallest useful batch. Establish the master landscape and tree before deriving other seasons. Avoid asking for eight independent redraws.
+    - Supply the precise reference attachment names and, where useful, a clean crop or silhouette guide. Distinguish composition reference from style reference.
+    - Wait for actual files before judging them. While waiting, finish independent markup, controls, responsive work and tests. Mark placeholders explicitly.
+    - Inspect candidates individually at native resolution, then composite in real slots. Compare with references side by side. Test brightest and darkest backgrounds, narrow crops and scroll positions.
+    - Return a verdict with evidence. Preserve the best version. Make a reversible local correction for minor defects when supported. Request regeneration if the underlying composition fails.
+    - For a retry describe what must survive, change only failed traits, attach the best candidate plus relevant master and provide a full replacement prompt. Avoid vague requests to make it prettier.
+    - After two similar failures diagnose the constraint. Try an edit with a mask, isolate one layer, generate a wider plate, request a clean background, or change technique. Avoid spending user effort on repeated identical requests.
+    - Honour user overrides and generation limits. If unresolved, name the exact missing asset, show the fallback and record remaining risk. Never silently ship rejected art.
+  request_template: |
+    Asset {id} · round {n} · {count} candidate(s)
+    Needed for {slot, season, lighting, rendered dimensions and responsive crop}.
+    Attach {exact files and role of each}. Return {filename, preferred original format, dimensions, alpha or opaque}.
+    Paste this entire prompt into your image generator.
+    ---
+    {Create or edit exactly one specified component. Describe subject, medium, camera, framing, coordinates,
+    lighting direction, tonal range, protected features, clear zones, edge behaviour, exclusions and output.
+    Include all necessary details in prose. Resolve every placeholder before sending.}
+    ---
+    I will check {three observable criteria} in {named page states}.
+  intake:
+    log: [asset_id, revision, parent_reference, prompt, original_file, dimensions, crop, colour_space, alpha, verdict, evidence, exported_files]
+    inspect: [real dimensions and aspect, unintended text or UI, clipped edges, silhouette, repeated motifs, light source, colour cast, grain scale, alpha validity, seams]
+    trials: [native size, actual CSS size, high density, light and dark matte, wide and narrow crop, composited page with real text, adjacent season toggle]
+    hard_failures: [baked interface, false transparency, obscured text, changed landmark identity, duplicate light source, unrepairable crop, conspicuous tile seam]
+    verdicts:
+      accept: Meets assigned role in context. Save original and derived files separately.
+      adapt: Specific bounded repair such as crop, tone, mask or position. Reinspect after repair.
+      reject: A visible failure survives reasonable compositing. Keep only as iteration history. Supply revised prompt now.
+      unverified: Cannot view pixels or composite. Request accessible original or screenshot and do not claim approval.
+    feedback_template: |
+      {id/revision} — {verdict}. Keep {specific successful detail}.
+      At {viewport and page state}, {observable defect} causes {impact}.
+      Next attempt changes {one or two variables}. Attach {files}.
+      {full paste-ready prompt, output name and acceptance checks}
+  suggested_sequence:
+    - "A01 master summer panorama. Choose clean full plate if it crops well. Split only layers needing independent registration or recolouring."
+    - "A02 water detail and A03 seam if existing CSS cannot achieve B. Verify before ordering seasonal variants."
+    - "A04 winter dusk edit registered to accepted A01. Validate against C. Establish matching mobile crops."
+    - "Derive spring and fall from the same geometry. Reuse lighting layers where convincing. Order individual retouches only where differences remain visible."
+  sample_requests:
+    master:
+      attach: 01-summer-home.png
+      output: summer-dawn-master-v1.png
+      prompt: |
+        Create a single clean panoramic landscape painting from the top of the attached summer website.
+        Reconstruct continuous scenery underneath all lettering and controls. Deliver only landscape art.
+        Aim for 4096 by 960 or the widest supported frame with extra sky and foreground for cropping.
+        Match the original windswept tree exactly. Place its foot 35% across and 77% down the canvas.
+        Left 27% is open sea, horizon 76% down, low sun 19% across, broken reflection immediately below.
+        The coastal meadow begins at 27%. Keep the full tree crown inside the frame with breathing room.
+        Right side has receding alpine ridges, small patches of snow lit from the left, pale mist and dry golden grass.
+        Preserve clear sky in both upper corners. Fine contemporary gouache, broken brush edges, restrained pigment,
+        realistic atmospheric depth. No typography, logo, icons, diagram, paper, borders, people, buildings or frame.
+      checks: [tree and sun survive crops, convincing depth at actual size, sea meets body seam]
+    photographic_water:
+      attach: 02-reading.png
+      output: water-detail-v1.png
+      prompt: |
+        Produce a single square 2048 by 2048 photographic texture of quiet deep ocean, for the dark water
+        behind the navigation in the reference. Fill every pixel with water. View at a shallow downward angle.
+        Tiny irregular horizontal ripples of consistent apparent size, low contrast blue-black troughs and subtle
+        petrol highlights. Uniform diffuse light and exposure edge to edge. Make opposite edges tile seamlessly.
+        No horizon, sunlight path, sky, shore, large waves, foam, boats, vignette, type or interface elements.
+      checks: [inspect a 3 by 3 repeat, no obvious mirrored pattern, legible behind active and ordinary links]
+    winter_edit:
+      attach: [accepted summer master, 03-winter-vision.png]
+      output: winter-dusk-master-v1.png
+      prompt: |
+        Edit the first attachment in place using the second for light and season only. Preserve the canvas,
+        coastline, peaks, camera, tree root, trunk, forks and extent. Remove foliage to reveal delicate branches
+        with sparse snow on upper surfaces. Snow covers the same meadow with isolated silver grasses.
+        Replace the sun with a single slender luminous crescent above the left sea and a broken silver reflection.
+        Indigo sky, sparse irregular stars and a faint peach horizon. Moonlit peaks, soft blue distance.
+        Retain the master's fine gouache marks. No UI, text, paper, borders, new landmarks or extra light sources.
+      checks: [overlay landmarks with summer, branch tips survive reduction, quiet transition to dark paper]
+    illustrative_retry:
+      status: Hypothetical example. Use observed defects in real reviews.
+      verdict: "Reject winter v1 if the tree becomes upright and shifts right. The silhouette jumps when switching seasons."
+      attach: [accepted summer master, winter v1, optional tree-region mask]
+      output: winter-dusk-master-v2.png
+      prompt: |
+        Correct the second image using the first as a geometry guide. Edit only the tree region.
+        Keep the winter sky, moon, mountains, shoreline, snow, colour, canvas and camera unchanged.
+        Trace the summer trunk from its exact root through the first fork and long right-reaching limb.
+        Restore that asymmetric wind-bent silhouette. Preserve negative space between fine leafless branches.
+        Add slight snow only to upward-facing bark. No leaves, vertical replacement trunk, new tree, lettering
+        or background changes. Return one clean winter panorama at the original aspect ratio.
+      checks: [root stays fixed, forks align in overlay, no halo around branches]
+implementation:
+  economy: Choose the fewest layers that survive all crops. A small set of registered plates is acceptable. Do not implement a world simulator for this shell.
+  assets: Preserve masters outside the production bundle. Export appropriately sized sRGB AVIF/WebP or suitable alpha formats. Verify fine twigs after compression. Never fake transparency with a checkerboard.
+  delivery: Reserve image geometry before load. Load only needed initial variants. Decode replacements before swapping. Avoid flashing the wrong theme. Keep navigation usable without artwork.
+  idle: No perpetual animation, polling or render loop. Static gradients and textures. Native sticky positioning. No layout reads on every scroll tick. Respect reduced motion.
+  accessibility: "Semantic header, nav, main, heading order, skip link, keyboard and focus visibility. Decorative landscape hidden from assistive tech. Real content images have useful alternatives."
+  contrast: "Target WCAG AA. Normal text >=4.5:1, large text >=3:1, essential controls and indicators >=3:1. Measure worst local composites including reflection, hover, focus and current states. Support forced colours."
+verification:
+  stage_order: [summer home A, scrolled design B, winter vision C, remaining seasons and lighting, mobile refinement, regression]
+  matrix:
+    seasons: [spring, summer, fall, winter]
+    lights: [Dawn, Dusk]
+    routes: [/, /vision/, /design/]
+    states: [top, partial header, just past horizon, deeply scrolled, last section, anchor landing]
+    widths: [320, 390, 768, 900, 1024, 1147, 1440, 1672, 1920, 2560]
+    coverage: "Check all eight themes at top and deep scroll on desktop and phone. Exercise all routes and breakpoints with representative extremes. Include 1147×632, 390×844, 200% zoom and long labels. Report actual coverage."
+  proof:
+    A: Homepage message and entry links visible early. Tree and reflection coherent. Text never intersects busy paint.
+    B: No skyline or toolbar after scroll. Active link is unmistakable. Contents and stacked headings remain usable. Actual figures and callouts align.
+    C: Same geography under snow. Quiet dark paper, silver reflection, warm type. No summer fringe or gold glare.
+    continuous: No seam jump, duplicate horizon, clipped title, misplaced anchor, sticky overlap, blank navigation, unwanted horizontal scroll or scroll reset on theme change.
+  handoff: Report changes, build and test results, matched screenshots for A/B/C, unresolved visual discrepancies, accepted asset revisions, pending prompt if any and untested states. Distinguish mockups from rendered results.

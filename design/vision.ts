@@ -637,6 +637,8 @@ export const vision = () =>
       'Phylomorph makes experiences that feel like being someone, in a dream. Six ideas, each taken as far as it will go.',
     head: '<meta property="og:title" content="Phylomorph: the vision"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg"><link rel="icon" href="../img/mark.svg" type="image/svg+xml">',
     home: ['../', 'Phylomorph, home'],
+    art: '../img/shore/',
+    landscape: 'middle',
     nav: `${toc('The vision', core)}${toc('In detail', detail)}${toc('Beside it', beside)}
 <span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li><li><a href="../design/">Read the design</a></li></ul>`,
     main: `<article class="doc">

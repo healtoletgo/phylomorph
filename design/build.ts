@@ -15,7 +15,7 @@ import type { Decision, Page, Problem, Risk } from './page.ts';
 import { describe, problem, problems, STEPS, show } from './page.ts';
 import { GROUPS, NOTES } from './pages.ts';
 import { place } from './refs.ts';
-import { shell } from './shore.ts';
+import { copyShore, shell } from './shore.ts';
 import { STATUS } from './status.ts';
 import { anchorHeadings, explainTerms, stripTags, tagStatusWords } from './text.ts';
 
@@ -314,6 +314,8 @@ const render = (site: boolean) => {
       ? '<link rel="icon" href="../img/mark.svg" type="image/svg+xml"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg">'
       : '<meta name="claude:search" content="The complete design document for Phylomorph.">',
     home: site ? ['../', 'Phylomorph, home'] : ['#tour', 'Phylomorph, the tour'],
+    art: site ? '../img/shore/' : 'shore/',
+    landscape: 'low',
     nav,
     main: `${pages}\n${words}`,
     style: css,
@@ -429,6 +431,7 @@ const run = () => {
     fs.readFileSync(here('live.js'), 'utf8').replace("'KERNEL/'", site ? "'../arising/'" : "'./arising/'"),
   );
   if (!site) {
+    copyShore(`${out}/shore`);
     fs.mkdirSync(`${out}/arising`, { recursive: true });
     for (const f of ['arising.js', 'arising_bg.wasm', 'draw.js']) {
       const from = here(`../docs/phylomorph/arising/${f}`);

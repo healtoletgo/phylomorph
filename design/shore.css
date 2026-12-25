@@ -1,173 +1,116 @@
-/* The Living Shore's layout. Read by shore.ts, which fills in the words in capitals. */
-:root{color-scheme:light}
+/* The Living Shore's layout. Read by shore.ts, which fills in the painting's measures (the words in capitals). */
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;background:var(--sky);-webkit-text-size-adjust:100%}html.low{background:var(--paper)}/* what an over-drag shows (shore-client.ts sets .low) */
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-/* the canvas past the page's top is the sky (an over-drag shows sky, not grass); past its bottom, grass (shore-client.ts sets .low) */
-html{background:var(--zenith)}html.low{background:var(--grass)}
-body{margin:0;background:var(--grass);color:var(--ink);font:18px/1.7 Alegreya,"Palatino Linotype",Palatino,Georgia,serif;overflow-x:clip}
-/* attention is gold, and only attention: the current place in the menu, keyboard focus, what is selected, an active
-   control. One composite line (PALETTE goldCore, gold, goldBloom, goldLine): a light core, a gold body, an amber
-   bloom and a faint dark hairline, so it glows on dark glass and still holds on light */
-:root{--attend-line:0 0 0 1px var(--gold),0 0 0 1.5px color-mix(in srgb,var(--goldLine) 28%,transparent),0 0 7px 2px color-mix(in srgb,var(--goldBloom) 80%,transparent),0 0 16px 5px color-mix(in srgb,var(--goldBloom) 35%,transparent);
- --attend-ring:0 0 0 1.5px var(--goldCore),0 0 0 3px var(--gold),0 0 0 4px color-mix(in srgb,var(--goldLine) 40%,transparent),0 0 12px 4px color-mix(in srgb,var(--goldBloom) 55%,transparent)}
-:root{--radius:10px}
-:focus-visible:not(.page,.land){outline:0;box-shadow:var(--attend-ring)}
-/* the ring has the one corner radius, unless the thing focused has its own shape (a round button keeps its circle);
-   a rule with all:unset clears this one, so it sets --radius itself (.term, .tools button) */
-:where(:focus-visible){border-radius:var(--radius)}
-/* the skip link: the first Tab stop, out of sight until focused; then a label of the menu's sea glass in the
-   banner's corner, with the gold ring every focus has */
-.skip{position:absolute;left:-9999px;top:clamp(14px,2.2vw,28px);z-index:30;padding:9px 16px;border-radius:var(--radius);border:1px solid color-mix(in srgb,#fff 45%,transparent);
- --glass:#FFFFFF;--nav-ink:#152B3C;background:color-mix(in srgb,var(--glass) 42%,transparent);-webkit-backdrop-filter:blur(16px) brightness(1.15);backdrop-filter:blur(16px) brightness(1.15);
- color:var(--nav-ink);font:500 14px/1.5 "Alegreya Sans",sans-serif;text-decoration:none}.skip:focus{left:clamp(16px,2.2vw,32px)}
-:root[data-mode=dark] .skip{--glass:#0B1C37;--nav-ink:#FFFDF4;border-color:#ffffff29;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}
-@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .skip{--glass:#0B1C37;--nav-ink:#FFFDF4;border-color:#ffffff29;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}}
+:root{--serif:"Source Serif 4",Charter,"Iowan Old Style",Georgia,serif;--sans:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+ --hair:color-mix(in srgb,var(--rule) 55%,transparent);--tint:color-mix(in srgb,var(--ink) 7%,var(--paper));--edge:clamp(28px,3vw,48px)}
+/* --coast is where the sea meets the land, for the painting, the water, the foam and the text alike */
+:root{--coast:clamp(270px,27vw,460px);--art-coast:var(--coast);--gutter:clamp(40px,5.4vw,112px)}
+/* --unit is the size of one of the painting's pixels: the whole tree fits the banner, and the painting always
+   reaches both edges of the screen; a very wide screen gets a taller banner rather than a cropped tree */
+[data-landscape=tall]{--banner:clamp(200px,32svh,400px)}[data-landscape=middle]{--banner:clamp(180px,27svh,330px)}[data-landscape=low]{--banner:clamp(170px,24svh,290px)}
+body{--shown:306;--high:max(var(--banner),calc((100vw - var(--coast)) / FRAME_LAND * var(--shown)));--unit:calc(var(--high) / var(--shown));
+ position:relative;margin:0;background:var(--paper);color:var(--ink);font:clamp(18px,.55vw + 11.5px,21px)/1.6 var(--serif);font-optical-sizing:auto;overflow-x:clip}
+:focus-visible:not(.page,.land){outline:2.5px solid var(--focus);outline-offset:3px}
+.banner :focus-visible{outline-color:var(--brand)}.sea-nav :focus-visible{outline-color:var(--current);outline-offset:2px}
+.skip{position:absolute;left:-9999px;top:14px;z-index:30;padding:10px 18px;background:var(--paper);color:var(--link);font:600 16px/1.5 var(--sans)}.skip:focus{left:var(--edge)}
 
-/* the banner: sky, Sun or Moon and stars above the ocean, mountains and the tree above the land */
-.banner{position:relative;height:var(--banner);overflow:hidden}
-.sea-sky{position:absolute;left:0;top:0;width:var(--sea-far);height:100%}
-/* the Sun and Moon stand a set number of banner heights out to sea from the shore (shore.ts SUN, MOON), never
-   nearer the screen's edge than a quarter of the sea; their paths on the water (in .sea, whose width is the sea's)
-   use the same rule */
-:root{--sun-x:max(calc(var(--sea-far) * .25),calc(var(--sea-far) - var(--banner) * SUN_SHORE));--moon-x:max(calc(var(--sea-far) * .3),calc(var(--sea-far) - var(--banner) * MOON_SHORE))}
-.path{position:absolute;top:0;height:900px;width:calc(var(--banner) * .45);translate:-50% 0;display:block}
-.sun-path{left:max(25%,calc(100% - var(--banner) * SUN_SHORE))}.moon-path{left:max(30%,calc(100% - var(--banner) * MOON_SHORE))}
-.sun{position:absolute;left:var(--sun-x);bottom:0;width:calc(var(--banner) * SUN_R * 2);aspect-ratio:1;translate:-50% 50%;border-radius:50%;background:var(--sun);
- box-shadow:0 0 calc(var(--banner) * .06) calc(var(--banner) * .02) color-mix(in srgb,var(--glowCore) calc(var(--sun-glow) * 100%),transparent),0 0 calc(var(--banner) * .45) calc(var(--banner) * .14) color-mix(in srgb,var(--glowInner) calc(var(--sun-glow) * 100%),transparent)}
-.moon{position:absolute;left:var(--moon-x);top:calc(var(--banner) * MOON_Y);width:calc(var(--banner) * MOON_R * 2);aspect-ratio:1;translate:-50% 0;rotate:-24deg;overflow:visible;filter:drop-shadow(0 0 9px var(--moonGlow))}
-.land-side{position:absolute;left:var(--sea-far);right:0;top:0;bottom:0}
-.headland-fill{display:none}
-.land-side svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
-.brand{position:absolute;left:clamp(16px,2.2vw,32px);top:clamp(14px,2.2vw,28px);height:clamp(34px,3.8vw,50px);display:block;border-radius:6px}
-.logo{display:flex;align-items:center;gap:.2em;height:100%}.logo svg{height:100%;width:auto;display:block}.logo svg+svg{height:62%}
-.corner{position:absolute;right:clamp(10px,1.8vw,26px);top:clamp(12px,2vw,24px);display:flex;gap:2px}
-.corner>:is(a,button),.search>button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;cursor:pointer;filter:drop-shadow(0 1px 2px #0b1c3766)}
-.corner svg{width:22px;height:22px}.corner .gh svg{width:20px;height:20px}
-.corner>:is(a,button):hover,.search>button:hover{background:#ffffff26}.search.open>button{color:var(--goldCore);filter:drop-shadow(0 0 1px var(--goldLine)) drop-shadow(0 0 5px var(--goldBloom))}
-/* the hour and the season buttons: each names the state it shows (aria-label), and shows that state's icon */
-.hour:not([aria-label=Dawn]) .i-sun,.hour:not([aria-label=Dusk]) .i-moon,.season:not([aria-label=Spring]) .i-spring,.season:not([aria-label=Summer]) .i-summer,.season:not([aria-label=Fall]) .i-fall,.season:not([aria-label=Winter]) .i-winter{display:none}
-/* the season's scene: in winter the tree is bare and the snow comes further down the mountains; the rest of
-   the year the boughs are inside the crown and the lower snow is not there (they change at once: no fade) */
-.winter-snow{display:none}:root[data-season=winter] .winter-snow{display:inline}:root[data-season=winter] .leaves{display:none}
+/* the painting: it scrolls away with the page, and dissolves at its foot into the water and the paper below */
+.banner{position:relative;height:var(--high);z-index:1}
+.art{position:absolute;inset:0;overflow:hidden;background:var(--art) no-repeat;background-size:auto calc(var(--unit) * FRAME_HEIGHT);background-position:calc(var(--art-coast) - var(--unit) * FRAME_COAST) 100%}
+.brand{position:absolute;left:var(--edge);top:clamp(16px,2.1vw,30px);height:clamp(36px,3.3vw,54px);display:block}
+.logo{display:flex;align-items:center;gap:.2em;height:100%}.logo svg{height:100%;width:auto;display:block}.logo svg+svg{height:68%}
+.corner{position:absolute;right:calc(var(--edge) - 11px);top:clamp(12px,1.9vw,28px);display:flex;gap:clamp(2px,.7vw,11px)}
+.corner>:is(a,button),.search>button{appearance:none;border:0;padding:0;background:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--brand);cursor:pointer}
+.corner svg{width:26px;height:26px}.corner .gh svg{width:25px;height:25px}
+.corner>:is(a,button):hover,.search>button:hover{background:color-mix(in srgb,var(--brand) 12%,transparent)}
+/* the hour and the season buttons: each shows the state it is in */
+.hour:not([data-now=Dawn]) .i-sun,.hour:not([data-now=Dusk]) .i-moon,.season:not([data-now=Spring]) .i-spring,.season:not([data-now=Summer]) .i-summer,.season:not([data-now=Fall]) .i-fall,.season:not([data-now=Winter]) .i-winter{display:none}
 
-/* below the horizon: the ocean and its navigation on the left, the land on the right */
-.shore{position:relative;display:grid;grid-template-columns:var(--sea) minmax(0,1fr);background:var(--deep);min-height:100vh}
-.sea{position:absolute;left:0;top:0;bottom:0;width:var(--sea-far);background:OCEAN_GRADIENT;overflow:hidden;pointer-events:none}
-.water{position:absolute;left:0;top:0;width:100%;height:900px;display:block}
-.sea-on{position:absolute;left:0;right:0;top:900px;bottom:0;background:WATER_TILE;background-size:100% 600px}
+/* the quiet sea down the page's left, and the line of foam and sand where it meets the paper */
+.sea{position:absolute;left:0;top:0;bottom:0;width:var(--coast);background:var(--sea) var(--water) 0 0/640px}
+.sea::after{content:"";position:absolute;right:-19px;width:48px;top:calc(var(--high) - var(--unit) * 74);bottom:0;background:var(--foam) 0 0/48px auto repeat-y}
+:root[data-mode=dark] .sea::after{right:-18px;width:40px;background-size:40px auto}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea::after{right:-18px;width:40px;background-size:40px auto}}
 
-.sea-nav{grid-column:1;grid-row:1;position:sticky;top:0;align-self:start;z-index:2;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#fff6 transparent;
- padding:26px 14px 30px clamp(16px,2.2vw,32px);font:500 14px/1.5 "Alegreya Sans","Trebuchet MS",system-ui,sans-serif;--nav-ink:#FFFDF4;--nav-halo:#0B1C37}
-/* the contents lie on a pane of sea glass, with water on every side (the beach reaches 18px into the sea column, shore.ts bank(), so the right margin is larger): the water shows through, blurred and tinted toward one ink per
-   hour, so every line reads the same on any water (the frost lightens the water at dawn and darkens it at dusk, so a light tint gives >= 5:1 over the brightest and darkest water) */
-.sea-nav{--nav-ink:#152B3C;--current:var(--nav-ink);--glass:#FFFFFF;margin:12px 38px 12px 12px;top:12px;max-height:calc(100vh - 24px);border-radius:var(--radius);padding:8px 14px 8px 12px;justify-self:center;width:max-content;transition:width .35s ease,--nav-ink HOUR_S ease,--current HOUR_S ease,--glass HOUR_S ease,backdrop-filter HOUR_S ease,-webkit-backdrop-filter HOUR_S ease,border-color HOUR_S ease;max-width:calc(100% - 50px);box-sizing:border-box;
- background:color-mix(in srgb,var(--glass) 28%,transparent);-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);--frost:blur(8px) brightness(1.25) saturate(1.05);
- border:1px solid color-mix(in srgb,#fff 45%,transparent);box-shadow:0 2px 14px #0b1c3722}
-@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav{--nav-ink:#FFFDF4;--current:var(--goldCore);--glass:#0B1C37;--frost:blur(8px) brightness(.7) saturate(1.3);border-color:#ffffff29}}
-:root[data-mode=dark] .sea-nav{--nav-ink:#FFFDF4;--current:var(--goldCore);--glass:#0B1C37;--frost:blur(8px) brightness(.7) saturate(1.3);border-color:#ffffff29}
-.sea-nav :is(a,button,.label,input,p){color:var(--nav-ink)}
+.shore{position:relative;display:grid;grid-template-columns:var(--coast) minmax(0,1fr);min-height:100vh;overflow-x:clip}
+.sea-nav{grid-column:1;grid-row:1;position:sticky;top:0;align-self:start;z-index:2;max-height:100vh;max-height:100dvh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#fff4 transparent;
+ padding:22px 34px 40px max(var(--edge),4vw);font:500 clamp(15px,1.02vw,17px)/1.38 var(--sans);color:var(--navInk)}
+.sea-nav :is(a,button){color:inherit}
 .sea-nav ul{list-style:none;margin:0;padding:0}
-.sea-nav ul ul a{font-size:14px}
-.sea-nav a{display:block;padding-block:3.5px;text-decoration:none}
-.sea-nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
-/* a menu link always has 5px of room each side for the focus ring (its words stay where they were: the margin
-   takes the room back), so focusing it moves nothing */
-.sea-nav a{position:relative;margin-inline:-5px;padding-inline:5px}
-/* the current page and section: a short glowing line beside it (on the sections' stem, style.css), and its words in the
-   gold's core at dusk, where gold is a light; at dawn the words keep the glass's ink and the line is the gold's pigment */
-.sea-nav a[aria-current]{font-weight:700;color:var(--current)}
-.sea-nav a[aria-current]::before{content:"";position:absolute;left:-1px;top:.45em;bottom:.45em;width:2.5px;border-radius:1px;background:var(--goldCore);box-shadow:var(--attend-line)}
-@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav a[aria-current]{text-shadow:0 0 10px color-mix(in srgb,var(--goldBloom) 50%,transparent)}}
-:root[data-mode=dark] .sea-nav a[aria-current]{text-shadow:0 0 10px color-mix(in srgb,var(--goldBloom) 50%,transparent)}
-.sea-nav .label{display:block;margin:16px 0 2px;font-size:12.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
-.tools{margin-top:12px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
-.tools button{all:unset;border-radius:var(--radius);cursor:pointer;padding:6px 0;font:inherit}
-.tools button:hover{text-decoration:underline;text-underline-offset:5px}
+.sea-nav li{margin:0;max-width:none}
+.sea-nav a{display:block;position:relative;padding-block:5px;text-decoration:none;text-wrap:pretty}
+.sea-nav a:hover{text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:1px}
+.sea-nav .label{display:block;margin:26px 0 6px;font-size:13px;font-weight:650;letter-spacing:.1em;text-transform:uppercase}
+.sea-nav>.label:first-child{margin-top:0}
+/* the current place, and nothing else on the page, is gold: its words, and a short stroke out in the margin */
+.sea-nav a[aria-current]{color:var(--current)}
+.sea-nav a[aria-current]::before{content:"";position:absolute;right:calc(100% + 10px);top:calc(5px + .66em);width:18px;height:2px;background:var(--current)}
+.tools{margin-top:26px}.tools button{appearance:none;border:0;background:none;padding:8px 0;font:inherit;cursor:pointer}.tools button:hover{text-decoration:underline;text-underline-offset:.3em}
 .open-nav{display:none}
 
-.land{grid-column:2;grid-row:1;position:relative;isolation:isolate;background:var(--grass);padding:clamp(26px,4vw,54px) clamp(20px,6%,84px) 80px;outline:0}
-/* the shore: the bank drawn down the land's left edge (shore.ts bank()), reaching a little into the water */
-.bank{position:absolute;top:0;bottom:0;left:-30px;width:64px;height:100%;z-index:-1;display:block;pointer-events:none}
+.land{grid-column:2;grid-row:1;position:relative;padding:clamp(14px,2vw,34px) clamp(32px,5vw,96px) 110px var(--gutter);outline:0}
 
-/* reading on the meadow */
-.land a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
+/* the type scale, in one place */
+h1,h2,h3{font-family:var(--serif);color:var(--heading);text-wrap:balance}
+h1{font-size:clamp(38px,3.7vw,62px);line-height:1.08;font-weight:600;letter-spacing:-.018em}
+[data-landscape=tall] h1{font-size:clamp(40px,4.4vw,74px);line-height:1.04;letter-spacing:-.022em}
+h2{font-size:clamp(26px,2.15vw,35px);line-height:1.18;font-weight:600;letter-spacing:-.012em}
+h3{font-size:clamp(21px,1.6vw,26px);line-height:1.25;font-weight:600;letter-spacing:-.006em}
+.lead{font-size:1.16em;line-height:1.45}
+small,.small{font-size:.86em;line-height:1.5}
+.land a{color:var(--link);overflow-wrap:anywhere;text-underline-offset:.2em;text-decoration-thickness:1px;text-decoration-skip-ink:auto}
 .land a:hover{text-decoration-thickness:2px}
-/* the type scale, in one place: body 18/1.7 (17/1.65 on phones), lead 20, h1 34-40, h2 26, h3 20, small 15,
-   captions 13 (style.css), navigation 14 and its sections 13.5, labels 12.5 */
-h1,h2,h3{font-family:Alegreya,Georgia,serif;font-weight:400;text-wrap:balance}
-h1{font-size:clamp(34px,3.2vw,40px);line-height:1.15}
-h2{font-size:26px;line-height:1.2}
-h3{font-size:20px;line-height:1.25}
-.lead{font-size:20px;line-height:1.55}
-small,.small{font-size:15px;line-height:1.5}
-#note{position:fixed;z-index:20;inset:auto 0 20px;margin:auto;width:min(460px,92vw);padding:14px 18px;border-radius:var(--radius);background:var(--soil);color:var(--codeInk);font:16px/1.45 "Alegreya Sans",sans-serif}#note[hidden]{display:none}
+.land :is(p,li,td) a:visited{color:var(--visited)}
+#note{position:fixed;z-index:20;inset:auto 0 20px;margin:auto;width:min(480px,92vw);padding:14px 18px;background:var(--codePaper);color:var(--codeInk);font:16px/1.45 var(--sans)}#note[hidden]{display:none}
 
-/* (each row tucks a pixel under the one above, or words show through the seam) */
 /* where you are, kept at the top: the page's title in a band, then the heading and the subheading being read. The
-   title you see shrinks into the band as it is scrolled past (shore-client.ts); the h1 is the one title there is, so
-   the band is hidden from screen readers. --band is the band's height, --h2 the height of the heading above a
-   subheading, which shore-client.ts measures, since a heading may take two lines */
-:root{--band:26px;--h2:0px}
-.shore{overflow-x:clip}/* (the band runs to the screen's edge) */
+   title shrinks into the band as it is scrolled past (shore-client.ts); the h1 is the one title there is, so the band
+   is hidden from screen readers. --band is the band's height, --h2 the height of the heading above a subheading,
+   which shore-client.ts measures, since a heading may take two lines. Each row tucks a pixel under the one above.
+   There is one rule, under the lowest row that is stuck: .above marks a row with another stuck beneath it */
+:root{--band:30px;--h2:0px}
 .band{position:sticky;top:0;height:0;z-index:4;pointer-events:none}
-.band>div{position:absolute;top:0;left:-10px;right:-100vw;height:var(--band)}
-.band.on>div{background:var(--grass);border-bottom:1px solid var(--rule)}
-.band span{position:absolute;left:10px;top:0;transform-origin:0 0;visibility:hidden;font-family:Alegreya,Georgia,serif;letter-spacing:-.6px;text-wrap:balance}
-.sub>h3:first-child{position:sticky;top:calc(var(--band) + var(--h2) - 2px);z-index:2;background:var(--grass);padding:6px 0 5px;margin-bottom:calc(.5em - 5px)}
-/* letters may lean a hair to the left of their line: the background behind a stuck heading reaches past them */
-.sec>h2:first-child,.sub>h3:first-child{box-shadow:-4px 0 var(--grass),4px 0 var(--grass)}
-@media(max-height:480px){:root{--band:22px}.sec>h2:first-child{font-size:20px;padding:5px 0 4px}.sub>h3:first-child{font-size:17px;padding:3px 0}}
-@media print{.band{display:none}.land h1{opacity:1!important}.sec>h2,.sub>h3:first-child{position:static}}
+.band>div{position:absolute;top:0;left:-14px;right:-14px;height:var(--band)}
+.band.on>div{background:var(--paper)}.band.on>div::after{content:"";position:absolute;inset:auto 14px 0;border-bottom:1px solid var(--hair)}.band.above>div::after{border-color:transparent}
+.band span{position:absolute;left:14px;top:0;transform-origin:0 0;visibility:hidden;color:var(--heading);text-wrap:balance}
+.sec>h2:first-child,.sub>h3:first-child{position:sticky;background:var(--paper);box-shadow:-6px 0 var(--paper),6px 0 var(--paper)}
+.sec>h2:first-child{top:calc(var(--band) - 2px);z-index:5;padding:5px 0 9px;border-bottom:1px solid var(--hair)}
+.sub>h3:first-child{top:calc(var(--band) + var(--h2) - 3px);z-index:3;padding:7px 0 6px;border-bottom:1px solid transparent}.sub>h3.stuck{border-color:var(--hair)}.sec>h2.above{border-color:transparent}
+@media(max-height:480px){:root{--band:22px}.sec>h2:first-child{font-size:20px;padding:3px 0 4px}.sub>h3:first-child{position:static}}
 
-/* narrow screens: the land takes the width; the ocean is a strip whose shore curves out to the banner's sea */
-@media(max-width:760px){
- /* a phone has no sea (Shawn): the land runs edge to edge and the Sun and Moon stand over it; --sea-far
-    still places them, as a share of the screen's width */
- :root{--sea:0px;--sea-far:44vw}
- body{font-size:17px;line-height:1.65}
- .land{padding:28px 20px 96px 18px}
- .sea,.bank,.sea-sky,.headland-face{display:none}
- .headland-fill{display:inline}
- .land-side{left:0}
- /* no sea: the Sun and Moon stand over the land, inland of the tree, and the tree turns to face them */
- :root{--sun-x:calc(var(--banner) * 1.3);--moon-x:calc(var(--banner) * 1.15)}
- .sun{bottom:calc(var(--banner) * .3)}
- .moon{top:calc(var(--banner) * .28)}
- .tree{transform-box:fill-box;transform-origin:50% 100%;scale:-1 1}
- /* the drawer is the same sea glass, over the page instead of the water, so it frosts more */
- .sea-nav{position:fixed;left:8px;top:8px;bottom:8px;width:min(84vw,330px);max-width:none;max-height:none;margin:0;padding:14px 16px;z-index:10;
-  background:color-mix(in srgb,var(--glass) 42%,transparent);--frost:blur(16px) brightness(1.15) saturate(1.05);translate:-110% 0;visibility:hidden;transition:none}
+/* no room for the sea beside a comfortable line: the paper takes the width, and the contents open over the water */
+@media(max-width:899px){
+ :root{--coast:0px;--gutter:clamp(20px,4vw,40px);--edge:clamp(18px,3vw,28px);--band:25px}
+ /* the painting with no sea: its Sun and Moon stand over the meadow, 130 of its pixels from where the coast would be */
+ body{--shown:372;--art-coast:calc(var(--unit) * 210);font-size:18px}.art{background-image:var(--inland)}
+ [data-landscape=tall]{--banner:clamp(170px,23svh,300px)}[data-landscape=middle],[data-landscape=low]{--banner:clamp(150px,20svh,260px)}
+ .sea{display:none}
+ .shore{grid-template-columns:minmax(0,1fr)}.land{grid-column:1;padding:16px var(--gutter) 100px}
+ h1{font-size:clamp(33px,8.4vw,48px)}[data-landscape=tall] h1{font-size:clamp(36px,9.6vw,58px)}
+ h2{font-size:25px}h3{font-size:21px}
+ .brand{height:36px;top:14px}.corner{top:10px;gap:0}.corner svg{width:22px;height:22px}
+ .sea-nav{position:fixed;inset:0 auto 0 0;width:min(86vw,360px);max-height:none;padding:26px 24px 90px 44px;z-index:10;background:var(--sea) var(--water) 0 0/640px;font-size:17px;box-shadow:0 0 40px #0008;overscroll-behavior:contain;translate:-110% 0;visibility:hidden}
+ .sea-nav a{padding-block:7px}
  /* it slides only when opened or closed (shore-client.ts adds .slide), never when the window narrows */
- .sea-nav.slide{transition:translate .3s ease,visibility 0s .3s}
- :root[data-mode=dark] .sea-nav{--frost:blur(16px) brightness(.6) saturate(1.05)}
- @media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sea-nav{--frost:blur(16px) brightness(.6) saturate(1.05)}}
- .sea-nav.open{translate:0 0;visibility:visible}.sea-nav.open.slide{transition:translate .3s ease}
- .open-nav{display:grid;place-items:center;position:fixed;z-index:11;left:10px;bottom:14px;width:44px;height:44px;padding:0;border:1px solid #ffffff59;border-radius:50%;transition:--nav-ink HOUR_S ease,--glass HOUR_S ease,backdrop-filter HOUR_S ease,-webkit-backdrop-filter HOUR_S ease;--glass:#FFFFFF;--nav-ink:#152B3C;background:color-mix(in srgb,var(--glass) 42%,transparent);-webkit-backdrop-filter:blur(16px) brightness(1.15);backdrop-filter:blur(16px) brightness(1.15);color:var(--nav-ink);box-shadow:0 2px 10px #0b1c3730;cursor:pointer}
- /* the button is the same sea glass as the drawer it opens */
- :root[data-mode=dark] .open-nav{--glass:#0B1C37;--nav-ink:#FFFDF4;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}
- @media(prefers-color-scheme:dark){:root:not([data-mode=light]) .open-nav{--glass:#0B1C37;--nav-ink:#FFFDF4;-webkit-backdrop-filter:blur(16px) brightness(.6);backdrop-filter:blur(16px) brightness(.6)}}
- .open-nav svg{width:22px;height:22px}
- .open-nav[aria-expanded=true]{color:var(--goldCore);box-shadow:var(--attend-ring)}
+ .sea-nav.slide{transition:translate .28s ease,visibility 0s .28s}
+ .sea-nav.open{translate:0 0;visibility:visible}.sea-nav.open.slide{transition:translate .28s ease}
+ .open-nav{display:grid;place-items:center;position:fixed;z-index:11;right:14px;bottom:16px;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:var(--sea);color:var(--navInk);box-shadow:0 2px 12px #0005;cursor:pointer}
+ .open-nav svg{width:22px;height:22px}.open-nav[aria-expanded=true]{color:var(--current)}
 }
-@media(prefers-reduced-motion:reduce){.sea-nav,.open-nav{transition:none!important}}
-@media(forced-colors:active){.sea,.banner svg,.sun,.moon{display:none}.sea-nav :is(a,button,.label,input,p){text-shadow:none}}
-@media print{.banner,.sea,.sea-nav,.open-nav,.bank{display:none}.shore{display:block;background:none}.land{padding:0}}
+@media(max-width:359px){.brand{height:26px;top:19px}}
+@media(prefers-reduced-motion:reduce){.sea-nav{transition:none!important}}
+/* forced colours: no paintings, the logo in the system's own ink, and the drawings on a paper of their own */
+@media(forced-colors:active){:root{--brand:CanvasText;--brandLeaf:CanvasText}.sea,.art{display:none}.land svg{forced-color-adjust:none;color:var(--ink);background:var(--paper)}.sea-nav a[aria-current]::before{background:Highlight}}
+@media print{.banner,.sea,.sea-nav,.open-nav,.band{display:none!important}.shore{display:block}.land{padding:0}.land h1{opacity:1!important}.sec>h2:first-child,.sub>h3:first-child{position:static}}
 
-/* the hour changes by motion: the Sun sets below the horizon and the Moon rises, and the reverse */
-/* the Sun keeps its glow all the way down; only once it has set does the glow fade (and at dawn it is back at once) */
-.sun{--sun-glow:1;transition:translate HOUR_S cubic-bezier(.45,0,.25,1),--sun-glow .4s ease}
-.moon{translate:-50% calc(var(--banner) * 1.05);transition:translate 2.2s cubic-bezier(.45,0,.25,1)}
-@media(prefers-color-scheme:dark){:root:not([data-mode=light]) .sun{translate:-50% 170%;--sun-glow:0;transition:translate HOUR_S cubic-bezier(.45,0,.25,1),--sun-glow .6s ease HOUR_S}:root:not([data-mode=light]) .moon{translate:-50% 0}}
-:root[data-mode=dark] .sun{translate:-50% 170%;--sun-glow:0;transition:translate HOUR_S cubic-bezier(.45,0,.25,1),--sun-glow .6s ease HOUR_S}:root[data-mode=dark] .moon{translate:-50% 0}
-@media(prefers-reduced-motion:reduce){.sun,.moon{transition:none}}
-/* search: an icon that opens into a field, in the corner with GitHub and the hour */
+/* search: an icon that opens into a field, in the corner with GitHub, the season and the hour */
 .search{display:flex;align-items:center}
-.search input{width:0;padding:0;border:0;opacity:0;height:36px;border-radius:var(--radius);background:#fffffff0;color:#152B3C;font:500 16px "Alegreya Sans",sans-serif;visibility:hidden;transition:width .25s ease,opacity .2s,padding .25s,visibility 0s .25s}
+.search input{width:0;padding:0;border:0;opacity:0;height:40px;background:var(--paper);color:var(--ink);font:500 17px var(--sans);visibility:hidden;transition:width .25s ease,opacity .2s,padding .25s,visibility 0s .25s}
 /* closed, the field is hidden, so Tab passes it by; it shows at once on opening and hides once it has shrunk */
-.search.open input{width:min(240px,52vw);padding:0 14px;opacity:1;visibility:visible;transition:width .25s ease,opacity .2s,padding .25s}
+.search.open input{width:min(260px,38vw);padding:0 14px;opacity:1;visibility:visible;transition:width .25s ease,opacity .2s,padding .25s}
 .search input::-webkit-search-cancel-button{cursor:pointer}
-#hits{position:fixed;z-index:20;margin:0;padding:6px;list-style:none;width:min(560px,calc(100vw - 24px));max-height:min(70vh,640px);overflow:auto;background:var(--grass);border-radius:var(--radius);box-shadow:0 10px 34px #0006;font:15px/1.4 "Alegreya Sans",sans-serif}
-#hits li{margin:0;max-width:none}#hits a{display:grid;gap:1px;padding:8px 10px;color:var(--ink);text-decoration:none;border-radius:6px}#hits a:hover,#hits a:focus{background:var(--grassLit);outline:0}
-#hits .in{color:var(--ink2);font-size:13px}#hits b{font-weight:600}#hits small{color:var(--ink2);font:14px/1.4 Alegreya,Georgia,serif}
-#hits mark{background:var(--grassLit);color:var(--ink);border-radius:2px;padding:0 1px;box-shadow:0 1px 0 var(--rule)}#hits .none{color:var(--ink);padding:8px}
+#hits{position:fixed;z-index:20;margin:0;padding:6px;list-style:none;width:min(600px,calc(100vw - 24px));max-height:min(70vh,640px);overflow:auto;background:var(--paper);border:1px solid var(--hair);box-shadow:0 12px 40px #0004;font:16px/1.4 var(--sans)}
+#hits li{margin:0;max-width:none}#hits a{display:grid;gap:1px;padding:9px 12px;color:var(--ink);text-decoration:none}#hits a:hover,#hits a:focus{background:var(--tint)}
+#hits .in{color:var(--ink2);font-size:14px}#hits b{font-weight:650}#hits small{color:var(--ink2);font-size:15px}
+#hits mark{background:color-mix(in srgb,var(--current) 45%,transparent);color:inherit}#hits .none{padding:10px}

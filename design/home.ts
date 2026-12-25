@@ -105,6 +105,8 @@ export function home(docs: string, beside: string) {
       'What is the language of dreams? Phylomorph is a library for building places where a mountain, your hand and a thought can answer each other. Open the newest version, every earlier one, and the complete design.',
     head: '<meta property="og:title" content="Phylomorph"><meta property="og:image" content="https://phylomorph.healtoletgo.com/img/dusk.jpg"><link rel="icon" href="img/mark.svg" type="image/svg+xml">',
     home: ['./', 'Phylomorph, home'],
+    art: 'img/shore/',
+    landscape: 'tall',
     nav: `${text.contents.replace('</ul>', '<li><a href="#demos">Every version</a></li><li><a href="#notes">Older notes</a></li></ul>')}
 <span class="label">Go</span><ul><li><a href="vision/">The vision</a></li><li><a href="arising/?eye">Open Arising</a></li><li><a href="design/">Read the design</a></li><li><a href="https://github.com/healtoletgo/phylomorph">Source</a></li><li><a href="https://healtoletgo.com/">Heal to Let Go</a></li></ul>`,
     main: `<section class="essay" id="start">${text.main}</section>

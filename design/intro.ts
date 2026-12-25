@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { LINES, TESTS } from './counts.ts';
 import { arr, B, fig, mid, svg, table, txt } from './lib.ts';
 import { PRINCIPLES } from './principles.ts';
-import { shell } from './shore.ts';
+import { copyShore, shell } from './shore.ts';
 
 const ring = (r: number, o: number) =>
   `<path d="M${450 - r} 440A${r} ${r} 0 0 1 ${450 + r} 440" fill="none" stroke="currentColor" stroke-width="1.3" opacity="${o}"/>`;
@@ -69,15 +69,17 @@ const h2 = (id: string) => `<h2 id="${id}">${sections.find((s) => s[0] === id)?.
 
 /** the essay as an article, and its contents for the navigation. img: where its pictures are; doc: the design */
 export const essay = (img: string, doc: string) => {
+  const site = doc.replace(/design\/$/, '');
+  const ways = `<p class="go"><a href="${site}arising/?eye">Open Arising <span aria-hidden="true">↗</span></a> <a href="${site}vision/">The vision</a> <a href="${doc}">Read the design</a></p>`;
   const main = `<article class="doc">
-<div class="head"><h1>Phylomorph</h1></div>
-<p class="aside"><b>22 December 2026.</b> The first page of the design: one essay in place of the overview, and one model in place of six lists. The rest of the design now follows the same shape. <b>24 December:</b> <a href="https://phylomorph.healtoletgo.com/vision/">the vision</a> says what every version should come closer to.</p>
-<div class="hero"><img src="${img}dusk.jpg" alt="Snowy mountains turned pink by a low Sun, over a dark meadow, drawn live by Arising"></div>
-<p class="lead">A library for building places like dreams. Describe things and how they relate, and it draws them around one fixed point of view, working out only what that view needs.</p>
+<div class="head"><h1>A library for building places like dreams.</h1><p>Describe things and how they relate, and it draws them around one fixed point of view, working out only what that view needs.</p></div>
+${ways}
 
 ${h2('question')}
 <p>In a dream a mountain can become a face, and a sentence a landscape. Something enormously far away can feel close. Mountains, bodies, memories and words all belong to one experience. What would it take to describe that, and to build with it?</p>
 <p>Phylomorph is the attempt. Its first use is <a href="https://bell.healtoletgo.com/">Bell &amp; Silence</a>, a meditation app that plays practices with bells, breath and words, and will give them living landscapes. Arising, begun on 19 December 2026, is the current version: the laboratory where the library is worked out.</p>
+
+<div class="hero"><img src="${img}dusk.jpg" alt="Snowy mountains turned pink by a low Sun, over a dark meadow, drawn live by Arising"></div>
 
 ${h2('eye')}
 <p>Everything is seen from one point, the Eye, and the Eye never moves. Turning brings the world round. Zooming changes how much of it you see. Nobody walks.</p>
@@ -178,6 +180,7 @@ ${h2('becoming')}
 <p>Arising has only a first, small form of this: a few things give themselves up as drops, gather as another, and go home. A summit becoming a word that stays has not been built. Whether that looks like a dream or like a special effect is unknown, and only building it will say.</p>
 
 ${h2('today')}
+<p class="aside"><b>22 December 2026.</b> The first page of the design: one essay in place of the overview, and one model in place of six lists. The rest of the design now follows the same shape. <b>24 December:</b> <a href="https://phylomorph.healtoletgo.com/vision/">the vision</a> says what every version should come closer to.</p>
 <div class="shots">
 <figure><img src="${img}eye.jpg" alt="A mountain valley seen from the Eye by day"><figcaption>The Eye, by day</figcaption></figure>
 <figure><img src="${img}head.jpg" alt="A headland and sea against a low Sun"><figcaption>The Headland</figcaption></figure>
@@ -282,12 +285,15 @@ if (direct && out) {
       description: 'A draft of the first page of the Phylomorph design.',
       head: '<meta name="claude:search" content="A draft essay introducing Phylomorph, a library for drawing dreamlike places around one fixed point of view. It follows one small scene from what a person sees to how the program works it out, and proposes one model of forms, relationships and attention.">',
       home: ['#question', 'Phylomorph'],
+      art: 'shore/',
+      landscape: 'tall',
       nav,
       main: `<section class="page on">${main}</section>`,
       style: fs.readFileSync(here('style.css'), 'utf8'),
       script: '',
     }),
   );
+  copyShore(`${out}/shore`);
   for (const f of IMAGES) fs.copyFileSync(here(`img/${f}`), `${out}/${f}`);
   process.stdout.write(`${out}/index.html\n`);
 }
