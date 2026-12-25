@@ -187,8 +187,9 @@ let grass = object {
   input lean: Field = 0
 }
 // A tree. habit, how it grows: "pine", "broadleaf", "white cedar" or "paper birch". stems: how many rise from its
-// root, the tallest `height` high, their crowns together `crownWidth` across. A bare tree must say its habit, foliage
-// and bark; the kinds below say them. (No plant's roughness is read yet.)
+// root, the tallest `height` high, their crowns together `crownWidth` across. A bare tree must say its size, habit,
+// foliage and bark; the kinds below say them, each as wide as it grows for its height. (No plant's roughness is read
+// yet.)
 let tree = object {
   input where: Place
   input height: Length
@@ -209,12 +210,18 @@ let needleMatter = matter(color(0.4298, 0.0692, 134.7°, 1)..color(0.4732, 0.077
 let barkMatter = matter(color(0.567, 0.0162, 80.2°, 1)..color(0.5465, 0.0124, 82.5°, 1), 0.9, 0)
 let pine = tree {
   habit = "pine"
+  height = 14m
+  crownWidth = 0.54 * height
+  crownBase = 0.11 * height
   foliage = needleMatter
   bark = matter(color(0.5335, 0.0187, 62.4°, 1)..color(0.5255, 0.0118, 66.2°, 1), 0.9, 0)
 }
 // a tree of broad leaves that turn red and gold
 let broadleaf = tree {
   habit = "broadleaf"
+  height = 9m
+  crownWidth = 1.1 * height
+  crownBase = 0.3 * height
   foliage = matter(color(0.4821, 0.093, 130.5°, 1)..color(0.5155, 0.0914, 122.7°, 1), 0.8,
     color(0.5799, 0.1199, 119.3°, 1))
   bark = barkMatter
@@ -224,12 +231,18 @@ let broadleaf = tree {
 }
 let whiteCedar = tree {
   habit = "white cedar"
+  height = 8m
+  crownWidth = 0.6 * height
+  crownBase = 0.08 * height
   foliage = matter(color(0.4312, 0.0647, 130.1°, 1)..color(0.4718, 0.0667, 121.2°, 1), 0.8,
     color(0.4266, 0.0797, 118.3°, 1))
   bark = matter(color(0.6122, 0.0114, 63°, 1)..color(0.5814, 0.0168, 60.5°, 1), 0.9, 0)
 }
 let paperBirch = tree {
   habit = "paper birch"
+  height = 12m
+  crownWidth = 0.45 * height
+  crownBase = 0.35 * height
   foliage = matter(color(0.4654, 0.0886, 134.2°, 1)..color(0.5078, 0.091, 128.6°, 1), 0.8,
     color(0.5815, 0.1246, 123.7°, 1))
   bark = matter(color(0.8655, 0.0026, 39.7°, 1)..color(0.9016, 0.0017, 345.1°, 1), 0.9, 0)
@@ -240,16 +253,16 @@ let paperBirch = tree {
 // A fern: its fronds rise from one place on the ground and lean out all round, `width` across their tips.
 let fern = object {
   input where: Place
-  input height: Length
-  input width: Length
+  input height: Length = 50cm
+  input width: Length = 2.6 * height
   input fronds: Number = 16
   input foliage: Matter = needleMatter
 }
 // A shrub: several stems from one root, leafy almost to the ground.
 let shrub = object {
   input where: Place
-  input height: Length
-  input width: Length
+  input height: Length = 1.2m
+  input width: Length = 1.5 * height
   input stems: Number = 5
   input foliage: Matter = matter(color(0.4958, 0.0836, 132.1°, 1)..color(0.5548, 0.0787, 121°, 1), 0.8,
     color(0.6279, 0.143, 121.4°, 1))
@@ -261,8 +274,8 @@ let shrub = object {
 // A reed: a clump of upright stems from one root, each with long leaves and a plume at its tip.
 let reed = object {
   input where: Place
-  input height: Length
-  input width: Length
+  input height: Length = 1.8m
+  input width: Length = 0.5 * height
   input stems: Number = 12
   // its stems and long leaves, which dry to `autumn` and stand all winter
   input foliage: Matter = matter(color(0.4618, 0.0839, 136.1°, 1)..color(0.5169, 0.0856, 126.5°, 1), 0.8, 0)

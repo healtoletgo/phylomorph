@@ -14,14 +14,18 @@ function kept(all, before) {
 
 /** @param {import('./reader.js').Asks} reader @param {(added: Added) => Promise<void>} show gives them to the layers */
 export function createAdded(reader, show) {
-  let now = { parts: /** @type {Part[]} */ ([]), added: /** @type {Added} */ ({ words: [], rocks: [] }) };
+  let now = { parts: /** @type {Part[]} */ ([]), added: /** @type {Added} */ ({ words: [], rocks: [], plants: [] }) };
   return {
     parts: () => now.parts,
     /** Have these parts and no others. A mistake in them, or a layer that can't draw them, changes nothing. It gives what is
      * there now and was not before. @param {Part[]} parts */
     async set(parts) {
-      const { words, rocks } = await reader.added(parts);
-      const added = { words: kept(words, now.added.words), rocks: kept(rocks, now.added.rocks) };
+      const { words, rocks, plants } = await reader.added(parts);
+      const added = {
+        words: kept(words, now.added.words),
+        rocks: kept(rocks, now.added.rocks),
+        plants: kept(plants, now.added.plants),
+      };
       try {
         await show(added);
       } catch (error) {
@@ -30,9 +34,11 @@ export function createAdded(reader, show) {
         });
         throw error;
       }
-      const before = new Set([...now.added.words, ...now.added.rocks]);
+      const before = new Set(Object.values(now.added).flat());
       now = { parts, added };
-      return [...added.words, ...added.rocks].filter((one) => !before.has(one));
+      return Object.values(added)
+        .flat()
+        .filter((one) => !before.has(one));
     },
   };
 }

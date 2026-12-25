@@ -83,12 +83,13 @@ function hiding({ plants, reach }, land) {
 /**
  * Every plant that stands on this land, the farthest first.
  * @param {{plants: any[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked
+ * @param {{few?: boolean}} [how] `few`: one worker does, and the leaves' pictures are there already
  */
-export async function layPlants(asked) {
-  const of = Math.max(1, Math.min(MOST, navigator.hardwareConcurrency - 1));
+export async function layPlants(asked, { few = false } = {}) {
+  const of = few ? 1 : Math.max(1, Math.min(MOST, navigator.hardwareConcurrency - 1));
   const answers = await Promise.all(
     Array.from({ length: of }, (_, at) =>
-      ask('plant-pieces', 'Laying out the plants', { ...asked, share: { at, of } }),
+      ask('plant-pieces', 'Laying out the plants', { ...asked, share: { at, of }, pictures: at === 0 && !few }),
     ),
   );
   const parts = answers.map(({ laid }) => laid);

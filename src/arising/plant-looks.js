@@ -12,14 +12,18 @@ const ROW = 4 * (4 * MATTERS.length + 1); // numbers a look
 const MOST = Math.floor(65536 / (4 * ROW)); // (what every graphics card lets one block of values hold)
 const NONE = [0, 0, 0];
 
-/** @param {Look[]} looks */
-export function looksIn(looks) {
-  if (looks.length > MOST)
+/** how many looks a scene may be given by what lines add to it, beside its file's */
+export const MORE_LOOKS = 16;
+
+/** @param {Look[]} looks @param {number} room how many it is to hold */
+export function looksIn(looks, room) {
+  if (room > MOST)
     throw new Error(
-      `The scene's plants look ${looks.length} different ways, and ${MOST} is the most that can be drawn. ` +
+      `The scene's plants look ${looks.length} different ways, and ${MOST - MORE_LOOKS} is the most that can be drawn. ` +
         'Let more of them share their foliage, bark, autumn, plume and leafFall.',
     );
-  return Float32Array.from(
+  const values = new Float32Array(ROW * room);
+  values.set(
     looks.flatMap((look) => [
       ...MATTERS.flatMap((name) => {
         const { color, transmission } = look[name] ?? { color: [NONE, NONE], transmission: [NONE, NONE] };
@@ -28,6 +32,7 @@ export function looksIn(looks) {
       ...[look.leaves, Number(Boolean(look.autumn)), look.leafFall, 0],
     ]),
   );
+  return values;
 }
 
 /** the list in a program: its binding, and how many looks it has @param {number} binding @param {number} count */

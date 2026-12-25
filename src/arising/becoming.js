@@ -441,16 +441,20 @@ function thingsOf(people, bodies) {
 
 /** What goes itself when these regions become something: which rocks, and whether they are `only` that; and the river, of
  * which it may be a `part`: the water layer draws one course, and a reach of it can't take the rest.
- * @param {Region[]} regions @param {any[]} rocks @param {any[]} words */
-function goneFrom(regions, rocks, words) {
+ * @param {Region[]} regions @param {any[]} rocks @param {any[]} words @param {any[]} plants */
+function goneFrom(regions, rocks, words, plants) {
   const sources = new Set(regions.map((r) => [r.x, r.z, r.on].join()));
   const those = (/** @type {any[]} */ all) => new Set(all.filter((r) => sources.has([r.x, r.z, r.height].join())));
-  const [stones, letters] = [those(rocks), those(words)];
+  const [stones, letters, trees] = [those(rocks), those(words), those(plants)];
   const water = regions.filter((r) => r.on === 'water');
   const river = water.length > 0;
   const whole = () =>
     estuary.river.authored.knots.every(([x, z]) => water.some((r) => Math.hypot(x - r.x, z - r.z) < r.r));
-  return { stones, letters, river, only: stones.size > 0 && stones.size === regions.length, part: river && !whole() };
+  return {
+    ...{ stones, letters, trees, river, takes: river || stones.size + letters.size + trees.size > 0 },
+    only: stones.size > 0 && stones.size === regions.length,
+    part: river && !whole(),
+  };
 }
 
 /** @param {import('./light.js').LayerContext} context */
@@ -497,7 +501,7 @@ const saidOf = (a, b, stones) => ({
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createBecoming(
   context,
-  { things: { people, rocks, words }, layer, bodies, still, picture, fail },
+  { things: { people, rocks, words, plants }, layer, bodies, still, picture, fail },
 ) {
   const { device, group, pictureValues } = context;
   const { gpu, drops, uniform, bound, pipelines } = await dropPipelines(context);
@@ -524,6 +528,7 @@ export async function createBecoming(
     if (now?.bends) bending.end();
     else if (now?.stones?.size) layer('rocks').leave(null, 2);
     if (now?.letters?.size) layer('words').leave(now.letters, 3, 0);
+    if (now?.trees?.size) layer('plants').leave(null, 0);
     if (now?.from.person !== undefined) bodies.left[now.from.person] = 0;
     now = going;
     next = null;
@@ -559,16 +564,16 @@ export async function createBecoming(
     left = ease(share / LATE);
     if (now.from.person !== undefined) bodies.left[now.from.person] = left;
     if (now.bends) return bending.set(share);
-    const takes = now.river || now.stones?.size || now.letters?.size;
-    if (takes) {
+    if (now.takes) {
       const i = Math.ceil((share * DROPS) / LATE);
       const height = i === 0 ? 2 : i >= DROPS ? -2 : crest([...now.drops.subarray(i * 2 * ROW, i * 2 * ROW + 3)]);
       if (now.river) layer('water').leave(height);
       if (now.stones?.size) layer('rocks').leave(now.stones, height);
       if (now.letters?.size) layer('words').leave(now.letters, height, left);
+      if (now.trees?.size) layer('plants').leave(now.trees, Math.min(1, i / DROPS));
     }
     const night = darkness(pictureValues());
-    device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, takes ? -1 : Number(now.grows), grown));
+    device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, now.takes ? -1 : Number(now.grows), grown));
   }
   /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
   function find(v, w, h, x, y, finger) {
@@ -617,11 +622,11 @@ export async function createBecoming(
       const looks = [a, b].reduce((at, one) => one.view?.(at, v, land) ?? at, view);
       const chance = chanceFrom(20261224);
       const both = [a, b];
-      const { stones, letters, river, only, part } = goneFrom(from.shown ?? [], rocks, words);
+      const { only, part, ...gone } = goneFrom(from.shown ?? [], rocks, words, plants);
+      const { stones, takes } = gone;
       if (part) return { hidden: 'Only the whole river can leave its bed. Write from = river.' };
       // (a stone has a shape to bend: the words come out of it, and it needs no drops)
       const bends = to.words !== undefined && only && bending.can(stones, land);
-      const takes = river || stones.size > 0 || letters.size > 0;
       const pair = ([one, other]) => paired(one, other, [a.keeps, b.keeps], takes);
       const known = bends || both.every((one) => one.places);
       const atOnce = bends
@@ -631,15 +636,11 @@ export async function createBecoming(
           : null;
       const grows = !takes && a.grows === true;
       const going = {
-        ...{ from, to, stones, letters, river, bends },
+        ...{ from, to, bends, ...gone },
         drops: atOnce,
         grows,
         waits: a.waits ?? 0,
-        began: 0,
-        home: 0,
-        most: 1,
-        time,
-        alone,
+        ...{ began: 0, home: 0, most: 1, time, alone },
       };
       const drop = () => {
         if (next === going) next = null;

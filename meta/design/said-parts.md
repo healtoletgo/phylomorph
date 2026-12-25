@@ -15,8 +15,11 @@ A line that makes a thing is **added to the scene's own source**, and the scene 
   memory.where }`.
 - The source with its added lines is evaluated whole, and compared with the world as it stands. What is new is given to the
   layer that draws it. The scene's own checks and errors apply, and there is one path for every kind.
-- For now words, rocks and round things (a mushroom). Whatever else a line would change in the world (a tree, a person, the
-  ground) is refused, for its layer can't take additions yet.
+- Words, rocks, round things (a mushroom) and plants. A plant is as big as its kind grows unless it says. Whatever else a line
+  would change in the world (a person, the ground) is refused, for its layer can't take additions yet.
+- An added plant is laid out by itself in a worker, goes after the file's own in every buffer, and is drawn among them by how
+  far it is (`plants-added.js`). A plant that becomes something lets go of its leaves and goes back into the ground, with its
+  shadow, and grows again (`plants-stand.js`). Grass isn't cleared round an added trunk, and its leaves don't fall in autumn.
 - The answer says how far it stands, and if it is in a rock or the water, behind something, or out of the picture.
 - **It lasts.** The added lines are kept on the device, for each scene, as private notes are. When the page opens they are
   read again after the scene has shown, and are in the history at the time they were said. One that no longer reads is

@@ -30,10 +30,10 @@ many views (Shawn, 2026-12-25). All that is typed and answered is a line in `mes
 Round 4 is done. **Round 5, from the fifth review** (on top of `meta/vision-log.md`):
 
 - **Done:** the picture no longer freezes as a thing is added: the language is read in a worker (`reader.js`, `reading.js`).
-- **Now:** move 1, plants take the path rocks take, both ways: said,
-  removed, and leaving in a becoming (`added.js`, `becoming.js` `goneFrom`).
-- **Then:** move 2, the breath belongs to the view and reads without a caption (its word goes to Orin); move 3, a said thing can
-  be changed under its own name; the faults; the wild idea, a breath only the grass and light show.
+- **Done, move 1:** plants are said, removed and become, as rocks are; the kinds have sizes of their own (`plants-stand.js`,
+  `plants-added.js`). People can't be added yet.
+- **Now:** move 2, the breath belongs to the view and reads without a caption (its word goes to Orin). Then move 3, a said thing
+  can be changed under its own name; the faults; the wild idea, a breath only the grass and light show.
 - **Kept from round 4:** a shadow alone writes words on snow (tried, not built). The person's yoga isn't a score yet.
 
 ## Waiting for Shawn

@@ -292,8 +292,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let selected = 0; // each selection's own number, so that a late answer is known
   /** what stands there, things.json's, once it has come */
   let world = /** @type {any} */ (null);
-  /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number} | null} */
-  let authored = null;
+  /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number, plants: number}} */
+  let authored;
   /** the land with its water, once both are there @type {import('./ground.js').Ground | null} */
   let landNow = null;
   /** the people's bodies as they are now, once they are made @type {ReturnType<typeof createBodies>|null} */
@@ -353,7 +353,16 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       })
       .then(() => target.redraw())
       .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
-    const trees = made.plants
+    const trees = picturedTrees();
+    await waitFor('the practice layers', layers.after(scene), 60);
+    becoming = made.becoming;
+    // (a heart draws nothing, so it is no layer)
+    kinds = { ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)), heart };
+    await waitFor('reflections', Promise.all([mirrored, trees]), 60);
+  }
+  /** Pictures the trees the water can show, again whenever others stand. */
+  const picturedTrees = () =>
+    made.plants
       .mirror()
       .then((pictured) => {
         if (!pictured || gone) return;
@@ -361,12 +370,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         target.redraw();
       })
       .catch((error) => fail(error, 'Picturing the trees in the water, which goes on showing the land without them'));
-    await waitFor('the practice layers', layers.after(scene), 60);
-    becoming = made.becoming;
-    // (a heart draws nothing, so it is no layer)
-    kinds = { ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)), heart };
-    await waitFor('reflections', Promise.all([mirrored, trees]), 60);
-  }
   stats.initialBakeMs = stats.shape.bakeMs;
   function prepare(v, w, h) {
     const values = observe(v, w, h);
@@ -456,12 +459,17 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     }),
     /** Draws what lines have added, beside the scene's own (added.js). @param {import('./added.js').Added} added */
     async show(added) {
-      authored ??= { words: world.words.length, rocks: world.rocks.length };
+      authored ??= { words: world.words.length, rocks: world.rocks.length, plants: world.plants.length };
+      // (the plants first: they are laid out before anything changes)
+      const others = added.plants.length > 0 || world.plants.length > authored.plants;
+      const shows = others && (await made.plants.add(added.plants));
       await made['words'].add(added.words);
       made['rocks'].add(added.rocks);
-      for (const kind of /** @type {const} */ (['words', 'rocks']))
+      for (const kind of /** @type {const} */ (['words', 'rocks', 'plants']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
+      standing = made.plants.ceiling;
       target.redraw();
+      if (shows) picturedTrees();
     },
     /** what plays each kind of practice, or null until it is made */
     kinds: () => kinds,

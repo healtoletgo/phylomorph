@@ -1,9 +1,8 @@
 // What stands on the estuary: Landfall's own scene (src/landfall/scenes/bellstone-estuary.form), evaluated once at
 // build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 import { readFileSync } from 'node:fs';
-import { rockDrawn, rounded, wordsDrawn } from '../src/arising/drawn.ts';
-import type { Ends, Grown, Look, Seed } from '../src/landfall/form/eval.ts';
-import { leavesOf } from '../src/landfall/trees.ts';
+import { plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
+import type { Grown, Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
@@ -51,20 +50,11 @@ export async function things(): Promise<{
   const { runs, bin: inside } = await within(bodies);
   // each way of looking once, and each plant's number among them (src/arising/plant-looks.js)
   const looks = new Map<string, number>();
-  const five = (ends: Ends) => ends.map((c) => c.map((x) => Number(x.toPrecision(5))));
-  const numbered = ({ look, ...plant }: Grown): Record<string, unknown> => {
-    const { leafFall, ...matters } = look;
-    const said = JSON.stringify({
-      ...{ leaves: leavesOf(plant), leafFall },
-      ...Object.fromEntries(
-        Object.entries(matters satisfies Omit<Look, 'leafFall'>).map(([name, { color, transmission }]) => [
-          name,
-          { color: five(color), transmission: five(transmission) },
-        ]),
-      ),
-    });
+  const numbered = (plant: Grown): Record<string, unknown> => {
+    const { look, ...drawn } = plantDrawn(plant);
+    const said = JSON.stringify(look);
     if (!looks.has(said)) looks.set(said, looks.size);
-    return { ...rounded(plant), look: looks.get(said) };
+    return { ...drawn, look: looks.get(said) };
   };
   const plants = [...w.plants.map((p) => ({ ...p, written: true })), ...w.populations.flatMap((p) => p.plants)].map(
     numbered,

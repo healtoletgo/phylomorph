@@ -216,20 +216,22 @@ interface Asked {
   water: Float32Array;
   /** which plants are this worker's: each `of`-th of them in the order they are laid, from `at` */
   share: { at: number; of: number };
+  /** whether to paint the leaves too */
+  pictures: boolean;
 }
 export interface Answer {
   /** every plant keeps its place in it; another worker's has no pieces (plants-laid.js joins them) */
   laid: Laid;
-  /** the first worker's */
+  /** when asked for */
   foliage?: { leaves: ImageBitmap[]; outlines: Float32Array };
   ms: number;
 }
 self.onmessage = (event: MessageEvent<Asked>) => {
   const start = performance.now();
-  const { plants, layout, heights, eye, water, share } = event.data;
+  const { plants, layout, heights, eye, water, share, pictures: paints } = event.data;
   readLayout(layout);
   const laid = layPlants(plants, ground(heights, eye, water), share);
-  const pictures = share.at === 0 ? foliage() : undefined;
+  const pictures = paints ? foliage() : undefined;
   const answer: Answer = { laid, ...(pictures && { foliage: pictures }), ms: performance.now() - start };
   const arrays = [
     laid.pieces,

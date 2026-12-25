@@ -152,6 +152,11 @@ test('what a line makes becomes a part of the scene, by a name', async () => {
     on.kept.parts.map(({ name }) => name),
     ['words1', 'hat', 'rock2'],
   );
+  // (so does a plant, as big as its kind grows)
+  assert.deepEqual(await say('part b = paperBirch { height = 10m }'), { added: 'b' });
+  const [birch] = on.added.plants;
+  assert.deepEqual([birch.height, birch.crownWidth, birch.crownBase, birch.x, birch.z], [10, 4.5, 3.5, 0, -12]);
+  assert.equal(birch.look.leafFall, 1);
   // (its name means it from now on)
   await say('part beside = words { text = "beside"; where = hat.where }');
   assert.equal(Math.round(on.added.words[1].x), 40);
@@ -179,7 +184,7 @@ test('a line that can’t add anything changes nothing', async () => {
     ['words { text = "up"; where = @E/0.1m }', /half a metre/],
     ['part words = words { text = "x" }', /There is a “words” already/],
     ['part thought = words { text = "x" }', /There is a “thought” already/],
-    ['paperBirch { where = @N/9m; height = 9m; crownWidth = 4m; crownBase = 3m }', /plant can’t be added/],
+    ['person { where = @N/9m }', /person can’t be added/],
     ['words { text = "no" }', /too long/],
   ]) {
     await assert.rejects(async () => say(line), line);

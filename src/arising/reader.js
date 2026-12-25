@@ -4,10 +4,10 @@
 // it keeps only the latest reading. The page asks it in a worker (reader-worker.js), for a scene takes tenths of a second to read.
 import { DiagError, diag } from '../landfall/form/diagnostics.ts';
 import { evaluate, isNamed, readLine, worldOf } from '../landfall/form/eval.ts';
-import { rockDrawn, wordsDrawn } from './drawn.ts';
+import { plantDrawn, rockDrawn, wordsDrawn } from './drawn.ts';
 
 /** @typedef {import('./kept.js').Part} Part */
-/** @typedef {{words: any[], rocks: any[]}} Added what the layers draw besides the file's */
+/** @typedef {{words: any[], rocks: any[], plants: any[]}} Added what the layers draw besides the file's */
 /** @typedef {import('../landfall/form/eval.ts').Addition} Addition */
 /** @typedef {import('../landfall/form/eval.ts').Weather} Weather */
 /** @template {(...asked: any[]) => any} F @typedef {(...asked: Parameters<F>) => Promise<ReturnType<F>>} Asked */
@@ -59,16 +59,16 @@ export function createReader(source, library) {
       const { world } = sceneWith(parts);
       const last = parts.at(-1)?.name;
       for (const [name, value] of Object.entries(world)) {
-        if (name === 'words' || name === 'rocks' || JSON.stringify(value) === told[name]) continue;
+        if (name === 'words' || name === 'rocks' || name === 'plants' || JSON.stringify(value) === told[name]) continue;
         if (name === 'notDrawn')
-          throw mistake(`Nothing draws “${last}”.`, 'Write words, a rock, or a form with a radius.');
-        const what =
-          name === 'plants' ? 'A plant' : name === 'people' ? 'A person' : `What changes the scene’s ${name}`;
+          throw mistake(`Nothing draws “${last}”.`, 'Write words, a rock, a plant, or a form with a radius.');
+        const what = name === 'people' ? 'A person' : `What changes the scene’s ${name}`;
         throw mistake(`${what} can’t be added while the scene runs yet.`, `Write it in the scene’s file: ${last}.`);
       }
       return {
         words: without(world.words, base.world.words).map(wordsDrawn),
         rocks: without(world.rocks, base.world.rocks).map(rockDrawn),
+        plants: without(world.plants, base.world.plants).map(plantDrawn),
       };
     },
   };

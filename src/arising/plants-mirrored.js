@@ -74,7 +74,8 @@ export function mirroredTrees({ plants, reach, behind }, looks, { heights, eye }
  *   look, and how many ways
  */
 export async function createMirroredTrees({ device, code, layout, group, stats, pictureValues }, asked) {
-  const { laid, trees, pieces, table, leaves, looks, count } = asked;
+  const { trees, pieces, table, leaves, looks, count } = asked;
+  let { laid } = asked;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
     label: 'Arising trees in the water',
@@ -113,17 +114,25 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
   const { STORAGE, COPY_DST } = GPUBufferUsage;
   const rows = gpu.buffer({ label, size: values.byteLength, usage: STORAGE | COPY_DST });
   const linear = device.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' });
-  const bound = device.createBindGroup({
-    layout: own,
-    entries: [
-      ...[pieces, table, rows].map((buffer) => ({ buffer })),
-      ...[leaves.createView({ dimension: '2d-array' }), linear, { buffer: looks }],
-    ].map((resource, binding) => ({ binding, resource })),
-  });
+  const bind = (/** @type {GPUBuffer} */ drawn, /** @type {GPUBuffer} */ all) =>
+    device.createBindGroup({
+      layout: own,
+      entries: [
+        ...[drawn, all, rows].map((buffer) => ({ buffer })),
+        ...[leaves.createView({ dimension: '2d-array' }), linear, { buffer: looks }],
+      ].map((resource, binding) => ({ binding, resource })),
+    });
+  let bound = bind(pieces, table);
   let [was, grown] = ['', ''];
   return {
     texture,
     rows,
+    /** The plants have moved to other buffers, with the same places in them. @param {GPUBuffer} drawn @param {GPUBuffer} all
+     * @param {any} now them all */
+    moved(drawn, all, now) {
+      bound = bind(drawn, all);
+      laid = now;
+    },
     /** @param {GPUCommandEncoder} encoder */
     prepare(encoder) {
       const size = trees.map((i) => laid.plants[i * PLANT + 11]);
@@ -151,7 +160,7 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
         pass.setBindGroup(0, group);
         pass.setBindGroup(1, bound);
         // (its first corner says which row it is)
-        pass.draw(4, laid.all.first[i + 1] - laid.all.first[i], 4 * k, laid.all.first[i]);
+        pass.draw(4, laid.first[i + 1] - laid.first[i], 4 * k, laid.first[i]);
         pass.end();
       }
       shrink(encoder, texture);

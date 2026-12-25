@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { meetsLeaf } from '../src/arising/plants.js';
+import { inOrder } from '../src/arising/plants-added.js';
+import { meetsLeaf } from '../src/arising/plants-stand.js';
 import { touched } from '../src/arising/touched.js';
 
 const things = {
@@ -38,4 +39,33 @@ test('a way meets the leaf before it, and none that is folded away', () => {
   assert.equal(meetsLeaf(laid, pieces, [0, 0, -1]), Infinity);
   plants[10] = 0;
   assert.equal(meetsLeaf(laid, pieces, [0, 2 / far, 10 / far]), Infinity);
+});
+
+test('plants that lines add are drawn where they stand among the others, the farthest first', () => {
+  // ten of the file's, and three added: before the fourth, before the fourth too, and nearer than all
+  const before = [3, 3, 10];
+  assert.deepEqual(inOrder([[0, 13]], 10, before), [
+    [0, 3],
+    [10, 11],
+    [11, 12],
+    [3, 10],
+    [12, 13],
+  ]);
+  assert.deepEqual(
+    inOrder(
+      [
+        [5, 8],
+        [10, 11],
+        [12, 13],
+      ],
+      10,
+      before,
+    ),
+    [
+      [10, 11],
+      [5, 8],
+      [12, 13],
+    ],
+  );
+  assert.deepEqual(inOrder([[1, 4]], 10, before), [[1, 4]]);
 });
