@@ -136,7 +136,7 @@ test('the whole estuary scene: its river is cut into the ground, its views are w
   assert.ok(file('scenes/bellstone-estuary.form').includes(clump));
   assert.throws(
     () => world(file('scenes/bellstone-estuary.form').replace(clump, 'stems = 2.5'), prelude),
-    /a whole number of stems/,
+    /"stems" to be a whole number, 1 or more/,
   );
   // a plant is told by the form it is made from: a reed and a shrub both write their stems
   const kinds = new Set(w.populations.flatMap((p) => p.plants.map((t) => t.kind)));

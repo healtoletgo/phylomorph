@@ -10,7 +10,6 @@ import { createRows } from './process-rows.js';
 import { createProcesses, isYours } from './processes.js';
 import { createScorePlayer } from './score-playing.js';
 import { createSilence } from './silence.js';
-import { createStates } from './states.js';
 
 /** @typedef {import('./score.js').Leaf} Leaf */
 /** The parts of a leaf that something must play. @param {Leaf} leaf @returns {Leaf[]} */
@@ -47,17 +46,15 @@ export function createPlay({
   const motion = createMotion({
     current,
     change,
-    hour: { take: () => owners.act('hour'), taken: () => owners.taken('hour') },
-    view: { take: () => owners.act('view'), taken: () => owners.taken('view') },
+    owners,
     still,
     busy,
   });
   const words = createWords(() => processes);
-  const states = createStates(motion, change, current, owners.act);
   const passing = createPassing(still, arrive, current);
   const authored = () => {
     const day = passing.reached();
-    return { ...current(), ...(day ? { ...day, sun: null } : motion.day()) };
+    return { ...current(), ...motion.coming(), ...(day && { ...day, sun: null }) };
   };
   /** @type {Record<string, import('./processes.js').Kind>} */
   const kinds = {
@@ -72,11 +69,13 @@ export function createPlay({
     silence: createSilence(),
   };
   kinds['score'] = createScorePlayer({
-    ...{ kinds, clock, current: authored, sets: states.sets },
+    ...{ kinds, clock, current: authored },
     // (the hour is the score's own to move: a passing of its own goes on from there, and only another's takes it, though the score end)
-    set(leaf, another) {
-      if (leaf.moment && passing.reached()) passing.set(leaf.moment);
-      else states.set(leaf, { change: move, take() {}, taken: () => another('hour') });
+    set({ date, hour, ...rest }, another) {
+      const day = { ...(date && { date }), ...(hour !== undefined && { hour }) };
+      const passes = passing.reached() && Object.keys(day).length > 0;
+      if (passes) passing.set(day);
+      motion.come(passes ? rest : { ...day, ...rest }, { change: move, take() {}, taken: another });
     },
   });
   const processes = createProcesses({
@@ -98,22 +97,21 @@ export function createPlay({
     told();
   }
   /** A leaf that gives moons tells it when none can be seen. @param {any} leaf */
-  function moonless({ sky }) {
-    const why = sky?.moons > 0 && outOfSight({ ...current(), moons: sky.moons }, 1);
+  function moonless({ change: to }) {
+    const why = to?.moons > 0 && outOfSight({ ...current(), moons: to.moons }, 1);
     if (why) words.say(why);
   }
   /** Whether everything a leaf plays has something here that plays it. @param {Leaf} leaf */
-  const can = (leaf) => playedIn(leaf).every((part) => states.sets(part) || kindOf(part) in kinds);
+  const can = (leaf) => playedIn(leaf).every((part) => part['change'] || kindOf(part) in kinds);
   window.setInterval(update, 120);
   return {
-    ...{ motion, words, processes, passing, states, update, moonless },
+    ...{ motion, words, processes, passing, update, moonless },
     /** Begin a leaf from the page's own menu: a bell and a breathing begin at the nearest seed. @param {any} leaf @param {() => number[]} home
      * @param {{told?: boolean}} [how] @returns {string} why it did not begin, or nothing */
     begin(leaf, home, how) {
-      const sets = states.sets(leaf);
-      if (sets) states.set(leaf);
+      if (leaf.change) motion.come(leaf.change);
       moonless(leaf);
-      const why = sets ? '' : processes.begin(leaf, current(), home, how);
+      const why = leaf.change ? '' : processes.begin(leaf, current(), home, how);
       update();
       return why;
     },

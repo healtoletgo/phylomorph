@@ -1,5 +1,5 @@
-// A leaf of the scene as the page gets it: how far one sees in kilometres, as bellstone-estuary.json says it; and every
-// score in it tried against its clock, so that one which could never be played stops the build (src/arising/score.js).
+// The scene's leaves tried before the page gets them: every score against its clock, so that one which could never
+// be played stops the build (src/arising/score.js), and every pose against the time it is given.
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { createFollowing } from '../src/arising/follows.js';
 // @ts-expect-error (the same)
@@ -7,7 +7,7 @@ import { lengthOf } from '../src/arising/lengths.js';
 import type { Stretch } from '../src/arising/playback.ts';
 // @ts-expect-error (the same)
 import { clockOf } from '../src/arising/score.js';
-import type { Leaf, Part } from '../src/landfall/form/eval.ts';
+import type { Leaf } from '../src/landfall/form/eval.ts';
 import { begunIn, posesIn } from '../src/landfall/form/rounds.ts';
 
 /** Whether a person has the time to come to each pose a score gives them before it gives the next: a rehearsal of two
@@ -33,14 +33,9 @@ export function rehearse(
     }
   }
 }
-function inKilometres<T extends Part>(leaf: T): T {
-  if ('score' in leaf)
-    return { ...leaf, score: { ...leaf.score, contents: leaf.score.contents.map((part) => inKilometres(part)) } };
-  if (!('weather' in leaf)) return leaf;
-  return { ...leaf, weather: { ...leaf.weather, visibility: leaf.weather.visibility / 1000 } };
-}
+/** A leaf as it is, once every score in it is known to play. */
 export function forPage(leaf: Leaf): Leaf {
-  if ('leaves' in leaf) return { ...leaf, leaves: leaf.leaves.map(forPage) };
+  if ('leaves' in leaf) leaf.leaves.forEach(forPage);
   if ('score' in leaf) clockOf(leaf, lengthOf);
-  return inKilometres(leaf);
+  return leaf;
 }

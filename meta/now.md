@@ -17,9 +17,10 @@
 ## Next
 
 **Shawn, 2026-12-25: go ahead with four steps that make the language and the kernel smaller, with the picture and the speed the same or
-better (`meta/design/changes.md`).** They come before the loop below. Step 1 is built: the yoga is a score. It made
-the evaluator 98 lines longer, so step 2 (one way to change something) has to give those back and more: seven leaf kinds to one.
-First settle, with Orin, whether a change is only what is written or the whole thing (that page, “From the review”).
+better (`meta/design/changes.md`).** They come before the loop below. Steps 1 and 2 are built: the yoga is a
+score, and whatever gives one of the world's values (`src/arising/values.js`) is a change of it, from the menu, a score or a line.
+The evaluator is 3,608 lines; it was 3,580 before step 1, so steps 3 and 4 still owe it. **Next is step 3:** anything can respond to
+touch, and `seed` and `shoot` stop being kinds. Its design goes to Orin before it is built.
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 

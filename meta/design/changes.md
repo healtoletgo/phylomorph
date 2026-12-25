@@ -1,6 +1,6 @@
 # A change is the thing itself, written with what differs
 
-*Reviewed by Orin, who asked for the changes under “From the review”; step 1 is built. 2026-12-25, for the first of four steps Shawn asked for: the same scene and the same capabilities, from a smaller
+*Reviewed by Orin, who asked for the changes under “From the review”; steps 1 and 2 are built. 2026-12-25, for the first of four steps Shawn asked for: the same scene and the same capabilities, from a smaller
 language and a more general kernel. The look and the performance stay as they are or get better.*
 
 ## The four steps
@@ -57,7 +57,7 @@ playing = [yoga, breathing { name = "Three breaths"; count = 3 }]
 
 - Their breath goes by how long they have lived, and not by where they are in the round, or it would stop in every pose.
 - `weather { mist = 0.7 }` in a seed gives all seven values of a weather, the scene's for those left out; said in a line, it keeps them
-  as they are now. **Step 2 has to settle which of the two a change means.** If only what is written, "Fair" needs its values.
+  as they are now. Settled in step 2, below: it is one rule, and `weather` means something else in the two places.
 - Open: a pose is reached only by going round, so “tree” from sitting passes ten poses. Moves solved for each pair would close it.
 
 ## Goes
@@ -79,4 +79,30 @@ Language check
 - Kernel: nothing grows. Overriding a form is already there; only what a leaf may be widens.
 - Second paths: one goes (a person's own list with its own clock, beside scores).
 - Holes: closes "no leaf plays a pose". Opens: only `pose` can differ, and only of a person, until step 2.
+```
+
+# Step 2: one way to change something
+
+The world has values that can change: `src/arising/values.js` lists them, each with its unit and its range. **Any form that gives one is a
+change of it.** `weather`, `moment`, `sky`, `growth`, `look`, `body` and `view` are ordinary forms of the library now: the evaluator and the
+page know none of them by name. The page gets one thing, `{ change: { hour: 21, mist: 0.5 } }`, from a menu, a score or a line.
+
+- **A change sets every value its form gives.** In the scene's file `weather { mist = 0.7 }` is made from the scene's weather, so it gives
+  all seven; from the library's, with `let` above the world, it gives what is written. In a line, `weather` means the weather as it is now, so the rest stay. A `moment` gives only what is written, for the
+  library gives it no date or hour.
+- **One thing can change several:** `object { input hour: Number = 19; input mist: Number = 0.1 }`, given a name with `let`, is a dusk.
+- **What can lie between two values goes there in its own time** (`motion.js`): the view, the day, the air and growth. The rest is so at once.
+  One loop does what four did. A second change lets what the first left on its way go on. A hand on one of a kind ends that kind's way, and no other's.
+- **A view may give one of its three alone** (`tilt`, say), in a line or a score; a menu's is still one the page lists.
+- **Refused:** a value out of its range, in its own unit; a form that gives none; and anything else written in one, declared by its form or not, such as a `sky` with another
+  `zenith`, for nothing can bring the page to that yet.
+- **The answer to a line is one sentence for all of them:** “Changing: visibility 300 to 40 km, mist 0 to 0.5.”
+
+```
+Language check
+- Words: none new. An error says "The change "Dusk" needs…", where it said "The weather "Dusk" needs…".
+- Kinds: seven leaf kinds go. A leaf is one of ten played things, or whatever gives a value.
+- Kernel: smaller. A new value that can change is one line in values.js, and one in the page's state.
+- Second paths: go: a change by a leaf, by a line and by a score; four movers; two conversions of kilometres.
+- Holes: closes "a form of one's own can't be a leaf". Still open: what stands (a rock's place, a colour) can't change.
 ```

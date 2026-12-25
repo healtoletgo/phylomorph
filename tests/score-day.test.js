@@ -87,7 +87,7 @@ function page(t, still, hour) {
     },
   };
 }
-const midnight = { moment: { hour: 0 } };
+const midnight = { change: { hour: 0 } };
 const near = (is, hour) => Math.min(Math.abs(is - hour), 24 - Math.abs(is - hour)) < 0.01;
 
 for (const still of [false, true]) {
@@ -122,7 +122,6 @@ test('hours asleep are caught up in few parts a step', () => {
       kinds,
       clock: () => now,
       current: () => ({}),
-      sets: () => false,
       aim: () => ({}),
     });
     const time = { now: () => now, paused: () => false };

@@ -86,35 +86,29 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
     seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))),
     (leaf, seed) => processes.begin(leaf, current(), seed.home),
   );
+  /** Where to look at what a leaf changes: at the bodies, at the moon, or from where one was. The day is seen from anywhere. */
+  function seenFrom(change) {
+    if (['pan', 'tilt', 'fov', 'hour', 'date'].some((name) => name in change)) return null;
+    if ('layers' in change) return within.frame(canvas.width, canvas.height);
+    if (change.moons > 0) return moonFrom(current()) ?? before ?? {};
+    if (change.moons === 0) return before ?? {};
+    return before;
+  }
   function give(seed, shown) {
     const { leaf } = shown;
     if (leaf.leaves) {
       seed.growth.shoot(shown);
       toPlant(seed);
-    } else if (leaf.view) {
-      glide({ ...leaf.view }, TURN * 1.4);
-      back.hidden = false;
-    } else if (leaf.body) {
-      play.states.set(leaf);
-      const view = within.frame(canvas.width, canvas.height);
-      if (view) glide(view, TURN * 1.4);
-      back.hidden = false;
     } else if (processes.kindOf(leaf)) {
       if (!processes.begin(leaf, before ?? current(), seed.home)) back.hidden = before === null;
-    } else if (leaf.sky) {
-      play.states.set(leaf);
-      const there = leaf.sky.moons > 0 ? moonFrom(current()) : before;
+    } else {
+      const { change } = leaf;
+      play.motion.come(change);
       play.moonless(leaf);
-      glide(there ?? before ?? {}, TURN * 1.4);
-      back.hidden = false;
-    } else if (leaf.growth || leaf.weather || leaf.look) {
-      // these are seen from where one was
-      play.states.set(leaf);
-      if (before) {
-        glide(before, TURN * 1.4);
-        back.hidden = false;
-      }
-    } else play.states.set(leaf);
+      const seen = seenFrom(change);
+      if (seen) glide(seen, TURN * 1.4);
+      if (seen || ['pan', 'tilt', 'fov'].some((name) => name in change)) back.hidden = false;
+    }
     play.update();
     lay();
   }

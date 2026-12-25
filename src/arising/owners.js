@@ -7,6 +7,9 @@
  * @typedef {{needs: readonly Thing[], uses: readonly Thing[], lost: (thing: Thing, to: string) => void, name: string}} Owner
  */
 
+/** whose pose there is one of @param {number} person @returns {Thing} */
+export const poseThing = (person) => (person ? `pose of person ${person + 1}` : 'pose');
+
 /** One owner for each thing (meta/design/processes.md). The newest takes it, but never what it only uses from one that needs it.
  * What an owner loses it does not get back. */
 export function createOwners() {

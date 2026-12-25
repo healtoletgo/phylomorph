@@ -38,7 +38,7 @@ const own = (a, b) => {
 const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(1.7 * y)];
 
 /**
- * @typedef {{name: string, view?: {pan: number, tilt: number, fov: number}, moment?: {date?: string, hour?: number}, growth?: {grown: number}, weather?: Record<string, number>, body?: {layers: string[]}, becoming?: {from: any, to: any}, sky?: {moons: number}, look?: {style: string}, walking?: {count: number, interval: number}, bell?: {count: number, interval: number}, passing?: {rate: number}, heart?: {interval: number, variability: number, coherence: number}, attending?: {on: any[], breaths: number, inhale: number, exhale: number},
+ * @typedef {{name: string, change?: Record<string, any>, becoming?: {from: any, to: any}, walking?: {count: number, interval: number}, bell?: {count: number, interval: number}, passing?: {rate: number}, heart?: {interval: number, variability: number, coherence: number}, attending?: {on: any[], breaths: number, inhale: number, exhale: number},
  *   breathing?: import('./breathing.js').Breathing,
  *   leaves?: Leaf[]}} Leaf
  * @typedef {{leaves: Leaf[], under: Stem|null, from: Leaf|null, foot: [number, number], side: number, long: number, grown: number,

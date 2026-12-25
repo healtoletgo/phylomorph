@@ -19,10 +19,9 @@
 
 // biome-ignore lint/suspicious/noTsIgnore: an error to one tsconfig and none to the other
 // @ts-ignore (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
-import { BODY_LAYERS } from '../../arising/body-layers.js';
 // biome-ignore lint/suspicious/noTsIgnore: an error to one tsconfig and none to the other
 // @ts-ignore (as above)
-import { LOOKS } from '../../arising/looks.js';
+import { AIR, VALUES } from '../../arising/values.js';
 import {
   add,
   blur,
@@ -1355,6 +1354,7 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
         const kind = THINGS.find((k) => k === l.name);
         if (kind && v.t === 'obj') thingForms.set(v, kind);
         if (l.name === 'flower' && v.t === 'obj') flowerForms.add(v);
+        if (v.t === 'obj') library.add(v);
         const leaf = LEAVES.find((k) => k === l.name);
         if (leaf && v.t === 'obj') leafForms.set(v, leaf);
         const named = NAMES.find((k) => k === l.name);
@@ -1467,21 +1467,15 @@ export interface Person {
   skin: Matter;
   clothes: Matter;
 }
-/** a leaf is what it gives when pressed: a view, a moment (what it leaves out stays as it is), a growth, a
- * whole weather, and so on by its form's own name; or more leaves */
+/** other values for some of what the world has (values.js), in the page's own words and units */
+export type Change = Record<string, unknown> & { poses?: Record<number, string> };
+/** a leaf is what it gives when pressed: other values, what it begins by its form's own name, or more leaves */
 export type Leaf = { name: string } & Given;
 /** a part of a score: a leaf that need not have a name */
 export type Part = { name?: string } & Exclude<Given, { leaves: Leaf[] }>;
 type Given =
-  | { view: { pan: number; tilt: number; fov: number } }
-  | { moment: { date?: string; hour?: number } }
-  | { growth: { grown: number } }
-  | { weather: Weather }
-  | { body: { layers: string[] } }
+  | { change: Change }
   | { becoming: { from: Thing; to: Thing } }
-  | { sky: { moons: number } }
-  | { change: { person: number; pose: string } }
-  | { look: { style: string } }
   | { bell: object }
   | { walking: { count: number; interval: number } }
   | { passing: { rate: number } }
@@ -1566,15 +1560,8 @@ const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?
 /** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
 const THINGS = ['rock', 'person', 'seed', ...PLANTS] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
-/** the prelude's forms a seed's leaf may be, by the form itself */
+/** the prelude's forms a seed's leaf may be, by the form itself, beside what gives other values (values.js) */
 const LEAVES = [
-  'view',
-  'moment',
-  'growth',
-  'weather',
-  'body',
-  'sky',
-  'look',
   'breathing',
   'becoming',
   'walking',
@@ -1597,6 +1584,8 @@ type Placed = { [N in Named]: (typeof NAMED)[N] extends 'placed' ? N : never }[N
 const NAMES = Object.keys(NAMED) as Named[];
 const isPlaced = (one: Named): one is Placed => NAMED[one] === 'placed';
 const namedForms = new WeakMap<Obj, Named>();
+/** every form of the prelude's */
+const library = new WeakSet<Obj>();
 /** one of them, words by what they say, or a person by their number among the world's people */
 export type Thing = Exclude<Named, 'words'> | { words: string } | { person: number } | { shown: Region[] };
 /**
@@ -1742,7 +1731,6 @@ function takesPart(v: Obj): Named | { person: number } | undefined {
   whose.set(thing, v);
   return thing;
 }
-const WITHIN: readonly string[] = BODY_LAYERS;
 /** the prelude's `flower`, in each world read */
 const flowerForms = new WeakSet<Obj>();
 const isFlower = (v: Obj): boolean => flowerForms.has(v) || (v.base !== null && isFlower(v.base));
@@ -1962,12 +1950,6 @@ function thingOf(
     const x = given(v, n, at);
     return x?.t === 'num' && x.dim === 'length' && x.v > 0 ? x.v : wrong(n, `a ${n} in metres, over 0`, write);
   };
-  const whole = (n: string, eg: number): number => {
-    const x = given(v, n, at);
-    return x?.t === 'num' && x.dim === 'none' && x.v >= 1 && Number.isInteger(x.v)
-      ? x.v
-      : wrong(n, `a whole number of ${n}, 1 or more`, `${n} = ${eg}`);
-  };
   const { x, z } = stands();
   if (kind === 'person') return { person: personOf(v, x, z, at, wrong) };
   if (kind === 'seed') return { seed: { x, z, leaves: leavesOf(v, 'seed', path, at) } };
@@ -1975,7 +1957,7 @@ function thingOf(
   const height = metres('height', 'height = 1m');
   if (kind === 'fern' || kind === 'shrub' || kind === 'reed') {
     const count = kind === 'fern' ? 'fronds' : 'stems';
-    const n = whole(count, 5);
+    const n = wholeOf(v, count, 1, at, wrong);
     const body = { x, z, height, width: metres('width', 'width = 1m'), number };
     const look = lookOf(v, kind, at, wrong);
     return { plant: kind === 'fern' ? { ...body, look, kind, fronds: n } : { ...body, look, kind, stems: n } };
@@ -1992,7 +1974,7 @@ function thingOf(
       `its crown to begin below its top: crownBase is ${crownBase} m, and height ${height} m`,
       `crownBase = ${Number((height / 4).toPrecision(2))}m`,
     );
-  const stems = whole('stems', 1);
+  const stems = wholeOf(v, 'stems', 1, at, wrong);
   return {
     plant: { kind, x, z, height, crownWidth, crownBase, habit: known, stems, number, look: lookOf(v, kind, at, wrong) },
   };
@@ -2002,7 +1984,7 @@ const between = (
   v: Obj,
   n: string,
   [lo, hi]: readonly [number, number],
-  dim: 'none' | 'angle' | 'speed' | 'length',
+  dim: 'none' | 'angle' | 'speed' | 'length' | 'time',
   at: Span,
   wrong: (n: string, what: string, write: string) => never,
   write: string,
@@ -2010,17 +1992,16 @@ const between = (
   const x = given(v, n, at);
   return x?.t === 'num' && x.dim === dim && x.v >= lo && x.v <= hi
     ? x.v
-    : wrong(n, `${n} from ${lo} to ${hi}${{ none: '', angle: '°', speed: ' m/s', length: ' m' }[dim]}`, write);
+    : wrong(
+        n,
+        `${n} from ${lo} to ${hi}${{ none: '', angle: '°', speed: ' m/s', length: ' m', time: ' s' }[dim]}`,
+        write,
+      );
 };
 /** the ages, in years, the body has a shape for (docs/phylomorph/body.bin) */
 const AGES = [1, 90] as const;
-/** (the names are the body's own: scripts/arising-people.ts, which has it, refuses one it does not know) */
-function poseOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): string {
-  const pose = given(v, 'pose', at);
-  return pose?.t === 'str' ? pose.v : wrong('pose', 'the name of a pose', 'pose = "lotus"');
-}
 function personOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
-  const pose = poseOf(v, at, wrong);
+  const pose = valueIn(v, 'pose', at, wrong) as string;
   if (lookup(v, 'number')) wrong('number', 'no number, as nothing about them is drawn by one', 'no number in it');
   const matter = (n: 'skin' | 'clothes'): Matter => {
     const m = given(v, n, at);
@@ -2105,11 +2086,6 @@ const dayOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): string => {
     return wrong('date', 'a day of the calendar', 'date = "2026-06-21"');
   return date.v;
 };
-const hourOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): number =>
-  between(v, 'hour', [0, 24], 'none', at, wrong, 'hour = 10');
-const growthOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): { grown: number } => ({
-  grown: between(v, 'grown', [0, 1], 'none', at, wrong, 'grown = 1'),
-});
 /** a whole number, `least` or more */
 function wholeOf(v: Obj, n: string, least: number, at: Span, wrong: ReturnType<typeof wrongIn>): number {
   const x = given(v, n, at);
@@ -2121,12 +2097,43 @@ function secondsOf(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn
   const x = given(v, n, at);
   return x?.t === 'num' && x.dim === 'time' && x.v > 0 ? x.v : wrong(n, `"${n}" to be a time over 0 s`, `${n} = 4s`);
 }
-const moonsOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): number => wholeOf(v, 'moons', 0, at, wrong);
-/** the form each sky leaf was written as (`listed` compares it with the world's) */
-const skies = new WeakMap<object, Obj>();
-function viewOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): { pan: number; tilt: number; fov: number } {
-  const angle = (n: string, most: number): number => between(v, n, [-most, most], 'angle', at, wrong, `${n} = 10°`);
-  return { pan: angle('pan', 360), tilt: angle('tilt', 90), fov: angle('fov', 179) };
+/** What a form gives for one of the world's values. (A pose's name is the body's own: arising-people.ts, which
+ * has it, refuses one it does not know.) */
+function valueIn(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn>): string | number | string[] {
+  const { is, many, from = 0, to = 0, eg } = VALUES[n] as (typeof VALUES)[string];
+  if (is === 'day') return dayOf(v, at, wrong);
+  if (is === 'whole') return wholeOf(v, n, 0, at, wrong);
+  const x = given(v, n, at);
+  if (is === 'pose') return x?.t === 'str' ? x.v : wrong(n, 'the name of a pose', eg);
+  if (is === 'none' || is === 'angle' || is === 'speed' || is === 'length')
+    return between(v, n, [from, to], is, at, wrong, eg);
+  const known = is.map((one: string) => `"${one}"`).join(', ');
+  const all = many && x?.t === 'list' ? x.items : x ? [x] : [];
+  const words = all.map((one) => (one.t === 'str' ? one.v : ''));
+  if (many !== (x?.t === 'list' || undefined) || !words.every((one: string) => is.includes(one)))
+    return wrong(n, many ? `a list, of any of ${known}` : `"${n}" to be one of ${known}`, eg);
+  return many ? words : (words[0] as string);
+}
+const numbersOf = <N extends string>(v: Obj, names: readonly N[], at: Span, wrong: ReturnType<typeof wrongIn>) =>
+  Object.fromEntries(names.map((n) => [n, valueIn(v, n, at, wrong)])) as Record<N, number>;
+const viewOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>) =>
+  numbersOf(v, ['pan', 'tilt', 'fov'] as const, at, wrong);
+/** All the values a form gives the world, in the page's words and units: whichever form it is. */
+function changeOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Change {
+  const has = Object.keys(VALUES).filter((n) => lookup(v, n));
+  const gives = has.filter((n) => lookup(v, n)?.expr);
+  const eg = VALUES[has[0] as string]?.eg as string;
+  if (!gives.length) wrong(has[0] as string, `one of its values: ${has.join(', ')}`, eg);
+  const change = Object.fromEntries(
+    gives.map((n) => {
+      const { as = n, per } = VALUES[n] as (typeof VALUES)[string];
+      const x = valueIn(v, n, at, wrong);
+      // (whose pose it is, `listed` says)
+      return [as, n === 'pose' ? { [-1]: x } : per ? (x as number) / per : x];
+    }),
+  );
+  whose.set(change, v);
+  return change;
 }
 /** a list of leaves, one or more: a seed's or a shoot's `leaves`, a world's `scores`, a score's `contents` */
 function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[] {
@@ -2144,12 +2151,12 @@ function leafForm(item: Value): (typeof LEAVES)[number] | undefined {
   }
   return undefined;
 }
-/** what a leaf is: one of those, or a change of a thing of the world: that thing, with what differs */
+/** what a leaf is: one of those, or whatever gives the world other values */
 const leafOf = (item: Value): (typeof LEAVES)[number] | 'change' | undefined =>
-  leafForm(item) ?? (item.t === 'obj' && kindOf(item) === 'person' ? 'change' : undefined);
+  leafForm(item) ?? (item.t === 'obj' && Object.keys(VALUES).some((n) => lookup(item, n)) ? 'change' : undefined);
 /** what may be written where a leaf is asked for */
 const PLAYED = LEAVES.filter((one) => one !== 'shoot').join(', ');
-const MAY = `${PLAYED}, or a person with another pose: someone { pose = "tree" }`;
+const MAY = `${PLAYED}, or what gives another value to one of ${Object.keys(VALUES).join(', ')}`;
 /** the scores a list gives, each with a name to be picked by */
 function scoresIn(list: Value | undefined, owner: string, at: Span): Leaf[] {
   const eg = 'Write scores = [breathing { name = "Ten breaths" }].';
@@ -2160,8 +2167,6 @@ function scoresIn(list: Value | undefined, owner: string, at: Span): Leaf[] {
     leafForm(item) === 'shoot' ? wrong('no shoot, which is a menu') : namedLeaf(item, wrong, 'scores', at),
   );
 }
-/** the leaves that only say how things are, or where one looks: nothing plays one by itself */
-const STATES: readonly string[] = ['change', 'view', 'moment', 'growth', 'weather', 'body', 'sky', 'look', 'shoot'];
 /** What a scene opens with being played (meta/design/opening-score.md). */
 function playingIn(scene: Obj): Leaf[] {
   const own = lookup(scene, 'playing');
@@ -2171,7 +2176,7 @@ function playingIn(scene: Obj): Leaf[] {
     fail('type-mismatch', own.span, `What the world opens with (playing) needs ${written}.`, eg);
   return worldValue(scene, 'playing', 'list', own.span).items.map((item) => {
     const leaf = leafOf(item);
-    if (leaf && STATES.includes(leaf))
+    if (leaf === 'change' || leaf === 'shoot')
       wrong(`what goes on for a time, and a ${leaf} does not; a score can hold one, unless it is a shoot`);
     return namedLeaf(item, wrong, 'playing', own.span);
   });
@@ -2224,49 +2229,38 @@ const wordsRegion = ({ text, x, z, height }: Standing): Region => {
   const letters = Math.max(...text.split('\n').map((line) => line.length));
   return { x, z, r: 0.4 * height * letters + 0.3, on: height };
 };
+/** the numbers of what goes on for a time: how many, how long, or from one number to another */
+const SETTINGS = {
+  bell: {},
+  silence: { duration: 'time' },
+  walking: { count: 'whole', interval: 'time' },
+  breathing: { count: 'whole', inhale: 'time', exhale: 'time' },
+  attending: { breaths: 'whole', inhale: 'time', exhale: 'time' },
+  passing: { rate: 'rate' },
+  heart: {
+    interval: [0.5, 1.5, 'time', '1s'],
+    variability: [0, 0.1, 'time', '0.06s'],
+    coherence: [0, 1, 'none', '0.9'],
+  },
+} as const;
+function settingsOf(v: Obj, leaf: keyof typeof SETTINGS, at: Span, wrong: ReturnType<typeof wrongIn>) {
+  const each = Object.entries<string | readonly [number, number, 'time' | 'none', string]>(SETTINGS[leaf]);
+  const all = each.map(([n, is]) => {
+    if (is === 'whole') return [n, wholeOf(v, n, 1, at, wrong)];
+    if (is === 'time') return [n, secondsOf(v, n, at, wrong)];
+    if (typeof is !== 'string') return [n, between(v, n, [is[0], is[1]], is[2], at, wrong, `${n} = ${is[3]}`)];
+    const x = given(v, n, at);
+    if (x?.t === 'num' && x.dim === 'none' && Number.isFinite(x.v) && x.v !== 0) return [n, x.v];
+    return wrong(n, `"${n}" to be a number that is not 0: seconds of the day for each second`, `${n} = 1000`);
+  });
+  return Object.fromEntries(all);
+}
 /** what a leaf gives, by its form */
 function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: string, path: string, at: Span): Given {
   const own = wrongIn(item, leaf, path, at);
-  if (leaf === 'change') {
-    const change = { person: -1, pose: poseOf(item, at, own) }; // (numbered by `listed`)
-    whose.set(change, item);
-    return { change };
-  }
+  if (leaf === 'change') return { change: changeOf(item, at, own) };
   if (leaf === 'shoot') return { leaves: leavesOf(item, 'shoot', path, at) };
   if (leaf === 'score') return { score: scoreOf(item, path, at, own) };
-  if (leaf === 'silence') return { silence: { duration: secondsOf(item, 'duration', at, own) } };
-  if (leaf === 'view') return { view: viewOf(item, at, own) };
-  if (leaf === 'growth') return { growth: growthOf(item, at, own) };
-  if (leaf === 'weather') return { weather: weatherOf(item, at, own) };
-  if (leaf === 'bell') return { bell: {} };
-  if (leaf === 'walking')
-    return { walking: { count: wholeOf(item, 'count', 1, at, own), interval: secondsOf(item, 'interval', at, own) } };
-  if (leaf === 'passing') {
-    const rate = given(item, 'rate', at);
-    if (rate?.t !== 'num' || rate.dim !== 'none' || !Number.isFinite(rate.v) || rate.v === 0)
-      return own('rate', '"rate" to be a number that is not 0: seconds of the day for each second', 'rate = 1000');
-    return { passing: { rate: rate.v } };
-  }
-  if (leaf === 'heart') {
-    const from = (field: string, dim: 'time' | 'none', least: number, most: number, write: string): number => {
-      const x = given(item, field, at);
-      const unit = dim === 'time' ? ' s' : '';
-      return x?.t === 'num' && x.dim === dim && x.v >= least && x.v <= most
-        ? x.v
-        : own(
-            field,
-            `"${field}" to be ${dim === 'time' ? 'a time' : 'a number'} from ${least} to ${most}${unit}`,
-            write,
-          );
-    };
-    return {
-      heart: {
-        interval: from('interval', 'time', 0.5, 1.5, 'interval = 1s'),
-        variability: from('variability', 'time', 0, 0.1, 'variability = 0.06s'),
-        coherence: from('coherence', 'none', 0, 1, 'coherence = 0.9'),
-      },
-    };
-  }
   if (leaf === 'attending') {
     const written = given(item, 'on', at);
     const of = ['a person', ...NAMES.filter(isPlaced), 'a view'].join(', ');
@@ -2276,32 +2270,10 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: stri
       if (one.t !== 'obj') return no();
       const taken = takesPart(one);
       if (taken) return typeof taken === 'object' || isPlaced(taken) ? taken : no();
-      if (leafForm(one) === 'view') return { view: viewOf(one, at, own) };
+      if (lookup(one, 'pan')) return { view: viewOf(one, at, own) };
       return no();
     });
-    const [inhale, exhale] = [secondsOf(item, 'inhale', at, own), secondsOf(item, 'exhale', at, own)];
-    return { attending: { on, breaths: wholeOf(item, 'breaths', 1, at, own), inhale, exhale } };
-  }
-  if (leaf === 'sky') {
-    const sky = { moons: moonsOf(item, at, own) };
-    skies.set(sky, item);
-    return { sky };
-  }
-  if (leaf === 'look') {
-    const style = given(item, 'style', at);
-    const known = LOOKS.find((one: string) => style?.t === 'str' && one === style.v);
-    return {
-      look: {
-        style: known ?? own('style', `one of ${LOOKS.map((one: string) => `"${one}"`).join(', ')}`, 'style = "ink"'),
-      },
-    };
-  }
-  if (leaf === 'body') {
-    const shows = given(item, 'layers', at);
-    const names = shows?.t === 'list' ? shows.items.map((one) => (one.t === 'str' ? one.v : '')) : null;
-    if (!names?.every((one) => WITHIN.includes(one)))
-      return own('layers', `a list, of any of ${WITHIN.map((one) => `"${one}"`).join(', ')}`, 'layers = ["bones"]');
-    return { body: { layers: names } };
+    return { attending: { on, ...settingsOf(item, leaf, at, own) } } as Given;
   }
   if (leaf === 'becoming') {
     const thing = (n: 'from' | 'to'): Thing => {
@@ -2336,21 +2308,11 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: stri
     if (same) fail('type-mismatch', at, `The leaf "${name}" would become what it is.`, 'Write another thing for to.');
     return { becoming: { from, to } };
   }
-  if (leaf === 'breathing') {
-    const count = wholeOf(item, 'count', 1, at, own);
-    return {
-      breathing: { count, inhale: secondsOf(item, 'inhale', at, own), exhale: secondsOf(item, 'exhale', at, own) },
-    };
-  }
-  const [day, hour] = [given(item, 'date', at), given(item, 'hour', at)];
-  if (!day && !hour) return own('hour', 'a date, an hour or both', 'hour = 12');
-  return {
-    moment: { ...(day && { date: dayOf(item, at, own) }), ...(hour && { hour: hourOf(item, at, own) }) },
-  };
+  return { [leaf]: settingsOf(item, leaf, at, own) } as Given;
 }
 /** a view a leaf goes to is one the page lists too, so nothing is reached by a leaf alone; `same`: what else agrees */
 function inViews(
-  { pan, tilt, fov }: { pan: number; tilt: number; fov: number },
+  { pan, tilt, fov }: { [N in 'pan' | 'tilt' | 'fov']?: number | undefined },
   name: string,
   same: (v: World['views'][number]) => boolean,
   views: World['views'],
@@ -2377,21 +2339,23 @@ function listed(
 ): void {
   for (const leaf of leaves) {
     const name = leaf.name ?? 'a part of a score';
+    const nowhere = (what: string, write: string): never => {
+      const problem = `The leaf "${name}" names a ${what} that stands nowhere in the world.`;
+      return fail('type-mismatch', at, problem, `Write ${write}.`);
+    };
     if ('leaves' in leaf) listed(leaf.leaves, views, people, sky, at);
     if ('score' in leaf) listed(leaf.score.contents, views, people, sky, at);
-    if ('change' in leaf) changed(leaf.change, people, at);
+    if ('change' in leaf) {
+      changed(leaf.change, name, people, sky, at);
+      const { pan, tilt, fov } = leaf.change as Parameters<typeof inViews>[0];
+      if (views && [pan, tilt, fov].some((x) => x !== undefined))
+        inViews({ pan, tilt, fov }, name, (v) => !leaf.name || v.name === leaf.name, views, at);
+    }
     const things = 'becoming' in leaf ? Object.values(leaf.becoming) : 'attending' in leaf ? leaf.attending.on : [];
     for (const thing of things) {
-      if (typeof thing !== 'object') continue;
-      if ('words' in thing) continue;
+      if (typeof thing !== 'object' || 'words' in thing) continue;
       if ('shown' in thing) {
-        if (!carriedAt.has(whose.get(thing) as Obj))
-          fail(
-            'type-mismatch',
-            at,
-            `The leaf "${name}" names a form that stands nowhere in the world.`,
-            'Write the name of one of the world’s parts, such as river, or make the form a part first.',
-          );
+        if (!carriedAt.has(whose.get(thing) as Obj)) nowhere('form', 'the name of a part, such as river');
         continue;
       }
       if ('view' in thing) {
@@ -2400,26 +2364,8 @@ function listed(
       }
       const form = whose.get(thing);
       thing.person = form ? people.indexOf(form) : -1;
-      if (thing.person < 0)
-        fail(
-          'type-mismatch',
-          at,
-          `The leaf "${name}" names a person who stands nowhere in the world.`,
-          'Write the name of a part that is a person, such as someone.',
-        );
+      if (thing.person < 0) nowhere('person', 'the name of a part that is a person, such as someone');
     }
-    if ('sky' in leaf)
-      for (let l = skies.get(leaf.sky) ?? null; l && l !== sky && !leafForms.has(l); l = l.base) {
-        const other = ['horizon', 'zenith', 'matter'].find((n) => l?.members.has(n));
-        if (other)
-          fail(
-            'type-mismatch',
-            l.members.get(other)?.span ?? at,
-            `The leaf "${name}" has a ${other} of its own, and a leaf can change only the sky's moons as yet.`,
-            `Take ${other} out, or give it to the world's own sky.`,
-          );
-      }
-    if ('view' in leaf && views) inViews(leaf.view, name, (v) => !leaf.name || v.name === leaf.name, views, at);
   }
 }
 /** the thing something is written from that stands in the world: the nearest */
@@ -2427,18 +2373,23 @@ function standsAs(v: Obj, things: readonly Obj[]): Obj | undefined {
   for (let l: Obj | null = v; l; l = l.base) if (things.includes(l)) return l;
   return undefined;
 }
-/** Says whom a change is of; it is of one who stands there, and gives nothing but a pose. */
-function changed(change: { person: number }, people: readonly Obj[], at: Span): void {
+/** Says whose the pose of a change is, who stands there; and nothing in it is but a value that can change. */
+function changed(change: Change, name: string, people: readonly Obj[], sky: Obj, at: Span): void {
   const v = whose.get(change) as Obj;
-  const eg = 'Write the name of a part that is a person, and their pose: someone { pose = "tree" }.';
-  const one = standsAs(v, people);
-  if (!one) fail('type-mismatch', at, 'A change is of a person who stands nowhere in the world.', eg);
-  for (let l: Obj = v; l !== one; l = l.base as Obj)
-    for (const [n, member] of l.members)
-      if (n !== 'pose')
-        fail('not-yet', member?.span ?? at, `Only a person's pose can be changed as yet, and not their ${n}.`, eg);
+  const one = change.poses && standsAs(v, people);
+  const eg = 'Write a part that is a person, and their pose: someone { pose = "tree" }.';
+  if (change.poses && !one) fail('type-mismatch', at, 'The one given a pose stands nowhere in the world.', eg);
   if (v === one) fail('type-mismatch', at, 'This is a person as they are, which changes nothing.', eg);
-  change.person = people.indexOf(one);
+  for (let l: Obj | null = v; l && l !== one && l !== sky && !library.has(l); l = l.base)
+    for (const [n, member] of l.members)
+      if (n !== 'name' && !VALUES[n])
+        fail(
+          'not-yet',
+          member?.span ?? at,
+          `The leaf "${name}" gives another ${n}, which can't be changed as yet.`,
+          `Take ${n} out. What can be is ${Object.keys(VALUES).join(', ')}.`,
+        );
+  if (one) change.poses = { [people.indexOf(one)]: change.poses?.[-1] as string };
 }
 /** A pose that the moves of a person don't come to: they are solved when the scene is built, for one round. */
 const noWay =
@@ -2450,19 +2401,6 @@ const noWay =
       `Nothing brings them to the pose "${pose}" yet. Their poses are ${[...new Set(has)].join(', ')}.`,
       'Write one of those, or put it in the longest of the scores that give them poses.',
     );
-function weatherOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Weather {
-  const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 0.3`);
-  return {
-    ...{ cumulus: share('cumulus'), windGust: share('windGust'), aurora: share('aurora'), mist: share('mist') },
-    windSpeed: between(v, 'windSpeed', [0, 60], 'speed', at, wrong, 'windSpeed = 5m/s'),
-    windFrom: between(v, 'windFrom', [0, 360], 'angle', at, wrong, 'windFrom = 270°'),
-    visibility: between(v, 'visibility', [100, 1e6], 'length', at, wrong, 'visibility = 40km'),
-  };
-}
-const WEATHER_DIMS: Record<keyof Weather, Dim> = {
-  ...{ cumulus: 'none', windSpeed: 'speed', windFrom: 'angle', windGust: 'none' },
-  ...{ visibility: 'length', aurora: 'none', mist: 'none' },
-};
 /** what a leaf's names are checked against, of each world read */
 const stood = new WeakMap<Obj, { people: readonly Obj[]; rounds: readonly (readonly string[])[]; sky: Obj }>();
 /** A thing a line adds to its scene: the name of the form it is made from, the text and the height it has (null: words
@@ -2473,12 +2411,16 @@ export interface Addition {
   height: number | null;
   placed: boolean;
 }
+/** the name of what an expression is made from */
+function madeFrom(made: Expr): string | undefined {
+  let base = made;
+  while (base.k === 'derive') base = base.base;
+  return base.k === 'name' || base.k === 'member' ? base.name : undefined;
+}
 /** What a line adds, if it makes a thing that stands somewhere. */
 function additionOf(v: Obj, made: Expr, at: Span): Addition | undefined {
   if (made.k !== 'derive' || leafForm(v) || !lookup(v, 'where')) return undefined;
-  let base: Expr = made;
-  while (base.k === 'derive') base = base.base;
-  const adds = base.k === 'name' || base.k === 'member' ? base.name : 'thing';
+  const adds = madeFrom(made) ?? 'thing';
   const [text, height] = [
     takesPart(v) === 'words' ? given(v, 'text', at) : undefined,
     lookup(v, 'height') && given(v, 'height', at),
@@ -2502,10 +2444,10 @@ export function isNamed(scene: Obj, name: string): boolean {
   return false;
 }
 /**
- * What a line says, in a world that has been read (worldOf), with its weather as it is `now`: a leaf, or a
- * thing it adds to the scene. A name in the line
- * means what it means in that world, so `river` is its river and `weather` its weather now, and what a line leaves out
- * of a weather stays so. A leaf with no name goes by its form's.
+ * What a line says, in a world that has been read (worldOf), with its weather as it is `now`, in the page's units: a
+ * leaf, or a thing it adds to the scene. A name in the line means what it means in that world, so `river` is its river
+ * and `weather` its weather now, and what a line leaves out of a weather stays so. A leaf with no name goes by its
+ * form's.
  */
 export function readLine(scene: Obj, now: Weather, line: string): Leaf | Addition {
   const { lets, scene: said, span } = parse(line);
@@ -2519,8 +2461,9 @@ export function readLine(scene: Obj, now: Weather, line: string): Leaf | Additio
   if (!part || authored?.t !== 'obj') return fail('no-member', said.span, 'This scene has no weather to change.', eg);
   const weather = newObj(authored);
   for (const [name, v] of Object.entries(now)) {
-    const dim = WEATHER_DIMS[name as keyof Weather];
-    weather.members.set(name, { ...(lookup(authored, name) as Member), expr: { k: 'num', v, dim, span: part.span } });
+    const { is, per = 1 } = VALUES[name] as (typeof VALUES)[string];
+    const expr: Expr = { k: 'num', v: v * per, dim: is as Dim, span: part.span };
+    weather.members.set(name, { ...(lookup(authored, name) as Member), expr });
   }
   // (in the world itself, for its parts are told by being the same; only while the line is read is its weather now's)
   scene.cache.set('weather', weather);
@@ -2538,7 +2481,7 @@ export function readLine(scene: Obj, now: Weather, line: string): Leaf | Additio
         eg,
       );
     }
-    const name = nameOf(v, said.span) ?? leaf;
+    const name = nameOf(v, said.span) ?? madeFrom(said) ?? leaf;
     const one = { name, ...givenBy(v, leaf, name, 'line', said.span) };
     // (a menu's views are the page's too; a line may look anywhere)
     listed([one], null, world.people, world.sky, said.span);
@@ -2549,40 +2492,25 @@ export function readLine(scene: Obj, now: Weather, line: string): Leaf | Additio
     scene.cache.set('weather', authored);
   }
 }
-function openingOf(v: Obj, at: Span): { date: string; hour: number } {
-  const wrong = wrongIn(v, 'moment', 'opening', at);
-  return { date: dayOf(v, at, wrong), hour: hourOf(v, at, wrong) };
-}
 /** the world's own numbers beside its parts: the Eye's height and latitude, its weather and when it opens */
 function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
+  const own = wrongIn(scene, 'world', 'world', at);
+  const says = (name: string) => wrongIn(part(scene, name), name, name, at);
   return {
-    eyeHeight: between(
-      scene,
-      'eyeHeight',
-      [0.1, 1000],
-      'length',
-      at,
-      wrongIn(scene, 'world', 'world', at),
-      'eyeHeight = 1.7m',
-    ),
-    latitude: between(
-      scene,
-      'latitude',
-      [-90, 90],
-      'angle',
-      at,
-      wrongIn(scene, 'world', 'world', at),
-      'latitude = 45°',
-    ),
-    weather: lookup(scene, 'weather')
-      ? weatherOf(part(scene, 'weather'), at, wrongIn(part(scene, 'weather'), 'weather', 'weather', at))
-      : undefined,
+    eyeHeight: between(scene, 'eyeHeight', [0.1, 1000], 'length', at, own, 'eyeHeight = 1.7m'),
+    latitude: between(scene, 'latitude', [-90, 90], 'angle', at, own, 'latitude = 45°'),
+    weather: !lookup(scene, 'weather')
+      ? undefined
+      : numbersOf<keyof Weather>(part(scene, 'weather'), AIR, at, says('weather')),
     // (a world that says no growth is full grown)
-    growth: lookup(scene, 'growth')
-      ? growthOf(part(scene, 'growth'), at, wrongIn(part(scene, 'growth'), 'growth', 'growth', at))
-      : { grown: 1 },
-    moons: moonsOf(part(scene, 'sky'), at, wrongIn(part(scene, 'sky'), 'sky', 'sky', at)),
-    opening: lookup(scene, 'opening') ? openingOf(part(scene, 'opening'), at) : undefined,
+    growth: lookup(scene, 'growth') ? numbersOf(part(scene, 'growth'), ['grown'], at, says('growth')) : { grown: 1 },
+    moons: numbersOf(part(scene, 'sky'), ['moons'], at, says('sky')).moons,
+    opening: !lookup(scene, 'opening')
+      ? undefined
+      : {
+          ...numbersOf(part(scene, 'opening'), ['hour'], at, says('opening')),
+          date: dayOf(part(scene, 'opening'), at, says('opening')),
+        },
   };
 }
 function placedProfile(v: Obj, path: string, own: Span, from: Spot): Rock | undefined {

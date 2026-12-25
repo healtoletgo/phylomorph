@@ -13,17 +13,7 @@ import { answered, said, storyOf } from './messages.js';
 import { Mistake } from './mistake.ts';
 import { createParts, mistaken, short } from './saying-parts.js';
 import { clockOf } from './score.js';
-
-/** The page says how far one sees in kilometres, the language in metres. @param {any} weather */
-const inMetres = (weather) => ({ ...weather, visibility: weather.visibility * 1000 });
-const inKilometres = (/** @type {any} */ weather) => ({ ...weather, visibility: weather.visibility / 1000 });
-
-/** a leaf in the page's units, and the parts of a score too @param {any} leaf @returns {any} */
-const forPage = (leaf) => {
-  if (leaf.weather) return { ...leaf, weather: inKilometres(leaf.weather) };
-  if (!leaf.score) return leaf;
-  return { ...leaf, score: { ...leaf.score, contents: leaf.score.contents.map(forPage) } };
-};
+import { AIR, VALUES } from './values.js';
 
 /** A score that can't be played is the line's mistake, as it is the scene's when the page is built. @param {any} leaf */
 function playable(leaf) {
@@ -35,9 +25,11 @@ function playable(leaf) {
     throw new DiagError(diag('type-mismatch', start, words, 'Mend the score, and say it again.'));
   }
 }
-const UNITS = { windSpeed: ' m/s', windFrom: '°', visibility: ' km' };
-const told = (/** @type {unknown} */ x) => (typeof x === 'number' ? short(x) : String(x ?? 'not set'));
-const NAMES = /** @type {const} */ (['cumulus', 'windSpeed', 'windFrom', 'windGust', 'visibility', 'aurora', 'mist']);
+const told = (/** @type {unknown} */ x, /** @type {string} */ name) =>
+  typeof x === 'number' ? short(x) + (VALUES[name]?.unit ?? '') : String(x ?? 'not set') || 'none';
+/** (a number is not always the same, there and back) @param {any} a @param {any} b */
+const same = (a, b) =>
+  typeof a === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)) : JSON.stringify(a) === JSON.stringify(b);
 
 /** The answer to a line that was wrong. @param {any} error @param {import('./messages.js').Message} by */
 function wrongWith(error, by) {
@@ -68,9 +60,9 @@ const side = (thing, which, line) =>
  * @param {{reader: import('./reader.js').Asks, current: () => any,
  *   room: ReturnType<typeof import('./room.js').createRoom>, kept: ReturnType<typeof import('./kept.js').createKept>,
  *   show: (added: import('./reader.js').Added) => Promise<void>,
- *   motion: Pick<ReturnType<typeof import('./motion.js').createMotion>, 'weather' | 'coming'>,
- *   play: {can: (leaf: any) => boolean, sets: (leaf: any) => boolean, begin: (leaf: any) => string}}} page
- *   `show`: gives the layers what lines have added; `play.sets`: that a leaf only says how things are; `play.begin`: why it
+ *   motion: Pick<ReturnType<typeof import('./motion.js').createMotion>, 'coming'>,
+ *   play: {can: (leaf: any) => boolean, begin: (leaf: any) => string}}} page
+ *   `show`: gives the layers what lines have added; `play.begin`: why it
  *   did not begin, or nothing
  */
 export async function createSaying({ reader, current, room, kept, show, motion, play }) {
@@ -82,18 +74,17 @@ export async function createSaying({ reader, current, room, kept, show, motion, 
   /** Say a line. A mistake in it changes nothing. @param {string} line @param {typeof reading} by
    * @returns {Promise<{changed: Change[]} | {began: string} | {began: null, why: string} | {added: string}>} */
   async function say(line, by) {
-    const seen = Object.fromEntries(NAMES.map((name) => [name, current()[name]]));
-    const going = { ...seen, ...motion.coming() };
+    const going = { ...current(), ...motion.coming() };
+    const air = /** @type {any} */ (Object.fromEntries(AIR.map((name) => [name, going[name]])));
     const part = /^\s*part\s+(\w+)\s*=\s*/.exec(line);
-    const leaf = await reader.line(parts.now(), inMetres(going), part ? line.slice(part[0].length) : line);
+    const leaf = await reader.line(parts.now(), air, part ? line.slice(part[0].length) : line);
     if (leaf.adds) return parts.add(leaf, line, part, by);
     if (part)
       throw mistaken(
         `“${part[1]}” would be a ${leaf.name}, which happens and doesn’t stand anywhere.`,
         'Say it with no part.',
       );
-    const its = forPage(leaf);
-    return its.weather ? weather(seen, going, its.weather) : other(its, line);
+    return leaf.change ? changing(leaf, going) : other(leaf, line);
   }
   /** the last line, or change to what is added: one at a time, for each begins from what the one before left */
   let last = Promise.resolve();
@@ -106,27 +97,33 @@ export async function createSaying({ reader, current, room, kept, show, motion, 
     );
     return done;
   }
-  /** A leaf that isn't weather: what the page does when it is pressed. @param {any} leaf @param {string} line */
+  /** A leaf that gives other values: `going` is what they are, or are on their way to. @param {any} leaf @param {any} going */
+  function changing(leaf, going) {
+    const now = current();
+    const all = Object.entries(leaf.change).flatMap(([name, to]) =>
+      name === 'poses'
+        ? Object.entries(to).map(([who, pose]) => ({
+            name: 'pose',
+            from: now.poses[who],
+            to: pose,
+            goes: going.poses[who],
+          }))
+        : [{ name, from: now[name], to, goes: going[name] }],
+    );
+    const changed = all.filter(({ to, goes }) => !same(to, goes)).map(({ name, from, to }) => ({ name, from, to }));
+    // (even if it is so now: it may be on its way elsewhere)
+    play.begin(leaf);
+    const each = changed.map(({ name, from, to }) => `${name} ${told(from, '')} to ${told(to, name)}`);
+    answer(changed.length ? `Changing: ${each.join(', ')}.` : 'Nothing changes: it is so already.');
+    return { changed };
+  }
+  /** One that begins something: what the page does when it is pressed. @param {any} leaf @param {string} line */
   function other(leaf, line) {
     if (leaf.score) playable(leaf);
     if (!play.can(leaf)) {
       const why = `Nothing here plays a ${kindOf(leaf)} yet: the scene may still be loading.`;
       answer(why, { wrong: true });
       return { began: null, why };
-    }
-    if (play.sets(leaf)) {
-      const now = current();
-      // (the page keeps a look's style as its look)
-      const wanted = leaf.look ? [['look', leaf.look.style]] : Object.entries(leaf[kindOf(leaf)]);
-      const asked = leaf.change
-        ? [{ name: 'pose', from: now.poses[leaf.change.person], to: leaf.change.pose }]
-        : wanted.map(([name, to]) => ({ name, from: now[name], to }));
-      const changed = asked.filter(({ from, to }) => JSON.stringify(from) !== JSON.stringify(to));
-      // (even if it is so now: it may be on its way elsewhere)
-      play.begin(leaf);
-      const each = changed.map((one) => `${one.name} ${told(one.from)} to ${told(one.to)}`);
-      answer(changed.length ? `Changing: ${each.join(', ')}.` : 'Nothing changes: it is so already.');
-      return { changed };
     }
     const why = play.begin(leaf);
     const called = leaf.name ?? kindOf(leaf);
@@ -135,22 +132,6 @@ export async function createSaying({ reader, current, room, kept, show, motion, 
       : `${called} began.`;
     answer(why || what, { wrong: Boolean(why) });
     return why ? { began: null, why } : { began: leaf.name };
-  }
-  /** @param {any} seen @param {any} going @param {any} to */
-  function weather(seen, going, to) {
-    // (metres and back is not always the same number)
-    const same = (/** @type {number} */ a, /** @type {number} */ b) =>
-      Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
-    const changed = NAMES.filter((name) => !same(to[name], going[name])).map((name) => ({
-      ...{ name, from: seen[name], to: to[name] },
-    }));
-    if (changed.length) {
-      // (only what has a way to go: a hand on any other slider then leaves this change alone)
-      motion.weather(Object.fromEntries(NAMES.filter((n) => !same(to[n], seen[n])).map((n) => [n, to[n]])));
-      const each = changed.map((one) => `${one.name} ${short(one.from)} to ${short(one.to)}${UNITS[one.name] ?? ''}`);
-      answer(`The weather is changing: ${each.join(', ')}.`);
-    } else answer('Nothing changes: the weather is so already.');
-    return { changed };
   }
   /** `by`: the line of the conversation this is, if it is in it already
    * @param {unknown} line @param {import('./messages.js').Message} [by] */

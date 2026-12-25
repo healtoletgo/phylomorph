@@ -16,7 +16,8 @@ export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf
   const all: Given[] = [];
   const play = (one: Leaf | Part): void => {
     if ('change' in one) {
-      if (one.change.person === person) all.push({ pose: one.change.pose, lasts: 0 });
+      const pose = one.change.poses?.[person];
+      if (pose) all.push({ pose, lasts: 0 });
     } else if ('score' in one) {
       const times = one.score.repeat === 'forever' ? 1 : one.score.repeat;
       const before = all.length;

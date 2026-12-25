@@ -53,11 +53,9 @@ function page(others = {}) {
       throw error;
     },
   });
-  const states = ['view', 'moment', 'weather'];
   kinds.score = createScorePlayer({
     ...{ kinds, clock: () => at, current: () => ({ pan: 1, tilt: 2, fov: 40 }), aim: () => ({}) },
-    sets: (leaf) => states.some((one) => leaf[one]),
-    set: (leaf, another) => set.push([at, Object.keys(leaf)[0], another('hour')]),
+    set: (values, another) => set.push([at, Object.keys(values)[0], another('hour')]),
   });
   return {
     ...{ processes, owners, did, set, told, led },
@@ -151,14 +149,22 @@ test('what another takes passes as silence, and with nothing else left the score
 });
 test('what only says how things are is so at its time, unless its hour is taken', () => {
   const one = page();
-  const dawn = { moment: { hour: 6 } };
-  one.begin([{ weather: {} }, dawn, silence(5), dawn, { view: { pan: 90, tilt: 0, fov: 50 } }, silence(9), bell]);
+  const dawn = { change: { hour: 6 } };
+  one.begin([
+    { change: { mist: 1 } },
+    dawn,
+    silence(5),
+    dawn,
+    { change: { pan: 90, tilt: 0, fov: 50 } },
+    silence(9),
+    bell,
+  ]);
   one.pass(3);
   one.owners.act('hour');
   one.pass(10);
   assert.deepEqual(one.set, [
-    [0, 'weather', false],
-    [0, 'moment', false],
+    [0, 'mist', false],
+    [0, 'hour', false],
   ]);
   assert.deepEqual(one.led, [[5, 90]]);
 });
@@ -208,7 +214,7 @@ test('one let go while its score is paused still goes', () => {
 test('a written view is not turned from by what begins with it, and a later bell is looked at when it rings', () => {
   const ring = { bell: { view: { pan: 33, tilt: 0, fov: 50 } } };
   const one = page();
-  one.begin([{ view: { pan: 90, tilt: 0, fov: 50 } }, ring, silence(10), ring]);
+  one.begin([{ change: { pan: 90, tilt: 0, fov: 50 } }, ring, silence(10), ring]);
   one.pass(12);
   assert.deepEqual(one.led, [
     [0, 90],

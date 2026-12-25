@@ -190,12 +190,23 @@ test('a view leaf is one of the views, by its name too', () => {
 });
 test('a sky, a look and a walking say what they need', () => {
   refused('sky { name = "A"; moons = 1.5 }', /"moons" to be a whole number/);
-  refused('sky { name = "A"; zenith = color(0.5, 0.1, 20°, 1) }', /zenith of its own/);
+  refused('sky { name = "A"; zenith = color(0.5, 0.1, 20°, 1) }', /gives another zenith/);
   refused('look { name = "A"; style = "cubist" }', /"ink"/);
   refused('walking { name = "A"; interval = 0s }', /"interval" to be a time over 0/);
   refused('passing { name = "A"; rate = 0 }', /"rate" to be a number that is not 0/);
-  refused('heart { name = "A"; interval = 0.45s }', /"interval" to be a time from 0.5 to 1.5 s/);
-  refused('heart { name = "A"; coherence = 2 }', /"coherence" to be a number from 0 to 1/);
+  refused('heart { name = "A"; interval = 0.45s }', /interval from 0.5 to 1.5 s/);
+  refused('heart { name = "A"; coherence = 2 }', /coherence from 0 to 1/);
+});
+test('any form that gives one of the world’s values changes it, whoever wrote the form', () => {
+  const [leaf] = withLeaf('object { input name: Text = "Dusk"; input hour: Number = 19; input mist: Number = 0.5 }')
+    .seeds[0].leaves;
+  assert.deepEqual(leaf, { name: 'Dusk', change: { hour: 19, mist: 0.5 } });
+  refused('object { input name: Text = "Dusk"; input hour: Number = 25 }', /hour from 0 to 24/);
+  refused(
+    'object { input name: Text = "Dusk"; input hour: Number = 19; input rain: Number = 1 }',
+    /gives another rain/,
+  );
+  refused('moment { name = "A" }', /one of its values: date, hour/);
 });
 test('a score plays leaves, over and over, and never a menu', () => {
   refused('score { name = "A"; contents = [] }', /one leaf or more/);
@@ -211,7 +222,7 @@ test('a score plays leaves, over and over, and never a menu', () => {
   assert.deepEqual(leaf, {
     name: 'A',
     score: {
-      contents: [{ name: 'North', view: { pan: 0, tilt: 0, fov: 40 } }, { bell: {} }],
+      contents: [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }, { bell: {} }],
       repeat: 'forever',
     },
   });
@@ -226,7 +237,7 @@ test('a scene says what is being played as it opens', () => {
   assert.deepEqual(withLeaf('north').playing, []);
   const how = (list) => withLeaf('north', '', `playing = ${list}`).playing;
   assert.equal(how('[breathing { name = "Three"; count = 3 }]')[0].breathing.count, 3);
-  assert.throws(() => how('[north]'), /goes on for a time, and a view does not/);
+  assert.throws(() => how('[north]'), /goes on for a time, and a change does not/);
   assert.throws(() => how('[bell {}]'), /a name for each leaf/);
   assert.throws(() => how('bell { name = "One" }'), /Expected List/);
 });
@@ -238,9 +249,9 @@ test('a score gives a person their poses, and no line another than those', () =>
   assert.deepEqual(world('', '').people[0].round, ['standing']);
   assert.deepEqual(world(yoga('dog', 'fold', 'lotus', 'lotus')).people[0].round, ['lotus', 'dog', 'fold']);
   assert.deepEqual(world(yoga('dog', 'fold')).people[0].round, ['lotus', 'dog', 'fold']);
-  assert.deepEqual(world(yoga('dog')).playing[0].score.contents[0], { change: { person: 0, pose: 'dog' } });
+  assert.deepEqual(world(yoga('dog')).playing[0].score.contents[0], { change: { poses: { 0: 'dog' } } });
   assert.throws(() => world(`${yoga('dog', 'fold')}, ${yoga('tree')}`), /Their poses are lotus, dog, fold/);
-  assert.throws(() => world('score { name = "A"; contents = [someone { age = 3 }] }'), /Only a person's pose/);
+  assert.throws(() => world('score { name = "A"; contents = [someone { age = 3 }] }'), /gives another age/);
   assert.throws(() => world('score { name = "A"; contents = [someone] }'), /changes nothing/);
   assert.throws(() => world('score { name = "A"; contents = [person { pose = "dog" }] }'), /stands nowhere/);
   assert.throws(() => world('score { name = "A"; contents = [someone { pose = 3 }] }'), /Expected Text/);

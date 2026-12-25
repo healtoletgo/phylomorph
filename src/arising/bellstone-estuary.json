@@ -15,7 +15,7 @@
   "groundAtEye": -1.65,
   "eyeHeight": 1.7,
   "latitude": 40,
-  "opening": { "date": "2026-06-21", "hour": 10 },
+  "opening": { "hour": 10, "date": "2026-06-21" },
   "growth": { "grown": 1 },
   "moons": 1,
   "poses": ["lotus"],
@@ -63,79 +63,79 @@
         "contents": [
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "lotus" } }, { "silence": { "duration": 16.4 } }],
+              "contents": [{ "change": { "poses": { "0": "lotus" } } }, { "silence": { "duration": 16.4 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "standing" } }, { "silence": { "duration": 10.9 } }],
+              "contents": [{ "change": { "poses": { "0": "standing" } } }, { "silence": { "duration": 10.9 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "reach" } }, { "silence": { "duration": 7 } }],
+              "contents": [{ "change": { "poses": { "0": "reach" } } }, { "silence": { "duration": 7 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "fold" } }, { "silence": { "duration": 8.6 } }],
+              "contents": [{ "change": { "poses": { "0": "fold" } } }, { "silence": { "duration": 8.6 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "plank" } }, { "silence": { "duration": 7.6 } }],
+              "contents": [{ "change": { "poses": { "0": "plank" } } }, { "silence": { "duration": 7.6 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "cobra" } }, { "silence": { "duration": 9 } }],
+              "contents": [{ "change": { "poses": { "0": "cobra" } } }, { "silence": { "duration": 9 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "dog" } }, { "silence": { "duration": 9 } }],
+              "contents": [{ "change": { "poses": { "0": "dog" } } }, { "silence": { "duration": 9 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "fold" } }, { "silence": { "duration": 8.3 } }],
+              "contents": [{ "change": { "poses": { "0": "fold" } } }, { "silence": { "duration": 8.3 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "reach" } }, { "silence": { "duration": 9.2 } }],
+              "contents": [{ "change": { "poses": { "0": "reach" } } }, { "silence": { "duration": 9.2 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "standing" } }, { "silence": { "duration": 7 } }],
+              "contents": [{ "change": { "poses": { "0": "standing" } } }, { "silence": { "duration": 7 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "tree" } }, { "silence": { "duration": 8 } }],
+              "contents": [{ "change": { "poses": { "0": "tree" } } }, { "silence": { "duration": 8 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "warrior" } }, { "silence": { "duration": 11.7 } }],
+              "contents": [{ "change": { "poses": { "0": "warrior" } } }, { "silence": { "duration": 11.7 } }],
               "repeat": 1
             }
           },
           {
             "score": {
-              "contents": [{ "change": { "person": 0, "pose": "triangle" } }, { "silence": { "duration": 8.6 } }],
+              "contents": [{ "change": { "poses": { "0": "triangle" } } }, { "silence": { "duration": 8.6 } }],
               "repeat": 1
             }
           }
@@ -163,12 +163,12 @@
   },
   "weather": {
     "cumulus": 0.28,
-    "windGust": 0.75,
-    "aurora": 0.45,
-    "mist": 0,
     "windSpeed": 7.326819764473624,
     "windFrom": 81.5,
-    "visibility": 300
+    "windGust": 0.75,
+    "visibility": 300,
+    "aurora": 0.45,
+    "mist": 0
   },
   "meadow": {
     "seed": 904324,
