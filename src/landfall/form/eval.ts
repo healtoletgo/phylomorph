@@ -1328,6 +1328,8 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
   for (const n of memberNames(o)) {
     const m = lookup(o, n) as Member;
     if (m.expr === undefined) continue;
+    // (what a touch does is of the thing it is written on: one it changes would have it again, and so for ever)
+    if (n === 'touched' && !o.members.has(n)) continue;
     const v = readWritten(o, n, at);
     if (v.t === 'obj') check(v, m.span, seen);
     else if (v.t === 'list') for (const it of v.items) if (it.t === 'obj') check(it, m.span, seen);
@@ -1415,7 +1417,16 @@ export interface World {
   /** what is being played as the scene opens */
   playing: Leaf[];
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
-  rocks: { radii?: number[]; x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
+  rocks: {
+    radii?: number[];
+    x: number;
+    z: number;
+    height: number;
+    width: number;
+    number: number;
+    matter: Matter;
+    touched?: Leaf;
+  }[];
   /** the words that stand in it */
   words: Standing[];
   whitewater: WhitewaterStroke[];
@@ -1457,6 +1468,7 @@ export interface Weather {
 /** another person: where they are and the bearing they face in the first of their poses, the poses they go through and
  * how long they hold each (s), and their age in years */
 export interface Person {
+  touched?: Leaf;
   x: number;
   z: number;
   facing: number;
@@ -1484,11 +1496,11 @@ type Given =
   | { heart: { interval: number; variability: number; coherence: number } }
   | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { breathing: { count: number; inhale: number; exhale: number } }
-  | { leaves: Leaf[] };
+  | { menu: Leaf[] };
 export interface Seed {
   x: number;
   z: number;
-  leaves: Leaf[];
+  touched?: Leaf;
 }
 /** a kind of flower of the meadow: how many petals, how wide one is for its length, how far they stand up (degrees),
  * the flower's width (m), its middle's share of that; its petals and its middle, each somewhere between two colours */
@@ -1571,7 +1583,7 @@ const LEAVES = [
   'heart',
   'silence',
   'score',
-  'shoot',
+  'menu',
 ] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
 const NAMED = {
@@ -1923,7 +1935,7 @@ function standOf(v: Obj, path: string, at: Span): Stand {
   };
 }
 /** a plant the scene writes, and what it looks like */
-export type Grown = Plant & { look: Look };
+export type Grown = Plant & { look: Look; touched?: Leaf };
 /**
  * A form that stands somewhere, a rock or a plant, by the form it is made from: anything it lacks is a mistake.
  * Nothing, for a form made from neither.
@@ -1952,7 +1964,10 @@ function thingOf(
   };
   const { x, z } = stands();
   if (kind === 'person') return { person: personOf(v, x, z, at, wrong) };
-  if (kind === 'seed') return { seed: { x, z, leaves: leavesOf(v, 'seed', path, at) } };
+  if (kind === 'seed') {
+    if (!given(v, 'touched', at)) wrong('touched', 'touched, for it is there to be touched', 'touched = bell {}');
+    return { seed: { x, z } };
+  }
   const number = numberOf(v, path, at);
   const height = metres('height', 'height = 1m');
   if (kind === 'fern' || kind === 'shrub' || kind === 'reed') {
@@ -2038,6 +2053,8 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
   for (const n of ['where', 'number'])
     if (lookup(of, n)?.expr)
       wrong('of', `to give each its own ${n}, so what it is of may not write one`, `no ${n} in it`);
+  if (given(of, 'touched', at))
+    wrong('of', 'nothing touched in it, for what is many can’t answer a touch yet', 'no touched in it');
   const thing = thingOf(of, `${path}.of`, v.members.get('of')?.span ?? at, { x: 0, z: 0 });
   if (thing && ('person' in thing || 'seed' in thing))
     return wrong(
@@ -2135,13 +2152,23 @@ function changeOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Change {
   whose.set(change, v);
   return change;
 }
-/** a list of leaves, one or more: a seed's or a shoot's `leaves`, a world's `scores`, a score's `contents` */
-function leavesOf(v: Obj, kind: 'seed' | 'shoot', path: string, at: Span): Leaf[] {
-  const list = given(v, 'leaves', at);
-  const wrong = wrongIn(v, kind, path, at);
-  const eg = 'leaves = [view { name = "North"; pan = 0° }]';
-  if (list?.t !== 'list' || !list.items.length) return wrong('leaves', 'one leaf or more', eg);
-  return list.items.map((item) => namedLeaf(item, (written) => wrong('leaves', written, eg), path, at));
+/** what happens when a thing is touched, if it says: a leaf, by its own name or the thing's */
+function touchedIn(v: Obj, path: string, at: Span): { touched?: Leaf } {
+  const it = given(v, 'touched', at);
+  if (!it) return {};
+  const wrong = (written: string): never => wrongIn(v, 'thing', path, at)('touched', written, 'touched = bell {}');
+  const leaf = leafOf(it);
+  if (it.t !== 'obj' || !leaf) return wrong(`touched to be a menu, or one of ${MAY}`);
+  const name = nameOf(it, at) ?? path;
+  return { touched: { name, ...givenBy(it, leaf, name, `${path}: ${name}`, at) } };
+}
+/** the leaves of a menu, one or more */
+function menuOf(v: Obj, path: string, at: Span): Leaf[] {
+  const list = given(v, 'contents', at);
+  const wrong = wrongIn(v, 'menu', path, at);
+  const eg = 'contents = [view { name = "North"; pan = 0° }]';
+  if (list?.t !== 'list' || !list.items.length) return wrong('contents', 'one leaf or more', eg);
+  return list.items.map((item) => namedLeaf(item, (written) => wrong('contents', written, eg), path, at));
 }
 /** which of the prelude's leaves a value is made from */
 function leafForm(item: Value): (typeof LEAVES)[number] | undefined {
@@ -2155,7 +2182,7 @@ function leafForm(item: Value): (typeof LEAVES)[number] | undefined {
 const leafOf = (item: Value): (typeof LEAVES)[number] | 'change' | undefined =>
   leafForm(item) ?? (item.t === 'obj' && Object.keys(VALUES).some((n) => lookup(item, n)) ? 'change' : undefined);
 /** what may be written where a leaf is asked for */
-const PLAYED = LEAVES.filter((one) => one !== 'shoot').join(', ');
+const PLAYED = LEAVES.filter((one) => one !== 'menu').join(', ');
 const MAY = `${PLAYED}, or what gives another value to one of ${Object.keys(VALUES).join(', ')}`;
 /** the scores a list gives, each with a name to be picked by */
 function scoresIn(list: Value | undefined, owner: string, at: Span): Leaf[] {
@@ -2164,7 +2191,7 @@ function scoresIn(list: Value | undefined, owner: string, at: Span): Leaf[] {
   if (list === undefined) return [];
   if (list.t !== 'list') return wrong(`a list, not ${describe(list)}`);
   return list.items.map((item) =>
-    leafForm(item) === 'shoot' ? wrong('no shoot, which is a menu') : namedLeaf(item, wrong, 'scores', at),
+    leafForm(item) === 'menu' ? wrong('no menu, which cannot be played') : namedLeaf(item, wrong, 'scores', at),
   );
 }
 /** What a scene opens with being played (meta/design/opening-score.md). */
@@ -2176,8 +2203,8 @@ function playingIn(scene: Obj): Leaf[] {
     fail('type-mismatch', own.span, `What the world opens with (playing) needs ${written}.`, eg);
   return worldValue(scene, 'playing', 'list', own.span).items.map((item) => {
     const leaf = leafOf(item);
-    if (leaf === 'change' || leaf === 'shoot')
-      wrong(`what goes on for a time, and a ${leaf} does not; a score can hold one, unless it is a shoot`);
+    if (leaf === 'change' || leaf === 'menu')
+      wrong(`what goes on for a time, and a ${leaf} does not; a score can hold one, unless it is a menu`);
     return namedLeaf(item, wrong, 'playing', own.span);
   });
 }
@@ -2204,8 +2231,8 @@ function scoreOf(
   if (list?.t !== 'list' || !list.items.length) return wrong('contents', 'one leaf or more', eg);
   const contents = list.items.map((item, i): Part => {
     const leaf = leafOf(item);
-    if (item.t !== 'obj' || !leaf || leaf === 'shoot') {
-      return wrong('contents', `each part to be one of ${MAY}${leaf === 'shoot' ? ' (a shoot is a menu)' : ''}`, eg);
+    if (item.t !== 'obj' || !leaf || leaf === 'menu') {
+      return wrong('contents', `each part to be one of ${MAY}${leaf === 'menu' ? ', and no menu' : ''}`, eg);
     }
     const name = nameOf(item, at);
     const part = givenBy(item, leaf, name ?? `part ${i + 1}`, `${path}: ${name ?? `part ${i + 1}`}`, at) as Part;
@@ -2259,7 +2286,7 @@ function settingsOf(v: Obj, leaf: keyof typeof SETTINGS, at: Span, wrong: Return
 function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: string, path: string, at: Span): Given {
   const own = wrongIn(item, leaf, path, at);
   if (leaf === 'change') return { change: changeOf(item, at, own) };
-  if (leaf === 'shoot') return { leaves: leavesOf(item, 'shoot', path, at) };
+  if (leaf === 'menu') return { menu: menuOf(item, path, at) };
   if (leaf === 'score') return { score: scoreOf(item, path, at, own) };
   if (leaf === 'attending') {
     const written = given(item, 'on', at);
@@ -2343,7 +2370,7 @@ function listed(
       const problem = `The leaf "${name}" names a ${what} that stands nowhere in the world.`;
       return fail('type-mismatch', at, problem, `Write ${write}.`);
     };
-    if ('leaves' in leaf) listed(leaf.leaves, views, people, sky, at);
+    if ('menu' in leaf) listed(leaf.menu, views, people, sky, at);
     if ('score' in leaf) listed(leaf.score.contents, views, people, sky, at);
     if ('change' in leaf) {
       changed(leaf.change, name, people, sky, at);
@@ -2473,7 +2500,7 @@ export function readLine(scene: Obj, now: Weather, line: string): Leaf | Additio
     const adds = v.t === 'obj' && !changes && additionOf(v, said, said.span);
     if (adds) return adds;
     const leaf = leafOf(v);
-    if (v.t !== 'obj' || !leaf || leaf === 'shoot') {
+    if (v.t !== 'obj' || !leaf || leaf === 'menu') {
       return fail(
         'type-mismatch',
         said.span,
@@ -2533,6 +2560,7 @@ function placedProfile(v: Obj, path: string, own: Span, from: Spot): Rock | unde
 }
 /** words that stand in the world: where, how high, and what they are made of */
 export interface Standing {
+  touched?: Leaf;
   text: string;
   x: number;
   z: number;
@@ -2614,6 +2642,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const people: Person[] = [];
   const peopleForms: Obj[] = [];
   const seeds: Seed[] = [];
+  /** what happens when any of it is touched */
+  const touches: Leaf[] = [];
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
   const plain = (o: Obj, what: string): Matter => matterIn(o, 'matter', what, at);
@@ -2667,26 +2697,35 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         stands.push(standOf(v, `${path}${n}`, at));
         continue;
       }
+      const touch = touchedIn(v, `${path}${n}`, own);
+      if (touch.touched) touches.push(touch.touched);
       const said = standingWords(v, `${path}${n}`, own, from);
       if (said) {
-        words.push(said);
+        words.push({ ...said, ...touch });
         continue;
       }
       const profile = placedProfile(v, `${path}${n}`, own, from);
       if (profile) {
-        rocks.push(profile);
+        rocks.push({ ...profile, ...touch });
         continue;
       }
       const thing = thingOf(v, `${path}${n}`, own, undefined, from);
       if (thing) {
-        if ('plant' in thing) plants.push(thing.plant);
+        if ('plant' in thing) plants.push({ ...thing.plant, ...touch });
         else if ('person' in thing) {
-          people.push(thing.person);
+          people.push({ ...thing.person, ...touch });
           peopleForms.push(v);
-        } else if ('seed' in thing) seeds.push(thing.seed);
-        else rocks.push({ ...thing.rock, matter: ownIn(matterOf(v), thing.rock.number, own) });
+        } else if ('seed' in thing) seeds.push({ ...thing.seed, ...touch });
+        else rocks.push({ ...thing.rock, ...touch, matter: ownIn(matterOf(v), thing.rock.number, own) });
         continue;
       }
+      if (touch.touched)
+        fail(
+          'not-yet',
+          lookup(v, 'touched')?.span ?? own,
+          `"${path}${n}" can't answer a touch: nothing of its own is drawn.`,
+          'Write touched on one of its parts, such as a rock, or make it a seed.',
+        );
       const carries = carriesFrom(v, at);
       if (carries) {
         unread(v, `${path}${n}.`, { x: from.x + carries.x, z: from.z + carries.z });
@@ -2719,9 +2758,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     here: scoresIn(own ? read(scene, 'scores', at) : undefined, 'the world', own?.span ?? at),
   };
   const playing = playingIn(scene);
-  for (const leaves of [scores.anywhere, scores.here, playing, ...seeds.map((one) => one.leaves)])
-    listed(leaves, views, peopleForms, sky, at);
-  const begun = [...scores.here, ...playing, ...seeds.flatMap((one) => one.leaves)];
+  for (const leaves of [scores.anywhere, scores.here, playing, touches]) listed(leaves, views, peopleForms, sky, at);
+  const begun = [...scores.here, ...playing, ...touches];
   for (const [i, one] of people.entries()) one.round = roundOf(begun, i, one.pose, noWay(at));
   stood.set(scene, { people: peopleForms, rounds: people.map((one) => one.round), sky });
   return {

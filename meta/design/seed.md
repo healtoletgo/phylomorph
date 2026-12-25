@@ -1,5 +1,7 @@
 # A seed that opens
 
+*Since 2026-12-25 it is written `touched = menu { contents = […] }`, and anything can be touched: `changes.md`, step 3.*
+
 Shawn, 2026-12-23: "maybe a glowing rock on the ground or something that if you hit it [opens] up into a plant with leaves, translucent leaves that show through the sun ... and then you can interact with those things, and then they would grow out". From the early demos: docs/vegetation/study.html ("An organic interface") and docs/ink/guide.html (leaves that unroll, tip last). (Tulku)
 
 ## What it is
@@ -9,7 +11,7 @@ A smooth stone lies in the grass near the other person and glows. Closed, its gl
 - a **view** turns your gaze there. A quiet button, Back to the leaves, brings it back; so does Escape;
 - a **moment** lets the day run on, always forward, to its hour, so the light moves through the leaves as it goes. A new date is taken at once, before the day runs. What a moment leaves out (its date or its hour) stays as it is;
 - a **growth** lets everything living grow, or draw back, to its share (brought-forward.md);
-- a **shoot** grows out of the side of the stem while its leaf curls in: it runs out where the leaf was, turns up clear of the others, and has leaves of its own. The other leaves stay as they are. Press the curled leaf and the shoot draws back and the leaf opens; press another shoot's leaf and that one comes out as the first draws back. What grows from a shoot goes on outward. (Shawn, 2026-12-24: the menu has width as well as height as one explores it. Before, the stem grew on upward.) The gaze moves to hold the whole plant.
+- a **menu** in the menu opens a shoot, which grows out of the side of the stem while its leaf curls in: it runs out where the leaf was, turns up clear of the others, and has leaves of its own. The other leaves stay as they are. Press the curled leaf and the shoot draws back and the leaf opens; press another shoot's leaf and that one comes out as the first draws back. What grows from a shoot goes on outward. (Shawn, 2026-12-24: the menu has width as well as height as one explores it. Before, the stem grew on upward.) The gaze moves to hold the whole plant.
 
 Press the stone again, or Escape while you look at the plant, and all of it draws back into the stone, the shoots first, and your gaze returns to where it was.
 
@@ -23,27 +25,13 @@ This is intention 3 (one experiential space): the interface is a plant in the me
 ## How it is said
 
 ```
-let summit = view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° }
-...
 part opener = seed {
   where = @16.5°/11.5m
-  leaves = [
-    shoot { name = "Places"; leaves = [summit, river, sea, woods, someone] },
-    shoot { name = "The day"; leaves = [
-      moment { name = "Dawn"; hour = 5 }, ...] },
-    shoot { name = "The year"; leaves = [
-      moment { name = "Midwinter"; date = "2026-12-21" }, ...] }
-  ]
+  touched = menu { contents = [
+    menu { name = "Places"; contents = [summit, river, sea, woods, someone] },
+    menu { name = "The day"; contents = [moment { name = "Dawn"; hour = 5 }, ...] }
+  ] }
 }
-```
-
-Prelude:
-
-```
-// A seed: a stone on the ground that glows, and when pressed grows a stem with these leaves.
-let seed = object { input where: Place; input leaves: List }
-// A shoot: a leaf that grows out of the side of the stem, with more leaves. The other leaves are what they give: a view, or a moment.
-let shoot = object { input name: Text; input leaves: List }
 ```
 
 and `moment` may have a `name`, which a leaf needs. A leaf may leave out its `date` or its `hour`; the scene's `opening` needs both.

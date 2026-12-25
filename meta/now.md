@@ -17,10 +17,10 @@
 ## Next
 
 **Shawn, 2026-12-25: go ahead with four steps that make the language and the kernel smaller, with the picture and the speed the same or
-better (`meta/design/changes.md`).** They come before the loop below. Steps 1 and 2 are built: the yoga is a
-score, and whatever gives one of the world's values (`src/arising/values.js`) is a change of it, from the menu, a score or a line.
-The evaluator is 3,608 lines; it was 3,580 before step 1, so steps 3 and 4 still owe it. **Next is step 3:** anything can respond to
-touch, and `seed` and `shoot` stop being kinds. Its design goes to Orin before it is built.
+better (`meta/design/changes.md`).** They come before the loop below. Steps 1 to 3 are built: the yoga is a
+score; whatever gives one of the world's values (`src/arising/values.js`) is a change of it; anything that stands says what a touch does
+(`touched`), and a `menu` is a leaf. The evaluator is 3,646 lines; it was 3,580 before step 1, so step 4 owes it 66. **Next is
+step 4:** plants described in the language, starting with the reed or the menu's plant. Trees must look the same. Design to Orin first.
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 

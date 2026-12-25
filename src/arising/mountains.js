@@ -18,7 +18,7 @@ import { ROCK_SKIN } from './rocks.js';
 import { createRoom, wideOf } from './room.js';
 import { createShape, estuary } from './shape.js';
 import { createSounds } from './sounds.js';
-import { touched } from './touched.js';
+import { standing as allStanding, touched } from './touched.js';
 import { validate } from './validation.js';
 import { waterOf } from './water-store.js';
 
@@ -314,6 +314,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   let landNow = null;
   /** the people's bodies as they are now, once they are made @type {ReturnType<typeof createBodies>|null} */
   let bodies = null;
+  /** what the layers are made in, once it is there @type {import('./layers.js').Scene|null} */
+  let sceneNow = null;
   const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
   const sounds = createSounds(volume);
   const breathSound = createBreathSound(sounds);
@@ -362,6 +364,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       },
       ...{ load: unpacked, layer: layers.layer },
     };
+    sceneNow = scene;
     await waitFor('the visible layers', layers.shown(scene), 60);
     stats.plants = made.plants.stats;
     standing = made.plants.ceiling;
@@ -393,6 +396,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       })
       .catch((error) => fail(error, 'Picturing the trees in the water, which goes on showing the land without them'));
   stats.initialBakeMs = stats.shape.bakeMs;
+  /** the people where they are now, and which of them each is */
+  const peopleNow = () => bodies?.stand().map((at, i) => ({ ...at, of: world.people[i] })) ?? [];
   function prepare(v, w, h) {
     const values = observe(v, w, h);
     const camera = model.hits();
@@ -454,16 +459,32 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       if (world && bodies && shows > 0 && (distance === 0 || shows < distance - 0.02)) {
         const [east, up, north] = way.map((n) => n * shows);
         const land = terrain.height(east, north) - terrain.height(0, 0) - clearance;
-        const met = touched({ ...world, people: bodies.stand() }, [east, up - land, north]);
+        const met = touched({ ...world, people: peopleNow() }, [east, up - land, north]);
         if (met) {
           made.attention?.feel(way, shows, met.size, met.person);
-          return { owner: met.name, distance: shows };
+          return { owner: met.name, distance: shows, thing: met.thing };
         }
       }
       const wet = made.water?.touch(way, distance) ?? null;
       made.attention?.rest(way, distance, wet === null);
       return wet ?? { owner: distance ? 'Land' : 'Sky', distance };
     },
+    /** What answers a touch: what it is called, where it is from the Eye, and how far about it a touch reaches, metres. */
+    answers: () => {
+      if (shownAt === null || !landNow) return [];
+      const { height, eye } = landNow;
+      return allStanding(world)
+        .filter((thing) => thing.touched)
+        .map((thing) => {
+          const at = peopleNow().find((one) => one.of === thing) ?? thing;
+          const up = height(at.x, -at.z) - eye + (at.height ? Math.min(1.2, at.height / 2) : 0.05);
+          const place = /** @type {[number, number, number]} */ ([at.x, up, -at.z]);
+          const seed = world.seeds.includes(thing);
+          return { thing, name: seed ? 'The seed' : thing.touched.name, at: place, reach: seed ? 0.2 : 0 };
+        });
+    },
+    /** what a thing opens into @param {any} thing */
+    opens: (thing) => layers.opens(thing, /** @type {import('./layers.js').Scene} */ (sceneNow)),
     /** Nothing is selected now. */
     unselect: () => {
       selected++;
@@ -492,6 +513,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
       near = null;
       standing = made.plants.ceiling;
+      const stands = new Set(allStanding(world));
+      await layers.close((thing) => stands.has(thing));
       target.redraw();
       if (shows) picturedTrees();
     },

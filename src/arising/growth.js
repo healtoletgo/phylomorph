@@ -9,7 +9,7 @@ import { smooth } from './curves.js';
 /** the first stem's first leaf over its foot, and one leaf over the next; the stone's top, where the first stem starts */
 const FIRST = 0.3;
 const STEP = 0.19;
-const TOP = 0.1;
+export const TOP = 0.1;
 export const LEAF = { length: 0.54, width: 0.27, lift: 0.36 };
 /**
  * A shoot runs out from the side of its stem, where its leaf was, and turns up clear of the leaves on both: how far out,
@@ -40,7 +40,7 @@ const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(
 /**
  * @typedef {{name: string, change?: Record<string, any>, becoming?: {from: any, to: any}, walking?: {count: number, interval: number}, bell?: {count: number, interval: number}, passing?: {rate: number}, heart?: {interval: number, variability: number, coherence: number}, attending?: {on: any[], breaths: number, inhale: number, exhale: number},
  *   breathing?: import('./breathing.js').Breathing,
- *   leaves?: Leaf[]}} Leaf
+ *   menu?: Leaf[]}} Leaf
  * @typedef {{leaves: Leaf[], under: Stem|null, from: Leaf|null, foot: [number, number], side: number, long: number, grown: number,
  *   wanted: boolean, open: number}} Stem `under` is the stem it grows from, and `from` the leaf there (null: the stone);
  *   `foot` is where it starts, right and up, before it strays; `side` the way it runs out, 0 for straight up; `long` its
@@ -70,7 +70,7 @@ export function createGrowth(leaves) {
     lists++;
     for (const leaf of list) {
       rows.set(leaf, names.push(leaf.name) - 1);
-      if (leaf.leaves) read(leaf.leaves);
+      if (leaf.menu) read(leaf.menu);
     }
   })(leaves);
   /** what stands now, each after the stem it grows from. @type {Stem[]} */
@@ -112,11 +112,11 @@ export function createGrowth(leaves) {
   function shoot({ stem, index, leaf }) {
     const was = stem.open;
     close(stem);
-    if (was === index || !leaf.leaves) return;
+    if (was === index || !leaf.menu) return;
     stem.open = index;
     const back = stems.find((one) => one.under === stem && one.from === leaf);
     if (back) back.wanted = true;
-    else add(leaf.leaves, stem, index);
+    else add(leaf.menu, stem, index);
   }
   /** Move the growth on to now (ms). `still`: everything is where it is going at once. */
   function advance(now, still) {

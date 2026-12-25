@@ -19,7 +19,7 @@ export function createWords(processes) {
   const button = document.getElementById('breathe');
   button.hidden = true;
   const written = ({ leaf, seed }) =>
-    leaf.breathing ? [{ leaf, seed }] : (leaf.leaves ?? []).flatMap((inner) => written({ leaf: inner, seed }));
+    leaf.breathing ? [{ leaf, seed }] : (leaf.menu ?? []).flatMap((inner) => written({ leaf: inner, seed }));
   const breathing = () =>
     processes()
       .going()
@@ -28,7 +28,7 @@ export function createWords(processes) {
   /** something to say for a few seconds, and when it was said (ms) */
   let note = { text: '', at: 0 };
   return {
-    /** Give the button the first breathing among the leaves a scene's seeds begin with; `begin` starts one from its seed.
+    /** Give the button the first breathing among what a scene's seeds begin; `begin` starts one from its seed.
      * @param {{leaf: any, seed: any}[]} leaves @param {(leaf: any, seed: any) => void} begin */
     offer(leaves, begin) {
       const [first] = leaves.flatMap(written);

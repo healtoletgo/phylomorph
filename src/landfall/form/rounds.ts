@@ -32,9 +32,9 @@ export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf
   return all;
 }
 
-/** Every leaf that can be begun, those on shoots too. */
+/** Every leaf that can be begun, those on menus too. */
 export const begunIn = (leaves: readonly Leaf[]): Leaf[] =>
-  leaves.flatMap((one) => ('leaves' in one ? begunIn(one.leaves) : [one]));
+  leaves.flatMap((one) => ('menu' in one ? begunIn(one.menu) : [one]));
 
 /**
  * The round a person goes: the longest that any of these leaves gives them, from the pose they open in. `other` is

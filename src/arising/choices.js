@@ -1,9 +1,9 @@
 // @ts-check
-// What the leaves of a seed do, and the page's side of them: a press on the picture, the real buttons laid over the
+// What touching a thing does, and the leaves it may open into: a press on the picture, the real buttons laid over the things and the
 // leaves for a keyboard or a screen reader, the turn of the view and the running on of the day (meta/design/seed.md).
 
 import { body } from './clock.js';
-import { viewOf } from './lens.js';
+import { focal, project, viewOf } from './lens.js';
 
 /** seconds a turn of the view takes */
 const TURN = 1.8;
@@ -34,16 +34,47 @@ function buttonsIn(box) {
     if (b.textContent !== name) b.textContent = name;
     return b;
   }
-  return { buttons, button };
+  /** Take away all but these. Whether one of those that go had the focus. @param {Set<unknown>} used */
+  function keep(used) {
+    let lost = false;
+    for (const [key, b] of buttons) {
+      if (used.has(key)) continue;
+      lost ||= b === document.activeElement;
+      b.remove();
+      buttons.delete(key);
+    }
+    return lost;
+  }
+  return { buttons, button, keep };
+}
+/** Lay a button over a place of the picture. @param {HTMLButtonElement} b @param {number[]} at @param {number} reach @param {number} scale */
+function putOver(b, at, reach, scale) {
+  const [x, y] = /** @type {[number, number]} */ (at);
+  const size = `${Math.round(Math.max(44, 2 * reach * scale))}px`;
+  const place = `translate(${Math.round(x * scale)}px, ${Math.round(y * scale)}px) translate(-50%, -50%)`;
+  if (b.style.transform !== place) b.style.transform = place;
+  if (b.style.width !== size) b.style.width = b.style.height = size;
+}
+
+/** Where to look at what a leaf changes: at the bodies, at the moon, or from where one was. The day is seen from anywhere.
+ * @param {any} change @param {any} before @param {any} now @param {() => any} bodies */
+function seenFrom(change, before, now, bodies) {
+  if (['pan', 'tilt', 'fov', 'hour', 'date'].some((name) => name in change)) return null;
+  if ('layers' in change) return bodies();
+  if (change.moons > 0) return moonFrom(now) ?? before ?? {};
+  if (change.moons === 0) return before ?? {};
+  return before;
 }
 
 /**
  * @param {{canvas: HTMLCanvasElement, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>,
  *   seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[], play: ReturnType<typeof import('./play.js').createPlay>,
- *   current: () => any, busy: () => boolean}} given
+ *   answers: () => {thing: any, name: string, at: [number, number, number], reach: number}[], opens: (thing: any) => Promise<Awaited<ReturnType<typeof import('./seed.js').createSeed>>>,
+ *   current: () => any, busy: () => boolean, fail: (error: unknown, action: string) => void}} given `answers`: what answers a
+ *   touch, and where it is; `opens`: what a thing grows, made when it is first touched
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
  */
-export function createChoices({ canvas, seeds, within, play, current, busy }) {
+export function createChoices({ canvas, seeds, answers, opens, within, play, current, busy, fail }) {
   const box = document.createElement('div');
   box.className = 'choices';
   const back = Object.assign(document.createElement('button'), {
@@ -83,46 +114,60 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
     drawn();
   }
   words.offer(
-    seeds.flatMap((seed) => seed.leaves.map((leaf) => ({ leaf, seed }))),
+    seeds.map((seed) => ({ leaf: seed.touched, seed })),
     (leaf, seed) => processes.begin(leaf, current(), seed.home),
   );
-  /** Where to look at what a leaf changes: at the bodies, at the moon, or from where one was. The day is seen from anywhere. */
-  function seenFrom(change) {
-    if (['pan', 'tilt', 'fov', 'hour', 'date'].some((name) => name in change)) return null;
-    if ('layers' in change) return within.frame(canvas.width, canvas.height);
-    if (change.moons > 0) return moonFrom(current()) ?? before ?? {};
-    if (change.moons === 0) return before ?? {};
-    return before;
-  }
-  function give(seed, shown) {
-    const { leaf } = shown;
-    if (leaf.leaves) {
-      seed.growth.shoot(shown);
-      toPlant(seed);
-    } else if (processes.kindOf(leaf)) {
-      if (!processes.begin(leaf, before ?? current(), seed.home)) back.hidden = before === null;
+  /** Do what a leaf says, from where it is: a leaf of a menu, or all that touching a thing does. */
+  function act(leaf, home) {
+    if (processes.kindOf(leaf)) {
+      if (!processes.begin(leaf, before ?? current(), home)) back.hidden = before === null;
     } else {
       const { change } = leaf;
       play.motion.come(change);
       play.moonless(leaf);
-      const seen = seenFrom(change);
+      const seen = seenFrom(change, before, current(), () => within.frame(canvas.width, canvas.height));
       if (seen) glide(seen, TURN * 1.4);
-      if (seen || ['pan', 'tilt', 'fov'].some((name) => name in change)) back.hidden = false;
+      if (seen || ['pan', 'tilt', 'fov'].some((name) => name in change)) back.hidden = open === null;
     }
     play.update();
     lay();
   }
+  function give(seed, shown) {
+    if (!shown.leaf.menu) return act(shown.leaf, seed.home);
+    seed.growth.shoot(shown);
+    toPlant(seed);
+    play.update();
+    lay();
+  }
+  /** A seed's stone is touched, or what stands for another thing. */
+  const touchSeed = (seed) => (seed.touched.menu ? toggle(seed) : act(seed.touched, seed.home));
+  /** A thing is touched: it does what it says. @param {any} thing */
+  function touch(thing) {
+    if (!thing.touched.menu) {
+      const at = answers().find((one) => one.thing === thing)?.at ?? [thing.x, 0, -thing.z];
+      return act(thing.touched, () => at);
+    }
+    opens(thing).then(touchSeed, (error) => fail(error, `Growing what “${thing.touched.name}” opens into`));
+  }
   back.onclick = () => open && toPlant(open);
 
   // ---- the buttons over the leaves
-  const { buttons, button } = buttonsIn(box);
+  const { buttons, button, keep } = buttonsIn(box);
   /** all that the last layout followed from */
   let laid = '';
   /** Lay each button over what it presses, and take away those whose leaf has gone. */
   function lay() {
     if (busy()) return drawn(); // (asked again in a moment)
+    if (open && !seeds.includes(open)) {
+      // (what it grew from is gone)
+      open = null;
+      back.hidden = true;
+      if (before) glide(before, TURN);
+      before = null;
+    }
     const [w, h] = [canvas.width, canvas.height];
     const { pan, tilt, fov, lens } = current();
+    const all = answers();
     const now = [
       pan,
       tilt,
@@ -131,32 +176,24 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
       w,
       h,
       canvas.clientWidth,
-      ...seeds.map((seed) => [seed.home(), seed.growth.key()]),
+      ...seeds.map((seed) => seed.growth.key()),
+      ...all.map(({ name, at }) => [name, at]),
     ].join();
     if (now === laid) return;
     laid = now;
     const scale = canvas.clientWidth / w || 1;
     const used = new Set();
-    /** @param {HTMLButtonElement} b @param {number[]} at @param {number} reach */
-    const put = (b, at, reach) => {
-      const [x, y] = /** @type {[number, number]} */ (at);
-      const size = `${Math.round(Math.max(44, 2 * reach * scale))}px`;
-      const place = `translate(${Math.round(x * scale)}px, ${Math.round(y * scale)}px) translate(-50%, -50%)`;
-      if (b.style.transform !== place) b.style.transform = place;
-      if (b.style.width !== size) b.style.width = b.style.height = size;
-    };
+    // (off the screen each keeps its place in the order: pressing it brings the plant into view)
+    for (const { thing, name, at, reach } of all) {
+      used.add(thing.touched);
+      const press = () => touch(thing);
+      const b = button(thing.touched, name, press, () => {});
+      const plant = seeds.find((seed) => seed.touched === thing.touched);
+      if (thing.touched.menu) b.setAttribute('aria-expanded', String(plant?.growth.isOpen() ?? false));
+      const half = (reach * focal(current(), w, h)) / Math.hypot(...at);
+      putOver(b, project(current(), at, w, h) ?? [w / 2, h], half, scale);
+    }
     for (const seed of seeds) {
-      const stone = seed.stoneOn(current(), w, h);
-      used.add(seed);
-      const b = button(
-        seed,
-        'The seed',
-        () => toggle(seed),
-        () => {},
-      );
-      b.setAttribute('aria-expanded', String(seed.growth.isOpen()));
-      // (off the screen it keeps its place in the order: pressing it brings the plant into view)
-      put(b, stone?.middle ?? [w / 2, h], stone?.half ?? 0);
       if (!seed.growth.isOpen()) continue;
       for (const { shown, middle, half } of seed.onScreen(current(), w, h)) {
         const { leaf } = shown;
@@ -167,18 +204,12 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
           () => give(seed, shown),
           (on) => seed.hold(on ? leaf : null),
         );
-        if (leaf.leaves) over.setAttribute('aria-expanded', String(shown.open));
-        put(over, middle, half);
+        if (leaf.menu) over.setAttribute('aria-expanded', String(shown.open));
+        putOver(over, middle, half, scale);
       }
     }
-    for (const [key, b] of buttons) {
-      if (used.has(key)) continue;
-      // focus goes to the stone when its leaf has drawn back
-      const lost = b === document.activeElement;
-      b.remove();
-      buttons.delete(key);
-      if (lost && seeds[0]) buttons.get(open ?? seeds[0])?.focus({ preventScroll: true });
-    }
+    // focus goes to the stone when its leaf has drawn back
+    if (keep(used) && seeds[0]) buttons.get((open ?? seeds[0])?.touched)?.focus({ preventScroll: true });
   }
   /** the layout that waits: many pictures ask for one */
   let waiting = 0;
@@ -210,6 +241,7 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
   drawn();
   return {
     drawn,
+    touch,
     /** Escape, with nothing going on: back to the leaves, and then the plant closes. Whether there was one open. */
     escape() {
       if (!open) return false;
@@ -217,7 +249,7 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
       if (!back.hidden) back.click();
       else {
         toggle(seed);
-        buttons.get(seed)?.focus({ preventScroll: true });
+        buttons.get(seed.touched)?.focus({ preventScroll: true });
       }
       return true;
     },
@@ -225,7 +257,7 @@ export function createChoices({ canvas, seeds, within, play, current, busy }) {
       const hit = find(x, y);
       // (a leaf stands before the drops, which may be all over the meadow)
       if (!hit) return processes.press(canvas.width, canvas.height, x, y, FINGER * devicePixelRatio);
-      if (hit.found === 'stone') toggle(hit.seed);
+      if (hit.found === 'stone') touchSeed(hit.seed);
       else give(hit.seed, hit.found);
       return true;
     },

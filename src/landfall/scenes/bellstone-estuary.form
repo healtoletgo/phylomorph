@@ -5,7 +5,7 @@
 // (The land came from the eighth version of an earlier world, V8, kept in docs/phylomorph/coastal/v8. This file was
 // v8.form until 2026-12-24.)
 let streamMatter = matter(color(0.55, 0.086, 225°, 1), 0.035, 0.39)
-// (views that are also leaves of the seed)
+// (views that are also leaves of the seed's menu)
 let summit = view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° }
 let riverValley = view { name = "River valley"; pan = 146°; tilt = -2°; fov = 27° }
 let coastView = view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° }
@@ -508,37 +508,37 @@ world {
   // A seed in the grass beside them: pressed, it opens into leaves.
   part opener = seed {
     where = @20.5°/18m
-    leaves = [
-      shoot { name = "Places"; leaves = [summit, hillside, riverValley, coastView, refuge] },
-      shoot { name = "The day"; leaves = [
+    touched = menu { contents = [
+      menu { name = "Places"; contents = [summit, hillside, riverValley, coastView, refuge] },
+      menu { name = "The day"; contents = [
         moment { name = "Dawn"; hour = 4.8 },
         moment { name = "Noon"; hour = 12 },
         moment { name = "Evening"; hour = 18.6 },
         moment { name = "Midnight"; hour = 0 },
         passing { name = "A day in a minute"; rate = 1440 }] },
-      shoot { name = "The year"; leaves = [
+      menu { name = "The year"; contents = [
         moment { name = "Spring"; date = "2026-05-08" },
         moment { name = "Midsummer"; date = "2026-06-21" },
         moment { name = "Autumn"; date = "2026-10-08" },
         moment { name = "Midwinter"; date = "2026-12-21" }] },
-      shoot { name = "Growth"; leaves = [
+      menu { name = "Growth"; contents = [
         growth { name = "Bare earth"; grown = 0 },
         growth { name = "Half grown"; grown = 0.5 },
         growth { name = "Full grown"; grown = 1 }] },
-      shoot { name = "Weather"; leaves = [
+      menu { name = "Weather"; contents = [
         weather { name = "Clear"; cumulus = 0; windSpeed = 2m/s; windGust = 0.3 },
         weather { name = "Fair" },
         weather { name = "Cloudy"; cumulus = 0.7; windSpeed = 9m/s; windGust = 0.8; visibility = 180km },
         weather { name = "Windy"; cumulus = 0.45; windSpeed = 17m/s; windGust = 1; visibility = 200km },
         weather { name = "Mist"; cumulus = 0.12; windSpeed = 1.5m/s; windGust = 0.2; mist = 0.7 }] },
-      shoot { name = "The body"; leaves = [
+      menu { name = "The body"; contents = [
         body { name = "Bones"; layers = ["bones"] },
         body { name = "Meridians"; layers = ["meridians"] },
         body { name = "Chakras"; layers = ["chakras"] },
         body { name = "Roots"; layers = ["roots"] },
         body { name = "All"; layers = ["bones", "meridians", "chakras", "roots"] },
         body { name = "Skin"; layers = [] }] },
-      shoot { name = "Becoming"; leaves = [
+      menu { name = "Becoming"; contents = [
         becoming { name = "A meadow"; from = someone; to = flowers },
         becoming { name = "Stars"; from = sun; to = stars },
         becoming { name = "A circle"; from = flowers; to = circle },
@@ -548,17 +548,17 @@ world {
         becoming { name = "Still"; from = rocks.inTheGrass.fieldRock4; to = words { text = "still" } },
         becoming { name = "Just this"; from = flowers; to = words { text = "Just this" } },
         becoming { name = "A thought"; from = words { text = "a thought" }; to = stars }] },
-      shoot { name = "The moon"; leaves = [
+      menu { name = "The moon"; contents = [
         sky { name = "One moon" },
         sky { name = "Two moons"; moons = 2 },
         sky { name = "Five moons"; moons = 5 },
         sky { name = "No moon"; moons = 0 }] },
-      shoot { name = "Looks"; leaves = [
+      menu { name = "Looks"; contents = [
         look { name = "Ink"; style = "ink" },
         look { name = "Outline"; style = "outline" },
         look { name = "Glow"; style = "glow" },
         look { name = "As it is"; style = "none" }] },
-      shoot { name = "Attending"; leaves = [
+      menu { name = "Attending"; contents = [
         attending { name = "Widening"; on = [someone, flowers, hillside, summit, stars] },
         attending { name = "Body scan"; on = [someone]; breaths = 6 },
         attending { name = "The lights"; on = [sun, moon, stars] }] },
@@ -568,7 +568,7 @@ world {
       walking { name = "Footfalls" },
       breathing { name = "Ten breaths" },
       heart { name = "A calm heart"; interval = 1.07s }
-    ]
+    ] }
   }
 
   // What is being played as it opens.

@@ -35,7 +35,7 @@ export function rehearse(
 }
 /** A leaf as it is, once every score in it is known to play. */
 export function forPage(leaf: Leaf): Leaf {
-  if ('leaves' in leaf) leaf.leaves.forEach(forPage);
+  if ('menu' in leaf) leaf.menu.forEach(forPage);
   if ('score' in leaf) clockOf(leaf, lengthOf);
   return leaf;
 }

@@ -423,6 +423,13 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       shadow.renew();
       lastWidth = 0;
     },
+    /** Let a layer go. @param {import('./light.js').Layer} layer */
+    removeLayer(layer) {
+      for (const list of [layers, drawn]) if (list.includes(layer)) list.splice(list.indexOf(layer), 1);
+      layer.destroy();
+      shadow.renew();
+      lastWidth = 0;
+    },
     /** What a layer holds has changed by itself: the next picture is drawn though the view is the same. */
     redraw() {
       lastWidth = 0;

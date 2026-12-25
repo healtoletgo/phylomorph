@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGrowth } from '../src/arising/growth.js';
 
-const two = () => createGrowth([{ name: 'The day', leaves: [{ name: 'Noon' }] }, { name: 'The year' }]);
+const two = () => createGrowth([{ name: 'The day', menu: [{ name: 'Noon' }] }, { name: 'The year' }]);
 
 test("a leaf's name is written as the leaf opens, and is whole when it is", () => {
   const growth = two();

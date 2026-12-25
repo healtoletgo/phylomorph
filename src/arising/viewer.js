@@ -75,7 +75,7 @@ async function showSample(canvas, runtime, x, y, way) {
   el('coast-probe').hidden = false;
   for (const animation of pin.getAnimations()) animation.cancel();
   if (!el('still').checked) pin.animate([{ scale: '0.4' }, { scale: '1.6' }, { scale: '1' }], { duration: 420 });
-  return { owner, distance };
+  return { owner, distance, thing: found.thing };
 }
 
 function mountainControls(study, runtime, change, fail) {
@@ -402,10 +402,17 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     ...{ unpin: () => el('coast-unpin').click(), fail, told },
   });
   function furnished() {
-    if (runtime.seeds?.length)
+    if (runtime.seeds)
       choices = createChoices({
-        ...{ canvas, seeds: runtime.seeds, within: runtime.within(), play },
-        ...{ current, change, busy: () => busy },
+        ...{
+          canvas,
+          seeds: runtime.seeds,
+          answers: runtime.answers,
+          opens: runtime.opens,
+          within: runtime.within(),
+          play,
+        },
+        ...{ current, fail, busy: () => busy },
       });
     play.add(runtime.kinds?.() ?? {});
     dirty = true;
@@ -442,6 +449,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     dirty = true;
     schedule();
     const found = await showSample(canvas, runtime, x, y, way);
+    if (found?.thing?.touched) choices?.touch(found.thing);
     if (!found) return; // (something else was selected, or nothing, before the picture could say what this is)
     const { owner } = found;
     const [az, alt] = angles(way);
@@ -497,7 +505,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   }
   /** where the nearest seed's stone is, for what begins from one */
   const home = () => {
-    const homes = (runtime.seeds ?? []).map((seed) => seed.home());
+    const homes = (runtime.seeds ?? []).filter((seed) => seed.stone).map((seed) => seed.home());
     return homes.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0] ?? [0, 0, 0];
   };
   playButton.onclick = () => {

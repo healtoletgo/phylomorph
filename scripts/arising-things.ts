@@ -1,8 +1,11 @@
 // What stands on the estuary: Landfall's own scene (src/landfall/scenes/bellstone-estuary.form), evaluated once at
 // build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
+
 import { readFileSync } from 'node:fs';
 import { plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
-import type { Grown, Person, Seed } from '../src/landfall/form/eval.ts';
+// @ts-expect-error -- plain JS, no types: all that stands, whatever kind
+import { standing } from '../src/arising/touched.js';
+import type { Grown, Leaf, Person, Seed } from '../src/landfall/form/eval.ts';
 import type { WhitewaterStroke } from '../src/landfall/waters.ts';
 import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
@@ -46,7 +49,12 @@ export async function things(): Promise<{
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
-  const begun = [...w.scores.here, ...w.playing, ...w.seeds.flatMap((one) => one.leaves)];
+  const begun = [
+    ...w.scores.here,
+    ...w.playing,
+    ...standing(w).flatMap((one: { touched?: Leaf }) => (one.touched ? [one.touched] : [])),
+  ];
+  begun.forEach(forPage);
   const { shown, bin, motion, bodies } = people(w.people, await heightOf(), (i, moves) =>
     rehearse(begun, i, (w.people[i] as Person).round, moves.stretches),
   );
@@ -63,8 +71,12 @@ export async function things(): Promise<{
     numbered,
   );
   const json = {
-    seeds: w.seeds.map((one) => ({ ...one, leaves: one.leaves.map(forPage) })),
-    ...{ people: shown.map((one, i) => ({ ...one, within: runs[i] as Within })) },
+    seeds: w.seeds,
+    ...{
+      people: shown.map((one, i) => ({
+        ...{ ...one, within: runs[i] as Within, touched: (w.people[i] as Person).touched },
+      })),
+    },
     water: {
       ...{ river: water(w.river), sea: water(w.ocean) },
       strokes: w.whitewater,

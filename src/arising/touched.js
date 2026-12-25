@@ -1,7 +1,9 @@
 // What of the world stands at a place that was touched: told by where the place is, since a picture knows how far each
 // thing is and not which it is.
 
-/** @typedef {{name: string, size: number, person: boolean}} Stood `size`: how large it is, metres */
+import { wideOf } from './room.js';
+
+/** @typedef {{name: string, size: number, person: boolean, thing: any}} Stood `size`: how large it is, metres; `thing`: which of them it is */
 
 const NAMES = { pine: 'Pine', 'white cedar': 'White cedar', 'paper birch': 'Paper birch', broadleaf: 'Tree' };
 const OTHERS = { shrub: 'Shrub', fern: 'Fern', reed: 'Reed' };
@@ -10,16 +12,32 @@ const ROCK = 0.8; // of a rock's width, how far from its middle its shape may re
 const TRUNK = 0.06; // of a tree's height, how far from its middle its trunk and roots may be
 const LEANS = 1.25; // times its half width, how far out a branch may reach
 
+/** All that stands and may answer a touch. @param {any} world things.json's */
+export const standing = ({ seeds, rocks, plants, words, people }) => [seeds, rocks, plants, words, people].flat();
+
 /**
- * @param {{people: any[], rocks: any[], plants: any[]}} things things.json's
+ * @param {{people: any[], rocks: any[], plants: any[], words?: any[]}} things things.json's
  * @param {number[]} place east, up over the land there, and north, metres @returns {Stood|null} null: the land, and its grass
  */
-export function touched({ people, rocks, plants }, [east, up, north]) {
+export function touched({ people, rocks, plants, words = [] }, [east, up, north]) {
   const away = ({ x, z }) => Math.hypot(x - east, -z - north);
   const someone = people.find((one) => away(one) < one.width / 2 + 0.1 && up < one.height + 0.3);
-  if (someone) return { name: 'Someone', size: Math.max(someone.height, someone.width), person: true };
+  if (someone)
+    return {
+      name: 'Someone',
+      size: Math.max(someone.height, someone.width),
+      person: true,
+      thing: someone.of ?? someone,
+    };
   const rock = rocks.find((one) => up > 0.04 && away(one) < ROCK * one.width && up < 1.4 * one.height);
-  if (rock) return { name: 'Rock', size: Math.max(rock.height, rock.width), person: false };
+  if (rock) return { name: 'Rock', size: Math.max(rock.height, rock.width), person: false, thing: rock };
+  // (words face the Eye: they are wide across the way to them, and thin along it)
+  const said = words.find((one) => {
+    const [far, wide] = [Math.hypot(one.x, one.z), wideOf(one.text, one.height)];
+    const across = Math.abs(east * one.z + north * one.x) / far;
+    return away(one) < wide / 2 + 0.3 && Math.abs(Math.hypot(east, north) - far) < 0.5 && across < wide / 2 + 0.1;
+  });
+  if (said) return { name: 'Words', size: wideOf(said.text, said.height), person: false, thing: said };
   let [best, nearest] = [null, 1];
   for (const one of plants) {
     if (up > 1.1 * one.height + 0.5) continue;
@@ -33,5 +51,5 @@ export function touched({ people, rocks, plants }, [east, up, north]) {
   if (!best) return null;
   const name = best.kind === 'tree' ? NAMES[best.habit] : OTHERS[best.kind];
   if (!name) throw new Error(`Nothing here names a ${best.habit ?? ''} ${best.kind}. Add it to touched.js.`);
-  return { name, size: Math.max(best.height, best.crownWidth ?? best.width), person: false };
+  return { name, size: Math.max(best.height, best.crownWidth ?? best.width), person: false, thing: best };
 }

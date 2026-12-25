@@ -38,8 +38,7 @@ function layOut(leaf, path, lengthOf) {
   const who = called(leaf, path);
   if (leaf === null || typeof leaf !== 'object')
     throw new Error(`Score: ${who} is ${leaf}. Write a leaf there: bell {}.`);
-  if (leaf['leaves'])
-    throw new Error(`Score: ${who} is a shoot, a menu, which cannot be played. Write what is on it instead.`);
+  if (leaf['menu']) throw new Error(`Score: ${who} is a menu, which cannot be played. Write what is on it instead.`);
   if (!leaf.score) {
     const lasts = lengthOf(leaf);
     const beside = lasts === 'beside';

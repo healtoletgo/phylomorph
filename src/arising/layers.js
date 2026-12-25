@@ -61,7 +61,8 @@ const AFTER = [
 
 /**
  * Makes the layers and lays them in the picture.
- * @param {{light: import('./light.js').LayerContext, addLayer: (layer: import('./light.js').Layer) => void}} target
+ * @param {{light: import('./light.js').LayerContext, addLayer: (layer: import('./light.js').Layer) => void,
+ *   removeLayer: (layer: import('./light.js').Layer) => void}} target
  * @param {() => boolean} gone whether the page has let the scene go: what is made then is taken away again
  */
 export function createLayers(target, gone) {
@@ -72,6 +73,22 @@ export function createLayers(target, gone) {
   const came = {};
   /** @type {Awaited<ReturnType<typeof createSeed>>[]} */
   const seeds = [];
+  /** what each thing opens into, by the thing @type {Map<any, Promise<typeof seeds[number]>>} */
+  const opened = new Map();
+  /** @param {any} thing @param {Scene} scene */
+  async function open(thing, scene) {
+    const { x, z, touched } = thing;
+    const far = Math.hypot(x, z);
+    if (far < 0.5)
+      throw new Error('It stands where you are, with no room for a plant before it. Place it 1 m away or more.');
+    // (before a trunk, not before its crown)
+    const out = Math.min(0.6 * (thing.crownWidth ? 0.1 * thing.height : (thing.width ?? 0.4)) + 0.3, far / 2);
+    const foot = { x: x * (1 - out / far), z: z * (1 - out / far), touched };
+    const seed = await createSeed(target.light, scene, foot, false);
+    lay(seed);
+    seeds.push(seed);
+    return seed;
+  }
   /** @param {import('./light.js').Layer} layer */
   const lay = (layer) => (gone() ? layer.destroy() : target.addLayer(layer));
   /** @param {((context: any, scene: Scene) => any)[]} creates @param {Scene} scene */
@@ -107,8 +124,29 @@ export function createLayers(target, gone) {
           const seed = await createSeed(target.light, scene, stone);
           lay(seed);
           seeds.push(seed);
+          opened.set(stone, Promise.resolve(seed));
         }),
       ]),
+    /** What a thing opens into, made the first time it is touched: it grows from the ground before the thing. @param {any} thing @param {Scene} scene */
+    opens(thing, scene) {
+      const made_ = opened.get(thing) ?? open(thing, scene);
+      opened.set(thing, made_);
+      // (one that could not be made is tried again at the next touch)
+      made_.catch(() => opened.delete(thing));
+      return made_;
+    },
+    /** Let go of what these opened into: they are no more. @param {(thing: any) => boolean} stands */
+    async close(stands) {
+      for (const [thing, making] of opened) {
+        if (stands(thing)) continue;
+        opened.delete(thing);
+        // (one that failed was told of at its touch)
+        const seed = await making.catch(() => null);
+        if (!seed) continue;
+        seeds.splice(seeds.indexOf(seed), 1);
+        target.removeLayer(seed);
+      }
+    },
     /** @param {Scene} scene */
     after: (scene) => group(AFTER, scene),
   };

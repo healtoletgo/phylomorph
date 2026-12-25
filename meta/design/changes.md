@@ -1,6 +1,6 @@
 # A change is the thing itself, written with what differs
 
-*Reviewed by Orin, who asked for the changes under “From the review”; steps 1 and 2 are built. 2026-12-25, for the first of four steps Shawn asked for: the same scene and the same capabilities, from a smaller
+*Reviewed by Orin, who asked for the changes under “From the review”; steps 1 to 3 are built. 2026-12-25, for the first of four steps Shawn asked for: the same scene and the same capabilities, from a smaller
 language and a more general kernel. The look and the performance stay as they are or get better.*
 
 ## The four steps
@@ -105,4 +105,37 @@ Language check
 - Kernel: smaller. A new value that can change is one line in values.js, and one in the page's state.
 - Second paths: go: a change by a leaf, by a line and by a score; four movers; two conversions of kilometres.
 - Holes: closes "a form of one's own can't be a leaf". Still open: what stands (a rock's place, a colour) can't change.
+```
+
+# Step 3: anything can be touched
+
+*Built 2026-12-25. Orin reviewed the design first, and the six changes asked for are in it.*
+
+**`touched` says what happens when a thing is touched:** one leaf. Whatever stands may have it: a rock, a plant, a person, words, a seed.
+
+```
+part bellRock = rock { where = @N/9m; height = 1m; width = 1m; touched = bell {} }
+part opener = seed { where = @20.5°/18m; touched = menu { contents = [moment { name = "Dawn"; hour = 4.8 }, …] } }
+```
+
+- **Opening is a leaf too: `menu { name; contents }`,** written as a score is. A stem grows from the ground before the thing, with a leaf for each. A
+  menu in a menu grows a shoot. It takes the place of `shoot`, and a menu is what the vision calls it.
+- A leaf with no name goes by the thing's. In a menu each needs one.
+- **A touch still selects the thing,** so it can be reflected on, as before.
+- What a thing opens into is made the first time it is touched, so a scene pays nothing for what nobody touches.
+- **A line can say it:** `part b = rock { touched = bell {} }`. A keyboard finds a button for each thing that answers.
+- **Refused by name:** a menu where something is played (`scores`, `playing`, a score, a line); `touched` in a population's `of`; on a
+  form that draws nothing of its own; and as a change of what stands (`someone { touched = … }`), for now.
+- **The seed is still a kind,** for its drawing alone. A stone that glows can't be written in the language yet.
+
+Open: a copy of a thing answers as the first does, for no word means "this one". Nothing in the picture shows that a rock can be touched.
+Touching the gap between two letters touches what is behind them.
+
+```
+Language check
+- Words: `touched` and `menu`, both the vision's. `leaves` and `shoot` go.
+- Kinds: `menu` for `shoot`. `seed` keeps no meaning but its looks.
+- Kernel: one member read of whatever stands.
+- Second paths: goes: a seed's own list. A touch, a menu, a score and a line all begin a leaf.
+- Holes: closes "only a seed answers a touch". Opens those above.
 ```

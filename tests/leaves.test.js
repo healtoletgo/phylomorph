@@ -23,7 +23,7 @@ const withLeaf = (leaf, how = '', more = '') =>
         part sky = sky
         part ocean = ocean { level = 0m }
         part someone = person { where = @N/15m; ${how} }
-        part opener = seed { where = @N/6m; leaves = [${leaf}] }
+        part opener = seed { where = @N/6m; touched = menu { contents = [${leaf}] } }
         ${more}
       }`,
       {},
@@ -76,7 +76,7 @@ test('anything with a place can become another thing', () => {
     part a = rock { where = @N/12m; height = 1m; width = 2m }
     part b = rock { where = @E/20m; height = 2m; width = 3m } }`;
   const { seeds } = withLeaf('becoming { name = "A"; from = pair; to = ocean }', '', rocks);
-  assert.deepEqual(seeds[0].leaves[0].becoming, {
+  assert.deepEqual(seeds[0].touched.menu[0].becoming, {
     from: {
       shown: [
         { x: 0, z: -12, r: 1, on: 1 },
@@ -119,13 +119,13 @@ test('an object with a place carries its parts', () => {
   ];
   assert.deepEqual(places(rocks), [...here, ...there]);
   assert.equal(new Set(rocks.map((one) => one.number)).size, 4, 'each rock has a seed of its own');
-  const { from, to } = seeds[0].leaves[0].becoming;
+  const { from, to } = seeds[0].touched.menu[0].becoming;
   assert.deepEqual([places(to.shown), places(from.shown)], [here, there]);
   // a group inside goes along, and a carried part named on its own is where it stands
   const nested = `part far = object { input where: Place = @N/100m
     part group = object { part a = rock { where = @E/2m; height = 1m; width = 2m } } }`;
   const deep = withLeaf('becoming { name = "A"; from = far.group.a; to = far.group }', '', nested);
-  const { from: a, to: group } = deep.seeds[0].leaves[0].becoming;
+  const { from: a, to: group } = deep.seeds[0].touched.menu[0].becoming;
   for (const all of [deep.rocks, a.shown, group.shown]) assert.deepEqual(places(all), [[2, -100]]);
   const wrongly = (part, says) => assert.throws(() => withLeaf('bell { name = "B" }', '', part), says);
   const pin = 'object { input where: Place = @N/3m/2m }';
@@ -199,7 +199,7 @@ test('a sky, a look and a walking say what they need', () => {
 });
 test('any form that gives one of the world’s values changes it, whoever wrote the form', () => {
   const [leaf] = withLeaf('object { input name: Text = "Dusk"; input hour: Number = 19; input mist: Number = 0.5 }')
-    .seeds[0].leaves;
+    .seeds[0].touched.menu;
   assert.deepEqual(leaf, { name: 'Dusk', change: { hour: 19, mist: 0.5 } });
   refused('object { input name: Text = "Dusk"; input hour: Number = 25 }', /hour from 0 to 24/);
   refused(
@@ -212,13 +212,10 @@ test('a score plays leaves, over and over, and never a menu', () => {
   refused('score { name = "A"; contents = [] }', /one leaf or more/);
   refused('score { contents = [bell {}] }', /a name for each leaf/);
   refused('score { name = "A"; contents = [bell {}]; repeat = 0 }', /"repeat" to be a whole number/);
-  refused(
-    'score { name = "A"; contents = [shoot { name = "B"; leaves = [bell { name = "C" }] }] }',
-    /a shoot is a menu/,
-  );
+  refused('score { name = "A"; contents = [menu { name = "B"; contents = [bell { name = "C" }] }] }', /and no menu/);
   refused('score { name = "A"; contents = [silence {}] }', /duration/);
   refused('score { name = "A"; contents = [view { pan = 3°; tilt = 0°; fov = 20° }] }', /does not list/);
-  const [leaf] = withLeaf('score { name = "A"; repeat = forever; contents = [north, bell {}] }').seeds[0].leaves;
+  const [leaf] = withLeaf('score { name = "A"; repeat = forever; contents = [north, bell {}] }').seeds[0].touched.menu;
   assert.deepEqual(leaf, {
     name: 'A',
     score: {
@@ -269,5 +266,35 @@ test('a form with no inputs says to write its name alone', () => {
   assert.throws(
     () => withLeaf('north', '', 'part s = sun { matter = plain }'),
     (error) => /its name alone, with no \{ \}/.test(error.diag?.help),
+  );
+});
+test('whatever stands may answer a touch, with one leaf', () => {
+  const rock = (touched) => `part b = rock { where = @N/9m; height = 1m; width = 1m; touched = ${touched} }`;
+  const [one] = withLeaf('bell { name = "A" }', '', rock('bell {}')).rocks;
+  assert.deepEqual(one.touched, { name: 'b', bell: {} });
+  const world = withLeaf('bell { name = "A" }', 'touched = menu { contents = [north] }');
+  assert.deepEqual(world.people[0].touched.menu, [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }]);
+  const no = (more, says) =>
+    assert.throws(
+      () => withLeaf('bell { name = "A" }', '', more),
+      (error) => says.test(String(error.diag?.message ?? error.message)),
+      more,
+    );
+  // (one whose touch changes themselves)
+  assert.deepEqual(withLeaf('bell { name = "A" }', 'touched = someone { pose = "tree" }').people[0].touched, {
+    name: 'someone',
+    change: { poses: { 0: 'tree' } },
+  });
+  no('part s = seed { where = @N/9m }', /there to be touched/);
+  no(rock('ocean'), /needs touched to be a menu, or one of/);
+  no(rock('menu { contents = [] }'), /one leaf or more/);
+  no(rock('menu { contents = [bell {}] }'), /a name for each leaf/);
+  no(
+    'part some = population { of = rock { height = 1m; width = 1m; touched = bell {} }; where = within(@N/20m, 5m); spacing = 2m }',
+    /nothing touched in it/,
+  );
+  no(
+    'part s = seed { where = @N/9m; touched = menu { contents = [weather { name = "A"; mist = 3 }] } }',
+    /mist from 0 to 1/,
   );
 });

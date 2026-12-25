@@ -113,11 +113,11 @@ const UNPREPARED = [
   ['moon', 'ocean'],
   ['words { text = "rain" }', 'weather'],
 ];
-const SHOOT = 'shoot { name = "Becoming"; leaves = [';
-if (ESTUARY.split(SHOOT).length !== 2) fail(`the estuary has no single place that begins ${SHOOT}`);
+const MENU = 'menu { name = "Becoming"; contents = [';
+if (ESTUARY.split(MENU).length !== 2) fail(`the estuary has no single place that begins ${MENU}`);
 const becomes = UNPREPARED.filter(
   ([from, to]) =>
-    against(ESTUARY.replace(SHOOT, `${SHOOT}becoming { name = "probe"; from = ${from}; to = ${to} },`)) === undefined,
+    against(ESTUARY.replace(MENU, `${MENU}becoming { name = "probe"; from = ${from}; to = ${to} },`)) === undefined,
 ).length;
 const whole = against(ESTUARY);
 if (whole !== undefined) fail(`the estuary itself is refused: ${whole}`);

@@ -599,3 +599,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | Sixth review of Arising | 144,196 | vision |
 | 2026-12-25 | orin (Opus) | A pose given by a score: the design | 97,074 | vision |
 | 2026-12-25 | orin (Opus) | One way to change something: the design and the diff | 118,393 | vision |
+| 2026-12-25 | orin (Opus) | Anything can be touched: the design | 101,196 | vision |
+| 2026-12-25 | orin (Opus) | Anything can be touched: the build against its design | 124,568 | vision |

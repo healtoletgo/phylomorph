@@ -123,7 +123,7 @@ test('a time that is no time is refused, never a hang or nothing', () => {
 });
 test('what is no leaf, or no length, is refused by its place', () => {
   assert.throws(() => clock(score([bell, null])), /part 2 is null/);
-  assert.throws(() => clock(score([{ name: 'More', leaves: [bell] }])), /"More" is a shoot/);
+  assert.throws(() => clock(score([{ name: 'More', menu: [bell] }])), /"More" is a menu/);
   for (const length of ['5', 1e-7, -1])
     assert.throws(() => clock(score([silence(length)])), /part 1 is .* seconds long/);
 });

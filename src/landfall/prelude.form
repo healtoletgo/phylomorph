@@ -121,6 +121,8 @@ let rock = object {
   input height: Length
   input width: Length
   input matter: Matter = rockMatter
+  // what happens when it is touched: any leaf, or a menu of them
+  input touched: Form
 }
 // A stroke of foam on the water. Bend is its midpoint's offset to the right of its direction.
 let whitewater = object {
@@ -204,6 +206,7 @@ let tree = object {
   input autumn: Matter = foliage
   // the share of its foliage that it sheds: 0 evergreen, 1 bare in winter
   input leafFall: Number = 0
+  input touched: Form
 }
 let needleMatter = matter(color(0.4298, 0.0692, 134.7°, 1)..color(0.4732, 0.077, 124.4°, 1), 0.8,
   color(0.391, 0.0655, 122.2°, 1))
@@ -257,6 +260,7 @@ let fern = object {
   input width: Length = 2.6 * height
   input fronds: Number = 16
   input foliage: Matter = needleMatter
+  input touched: Form
 }
 // A shrub: several stems from one root, leafy almost to the ground.
 let shrub = object {
@@ -270,6 +274,7 @@ let shrub = object {
   input autumn: Matter = matter(color(0.4738, 0.125, 34.7°, 1)..color(0.5895, 0.1013, 72.5°, 1), 0.8,
     color(0.4575, 0.1207, 34.7°, 1)..color(0.5692, 0.0978, 72.5°, 1))
   input leafFall: Number = 1
+  input touched: Form
 }
 // A reed: a clump of upright stems from one root, each with long leaves and a plume at its tip.
 let reed = object {
@@ -282,6 +287,7 @@ let reed = object {
   input autumn: Matter = matter(color(0.5518, 0.0537, 89.7°, 1), 0.8, 0)
   input plume: Matter = matter(color(0.4879, 0.034, 56.1°, 1)..color(0.5794, 0.0437, 77°, 1), 0.8,
     color(0.6279, 0.143, 121.4°, 1))
+  input touched: Form
 }
 // Many of one thing (a rock, a tree, a fern, a shrub or a reed, written without a `where` or a `number`): one about
 // every `spacing` wherever `where` is over 0, thinning out over the last `edge` of it, each with its own draw from
@@ -370,6 +376,7 @@ let words = object {
   input where: Place
   input height: Length = 1m
   input matter: Matter = letterMatter
+  input touched: Form
 }
 // A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
 // whole. A person, the sun and the moon leave as they go; anything else stays where it is, and sheds drops.
@@ -436,17 +443,16 @@ let breathing = object {
   input inhale: Time = 4s
   input exhale: Time = 6s
 }
-// A seed: a stone on the ground that glows and, when pressed, grows a stem with these leaves. A leaf is what it gives:
-// a form that has a name, such as a view (one of the world's), a moment, a weather or a breathing; or a shoot, which
-// has leaves of its own.
+// A seed: a stone on the ground that glows, to be touched. Like whatever stands somewhere, it says what happens then: a
+// leaf, which is anything that can be played, or that gives another value to something of the world's.
 let seed = object {
   input where: Place
-  input leaves: List
+  input touched: Form
 }
-// A shoot: a leaf that grows out of the side of the stem when pressed, with leaves of its own.
-let shoot = object {
+// A menu: a leaf that opens. A stem grows with these leaves, each with a name; one that is a menu itself grows a shoot.
+let menu = object {
   input name: Text
-  input leaves: List
+  input contents: List
 }
 // A person: where they are, the bearing they face, the pose they are in, and their age in years, 1 to 90, which their
 // height follows. A score can give them another pose: someone { pose = "tree" }. where and facing are the pose's they
@@ -460,6 +466,7 @@ let person = object {
   input age: Number = 30
   input skin: Matter = skinMatter
   input clothes: Matter = clothesMatter
+  input touched: Form
 }
 
 let world = object {
