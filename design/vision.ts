@@ -89,7 +89,7 @@ part memory = thought { about = river; text = "we swam here" }</code></pre>
       ul([
         '<b>It is aware.</b> It is told what is here, what is in view, what you did and where your attention went. Staying with a thought or turning away from it is already an answer. It is also told what worked but not as meant: the flowers are behind the hill.',
         '<b>It speaks in changes.</b> It says what is different, and never describes the whole world again to make it rain.',
-        '<b>A change may take a moment.</b> It can be compiled before it appears. The picture never stutters while it is.',
+        '<b>A change may take a moment.</b> It is <a href="#work">compiled</a> before it appears, and the picture never stutters while it is.',
       ]) +
       `<h3 id="talking">It is a conversation in the ordinary sense too</h3>
 <p>What you, a process and a language model say and do is one conversation. It appears in two places:</p>` +
@@ -136,19 +136,43 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
   [
     'work',
     '4. Almost no work',
-    '<p>It should be fluid and unbelievably beautiful, as photorealistic or as dreamlike as you like, while using almost no processor, memory or network. The way there is to avoid work, and never to lower the quality.</p>' +
+    '<p>It should be fluid and unbelievably beautiful, as photorealistic or as dreamlike as you like, while the processor, the graphics chip, memory and the network have next to nothing to do. The way there is to avoid work, and never to lower the quality.</p>' +
+      '<p>Most of the work is done once, when the scene is edited. The result is kept as a <b>compiled scene</b>, beside the scene itself, and everything after that uses it:</p>' +
+      table(
+        ['When', 'What happens', 'How long it takes'],
+        [
+          [
+            '<b>An edit,</b> by you or a language model',
+            'The change is compiled: whatever can be worked out ahead of time is worked out now, and kept.',
+            'Quick enough to feel interactive. You are changing a world, and magic takes a moment. Seconds are fine, and a big change may take longer.',
+          ],
+          [
+            '<b>Opening a scene</b>',
+            'The compiled scene is loaded. The language isn’t read and worked out again.',
+            'Instant',
+          ],
+          [
+            '<b>Being in it:</b> turning, touching, things moving',
+            'Only what couldn’t be known ahead is worked out: where you face, the hour, the wind, your breath, a touch.',
+            'Instant, with next to nothing for the processor and graphics chip to do',
+          ],
+        ],
+      ) +
+      '<p>What makes that possible:</p>' +
       ul([
-        '<b>The scene and the picture are separate.</b> The scene is a set of functions. The picture asks them questions, and nothing is worked out until something visible needs the answer.',
-        '<b>Each thing is worked out only as often as what it depends on changes.</b> A mountain’s shape once, its light when the sun moves, the grass when the wind blows.',
-        '<b>What is already known is folded in ahead of time.</b> The place, the random seed and the fixed Eye are known, so most of each function is gone before anything is drawn.',
-        '<b>Caching is the last resort.</b>',
+        '<b>The scene and the picture are separate.</b> The scene is a set of functions, and the picture asks them questions.',
+        '<b>What is already known is worked out in the compile.</b> The place, the random seed and the fixed Eye are known, so most of each function is gone before the scene is ever opened.',
+        '<b>What is left waits until something visible needs it,</b> and is worked out only as often as what it depends on changes. The light when the sun moves, the grass when the wind blows.',
+        '<b>An edit compiles only what it affects.</b> The scene you are in carries on until the change is ready.',
+        '<b>The compiled scene is made from the scene, never edited itself.</b> It can always be made again, and it is kept small, because it has to be loaded.',
+        '<b>Caching while the scene runs is the last resort.</b>',
         '<b>When nothing changes, nothing runs.</b>',
       ]),
   ],
   [
     'together',
     'Why this is one idea',
-    `<p>Each part makes the others possible. The fixed Eye makes the picture simple enough to work out on demand. A tiny, regular language lets the compiler see through everything and remove the work. The same regularity lets a language model write it correctly, and lets an error say exactly what is wrong. One shared scene is what lets you, a process and a language model answer each other.</p>
+    `<p>Each part makes the others possible. The fixed Eye means that much of the work can be done ahead of time, and the rest on demand. A tiny, regular language lets the compiler see through everything and remove the work. The same regularity lets a language model write it correctly, and lets an error say exactly what is wrong. One shared scene is what lets you, a process and a language model answer each other.</p>
 <p>A special case damages all of it at once: one more thing for the language model to learn, for the compiler to be blind to, and for the kernel to carry.</p>`,
   ],
   [
@@ -173,6 +197,10 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
           [
             '<b>Does it look right without details?</b>',
             'Place a few archetypes and say nothing else. Look at it on a phone, still and moving.',
+          ],
+          [
+            '<b>Is it instant?</b>',
+            'Open a scene, turn, touch something, play a score. None of them should make you wait. Then time an edit: it should feel interactive.',
           ],
           [
             '<b>Is any work wasted?</b>',
@@ -324,9 +352,10 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         ['<b>Process</b>', 'A score being played, until it ends or is stopped.', 'Performance, playback'],
         [
           '<b>Compile</b>',
-          'To turn a scene into the calculations that draw it, leaving out what is never needed.',
+          'To work out ahead of time whatever in a scene is already known, and leave out what is never needed.',
           'Build, prepare',
         ],
+        ['<b>Compiled scene</b>', 'What compiling a scene makes, and what opening it loads.', 'Build, bake'],
       ]),
   ],
   [
@@ -339,6 +368,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
         'Which controls are forms in the world and which are HTML, and which scenes have Orient or the conversation panel.',
         'What a whole minute of this is like.',
         'What is interesting enough for the conversation to show, whether that needs an ordinary filter, and how each sort of entry is drawn.',
+        'How opening can be instant when some results take longer to download than to work out, and the browser has to build the graphics chip’s programs itself. Sent whole, the leaves alone were over 18 MB.',
         'How the structure is best drawn: a tree with links across it, a graph, or both.',
         'Where earlier pages say otherwise, and nobody has chosen yet. They say the view never moves uninvited, the centre is kept clear, a language model is a companion whose words are always marked as its own, and it sees only what it is given.',
         'Whether to keep growing Arising, the current version, or start again from what it taught.',
@@ -348,7 +378,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
     'today',
     'Where it stands, 25 December 2026',
     `<p><a href="../arising/?eye">Arising</a> shows that the picture is possible: a living landscape around a fixed Eye, in a browser, on a phone. Its sky and light are already worked out on demand. Of 5,379 calculations, 2,646 are never needed and only 9 are repeated for the wind.</p>
-<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. The scene is compiled before the page opens, so neither a person nor a language model can change it in the language while it runs. No language model has used the language in a running scene, and some settings are accepted and ignored. The conversation is mostly a log of dated events, nearly all plain text. Repeated messages are counted together and running processes stand at the end, but every selection and turn is listed. The person doing yoga goes round a list of poses of their own, and not a score, so nothing shows it as going on. The menu is mostly sliders chosen by hand. The scene can be read there as text, but not explored form by form. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
+<p>The rest of the vision is not there yet. Most plants, water, clouds and rocks are shaders written by hand, which the compiler can’t see through. Only part of the scene is compiled ahead of time, and only by a developer’s build, so neither a person nor a language model can change it in the language while it runs. Each opening still builds the graphics chip’s programs, and works out the land’s heights, the rocks and every leaf. No language model has used the language in a running scene, and some settings are accepted and ignored. The conversation is mostly a log of dated events, nearly all plain text. Repeated messages are counted together and running processes stand at the end, but every selection and turn is listed. The person doing yoga goes round a list of poses of their own, and not a score, so nothing shows it as going on. The menu is mostly sliders chosen by hand. The scene can be read there as text, but not explored form by form. A tree must grow in one of four ways built into the program, so a really new one can’t be written yet.</p>`,
   ],
   [
     'added',
@@ -357,6 +387,7 @@ Write: part stream = river { course = course([@E/200m, @S/90m]); width = 1m }</c
       ul([
         'Body and view as two separate places for a thought to belong.',
         'Attention as an answer the language model hears.',
+        'An edit compiling only what it affects, and the compiled scene being kept small.',
         'The structure panel worked out from the scene, so that new forms need no new controls.',
         'Telling the language model about things that worked but not as meant.',
         'Each primitive saying what it depends on.',
