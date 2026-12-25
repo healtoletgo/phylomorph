@@ -36,8 +36,8 @@ Round 2, from the second review (its moves are in `meta/vision-log.md`):
 - **Done: a field at the foot of the scene, where a visitor says a line** (Shawn asked, 2026-12-25): `src/arising/say-field.js`.
 - **Done: move 1,** a shape said as a formula: the mushroom by the stones, two round things (`meta/design/brought-forward.md`).
 - **Done: the wild idea's test, and it passed** (`meta/vision-log.md`): a stone bends into “home” with no drops, under 2 ms.
-- **Next: the third review,** by someone who didn't write the code. Then round 3 from its moves; bending one thing into
-  another in the scene itself is the likely first.
+- **Done: the third review** (`meta/vision-log.md`), and the said line opens in the sliders' sheet, as Shawn asked.
+- **Next, round 3:** 1, words stand in the scene; 2, a stone bends into that word; 3, a said line may place a form.
 
 ## Waiting for Shawn
 

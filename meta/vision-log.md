@@ -3,6 +3,29 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-25 · 4a29a38e · the third entry
+
+**Slightly closer, in becoming and in what can be said. The opening has drifted:** its one new thing is a line of code over
+the picture. By a fresh Orin. Scores 1, 1, 2, 1, 2, 2 (before: 1, 1, 1, 1, 2, 2).
+
+- 1, opening: everything comes from the world. Not astonishing, by day or night. A 2: one thing from the mind and one from
+  the body arise unasked, written in the scene.
+- 2, said: `moment` and `view` work now. “make it rain”, “rain”, “hello” and “make it night” are refused with no line to
+  write instead. `words` can't be said. A 2: a memory is placed by saying it, and the answer tells where it is.
+- 3, becoming: the river leaves its bed bare. The mushroom goes, but its shadow stays; a tree stays whole. A 3: a tree and
+  the sea leave too, with their shadows, and one sees which part becomes which.
+- 4, meeting: a birch in mid-river or inside a rock is accepted without a word. A 2: it settles beside, or you are told.
+- 5, language: a new form (a lantern) took three tries: no `max`, `min` or `sqrt` for plain numbers, and one wrong advice.
+- 6, work: 60 pictures a second, 0 with motion reduced, 78 programs, 6.3 MB, 1.0 s.
+
+**In the way:** a leaf can be said but not placed, a form placed but not said, and words are neither, so no thought can stand
+at the opening, and a becoming has no real word to arrive at.
+
+**Moves:** 1, words stand in the scene (`words` with a `where`), in its light and depth. 2, bend a stone into that word, its
+shadow with it. 3, a said line may place a form, and the answer says where. **Wild idea:** a word was there all along: the
+Eye is fixed, so the flowers can be sown to spell one from it. **Stop:** region rules for what may become, counting pairs,
+polishing the field before it can answer “make it rain”.
+
 ## 2026-12-25 · since the second entry
 
 **All three moves are made, in their smallest forms, and the wild idea is tried.** Bardo's account, not a review: no scores.
