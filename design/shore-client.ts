@@ -222,7 +222,7 @@
     const css = getComputedStyle(h1);
     const [at, tall] = [h1.getBoundingClientRect(), band.firstElementChild?.clientHeight ?? 0];
     // small enough for the band, on as many lines as the title has
-    const small = Math.min(17 / Number.parseFloat(css.fontSize), (tall - 4) / at.height);
+    const small = Math.min(14 / Number.parseFloat(css.fontSize), (tall - 4) / at.height);
     const rest = (tall - at.height * small) / 2;
     // it begins to shrink where it would leave the top, and is in the band before what follows gets there
     const run = Math.max(1, at.height + Number.parseFloat(css.marginBottom) + rest - tall);
