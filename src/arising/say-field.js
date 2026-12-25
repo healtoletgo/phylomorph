@@ -62,6 +62,8 @@ export function createSayField(form, say) {
       if (result.began === null) return show(result.why, true);
       if (field.value.trim() === line) field.value = '';
       show(wordsOf(result), false);
+      // (with a finger, the keyboard goes, so that one sees what the line did)
+      if (matchMedia('(pointer: coarse)').matches) field.blur();
     } catch (error) {
       const { problem, help } = /** @type {any} */ (error);
       // (a mistake in the line is in the messages already: saying.js)
@@ -75,7 +77,7 @@ export function createSayField(form, say) {
   const over = window.visualViewport;
   const lift = () => {
     const under = over ? Math.max(0, window.innerHeight - over.height - over.offsetTop) : 0;
-    form.style.setProperty('--keyboard', `${under}px`);
+    document.body.style.setProperty('--keyboard', `${under}px`);
   };
   over?.addEventListener('resize', lift);
   over?.addEventListener('scroll', lift);

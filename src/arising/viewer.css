@@ -608,38 +608,62 @@ pre,
   display: none;
 }
 
-/* a line said to the scene, between the two instruments at the foot */
+/* A line said to the scene. It rests between the two instruments at the foot; with the focus in it, it opens into a sheet
+   along the bottom edge, where the orientation's bar would be, and goes back to its place after. */
+.say-open {
+  --say-foot: max(6px, env(safe-area-inset-bottom) - var(--keyboard, 0px));
+  --say-height: calc(65px + var(--say-foot) + var(--keyboard, 0px));
+}
 #say {
+  --middle: calc((100vw - var(--dock-left) - var(--dock-right)) / 2);
+  --aside: max(var(--left) + 58px, var(--middle) - 220px);
   position: fixed;
-  z-index: 2;
-  bottom: calc(var(--bottom) + var(--keyboard, 0px));
-  left: 50%;
+  z-index: 10; /* (the orientation's bar comes up over it) */
+  bottom: var(--bottom);
+  left: calc(var(--dock-left) + var(--aside));
+  right: calc(var(--dock-right) + var(--aside));
   display: flex;
-  width: min(440px, calc(100vw - var(--left) - var(--right) - 120px));
-  min-height: 44px;
+  align-items: center;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
   border-radius: 22px;
   background: rgb(18 26 18 / 42%);
   color: #f2f5ea;
-  transform: translateX(-50%);
+  transition:
+    left 0.24s ease-out,
+    right 0.24s ease-out,
+    bottom 0.24s ease-out,
+    height 0.24s ease-out,
+    padding 0.24s ease-out,
+    border-radius 0.24s ease-out,
+    background-color 0.24s ease-out,
+    border-color 0.24s ease-out,
+    visibility 0.24s;
+}
+.say-open #say {
+  z-index: 11;
+  bottom: var(--keyboard, 0px);
+  left: var(--dock-left);
+  right: var(--dock-right);
+  height: calc(65px + var(--say-foot));
+  padding: 6px max(8px, env(safe-area-inset-right)) var(--say-foot) max(8px, env(safe-area-inset-left));
+  border-top-color: #fff3;
+  border-radius: 0;
+  background: var(--ink);
 }
 #say[hidden] {
   display: none;
 }
-#say:focus-within {
-  background: rgb(18 26 18 / 78%);
-  outline: 1px solid var(--gold, #ffdaaa);
-}
-@media (orientation: portrait) {
-  /* (room to see the line, over the instruments, while it is written) */
-  #say:focus-within {
-    bottom: calc(var(--bottom) + 56px + var(--keyboard, 0px));
-    width: calc(100vw - 24px);
-  }
+/* under the orientation's bar */
+.orient-open #say {
+  visibility: hidden;
 }
 #say input {
   flex: 1;
   min-width: 0;
-  padding: 0 4px 0 18px;
+  height: 100%;
+  padding: 0 4px 0 17px;
   border: 0;
   outline: 0;
   background: none;
@@ -656,7 +680,7 @@ pre,
 }
 #say button {
   min-width: 56px;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 14px 0 8px;
   border: 0;
   background: none;
@@ -671,7 +695,7 @@ pre,
   bottom: calc(100% + 8px);
   left: 50%;
   width: max-content;
-  max-width: min(560px, calc(100vw - 32px));
+  max-width: min(560px, calc(100vw - 2 * var(--aside)));
   max-height: 40dvh;
   overflow: auto;
   padding: 10px 16px;

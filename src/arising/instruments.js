@@ -16,16 +16,20 @@ export function instruments(canvas) {
     { name: 'orient', panel: el('orient'), button: el('orient-toggle'), dismiss: null },
     { name: 'thoughts', panel: el('thoughts'), button: el('thoughts-toggle'), dismiss: el('thoughts-close') },
   ];
+  /** the line said to the scene: it opens where the orientation's bar does, while the focus is in it */
+  const line = /** @type {HTMLFormElement} */ (document.getElementById('say'));
+  const written = /** @type {HTMLInputElement} */ (line.querySelector('input'));
   const visibility = el('visibility');
   const still = el('still');
   const momentum = el('momentum');
   const settings = [still, momentum, el('contrast'), el('large'), visibility];
   let timer = 0,
     waking = false;
+  const saying = () => root.classList.contains('say-open');
   function wake() {
     root.classList.remove('asleep');
     clearTimeout(timer);
-    if (visibility.value !== 'always' && panels.every(({ panel }) => panel.hidden))
+    if (visibility.value !== 'always' && !saying() && panels.every(({ panel }) => panel.hidden))
       timer = window.setTimeout(() => root.classList.add('asleep'), 4800);
   }
   function configure() {
@@ -68,15 +72,37 @@ export function instruments(canvas) {
   }
   function close() {
     for (const item of panels) set(item, false);
+    written.blur();
   }
   function open(name) {
     if (compact()) close();
+    if (name === 'orient') written.blur();
     set(
       panels.find((item) => item.name === name),
       true,
     );
   }
   el('scrim').onclick = close;
+  line.addEventListener('focusin', () => {
+    for (const item of panels) if (compact() || item.name === 'orient') set(item, false);
+    root.classList.add('say-open');
+    wake();
+  });
+  line.addEventListener('focusout', () => {
+    root.classList.remove('say-open');
+    wake();
+  });
+  // (what stands on the sheet, and its own button, would move from under the press if the sheet went at once)
+  const stays = (/** @type {Event} */ event) =>
+    event.target instanceof Element && event.target.closest('#say, .instrument') !== null;
+  window.addEventListener('pointerdown', (event) => void (saying() && !stays(event) && written.blur()), true);
+  window.addEventListener(
+    'mousedown',
+    (event) => {
+      if (saying() && stays(event) && event.target !== written) event.preventDefault();
+    },
+    true,
+  );
   for (const item of panels) {
     item.button.onclick = () => {
       if (!item.panel.hidden) return set(item, false);

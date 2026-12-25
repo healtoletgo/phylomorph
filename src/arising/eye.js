@@ -482,8 +482,8 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
     unpin();
   });
   const syncOther = otherControl(setMode);
-  // (what the picture moves up by: orient.css)
-  const push = () => document.body.style.setProperty('--bar', `${panel.hidden ? 0 : panel.offsetHeight}px`);
+  // (what the picture moves up by, while this is the sheet at the foot: orient.css)
+  const push = () => document.body.style.setProperty('--orient-height', `${panel.hidden ? 0 : panel.offsetHeight}px`);
   new MutationObserver(push).observe(panel, { attributeFilter: ['hidden'] });
   new ResizeObserver(() => {
     if (panel.hidden) return;
