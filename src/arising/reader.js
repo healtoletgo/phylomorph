@@ -1,0 +1,75 @@
+// @ts-check
+// What the language says, for the page: the scene's file with the lines added to it, read whole, so that a line's names, ranges
+// and errors are the scene's own and any kind of thing comes by the one path. All it answers follows from what it is asked, and
+// it keeps only the latest reading. The page asks it in a worker (reader-worker.js), for a scene takes tenths of a second to read.
+import { DiagError, diag } from '../landfall/form/diagnostics.ts';
+import { evaluate, isNamed, readLine, worldOf } from '../landfall/form/eval.ts';
+import { rockDrawn, wordsDrawn } from './drawn.ts';
+
+/** @typedef {import('./kept.js').Part} Part */
+/** @typedef {{words: any[], rocks: any[]}} Added what the layers draw besides the file's */
+/** @typedef {import('../landfall/form/eval.ts').Addition} Addition */
+/** @typedef {import('../landfall/form/eval.ts').Weather} Weather */
+/** @template {(...asked: any[]) => any} F @typedef {(...asked: Parameters<F>) => Promise<ReturnType<F>>} Asked */
+/** @typedef {ReturnType<typeof createReader>} Reader */
+/** what the page has of it: each answer comes when it comes @typedef {{[K in keyof Reader]: Asked<Reader[K]>}} Asks */
+
+/** a list without another's, each as often as it is there; they are the same if all they say is @param {any[]} all @param {any[]} less */
+function without(all, less) {
+  /** @type {Map<string, number>} */
+  const had = new Map();
+  for (const one of less.map((it) => JSON.stringify(it))) had.set(one, (had.get(one) ?? 0) + 1);
+  return all.filter((one) => {
+    const key = JSON.stringify(one);
+    const left = had.get(key) ?? 0;
+    if (left > 0) had.set(key, left - 1);
+    return left === 0;
+  });
+}
+/** a mistake a person can mend @param {string} problem @param {string} help */
+const mistake = (problem, help) => new DiagError(diag('not-yet', { start: 0, end: 0, line: 1, col: 1 }, problem, help));
+
+/** @param {string} source the scene's file @param {string} library */
+export function createReader(source, library) {
+  const end = source.lastIndexOf('}');
+  /** @param {string} lines */
+  function reading(lines) {
+    const scene = evaluate(source.slice(0, end) + lines + source.slice(end), {}, library);
+    return { lines, scene, world: /** @type {any} */ (worldOf(scene)) };
+  }
+  const base = reading('');
+  const told = Object.fromEntries(Object.entries(base.world).map(([name, value]) => [name, JSON.stringify(value)]));
+  let latest = base;
+  /** The scene with these parts. @param {Part[]} parts */
+  function sceneWith(parts) {
+    const lines = parts.map(({ line }) => `${line}\n`).join('');
+    if (lines === '') return base;
+    if (lines !== latest.lines) latest = reading(lines);
+    return latest;
+  }
+  return {
+    /** What a line says in the scene with these parts: a leaf, or a thing it adds.
+     * @param {Part[]} parts @param {Weather} now @param {string} line @returns {any} */
+    line: (parts, now, line) => readLine(sceneWith(parts).scene, now, line),
+    /** Whether the scene with these parts has the name already. @param {Part[]} parts @param {string} name */
+    named: (parts, name) => isNamed(sceneWith(parts).scene, name),
+    /** What the layers draw besides the file's when it has these parts; what no layer takes yet is a mistake.
+     * @param {Part[]} parts @returns {Added} */
+    added(parts) {
+      const { world } = sceneWith(parts);
+      const last = parts.at(-1)?.name;
+      for (const [name, value] of Object.entries(world)) {
+        if (name === 'words' || name === 'rocks' || JSON.stringify(value) === told[name]) continue;
+        if (name === 'notDrawn')
+          throw mistake(`Nothing draws “${last}”.`, 'Write words, a rock, or a form with a radius.');
+        const what =
+          name === 'plants' ? 'A plant' : name === 'people' ? 'A person' : `What changes the scene’s ${name}`;
+        throw mistake(`${what} can’t be added while the scene runs yet.`, `Write it in the scene’s file: ${last}.`);
+      }
+      return {
+        words: without(world.words, base.world.words).map(wordsDrawn),
+        rocks: without(world.rocks, base.world.rocks).map(rockDrawn),
+      };
+    },
+  };
+}

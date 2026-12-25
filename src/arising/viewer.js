@@ -753,9 +753,12 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   let saying = null;
   const kept = createKept(definition.id);
   const sayingFrom = () =>
-    import('./saying.js').then(({ createSaying }) =>
+    Promise.all([
+      ...[import('./saying.js'), import('./reading.js')],
+      ...[runtime.written.read(), runtime.written.library()],
+    ]).then(([{ createSaying }, { askReader }, source, library]) =>
       createSaying({
-        ...{ written: runtime.written, current: () => view, motion: play.motion, room: runtime.room, kept },
+        ...{ reader: askReader(source, library), current: () => view, motion: play.motion, room: runtime.room, kept },
         async show(added) {
           await runtime.furnished; // (what draws them is made by then)
           await runtime.show(added);

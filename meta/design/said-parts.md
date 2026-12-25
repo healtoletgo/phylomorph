@@ -25,8 +25,9 @@ A line that makes a thing is **added to the scene's own source**, and the scene 
   history, since it was said, and that it was removed is a line too.
 
 ## What it costs
-The first line takes 0.8 s on this Mac, in two halves with a picture between them; each after it 0.2 s, for where the scene's
-populations stand is kept from the first reading. With nothing added, nothing is loaded or read at the opening.
+The scene is read in a worker (`src/arising/reader.js`), so no picture waits on it. On this Mac the first line is answered in
+0.7 s and each after it in 0.1 s, and the longest wait between two pictures is about 60 ms. With nothing added, nothing is loaded
+or read at the opening. What the worker answers follows only from what it is asked, so one that fails is ended and replaced.
 
 ## Language check
 - Words: none new in the language. “Remove” is a new action's label; processes have “Stop”, notes have “Delete note”.

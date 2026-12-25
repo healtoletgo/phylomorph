@@ -2,7 +2,7 @@
 // Where there is room for a thing a line adds to the scene, before whoever says it, and how a thing that stands there is seen:
 // what it stands in, what hides it, and which way to look for it.
 import { project, wrap } from './lens.js';
-import { lettersOf, widthOf } from './words.js';
+import { widthOf } from './words.js';
 
 /** @typedef {{x: number, z: number, width: number, height: number, is: string, of: any}} Body something that stands on
  *   the land; `is`: what it is called; `of`: itself, as its layer has it */
@@ -12,7 +12,7 @@ import { lettersOf, widthOf } from './words.js';
 const LOOKS = 1 / 15;
 const far = (/** @type {{x: number, z: number}} */ { x, z }) => Math.hypot(x, z);
 /** how wide a thing is, metres: a line's letters, or about as wide as it is high @param {string | null} text @param {number} height */
-export const wideOf = (text, height) => (text === null ? 1 : widthOf(lettersOf(text))) * height;
+export const wideOf = (text, height) => (text === null ? 1 : widthOf(text)) * height;
 
 /**
  * @param {{canvas: HTMLCanvasElement, land: () => import('./ground.js').Ground | null, leafAlong: (way: number[]) => number,

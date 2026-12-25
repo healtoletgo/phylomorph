@@ -8,7 +8,7 @@
 
 - **The vision page is finished** and Shawn is happy with it: `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
-  `meta/vision-log.md`. Arising scores 1, 2, 2, 1, 2, 2.
+  `meta/vision-log.md`. Arising scores 1, 2, 2, 2, 2, 2.
 - **The site has a new look,** with seasons and hours that change (Vajra, ff1836e7): `meta/design/shore.md`. Vajra is done
   and holds no files. Left open: on wide windows the far-right mountains are a mirror image.
 - **Claude Code and Codex share one set of instructions, skills and reviewers,** and this note. `npm run agents` checks it.
@@ -27,19 +27,14 @@
 Rounds 2 and 3 are done, and so is the fourth review; what they left open is in `meta/vision-log.md`. Keep: one conversation,
 many views (Shawn, 2026-12-25). All that is typed and answered is a line in `messages.js`; what shows on screen is one of them.
 
-Round 4, from the fourth review:
+Round 4 is done. **Round 5, from the fifth review** (on top of `meta/vision-log.md`):
 
-- **Done, round 4's move 1:** a said line becomes a part of the scene, with a name, kept on the device (`meta/design/said-parts.md`).
-  Plants and people can't be added yet.
-- **Done, move 2:** the build says so when the scene places a plant or words in water or in a rock, and where it is clear near
-  by (`scripts/arising-meetings.ts`); a said line's answer says it too (`src/arising/room.js`).
-- **Done, move 3:** the scene opens with three breaths, `playing = [breathing { … }]` (`meta/design/opening-score.md`). Nothing
-  sounds before the first touch. The person's yoga isn't a score yet: no leaf plays a pose.
-- **Done, the faults:** a becoming's answer says what becomes what; over four stones say that they go as drops. A refused line
-  kept as a note stays in the history as that note, so that was left.
-- **The wild idea works:** with the letters hidden, midwinter's noon sun writes “here I am” on the snow. Long grass hides it.
-  Not built: how a scene says that a thing is only its shadow is a question for Orin.
-- **Next:** the fifth review, by a fresh reviewer (`meta/review.md`), logged with scores; then its moves.
+- **Done:** the picture no longer freezes as a thing is added: the language is read in a worker (`reader.js`, `reading.js`).
+- **Now:** move 1, plants take the path rocks take, both ways: said,
+  removed, and leaving in a becoming (`added.js`, `becoming.js` `goneFrom`).
+- **Then:** move 2, the breath belongs to the view and reads without a caption (its word goes to Orin); move 3, a said thing can
+  be changed under its own name; the faults; the wild idea, a breath only the grass and light show.
+- **Kept from round 4:** a shadow alone writes words on snow (tried, not built). The person's yoga isn't a score yet.
 
 ## Waiting for Shawn
 

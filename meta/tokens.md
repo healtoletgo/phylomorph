@@ -594,3 +594,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | What one says becomes a part: the design | 88,747 | vision |
 | 2026-12-25 | orin (Opus) | The same, as built | 81,237 | vision |
 | 2026-12-25 | orin (Opus) | `playing`: what a scene opens with | 76,111 | vision |
+| 2026-12-25 | orin (Opus) | Fifth review of Arising | 138,321 | vision |

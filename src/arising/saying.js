@@ -5,10 +5,9 @@
 // next line of the conversation (messages.js), after the line itself.
 //
 // The line is read in the world as it is now, or as it is coming to be, so what it leaves out stays as it was going to be. The
-// language itself reads it (form/eval.ts), so its ranges, units and errors are the scene's own. This file, the language and
-// its library come only when a first line is said.
+// language itself reads it (reader.js), so its ranges, units and errors are the scene's own. This file, the language and
+// its library come only when a first line is said. Lines are taken one at a time, in the order they were said.
 import { DiagError, diag, formatDiagnostic } from '../landfall/form/diagnostics.ts';
-import { readLine } from '../landfall/form/eval.ts';
 import { createAdded } from './added.js';
 import { kindOf, lengthOf } from './lengths.js';
 import { answered, happened, message, recalled, said, storyOf, told as toldAgain } from './messages.js';
@@ -75,31 +74,28 @@ const side = (thing, which, line) =>
 /** @typedef {{name: string, from: any, to: any}} Change how it is now, and how it will be, in the page's units */
 
 /**
- * @param {{written: {read: () => Promise<string>, library: () => Promise<string>}, current: () => any,
+ * @param {{reader: import('./reader.js').Asks, current: () => any,
  *   room: ReturnType<typeof import('./room.js').createRoom>, kept: ReturnType<typeof import('./kept.js').createKept>,
- *   show: (added: import('./added.js').Added) => Promise<void>,
+ *   show: (added: import('./reader.js').Added) => Promise<void>,
  *   motion: Pick<ReturnType<typeof import('./motion.js').createMotion>, 'weather' | 'coming'>,
  *   play: {can: (leaf: any) => boolean, sets: (leaf: any) => boolean, begin: (leaf: any) => string}}} page
  *   `show`: gives the layers what lines have added; `play.sets`: that a leaf only says how things are; `play.begin`: why it
  *   did not begin, or nothing
  */
-export async function createSaying({ written, current, room, kept, show, motion, play }) {
-  const [source, library] = await Promise.all([written.read(), written.library()]);
-  const added = await createAdded(source, library, show);
+export async function createSaying({ reader, current, room, kept, show, motion, play }) {
+  const added = createAdded(reader, show);
   /** the line being read @type {import('./messages.js').Message} */
   let reading;
   /** @param {string} label @param {{wrong?: boolean, more?: string}} [how] */
   const answer = (label, how) => answered(reading, label, how);
   /** Say a line. A mistake in it changes nothing. @param {string} line @param {typeof reading} by
-   * @returns {{changed: Change[]} | {began: string} | {began: null, why: string} | Promise<{added: string}>} */
-  function say(line, by) {
+   * @returns {Promise<{changed: Change[]} | {began: string} | {began: null, why: string} | {added: string}>} */
+  async function say(line, by) {
     const seen = Object.fromEntries(NAMES.map((name) => [name, current()[name]]));
     const going = { ...seen, ...motion.coming() };
     const part = /^\s*part\s+(\w+)\s*=\s*/.exec(line);
-    const leaf = /** @type {any} */ (
-      readLine(added.scene(), inMetres(going), part ? line.slice(part[0].length) : line)
-    );
-    if (leaf.adds) return inTurn(() => add(leaf, line, part, by));
+    const leaf = await reader.line(added.parts(), inMetres(going), part ? line.slice(part[0].length) : line);
+    if (leaf.adds) return add(leaf, line, part, by);
     if (part)
       throw mistaken(
         `“${part[1]}” would be a ${leaf.name}, which happens and doesn’t stand anywhere.`,
@@ -108,7 +104,7 @@ export async function createSaying({ written, current, room, kept, show, motion,
     const its = forPage(leaf);
     return its.weather ? weather(seen, going, its.weather) : other(its, line);
   }
-  /** the last change to what is added: one at a time, for each begins from what the one before left */
+  /** the last line, or change to what is added: one at a time, for each begins from what the one before left */
   let last = Promise.resolve();
   /** @template T @param {() => Promise<T>} change @returns {Promise<T>} */
   function inTurn(change) {
@@ -128,38 +124,34 @@ export async function createSaying({ written, current, room, kept, show, motion,
   /** Add a part to the scene. @param {import('../landfall/form/eval.ts').Addition} thing @param {string} line
    * @param {RegExpExecArray | null} part @param {typeof reading} by */
   async function add(thing, line, part, by) {
-    try {
-      if (!room.ready()) throw mistaken('The scene is still loading.', 'Say it again when it is there.');
-      let { next, parts: known } = kept.read();
-      const free = (/** @type {string} */ it) => added.free(it) && !known.some(({ name: old }) => old === it);
-      let name = part?.[1] ?? `${thing.adds}${next}`;
-      if (part && !free(name)) throw mistaken(`There is a “${name}” already.`, 'Write another name for it.');
-      while (!part && !free(name)) name = `${thing.adds}${++next}`;
-      let made = (part ? line.slice(part[0].length) : line).trim();
-      if (!thing.placed) {
-        const at = room.find(thing, current());
-        const [away, way] = [Math.hypot(at.x, at.z), (Math.atan2(at.x, -at.z) * 180) / Math.PI];
-        const worked = `where = @${short((way + 360) % 360)}°/${short(away)}m${thing.height === null ? `; height = ${short(at.height)}m` : ''}`;
-        const open = /[;\s]*\}$/;
-        made = /\{\s*\}$/.test(made) ? made.replace(/\{\s*\}$/, `{ ${worked} }`) : made.replace(open, `; ${worked} }`);
-      }
-      const whole = `part ${name} = ${made}`;
-      const one = { name, line: whole, time: by.time };
-      const { fresh, unkept } = await have([...added.parts(), one], (was) => ({
-        ...{ next: part ? next : next + 1, parts: [...was.parts, one] },
-      }));
-      if (!fresh[0]) throw mistaken(`“${name}” adds nothing that shows.`, 'Write a thing with a place and a height.');
-      by.part = { name, remove: () => inTurn(() => remove(name)) };
-      const seen = seenThere(fresh, thing.text);
-      answered(
-        by,
-        [`${thing.text === null ? name : `“${thing.text.trim()}”`} ${seen}`, whole, unkept].filter(Boolean).join('\n'),
-      );
-      return { added: name };
-    } catch (error) {
-      wrongWith(error, by);
-      throw error;
+    if (!room.ready()) throw mistaken('The scene is still loading.', 'Say it again when it is there.');
+    let { next, parts: known } = kept.read();
+    const free = async (/** @type {string} */ it) =>
+      !known.some(({ name: old }) => old === it) && !(await reader.named(added.parts(), it));
+    let name = part?.[1] ?? `${thing.adds}${next}`;
+    if (part && !(await free(name))) throw mistaken(`There is a “${name}” already.`, 'Write another name for it.');
+    while (!part && !(await free(name))) name = `${thing.adds}${++next}`;
+    let made = (part ? line.slice(part[0].length) : line).trim();
+    if (!thing.placed) {
+      const at = room.find(thing, current());
+      const [away, way] = [Math.hypot(at.x, at.z), (Math.atan2(at.x, -at.z) * 180) / Math.PI];
+      const worked = `where = @${short((way + 360) % 360)}°/${short(away)}m${thing.height === null ? `; height = ${short(at.height)}m` : ''}`;
+      const open = /[;\s]*\}$/;
+      made = /\{\s*\}$/.test(made) ? made.replace(/\{\s*\}$/, `{ ${worked} }`) : made.replace(open, `; ${worked} }`);
     }
+    const whole = `part ${name} = ${made}`;
+    const one = { name, line: whole, time: by.time };
+    const { fresh, unkept } = await have([...added.parts(), one], (was) => ({
+      ...{ next: part ? next : next + 1, parts: [...was.parts, one] },
+    }));
+    if (!fresh[0]) throw mistaken(`“${name}” adds nothing that shows.`, 'Write a thing with a place and a height.');
+    by.part = { name, remove: () => inTurn(() => remove(name)) };
+    const seen = seenThere(fresh, thing.text);
+    answered(
+      by,
+      [`${thing.text === null ? name : `“${thing.text.trim()}”`} ${seen}`, whole, unkept].filter(Boolean).join('\n'),
+    );
+    return { added: name };
   }
   /** What one needs to know of how things stand there. @param {any[]} things @param {string | null} text */
   function seenThere(things, text) {
@@ -269,17 +261,21 @@ export async function createSaying({ written, current, room, kept, show, motion,
   const read = (line, by) => {
     if (typeof line !== 'string')
       throw new TypeError(`say needs a line of the language, not ${typeof line}. Write 'weather { mist = 0.6 }'.`);
-    reading = by ?? said(line);
-    try {
-      return say(line, reading);
-    } catch (error) {
-      wrongWith(error, reading);
-      if (!(error instanceof DiagError)) throw error;
-      const { message: problem, help, span } = error.diag;
-      throw Object.assign(new Error(formatDiagnostic(error.diag), { cause: error }), {
-        ...{ problem, help, line: span.line, col: span.col },
-      });
-    }
+    const it = by ?? said(line);
+    return inTurn(async () => {
+      reading = it;
+      try {
+        return await say(line, it);
+      } catch (error) {
+        wrongWith(error, it);
+        if (error instanceof Mistake) throw Object.assign(error, { problem: error.message, help: error.message });
+        if (!(error instanceof DiagError)) throw error;
+        const { message: problem, help, span } = error.diag;
+        throw Object.assign(new Error(formatDiagnostic(error.diag), { cause: error }), {
+          ...{ problem, help, line: span.line, col: span.col },
+        });
+      }
+    });
   };
   // (before any line is read: it may use their names, and is kept beside them)
   await inTurn(again);

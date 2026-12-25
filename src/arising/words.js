@@ -68,11 +68,9 @@ function half(v) {
   return (v < 0 ? 0x8000 : 0) | ((power + 15) << 10) | rest;
 }
 
-/** The letters' shape: how far each place is from their edge, in MARGINs, under 0 inside. @param {string} text */
-export function lettersOf(text) {
-  const canvas = document.createElement('canvas');
-  const pen = canvas.getContext('2d', { willReadFrequently: true });
-  if (!pen) throw new Error('Words: this browser gave no 2D canvas to shape the letters on.');
+/** How letters lie, before any is drawn: their lines, each one's own size, and the picture they need.
+ * @param {string} text @param {CanvasRenderingContext2D} pen */
+function laidOut(text, pen) {
   const lines = text.split('\n').map((line) => line.trim());
   pen.font = FONT;
   const sizes = lines.map((line) => pen.measureText(line));
@@ -82,8 +80,29 @@ export function lettersOf(text) {
   const wide = Math.max(...sizes.map((one) => one.actualBoundingBoxRight + one.actualBoundingBoxLeft));
   const scale = LINE / 100;
   const tall = (top + foot + 125 * (lines.length - 1)) * scale;
-  canvas.width = Math.ceil(wide * scale) + 2 * MARGIN;
-  canvas.height = Math.ceil(tall) + 2 * MARGIN;
+  const [width, height] = [Math.ceil(wide * scale) + 2 * MARGIN, Math.ceil(tall) + 2 * MARGIN];
+  return { lines, sizes, top, scale, tall, width, height };
+}
+function penOf() {
+  const canvas = document.createElement('canvas');
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  if (!pen) throw new Error('Words: this browser gave no 2D canvas to shape the letters on.');
+  return { canvas, pen };
+}
+/** what measures letters, for as long as the page is @type {CanvasRenderingContext2D | null} */
+let measure = null;
+/** How wide words are, in their height: only measured, for whoever looks for room asks it over and over. @param {string} text */
+export function widthOf(text) {
+  measure ??= penOf().pen;
+  const { width, tall } = laidOut(text, measure);
+  return (width - 2 * MARGIN) / tall;
+}
+
+/** The letters' shape: how far each place is from their edge, in MARGINs, under 0 inside. @param {string} text */
+export function lettersOf(text) {
+  const { canvas, pen } = penOf();
+  const { lines, sizes, top, scale, tall, ...picture } = laidOut(text, pen);
+  Object.assign(canvas, picture);
   if (canvas.width > 4096 || canvas.height > 4096)
     throw new Mistake(`“${text.slice(0, 40)}…” is too long to stand in the scene. Write fewer words.`);
   pen.font = FONT;
@@ -101,9 +120,6 @@ export function lettersOf(text) {
   const field = Uint16Array.from(out, (far, i) => half(Math.max(-1, Math.min(1, (far - deep[i]) / MARGIN))));
   return { field, width, height, tall };
 }
-
-/** how wide words are, in their height @param {ReturnType<typeof lettersOf>} letters */
-export const widthOf = ({ width, tall }) => (width - 2 * MARGIN) / tall;
 
 /** a standing word's numbers, `Words` in WGSL @param {ReturnType<typeof lettersOf>} letters
  * @param {{x: number, z: number, height: number, colour: number[], roughness: number}} one @param {any} land */

@@ -3,6 +3,41 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-25 · 23607f4d · the fifth entry
+
+**Slightly closer: said things now join, last and become. The opening gained an animated guide, not a body.** By a fresh
+Orin. Scores 1, 2, 2, 2, 2, 2 (before: 1, 2, 2, 1, 2, 2).
+
+- 1, opening: a flat orange ball covers “here”, and only a caption says it is breath. Turn away and the ball stays behind
+  while the caption follows. A 2: it stays with you, and reads without the caption.
+- 2, said: a memory is named, stands after a reload and becomes stars. It can't be changed. A 3: an unprepared wish works,
+  and a said thing can be changed.
+- 3, becoming: a birch still makes gold beads; `goneFrom` knows only rocks, words and the river. A 3: a tree goes too, with
+  its shadow.
+- 4, meeting (1 → 2): “in rock” is answered “in something round”. A 3: a bare birch stands. Today it is refused for height,
+  then crownWidth, then crownBase.
+- 5, language: a lantern is still refused, for want of `max`. A 3: it can be written from the errors alone.
+- 6, work: 60 pictures a second, 0 with motion reduced, 1.1 s, 83 programs, 6.3 MB. Evaluator 3,526 to 3,580 lines. **“A line
+  takes 0.2 s” (3c93c7f7) isn't what one sees:** adding froze the picture 0.6 to 1.4 s.
+
+**In the way:** only words and rocks can change while it runs, so plants can't be said or leave.
+
+**Moves:** 1, plants take the path rocks take, both ways, first with sizes in the prelude. Done when `part b = paperBirch {}`
+stands, and `becoming { from = b; to = stars }` leaves neither tree nor shadow. 2, a form may belong to the view, the breath
+first. Done when, after `view { pan = 100° }`, the breath is still before you with no visible caption, and screen readers still
+hear it. 3, said things can be changed. Done when “remember” becomes “we swam here” in place, under the same name, after a
+reload too. **Wild idea:** draw no breath; grass and light lean with it. Yes if a stranger, untold, breathes along. **Stop:**
+building to a review's wording; more features for words. Four rounds in, no agent has lived in the scene.
+
+**Faults:** errors from added things reach the caller without `help` (`saying.js:161`); `processes.js:151` still says “becoming
+began.” beside the new answer; `npm run vision -- --try` accepts a birch in the river, for it never runs the meeting check;
+words placed half lost in grass, and the answer didn't say so; “rain” is asked if it means “plain”; `matter = matter(…)` in a said
+line: “a matter cannot be called”.
+
+**Probes new here:** `view { pan = 100°; tilt = 0°; fov = 50° }` during the opening breath: the caption only. `part b = paperBirch {
+where = @N/14m }`: refused for three sizes in turn. `memory { text = "changed" }`: adds a second, “in other words”. `part second =
+words { text = "again" }`, timing pictures: a gap of 1.4 s. Not checked: a phone, sound, `npm run bench`, the snow shadow, Remove.
+
 ## 2026-12-25 · d2a40e60 · the fourth entry
 
 **Closer, in what can be said and in one becoming. Ideas 1, 4 and 6 stand still.** Two rounds went to one kind of thing:
