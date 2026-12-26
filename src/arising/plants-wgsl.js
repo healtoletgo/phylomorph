@@ -5,7 +5,7 @@
 import { BARK_M } from './bark-wgsl.js';
 import { MIST } from './mist.js';
 import { NOISE } from './noise.js';
-import { MATTERS_WGSL } from './plant-looks.js';
+import { MATTERS_WGSL } from './plant-looks.ts';
 import { RING } from './ring.js';
 
 /** a limb no plant in sight has */
@@ -141,7 +141,7 @@ struct Lit {
   sideA: u32,     // the way across it at each end (wayIn)
   sideB: u32,     // (foliage: how far its middle is from the Eye, in the order they are listed)
   // first 32 x its bark's picture + its own picture + 2, and 128 x (wood: its plant; foliage: its share of a pixel, of 65535);
-  // wood: which of all the matters it is of, the air before it, and metres over the plant's foot at a and up its strand, each / 64;
+  // wood: which of all the matters it is of, the air before it, and metres up its strand;
   // foliage: how it lies (threeIn: toward the sun, up, and its length)
   look: vec4u,
   // colours; wood: the sun's light at each end, the sky's at each;
@@ -190,7 +190,7 @@ struct Piece {
 /** what of a piece its last number says: which picture of bark it has, which of its plant's matters it is of */
 fn barkOf(last: f32) -> u32 { return u32(last / 64.0) & 3u; }
 fn matterOf(last: f32) -> u32 { return u32(last / 256.0); }
-/** What each plant is of is the scene's (plant-looks.js). Whether a shoot is one of those that fall: */
+/** What each plant is of is the scene's (plant-looks.ts). Whether a shoot is one of those that fall: */
 fn sheds(matter: u32, shoot: f32) -> bool { return fract(shoot * 13.37) < matters[matter].falls; }
 /** how far a shoot of a plant that sheds its leaves is out: each opens in its own week and falls in its own */
 fn opened(shoot: f32, season: Season) -> f32 { return smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf); }`;
@@ -430,7 +430,7 @@ fn pieceOf(place: u32) -> u32 {
     sideA = normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0));
     sideB = normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0));
     o.look = vec4u(which + 128u * number, of_, paintIn(0.5 * (one.air + two.air)),
-      pack2x16snorm(vec2f(a.y - foot.y, piece.on.w % 64.0) / 64.0));
+      bitcast<u32>(piece.on.w % 64.0));
     o.light = vec4u(paintIn(one.sun), paintIn(two.sun), paintIn(one.sky), paintIn(two.sky));
     o.rest = pack4x8unorm(vec4f(0.0, 0.0, fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1)))));
   }
@@ -526,8 +526,8 @@ fn cornerOf(id: u32, number: u32) -> Corner {
   if picture < 0 {
     let px = pixelSize() * length((*l).a + 0.5 * way);
     across = c.x * (max(wide, 0.5 * px) + 0.5 * px);
-    let up = 64.0 * unpack2x16snorm((*l).look.w);
-    uv = vec2f(across, select(up.y + c.y * length(way), up.x + c.y * way.y, picture == -2));
+    let up = select(bitcast<f32>((*l).look.w) + c.y * length(way), end.y - plants[(*l).look.x >> 7u].foot.y, picture == -2);
+    uv = vec2f(across, up);
   }
   var clip = clipOf(turned(end + side * across));
   if picture >= 0 && clip.z < 1.0 { clip.z = leafDepth(number); }
@@ -583,7 +583,7 @@ fn seenAt(c: Corner) -> Seen {
   let wide = mix(ends.x, ends.y, t);
   let least = max(wide, 0.5 * px);
   v.widths = vec3f(least, px, wide / least);
-  v.high = 64.0 * unpack2x16snorm(look.w).x + t * way.y;
+  v.high = at.y - plants[look.x >> 7u].foot.y;
   v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), f32(look.x >> 7u));
   let x = clamp(v.uv.x / v.widths.x, -1.0, 1.0);
   v.tint = strandAt(look.x >> 7u, look.y, x, normalize(v.side), normalize(way), v.toEye, v.high, 2.0 * wide, px);

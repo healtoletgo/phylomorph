@@ -3,7 +3,7 @@ import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { MORE_MATTERS, mattersOf, programsOf } from './plant-looks.js';
+import { MORE_MATTERS, mattersOf, programsOf } from './plant-looks.ts';
 import { inOrder } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { createMirroredTrees, mirroredTrees } from './plants-mirrored.js';
@@ -296,7 +296,7 @@ function drawnLayout(device) {
       ...[3, 4].map((binding) => ({ binding, visibility: FRAGMENT, sampler: {} })),
       { binding: 5, visibility: VERTEX, buffer: {} },
       { binding: 6, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
-      { binding: 7, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } },
+      { binding: 7, visibility: VERTEX | FRAGMENT, buffer: { type: 'read-only-storage' } },
       { binding: 8, visibility: FRAGMENT, buffer: {} },
     ],
   });

@@ -2622,7 +2622,16 @@ const FROM: Record<string, (level: number, height: number) => number> = {
   'spot.width': (x) => 0.002 + x,
   'spot.finest': (x) => 1e-4 + 0.2 * x,
 };
-const SOLID = 'A strand lets no light by, and its matter does.';
+/** a strand is solid: no light goes through it */
+function solidOf(lets: readonly Color[], at: Span): void {
+  if (lets.some((end) => end.of.some((n) => n.code !== undefined || n.v !== 0)))
+    fail(
+      'type-mismatch',
+      at,
+      'A strand lets no light by, and its matter does.',
+      'Write a matter whose last part is 0.',
+    );
+}
 /** the one matter that a shoot or a strand is of, as what draws it can */
 function bareOf(on: 'shoot' | 'strand', made: Value, at: Span): Matter {
   const eg = 'matter = (spot) => matter(along(foliage.color, spot.plantChance), 0.8, 0)';
@@ -2641,7 +2650,7 @@ const TRIED = 64;
 /**
  * How a shoot or a strand looks, from the `matter` of `o`, itself or its plant `one`: lines of a program for the
  * graphics chip, which give its colour and the light it lets by. Its plant's height, foliage and autumn have names
- * there (plant-looks.js), so plants that say the same share them. `closed`: what else is each plant's own, not to
+ * there (plant-looks.ts), so plants that say the same share them. `closed`: what else is each plant's own, not to
  * be read there yet. And what tries it for a plant so high, in metres.
  */
 function lookOf(
@@ -2681,8 +2690,7 @@ function lookOf(
       const made = v.t === 'fn' ? settled(applied(v, [spot], at)) : v;
       const m = bareOf(on, made, at);
       const [color, lets] = ['color', 'transmission'].map((part) => partOf(m, part) as Color | Colors);
-      if (on === 'strand' && !(lets?.t === 'color' && lets.of.every((n) => n.code === undefined && n.v === 0)))
-        return fail('type-mismatch', at, SOLID, 'Write a matter whose last part is 0.');
+      if (on === 'strand') solidOf(m.transmission, at);
       return [color, lets].map((part) => along(part as Value, plantChance));
     } finally {
       apart = before;
@@ -2765,20 +2773,18 @@ function madeOf(
   const matterOn = (on: 'shoot' | 'strand', o: Obj): PlantMatter => {
     const says = Boolean(lookup(o, 'matter')?.expr);
     // (a strand that doesn't say is of its plant's foliage, and a shoot of its plant's own matter)
-    if (!says && on === 'strand') return plainOf(foliage);
+    if (!says && on === 'strand') {
+      const its = read(v, 'foliage', from);
+      if (its.t === 'matter') solidOf(its.transmission, from);
+      return plainOf(foliage);
+    }
     if (!says && mine) return mine;
     const its = says ? o : planted;
     const at_ = lookup(its, 'matter')?.span ?? from;
     const m = read(its, 'matter', from);
     let made: PlantMatter;
     if (isPlain(m)) {
-      if (
-        on === 'strand' &&
-        lightOf(m.transmission)
-          .flat()
-          .some((x) => x !== 0)
-      )
-        fail('type-mismatch', at_, SOLID, 'Write a matter whose last part is 0.');
+      if (on === 'strand') solidOf(m.transmission, at_);
       made = plainOf(endedOf(bareOf(on, m, at_)));
     } else {
       const { program, tries } = lookOf(on, its, planted, closed, from);

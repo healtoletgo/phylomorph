@@ -231,7 +231,7 @@ stopped falling. Then, for fewer ideas:
 Shawn asked for it, and during it: **simplicity far before performance; prefer common mechanisms.**
 
 - **Each thing a plant is made of is one entry in one list:** a program, and the colours it reads. A plain colour is the one shared program. The
-  whole scene's plants are 32 entries and 4 programs. A piece has the number of its entry, and there is no limit to a plant's.
+  whole scene's plants are 20 entries and 4 programs (equal ones have one place). A piece has the number of its entry, and there is no limit to a plant's.
 - **Every strand is painted at each pixel by one function,** plain or not, on the tree and in the water. A shoot is by the piece, as before.
 - **Gone:** a look's `matter` beside its `more`, the list of two kinds, the blank colours and the -1 for "none", at most two more matters, and the
   graphics code's hidden rule that a smooth blade is straw at its foot: the reed says that itself now (`blade`).
@@ -240,6 +240,15 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
 - **Speed on this Mac,** against the build before the trial, two runs each in turn: plants 0.95 ms and 0.89, 6% more, past the 5% set at the start.
 - **Shawn's iPhone, on part 2** (`ba7236a6`, one run, not in turn with the old build): plants 3.75 ms (limit 3.8), the first view 21.73 (limit
   22.3), all there after 2.5 s (limit 2.4). The zoom on the far hill was 29.71 against 26.96. Its median frame was again 33 ms.
+- **Orin's reading of it** found one fault that blocked, mended: a strand that says nothing silently dropped the light its plant's foliage lets by.
+  Mended too: the list's order was written in two places, equal lists took room twice, and a height on a strand stopped at 64 m without a word.
+- **Orin's design for the rock and the person:** a rock's `matter` first, by itself, in `rocks.js` and `bending.js` together, with a spot's `height`,
+  `upward`, `finest` and `season`; then the person's `skin` and `clothes`, by the place at rest. One table says what each kind of spot has. A chance
+  of the whole form would be one word (`formChance`, in place of `plantChance`) with one source, the form's `number`: that recolours trees that
+  stand, so it is Shawn's to decide. Second paths left, to remove later: what falls has its own mix of `autumn`; the bark's own marks and
+  colours are in the graphics code; a strand can't let light by.
+- **Shawn, having been asked whether the gold lines look right as the birch moves on his iPhone:** "yep it looks good, go ahead". So a rock and a
+  person come next.
 
 ## After the trial: Rust or TypeScript?
 

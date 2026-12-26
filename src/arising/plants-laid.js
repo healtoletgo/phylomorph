@@ -82,7 +82,7 @@ function hiding({ plants, reach }, land) {
 
 /**
  * Every plant that stands on this land, the farthest first.
- * @param {{plants: any[], looks: import('./plant-looks.js').Look[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked
+ * @param {{plants: any[], looks: import('../language/eval.ts').Look[], layout: ArrayLike<number>, heights: Float32Array, eye: number, water: Float32Array}} asked
  * @param {{few?: boolean}} [how] `few`: one worker does, and the leaves' pictures are there already
  */
 export async function layPlants(asked, { few = false } = {}) {

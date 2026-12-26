@@ -2,7 +2,7 @@
 // the growth and a leaving make of each; and where a way meets a leaf (plants.js draws them).
 import { ease } from './curves.js';
 import { Mistake } from './mistake.ts';
-import { MORE_MATTERS, mattersIn, mattersOf, programsOf } from './plant-looks.js';
+import { MORE_MATTERS, mattersIn, mattersOf, programsOf } from './plant-looks.ts';
 import { together } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { mirroredTrees } from './plants-mirrored.js';
@@ -98,7 +98,7 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
   };
   const { all, wood } = laid;
   const room = mattersOf(things.looks).length + MORE_MATTERS;
-  /** how the plants look, the file's and then what is added @type {import('./plant-looks.js').Look[]} */
+  /** how the plants look, the file's and then what is added @type {import('../language/eval.ts').Look[]} */
   let known = [...things.looks];
   /** the programs of their matters that what draws them has */
   let programs = programsOf(known);

@@ -2,6 +2,7 @@
 // Eye, sorted once, the farthest first. This is a worker: a forest takes seconds. plants.js sends it the plants and the
 // land's heights; it answers with the pieces laid out for the shader, and the leaves' pictures.
 
+import type { Look } from '../language/eval.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 import {
@@ -9,7 +10,6 @@ import {
   byDistance,
   crownOf,
   drawPicture,
-  type Kin,
   PICTURES,
   type Piece,
   plantOf,
@@ -208,7 +208,7 @@ function outlineOf(data: Uint8ClampedArray, picture: number): number[] {
 /** what plants.js asks for: the plants as the scene has them, and the land they stand on (radial.js, shape.js) */
 interface Asked {
   plants: Shown[];
-  looks: Kin[];
+  looks: Look[];
   layout: Float64Array;
   heights: Float32Array;
   eye: number;

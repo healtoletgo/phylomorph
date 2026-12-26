@@ -21,7 +21,7 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 `meta/history/2026-12-26-lean-and-loud/trial.md`; his iPhone's numbers before it are in `iphone-baseline.md` beside that. The language (`later.ts`)
 writes the graphics code. A matter is one kind inside, and a plant's, a shoot's or a strand's may be a function of the spot: gold lines run on a
 birch's bark (“Part 2”). **Shawn: simple ideas far before fewer lines; no line limit for now.** **Then: simplicity far before
-performance, common mechanisms by preference.** One list of matters is built (“Part 3”). Next: a rock and a person by it.
+performance, common mechanisms by preference.** He likes the gold lines. One list of matters (“Part 3”) is live. Next: a rock's `matter`, then a person's.
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 

@@ -1,16 +1,17 @@
 // Which of the scene's plants stand on this land, and where their feet are: the plants' shapes and the meadow both read it.
-import type { Kin, Plant, Standing } from './plant-shapes.ts';
+import type { Look } from '../language/eval.ts';
+import { placed } from './plant-looks.ts';
+import type { Plant, Standing } from './plant-shapes.ts';
 
 /** `written`: the scene places it itself, so it stands there whatever the ground; the others only where the ground suits */
 export type Given = Plant & { written?: boolean };
-/** a plant as the page has it: `look` is its number in the list of looks (plant-looks.js) */
+/** a plant as the page has it: `look` is its number in the list of looks (plant-looks.ts) */
 export type Shown = Omit<Given, 'look' | 'given'> & { look: number; given?: Given['given'] };
 /** Plants with what those of their form share, and the place of its first matter in the list of them all. */
-export function withLooks(plants: readonly Shown[], looks: readonly Kin[]): (Given & { matters: number })[] {
-  const first = [0];
-  for (const [i, { matters }] of looks.entries()) first.push((first[i] as number) + matters.length);
+export function withLooks(plants: readonly Shown[], looks: readonly Look[]): (Given & { matters: number })[] {
+  const { first } = placed(looks);
   return plants.map((one) => ({
-    ...{ ...one, given: one.given ?? {}, look: looks[one.look] as Kin, matters: first[one.look] as number },
+    ...{ ...one, given: one.given ?? {}, look: looks[one.look] as Look, matters: first[one.look] as number },
   }));
 }
 

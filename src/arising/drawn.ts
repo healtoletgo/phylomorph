@@ -94,7 +94,7 @@ export const formDrawn = ({ regions, ...form }: World['forms'][number]) => ({
     .map(({ x, z, r, on }) => ({ x: cm(x), z: cm(z), r: cm(r), on })),
 });
 
-/** A plant, with how it looks: many share one, and the build and the page number them (plant-looks.js). */
+/** A plant, with how it looks: many share one, and the build and the page number them (plant-looks.ts). */
 export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown) {
   const five = (ends: Ends) => ends.map((c) => c.map((x) => Number(x.toPrecision(5))));
   const matter = ({ color, transmission }: Look['foliage']) => ({

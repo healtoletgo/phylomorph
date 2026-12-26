@@ -5,11 +5,12 @@
 // it (the picture takes the steep and the snowy ground off it), and the bare ground, the small stones and the flowers all
 // read that here. It is worked out when the scene is compiled (scripts/arising-cover.ts): half a million points.
 // The stones are placed and shaped by Landfall's own code (src/arising/stone-forms.ts); stones.js draws them.
+import type { Look } from '../language/eval.ts';
 import { evalField, type Node, standsWhere } from '../language/field.ts';
 import { hash3, STREAM, streamSalt } from '../language/hash.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
-import { type Kin, ROOTS } from './plant-shapes.ts';
+import { ROOTS } from './plant-shapes.ts';
 // @ts-expect-error (the same)
 import { columns, du, r0, rings, sea } from './radial.js';
 import type { Rock } from './rock-shapes.ts';
@@ -30,7 +31,7 @@ export interface Asked {
   /** in Landfall's coordinates (z south) */
   rocks: (Omit<Rock, 'color'> & { colour: Rock['color'] })[];
   plants: Shown[];
-  looks: Kin[];
+  looks: Look[];
   /** the grass is pressed down where they are, as it is round a small rock, and the small stones are out of their way */
   people: { x: number; z: number; width: number }[];
   /** the water's level at each point of the grid, metres, as the heights are laid; none while there is no river */
