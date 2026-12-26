@@ -143,8 +143,9 @@ fn landscape(
                 land::tint(a, p, seen),
                 a.input3(SEASON, "season: the grass's colour"),
             );
-            let shown = |lean| grass::stand(a, meadow, ray, reach, lean, tint, way, sunlit, fill, direct);
-            let steady = shown(grass::steady(a, &frame));
+            let slope = grass::slope(a, p, wide);
+            let shown = |lean| grass::stand(a, meadow, ray, reach, lean, slope, tint, way, sunlit, fill, direct);
+            let steady = shown(grass::steady(a, &frame, p, wide));
             let walks = a.mul(share, open);
             let mean = a.when(a.less(c(0.01), walks), steady, || {
                 a.mix(steady, shown(grass::lean(a, &frame, p, wide)), open)
@@ -195,6 +196,7 @@ fn unshadowed(_: [[f32; 3]; 3]) -> [f32; 3] {
 /// The shadow map's readers (shadow.wgsl), their texture and sampler at these bindings; the people's light pictures are
 /// at the same three for everyone (src/arising/shadow.js, PEOPLE).
 fn shadow_code(texture: usize) -> String {
+    // (the stirs are at one binding for everyone too: src/arising/stirs.js)
     format!(
         "@group(0) @binding({texture}) var shadow_map: texture_2d<f32>;\n@group(0) @binding({}) var shadow_filter: sampler;\n\
          @group(0) @binding(20) var people_light: texture_depth_2d_array;\n\
@@ -202,7 +204,7 @@ fn shadow_code(texture: usize) -> String {
          @group(0) @binding(22) var lit_people: texture_2d<f32>;\n{}{}",
         texture + 1,
         crate::radial::constants(),
-        include_str!("shadow.wgsl")
+        [include_str!("shadow.wgsl"), include_str!("stirs.wgsl")].concat()
     )
 }
 
@@ -456,7 +458,7 @@ impl Mountains {
             drawn.function_with("drawn_", 3),
             lens.function_with("project_", 4),
             [day::DISPLAY, light::BY_NIGHT].concat(),
-            self.meadow.code(self.ground.seed),
+            self.meadow.code(self.ground.seed) + &format!("const GRASS_SHEEN = {:?};\n", grass::SHEEN),
             concat!(
                 include_str!("blades.wgsl"),
                 include_str!("flower_shapes.wgsl"),
@@ -514,6 +516,7 @@ impl Mountains {
             + &cover::code(4 + light::NAMES.len(), self.ground.seed)
             + day::DISPLAY
             + light::BY_NIGHT
+            + &format!("const GRASS_LEAN = {:?};\n", grass::GRASS_LEAN)
             + include_str!("light.wgsl")
     }
     /// What `lightCode` reads this picture: the view, then each function's values, one block a binding.

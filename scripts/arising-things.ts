@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { formDrawn, plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
 import { WAVE_TILES, wavesOf } from '../src/arising/waves.ts';
 import type { WhitewaterStroke } from '../src/arising/whitewater.ts';
-import type { Grown, Person, Seed } from '../src/language/eval.ts';
+import type { Grown, Person, Seed, Stir } from '../src/language/eval.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
 import { forPage, rehearse } from './arising-leaves.ts';
@@ -36,6 +36,7 @@ export async function things(): Promise<{
     plants: unknown[];
     looks: unknown[];
     rocks: unknown[];
+    stirs: Stir[];
     words: unknown[];
     people: Shown[];
     water: Water;
@@ -83,6 +84,7 @@ export async function things(): Promise<{
     looks: [...looks.keys()].map((said) => JSON.parse(said)),
     words: w.words.map(wordsDrawn),
     rocks: w.rocks.map(rockDrawn),
+    stirs: w.stirs,
   };
   // (from the numbers as the page gets them)
   const covered = await cover({ ...json, strokes: json.water.strokes });

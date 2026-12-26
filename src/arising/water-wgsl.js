@@ -207,6 +207,7 @@ struct Water {
 @group(2) @binding(0) var hits: texture_2d<f32>;
 ${grid()}
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
+fn north2(p: vec2f) -> vec2f { return vec2f(p.x, -p.y); }
 fn wvN(p: vec2f, stream: u32) -> f32 { return vnoise(p, streamSalt(water.seed.x, stream)); }
 
 fn breaker(p: vec2f) -> f32 {
@@ -362,7 +363,11 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   let here = north(vec3f(xz.x, level, xz.y));
   // cat's paws: the ripples rise and fall with the gusts (the one wind)
   let gust = clamp(0.25 + 0.75 * length(windAt(here, fp)) / max(water.wind.z, 1e-3), 0.3, 1.8);
-  let moved = surf(xz, fx, fy, fp, gust, flow) + ringsAt(xz, fp);
+  // what is painted there (stirs.wgsl) carries the ripples as the current does, tilts the surface, and calms its own waves
+  let stirred = stirredAt(here.xz, fp);
+  let own = surf(xz, fx, fy, fp, gust, flow + north2(stirred.flow));
+  let moved = vec3f(own.xy * stirred.left + north2(stirred.slope), own.z * stirred.left * stirred.left + stirred.unseen)
+    + ringsAt(xz, fp);
   let slope = moved.xy;
   let rough = moved.z + wrough * wrough;
   let sd = sqrt(rough);

@@ -18,6 +18,7 @@
 // evaluation is lazy, so `check` forces every member and that is the checker.
 
 import { BARK_PICTURES, type Kin, type Plant, plantOf, SHOOT_PICTURES } from '../arising/plant-shapes.ts';
+import { STIRS_MOST } from '../arising/stirs-most.ts';
 // biome-ignore lint/suspicious/noTsIgnore: an error to one tsconfig and none to the other
 // @ts-ignore (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { AIR, VALUES } from '../arising/values.js';
@@ -1813,6 +1814,8 @@ export interface World {
   /** the words that stand in it */
   words: Standing[];
   whitewater: WhitewaterStroke[];
+  /** the places where what lies there is moved */
+  stirs: Stir[];
   /** the forms that say what a touch does: what each does, and where it is. What is drawn of one, or of a part
    * of one, names it by its path (`form`) */
   forms: { path: string; touched: Leaf; regions: Region[] }[];
@@ -1969,7 +1972,7 @@ const wrongIn =
 /** what a form gives for a member; nothing where an input is declared and nobody gave it a value */
 const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
 /** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
-const THINGS = ['rock', 'person', 'seed', 'plant'] as const;
+const THINGS = ['rock', 'person', 'seed', 'plant', 'stir'] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
 const PIECES = ['strand', 'shoot'] as const;
 /** what a plant is drawn as: the prelude's forms, by the form itself */
@@ -2401,6 +2404,7 @@ function thingOf(
   | { rock: Omit<Rock, 'matter' | 'program'> }
   | { person: Person }
   | { seed: Seed }
+  | { stir: Stir }
   | undefined {
   const kind = kindOf(v);
   if (!kind) return undefined;
@@ -2422,6 +2426,7 @@ function thingOf(
     if (!given(v, 'touched', at)) wrong('touched', 'touched, for it is there to be touched', 'touched = bell {}');
     return { seed: { x, z } };
   }
+  if (kind === 'stir') return { stir: stirOf(v, x, z, at, wrong) };
   const number = numberOf(v, path, at);
   const height = metres('height', 'height = 1m');
   if (kind === 'rock') return { rock: { x, z, height, width: metres('width', 'width = 1m'), number } };
@@ -2966,6 +2971,52 @@ const between = (
 const AGES = [1, 90] as const;
 /** metres: no body of those ages stands higher, at rest */
 const TALLEST = 2.2;
+/** A painted place where things move (stirs.wgsl): metres east and south, m/s, degrees. */
+export interface Stir {
+  x: number;
+  z: number;
+  radius: number;
+  turnSpeed: number;
+  spreadSpeed: number;
+  waveHeight: number;
+  waveLength: number;
+  waveSpeed: number;
+  facing: number;
+  rings: boolean;
+  turbulence: number;
+  damping: number;
+}
+function stirOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Stir {
+  const speed = (n: string): number => between(v, n, [-60, 60], 'speed', at, wrong, `${n} = 2m/s`);
+  const share = (n: string): number => between(v, n, [0, 1], 'none', at, wrong, `${n} = 0.5`);
+  const rings = given(v, 'rings', at);
+  if (rings?.t !== 'bool') return wrong('rings', 'rings to be true or false', 'rings = true');
+  const one = {
+    ...{ x, z, radius: between(v, 'radius', [0.1, 10000], 'length', at, wrong, 'radius = 4m') },
+    ...{ turnSpeed: speed('turnSpeed'), spreadSpeed: speed('spreadSpeed') },
+    waveHeight: between(v, 'waveHeight', [0, 100], 'length', at, wrong, 'waveHeight = 30cm'),
+    waveLength: between(v, 'waveLength', [0.05, 1000], 'length', at, wrong, 'waveLength = 2m'),
+    ...{ waveSpeed: speed('waveSpeed'), facing: between(v, 'facing', [-360, 360], 'angle', at, wrong, 'facing = 90°') },
+    ...{ rings: rings.v, turbulence: share('turbulence'), damping: share('damping') },
+  };
+  // (what would be said, and nothing would happen)
+  const { waveHeight, waveSpeed, turbulence, turnSpeed, spreadSpeed, damping } = one;
+  if (!waveHeight && (waveSpeed || turbulence || one.rings))
+    wrong('waveHeight', 'a waveHeight, for what it says of its waves to show', 'waveHeight = 30cm');
+  if (!waveHeight && !turnSpeed && !spreadSpeed && !damping)
+    wrong('waveHeight', 'something to do: a waveHeight, a turnSpeed, a spreadSpeed or a damping', 'waveHeight = 30cm');
+  return one;
+}
+function addStir(all: Stir[], one: Stir, path: string, at: Span): void {
+  if (all.length === STIRS_MOST)
+    fail(
+      'type-mismatch',
+      at,
+      `"${path}" is one stir too many: a scene can have ${STIRS_MOST}.`,
+      'Take one out, or make one of them wider in place of two.',
+    );
+  all.push(one);
+}
 function personOf(v: Obj, path: string, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
   const pose = valueIn(v, 'pose', at, wrong) as string;
   const chance = formChance(numberOf(v, path, at));
@@ -3013,10 +3064,10 @@ function membersOf(
   if (given(of, 'touched', at))
     wrong('of', 'nothing touched in it: the population answers for them all', 'touched on the population itself');
   const thing = thingOf(of, `${path}.of`, v.members.get('of')?.span ?? at, { x: 0, z: 0 });
-  if (thing && ('person' in thing || 'seed' in thing))
+  if (thing && ('person' in thing || 'seed' in thing || 'stir' in thing))
     return wrong(
       'of',
-      `${written}; a person or a seed is written on its own`,
+      `${written}; a person, a seed or a stir is written on its own`,
       'part someone = person { ... } for each',
     );
   if (!thing) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
@@ -3615,6 +3666,15 @@ function answering(forms: World['forms'], path: string): { form?: string } {
     if (forms.some((one) => one.path === own)) return { form: own };
   return {};
 }
+function notAFlower(v: Obj, path: string, at: Span): void {
+  if (isFlower(v))
+    fail(
+      'type-mismatch',
+      at,
+      `"${path}" is a flower, which grows in grass and not by itself.`,
+      'Write its let above the world, and its name in the flowers of the grass.',
+    );
+}
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   afresh();
   asking = askedOf.get(scene) ?? asking;
@@ -3636,6 +3696,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const rocks: World['rocks'] = [];
   const words: Standing[] = [];
   const whitewater: World['whitewater'] = [];
+  const stirs: Stir[] = [];
   const people: Person[] = [];
   const peopleForms: Obj[] = [];
   const seeds: Seed[] = [];
@@ -3673,13 +3734,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         continue;
       }
       const own = lookup(o, n)?.span ?? at;
-      if (isFlower(v))
-        fail(
-          'type-mismatch',
-          own,
-          `"${path}${n}" is a flower, which grows in grass and not by itself.`,
-          'Write its let above the world, and its name in the flowers of the grass.',
-        );
+      notAFlower(v, `${path}${n}`, own);
       if (lookup(v, 'of')) {
         const laid = membersOf(v, `${path}${n}`, own);
         const its = answering(forms, `${path}${n}`);
@@ -3712,7 +3767,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         else if ('person' in thing) {
           people.push({ ...thing.person, ...touch });
           peopleForms.push(v);
-        } else if ('seed' in thing) seeds.push({ ...thing.seed, ...touch });
+        } else if ('stir' in thing) addStir(stirs, thing.stir, `${path}${n}`, own);
+        else if ('seed' in thing) seeds.push({ ...thing.seed, ...touch });
         else rocks.push(...rocksOf(v, [{ ...thing.rock, ...touch }], own, groundMatter));
         continue;
       }
@@ -3759,6 +3815,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     notDrawn,
     rocks,
     whitewater,
+    stirs,
     forms,
     people,
     words,

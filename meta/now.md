@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after the trial.
+**Written by** Claude, 2026-12-26, on `main`, after painted waves, step 1.
 
 ## The goal
 
@@ -18,12 +18,15 @@ Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README
 word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
 
 **The trial is done and live (step 3):** plants, rocks and people say what they are of in the language, which writes the graphics code (`later.ts`).
-`meta/history/2026-12-26-lean-and-loud/trial.md` has it all, and what is left. Every form has one chance, from its `number` (`formChance`).
+All of it: `meta/history/2026-12-26-lean-and-loud/trial.md`. Every form has one chance, from its `number` (`formChance`).
 **Shawn: simple ideas far before fewer lines, simplicity far before performance, common mechanisms by preference.**
 **TypeScript it is (Shawn, 2026-12-26):** the language, the page and the drawing. The Rust that works stays.
-Next is step 4, the forms one family at a time. Claude proposed the meadow first; it waits for his yes.
+Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
+one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
+Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). Next, in his agreed order: `damping`
+on all that moves; then grass and flowers as populations sharing ground, their colours from the language.
 
-**Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
+**Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
 ## What is known
 
@@ -31,12 +34,12 @@ Next is step 4, the forms one family at a time. Claude proposed the meadow first
 - The four steps hold for solid forms, not for clouds, mist, halos, becoming or far leaves.
 - `expr.rs` and `lower.rs` are the start of the kernel. A fresh one would be a sixth system.
 - Rocks and people cost next to nothing to draw. The meadow, land, plants and clouds are where the time goes.
-- A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running
-  (beside a test run the meadow came out 0.2% different).
+- A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
 
 ## Waiting for Shawn
 
-- Step 4: the meadow first?
+- Stirs on his iPhone: the look, the movement (Claude judged stills only) and a benchmark.
+- `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
 - Words marked “To choose” at the end of `/vision/`. Whether the hour and weather one leaves are there on return.

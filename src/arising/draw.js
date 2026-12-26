@@ -7,6 +7,7 @@ import { createHits } from './hits.js';
 import { createLight } from './light.js';
 import { clearance, columns, rings } from './radial.js';
 import { createShadow } from './shadow.js';
+import { createStirs } from './stirs.js';
 
 /** `landSpec`: the land and all that stands on it; without one the code draws the whole picture (design/live.js)
  * @param {{hits: string, values: Float32Array, format: string, gridBytes: number, blades: string,
@@ -73,6 +74,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   let light = null;
   let shadow = null;
   let cover = null;
+  let stirs = null;
   /** What stands on the land (light.js, Layer), in the order it was added. */
   const layers = [];
   /** the picture's depth, and the mask's (depth.js) */
@@ -91,7 +93,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       if (view) resources.push({ binding: 1, resource: view });
       if (sampler) resources.push({ binding: 2, resource: sampler });
       if (shadow) resources.push({ binding: 2, resource: shadow.view }, { binding: 3, resource: shadow.filter });
-      if (shadow) resources.push(...shadow.people.entries);
+      if (shadow) resources.push(...shadow.people.entries, ...stirs.entries);
       if (cover) resources.push({ binding: 4, resource: cover.map }, { binding: 5, resource: cover.table });
       entry.bindings =
         landSpec && !view
@@ -115,6 +117,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
 
     // (before the picture's layout, which has its bindings)
     if (landSpec) shadow = await createShadow(device, stats);
+    if (landSpec) stirs = createStirs(device, gpu);
     // The retained image supports exact texel loads and needs no filtering feature.
     const layout = landSpec
       ? device.createPipelineLayout({
@@ -132,6 +135,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
                   texture: { sampleType: 'unfilterable-float' },
                 },
                 ...shadow.people.layout(GPUShaderStage.FRAGMENT),
+                ...stirs.layout(GPUShaderStage.FRAGMENT),
               ],
             }),
           ],
@@ -161,7 +165,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       [floor, mask, blades] = await Promise.all([
         createFloor(device, formats, stats),
         createMask(device, formats, stats),
-        createBlades(device, landSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
+        createBlades(device, landSpec.blades, hits.grid, shadow, cover, stirs, formats, stats, (error) =>
           fail(error, 'Drawing the meadow'),
         ),
       ]);
@@ -171,7 +175,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     updateBindings(...retained);
     if (landSpec) {
       const now = { hits: () => retained[0], solids: () => solidDepth };
-      light = createLight(device, landSpec.light, hits.grid, shadow, cover, now, formats, stats);
+      light = createLight(device, landSpec.light, hits.grid, shadow, cover, stirs, now, formats, stats);
     }
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
@@ -181,6 +185,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     light?.destroy();
     shadow?.destroy();
     cover?.destroy();
+    stirs?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
@@ -344,6 +349,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     light?.destroy();
     shadow?.destroy();
     cover?.destroy();
+    stirs?.destroy();
     for (const held of depths.values()) gpu.free(held);
     context?.unconfigure();
     timing.destroy();
@@ -392,6 +398,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     setHits: hits?.setHits,
     /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
+    /** What is painted to move there, `t` seconds on the clock (stirs.js). */
+    setStirs: stirs ? (all, t) => stirs.set(all, t) : undefined,
     /** What a layer is made with (light.js), and the light's values for the next picture (Mountains.lightValues). */
     light: light?.context,
     setLight: light

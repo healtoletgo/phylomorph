@@ -102,7 +102,7 @@ fn bends(long_: f32, phase: f32, w: vec2f) -> vec3f {
 }
 @compute @workgroup_size(64) fn winds_cs(@builtin(global_invocation_id) id: vec3u) {
   if id.x >= arrayLength(&plants) { return; }
-  let blown = windAt(turned(plants[id.x].foot), 2.0);
+  let blown = pushAt(turned(plants[id.x].foot), 2.0);
   winds[id.x] = vec2f(blown.x, -blown.z);
 }
 fn turnOf(limb: i32, plant: u32) -> vec3f {

@@ -269,7 +269,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     near = all;
     return all;
   };
-  /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number, plants: number, forms: number}} */
+  /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number, plants: number, forms: number, stirs: number}} */
   let authored;
   /** the land with its water, once both are there @type {import('./ground.js').Ground | null} */
   let landNow = null;
@@ -366,6 +366,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     target.setHits(camera);
     target.setBlades?.(model.bladeValues(), model.bladeLengths());
     target.setLight?.(model.lightValues());
+    target.setStirs?.(world?.stirs ?? [], windClock.at);
     return values;
   }
   function probe(x, y) {
@@ -461,6 +462,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         rocks: world.rocks.length,
         plants: world.plants.length,
         forms: world.forms.length,
+        stirs: world.stirs.length,
       };
       // (the plants first: they are laid out before anything changes)
       const others = added.plants.length > 0 || world.plants.length > authored.plants;
@@ -468,7 +470,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       await made['words'].add(added.words);
       await made['rocks'].add(added.rocks);
       await becoming?.learn(added.rocks);
-      for (const kind of /** @type {const} */ (['words', 'rocks', 'plants', 'forms']))
+      for (const kind of /** @type {const} */ (['words', 'rocks', 'plants', 'forms', 'stirs']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
       near = null;
       standing = made.plants.ceiling;

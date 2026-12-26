@@ -36,6 +36,14 @@ fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(byNight(co
 fn shown(colour: vec3f) -> vec3f { return display(expose_evaluate(colour)); }
 /** the wind's velocity (m/s), as far as a footprint (m) resolves its gusts */
 fn windAt(at: vec3f, footprint: f32) -> vec3f { return wind_evaluate(vec3f(footprint, 0.0, 0.0), at); }
+/** all that pushes what stands there (m/s): the wind, and what is painted there (stirs.wgsl), whose waves push it down their
+ * faces as they lean the grass (grass.rs, GRASS_LEAN) */
+fn pushAt(at: vec3f, footprint: f32) -> vec3f {
+    // (a stem feels every wave at its foot, however short)
+    let stirred = stirredAt(at.xz, 0.0);
+    let push = stirred.flow - stirred.slope / GRASS_LEAN;
+    return windAt(at, footprint) * stirred.left + vec3f(push.x, 0.0, push.y);
+}
 /** the season (season.rs), each 0 to 1: how much snow lies on level ground, the share of the leaves that are out, how far
  * they have turned, how young they are */
 struct Season { snow: f32, leaf: f32, turned: f32, young: f32 }

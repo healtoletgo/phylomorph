@@ -9,7 +9,12 @@ use crate::{
     Arena, F, V,
 };
 
-const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
+pub(crate) const GRASS_LEAN: f32 = 0.0329; // blade lean for a metre a second of wind (populations.ts)
+/// The most a stir leans the grass, so far along for so far up.
+const MOST: f32 = 0.8;
+/// How much steeper than it is a painted wave is to the light on the grass: a field shows its waves by their sheen, and
+/// hardly by how far its blades lean. The drawn blades and the far mean both read it.
+pub(crate) const SHEEN: f32 = 2.5;
 const BLADES_A_M2: f32 = 195. * 3.2; // GRASS_DENSITY, in the units of the first density
 /// the share of the blades still drawn where the mean begins to take over: `kept` at 0.07 m a pixel, 6 pixels to a blade
 /// of 0.4 m
@@ -24,10 +29,43 @@ pub(crate) fn sunlit(a: &Arena, slope: [F; 2], sun: V) -> F {
     a.smooth(a.f(0.), a.f(0.15), a.dot(n, sun))
 }
 
-/// The lean the wind gives a blade rooted at `at` (x east, z north): the one wind, for the stand's mean and for every
+/// The lean the wind and the stirs (stirs.wgsl) give a blade rooted at `at` (x east, z north): the one wind, for the stand's mean and for every
 /// drawn blade (the Eye's `bend_`).
 pub(crate) fn lean(a: &Arena, w: &Frame, at: V, footprint: F) -> V {
-    a.scale(wind(a, w, at, footprint), a.f(GRASS_LEAN))
+    leant(a, wind(a, w, at, footprint), at, footprint)
+}
+
+/// The lean where the wind is `blown` (m/s) and the stirs are what is painted there.
+fn leant(a: &Arena, blown: V, at: V, footprint: F) -> V {
+    let stirred = a.lookup("stir_flow", &[at, a.vec(footprint, a.f(0.), a.f(0.))], unstirred);
+    let slope = slope(a, at, footprint);
+    // (it leans down the face of a painted wave: a slope and a lean are both so much along for so much up)
+    let one = |flow: F, slope: F| a.sub(a.mul(flow, a.f(GRASS_LEAN)), slope);
+    let painted = a.vec(
+        one(a.x(stirred), a.x(slope)),
+        a.f(0.),
+        one(a.z(stirred), a.z(slope)),
+    );
+    // (however steep or fast, it lays the grass down and never under the ground)
+    let far = a.dot(painted, painted);
+    let kept = a.div(a.f(1.), a.sqrt(a.add(a.f(1.), a.div(far, a.f(MOST * MOST)))));
+    a.plus(
+        a.scale(blown, a.mul(a.y(stirred), a.f(GRASS_LEAN))),
+        a.scale(painted, kept),
+    )
+}
+
+/// The slope of the waves painted at a place, up east (x) and north (z), and the variance a footprint can't see (y).
+pub(crate) fn slope(a: &Arena, at: V, footprint: F) -> V {
+    a.lookup("stir_slope", &[at, a.vec(footprint, a.f(0.), a.f(0.))], level)
+}
+
+/// The CPU knows no stirs: nothing flows, all is left of what moves, and nothing slopes.
+fn unstirred(_: [[f32; 3]; 3]) -> [f32; 3] {
+    [0., 1., 0.]
+}
+fn level(_: [[f32; 3]; 3]) -> [f32; 3] {
+    [0.; 3]
 }
 
 /// A blade is lost when its length spans this many pixels, whole at twice that (populations.ts BLADE_PX).
@@ -114,6 +152,7 @@ pub(crate) fn stand(
     ray: V,
     reach: F,
     lean: V,
+    slope: V,
     tint: V,
     way: V,
     sunlit: F,
@@ -130,7 +169,7 @@ pub(crate) fn stand(
     // Blades face every way, each seen from its lit or its dark side: on the mean toward the Eye by 2/pi. Bent by the
     // wind they face up a little too, more so higher up.
     let level = a.norm(a.vec(a.sub(c(0.), a.x(ray)), c(0.), a.sub(c(0.), a.z(ray))));
-    let bent = a.mul(c(0.8), a.sqrt(a.dot(lean, lean)));
+    let bent = a.mul(c(0.8), a.sqrt(a.add(a.dot(lean, lean), a.y(slope))));
     let one = |t: f32| {
         let up = a.mul(bent, c(t));
         let face = a.scale(
@@ -140,7 +179,8 @@ pub(crate) fn stand(
             ),
             a.div(c(1.), a.sqrt(a.add(c(1.), a.mul(up, up)))),
         );
-        let n = a.plus(a.v([0., 0.6, 0.]), a.scale(face, c(0.4)));
+        let up = a.vec(a.mul(c(-0.6 * SHEEN), a.x(slope)), c(0.6), a.mul(c(-0.6 * SHEEN), a.z(slope)));
+        let n = a.plus(up, a.scale(face, c(0.4)));
         let long = a.sqrt(a.add(c(0.52), a.mul(c(0.48), a.y(face))));
         let faced = a.clamp(a.div(a.dot(n, way), long), c(0.), c(1.));
         let t = a.add(hidden, a.mul(a.sub(c(1.), hidden), c(t)));
@@ -174,10 +214,8 @@ pub(crate) fn glow(a: &Arena, ray: V, way: V, through: f32) -> F {
     )
 }
 /// The lean of the wind's mean, without its gusts: where the blades are drawn the mean shows only in their gaps and needs
-/// no walk of the wind.
-pub(crate) fn steady(a: &Arena, w: &Frame) -> V {
-    a.scale(
-        a.vec(w.toward_x, a.f(0.), w.toward_z),
-        a.mul(w.speed, a.f(GRASS_LEAN)),
-    )
+/// no walk of the wind. What is painted there shows in them as it does on the blades.
+pub(crate) fn steady(a: &Arena, w: &Frame, at: V, footprint: F) -> V {
+    let mean = a.scale(a.vec(w.toward_x, a.f(0.), w.toward_z), w.speed);
+    leant(a, mean, at, footprint)
 }

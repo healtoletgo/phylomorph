@@ -130,7 +130,7 @@ export function createParts({ reader, current, room, kept, show, inTurn }) {
   /** What one needs to know of how things stand there. @param {any[]} things @param {string | null} text */
   function seenThere(things, text) {
     const [{ x, z }] = things;
-    const height = Math.max(...things.map((it) => it.height));
+    const height = Math.max(...things.map((it) => it.height ?? 0.5)); // (a stir has none: it lies there)
     const { wet, hidden, inside, off, cut } = room.seen({ x, z, height }, text, current(), things);
     const parts = [`stands ${short(Math.hypot(x, z))} m away`];
     if (inside) parts.push(`in ${inside}`);

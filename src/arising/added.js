@@ -16,10 +16,10 @@ function kept(all, before) {
 export function createAdded(reader, show) {
   let now = {
     parts: /** @type {Part[]} */ ([]),
-    added: /** @type {Added} */ ({ words: [], rocks: [], plants: [], forms: [] }),
+    added: /** @type {Added} */ ({ words: [], rocks: [], plants: [], stirs: [], forms: [] }),
   };
   /** what of it is drawn @param {Added} added */
-  const drawn = ({ words, rocks, plants }) => [words, rocks, plants].flat();
+  const drawn = ({ words, rocks, plants, stirs }) => [words, rocks, plants, stirs].flat();
   return {
     parts: () => now.parts,
     /** the very things the layers have, of these that say the same @param {any[]} things */
@@ -27,11 +27,12 @@ export function createAdded(reader, show) {
     /** Have these parts and no others. A mistake in them, or a layer that can't draw them, changes nothing. It gives what is
      * there now and was not before. @param {Part[]} parts */
     async set(parts) {
-      const { words, rocks, plants, forms } = await reader.added(parts);
+      const { words, rocks, plants, stirs, forms } = await reader.added(parts);
       const added = {
         words: kept(words, now.added.words),
         rocks: kept(rocks, now.added.rocks),
         plants: kept(plants, now.added.plants),
+        stirs: kept(stirs, now.added.stirs),
         forms: kept(forms, now.added.forms),
       };
       try {

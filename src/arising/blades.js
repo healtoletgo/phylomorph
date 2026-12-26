@@ -527,7 +527,7 @@ const KINDS = [
 ];
 /** The bindings the kinds all read, and `build`, which makes the pipelines of a shader; `people` is the
  * light's picture of them (shadow.js) and `layouts` are each kind's own. */
-function bladeShaders(device, formats, rendererStats, people, layouts) {
+function bladeShaders(device, formats, rendererStats, people, stirs, layouts) {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const uniforms = [0, 2, 3, 4, 5, 11, 12, 13, 14];
   const bindings = device.createBindGroupLayout({
@@ -540,6 +540,7 @@ function bladeShaders(device, formats, rendererStats, people, layouts) {
       { binding: 9, visibility: VERTEX | COMPUTE, texture: {} },
       { binding: 10, visibility: VERTEX | COMPUTE, texture: { sampleType: 'unfilterable-float' } },
       ...people.layout(VERTEX),
+      ...stirs.layout(VERTEX | COMPUTE),
     ],
   });
   const layoutOf = (...bindGroupLayouts) => device.createPipelineLayout({ bindGroupLayouts });
@@ -576,7 +577,7 @@ function bladeShaders(device, formats, rendererStats, people, layouts) {
 
 /** The blades' pass: build its pipelines once (a shader that does not compile throws, with its messages), then
  * `set` what a picture needs and `encode` into the picture's pass. `grid` is the terrain's height buffer. */
-export async function createBlades(device, code, grid, shadow, cover, formats, rendererStats, problem) {
+export async function createBlades(device, code, grid, shadow, cover, stirs, formats, rendererStats, problem) {
   /** more stood than there was room for: say so, and pick again */
   const short = (error) => {
     picked = '';
@@ -588,6 +589,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     formats,
     rendererStats,
     shadow.people,
+    stirs,
     standing.map((kind) => kind.layouts),
   );
   const shader = await build('Arising blades', code);
@@ -684,6 +686,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
         { binding: 9, resource: cover.map },
         { binding: 10, resource: cover.table },
         ...shadow.people.entries,
+        ...stirs.entries,
       ],
     });
     return group;

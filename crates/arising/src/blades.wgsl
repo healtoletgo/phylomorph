@@ -404,7 +404,8 @@ fn alongCurve(root: vec3f, c: Curve, t: f32) -> vec3f {
     out.at = vec4f(screen.x / view[3].x - 1.0, 1.0 - screen.y / view[3].y, d / (d + 50.0), 1.0);
     var n = normalize(vec3f(face.x, curve.lean * t * 0.8, face.y));
     if dot(n, p) > 0.0 { n = -n; }
-    n = normalize(mix(vec3f(0.0, 1.0, 0.0), n, 0.4));
+    let wave = GRASS_SHEEN * stirredAt(xz, 0.0).slope;
+    n = normalize(mix(vec3f(-wave.x, 1.0, -wave.y), n, 0.4));
     let up = shown.x + (1.0 - shown.x) * t;
     let colour = mix(MEADOW_ROOT, MEADOW_TIP, mix(shown.y, t * t, shown.z)) * mix(vec3f(1.0), vec3f(0.65, 0.9, 1.3), shown.w);
     out.colour = vec4f(colour * unpackLight(it.tone), 0.0);

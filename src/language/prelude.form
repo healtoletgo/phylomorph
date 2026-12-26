@@ -135,6 +135,34 @@ let whitewater = object {
   input bend: Length = 0m
   input cover: Number = 1
 }
+// A stir: a painted place where things move, whatever lies there. Water ripples, tilts and is carried; grass,
+// flowers and plants lean and sway. It fades to nothing at its edge. Its waves are painted, and follow from nothing
+// beneath them. Where two overlap, both move what is there.
+let stir = object {
+  input where: Place
+  input radius: Length = 4m
+  // how fast it goes at its fastest, just under half way out: round its middle, clockwise from above; and out
+  // from it, or under 0 in to it
+  input turnSpeed: Speed = 0m/s
+  input spreadSpeed: Speed = 0m/s
+  // the waves it raises: the higher ones from trough to crest, and from crest to crest; how fast the crests go
+  // (0: they stand), and the bearing they face and go. Rings go out from its middle instead.
+  input waveHeight: Length = 0m
+  input waveLength: Length = 1.5m
+  input waveSpeed: Speed = 0m/s
+  input facing: Angle = 0°
+  input rings: Bool = false
+  // how broken the waves are, 0 to 1
+  input turbulence: Number = 0
+  // the share it takes away of what moves there already
+  input damping: Number = 0
+}
+let swirl = stir { radius = 6m; turnSpeed = 6m/s; damping = 0.9 }
+let boil = stir { spreadSpeed = 2m/s; waveHeight = 8cm; waveLength = 1.2m; waveSpeed = 0.6m/s; rings = true }
+let ripples = stir { waveHeight = 5cm; waveLength = 80cm; waveSpeed = 1m/s; rings = true }
+let standingWave = stir { radius = 10m; waveHeight = 40cm; waveLength = 3m }
+let rapids = stir { radius = 8m; waveHeight = 23cm; waveLength = 1.8m; turbulence = 1 }
+let calm = stir { damping = 1 }
 // A flower of the meadow: its petals round its middle, `width` across the whole of it. A petal is `petalWidth` of its
 // own length wide and stands up from flat by `cup`; the middle is `middleWidth` of the flower's width. Where a color is
 // a range, each flower is somewhere between the two. (No flower's roughness is read yet.)

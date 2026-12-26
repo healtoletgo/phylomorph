@@ -56,7 +56,7 @@ export const darkness = (values) => 1 - smooth(-0.06, 0.1, sunUp(values));
  */
 
 /** The light, the lens and the wind the layers share: one bind group, filled once a picture. */
-export function createLight(device, { code, lengths }, grid, shadow, cover, { hits, solids }, formats, stats) {
+export function createLight(device, { code, lengths }, grid, shadow, cover, stirs, { hits, solids }, formats, stats) {
   const gpu = allocator(device, stats);
   const VERTEX = GPUShaderStage.VERTEX;
   const COMPUTE = GPUShaderStage.COMPUTE;
@@ -75,6 +75,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, { hi
       { binding: last + 2, visibility: EVERY, sampler: {} },
       { binding: last + 3, visibility: EVERY, texture: {} },
       ...shadow.people.layout(EVERY),
+      ...stirs.layout(EVERY),
     ],
   });
   if (lengths.length !== blocks.length)
@@ -91,6 +92,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, { hi
       { binding: last + 2, resource: shadow.filter },
       { binding: last + 3, resource: cover.map },
       ...shadow.people.entries,
+      ...stirs.entries,
     ],
   });
   const lattice = createLattice(gpu, device);
