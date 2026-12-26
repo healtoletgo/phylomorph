@@ -320,16 +320,16 @@ export const gate = svg(
   'inset',
 );
 export const shrink = (() => {
-  const old = [40, 40, 36, 30, 24, 17, 11, 7, 2, 0];
-  const fresh = [0, 3, 4, 6, 7, 8, 9, 10, 12, 12];
+  const old = [46, 43, 42, 36, 29, 22, 15, 9, 4, 0];
+  const fresh = [0, 0, 2, 6, 11, 16, 21, 26, 30, 32];
   const x = (i: number) => 50 + i * 38;
   const y = (v: number) => 210 - v * 4.4;
   const stairs = (list: number[]) => list.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}H${x(i + 1)}`).join('');
   return svg(
     440,
     262,
-    'A sketch: the old code steps down from forty thousand lines to nothing, while the new rises to about twelve thousand.',
-    `<path d="M50 ${y(0)}H430" stroke="currentColor" opacity=".5"/><path d="${stairs(old)}V${y(0)}H50Z" fill="var(--warn)" opacity=".28"/><path d="${stairs(old)}" fill="none" stroke="var(--warn)" stroke-width="3"/><path d="${stairs(fresh)}V${y(0)}H50Z" fill="var(--good)" opacity=".35"/><path d="${stairs(fresh)}" fill="none" stroke="var(--good)" stroke-width="3"/><g fill="currentColor" style="font-size:15px"><text x="42" y="${y(40) + 5}" text-anchor="end">40k</text><text x="42" y="${y(12) + 5}" text-anchor="end">12k</text><text x="236" y="92" font-weight="700">old code</text><text x="330" y="${y(12) - 10}" font-weight="700">new</text><text x="69" y="234" text-anchor="middle">bar</text><text x="107" y="252" text-anchor="middle">trial</text><text x="258" y="234" text-anchor="middle">light, rocks, land, plants…</text><text x="411" y="252" text-anchor="middle">done</text></g>`,
+    'A sketch: the old code steps down from about forty-six thousand lines to nothing, while the new rises to about thirty-two thousand.',
+    `<path d="M50 ${y(0)}H430" stroke="currentColor" opacity=".5"/><path d="${stairs(old)}V${y(0)}H50Z" fill="var(--warn)" opacity=".28"/><path d="${stairs(old)}" fill="none" stroke="var(--warn)" stroke-width="3"/><path d="${stairs(fresh)}V${y(0)}H50Z" fill="var(--good)" opacity=".35"/><path d="${stairs(fresh)}" fill="none" stroke="var(--good)" stroke-width="3"/><g fill="currentColor" style="font-size:15px"><text x="42" y="${y(46) + 5}" text-anchor="end">46k</text><text x="42" y="${y(32) + 5}" text-anchor="end">32k</text><text x="70" y="110" font-weight="700">old code</text><text x="385" y="${y(32) - 10}" font-weight="700">new</text><text x="88" y="234" text-anchor="middle">first steps</text><text x="145" y="252" text-anchor="middle">trial</text><text x="262" y="234" text-anchor="middle">light, plants, land, sky…</text><text x="411" y="252" text-anchor="middle">done</text></g>`,
     'narrow',
   );
 })();

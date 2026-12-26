@@ -610,3 +610,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-26 | orin (Opus) | Lean and loud against the forms plan: the graphics and what draws | 365,007 | vision |
 | 2026-12-26 | orin (Opus) | Lean and loud against the forms plan: the language, Rust and tools | 293,862 | vision |
 | 2026-12-26 | orin (Opus) | Lean and loud against the forms plan: the rest of the viewer | 351,364 | vision |
+| 2026-12-26 | orin (Opus) | One list of forms: the design, before it is built | 100,586 | vision |

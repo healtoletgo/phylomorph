@@ -14,10 +14,7 @@ deletes the old way.
 
 ## Next
 
-**The lean and loud review Shawn asked for is done:** `meta/history/2026-12-26-lean-and-loud/README.md`, with the changed plan in it. He has been
-told the result, and what comes next is his. `/forms/` still shows the first plan and its numbers: correct it once he has answered.
-
-**Mended:** findings 1, 3 and 5 there, and the confirmed dead code.
+**The one list of forms** (under “At work”). It is step 1 of the changed plan in `meta/history/2026-12-26-lean-and-loud/README.md`. `/forms/` has the review's results and the changed plan since 2026-12-26: keep its steps true as they are done.
 
 **Don't build the new kernel** until he says yes to the trial.
 
@@ -35,7 +32,7 @@ told the result, and what comes next is his. `/forms/` still shows the first pla
 
 ## Waiting for Shawn
 
-- Whether to take the changed plan, beginning with steps 0 and 1; the trial needs its own yes.
+- Whether to go on to the trial.
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
 - A benchmark on his iPhone of a recent build. The trial can't be judged without one.
@@ -44,9 +41,11 @@ told the result, and what comes next is his. `/forms/` still shows the first pla
 
 ## At work
 
-- Claude, main checkout, since 2026-12-26: Shawn said yes to “clear the ground and make the one list of forms” (steps 0 and 1 of the
-  changed plan). Order: the three plain faults, dead code, refusing what isn't drawn, then the list of forms (Orin sees its design
-  first). He has **not** answered on freezing Landfall and the old scenes, nor on the trial: do neither.
+- Claude, main checkout, since 2026-12-26: “clear the ground and make the one list of forms” (steps 0 and 1 of the changed plan).
+  Step 0 is live but for the freeze: the faults, the dead code, and refusing what a scene says and nothing draws
+  (`undrawn` in `src/arising/drawn.ts`, `straysIn` in `eval.ts`). Step 1: the design is
+  `meta/history/2026-12-26-lean-and-loud/one-list.md`. Orin says build it with the changes at its end. Not begun. He has **not** answered on freezing Landfall and
+  the old scenes, nor on the trial: do neither.
 
 ## Messages
 
@@ -59,6 +58,7 @@ None.
 - `docs/phylomorph/landfall/meadow/` and `landfall/next/*` show as new files. They are built output: don't commit them.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
   Stop browser work and tell Shawn.
+- The meadow's `damping` and `lean` in the estuary are drawn by Bedrock alone, which is built from the same file: don't take them out.
 - The Mac's timings say which change helps, not how much it helps on the phone.
 
 ## Lessons to file

@@ -1,6 +1,7 @@
 // Form, shape, matter, at /forms/: a proposal for a far smaller kernel, its pieces, every form and property compared, and the
-// plan (Shawn, 2026-12-26). Nothing in it is built until he says so. What it says of today was tried in the evaluator or
-// read in the drawing code on 26 December 2026. The drawings are in forms-art.ts.
+// plan (Shawn, 2026-12-26), changed after a review of the code that day (meta/history/2026-12-26-lean-and-loud/). The new
+// kernel is not built until he says so. What it says of today was tried in the evaluator or read in the drawing code on 26
+// December 2026. The drawings are in forms-art.ts.
 //
 // Language check. Words: none is new to the running language. Form, matter, touched, becoming, score and population are its
 // own; a property is its `input`. Glow, lines, halo and the ways of making a shape are plain descriptions, not yet names, and
@@ -762,16 +763,16 @@ const inFull: Section[] = [
   [
     'found',
     'Found along the way',
-    '<p>Making the table meant trying the pairings, and some failed silently. <b>In each case the language accepts what you write, and then nothing happens.</b> That breaks the rule that no error is hidden. Each should be made to work, or be refused with what to write instead.</p>' +
+    '<p>Making the table meant trying the pairings, and some failed silently: the language accepted what you wrote, and then nothing happened. <b>Since 26 December each of these is refused instead,</b> at the line it is written on, with what to do. Making them work is what the new kernel is for.</p>' +
       ul([
-        'A <b>range</b> or a <b>coast</b> takes a matter and ignores it.',
-        'A <b>rock</b> takes layers, such as snow over stone, and draws only the stone.',
-        'A <b>form written inside a rock, plant, person, words or seed</b> disappears.',
-        'A <b>second ground</b> is accepted and never mentioned again.',
-        'A <b>person’s</b> skin and clothes take roughness, layers and light through them, and only the colour is drawn.',
-        'The <b>roughness</b> of a flower, a plant, a pebble or the ground isn’t used.',
+        'A <b>range</b> or a <b>coast</b> took a matter and ignored it.',
+        'A <b>rock</b> took layers, such as snow over stone, and drew only the stone.',
+        'A <b>form written inside a rock, plant, person, words or seed</b> disappeared.',
+        'A <b>second ground</b> was accepted and never mentioned again.',
+        'A <b>person’s</b> skin and clothes took roughness, layers and light through them, and only the colour was drawn.',
+        'The <b>roughness</b> of a flower, a plant, a pebble or the ground wasn’t used.',
       ]) +
-      '<p>Two more, which aren’t silent. A rock’s random seed can’t be set, though the library’s own notes say it can. And “layers” means two things in the language: matter on top of matter, and what shows within a body.</p>' +
+      '<p>Two more, which aren’t silent. A rock’s random seed can’t be set yet. And “layers” means two things in the language: matter on top of matter, and what shows within a body.</p>' +
       fold(
         'How this was checked',
         ul([
@@ -874,8 +875,50 @@ const parts: Part[] = [
 <p><b>One matter, said once: gold, along lines, with the breath.</b> It works on a rock, a birch, a person, a mountain and the moon, because it was never written for any of them.</p>
 <div class="sum"><div class="card"><div class="night">${bare('mountain')}</div><p><b>A shape</b></p></div><span>+</span><div class="card"><div class="night">${drawn('swatch', 'gold', 'lines')}</div><p><b>A matter</b></p></div><span>=</span><div class="card"><div class="night">${drawn('mountain', 'gold', 'lines')}</div><p><b>A form</b></p></div></div>
 <p>Today those lines exist twice: in the cracks of the glowing stone, and as the meridians of a person. Each is its own code. Nothing else can have them.</p>
-<p><b>The proposal is to build one tiny kernel beside today’s, prove it on the hardest cases, then move every form over and delete the old code as it goes.</b> It should end up far simpler, far more expressive, at least as beautiful, and faster.</p>
-<p class="small">Status, 26 December 2026: proposed, and waiting for a yes. Nothing is built. The words <i>glow</i>, <i>lines</i> and <i>halo</i> are descriptions, not settled names. The opinions are Claude’s.</p>`,
+<p><b>The proposal is to grow one small kernel from the best part of today’s, prove it on the hardest cases, then move every form over and delete the old code as it goes.</b> It should end up simpler, far more expressive, and at least as beautiful. Making it faster is work of its own.</p>
+<p class="small">Status, 26 December 2026: reviewed against the code, and the plan is changed. The first two steps have a yes and are under way. The new kernel isn’t built, and its trial waits for a yes. The words <i>glow</i>, <i>lines</i> and <i>halo</i> are descriptions, not settled names. The opinions are Claude’s.</p>`,
+      ],
+      [
+        'review',
+        'What the review found',
+        `<p>Three reviewers read the code against this page on 26 December 2026. <b>The direction is right. The first plan wasn’t ready.</b></p>
+${table(
+  ['This page said', 'The review found'],
+  [
+    ['Arising is about 40,300 lines', 'That leaves out older code it shares. With it, about 45,000 to 48,000.'],
+    ['It could end under 12,000', 'Not with today’s features. About 32,000, added up part by part (an estimate).'],
+    ['The kernel could be under 3,000', 'More like 4,000 to 4,500.'],
+    [
+      'A tiny new kernel, built beside today’s',
+      'The start of one is already there: the Rust code that turns expressions into graphics programs. A fresh one would be a sixth way to say a computation.',
+    ],
+    [
+      'Everything is drawn in the same four steps',
+      'True of solid forms. Clouds, mist, halos, becoming and far leaves don’t fit yet.',
+    ],
+    [
+      'Moving the forms makes it faster',
+      'Not by itself. Rocks and people cost next to nothing. Speed needs work of its own.',
+    ],
+  ],
+)}
+<h3>Where the time goes</h3>${bars(
+          [
+            ['Blades and flowers', 3.6],
+            ['Probably land, sky and light', 2.1],
+            ['Trees and other plants', 0.9],
+            ['Grass in the ground', 0.8],
+            ['Clouds', 0.75],
+            ['Rocks, water and people', 0.4],
+          ].map(([name, ms]) => [String(name), `${ms} ms`, Number(ms) / 3.6, Number(ms) > 2 ? 'warn' : '']),
+        )}<p class="small">Of 8.55 ms for one picture while turning, on this Mac at the iPhone’s size. Older runs on the iPhone have the same leaders. There is no recent one.</p>
+<h3>What was failing without a word</h3>${ul([
+          'What you had added to a scene could be written over if the saved list was damaged. <b>Mended.</b>',
+          'The language took 27 kinds of statement that never reached the picture. <b>Those that were tried are now refused</b>, at the line, with what to write.',
+          'One message could take another, unrelated one away. <b>Mended.</b>',
+          'Sound can stop, or a person stand still all visit, with little or nothing said. <b>Still to do.</b>',
+          'A second river can’t be drawn. The build now says so plainly. <b>Drawing it needs the new kernel.</b>',
+        ])}`,
       ],
       [
         'make',
@@ -886,7 +929,7 @@ const parts: Part[] = [
         'why',
         'Why change course?',
         `<p><b>Because every pairing is made by hand.</b> Each line below is a form that has a property today.</p>${tangle(FORMS, links)}
-<p><b>And because it is big for what it says.</b> Arising is about ${thousands(Math.round(lines / 100) * 100)} lines, and the scene and its library are ${thousands(WRITTEN[4]?.[1] ?? 0)} of them.</p>
+<p><b>And because it is big for what it says.</b> Arising is about ${thousands(Math.round(lines / 100) * 100)} lines, and the scene and its library are ${thousands(WRITTEN[4]?.[1] ?? 0)} of them. Older code that it shares adds some 4,300 to 7,700 more.</p>
 ${bars(WRITTEN.map(([name, n]) => [name, thousands(n), n / 21163, name.startsWith('The scene') ? 'good' : '']))}
 <p><b>Merging forms one at a time inside today’s code isn’t shrinking it.</b> When the plants moved into the language, seven builders went. But the evaluator, the part that works the language out, grew from 3,580 lines to about 4,440 over the same four steps. The gain was generality, not size.</p>`,
       ],
@@ -958,8 +1001,8 @@ ${cards(
         'drawing',
         'How they become a picture',
         `<p><b>A form never draws itself.</b> For each point of the picture where there is a surface, the same four steps are taken.</p>${wide(looking, 'Shape, matter and light meet at one spot, and nowhere else.')}${spot}
-<p><b>Three things don’t fit that neatly.</b> Air has many spots along one line. Water shows a second place as well as its own. Far grass is the average of many blades. The trial has to show that these can fit.</p>
-<p>Today each kind of form has its own version of all four steps. That is why a rock ignores the snow you lay on it, and why a person uses only the colour of their matter.</p>`,
+<p><b>The review found that this holds for solid forms only.</b> Air has many spots along one line, and clouds have their own light. A halo has no spot at all. Becoming takes its colours from the finished picture. Far leaves and blades are lit by the piece. There is also a fifth step, the exposure of the whole picture, done today inside some 15 programs.</p>
+<p>Today each kind of form has its own version of all four steps. That is why a rock can’t take the snow you lay on it, and why a person uses only the colour of their matter.</p>`,
       ],
     ],
   ],
@@ -1048,66 +1091,59 @@ ${fold('What each gives you, and its consequences', full('share'))}${fold('What 
     [
       [
         'plan',
-        'Four steps',
-        `<ol class="road"><li><b>Set the bar</b><p>A set of views to hold it to: day, night, snow, near and far. A benchmark on the iPhone. Line counts. No new features meanwhile.</p><p class="done">Done when any change can be held against it.</p></li>
-<li><b>Try to break the idea</b><p>A tiny kernel beside the live version, with the hardest cases first.</p><p class="done">Done when it is as beautiful and as fast, or we know why it can’t be.</p></li>
-<li><b>Move the forms over</b><p>One family at a time. Each move deletes the old way in the same change.</p><p class="done">Done when nothing is drawn by the old code.</p></li>
-<li><b>Delete the old kernel</b><p>And everything that only it needed.</p><p class="done">Done when there is one of everything.</p></li></ol>`,
+        'Six steps',
+        `<p>Changed after the review. The first two make things simpler today, and need no new kernel.</p><ol class="road"><li><b>Clear the ground</b><p>Mend what fails without a word. Refuse what isn’t drawn. Take out dead code.</p><p class="done">Live, but for one part that waits for a yes: freezing Landfall and the old scenes as built pages, about 3,200 lines.</p></li>
+<li><b>Make one list of forms</b><p>Every form says where it is. Touch, attention and becoming all use that.</p><p class="done">Under way. Done when you can touch or attend to the river, a hill or one birch.</p></li>
+<li><b>Set the bar</b><p>A benchmark on the iPhone, and still views to hold it to. The forms that nothing times yet get timed.</p><p class="done">Done when any change can be held against it.</p></li>
+<li><b>Try to break the idea</b><p>One birch in the wind, from near to far. This needs its own yes.</p><p class="done">Done when it is as beautiful and as fast, with less code, or we know why it can’t be.</p></li>
+<li><b>Move the forms over</b><p>One family at a time, the slowest first. Each move deletes the old way in the same change.</p><p class="done">Done when nothing is drawn by the old code.</p></li>
+<li><b>Delete the rest</b><p>And everything that only it needed.</p><p class="done">Done when there is one of everything.</p></li></ol>`,
       ],
       [
         'trial',
         'The trial decides',
-        `<p><b>Three tests, picked because they are likely to fail.</b></p>${cards(
+        `<p><b>One birch first, because it is hard:</b> a great many leaves, moving, lit from behind, from close by to far away. The first trial put gold on five shapes, which was the easy case.</p>${cards(
           [
             [
-              `<div class="mini">${FIVE.map((s) => drawn(s, 'gold', 'lines')).join('')}</div>`,
-              'One matter on five shapes',
-              'The same few words light a rock, a birch, a person, a mountain and the moon.',
+              drawn('trunk', 'snow', 'high'),
+              '1. One birch in the wind',
+              'From near to far, its matter said in the language.',
             ],
             [
-              SIGNS.meadow,
-              'Meadow and forest, near to far',
-              'A great many blades and leaves, moving, with no visible change as they get smaller.',
+              `<div class="mini">${['trunk', 'rock', 'person'].map((s) => drawn(s, 'gold', 'lines')).join('')}</div>`,
+              '2. Gold lines on it',
+              'Then the same few words on a rock and a person.',
             ],
-            [
-              drawn('cloud', 'gold', 'lines'),
-              'Mist or a cloud',
-              'No surface to put a matter on. Does the idea still hold?',
-            ],
+            [drawn('cloud', 'gold', 'lines'), '3. Mist', 'No surface to put a matter on. Does the idea still hold?'],
           ],
           'three-up',
-        )}${wide(gate, 'The limits are set before starting: no slower on the iPhone, no visible difference in the set views, and less code for the same forms. If a second try misses them, stop and keep today’s kernel.')}`,
+        )}${wide(gate, 'The limits are set before starting: as fast on the iPhone, the same in the still views, right in motion, and less code. If a second try misses them, stop and keep today’s way.')}`,
       ],
       [
         'order',
         'The order of moving',
-        `<p>Light first, because everything needs it. Water last, because it reflects everything.</p>${cards(
+        `<p>The slowest first, so that each move can pay in speed as well as in code. Water waits, because it reflects everything.</p>${cards(
           [
-            [SIGNS.sun, '1. Light and air', 'shared by every form'],
-            [bare('rock'), '2. Rocks', 'with words and the glowing stone'],
-            [bare('mountain'), '3. Land', 'mountains, hills, shore'],
-            [SIGNS.meadow, '4. Plants', 'trees, ferns and grass'],
-            [bare('person'), '5. People', 'body, clothes, meridians'],
-            [bare('sky'), '6. Sky', 'sun, moon, stars, clouds'],
-            [SIGNS.wave, '7. Water', 'river and sea as one'],
+            [SIGNS.sun, '1. Light', 'shared by every form'],
+            [SIGNS.meadow, '2. Meadow and plants', 'grass, trees and ferns'],
+            [bare('mountain'), '3. Land', 'with a second river’s bed'],
+            [bare('sky'), '4. Sky and air', 'sun, moon, stars, clouds'],
+            [SIGNS.wave, '5. Water', 'river and sea as one'],
+            [bare('rock'), 'Rocks', 'when convenient'],
+            [bare('person'), 'People', 'when convenient'],
           ],
           'moves',
         )}
-<div class="sides"><figure>${shrink}<figcaption>How the lines of code should go. A sketch of the intention, not a forecast.</figcaption></figure><div><h3>What to aim for</h3>${bars(
+<div class="sides"><figure>${shrink}<figcaption>How the lines of code might go, in thousands. A sketch from the review’s estimates, not a forecast.</figcaption></figure><div><h3>What to aim for</h3>${bars(
           [
-            [
-              'All of Arising today',
-              `${thousands(Math.round(lines / 1000))},000`.replace(',000,000', ',000'),
-              1,
-              'warn',
-            ],
-            ['All of it, after', 'under 12,000', 12000 / lines, 'good'],
-            ['The kernel, evaluator included, after', 'under 3,000', 3000 / lines, 'good'],
+            ['All of Arising today, shared code included', '45,000 to 48,000', 1, 'warn'],
+            ['All of it, after', 'about 32,000', 32 / 46.5, 'good'],
+            ['The kernel, evaluator included, after', '4,000 to 4,500', 4.25 / 46.5, 'good'],
           ],
         )}${bars([
           ['Names the evaluator knows today', 'at least 20', 1, 'warn'],
           ['After', '0', 0, 'good'],
-        ])}<p class="small">These are ambitions, not estimates.</p></div></div>`,
+        ])}<p class="small">The sizes are the review’s estimates, with every feature kept. The first plan’s 12,000 would mean having fewer features, and what the aim should be is still open. No names at all is an ambition.</p></div></div>`,
       ],
       [
         'risks',
@@ -1125,6 +1161,10 @@ ${fold('What each gives you, and its consequences', full('share'))}${fold('What 
             [
               'Much of the picture moves',
               'The wind is nearly always blowing. Doing only what changed helps less there.',
+            ],
+            [
+              'The largest part has no step',
+              'Gestures, conversation, scores and sound are about 13,000 lines, and drawing forms another way doesn’t shrink them. One list of forms is a start.',
             ],
             [
               'Two systems at once',
@@ -1162,11 +1202,12 @@ const STYLE = `
 .three-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px;margin:1.4em 0}.three-ways>div{border-top:3px solid var(--good);padding-top:12px}.three-ways h3{margin:0 0 .3em}
 .doc .chips{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.2em}.chips li{margin:0;padding:3px 13px;border:1.5px solid var(--hair);border-radius:20px;font:16px/1.5 var(--sans)}.chips s{opacity:.75}.chips.big li{font-size:18px;padding:7px 18px;border:2px dashed var(--good)}.chips.big .has{border-style:solid;background:color-mix(in srgb,var(--good) 20%,var(--bg))}
 .bars,.spread{display:grid;gap:9px;margin:1em 0 1.4em;font:15px/1.3 var(--sans)}.bars>div{display:grid;grid-template-columns:minmax(0,13em) 1fr 6.5em;gap:12px;align-items:center}.spread>div{display:grid;grid-template-columns:minmax(0,12em) 1fr;gap:12px;align-items:center}
+.sides .bars>div{grid-template-columns:1fr auto;gap:4px 12px}.sides .bars .track{grid-area:2/1/3/3}
 .track{display:flex;height:17px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink2) 12%,var(--bg))}.track i{display:block;height:100%;background:var(--ink2)}.track i.good{background:var(--good)}.track i.warn{background:var(--warn)}
 .track .s-y,.key .s-y{background:var(--good)}.track .s-p,.key .s-p{background:color-mix(in srgb,var(--good) 50%,var(--bg))}.track .s-c,.key .s-c{background:color-mix(in srgb,var(--ink2) 26%,var(--bg))}.track .s-n,.key .s-n{background:repeating-linear-gradient(45deg,var(--ink2) 0 1px,var(--bg) 1px 5px)}
 .key i{display:inline-block;width:20px;height:13px;border-radius:3px;margin-right:5px;border:1px solid var(--hair)}
 .weave{display:grid;grid-template-columns:8.5em repeat(6,minmax(82px,1fr));gap:9px;align-items:center;font:600 15px/1.3 var(--sans);text-align:center;min-width:690px}.weave .row{text-align:left}
-.doc .road{margin-top:44px;list-style:none;counter-reset:s;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.road li{counter-increment:s;margin:0;max-width:none;border-top:4px solid var(--good);padding-top:14px}.road li::before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--good);color:var(--bg);font:700 19px var(--sans);margin:-34px 0 12px}.road p{font-size:16px;line-height:1.45;margin:.5em 0}.road .done{color:var(--ink2);font-style:italic}
+.doc .road{margin-top:44px;list-style:none;counter-reset:s;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:52px 18px}.road li{counter-increment:s;margin:0;max-width:none;border-top:4px solid var(--good);padding-top:14px}.road li::before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--good);color:var(--bg);font:700 19px var(--sans);margin:-34px 0 12px}.road p{font-size:16px;line-height:1.45;margin:.5em 0}.road .done{color:var(--ink2);font-style:italic}
 .mixer{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px 28px;align-items:start;margin:1.2em 0}.mixer .night{padding:26px}.mixer fieldset{border:0;padding:0;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:7px}.mixer legend{font:700 15px var(--sans);margin-bottom:6px;padding:0}.mixer label{position:relative;cursor:pointer}.mixer input{position:absolute;opacity:0;inset:0}.mixer label span{display:block;padding:7px 14px;border:1.5px solid var(--hair);border-radius:20px;font:16px/1.4 var(--sans)}.mixer input:checked+span{background:var(--good);border-color:var(--good);color:var(--bg);font-weight:600}.mixer input:focus-visible+span{outline:3px solid var(--link);outline-offset:2px}.mixer .said{grid-column:1/-1;border:0;padding:0;margin:0;font-size:1.25em;max-width:none}
 .when-touch{opacity:.1;transition:opacity .5s}svg:hover>.when-touch,.night:active .when-touch{opacity:1}
 @media(prefers-reduced-motion:no-preference){.when-breath{animation:breath 9s ease-in-out infinite}.when-score{animation:little 14s linear infinite}}
