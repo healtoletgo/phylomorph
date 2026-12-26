@@ -2,8 +2,8 @@ import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { project } from './lens.js';
 import { NOISE } from './noise.js';
-import { programAt, programsIn, withMore } from './painted.ts';
-import { depthOf, ROCK_LIT, ROCK_PAINTED, ROCK_SKIN, rockConstants, SHAPE } from './rocks.js';
+import { programAt, programsIn, SOLID_PAINTED_WGSL, withMore } from './painted.ts';
+import { depthOf, ROCK_LIT, ROCK_SKIN, rockConstants, SHAPE } from './rocks.js';
 import { drawBoxes } from './shadow.js';
 import { estuary } from './shape.js';
 import { lettersOf, lettersOn, standingAt, WORDS, WORDS_SHADE } from './words.js';
@@ -196,7 +196,7 @@ struct Seen { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
   let over = up / one.middle.w;
   let low = smoothstep(-0.05, 0.35, over);
   let grain = 1.0 / max(1.0, one.how.z * 0.4);
-  let colour = rockAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, over, facing.y, pixelSize() * t);
+  let colour = solidAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, over * one.middle.w, facing.y, pixelSize() * t);
   let place = (w + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * grain;
   let skin = rockSkin(colour, north(facing), place, slow, open, low, pixelSize() * t * grain, seed);
   var n = north(skin.facing);
@@ -265,7 +265,7 @@ export async function createBending({ device, code, layout, group, formats, dept
   ]);
   /** What draws rocks painted by these as they bend, for each format. @param {string[]} known */
   const drawing = async (known) => {
-    const all = code + NOISE + ROCK_SKIN + ROCK_LIT + ROCK_PAINTED(known) + WORDS + PARTS + BEND;
+    const all = code + NOISE + ROCK_SKIN + ROCK_LIT + SOLID_PAINTED_WGSL(known) + WORDS + PARTS + BEND;
     const module = await compileWGSL(device, 'Arising bending', all);
     const made = new Map();
     const building = formats.map(async (format) => {

@@ -1,7 +1,7 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE, STREAM } from './noise.js';
-import { PAINTED_WGSL, programAt, programsIn, withMore } from './painted.ts';
+import { programAt, programsIn, SOLID_PAINTED_WGSL, withMore } from './painted.ts';
 import { CREST } from './regions.js';
 import { drawBoxes } from './shadow.js';
 import { estuary } from './shape.js';
@@ -186,13 +186,6 @@ fn rockSkin(stone_: vec3f, facing: vec3f, m: vec3f, slow: f32, open: f32, low: f
 }
 `;
 
-/** What a rock is of at a spot, beneath its skin: standing, and as it bends. @param {string[]} programs */
-export const ROCK_PAINTED = (programs) => /* wgsl */ `${PAINTED_WGSL(programs)}
-fn rockAt(program: f32, own: vec3f, height: f32, over: f32, upward: f32, finest: f32) -> vec3f {
-  let its = Paint(own, own, vec3f(0.0), vec3f(0.0));
-  let spot = Spot(max(over, 0.0) * height, upward, 0.0, 0.0, false, false, 0.0, 0.0, finest);
-  return paintedBy(u32(program), its, its, height, spot, seasonNow()).tint;
-}`;
 /** How a boulder's or a stone's rough surface takes the light (shaders.ts lit, shade). */
 export const ROCK_LIT = /* wgsl */ `
 // the sun on a face whose bumps (slope variance) are too small to draw: Oren-Nayar's diffuse and the bumps' own shadow
@@ -292,7 +285,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   let low = smoothstep(-0.05, 0.35, p.over);
   let open = 1.0 - 0.55 * p.cleft_;
   let wet = mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * p.slow, p.dry));
-  let stone = rockAt(p.of_.x, p.colour, p.of_.y, p.over, normalize(p.facing).y, pixel(p.at));
+  let stone = solidAt(p.of_.x, p.colour, p.of_.y, p.over * p.of_.y, normalize(p.facing).y, pixel(p.at));
   let skin = rockSkin(stone * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
@@ -591,7 +584,7 @@ export async function createRocks(
   const attributes = (first) => [0, 1].map((n) => ({ shaderLocation: first + n, offset: 16 * n, format: 'float32x4' }));
   /** What draws rocks painted by these, for each format. @param {string[]} known */
   const drawing = async (known) => {
-    const all = code + NOISE + ROCK_SKIN + ROCK_LIT + ROCK_PAINTED(known) + CREST + DRAW;
+    const all = code + NOISE + ROCK_SKIN + ROCK_LIT + SOLID_PAINTED_WGSL(known) + CREST + DRAW;
     const module = await compileWGSL(device, 'Arising rocks', all);
     const pipelines = new Map();
     const building = formats.map(async (format) => {

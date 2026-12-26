@@ -1,5 +1,6 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
+import { programAt, programsIn, SOLID_PAINTED_WGSL } from './painted.ts';
 
 // The other people: the Human Form's body as a finished surface (scripts/arising-people.ts), in the light everything else
 // is in, laid over its bones in every picture (bodies.js). The light sees them first, in a small picture of its own: how
@@ -39,7 +40,8 @@ const DRAWING = /* wgsl */ `
 struct Person {
   skin: vec4f,      // w: how much of them has turned to glass (within.js), from the ground up
   clothes: vec4f,   // w: how tall they ever are
-  left: vec4f,      // x: how much of them has left as drops (becoming.js); y: which of the people they are
+  left: vec4f,      // x: how much of them has left as drops (becoming.js); y: which of the people they are; z, w: what paints their
+                    // skin and their clothes (painted.ts)
 }
 @group(2) @binding(0) var<uniform> person: Person;
 struct Corner {
@@ -49,6 +51,7 @@ struct Corner {
   @location(2) open: f32,       // the share of the sky the rest of the body leaves
   @location(3) @interpolate(flat) what: f32,    // as Laid's facing.w
   @location(4) rest: vec4f,     // the way it faces at rest; w: a lip or a brow, as Laid's breath.w
+  @location(5) high: f32,       // how high it is at rest, metres: the same flesh has the same, however they move
 }
 @vertex fn person_vs(c: Laid) -> Corner {
   var out: Corner;
@@ -58,6 +61,7 @@ struct Corner {
   out.open = mix(c.leaves.w, c.goes.w, body.shapes.x);
   out.what = c.facing.w;
   out.rest = vec4f(c.facing.xyz, c.breath.w);
+  out.high = c.place.y;
   out.clip = clipOf(out.at);
   return out;
 }
@@ -78,8 +82,11 @@ fn freeOf(at: vec3f, n: vec3f, l: vec3f) -> f32 {
 /** what they are coloured there: clothes, or skin with its lips and brows, or an eye, its iris and pupil by the angle from
  *  the way it looks (the Human Form explorer's angles) */
 fn colouredAt(p: Corner) -> vec3f {
-  if p.what < 0.0 { return pow(person.clothes.rgb, vec3f(2.2)); }
-  let skin = pow(person.skin.rgb, vec3f(2.2));
+  let cloth = p.what < 0.0;
+  let own = pow(select(person.skin.rgb, person.clothes.rgb, cloth), vec3f(2.2));
+  let finest = pixelSize() * length(p.at);
+  let skin = solidAt(select(person.left.z, person.left.w, cloth), own, 0.0, p.high, normalize(p.facing).y, finest);
+  if cloth { return skin; }
   if p.what > 0.75 {
     let lips = mix(skin, skin * vec3f(0.72, 0.42, 0.42), max(p.rest.w, 0.0));
     return mix(lips, skin * 0.22, 0.75 * max(-p.rest.w, 0.0));
@@ -135,14 +142,15 @@ const BUFFERS = [
   ...[4, 5, 6].map((at) => run(8, at, 'snorm16x4')),
 ];
 
-/** the pipelines, and the groups' layout @param {import('./light.js').LayerContext} context @param {Bodies} bodies */
-async function pipelinesOf({ device, code, layout, formats, depth, shade, stats }, bodies) {
+/** the pipelines, and the groups' layout @param {import('./light.js').LayerContext} context @param {Bodies} bodies
+ * @param {string[]} programs what paints them */
+async function pipelinesOf({ device, code, layout, formats, depth, shade, stats }, bodies, programs) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }],
   });
   const [drawing, seeing] = await Promise.all([
-    compileWGSL(device, 'Arising people', code + bodies.code + LAID + DRAWING),
+    compileWGSL(device, 'Arising people', code + bodies.code + SOLID_PAINTED_WGSL(programs) + LAID + DRAWING),
     compileWGSL(device, "Arising people's light", bodies.code + lightsPlaceOf(code) + LAID + LIGHT_SEES),
   ]);
   const sees = await device.createRenderPipelineAsync({
@@ -180,7 +188,8 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
   const { device, group, shade, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, INDEX, UNIFORM, COPY_DST } = GPUBufferUsage;
-  const { own, sees, drawn } = await pipelinesOf(context, bodies);
+  const programs = programsIn(people.flatMap(({ skin, clothes }) => [skin, clothes]));
+  const { own, sees, drawn } = await pipelinesOf(context, bodies, programs);
   const all = gpu.buffer({ label: 'Arising people', size: bin.byteLength, usage: VERTEX | INDEX | COPY_DST });
   device.queue.writeBuffer(all, 0, bin);
   const shown = people.map((person, i) => {
@@ -188,7 +197,10 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
     device.queue.writeBuffer(
       constants,
       0,
-      Float32Array.of(...person.skin, 0, ...person.clothes, person.height, 0, i, 0, 0),
+      Float32Array.of(
+        ...[...person.skin.color, 0, ...person.clothes.color, person.height, 0, i],
+        ...[person.skin, person.clothes].map((one) => programAt(programs, one.program)),
+      ),
     );
     const bound = device.createBindGroup({
       layout: own,

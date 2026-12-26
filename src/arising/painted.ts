@@ -39,3 +39,12 @@ ${programs.map((_, i) => `    case ${i}u: { return painted${i}(foliage, autumn, 
     default: { return Painted(vec3f(1.0, 0.0, 1.0), vec3f(0.0)); }   // (none has another number: it would show)
   }
 }`;
+
+/** The same for a solid form that carries its own colour, in linear light: a rock, or a person's skin. `over` is how far a
+ * spot is over its foot, metres, and `height` how high the whole form is. */
+export const SOLID_PAINTED_WGSL = (programs: readonly string[]) => /* wgsl */ `${PAINTED_WGSL(programs)}
+fn solidAt(program: f32, own: vec3f, height: f32, over: f32, upward: f32, finest: f32) -> vec3f {
+  let its = Paint(own, own, vec3f(0.0), vec3f(0.0));
+  let spot = Spot(max(over, 0.0), upward, 0.0, 0.0, false, false, 0.0, 0.0, finest);
+  return paintedBy(u32(program), its, its, height, spot, seasonNow()).tint;
+}`;

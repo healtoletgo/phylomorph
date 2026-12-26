@@ -1020,8 +1020,10 @@ let person = object {
   input facing: Angle = 0°
   input pose: Text = "standing"
   input age: Number = 30
-  input skin: Matter = skinMatter
-  input clothes: Matter = clothesMatter
+  // Functions of the spot too, as a rock's matter is. There `height` is over the foot of the body at rest, so what is
+  // painted at a height stays on the same flesh as they sit or bend; `upward` is how much it faces up as they are now.
+  input skin: Matter<Spot> = skinMatter
+  input clothes: Matter<Spot> = clothesMatter
 }
 
 let world = object {

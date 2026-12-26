@@ -318,7 +318,7 @@ export const onChip = (code: string, dim: Dim): Num => unknown(code, dim, 0);
 /** What it hasn't: it is told of by name, wherever it is used. */
 export const notOnChip = (what: string): Num => {
   const refuse = (): never => {
-    throw new FieldError(`This can't read ${what} yet, only its height`);
+    throw new FieldError(`This can't read ${what} yet`);
   };
   return Object.defineProperties({ t: 'num' } as Num, {
     dim: { get: refuse },

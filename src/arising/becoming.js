@@ -256,50 +256,6 @@ function wordsAs(text) {
   };
 }
 
-/** One of the people as a thing: places on what shows of them, as many to a piece of it wherever it is.
- * @param {any} person things.json's @param {number} who their number @param {import('./people.js').Bodies} bodies */
-function personAs(person, who, bodies) {
-  return {
-    // (they are seen whole, with the land about them)
-    view(view, _, land) {
-      const [east, north] = [person.x, -person.z];
-      const away = Math.hypot(east, north);
-      const up = land.height(east, north) - land.eye + 0.5;
-      const fov = Math.min(60, Math.max(40, (Math.atan(1.5 / away) * 2) / rad));
-      return { ...view, pan: Math.atan2(east, north) / rad, tilt: Math.atan2(up, away) / rad + 4, fov };
-    },
-    places(_, __, ___, chance) {
-      const { at, triangles, cloth } = bodies.surface(who);
-      const many = triangles.length / 3;
-      const corner = (t, c) => at.subarray(3 * triangles[3 * t + c], 3 * triangles[3 * t + c] + 3);
-      const sums = new Float64Array(many);
-      let sum = 0;
-      for (let t = 0; t < many; t++) {
-        const [a, b, c] = [corner(t, 0), corner(t, 1), corner(t, 2)];
-        const [px, py, pz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-        const [qx, qy, qz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-        sum += Math.hypot(py * qz - pz * qy, pz * qx - px * qz, px * qy - py * qx);
-        sums[t] = sum;
-      }
-      const { skin, clothes } = person;
-      return Array.from({ length: DROPS }, () => {
-        const wanted = chance() * sums[many - 1];
-        let [low, high] = [0, many - 1];
-        while (low < high) {
-          const middle = (low + high) >> 1;
-          if (sums[middle] < wanted) low = middle + 1;
-          else high = middle;
-        }
-        let [u, w] = [chance(), chance()];
-        if (u + w > 1) [u, w] = [1 - u, 1 - w];
-        const [a, b, c] = [0, 1, 2].map((k) => corner(low, k));
-        const place = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * w);
-        return [...place, 0.014, ...(cloth(triangles[3 * low]) ? clothes : skin), 0];
-      });
-    },
-  };
-}
-
 /**
  * Anything that shows in the picture as a thing: its places are the points of it one sees, in the colours they have there. So
  * nothing has to be known of it but where in the world it is. @param {Region[]} regions
@@ -373,7 +329,7 @@ function paired(a, b, keeps, takes) {
   );
 }
 
-/** @typedef {{began: number, from: any, to: any, stones: Set<any> | undefined, river: boolean, drops: Float32Array | null, grows: boolean, waits: number,
+/** @typedef {{began: number, from: any, to: any, stones: Set<any> | undefined, river: boolean, drops: Float32Array | null, grows: boolean, leaves: boolean, waits: number,
  *   home: number, most: number, time: import('./time.js').Time, alone: (work: () => void) => void}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
@@ -388,8 +344,10 @@ function unseen(one, side, v, land) {
   const why = one.hidden?.(v, land) ?? null;
   return why && one.seen ? `What it ${side} is out of sight from here.` : why;
 }
-function thingsOf(people, bodies) {
-  const persons = people.map((one, i) => personAs(one, i, bodies));
+function thingsOf(people) {
+  const persons = people.map(({ x, z, middle, width, height }) =>
+    shownAs([{ x, z, r: Math.hypot(...middle) + width / 2, on: height }]),
+  );
   /** @param {string | {person: number} | {words: string} | {shown: Region[]}} name */
   function thing(name) {
     if (typeof name === 'object' && 'words' in name) return wordsAs(name.words);
@@ -472,7 +430,7 @@ export async function createBecoming(
   const { device, group, pictureValues } = context;
   const { gpu, drops, uniform, bound, pipelines } = await dropPipelines(context);
   const bending = await createBending(context, layer, rocks);
-  const thing = thingsOf(people, bodies);
+  const thing = thingsOf(people);
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   let now = /** @type {Going|null} */ (null);
   let share = 0;
@@ -539,7 +497,7 @@ export async function createBecoming(
       if (now.trees?.size) layer('plants').leave(now.trees, Math.min(1, i / DROPS));
     }
     const night = darkness(pictureValues());
-    device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, now.takes ? -1 : Number(now.grows), grown));
+    device.queue.writeBuffer(uniform, 0, Float32Array.of(share, night, now.leaves ? -1 : Number(now.grows), grown));
   }
   /** Whether a point of the picture is on the drops; `finger` is their least reach, pixels. */
   function find(v, w, h, x, y, finger) {
@@ -591,6 +549,8 @@ export async function createBecoming(
       const both = [a, b];
       const { only, part, ...gone } = goneFrom(from.shown ?? [], rocks, words, plants);
       const { stones, takes } = gone;
+      // (a person leaves as their drops go, as what is taken does)
+      const leaves = takes || from.person !== undefined;
       if (part) return { hidden: 'Only the whole river can leave its bed. Write from = river.' };
       // (a stone has a shape to bend: the words come out of it, and it needs no drops)
       const bends = to.words !== undefined && only && bending.can(stones, land);
@@ -601,11 +561,11 @@ export async function createBecoming(
         : known
           ? pair(both.map((one) => one.places(v, looks, land, chance)))
           : null;
-      const grows = !takes && a.grows === true;
+      const grows = !leaves && a.grows === true;
       const going = {
         ...{ from, to, bends, ...gone },
         drops: atOnce,
-        grows,
+        ...{ grows, leaves },
         waits: a.waits ?? 0,
         ...{ began: 0, home: 0, most: 1, time, alone },
       };

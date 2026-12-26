@@ -1852,6 +1852,8 @@ export interface Weather {
 }
 /** another person: where they are and the bearing they face in the first of their poses, the poses they go through and
  * how long they hold each (s), and their age in years */
+/** a matter and what paints it, as lines of a program for the graphics chip (lookOf) */
+type Painting = PlainMatter & { program: string };
 export interface Person {
   form?: string;
   x: number;
@@ -1861,8 +1863,8 @@ export interface Person {
   pose: string;
   round: string[];
   age: number;
-  skin: PlainMatter;
-  clothes: PlainMatter;
+  skin: Painting;
+  clothes: Painting;
 }
 /** other values for some of what the world has (values.js), in the page's own words and units */
 export type Change = Record<string, unknown> & { poses?: Record<number, string> };
@@ -2212,27 +2214,34 @@ function bareIn(o: Obj, n: string, what: string, at: Span): PlainMatter {
     );
   return m;
 }
-/** What these rocks of one form are of: of a range of colours each has the one its number gives it, and a
- * function of the spot is a program they share. `usual`: what they are of when the form doesn't say. */
-function rocksOf<T extends { number: number; height: number }>(
+/** What a solid form is of, by its member `name`: of a range of colours it has the one at its `chance`, and a
+ * function of the spot is a program, tried at these heights. `usual`: what it is of when the form doesn't say. */
+function solidIn(
+  on: Painted,
   v: Obj,
-  all: readonly T[],
+  name: string,
   at: Span,
-  usual: () => Matter,
-) {
-  const m = given(v, 'matter', at);
+  { closed, heights, usual }: { closed: string[]; heights: number[]; usual: () => Matter },
+): (chance?: number) => { matter: PlainMatter; program: string } {
+  const m = given(v, name, at);
   if (m?.t !== 'fn') {
     const its = m?.t === 'matter' ? m : usual();
-    return all.map((one) => ({
-      ...{ ...one, program: PLAIN, matter: plainIn(its, 'A rock', at, (one.number * 0.618034) % 1) },
-    }));
+    const { called } = PAINTED[on];
+    const what = called.charAt(0).toUpperCase() + called.slice(1);
+    return (chance) => ({ matter: plainIn(its, what, v.members.get(name)?.span ?? at, chance), program: PLAIN });
   }
-  const { program, tries, roughness } = lookOf('rock', v, v, ['where', 'width', 'number'], at);
-  const heights = all.map((one) => one.height);
-  for (const height of [Math.min(...heights), Math.max(...heights)]) tries(height);
+  const { program, tries, roughness } = lookOf(on, name, v, v, closed, at);
+  for (const height of heights) tries(height);
   // (its program has every colour it is of: this one is read by nothing, and would show)
   const matter: PlainMatter = { color: [1, 0, 1], roughness, transmission: 0, layers: [] };
-  return all.map((one) => ({ ...one, program, matter }));
+  return () => ({ matter, program });
+}
+/** these rocks of one form, and what each is of */
+function rocksOf<T extends Pick<Rock, 'number' | 'height'>>(v: Obj, all: readonly T[], at: Span, usual: () => Matter) {
+  const tall = all.map((one) => one.height);
+  const heights = [Math.min(...tall), Math.max(...tall)];
+  const its = solidIn('rock', v, 'matter', at, { closed: ['where', 'width', 'number'], heights, usual });
+  return all.map((one) => ({ ...one, ...its((one.number * 0.618034) % 1) }));
 }
 /** a colour and the light it lets by, each between two, in linear light */
 interface Ended {
@@ -2633,15 +2642,35 @@ function writtenOnce(
   programsOf.set(contents, [one, ...had].slice(0, PROGRAMS));
   return of;
 }
-/** What a spot says on each kind of form that a function of it can paint, and its unit. */
-const SPOTS = {
-  shoot: { height: 'length', upward: 'none', chance: 'none', plantChance: 'none', turns: 'bool', falls: 'bool' },
-  strand: { height: 'length', upward: 'none', plantChance: 'none', around: 'angle', width: 'length', finest: 'length' },
-  rock: { height: 'length', upward: 'none', finest: 'length' },
-} as const satisfies Record<string, Record<string, Dim | 'bool'>>;
-type Painted = keyof typeof SPOTS;
-/** the one roughness each is drawn with; a rock is drawn with its own */
-const ROUGHNESS: Partial<Record<Painted, number>> = { shoot: 0.8, strand: 0.9 };
+/** What a function of the spot can paint: what each is called and is part of, what a spot says there and its unit, the
+ * one roughness it is drawn with (a rock, with its own), and how high it may stand in heights of its form: a rock's
+ * rough top stands over the rock's own, as it is cut from a ball of 1.3 (rocks.js). */
+const PAINTED = {
+  shoot: {
+    ...{ called: 'a shoot', of: 'plant', roughness: 0.8, past: 1 },
+    spot: { height: 'length', upward: 'none', chance: 'none', plantChance: 'none', turns: 'bool', falls: 'bool' },
+  },
+  strand: {
+    ...{ called: 'a strand', of: 'plant', roughness: 0.9, past: 1 },
+    spot: { height: 'length', upward: 'none', plantChance: 'none', around: 'angle', width: 'length', finest: 'length' },
+  },
+  rock: {
+    ...{ called: 'a rock', of: 'rock', roughness: null, past: 1.4 },
+    spot: { height: 'length', upward: 'none', finest: 'length' },
+  },
+  skin: {
+    ...{ called: "a person's skin", of: 'person', roughness: 0.6, past: 1 },
+    spot: { height: 'length', upward: 'none', finest: 'length' },
+  },
+  clothes: {
+    ...{ called: "a person's clothes", of: 'person', roughness: 0.9, past: 1 },
+    spot: { height: 'length', upward: 'none', finest: 'length' },
+  },
+} as const satisfies Record<
+  string,
+  { called: string; of: string; roughness: number | null; past: number; spot: Record<string, Dim | 'bool'> }
+>;
+type Painted = keyof typeof PAINTED;
 type Tries = (height: number) => void;
 /** what a spot is tried with, where that isn't 0 to 1 */
 const FROM: Record<string, (level: number, height: number) => number> = {
@@ -2654,46 +2683,52 @@ const FROM: Record<string, (level: number, height: number) => number> = {
 /** what is solid: no light goes through it */
 function solidOf(on: Painted, lets: readonly Color[], at: Span): void {
   if (lets.some((end) => end.of.some((n) => n.code !== undefined || n.v !== 0)))
-    fail('type-mismatch', at, `A ${on} lets no light by, and its matter does.`, 'Write a matter whose last part is 0.');
+    fail(
+      'type-mismatch',
+      at,
+      `No light goes through ${PAINTED[on].called} yet.`,
+      'Write a matter whose last part is 0.',
+    );
 }
 /** the one matter that a form is of, as what draws it can */
-function bareOf(on: Painted, made: Value, at: Span): Matter {
+function bareOf(on: Painted, name: string, made: Value, at: Span): Matter {
+  const rough = PAINTED[on].roughness ?? 0.6;
   const eg =
-    on === 'rock'
-      ? 'matter = (spot) => matter(color(0.6, 0.05, 80°, 1) * (0.5 + 0.5 * spot.upward), 0.6, 0)'
+    PAINTED[on].of !== 'plant'
+      ? `${name} = (spot) => matter(color(0.6, 0.05, 80°, 1) * (0.5 + 0.5 * spot.upward), ${rough}, 0)`
       : 'matter = (spot) => matter(along(foliage.color, spot.plantChance), 0.8, 0)';
   if (made.t !== 'matter')
     return fail('type-mismatch', at, `This gives ${describe(made)}, and must give one matter.`, eg);
   if (made.layers.length)
-    return fail('not-yet', at, `This gives a matter with others lying on it, and a ${on} is of one.`, eg);
-  const drawn = ROUGHNESS[on];
-  if (drawn !== undefined && made.roughness !== drawn)
-    return fail('not-yet', at, `Nothing draws the roughness of a ${on} yet.`, `Write ${drawn} for it.`);
+    return fail('not-yet', at, `Nothing draws a matter with others lying on it on ${PAINTED[on].called} yet.`, eg);
+  const drawn = PAINTED[on].roughness;
+  if (drawn !== null && made.roughness !== drawn)
+    return fail('not-yet', at, `Nothing draws the roughness of ${PAINTED[on].called} yet.`, `Write ${drawn} for it.`);
   return made;
 }
 /** whether all of a matter is known before anything is drawn */
 const isPlain = (m: Value): m is Matter =>
   m.t === 'matter' &&
   [m.color, m.transmission].every((range) => range.every((end) => end.of.every((n) => n.code === undefined)));
-/** how high a rock's rough top may stand, in its own heights: it is cut from a ball of 1.3 (rocks.js) */
-const PAST = 1.4;
 /** how many spots a look is tried at, to find what makes no sense before it is on the graphics chip, which can't say */
 const TRIED = 64;
 /**
- * How a shoot, a strand or a rock looks, from the `matter` of `o`, itself or its plant `one`: lines of a program
+ * How what is `on` a form looks, from the `name` of `o`, itself or its plant `one`: lines of a program
  * for the graphics chip, which give its colour and the light it lets by. Its plant's height, foliage and autumn
  * have names there (plant-looks.ts), so plants that say the same share them. `closed`: what else is each plant's
  * own, not to be read there yet. And what tries it for a plant so high, in metres.
  */
 function lookOf(
   on: Painted,
+  name: string,
   o: Obj,
   one: Obj,
   closed: string[],
   from: Span,
 ): { program: string; tries: Tries; roughness: number } {
   let roughness = 0;
-  const at = lookup(o, 'matter')?.span ?? from;
+  const kind = PAINTED[on];
+  const at = lookup(o, name)?.span ?? from;
   type Give = (name: string, dim: Dim) => Num;
   const seen = (its: Record<string, Value>, give: Give, yes: (name: string) => Bool): (Value | undefined)[] => {
     const before = apart;
@@ -2707,7 +2742,7 @@ function lookOf(
       };
       apart.set(one, new Map(Object.entries(its)));
       const shares = (of: string, all: string[]) => Object.fromEntries(all.map((n) => [n, give(`${of}.${n}`, 'none')]));
-      const says = Object.entries<Dim | 'bool'>(SPOTS[on]).map(([n, dim]): [string, Value] => [
+      const says = Object.entries<Dim | 'bool'>(kind.spot).map(([n, dim]): [string, Value] => [
         n,
         dim === 'bool' ? yes(`spot.${n}`) : give(`spot.${n}`, dim),
       ]);
@@ -2715,14 +2750,19 @@ function lookOf(
         ...Object.fromEntries(says),
         season: holding(shares('season', ['young', 'turned', 'snow'])),
       });
-      const v = read(o, 'matter', at);
+      const v = read(o, name, at);
       const made = v.t === 'fn' ? settled(applied(v, [spot], at)) : v;
-      const m = bareOf(on, made, at);
+      const m = bareOf(on, name, made, at);
       const [color, lets] = ['color', 'transmission'].map((part) => partOf(m, part) as Color | Colors);
       if (on !== 'shoot') solidOf(on, m.transmission, at);
       roughness = m.roughness;
-      if (!('plantChance' in SPOTS[on]) && color?.t === 'colors')
-        return fail('not-yet', at, `A ${on}'s function gives one colour for a spot, not a range.`, 'Write one color.');
+      if (kind.of !== 'plant' && color?.t === 'colors')
+        return fail(
+          'not-yet',
+          at,
+          `A function of ${kind.called} gives one colour for a spot, not a range.`,
+          'Write one color.',
+        );
       return [color, lets].map((part) => along(part as Value, give('spot.plantChance', 'none')));
     } finally {
       apart = before;
@@ -2730,15 +2770,16 @@ function lookOf(
   };
   const lightIn = (of: string): Color => colour(['x', 'y', 'z'].map((k) => onChip(`${of}.${k}`, 'none')));
   const paint = (n: string): Matter => ({
-    ...{ t: 'matter', roughness: ROUGHNESS[on] ?? 0, layers: [] },
+    ...{ t: 'matter', roughness: kind.roughness ?? 0, layers: [] },
     color: [lightIn(`${n}.from_`), lightIn(`${n}.to`)],
     transmission: [lightIn(`${n}.letsFrom`), lightIn(`${n}.letsTo`)],
   });
   const vec = (v: Value | undefined): string => `vec3f(${(v as Color).of.map(codeOf).join(', ')})`;
   const program = chipProgramOf(() => {
-    const own = Object.fromEntries(closed.map((n) => [n, notOnChip(`its ${on === 'rock' ? 'rock' : 'plant'}'s ${n}`)]));
+    const own = Object.fromEntries(closed.map((n) => [n, notOnChip(`its ${kind.of}'s ${n}`)]));
     const dress = { foliage: paint('foliage'), autumn: paint('autumn') };
-    const its = { ...own, height: onChip('height', 'length'), ...(on !== 'rock' && dress) };
+    const tall = kind.of !== 'person' && { height: onChip('height', 'length') };
+    const its = { ...own, ...tall, ...(kind.of === 'plant' && dress) };
     const [color, lets] = seen(its, onChip, askedOnChip);
     return `return Painted(${vec(color)}, ${vec(lets)});`;
   });
@@ -2748,7 +2789,7 @@ function lookOf(
     // (each of a spot's numbers is drawn by itself, at its ends and between)
     let k = 0;
     const level = (): number => Math.round(4 * WORK.share(WORK.mix(i, k++))) / 4;
-    const top = on === 'rock' ? PAST * height : height;
+    const top = kind.past * height;
     const known: Give = (n, dim) => num(FROM[n] ? FROM[n](level(), top) : level(), dim);
     seen({ height: num(height, 'length') }, known, () => ({ t: 'bool', v: level() > 0.5 }));
   };
@@ -2820,9 +2861,9 @@ function madeOf(
     let made: PlantMatter;
     if (isPlain(m)) {
       if (on === 'strand') solidOf(on, m.transmission, at_);
-      made = plainOf(endedOf(bareOf(on, m, at_)));
+      made = plainOf(endedOf(bareOf(on, 'matter', m, at_)));
     } else {
-      const { program, tries } = lookOf(on, its, planted, closed, from);
+      const { program, tries } = lookOf(on, 'matter', its, planted, closed, from);
       looks.set(program, tries);
       made = { program, paints: [foliage, turned] };
     }
@@ -2914,14 +2955,18 @@ const between = (
 };
 /** the ages, in years, the body has a shape for (docs/phylomorph/body.bin) */
 const AGES = [1, 90] as const;
+/** metres: no body of those ages stands higher, at rest */
+const TALLEST = 2.2;
 function personOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
   const pose = valueIn(v, 'pose', at, wrong) as string;
   if (lookup(v, 'number')) wrong('number', 'no number, as nothing about them is drawn by one', 'no number in it');
-  const matter = (n: 'skin' | 'clothes'): PlainMatter => {
-    const m = given(v, n, at);
-    return m?.t === 'matter'
-      ? plainIn(m, `A person's ${n}`, v.members.get(n)?.span ?? at)
-      : wrong(n, `${n} made of a matter`, `${n} = matter(color(0.6, 0.05, 60°, 1), 0.8, 0)`);
+  const matter = (n: 'skin' | 'clothes'): Painting => {
+    const its = solidIn(n, v, n, at, {
+      closed: ['where', 'facing', 'pose', 'age', 'height'],
+      heights: [TALLEST],
+      usual: () => wrong(n, `${n} made of a matter`, `${n} = matter(color(0.6, 0.05, 60°, 1), 0.8, 0)`),
+    })();
+    return { ...its.matter, program: its.program };
   };
   return {
     ...{ x, z, pose, round: [pose] },

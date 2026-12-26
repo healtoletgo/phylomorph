@@ -8,7 +8,6 @@ import { message } from './messages.js';
 import { bodySum, FLESH, PLACES, played, skinned } from './playback.js';
 
 const CIRCLE = 9; // seconds a breath takes
-const FINE = 1e-5; // metres to one of the numbers a breath or a shape moves a corner by
 
 /** @typedef {{t: number, foot: number[], middle: number[], reach: number, height: number, width: number, from: number,
  *   to: number, amount: number, breath: number, dq: Float32Array, turns: number}} Now `foot`: what a place of the body is over
@@ -264,25 +263,6 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       return people[i].within.chakras.map((/** @type {any} */ _, /** @type {number} */ k) => [
         ...at.subarray(3 * k, 3 * k + 3),
       ]);
-    },
-    /** Their whole surface: each corner's place, the triangles, and which corners are clothes. @param {number} i */
-    surface(i) {
-      const { runs, person } = all[i];
-      const { from, to, amount, breath } = now(i);
-      const pos = sized(runs.places, Float32Array).slice();
-      const [breaths, shapes] = [sized(runs.breath, Int16Array), sized(runs.shapes, Int16Array)];
-      const [a, b] = [from, to].map((shape) => 4 * person.corners * shape);
-      for (let v = 0; v < person.corners; v++)
-        for (let k = 0; k < 3; k++) {
-          const at = 4 * v + k;
-          pos[3 * v + k] += FINE * (breath * breaths[at] + (1 - amount) * shapes[a + at] + amount * shapes[b + at]);
-        }
-      const facings = sized(runs.facings, Int8Array);
-      return {
-        at: carry(i, { pos, skinI: sized(runs.joints, Uint8Array), skinW: sized(runs.shares, Uint8Array) }),
-        triangles: sized(runs.triangles, Uint16Array),
-        cloth: (/** @type {number} */ v) => facings[4 * v + 3] < 0,
-      };
     },
     /** Where each of them is, as touched.js takes it: Landfall's coordinates, how tall they are now and how wide. */
     stand: () =>

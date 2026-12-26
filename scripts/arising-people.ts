@@ -30,9 +30,15 @@ export interface Person {
   facing: number;
   round: readonly string[];
   age: number;
-  skin: { color: readonly number[] };
-  clothes: { color: readonly number[] };
+  skin: Paint;
+  clothes: Paint;
 }
+/** a colour, and the program that paints with it (src/arising/painted.ts) */
+interface Paint {
+  color: readonly number[];
+  program: string;
+}
+const paint = ({ color, program }: Paint): Paint => ({ color, program });
 /** a run of people.bin or motion.bin: where it starts, in bytes, and how many numbers it has */
 export type Run = [number, number];
 /** A person as the page draws them: where, the most they ever stand and reach (metres), their colours (sRGB), and
@@ -48,8 +54,8 @@ export interface Shown {
   middle: [number, number];
   height: number;
   width: number;
-  skin: number[];
-  clothes: number[];
+  skin: Paint;
+  clothes: Paint;
   /** the poses they go through, in turn from the one they open in */
   round: readonly string[];
   /** each of `round`'s number among the shapes */
@@ -332,7 +338,7 @@ export function people(
     const breath = both(skin.breath ?? new Int16Array(3 * count), clothes.breath ?? new Int16Array(clothes.pos.length));
     return {
       ...{ x: person.x, z: person.z, facing: person.facing, middle, height: tall, width: 2 * reach },
-      ...{ skin: [...person.skin.color], clothes: [...person.clothes.color] },
+      ...{ skin: paint(person.skin), clothes: paint(person.clothes) },
       ...{ round: person.round, shapes: person.round.map((name) => names.indexOf(name)) },
       corners,
       runs: {

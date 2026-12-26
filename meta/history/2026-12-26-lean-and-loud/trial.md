@@ -264,6 +264,17 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
   over its own height, where its rough top may stand, and a matter with others lying on it is named as that.
 - **Left, to join later:** light and layers are refused in three places; rocks keep their colour as the screen has it, and plants in linear light.
 
+## Part 5: a person's skin and clothes, 26 December
+
+- **`skin` and `clothes` may each be a function of the spot,** with `height`, `upward`, `finest` and `season`. `height` is over the foot of the body
+  at rest, so a band stays on the same flesh as they sit, bend or breathe; `upward` is how they face now. Lips, brows and eyes are drawn as before.
+- **One table (`PAINTED`)** says of a shoot, a strand, a rock, a skin and clothes what each is called, what its spot has and its roughness.
+  One function (`solidIn`) reads the matter of a rock and of a person, and one (`solidAt`) paints both.
+- **A person's drops come from the picture now,** as any other form's do: the way they had of their own took one flat colour, and a function has none.
+  So they have the light of the place, begin once one has seen the person, and one looks a little wider (57°, where it was 40° to 60°).
+- **Not yet:** a person's own numbers, such as `age`, can't be read there. The people are laid at the build, so none can be typed on the page.
+- **Seen:** the sitter in bands, and leaving as drops into flowers.
+
 ## After the trial: Rust or TypeScript?
 
 Shawn, 26 December 2026: run the trial in JavaScript, prove that it works, then step back and take this as a decision of its own. It comes
