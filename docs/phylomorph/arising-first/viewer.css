@@ -1,0 +1,849 @@
+:root {
+  color-scheme: dark;
+  --ink: #111c26;
+  --gold: #f5cf8d;
+  --coast-accent: var(--gold);
+  --coast-ink: var(--ink);
+  --left: max(12px, env(safe-area-inset-left));
+  --right: max(12px, env(safe-area-inset-right));
+  --top: max(12px, env(safe-area-inset-top));
+  --bottom: max(12px, env(safe-area-inset-bottom));
+  --glass: #101d29ed;
+  font:
+    15px / 1.45 system-ui,
+    sans-serif;
+  color: #fff8e9;
+  background: var(--ink);
+  accent-color: var(--gold);
+}
+* {
+  box-sizing: border-box;
+  touch-action: pan-x pan-y;
+}
+[hidden],
+#status:empty {
+  display: none !important;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+button,
+select,
+input:not([type="range"], [type="checkbox"]),
+textarea {
+  border-radius: 11px;
+  background: #ffffff0e;
+  border: 1px solid #ffffff30;
+  min-height: 38px;
+  padding: 6px 10px;
+}
+button,
+summary,
+select,
+a {
+  cursor: pointer;
+}
+button:hover,
+select:hover,
+summary:hover {
+  background-color: #ffffff1c;
+}
+button:disabled {
+  opacity: 0.5;
+}
+a,
+summary {
+  color: var(--gold);
+}
+a {
+  display: block;
+  padding: 8px 0;
+  text-underline-offset: 3px;
+}
+button:focus-visible,
+summary:focus-visible,
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.instrument {
+  position: fixed;
+  z-index: 10;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(#101c2a66, transparent 73%);
+  filter: drop-shadow(0 1px 2px #000a);
+  transition: opacity 0.15s;
+}
+.instrument[aria-expanded="true"] {
+  background: #111f2abc;
+  box-shadow: 0 0 0 1px #ffe9bc88;
+}
+.asleep .instrument:not(:focus-visible) {
+  opacity: 0.16;
+  transition: opacity 2.5s;
+}
+.immersive.asleep .instrument:not(:focus-visible) {
+  opacity: 0;
+}
+/* Only the menu and its working controls are available while the renderer starts. */
+.loading :is(#orient-toggle, #reset, #run-benchmark, .needs-scene) {
+  display: none;
+}
+:is(.forms-open, .thoughts-open) #headland.loading ~ #status:not(:has(.close, textarea)) {
+  display: none;
+}
+#forms-toggle {
+  left: var(--left);
+  top: var(--top);
+}
+#thoughts-toggle[data-wait] {
+  opacity: 1;
+}
+#thoughts-toggle[data-wait]::before {
+  content: attr(data-wait);
+  position: absolute;
+  bottom: 100%;
+  padding: 2px 6px;
+  background: var(--glass);
+  border-radius: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep the benchmark controls clear of the monitor on phones. */
+@media (orientation: portrait) {
+  .thoughts-open #status {
+    top: var(--top);
+    translate: -50% 0;
+  }
+}
+/* The error badge: a red disc ringed white then near-black, so it reads against a red or purple pressure arc. */
+#thoughts-toggle.problem::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  z-index: 2;
+  box-sizing: content-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e7463a;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px #080b0d;
+  pointer-events: none;
+}
+#orient-toggle {
+  bottom: var(--bottom);
+}
+#thoughts-toggle {
+  right: var(--right);
+  bottom: var(--bottom);
+}
+.sheet,
+dialog,
+#status {
+  position: fixed;
+  background: var(--glass);
+  border: 1px solid #fff3;
+  box-shadow: 0 8px 32px #07111e38;
+  border-radius: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  scrollbar-width: thin;
+  width: min(380px, 100% - var(--left) - var(--right));
+  z-index: 9;
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 112px);
+}
+
+body {
+  --drawer-width: min(380px, 100vw - 48px);
+  --dock-left: 0px;
+  --dock-right: 0px;
+}
+.drawer {
+  inset-block: 0;
+  width: var(--drawer-width);
+  max-height: none;
+  padding: 0 16px var(--bottom);
+  border: 0;
+  border-radius: 0;
+  z-index: 12;
+  background: var(--ink);
+  transition:
+    translate 0.2s ease-out,
+    display 0.2s allow-discrete;
+}
+#forms {
+  left: 0;
+  --closed: -100% 0;
+  padding-left: max(16px, env(safe-area-inset-left));
+}
+#thoughts {
+  right: 0;
+  --closed: 100% 0;
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.drawer[hidden] {
+  translate: var(--closed);
+}
+@starting-style {
+  .drawer {
+    translate: var(--closed);
+  }
+}
+.drawer header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: inherit;
+  padding: var(--top) 0 12px;
+  flex-wrap: nowrap;
+}
+@media (orientation: portrait) {
+  #forms,
+  #thoughts {
+    --closed: 0 100%;
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 68dvh;
+  }
+  .drawer header {
+    padding-top: 12px;
+  }
+}
+#forms h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-right: auto;
+}
+.brand {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.brand img {
+  display: block;
+  max-width: 100%;
+}
+.brand small {
+  padding-left: 2px;
+  font:
+    500 10px / 1.2 system-ui,
+    sans-serif;
+  color: #c3cbd0;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+#build {
+  margin-left: 5px;
+  letter-spacing: 0.035em;
+  text-transform: none;
+  font:
+    11px ui-monospace,
+    monospace;
+}
+#reload,
+#copy {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+}
+#copy,
+#status .icon {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  min-height: 44px;
+}
+#copy:focus-visible,
+#status .icon:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+#reload.newer {
+  color: #211909;
+  background: var(--gold);
+  border-color: #ffeaac;
+  box-shadow: 0 0 14px #f5cf8d66;
+}
+#forms-toggle.newer::before {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 9px #f5cf8d99;
+}
+#forms-toggle.newer::after {
+  top: auto;
+  bottom: 4px;
+}
+
+.forms-open #forms-toggle {
+  visibility: hidden;
+}
+#scrim {
+  display: none;
+}
+@media (orientation: landscape) and (min-width: 940px) and (min-height: 520px) {
+  .forms-open {
+    --dock-left: var(--drawer-width);
+  }
+  .thoughts-open {
+    --dock-right: var(--drawer-width);
+  }
+}
+#orient-toggle {
+  left: calc(var(--left) + var(--dock-left));
+}
+#orient {
+  left: var(--dock-left);
+  right: var(--dock-right);
+}
+header,
+#coast-probe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+header button {
+  font-size: 21px;
+  line-height: 1;
+  min-width: 38px;
+  border-radius: 50%;
+  padding: 0;
+}
+h2 {
+  font:
+    normal 1.48em Georgia,
+    serif;
+  margin: 0;
+}
+details,
+#selection {
+  border-top: 1px solid #fff2;
+  padding: 6px 0;
+}
+summary {
+  padding: 7px 0;
+  font-weight: 500;
+}
+#forms label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  min-height: 42px;
+}
+#forms input[type="range"] {
+  flex: 1;
+}
+#forms input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+#forms input[type="color"] {
+  width: 44px;
+}
+#coast-sample {
+  display: grid;
+  font-size: 0.9em;
+}
+#coast-sample i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+}
+#coast-probe {
+  margin: 8px 0;
+}
+#coast-pin {
+  position: fixed;
+  pointer-events: none;
+  border: 1px solid #fff4cb;
+  box-shadow:
+    0 0 8px #ffdc8e,
+    inset 0 0 5px #ffdc8e;
+  width: 18px;
+  height: 18px;
+  border-radius: 100%;
+  translate: -50% -50%;
+}
+#description,
+#status {
+  width: min(640px, 94%);
+  max-height: 85dvh;
+  z-index: 20;
+}
+#status {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#description form {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--ink);
+  padding: 6px 0;
+}
+#description button {
+  background: var(--ink);
+}
+#description p {
+  margin: 0 0 8px;
+}
+#description dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+#description dd {
+  margin: 0;
+}
+.contrast {
+  --glass: #050c11;
+  color: white;
+}
+.contrast .instrument {
+  background: #06101c;
+}
+.large {
+  font-size: 18px;
+}
+.still * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (orientation: portrait), (width < 940px), (height < 520px) {
+  :is(.forms-open .instrument, .thoughts-open .instrument:not(#thoughts-toggle)) {
+    visibility: hidden;
+  }
+  :is(.forms-open, .thoughts-open) #scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 11;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: #07111e66;
+  }
+  #orient .orient-main {
+    gap: 3px;
+  }
+  #orient :is(button, select, input) {
+    padding-inline: 5px;
+  }
+}
+.asleep #coast-pin {
+  opacity: 0;
+  transition: opacity 1s;
+}
+.large #thought-content,
+.large #thought-content button {
+  font-size: 1em;
+}
+#thought-content .thought-jump {
+  background: none;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  padding: 0;
+}
+#thought-content .thought-jump:hover {
+  color: var(--gold);
+}
+
+/* Keep focus on touch controls from magnifying the page. */
+@media (any-pointer: coarse) {
+  #headland :is(select, textarea, input:not([type="range"], [type="checkbox"])) {
+    font-size: max(16px, 1em);
+  }
+}
+
+body,
+button,
+select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input[type="text"],
+textarea,
+pre,
+#status,
+.thought-note p,
+.thought-message,
+.thought-recall p,
+.thought-timeline summary {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.frame-pressure {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  pointer-events: none;
+}
+/* The spec forbids a drop shadow on the ring: the Messages button's shadow moves to its icon alone. */
+#thoughts-toggle {
+  filter: none;
+}
+#thoughts-toggle > :not(.frame-pressure) {
+  filter: drop-shadow(0 1px 2px #000a);
+}
+
+#status .icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  vertical-align: middle;
+}
+#status .close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+#status .actions {
+  position: absolute;
+  top: 4px;
+  right: 52px;
+}
+#status:has(.close) {
+  padding-right: 104px;
+}
+
+/* The buttons over a seed's leaves (choices.js): the picture takes a pointer's press, so these are for a keyboard and a
+   screen reader, and are seen only when they have the focus. */
+.choices {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.choices button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: transparent;
+  overflow: hidden;
+}
+.choices button:focus-visible {
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 4px rgb(0 0 0 / 55%);
+}
+.choices-back {
+  position: fixed;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: 50%;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(18 26 18 / 55%);
+  color: #f2f5ea;
+  font: inherit;
+  transform: translateX(-50%);
+}
+.choices-back[hidden] {
+  display: none;
+}
+
+/* Where one writes: a line to the scene, or a note. It rests between the two instruments at the foot; with the focus in it,
+   it opens into a sheet along the bottom edge, where the orientation's bar would be. When the messages are open it is
+   their foot, and it goes from the one place to the other by moving. */
+body {
+  --say-foot: max(6px, env(safe-area-inset-bottom) - var(--keyboard, 0px));
+  --say-room: calc(max(58px, var(--say-inner, 0px)) + 7px + var(--say-foot));
+}
+.say-open:not(.thoughts-open) {
+  --say-height: calc(var(--say-room) + var(--keyboard, 0px));
+}
+#say {
+  --middle: calc((100vw - var(--dock-left) - var(--dock-right)) / 2);
+  --aside: max(var(--left) + 58px, var(--middle) - 220px);
+  position: fixed;
+  z-index: 10; /* (the orientation's bar comes up over it) */
+  bottom: var(--bottom);
+  left: calc(var(--dock-left) + var(--aside));
+  right: calc(var(--dock-right) + var(--aside));
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: rgb(18 26 18 / 42%);
+  color: #f2f5ea;
+  transition:
+    left 0.24s ease-out,
+    right 0.24s ease-out,
+    bottom 0.24s ease-out,
+    height 0.24s ease-out,
+    padding 0.24s ease-out,
+    border-radius 0.24s ease-out,
+    background-color 0.24s ease-out,
+    border-color 0.24s ease-out,
+    visibility 0.24s;
+}
+:is(.say-open, .thoughts-open) #say {
+  z-index: 11;
+  bottom: var(--keyboard, 0px);
+  left: var(--dock-left);
+  right: var(--dock-right);
+  height: var(--say-room);
+  padding: 6px max(8px, env(safe-area-inset-right)) var(--say-foot) max(8px, env(safe-area-inset-left));
+  border-top-color: #fff3;
+  border-radius: 0;
+  background: var(--ink);
+}
+.thoughts-open #say {
+  z-index: 13;
+  left: calc(100vw - var(--drawer-width));
+  right: 0;
+}
+#thoughts {
+  padding-bottom: calc(var(--say-room) + 8px);
+}
+@media (orientation: portrait) {
+  .thoughts-open #say {
+    left: 0;
+  }
+  #thoughts {
+    bottom: var(--keyboard, 0px);
+    height: var(--messages-high);
+    max-height: none;
+  }
+  body {
+    --messages-high: min(68dvh, 100dvh - var(--keyboard, 0px) - 60px);
+  }
+}
+/* The messages' own button, and how hard the page works round it, stay in sight at the head of them. */
+#thoughts-toggle {
+  transition:
+    translate 0.24s ease-out,
+    bottom 0.24s ease-out,
+    right 0.24s ease-out,
+    opacity 0.15s;
+}
+.thoughts-open #thoughts-toggle {
+  z-index: 14;
+  right: calc(var(--right) + 52px);
+  bottom: calc(100dvh - var(--top) - 46px);
+  box-shadow: none;
+}
+@media (orientation: portrait) {
+  .thoughts-open #thoughts-toggle {
+    bottom: calc(var(--keyboard, 0px) + var(--messages-high) - 58px);
+  }
+}
+#say[hidden],
+#say [hidden] {
+  display: none;
+}
+/* under the orientation's bar */
+.orient-open #say {
+  visibility: hidden;
+}
+.say-inner {
+  flex: 1;
+  min-width: 0;
+}
+.say-chips:has(.thought-chip:not([hidden])) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 3px 5px 7px;
+}
+.say-entry {
+  display: flex;
+  align-items: flex-end;
+}
+#say textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: min(150px, 25dvh);
+  padding: 11px 4px 11px 17px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+  /* (under 16px a phone zooms the page to the field) */
+  font:
+    16px / 20px ui-monospace,
+    Menlo,
+    monospace;
+}
+#say textarea::placeholder {
+  color: #f2f5ea;
+  opacity: 0.72;
+}
+#say button {
+  min-width: 56px;
+  min-height: 42px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  background: none;
+  color: var(--gold, #ffdaaa);
+  font: inherit;
+}
+#say .say-attach {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  transition: width 0.24s ease-out;
+}
+.say-attach svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+/* at rest it is one line, and nothing goes along with it */
+body:not(.say-open, .thoughts-open) {
+  & #say :is(.say-chips, .say-keep) {
+    display: none;
+  }
+  & #say .say-attach {
+    width: 0;
+    visibility: hidden;
+  }
+  & #say textarea {
+    height: 42px !important;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+#say.asking button {
+  opacity: 0.5;
+}
+.say-answer {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 2 * var(--aside)));
+  max-height: 40dvh;
+  overflow: auto;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: rgb(18 26 18 / 86%);
+  overflow-wrap: anywhere;
+  transform: translateX(-50%);
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* (in the history the same line is there to read, right above) */
+.thoughts-open .say-answer {
+  opacity: 0;
+  pointer-events: none;
+}
+/* (still there when it is empty, or its first words may not be read out) */
+.say-answer:empty {
+  padding: 0;
+  border: 0;
+}
+#say .say-keep {
+  min-height: 36px;
+  padding: 0 14px 0 17px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#say.wrong .say-answer {
+  border-color: var(--gold, #ffdaaa);
+}
+
+/* read out, and not seen */
+.spoken {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.breathing-words {
+  position: fixed;
+  bottom: calc(132px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow:
+    0 0 10px rgb(0 0 0 / 60%),
+    0 1px 3px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}

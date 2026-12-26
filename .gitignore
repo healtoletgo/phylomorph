@@ -22,34 +22,20 @@ spikes/
 .check-status
 .smoke-state
 
-# written by npm run build (scripts/phylomorph.ts), never committed: the site gets them from the Pages workflow's build.
-# Not here: matter.html, kernel.html (hand-written), the frozen demos (scene.html, water/, water2/, water-pool/, terrain-first/,
-# landfall/, landfall-first/: last working builds, committed as they were), body.bin (the older pages' body, an earlier bake), img/, and the ink core blocks in the other design pages.
-docs/phylomorph/board.*
-docs/phylomorph/body.html
-docs/phylomorph/body.js*
+# written by npm run build (design/site.ts), never committed: the site gets them from the Pages workflow's build.
+# Every other page under docs/phylomorph is a frozen demo: its last working build, committed. Their source maps stay out.
 docs/phylomorph/index.html
 docs/phylomorph/img/intro/
 docs/phylomorph/design/
 docs/phylomorph/vision/
 docs/phylomorph/report/
 docs/phylomorph/forms/
-docs/phylomorph/looks.*
-docs/phylomorph/ink.*
-docs/phylomorph/land.*
-docs/phylomorph/mountains.*
-docs/phylomorph/plant.*
-docs/phylomorph/terrain/
-docs/phylomorph/terrain2/
-docs/phylomorph/landfall/main.js.map
-docs/phylomorph/coastal/index.html
-docs/phylomorph/coastal/main.js*
+docs/phylomorph/**/*.js.map
 /.codex-usage.jsonl
 # written by meta/codex/workflow.py install, with this machine's paths in them
 /.codex/hooks.json
 /.codex/phylomorph-usage-*.py
 target/
-docs/phylomorph/bedrock/
 crates/bedrock/src/generated/
 docs/phylomorph/arising/
 # who leads this minute (scripts/lead.ts)

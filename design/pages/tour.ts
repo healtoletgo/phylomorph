@@ -31,7 +31,7 @@ export const page: Page = {
         2,
         't-headland',
         'The Sun setting behind a dark headland, over the sea',
-        'arising/?headland',
+        'arising-first/?headland',
         'The Headland',
         'Light changes the whole experience',
         'Take hold of the Sun, and drag it.',

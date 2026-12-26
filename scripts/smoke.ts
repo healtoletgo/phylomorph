@@ -20,8 +20,6 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { launchChrome, portOf } from './browser.ts';
-import { setInk } from './ink-pages.ts';
-import { buildPhylomorph } from './phylomorph.ts';
 import { decodePng } from './png.ts';
 
 const CHROME = [
@@ -72,7 +70,6 @@ const flag = (name: string, fallback = ''): string => {
   return i >= 0 ? (args[i + 1] ?? fallback) : fallback;
 };
 const only = flag('only');
-const built = args.includes('--build') ? Promise.all([buildPhylomorph(), setInk()]) : Promise.resolve();
 const budget = Number(flag('budget', '9000'));
 const t0 = performance.now();
 const since = () => Math.round(performance.now() - t0);
@@ -85,9 +82,9 @@ const die = (msg: string): never => {
   process.exit(1);
 };
 if (!CHROME) die('no Chrome (set CHROME to its path)');
-if (only === 'arising' && !existsSync(join(DOCS, 'arising/index.html'))) die('run npm run arising first');
-if (only !== 'arising' && !args.includes('--build') && !existsSync(join(DOCS, 'terrain/main.js')))
-  die('the pages are not built (docs/phylomorph/*.html are generated): run npm run build, or pass --build');
+if ('arising/'.startsWith(only || 'arising/') && !existsSync(join(DOCS, 'arising/index.html')))
+  die('run npm run arising first');
+if (!only && !existsSync(join(DOCS, 'index.html'))) die('the home page is not built: run npm run build');
 
 // ---- the server: the folder, nothing else ----
 const server = createServer((req, res) => {
@@ -189,9 +186,6 @@ const call = (method: string, params: Record<string, unknown> = {}, sessionId?: 
     sock.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
   });
 
-// the build (--build): made while Chrome starts, so the gate does not wait for one and then the other
-await built;
-if (process.env['SMOKE_VERBOSE']) process.stdout.write(`  built at ${since()} ms\n`);
 // ---- the pages: every built page, found in the output folder (not listed here) ----
 const pages = [
   ...readdirSync(DOCS)

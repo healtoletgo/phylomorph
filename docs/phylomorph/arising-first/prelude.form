@@ -1,0 +1,1013 @@
+// The prelude: the catalog of Landfall, written in Form. The constants an older lowering held are the visible defaults
+// below.
+// Any form may be a part of any other; nothing here knows a kind. A form that states a height in its place holds the
+// ground to it.
+
+// What a form is made of (matter): colour, roughness, transmission, one shape on every form. Transmission is the
+// share of the light behind that comes through, 0 to 1. The colour may be a range, `one..another`: each plant and
+// each rock is somewhere between the two. A plant's foliage or plume lets some colours by more than others, so its
+// transmission may be a colour, or a range of either. All else takes one colour and a plain transmission.
+// A form that says nothing is plain grey stuff.
+let plain = matter(color(0.5, 0, 0°, 1), 0.5, 0)
+// The land's three matters (Terrain's materials, the grass's colour seen from far, the rock's blue grey, the snow)
+// the meadow's green (2026-12-14, from Shawn's meadow photos; the blades' MD_BASE..MD_TIP at 0.4)
+let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.9)
+let rockMatter = matter(color(0.54, 0.027, 78°, 1), 0.6, 0)
+let letterMatter = matter(color(0.9, 0.035, 85°, 1), 0.7, 0)
+let soilMatter = matter(color(0.5376, 0.0409, 79.8°, 1), 0.9, 0)
+let pebbleMatter = matter(color(0.5882, 0.0234, 86.7°, 1), 0.8, 0)
+let snowMatter = matter(color(0.9335, 0.0074, 264.1363°, 1), 0.3, 0.1)
+
+// A pin holds the ground at a place to the place's height, over `radius` metres:
+// a summit, a saddle, a ridge, a hill, a control.
+let pin = object {
+  input where: Place
+  input radius: Length = 150m
+  input matter: Matter = plain
+}
+
+// A coast is a course: the sea lies on its left, the land on its right.
+let coast = object {
+  input course: Course
+  input matter: Matter = plain
+}
+
+// The ground: one height, and what it is made of. Its masses (heights above the sea,
+// from a range) stand over flat land at the eye, its fine relief is noise, the land comes down to
+// the sea over `bank`, the sea falls away in a lip and a beach, and its parts (the pins) hold their heights.
+let ground = object {
+  input level: Length
+  input shoreline: Course
+  input groundAtEye: Length
+  // the rivers that cut their beds into it
+  input rivers: List = []
+  input masses: Field = flat(0m)
+  input detail: Length = 5m
+  input bank: Length = 40m
+  input beach: Number = 0.075
+  input lip: Length = 30m
+  input depth: Length = 500m
+  input snowLine: Length = 1700m
+  input snowSoftness: Number = 0.3
+  // read against the ground's own slope, never softened by distance; at 46° the steep meadow hills still showed rock
+  input rockSlope: Angle = 52°
+  input rockSoftness: Number = 0.2
+  // grass everywhere, rock where the ground is steeper than `rockSlope`,
+  // snow above `snowLine` (as Terrain's materials lay them)
+  input matter: Matter = higher(steeper(grassMatter, rockMatter, rockSlope, rockSoftness), snowMatter, snowLine,
+    snowSoftness)
+  // what shows where no grass stands, and the small stones that lie on it (their roughness is not read yet)
+  input soil: Matter = soilMatter
+  input pebbles: Matter = pebbleMatter
+  let land = sum([high([flat(groundAtEye), sum([masses, flat(level)])]), noise(90m, detail, 9, 1)])
+  output height: Field = trenched(pinned(shore(land, shoreline, level, bank, beach, lip, depth), parts(self)), rivers)
+}
+
+// A range: masses scattered over a compass sector where its summits stand (Terrain's mountain character:
+// scattered, blurred, curved, faded at the
+// sector's edge), and a crest joining the summits to a saddle. Its parts are the summits (pins);
+// the saddle is a pin of its own.
+let range = object {
+  input from: Angle
+  input to: Angle
+  input near: Length = 3500m
+  input far: Length = 30000m
+  input saddle: Place
+  input saddleRadius: Length = 800m
+  input level: Length
+  input number: Number = 4
+  input spacing: Length = 2600m
+  input evenness: Number = 0.35
+  input massRadius: Range = 1800m..3200m
+  input massHeight: Range = 0.55..1.05
+  input reachIn: Length = 1500m
+  input reachOut: Length = 3000m
+  input smoothing: Length = 120m
+  input gullyScale: Length = 700m
+  input gullyDepth: Number = 0.1
+  input roundRadius: Length = 40m
+  input matter: Matter = plain
+  input power: Number = 1.1
+  input contrast: Number = 1.1
+  input edge: Length = 600m
+  input ridgeRadius: Length = 1800m
+  input ridgeFalloff: Number = 0.8
+  part pass = pin { where = saddle; radius = saddleRadius }
+  let top = tallest(parts(self), level)
+  let curved = curve(blur(scatter(parts(self), level, from, to, near, far, spacing, evenness, number, massRadius,
+    massHeight, reachIn, reachOut), smoothing), power, contrast, top)
+  output relief: Field = high([sector(round(gullies(curved, gullyScale, 6, 0.5, gullyDepth * top, 0.9, 0.6, 3°, 0),
+    roundRadius), from, to, near, far, edge), crest(parts(self), saddle, ridgeRadius, ridgeFalloff, level)])
+}
+
+// A river: a course whose places each write their `where` and, beside it, the bed's `width` across,
+// the water's `depth`, and the `valleyWidth` across which the ground climbs from the
+// bank to its own height; a `level` too, at every place or at none (none takes the ground's lowest so far down the
+// course). The ground it runs through cuts its bed.
+let river = object {
+  input course: Course
+  // the bed where no place writes its own: the width across, the water's depth, and the width the ground climbs over
+  input width: Length = 6m
+  input depth: Length = 1m
+  input valleyWidth: Length = 80m
+  // the water: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
+  input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.8)
+}
+
+// What stands on the ground. A rock stands where it is written; its shape follows from its random seed, which is made
+// from its name and can't be given yet.
+let rock = object {
+  input where: Place
+  input height: Length
+  input width: Length
+  input matter: Matter = rockMatter
+  // what happens when it is touched: any leaf, or a menu of them
+  input touched: Form
+}
+// A stroke of foam on the water. Bend is its midpoint's offset to the right of its direction.
+let whitewater = object {
+  input from: Place
+  input to: Place
+  input width: Length
+  input bend: Length = 0m
+  input cover: Number = 1
+}
+// A flower of the meadow: its petals round its middle, `width` across the whole of it. A petal is `petalWidth` of its
+// own length wide and stands up from flat by `cup`; the middle is `middleWidth` of the flower's width. Where a color is
+// a range, each flower is somewhere between the two. (No flower's roughness is read yet.)
+let flower = object {
+  input petalCount: Number        // a whole number, 1 to 10
+  input petalWidth: Number
+  input cup: Angle                // 0° flat, 90° upright
+  input width: Length
+  input middleWidth: Number
+  input petals: Matter
+  input middle: Matter
+}
+let poppy = flower {
+  petalCount = 4; petalWidth = 1.25; cup = 31.5°; width = 8.91cm; middleWidth = 0.17
+  petals = matter(color(0.6304, 0.1966, 34.8°, 1), 0.8, 0.9)
+  middle = matter(color(0.2558, 0.014, 326°, 1), 0.8, 0.9)
+}
+let buttercup = flower {
+  petalCount = 5; petalWidth = 0.95; cup = 28.6°; width = 4.62cm; middleWidth = 0.24
+  petals = matter(color(0.8414, 0.1639, 90.6°, 1), 0.8, 0.9)
+  middle = matter(color(0.7294, 0.1437, 89.3°, 1), 0.8, 0.9)
+}
+let oxeyeDaisy = flower {
+  petalCount = 10; petalWidth = 0.34; cup = 3.4°; width = 6.93cm; middleWidth = 0.3
+  petals = matter(color(0.9183, 0.0106, 106.6°, 1), 0.8, 0.9)
+  middle = matter(color(0.7753, 0.1493, 85.5°, 1), 0.8, 0.9)
+}
+let cornflower = flower {
+  petalCount = 8; petalWidth = 0.55; cup = 25.8°; width = 5.94cm; middleWidth = 0.24
+  petals = matter(color(0.5656, 0.1964, 272.3°, 1), 0.8, 0.9)
+  middle = matter(color(0.4171, 0.1617, 294.1°, 1), 0.8, 0.9)
+}
+let mallow = flower {
+  petalCount = 5; petalWidth = 0.85; cup = 17.2°; width = 6.6cm; middleWidth = 0.14
+  petals = matter(color(0.6399, 0.194, 334.1°, 1), 0.8, 0.9)
+  middle = matter(color(0.8416, 0.0349, 36.3°, 1), 0.8, 0.9)
+}
+// A stand of grass: blades everywhere `where` is positive (a share, 0 to 1:
+// smoothstep(0m, 50cm, inland(coast.course, 2m)) is one), thinned where the land is
+// steep or high (its matter). A blade's height and a tuft's width are drawn
+// from these ranges by the blade's own number, never by its distance.
+// The blades the eye cannot tell apart are not drawn, and the land's matter stands in.
+let grass = object {
+  input where: Field = 1
+  input height: Range = 29cm..81cm
+  input tuftWidth: Range = 13cm..29cm
+  // a blade is darker than this at its root and lighter at its tip
+  input matter: Matter = grassMatter
+  // The kinds that flower in it, up to 12. Neighbours in the list grow mingled, and the last with the first; an empty
+  // list is a meadow without flowers.
+  input flowers: List = [poppy, buttercup, oxeyeDaisy, cornflower, mallow]
+  // The share of the wind's push this grass does not take (0: it blows; 1: nothing moves), and how far it lies at rest
+  // (0 upright, 1 flat): shares 0 to 1, each a number or a field painted over the ground.
+  input damping: Field = 0
+  input lean: Field = 0
+}
+// A way from a place: along a bearing, climbing `rise` metres for each metre along, `long` in all.
+let going = (bearing, rise, long) => place(bearing, 1m, 1m * rise) * (long / 1m / power(1 + rise * rise, 0.5))
+// A place so far, 0 to 1, along the line from `a` to `b`; or along two lines that meet at `bend`, which is `at` of
+// the way.
+let between = (a, b, f) => a + (b - a) * f
+let bent = (a, bend, b, at, f) => if f < at then between(a, bend, f / at) else between(bend, b, (f - at) / (1 - at))
+// Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. Its
+// numbers and lengths may be used there, and what is given to it where it stands: `finest`, the smallest length worth
+// drawing at its distance, and `slope(bearing)`, how many metres the ground climbs that way for each metre.
+let plant = object {
+  input name: Text = "Plant"
+  input where: Place
+  input height: Length
+  input width: Length = 0.5 * height
+  input number: Number
+  input finest: Length
+  // from the ground to the lowest of its crown, for its shade; and its shape: 0 round, 1 a cone, fullest low down
+  input crownBase: Length = 0m
+  input crownTaper: Number = 0
+  // across its trunk, over the flare of its foot: 0, it has none
+  input trunkWidth: Length = 0m
+  // how far over the water the ground it stands on by itself may be: under 0, it stands in it
+  input aboveWater: Range = 0.1m..1386m
+  // what a strand and a shoot are of when they don't say; what that turns to in autumn; the share of the shoots that
+  // fall
+  input foliage: Matter = matter(color(0.4618, 0.0839, 136.1°, 1)..color(0.5169, 0.0856, 126.5°, 1), 0.8, 0)
+  input autumn: Matter = foliage
+  input leafFall: Number = 0
+  // how much of the ground beneath it lies under needles, 0 to 1
+  input needleLitter: Number = 0
+  input touched: Form
+  input contents: List
+}
+// A line that narrows and widens through places, each `{ where; width }`. What it contains bends with it in the wind.
+// It starts when the plant has grown `starts`, and is there `pace` later for each metre along it; one that `spreads`
+// is there from the start, and goes out from the foot as the plant grows. Its `picture` is "pine bark", "plain bark",
+// "cedar bark" or "birch bark"; with none it is a smooth blade.
+let strand = object {
+  input through: List
+  input matter: Matter
+  input picture: Text
+  input starts: Length = 0m
+  input pace: Number = 1
+  input spreads: Bool = false
+  input contents: List = []
+}
+// A picture of a tuft of leaves, from `where`, reaching `toward`: "needles", "leaves", "sprays" or "small leaves". It
+// is lit as a part of something round: `outward` is where it is in that, 0 at its middle and 1 m at its outside.
+let shoot = object {
+  input where: Place
+  input toward: Place
+  input length: Length
+  input matter: Matter
+  input picture: Text = "needles"
+  input outward: Place = place(0°, 0m, 0.8m)
+  input starts: Length = 0m
+}
+
+let needleMatter = matter(color(0.4298, 0.0692, 134.7°, 1)..color(0.4732, 0.077, 124.4°, 1), 0.8,
+  color(0.391, 0.0655, 122.2°, 1))
+let barkMatter = matter(color(0.567, 0.0162, 80.2°, 1)..color(0.5465, 0.0124, 82.5°, 1), 0.9, 0)
+// A tree: `stems` that rise from one root, each a trunk with its roots, and what a kind of tree has on it:
+// `crown(i)`, what the i-th holds, and `bole(i)`, how high its trunk goes. `height` is the tallest's, `width` that of
+// all their crowns.
+let tree = plant {
+  name = "Tree"
+  height = 9m
+  aboveWater = 0.5m..1386m
+  trunkWidth = 0.05 * height
+  input stems: Number = 1
+  input bark: Matter = barkMatter
+  input barkPicture: Text = "plain bark"
+  input roots: Number = 7
+  // how far its tip leans, how far its foot sweeps out before it rises, how far several lean apart: shares of its
+  // height
+  input lean: Number = 0.12
+  input sweep: Number = 0
+  input apart: Number = 0.12
+  // how fast its trunk narrows: under 1, late
+  input narrows: Number = 0.85
+  // a shoot is no smaller than is worth drawing, and there are the fewer of them
+  let size = low([high([55cm, finest]), 0.75 * width])
+  let coarse = high([1, size / 55cm])
+  let far = finest > 60cm
+  let own = (i, k) => random(number, i, k)
+  let share = (i) => if i < 1 then 1 else 0.74 + 0.2 * own(i, 1)
+  let tall = (i) => height * share(i)
+  let base = (i) => crownBase * share(i)
+  let thick = (i) => trunkWidth * share(i)
+  let spread = 0.5 * width * (if stems < 2 then 1 else 0.7)
+  let turn = (i) => 360° * (random(number, 90) + (i + 0.5 * own(i, 2)) / stems)
+  let bole = (i) => tall(i)
+  // the trunk's middle so far up
+  let trunk = (i, y) => foot(i) + place(0°, 0m, y) + bowed(i, high([0, y / tall(i)]))
+  let foot = (i) => if stems < 2 then place(0°, 0m, 0m) else place(turn(i), beside, beside * slope(turn(i)))
+  let beside = 0.55 * trunkWidth * (if stems > 2 then 1.25 else 1)
+  let bowed = (i, s) => (place(360° * own(i, 3), tall(i) * lean * own(i, 4) * s * s * (1.5 - s))
+    + place(360° * own(i, 5) + 300° * s, 0.008 * tall(i) * s)
+    + place(360° * own(i, 6), tall(i) * sweep * (1 - power(0.0001, s)))
+    + (if stems < 2 then place(0°, 0m, 0m)
+      else place(turn(i), tall(i) * apart * (0.7 + 0.6 * own(i, 7)) * power(s, 0.8))))
+  let girth = (i, y) => (thick(i) * high([0.02, power(high([0, low([1, 1 - y / tall(i)])]), narrows)])
+    * (1 + 0.5 * power(0.33, high([0m, y]) / thick(i))))
+  let up = (i, y) => { where = trunk(i, y); width = girth(i, y) }
+  let flare = (i) => low([3 * thick(i), 0.5 * bole(i)])
+  let wood = strand { matter = bark; picture = barkPicture }
+  let crown = (i) => []
+  contents = each(stems, (i) => [
+    if far then wood { through = [up(i, -40cm), up(i, flare(i)), up(i, 0.6 * bole(i)), up(i, bole(i))] }
+    else wood { through = [up(i, -40cm), up(i, 0m), up(i, 0.2 * flare(i)), up(i, 0.5 * flare(i)),
+      each(10, (k) => up(i, flare(i) + (bole(i) - flare(i)) * k / 9))] },
+    if thick(i) < 0.4 * finest then [] else each(roots, (k) => root(i, k)),
+    crown(i)
+  ])
+  // A ridge that stands out of the trunk low down, runs out along the ground and goes under it; and a short toe
+  // beside it.
+  let root = (i, k) => [
+    wood {
+      let own = (j) => random(number, i, k, 60 + j)
+      let strong = 0.65 + 0.55 * own(0)
+      let half = 0.5 * thick(i)
+      let at = (out, over, veer) => foot(i) + place(ways + 40° * veer * (own(2) - 0.5), out * half,
+        half * (over + out * slope(ways + 40° * veer * (own(2) - 0.5))))
+      let ways = 360° * (k + 0.7 * (own(1) - 0.5)) / roots
+      spreads = true
+      through = [
+        { where = at(0.72, 5 * strong, 0); width = 0.04 * strong * half },
+        { where = at(0.78, 3 * strong, 0); width = 0.4 * strong * half },
+        { where = at(0.95, 1.7 * strong, 0); width = 0.72 * strong * half },
+        { where = at(1.55, 0.7 * strong, 0.2); width = 0.8 * strong * half },
+        { where = at(1.62 * strong + 0.9, 0.26, 0.5); width = 0.6 * strong * half },
+        { where = at(3.4 * strong + 0.4, 0.08, 0.8); width = 0.4 * strong * half },
+        { where = at(4.5 * strong + 0.4, -0.25, 1); width = 0.16 * strong * half }
+      ]
+    },
+    wood {
+      let half = 0.5 * thick(i)
+      let ways = 360° * (k + 0.5) / roots
+      let at = (out, over) => foot(i) + place(ways, out * half, half * (over + out * slope(ways)))
+      spreads = true
+      through = [
+        { where = at(0.7, 2.6); width = 0.08 * half },
+        { where = at(0.85, 1.3); width = 0.68 * half },
+        { where = at(1.2, 0.4); width = 0.84 * half },
+        { where = at(1.75, -0.25); width = 0.5 * half }
+      ]
+    }
+  ]
+}
+// A pine: whorls of limbs that lengthen toward the foot of the crown, one side reaching farther; under it a few old
+// limbs, crooked, and the stubs of others. Half are slim, and about one in ten is twice as stout.
+let pine = tree {
+  name = "Pine"
+  height = 14m
+  width = 0.54 * height
+  crownBase = 0.11 * height
+  crownTaper = 1
+  trunkWidth = 0.0346 * height / power(0.08 + 0.92 * random(number, 91), 0.45)
+  roots = 6
+  apart = 0.08
+  needleLitter = 1
+  foliage = needleMatter
+  bark = matter(color(0.5335, 0.0187, 62.4°, 1)..color(0.5255, 0.0118, 66.2°, 1), 0.9, 0)
+  barkPicture = "pine bark"
+  let leeward = 360° * random(number, 92)
+  let uneven = 0.18 + 0.17 * random(number, 93)
+  let tuft = shoot { picture = "needles" }
+  let crown = (i) => [
+    each(whorls(i), (k) => each(if k / whorls(i) > 0.94 then 3 else 6, (j) => limb(i, k, j))),
+    tuft {
+      let long = low([size, 0.09 * tall(i)])
+      where = trunk(i, tall(i) - 0.6 * long); toward = place(0°, 0m, 1m); length = long
+      outward = place(0°, 0m, 1m); starts = tall(i) - 0.6 * long
+    },
+    each(whole((2 + 3 * own(i, 8) + 4 * slim) / power(coarse, 0.5)),
+      (k) => if coarse > 2 then old(i, k, 2) else old(i, k, 4)),
+    if finest > 28cm then [] else each(9, (k) => stub(i, k))
+  ]
+  let whorls = (i) => whole((tall(i) - base(i)) / high([42cm, 0.5 * size]) + 0.5) + 1
+  let slim = low([1, high([0, 1.5 - trunkWidth / (0.048 * height)])])
+  let limb = (i, k, j) => if random(number, i, k, j, 0) < 0.12 * (1 - k / whorls(i)) then [] else wood {
+    let own = (n) => random(number, i, k, j, n)
+    let s = k / whorls(i)
+    let deep = tall(i) - base(i)
+    let ways = 360° * random(number, i, k, 40) + 60° * (if s > 0.94 then 2 else 1) * (j + 0.5 * (own(1) - 0.5))
+    let side = cos(ways - leeward)
+    let even = spread * low([1, 0.8 + 1.6 * s]) * power(1 - s, 0.9) * (0.72 + 0.4 * own(2))
+    let long = high([25cm, even * (1 + uneven * side) - 0.6 * low([size, 55cm])])
+    let y = base(i) + deep * low([0.99, s + 0.7 * (own(3) - 0.5) / whorls(i)])
+    let rise = 0.95 * s - 0.22 - 0.24 * side * (1 - s) + 0.25 * (own(4) - 0.5)
+    let from = trunk(i, y)
+    let bend = from + going(ways, rise, 0.6 * long)
+    let tip = bend + going(ways + 11° * (own(5) - 0.5), rise + 0.4, 0.4 * long)
+    let across = low([0.5 * girth(i, y), 2cm + 0.038 * long])
+    let tufted = low([size, 30cm + 0.75 * high([25cm, even - 0.6 * low([size, 55cm])])])
+    let count = high([1, whole(4.5 * high([25cm, even - 0.6 * low([size, 55cm])]) / tufted)])
+    starts = y
+    pace = (tall(i) - y) / long
+    through = [{ where = from; width = across }, { where = bend; width = 0.6 * across }, { where = tip; width = 6mm }]
+    contents = each(count, (n) => tuft {
+      let own = (m) => random(number, i, k, j, n, m)
+      let f = if count < 2 then 0.45 else 0.22 + 0.74 * n / (count - 1)
+      let hand = cos(180° * n)
+      let turned = ways + 57° * hand * (0.35 + 0.6 * own(0)) * (1.15 - f)
+      where = bent(from, bend, tip, 0.6, f)
+      toward = place(turned, 1m, 1m * (0.5 * rise + 0.7 * own(1) - 0.05))
+      length = tufted * (0.8 + 0.4 * own(2))
+      outward = place(ways, 0.6m * f, 1.5m * own(1) - 0.5m)
+      starts = y + (tall(i) - y) * f
+    })
+  }
+  // one of the limbs left under the crown, long and crooked, its tufts toward the end
+  let old = (i, k, joints) => wood {
+    let own = (n) => random(number, i, k, 200 + n)
+    let lowest = base(i) * (0.5 - 0.28 * slim)
+    let y = lowest + (base(i) - lowest) * (k + own(0)) / 9
+    let ways = 137.5° * k + 69° * own(1) + 360° * random(number, 94)
+    let long = (0.6 + 0.5 * own(2)) * spread * (0.55 + 0.45 * y / base(i))
+    let droop = 0.4 * own(3) - 0.28
+    let across = low([0.28 * thick(i), 28mm + 0.036 * long])
+    let step = (n) => going(ways + 29° * (own(4) - 0.5) * n + 20° * (own(5 + n) - 0.5),
+      droop + 0.14 * n + 0.2 * (own(9 + n) - 0.5), long / joints)
+    // (its n-th joint: as many of its steps as it has taken)
+    let taken = (n, k) => step(k) * low([1, high([0, n - k])])
+    let at = (n) => trunk(i, y) + taken(n, 0) + taken(n, 1) + (if joints > 2 then taken(n, 2) + taken(n, 3)
+      else place(0°, 0m, 0m))
+    starts = y
+    pace = (tall(i) - y) / long
+    through = each(joints + 1, (n) => { where = at(n); width = across * (1 - n / (joints + 0.3)) })
+    // twigs to both sides, each with its tuft
+    contents = each(joints - 1, (n) => each(2, (hand) => wood {
+      let own = (m) => random(number, i, k, 300 + 10 * n + hand, m)
+      let out = ways + (hand - 0.5) * (57° + 57° * own(0))
+      let end = at(n + 2) + going(out, 0.15 + 0.35 * own(1), 0.16 * long)
+      starts = y + (tall(i) - y) * (n + 2) / joints
+      through = [{ where = at(n + 2); width = 0.35 * across }, { where = end; width = 8mm }]
+      contents = each(whole(high([1, 3 / coarse])), (m) => tuft {
+        let own = (l) => random(number, i, k, 300 + 10 * n + hand, 10 + m, l)
+        let around = out + 63° * (m - 1)
+        where = between(at(n + 2), end, 0.4 + 0.25 * m)
+        toward = place(around, 1m, 0.1m + 0.6m * own(0))
+        length = low([size, 30cm + 0.5 * long]) * (0.7 + 0.35 * own(1))
+        outward = place(around, 0.6m, 1.5m * own(0) - 0.5m)
+        starts = y + (tall(i) - y) * (n + 2) / joints
+      })
+    }))
+  }
+  // what is left of a limb long dead
+  let stub = (i, k) => wood {
+    let own = (n) => random(number, i, k, 400 + n)
+    let y = base(i) * (0.35 + 0.65 * own(0))
+    let end = trunk(i, y) + going(360° * own(1), 0.1 - 0.4 * own(2), 20cm + 70cm * own(3) * own(3))
+    starts = 0.8 * height
+    through = [{ where = trunk(i, y); width = 28mm }, { where = end; width = 8mm }]
+  }
+}
+// A white cedar: a broad soft cone, ragged, fullest low down. Limbs all the way up that dip and turn up at the end;
+// from them its flat sprays hang outward, the upper over the lower, and only about the top do they stand up.
+let whiteCedar = tree {
+  name = "White cedar"
+  height = 8m
+  width = 0.6 * height
+  crownBase = 0.08 * height
+  crownTaper = 1
+  trunkWidth = 0.048 * height * (0.85 + 0.45 * random(number, 91))
+  roots = 8
+  lean = 0.2
+  sweep = 0.05
+  narrows = 0.9
+  foliage = matter(color(0.4312, 0.0647, 130.1°, 1)..color(0.4718, 0.0667, 121.2°, 1), 0.8,
+    color(0.4266, 0.0797, 118.3°, 1))
+  bark = matter(color(0.6122, 0.0114, 63°, 1)..color(0.5814, 0.0168, 60.5°, 1), 0.9, 0)
+  barkPicture = "cedar bark"
+  let spray = shoot { picture = "sprays" }
+  let rows = (i) => whole((tall(i) - base(i)) / high([34cm, 0.6 * size]) + 0.5) + 1
+  let crown = (i) => [
+    each(rows(i), (k) => each(if k / rows(i) > 0.93 then 3 else 7, (j) => limb(i, k, j))),
+    spray {
+      let long = low([size, 0.08 * tall(i)])
+      where = trunk(i, tall(i) - 0.7 * long); toward = place(0°, 0m, 1m); length = long
+      outward = place(0°, 0m, 1m); starts = tall(i) - 0.7 * long
+    },
+    if finest > 28cm then [] else each(whole(2.6 * base(i) / 1m), (k) => old(i, k))
+  ]
+  let limb = (i, k, j) => wood {
+    let own = (n) => random(number, i, k, j, n)
+    let s = k / rows(i)
+    let ways = 360° * random(number, i, k, 40) + 360° * (j + 0.6 * (own(1) - 0.5)) / (if s > 0.93 then 3 else 7)
+    let reach = spread * low([1, 0.8 + 1.2 * s]) * power(1 - s, 0.72) * (0.55 + 0.65 * power(own(2), 0.7))
+    let long = high([15cm, reach - 0.5 * low([size, 55cm])])
+    let y = base(i) + (tall(i) - base(i)) * low([0.985, s + 0.8 * (own(3) - 0.5) / rows(i)])
+    let dip = 0.5 * s - 0.16
+    let from = trunk(i, high([0m, y]))
+    let bend = from + place(ways, 0.6 * long, 0.6 * long * dip)
+    let tip = bend + place(ways, 0.4 * long, 0.4 * long * (dip + 0.5))
+    let across = low([0.4 * girth(i, y), 14mm + 0.026 * long])
+    let sprayed = low([size, 30cm + 0.35 * reach])
+    let count = high([3, whole(9.3 * reach / sprayed / power(coarse, 0.5))])
+    starts = high([0m, y])
+    pace = 0.5 * (tall(i) - y) / long
+    through = [{ where = from; width = across }, { where = bend; width = 0.6 * across }, { where = tip; width = 6mm }]
+    contents = each(count, (n) => spray {
+      let own = (m) => random(number, i, k, j, n, m)
+      let f = 0.3 + 0.7 * (n + own(0)) / count
+      let out = ways + 57° * cos(180° * n) * (0.15 + 0.75 * own(1)) * (1.25 - 0.7 * f)
+      where = bent(from, bend, tip, 0.6, f) + place(0°, 0m, 0.12 * sprayed)
+      // (a limb's end reaches out; behind it the sprays hang)
+      toward = place(out, 1m, 1m * (1.3 * own(2) - 1.7 + 1.1 * power(f, 4) + 2.6 * power(s, 5)))
+      length = sprayed * (0.8 + 0.4 * own(3))
+      // (the crown is one dense thing to the light, not a pile of tufts)
+      outward = place(ways, 0.85m * f, 0.25m + 0.5m * own(2) * f)
+      starts = high([0m, y]) + 0.5 * (tall(i) - y) * f
+    })
+  }
+  // under the crown a few old limbs hang on, thin and drooping, with a spray or two; and the stubs of others
+  let old = (i, k) => wood {
+    let own = (n) => random(number, i, k, 200 + n)
+    let y = base(i) * (0.3 + 0.7 * power(own(0), 0.5))
+    let ways = 360° * own(1)
+    let bare = y < 0.65 * base(i)
+    let long = if bare then 15cm + 25cm * own(2) else spread * (0.5 + 0.4 * own(2))
+    let from = trunk(i, y)
+    let bend = from + place(ways, 0.6 * long, -0.12 * long)
+    let tip = bend + place(ways, 0.4 * long, (0.3 * own(3) - 0.2) * long)
+    starts = 0.8 * height
+    through = [{ where = from; width = 24mm }, { where = bend; width = 16mm }, { where = tip; width = 8mm }]
+    contents = if bare then [] else each(3, (n) => spray {
+      let own = (m) => random(number, i, k, 300 + n, m)
+      where = bent(from, bend, tip, 0.6, 0.3 + 0.7 * own(0))
+      toward = place(ways + 80° * (own(1) - 0.5), 1m, 0.2m + 0.7m * own(2))
+      length = 0.9 * size
+      outward = place(ways, 0.6m, 0.2m)
+      starts = 0.8 * height
+    })
+  }
+}
+// A paper birch: a slim trunk to the top, thin limbs that rise from it and arch over, and from them fine twigs that
+// hang, their leaves apart enough to see the sky and the white wood through.
+let paperBirch = tree {
+  name = "Paper birch"
+  height = 12m
+  width = 0.45 * height
+  crownBase = 0.35 * height
+  trunkWidth = 0.023 * height * (0.85 + 0.35 * random(number, 91))
+  roots = 0
+  lean = 0.18
+  sweep = 0.02
+  apart = 0.17
+  narrows = 0.8
+  foliage = matter(color(0.4654, 0.0886, 134.2°, 1)..color(0.5078, 0.091, 128.6°, 1), 0.8,
+    color(0.5815, 0.1246, 123.7°, 1))
+  bark = matter(color(0.8655, 0.0026, 39.7°, 1)..color(0.9016, 0.0017, 345.1°, 1), 0.9, 0)
+  barkPicture = "birch bark"
+  autumn = matter(color(0.7039, 0.1348, 91.1°, 1)..color(0.7542, 0.141, 95°, 1), 0.8,
+    color(0.6796, 0.1301, 91.1°, 1)..color(0.7282, 0.1362, 95°, 1))
+  leafFall = 1
+  let spray = shoot { picture = "small leaves" }
+  let bole = (i) => 0.97 * tall(i)
+  let limbs = (i) => whole(10 + 1.5 * (tall(i) - base(i)) / 1m)
+  let crown = (i) => [
+    each(limbs(i), (k) => limb(i, k)),
+    each(4, (k) => spray {
+      let ways = 90° * k + 57° * own(i, 10 + k)
+      where = trunk(i, 0.95 * tall(i)); length = 0.8 * size
+      toward = if k < 1 then place(0°, 0m, 1m) else place(ways, 1m, 0.6m)
+      outward = if k < 1 then place(0°, 0m, 0.8m) else place(ways, 0.4m, 0.8m)
+      starts = 0.95 * tall(i)
+    })
+  ]
+  let limb = (i, k) => wood {
+    let own = (n) => random(number, i, k, n)
+    let s = (k + own(0)) / limbs(i)
+    let y = base(i) + 0.93 * (tall(i) - base(i)) * s
+    let ways = 137.5° * k + 52° * own(1)
+    // an oval, fullest under its middle; a limb rises, so it starts under where its leaves are
+    let oval = power(high([0, 1 - (s - 0.3) * (s - 0.3) / 0.5184]), 0.5)
+    let long = high([35cm, 1.2 * spread * oval * (0.75 + 0.4 * own(2))])
+    let rise = 0.65 + 0.9 * s + 0.35 * (own(3) - 0.5)
+    let from = trunk(i, y)
+    let bend = from + going(ways, rise, 0.55 * long)
+    let tip = bend + going(ways, 0.45 * rise, 0.45 * long)
+    let across = low([0.45 * girth(i, y), 14mm + 0.022 * long])
+    let twigs = high([2, whole((2 + 3 * long / 1m) / coarse)])
+    let grown = (f) => y + 0.6 * (tall(i) - y) * f
+    starts = y
+    pace = 0.6 * (tall(i) - y) / long
+    through = [{ where = from; width = across }, { where = bend; width = 0.6 * across }, { where = tip; width = 6mm }]
+    contents = each(twigs, (j) => wood {
+      let own = (n) => random(number, i, k, 50 + j, n)
+      let f = 0.28 + 0.72 * (j + 0.5 * own(0)) / twigs
+      let at = bent(from, bend, tip, 0.55, f)
+      let out = ways + 57° * cos(180° * j) * (0.4 + 0.8 * own(1)) * (1.2 - 0.7 * f)
+      let reach = (0.4 + 0.5 * own(2)) * low([1.3m, 0.5m + 0.5 * long])
+      let over = at + place(out, 0.6 * reach, 0.12 * reach)
+      let end = over + place(out, 0.35 * reach, -0.5 * reach)
+      starts = grown(f)
+      through = [{ where = at; width = 12mm }, { where = over; width = 8mm }, { where = end; width = 3mm }]
+      contents = each(4, (n) => spray {
+        let own = (m) => random(number, i, k, 50 + j, 10 + n, m)
+        let u = (n + own(0)) / 4
+        where = bent(at, over, end, 0.6, u)
+        toward = place(out + 126° * (own(1) - 0.5), 1m, 1m * (0.35 - 1.3 * u + 0.5 * (own(2) - 0.5)))
+        length = size * (0.7 + 0.4 * own(3))
+        // (light comes in from every side: even its lowest leaves are not dark)
+        outward = place(out, 0.7m * f, 0.6m * (s + own(2)) - 0.1m)
+        starts = grown(f)
+      })
+    })
+  }
+}
+// A tree of broad leaves that turn red and gold: its trunk divides low, and each limb of it divides again and holds
+// up its tufts, which lie over one another in a dome.
+let broadleaf = tree {
+  name = "Tree"
+  height = 9m
+  width = 1.1 * height
+  crownBase = 0.3 * height
+  trunkWidth = 0.08 * height * (0.9 + 0.2 * random(number, 91))
+  lean = 0.3
+  apart = 0.16
+  narrows = 0.5
+  foliage = matter(color(0.4821, 0.093, 130.5°, 1)..color(0.5155, 0.0914, 122.7°, 1), 0.8,
+    color(0.5799, 0.1199, 119.3°, 1))
+  autumn = matter(color(0.5218, 0.1488, 38.5°, 1)..color(0.6366, 0.1285, 70.6°, 1), 0.8,
+    color(0.5038, 0.1436, 38.5°, 1)..color(0.6146, 0.124, 70.6°, 1))
+  leafFall = 1
+  // its waist is halfway up; it widens again into the fork
+  let bole = (i) => 0.85 * base(i)
+  let toward = 360° * random(number, 92)
+  let uneven = 0.14 + 0.16 * random(number, 93)
+  let crown = (i) => divided(i, 0, 5, trunk(i, bole(i)), bole(i), 360° * random(number, i, 95), 180°, 0, 1)
+  // How thick a limb is that carries one in so many of the tufts: `deep`, how often it divides again.
+  let carrying = (i, deep) => 0.43 * thick(i) * power(0.5, 0.5 * (5 - deep)) * 2
+  // The tufts lie on a dome, `up` 1 at its top to 0 at its rim, `ways` round it. (Its underside is an
+  // arch: high round the trunk, low at the rim.) One side reaches out low, the other rises over the fork.
+  let ball = (own) => spread * (0.15 + 0.14 * own(1))
+  let domed = (i, ways, up, own) => (trunk(i, bole(i))
+    + place(ways, out(ways, up, own), base(i) - bole(i) + 0.95 * ball(own)
+    + (tall(i) - base(i) - 1.75 * ball(own)) * high([0.14, up * (0.82 + 0.26 * own(2))])
+    + 0.26 * tall(i) * high([0, 1 - power(out(ways, up, own) / (1.05 * spread), 2)]) * (1 - high([0, up]))
+    - uneven * (tall(i) - base(i)) * cos(ways - toward) * (0.3 + 0.7 * high([0, up])))
+    + place(toward, -1 * uneven * spread * high([0, up])))
+  let out = (ways, up, own) => ((spread - 0.8 * ball(own)) * power(high([0, 1 - up * up]), 0.5)
+    * (0.78 + 0.36 * own(3)) * (1 + uneven * cos(ways - toward)))
+  // Limb `at` of those that have divided as often: it holds up what is within `half` of `ways`, from `low` up to
+  // `top` (0 the rim, 1 the top), and divides that in two, by turns round the tree and up it.
+  let divided = (i, at, deep, from, came, ways, half, under, over) => if deep < 1 then [] else each(2, (h) => wood {
+    let me = 2 * at + h
+    let own = (n) => random(number, i, deep, me, n)
+    let round = if deep > 3 then true else if deep < 2 then false else deep < 3
+    let mine = if round then ways + half * (h - 0.5) else ways
+    let within = if round then 0.5 * half else half
+    let lowest = if round then under else under + 0.5 * h * (over - under)
+    let highest = if round then over else lowest + 0.5 * (over - under)
+    let up = 0.5 * (lowest + highest)
+    let goal = if deep < 2
+      then domed(i, mine + 1.2 * within * (own(4) - 0.5), up + 0.8 * (highest - lowest) * (own(5) - 0.5), own)
+      else domed(i, mine, up, (n) => 0.5)
+    let share = if deep > 4 then 0.36 else if deep < 2 then 1 else 0.5
+    let end = between(from, goal, share)
+    // (about how long it is: the shorter, the oftener they have divided)
+    let long = spread * (0.14 + 0.045 * deep)
+    let bend = (n, f, sag) => between(from, end, f) + place(360° * own(6 + n), 0.1 * long * own(8 + n), sag * long)
+    let first = if deep < 2 then 1.2 * carrying(i, 0) else 1.08 * carrying(i, deep - 1)
+    let last = if deep < 2 then 24mm else carrying(i, deep - 1)
+    starts = came
+    pace = 1
+    through = [{ where = from; width = first }, { where = bend(0, 0.36, -0.05); width = 0.7 * first + 0.3 * last },
+      { where = bend(1, 0.7, -0.04); width = 0.35 * first + 0.65 * last }, { where = end; width = last }]
+    contents = if deep < 2 then tuft(end, ball(own), (n, m) => random(number, i, me, 300 + n, m), came + long)
+      else divided(i, me, deep - 1, end, came + long, mine, within, lowest, highest)
+  })
+  // broad leaves round a place, `ball` from its middle to its outside: fewer beneath, each out and then up
+  let tuft = (middle, ball, own, begins) => [
+    each(high([6, whole(18.8 * (ball / size) * (ball / size))]), (n) => shoot {
+      let y = 1 - 1.55 * (n + own(n, 0)) / high([6, whole(18.8 * (ball / size) * (ball / size))])
+      let ways = 137.5° * n + 57° * own(n, 1)
+      let flat = power(high([0, 1 - y * y]), 0.5)
+      let deep = 0.45 + 0.6 * power(own(n, 2), 0.6)
+      let long = size * (0.8 + 0.45 * own(n, 3))
+      let slant = power(flat * flat + (y + 0.45) * (y + 0.45), 0.5)
+      picture = "leaves"
+      length = long
+      toward = place(ways, 1m * flat / slant, 1m * (y + 0.45) / slant)
+      where = middle + place(ways, 1.15 * ball * deep * flat, 0.75 * ball * deep * y) - toward * (0.5 * long / 1m)
+      outward = place(ways, 1m * deep * flat, 1m * deep * y)
+      starts = begins + 0.8 * ball * deep
+    }),
+    // its twigs bend up and stop inside the leaves, where these hide them
+    each(high([1, whole(2 * (ball / size) * (ball / size))]), (n) => wood {
+      let ways = 157° * n + 57° * own(n, 5)
+      let y = 1.2 * own(n, 6) - 0.5
+      starts = begins
+      through = [{ where = middle; width = 16mm },
+        { where = middle + place(ways, 0.38 * ball, (0.22 * y - 0.07) * ball); width = 10mm },
+        { where = middle + place(ways, 0.48 * ball, (0.31 * y + 0.17) * ball); width = 4mm }]
+    })
+  ]
+}
+// A fern: its fronds rise from one place on the ground and lean out all round, their tips on one dome `width` across.
+let fern = plant {
+  name = "Fern"
+  height = 50cm
+  width = 2.6 * height
+  input fronds: Number = 16
+  foliage = needleMatter
+  contents = each(fronds, (i) => shoot {
+    let own = (n) => random(number, i, n)
+    let ways = 137.5° * i + 17° * own(0)
+    // up the dome
+    let rise = 14° + 60° * (i + 0.5) / fronds
+    let out = 0.5 * width * cos(rise)
+    let up = height * cos(90° - rise)
+    where = place(0°, 0m, 0m)
+    toward = place(ways, out, up)
+    length = power((out / 1m) * (out / 1m) + (up / 1m) * (up / 1m), 0.5) * 1m * (0.68 + 0.32 * own(1))
+    outward = toward * (1m / length)
+    starts = 0.4 * height * own(2)
+  })
+}
+// A shrub: its stems lean out from one root, each holding its own mound of leaves, from its tip almost to the root.
+let shrub = plant {
+  name = "Shrub"
+  height = 1.2m
+  width = 1.5 * height
+  input stems: Number = 5
+  foliage = matter(color(0.4958, 0.0836, 132.1°, 1)..color(0.5548, 0.0787, 121°, 1), 0.8,
+    color(0.6279, 0.143, 121.4°, 1))
+  input bark: Matter = barkMatter
+  autumn = matter(color(0.4738, 0.125, 34.7°, 1)..color(0.5895, 0.1013, 72.5°, 1), 0.8,
+    color(0.4575, 0.1207, 34.7°, 1)..color(0.5692, 0.0978, 72.5°, 1))
+  leafFall = 1
+  let half = 0.5 * width
+  let size = low([high([0.3 * low([height, half]) + 8cm, finest]), 0.6 * low([height, width])])
+  contents = each(stems, (i) => strand {
+    let own = (n) => random(number, i, n)
+    let ways = 137.5° * i + 63° * own(0)
+    // the middle ones stand up, the outer ones lean out
+    let apart = if stems < 2 then 0 else power((i + 0.35) / stems, 0.5) * (0.62 + 0.2 * own(1))
+    let tall = height * (1 - 0.5 * apart * apart) * (0.78 + 0.22 * own(2))
+    let ball = high([0.42 * low([half, height]) * (0.8 + 0.5 * own(3)), 0.5 * size])
+    let tip = place(ways, apart * half, high([0.5 * tall, tall - 0.8 * ball]))
+    let thick = low([6cm, 0.028 * height])
+    // under its middle the mound runs down to the ground
+    let down = high([ball, 0.85 * high([0.5 * tall, tall - 0.8 * ball])])
+    let count = high([5, whole(7 * (ball / size) * ((ball + 0.6 * tall) / size))])
+    matter = bark
+    picture = "plain bark"
+    pace = 0.6
+    through = [{ where = place(0°, 0m, -5cm); width = thick },
+      { where = tip * 0.5 + place(0°, 0m, 0.08 * height); width = 0.7 * thick }, { where = tip; width = 0.3 * thick }]
+    contents = each(count, (k) => shoot {
+      let own = (n) => random(number, i, k, n)
+      let y = 1 - 2 * (k + own(0)) / count
+      let around = 137.5° * k + 57° * own(1)
+      let flat = power(1 - y * y, 0.5)
+      let deep = 0.5 + 0.55 * power(own(2), 0.6)
+      let long = size * (0.75 + 0.45 * own(3))
+      picture = "leaves"
+      length = long
+      toward = place(around, 1m * flat, 1m * (y + 0.7))
+      where = (tip + place(around, ball * deep * flat, (if y < 0 then down else 0.8 * ball) * deep * y)
+        - toward * (0.36 * long / 1m))
+      outward = place(around, 1m * deep * flat, 1m * deep * y)
+      starts = 0.6 * tall
+    })
+  })
+}
+// A reed: upright stems from one root, which lean out a little at the top. Long leaves leave each by turns, rise, and
+// bend over under their own weight; its plume nods at the tip. It dries to `autumn` and stands all winter.
+let reed = plant {
+  name = "Reed"
+  height = 1.8m
+  input stems: Number = 12
+  aboveWater = -0.5m..0.25m
+  autumn = matter(color(0.5518, 0.0537, 89.7°, 1), 0.8, 0)
+  input plume: Matter = matter(color(0.4879, 0.034, 56.1°, 1)..color(0.5794, 0.0437, 77°, 1), 0.8,
+    color(0.6279, 0.143, 121.4°, 1))
+  // (a far one's leaves are fewer, and as much wider)
+  let coarse = low([2.5, high([1, finest / 15.75cm])])
+  contents = each(stems, (i) => strand {
+    let own = (k) => random(number, i, k)
+    let bearing = 137.5° * i + 57° * own(0)
+    let out = 0.31 * width * power((i + own(1)) / stems, 0.5)
+    let tall = height * (0.68 + 0.32 * own(2))
+    let lean = width * (0.05 + 0.14 * own(3))
+    let at = (f) => place(bearing, out + lean * f * f, tall * f - 5cm)
+    let thick = 11mm * low([1.3, high([0.7, tall / 2m])])
+    let leaves = high([3, whole((5 + 2 * own(4)) / coarse)])
+    let tuft = high([0.15 * tall, finest])
+    through = each(4, (k) => { where = at([0, 0.35, 0.7, 1][k]); width = thick * [1, 0.79, 0.58, 0.4][k] })
+    contents = [
+      each(leaves, (k) => strand {
+        let own = (j) => random(number, i, k, j)
+        let f = 0.16 + 0.7 * (k + 0.6 * own(0)) / leaves
+        // (to one side and the other)
+        let side = bearing + 180° * k + 69° * (own(1) - 0.5)
+        let long = tall * (0.24 + 0.12 * own(2))
+        let wide = coarse * low([32mm, 0.014 * tall]) * (0.8 + 0.4 * own(3))
+        let droop = 0.15 + 0.6 * own(4)
+        let along = (s, rise) => at(f) + place(side, long * s, long * rise)
+        starts = tall * f
+        pace = 0.5
+        through = [
+          { where = at(f); width = 0.4 * wide },
+          { where = along(0.2, 0.42); width = wide },
+          { where = along(0.5, 0.68 - 0.2 * droop); width = 0.8 * wide },
+          { where = along(0.85, 0.72 - 0.75 * droop); width = 0.05 * wide }
+        ]
+      }),
+      // (not every stem has flowered)
+      if own(5) < 0.25 then [] else shoot {
+        where = at(1) + place(bearing, -0.07 * tuft, -0.2 * tuft)
+        toward = place(bearing, 35cm, 1m)
+        matter = plume
+        length = tuft
+        starts = 0.96 * tall
+      }
+    ]
+  })
+}
+// Many of one thing (a rock, a tree or any plant, written without a `where` or a `number`): one about
+// every `spacing` wherever `where` is over 0, thinning out over the last `edge` of it, each with its own draw from
+// `scale` times the thing's lengths. `where` must end somewhere, as within(a place or a course, a reach) does, whatever
+// is added to it. Rocks lie anywhere; plants stand where the ground is no steeper than 45 degrees, and as
+// high over the water as their `aboveWater` says.
+let population = object {
+  input of: Form
+  input where: Field
+  input spacing: Length
+  input edge: Length = spacing
+  input scale: Range = 0.7..1.3
+}
+
+// A view: where the eye turns (a bearing from north), how far up, how wide. It never moves the eye.
+let view = object {
+  input name: Text
+  input pan: Angle
+  input tilt: Angle = 0°
+  input fov: Angle = 40°
+}
+
+let ocean = object {
+  input level: Length
+  // the sea: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
+  input matter: Matter = matter(color(0.4961, 0.0796, 235.29°, 1), 0, 0.7)
+}
+
+// The sky: by day Terrain's gradient, its horizon and zenith (display-encoded, in OKLCH here); by night its moons.
+// (a leaf of a seed is a version of the world's own sky, with a name, and may change only the moons)
+let sky = object {
+  input name: Text
+  // a whole number, 0 or more; the first is the one that lights the land
+  input moons: Number = 1
+  input horizon: Color = color(0.8493, 0.0651, 241.45°, 1)
+  input zenith: Color = color(0.4807, 0.1723, 260.37°, 1)
+  // the colour of the air: it tints what the distance takes (white leaves the haze as the gradient has it)
+  input matter: Matter = matter(color(1, 0, 0°, 1), 0, 0)
+}
+
+// The weather: how much of the sky is fair-weather cloud, how fast the wind blows and the bearing it comes from, how
+// much it gusts, how far one sees, how much aurora stands in a clear dark sky, and how much mist lies low on the land.
+// Shares are 0 to 1.
+// All seven are needed. A leaf of a seed is a version of the world's own weather, with a name:
+// `weather { name = "Clear"; cumulus = 0 }` is otherwise as the scene has it.
+let weather = object {
+  input name: Text
+  input cumulus: Number
+  input windSpeed: Speed
+  input windFrom: Angle
+  input windGust: Number
+  input visibility: Length
+  input aurora: Number
+  input mist: Number
+}
+// A moment: a day, and the Sun's hour of it.
+// (on a leaf of a seed it has a name, and what it leaves out stays as it is; a world's opening needs both)
+let moment = object {
+  input name: Text
+  input date: Text
+  input hour: Number
+}
+// A growth: how much of its growth everything living has, 0 (bare earth) to 1 (as it stands). A world without one is
+// full grown. (It is not the season: a bare tree in winter is a grown tree.)
+let growth = object {
+  input name: Text
+  input grown: Number
+}
+// A body: what the people's bodies show of what is within them, any of "bones", "meridians", "chakras" and "roots". An
+// empty list is a body as it usually is.
+let body = object {
+  input name: Text
+  input layers: List
+}
+// What can become something else, beside the people: the lights of the sky, the flowers of the meadow before you, and
+// the breathing's circle; and words, hung in the air before you, on as many lines as they are written with. Words with
+// a `where` stand there instead, as a rock does: `height` from the ground to their top, of their matter, turned to you.
+let sun = object {}
+let moon = object {}
+let stars = object {}
+let flowers = object {}
+let circle = object {}
+let words = object {
+  input text: Text
+  input where: Place
+  input height: Length = 1m
+  input matter: Matter = letterMatter
+  input touched: Form
+}
+// A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
+// whole. A person, the sun and the moon leave as they go; anything else stays where it is, and sheds drops.
+let becoming = object {
+  input name: Text
+  input from: Form
+  input to: Form
+}
+// A look: how the whole picture is drawn. style: "ink" (washes on paper), "outline" (its edges alone), "glow" (light on
+// the dark) or "none", the picture as it is.
+let look = object {
+  input name: Text
+  input style: Text
+}
+// A walking: footprints of light, one each interval, on the land before you.
+let walking = object {
+  input name: Text
+  input count: Number = 12
+  input interval: Time = 1.2s
+}
+// The day passing: so many seconds of it for each second; below 0 it runs back.
+let passing = object {
+  input name: Text
+  input rate: Number = 1000
+}
+// A silence: nothing begins for so long.
+let silence = object {
+  input name: Text
+  input duration: Time
+}
+// A score: leaves played in order, all of them so many times over; forever is until it is stopped.
+let forever = 1/0
+let score = object {
+  input name: Text
+  input contents: List
+  input repeat: Number = 1
+}
+// A heart that beats, and is only heard: from one beat to the next on average, how far one differs
+// from the next, and how much of that follows the breath.
+let heart = object {
+  input name: Text
+  input interval: Time = 1s
+  input variability: Time = 0.06s
+  input coherence: Number = 0.9
+}
+// A bell: one stroke. The seed's stone sounds, and a ring of light runs out over the land. (A score has more of them.)
+let bell = object {
+  input name: Text
+}
+// An attending: attention rests on one thing after another, so many breaths on each. on: people, the sun, the moon, the
+// stars, the flowers, and views the world lists.
+let attending = object {
+  input name: Text
+  input on: List
+  input breaths: Number = 1
+  input inhale: Time = 4s
+  input exhale: Time = 6s
+}
+// A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
+// share of a circle.
+let breathing = object {
+  input name: Text
+  input count: Number = 10
+  input inhale: Time = 4s
+  input exhale: Time = 6s
+}
+// A seed: a stone on the ground that glows, to be touched. Like whatever stands somewhere, it says what happens then: a
+// leaf, which is anything that can be played, or that gives another value to something of the world's.
+let seed = object {
+  input where: Place
+  input touched: Form
+}
+// A menu: a leaf that opens. A stem grows with these leaves, each with a name; one that is a menu itself grows a shoot.
+let menu = object {
+  input name: Text
+  input contents: List
+}
+// A person: where they are, the bearing they face, the pose they are in, and their age in years, 1 to 90, which their
+// height follows. A score can give them another pose: someone { pose = "tree" }. where and facing are the pose's they
+// open in. The poses' names are the body's; one it does not know is refused with the full list.
+let skinMatter = matter(color(0.56, 0.0823, 54.67°, 1), 0.6, 0)
+let clothesMatter = matter(color(0.7577, 0.0486, 72.25°, 1), 0.9, 0)
+let person = object {
+  input where: Place
+  input facing: Angle = 0°
+  input pose: Text = "standing"
+  input age: Number = 30
+  input skin: Matter = skinMatter
+  input clothes: Matter = clothesMatter
+  input touched: Form
+}
+
+let world = object {
+  input seaLevel: Length
+  input groundAtEye: Length
+  // how high the Eye is over the ground it stands on
+  input eyeHeight: Length = 1.7m
+  input latitude: Angle = 40°
+  input views: List = []
+  // scores: what may be begun in it, beside those of any world. playing: what is being played already as it opens
+  input scores: List = []
+  input playing: List = []
+  input matter: Matter = plain
+}
+
+// What any world can begin from the page's own menu; a world adds its own with scores = [...].
+let scores = [
+  passing { name = "Time as it is"; rate = 1 },
+  passing { name = "A minute each second"; rate = 60 },
+  passing { name = "A day in a minute"; rate = 1440 },
+  passing { name = "Time running back"; rate = -1000 },
+  breathing { name = "Ten breaths" },
+  bell { name = "The bell" },
+  score { name = "A bell now and then"; repeat = forever; contents = [bell {}, silence { duration = 600s }] }
+]

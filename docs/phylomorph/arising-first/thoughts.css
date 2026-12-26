@@ -1,0 +1,361 @@
+.thought-icon {
+  position: relative;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #fff8e9;
+}
+.thought-icon::before {
+  position: absolute;
+  inset: 6px 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  content: "";
+}
+.thought-icon::after {
+  position: absolute;
+  left: 8px;
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  border-bottom: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+  background: var(--ink, #182333);
+  transform: skewY(-38deg);
+  content: "";
+}
+.thought-icon i {
+  width: 2px;
+  height: 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.64;
+}
+.thought-selected .thought-icon,
+.thought-busy .thought-icon {
+  color: var(--gold, #ffdaaa);
+}
+.thought-selected .thought-icon i {
+  opacity: 1;
+}
+.thought-busy .thought-icon i {
+  animation: thought-motion 1.2s ease-in-out infinite;
+}
+.thought-busy .thought-icon i:nth-child(2) {
+  animation-delay: 120ms;
+}
+.thought-busy .thought-icon i:nth-child(3) {
+  animation-delay: 240ms;
+}
+@keyframes thought-motion {
+  0%,
+  72%,
+  100% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thought-busy .thought-icon i {
+    animation: none;
+  }
+}
+
+#thoughts {
+  display: flex;
+  flex-direction: column;
+}
+@media (orientation: portrait) {
+  #thoughts {
+    height: 68dvh;
+  }
+}
+#diagnostics {
+  padding: 4px 16px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #d1cabb;
+  white-space: pre-line;
+}
+.thought-history {
+  position: relative;
+  flex: 1;
+  min-height: 54px;
+}
+#thought-content .thought-latest {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  translate: -50% 0;
+  background: #233648;
+  box-shadow: 0 2px 9px #0006;
+}
+#thought-content .thought-latest {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+}
+#thought-content button svg,
+.thought-chip > svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#thought-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+  font-size: 14px;
+}
+#thought-content p {
+  margin: 0;
+}
+.thought-chip {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid #f5cf8d40;
+  border-radius: 20px;
+  padding-left: 10px;
+  gap: 5px;
+  background: #f5cf8d13;
+  font-size: 13px;
+}
+.thought-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#say .thought-chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--gold);
+}
+#say .thought-chip button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+#say .thought-chip button:hover {
+  background: #fff2;
+}
+
+.thought-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+#thought-content button {
+  padding-inline: 10px;
+  font-size: 13px;
+}
+#thought-content button:disabled {
+  opacity: 0.58;
+}
+#thought-content summary {
+  color: var(--gold, #ffdaaa);
+  cursor: pointer;
+}
+.thought-caption {
+  font-size: 12px;
+  color: #f1e7d4;
+}
+.thought-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  position: absolute;
+  inset: 0;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.thought-timeline li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 8px;
+  border-top: 1px solid #fff2;
+  overflow-wrap: anywhere;
+}
+/* what someone said, and that it was refused: on it, and on the answer */
+.thought-timeline .said .thought-message {
+  color: var(--gold);
+  font-family: ui-monospace, Menlo, monospace;
+}
+.thought-timeline .said .thought-message::before {
+  content: "› ";
+}
+.thought-timeline .wrong:not(.said) .thought-message {
+  padding-left: 9px;
+  border-left: 2px solid #ff9e90;
+}
+.thought-timeline li time {
+  font-variant-numeric: tabular-nums;
+}
+.thought-timeline li:has(details[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.process-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 34dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.process-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  padding-block: 4px;
+  border-top: 1px solid #f5cf8d40;
+}
+#thought-content .process-rows p {
+  flex: 1 1 140px;
+}
+.process-rows strong {
+  font-weight: 600;
+  color: var(--gold);
+}
+.process-rows span {
+  font-variant-numeric: tabular-nums;
+}
+#thought-content .process-rows button {
+  min-width: 64px;
+  min-height: 44px;
+}
+#thought-content .process-rows button[aria-disabled="true"] {
+  opacity: 0.58;
+}
+.process-rows label {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 13px;
+}
+.process-rows label input {
+  flex: 1;
+  min-width: 0;
+}
+.thought-note {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+.thought-note img {
+  display: block;
+  max-width: 100%;
+  max-height: 26dvh;
+  object-fit: contain;
+  object-position: left;
+  border-radius: 8px;
+}
+.thought-note audio {
+  display: block;
+  width: 100%;
+}
+.thought-message,
+.thought-note p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (max-height: 530px) {
+  #thought-content {
+    gap: 4px;
+  }
+}
+.thought-recall {
+  position: fixed;
+  z-index: 6;
+  left: clamp(min(131px, 50vw), var(--recall-x), calc(100vw - min(131px, 50vw)));
+  top: calc(var(--recall-y) - 14px);
+  transform: translate(-50%, -100%);
+  width: min(238px, calc(100vw - 24px));
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 6px;
+  background: #172231f5;
+  color: #fff8ee;
+  border: 1px solid #ebe3ea55;
+  border-radius: 14px;
+  box-shadow: 0 7px 20px #10172540;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.thought-recall-below {
+  top: calc(var(--recall-y) + 14px);
+  transform: translateX(-50%);
+}
+.thought-recall strong {
+  color: var(--gold, #ffdaaa);
+  font-weight: 600;
+}
+.thought-recall p {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.thought-recall button {
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.thought-recall[hidden] {
+  display: none;
+}
+.thought-timeline details {
+  padding: 0;
+  border: 0;
+}
+.thought-timeline summary {
+  padding: 4px 0;
+}
+#thought-content .thought-remove {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

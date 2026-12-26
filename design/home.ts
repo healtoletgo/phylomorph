@@ -12,10 +12,10 @@ const DEMOS: Row[] = [
     'now',
     [
       ['arising/?eye', 'eye', 'The Eye', 'Look around a mountain valley'],
-      ['arising/', 'day', 'Day and night', 'Drag time from noon to stars'],
-      ['arising/?headland', 'headland', 'The Headland', 'A coast against the setting Sun'],
-      ['arising/?pair', 'pair', 'A pair of moons', 'Two moons over one day'],
-      ['arising/?mountains', 'mountains', 'Mountains', 'The land by itself'],
+      ['arising-first/', 'day', 'Day and night', 'Drag time from noon to stars'],
+      ['arising-first/?headland', 'headland', 'The Headland', 'A coast against the setting Sun'],
+      ['arising-first/?pair', 'pair', 'A pair of moons', 'Two moons over one day'],
+      ['arising-first/?mountains', 'mountains', 'Mountains', 'The land by itself'],
     ],
   ],
   [
@@ -93,8 +93,8 @@ export function home(docs: string, beside: string) {
   for (const href of [...DEMOS.flatMap((g) => g[2]).map((d) => d[0]), ...NOTES.map((n) => n[0])]) {
     if (href.startsWith('https:')) continue;
     const f = (href.split('?')[0] ?? '').replace(/\/$/, '/index.html');
-    // Arising and Bedrock are built after this page
-    if (/^(arising|bedrock)\//.test(f)) continue;
+    // Arising is built after this page
+    if (f.startsWith('arising/')) continue;
     if (!fs.existsSync(`${docs}/${f}`) && !fs.existsSync(`${beside}/${f}`)) missing.push(f);
   }
   if (missing.length) throw new Error(`home page: these are linked but do not exist: ${missing.join(', ')}`);

@@ -6,6 +6,10 @@ in `src/landfall/form/` is the exception: Arising uses it. Line numbers have dri
 
 **Every historic demo must keep running** (2026-12-21). A demo whose source no longer builds it right is frozen: its last working build is committed as it was, with the commit named at the top of its index.html (`scene.html`, `water/`, `water2/`, `water-pool/`, `terrain-first/`, `landfall-first/` in docs/phylomorph). Arising's own retired scenes (First light, Two moons, Invisible Mountain) are not kept on the site, only in git at 1fdb0990 (Shawn, 2026-12-23). When a change breaks an old demo, freeze it; add any new demo to `DEMOS` in `design/home.ts`.
 
+**Since 2026-12-26 all of them are frozen so,** at commit 2639b971: Bedrock, Terrain, the coastal world, the seven ink pages, and Arising's own
+first scenes at `/arising-first/`. Nothing builds them, and the scripts that did are in git there. Their sources under `src/` are read by nothing
+that is published; take a copy of what is useful.
+
 Bedrock's unfinished grass shader is on the branch `bedrock-grass-wip`; its smoke test is `npm run smoke -- --only bedrock`.
 Landfall was written again from scratch in December 2026 (`meta/design/landfall-next.md`). The first one is in
 `archive/landfall-v1/`, and `/landfall/next/` redirects.
@@ -19,7 +23,7 @@ Landfall was written again from scratch in December 2026 (`meta/design/landfall-
 | `node scripts/landfall-zoom.ts [--tilts -6,2,6] [--fovs 9,15,25,40,50] [--leave blades] [--tol 0.08]` | Landfall's zoom sweep: one patch (a bearing and tilt) seen at each fov, its meadow's mean linear colour as a share of the narrowest's; a share off 1 is a representation whose colour changes with zoom; exit 1 past --tol. Run it on every change to the meadow | ~1.5 min |
 | `npm run cost [-- --quick] [--shaders]` | Landfall only: GPU ms per frame (median, p10-p90) and by part, desktop and phone; --quick totals only; --shaders adds shader-edit rows | ~15 s (quick ~8 s) |
 
-By hand, for the abandoned demos: `npm run test:demos`, `ink-light`, `board-light`, `webkit`, `terrain-same`.
+By hand, for the abandoned demos: `npm run test:demos`, `board-light`, `webkit`, `terrain-same`.
 
 ## Where things live
 - `src/ink/`: the ink core (one face: index.ts). gl.ts renderer; scene.ts a scene on a canvas; drops.ts/field.ts the drops and their sums; verbs.ts, primitives.ts, movers.ts, time.ts change over time; divide.ts split/gather; material.ts palettes and materials; light.ts light model (pure; shader in gl.ts runs it); space.ts, camera.ts, size.ts depth, view, detail by size; places.ts, hit.ts, name.ts, states.ts, number.ts (one number per thing), occlusion.ts, frame.ts, bench.ts.

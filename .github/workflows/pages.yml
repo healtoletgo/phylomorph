@@ -31,7 +31,7 @@ jobs:
       # no checks here (Shawn, 2026-12-17): npm run quick runs before each push (.githooks/pre-push); this only builds
       - name: Build the pages
         run: npm run build
-      - name: Rust and wasm-bindgen (Bedrock)
+      - name: Rust and wasm-bindgen (Arising)
         run: |
           rustup target add wasm32-unknown-unknown
           V=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/[^0-9.]/, ""); print; exit }' Cargo.lock)
@@ -40,8 +40,6 @@ jobs:
           sudo install "wasm-bindgen-$V-x86_64-unknown-linux-musl/wasm-bindgen" /usr/local/bin/
           wasm-bindgen --version
       - uses: Swatinem/rust-cache@v2
-      - name: Build Bedrock
-        run: npm run bedrock
       - name: Build Arising
         run: npm run arising
       - name: Assemble the site

@@ -1,0 +1,600 @@
+// Bellstone Estuary: a river runs from the mountains, through a meadow, into a bay. Someone practises yoga here,
+// beside a stone that glows, rings like a bell, and opens into leaves.
+// Bearings are degrees clockwise from north. A place that writes no height stands on the ground. Summits and hills are
+// pins, which hold the ground to their heights. What a form leaves out is in ../prelude.form.
+// (The land came from the eighth version of an earlier world, V8, kept in docs/phylomorph/coastal/v8. This file was
+// v8.form until 2026-12-24.)
+let streamMatter = matter(color(0.55, 0.086, 225°, 1), 0.035, 0.39)
+// (views that are also leaves of the seed's menu)
+let summit = view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° }
+let riverValley = view { name = "River valley"; pan = 146°; tilt = -2°; fov = 27° }
+let coastView = view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° }
+let refuge = view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55° }
+let hillside = view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° }
+let mossStone = matter(color(0.39, 0.055, 114°, 1), 0.89, 0)
+// a mushroom: a stem and a cap, each a height and how wide it is at each height
+let mushroom = object {
+  input where: Place
+  input height: Length = 68cm
+  part stem = object {
+    input where: Place = @N/0m
+    let height = 0.8 * mushroom.height
+    let radius = (y) => 5cm + 3cm * (1 - y / height) * (1 - y / height)
+    let matter = matter(color(0.86, 0.03, 90°, 1), 0.7, 0)
+  }
+  part cap = object {
+    input where: Place = @N/0m
+    let height = mushroom.height
+    let square = (x) => x * x
+    let eighth = (x) => square(square(square(x)))
+    // nothing up to its rim, at 0.6 of the height, then a dome
+    let under = (t) => 1 / (1 + square(eighth(0.6 / t)))
+    let radius = (y) => 0.5 * height * under(y / height + 0.001) * (1 - eighth(y / height))
+    let matter = matter(color(0.6, 0.19, 32°, 1), 0.5, 0)
+  }
+}
+// three stones that keep company; wherever they are put, their own places are measured from there
+let stones = object {
+  input where: Place
+  part tall = rock { where = @N/0m; height = 1.1m; width = 0.8m }
+  part broad = rock { where = @E/0.95m; height = 0.5m; width = 1.2m }
+  part small = rock { where = @SW/0.8m; height = 0.26m; width = 0.42m; matter = mossStone }
+}
+world {
+  seaLevel = -13.65m
+  groundAtEye = -1.65m
+  eyeHeight = 1.7m
+  latitude = 40°
+
+  // the longest day, at ten: a light wind from the east and a few clouds
+  part opening = moment { date = "2026-06-21"; hour = 10 }
+  part weather = weather {
+    cumulus = 0.28; windSpeed = 7.326819764473624m/s; windFrom = 81.5°; windGust = 0.75; visibility = 300km
+    aurora = 0.45; mist = 0 }
+
+  part coast = coast {
+    course = course([
+      @S.35420491/50487.622m,
+      @S.57567842/10261.092m,
+      @S.85733539/4237.924m,
+      @SSW.07678868/2193.171m,
+      @SSW.37616696/1166.19m,
+      @SSW.62228627/622.013m,
+      // the bay the river opens into: its south shore, then up its east side to the river (the ground behind a
+      // straighter coast here lies under the sea, and left strips of land standing in the water)
+      @SSW.5655/528.8m,
+      @SSW.2781/467.7m,
+      @S.9178/425.3m,
+      @S.7355/365.1m,
+      @S.7588/292.9m,
+      @S.9269/224.7m,
+      @SSW.2211/169.1m,
+      @SSW.7506/122.9m,
+      @SW.57753852/75.472m,
+      @W/55m,
+      @WNW.24766609/85m,
+      @WNW.14759964/172.192m,
+      @W.8971468/362.25m,
+      @W.88813807/526.711m,
+      @WNW.15082876/572.473m,
+      @WNW.76913649/546.717m,
+      @NW.66161186/578.014m,
+      @NW.83294846/836.301m,
+      @NW.90561934/1320.038m,
+      @NNW.03104847/2692.582m,
+      @NNW.03104847/5385.165m,
+      @NNW.12380913/12747.157m,
+      @NNW.59598769/50635.956m
+    ])
+  }
+
+  part ground = ground {
+    level = seaLevel
+    shoreline = coast.course
+    groundAtEye = groundAtEye
+    masses = high([alpine.relief, hills.relief])
+    rivers = [river]
+    part alpine = range {
+      from = 337.5°
+      to = 97°
+      level = seaLevel
+      saddle = @N/11089.97m/748.245m
+      roundRadius = 40m
+      // it comes down to the east over 2.6 km, where nothing stands before its end to hide it
+      edge = 2600m
+      part summit = pin { where = @NNE.06666667/8979.088m/2914.743m; radius = 2500m }
+      part ridge = pin { where = @NNE.91111111/9790.285m/2372.408m; radius = 2500m }
+      part easternSummit = pin { where = @NE.88888889/8361.764m/1977.06m; radius = 2500m }
+    }
+    // The hills between the meadow and the mountains: ridges one behind another, with folds and hollows.
+    part hills = range {
+      from = 15°
+      to = 150°
+      level = seaLevel
+      near = 480m
+      far = 2800m
+      // (far off: the crest runs to it at the lowest summit's height, and a near one walls off the view)
+      saddle = @SE.1/1600m/50m
+      saddleRadius = 250m
+      number = 7
+      spacing = 420m
+      evenness = 0.45
+      massRadius = 300m..600m
+      massHeight = 0.25..0.5
+      reachIn = 400m
+      reachOut = 1100m
+      smoothing = 45m
+      gullyScale = 230m
+      gullyDepth = 0.15
+      roundRadius = 14m
+      power = 1.05
+      contrast = 1
+      edge = 300m
+      ridgeRadius = 240m
+      ridgeFalloff = 1
+      part northTop = pin { where = @NNE.75/1800m/235m; radius = 500m }
+      part middleTop = pin { where = @ENE.4/1250m/180m; radius = 380m }
+      part eastTop = pin { where = @E.35/820m/122m; radius = 280m }
+      part valleyTop = pin { where = @ESE.4/1200m/150m; radius = 380m }
+      part nearTop = pin { where = @E.02/520m/52m; radius = 170m }
+      part backTop = pin { where = @E.75/1500m/225m; radius = 420m }
+    }
+    part eye = pin { where = @N/0m/-1.65m; radius = 12m }
+    part control01 = pin { where = @N/20m/-1.15m }
+    part control02 = pin { where = @NE/100m/5m }
+    part control03 = pin { where = @E/20m/-0.25m }
+    part control04 = pin { where = @E/100m/4m }
+    part control06 = pin { where = @ESE/100m/13.35m }
+    part control07 = pin { where = @SE/20m/-6.15m }
+    part control08 = pin { where = @S/20m/-7.25m }
+    part control09 = pin { where = @SSW/20m/-7.45m }
+    part control10 = pin { where = @W/40m/-10.75m }
+    part control11 = pin { where = @NW/20m/-2.15m }
+    part control12 = pin { where = @NNW/100m/10.35m }
+    part meadowFold = pin { where = @81°/75m/8m; radius = 33m }
+    part southeast = pin { where = @ESE.11111111/236.852m/33.646m }
+    part northwest = pin { where = @WNW.91111111/97.726m/24.137m }
+    // the rises the groves stand on: each tops out a little behind its grove, so the trees stand on the side toward the
+    // eye, as the V8 world's pictures show them
+    part coastalHill = pin { where = @NW.6/160m/34m; radius = 70m }
+    part headlandHill = pin { where = @WNW.46/340m/40m; radius = 150m }
+  }
+
+  // The river runs from the hills to the sea. Each place writes its bed's width,
+  // the water's depth and the valley's width across; no place writes a level, so the water
+  // stands where the ground is lowest so far down the course (today's Landfall read the sections' heights as written
+  // and used the ground's).
+  part river = river {
+    // A cooler band of water against the meadow, with a little sky broken into the reflected bank.
+    matter = streamMatter
+    course = course([
+      { where = @ESE.05553309/5462.6m; width = 3m; depth = 0.4m; valleyWidth = 300m }, // source
+      { where = @E.98623506/4103.962m; width = 4m; depth = 0.45m; valleyWidth = 300m }, // section02
+      { where = @E.98517093/2915.476m; width = 5m; depth = 0.5m; valleyWidth = 290m }, // section03
+      { where = @ESE.12345432/1990.603m; width = 6m; depth = 0.65m; valleyWidth = 280m }, // section04
+      { where = @ESE.19758882/1346.143m; width = 8m; depth = 0.9m; valleyWidth = 220m }, // section05
+      { where = @ESE.34473054/833.547m; width = 10m; depth = 1.1m; valleyWidth = 180m }, // section06
+      { where = @ESE.83904512/559.732m; width = 12m; depth = 1.2m; valleyWidth = 130m }, // section07
+      { where = @SE.02572114/350.036m; width = 11m; depth = 1.2m; valleyWidth = 96m }, // section08
+      { where = @SE/205.061m; width = 10m; depth = 1.1m; valleyWidth = 76m }, // section09
+      { where = @SE.34684883/140.602m; width = 10m; depth = 1m; valleyWidth = 60m }, // section10
+      { where = @SE.39/85.276m; width = 13m; depth = 0.8m; valleyWidth = 62m }, // section11
+      { where = @SE.70/59.942m; width = 11m; depth = 0.65m; valleyWidth = 48m }, // section12
+      { where = @SSE.10111736/40.497m; width = 10m; depth = 0.55m; valleyWidth = 38m }, // rocky
+      { where = @S/33m; width = 20m; depth = 2.2m; valleyWidth = 44m }, // bend
+      { where = @SSW.10111736/42.953m; width = 16m; depth = 1.6m; valleyWidth = 44m }, // section15
+      { where = @SSW.60121659/68.007m; width = 12m; depth = 1.35m; valleyWidth = 44m }, // section16
+      { where = @SSW.78531467/100.767m; width = 13m; depth = 1.3m; valleyWidth = 46m }, // section17
+      { where = @SSW.67666645/134.015m; width = 16m; depth = 1.5m; valleyWidth = 50m }, // section18
+      { where = @SSW.75969114/172.595m; width = 22m; depth = 1.8m; valleyWidth = 60m }, // section19
+      { where = @SSW.92285757/233.452m; width = 32m; depth = 2.2m; valleyWidth = 76m }, // mouth
+      // the bed runs on 60 m out under the sea, so the beach is cut through to it
+      { where = @SW.01562564/292.692m; width = 32m; depth = 2.2m; valleyWidth = 76m }
+    ])
+  }
+
+  // what grows on the banks one can see from the meadow
+  part riverside = object {
+    part willows = population {
+      of = shrub { height = 1.25m; width = 1.9m }
+      where = low([sum([within(river.course, 3.4m), noise(16m, 3.2m, 2, 8)]), within(@N/0m, 150m)])
+      spacing = 2.3m; scale = 0.45..1.5 }
+    // in beds along the edge, with open water between them
+    part reeds = population {
+      of = reed { height = 1.9m; width = 1m }
+      where = low([sum([within(river.course, 1.4m), noise(19m, 3m, 2, 11)]), within(@N/0m, 150m)])
+      spacing = 0.75m; edge = 0.5m; scale = 0.65..1.2 }
+  }
+
+  part ocean = ocean { level = seaLevel }
+  part sky = sky
+
+  // Broken lips and tapered ribbons laid on the water beside the stream rocks.
+  part streamWhitewater = object {
+    part aLip = whitewater { from = @156.217°/38.88m; to = @157.035°/39.32m; width = 0.81m; bend = -0.10m }
+    part aLipEnd = whitewater { from = @157.453°/39.25m; to = @158.086°/38.83m; width = 0.54m; cover = 0.85 }
+    part aRibbon = whitewater { from = @157.065°/37.93m; to = @162.733°/35.54m;
+      width = 0.92m; bend = -0.50m; cover = 0.91 }
+    part aSide = whitewater { from = @158.472°/38.51m; to = @161.565°/37.88m;
+      width = 0.73m; bend = 0.22m; cover = 0.72 }
+    part aTrace = whitewater { from = @163.293°/35.55m; to = @165.471°/35.24m; width = 0.74m; cover = 0.52 }
+    part aSplash = whitewater { from = @156.712°/39.58m; to = @157.313°/39.41m;
+      width = 0.62m; cover = 0.91 }
+    part aFeather = whitewater { from = @159.135°/37.06m; to = @160.974°/36.20m;
+      width = 0.65m; bend = 0.21m; cover = 0.53 }
+
+    part bLip = whitewater { from = @160.936°/41.45m; to = @161.877°/41.79m; width = 0.92m; bend = -0.16m }
+    part bLipEnd = whitewater { from = @162.196°/41.63m; to = @162.757°/41.19m; width = 0.58m; cover = 0.89 }
+    part bRibbon = whitewater { from = @161.480°/40.36m; to = @166.615°/38.19m;
+      width = 0.94m; bend = -0.45m; cover = 0.95 }
+    part bSide = whitewater { from = @163.124°/40.92m; to = @165.627°/40.04m;
+      width = 0.76m; bend = 0.24m; cover = 0.78 }
+    part bTrace = whitewater { from = @167.157°/37.97m; to = @169.530°/36.92m; width = 0.79m; cover = 0.60 }
+    part bFan = whitewater { from = @161.193°/40.42m; to = @164.184°/38.89m;
+      width = 1.08m; bend = 0.51m; cover = 0.57 }
+    part bSplash = whitewater { from = @160.965°/41.94m; to = @161.445°/42.20m;
+      width = 0.70m; bend = -0.06m; cover = 0.98 }
+
+    part cLip = whitewater { from = @152.396°/42.43m; to = @153.025°/42.55m; width = 0.74m; bend = -0.08m }
+    part cLipEnd = whitewater { from = @153.411°/42.54m; to = @153.915°/42.16m; width = 0.50m; cover = 0.80 }
+    part cRibbon = whitewater { from = @152.842°/41.47m; to = @156.368°/39.76m;
+      width = 0.78m; bend = -0.51m; cover = 0.83 }
+    part cSide = whitewater { from = @154.161°/42.01m; to = @156.879°/41.54m;
+      width = 0.68m; bend = 0.27m; cover = 0.69 }
+    part cTrace = whitewater { from = @156.818°/39.71m; to = @158.459°/39.27m; width = 0.65m; cover = 0.52 }
+    part cFold = whitewater { from = @153.386°/41.54m; to = @155.210°/41.28m;
+      width = 0.65m; bend = 0.30m; cover = 0.76 }
+    part cTail = whitewater { from = @156.552°/40.71m; to = @159.698°/39.60m;
+      width = 0.61m; bend = -0.25m; cover = 0.61 }
+
+    part nearShallow = whitewater { from = @157.053°/34.37m; to = @159.626°/31.31m;
+      width = 0.68m; bend = -0.15m; cover = 0.35 }
+    part farShallow = whitewater { from = @164.273°/43.17m; to = @166.919°/42.19m;
+      width = 0.70m; bend = 0.17m; cover = 0.40 }
+    part upstreamShallow = whitewater { from = @152.597°/41.28m; to = @153.886°/39.76m;
+      width = 0.66m; bend = 0.12m; cover = 0.50 }
+  }
+
+  // A broken line of breakers around the offshore stack and the foot of the cliff.
+  part coastalWhitewater = object {
+    part outer = whitewater { from = @277°/305m; to = @281.8°/299m; width = 17m; bend = 6m; cover = 0.93 }
+    part curl = whitewater { from = @281.3°/300m; to = @284.7°/311m; width = 18m; bend = 6m; cover = 0.95 }
+    part wash = whitewater { from = @279°/284m; to = @283.7°/295m; width = 9m; bend = 3m; cover = 0.60 }
+    part ledge = whitewater { from = @284.7°/301m; to = @287°/273m; width = 12m; bend = 3m; cover = 0.87 }
+    part inlet = whitewater { from = @286.6°/266m; to = @290°/239m; width = 12m; bend = 4m; cover = 0.73 }
+    part near = whitewater { from = @290.2°/228m; to = @291.7°/196m; width = 8m; bend = -2m; cover = 0.72 }
+    part fringe = whitewater { from = @290.7°/173m; to = @291.2°/153m; width = 8m; bend = 2m; cover = 0.84 }
+  }
+
+  // Something the mind says, standing in the meadow as a stone does.
+  part thought = words { text = "here"; where = @13.6°/58m; height = 3m }
+
+  // Rocks stand where they are written, on the ground.
+  part rocks = object {
+    part byTheStones = mushroom { where = @38°/13m }
+    part inTheMeadow = stones { where = @44°/14m }
+    part aboveTheSea = stones { where = @252°/16m }
+    part onTheHills = object {
+      part boulderA = rock { where = @68°/18m; height = 2.1m; width = 3.2m }
+      part boulderB = rock { where = @75°/21m; height = 1.3m; width = 2.1m }
+      part boulderC = rock { where = @62°/17m; height = 0.94m; width = 1.6m }
+      part meadowRockA = rock { where = @97°/3.2m; height = 0.38m; width = 0.73m }
+      part meadowRockB = rock { where = @88°/3.1m; height = 0.21m; width = 0.32m }
+      part shoreRockA = rock { where = @W.44444444/39m; height = 0.42m; width = 0.92m }
+      part shoreRockB = rock { where = @W.53333333/41m; height = 0.23m; width = 0.56m }
+    }
+    part headland = object {
+      part outcrop1 = rock { where = @280.7°/311m; height = 45m; width = 24m }
+      part outcrop2 = rock { where = @282.3°/310m; height = 24m; width = 14m }
+      part outcrop3 = rock { where = @277.3°/302m; height = 32m; width = 15m }
+      part outcrop4 = rock { where = @285.7°/295m; height = 9m; width = 13m }
+      part outcrop5 = rock { where = @287.9°/274m; height = 7m; width = 12m }
+      part outcrop6 = rock { where = @289°/253m; height = 8m; width = 13m }
+      part outcrop7 = rock { where = @290.9°/236m; height = 9m; width = 12m }
+      part outcrop8 = rock { where = @291.2°/167m; height = 5m; width = 7m }
+    }
+    part byTheRiver = object {
+      part streamRockA = rock { where = @SE.97777778/38.5m; height = 0.95m; width = 1.2m }
+      part streamRockB = rock { where = @SSE.2/41m; height = 1.31m; width = 1.6m }
+      part streamRockC = rock { where = @SE.8/42m; height = 0.75m; width = 1.1m }
+      part bankRockA = rock { where = @SSE.088/30.8m; height = 0.72m; width = 1.32m }
+      part bankRockB = rock { where = @175°/42.6m; height = 0.94m; width = 1.9m }
+      part bankRockC = rock { where = @SSE.046/32.2m; height = 0.44m; width = 0.82m }
+      part bankRockD = rock { where = @177.4°/43.2m; height = 0.54m; width = 1.05m }
+      part farBankRockA = rock { where = @SSE.07/53.5m; height = 1m; width = 2.3m }
+      part farBankRockB = rock { where = @SSE.143/49.6m; height = 0.65m; width = 1.6m }
+      part farBankRockC = rock { where = @SSE.38/43.1m; height = 0.72m; width = 1.4m }
+      part farBankRockD = rock { where = @SSE.424/42.4m; height = 0.5m; width = 1.1m }
+    }
+    // stones of every size along both banks, thick here and thin there
+    part onTheBanks = population {
+      of = rock { height = 0.42m; width = 0.8m }
+      where = low([sum([within(river.course, 1.3m), noise(9m, 1.1m, 2, 5)]), within(@N/0m, 125m)])
+      spacing = 1.5m; scale = 0.3..1.6 }
+    // low broad boulders in loose groups, a large one and a few smaller, as the photographed references have them
+    part inTheGrass = object {
+      part fieldRock1 = rock { where = @N.2222/9.5m; height = 0.80m; width = 1.45m }
+      part fieldRock2 = rock { where = @N.4646/10.6m; height = 0.33m; width = 0.61m }
+      part fieldRock3 = rock { where = @NNW.7155/7.8m; height = 0.49m; width = 1.07m }
+      part fieldRock4 = rock { where = @N.6667/17.0m; height = 1.00m; width = 1.78m }
+      part fieldRock5 = rock { where = @N.5427/19.9m; height = 0.66m; width = 0.96m }
+      part fieldRock6 = rock { where = @N.2805/16.8m; height = 0.37m; width = 0.81m }
+      part fieldRock7 = rock { where = @N.0444/25.0m; height = 0.95m; width = 1.76m }
+      part fieldRock8 = rock { where = @N.2041/22.3m; height = 0.61m; width = 1.02m }
+      part fieldRock9 = rock { where = @N.4889/40.0m; height = 1.40m; width = 2.77m }
+      part fieldRock10 = rock { where = @N.4877/37.5m; height = 0.41m; width = 0.78m }
+      part fieldRock11 = rock { where = @N.6325/42.1m; height = 0.96m; width = 1.99m }
+      part fieldRock12 = rock { where = @NNE.2444/23.0m; height = 0.70m; width = 1.10m }
+      part fieldRock13 = rock { where = @NNE.3389/23.2m; height = 0.31m; width = 0.49m }
+      part fieldRock14 = rock { where = @NNE.4667/54.0m; height = 1.60m; width = 3.06m }
+      part fieldRock15 = rock { where = @NNE.6355/57.4m; height = 0.83m; width = 1.27m }
+      part fieldRock16 = rock { where = @NNE.5618/55.3m; height = 0.42m; width = 0.62m }
+      part fieldRock17 = rock { where = @NNW.3333/21.0m; height = 0.85m; width = 1.63m }
+      part fieldRock18 = rock { where = @NNW.1840/21.9m; height = 0.42m; width = 0.66m }
+      part fieldRock19 = rock { where = @NNW.2086/23.1m; height = 0.34m; width = 0.67m }
+      part fieldRock20 = rock { where = @NW.7111/15.0m; height = 0.55m; width = 0.97m }
+      part fieldRock21 = rock { where = @NW.3111/31.0m; height = 1.05m; width = 1.60m }
+      part fieldRock22 = rock { where = @NW.4034/30.7m; height = 0.35m; width = 0.67m }
+      part fieldRock23 = rock { where = @WNW.3778/25.0m; height = 0.90m; width = 1.49m }
+      part fieldRock24 = rock { where = @WNW.3193/23.6m; height = 0.46m; width = 0.72m }
+      part fieldRock25 = rock { where = @W.8000/50.0m; height = 1.20m; width = 2.17m }
+      part fieldRock26 = rock { where = @W.8887/48.1m; height = 0.47m; width = 0.72m }
+      part fieldRock27 = rock { where = @W.7576/47.6m; height = 0.55m; width = 1.24m }
+      part fieldRock28 = rock { where = @NW.0444/72.0m; height = 1.70m; width = 2.92m }
+      part fieldRock29 = rock { where = @ENE.5111/31.0m; height = 1.25m; width = 2.51m }
+      part fieldRock30 = rock { where = @ENE.8535/29.1m; height = 0.51m; width = 1.12m }
+      part fieldRock31 = rock { where = @ENE.2639/28.4m; height = 0.42m; width = 0.76m }
+      part fieldRock32 = rock { where = @E.1333/12.0m; height = 0.60m; width = 1.30m }
+      part fieldRock33 = rock { where = @E.4889/46.0m; height = 1.50m; width = 2.27m }
+      part fieldRock34 = rock { where = @E.4031/48.5m; height = 0.42m; width = 0.59m }
+      part fieldRock35 = rock { where = @E.3552/46.0m; height = 0.68m; width = 1.41m }
+      part fieldRock36 = rock { where = @E.6661/47.1m; height = 0.47m; width = 0.75m }
+      part fieldRock37 = rock { where = @ESE.2889/27.0m; height = 0.90m; width = 1.93m }
+      part fieldRock38 = rock { where = @ESE.1940/30.1m; height = 0.36m; width = 0.67m }
+      part fieldRock39 = rock { where = @ESE.6444/63.0m; height = 1.40m; width = 2.37m }
+      part fieldRock40 = rock { where = @ESE.5295/64.6m; height = 0.41m; width = 0.76m }
+      part fieldRock41 = rock { where = @SE.1778/18.0m; height = 0.65m; width = 1.36m }
+      part fieldRock42 = rock { where = @SE.4128/16.8m; height = 0.41m; width = 0.68m }
+      part fieldRock43 = rock { where = @NE.1778/72.0m; height = 1.80m; width = 3.21m }
+      part fieldRock44 = rock { where = @NE.1474/76.5m; height = 1.24m; width = 1.86m }
+      part fieldRock45 = rock { where = @ENE.2889/92.0m; height = 2.00m; width = 3.90m }
+      part fieldRock46 = rock { where = @ENE.2025/90.8m; height = 0.69m; width = 0.97m }
+      part fieldRock47 = rock { where = @ENE.3534/85.1m; height = 0.77m; width = 1.73m }
+      part fieldRock48 = rock { where = @SSW.6000/12.0m; height = 0.55m; width = 0.89m }
+      part fieldRock49 = rock { where = @SW.8000/19.0m; height = 0.75m; width = 1.55m }
+      part fieldRock50 = rock { where = @WSW.1943/19.3m; height = 0.51m; width = 0.97m }
+      part fieldRock51 = rock { where = @WSW.7333/30.0m; height = 0.90m; width = 1.52m }
+      part fieldRock52 = rock { where = @WSW.6865/32.0m; height = 0.49m; width = 0.83m }
+      part fieldRock53 = rock { where = @WSW.8067/29.3m; height = 0.31m; width = 0.56m }
+    }
+    part inTheWoods = object {
+      part woodlandRockA = rock { where = @NNW.33333333/5.6m; height = 0.26m; width = 0.53m }
+      part woodlandRockB = rock {
+        where = @NW.8/10.3m; height = 0.42m; width = 0.84m; matter = mossStone }
+      part woodlandRockC = rock {
+        where = @NW.724/9.8m; height = 0.21m; width = 0.45m; matter = mossStone }
+      part woodlandRockD = rock { where = @NW.708/10.8m; height = 0.15m; width = 0.34m }
+    }
+  }
+
+  part woodland = object {
+    // a full cone almost to the ground, as the painted panoramas' tree lines are
+    let fir = pine { height = 10m; width = 5.4m; crownBase = 1.1m }
+    // (the near grove tree by tree: it keeps clear of the saddle's view and the coastal hill's)
+    part nearTree1 = pine {
+      where = @NW.54/25.56m; height = 8.6m; width = 4.7m; crownBase = 1.5m }
+    part nearTree2 = pine {
+      where = @NW.6/31.10m; height = 9.2m; width = 4.8m; crownBase = 1.6m }
+    part nearTree3 = pine {
+      where = @NNW.3506/26.33m; height = 12m; width = 6.2m; crownBase = 2.0m }
+    part nearTree4 = pine {
+      where = @NW.7229/35.44m; height = 9m; width = 4.7m; crownBase = 1.5m }
+    part nearTree5 = pine {
+      where = @NNW.26/33.49m; height = 10.4m; width = 5.3m; crownBase = 1.8m }
+    part nearTree6 = pine {
+      where = @NNW.5095/32.62m; height = 10.2m; width = 5.4m; crownBase = 1.7m }
+    part nearTree7 = pine {
+      where = @NW.8261/42.00m; height = 11.6m; width = 6.2m; crownBase = 2.0m }
+    part nearTree8 = pine {
+      where = @NNW.2204/38.34m; height = 10.6m; width = 5.5m; crownBase = 1.8m }
+    part nearTree9 = pine {
+      where = @NNW.3618/39.81m; height = 12m; width = 6.3m; crownBase = 2.0m }
+    part nearTree10 = pine {
+      where = @NNW.1556/45.94m; height = 10m; width = 5.2m; crownBase = 1.7m }
+    part nearTree11 = pine {
+      where = @NNW.5213/46.41m; height = 9.6m; width = 5.1m; crownBase = 1.6m }
+    part coastalGrove = population {
+      of = fir; where = within(@NW.5283848/137.295m, 30m); spacing = 10m; scale = 0.6..1.2 }
+    part headlandGrove = population {
+      of = fir; where = within(@WNW.46025431/285.701m, 44m); spacing = 18m; scale = 0.4..0.9 }
+    part hillsideGrove = population {
+      of = fir; where = within(@ESE.04127524/196.173m, 28m); spacing = 20m; scale = 0.7..1.3 }
+    part valleyGrove = population {
+      of = fir; where = within(@ESE.49733633/432.666m, 39m); spacing = 18m; scale = 0.8..1.5 }
+    part northeastGrove = population {
+      of = fir; where = within(@NNE.68888889/425m, 48m); spacing = 17m; scale = 1..1.8 }
+    part northeastGroveEast = population {
+      of = fir; where = within(@NE.28888889/435m, 42m); spacing = 17m; scale = 0.8..1.6 }
+    // The forests on the hills: thick in the middle, single trees at the edges, with clearings between.
+    part northForest = population {
+      of = fir; where = sum([low([within(@NNE.9/1650m, 700m), flat(130m)]), noise(330m, 150m, 3, 21)])
+      spacing = 17m; edge = 130m; scale = 1..2 }
+    part middleForest = population {
+      of = fir; where = sum([low([within(@ENE.35/1250m, 520m), flat(95m)]), noise(260m, 150m, 3, 22)])
+      spacing = 16m; edge = 130m; scale = 0.9..1.8 }
+    part easternForest = population {
+      of = fir; where = sum([low([within(@E.55/1250m, 620m), flat(75m)]), noise(280m, 150m, 3, 23)])
+      spacing = 16m; edge = 130m; scale = 0.9..1.8 }
+    part valleyForest = population {
+      of = fir; where = sum([low([within(@SE/950m, 560m), flat(85m)]), noise(240m, 150m, 3, 24)])
+      spacing = 15m; edge = 130m; scale = 0.8..1.7 }
+    part groveNearTrunk = pine { where = @NNW.11111111/7.5m; height = 11.5m; width = 6.2m; crownBase = 3.9m }
+    part groveTree1 = pine { where = @NNW.6/10m; height = 11.5m; width = 6m; crownBase = 3.4m }
+    part groveTree2 = pine { where = @NW.35555556/13m; height = 9.5m; width = 5.2m; crownBase = 2.6m }
+    part groveTree3 = pine { where = @NNW.82222222/18m; height = 13m; width = 6.8m; crownBase = 3.4m }
+    part groveTree4 = pine { where = @NW.463/23m; height = 11.5m; width = 6.2m; crownBase = 2.6m }
+    part woodlandShrubA = shrub {
+      where = @NW.745/10.8m; height = 0.67m; width = 0.97m }
+    part woodlandShrubB = shrub {
+      where = @NNW.599/11.8m; height = 0.55m; width = 0.77m }
+    part fernA = fern { where = @341°/9.65m; height = 0.51m; width = 1.35m }
+    part fernB = fern { where = @344°/9.32m; height = 0.39m; width = 1.01m }
+    part fernC = fern { where = @331°/9.1m; height = 0.54m; width = 1.45m }
+    part woodlandSapling = pine {
+      where = @NNW.622/13.0m; height = 0.85m; width = 0.63m; crownBase = 0.13m }
+    part northFrameLeft = pine { where = @NNW.46666667/15m; height = 11m; width = 5.6m; crownBase = 3.2m }
+    // (it stands off from the grove, so the saddle is seen between them: this land's is at 16 degrees, V8's was at 4)
+    part northFrameRight = pine { where = @N.91111111/28m; height = 9.5m; width = 5m; crownBase = 1.9m }
+    part riversideTree = broadleaf {
+      where = @S.52/20m; height = 7.5m; width = 8.6m; crownBase = 2.4m }
+    part hillsideTree1 = broadleaf {
+      where = @E.84444444/75m; height = 10m; width = 12.5m; crownBase = 3.1m }
+    part hillsideTree2 = broadleaf {
+      where = @ESE.33333333/104m; height = 13m; width = 13.5m; crownBase = 4m }
+    part hillsideTree3 = broadleaf {
+      where = @ESE.75555556/137m; height = 10.5m; width = 11.8m; crownBase = 3.3m }
+    part coastalTree = broadleaf {
+      where = @WNW.77777778/95m; height = 6.5m; width = 8.1m; crownBase = 2.1m }
+    part farBankTreeA = broadleaf {
+      where = @171°/46m; height = 5.1m; width = 6.3m; crownBase = 1.6m }
+    part farBankTreeB = broadleaf {
+      where = @182°/58m; height = 6.5m; width = 7.9m; crownBase = 2.2m }
+  }
+
+  // The trees round Ottawa: white cedars over the river, paper birches before the sea and on the hillside.
+  part ottawa = object {
+    let cedar = whiteCedar { height = 9m; width = 5.4m; crownBase = 0.6m }
+    let birch = paperBirch { height = 13m; width = 5.5m; crownBase = 5.2m; stems = 3 }
+    part cedarNear = cedar {
+      where = @110°/10m; height = 9m; width = 3.6m; crownBase = 3.3m; stems = 2 }
+    part cedarBankA = cedar { where = @130°/21m; height = 9.6m; stems = 3; width = 6.6m }
+    part cedarBankB = cedar { where = @126.5°/24m; height = 7.4m; width = 4.6m }
+    part cedarBankC = cedar { where = @133°/26m; height = 10.8m; width = 6.4m; stems = 2 }
+    part birchNear = birch { where = @226°/13.5m; height = 13m; width = 6m; crownBase = 5.6m }
+    part birchShoreA = birch { where = @221.5°/22m; stems = 2 }
+    part birchShoreB = birch { where = @230°/25m; height = 11m; width = 4m; stems = 1 }
+    part birchHillside = population {
+      of = birch; where = within(@106°/62m, 16m); spacing = 8m; scale = 0.7..1.1 }
+    part cedarHillside = population {
+      of = cedar; where = within(@74°/88m, 20m); spacing = 7m; scale = 0.6..1.2 }
+  }
+
+  // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord
+  // (the water's own surface says where that is).
+  // Two dreamed patches (the language's proof; the wind that shows them is not in Bedrock yet): the grass round
+  // @85°/25m takes none of the wind's push, and round @100°/30m it lies nearly flat.
+  part meadow = grass {
+    where = smoothstep(0m, 50cm, inland(coast.course, 2m))
+    damping = disc(@85°/25m, 5m)
+    lean = 0.9 * disc(@100°/30m, 5m)
+  }
+
+  // Someone else, among the same mountains.
+  part someone = person {
+    where = @6°/19.5m
+    facing = 265°
+    pose = "lotus"
+    age = 45
+  }
+  // Their yoga: sitting; a short salute to the sun, without its lunges; then the tree and two more on their feet.
+  // Each time is till the next pose is given, the way there and all.
+  let keep = (shape, time) => score {
+    contents = [someone { pose = shape }, silence { duration = time }] }
+  let yoga = score { name = "Yoga"; repeat = forever; contents = [
+    keep("lotus", 16.4s), keep("standing", 10.9s), keep("reach", 7s), keep("fold", 8.6s), keep("plank", 7.6s),
+    keep("cobra", 9s), keep("dog", 9s), keep("fold", 8.3s), keep("reach", 9.2s), keep("standing", 7s),
+    keep("tree", 8s), keep("warrior", 11.7s), keep("triangle", 8.6s)] }
+
+  // A seed in the grass beside them: pressed, it opens into leaves.
+  part opener = seed {
+    where = @20.5°/18m
+    touched = menu { contents = [
+      menu { name = "Places"; contents = [summit, hillside, riverValley, coastView, refuge] },
+      menu { name = "The day"; contents = [
+        moment { name = "Dawn"; hour = 4.8 },
+        moment { name = "Noon"; hour = 12 },
+        moment { name = "Evening"; hour = 18.6 },
+        moment { name = "Midnight"; hour = 0 },
+        passing { name = "A day in a minute"; rate = 1440 }] },
+      menu { name = "The year"; contents = [
+        moment { name = "Spring"; date = "2026-05-08" },
+        moment { name = "Midsummer"; date = "2026-06-21" },
+        moment { name = "Autumn"; date = "2026-10-08" },
+        moment { name = "Midwinter"; date = "2026-12-21" }] },
+      menu { name = "Growth"; contents = [
+        growth { name = "Bare earth"; grown = 0 },
+        growth { name = "Half grown"; grown = 0.5 },
+        growth { name = "Full grown"; grown = 1 }] },
+      menu { name = "Weather"; contents = [
+        weather { name = "Clear"; cumulus = 0; windSpeed = 2m/s; windGust = 0.3 },
+        weather { name = "Fair" },
+        weather { name = "Cloudy"; cumulus = 0.7; windSpeed = 9m/s; windGust = 0.8; visibility = 180km },
+        weather { name = "Windy"; cumulus = 0.45; windSpeed = 17m/s; windGust = 1; visibility = 200km },
+        weather { name = "Mist"; cumulus = 0.12; windSpeed = 1.5m/s; windGust = 0.2; mist = 0.7 }] },
+      menu { name = "The body"; contents = [
+        body { name = "Bones"; layers = ["bones"] },
+        body { name = "Meridians"; layers = ["meridians"] },
+        body { name = "Chakras"; layers = ["chakras"] },
+        body { name = "Roots"; layers = ["roots"] },
+        body { name = "All"; layers = ["bones", "meridians", "chakras", "roots"] },
+        body { name = "Skin"; layers = [] }] },
+      menu { name = "Becoming"; contents = [
+        becoming { name = "A meadow"; from = someone; to = flowers },
+        becoming { name = "Stars"; from = sun; to = stars },
+        becoming { name = "A circle"; from = flowers; to = circle },
+        becoming { name = "Moonlight"; from = moon; to = someone },
+        becoming { name = "The sky"; from = someone; to = stars },
+        becoming { name = "Home"; from = river; to = words { text = "home" } },
+        becoming { name = "Still"; from = rocks.inTheGrass.fieldRock4; to = words { text = "still" } },
+        becoming { name = "Just this"; from = flowers; to = words { text = "Just this" } },
+        becoming { name = "A thought"; from = words { text = "a thought" }; to = stars }] },
+      menu { name = "The moon"; contents = [
+        sky { name = "One moon" },
+        sky { name = "Two moons"; moons = 2 },
+        sky { name = "Five moons"; moons = 5 },
+        sky { name = "No moon"; moons = 0 }] },
+      menu { name = "Looks"; contents = [
+        look { name = "Ink"; style = "ink" },
+        look { name = "Outline"; style = "outline" },
+        look { name = "Glow"; style = "glow" },
+        look { name = "As it is"; style = "none" }] },
+      menu { name = "Attending"; contents = [
+        attending { name = "Widening"; on = [someone, flowers, hillside, summit, stars] },
+        attending { name = "Body scan"; on = [someone]; breaths = 6 },
+        attending { name = "The lights"; on = [sun, moon, stars] }] },
+      score { name = "The bell"; repeat = 3; contents = [bell {}, silence { duration = 12s }] },
+      score { name = "Settling"; contents = [
+        hillside, bell {}, silence { duration = 20s }, breathing { name = "Six breaths"; count = 6 }, bell {}] },
+      walking { name = "Footfalls" },
+      breathing { name = "Ten breaths" },
+      heart { name = "A calm heart"; interval = 1.07s }
+    ] }
+  }
+
+  // What is being played as it opens.
+  playing = [yoga, breathing { name = "Three breaths"; count = 3 }]
+
+  // Where the eye turns; these never move it.
+  views = [
+    view { name = "Framed saddle"; pan = 9°; tilt = 8°; fov = 40° },
+    summit,
+    view { name = "Layered mountains"; pan = 42°; tilt = 11°; fov = 32° },
+    view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov = 40° },
+    view { name = "Rolling grass hills"; pan = 90°; tilt = 9°; fov = 30° },
+    hillside,
+    riverValley,
+    view { name = "Rocky stream"; pan = 159°; tilt = -8°; fov = 28° },
+    view { name = "Reflective bend"; pan = 174°; tilt = -6°; fov = 21° },
+    view { name = "Solitary tree"; pan = 195°; tilt = -10°; fov = 42° },
+    view { name = "River mouth"; pan = 212°; tilt = -5.5°; fov = 17° },
+    coastView,
+    view { name = "Open ocean"; pan = 270°; tilt = -5°; fov = 34° },
+    view { name = "Rocky headland"; pan = 285°; tilt = -1°; fov = 37° },
+    view { name = "Coastal hill"; pan = 313°; tilt = 10°; fov = 32° },
+    refuge,
+    view { name = "Grass and small stones"; pan = 96°; tilt = -28°; fov = 58° },
+    view { name = "Woodland floor"; pan = 339°; tilt = -19°; fov = 32° },
+    view { name = "Stream rocks and water"; pan = 157.5°; tilt = -8.7°; fov = 10° },
+    view { name = "Headland rock face"; pan = 287°; tilt = -1°; fov = 19° }
+  ]
+}

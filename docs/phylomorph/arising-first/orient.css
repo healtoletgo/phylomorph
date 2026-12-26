@@ -1,0 +1,454 @@
+/* The day's colours and the year's, from one midnight and one New Year to the next: the rings of the icon and the sliders. */
+:root {
+  --day-colours:
+    #9996f5 0% 16.6667%, #ffaa85 25%, #ffe099 31.25%, #87d6ff 37.5% 66.6667%, #ffaa85 75%, #dda0e5 81.25%,
+    #9996f5 87.5% 100%;
+  --year-colours:
+    #b8dfff 0% 21.6438%, #d0ed9b 21.6438% 46.8493%, #72d49a 46.8493% 72.6027%, #ffaa85 72.6027% 97.2603%,
+    #b8dfff 97.2603% 100%;
+}
+#orient-toggle {
+  background: none;
+  filter: none;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.orientation-instrument {
+  --diameter: 42px;
+  --daily-thickness: 5px;
+  --annual-thickness: 5px;
+  --daily-angle: 0deg;
+  --annual-angle: 0deg;
+  display: block;
+  position: relative;
+  flex: none;
+  width: var(--diameter);
+  height: var(--diameter);
+  border-radius: 50%;
+  background: #080b0d;
+  pointer-events: none;
+}
+.orientation-daily-ring,
+.orientation-annual-ring {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  pointer-events: none;
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+.orientation-daily-ring {
+  inset: 0;
+  background: conic-gradient(in srgb, var(--day-colours));
+  mask-image:
+    radial-gradient(
+      circle closest-side,
+      transparent calc(100% - var(--daily-thickness)),
+      black calc(100% - var(--daily-thickness))
+    ),
+    conic-gradient(black 0deg var(--daily-angle), transparent var(--daily-angle) 360deg);
+}
+.orientation-annual-ring {
+  inset: var(--daily-thickness);
+  background: conic-gradient(var(--year-colours));
+  mask-image:
+    radial-gradient(
+      circle closest-side,
+      transparent calc(100% - var(--annual-thickness)),
+      black calc(100% - var(--annual-thickness))
+    ),
+    conic-gradient(black 0deg var(--annual-angle), transparent var(--annual-angle) 360deg);
+}
+.orientation-compass {
+  position: absolute;
+  display: block;
+  inset: calc(var(--daily-thickness) + var(--annual-thickness));
+  border-radius: 50%;
+  overflow: hidden;
+  transform-origin: center;
+}
+.orientation-compass svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+/* The bar lies along the bottom edge and pushes the picture up, with all that floats on it. The line said to the scene
+   opens into the same place, and only one of them is there at a time (instruments.js): body's --bar is how tall that one is,
+   0 while both are away (--orient-height: eye.js; --say-height: viewer.css). The picture goes up by half of that, so that its middle stays in the middle of what
+   shows; it is moved and never drawn anew for it. */
+body {
+  --bar: max(var(--orient-height, 0px), var(--say-height, 0px));
+}
+.bar {
+  position: fixed;
+  z-index: 11; /* (over the icons, which what opens from it covers; under the drawers) */
+  bottom: 0;
+  background: var(--ink);
+  border-top: 1px solid #fff3;
+  padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+.bar[hidden] {
+  translate: 0 100%;
+}
+@starting-style {
+  .bar {
+    translate: 0 100%;
+  }
+}
+.bar,
+canvas,
+.choices,
+.breathing-words,
+.choices-back,
+#coast-pin,
+#orient-toggle,
+#thoughts-toggle {
+  transition:
+    translate 0.24s ease-out,
+    opacity 0.15s,
+    display 0.24s allow-discrete;
+}
+.asleep :is(#orient-toggle, #thoughts-toggle):not(:focus-visible) {
+  transition:
+    translate 0.24s ease-out,
+    opacity 2.5s;
+}
+:is(canvas, .choices, .breathing-words) {
+  translate: 0 calc(var(--bar, 0px) / -2);
+}
+#coast-pin {
+  translate: -50% calc(-50% - var(--bar, 0px) / 2);
+}
+:is(#orient-toggle, #thoughts-toggle, .choices-back) {
+  translate: 0 calc(var(--bar, 0px) * -1);
+}
+/* what opens from the bar stands on it */
+.orient-opened {
+  position: absolute;
+  inset: auto 8px calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 8px;
+  pointer-events: none;
+}
+.orient-opened > * {
+  pointer-events: auto;
+  background: var(--glass);
+  border: 1px solid #fff3;
+  border-radius: 16px;
+  padding: 9px;
+}
+#axis-grid {
+  align-self: stretch;
+}
+.orient-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+/* what the axis selected needs: another one slides in where this one was (eye.js, slideTo) */
+.orient-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 58px;
+  overflow: hidden;
+}
+.orient-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* the other of the day and the time, small over the slider's end, and the year at the other */
+.orient-other {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  height: 20px;
+  min-height: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.orient-scale {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+}
+.orient-year {
+  left: 0;
+}
+.orient-to {
+  right: 0;
+  outline-offset: -2px !important; /* (nothing shows past the stage's edge) */
+}
+/* (a finger needs more than the text: to either side, and over the top of the slider) */
+.orient-to::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -14px -44px;
+}
+
+.axis-picker {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+}
+.axis-picker::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+}
+.axis-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.axis-picker:focus-within,
+.orient-ruler:focus-within {
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+}
+.orient-ruler {
+  height: 100%;
+  border-radius: 8px;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.orient-ruler:is([data-axis="hour"], [data-axis="date"]) {
+  align-self: end;
+  height: 36px;
+}
+.orient-ruler input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.orient-ruler div {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+}
+.orient-ruler :is(span, strong) {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-size: 0.85em;
+  color: #fffc;
+  font-variant-numeric: tabular-nums;
+}
+.orient-ruler strong {
+  color: #fff8e9;
+  font-size: 0.96em;
+  font-weight: 600;
+}
+.orient-ruler::before,
+.orient-ruler::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--gold);
+  translate: -50%;
+}
+.orient-ruler::after {
+  bottom: 0;
+}
+.orient-ruler:active {
+  cursor: grabbing;
+}
+#scores {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: 0;
+  min-width: 0;
+}
+#scores legend {
+  float: left; /* (inside its panel's edge, not across it) */
+  width: 100%;
+  text-align: right;
+  font-size: 13px;
+  color: var(--gold);
+  padding: 0 0 6px;
+}
+#scores button {
+  min-height: 44px;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+.orient-play {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+}
+.orient-play svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+#orient [hidden],
+#sun-controls:has(#orbit[hidden]) {
+  display: none;
+}
+.orient-ruler[data-axis="hour"] {
+  background-image: linear-gradient(90deg, var(--day-colours));
+}
+.orient-ruler[data-axis="date"] {
+  background-image: linear-gradient(90deg, var(--year-colours));
+}
+/* (dark on the rings' bright colours) */
+.orient-ruler:is([data-axis="hour"], [data-axis="date"]) {
+  & :is(span, strong) {
+    color: #0d1620;
+  }
+  &::before,
+  &::after {
+    background: #0d1620;
+  }
+}
+.orient-ruler[data-axis="fov"] {
+  background:
+    linear-gradient(
+      to right,
+      #bd38384d calc(50% + var(--near)),
+      transparent calc(50% + var(--near)),
+      transparent calc(50% + var(--far)),
+      #bd38384d calc(50% + var(--far))
+    )
+    center / 100% 100% no-repeat !important;
+}
+.orient-ruler [data-field] {
+  font-weight: 500;
+  cursor: pointer;
+  color: #fff8e9;
+  line-height: 58px;
+}
+.orient-ruler [data-field]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  height: 5px;
+  width: 1px;
+  background: currentColor;
+}
+.orient-ruler .beyond {
+  color: #ff9e90;
+}
+#orient-dimension {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+#axis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(102px, 100%), 1fr));
+  gap: 5px;
+}
+#axis-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 4px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+#axis-grid small {
+  font-size: 11px;
+  opacity: 0.8;
+}
+#axis-grid svg {
+  color: var(--gold);
+  margin-bottom: 3px;
+}
+#axis-grid button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #f5cf8d18;
+}
+.orient-views {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.orient-views label {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--gold);
+}
+.orient-views select {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  color: #fff8e9;
+  text-overflow: ellipsis;
+}
+@media (max-width: 540px) {
+  #axis-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #axis-grid button:first-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 8px;
+  }
+}
