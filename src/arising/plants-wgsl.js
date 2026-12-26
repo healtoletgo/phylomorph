@@ -201,6 +201,25 @@ fn shootOf(look: u32, matter: u32, shoot: f32, own: f32, up: f32, height: f32, f
   return paintedAt(look, matter, height, spot, season);
 }`;
 
+/** What a strand is of at a pixel, where its form says it as a function of the spot: `x` across it, -1 to 1 along `side`, and
+ * the way it goes, its height over the plant's foot (none is under it), how wide it is and a pixel there. How far around is
+ * measured from the north of an upright strand, which leans with it. */
+const STRAND = /* wgsl */ `
+fn strandAt(tree: u32, matter: u32, x: f32, side: vec3f, axis: vec3f, toEye: vec3f, high: f32, wide: f32, px: f32) -> vec3f {
+  let front = normalize(cross(side, axis));
+  let n = side * x + front * select(-1.0, 1.0, dot(front, toEye) >= 0.0) * sqrt(max(1.0 - x * x, 0.0));
+  let lean = vec3f(axis.z, 0.0, -axis.x);
+  let less = 1.0 / max(1.0 + axis.y, 1e-3);
+  let north = vec3f(0.0, 0.0, -1.0);
+  let east = vec3f(1.0, 0.0, 0.0);
+  let north_ = north + cross(lean, north) + less * cross(lean, cross(lean, north));
+  let east_ = east + cross(lean, east) + less * cross(lean, cross(lean, east));
+  let around = degrees(atan2(dot(n, east_), dot(n, north_)));
+  let plant = plants[tree];
+  let spot = Spot(max(high, 0.0), n.y, 0.0, fract(f32(tree) * 0.754877), false, false, around, wide, px);
+  return paintedAt(u32(plant.crown.w), matter, plant.height, spot, seasonNow()).tint;
+}`;
+
 /** Lights every piece in view: `runs` says which (plants.js, visible). @param {number} looks how many
  * @param {string[]} leaves each way their shoots look */
 export const LIT_WGSL = (
@@ -455,7 +474,7 @@ export const LEAF_HIDES = 12;
 export const PLANTS_WGSL = (
   looks,
   leaves,
-) => /* wgsl */ `${NOISE}${PLANT}${LIT}${LOOKS_WGSL(8, looks)}${LEAVES_WGSL(leaves)}
+) => /* wgsl */ `${NOISE}${PLANT}${LIT}${LOOKS_WGSL(8, looks)}${LEAVES_WGSL(leaves)}${STRAND}
 @group(1) @binding(7) var<storage, read> plants: array<Plant>;
 @group(1) @binding(0) var<storage, read> lit: array<Lit>;
 @group(1) @binding(1) var foliage: texture_2d_array<f32>;
@@ -576,25 +595,11 @@ fn seenAt(c: Corner) -> Seen {
   v.high = 64.0 * unpack2x16snorm(look.w).x + t * way.y;
   v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), f32(look.x >> 9u));
   let matter = (look.x >> 7u) & 3u;
-  if matter > 0u { v.tint = barkPainted(v, matter, normalize(way), wide); }
+  if matter > 0u {
+    let x = clamp(v.uv.x / v.widths.x, -1.0, 1.0);
+    v.tint = strandAt(u32(v.skin.w), matter, x, normalize(v.side), normalize(way), v.toEye, v.high, 2.0 * wide, px);
+  }
   return v;
-}
-/** What wood is of here, where its form says it as a function of the spot. How far around is measured from the north of an
- * upright limb, which leans with it: so it is the limb's own, wherever it is seen from. */
-fn barkPainted(v: Seen, matter: u32, axis: vec3f, wide: f32) -> vec3f {
-  let x = clamp(v.uv.x / v.widths.x, -1.0, 1.0);
-  let side = normalize(v.side);
-  let n = side * x + normalize(cross(side, axis)) * sqrt(1.0 - x * x);
-  let lean = vec3f(axis.z, 0.0, -axis.x);
-  let less = 1.0 / max(1.0 + axis.y, 1e-3);
-  let north = vec3f(0.0, 0.0, -1.0);
-  let east = vec3f(1.0, 0.0, 0.0);
-  let north_ = north + cross(lean, north) + less * cross(lean, cross(lean, north));
-  let east_ = east + cross(lean, east) + less * cross(lean, cross(lean, east));
-  let plant = plants[u32(v.skin.w)];
-  let around = degrees(atan2(dot(n, east_), dot(n, north_)));
-  let spot = Spot(v.high, n.y, v.skin.x, fract(v.skin.w * 0.754877), false, false, around, 2.0 * wide, v.widths.y);
-  return paintedAt(u32(plant.crown.w), matter, plant.height, spot, seasonNow()).tint;
 }
 // what is so much a leaf's is wholly its: what is behind it is not drawn
 const WHOLE = 0.9;
@@ -728,7 +733,7 @@ export const TREE_PICTURE_WGSL = (
   side,
   looks,
   leaves,
-) => /* wgsl */ `${PLANT}${LOOKS_WGSL(5, looks)}${TINT}${LEAVES_WGSL(leaves)}${SHOOT}
+) => /* wgsl */ `${PLANT}${LOOKS_WGSL(5, looks)}${TINT}${LEAVES_WGSL(leaves)}${SHOOT}${STRAND}
 ${PICTURED}
 @group(1) @binding(0) var<storage, read> pieces: array<Piece>;
 @group(1) @binding(1) var<storage, read> plants: array<Plant>;
@@ -736,7 +741,9 @@ ${PICTURED}
 @group(1) @binding(3) var foliage: texture_2d_array<f32>;
 @group(1) @binding(4) var smoothly: sampler;
 struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) picture: i32,
-  @location(2) @interpolate(flat) tint: vec4f }   // (and the share of its width that is there)
+  @location(2) @interpolate(flat) tint: vec4f,    // (and the share of its width that is there)
+  // a strand's, where a function says what it is of: the way it goes, metres over the foot; its width, a pixel; its plant, its matter
+  @location(3) way: vec4f, @location(4) wide: vec2f, @location(5) @interpolate(flat) of_: vec2u, @location(6) side: vec3f }
 @vertex fn vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
   let row = rows[id / 4u];
   let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32((id >> 1u) & 1u));
@@ -757,7 +764,7 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   var halves = piece.way_width.zw;
   if leaf && sheds(look, shoot) {
     let out = opened(shoot, season);
-    if out <= 0.0 { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec2f(0.0), 0, vec4f(0.0)); }
+    if out <= 0.0 { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec2f(0.0), 0, vec4f(0.0), vec4f(0.0), vec2f(0.0), vec2u(0u), vec3f(0.0)); }
     way *= out;
     halves *= out;
   }
@@ -765,10 +772,6 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   let wide = select(mix(halves.x, halves.y, c.y), halves.x, leaf);
   let least = max(wide, select(0.5, 1.0, leaf) * px);
   var tint = colourOf(looks[look].paints[matter], own);
-  if !leaf && looks[look].shoots[matter] >= 0.0 {
-    let spot = Spot(a.y + c.y * way.y, 0.0, own, own, false, false, 0.0, 2.0 * wide, px);
-    tint = paintedAt(look, matter, plants[u32(tree)].height, spot, season).tint;
-  }
   tint *= 0.6;
   if leaf {
     // (a tuft is dark beneath and within)
@@ -777,13 +780,21 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   }
   let side = normalize(vec2f(way.y, -way.x) + vec2f(1e-5, 0.0));
   let p = a + way * c.y + side * c.x * least;
+  let painted = select(0u, matter, !leaf && looks[look].shoots[matter] >= 0.0);
   return Corner(vec4f(p.x / row.half, 2.0 * p.y / row.tall - 1.0, 0.0, 1.0),
-    select(vec2f(c.x, 0.0), vec2f(0.5 + 0.5 * c.x, 1.0 - c.y), leaf), picture, vec4f(tint, wide / least));
+    select(vec2f(c.x, 0.0), vec2f(0.5 + 0.5 * c.x, 1.0 - c.y), leaf), picture, vec4f(tint, wide / least),
+    vec4f(piece.at_way.w, piece.way_width.xy, a.y + c.y * way.y), vec2f(2.0 * wide, px), vec2u(u32(tree), painted),
+    vec3f(side.x * across.x, side.y, side.x * across.y));
 }
 @fragment fn fs(c: Corner) -> @location(0) vec4f {
   let texel = textureSample(foliage, smoothly, c.uv, max(c.picture, 0));
   var share = c.tint.a;
   var col = c.tint.rgb;
+  if c.of_.y > 0u {
+    // (seen level, from the Eye, which stands at the middle of the world)
+    let toEye = -vec3f(plants[c.of_.x].foot.x, 0.0, plants[c.of_.x].foot.z);
+    col = 0.6 * strandAt(c.of_.x, c.of_.y, c.uv.x, normalize(c.side), normalize(c.way.xyz), toEye, c.way.w, c.wide.x, c.wide.y);
+  }
   if c.picture >= 0 {
     share *= texel.a;
     col *= 0.45 + 0.9 * texel.r / max(texel.a, 1e-4);

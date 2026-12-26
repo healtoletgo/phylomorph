@@ -2665,9 +2665,9 @@ function lookOf(
       const shares = (of: string, all: string[]) => Object.fromEntries(all.map((n) => [n, give(`${of}.${n}`, 'none')]));
       const plantChance = give('spot.plantChance', 'none');
       const spot = holding({
-        ...{ ...shares('spot', ['upward', 'chance']), plantChance, height: give('spot.height', 'length') },
+        ...{ ...shares('spot', ['upward']), plantChance, height: give('spot.height', 'length') },
         ...(on === 'shoot'
-          ? { turns: yes('spot.turns'), falls: yes('spot.falls') }
+          ? { ...shares('spot', ['chance']), turns: yes('spot.turns'), falls: yes('spot.falls') }
           : {
               around: give('spot.around', 'angle'),
               width: give('spot.width', 'length'),
@@ -2706,10 +2706,9 @@ function lookOf(
   /** the heights that made sense */
   const tall = new Set<number>();
   const tryAt = (height: number, i: number): void => {
-    // (each of a spot's numbers in its own order, at its ends and between)
+    // (each of a spot's numbers is drawn by itself, at its ends and between)
     let k = 0;
-    const level = (): number =>
-      Math.round(4 * ((i * Math.sqrt([2, 3, 5, 7, 11, 13, 17, 19, 23][k++] as number)) % 1)) / 4;
+    const level = (): number => Math.round(4 * WORK.share(WORK.mix(i, k++))) / 4;
     const known: Give = (n, dim) => num(FROM[n] ? FROM[n](level(), height) : level(), dim);
     seen({ height: num(height, 'length') }, known, () => ({ t: 'bool', v: level() > 0.5 }));
   };

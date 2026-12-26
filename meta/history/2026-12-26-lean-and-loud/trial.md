@@ -217,6 +217,13 @@ stopped falling. Then, for fewer ideas:
   sways must.
 - **Speed on this Mac,** the build before the trial and this one in turn, three runs each: plants 0.89 ms and 0.92, all there after 1.0 s and 1.1.
 - **The nine views are the same as before.** A gold birch typed on the page stood after 1.4 s, the longest frame 17 ms.
+- **Orin's reading of it, before it was published,** found three faults, all mended: `season.snow` on a strand was always refused; the water's picture
+  took every spot to be on a trunk's north side; and `chance` on a strand was really its place in the bark's picture, shared by several, so a strand's
+  spot has none until each strand has its own. The tree and its picture in the water now ask one function (`strandAt`), seen to agree on test trunks.
+- **Known:** `around` is true of what stands upright. On a limb it steps where the limb bends, as it is measured from each piece's own direction; carried
+  along the strand at rest, it would hold everywhere. A trunk in the water is nearly black whatever it is of, since its light is worked out as if it
+  faced down below the crown, and a third tree across one bearing is cut off there; both are older than this. A tree typed on the page isn't in the water.
+- **Next merge (Orin):** one list of looks, each a paint and a program, where a plain matter is the one shared program; before a rock gets this form.
 - **Not yet:** gold here is a colour, with no shine: nothing draws a metal. What `line` says (how wide, how it thins far off) is written out by who
   wants it; a word in the library for it waits for Orin. Shawn hasn't seen it, nor has his iPhone.
 

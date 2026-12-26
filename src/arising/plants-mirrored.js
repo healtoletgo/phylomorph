@@ -80,12 +80,12 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
     label: 'Arising trees in the water',
     entries: [
       ...[0, 1, 2].map((binding) => ({
-        ...{ binding, visibility: VERTEX },
+        ...{ binding, visibility: VERTEX | FRAGMENT },
         buffer: { type: /** @type {GPUBufferBindingType} */ ('read-only-storage') },
       })),
       { binding: 3, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
       { binding: 4, visibility: FRAGMENT, sampler: {} },
-      { binding: 5, visibility: VERTEX, buffer: {} },
+      { binding: 5, visibility: VERTEX | FRAGMENT, buffer: {} },
     ],
   });
   const label = 'Arising trees in the water';

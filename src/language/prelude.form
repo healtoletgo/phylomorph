@@ -250,9 +250,10 @@ let plant = object {
 // "cedar bark" or "birch bark"; with none it is a smooth blade.
 let strand = object {
   input through: List
-  // A function of the spot too, worked out at each pixel. There a spot has no `turns` or `falls`, and has how far it is
-  // `around` the strand, -180° to 180° from the north of an upright one, the strand's `width` there, and the `finest`
-  // length worth drawing there. With a bark's `picture` it is the paint beneath its marks.
+  // A function of the spot too, worked out at each pixel. There a spot has no `chance`, `turns` or `falls`, and has how
+  // far it is `around` the strand, -180° to 180° from north, the strand's `width` there, and the `finest` length worth
+  // drawing there. (`around` is true of what stands upright: on a limb it steps where the limb bends.) With a bark's
+  // `picture` it is the paint beneath its marks.
   input matter: Matter<Spot>
   input picture: Text
   input starts: Length = 0m
