@@ -2217,22 +2217,26 @@ interface Ended {
   color: Ends;
   transmission: Ends;
 }
+/** One matter of a plant's: how it looks, as lines of a program for the graphics chip (lookOf), and the colours the
+ * program reads: what it is of, and what the plant's foliage turns to. */
+export interface PlantMatter {
+  program: string;
+  paints: [Ended, Ended];
+}
 /** What a plant looks like, and all else that those written alike share: its foliage, what that turns to in
- * autumn, if it does, and the share of it that falls; what else its strands and shoots are of. Each is a colour and the
- * light it lets by, between two. */
+ * autumn, if it does, and the share of it that falls; what its pieces are of, by their numbers, its foliage first. */
 export interface Look extends Kin {
   foliage: Ended;
   autumn?: Ended;
   leafFall: number;
-  /** what else its strands are of, and how its other shoots look */
-  more: (Ended | string)[];
-  /** how its shoots look, as lines of a program for the graphics chip (lookOf); empty: each says for itself */
-  matter: string;
+  matters: PlantMatter[];
 }
-/** how many matters a plant may have beside its foliage and its autumn (plant-looks.js) */
-const MORE = 2;
+/** The program of every plain matter: it is of its own colours, each plant somewhere between their ends. */
+const PLAIN =
+  'return Painted(mix(foliage.from_, foliage.to, spot.plantChance), ' +
+  'mix(foliage.letsFrom, foliage.letsTo, spot.plantChance));';
 const endedOf = (m: Matter): Ended => ({ color: lightOf(m.color), transmission: lightOf(m.transmission) });
-const alike = (a: Ended | string, b: Ended | string): boolean => JSON.stringify(a) === JSON.stringify(b);
+const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** with more, each has patches finer than a far pixel (crates/arising/src/meadow.rs, MOST) */
 const FLOWERS_MOST = 12;
 /** the kinds of flower a stand of grass has */
@@ -2448,40 +2452,26 @@ function matterOf(o: Obj, n: string, from: Span): Ended {
 /** Writes a plant's pieces in its program: what draws one on a limb, a number of it, and the matters they are of. */
 function piecesFrom(
   from: Span,
-  foliage: Ended,
-  dressed: (on: 'shoot' | 'strand', o: Obj) => string | undefined,
+  foliage: PlantMatter,
+  matterFor: (on: 'shoot' | 'strand', o: Obj) => PlantMatter,
 ): {
   draw: (one: Value, limb: string) => void;
   number: (o: Obj, n: string, dim: Dim) => string;
-  others: Look['more'];
+  matters: PlantMatter[];
   kept: () => () => void;
 } {
-  const others: Look['more'] = [];
+  const matters = [foliage];
   const kept = (): (() => void) => {
-    const many = others.length;
+    const many = matters.length;
     return () => {
-      others.length = many;
+      matters.length = many;
     };
   };
-  /** which of the plant's matters a piece is of: its foliage, if it says nothing; a strand lets no light by */
-  const matter = (o: Obj, solid: boolean): number => {
-    const says = lookup(o, 'matter')?.expr;
-    const plain = solid && !(says && read(o, 'matter', from).t === 'fn');
-    const its = (plain ? says && matterOf(o, 'matter', from) : dressed(solid ? 'strand' : 'shoot', o)) ?? foliage;
-    const at_ = lookup(o, 'matter')?.span ?? from;
-    if (solid && typeof its !== 'string' && its.transmission.flat().some((x) => x !== 0))
-      fail('type-mismatch', at_, SOLID, 'Write a matter whose last part is 0.');
-    if (alike(its, foliage)) return 0;
-    const known = others.findIndex((one) => alike(one, its));
-    if (known >= 0) return 2 + known;
-    if (others.length === MORE)
-      fail(
-        'not-yet',
-        at_,
-        `A plant is of its foliage and ${MORE} more matters at most.`,
-        'Let some of them be the same.',
-      );
-    return 1 + others.push(its);
+  /** which of the plant's matters a piece is of */
+  const matter = (on: 'shoot' | 'strand', o: Obj): number => {
+    const its = matterFor(on, o);
+    const known = matters.findIndex((one) => alike(one, its));
+    return known >= 0 ? known : matters.push(its) - 1;
   };
   const picture = (o: Obj, known: readonly string[]): number => {
     const x = lookup(o, 'picture')?.expr ? read(o, 'picture', from) : undefined;
@@ -2532,7 +2522,7 @@ function piecesFrom(
       );
     if (piece === 'shoot') {
       const which = picture(one, SHOOT_PICTURES);
-      const how = [number(one, 'starts', 'length'), matter(one, false), which, place(one, 'outward')].join();
+      const how = [number(one, 'starts', 'length'), matter('shoot', one), which, place(one, 'outward')].join();
       doing(
         `pen.shoot(${place(one, 'where')},${place(one, 'toward')},${number(one, 'length', 'length')},${limb},${how});`,
       );
@@ -2573,21 +2563,20 @@ function piecesFrom(
     const inside = read(one, 'contents', from);
     const holds = inside.t !== 'list' || inside.items.length > 0;
     const held = holds ? `limb${limbs++}` : limb;
-    const how = [number(one, 'starts', 'length'), number(one, 'pace', 'none'), matter(one, true)];
+    const how = [number(one, 'starts', 'length'), number(one, 'pace', 'none'), matter('strand', one)];
     how.push(`${picture(one, BARK_PICTURES)}`, `{holds:${holds},spreads:${spreads.v}}`);
     doing(`${holds ? `const ${held}=` : ''}pen.strand([${knots.join()}],${limb},${how.join()});`);
     through(inside, (x) => draw(x, held), kept);
   };
-  return { draw, number, others, kept };
+  return { draw, number, matters, kept };
 }
-/** a form's programs, the matters its pieces are of beside its foliage, and the members they were written from */
+/** a form's programs, the matters its pieces are of, and the members they were written from */
 interface Written {
   program: string;
-  matter: string;
-  /** what tries each of its looks, by its program */
+  /** what tries each of its matters, by its program */
   tries: Map<string, Tries>;
   trunk: (one: Record<string, number>, w: typeof WORK) => number;
-  more: Look['more'];
+  matters: PlantMatter[];
 }
 /** what one plant's programs may read beside its open numbers: another that has the same can share them */
 interface Read {
@@ -2601,7 +2590,7 @@ const PROGRAMS = 8;
 function writtenOnce(
   v: Obj,
   open: Record<string, Dim>,
-  foliage: Ended,
+  foliage: PlantMatter,
   write: (reads: Set<string>) => Written,
 ): Written {
   const contents = lookup(v, 'contents') as Member;
@@ -2634,6 +2623,19 @@ const FROM: Record<string, (level: number, height: number) => number> = {
   'spot.finest': (x) => 1e-4 + 0.2 * x,
 };
 const SOLID = 'A strand lets no light by, and its matter does.';
+/** the one matter that a shoot or a strand is of, as what draws it can */
+function bareOf(on: 'shoot' | 'strand', made: Value, at: Span): Matter {
+  const eg = 'matter = (spot) => matter(along(foliage.color, spot.plantChance), 0.8, 0)';
+  if (made.t !== 'matter' || made.layers.length)
+    return fail('type-mismatch', at, `This gives ${describe(made)}, and must give one matter.`, eg);
+  if (made.roughness !== ROUGHNESS[on])
+    return fail('not-yet', at, `Nothing draws the roughness of a ${on} yet.`, `Write ${ROUGHNESS[on]} for it.`);
+  return made;
+}
+/** whether all of a matter is known before anything is drawn */
+const isPlain = (m: Value): m is Matter =>
+  m.t === 'matter' &&
+  [m.color, m.transmission].every((range) => range.every((end) => end.of.every((n) => n.code === undefined)));
 /** how many spots a look is tried at, to find what makes no sense before it is on the graphics chip, which can't say */
 const TRIED = 64;
 /**
@@ -2677,12 +2679,8 @@ function lookOf(
       });
       const v = read(o, 'matter', at);
       const made = v.t === 'fn' ? settled(applied(v, [spot], at)) : v;
-      const eg = 'matter = (spot) => matter(along(foliage.color, spot.chance), 0.8, 0)';
-      if (made.t !== 'matter' || made.layers.length)
-        return fail('type-mismatch', at, `This gives ${describe(made)} for a spot, and must give one matter.`, eg);
-      if (made.roughness !== ROUGHNESS[on])
-        return fail('not-yet', at, `Nothing draws the roughness of a ${on} yet.`, `Write ${ROUGHNESS[on]} for it.`);
-      const [color, lets] = ['color', 'transmission'].map((part) => partOf(made, part) as Color | Colors);
+      const m = bareOf(on, made, at);
+      const [color, lets] = ['color', 'transmission'].map((part) => partOf(m, part) as Color | Colors);
       if (on === 'strand' && !(lets?.t === 'color' && lets.of.every((n) => n.code === undefined && n.v === 0)))
         return fail('type-mismatch', at, SOLID, 'Write a matter whose last part is 0.');
       return [color, lets].map((part) => along(part as Value, plantChance));
@@ -2757,21 +2755,40 @@ function madeOf(
       return x?.t === 'num' ? [[n, x]] : [];
     });
   const foliage = matterOf(v, 'foliage', from);
-  const autumn = matterOf(v, 'autumn', from);
-  /** the plant its program is being written for, and how its shoots look */
-  let [planted, plain] = [v, ''];
+  const turned = matterOf(v, 'autumn', from);
+  const plainOf = (its: Ended): PlantMatter => ({ program: PLAIN, paints: [its, turned] });
+  /** the plant its program is being written for, and how its shoots look, once one of them asks */
+  let planted = v;
+  let mine: PlantMatter | undefined;
   const closed = ['where', 'number', 'trunkWidth', 'finest', 'slope', ...own.map(([n]) => n)];
   const looks = new Map<string, Tries>();
-  const { draw, number, others, kept } = piecesFrom(from, foliage, (on, o) => {
-    // (a shoot that doesn't say is of its plant's own)
+  const matterOn = (on: 'shoot' | 'strand', o: Obj): PlantMatter => {
     const says = Boolean(lookup(o, 'matter')?.expr);
-    if (!says && plain) return undefined;
-    const { program, tries } = lookOf(on, says ? o : planted, planted, closed, from);
-    looks.set(program, tries);
-    if (says) return program;
-    plain = program;
-    return undefined;
-  });
+    // (a strand that doesn't say is of its plant's foliage, and a shoot of its plant's own matter)
+    if (!says && on === 'strand') return plainOf(foliage);
+    if (!says && mine) return mine;
+    const its = says ? o : planted;
+    const at_ = lookup(its, 'matter')?.span ?? from;
+    const m = read(its, 'matter', from);
+    let made: PlantMatter;
+    if (isPlain(m)) {
+      if (
+        on === 'strand' &&
+        lightOf(m.transmission)
+          .flat()
+          .some((x) => x !== 0)
+      )
+        fail('type-mismatch', at_, SOLID, 'Write a matter whose last part is 0.');
+      made = plainOf(endedOf(bareOf(on, m, at_)));
+    } else {
+      const { program, tries } = lookOf(on, its, planted, closed, from);
+      looks.set(program, tries);
+      made = { program, paints: [foliage, turned] };
+    }
+    if (!says) mine = made;
+    return made;
+  };
+  const { draw, number, matters, kept } = piecesFrom(from, plainOf(foliage), matterOn);
   /** a program of the form with its numbers left open */
   const written = (left: Record<string, Dim>, reads: Set<string>, write: (one: Obj) => void): string =>
     programOf(left, (known) => {
@@ -2803,15 +2820,14 @@ function madeOf(
     );
   try {
     const every = { ...open, trunkWidth: 'length', finest: 'length', climbEast: 'none', climbSouth: 'none' } as const;
-    const { trunk, program, tries, ...shoots } = writtenOnce(v, open, foliage, (reads) => {
+    const { trunk, program, tries, ...rest } = writtenOnce(v, open, plainOf(foliage), (reads) => {
       const wide = written(open, reads, (one) => doing(`return ${number(one, 'trunkWidth', 'length')};`));
       return {
         trunk: new Function('one', 'w', wide) as Written['trunk'],
         program: written(every, reads, (one) => {
           through(read(one, 'contents', from), (x) => draw(x, '-1'), kept);
         }),
-        more: others,
-        matter: plain,
+        matters,
         tries: looks,
       };
     });
@@ -2825,7 +2841,7 @@ function madeOf(
       ...{ name: text('name'), aboveWater: [water.lo, water.hi], crownTaper: share('crownTaper') },
       ...{ needleLitter: share('needleLitter'), leafFall: share('leafFall'), program, given: numbers(false) },
       // (its autumn is its own foliage: it does not turn)
-      ...{ foliage, ...(!alike(autumn, foliage) && { autumn }), ...shoots },
+      ...{ foliage, ...(!alike(turned, foliage) && { autumn: turned }), ...rest },
     };
     const all: Tries = (height) => {
       for (const one of tries.values()) one(height);

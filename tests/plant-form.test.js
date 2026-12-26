@@ -91,11 +91,11 @@ test('a kind of tree nobody prepared is made from a tree, and a name of the scen
 
 const own = (more, lets = '') =>
   worldOf(evaluate(estuary.replace(/\}\s*$/, `${more}\n}`).replace(/^let /m, `${lets}\nlet `), {}, prelude)).plants;
-const shown = (one) => [one.look.program, one.look.more, one.look.foliage];
+const shown = (one) => [one.look.program, one.look.matters, one.look.foliage];
 const upright = (more) =>
   `strand { through = [{ where = place(0°, 0m, 0m); width = 1cm }, { where = place(0°, 0m, 1m); width = 1cm }]; ${more} }`;
 test('plants share a program only when all they say is the same', () => {
-  const colours = 'let mA = matter(color(0.5, 0.1, 20°, 1), 0.8, 0)\nlet mB = matter(color(0.6, 0.1, 90°, 1), 0.8, 0)';
+  const colours = 'let mA = matter(color(0.5, 0.1, 20°, 1), 0.9, 0)\nlet mB = matter(color(0.6, 0.1, 90°, 1), 0.9, 0)';
   const kin = `${colours}\nlet kin = plant { height = 1m; input warm: Bool = true; foliage = if warm then mA else mB; contents = [${upright('matter = mA')}] }`;
   const [first, second] = ['where = @N/9m', 'where = @N/12m; warm = false'].map((said) => `part odd = kin { ${said} }`);
   const alone = own(second, kin).at(-1);
@@ -117,15 +117,15 @@ test('a mistake deep in lists is told at once, and a loop that can’t be writte
   assert.throws(() => drawn(nested, false), /nothing_here/);
   assert.ok(performance.now() - began < 1500);
   const one = own(`part odd = plant { where = @N/9m; height = 1m
-    let m = (h) => matter(color(0.5, 0.1, h, 1), 0.8, 0)
+    let m = (h) => matter(color(0.5, 0.1, h, 1), 0.9, 0)
     contents = each(2, (i) => strand { through = [{ where = place(0°, 0m, 0m); width = 1cm }, { where = place(0°, 0m, 1m); width = 1cm }]
       matter = if i > 5 then m(10°) else if i < 1 then m(50°) else m(90°) }) }`).at(-1);
-  assert.equal(one.look.more.length, 2);
+  assert.equal(one.look.matters.length, 3);
 });
 test('a plant’s own slope is refused, and matter() can be called inside a strand', () => {
   assert.throws(() => plants('plant { height = 1m; let slope = 20°; contents = [] }'), /no slope of its own/);
   const [one] = plants(
     `plant { height = 1m; contents = [${upright('contents = [shoot { where = place(0°, 0m, 1m); toward = place(0°, 0m, 1m); length = 1cm; matter = matter(color(0.5, 0.1, 20°, 1), 0.8, 0.1) }]')}] }`,
   );
-  assert.equal(one.look.more.length, 1);
+  assert.equal(one.look.matters.length, 2);
 });

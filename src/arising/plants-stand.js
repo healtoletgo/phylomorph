@@ -2,7 +2,7 @@
 // the growth and a leaving make of each; and where a way meets a leaf (plants.js draws them).
 import { ease } from './curves.js';
 import { Mistake } from './mistake.ts';
-import { leavesIn, looksIn, MORE_LOOKS } from './plant-looks.js';
+import { MORE_MATTERS, mattersIn, mattersOf, programsOf } from './plant-looks.js';
 import { together } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { mirroredTrees } from './plants-mirrored.js';
@@ -56,9 +56,9 @@ function widestLeaves({ data, first }) {
 
 /** Keeps the year, the growth and what leaves in the table of plants; `changed` is called when it holds something new.
  * @param {{plants: Float32Array, starts: Float32Array, late: number, sizes: Float32Array}} laid
- * @param {import('./plant-looks.js').Look[]} looks @param {() => void} changed
+ * @param {{falls: number}[]} matters all the plants' @param {() => void} changed
  * @returns {(out: number, grown: number, leaving?: {plants: Set<number>, share: number}) => void} */
-function growthOf({ plants, starts, late, sizes }, looks, changed) {
+function growthOf({ plants, starts, late, sizes }, matters, changed) {
   const count = plants.length / PLANT;
   // What the year and the growth make of each plant, which its light and its shade read too: the share of its leaves that
   // are out, and how tall it stands of what it will be
@@ -73,7 +73,7 @@ function growthOf({ plants, starts, late, sizes }, looks, changed) {
     const back = leaving ? ease((leaving.share - 0.45) / 0.55) : 0;
     for (let i = 0; i < count; i++) {
       const goes = leaving?.plants.has(i);
-      plants[i * PLANT + 10] = (1 - looks[plants[i * PLANT + 7]].leafFall * (1 - out)) * (goes ? 1 - bare : 1);
+      plants[i * PLANT + 10] = (1 - matters[plants[i * PLANT + 7]].falls * (1 - out)) * (goes ? 1 - bare : 1);
       const age = now * (1 + late) - starts[i];
       plants[i * PLANT + 11] = sizes[Math.round(steps * Math.min(1, Math.max(0, age)))] * (goes ? 1 - back : 1);
     }
@@ -83,9 +83,9 @@ function growthOf({ plants, starts, late, sizes }, looks, changed) {
 
 /**
  * @param {{context: import('./light.js').LayerContext, gpu: any, laid: any, things: any, land: any, river: any}} given
- * @param {(table: GPUBuffer, lists: any, held: any, looks: GPUBuffer) => {sway: any, light: any, shadeGroup: GPUBindGroup}} drawn
+ * @param {(table: GPUBuffer, lists: any, held: any, matters: GPUBuffer) => {sway: any, light: any, shadeGroup: GPUBindGroup}} drawn
  *   what draws them, made again whenever there are others
- * @param {(leaves: string[]) => Promise<void>} learn makes what draws them know these ways that shoots look
+ * @param {(programs: string[]) => Promise<void>} learn makes what draws them know these programs of matters
  */
 export function createStand({ context, gpu, laid, things, land, river }, drawn, learn) {
   const { device, shade } = context;
@@ -97,12 +97,12 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
     return one;
   };
   const { all, wood } = laid;
-  const ways = things.looks.length + MORE_LOOKS;
+  const room = mattersOf(things.looks).length + MORE_MATTERS;
   /** how the plants look, the file's and then what is added @type {import('./plant-looks.js').Look[]} */
   let known = [...things.looks];
-  /** each way their shoots look, as the programs have them */
-  let leaves = leavesIn(known);
-  const looks = buffer("Arising plants' looks", looksIn(known, ways, leaves), UNIFORM);
+  /** the programs of their matters that what draws them has */
+  let programs = programsOf(known);
+  const matters = buffer("Arising plants' matters", mattersIn(known, room, programs), UNIFORM);
   const files = /** @type {Record<string, any>} */ ({ pieces: all.data, wood: wood.numbers, limbs: laid.limbs });
   const labels = Object.entries({ pieces: 'Arising plant pieces', wood: 'Arising wood', limbs: 'Arising limbs' });
   /** @type {Record<string, GPUBuffer>} */
@@ -127,11 +127,11 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
     const table = buffer('Arising plants', lists.plants, STORAGE);
     const { count, first, more } = lists;
     const added = more && { data: more.pieces, first: first.subarray(count).map((n) => n - first[count]) };
-    const { sway, light, shadeGroup } = drawn(table, lists, held, looks);
+    const { sway, light, shadeGroup } = drawn(table, lists, held, matters);
     return {
       ...{ ...lists, more: added, table, sway, light, shadeGroup },
       widest: added ? Float32Array.from([...widestOwn, ...widestLeaves(added)]) : widestOwn,
-      setGrowth: growthOf(lists, known, () => {
+      setGrowth: growthOf(lists, mattersOf(known), () => {
         device.queue.writeBuffer(table, 0, lists.plants);
         shade.renew();
       }),
@@ -153,9 +153,9 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
     const written = JSON.stringify(look);
     const at = known.findIndex((one) => JSON.stringify(one) === written);
     if (at >= 0) return at;
-    if (known.length === ways)
+    if (mattersOf([...known, look]).length > room)
       throw new Mistake(
-        `Plants added here may look ${MORE_LOOKS} new ways, and this is one more. Write it with no matter of its own.`,
+        `Plants added here may be of ${MORE_MATTERS} new matters, and these are more. Write fewer in it.`,
       );
     return known.push(look) - 1;
   }
@@ -188,9 +188,9 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
     get now() {
       return now;
     },
-    ...{ held, looks, ways },
+    ...{ held, matters, room },
     known: () => known,
-    leaves: () => leaves,
+    programs: () => programs,
     /** Stands these beside the file's own, in place of those added before, or changes nothing. Whether the water may show
      * others than it did. @param {any[]} added */
     async add(added) {
@@ -207,11 +207,11 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
           next = together(asLaid, more);
           shows ||= mirroredTrees(more, land, river.levels).length > 0;
         }
-        const every = leavesIn(known);
-        if (every.some((one) => !leaves.includes(one))) {
+        const every = programsOf(known);
+        if (every.some((one) => !programs.includes(one))) {
           // (the programs that have it are made beside those that draw)
           await learn(every);
-          leaves = every;
+          programs = every;
           shows = true;
         }
       } catch (error) {
@@ -219,7 +219,7 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
         throw error;
       }
       if (gone) return false;
-      device.queue.writeBuffer(looks, 0, looksIn(known, ways, leaves));
+      device.queue.writeBuffer(matters, 0, mattersIn(known, room, programs));
       follow(next.more);
       now.free();
       now = made(next);
@@ -246,7 +246,7 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
     destroy() {
       gone = true;
       now.free();
-      for (const one of [...Object.values(held), looks]) gpu.free(one);
+      for (const one of [...Object.values(held), matters]) gpu.free(one);
     },
   };
 }

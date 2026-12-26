@@ -5,9 +5,15 @@ import type { Kin, Plant, Standing } from './plant-shapes.ts';
 export type Given = Plant & { written?: boolean };
 /** a plant as the page has it: `look` is its number in the list of looks (plant-looks.js) */
 export type Shown = Omit<Given, 'look' | 'given'> & { look: number; given?: Given['given'] };
-/** Plants with what those of their form share, and its number. */
-export const withLooks = (plants: readonly Shown[], looks: readonly Kin[]): (Given & { looks: number })[] =>
-  plants.map((one) => ({ ...one, given: one.given ?? {}, look: looks[one.look] as Kin, looks: one.look }));
+/** Plants with what those of their form share, and the place of its first matter in the list of them all. */
+export function withLooks(plants: readonly Shown[], looks: readonly Kin[]): (Given & { matters: number })[] {
+  const first = [0];
+  for (const [i, { matters }] of looks.entries()) first.push((first[i] as number) + matters.length);
+  return plants.map((one) => ({
+    ...{ ...one, given: one.given ?? {}, look: looks[one.look] as Kin, matters: first[one.look] as number },
+  }));
+}
+
 export interface Ground {
   eye: number;
   height: (east: number, north: number) => number;

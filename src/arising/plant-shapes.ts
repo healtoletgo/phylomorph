@@ -20,6 +20,8 @@ export interface Kin {
   /** what draws one (form/eval.ts, madeOf), and the plain numbers all of them run it with */
   program: string;
   given: Record<string, number>;
+  /** what its pieces are of (language/eval.ts, PlantMatter) */
+  matters: readonly unknown[];
 }
 /** A plant: whatever a form says it is made of. */
 export interface Plant {
@@ -69,7 +71,7 @@ export type Piece = {
   w0: number;
   w1: number;
   picture: number;
-  /** which picture of bark, and which of its plant's matters (its foliage first, and then what that turns to) */
+  /** which picture of bark, and which of its plant's matters (its foliage first) */
   bark: number;
   matter: number;
   phase: number;

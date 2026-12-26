@@ -3,7 +3,7 @@ import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { leavesIn, MORE_LOOKS } from './plant-looks.js';
+import { MORE_MATTERS, mattersOf, programsOf } from './plant-looks.js';
 import { inOrder } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { createMirroredTrees, mirroredTrees } from './plants-mirrored.js';
@@ -92,11 +92,11 @@ async function buildPlaces(device, stats) {
   return pipeline;
 }
 
-/** @param {import('./light.js').LayerContext} context @param {number} looks how many ways the plants look
- * @param {string[]} leaves each way their shoots do */
-async function buildLit({ device, code, layout, stats }, looks, leaves) {
+/** @param {import('./light.js').LayerContext} context @param {number} count how many matters the plants may be of
+ * @param {string[]} programs those they have */
+async function buildLit({ device, code, layout, stats }, count, programs) {
   const [module, places] = await Promise.all([
-    compileWGSL(device, "Arising plants' light", code + LIT_WGSL(looks, leaves)),
+    compileWGSL(device, "Arising plants' light", code + LIT_WGSL(count, programs)),
     buildPlaces(device, stats),
   ]);
   const visibility = GPUShaderStage.COMPUTE;
@@ -125,7 +125,7 @@ async function buildLit({ device, code, layout, stats }, looks, leaves) {
  * The pieces in view, lit: made anew for every picture, one after another in the order they are drawn.
  * @param {import('./light.js').LayerContext} context
  */
-function createLit(context, { own, pipeline, places: finding }, { table, limbs, sway, pieces, wood, looks }) {
+function createLit(context, { own, pipeline, places: finding }, { table, limbs, sway, pieces, wood, matters }) {
   const { device, group, stats, lattice, ring } = context;
   const gpu = allocator(device, stats);
   let runs, lit, bindings, woodRuns, places, found;
@@ -154,7 +154,7 @@ function createLit(context, { own, pipeline, places: finding }, { table, limbs, 
         lattice.view,
         lattice.filter,
         { buffer: ring },
-        { buffer: looks },
+        { buffer: matters },
       ].map((resource, binding) => ({ binding, resource })),
     });
     return true;
@@ -251,7 +251,7 @@ export function visible(view, plants, reach, first, behind) {
 
 /** The ways a piece is drawn, for each target format: solid wood, the depth of whole leaves, and the rest,
  * blended, the leaves of near plants in their outlines. */
-async function createPipelines({ device, code, layout, formats, depth, stats }, own, looks, leaves) {
+async function createPipelines({ device, code, layout, formats, depth, stats }, own, count, programs) {
   const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
   const ways = {
@@ -261,7 +261,7 @@ async function createPipelines({ device, code, layout, formats, depth, stats }, 
     outlined: { corners: 'leaf_vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
   };
   const pipelines = { solid: new Map(), hiding: new Map(), blended: new Map(), outlined: new Map() };
-  const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL(looks, leaves));
+  const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL(count, programs));
   await Promise.all(
     formats.flatMap((format) =>
       Object.entries(ways).map(async ([way, { corners, pixels, target }]) => {
@@ -364,15 +364,15 @@ export async function createPlants(context, { things, land, river }) {
   const gpu = allocator(device, context.stats);
   const [start, own] = [performance.now(), drawnLayout(device)];
   const { shade } = context;
-  const ofLooks = /** @type {const} */ ([things.looks.length + MORE_LOOKS, leavesIn(things.looks)]);
+  const known = /** @type {const} */ ([mattersOf(things.looks).length + MORE_MATTERS, programsOf(things.looks)]);
   const bark = pictures(gpu, 'Arising bark', BARK_SIDE, BARKS);
   const [[laid, laidAt], [[drawnBy, forSway, lights, { shadeLayout, shading }], builtAt]] = await Promise.all([
     timed(layPlants({ plants: things.plants, looks: things.looks, ...land, water: river.levels })),
     timed(
       Promise.all([
-        createPipelines(context, own, ...ofLooks),
+        createPipelines(context, own, ...known),
         buildSway(context),
-        buildLit(context, ...ofLooks),
+        buildLit(context, ...known),
         buildShade(context),
       ]),
     ),
@@ -390,18 +390,18 @@ export async function createPlants(context, { things, land, river }) {
     drawn: 0,
   };
   let [pipelines, forLit] = [drawnBy, lights];
-  const drawn = (table, lists, held, ways) => {
+  const drawn = (table, lists, held, matters) => {
     const sway = createSway(context, forSway, {
       ...{ table, limbs: held.limbs, owners: lists.owners, plants: lists.behind.length },
     });
-    const light = createLit(context, forLit, { table, sway, looks: ways, ...held });
+    const light = createLit(context, forLit, { table, sway, matters, ...held });
     return { sway, light, shadeGroup: boundTo(device, shadeLayout, [{ buffer: table }]) };
   };
-  const stand = createStand({ context, gpu, laid, things, land, river }, drawn, async (ways) => {
+  const stand = createStand({ context, gpu, laid, things, land, river }, drawn, async (programs) => {
     const [drawing, light, use] = await Promise.all([
-      createPipelines(context, own, stand.ways, ways),
-      buildLit(context, stand.ways, ways),
-      mirrored?.learn(ways),
+      createPipelines(context, own, stand.room, programs),
+      buildLit(context, stand.room, programs),
+      mirrored?.learn(programs),
     ]);
     [pipelines, forLit] = [drawing, light];
     use?.();
@@ -419,7 +419,7 @@ export async function createPlants(context, { things, land, river }) {
       { buffer: outline },
       { buffer: stand.now.light.places },
       { buffer: stand.now.table },
-      { buffer: stand.looks },
+      { buffer: stand.matters },
     ]);
   let bindings = bind();
   stats.readyMs = performance.now() - start;
@@ -523,9 +523,9 @@ export async function createPlants(context, { things, land, river }) {
           pieces: stand.held.pieces,
           table: stand.now.table,
           leaves,
-          looks: stand.looks,
-          count: stand.ways,
-          ways: stand.leaves(),
+          matters: stand.matters,
+          count: stand.room,
+          programs: stand.programs(),
         },
       });
       if (gone) {

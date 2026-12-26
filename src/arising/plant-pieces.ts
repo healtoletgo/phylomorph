@@ -38,7 +38,7 @@ export interface Laid {
   limbs: Float32Array<ArrayBuffer>;
   /** the plant each limb is of */
   owners: Uint32Array<ArrayBuffer>;
-  /** each plant's foot and height; its crown's middle over the foot and radii, and its look; its trunk's radius, whether it is
+  /** each plant's foot and height; its crown's middle over the foot and radii, and the first of its matters; its trunk's radius, whether it is
    * drawn, the share of its leaves that are out, how tall it has grown */
   plants: Float32Array<ArrayBuffer>;
   /** how far each plant comes: out from its foot, and up */
@@ -141,9 +141,9 @@ function layPlants(plants: readonly Given[], land: Ground, { at, of }: Asked['sh
     owners: ownersOf(limbs, data),
     plants: Float32Array.from(
       // (what stands is what was asked for, with its foot: standing.ts)
-      (order as ((typeof order)[number] & { looks: number })[]).flatMap((t, i) => {
+      (order as ((typeof order)[number] & { matters: number })[]).flatMap((t, i) => {
         const drawn = first[i] === first[i + 1] ? 0 : 1;
-        return [...t.foot, t.height, ...crownOf(t), t.looks, t.trunkWidth / 2, drawn, 1, 1];
+        return [...t.foot, t.height, ...crownOf(t), t.matters, t.trunkWidth / 2, drawn, 1, 1];
       }),
     ),
     reach,

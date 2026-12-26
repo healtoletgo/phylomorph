@@ -68,12 +68,12 @@ export function mirroredTrees({ plants, reach, behind }, { heights, eye }, level
  * The pictures of the trees in the water, once their program is built.
  * @param {import('./light.js').LayerContext} context
  * @param {{laid: any, trees: number[], pieces: GPUBuffer, table: GPUBuffer, leaves: GPUTexture,
- *   looks: GPUBuffer, count: number, ways: string[]}} asked the plants as they are
- *   laid (plants-laid.js), which of them, their pieces and their table, the foliage's pictures, and how the plants
- *   look, how many ways, and each way their shoots do
+ *   matters: GPUBuffer, count: number, programs: string[]}} asked the plants as they are
+ *   laid (plants-laid.js), which of them, their pieces and their table, the foliage's pictures, the matters
+ *   that the plants are of, how many, and each program they have
  */
 export async function createMirroredTrees({ device, code, layout, group, stats, pictureValues }, asked) {
-  const { trees, pieces, table, leaves, looks, count, ways } = asked;
+  const { trees, pieces, table, leaves, matters, count, programs } = asked;
   let { laid } = asked;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -102,7 +102,7 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
       primitive: { topology: 'triangle-strip' },
     });
   };
-  let [pipeline, shrink] = await Promise.all([built(ways), shrinking(device)]);
+  let [pipeline, shrink] = await Promise.all([built(programs), shrinking(device)]);
   const gpu = allocator(device, stats);
   const texture = pictures(gpu, label, SIDE, trees.length);
   const values = new Float32Array(PICTURED_ROW * trees.length);
@@ -119,7 +119,7 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
       layout: own,
       entries: [
         ...[drawn, all, rows].map((buffer) => ({ buffer })),
-        ...[leaves.createView({ dimension: '2d-array' }), linear, { buffer: looks }],
+        ...[leaves.createView({ dimension: '2d-array' }), linear, { buffer: matters }],
       ].map((resource, binding) => ({ binding, resource })),
     });
   let bound = bind(pieces, table);

@@ -100,7 +100,7 @@ export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown
   const matter = ({ color, transmission }: Look['foliage']) => ({
     ...{ color: five(color), transmission: five(transmission) },
   });
-  const { foliage, autumn, more, ...rest } = look;
+  const { foliage, autumn, matters, ...rest }: Look = look;
   return {
     ...rounded(plant),
     ...{ trunkWidth: Number(trunkWidth.toFixed(4)), ...(Object.keys(given).length > 0 && { given: rounded(given) }) },
@@ -108,7 +108,7 @@ export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown
       ...rest,
       foliage: matter(foliage),
       ...(autumn && { autumn: matter(autumn) }),
-      more: more.map((one) => (typeof one === 'string' ? one : matter(one))),
+      matters: matters.map((one) => ({ ...one, paints: one.paints.map(matter) })),
     },
   };
 }

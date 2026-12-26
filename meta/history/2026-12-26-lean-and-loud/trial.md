@@ -223,9 +223,23 @@ stopped falling. Then, for fewer ideas:
 - **Known:** `around` is true of what stands upright. On a limb it steps where the limb bends, as it is measured from each piece's own direction; carried
   along the strand at rest, it would hold everywhere. A trunk in the water is nearly black whatever it is of, since its light is worked out as if it
   faced down below the crown, and a third tree across one bearing is cut off there; both are older than this. A tree typed on the page isn't in the water.
-- **Next merge (Orin):** one list of looks, each a paint and a program, where a plain matter is the one shared program; before a rock gets this form.
 - **Not yet:** gold here is a colour, with no shine: nothing draws a metal. What `line` says (how wide, how it thins far off) is written out by who
   wants it; a word in the library for it waits for Orin. Shawn hasn't seen it, nor has his iPhone.
+
+## Part 3: one list of matters, 26 December
+
+Shawn asked for it, and during it: **simplicity far before performance; prefer common mechanisms.**
+
+- **Each thing a plant is made of is one entry in one list:** a program, and the colours it reads. A plain colour is the one shared program. The
+  whole scene's plants are 32 entries and 4 programs. A piece has the number of its entry, and there is no limit to a plant's.
+- **Every strand is painted at each pixel by one function,** plain or not, on the tree and in the water. A shoot is by the piece, as before.
+- **Gone:** a look's `matter` beside its `more`, the list of two kinds, the blank colours and the -1 for "none", at most two more matters, and the
+  graphics code's hidden rule that a smooth blade is straw at its foot: the reed says that itself now (`blade`).
+- **Louder:** a plain matter whose roughness nothing draws is refused on a strand, as it was in a function.
+- **The nine views** are within the same small differences as before (two that vary by themselves; elsewhere 27 of 255 at most, 0.00% of pixels).
+- **Speed on this Mac,** against the build before the trial, two runs each in turn: plants 0.95 ms and 0.89, 6% more, past the 5% set at the start.
+- **Shawn's iPhone, on part 2** (`ba7236a6`, one run, not in turn with the old build): plants 3.75 ms (limit 3.8), the first view 21.73 (limit
+  22.3), all there after 2.5 s (limit 2.4). The zoom on the far hill was 29.71 against 26.96. Its median frame was again 33 ms.
 
 ## After the trial: Rust or TypeScript?
 
