@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { FORMS_IMAGES, forms } from './forms.ts';
 import { home } from './home.ts';
 import { IMAGES } from './intro.ts';
 import { REPORT_IMAGES, report } from './report.ts';
@@ -16,4 +17,7 @@ fs.writeFileSync(at('../docs/phylomorph/vision/index.html'), vision());
 fs.mkdirSync(at('../docs/phylomorph/report'), { recursive: true });
 for (const f of REPORT_IMAGES) fs.copyFileSync(at(`img/${f}`), at(`../docs/phylomorph/report/${f}`));
 fs.writeFileSync(at('../docs/phylomorph/report/index.html'), report());
+fs.mkdirSync(at('../docs/phylomorph/forms'), { recursive: true });
+for (const f of FORMS_IMAGES) fs.copyFileSync(at(`img/${f}`), at(`../docs/phylomorph/forms/${f}`));
+fs.writeFileSync(at('../docs/phylomorph/forms/index.html'), forms());
 execFileSync(process.execPath, [at('build.ts'), at('../docs/phylomorph/design'), '--site'], { stdio: 'inherit' });

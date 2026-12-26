@@ -108,7 +108,7 @@ export function home(docs: string, beside: string) {
     art: 'img/shore/',
     landscape: 'tall',
     nav: `${text.contents.replace('</ul>', '<li><a href="#demos">Every version</a></li><li><a href="#notes">Older notes</a></li></ul>')}
-<span class="label">Go</span><ul><li><a href="vision/">The vision</a></li><li><a href="arising/?eye">Open Arising</a></li><li><a href="design/">Read the design</a></li><li><a href="https://github.com/healtoletgo/phylomorph">Source</a></li><li><a href="https://healtoletgo.com/">Heal to Let Go</a></li></ul>`,
+<span class="label">Go</span><ul><li><a href="vision/">The vision</a></li><li><a href="forms/">Forms and properties</a></li><li><a href="arising/?eye">Open Arising</a></li><li><a href="design/">Read the design</a></li><li><a href="https://github.com/healtoletgo/phylomorph">Source</a></li><li><a href="https://healtoletgo.com/">Heal to Let Go</a></li></ul>`,
     main: `<section class="essay" id="start">${text.main}</section>
 <section id="demos" aria-labelledby="d"><div class="bar"><h2 id="d">Every version still runs</h2><p>${count} demos, newest first</p><span class="move" hidden><button type="button" data-by="-1" aria-label="Newer demos">←</button><button type="button" data-by="1" aria-label="Older demos">→</button></span></div>
 <div class="strip" tabindex="0" role="group" aria-label="Demos, scroll sideways">${DEMOS.map(([t, when, l]) => `<section><h3>${t} <span>${when}</span></h3><ul>${l.map(card).join('')}</ul></section>`).join('')}</div></section>

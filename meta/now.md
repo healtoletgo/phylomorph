@@ -2,11 +2,10 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude (Bardo), 2026-12-25, on `main`.
+**Written by** Claude (Bardo), 2026-12-26, on `main`.
 
 ## Where it stands
 
-- **The vision page is finished:** `design/vision.ts`, live at `/vision/`.
 - **Reviews start from the vision:** `meta/review.md`, the numbers in `npm run vision`, and a first scored entry in
   `meta/vision-log.md`. Arising scores 1, 2, 2, 2, 2, 2.
 - **The site's look** is in `meta/design/shore.md`. Left open: on wide windows the far-right mountains are a mirror image.
@@ -19,8 +18,7 @@
 better (`meta/design/changes.md`).** They come before the loop below. Steps 1 to 3 are built: the yoga is a
 score; whatever gives one of the world's values (`src/arising/values.js`) is a change of it; anything that stands says what a touch does
 (`touched`), and a `menu` is a leaf. **Step 4** is
-built too: plants described in the language (step 4 of that page). The reed is live as a form (c2f53c8f), run by `form/later.ts`. Shawn, 2026-12-25: every
-tree, shrub and fern may take a new arrangement of branches, once. So are the other six: the kernel knows no plant by name. That was
+live too: plants described in the language (step 4 of that page). It is run by `form/later.ts`. The kernel knows no plant by name. That was
 the last of the four; then the loop below. The evaluator grew with them: say so plainly.
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
@@ -40,6 +38,10 @@ saying `part` and its name again (`meta/design/said-parts.md`). **Round 6, from 
 - **Done:** move 3 (the opening breath ends when a line is said) and its plain faults.
 - **Not begun:** its move 1, saying a part again is its becoming, and stays (design to Orin first). Move 2 waits for Shawn: should
   the hour and weather one left be there on return?
+
+- **Shawn, 2026-12-26, exploring:** how composable can every property of every form be? The answer is the page `/forms/`
+  (`design/forms.ts`). He picks from it.
+- **Plain faults, to mend:** its “Found along the way”: what the language accepts and nothing draws.
 
 ## Waiting for Shawn
 

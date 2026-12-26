@@ -605,3 +605,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-25 | orin (Opus) | The reed as a form: the build against its design | 88,124 | vision |
 | 2026-12-25 | orin (Opus) | The other six plants: the words | 118,342 | vision |
 | 2026-12-25 | orin (Opus) | The other six plants: the build against its design | 147,841 | vision |
+| 2026-12-26 | orin (Opus) | The page that compares forms and properties | 136,874 | vision |
