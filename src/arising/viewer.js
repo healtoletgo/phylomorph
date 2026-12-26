@@ -914,13 +914,20 @@ function copyText(text, status, copied) {
     (error) => failed(error?.message ?? String(error)),
   );
 }
+/** the words of the failure bar, while it shows @type {HTMLElement | undefined} */
+let failureText;
 /** The failure bar: one short line, a ghost copy icon (the whole report, Messages included) and a ghost close icon. `fallback` builds the report when the viewer has none yet. */
 export function showFailureBar(line, fallback) {
   const status = el('status');
   status.onclick = null;
-  fillStatusBar(status, line, (done) => copyText((reporter.current ?? fallback)(), status, done));
+  // (an error that repeats changes the words alone: new buttons each time could never be pressed)
+  if (failureText?.isConnected) {
+    failureText.textContent = line;
+    return;
+  }
+  failureText = fillStatusBar(status, line, (done) => copyText((reporter.current ?? fallback)(), status, done));
 }
-/** The status bar's one shape: a ghost close icon, one short line and a ghost copy icon; `copy(done)` copies and calls `done` on success. */
+/** The status bar's one shape: a ghost close icon, one short line and a ghost copy icon; `copy(done)` copies and calls `done` on success. It gives the line's element. */
 function fillStatusBar(status, line, copy) {
   const text = document.createElement('span');
   text.textContent = line;
@@ -937,6 +944,7 @@ function fillStatusBar(status, line, copy) {
   });
   close.classList.add('close');
   status.replaceChildren(close, text, ' ', actions);
+  return text;
 }
 async function showBenchmark(api, copyReport) {
   const status = el('status');

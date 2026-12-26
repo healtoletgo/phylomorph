@@ -394,31 +394,12 @@ function* making(trees: readonly Standing[], unseen: (t: Standing) => boolean): 
   }
   return { order, pieces, first, wood, firstWood, limbs: Float32Array.from(limbs), reach };
 }
-/** all of it at once */
-export function piecesOf(trees: readonly Standing[], unseen: (t: Standing) => boolean = () => false): Made {
-  const work = making(trees, unseen);
-  for (;;) {
-    const { done, value } = work.next();
-    if (done) return value;
-  }
-}
-
 /**
  * How tall a tree is at a growth (0: a seed, 1: full grown), as a share of its full height: a seedling for a
  * while, then
  * up, slowing to its height. The one place this is worked out: the draw and the shade are both given it.
  */
 export const sizeAt = (growth: number): number => growth ** 2.2 * (1 + 2.2 * (1 - growth));
-/** the growth at which a tree is so tall: sizeAt the other way round */
-export function growthAt(size: number): number {
-  let [low, high] = [0, 1];
-  for (let i = 0; i < 24; i++) {
-    const mid = (low + high) / 2;
-    if (sizeAt(mid) < size) low = mid;
-    else high = mid;
-  }
-  return high;
-}
 /** how far behind the first the last tree starts, as a share of the time one takes */
 const LATE = 0.8;
 /** seconds for all the trees to grow, and for one */

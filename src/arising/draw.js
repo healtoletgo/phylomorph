@@ -401,8 +401,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     finishTiming: timing.finishTiming,
     cancelTiming: timing.cancelTiming,
     destroy,
-    prepare: field?.prepare,
-    evict: field?.evict,
     setHits: hits?.setHits,
     /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
@@ -474,10 +472,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       pipelines = map;
       lastWidth = 0;
     },
-    /** Bench only: another shader for the blades' pass (addVariant), swapped in by `useBlades`; `limitRings` draws the nearest share. */
-    addBlades: (name, source) => blades.addVariant(name, source),
-    useBlades: (name) => blades.use(name),
-    limitRings: (share) => blades.limitRings(share),
     showBlades(on) {
       bladesOn = on;
       lastWidth = 0;

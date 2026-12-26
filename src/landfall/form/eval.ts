@@ -41,7 +41,6 @@ import {
   noise,
   peak,
   pin,
-  readsTime,
   ridge,
   round,
   sector,
@@ -2088,13 +2087,6 @@ function standOf(v: Obj, path: string, at: Span): Stand {
                 ? 'Write smoothstep(0m, 50cm, <a field of lengths>) to make a share of a length.'
                 : 'Write a number from 0 to 1, or a field of them.',
             );
-    if (readsTime(node))
-      fail(
-        'bad-call',
-        sp,
-        `${path}.${n} reads time, but a grass stand's shares are baked once per place.`,
-        'Use a field that does not change with time.',
-      );
     return node;
   };
   return {

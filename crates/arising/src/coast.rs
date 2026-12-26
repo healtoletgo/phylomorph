@@ -249,31 +249,6 @@ impl Coast {
             self.geometry.function()
         )
     }
-    // Independent demand without an astronomy update, material or display.
-    pub fn locate(&mut self, camera: &[f32], x: f32, y: f32) -> Result<f32, wasm_bindgen::JsError> {
-        let [w, h, yaw, pitch, focal, height, mode] = *camera else {
-            return Err(input::length("Coast.locate", "7", camera.len()));
-        };
-        input::check(
-            "Coast.locate",
-            camera,
-            &[
-                "width",
-                "height",
-                "yaw",
-                "pitch",
-                "focal",
-                "ridge",
-                "projection",
-            ],
-        )?;
-        let view = input::view([w, h, yaw - WEST, pitch, focal, mode].map(f64::from));
-        let mut rows = [[0.; 4]; RIDGE + 1];
-        rows[..4].copy_from_slice(&view.camera());
-        rows[RIDGE][0] = height;
-        self.geometry.update(&rows);
-        Ok(self.hit(x, y))
-    }
     pub fn observe(&mut self, values: &[f64]) -> Result<Vec<f32>, wasm_bindgen::JsError> {
         let [w, h, yaw, pitch, focal, hour, ridge, haze, tint, mode, days, latitude, ref sun @ ..] =
             *values

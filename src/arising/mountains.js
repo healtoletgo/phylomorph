@@ -37,40 +37,6 @@ export function framing(index, aspect) {
 /** The name of a picture built with some switches off ('' for all on, the page's own). */
 const pictureName = (grass) => (grass ? '' : '-grass');
 
-/** The name of the blades' shader built with some switches off. */
-const bladesName = (shade, bend) => (shade && bend ? '' : `${shade ? '' : '-shade'}${bend ? '' : '-bend'}`);
-
-/**
- * The blades' stage with parts left out, made from the shipped WGSL by replacing the text of a call: the shipped source
- * is untouched. A call stays behind a constant false so the bindings it reads stay in the shader's layout.
- */
-function bladeVariant(code, shade, bend) {
-  const swap = (source, from, to) => {
-    if (!source.includes(from))
-      throw new Error(
-        `bladeVariant: blades.wgsl no longer holds \`${from}\`. Update the bench's replacement in mountains.js.`,
-      );
-    return source.replace(from, to);
-  };
-  let out = swap(code, '@vertex fn blade_vs(', 'const NEVER = false;\n@vertex fn blade_vs(');
-  if (!bend)
-    out = swap(
-      out,
-      'let bend = bend_evaluate(vec3f(0.0), root).xz;',
-      'var bend = vec2f(0.0);\n    if NEVER { bend = bend_evaluate(vec3f(0.0), root).xz; }',
-    );
-  if (!shade) {
-    out = swap(
-      out,
-      'meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal, through);',
-      'if NEVER { meadowLit(&out, k % 3u == 0u, up, n, root, p.y - root.y, normal, through); }',
-    );
-    const lit = 'return vec4f(display(expose_evaluate(unpackLight(in.light.z) + byNight(tip * colour * light))), 1.0);';
-    out = swap(out, lit, `if NEVER { ${lit} }\n    return vec4f(0.12, 0.2, 0.05, 1.0);`);
-  }
-  return out;
-}
-
 /** What stands on the estuary, in Landfall's coordinates (scripts/arising.ts writes it from Landfall's scene). */
 /** @template T @param {string} name @param {(response: Response) => Promise<T>} read */
 async function load(name, read) {
@@ -540,9 +506,8 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
         target.moving()),
     windClock,
     /**
-     * Bench only: build the picture again without the grass and wind (grass false), and the blades' shader without its
-     * shading or bend, before any timing. Nothing is shared but the terrain and the device. `showPicture` and
-     * `showBladeShader` swap to them (all true is the page's own).
+     * Bench only: build the picture again without the grass and wind (grass false), before any timing. Nothing is shared
+     * but the terrain and the device. `showPicture` swaps to it (true is the page's own).
      */
     async buildPicture(grass) {
       const name = pictureName(grass);
@@ -571,13 +536,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     showPicture(grass) {
       target.usePicture(pictureName(grass));
       current = grass ? null : [grass];
-    },
-    async buildBlades(shade, bend) {
-      const name = bladesName(shade, bend);
-      if (name !== '') await target.addBlades(name, bladeVariant(spec.blades, shade, bend));
-    },
-    showBladeShader(shade, bend) {
-      target.useBlades(bladesName(shade, bend));
     },
     diagnostics: () => ({ plan: [...model.stats()] }),
     /** the scene as its author wrote it, comments and all (scripts/arising.ts publishes it) */

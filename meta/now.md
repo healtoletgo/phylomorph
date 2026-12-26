@@ -17,8 +17,7 @@ deletes the old way.
 **The lean and loud review Shawn asked for is done:** `meta/history/2026-12-26-lean-and-loud/README.md`, with the changed plan in it. He has been
 told the result, and what comes next is his. `/forms/` still shows the first plan and its numbers: correct it once he has answered.
 
-**Needs no choice** (plain faults, findings 1, 3 and 5 there; none is mended yet): `kept.js` writes over a list it couldn't read;
-`removeRefused` in `messages.js` leaves its label in `seen`; the failure bar is rebuilt while its error repeats.
+**Mended:** findings 1, 3 and 5 there, and the confirmed dead code.
 
 **Don't build the new kernel** until he says yes to the trial.
 
@@ -30,7 +29,8 @@ told the result, and what comes next is his. `/forms/` still shows the first pla
 - The four steps hold for solid forms, not for clouds, mist, halos, becoming or far leaves.
 - `expr.rs` and `lower.rs` are the start of the kernel. A fresh one would be a sixth system.
 - Rocks and people cost next to nothing to draw. The meadow, land, plants and clouds are where the time goes.
-- A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`.
+- A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running
+  (beside a test run the meadow came out 0.2% different).
 - Merging inside today's code made it general, not smaller: the evaluator grew from 3,580 lines to 4,442.
 
 ## Waiting for Shawn
@@ -44,7 +44,9 @@ told the result, and what comes next is his. `/forms/` still shows the first pla
 
 ## At work
 
-- Claude, in the main checkout. Nothing is half done.
+- Claude, main checkout, since 2026-12-26: Shawn said yes to “clear the ground and make the one list of forms” (steps 0 and 1 of the
+  changed plan). Order: the three plain faults, dead code, refusing what isn't drawn, then the list of forms (Orin sees its design
+  first). He has **not** answered on freezing Landfall and the old scenes, nor on the trial: do neither.
 
 ## Messages
 

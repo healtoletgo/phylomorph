@@ -590,11 +590,7 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     shadow.people,
     standing.map((kind) => kind.layouts),
   );
-  // The shaders this pass can draw: the page's own, and a bench's variants (addVariant).
-  const shaders = new Map([['', await build('Arising blades', code)]]);
-  let shader = shaders.get('');
-  let shaderName = '';
-  let ringShare = 1;
+  const shader = await build('Arising blades', code);
   const gpu = allocator(device, rendererStats);
   const uniform = (size) =>
     gpu.buffer({ label: 'Arising blades', size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -693,17 +689,14 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     return group;
   }
 
-  // a bench may draw only the nearest rings (ringShare under 1)
-  const shownRings = () => Math.max(1, Math.ceil(listed.rings.length * ringShare));
-
   /** Find what stands, when the listing, the ground or the shader has changed since last time. */
   function pick(encoder, hits) {
     if (!buffers || !instances) throw new Error('Blades: set the picture before drawing it.');
-    const now = `${key}/${rule}/${terrainCount}/${cover.version}/${shaderName}/${ringShare}`;
+    const now = `${key}/${rule}/${terrainCount}/${cover.version}`;
     if (now === picked) return;
     picked = now;
     const { picks } = shader.values().next().value;
-    const shown = shownRings();
+    const shown = listed.rings.length;
     const groups = listed.groups.filter((g) => g.ring < shown && g.count && g.slots);
     KINDS.forEach(({ jobOf }, i) => {
       const work = groups.map((g) => jobOf(g, listed)).filter((job) => job !== null);
@@ -723,31 +716,11 @@ export async function createBlades(device, code, grid, shadow, cover, formats, r
     });
   }
 
-  /** Bench only: build another shader for this pass (before any timing); `use` swaps to it. */
-  async function addVariant(name, source) {
-    if (!name || shaders.has(name))
-      throw new Error(
-        `Blades.addVariant: the name ${JSON.stringify(name)} is empty or taken. Give each variant its own name.`,
-      );
-    shaders.set(name, await build(`Arising blades ${name}`, source));
-  }
-  function use(name) {
-    const next = shaders.get(name);
-    if (!next) throw new Error(`Blades.use: no variant named ${JSON.stringify(name)}. Add it with addVariant first.`);
-    shader = next;
-    shaderName = name;
-  }
-  /** Bench only: draw the nearest share (0 to 1) of the rings by distance. */
-  function limitRings(share) {
-    if (!(share > 0 && share <= 1)) throw new Error(`Blades.limitRings: ${share} is not a share above 0 and up to 1.`);
-    ringShare = share;
-  }
-
   function destroy() {
     for (const b of buffers ?? []) gpu.free(b);
     if (instances) gpu.free(instances);
     for (const kind of standing) kind.destroy();
     gpu.free(ringBuffer);
   }
-  return { set, setTerrain, pick, encode, destroy, stats, addVariant, use, limitRings };
+  return { set, setTerrain, pick, encode, destroy, stats };
 }

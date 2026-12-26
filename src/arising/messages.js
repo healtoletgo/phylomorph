@@ -71,8 +71,11 @@ export const answerTo = (line) => messages.findLast((one) => one.to === line);
  * longer in what a report copies. @param {string} label */
 export function removeRefused(label) {
   const gone = messages.filter((one) => one.said && one.wrong && one.label === label);
-  for (const one of messages.filter((it) => gone.includes(it) || (it.to && gone.includes(it.to))))
+  for (const one of messages.filter((it) => gone.includes(it) || (it.to && gone.includes(it.to)))) {
     messages.splice(messages.indexOf(one), 1);
+    // (or the same text later would be counted on a line that is gone)
+    if (one.key !== undefined && seen.get(one.key) === one) seen.delete(one.key);
+  }
   tell();
 }
 /** An error's words and stack, and those of each of its causes. @param {any} error */

@@ -887,9 +887,6 @@ export const discOf = (x: number, z: number, radius: number): Node => {
   if (!(radius > 0)) throw new FieldError(`disc: radius must be over 0, got ${radius} m`);
   return make('disc', [x, z, radius], []);
 };
-/** the kinds that read time: none yet (a wind field will be the first); a grass stand's shares must read none */
-const TIME_KINDS: ReadonlySet<Kind> = new Set();
-export const readsTime = (n: Node): boolean => TIME_KINDS.has(n.kind) || n.kids.some(readsTime);
 /**
  * Where a stand's share is positive, as the field of lengths it was made from. Landfall reads how many metres inside
  * the stand a place is, and the shares (written for Bedrock) are never lowered to GLSL. smoothstep(lo, hi, f) is
