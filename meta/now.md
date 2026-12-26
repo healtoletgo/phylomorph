@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude (Bardo), 2026-12-26, on `main`, handing over to a fresh session. Nothing is half done.
+**Written by** Claude, 2026-12-26, on `main`, after the lean and loud review.
 
 ## The goal
 
@@ -14,44 +14,37 @@ deletes the old way.
 
 ## Next
 
-**1. A lean and loud review against that page and its plan. Shawn asked for this; begin here.** Use the skill `lean-and-loud`, after
-the vision and `meta/review.md`. Read-only. My reading of what he wants (say so if you read it otherwise):
+**The lean and loud review Shawn asked for is done:** `meta/history/2026-12-26-lean-and-loud/README.md`, with the changed plan in it. He has been
+told the result, and what comes next is his. `/forms/` still shows the first plan and its numbers: correct it once he has answered.
 
-- **The code against the page:** all of Arising (`src/arising/`, `src/landfall/form/`, the library and scene, `crates/arising/`,
-  `scripts/arising*`). What could go now, what the new kernel makes needless, and what holds hard-won looks and must be carried over
-  exactly. The page's counts (about 40,300 lines, under 12,000 aimed at) are to be tested, not trusted.
-- **The plan against the code:** can the trial be decisive and small? Are its limits measurable, with which views and which
-  benchmark? Is the order right? Where would two systems linger?
-- **Loud:** each silent failure. Start from the page's “Found along the way”: the language accepts a thing and nothing draws it.
-- Whole-project scope: split it into areas, two reviewers at a time at most. Give one ranked list, each with evidence.
+**Needs no choice** (plain faults, findings 1, 3 and 5 there; none is mended yet): `kept.js` writes over a list it couldn't read;
+`removeRefused` in `messages.js` leaves its label in `seen`; the failure bar is rebuilt while its error repeats.
 
-**2. Then bring Shawn the result and the changed plan.** He hasn't said yes to the trial. Don't build the new kernel until he does.
+**Don't build the new kernel** until he says yes to the trial.
 
-**Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons). Its open item was the sixth
-review's move 1: saying a part again is its becoming, and stays.
+**Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 
 ## What is known
 
-- **Merging inside today's code didn't shrink it.** The four steps of `meta/design/changes.md` are live: scores drive all that happens;
-  one way to change a value; anything that stands can be touched; plants are written in the language. The evaluator grew from 3,580
-  to about 4,440 lines doing it.
-- **Three systems say computation:** the language (`eval.ts`, with `later.ts` for what is left open), the Rust expressions
-  (`crates/arising/src/expr.rs`, `lower.rs`, which write graphics programs), and about 5,400 graphics lines by hand.
-- **Orin's doubts about the proposal,** said on the page: air, water and far grass don't fit “one spot, four steps”; sound has no
-  matter; some spots are on the form and others in the world.
-- Arising scores 1, 2, 2, 2, 2, 2 against the vision (`meta/vision-log.md`).
+- The direction is right. Under 12,000 lines isn't reachable with today's features: about 45,000 to 48,000 now, some 32,000 after.
+- The four steps hold for solid forms, not for clouds, mist, halos, becoming or far leaves.
+- `expr.rs` and `lower.rs` are the start of the kernel. A fresh one would be a sixth system.
+- Rocks and people cost next to nothing to draw. The meadow, land, plants and clouds are where the time goes.
+- A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`.
+- Merging inside today's code made it general, not smaller: the evaluator grew from 3,580 lines to 4,442.
 
 ## Waiting for Shawn
 
-- Whether to begin the trial, after the review.
+- Whether to take the changed plan, beginning with steps 0 and 1; the trial needs its own yes.
+- What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
 - A benchmark on his iPhone of a recent build. The trial can't be judged without one.
-- Whether to delete the unused Landfall source and freeze old studies (`meta/history/2026-12-24-intent-review.md`).
+- Whether to freeze Landfall and Arising's old scenes as built pages, and delete what only they need (about 3,200 lines).
 - Words marked “To choose” at the end of `/vision/`. Whether the hour and weather one leaves are there on return.
 
 ## At work
 
-- Nobody. The next Claude session takes the main checkout.
+- Claude, in the main checkout. Nothing is half done.
 
 ## Messages
 

@@ -3,6 +3,13 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-26 · bf1fedfe · numbers only
+
+**Not scored: a lean and loud review of the code and of the plan at `/forms/`, not of the experience.** It is
+[in the history](history/2026-12-26-lean-and-loud/README.md). Pairs accepted 3 of 5; 3,207 + 5,154 words; 20 names; evaluator 4,442
+lines (it was 3,580: plants are now said in the language); opens in 1.1 s; 83 programs; 6.2 MB; 60 pictures a second, 0 with motion
+reduced. **In the way:** each mechanism handles each kind of form again, and 27 things said are dropped without a word.
+
 ## 2026-12-25 · 03da12b7 · the sixth entry
 
 **Closer: plants join, become and can be said again. But nothing that happens lasts, and a calm evening stops the picture.** By a
