@@ -2,7 +2,7 @@ import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { project } from './lens.js';
 import { NOISE } from './noise.js';
-import { programAt, programsIn } from './painted.ts';
+import { programAt, programsIn, withMore } from './painted.ts';
 import { depthOf, ROCK_LIT, ROCK_PAINTED, ROCK_SKIN, rockConstants, SHAPE } from './rocks.js';
 import { drawBoxes } from './shadow.js';
 import { estuary } from './shape.js';
@@ -332,11 +332,11 @@ export async function createBending({ device, code, layout, group, formats, dept
   /** letters and maps no longer drawn: the picture being made may still read the last of them @type {GPUTexture[][]} */
   const spent = [];
   return {
-    /** Be ready to bend these too. @param {{program: string}[]} all every rock there is */
+    /** Be ready to bend these too. @param {{program: string}[]} all */
     async learn(all) {
-      const known = programsIn(all);
-      if (known.some((one) => !programs.includes(one))) pipelines = await drawing(known);
-      programs = known;
+      const more = withMore(programs, all);
+      if (more !== programs) pipelines = await drawing(more);
+      programs = more;
     },
     /** Whether these rocks can bend: few, and on dry land, for the water's edge is drawn on a rock and not here. */
     can: (rocks, land) =>

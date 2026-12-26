@@ -120,7 +120,8 @@ let rock = object {
   input where: Place
   input height: Length
   input width: Length
-  // A function of the spot too, as a strand's is. There a spot has its `height` over the ground, how much it faces up
+  // A function of the spot too, as a strand's is. There a spot has its `height` over the ground (a rock's rough top may
+  // be over the rock's own `height`, by up to 0.4 of it), how much it faces up
   // (`upward`), the `finest` length worth drawing there, and the `season`. It is the stone beneath its lichen and snow.
   input matter: Matter<Spot> = rockMatter
 }

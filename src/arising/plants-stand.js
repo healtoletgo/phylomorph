@@ -2,6 +2,7 @@
 // the growth and a leaving make of each; and where a way meets a leaf (plants.js draws them).
 import { ease } from './curves.js';
 import { Mistake } from './mistake.ts';
+import { withMore } from './painted.ts';
 import { MORE_MATTERS, mattersIn, mattersOf, programsOf } from './plant-looks.ts';
 import { together } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
@@ -207,8 +208,8 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
           next = together(asLaid, more);
           shows ||= mirroredTrees(more, land, river.levels).length > 0;
         }
-        const every = programsOf(known);
-        if (every.some((one) => !programs.includes(one))) {
+        const every = withMore(programs, mattersOf(known));
+        if (every !== programs) {
           // (the programs that have it are made beside those that draw)
           await learn(every);
           programs = every;

@@ -1,7 +1,7 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE, STREAM } from './noise.js';
-import { PAINTED_WGSL, programAt, programsIn } from './painted.ts';
+import { PAINTED_WGSL, programAt, programsIn, withMore } from './painted.ts';
 import { CREST } from './regions.js';
 import { drawBoxes } from './shadow.js';
 import { estuary } from './shape.js';
@@ -186,7 +186,6 @@ fn rockSkin(stone_: vec3f, facing: vec3f, m: vec3f, slow: f32, open: f32, low: f
 }
 `;
 
-/** How a boulder's or a stone's rough surface takes the light (shaders.ts lit, shade). */
 /** What a rock is of at a spot, beneath its skin: standing, and as it bends. @param {string[]} programs */
 export const ROCK_PAINTED = (programs) => /* wgsl */ `${PAINTED_WGSL(programs)}
 fn rockAt(program: f32, own: vec3f, height: f32, over: f32, upward: f32, finest: f32) -> vec3f {
@@ -194,6 +193,7 @@ fn rockAt(program: f32, own: vec3f, height: f32, over: f32, upward: f32, finest:
   let spot = Spot(max(over, 0.0) * height, upward, 0.0, 0.0, false, false, 0.0, 0.0, finest);
   return paintedBy(u32(program), its, its, height, spot, seasonNow()).tint;
 }`;
+/** How a boulder's or a stone's rough surface takes the light (shaders.ts lit, shade). */
 export const ROCK_LIT = /* wgsl */ `
 // the sun on a face whose bumps (slope variance) are too small to draw: Oren-Nayar's diffuse and the bumps' own shadow
 fn litRough(n: vec3f, l: vec3f, v: vec3f, variance: f32) -> f32 {
@@ -711,9 +711,9 @@ export async function createRocks(
     },
     /** Stands these beside the scene's own, in place of those added before. @param {any[]} added */
     async add(added) {
-      const known = programsIn([...rocks, ...added]);
-      if (known.some((one) => !programs.includes(one))) pipelines = await drawing(known);
-      programs = known;
+      const more = withMore(programs, added);
+      if (more !== programs) pipelines = await drawing(more);
+      programs = more;
       const gone = lots.splice(1);
       if (added.length > 0) lots.push(lotOf(added, programs));
       if (ground) lots[1]?.settle(ground);

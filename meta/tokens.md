@@ -618,3 +618,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-26 | orin (Opus) | The trial, part 1: what the second try built, before it is published | 139,039 | vision |
 | 2026-12-26 | orin (Opus) | The trial, part 2: gold lines on the bark, before it is published | 140,365 | vision |
 | 2026-12-26 | orin (Opus) | The trial, part 3: one list of matters, before it is published | 157,986 | vision |
+| 2026-12-26 | orin (Opus) | The trial, part 4: a rock by the same form, before it is published | 142,993 | vision |

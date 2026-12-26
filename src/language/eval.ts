@@ -2662,8 +2662,10 @@ function bareOf(on: Painted, made: Value, at: Span): Matter {
     on === 'rock'
       ? 'matter = (spot) => matter(color(0.6, 0.05, 80°, 1) * (0.5 + 0.5 * spot.upward), 0.6, 0)'
       : 'matter = (spot) => matter(along(foliage.color, spot.plantChance), 0.8, 0)';
-  if (made.t !== 'matter' || made.layers.length)
+  if (made.t !== 'matter')
     return fail('type-mismatch', at, `This gives ${describe(made)}, and must give one matter.`, eg);
+  if (made.layers.length)
+    return fail('not-yet', at, `This gives a matter with others lying on it, and a ${on} is of one.`, eg);
   const drawn = ROUGHNESS[on];
   if (drawn !== undefined && made.roughness !== drawn)
     return fail('not-yet', at, `Nothing draws the roughness of a ${on} yet.`, `Write ${drawn} for it.`);
@@ -2673,6 +2675,8 @@ function bareOf(on: Painted, made: Value, at: Span): Matter {
 const isPlain = (m: Value): m is Matter =>
   m.t === 'matter' &&
   [m.color, m.transmission].every((range) => range.every((end) => end.of.every((n) => n.code === undefined)));
+/** how high a rock's rough top may stand, in its own heights: it is cut from a ball of 1.3 (rocks.js) */
+const PAST = 1.4;
 /** how many spots a look is tried at, to find what makes no sense before it is on the graphics chip, which can't say */
 const TRIED = 64;
 /**
@@ -2744,7 +2748,8 @@ function lookOf(
     // (each of a spot's numbers is drawn by itself, at its ends and between)
     let k = 0;
     const level = (): number => Math.round(4 * WORK.share(WORK.mix(i, k++))) / 4;
-    const known: Give = (n, dim) => num(FROM[n] ? FROM[n](level(), height) : level(), dim);
+    const top = on === 'rock' ? PAST * height : height;
+    const known: Give = (n, dim) => num(FROM[n] ? FROM[n](level(), top) : level(), dim);
     seen({ height: num(height, 'length') }, known, () => ({ t: 'bool', v: level() > 0.5 }));
   };
   return {

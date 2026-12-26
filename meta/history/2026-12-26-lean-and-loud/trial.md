@@ -259,6 +259,10 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
 - **By the way:** a round form's matter may be a range of colours now, as a rock's could; both are read by one function.
 - **Not yet:** a rock's function gives one colour, not a range, until a chance of the whole form is settled. As it bends, `upward` is the bent form's.
 - **Seen:** two painted rocks typed on the page, and one bent into "still".
+- **Orin's reading of it** found one fault that blocked, mended: with a line taken away, the programs were numbered anew and a rock could be
+  painted as another. A program's number never changes now, by one rule (`withMore`) for plants, rocks and what bends. Mended too: a rock is tried
+  over its own height, where its rough top may stand, and a matter with others lying on it is named as that.
+- **Left, to join later:** light and layers are refused in three places; rocks keep their colour as the screen has it, and plants in linear light.
 
 ## After the trial: Rust or TypeScript?
 

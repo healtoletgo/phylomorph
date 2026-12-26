@@ -6,6 +6,13 @@ export const programsIn = (all: readonly { program: string }[]): string[] => [
   ...new Set(all.map((one) => one.program)),
 ];
 
+/** These programs, and after them those that are new: the same list if none is. A program's number never changes, as what
+ * is drawn already has it, so none is taken out. */
+export function withMore(programs: readonly string[], all: readonly { program: string }[]): readonly string[] {
+  const more = programsIn(all).filter((one) => !programs.includes(one));
+  return more.length > 0 ? [...programs, ...more] : programs;
+}
+
 /** The number a program has among those there are. */
 export function programAt(programs: readonly string[], program: string): number {
   const which = programs.indexOf(program);

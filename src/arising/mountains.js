@@ -467,7 +467,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       const shows = others && (await made.plants.add(added.plants));
       await made['words'].add(added.words);
       await made['rocks'].add(added.rocks);
-      await becoming?.learn([...world.rocks.slice(0, authored.rocks), ...added.rocks]);
+      await becoming?.learn(added.rocks);
       for (const kind of /** @type {const} */ (['words', 'rocks', 'plants', 'forms']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
       near = null;
