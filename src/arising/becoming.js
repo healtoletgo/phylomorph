@@ -7,7 +7,7 @@ import { DROPS as DROPS_LAST } from './lengths.js';
 import { direction, focal, project } from './lens.js';
 import { darkness } from './light.js';
 import { message } from './messages.js';
-import { crest, isOf, nearIn } from './regions.js';
+import { crest, isOf, nearIn, sightOf } from './regions.js';
 import { estuary } from './shape.js';
 
 // One thing becoming another: it gives itself up as drops, which leave it from their places on it, travel, and settle at
@@ -306,47 +306,13 @@ function personAs(person, who, bodies) {
  */
 function shownAs(regions) {
   const near = nearIn(regions);
-  /** where to look for it: the places of it no land hides, east, up, north, and how large each looks */
-  const inSight = (land) =>
-    regions
-      .flatMap((one) => {
-        // (what is everywhere is looked for all round)
-        if (one.r < 1e6) return [one];
-        return Array.from({ length: 108 }, (_, i) => {
-          const [away, a] = [[120, 400, 1500][i % 3], (Math.floor(i / 3) * Math.PI) / 18];
-          return { ...one, x: away * Math.sin(a), z: away * Math.cos(a), r: away / 6 };
-        });
-      })
-      .flatMap((one) => {
-        const [east, north] = [one.x, -one.z];
-        const [ground, level] = [land.height(east, north), land.water(east, north)];
-        const wet = one.on === 'water' || one.on === 'sea';
-        if (wet && !(level > ground && (one.on === 'water' || level === SEA))) return [];
-        const half = typeof one.on === 'number' ? 0.5 * one.on : 0;
-        const up = (wet ? level : ground + half) - land.eye;
-        const away = Math.hypot(east, north);
-        if (away > 6000 || land.hides(east, north, one.r, up + half)) return [];
-        // (how much of the view it fills: what lies flat is seen aslant)
-        const tall = half || (one.r * Math.abs(up)) / away;
-        const size = Math.min(1, one.r / away) * Math.min(1, tall / away);
-        return [{ pan: Math.atan2(east, north) / rad, tilt: Math.atan2(up, away) / rad, size }];
-      });
-  const off = (a, b) => Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180);
+  const sight = sightOf(regions);
   return {
     grows: true,
     waits: READ, // (till one has turned to it, and has seen it)
-    hidden: (_, land) => (inSight(land).length ? null : 'It is out of sight from here.'),
+    hidden: (_, land) => sight.hidden(land),
     /** toward where most of it is */
-    view(view, _, land) {
-      const all = inSight(land);
-      const around = (way) => all.filter((one) => off(one.pan, way) < 24);
-      const sum = (some) => some.reduce((n, one) => n + one.size, 0);
-      const ways = Array.from({ length: 60 }, (_way, i) => ({ pan: 6 * i, much: sum(around(6 * i)) }));
-      const { pan } = ways.reduce((a, b) => (b.much > a.much ? b : a));
-      const those = around(pan);
-      const tilt = those.reduce((n, one) => n + one.tilt * one.size, 0) / sum(those);
-      return { ...view, pan, tilt, fov: 57 };
-    },
+    view: (view, _, land) => ({ ...view, ...sight.view(land) }),
     /** @param {any} v the scene, looked at so @param {import('./ground.js').Ground} land @param {() => number} chance
      * @param {import('./layers.js').Scene['picture']} picture @returns {Promise<number[][]>} none, when none of it shows */
     async seen(v, land, chance, picture) {

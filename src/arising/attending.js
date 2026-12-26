@@ -1,5 +1,7 @@
+import { HAND } from './attention.js';
 import { body, outOfSight } from './clock.js';
 import { ease } from './curves.js';
+import { sightOf } from './regions.js';
 import { estuary } from './shape.js';
 
 // Attending: the light of attention (attention.js) rests on one thing after another, so many breaths on each. It
@@ -20,8 +22,8 @@ const toward = (place) => {
   const distance = Math.hypot(...place);
   return { way: place.map((x) => x / distance), distance };
 };
-/** @typedef {{way: number[], distance: number, wide: number, onPerson: boolean}} Place where the light is: the way there,
- *   metres (0: the sky), and how far it reaches (0: the usual)
+/** @typedef {{way: number[], distance: number, wide: number, solid: boolean}} Place where the light is: the way there,
+ *   metres (0: the sky), how far it reaches (0: the usual), and whether it is on what stands and not on the land
  * @typedef {{pan: number, tilt: number, fov: number}} View
  * @typedef {{at: (share: number) => Place, view: View, foot: number[]|null}} Seen a thing: where the light is at each
  *   share of its time there, how the thing is looked at, and where its ring starts from (null: the sky, it has none) */
@@ -44,12 +46,12 @@ export function createAttending(_context, { things: { people }, bodies, still, f
       const hidden = outOfSight(v, light);
       if (hidden) return { hidden };
       const [pan, tilt] = body(v, light);
-      const place = { way: wayOf(pan, tilt), distance: 0, wide: 0, onPerson: false };
+      const place = { way: wayOf(pan, tilt), distance: 0, wide: 0, solid: false };
       return { at: () => place, view: { pan, tilt: Math.max(0, 0.8 * tilt), fov: view.fov }, foot: null };
     }
     if (thing === 'stars') {
       if (body(v, 0)[1] > -6) return { hidden: 'The stars are not out now.' };
-      const place = { way: wayOf(view.pan, 34), distance: 0, wide: 260, onPerson: false };
+      const place = { way: wayOf(view.pan, 34), distance: 0, wide: 260, solid: false };
       return { at: () => place, view: { pan: view.pan, tilt: 26, fov: Math.max(74, view.fov) }, foot: null };
     }
     if (thing === 'flowers') {
@@ -61,15 +63,25 @@ export function createAttending(_context, { things: { people }, bodies, still, f
       if (!dry) return { hidden: 'There are no flowers that way.' };
       const [east, north] = dry;
       const foot = [east, land.height(east, north) - land.eye, north];
-      const place = { ...toward(foot), wide: 4, onPerson: false };
+      const place = { ...toward(foot), wide: 4, solid: false };
       return { at: () => place, view: { ...view, tilt: Math.min(view.tilt, -3) }, foot };
     }
     if (thing.view) {
       const { pan, tilt, fov } = thing.view;
       const way = wayOf(pan, tilt);
       const distance = far(way);
-      const place = { way, distance, wide: 0, onPerson: false };
+      const place = { way, distance, wide: 0, solid: false };
       return { at: () => place, view: { pan, tilt, fov }, foot: distance ? way.map((x) => x * distance) : null };
+    }
+    if (thing.shown) {
+      const sight = sightOf(thing.shown);
+      const hidden = sight.hidden(land);
+      if (hidden) return { hidden };
+      const { at: middle, r, stands } = sight.middle(land);
+      const near = toward(middle);
+      const wide = Math.min(Math.max(0.075 * near.distance, r), 0.5 * near.distance);
+      const place = { ...near, wide, solid: stands };
+      return { at: () => place, view: sight.view(land), foot: middle };
     }
     const person = people[thing.person];
     if (!person) throw new Error(`Attending: nobody here is number ${thing.person} of ${people.length}.`);
@@ -80,7 +92,7 @@ export function createAttending(_context, { things: { people }, bodies, still, f
       const along = bodies.chakras(thing.person);
       const x = Math.min(share, 0.9999) * (along.length - 1);
       const [a, b] = [along[Math.floor(x)], along[Math.floor(x) + 1]];
-      return { ...toward(a.map((n, k) => n + (b[k] - n) * (x % 1))), wide: 0, onPerson: true };
+      return { ...toward(a.map((n, k) => n + (b[k] - n) * (x % 1))), wide: HAND, solid: true };
     };
     const { distance } = toward(foot);
     const tilt = Math.atan2(foot[1] + person.height / 2, Math.hypot(foot[0], foot[2])) / rad;

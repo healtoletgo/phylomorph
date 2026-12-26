@@ -7,7 +7,7 @@ import { RING } from './ring.js';
 // and not a veil: what is there is brightened, and nothing is laid over it (meta/design/brought-forward.md).
 
 const WIDE = 0.075; // how far it reaches, as a share of the distance to the place: about as wide as a hand held out
-const HAND = 0.16; // metres, on a person: as wide as a hand laid there
+export const HAND = 0.16; // metres, on a person: as wide as a hand laid there
 const LEAST = 0.35; // metres, and at least so far
 const SKY = 1000; // metres to a place in the sky: any distance, since the sky is measured by direction
 // What is touched answers: one ring of light runs out over it from the place.
@@ -35,7 +35,9 @@ struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }
   // on the land it is as round as the land lets it be; in the sky, and on a person, it is round
   let across = length(way - middle) * resting.away;
   let on = length(way * far - resting.place.xyz);
-  let off = select(on, across, resting.sky > 0.5 || far == 0.0) / resting.reach;
+  // (light on the land lights no sky, nor a tree before it: it would end in a line at the horizon)
+  if far == 0.0 && resting.sky < 0.5 { discard; return vec4f(0.0); }
+  let off = select(on, across, resting.sky > 0.5) / resting.reach;
   let edge = 1.0 - smoothstep(1.4, 2.1, across / resting.reach);
   let lit = exp(-1.6 * off * off) * edge * resting.share * (1.0 + 0.08 * sin(0.63 * clock()));
   return vec4f(vec3f(1.0, 0.86, 0.62) * lit * mix(1.15, 3.2, resting.place.w), 0.0);
@@ -200,11 +202,11 @@ export async function createAttention(context, { still, clock }) {
       runOut(way, distance, OVER.far * size, OVER.long + OVER.more * size, size);
     },
     /** Be led (attending.js): rest on a place, so strong, 0 to 1, with no coming anew. `wide`: how far
-     * it reaches, metres, 0 for the usual. `onPerson`: it is on a body and not on the land. */
-    lead({ way, distance, wide, onPerson }, strength) {
+     * it reaches, metres, 0 for the usual. `solid`: it is on what stands, and not on the land. */
+    lead({ way, distance, wide, solid }, strength) {
       place = { way, distance };
-      reach = onPerson ? HAND : wide;
-      round = onPerson;
+      reach = wide;
+      round = solid;
       led = strength;
       wanted = true;
     },

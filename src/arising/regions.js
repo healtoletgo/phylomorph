@@ -2,6 +2,10 @@
 // Where a form of the scene is in the world, and whether a point one sees belongs to it. The build works the regions out from
 // what the form says of itself (regionsOf in src/landfall/form/eval.ts); a becoming finds its drops with them (becoming.js).
 
+import { estuary } from './shape.js';
+
+/** how far off a form is looked for, metres */
+const FARTHEST = 12000;
 /** @typedef {{x: number, z: number, r: number, on: 'water' | 'sea' | 'land' | number}} Region (src/landfall/form/eval.ts) */
 /** Whether what one sees at a height there is the region's own.
  * @param {Region} region @param {number} up its height @param {number} ground the land's there
@@ -33,6 +37,76 @@ export function nearIn(regions) {
   return (x, z) => {
     const cell = cells.get(`${Math.floor(x / CELL)} ${Math.floor(z / CELL)}`) ?? wide;
     return cell.filter((one) => (x - one.x) ** 2 + (z - one.z) ** 2 < one.r ** 2);
+  };
+}
+
+const rad = Math.PI / 180;
+const off = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180);
+/** Where to look for a form from the Eye. @param {Region[]} regions */
+export function sightOf(regions) {
+  /** the parts of it that no land hides: which way each is, how far, and how large it looks
+   * @param {import('./ground.js').Ground} land */
+  const inSight = (land) =>
+    regions
+      .flatMap((one) => {
+        // (what is everywhere is looked for all round)
+        if (one.r < 1e6) return [one];
+        return Array.from({ length: 108 }, (_, i) => {
+          const [away, a] = [[120, 400, 1500][i % 3], (Math.floor(i / 3) * Math.PI) / 18];
+          return { ...one, x: away * Math.sin(a), z: away * Math.cos(a), r: away / 6 };
+        });
+      })
+      .flatMap((one) => {
+        const [east, north] = [one.x, -one.z];
+        const [ground, level] = [land.height(east, north), land.water(east, north)];
+        const wet = one.on === 'water' || one.on === 'sea';
+        if (wet && !(level > ground && (one.on === 'water' || level === estuary.sea))) return [];
+        const half = typeof one.on === 'number' ? 0.5 * one.on : 0;
+        const up = (wet ? level : ground + half) - land.eye;
+        const away = Math.hypot(east, north);
+        if (away > FARTHEST || land.hides(east, north, one.r, up + half)) return [];
+        // (how much of the view it fills: what lies flat is seen aslant)
+        const tall = half || (one.r * Math.abs(up)) / away;
+        const size = Math.min(1, one.r / away) * Math.min(1, tall / away);
+        return [
+          {
+            pan: Math.atan2(east, north) / rad,
+            tilt: Math.atan2(up, away) / rad,
+            size,
+            at: [east, up, north],
+            r: one.r,
+            stands: typeof one.on === 'number',
+          },
+        ];
+      });
+  /** those that lie the way most of it does */
+  const most = (/** @type {import('./ground.js').Ground} */ land) => {
+    const all = inSight(land);
+    const around = (/** @type {number} */ way) => all.filter((one) => off(one.pan, way) < 24);
+    const ways = Array.from({ length: 60 }, (_way, i) => ({ pan: 6 * i, much: sum(around(6 * i)) }));
+    const { pan } = ways.reduce((a, b) => (b.much > a.much ? b : a));
+    return { pan, those: around(pan) };
+  };
+  const sum = (/** @type {{size: number}[]} */ some) => some.reduce((n, one) => n + one.size, 0);
+  return {
+    /** why it can't be seen, or null @param {import('./ground.js').Ground} land */
+    hidden: (land) => (inSight(land).length ? null : 'It is out of sight from here.'),
+    /** toward where most of it is @param {import('./ground.js').Ground} land */
+    view(land) {
+      const { pan, those } = most(land);
+      const mean = (/** @type {(one: typeof those[number]) => number} */ of) =>
+        those.reduce((n, one) => n + of(one) * one.size, 0) / sum(those);
+      // (measured from there, for bearings go round)
+      const aside = mean((one) => ((((one.pan - pan + 180) % 360) + 360) % 360) - 180);
+      return { pan: pan + aside, tilt: mean((one) => one.tilt), fov: 57 };
+    },
+    /** the part of it there that looks largest: east, up and north of the Eye, how wide it is, metres,
+     * and whether it stands on the land
+     * @param {import('./ground.js').Ground} land */
+    middle(land) {
+      const { at, r, stands } = most(land).those.reduce((a, b) => (b.size > a.size ? b : a));
+      return { at, r, stands };
+    },
   };
 }
 

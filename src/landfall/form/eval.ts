@@ -1990,8 +1990,12 @@ function regionsIn(v: Obj, at: Span): Region[] {
       });
     });
   }
-  // (hills have a level they rise from, and no one place)
-  if (lookup(v, 'relief')) return [];
+  // (hills have a level they rise from, which is no sea's, and are where their own pins are)
+  if (lookup(v, 'relief'))
+    return objParts(v).flatMap((n) => {
+      const one = read(v, n, at);
+      return one.t === 'obj' ? regionsOf(one, at) : [];
+    });
   if (lookup(v, 'level') && !lookup(v, 'where') && !lookup(v, 'shoreline')) return [{ x: 0, z: 0, r: 1e6, on: 'sea' }];
   if (lookup(v, 'of')) {
     const { plants, rocks } = membersOf(v, 'where it is', at);
@@ -2025,8 +2029,12 @@ function carriesFrom(v: Obj, at: Span): Spot | undefined {
 const standing = (one: { x: number; z: number; height: number; width?: number }): Region => ({
   ...{ x: one.x, z: one.z, r: (one.width ?? one.height) / 2, on: one.height },
 });
-/** what attention may rest on: a thing with a place, or the middle of a view the world lists */
-export type Attended = Placed | { person: number } | { view: { pan: number; tilt: number; fov: number } };
+/** what attention may rest on: a form with a place, or the middle of a view the world lists */
+export type Attended =
+  | Placed
+  | { person: number }
+  | { shown: Region[] }
+  | { view: { pan: number; tilt: number; fov: number } };
 const whose = new WeakMap<object, Obj>();
 /** of every form that stands in the world, what carries it: the place its own is measured from. One written once with
  * let and put in two objects has two */
@@ -2861,7 +2869,7 @@ function scoreOf(
   return { contents, repeat: forever ? 'forever' : wholeOf(v, 'repeat', 1, at, wrong) };
 }
 /** a thing by the places it is at, to the centimetre: they are written out for the page */
-function shownBy(one: Obj, all: Region[]): Thing {
+function shownBy(one: Obj, all: Region[]): { shown: Region[] } {
   const cm = (metres: number): number => Math.round(metres * 100) / 100 + 0; // (never -0)
   const regions = all.map(({ x, z, r, on }) => ({
     ...{ x: cm(x), z: cm(z), r: cm(r), on: typeof on === 'number' ? cm(on) : on },
@@ -2869,6 +2877,13 @@ function shownBy(one: Obj, all: Region[]): Thing {
   const shown = { shown: regions };
   whose.set(shown, one);
   return shown;
+}
+/** what a form says that can tell its place */
+const PLACED = 'a course and a depth, a level, a place with a height or a radius, or parts that have them';
+/** a form of the scene by where it is, in every place it was put; nothing, when it says none */
+function shownAt(one: Obj, at: Span): { shown: Region[] } | undefined {
+  const all = (carriedAt.get(one) ?? [EYE]).flatMap((o) => regionsOf(one, at, o));
+  return all.length > 0 ? shownBy(one, all) : undefined;
 }
 /** where standing words are: as wide as so many letters may be */
 const wordsRegion = ({ text, x, z, height }: Standing): Region => {
@@ -2909,15 +2924,19 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: stri
   if (leaf === 'score') return { score: scoreOf(item, path, at, own) };
   if (leaf === 'attending') {
     const written = given(item, 'on', at);
-    const of = ['a person', ...NAMES.filter(isPlaced), 'a view'].join(', ');
-    const no = (): never => own('on', `a list of one thing or more, each of them ${of}`, 'on = [flowers, stars]');
+    const of = `a form it can tell the place of (by ${PLACED}), ${NAMES.filter(isPlaced).join(', ')} or a view`;
+    const no = (): never => own('on', `a list of one form or more, each of them ${of}`, 'on = [river, flowers]');
     if (written?.t !== 'list' || !written.items.length) return no();
     const on = written.items.map((one): Attended => {
       if (one.t !== 'obj') return no();
       const taken = takesPart(one);
+      if (taken === 'words' && lookup(one, 'where')?.expr) {
+        const stands = standingWords(one, 'on', at, carriedAt.get(one)?.[0] ?? EYE);
+        return stands ? shownBy(one, [wordsRegion(stands)]) : no();
+      }
       if (taken) return typeof taken === 'object' || isPlaced(taken) ? taken : no();
       if (lookup(one, 'pan')) return { view: viewOf(one, at, own) };
-      return no();
+      return shownAt(one, at) ?? no();
     });
     return { attending: { on, ...settingsOf(item, leaf, at, own) } } as Given;
   }
@@ -2943,10 +2962,9 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: stri
         return own(n, 'words that say something', `${n} = words { text = "Just this" }`);
       }
       if (taken) return taken as Thing;
-      const all = one?.t === 'obj' ? (carriedAt.get(one) ?? [EYE]).flatMap((o) => regionsOf(one, at, o)) : [];
-      if (one?.t === 'obj' && all.length > 0) return shownBy(one, all);
-      const can = 'a course and a depth, a level, a place with a height or a radius, or parts that have them';
-      return own(n, `something it can tell the place of (by ${can}), or ${NAMES.join(', ')}`, `${n} = flowers`);
+      const stood = one?.t === 'obj' ? shownAt(one, at) : undefined;
+      if (stood) return stood;
+      return own(n, `something it can tell the place of (by ${PLACED}), or ${NAMES.join(', ')}`, `${n} = flowers`);
     };
     const [from, to] = [thing('from'), thing('to')];
     const who = (one: Thing) => (typeof one !== 'object' ? one : 'words' in one ? one.words : whose.get(one));

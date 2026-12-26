@@ -66,7 +66,7 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
       }
       const bloom = Math.min(1, since / 0.12) * Math.exp(-since / 2.6);
       // (of bells that ring at once, the light is on the last struck)
-      if (lit() && ringingLast() === one) layer('attention').lead({ way, distance, wide: 1.1, onPerson: false }, bloom);
+      if (lit() && ringingLast() === one) layer('attention').lead({ way, distance, wide: 1.1, solid: false }, bloom);
     }
     function end() {
       bells.delete(one);

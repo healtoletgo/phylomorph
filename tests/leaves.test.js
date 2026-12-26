@@ -59,7 +59,7 @@ test('leaves that say what they may', () => {
 });
 test('an attending takes only what has a place', () => {
   for (const on of ['', 'circle', '"sun"', 'growth { name = "g"; grown = 1 }'])
-    refused(`attending { name = "A"; on = [${on}] }`, /a list of one thing or more/);
+    refused(`attending { name = "A"; on = [${on}] }`, /a list of one form or more/);
   refused('attending { name = "A"; on = [sun]; breaths = 0.5 }', /"breaths" to be a whole number/);
   refused('attending { name = "A"; on = [person { where = @N/4m }] }', /stands nowhere/);
   refused('attending { name = "A"; on = [view { name = "X"; pan = 3°; tilt = 0°; fov = 20° }] }', /does not list/);
@@ -68,7 +68,7 @@ test('words say something, and a becoming changes something', () => {
   refused('becoming { name = "A"; from = sun; to = words { text = " " } }', /words that say something/);
   refused('becoming { name = "A"; from = words { text = "a" }; to = words { text = "a" } }', /become what it is/);
   refused('becoming { name = "A"; from = someone; to = someone }', /become what it is/);
-  refused('attending { name = "A"; on = [words { text = "a" }] }', /a list of one thing or more/);
+  refused('attending { name = "A"; on = [words { text = "a" }] }', /a list of one form or more/);
   refused('bell { name = "A"; count = 3 }', /no input "count"/);
 });
 test('anything with a place can become another thing', () => {

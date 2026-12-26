@@ -36,7 +36,6 @@ deletes the old way.
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
 - A benchmark on his iPhone of a recent build. The trial can't be judged without one.
-- Whether to freeze Landfall and Arising's old scenes as built pages, and delete what only they need (about 3,200 lines).
 - Words marked “To choose” at the end of `/vision/`. Whether the hour and weather one leaves are there on return.
 
 ## At work
@@ -44,8 +43,7 @@ deletes the old way.
 - Claude, main checkout, since 2026-12-26: “clear the ground and make the one list of forms” (steps 0 and 1 of the changed plan).
   Step 0 is live but for the freeze: the faults, the dead code, and refusing what a scene says and nothing draws
   (`undrawn` in `src/arising/drawn.ts`, `straysIn` in `eval.ts`). Step 1: the design is
-  `meta/history/2026-12-26-lean-and-loud/one-list.md`. Orin says build it with the changes at its end. Not begun. He has **not** answered on freezing Landfall and
-  the old scenes, nor on the trial: do neither.
+  `meta/history/2026-12-26-lean-and-loud/one-list.md`. Orin says build it with the changes at its end. Not begun. Attention already rests on any form with a place (`sightOf` in `regions.js`); touch and the list by path are left. **Shawn, 2026-12-26: freeze the old demos; Arising shares no code with them (taking a copy is fine), and is never held back by them.** The trial still waits for his yes.
 
 ## Messages
 
