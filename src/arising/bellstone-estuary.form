@@ -165,6 +165,8 @@ world {
   // stands where the ground is lowest so far down the course (today's Landfall read the sections' heights as written
   // and used the ground's).
   part river = river {
+    // Touched, attention rests on it for three breaths.
+    touched = attending { name = "The river"; on = [river]; breaths = 3 }
     // A cooler band of water against the meadow, with a little sky broken into the reflected bank.
     matter = streamMatter
     course = course([
@@ -470,7 +472,8 @@ world {
     part cedarBankA = cedar { where = @130°/21m; height = 9.6m; stems = 3; width = 6.6m }
     part cedarBankB = cedar { where = @126.5°/24m; height = 7.4m; width = 4.6m }
     part cedarBankC = cedar { where = @133°/26m; height = 10.8m; width = 6.4m; stems = 2 }
-    part birchNear = birch { where = @226°/13.5m; height = 13m; width = 6m; crownBase = 5.6m }
+    part birchNear = birch { where = @226°/13.5m; height = 13m; width = 6m; crownBase = 5.6m
+      touched = attending { name = "The birch"; on = [birchNear]; breaths = 3 } }
     part birchShoreA = birch { where = @221.5°/22m; stems = 2 }
     part birchShoreB = birch { where = @230°/25m; height = 11m; width = 4m; stems = 1 }
     part birchHillside = population {

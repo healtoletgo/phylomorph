@@ -14,11 +14,11 @@ deletes the old way.
 
 ## Next
 
-Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README.md`) are done. Step 2, setting the bar, needs a benchmark on
-Shawn's iPhone; the trial after it needs his yes. Until then: the review's plain faults that need no choice: sound that stops without a
+Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README.md`) are done. Still to mend, the review's plain faults that need no choice: sound that stops without a
 word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
 
-**Don't build the new kernel** until he says yes to the trial.
+**The trial has Shawn's yes (2026-12-26): one birch in the wind, from near to far.** It is held to
+`meta/history/2026-12-26-lean-and-loud/iphone-baseline.md`, his iPhone's numbers. Set its limits first.
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 
@@ -34,11 +34,8 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 
 ## Waiting for Shawn
 
-- What in the estuary should answer a touch: today the seed alone does.
-- Whether to go on to the trial.
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
-- A benchmark on his iPhone of a recent build. The trial can't be judged without one.
 - Words marked “To choose” at the end of `/vision/`. Whether the hour and weather one leaves are there on return.
 
 ## At work
@@ -46,7 +43,7 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 Nobody. What was settled: **the old demos are frozen (Shawn, 2026-12-26); Arising shares no code with them (taking a copy is fine) and is
 never held back by them.** Their sources, and Arising's four first scenes, are in `archive/2026-12-26-demos/`.
 Any form with a place can have `touched` (`formsOf` in `eval.ts`, `holding` in `touched.js`, `answers.js`), and attention can rest on it.
-The estuary itself only gives it to the seed: what else should answer is Shawn's to say.
+In the estuary the seed, the river and `birchNear` answer (Shawn's yes, 2026-12-26); the last two rest attention there.
 
 ## Messages
 

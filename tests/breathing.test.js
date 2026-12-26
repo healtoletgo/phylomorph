@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hangs } from '../src/arising/breathing.js';
 
-test('the drop goes with the view, the shorter way round', () => {
-  const looking = (deg) => [Math.sin((deg * Math.PI) / 180), 0, Math.cos((deg * Math.PI) / 180)];
-  const bearing = ({ faces: [a] }) => Math.round(((((a * 180) / Math.PI) % 360) + 360) % 360);
-  const first = hangs(null, looking(350), 0.5);
-  assert.equal(bearing(first), 350);
-  assert.equal(bearing(hangs(first.faces, looking(10), 0.5)), 0);
-  assert.equal(bearing(hangs(first.faces, looking(10), 1)), 10);
-  assert.ok(first.at[1] > 0, 'over the middle of the view');
+test('the drop hangs at one place of the picture, wherever one looks', () => {
+  const over = (pan, tilt) => {
+    const [a, b] = [pan, tilt].map((x) => (x * Math.PI) / 180);
+    const { at, up } = hangs([Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)]);
+    const along = at[0] * Math.sin(a) * Math.cos(b) + at[1] * Math.sin(b) + at[2] * Math.cos(a) * Math.cos(b);
+    return [along / Math.hypot(...at), at.reduce((sum, x, i) => sum + x * up[i], 0)].map((x) => x.toFixed(6));
+  };
+  for (const [pan, tilt] of [
+    [10, 0],
+    [350, 8],
+    [180, -40],
+    [90, 85],
+  ])
+    assert.deepEqual(over(pan, tilt), over(0, 0));
 });

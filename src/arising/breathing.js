@@ -15,9 +15,8 @@ const RADIUS = 0.5;
 const DROP = { small: 0.045, full: 0.1 };
 /** how much larger a breath in makes it, so that it is seen to breathe with no word */
 const SWELLS = 0.9;
-/** how far over the middle of the view it hangs, radians, and how fast it comes after a turn, a second */
+/** how far over the middle of the view it hangs, radians */
 const OVER = 0.12;
-const FOLLOWS = 5;
 /** seconds it takes to come, to go home, and to gather when it is let go early */
 const EARLY = 1.6;
 /** what a breath out adds to the wind, and a breath in takes from it, m/s */
@@ -57,18 +56,12 @@ export function stageAt({ count, inhale, exhale }, time) {
   return home < 1 ? { doing: 'home', breath: count, share: home } : { doing: 'over', breath: count, share: 1 };
 }
 
-/** Where it hangs, and the picture's right and up there: it goes with the view, a little after it, as something light does.
- * @param {[number, number] | null} faced the bearing and the height it hung at, radians; null: it is there at once
- * @param {ArrayLike<number>} forward where one looks (east, up, north) @param {number} near the share of the way it comes, 0 to 1 */
-export function hangs(faced, forward, near) {
-  const [pan, tilt] = [Math.atan2(forward[0], forward[2]), Math.asin(Math.max(-1, Math.min(1, forward[1])))];
-  const to = Math.min(1.4, tilt + OVER);
-  const [was, high] = faced ?? [pan, to];
-  // (the shorter way round)
-  const turn = Math.atan2(Math.sin(pan - was), Math.cos(pan - was));
-  const [a, b] = [was + turn * near, high + (to - high) * near];
+/** Where it hangs, and the picture's right and up there: always at the same place of the picture, wherever one looks.
+ * @param {ArrayLike<number>} forward where one looks (east, up, north) */
+export function hangs(forward) {
+  const a = Math.atan2(forward[0], forward[2]);
+  const b = Math.asin(Math.max(-1, Math.min(1, forward[1]))) + OVER;
   return {
-    faces: /** @type {[number, number]} */ ([a, b]),
     at: [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)].map((x) => AWAY * x),
     right: [Math.cos(a), 0, -Math.sin(a)],
     up: [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)],
@@ -113,7 +106,7 @@ export async function createBreathing(
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
 
   /** the one going on: what it is, where it hangs and where its stone is
-   * @type {{of: Breathing, faces: [number, number] | null, home: number[],
+   * @type {{of: Breathing, home: number[],
    *   let: ({at: number} & typeof drawn) | null, time: import('./time.js').Time, sound: import('./breath-sound.js').Sounding, alone: (work: () => void) => void} | null} */
   let now = null;
   let drop = /** @type {number[]|null} */ (null);
@@ -186,8 +179,7 @@ export async function createBreathing(
     else if (doing === 'home') way *= 1 - ease(share);
     const along = quiet ? 1 : way;
     const lift = 0.5 * Math.sin(Math.PI * along);
-    const { at, right, up, faces } = hangs(now.faces, pictureValues(), quiet ? 1 : 1 - Math.exp(-FOLLOWS * passed));
-    now.faces = faces;
+    const { at, right, up } = hangs(pictureValues());
     drop = at.map((x, i) => now.home[i] + (x - now.home[i]) * along + (i === 1 ? lift : 0));
     size = Math.max(DROP.small, Math.sqrt(ink)) * (1 + SWELLS * (quiet ? 0 : swell)) * (0.2 + 0.8 * way);
     drawn = { laid, way, turn, warm, swell };
@@ -242,7 +234,7 @@ export async function createBreathing(
       const { time, alone, home } = with_;
       const view = { pan, tilt: Math.min(12, Math.max(4, tilt)), fov: Math.max(45, fov) };
       const mine = {
-        ...{ time, alone, of, faces: null, home: home(), let: null },
+        ...{ time, alone, of, home: home(), let: null },
         sound: breathSound.begin(of, COMES, with_),
       };
       now = mine;
