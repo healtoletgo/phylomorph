@@ -200,8 +200,9 @@ decides nothing.
 the chip's program; a plant that shared a program wasn't tried at its own height; a `matter` nothing uses was taken without a word; a shoot with its own look
 stopped falling. Then, for fewer ideas:
 
-1. **Before the gold lines: one kind of matter.** It has three shapes inside (plain, between two ends, not yet known). A roughness and two ranges of colours
-   say all three, for a number already knows whether it is known.
+1. **Before the gold lines: one kind of matter. Done.** It had three shapes inside (plain, between two ends, not yet known). Now it is a roughness and two
+   pairs of colours, for a number already knows whether it is known. What draws it asks once for one colour of the screen's (`plainIn`). Every number built is the
+   same as before.
 2. **With them or after: one list of looks in a plant,** where a plain matter is a function that is the same everywhere.
 3. **The words for a spot on a strand, proposed:** `around` (an angle from a fixed bearing, the one new word), `width`, and `finest`, the smallest
    length worth drawing there. To decide first: is the matter the paint under the bark's picture, or the last colour? Orin says under.

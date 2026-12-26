@@ -17,7 +17,7 @@ const given = (what: string): Value => {
 const near = (one: string, other: string): void => {
   const [x, y] = [one, other].map((what) => {
     const v = given(what);
-    return v.t === 'color' ? v.rgb : v.t === 'num' ? [v.v] : assert.fail(`${what} is a ${v.t}`);
+    return v.t === 'color' ? v.of.map((n) => n.v) : v.t === 'num' ? [v.v] : assert.fail(`${what} is a ${v.t}`);
   }) as [number[], number[]];
   for (const [i, n] of x.entries())
     assert.ok(Math.abs(n - (y[i] as number)) < 1e-6, `${one} is ${x}, ${other} is ${y}`);

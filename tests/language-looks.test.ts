@@ -105,7 +105,7 @@ test('a transmission is a share, and what lies on a rock has a colour of its own
     `${ranged}\nlet mossy = steeper(matter(color(0.4, 0, 0°, 1), 0.8, 0), ranged, 30°, 0.2)`,
   );
   const rock = w.rocks.find((r) => Math.round(r.z) === -411);
-  assert.ok(rock?.matter.layers[0] && !rock.matter.layers[0].matter.ends);
+  assert.ok(rock?.matter.layers[0]?.matter.color.length === 3);
 });
 
 test('the ground says its soil and its pebbles', () => {

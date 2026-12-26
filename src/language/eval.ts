@@ -25,13 +25,13 @@ import type { WhitewaterStroke } from '../arising/whitewater.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import {
   along,
+  colour,
+  colourOf,
   colourSum,
-  encoded,
-  isUnknown,
-  partsOf as lightOf,
-  linear,
-  openMatter,
+  endsOf,
+  lightOf,
   partOf,
+  possible,
   settled,
   shown,
   smoothly,
@@ -170,10 +170,7 @@ export interface Range {
 /** a..b between two colours: a plant, or a rock, is somewhere between them, mixed in linear light */
 export interface Colors {
   t: 'colors';
-  lo: Rgb;
-  hi: Rgb;
-  /** the same in linear light, where they aren't known yet */
-  of?: [Num[], Num[]];
+  ends: [Color, Color];
 }
 /** display-encoded sRGB */
 export type Rgb = [number, number, number];
@@ -195,26 +192,35 @@ export interface Course {
  * the land's shading reads its colour by its layers.
  * A layer lays another matter over this one where the ground is steeper than `at` (radians)
  * or higher than `at` (metres above the sea).
- * `ends`: where its colour or its transmission is a range, or its transmission a colour, both of them between two, in
- * linear light. A plant or a rock is somewhere between them; the rest refuse it (`plainIn`).
+ * Its colour and what it lets by are each between two colours, often the same. A plant or a rock is somewhere between
+ * them; the rest take only one (`plainIn`).
  */
 export interface Matter {
   t: 'matter';
-  color: [number, number, number]; // display-encoded sRGB
+  color: [Color, Color];
+  roughness: number;
+  transmission: [Color, Color];
+  layers: Layer<Matter>[];
+}
+interface Layer<M> {
+  by: 'slope' | 'height';
+  at: number;
+  softness: number;
+  matter: M;
+}
+/** a matter as what draws it has it: one colour of the screen's, and a share of the light */
+export interface PlainMatter {
+  color: Rgb;
   roughness: number;
   transmission: number;
-  layers: { by: 'slope' | 'height'; at: number; softness: number; matter: Matter }[];
-  ends?: { color: Ends; transmission: Ends };
-  /** its parts, where some of their numbers aren't known yet (colour.ts) */
-  open?: { color: Color | Colors; transmission: Color | Colors | Num };
+  layers: Layer<PlainMatter>[];
 }
 /** two colours in linear light */
 export type Ends = [Rgb, Rgb];
 export interface Color {
   t: 'color';
-  rgb: Rgb; // display-encoded sRGB
-  /** the same in linear light, of one that was worked out (colour.ts): it may be under 0 or over 1 */
-  of?: Num[];
+  /** its red, green and blue in linear light (colour.ts): one that was worked out may be under 0 or over 1 */
+  of: Num[];
 }
 export interface Field {
   t: 'field';
@@ -628,10 +634,10 @@ function applied(f: Fn, args: Value[], at: Span): Value {
     deep--;
   }
 }
-/** a range between two colours, each one that a thing can have */
-function colorsOf(lo: Color, hi: Color, span: Span): Colors {
+/** what is made of colours that a thing must be able to have */
+function ofLight<T>(span: Span, make: () => T): T {
   try {
-    return { t: 'colors', lo: shown(lo), hi: shown(hi) };
+    return make();
   } catch (err) {
     if (err instanceof FieldError)
       return fail('bad-call', span, `${err.message}.`, 'Give it another share of the light.');
@@ -780,7 +786,8 @@ function evalExpr(e: Expr, env: Env): Value {
     case 'range': {
       const lo = evalExpr(e.lo, env);
       const hi = evalExpr(e.hi, env);
-      if (lo.t === 'color' && hi.t === 'color') return colorsOf(lo, hi, e.span);
+      if (lo.t === 'color' && hi.t === 'color')
+        return ofLight(e.span, () => ({ t: 'colors', ends: [possible(lo), possible(hi)] }));
       if (lo.t !== 'num' || hi.t !== 'num')
         return fail(
           'type-mismatch',
@@ -1075,16 +1082,6 @@ function splineThrough(pts: readonly (readonly [number, number])[], pieces = 12)
     }
   }
   return out;
-}
-/** the two colours, in linear light, that a colour, a share or a range of either lies between */
-function endsOf(v: Value | undefined): Ends {
-  if (v?.t === 'color') return [linear(shown(v)), linear(v.rgb)];
-  if (v?.t === 'colors') return [linear(v.lo), linear(v.hi)];
-  const [lo, hi] = v?.t === 'range' ? [v.lo, v.hi] : [nn(v), nn(v)];
-  return [
-    [lo, lo, lo],
-    [hi, hi, hi],
-  ];
 }
 const rangeOf = (v: Value | undefined): [number, number] => [(v as Range).lo, (v as Range).hi];
 /** the highest, or the lowest, of a list: of fields wherever you stand, or of numbers of one unit */
@@ -1410,25 +1407,19 @@ const NATIVES: [string, Value][] = [
     node: round((a[0] as Field).node, nn(a[1])),
   })),
   fn('matter', ['colors', 'none', 'share or colors'], 0, ([color, roughness, transmission], spans, at) => {
-    if (isUnknown(color) || isUnknown(transmission))
-      return openMatter(nn(roughness), color as Color, transmission as Color | Num);
-    if (
-      endsOf(transmission)
-        .flat()
-        .some((x) => !(x >= 0 && x <= 1))
-    )
+    const lets = endsOf(transmission) as [Color, Color];
+    if (lets.some(({ of }) => of.some((n) => n.code === undefined && !(n.v >= 0 && n.v <= 1))))
       fail(
         'type-mismatch',
         spans[2] ?? at,
         'A transmission is a share of the light, from 0 to 1.',
         'Write a number from 0 to 1.',
       );
-    const plain = color?.t === 'color' && transmission?.t === 'num';
-    const made = { t: 'matter' as const, roughness: nn(roughness), layers: [] };
-    if (plain) return { ...made, color: shown(color), transmission: transmission.v };
-    const ends = { color: endsOf(color), transmission: endsOf(transmission) };
-    // (its first end, for what has yet to ask which it has)
-    return { ...made, color: encoded(ends.color[0]), transmission: ends.transmission[0][1], ends };
+    const [lo, hi] = endsOf(color) as [Color, Color];
+    return {
+      ...{ t: 'matter', roughness: nn(roughness), layers: [] },
+      ...{ color: [possible(lo), possible(hi)], transmission: lets },
+    };
   }),
   [
     'along',
@@ -1451,7 +1442,7 @@ const NATIVES: [string, Value][] = [
   // over the softness (a share of it)
   fn('steeper', ['matter', 'matter', 'angle', 'none'], 0, (a) => layered(a, 'slope', (nn(a[2]) * Math.PI) / 180)),
   fn('higher', ['matter', 'matter', 'length', 'none'], 0, (a) => layered(a, 'height', nn(a[2]))),
-  fn('color', ['none', 'none', 'angle', 'none'], 0, (a) => ({ t: 'color', rgb: oklch(nn(a[0]), nn(a[1]), nn(a[2])) })),
+  fn('color', ['none', 'none', 'angle', 'none'], 0, (a) => colourOf(oklch(nn(a[0]), nn(a[1]), nn(a[2])))),
   fn('parts', ['obj'], 0, (a, spans) => {
     const o = a[0] as Obj;
     return { t: 'list', items: objParts(o).map((n) => read(o, n, spans[0] as Span)) };
@@ -1789,15 +1780,15 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
 /** What the page draws, read from a world: its ground's height and matter, its ocean, its sky. */
 export interface World {
   height: Node;
-  matter: Matter; // the ground's
-  soil: Matter; // where no grass stands
-  pebbles: Matter; // the small stones on it
+  matter: PlainMatter; // the ground's
+  soil: PlainMatter; // where no grass stands
+  pebbles: PlainMatter; // the small stones on it
   sea: number;
-  ocean: Matter; // the sea's: colour, roughness, transmission
-  air: Matter; // the sky's: its colour tints the air
+  ocean: PlainMatter; // the sea's: colour, roughness, transmission
+  air: PlainMatter; // the sky's: its colour tints the air
   horizon: [number, number, number];
   zenith: [number, number, number];
-  river?: Matter | undefined; // the water of the ground's first river
+  river?: PlainMatter | undefined; // the water of the ground's first river
   /** the parts the page does not draw yet (rocks, grass, woodland: round 5), by path, to be said once */
   notDrawn: string[];
   views: { name: string; pan: number; tilt: number; fov: number }[];
@@ -1813,7 +1804,7 @@ export interface World {
     height: number;
     width: number;
     number: number;
-    matter: Matter;
+    matter: PlainMatter;
     form?: string;
   }[];
   /** the words that stand in it */
@@ -1868,8 +1859,8 @@ export interface Person {
   pose: string;
   round: string[];
   age: number;
-  skin: Matter;
-  clothes: Matter;
+  skin: PlainMatter;
+  clothes: PlainMatter;
 }
 /** other values for some of what the world has (values.js), in the page's own words and units */
 export type Change = Record<string, unknown> & { poses?: Record<number, string> };
@@ -1911,7 +1902,7 @@ export interface Stand {
   height: [number, number];
   tuftWidth: [number, number];
   number: number;
-  matter: Matter;
+  matter: PlainMatter;
   flowers: Flower[];
   where: Node;
   damping: Node;
@@ -2174,24 +2165,34 @@ const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   }
   return undefined;
 };
-/** a matter whose thing is not somewhere between two colours */
-function plainIn(m: Matter, what: string, at: Span): Matter {
-  if (m.ends)
+/** A matter as what draws it has it. Between two colours it is `share` of the way, 0 to 1; with none it must be one. */
+function plainIn(m: Matter, what: string, at: Span, share?: number): PlainMatter {
+  const [least, ...others] = lightOf(m.transmission).flat();
+  const color = partOf(m, 'color') as Color | Colors;
+  if (others.some((x) => x !== least) || (color.t === 'colors' && share === undefined))
     fail(
       'type-mismatch',
       at,
-      `${what} takes one color and a plain transmission.`,
-      'Write let mine = matter(color(0.5, 0.05, 90°, 1), 0.8, 0) above the world, and mine here. ' +
-        'Ranges are for plants and rocks.',
+      `${what} takes ${share === undefined ? 'one color and ' : ''}a plain transmission.`,
+      'Write a plain number for it, such as 0' +
+        (share === undefined
+          ? ': let mine = matter(color(0.5, 0.05, 90°, 1), 0.8, 0) above the world, and mine here. ' +
+            'Ranges are for plants and rocks.'
+          : '.'),
     );
-  for (const l of m.layers) plainIn(l.matter, what, at);
-  return m;
+  return {
+    ...{ color: shown(along(color, num(share ?? 0)) as Color), roughness: m.roughness, transmission: least as number },
+    layers: m.layers.map((l) => ({ ...l, matter: plainIn(l.matter, what, at, share) })),
+  };
 }
+/** the colour a form gives, as the screen has it */
+const colourIn = (o: Obj, n: string, at: Span): Rgb =>
+  ofLight(lookup(o, n)?.span ?? at, () => shown(worldValue(o, n, 'color', at)));
 /** the matter a form gives for a member that takes one colour and a plain transmission */
-const matterIn = (o: Obj, n: string, what: string, at: Span): Matter =>
+const matterIn = (o: Obj, n: string, what: string, at: Span): PlainMatter =>
   plainIn(worldValue(o, n, 'matter', at), what, o.members.get(n)?.span ?? at);
 /** one that nothing lies on besides, and nothing shines through */
-function bareIn(o: Obj, n: string, what: string, at: Span): Matter {
+function bareIn(o: Obj, n: string, what: string, at: Span): PlainMatter {
   if (!lookup(o, n))
     fail(
       'unbound-input',
@@ -2210,18 +2211,12 @@ function bareIn(o: Obj, n: string, what: string, at: Span): Matter {
   return m;
 }
 /** a rock's matter, and what lies on it: of a range of colours, the one its number gives it */
-function ownIn(m: Matter, number: number, at: Span): Matter {
-  const { ends, ...rest } = m;
-  const layers = m.layers.map((l) => ({ ...l, matter: ownIn(l.matter, number, at) }));
-  if (!ends) return { ...m, layers };
-  const [least, most] = ends.transmission;
-  if (new Set([...least, ...most]).size > 1)
-    fail('type-mismatch', at, 'A rock takes a plain transmission.', 'Write a plain number, such as 0.');
-  const share = (number * 0.618034) % 1;
-  const [lo, hi] = ends.color;
-  return { ...rest, layers, color: encoded(lo.map((x, i) => x + share * ((hi[i] as number) - x)) as Rgb) };
+const ownIn = (m: Matter, number: number, at: Span): PlainMatter => plainIn(m, 'A rock', at, (number * 0.618034) % 1);
+/** a colour and the light it lets by, each between two, in linear light */
+interface Ended {
+  color: Ends;
+  transmission: Ends;
 }
-type Ended = NonNullable<Matter['ends']>;
 /** What a plant looks like, and all else that those written alike share: its foliage, what that turns to in
  * autumn, if it does, and the share of it that falls; what else its strands and shoots are of. Each is a colour and the
  * light it lets by, between two. */
@@ -2236,8 +2231,7 @@ export interface Look extends Kin {
 }
 /** how many matters a plant may have beside its foliage and its autumn (plant-looks.js) */
 const MORE = 2;
-const endedOf = (m: Matter): Ended =>
-  m.ends ?? { color: [linear(m.color), linear(m.color)], transmission: endsOf(num(m.transmission)) };
+const endedOf = (m: Matter): Ended => ({ color: lightOf(m.color), transmission: lightOf(m.transmission) });
 const alike = (a: Ended | string, b: Ended | string): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** with more, each has patches finer than a far pixel (crates/arising/src/meadow.rs, MOST) */
 const FLOWERS_MOST = 12;
@@ -2262,9 +2256,9 @@ function flowersIn(grass: Obj, path: string, at: Span): Flower[] {
       const m = given(v, n, own);
       const eg = `${n} = mine, with let mine = matter(color(0.63, 0.2, 35°, 1), 0.8, 0.9) above the world`;
       if (m?.t !== 'matter' || m.layers.length) return wrong(n, `${n} made of one matter`, eg);
-      if (!m.ends) return { color: [linear(m.color), linear(m.color)], transmission: m.transmission };
-      if (new Set(m.ends.transmission.flat()).size > 1) return wrong(n, `${n} with a plain transmission`, eg);
-      return { color: m.ends.color, transmission: m.ends.transmission[0][0] };
+      const { color, transmission } = endedOf(m);
+      if (new Set(transmission.flat()).size > 1) return wrong(n, `${n} with a plain transmission`, eg);
+      return { color, transmission: transmission[0][0] };
     };
     const petalCount = share('petalCount', [1, 10], '5');
     if (!Number.isInteger(petalCount)) return wrong('petalCount', 'a whole number of petals', 'petalCount = 5');
@@ -2280,7 +2274,7 @@ function flowersIn(grass: Obj, path: string, at: Span): Flower[] {
   });
 }
 /** what a stand of grass is: its blades' matter, one with nothing on it */
-function bladesOf(v: Obj, path: string, at: Span): Matter {
+function bladesOf(v: Obj, path: string, at: Span): PlainMatter {
   const m = matterIn(v, 'matter', 'Grass', at);
   return m.layers.length
     ? wrongIn(
@@ -2676,14 +2670,13 @@ function lookOf(o: Obj, one: Obj, closed: string[], from: Span): { program: stri
       apart = before;
     }
   };
-  const lightIn = (of: string): Num[] => ['x', 'y', 'z'].map((k) => onChip(`${of}.${k}`, 'none'));
-  const ends = (a: string, b: string): Colors => ({
-    ...{ t: 'colors', lo: [0, 0, 0], hi: [0, 0, 0], of: [lightIn(a), lightIn(b)] },
+  const lightIn = (of: string): Color => colour(['x', 'y', 'z'].map((k) => onChip(`${of}.${k}`, 'none')));
+  const paint = (n: string): Matter => ({
+    ...{ t: 'matter', roughness: LEAF_ROUGHNESS, layers: [] },
+    color: [lightIn(`${n}.from_`), lightIn(`${n}.to`)],
+    transmission: [lightIn(`${n}.letsFrom`), lightIn(`${n}.letsTo`)],
   });
-  const paint = (n: string): Matter =>
-    openMatter(LEAF_ROUGHNESS, ends(`${n}.from_`, `${n}.to`), ends(`${n}.letsFrom`, `${n}.letsTo`));
-  const vec = (v: Value | undefined): string =>
-    `vec3f(${(v?.t === 'color' ? lightOf(v) : [v as Num]).map(codeOf).join(', ')})`;
+  const vec = (v: Value | undefined): string => `vec3f(${(v as Color).of.map(codeOf).join(', ')})`;
   const program = chipProgramOf(() => {
     const own = Object.fromEntries(closed.map((n) => [n, notOnChip(`its plant's ${n}`)]));
     const its = { ...own, height: onChip('height', 'length'), foliage: paint('foliage'), autumn: paint('autumn') };
@@ -2849,7 +2842,7 @@ const AGES = [1, 90] as const;
 function personOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
   const pose = valueIn(v, 'pose', at, wrong) as string;
   if (lookup(v, 'number')) wrong('number', 'no number, as nothing about them is drawn by one', 'no number in it');
-  const matter = (n: 'skin' | 'clothes'): Matter => {
+  const matter = (n: 'skin' | 'clothes'): PlainMatter => {
     const m = given(v, n, at);
     return m?.t === 'matter'
       ? plainIn(m, `A person's ${n}`, v.members.get(n)?.span ?? at)
@@ -3405,7 +3398,7 @@ function placedProfile(v: Obj, path: string, own: Span, from: Spot): Rock | unde
       x: from.x + where.x,
       z: from.z + where.z,
       number,
-      matter: ownIn(matterIn(v, 'matter', path, own), number, own),
+      matter: matterIn(v, 'matter', path, own),
     };
   }
 
@@ -3418,7 +3411,7 @@ export interface Standing {
   x: number;
   z: number;
   height: number;
-  matter: Matter;
+  matter: PlainMatter;
 }
 function standingWords(v: Obj, path: string, own: Span, from: Spot): Standing | undefined {
   if (takesPart(v) !== 'words') return undefined;
@@ -3521,7 +3514,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const forms = formsOf(scene, at);
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
-  const plain = (o: Obj, what: string): Matter => matterIn(o, 'matter', what, at);
+  const plain = (o: Obj, what: string): PlainMatter => matterIn(o, 'matter', what, at);
   const itsMatter = (v: Obj): Matter => {
     const m = given(v, 'matter', at);
     return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
@@ -3663,10 +3656,10 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       return plain(sky, 'The air');
     },
     get horizon() {
-      return get(sky, 'horizon', 'color').rgb;
+      return colourIn(sky, 'horizon', at);
     },
     get zenith() {
-      return get(sky, 'zenith', 'color').rgb;
+      return colourIn(sky, 'zenith', at);
     },
   };
 }

@@ -1,6 +1,7 @@
 // What the rocks' and the words' layers are given of a scene's own: the build writes it into things.json, and the page works
 // it out in the same way for what a line adds to the scene (added.js). And what a scene says that nothing here draws, so that
 // it is refused and never dropped without a word.
+import { lightOf } from '../language/colour.ts';
 import { type Ends, type Grown, type Look, type Matter, type Obj, straysIn, type World } from '../language/eval.ts';
 import { Mistake } from './mistake.ts';
 
@@ -31,7 +32,10 @@ export function undrawn(scene: Obj): { path: string; line: number; col: number; 
     const help = part ? 'Write it as a part of the world, with its own place, or take it out.' : 'Take it out.';
     return { ...at, problem: `Nothing draws ${path}.`, help };
   });
-  const through = (m: Matter): string => JSON.stringify(m.ends?.transmission ?? m.transmission);
+  const through = (m: Matter): string => {
+    const ends = lightOf(m.transmission);
+    return new Set(ends.flat()).size > 1 ? JSON.stringify(ends) : `${ends[0][0]}`;
+  };
   for (const { path, span, madeFrom, matter, usual } of matters) {
     const uses = USES[madeFrom.find((name) => USES[name]) ?? ''] ?? {};
     const wrong = (problem: string, help: string): void => {

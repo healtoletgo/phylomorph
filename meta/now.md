@@ -22,8 +22,7 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 Orin's changes are in `trial.md` beside that. Shawn chose the way in: the language
 (`later.ts`) writes the graphics code, not `expr.rs`. The language's new forms are live
 (`colour.ts`). A plant's or shoot's `matter` may now be a function
-of the spot (“second try” in `trial.md`). **Shawn: simple ideas far before fewer lines; no line limit for now.** Next: one kind of matter,
-not three (end of `trial.md`), then gold lines on the birch's bark by the pixel, which decide the trial. Then his iPhone.
+of the spot (“second try” in `trial.md`). **Shawn: simple ideas far before fewer lines; no line limit for now.** A matter is one kind inside now, not three. Next: gold lines on the birch's bark by the pixel, which decide the trial. Then his iPhone.
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 
