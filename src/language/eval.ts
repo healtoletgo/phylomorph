@@ -23,6 +23,7 @@ import { BARK_PICTURES, type Kin, type Plant, plantOf, SHOOT_PICTURES } from '..
 import { AIR, VALUES } from '../arising/values.js';
 import type { WhitewaterStroke } from '../arising/whitewater.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
+import { along, colourSum, encoded, linear, partOf, shown, smoothly } from './colour.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
 import {
   add,
@@ -156,7 +157,7 @@ export interface Colors {
   hi: Rgb;
 }
 /** display-encoded sRGB */
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 /**
  * An ordered curve through places, with values at its knots (a width, a depth, a level:
  * any length a knot's form writes beside its `where`). The sea is on its left, the land
@@ -190,7 +191,9 @@ export interface Matter {
 export type Ends = [Rgb, Rgb];
 export interface Color {
   t: 'color';
-  rgb: [number, number, number]; // display-encoded sRGB
+  rgb: Rgb; // display-encoded sRGB
+  /** the same in linear light, of one that was worked out (colour.ts): it may be under 0 or over 1 */
+  of?: Num[];
 }
 export interface Field {
   t: 'field';
@@ -510,6 +513,8 @@ function arith(op: string, left: Value, right: Value, span: Span): Value {
   // places add as steps do: so far east, south and up
   if (l.t === 'place' && r.t === 'place' && (op === '+' || op === '-'))
     return stepped(op === '+' ? 'add' : 'sub', partsOf(l), partsOf(r));
+  const tint = colourSum(op, l, r);
+  if (tint) return tint;
   if (l.t !== 'num' || r.t !== 'num')
     return fail(
       'type-mismatch',
@@ -591,6 +596,24 @@ function applied(f: Fn, args: Value[], at: Span): Value {
     deep--;
   }
 }
+/** a range between two colours, each one that a thing can have */
+function colorsOf(lo: Color, hi: Color, span: Span): Colors {
+  try {
+    return { t: 'colors', lo: shown(lo), hi: shown(hi) };
+  } catch (err) {
+    if (err instanceof FieldError)
+      return fail('bad-call', span, `${err.message}.`, 'Give it another share of the light.');
+    throw err;
+  }
+}
+/** what a matter says of itself, by name */
+function partIn(m: Matter, name: string, span: Span): Value {
+  const part = partOf(m, name);
+  const help = 'Write its color, its roughness or its transmission.';
+  if (!part) return fail('no-member', span, `A matter has no "${name}".`, help);
+  if (!m.layers.length) return part;
+  return fail('no-member', span, 'This is several matters, one on another.', 'Ask one of them for its parts.');
+}
 
 function evalExpr(e: Expr, env: Env): Value {
   switch (e.k) {
@@ -608,6 +631,7 @@ function evalExpr(e: Expr, env: Env): Value {
     }
     case 'member': {
       const o = evalExpr(e.obj, env);
+      if (o.t === 'matter') return partIn(o, e.name, e.span);
       if (o.t !== 'obj') return fail('no-member', e.span, `${describe(o)} has no members.`, 'Only forms have members.');
       const m = lookup(o, e.name);
       if (m?.kind === 'let')
@@ -724,7 +748,7 @@ function evalExpr(e: Expr, env: Env): Value {
     case 'range': {
       const lo = evalExpr(e.lo, env);
       const hi = evalExpr(e.hi, env);
-      if (lo.t === 'color' && hi.t === 'color') return { t: 'colors', lo: lo.rgb, hi: hi.rgb };
+      if (lo.t === 'color' && hi.t === 'color') return colorsOf(lo, hi, e.span);
       if (lo.t !== 'num' || hi.t !== 'num')
         return fail(
           'type-mismatch',
@@ -1020,11 +1044,9 @@ function splineThrough(pts: readonly (readonly [number, number])[], pieces = 12)
   }
   return out;
 }
-const linear = (rgb: Rgb): Rgb => rgb.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)) as Rgb;
-const encoded = (rgb: Rgb): Rgb => rgb.map((x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)) as Rgb;
 /** the two colours, in linear light, that a colour, a share or a range of either lies between */
 function endsOf(v: Value | undefined): Ends {
-  if (v?.t === 'color') return [linear(v.rgb), linear(v.rgb)];
+  if (v?.t === 'color') return [linear(shown(v)), linear(v.rgb)];
   if (v?.t === 'colors') return [linear(v.lo), linear(v.hi)];
   const [lo, hi] = v?.t === 'range' ? [v.lo, v.hi] : [nn(v), nn(v)];
   return [
@@ -1280,19 +1302,25 @@ const NATIVES: [string, Value][] = [
       name: 'smoothstep',
       call: (a, spans, at) => {
         const f = a[2];
-        if (a.length !== 3 || f?.t !== 'field')
-          return fail('bad-call', at, 'smoothstep takes lo, hi and a field.', 'Write smoothstep(0m, 50cm, field).');
+        if (a.length !== 3 || (f?.t !== 'field' && f?.t !== 'num'))
+          return fail(
+            'bad-call',
+            at,
+            'smoothstep takes lo, hi, and a field or a number.',
+            'Write smoothstep(0m, 50cm, field).',
+          );
         for (const k of [0, 1] as const) {
           const v = a[k] as Value;
           if (v.t !== 'num' || v.dim !== f.dim)
             fail(
               'dimension-mismatch',
               spans[k] as Span,
-              `Argument ${k + 1} of smoothstep must be ${f.dim === 'none' ? 'a plain number' : 'a length'} ` +
-                `like its field, found ${describe(v)}.`,
-              f.dim === 'none' ? 'Write a plain number.' : 'Write a length, like 50cm.',
+              `Argument ${k + 1} of smoothstep must be ${DIMS[f.dim]} like its third, found ${describe(v)}.`,
+              'Give all three the same unit.',
             );
         }
+        const ends = a.slice(0, 2) as [Num, Num];
+        if (f.t === 'num' && ends.some((n) => n.code !== undefined)) return smoothly(...ends, f);
         const [lo, hi] = [nn(a[0]), nn(a[1])];
         if (!(hi > lo))
           fail(
@@ -1301,6 +1329,7 @@ const NATIVES: [string, Value][] = [
             `smoothstep needs hi over lo, got ${lo} and ${hi}.`,
             'Write the low end first.',
           );
+        if (f.t === 'num') return smoothly(...ends, f);
         return { t: 'field', dim: 'none', node: smoothstepOf(lo, hi, f.node) };
       },
     },
@@ -1362,11 +1391,28 @@ const NATIVES: [string, Value][] = [
       );
     const plain = color?.t === 'color' && transmission?.t === 'num';
     const made = { t: 'matter' as const, roughness: nn(roughness), layers: [] };
-    if (plain) return { ...made, color: color.rgb, transmission: transmission.v };
+    if (plain) return { ...made, color: shown(color), transmission: transmission.v };
     const ends = { color: endsOf(color), transmission: endsOf(transmission) };
     // (its first end, for what has yet to ask which it has)
     return { ...made, color: encoded(ends.color[0]), transmission: ends.transmission[0][1], ends };
   }),
+  [
+    'along',
+    {
+      t: 'native',
+      name: 'along',
+      call: (a, spans, at) => {
+        const [range, share] = a;
+        if (a.length !== 2 || !range || share?.t !== 'num' || share.dim !== 'none')
+          return fail('bad-call', at, 'along takes a range and a share.', 'Write along(1m..3m, 0.5).');
+        if (!['range', 'colors', 'num', 'color'].includes(range.t)) {
+          const found = `along goes along a range of numbers or of colors, found ${describe(range)}.`;
+          return fail('type-mismatch', spans[0] as Span, found, 'Write 1m..3m, or one color(...)..another.');
+        }
+        return along(range, share);
+      },
+    },
+  ],
   // `under` with `over` laid on it where the ground is steeper than the angle, or higher above the sea than the length,
   // over the softness (a share of it)
   fn('steeper', ['matter', 'matter', 'angle', 'none'], 0, (a) => layered(a, 'slope', (nn(a[2]) * Math.PI) / 180)),
@@ -2897,9 +2943,9 @@ function shownBy(one: Obj, all: Region[]): { shown: Region[] } {
   const regions = all.map(({ x, z, r, on }) => ({
     ...{ x: cm(x), z: cm(z), r: cm(r), on: typeof on === 'number' ? cm(on) : on },
   }));
-  const shown = { shown: regions };
-  whose.set(shown, one);
-  return shown;
+  const its = { shown: regions };
+  whose.set(its, one);
+  return its;
 }
 /** what a form says that can tell its place */
 const PLACED = 'a course and a depth, a level, a place with a height or a radius, or parts that have them';

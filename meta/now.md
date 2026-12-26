@@ -19,7 +19,9 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 
 **The trial has Shawn's yes (2026-12-26): one birch in the wind, from near to far.** It is held to
 `meta/history/2026-12-26-lean-and-loud/iphone-baseline.md`, his iPhone's numbers. Its design, limits and
-Orin's changes are in `trial.md` beside that. Nothing is built: first Shawn chooses the way in (below).
+Orin's changes are in `trial.md` beside that. Shawn chose the way in: the language
+(`later.ts`) writes the graphics code, not `expr.rs`. The language's new forms are live
+(`colour.ts`). Next: the function of the spot, and `later.ts` writing WGSL (part 1 of `trial.md`, with Orin's changes).
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 
@@ -35,8 +37,8 @@ Orin's changes are in `trial.md` beside that. Nothing is built: first Shawn choo
 
 ## Waiting for Shawn
 
-- **The trial's way in:** the language writes the graphics code itself (`later.ts`; Orin and Claude recommend it), or it goes through the Rust
-  kernel (`expr.rs`), as the plan he said yes to has it.
+- **When the trial is done, before any forms move: Rust or TypeScript?** He asked (2026-12-26) to step back then and talk it through as a decision
+  of its own. Bring it to him, whatever the trial shows; don't settle it by drift. The facts are in `trial.md`, “After the trial”.
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
 - Words marked “To choose” at the end of `/vision/`. Whether the hour and weather one leaves are there on return.

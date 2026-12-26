@@ -613,3 +613,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-26 | orin (Opus) | One list of forms: the design, before it is built | 100,586 | vision |
 | 2026-12-26 | orin (Opus) | One list of forms: what was built, against the design | 108,139 | vision |
 | 2026-12-26 | orin (Opus) | The trial, one birch in the wind: the design, before it is built | 114,977 | vision |
+| 2026-12-26 | orin (Opus) | The trial, part 1: the forms the language lacks, before they are built | 109,183 | vision |

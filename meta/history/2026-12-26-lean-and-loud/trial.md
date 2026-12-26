@@ -55,9 +55,9 @@ learned is written here.
 
 Where these differ from the above, these hold. The claims marked * were checked in the code by the lead too.
 
-1. **Open, and Shawn's to choose: the way in.** The design says the kernel, `expr.rs`. Orin says `later.ts`, which would write graphics code as it
-   now writes JavaScript. The evaluator already runs in the page, so a line typed there could make a new matter with no list, decoder or
-   bindings between two languages. Nothing is built until he says.
+1. **The way in: straight from the language** (Shawn, 2026-12-26). `later.ts` writes graphics code as it now writes JavaScript, and `expr.rs` has no
+   part in the trial. A web view is fine for a native app, he said when asked. The evaluator already runs in the page, so a line typed there can make a new matter with no translation between
+   two languages. The cost: two systems write graphics code until the land and sky move over.
 2. **`foliage` and `autumn` stay plain matters.** The function goes in the shoot's own `matter`, with today's as the default in `plant`, since
    `shootOf` serves every plant.
 3. **The language is made able to write it first.*** `smoothstep` takes only fields and `color` only known numbers, and nothing mixes two matters or
@@ -77,3 +77,85 @@ Where these differ from the above, these hold. The claims marked * were checked 
 - **Code:** counted with `wc` over one fixed list (`src/language`, `src/arising`, `crates/arising/src`, `scripts/arising*`), since
   `npm run vision` leaves some of them out. At most 120 new lines for the way in, not 350.
 - **Expression:** also one function typed into the running page, and one on a rock refused by name.
+
+## Part 1: the forms the language lacks
+
+A native app may be a web view (Shawn, 2026-12-26), so the language stays in TypeScript and writes the graphics code.
+
+**What is added**
+
+1. **Colours can be worked with,** in linear light: `a + b`, `a - b`, a colour times a number, a colour times a colour. So the library's own
+   `between(a, b, f)` mixes two colours as it mixes two places, and no word for mixing is needed. What goes over 1 is kept until it is shown.
+2. **A matter's parts can be read:** `foliage.color` and `foliage.transmission`, as a form's inputs are. Where the matter is written with
+   ranges, so are they.
+3. **`along(range, share)`:** the value so far along a range, 0 to 1, of numbers, lengths or colours. The one new function. Today only
+   the hidden table picks a plant's place between two colours.
+4. **`smoothstep(lo, hi, x)`** takes a number as well as a field.
+5. **A shoot's `matter` may be a function of the spot,** `(spot) => matter(…)`.
+6. **`spot`,** for a shoot: `height` (metres over the plant's foot), `upward` (-1 to 1), `falls` (whether this shoot is one that falls), and two chances from
+   0 to 1, the numbers in use today: `chance` (this shoot's) and `plantChance` (its plant's).
+7. **`season`:** `young`, `turned`, `snow`, 0 to 1 each. Readable only inside a function of the spot, since a scene is worked out before its hour is known.
+
+**What today's `shootOf` becomes,** in the library, beside `plant`:
+
+```
+// The part of a number after its whole
+let after = (x) => x - whole(x - 0.5)
+// Leaves: no two shoots as bright, pale while young, turning from the top down in the shoots' own time, white where snow lies.
+let leafy = (of, turned) => (spot) => {
+  let green = along(of.color, spot.plantChance) * (0.6 + 0.8 * spot.chance)
+  let young = if spot.falls then season.young else 0
+  let fresh = between(green, green * 1.55 * color(…), young)
+  let year = if spot.falls then season.turned else high([season.turned, season.snow])
+  let late = 0.8 * (0.55 * after(7.31 * spot.chance) + 0.35 * (1 - low([1, spot.height / height])))
+  let gone = smoothstep(late, late + 0.25, year)
+  let at = after(1.7 * spot.plantChance + 0.45 * spot.chance)
+  let bright = 0.7 + 0.5 * spot.chance
+  let snow = season.snow * smoothstep(-0.1, 0.7, spot.upward + 0.5 * (spot.chance - 0.5))
+  let color = between(fresh, along(turned.color, at) * bright, gone)
+  let lets = between(along(of.transmission, spot.plantChance), along(turned.transmission, at) * bright, gone)
+  matter(between(color, snowWhite, 0.72 * snow), 0.8, lets * (1 - snow))
+}
+```
+
+`plant`'s `foliage` and `autumn` stay as they are. A shoot that says no matter is `leafy(foliage, autumn)`. A shoot of another matter (the reed's
+plume, a needle tuft's bark) writes `leafy(plume, plume)`, for a plain matter now means the same everywhere.
+
+**How it reaches the graphics chip**
+
+- `later.ts` gets a second way of writing: the same steps, with WGSL's names for the sums (`max`, `pow`, `select`, `let`). A colour not known yet
+  is three numbers, as a place is.
+- A plant's own `foliage`, `autumn`, height and plain numbers are left open and read from the table of looks, so all plants whose function is written
+  alike share one piece of code. `Look` gains which one it uses. Lengths and shapes are not touched.
+- The page puts the pieces of code it has in one `switch`, in the two programs that call `shootOf` today. A new one, from a line, rebuilds both
+  beside the running ones, which draw until the new are ready.
+
+**Orin's changes to part 1,** which hold over the sketch:
+
+- `fraction`, not `after`. `spot.season.young`, not a `season` that is there only inside some functions.
+- `plantChance` comes from the plant's place in the list, not its `number`. It stays out of the library's words until that is settled.
+- Today only a plant whose autumn differs from its foliage turns, and only its foliage. The function must say so, or every evergreen shifts.
+- Whether a shoot falls is decided apart from which matter it is of, or a birch with its own function would stop shedding.
+- A function's body can't hold `let` lines. It is a form with one output, read from outside.
+- WGSL's `round` differs from JavaScript's on a tie: write `floor(x + 0.5)`. `random` and `each` have no way to be written there yet: refuse them by name.
+- What a fallen leaf looks like is still read from `autumn` (`falling.js`): a hole, to be told of.
+- A roughness that varies with the spot is refused, for a plant's isn't drawn.
+
+**Built, 26 December:** the sums on colours, `along`, `smoothstep` of a number, and a matter's parts (`src/language/colour.ts`). A colour that would give back
+more light than it gets, or less than none, is refused where a matter is made of it. **Next:** the spot, and the graphics writer.
+
+**The pictures to hold it to:** nine views of today's plants, taken twice. Six repeat within 1 of 255. Three wobble by themselves: the birches on the
+hill (0.04% of pixels), on the shore (0.01%) and the river's trees (0.00%, one place by 43). There the limit is no worse than that.
+
+## After the trial: Rust or TypeScript?
+
+Shawn, 26 December 2026: run the trial in JavaScript, prove that it works, then step back and take this as a decision of its own. It comes
+before step 5, moving the forms over, and whether the trial passes or not.
+
+What is known: Bedrock drew with Rust and `wgpu`, which also runs in native apps. Arising dropped `wgpu` on 19 December, and nobody wrote down a
+decision. Today the language is about 6,700 lines of TypeScript, the page and most of the drawing about 26,800 of JavaScript and TypeScript,
+and the land, sky, light and grass about 5,000 of Rust. An app with a web view can use nearly all of it. One without would need the language,
+the drawing and the input rewritten, though the graphics code could mostly stay.
+
+To find out during the trial, so that the talk has facts: what of the new code would have to be rewritten in Rust, and how long the language takes
+to read a scene and a line on his phone.
