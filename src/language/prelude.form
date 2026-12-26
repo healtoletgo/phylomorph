@@ -220,11 +220,13 @@ let plant = object {
   input needleLitter: Number = 0
   input contents: List
   // What its shoots are of, when they don't say: a function of the spot. A spot has its `height` over the plant's foot,
-  // how much it faces up (`upward`, -1 to 1), its own `chance`, 0 to 1, whether it is one that `turns` or `falls`, and
-  // the `season`: how much is `young`, `turned` and under `snow`, each 0 to 1.
-  input matter: Matter<Spot> = leafy(foliage, autumn)
+  // how much it faces up (`upward`, -1 to 1), its own `chance` and its plant's (`plantChance`), 0 to 1, whether its
+  // plant `turns` and whether it is one that `falls`, and the `season`: how much is `young`, `turned` and under `snow`,
+  // each 0 to 1. (What has fallen is still of its `autumn`, whatever is said here.)
+  input matter: Matter<Spot> = leafy(foliage, autumn, true)
   // Leaves: no two as bright, pale while young, turning from the top down, and white where snow lies on what faces up.
-  let leafy = (of, late) => (spot) => object {
+  // `of` a matter, and `late` in the year, if it `turns`.
+  let leafy = (of, late, turns) => (spot) => object {
     let green = along(of.color, spot.plantChance) * (0.6 + 0.8 * spot.chance)
     let young = if spot.falls then spot.season.young else 0
     let fresh = between(green, 1.55 * (green * color(0.96142, 0.03185, 76.1°, 1)), young)
@@ -232,7 +234,7 @@ let plant = object {
     let year = if spot.falls then spot.season.turned else high([spot.season.turned, spot.season.snow])
     let up = high([0, low([1, spot.height / height])])
     let starts = 0.8 * (0.55 * fraction(7.31 * spot.chance) + 0.35 * (1 - up))
-    let gone = if spot.turns then smoothstep(starts, starts + 0.25, year) else 0
+    let gone = if turns then (if spot.turns then smoothstep(starts, starts + 0.25, year) else 0) else 0
     let at = fraction(1.7 * spot.plantChance + 0.45 * spot.chance)
     let bright = 0.7 + 0.5 * spot.chance
     let holds = spot.season.snow * smoothstep(-0.1, 0.7, spot.upward + 0.5 * (spot.chance - 0.5))
@@ -823,7 +825,7 @@ let reed = plant {
       if own(5) < 0.25 then [] else shoot {
         where = at(1) + place(bearing, -0.07 * tuft, -0.2 * tuft)
         toward = place(bearing, 35cm, 1m)
-        matter = leafy(plume, plume)
+        matter = leafy(plume, plume, false)
         length = tuft
         starts = 0.96 * tall
       }

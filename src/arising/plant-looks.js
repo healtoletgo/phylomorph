@@ -24,7 +24,7 @@ const shootsOf = ({ matter, more }) => [
   ...more.map((one) => (typeof one === 'string' ? one : undefined)),
 ];
 /** Each way that shoots look, once. @param {Look[]} looks @returns {string[]} */
-export const leavesIn = (looks) => [...new Set(looks.flatMap(shootsOf).filter((one) => one !== undefined))];
+export const leavesIn = (looks) => [...new Set(looks.flatMap(shootsOf).flatMap((one) => one || []))];
 
 /** @param {Look[]} looks @param {number} room how many it is to hold @param {string[]} leaves the ways its program has */
 export function looksIn(looks, room, leaves) {
@@ -74,8 +74,7 @@ ${lines}
 fn shootOf(look: u32, matter: u32, shoot: f32, own: f32, up: f32, height: f32, faces: f32, season: Season) -> Shoot {
   let first = looks[look].paints[0];
   let then = looks[look].paints[1];
-  let turns = looks[look].turns > 0.0 && matter == 0u;
-  let spot = Spot(up, faces, shoot, own, turns, sheds(look, matter, shoot));
+  let spot = Spot(up, faces, shoot, own, looks[look].turns > 0.0, sheds(look, shoot));
   switch i32(looks[look].shoots[matter]) {
 ${leaves.map((_, i) => `    case ${i}: { return shoot${i}(first, then, height, spot, season); }`).join('\n')}
     default: { return Shoot(vec3f(1.0, 0.0, 1.0), vec3f(0.0)); }   // (none has another number: it would show)

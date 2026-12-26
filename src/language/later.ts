@@ -159,13 +159,17 @@ class Unknown implements Num {
   }
 }
 const unknown = (code: string, dim: Dim, deep: number): Num => new Unknown(code, dim, deep);
+/** the code of what isn't known yet: only the program it was made for has it */
+const codeIn = ({ code = '', on }: { code?: string; on?: boolean }): string => {
+  if (on === chip) return code;
+  notSettled();
+  throw new FieldError('This is known only as each one is made, and is asked for on the graphics chip');
+};
+/** the largest number the graphics chip has */
+const CHIP_MOST = 3.4e38;
 export const codeOf = (n: Num): string => {
-  if (n.code !== undefined) {
-    if ((n as Unknown).on === chip) return n.code;
-    notSettled();
-    throw new FieldError('This number is known only as each one is made, and is asked for on the graphics chip');
-  }
-  if (chip && !Number.isFinite(n.v))
+  if (n.code !== undefined) return codeIn(n);
+  if (chip && !(Math.abs(n.v) < CHIP_MOST))
     throw new FieldError(`This is worked out on the graphics chip, and can't be ${n.v}`);
   const said = chip && Number.isInteger(n.v) && Math.abs(n.v) < 1e15 ? n.v.toFixed(1) : `${n.v}`;
   return n.v < 0 ? `(${said})` : said;
@@ -202,6 +206,7 @@ export function worked(op: Sum | 'mix' | 'share' | 'count', dim: Dim, ...of: Num
 const open = (code: string, ...of: { deep?: number }[]): Bool => ({
   t: 'bool',
   code: `(${code})`,
+  on: chip,
   deep: Math.max(...of.map((one) => one.deep ?? 0)),
   get v(): boolean {
     notSettled();
@@ -210,12 +215,12 @@ const open = (code: string, ...of: { deep?: number }[]): Bool => ({
 });
 export const compared = (op: string, a: Num, b: Num): Bool =>
   open(chip ? `${codeOf(a)}${op}${codeOf(b)}` : `w.sure(${codeOf(a)})${op}w.sure(${codeOf(b)})`, a, b);
-const testOf = (a: Bool): string => a.code ?? `${a.v}`;
+const testOf = (a: Bool): string => (a.code === undefined ? `${a.v}` : codeIn(a));
 export const both = (a: Bool, b: Bool): Bool => open(`${testOf(a)}&&${testOf(b)}`, a, b);
 export const not = (a: Bool): Bool => open(`!${testOf(a)}`, a);
 /** One of two numbers, by a test that isn't known yet. */
-export const picked = ({ code = '', deep = 0 }: Bool, a: Num, b: Num): Num =>
-  worked('pick', a.dim, unknown(code, 'none', deep), a, b);
+export const picked = (test: Bool, a: Num, b: Num): Num =>
+  worked('pick', a.dim, unknown(testOf(test), 'none', test.deep ?? 0), a, b);
 
 /** A place from numbers: its own, if all are known. */
 export function placed(x: Num, z: Num, h: Num | undefined): Place {

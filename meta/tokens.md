@@ -615,3 +615,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-26 | orin (Opus) | The trial, one birch in the wind: the design, before it is built | 114,977 | vision |
 | 2026-12-26 | orin (Opus) | The trial, part 1: the forms the language lacks, before they are built | 109,183 | vision |
 | 2026-12-26 | orin (Opus) | The trial, part 1: what the first try built, against the design | 152,440 | vision |
+| 2026-12-26 | orin (Opus) | The trial, part 1: what the second try built, before it is published | 139,039 | vision |

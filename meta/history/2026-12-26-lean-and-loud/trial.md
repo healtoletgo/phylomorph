@@ -191,7 +191,20 @@ decides nothing.
 - **Typed on the page:** three birches of their own look stood after 1.3, 0.5 and 0.5 s, the longest frame 17 ms. The tree in the water changes its program
   at the same moment as the light does.
 - **Code:** about 260 lines more in all for this step, where the first try had 178. The refusals and the trying are most of the difference.
-- **Still open:** what falls keeps the colours of `autumn` whatever the function says (`falling.js`). `plantChance` is not settled as a word.
+- **Speed on this Mac:** three runs each, in turn: plants 0.88 ms before and 0.91 now, the whole picture 4.95 and 4.97, all there after 1.1 s in both.
+  Reading the scene the first time takes 1.2 s here, 0.2 more than before, for the tries; reading it again takes 32 ms, as before.
+- **Still open:** what falls keeps the colours of `autumn` whatever the function says (`falling.js`); the library says so. `plantChance` is not settled
+  as a word.
+
+**Orin's review of it:** the form is as ruled and the design is sound. Four faults were mended before it was published: a yes or no of the plant's own got into
+the chip's program; a plant that shared a program wasn't tried at its own height; a `matter` nothing uses was taken without a word; a shoot with its own look
+stopped falling. Then, for fewer ideas:
+
+1. **Before the gold lines: one kind of matter.** It has three shapes inside (plain, between two ends, not yet known). A roughness and two ranges of colours
+   say all three, for a number already knows whether it is known.
+2. **With them or after: one list of looks in a plant,** where a plain matter is a function that is the same everywhere.
+3. **The words for a spot on a strand, proposed:** `around` (an angle from a fixed bearing, the one new word), `width`, and `finest`, the smallest
+   length worth drawing there. To decide first: is the matter the paint under the bark's picture, or the last colour? Orin says under.
 
 ## After the trial: Rust or TypeScript?
 

@@ -22,8 +22,8 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 Orin's changes are in `trial.md` beside that. Shawn chose the way in: the language
 (`later.ts`) writes the graphics code, not `expr.rs`. The language's new forms are live
 (`colour.ts`). A plant's or shoot's `matter` may now be a function
-of the spot (“second try” in `trial.md`). **Shawn: simple ideas far before fewer lines; no line limit for now.** Next: a fresh Orin's
-review of what was built, speed old against new, then gold lines on the birch's bark by the pixel, which decide the trial.
+of the spot (“second try” in `trial.md`). **Shawn: simple ideas far before fewer lines; no line limit for now.** Next: one kind of matter,
+not three (end of `trial.md`), then gold lines on the birch's bark by the pixel, which decide the trial. Then his iPhone.
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 
@@ -48,7 +48,7 @@ review of what was built, speed old against new, then gold lines on the birch's 
 
 Claude, the lead, on the trial, in the main checkout. What was settled: **the old demos are frozen (Shawn, 2026-12-26); Arising shares no code with them (taking a copy is fine) and is
 never held back by them.** Their sources, and Arising's four first scenes, are in `archive/2026-12-26-demos/`.
-Any form with a place can have `touched` (`formsOf` in `eval.ts`, `holding` in `touched.js`, `answers.js`), and attention can rest on it.
+Any form with a place can have `touched` (`formsOf` in `eval.ts`, `answers.js`), and attention can rest on it.
 In the estuary the seed, the river and `birchNear` answer (Shawn's yes, 2026-12-26); the last two rest attention there.
 
 ## Messages

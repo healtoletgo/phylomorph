@@ -129,6 +129,8 @@ export interface Bool {
   /** not known yet: how the program asks it, and which loop that is in */
   code?: string;
   deep?: number;
+  /** whether that is the graphics chip's program */
+  on?: boolean;
 }
 export interface List {
   t: 'list';
@@ -338,8 +340,8 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Form: (v) => v.t === 'obj',
 };
 function checkType(t: TypeRef, v: Value, at: Span): void {
-  // (what is of a spot may be a function of it)
-  if (t.arg?.name === 'Spot' && v.t === 'fn') return;
+  // (a matter that is of a spot may be a function of it)
+  if (t.name === 'Matter' && t.arg?.name === 'Spot' && v.t === 'fn') return;
   const ok = KINDS[t.name];
   if (!ok)
     fail('unknown-type', t.span, `"${t.name}" is not a type.`, `The types are ${Object.keys(KINDS).join(', ')}.`);
@@ -2229,7 +2231,7 @@ export interface Look extends Kin {
   leafFall: number;
   /** what else its strands are of, and how its other shoots look */
   more: (Ended | string)[];
-  /** how its shoots look, as lines of a program for the graphics chip (lookOf) */
+  /** how its shoots look, as lines of a program for the graphics chip (lookOf); empty: each says for itself */
   matter: string;
 }
 /** how many matters a plant may have beside its foliage and its autumn (plant-looks.js) */
@@ -2352,7 +2354,7 @@ function thingOf(
   spot?: Spot,
   from: Spot = EYE,
 ):
-  | { plant: Grown; trunkWidth: TrunkWidth }
+  | { plant: Grown; trunkWidth: TrunkWidth; tries: Tries }
   | { rock: Omit<Rock, 'matter'> }
   | { person: Person }
   | { seed: Seed }
@@ -2389,7 +2391,7 @@ function thingOf(
       `its crown to begin below its top: crownBase is ${crownBase.v} m, and height ${height} m`,
       `crownBase = ${Number((height / 4).toPrecision(2))}m`,
     );
-  const { look, given: own, trunkWidth } = madeOf(v, at, wrong);
+  const { look, given: own, trunkWidth, tries } = madeOf(v, at, wrong);
   const one = {
     kind,
     x,
@@ -2403,7 +2405,8 @@ function thingOf(
   };
   const plant = { ...one, trunkWidth: trunkWidth(one) };
   tried(plant, at);
-  return { plant, trunkWidth };
+  tries(plant.height);
+  return { plant, trunkWidth, tries };
 }
 /** the plants drawn once already, by their programs and what these were run with: so many are remembered */
 const drawnOnce = new Map<string, Set<string>>();
@@ -2469,7 +2472,7 @@ function piecesFrom(
   /** which of the plant's matters a piece is of: its foliage, if it says nothing; a strand lets no light by */
   const matter = (o: Obj, solid: boolean): number => {
     const says = lookup(o, 'matter')?.expr;
-    const its = solid && says ? matterOf(o, 'matter', from) : ((says && dressed(o)) ?? foliage);
+    const its = (solid ? says && matterOf(o, 'matter', from) : dressed(o)) ?? foliage;
     const at_ = lookup(o, 'matter')?.span ?? from;
     if (solid && typeof its !== 'string' && its.transmission.flat().some((x) => x !== 0))
       fail(
@@ -2591,6 +2594,8 @@ function piecesFrom(
 interface Written {
   program: string;
   matter: string;
+  /** what tries each of its looks, by its program */
+  tries: Map<string, Tries>;
   trunk: (one: Record<string, number>, w: typeof WORK) => number;
   more: Look['more'];
 }
@@ -2629,15 +2634,16 @@ function writtenOnce(
 }
 /** the roughness a shoot is drawn with */
 const LEAF_ROUGHNESS = 0.8;
+type Tries = (height: number) => void;
 /** how many spots a look is tried at, to find what makes no sense before it is on the graphics chip, which can't say */
 const TRIED = 64;
 /**
  * How a shoot looks, from the `matter` of `o`, itself or its plant `one`: lines of a program for the graphics chip,
  * which give its colour and the light it lets by. Its plant's height, foliage and autumn have names there
  * (plant-looks.js), so plants that say the same share them. `closed`: what else is each plant's own, not to be read
- * there yet.
+ * there yet. And what tries it for a plant so high, in metres.
  */
-function lookOf(o: Obj, one: Obj, closed: string[], height: Num, from: Span): string {
+function lookOf(o: Obj, one: Obj, closed: string[], from: Span): { program: string; tries: Tries } {
   const at = lookup(o, 'matter')?.span ?? from;
   type Give = (name: string, dim: Dim) => Num;
   const seen = (its: Record<string, Value>, give: Give, yes: (name: string) => Bool): (Value | undefined)[] => {
@@ -2663,7 +2669,7 @@ function lookOf(o: Obj, one: Obj, closed: string[], height: Num, from: Span): st
       const eg = 'matter = (spot) => matter(along(foliage.color, spot.chance), 0.8, 0)';
       if (made.t !== 'matter' || made.layers.length)
         return fail('type-mismatch', at, `This gives ${describe(made)} for a spot, and must give one matter.`, eg);
-      if (v.t === 'fn' && made.roughness !== LEAF_ROUGHNESS)
+      if (made.roughness !== LEAF_ROUGHNESS)
         return fail('not-yet', at, 'Nothing draws the roughness of a shoot yet.', `Write ${LEAF_ROUGHNESS} for it.`);
       return ['color', 'transmission'].map((part) => along(partOf(made, part) as Value, plantChance));
     } finally {
@@ -2684,16 +2690,25 @@ function lookOf(o: Obj, one: Obj, closed: string[], height: Num, from: Span): st
     const [color, lets] = seen(its, onChip, askedOnChip);
     return `return Shoot(${vec(color)}, ${vec(lets)});`;
   });
-  for (let i = 0; i < TRIED; i++) {
+  /** the heights that made sense */
+  const tall = new Set<number>();
+  const tryAt = (height: number, i: number): void => {
     // (each of a spot's numbers in its own order, at its ends and between)
     let k = 0;
     const level = (): number =>
       Math.round(4 * ((i * Math.sqrt([2, 3, 5, 7, 11, 13, 17, 19, 23][k++] as number)) % 1)) / 4;
     const known: Give = (n, dim) =>
-      num(n === 'spot.height' ? height.v * level() : n === 'spot.upward' ? 2 * level() - 1 : level(), dim);
-    seen({ height }, known, () => ({ t: 'bool', v: level() > 0.5 }));
-  }
-  return program;
+      num(n === 'spot.height' ? height * level() : n === 'spot.upward' ? 2 * level() - 1 : level(), dim);
+    seen({ height: num(height, 'length') }, known, () => ({ t: 'bool', v: level() > 0.5 }));
+  };
+  return {
+    program,
+    tries(height) {
+      if (tall.has(height)) return;
+      for (let i = 0; i < TRIED; i++) tryAt(height, i);
+      tall.add(height);
+    },
+  };
 }
 /**
  * A plant's `contents` as a program (later.ts) that draws it with a pen, once for all that are written alike: its look,
@@ -2703,7 +2718,7 @@ function madeOf(
   v: Obj,
   at: Span,
   wrong: ReturnType<typeof wrongIn>,
-): { look: Look; given: Record<string, number>; trunkWidth: TrunkWidth } {
+): { look: Look; given: Record<string, number>; trunkWidth: TrunkWidth; tries: Tries } {
   const list = lookup(v, 'contents');
   if (!list?.expr)
     return wrong('contents', 'contents: the strands and shoots it is made of', 'contents = [strand {...}]');
@@ -2724,7 +2739,7 @@ function madeOf(
   const own = memberNames(v)
     .sort()
     .flatMap((n): [string, Num][] => {
-      if (n === 'number' || n === 'contents' || n === 'trunkWidth') return [];
+      if (n === 'number' || n === 'contents' || n === 'trunkWidth' || n === 'matter') return [];
       const x = lookup(v, n)?.kind === 'input' ? given(v, n, at) : undefined;
       if (x?.t === 'num' && !Number.isFinite(x.v))
         return wrong(n, `"${n}" to be a number, and it is ${x.v}`, `${n} = 1`);
@@ -2735,9 +2750,16 @@ function madeOf(
   /** the plant its program is being written for, and how its shoots look */
   let [planted, plain] = [v, ''];
   const closed = ['where', 'number', 'trunkWidth', 'finest', 'slope', ...own.map(([n]) => n)];
+  const looks = new Map<string, Tries>();
   const { draw, number, others, kept } = piecesFrom(from, foliage, (shoot) => {
-    const its = lookOf(shoot, planted, closed, given(v, 'height', at) as Num, from);
-    return its === plain ? undefined : its;
+    // (one that doesn't say is of its plant's own)
+    const says = Boolean(lookup(shoot, 'matter')?.expr);
+    if (!says && plain) return undefined;
+    const { program, tries } = lookOf(says ? shoot : planted, planted, closed, from);
+    looks.set(program, tries);
+    if (says) return program;
+    plain = program;
+    return undefined;
   });
   /** a program of the form with its numbers left open */
   const written = (left: Record<string, Dim>, reads: Set<string>, write: (one: Obj) => void): string =>
@@ -2770,16 +2792,16 @@ function madeOf(
     );
   try {
     const every = { ...open, trunkWidth: 'length', finest: 'length', climbEast: 'none', climbSouth: 'none' } as const;
-    const { trunk, program, ...looks } = writtenOnce(v, open, foliage, (reads) => {
+    const { trunk, program, tries, ...shoots } = writtenOnce(v, open, foliage, (reads) => {
       const wide = written(open, reads, (one) => doing(`return ${number(one, 'trunkWidth', 'length')};`));
       return {
         trunk: new Function('one', 'w', wide) as Written['trunk'],
         program: written(every, reads, (one) => {
-          plain = lookOf(one, one, closed, given(v, 'height', at) as Num, from);
           through(read(one, 'contents', from), (x) => draw(x, '-1'), kept);
         }),
         more: others,
         matter: plain,
+        tries: looks,
       };
     });
     const trunkWidth: TrunkWidth = ({ look: kin, given: its, height, width, crownBase, number: random }) => {
@@ -2792,9 +2814,12 @@ function madeOf(
       ...{ name: text('name'), aboveWater: [water.lo, water.hi], crownTaper: share('crownTaper') },
       ...{ needleLitter: share('needleLitter'), leafFall: share('leafFall'), program, given: numbers(false) },
       // (its autumn is its own foliage: it does not turn)
-      ...{ foliage, ...(!alike(autumn, foliage) && { autumn }), ...looks },
+      ...{ foliage, ...(!alike(autumn, foliage) && { autumn }), ...shoots },
     };
-    return { look, given: numbers(true), trunkWidth };
+    const all: Tries = (height) => {
+      for (const one of tries.values()) one(height);
+    };
+    return { look, given: numbers(true), trunkWidth, tries: all };
   } catch (e) {
     if (e instanceof FieldError) return fail('bad-call', from, `${e.message}.`, 'Work it out from what is known.');
     throw e;
@@ -2898,7 +2923,7 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
     });
     return { of, plants: [], rocks: laid.map(grown) };
   }
-  const { plant, trunkWidth } = thing;
+  const { plant, trunkWidth, tries } = thing;
   const plants = laid.map(({ x, z, number, scale: by }) => {
     const [height, width, crownBase] = [plant.height * by, plant.width * by, plant.crownBase * by];
     const its = Object.fromEntries(Object.entries(plant.given).map(([n, length]) => [n, length * by]));
@@ -2907,7 +2932,11 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
   });
   // (the smallest and the largest are drawn once, as one that is written is)
   const bySize = plants.toSorted((a, b) => a.height - b.height);
-  for (const one of new Set([bySize[0], bySize.at(-1)])) if (one) tried(one, at);
+  for (const one of new Set([bySize[0], bySize.at(-1)]))
+    if (one) {
+      tried(one, at);
+      tries(one.height);
+    }
   return { of, rocks: [], plants };
 }
 const dayOf = (v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): string => {

@@ -190,9 +190,8 @@ struct Piece {
 /** what of a piece its last number says: which picture of bark it has, which of its plant's matters it is of */
 fn barkOf(last: f32) -> u32 { return u32(last / 64.0) & 3u; }
 fn matterOf(last: f32) -> u32 { return u32(last / 256.0); }
-/** What each plant is coloured is the scene's (plant-looks.js). Its foliage is the first of its matters: that alone turns, and
- * falls. Whether a shoot is one of those that fall: */
-fn sheds(look: u32, matter: u32, shoot: f32) -> bool { return matter == 0u && fract(shoot * 13.37) < looks[look].falls; }
+/** What each plant is coloured is the scene's (plant-looks.js). Whether a shoot is one of those that fall: */
+fn sheds(look: u32, shoot: f32) -> bool { return fract(shoot * 13.37) < looks[look].falls; }
 /** how far a shoot of a plant that sheds its leaves is out: each opens in its own week and falls in its own */
 fn opened(shoot: f32, season: Season) -> f32 { return smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf); }`;
 
@@ -353,7 +352,7 @@ fn pieceOf(place: u32) -> u32 {
   if !grownTo(&a, &b, &halves, leaf, limb, plant, bornAt(piece.which.x)) { lit[id.x] = Lit(); return; }
   let season = seasonNow();
   let look = u32(crown.w);
-  if leaf && sheds(look, matter, shoot) {
+  if leaf && sheds(look, shoot) {
     let out = opened(shoot, season);
     if out <= 0.0 { lit[id.x] = Lit(); return; }
     b = a + (b - a) * out;
@@ -725,7 +724,7 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   let a = vec2f(dot(from_.xz, across), from_.y);
   var way = vec2f(dot(vec2f(piece.at_way.w, piece.way_width.y), across), piece.way_width.x);
   var halves = piece.way_width.zw;
-  if leaf && sheds(look, matter, shoot) {
+  if leaf && sheds(look, shoot) {
     let out = opened(shoot, season);
     if out <= 0.0 { return Corner(vec4f(2.0, 2.0, 2.0, 1.0), vec2f(0.0), 0, vec4f(0.0)); }
     way *= out;
