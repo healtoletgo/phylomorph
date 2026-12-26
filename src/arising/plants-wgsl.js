@@ -5,7 +5,7 @@
 import { BARK_M } from './bark-wgsl.js';
 import { MIST } from './mist.js';
 import { NOISE } from './noise.js';
-import { LOOKS_WGSL } from './plant-looks.js';
+import { LEAVES_WGSL, LOOKS_WGSL } from './plant-looks.js';
 import { RING } from './ring.js';
 
 /** a limb no plant in sight has */
@@ -194,36 +194,14 @@ fn matterOf(last: f32) -> u32 { return u32(last / 256.0); }
  * falls. Whether a shoot is one of those that fall: */
 fn sheds(look: u32, matter: u32, shoot: f32) -> bool { return matter == 0u && fract(shoot * 13.37) < looks[look].falls; }
 /** how far a shoot of a plant that sheds its leaves is out: each opens in its own week and falls in its own */
-fn opened(shoot: f32, season: Season) -> f32 { return smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf); }
-struct Shoot { tint: vec3f, lets: vec3f, holds: f32 }   // its colour, what it lets through, how much snow it holds
-/** A shoot now: its phase, its plant's chance, how far up the plant it is, how much it faces up. */
-fn shootOf(look: u32, matter: u32, shoot: f32, own: f32, high: f32, up: f32, season: Season) -> Shoot {
-  let paint = looks[look].paints[matter];
-  var tint = colourOf(paint, own) * (0.6 + 0.8 * shoot);
-  // light that comes through toward the eye, most when the light is behind
-  var lets = letsOf(paint, own);
-  // young leaves are pale and yellow
-  if sheds(look, matter, shoot) { tint = mix(tint, tint * vec3f(1.55, 1.35, 1.1), season.young); }
-  if looks[look].turns > 0.0 && matter == 0u {
-    // (the year's turning ends with it: a shoot that does not fall stays brown while there is snow)
-    let turns_ = select(max(season.turned, season.snow), season.turned, sheds(look, matter, shoot));
-    // in autumn some shoots turn before others, those at the top first
-    let late = 0.55 * fract(shoot * 7.31) + 0.35 * (1.0 - high);
-    let turned_ = smoothstep(late * 0.8, late * 0.8 + 0.25, turns_);
-    let at = fract(1.7 * own + 0.45 * shoot);
-    let bright = 0.7 + 0.5 * shoot;
-    tint = mix(tint, colourOf(looks[look].paints[1], at) * bright, turned_);
-    lets = mix(lets, letsOf(looks[look].paints[1], at) * bright, turned_);
-  }
-  // snow lies on what holds it: the tops of the shoots that face up
-  let holds = season.snow * smoothstep(-0.1, 0.7, up + 0.5 * (shoot - 0.5));
-  return Shoot(mix(tint, vec3f(0.72, 0.76, 0.82), 0.72 * holds), lets, holds);
-}`;
+fn opened(shoot: f32, season: Season) -> f32 { return smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf); }`;
 
-/** Lights every piece in view: `runs` says which (plants.js, visible). @param {number} looks how many */
+/** Lights every piece in view: `runs` says which (plants.js, visible). @param {number} looks how many
+ * @param {string[]} leaves each way their shoots look */
 export const LIT_WGSL = (
   looks,
-) => /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}${LOOKS_WGSL(10, looks)}${TINT}
+  leaves,
+) => /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}${LOOKS_WGSL(10, looks)}${TINT}${LEAVES_WGSL(leaves)}
 @group(1) @binding(9) var<uniform> ring: Ring;
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
 @group(1) @binding(1) var<storage, read> limbs: array<vec4f>;    // its base; 64 x (limbs back to its parent) + length
@@ -390,11 +368,9 @@ fn pieceOf(place: u32) -> u32 {
   var tint: vec3f;
   var through = vec3f(0.0);
   if leaf {
-    let shoots = shootOf(look, matter, shoot, own, clamp((mid.y - foot.y) / plant.height, 0.0, 1.0), piece.on.y, season);
+    let shoots = shootOf(look, matter, shoot, own, mid.y - foot.y, plant.height, piece.on.y, season);
     tint = shoots.tint;
-    let holds = shoots.holds;
-    let lets = shoots.lets;
-    through = lets * (1.0 - holds) * (0.25 + 1.6 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
+    through = shoots.lets * (0.25 + 1.6 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
   } else if picture == -2 && matter == 0u {
     // a blade is straw at its foot and green above, until it dries with the year
     let living = colourOf(looks[look].paints[0], own);
@@ -718,7 +694,11 @@ export const ASIDE = 0.06;
 
 /** A tree's picture for the water, `side` pixels a side (plants-mirrored.js): its own pieces, still and full grown, seen level
  * from the Eye's side (trees.ts, treePictureProgram). `looks`: how many. */
-export const TREE_PICTURE_WGSL = (side, looks) => /* wgsl */ `${PLANT}${LOOKS_WGSL(5, looks)}${TINT}
+export const TREE_PICTURE_WGSL = (
+  side,
+  looks,
+  leaves,
+) => /* wgsl */ `${PLANT}${LOOKS_WGSL(5, looks)}${TINT}${LEAVES_WGSL(leaves)}
 ${PICTURED}
 @group(1) @binding(0) var<storage, read> pieces: array<Piece>;
 @group(1) @binding(1) var<storage, read> plants: array<Plant>;
@@ -756,9 +736,9 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   let least = max(wide, select(0.5, 1.0, leaf) * px);
   var tint = colourOf(looks[look].paints[matter], own) * 0.6;
   if leaf {
-    let high = clamp((a.y + 0.5 * way.y) / plants[u32(tree)].height, 0.0, 1.0);
     // (a tuft is dark beneath and within)
-    tint = shootOf(look, matter, shoot, own, high, piece.on.y, season).tint * mix(0.35, 1.0, smoothstep(-0.7, 0.8, piece.on.y));
+    tint = shootOf(look, matter, shoot, own, a.y + 0.5 * way.y, plants[u32(tree)].height, piece.on.y, season).tint
+      * mix(0.35, 1.0, smoothstep(-0.7, 0.8, piece.on.y));
   }
   let side = normalize(vec2f(way.y, -way.x) + vec2f(1e-5, 0.0));
   let p = a + way * c.y + side * c.x * least;

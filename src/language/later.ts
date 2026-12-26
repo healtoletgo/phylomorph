@@ -29,6 +29,19 @@ const SUMS = {
   pick: (test: string, a: string, b: string) => `${test} ? ${a} : ${b}`,
 };
 type Sum = keyof typeof SUMS;
+const nested = (of: string, a: string[]): string => a.reduce((x, y) => `${of}(${x}, ${y})`);
+/** the same as the graphics chip has them, where they differ (a tie rounds up in both) */
+const ON_CHIP: Partial<Record<Sum, (...a: string[]) => string>> = {
+  high: (...a) => nested('max', a),
+  low: (...a) => nested('min', a),
+  whole: (a) => `floor(${a} + 0.5)`,
+  sin: (a) => `sin(radians(${a}))`,
+  cos: (a) => `cos(radians(${a}))`,
+  power: (a, b) => `pow(${a}, ${b})`,
+  pick: (test, a, b) => `select(${b}, ${a}, ${test})`,
+};
+/** whether the program being written is for the graphics chip */
+let chip = false;
 /** the same ones, for numbers that are known */
 const known = new Map<Sum, (...a: number[]) => number>();
 function sumOf(op: Sum): (...a: number[]) => number {
@@ -134,6 +147,7 @@ class Unknown implements Num {
   readonly dim: Dim;
   readonly code: string;
   readonly deep: number;
+  readonly on = chip;
   constructor(code: string, dim: Dim, deep: number) {
     this.code = code;
     this.dim = dim;
@@ -145,7 +159,17 @@ class Unknown implements Num {
   }
 }
 const unknown = (code: string, dim: Dim, deep: number): Num => new Unknown(code, dim, deep);
-export const codeOf = (n: Num): string => n.code ?? (n.v < 0 ? `(${n.v})` : `${n.v}`);
+export const codeOf = (n: Num): string => {
+  if (n.code !== undefined) {
+    if ((n as Unknown).on === chip) return n.code;
+    notSettled();
+    throw new FieldError('This number is known only as each one is made, and is asked for on the graphics chip');
+  }
+  if (chip && !Number.isFinite(n.v))
+    throw new FieldError(`This is worked out on the graphics chip, and can't be ${n.v}`);
+  const said = chip && Number.isInteger(n.v) && Math.abs(n.v) < 1e15 ? n.v.toFixed(1) : `${n.v}`;
+  return n.v < 0 ? `(${said})` : said;
+};
 
 /** a line of the program, in one of its loops; one that is there already does for both */
 const line = (code: string, deep: number): string => {
@@ -153,7 +177,7 @@ const line = (code: string, deep: number): string => {
   const had = made.get(code);
   if (had) return had;
   const name = `v${names++}`;
-  lines.push({ name, code: `const ${name}=${code};`, uses: namesIn(code) });
+  lines.push({ name, code: `${chip ? 'let' : 'const'} ${name}=${code};`, uses: namesIn(code) });
   made.set(code, name);
   return name;
 };
@@ -166,10 +190,12 @@ export function worked(op: Sum | 'mix' | 'share' | 'count', dim: Dim, ...of: Num
     return { t: 'num', v, dim };
   }
   const deep = Math.max(...of.map((n) => n.deep ?? 0));
+  if (chip && op in WORK)
+    throw new FieldError('This is worked out on the graphics chip, where nothing is drawn by random or counted yet');
   const code =
     op in WORK
       ? `w.${op}(${of.map(codeOf).join()})`
-      : (SUMS[op as Sum] as (...a: string[]) => string)(...of.map(codeOf));
+      : ((chip && ON_CHIP[op as Sum]) || (SUMS[op as Sum] as (...a: string[]) => string))(...of.map(codeOf));
   return unknown(line(code, deep), dim, deep);
 }
 /** A yes or no that isn't known yet. It is worked out where it is asked, and so only if it is. */
@@ -183,23 +209,13 @@ const open = (code: string, ...of: { deep?: number }[]): Bool => ({
   },
 });
 export const compared = (op: string, a: Num, b: Num): Bool =>
-  open(`w.sure(${codeOf(a)})${op}w.sure(${codeOf(b)})`, a, b);
+  open(chip ? `${codeOf(a)}${op}${codeOf(b)}` : `w.sure(${codeOf(a)})${op}w.sure(${codeOf(b)})`, a, b);
 const testOf = (a: Bool): string => a.code ?? `${a.v}`;
 export const both = (a: Bool, b: Bool): Bool => open(`${testOf(a)}&&${testOf(b)}`, a, b);
 export const not = (a: Bool): Bool => open(`!${testOf(a)}`, a);
-/** One of two numbers, or of two places, by a test that isn't known yet; anything else stays a choice (Either). */
-export function settled(v: Value): Value {
-  if (v.t !== 'either') return v;
-  const { code = '', deep = 0 } = v.test;
-  const pick = (a: Num, b: Num): Num => worked('pick', a.dim, unknown(code, 'none', deep), a, b);
-  const yes = settled(v.yes());
-  if (yes.t !== 'num' && yes.t !== 'place') return v;
-  const no = settled(v.no());
-  if (yes.t === 'num' && no.t === 'num' && yes.dim === no.dim) return pick(yes, no);
-  if (yes.t !== 'place' || no.t !== 'place') return v;
-  const [p, q] = [partsOf(yes), partsOf(no)];
-  return placed(pick(p[0], q[0]), pick(p[1], q[1]), pick(p[2] ?? metres(0), q[2] ?? metres(0)));
-}
+/** One of two numbers, by a test that isn't known yet. */
+export const picked = ({ code = '', deep = 0 }: Bool, a: Num, b: Num): Num =>
+  worked('pick', a.dim, unknown(code, 'none', deep), a, b);
 
 /** A place from numbers: its own, if all are known. */
 export function placed(x: Num, z: Num, h: Num | undefined): Place {
@@ -214,7 +230,7 @@ export function placed(x: Num, z: Num, h: Num | undefined): Place {
     h: { get: refuse },
   });
 }
-const metres = (v: number): Num => ({ t: 'num', v, dim: 'length' });
+export const metres = (v: number): Num => ({ t: 'num', v, dim: 'length' });
 export const partsOf = (p: Place): [Num, Num, Num | undefined] =>
   p.of ?? [metres(p.x), metres(p.z), p.h === undefined ? undefined : metres(p.h)];
 
@@ -289,5 +305,33 @@ export function programOf(given: Record<string, Dim>, write: (numbers: Record<st
     return textOf(loops[0] as Block);
   } finally {
     loops = [];
+  }
+}
+
+/** What the graphics chip has by name while it works something out: a number, or a yes or no. */
+export const onChip = (code: string, dim: Dim): Num => unknown(code, dim, 0);
+/** What it hasn't: it is told of by name, wherever it is used. */
+export const notOnChip = (what: string): Num => {
+  const refuse = (): never => {
+    throw new FieldError(`What a shoot is of can't read ${what} yet, only its height`);
+  };
+  return Object.defineProperties({ t: 'num' } as Num, {
+    dim: { get: refuse },
+    code: { get: refuse },
+    v: { get: refuse },
+  });
+};
+export const askedOnChip = (code: string): Bool => open(code);
+/** The program that `write` writes for the graphics chip: lines of WGSL, and then what `write` gives back. */
+export function chipProgramOf(write: () => string): string {
+  // (it may be asked for in the middle of another)
+  const outer = [loops, names, spent] as const;
+  loops = [];
+  chip = true;
+  try {
+    return programOf({}, () => doing(write()));
+  } finally {
+    chip = false;
+    [loops, names, spent] = outer;
   }
 }

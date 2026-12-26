@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after any form with a place could be touched.
+**Written by** Claude, 2026-12-26, on `main`, during the trial.
 
 ## The goal
 
@@ -21,19 +21,20 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 `meta/history/2026-12-26-lean-and-loud/iphone-baseline.md`, his iPhone's numbers. Its design, limits and
 Orin's changes are in `trial.md` beside that. Shawn chose the way in: the language
 (`later.ts`) writes the graphics code, not `expr.rs`. The language's new forms are live
-(`colour.ts`). Next: the function of the spot, and `later.ts` writing WGSL (part 1 of `trial.md`, with Orin's changes).
+(`colour.ts`). A plant's or shoot's `matter` may now be a function
+of the spot (“second try” in `trial.md`). **Shawn: simple ideas far before fewer lines; no line limit for now.** Next: a fresh Orin's
+review of what was built, speed old against new, then gold lines on the birch's bark by the pixel, which decide the trial.
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 
 ## What is known
 
-- The direction is right. Under 12,000 lines isn't reachable with today's features: about 45,000 to 48,000 now, some 32,000 after.
+- Under 12,000 lines isn't reachable with today's features: about 45,000 to 48,000 now, some 32,000 after.
 - The four steps hold for solid forms, not for clouds, mist, halos, becoming or far leaves.
 - `expr.rs` and `lower.rs` are the start of the kernel. A fresh one would be a sixth system.
 - Rocks and people cost next to nothing to draw. The meadow, land, plants and clouds are where the time goes.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running
   (beside a test run the meadow came out 0.2% different).
-- Merging inside today's code made it general, not smaller: the evaluator grew from 3,580 lines to 4,442.
 
 ## Waiting for Shawn
 
@@ -45,7 +46,7 @@ Orin's changes are in `trial.md` beside that. Shawn chose the way in: the langua
 
 ## At work
 
-Nobody. What was settled: **the old demos are frozen (Shawn, 2026-12-26); Arising shares no code with them (taking a copy is fine) and is
+Claude, the lead, on the trial, in the main checkout. What was settled: **the old demos are frozen (Shawn, 2026-12-26); Arising shares no code with them (taking a copy is fine) and is
 never held back by them.** Their sources, and Arising's four first scenes, are in `archive/2026-12-26-demos/`.
 Any form with a place can have `touched` (`formsOf` in `eval.ts`, `holding` in `touched.js`, `answers.js`), and attention can rest on it.
 In the estuary the seed, the river and `birchNear` answer (Shawn's yes, 2026-12-26); the last two rest attention there.

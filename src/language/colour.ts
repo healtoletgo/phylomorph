@@ -2,9 +2,9 @@
 // does. So twice a colour is twice the light, which looks less than twice as bright. A sum may go under 0 or over 1
 // on its way (`a + (b - a) * f` does). What a thing is made of may not: that is asked where a matter or range is made.
 
-import type { Color, Ends, Matter, Num, Range, Rgb, Value } from './eval.ts';
+import type { Color, Colors, Ends, Matter, Num, Rgb, Value } from './eval.ts';
 import { FieldError } from './field.ts';
-import { worked } from './later.ts';
+import { metres, picked, placed, partsOf as placesOf, worked } from './later.ts';
 
 export const linear = (rgb: Rgb): Rgb =>
   rgb.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)) as Rgb;
@@ -12,7 +12,7 @@ export const encoded = (rgb: Rgb): Rgb =>
   rgb.map((x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)) as Rgb;
 const plain = (v: number): Num => ({ t: 'num', v, dim: 'none' });
 /** its red, green and blue, in linear light */
-const partsOf = (c: Color): Num[] => c.of ?? linear(c.rgb).map(plain);
+export const partsOf = (c: Color): Num[] => c.of ?? linear(c.rgb).map(plain);
 
 /** A colour from its three numbers, in linear light. */
 function colour(of: Num[]): Color {
@@ -64,6 +64,11 @@ export function along(range: Value, share: Num): Value {
   };
   if (range.t === 'range') return mix(range.lo, range.hi, range.dim);
   if (range.t !== 'colors') return range;
+  if (range.of) {
+    const [from, to] = range.of;
+    const [a, b] = [colour(from), colour(to)];
+    return colourSum('+', a, colourSum('*', colourSum('-', b, a) as Color, share) as Color) as Color;
+  }
   const [lo, hi] = [linear(range.lo), linear(range.hi)];
   return colour(lo.map((x, i) => mix(x, hi[i] as number, 'none')));
 }
@@ -74,17 +79,45 @@ export function smoothly(lo: Num, hi: Num, x: Num): Num {
   const bend = worked('sub', 'none', plain(3), worked('mul', 'none', plain(2), t));
   return worked('mul', 'none', worked('mul', 'none', t, t), bend);
 }
-const spanOf = ([lo, hi]: Ends): Value => {
-  const grey = [lo, hi].every(([r, g, b]) => r === g && g === b);
-  if (grey) return lo[0] === hi[0] ? plain(lo[0]) : ({ t: 'range', lo: lo[0], hi: hi[0], dim: 'none' } as Range);
-  return { t: 'colors', lo: encoded(lo), hi: encoded(hi) };
-};
-/** What a matter says of itself, by the name of its part; undefined: it has no such part. */
+const spanOf = ([lo, hi]: Ends): Color | Colors =>
+  lo.every((x, i) => x === hi[i])
+    ? { t: 'color', rgb: encoded(lo) }
+    : { t: 'colors', lo: encoded(lo), hi: encoded(hi) };
+const grey = (x: number): Rgb => [x, x, x];
+/** What a matter says of itself, by the name of its part; undefined: it has no such part. The light it lets by is a
+ * colour, a grey one where it was written as a number. */
 export function partOf(m: Matter, name: string): Value | undefined {
   if (name === 'roughness') return plain(m.roughness);
-  if (name === 'transmission') return m.ends ? spanOf(m.ends.transmission) : plain(m.transmission);
-  if (name !== 'color') return undefined;
-  if (!m.ends) return { t: 'color', rgb: m.color };
-  const [lo, hi] = m.ends.color.map(encoded) as [Rgb, Rgb];
-  return lo.every((x, i) => x === hi[i]) ? { t: 'color', rgb: lo } : { t: 'colors', lo, hi };
+  if (name !== 'color' && name !== 'transmission') return undefined;
+  if (m.open) return m.open[name];
+  if (m.ends) return spanOf(m.ends[name]);
+  return { t: 'color', rgb: name === 'color' ? m.color : encoded(grey(m.transmission)) };
+}
+/** A matter some of whose numbers aren't known yet: what asks it for them is told so. */
+export const openMatter = (roughness: number, color: Color | Colors, transmission: Color | Colors | Num): Matter => ({
+  ...{ t: 'matter', roughness, layers: [], transmission: 0, open: { color, transmission } },
+  get color(): Rgb {
+    return color.t === 'color' ? color.rgb : color.lo;
+  },
+});
+/** whether any of a colour's, or a share's, numbers isn't known yet */
+export const isUnknown = (v: Value | undefined): boolean =>
+  v?.t === 'num'
+    ? v.code !== undefined
+    : (v?.t === 'color' || v?.t === 'colors') && Boolean(v.of?.flat().some((n) => n.code !== undefined));
+/** One of two numbers, places or colours, by a test that isn't known yet; anything else stays a choice (Either). */
+export function settled(v: Value): Value {
+  if (v.t !== 'either') return v;
+  const pick = (a: Num, b: Num): Num => picked(v.test, a, b);
+  const yes = settled(v.yes());
+  if (yes.t !== 'num' && yes.t !== 'place' && yes.t !== 'color') return v;
+  const no = settled(v.no());
+  if (yes.t === 'num' && no.t === 'num' && yes.dim === no.dim) return pick(yes, no);
+  if (yes.t === 'color' && no.t === 'color') {
+    const b = partsOf(no);
+    return colour(partsOf(yes).map((n, i) => pick(n, b[i] as Num)));
+  }
+  if (yes.t !== 'place' || no.t !== 'place') return v;
+  const [p, q] = [placesOf(yes), placesOf(no)];
+  return placed(pick(p[0], q[0]), pick(p[1], q[1]), pick(p[2] ?? metres(0), q[2] ?? metres(0)));
 }

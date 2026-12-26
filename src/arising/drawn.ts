@@ -100,6 +100,11 @@ export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown
   return {
     ...rounded(plant),
     ...{ trunkWidth: Number(trunkWidth.toFixed(4)), ...(Object.keys(given).length > 0 && { given: rounded(given) }) },
-    look: { ...rest, foliage: matter(foliage), ...(autumn && { autumn: matter(autumn) }), more: more.map(matter) },
+    look: {
+      ...rest,
+      foliage: matter(foliage),
+      ...(autumn && { autumn: matter(autumn) }),
+      more: more.map((one) => (typeof one === 'string' ? one : matter(one))),
+    },
   };
 }

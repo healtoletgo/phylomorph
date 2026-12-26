@@ -2,7 +2,7 @@
 // the growth and a leaving make of each; and where a way meets a leaf (plants.js draws them).
 import { ease } from './curves.js';
 import { Mistake } from './mistake.ts';
-import { looksIn, MORE_LOOKS } from './plant-looks.js';
+import { leavesIn, looksIn, MORE_LOOKS } from './plant-looks.js';
 import { together } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { mirroredTrees } from './plants-mirrored.js';
@@ -85,8 +85,9 @@ function growthOf({ plants, starts, late, sizes }, looks, changed) {
  * @param {{context: import('./light.js').LayerContext, gpu: any, laid: any, things: any, land: any, river: any}} given
  * @param {(table: GPUBuffer, lists: any, held: any, looks: GPUBuffer) => {sway: any, light: any, shadeGroup: GPUBindGroup}} drawn
  *   what draws them, made again whenever there are others
+ * @param {(leaves: string[]) => Promise<void>} learn makes what draws them know these ways that shoots look
  */
-export function createStand({ context, gpu, laid, things, land, river }, drawn) {
+export function createStand({ context, gpu, laid, things, land, river }, drawn, learn) {
   const { device, shade } = context;
   const { STORAGE, UNIFORM, COPY_DST, COPY_SRC } = GPUBufferUsage;
   /** @param {string} label @param {any} data @param {number} usage */
@@ -99,7 +100,9 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn) 
   const ways = things.looks.length + MORE_LOOKS;
   /** how the plants look, the file's and then what is added @type {import('./plant-looks.js').Look[]} */
   let known = [...things.looks];
-  const looks = buffer("Arising plants' looks", looksIn(known, ways), UNIFORM);
+  /** each way their shoots look, as the programs have them */
+  let leaves = leavesIn(known);
+  const looks = buffer("Arising plants' looks", looksIn(known, ways, leaves), UNIFORM);
   const files = /** @type {Record<string, any>} */ ({ pieces: all.data, wood: wood.numbers, limbs: laid.limbs });
   const labels = Object.entries({ pieces: 'Arising plant pieces', wood: 'Arising wood', limbs: 'Arising limbs' });
   /** @type {Record<string, GPUBuffer>} */
@@ -187,6 +190,7 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn) 
     },
     ...{ held, looks, ways },
     known: () => known,
+    leaves: () => leaves,
     /** Stands these beside the file's own, in place of those added before, or changes nothing. Whether the water may show
      * others than it did. @param {any[]} added */
     async add(added) {
@@ -203,12 +207,19 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn) 
           next = together(asLaid, more);
           shows ||= mirroredTrees(more, land, river.levels).length > 0;
         }
+        const every = leavesIn(known);
+        if (every.some((one) => !leaves.includes(one))) {
+          // (the programs that have it are made beside those that draw)
+          await learn(every);
+          leaves = every;
+          shows = true;
+        }
       } catch (error) {
         known = knew;
         throw error;
       }
       if (gone) return false;
-      device.queue.writeBuffer(looks, 0, looksIn(known, ways));
+      device.queue.writeBuffer(looks, 0, looksIn(known, ways, leaves));
       follow(next.more);
       now.free();
       now = made(next);

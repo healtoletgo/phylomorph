@@ -51,7 +51,8 @@ test('a place along a range, and smoothstep of a number', () => {
 });
 test('a matter tells its parts', () => {
   near('along(leaf.color, 0)', 'a');
-  near('along(leaf.transmission, 0.5)', '0.3');
+  // (a share of the light is a grey, 0.3 of white)
+  near('along(leaf.transmission, 0.5)', 'color(1, 0, 0°, 1) * 0.3');
   near('leaf.roughness', '0.8');
   refused('leaf.shine', /no "shine"/);
   refused('steeper(leaf, leaf, 30°, 0.1).color', /several matters/);

@@ -192,6 +192,8 @@ let going = (bearing, rise, long) => place(bearing, 1m, 1m * rise) * (long / 1m 
 // the way.
 let between = (a, b, f) => a + (b - a) * f
 let bent = (a, bend, b, at, f) => if f < at then between(a, bend, f / at) else between(bend, b, (f - at) / (1 - at))
+// The part of a number that is over its whole
+let fraction = (x) => x - whole(x - 0.5)
 // Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. Its
 // numbers and lengths may be used there, and what is given to it where it stands: `finest`, the smallest length worth
 // drawing at its distance, and `slope(bearing)`, how many metres the ground climbs that way for each metre.
@@ -217,6 +219,28 @@ let plant = object {
   // how much of the ground beneath it lies under needles, 0 to 1
   input needleLitter: Number = 0
   input contents: List
+  // What its shoots are of, when they don't say: a function of the spot. A spot has its `height` over the plant's foot,
+  // how much it faces up (`upward`, -1 to 1), its own `chance`, 0 to 1, whether it is one that `turns` or `falls`, and
+  // the `season`: how much is `young`, `turned` and under `snow`, each 0 to 1.
+  input matter: Matter<Spot> = leafy(foliage, autumn)
+  // Leaves: no two as bright, pale while young, turning from the top down, and white where snow lies on what faces up.
+  let leafy = (of, late) => (spot) => object {
+    let green = along(of.color, spot.plantChance) * (0.6 + 0.8 * spot.chance)
+    let young = if spot.falls then spot.season.young else 0
+    let fresh = between(green, 1.55 * (green * color(0.96142, 0.03185, 76.1°, 1)), young)
+    // (the turning ends with the year: a shoot that doesn't fall stays brown while there is snow)
+    let year = if spot.falls then spot.season.turned else high([spot.season.turned, spot.season.snow])
+    let up = high([0, low([1, spot.height / height])])
+    let starts = 0.8 * (0.55 * fraction(7.31 * spot.chance) + 0.35 * (1 - up))
+    let gone = if spot.turns then smoothstep(starts, starts + 0.25, year) else 0
+    let at = fraction(1.7 * spot.plantChance + 0.45 * spot.chance)
+    let bright = 0.7 + 0.5 * spot.chance
+    let holds = spot.season.snow * smoothstep(-0.1, 0.7, spot.upward + 0.5 * (spot.chance - 0.5))
+    let tint = between(fresh, along(late.color, at) * bright, gone)
+    let lets = between(along(of.transmission, spot.plantChance), along(late.transmission, at) * bright, gone)
+    let white = between(tint, color(0.91074, 0.01199, 257.45°, 1), 0.72 * holds)
+    output made: Matter = matter(white, 0.8, lets * (1 - holds))
+  }.made
 }
 // A line that narrows and widens through places, each `{ where; width }`. What it contains bends with it in the wind.
 // It starts when the plant has grown `starts`, and is there `pace` later for each metre along it; one that `spreads`
@@ -237,7 +261,7 @@ let shoot = object {
   input where: Place
   input toward: Place
   input length: Length
-  input matter: Matter
+  input matter: Matter<Spot>
   input picture: Text = "needles"
   input outward: Place = place(0°, 0m, 0.8m)
   input starts: Length = 0m
@@ -799,7 +823,7 @@ let reed = plant {
       if own(5) < 0.25 then [] else shoot {
         where = at(1) + place(bearing, -0.07 * tuft, -0.2 * tuft)
         toward = place(bearing, 35cm, 1m)
-        matter = plume
+        matter = leafy(plume, plume)
         length = tuft
         starts = 0.96 * tall
       }

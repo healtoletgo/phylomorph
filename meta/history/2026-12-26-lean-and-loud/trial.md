@@ -147,6 +147,52 @@ more light than it gets, or less than none, is refused where a matter is made of
 **The pictures to hold it to:** nine views of today's plants, taken twice. Six repeat within 1 of 255. Three wobble by themselves: the birches on the
 hill (0.04% of pixels), on the shore (0.01%) and the river's trees (0.00%, one place by 43). There the limit is no worse than that.
 
+## Part 1, first try: 26 December, not published
+
+- **Look: passes on this Mac.** Nine views against the build before: seven within 1 of 255 except one at 12, and two that differed (all plants
+  in spring by 206, the near ones in autumn by 128) came back within 1 when taken again.
+- **Way in: works.** All 11 looks share one piece of code. A birch with its own function, typed on the running page, stood after 1.3 s, a second
+  after 0.5 s, and the longest frame was 17 ms.
+- **Code: missed.** At most 120 new lines were allowed for the way in. This step adds 242 and takes away 64, 178 more in all; with the sums on
+  colours it is 314 more. That is the first of the two tries.
+- **Not as designed.** It was built as a new word on the plant, `leaves = (of, spot) => …`, which no one had reviewed. The design has the function
+  in the shoot's own `matter`, `(spot) => …`, and a shoot can't carry one yet.
+- **Expression: not passed.** A rock given `leaves` takes it without a word, where it must be refused by name. The tree that turns from the foot up was
+  refused, for its `smoothstep` was written high end first; it hasn't been tried the right way round.
+- **Not measured:** the speed, on the Mac or the iPhone, and the opening.
+
+**Orin's review of it: don't publish.**
+
+- **The form for a second try:** no `leaves`. A shoot's and a plant's `matter` may be a function of the spot, declared `Matter<Spot>`; plain `Matter` stays
+  as it is, so a rock refuses a function by its type. `matter` as a declared input must not hide the function `matter(…)`.
+- **Size, estimated:** 133 to 143 net lines at the smallest, about 270 with the sums on colours. So 120 isn't reachable, and “fewer lines in all” fails
+  too, for the table of looks stays.
+- **Wrong without a word:** a colour range given whole comes out black; `autumn.color` on an evergreen, black; a share past 1, a colour many times
+  over, a varying roughness and a root of a negative number are accepted; `1/0` fails as a fault of the page; a tree in the water may show magenta
+  until its program is built; each new function typed stays in the program for good; what falls ignores the function.
+
+**Shawn, 26 December: one more try, at most 150 lines for this step** (the sums on colours not counted). He cares less about the count than about how
+simple the whole is. The other limits stand.
+
+## Part 1, second try: 26 December
+
+**Shawn, during it:** conceptual simplicity comes far before fewer lines, and the line count is no limit for now. So the count below is written down and
+decides nothing.
+
+- **The form:** `matter = (spot) => matter(…)`, on a plant or on one of its shoots, and no new word for it. The library's own look is `leafy(foliage, autumn)`.
+  A rock, `bark` and `foliage` refuse a function by their type.
+- **How it works:** a function is read apart, with the plant's height and colours under the names the graphics chip has. So there is no second plant
+  made to read it from, and what follows from the height follows there too.
+- **What makes no sense is told of when it is written:** each look is tried at 64 spots with real numbers, for the chip can't say. That
+  finds shares past the range, more light than there is, and roots of less than nothing, though not every such mistake there could be. What the
+  chip can't have yet (`random`, the plant's width or number) is refused by name.
+- **A matter's `transmission` is always a colour,** a grey one where a number was written. It was one or the other, which broke a maple.
+- **Look: passes on this Mac.** Eight views within 1 of 255 (two of them when taken again); the shore differs as much as its own two takes do.
+- **Typed on the page:** three birches of their own look stood after 1.3, 0.5 and 0.5 s, the longest frame 17 ms. The tree in the water changes its program
+  at the same moment as the light does.
+- **Code:** about 260 lines more in all for this step, where the first try had 178. The refusals and the trying are most of the difference.
+- **Still open:** what falls keeps the colours of `autumn` whatever the function says (`falling.js`). `plantChance` is not settled as a word.
+
 ## After the trial: Rust or TypeScript?
 
 Shawn, 26 December 2026: run the trial in JavaScript, prove that it works, then step back and take this as a decision of its own. It comes

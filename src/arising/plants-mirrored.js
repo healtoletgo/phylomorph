@@ -68,12 +68,12 @@ export function mirroredTrees({ plants, reach, behind }, { heights, eye }, level
  * The pictures of the trees in the water, once their program is built.
  * @param {import('./light.js').LayerContext} context
  * @param {{laid: any, trees: number[], pieces: GPUBuffer, table: GPUBuffer, leaves: GPUTexture,
- *   looks: GPUBuffer, count: number}} asked the plants as they are
+ *   looks: GPUBuffer, count: number, ways: string[]}} asked the plants as they are
  *   laid (plants-laid.js), which of them, their pieces and their table, the foliage's pictures, and how the plants
- *   look, and how many ways
+ *   look, how many ways, and each way their shoots do
  */
 export async function createMirroredTrees({ device, code, layout, group, stats, pictureValues }, asked) {
-  const { trees, pieces, table, leaves, looks, count } = asked;
+  const { trees, pieces, table, leaves, looks, count, ways } = asked;
   let { laid } = asked;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -89,19 +89,20 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
     ],
   });
   const label = 'Arising trees in the water';
-  const [module, shrink] = await Promise.all([
-    compileWGSL(device, label, code + TREE_PICTURE_WGSL(SIDE, count)),
-    shrinking(device),
-  ]);
   const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
-  const pipeline = await device.createRenderPipelineAsync({
-    label,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
-    vertex: { module, entryPoint: 'vs' },
-    fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm', blend: { color: over, alpha: over } }] },
-    primitive: { topology: 'triangle-strip' },
-  });
-  stats.pipelineBuilds++;
+  /** what pictures them, for plants whose shoots look these ways @param {string[]} known */
+  const built = async (known) => {
+    const module = await compileWGSL(device, label, code + TREE_PICTURE_WGSL(SIDE, count, known));
+    stats.pipelineBuilds++;
+    return device.createRenderPipelineAsync({
+      label,
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+      vertex: { module, entryPoint: 'vs' },
+      fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm', blend: { color: over, alpha: over } }] },
+      primitive: { topology: 'triangle-strip' },
+    });
+  };
+  let [pipeline, shrink] = await Promise.all([built(ways), shrinking(device)]);
   const gpu = allocator(device, stats);
   const texture = pictures(gpu, label, SIDE, trees.length);
   const values = new Float32Array(PICTURED_ROW * trees.length);
@@ -126,6 +127,13 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
   return {
     texture,
     rows,
+    /** Builds what pictures these ways too, and gives what puts it to use. @param {string[]} known */
+    async learn(known) {
+      const next = await built(known);
+      return () => {
+        pipeline = next;
+      };
+    },
     /** The plants have moved to other buffers, with the same places in them. @param {GPUBuffer} drawn @param {GPUBuffer} all
      * @param {any} now them all */
     moved(drawn, all, now) {

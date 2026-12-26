@@ -3,7 +3,7 @@ import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { MORE_LOOKS } from './plant-looks.js';
+import { leavesIn, MORE_LOOKS } from './plant-looks.js';
 import { inOrder } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { createMirroredTrees, mirroredTrees } from './plants-mirrored.js';
@@ -92,10 +92,11 @@ async function buildPlaces(device, stats) {
   return pipeline;
 }
 
-/** @param {import('./light.js').LayerContext} context @param {number} looks how many ways the plants look */
-async function buildLit({ device, code, layout, stats }, looks) {
+/** @param {import('./light.js').LayerContext} context @param {number} looks how many ways the plants look
+ * @param {string[]} leaves each way their shoots do */
+async function buildLit({ device, code, layout, stats }, looks, leaves) {
   const [module, places] = await Promise.all([
-    compileWGSL(device, "Arising plants' light", code + LIT_WGSL(looks)),
+    compileWGSL(device, "Arising plants' light", code + LIT_WGSL(looks, leaves)),
     buildPlaces(device, stats),
   ]);
   const visibility = GPUShaderStage.COMPUTE;
@@ -347,6 +348,8 @@ async function buildShade({ device, shade }) {
   });
   return { shadeLayout, shading };
 }
+const shadedBy = (device, layout, table) =>
+  device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: table } }] });
 
 /**
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
@@ -360,13 +363,13 @@ export async function createPlants(context, { things, land, river }) {
   const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
   const { shade } = context;
   const bark = pictures(gpu, 'Arising bark', BARK_SIDE, BARKS);
-  const [[laid, laidAt], [[pipelines, forSway, forLit, { shadeLayout, shading }], builtAt]] = await Promise.all([
+  const [[laid, laidAt], [[pipelines, forSway, lights, { shadeLayout, shading }], builtAt]] = await Promise.all([
     timed(layPlants({ plants: things.plants, looks: things.looks, ...land, water: river.levels })),
     timed(
       Promise.all([
         createPipelines(context, own),
         buildSway(context),
-        buildLit(context, things.looks.length + MORE_LOOKS),
+        buildLit(context, things.looks.length + MORE_LOOKS, leavesIn(things.looks)),
         buildShade(context),
       ]),
     ),
@@ -382,18 +385,19 @@ export async function createPlants(context, { things, land, river }) {
     pieces: all.first.at(-1),
     drawn: 0,
   };
-  const stand = createStand({ context, gpu, laid, things, land, river }, (table, lists, held, ways) => {
+  let forLit = lights;
+  const drawn = (table, lists, held, ways) => {
     const sway = createSway(context, forSway, {
       ...{ table, limbs: held.limbs, owners: lists.owners, plants: lists.behind.length },
     });
     const light = createLit(context, forLit, { table, sway, looks: ways, ...held });
-    const shadeGroup = device.createBindGroup({
-      layout: shadeLayout,
-      entries: [{ binding: 0, resource: { buffer: table } }],
-    });
-    return { sway, light, shadeGroup };
+    return { sway, light, shadeGroup: shadedBy(device, shadeLayout, table) };
+  };
+  const stand = createStand({ context, gpu, laid, things, land, river }, drawn, async (ways) => {
+    const [light, use] = await Promise.all([buildLit(context, stand.ways, ways), mirrored?.learn(ways)]);
+    forLit = light;
+    use?.();
   });
-  const { looks } = stand;
   const outline = outlineOf(device, gpu, outlines);
   const leaves = await foliageOf(device, gpu, shoots);
   const samplers = [
@@ -514,8 +518,9 @@ export async function createPlants(context, { things, land, river }) {
           pieces: stand.held.pieces,
           table: stand.now.table,
           leaves,
-          looks,
+          looks: stand.looks,
           count: stand.ways,
+          ways: stand.leaves(),
         },
       });
       if (gone) {
