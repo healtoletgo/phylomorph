@@ -4,11 +4,12 @@
 // it keeps only the latest reading. The page asks it in a worker (reader-worker.js), for a scene takes tenths of a second to read.
 import { DiagError, diag } from '../language/diagnostics.ts';
 import { evaluate, isNamed, readLine, worldOf } from '../language/eval.ts';
-import { plantDrawn, rockDrawn, undrawn, wordsDrawn } from './drawn.ts';
+import { formDrawn, plantDrawn, rockDrawn, undrawn, wordsDrawn } from './drawn.ts';
 import { sourceOf } from './said-lines.js';
 
 /** @typedef {import('./kept.js').Part} Part */
-/** @typedef {{words: any[], rocks: any[], plants: any[]}} Added what the layers draw besides the file's */
+/** @typedef {{words: any[], rocks: any[], plants: any[], forms: import('./touched.js').Form[]}} Added what the layers draw
+ * besides the file's, and which of it answers a touch */
 /** @typedef {import('../language/eval.ts').Addition} Addition */
 /** @typedef {import('../language/eval.ts').Weather} Weather */
 /** @template {(...asked: any[]) => any} F @typedef {(...asked: Parameters<F>) => Promise<ReturnType<F>>} Asked */
@@ -80,7 +81,7 @@ export function createReader(source, library) {
       const stray = all.find((one) => !base.undrawn.some((had) => had.path === one.path));
       if (stray) throw mistake(stray.problem, stray.help);
       for (const [name, value] of Object.entries(world)) {
-        if (name === 'words' || name === 'rocks' || name === 'plants' || told(value) === known[name]) continue;
+        if (['words', 'rocks', 'plants', 'forms'].includes(name) || told(value) === known[name]) continue;
         if (name === 'notDrawn')
           throw mistake(`Nothing draws “${last}”.`, 'Write words, a rock, a plant, or a form with a radius.');
         const what = name === 'people' ? 'A person' : `What changes the scene’s ${name}`;
@@ -90,6 +91,7 @@ export function createReader(source, library) {
         words: without(world.words, base.world.words).map(wordsDrawn),
         rocks: without(world.rocks, base.world.rocks).map(rockDrawn),
         plants: without(world.plants, base.world.plants).map(plantDrawn),
+        forms: without(world.forms, base.world.forms).map(formDrawn),
       };
     },
     /** What one of these parts draws by itself. @param {Part[]} parts @param {string} name @returns {any[]} */

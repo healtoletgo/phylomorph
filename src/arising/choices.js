@@ -69,9 +69,9 @@ function seenFrom(change, before, now, bodies) {
 /**
  * @param {{canvas: HTMLCanvasElement, within: Awaited<ReturnType<typeof import('./within.js').createWithin>>,
  *   seeds: Awaited<ReturnType<typeof import('./seed.js').createSeed>>[], play: ReturnType<typeof import('./play.js').createPlay>,
- *   answers: () => {thing: any, name: string, at: [number, number, number], reach: number}[], opens: (thing: any) => Promise<Awaited<ReturnType<typeof import('./seed.js').createSeed>>>,
+ *   answers: () => {form: any, name: string, at: [number, number, number], reach: number}[], opens: (form: any, at: number[]) => Promise<Awaited<ReturnType<typeof import('./seed.js').createSeed>>>,
  *   current: () => any, busy: () => boolean, fail: (error: unknown, action: string) => void}} given `answers`: what answers a
- *   touch, and where it is; `opens`: what a thing grows, made when it is first touched
+ *   touch, and where it is; `opens`: what a form grows, made when it is first touched
  * @returns `press` answers a press at a place of the picture (pixels): whether a seed took it
  */
 export function createChoices({ canvas, seeds, answers, opens, within, play, current, busy, fail }) {
@@ -139,15 +139,12 @@ export function createChoices({ canvas, seeds, answers, opens, within, play, cur
     play.update();
     lay();
   }
-  /** A seed's stone is touched, or what stands for another thing. */
+  /** A seed's stone is touched, or a form that opens into a menu. */
   const touchSeed = (seed) => (seed.touched.menu ? toggle(seed) : act(seed.touched, seed.home));
-  /** A thing is touched: it does what it says. @param {any} thing */
-  function touch(thing) {
-    if (!thing.touched.menu) {
-      const at = answers().find((one) => one.thing === thing)?.at ?? [thing.x, 0, -thing.z];
-      return act(thing.touched, () => at);
-    }
-    opens(thing).then(touchSeed, (error) => fail(error, `Growing what “${thing.touched.name}” opens into`));
+  /** A form is touched: it does what it says. @param {any} form @param {number[]} at where, from the Eye */
+  function touch(form, at) {
+    if (!form.touched.menu) return act(form.touched, () => at);
+    opens(form, at).then(touchSeed, (error) => fail(error, `Growing what “${form.touched.name}” opens into`));
   }
   back.onclick = () => open && toPlant(open);
 
@@ -184,12 +181,17 @@ export function createChoices({ canvas, seeds, answers, opens, within, play, cur
     const scale = canvas.clientWidth / w || 1;
     const used = new Set();
     // (off the screen each keeps its place in the order: pressing it brings the plant into view)
-    for (const { thing, name, at, reach } of all) {
-      used.add(thing.touched);
-      const press = () => touch(thing);
-      const b = button(thing.touched, name, press, () => {});
-      const plant = seeds.find((seed) => seed.touched === thing.touched);
-      if (thing.touched.menu) b.setAttribute('aria-expanded', String(plant?.growth.isOpen() ?? false));
+    for (const { form, name, at, reach } of all) {
+      const { touched } = form;
+      used.add(touched);
+      const b = button(
+        touched,
+        name,
+        () => touch(form, at),
+        () => {},
+      );
+      const plant = seeds.find((seed) => seed.touched === touched);
+      if (touched.menu) b.setAttribute('aria-expanded', String(plant?.growth.isOpen() ?? false));
       const half = (reach * focal(current(), w, h)) / Math.hypot(...at);
       putOver(b, project(current(), at, w, h) ?? [w / 2, h], half, scale);
     }

@@ -58,7 +58,7 @@ async function showSample(canvas, runtime, x, y, way) {
   el('coast-probe').hidden = false;
   for (const animation of pin.getAnimations()) animation.cancel();
   if (!el('still').checked) pin.animate([{ scale: '0.4' }, { scale: '1.6' }, { scale: '1' }], { duration: 420 });
-  return { owner, distance, thing: found.thing };
+  return { owner, distance, form: found.form, at: found.at };
 }
 
 function mountainControls(study, runtime, change, fail) {
@@ -427,7 +427,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     dirty = true;
     schedule();
     const found = await showSample(canvas, runtime, x, y, way);
-    if (found?.thing?.touched) choices?.touch(found.thing);
+    if (found?.form) choices?.touch(found.form, found.at);
     if (!found) return; // (something else was selected, or nothing, before the picture could say what this is)
     const { owner } = found;
     const [az, alt] = angles(way);

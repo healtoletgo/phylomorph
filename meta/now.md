@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after the old demos were frozen.
+**Written by** Claude, 2026-12-26, on `main`, after any form with a place could be touched.
 
 ## The goal
 
@@ -14,7 +14,9 @@ deletes the old way.
 
 ## Next
 
-**The one list of forms** (under “At work”). It is step 1 of the changed plan in `meta/history/2026-12-26-lean-and-loud/README.md`. `/forms/` has the review's results and the changed plan since 2026-12-26: keep its steps true as they are done.
+Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README.md`) are done. Step 2, setting the bar, needs a benchmark on
+Shawn's iPhone; the trial after it needs his yes. Until then: the review's plain faults that need no choice: sound that stops without a
+word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
 
 **Don't build the new kernel** until he says yes to the trial.
 
@@ -32,6 +34,7 @@ deletes the old way.
 
 ## Waiting for Shawn
 
+- What in the estuary should answer a touch: today the seed alone does.
 - Whether to go on to the trial.
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
@@ -40,13 +43,10 @@ deletes the old way.
 
 ## At work
 
-- Claude, main checkout, since 2026-12-26: “clear the ground and make the one list of forms” (steps 0 and 1 of the changed plan).
-  Step 0 is live: the faults, the dead code, refusing what a scene says and nothing draws, and the freeze. **Shawn, 2026-12-26:
-  freeze the old demos; Arising shares no code with them (taking a copy is fine), and is never held back by them.** Every older demo
-  is its last build (5bddeba6), and their sources are in `archive/2026-12-26-demos/`. Arising is one scene now:
-  its four first ones, and the kernel code only they used, are at `/arising-first/` and in the archive. **Step 0 is done.**
-  Step 1: the design is `meta/history/2026-12-26-lean-and-loud/one-list.md`; build it with Orin's changes at its end. Attention
-  already rests on any form with a place (`sightOf` in `regions.js`); touch and the list by path are left. The trial still waits for his yes.
+Nobody. What was settled: **the old demos are frozen (Shawn, 2026-12-26); Arising shares no code with them (taking a copy is fine) and is
+never held back by them.** Their sources, and Arising's four first scenes, are in `archive/2026-12-26-demos/`.
+Any form with a place can have `touched` (`formsOf` in `eval.ts`, `holding` in `touched.js`, `answers.js`), and attention can rest on it.
+The estuary itself only gives it to the seed: what else should answer is Shawn's to say.
 
 ## Messages
 

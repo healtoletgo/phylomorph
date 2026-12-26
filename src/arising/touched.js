@@ -1,6 +1,8 @@
 // What of the world stands at a place that was touched: told by where the place is, since a picture knows how far each
 // thing is and not which it is.
 
+import { sea } from './radial.js';
+import { isOf } from './regions.js';
 import { wideOf } from './room.js';
 
 /** @typedef {{name: string, size: number, person: boolean, thing: any}} Stood `size`: how large it is, metres; `thing`: which of them it is */
@@ -10,7 +12,11 @@ const ROCK = 0.8; // of a rock's width, how far from its middle its shape may re
 const TRUNK = 0.06; // of a tree's height, how far from its middle its trunk and roots may be
 const LEANS = 1.25; // times its half width, how far out a branch may reach
 
-/** All that stands and may answer a touch. @param {any} world things.json's */
+/** A form that says what a touch does. What is drawn of it, or of a part of it, names it by its path.
+ * @typedef {{path: string, touched: import('../language/eval.ts').Leaf, regions: import('./regions.js').Region[]}} Form `regions`:
+ * the water and the land that are its own */
+
+/** All that stands. @param {any} world things.json's */
 export const standing = ({ seeds, rocks, plants, words, people }) => [seeds, rocks, plants, words, people].flat();
 
 /**
@@ -49,4 +55,22 @@ export function touched({ people, rocks, plants, looks = [], words = [] }, [east
   if (!best) return null;
   const { name } = typeof best.look === 'number' ? looks[best.look] : best.look;
   return { name, size: Math.max(best.height, best.width), person: false, thing: best };
+}
+
+const SLACK = 1.5; // metres over or under the water or the land that a touch of it may be
+/** The form whose land or water a place is: the one that holds it by the smallest region, then the innermost, then the one
+ * written last. @param {Form[]} forms @param {import('./ground.js').Ground} land @param {number[]} place east, up from the
+ * Eye, and north, metres @returns {Form|null} */
+export function holding(forms, land, [east, up, north]) {
+  const [ground, level] = [land.height(east, north), land.water(east, north)];
+  let best = /** @type {{form: Form, r: number, deep: number}|null} */ (null);
+  for (const form of forms) {
+    const deep = form.path.split('.').length;
+    for (const one of form.regions) {
+      if ((one.x - east) ** 2 + (one.z + north) ** 2 >= one.r ** 2) continue;
+      if (!isOf(one, up + land.eye, ground, level, sea, SLACK)) continue;
+      if (!best || one.r < best.r || (one.r === best.r && deep >= best.deep)) best = { form, r: one.r, deep };
+    }
+  }
+  return best?.form ?? null;
 }

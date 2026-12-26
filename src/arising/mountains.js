@@ -1,5 +1,6 @@
 // @ts-check
 
+import { createAnswers } from './answers.js';
 import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
 import { createBodies } from './bodies.js';
 import { createBreathSound } from './breath-sound.js';
@@ -18,7 +19,7 @@ import { ROCK_SKIN } from './rocks.js';
 import { createRoom, wideOf } from './room.js';
 import { createShape, estuary } from './shape.js';
 import { createSounds } from './sounds.js';
-import { standing as allStanding, touched } from './touched.js';
+import { holding, touched } from './touched.js';
 import { validate } from './validation.js';
 import { waterOf } from './water-store.js';
 
@@ -253,6 +254,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   let selected = 0; // each selection's own number, so that a late answer is known
   /** what stands there, things.json's, once it has come */
   let world = /** @type {any} */ (null);
+  /** what answers a touch, once what stands is there @type {ReturnType<typeof createAnswers>} */
+  let answers;
   /** the trunks near by, until others stand @type {import('./room.js').Body[] | null} */
   let near = null;
   /** The trees that are placed one by one: a trunk is in the way, and its leaves are looked through (room.js, leafAlong). */
@@ -266,7 +269,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     near = all;
     return all;
   };
-  /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number, plants: number}} */
+  /** how many of each the scene's file has, once a line has added more @type {{words: number, rocks: number, plants: number, forms: number}} */
   let authored;
   /** the land with its water, once both are there @type {import('./ground.js').Ground | null} */
   let landNow = null;
@@ -286,6 +289,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     if ('error' in result) throw result.error;
     const { things } = result;
     world = things;
+    answers = createAnswers({ world, land: () => landNow, people: () => peopleNow() });
     const river = waterOf({
       ...{ sections: estuary.river.sections, levels: stats.shape.courseLevels, strokes: things.water.strokes },
     });
@@ -419,29 +423,21 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         const met = touched({ ...world, people: peopleNow() }, [east, up - land, north]);
         if (met) {
           made.attention?.feel(way, shows, met.size, met.person);
-          return { owner: met.name, distance: shows, thing: met.thing };
+          return { owner: met.name, distance: shows, form: answers.formOf(met.thing), at: [east, up, north] };
         }
       }
       const wet = made.water?.touch(way, distance) ?? null;
       made.attention?.rest(way, distance, wet === null);
-      return wet ?? { owner: distance ? 'Land' : 'Sky', distance };
+      const there = wet ?? { owner: distance ? 'Land' : 'Sky', distance };
+      if (!landNow || !there.distance) return there;
+      const at = way.map((n) => n * there.distance);
+      return { ...there, form: holding(world.forms, landNow, at), at };
     },
-    /** What answers a touch: what it is called, where it is from the Eye, and how far about it a touch reaches, metres. */
-    answers: () => {
-      if (shownAt === null || !landNow) return [];
-      const { height, eye } = landNow;
-      return allStanding(world)
-        .filter((thing) => thing.touched)
-        .map((thing) => {
-          const at = peopleNow().find((one) => one.of === thing) ?? thing;
-          const up = height(at.x, -at.z) - eye + (at.height ? Math.min(1.2, at.height / 2) : 0.05);
-          const place = /** @type {[number, number, number]} */ ([at.x, up, -at.z]);
-          const seed = world.seeds.includes(thing);
-          return { thing, name: seed ? 'The seed' : thing.touched.name, at: place, reach: seed ? 0.2 : 0 };
-        });
-    },
-    /** what a thing opens into @param {any} thing */
-    opens: (thing) => layers.opens(thing, /** @type {import('./layers.js').Scene} */ (sceneNow)),
+    /** what answers a touch, and where (answers.js) */
+    answers: () => (shownAt === null ? [] : answers.all()),
+    /** what a form opens into, where it was touched @param {any} form @param {number[]} at */
+    opens: async (form, at) =>
+      layers.opens(form, answers.before(form, at), /** @type {import('./layers.js').Scene} */ (sceneNow)),
     /** Nothing is selected now. */
     unselect: () => {
       selected++;
@@ -460,18 +456,24 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     }),
     /** Draws what lines have added, beside the scene's own (added.js). @param {import('./added.js').Added} added */
     async show(added) {
-      authored ??= { words: world.words.length, rocks: world.rocks.length, plants: world.plants.length };
+      authored ??= {
+        words: world.words.length,
+        rocks: world.rocks.length,
+        plants: world.plants.length,
+        forms: world.forms.length,
+      };
       // (the plants first: they are laid out before anything changes)
       const others = added.plants.length > 0 || world.plants.length > authored.plants;
       const shows = others && (await made.plants.add(added.plants));
       await made['words'].add(added.words);
       made['rocks'].add(added.rocks);
-      for (const kind of /** @type {const} */ (['words', 'rocks', 'plants']))
+      for (const kind of /** @type {const} */ (['words', 'rocks', 'plants', 'forms']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
       near = null;
       standing = made.plants.ceiling;
-      const stands = new Set(allStanding(world));
-      await layers.close((thing) => stands.has(thing));
+      const stands = new Set(world.forms);
+      answers.forget();
+      await layers.close((form) => stands.has(form));
       target.redraw();
       if (shows) picturedTrees();
     },

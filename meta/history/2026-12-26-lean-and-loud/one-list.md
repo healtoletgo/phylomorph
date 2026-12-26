@@ -56,3 +56,14 @@ Where these differ from the design above, these hold.
 6. **Buttons go to the nearest part in sight,** and a menu grows at the point touched.
 
 People join the list for touch, and keep `{ person: n }` in leaves. A leaf or a view with `touched` is refused with “has no place to be touched”.
+
+## As built, and Orin's second review
+
+Live on 26 December 2026. The second review checked what was built against the above, and amended two rules:
+
+- **Rule 1 is not built, on purpose.** A leaf carries where its form is, since it may name a form written inside the leaf, which has no
+  path in the world. Drawn things name the form that answers by its path. `World.forms` lists only the forms that answer a touch.
+- **Rule 6:** a menu for what is wide grows on dry ground toward the point touched, at most 20 m away, so that it can be read.
+
+It also mended a fault in what was live: a population's regions were scattered with another seed than its plants, so attention on one
+looked at the wrong places.

@@ -100,6 +100,12 @@ export function sightOf(regions) {
       const aside = mean((one) => ((((one.pan - pan + 180) % 360) + 360) % 360) - 180);
       return { pan: pan + aside, tilt: mean((one) => one.tilt), fov: 57 };
     },
+    /** the nearest part of it in sight, as `middle` tells it, or null @param {import('./ground.js').Ground} land */
+    nearest: (land) =>
+      inSight(land).reduce(
+        (a, b) => (a && Math.hypot(...a.at) <= Math.hypot(...b.at) ? a : b),
+        /** @type {ReturnType<typeof inSight>[number] | null} */ (null),
+      ),
     /** the part of it there that looks largest: east, up and north of the Eye, how wide it is, metres,
      * and whether it stands on the land
      * @param {import('./ground.js').Ground} land */

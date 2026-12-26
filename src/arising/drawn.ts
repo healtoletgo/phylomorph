@@ -20,10 +20,17 @@ const USES: Record<string, { roughness?: true; transmission?: true; layers?: num
  * world has been read. */
 export function undrawn(scene: Obj): { path: string; line: number; col: number; problem: string; help: string }[] {
   const { unread, matters } = straysIn(scene);
-  const told = unread.map(({ path, span, part }) => ({
-    ...{ path, line: span.line, col: span.col, problem: `Nothing draws ${path}.` },
-    help: part ? 'Write it as a part of the world, with its own place, or take it out.' : 'Take it out.',
-  }));
+  const told = unread.map(({ path, span, part }) => {
+    const at = { path, line: span.line, col: span.col };
+    const touch = /^(?:(.*)\.)?touched$/.exec(path);
+    if (touch)
+      return {
+        ...{ ...at, problem: `${touch[1] ?? 'The world'} has no place to be touched.` },
+        help: 'Write touched on a form with a place, such as a rock, the river or a hill, or take it out.',
+      };
+    const help = part ? 'Write it as a part of the world, with its own place, or take it out.' : 'Take it out.';
+    return { ...at, problem: `Nothing draws ${path}.`, help };
+  });
   const through = (m: Matter): string => JSON.stringify(m.ends?.transmission ?? m.transmission);
   for (const { path, span, madeFrom, matter, usual } of matters) {
     const uses = USES[madeFrom.find((name) => USES[name]) ?? ''] ?? {};
@@ -74,6 +81,14 @@ export function rockDrawn({ matter, ...rock }: World['rocks'][number]) {
     );
   return { ...rounded(rock), colour: matter.color, roughness: matter.roughness };
 }
+
+/** A form that answers a touch. What stands of it is told by what is drawn of it, so only the water and land are written. */
+export const formDrawn = ({ regions, ...form }: World['forms'][number]) => ({
+  ...form,
+  regions: regions
+    .filter(({ on }) => typeof on !== 'number')
+    .map(({ x, z, r, on }) => ({ x: cm(x), z: cm(z), r: cm(r), on })),
+});
 
 /** A plant, with how it looks: many share one, and the build and the page number them (plant-looks.js). */
 export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown) {

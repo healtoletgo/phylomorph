@@ -73,21 +73,31 @@ export function createLayers(target, gone) {
   const came = {};
   /** @type {Awaited<ReturnType<typeof createSeed>>[]} */
   const seeds = [];
-  /** what each thing opens into, by the thing @type {Map<any, Promise<typeof seeds[number]>>} */
+  /** what each form opens into, and where, by the form @type {Map<any, {seed: Promise<typeof seeds[number]>, x: number, z: number}>} */
   const opened = new Map();
-  /** @param {any} thing @param {Scene} scene */
-  async function open(thing, scene) {
-    const { x, z, touched } = thing;
+  /** @param {any} form @param {any} thing what it grows before: a thing that stands there, or a place @param {Scene} scene */
+  async function open({ touched }, thing, scene) {
+    const { x, z } = thing;
     const far = Math.hypot(x, z);
     if (far < 0.5)
       throw new Error('It stands where you are, with no room for a plant before it. Place it 1 m away or more.');
     // (before a trunk, not before its crown)
-    const out = Math.min(0.6 * (thing.trunkWidth ? 0.1 * thing.height : (thing.width ?? 0.4)) + 0.3, far / 2);
+    const out = Math.min(0.6 * (thing.trunkWidth ? 0.1 * thing.height : (thing.width ?? 0)) + 0.3, far / 2);
     const foot = { x: x * (1 - out / far), z: z * (1 - out / far), touched };
     const seed = await createSeed(target.light, scene, foot, false);
     lay(seed);
     seeds.push(seed);
     return seed;
+  }
+  /** @param {any} form */
+  async function letGo(form) {
+    const making = opened.get(form)?.seed;
+    opened.delete(form);
+    // (one that failed was told of at its touch)
+    const seed = await making?.catch(() => null);
+    if (!seed) return;
+    seeds.splice(seeds.indexOf(seed), 1);
+    target.removeLayer(seed);
   }
   /** @param {import('./light.js').Layer} layer */
   const lay = (layer) => (gone() ? layer.destroy() : target.addLayer(layer));
@@ -121,31 +131,31 @@ export function createLayers(target, gone) {
       Promise.all([
         ...SHOWN.map((creates) => group(creates, scene)),
         ...scene.things.seeds.map(async (/** @type {any} */ stone) => {
-          const seed = await createSeed(target.light, scene, stone);
+          const form = scene.things.forms.find((/** @type {any} */ one) => one.path === stone.form);
+          const seed = await createSeed(target.light, scene, { ...stone, touched: form.touched });
           lay(seed);
           seeds.push(seed);
-          opened.set(stone, Promise.resolve(seed));
+          opened.set(form, { seed: Promise.resolve(seed), x: stone.x, z: stone.z });
         }),
       ]),
-    /** What a thing opens into, made the first time it is touched: it grows from the ground before the thing. @param {any} thing @param {Scene} scene */
-    opens(thing, scene) {
-      const made_ = opened.get(thing) ?? open(thing, scene);
-      opened.set(thing, made_);
-      // (one that could not be made is tried again at the next touch)
-      made_.catch(() => opened.delete(thing));
-      return made_;
-    },
-    /** Let go of what these opened into: they are no more. @param {(thing: any) => boolean} stands */
-    async close(stands) {
-      for (const [thing, making] of opened) {
-        if (stands(thing)) continue;
-        opened.delete(thing);
-        // (one that failed was told of at its touch)
-        const seed = await making.catch(() => null);
-        if (!seed) continue;
-        seeds.splice(seeds.indexOf(seed), 1);
-        target.removeLayer(seed);
+    /** What a form opens into, made the first time it is touched: it grows from the ground before what was touched. One that has
+     * closed grows again where the form is touched next. @param {any} form @param {any} thing @param {Scene} scene */
+    async opens(form, thing, scene) {
+      const had = opened.get(form);
+      if (had) {
+        const seed = await had.seed;
+        if (Math.hypot(had.x - thing.x, had.z - thing.z) < 1 || seed.growth.isOpen()) return seed;
+        await letGo(form);
       }
+      const seed = open(form, thing, scene);
+      opened.set(form, { seed, x: thing.x, z: thing.z });
+      // (one that could not be made is tried again at the next touch)
+      seed.catch(() => opened.delete(form));
+      return seed;
+    },
+    /** Let go of what these opened into: they are no more. @param {(form: any) => boolean} stands */
+    async close(stands) {
+      for (const form of [...opened.keys()]) if (!stands(form)) await letGo(form);
     },
     /** @param {Scene} scene */
     after: (scene) => group(AFTER, scene),

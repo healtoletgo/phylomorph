@@ -121,8 +121,6 @@ let rock = object {
   input height: Length
   input width: Length
   input matter: Matter = rockMatter
-  // what happens when it is touched: any leaf, or a menu of them
-  input touched: Form
 }
 // A stroke of foam on the water. Bend is its midpoint's offset to the right of its direction.
 let whitewater = object {
@@ -218,7 +216,6 @@ let plant = object {
   input leafFall: Number = 0
   // how much of the ground beneath it lies under needles, 0 to 1
   input needleLitter: Number = 0
-  input touched: Form
   input contents: List
 }
 // A line that narrows and widens through places, each `{ where; width }`. What it contains bends with it in the wind.
@@ -895,7 +892,6 @@ let words = object {
   input where: Place
   input height: Length = 1m
   input matter: Matter = letterMatter
-  input touched: Form
 }
 // A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
 // whole. A person, the sun and the moon leave as they go; anything else stays where it is, and sheds drops.
@@ -966,7 +962,6 @@ let breathing = object {
 // leaf, which is anything that can be played, or that gives another value to something of the world's.
 let seed = object {
   input where: Place
-  input touched: Form
 }
 // A menu: a leaf that opens. A stem grows with these leaves, each with a name; one that is a menu itself grows a shoot.
 let menu = object {
@@ -985,7 +980,6 @@ let person = object {
   input age: Number = 30
   input skin: Matter = skinMatter
   input clothes: Matter = clothesMatter
-  input touched: Form
 }
 
 let world = object {

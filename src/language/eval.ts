@@ -798,7 +798,7 @@ function declare(o: Obj, base: Obj, d: Decl, env: Env): void {
           `The form has no input "${d.name}".`,
           g
             ? `Did you mean "${g}"?`
-            : known().length > 0
+            : known().some((n) => !bare.members.has(n))
               ? `Its inputs are ${known().join(', ')}.`
               : 'It has no inputs: write its name alone, with no { }.',
         );
@@ -951,6 +951,10 @@ const fn = (
   name,
   { t: 'native', name, call: (a, spans, at) => call(checkArgs(name, a, spans, at, ws, optional), spans, at) },
 ];
+/** `object`, which every form is made from. It says one thing: what a touch of it does, any leaf or a menu */
+const bare: Obj = newObj(null);
+const builtIn: Span = { start: 0, end: 0, line: 1, col: 1 };
+bare.members.set('touched', { kind: 'input', span: builtIn, env: { vars: new Map(), parent: null } });
 export const objParts = (o: Obj): string[] => {
   const layers: Obj[] = [];
   for (let l: Obj | null = o; l; l = l.base) layers.unshift(l);
@@ -1207,7 +1211,7 @@ const NATIVES: [string, Value][] = [
         );
       const own: Record<string, number> = {};
       for (const n of memberNames(v)) {
-        if (n === 'where') continue;
+        if (n === 'where' || bare.members.has(n)) continue;
         const m = read(v, n, spans[0] as Span);
         if (m.t === 'num' && m.dim === 'length') own[n] = m.v;
       }
@@ -1496,7 +1500,7 @@ const NATIVES: [string, Value][] = [
     const z = worked('mul', 'length', away, worked('cos', 'none', bearing));
     return placed(worked('mul', 'length', away, worked('sin', 'none', bearing)), worked('neg', 'length', z), h as Num);
   }),
-  ['object', newObj(null)],
+  ['object', bare],
 ];
 
 /** A member's value; an input nobody gave, missed by a default the form came with, is the mistake of who wrote it. */
@@ -1730,11 +1734,14 @@ export interface World {
     width: number;
     number: number;
     matter: Matter;
-    touched?: Leaf;
+    form?: string;
   }[];
   /** the words that stand in it */
   words: Standing[];
   whitewater: WhitewaterStroke[];
+  /** the forms that say what a touch does: what each does, and where it is. What is drawn of one, or of a part
+   * of one, names it by its path (`form`) */
+  forms: { path: string; touched: Leaf; regions: Region[] }[];
   /** the people the scene writes, and the seeds that open into leaves */
   people: Person[];
   seeds: Seed[];
@@ -1773,7 +1780,7 @@ export interface Weather {
 /** another person: where they are and the bearing they face in the first of their poses, the poses they go through and
  * how long they hold each (s), and their age in years */
 export interface Person {
-  touched?: Leaf;
+  form?: string;
   x: number;
   z: number;
   facing: number;
@@ -1805,7 +1812,7 @@ type Given =
 export interface Seed {
   x: number;
   z: number;
-  touched?: Leaf;
+  form?: string;
 }
 /** a kind of flower of the meadow: how many petals, how wide one is for its length, how far they stand up (degrees),
  * the flower's width (m), its middle's share of that; its petals and its middle, each somewhere between two colours */
@@ -1919,10 +1926,10 @@ export interface Region {
 /**
  * Where a form is, read from what it says of itself and not from what kind it is: water from its course or its level,
  * what stands from its place and height, the ground from its place and radius, and an object from its parts. Nothing,
- * when it says no place.
+ * when it says no place. (its path, for what is many: each stands where its own seed puts it)
  */
-function regionsOf(v: Obj, at: Span, o: Spot = EYE): Region[] {
-  return regionsIn(v, at).map((one) => (one.r < 1e6 ? { ...one, x: one.x + o.x, z: one.z + o.z } : one));
+function regionsOf(v: Obj, at: Span, o: Stood = LOOSE): Region[] {
+  return regionsIn(v, at, o.path).map((one) => (one.r < 1e6 ? { ...one, x: one.x + o.x, z: one.z + o.z } : one));
 }
 // A radius at each height. Join 128 equal intervals by straight lines. The page revolves
 // these samples, and the same widest ring bounds the form when it becomes another.
@@ -1967,7 +1974,7 @@ function profileOf(v: Obj, at: Span) {
   return { height: h.v, width, radii };
 }
 
-function regionsIn(v: Obj, at: Span): Region[] {
+function regionsIn(v: Obj, at: Span, path: string): Region[] {
   const has = (n: string): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
   const metres = (n: string): number | undefined => {
     const x = has(n);
@@ -1992,11 +1999,11 @@ function regionsIn(v: Obj, at: Span): Region[] {
   if (lookup(v, 'relief'))
     return objParts(v).flatMap((n) => {
       const one = read(v, n, at);
-      return one.t === 'obj' ? regionsOf(one, at) : [];
+      return one.t === 'obj' ? regionsOf(one, at, { ...EYE, path: `${path}.${n}` }) : [];
     });
   if (lookup(v, 'level') && !lookup(v, 'where') && !lookup(v, 'shoreline')) return [{ x: 0, z: 0, r: 1e6, on: 'sea' }];
   if (lookup(v, 'of')) {
-    const { plants, rocks } = membersOf(v, 'where it is', at);
+    const { plants, rocks } = membersOf(v, path, at);
     return [...plants, ...rocks].map(standing);
   }
   // (a height at every place is the land's own)
@@ -2013,7 +2020,7 @@ function regionsIn(v: Obj, at: Span): Region[] {
   }
   return objParts(v).flatMap((n) => {
     const one = read(v, n, at);
-    return one.t === 'obj' ? regionsOf(one, at, carries) : [];
+    return one.t === 'obj' ? regionsOf(one, at, { ...(carries ?? EYE), path: `${path}.${n}` }) : [];
   });
 }
 /** where the Eye stands, which places are measured from unless something carries them */
@@ -2036,16 +2043,35 @@ export type Attended =
 const whose = new WeakMap<object, Obj>();
 /** of every form that stands in the world, what carries it: the place its own is measured from. One written once with
  * let and put in two objects has two */
-const carriedAt = new WeakMap<Obj, Spot[]>();
-/** notes it for a form's parts, and theirs */
-function carry(o: Obj, at: Span, from: Spot = EYE): void {
-  for (const n of objParts(o)) {
+const carriedAt = new WeakMap<Obj, Stood[]>();
+/** where a form's place is measured from, and its path */
+type Stood = Spot & { path: string };
+/** a form that is written in a leaf, and is no part of the world */
+const LOOSE: Stood = { ...EYE, path: 'where it is' };
+/** every form that is a part of this one, or of its parts: its path, and what its place is measured from */
+function placedIn(o: Obj, at: Span, path = '', from: Spot = EYE): { path: string; v: Obj; from: Spot; span: Span }[] {
+  return objParts(o).flatMap((n) => {
     const v = read(o, n, at);
-    if (v.t !== 'obj') continue;
-    carriedAt.set(v, [...(carriedAt.get(v) ?? []), from]);
+    if (v.t !== 'obj') return [];
+    carriedAt.set(v, [...(carriedAt.get(v) ?? []), { ...from, path: `${path}${n}` }]);
     const own = carriesFrom(v, at);
-    carry(v, at, own ? { x: from.x + own.x, z: from.z + own.z } : from);
-  }
+    const inside = own ? { x: from.x + own.x, z: from.z + own.z } : from;
+    const span = lookup(o, n)?.span ?? at;
+    return [{ path: `${path}${n}`, v, from, span }, ...placedIn(v, at, `${path}${n}.`, inside)];
+  });
+}
+/** Those that say what a touch does. One with no place is left out, and drawn.ts tells of it. */
+function formsOf(scene: Obj, at: Span): World['forms'] {
+  const all = placedIn(scene, at);
+  // (a person is where they are now, and a seed is as large as its stone: neither has regions, nor has a group of them)
+  const alive = all.filter(({ v }) => ['person', 'seed'].includes(kindOf(v) ?? '')).map(({ path }) => `${path}.`);
+  return all
+    .filter(({ v }) => lookup(v, 'touched')?.expr)
+    .flatMap(({ path, v, from, span }) => {
+      const regions = regionsOf(v, at, { ...from, path });
+      if (!regions.length && !alive.some((one) => one.startsWith(`${path}.`))) return [];
+      return [{ path, touched: touchedIn(v, path, span), regions }];
+    });
 }
 function takesPart(v: Obj): Named | { person: number } | undefined {
   for (let l: Obj | null = v; l; l = l.base) {
@@ -2232,7 +2258,7 @@ function standOf(v: Obj, path: string, at: Span): Stand {
   };
 }
 /** a plant the scene writes, and what it looks like */
-export type Grown = Plant & { look: Look; touched?: Leaf };
+export type Grown = Plant & { look: Look; form?: string };
 /**
  * A form that stands somewhere, a rock or a plant, by the form it is made from: anything it lacks is a mistake.
  * Nothing, for a form made from neither.
@@ -2671,7 +2697,7 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
     if (lookup(of, n)?.expr)
       wrong('of', `to give each its own ${n}, so what it is of may not write one`, `no ${n} in it`);
   if (given(of, 'touched', at))
-    wrong('of', 'nothing touched in it, for what is many can’t answer a touch yet', 'no touched in it');
+    wrong('of', 'nothing touched in it: the population answers for them all', 'touched on the population itself');
   const thing = thingOf(of, `${path}.of`, v.members.get('of')?.span ?? at, { x: 0, z: 0 });
   if (thing && ('person' in thing || 'seed' in thing))
     return wrong(
@@ -2778,14 +2804,13 @@ function changeOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Change {
   return change;
 }
 /** what happens when a thing is touched, if it says: a leaf, by its own name or the thing's */
-function touchedIn(v: Obj, path: string, at: Span): { touched?: Leaf } {
-  const it = given(v, 'touched', at);
-  if (!it) return {};
+function touchedIn(v: Obj, path: string, at: Span): Leaf {
+  const it = read(v, 'touched', at);
   const wrong = (written: string): never => wrongIn(v, 'thing', path, at)('touched', written, 'touched = bell {}');
   const leaf = leafOf(it);
   if (it.t !== 'obj' || !leaf) return wrong(`touched to be a menu, or one of ${MAY}`);
   const name = nameOf(it, at) ?? path;
-  return { touched: { name, ...givenBy(it, leaf, name, `${path}: ${name}`, at) } };
+  return { name, ...givenBy(it, leaf, name, `${path}: ${name}`, at) };
 }
 /** the leaves of a menu, one or more */
 function menuOf(v: Obj, path: string, at: Span): Leaf[] {
@@ -2880,7 +2905,7 @@ function shownBy(one: Obj, all: Region[]): { shown: Region[] } {
 const PLACED = 'a course and a depth, a level, a place with a height or a radius, or parts that have them';
 /** a form of the scene by where it is, in every place it was put; nothing, when it says none */
 function shownAt(one: Obj, at: Span): { shown: Region[] } | undefined {
-  const all = (carriedAt.get(one) ?? [EYE]).flatMap((o) => regionsOf(one, at, o));
+  const all = (carriedAt.get(one) ?? [LOOSE]).flatMap((o) => regionsOf(one, at, o));
   return all.length > 0 ? shownBy(one, all) : undefined;
 }
 /** where standing words are: as wide as so many letters may be */
@@ -3042,7 +3067,7 @@ function changed(change: Change, name: string, people: readonly Obj[], sky: Obj,
   const eg = 'Write a part that is a person, and their pose: someone { pose = "tree" }.';
   if (change.poses && !one) fail('type-mismatch', at, 'The one given a pose stands nowhere in the world.', eg);
   if (v === one) fail('type-mismatch', at, 'This is a person as they are, which changes nothing.', eg);
-  for (let l: Obj | null = v; l && l !== one && l !== sky && !library.has(l); l = l.base)
+  for (let l: Obj | null = v; l && l !== one && l !== sky && l !== bare && !library.has(l); l = l.base)
     for (const [n, member] of l.members)
       if (n !== 'name' && !VALUES[n])
         fail(
@@ -3196,7 +3221,7 @@ function placedProfile(v: Obj, path: string, own: Span, from: Spot): Rock | unde
 }
 /** words that stand in the world: where, how high, and what they are made of */
 export interface Standing {
-  touched?: Leaf;
+  form?: string;
   text: string;
   x: number;
   z: number;
@@ -3271,6 +3296,12 @@ function leavesOf(scene: Obj, touches: Leaf[], people: Person[], peopleForms: Ob
   for (const [i, one] of people.entries()) one.round = roundOf(begun, i, one.pose, noWay(at));
   return { views, scores, playing };
 }
+/** the form that answers a touch of what is drawn at a path: itself, or the nearest that it is a part of */
+function answering(forms: World['forms'], path: string): { form?: string } {
+  for (let own = path; own; own = own.slice(0, Math.max(0, own.lastIndexOf('.'))))
+    if (forms.some((one) => one.path === own)) return { form: own };
+  return {};
+}
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   afresh();
   asking = askedOf.get(scene) ?? asking;
@@ -3295,8 +3326,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const people: Person[] = [];
   const peopleForms: Obj[] = [];
   const seeds: Seed[] = [];
-  /** what happens when any of it is touched */
-  const touches: Leaf[] = [];
+  const forms = formsOf(scene, at);
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
   const plain = (o: Obj, what: string): Matter => matterIn(o, 'matter', what, at);
@@ -3342,7 +3372,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         );
       if (lookup(v, 'of')) {
         const laid = membersOf(v, `${path}${n}`, own);
-        const moved = <T extends Spot>(one: T): T => ({ ...one, x: one.x + from.x, z: one.z + from.z });
+        const its = answering(forms, `${path}${n}`);
+        const moved = <T extends Spot>(one: T): T => ({ ...one, ...its, x: one.x + from.x, z: one.z + from.z });
         const many = { ...laid, plants: laid.plants.map(moved), rocks: laid.rocks.map(moved) };
         rocks.push(...many.rocks.map((r) => ({ ...r, matter: ownIn(itsMatter(many.of), r.number, own) })));
         // (one that laid no rocks is told of as one whose plants have nowhere to stand is)
@@ -3354,8 +3385,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         stands.push(standOf(v, `${path}${n}`, at));
         continue;
       }
-      const touch = touchedIn(v, `${path}${n}`, own);
-      if (touch.touched) touches.push(touch.touched);
+      const touch = answering(forms, `${path}${n}`);
       const said = standingWords(v, `${path}${n}`, own, from);
       if (said) {
         words.push({ ...said, ...touch });
@@ -3376,13 +3406,6 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         else rocks.push({ ...thing.rock, ...touch, matter: ownIn(itsMatter(v), thing.rock.number, own) });
         continue;
       }
-      if (touch.touched)
-        fail(
-          'not-yet',
-          lookup(v, 'touched')?.span ?? own,
-          `"${path}${n}" can't answer a touch: nothing of its own is drawn.`,
-          'Write touched on one of its parts, such as a rock, or make it a seed.',
-        );
       const carries = carriesFrom(v, at);
       if (carries) {
         holders.add(v);
@@ -3408,18 +3431,25 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       }
     }
   };
-  carry(scene, at);
   unread(scene, '');
   unread(ground, 'ground.');
   const rivers = lookup(ground, 'rivers') ? get(ground, 'rivers', 'list').items : [];
   const first = rivers[0];
-  const { views, scores, playing } = leavesOf(scene, touches, people, peopleForms, sky, at);
+  const { views, scores, playing } = leavesOf(
+    scene,
+    forms.map((one) => one.touched),
+    people,
+    peopleForms,
+    sky,
+    at,
+  );
   stood.set(scene, { people: peopleForms, rounds: people.map((one) => one.round), sky });
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? plain(first, 'A river') : undefined,
     notDrawn,
     rocks,
     whitewater,
+    forms,
     people,
     words,
     seeds,
