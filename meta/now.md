@@ -18,8 +18,8 @@
 better (`meta/design/changes.md`).** They come before the loop below. Steps 1 to 3 are built: the yoga is a
 score; whatever gives one of the world's values (`src/arising/values.js`) is a change of it; anything that stands says what a touch does
 (`touched`), and a `menu` is a leaf. **Step 4** is
-live too: plants described in the language (step 4 of that page). It is run by `form/later.ts`. The kernel knows no plant by name. That was
-the last of the four; then the loop below. The evaluator grew with them: say so plainly.
+live too: plants described in the language (step 4 of that page). It is run by `form/later.ts`. The kernel knows no plant by name. The
+evaluator grew with them.
 
 **Shawn's standing request (2026-12-25), for whoever leads, Claude or Codex: keep looping, and use the allowance.**
 
@@ -35,12 +35,12 @@ on screen is one of them.
 Rounds 2 to 5 are done: plants are said, removed and become; the breath stays before you as you turn; a said thing is changed by
 saying `part` and its name again (`meta/design/said-parts.md`). **Round 6, from the sixth review** (on top of `meta/vision-log.md`):
 
-- **Done:** move 3 (the opening breath ends when a line is said) and its plain faults.
 - **Not begun:** its move 1, saying a part again is its becoming, and stays (design to Orin first). Move 2 waits for Shawn: should
   the hour and weather one left be there on return?
 
-- **Shawn, 2026-12-26, exploring:** how composable can every property of every form be? The answer is the page `/forms/`
-  (`design/forms.ts`). He picks from it.
+- **Shawn, 2026-12-26: unify, merge and simplify, aggressively:** far simpler, more expressive, as good to look at, faster. The
+  proposal, the comparison and the plan are the page `/forms/` (`design/forms.ts`): a tiny kernel beside today's, a trial with limits
+  set first, then one family at a time. **Not started: it waits for his yes.** No new features meanwhile.
 - **Plain faults, to mend:** its “Found along the way”: what the language accepts and nothing draws.
 
 ## Waiting for Shawn

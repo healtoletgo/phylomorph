@@ -1,21 +1,34 @@
-// Forms and properties, at /forms/: every form Arising has and every property a form can have, compared to find what is
-// shared, what could be, and what should stay apart (Shawn, 2026-12-26). An exploration, and no plan: nothing here is built
-// until he picks it. What it says of today was tried in the evaluator or read in the drawing code on 26 December 2026.
+// Form, shape, matter, at /forms/: a proposal for a far smaller kernel, its pieces, every form and property compared, and the
+// plan (Shawn, 2026-12-26). Nothing in it is built until he says so. What it says of today was tried in the evaluator or
+// read in the drawing code on 26 December 2026. The drawings are in forms-art.ts.
 //
-// Language check. Words: none is new to the running language. Form, matter, layer, touched, becoming, score and
-// population are its own. Glow, lines and halo are plain descriptions, not yet names; they go to Orin before any is
-// built. "Property" is the ordinary word for a named value of a form (an input, in the language). Holes: the table's own
-// blanks. Second paths: the merges list them.
+// Language check. Words: none is new to the running language. Form, matter, touched, becoming, score and population are its
+// own; a property is its `input`. Glow, lines, halo and the ways of making a shape are plain descriptions, not yet names, and
+// go to Orin before any is built. Kernel: a form reduces to a shape and a matter, each an expression of place and time.
 import fs from 'node:fs';
-import { B, fold, mid, svg, table, txt, ul } from './lib.ts';
+import {
+  bare,
+  border,
+  cards,
+  DRAWN,
+  drawn,
+  gate,
+  gathered,
+  looking,
+  MIXER,
+  mixer,
+  often,
+  SIGNS,
+  shrink,
+  spot,
+  tangle,
+} from './forms-art.ts';
+import { fold, table, ul } from './lib.ts';
 import { searchTheDesign, shell } from './shore.ts';
 
 export const FORMS_IMAGES = ['forms-scene.jpg'];
 
 type Section = [id: string, title: string, body: string];
-const figure = (inside: string, caption: string) =>
-  `<figure class="wide"><div class="scroll" tabindex="0">${inside}</div><figcaption>${caption}</figcaption></figure>`;
-
 // ---- the scene, with its forms named
 const NAMED: [x: number, y: number, name: string][] = [
   [250, 205, 'plant'],
@@ -75,8 +88,8 @@ const PROPERTIES: [group: string, rows: [name: string, marks: string][]][] = [
     [
       ['Colour', 'yyyyycyyycpccn'],
       ['Roughness', 'yccyccycccnncn'],
-      ['Light shining through', 'cyccnnyyynnccn'],
-      ['Matter on top, such as snow', 'ccccpccccnnncn'],
+      ['Light shining through', 'cyccccyyycnccn'],
+      ['Matter on top, such as snow', 'ccccpcccccnncn'],
       ['Glow', 'ccpccccccppcpn'],
       ['Glowing lines', 'ccpccccnccccpn'],
       ['A halo', 'ccpccccccpncpn'],
@@ -131,54 +144,11 @@ const matrix = () => {
 const theMatrix = matrix();
 const all = counts.y + counts.p + counts.c + counts.n;
 
-// ---- the drawing of where it leads
-const step = (x: number, title: string, lines: string[]) =>
-  `<rect x="${x}" y="70" width="210" height="150" rx="8" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>${mid(x + 105, 100, title, `${B} style="font-size:18px"`)}${lines.map((l, i) => mid(x + 105, 128 + i * 21, l, 'style="font-size:15px"')).join('')}`;
-const answers = figure(
-  svg(
-    920,
-    300,
-    'Every form answers four questions: what shape, what matter, where on it, and when. Any answer works with any other.',
-    txt(20, 36, 'Every form answers the same four questions', `${B} style="font-size:19px"`) +
-      step(20, 'What shape?', ['grown, scattered,', 'posed, carved,', 'lettered, or a', 'whole sky']) +
-      step(243, 'Of what?', ['colour, roughness,', 'light through it,', 'glow']) +
-      step(466, 'Where on it?', ['everywhere, along', 'lines, above a height,', 'where it is steep,', 'in patches']) +
-      step(689, 'When?', ['always, by season,', 'with the breath,', 'at a touch,', 'in a score']) +
-      txt(
-        20,
-        262,
-        'Gold · along lines · with the breath — on a rock, a birch, your arm, a mountain or the moon.',
-        'style="font-size:17px"',
-      ),
-  ),
-  'Nothing here belongs to one kind of form. A rock and a mountain differ only in the first answer.',
-);
-
 const verdict = (word: 'Do it' | 'Try it' | 'Later') =>
   `<span class="v v-${word === 'Do it' ? 'do' : word === 'Try it' ? 'try' : 'later'}">${word}</span>`;
 
-const sections: Section[] = [
-  [
-    'short',
-    'In short',
-    ul([
-      '<b>Most of the walls between forms are accidents.</b> They are there because each form was drawn by its own code, and not because the pairing makes no sense.',
-      `<b>Of ${all} pairings of a form with a property, ${counts.y} work today,</b> ${counts.p} work partly, ${counts.c} could, and only ${counts.n} make little sense.`,
-      '<b>Merge what the kernel knows, and keep the words people say.</b> “Pine” and “rock” should stay easy to say. The kernel shouldn’t need to know either.',
-      '<b>The biggest gap isn’t a form. It is time.</b> A score can change 17 values, such as the hour, the wind or a pose. It can’t change the colour, size or place of any one form.',
-      '<b>A few things must stay apart:</b> the ground and what stands on it, what appears and what happens, the Eye and everything it sees.',
-    ]) +
-      '<p class="small">This is an exploration to choose from. The opinions are Claude’s, and nothing here is being built until it is picked.</p>',
-  ],
-  [
-    'what',
-    'What is a form?',
-    `<p><b>A form is anything that can appear:</b> a mountain, a word, a warmth, a button. That is already the settled meaning. Three questions make it a test:</p>
-<ol><li><b>Can you attend to it?</b> You can rest your attention on a star, a sound or an ache.</li><li><b>Can it arise, change and dissolve?</b></li><li><b>Can you say “the same one, but different”?</b> The same birch, taller. The same bell, further off.</li></ol>
-<p>A <b>property</b> answers a question about a form: how tall, what colour, how loud. Alone, it is nothing you can point at. “Red” needs something to be red. (In the language a property is written as an <code>input</code>.)</p>
-<p>And some things <b>happen</b>: a score, a silence, a becoming. The language writes them as it writes forms, and they can be named, copied and passed the same way. The difference is their part in it: a form is present to you, and what happens is what forms do over time. A bell’s sound is a form. Ringing it is something that happens.</p>
-${scene}`,
-  ],
+/** the comparison in full, folded under the drawings */
+const inFull: Section[] = [
   [
     'today',
     'The forms there are today',
@@ -482,7 +452,7 @@ ${scene}`,
             '<b>Rock, round thing, words, person, plant</b>',
             'One kind: a shape and a matter, standing somewhere',
             'The last names leave the kernel. Every property then works on all of them, because there is only one place to put it.',
-            'Five drawing programs that are each good at one job. They can stay, as five ways of making a shape.',
+            'Five drawing programs that are each good at one job. They can stay, as some of the seven ways of making a shape.',
             verdict('Later'),
           ],
         ],
@@ -547,12 +517,6 @@ ${scene}`,
           ],
         ],
       ),
-  ],
-  [
-    'table',
-    'Every form, every property',
-    `<p>Read a row to see how widely a property is shared. Read a column to see how complete a form is.</p>${theMatrix}
-<p><b>What the picture says.</b> Rock, plant and person are nearest to complete. Sun, sky and clouds are nearest to empty. No row is full, not even colour. Being touched is shared by everything that stands and by nothing else.</p>`,
   ],
   [
     'shared',
@@ -796,24 +760,6 @@ ${scene}`,
     ),
   ],
   [
-    'leads',
-    'Where it leads',
-    `<p>Laid side by side, the forms differ in one thing: <b>how their shape is made</b>. All the rest can be the same for all of them.</p>${answers}
-<p>For that, every shape has to answer one question: <b>where on yourself is this spot?</b> A person answers with a place on the skin at rest, a trunk with how far up and how far round, a mountain with metres, the sky with a direction. Then a matter written once works everywhere.</p>
-<p><b>How composable can it get?</b> Nearly all the way. What is left over are the dashes in the table, and they are true of the world and not of the code.</p>
-<h3 id="order">An order that would work</h3>
-<ol><li><b>Glow, lines and layers</b> become part of matter, for all that stands and the land. The seed becomes a rock.</li>
-<li><b>Any value can change over time.</b> A score can then light the stone it could only describe.</li>
-<li><b>Touch and attention for everything.</b> Two lists of names leave the kernel.</li>
-<li><b>Sun, moon, stars and clouds</b> become forms with a matter.</li>
-<li><b>Meridians</b> become lines along a path, and so does anything else you want to draw in light.</li></ol>
-<h3 id="open">Three questions this can’t settle</h3>${ul([
-      '<b>If the sun turns black, does the day go dark?</b> The vision says no. Should you be able to say yes?',
-      '<b>If everything answers a touch, how do you know what to touch?</b> A glow would be one answer, and a stone in the grass already does it.',
-      '<b>Is a feeling a form with a place in the body, or something that colours all the rest?</b> It may be both.',
-    ])}`,
-  ],
-  [
     'found',
     'Found along the way',
     '<p>Making the table meant trying the pairings, and some failed silently. <b>In each case the language accepts what you write, and then nothing happens.</b> That breaks the rule that no error is hidden. Each should be made to work, or be refused with what to write instead.</p>' +
@@ -837,10 +783,397 @@ ${scene}`,
   ],
 ];
 
-const part = ([id, title, body]: Section) => `<section class="part"><h2 id="${id}">${title}</h2>${body}</section>`;
+const full = (id: string) => {
+  const it = inFull.find(([x]) => x === id);
+  if (!it) throw new Error(`design/forms.ts: inFull has no "${id}"`);
+  return it[2];
+};
+const chips = (list: string[]) => `<ul class="chips">${list.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+const wide = (drawing: string, caption: string) =>
+  `<figure class="wide"><div class="scroll" tabindex="0">${drawing}</div><figcaption>${caption}</figcaption></figure>`;
+
+/** bars, each a name, a number and how long it is, 0 to 1 */
+const bars = (rows: [name: string, value: string, share: number, cls?: string][]) =>
+  `<div class="bars">${rows.map(([name, value, share, cls = '']) => `<div><span>${name}</span><span class="track"><i class="${cls}" style="width:${(share * 100).toFixed(1)}%"></i></span><b>${value}</b></div>`).join('')}</div>`;
+/** what Arising is written in, on 26 December 2026: lines, from wc and npm run vision */
+const WRITTEN: [string, number][] = [
+  ['Viewer', 21163],
+  ['Rust: expressions, land, sky and light', 6047],
+  ['Graphics programs, by hand', 5395],
+  ['The language’s own code', 4526],
+  ['The scene and its library', 1613],
+  ['Tools that build the scene', 1594],
+];
+const lines = WRITTEN.reduce((n, [, v]) => n + v, 0);
+const thousands = (n: number) => n.toLocaleString('en-US');
+
+/** how widely each property is shared, from the table itself */
+const spread = (rows: [name: string, marks: string][]) =>
+  `<div class="spread">${rows
+    .map(([name, marks]) => ({ name, n: (k: string) => [...marks].filter((m) => m === k).length, of: marks.length }))
+    .sort((a, b) => b.n('y') + b.n('p') / 2 - a.n('y') - a.n('p') / 2)
+    .map(
+      ({ name, n, of }) =>
+        `<div><span>${name}</span><span class="track" role="img" aria-label="${n('y')} today, ${n('p')} partly, ${n('c')} could, ${n('n')} make little sense">${(['y', 'p', 'c', 'n'] as const).map((k) => `<i class="s-${k}" style="width:${(100 * n(k)) / of}%"></i>`).join('')}</span></div>`,
+    )
+    .join('')}</div>`;
+const byProperty = PROPERTIES.flatMap(([, rows]) => rows);
+const byForm = FORMS.map((f, i): [string, string] => [f, byProperty.map(([, marks]) => marks[i]).join('')]);
+const spreadKey =
+  '<p class="key"><span><i class="s-y"></i> today</span><span><i class="s-p"></i> partly</span><span><i class="s-c"></i> could</span><span><i class="s-n"></i> makes little sense</span></p>';
+const linked = [
+  'Colour',
+  'Roughness',
+  'Light shining through',
+  'Glow',
+  'Glowing lines',
+  'Matter on top, such as snow',
+  'Seasons and snow',
+  'Answer a touch',
+  'Become something else',
+  'Change during a score',
+];
+/** (a drawing's words have less room) */
+const SHORT: Record<string, string> = {
+  'Light shining through': 'Light through',
+  'Matter on top, such as snow': 'Matter on top',
+  'Become something else': 'Become others',
+  'Change during a score': 'Change in a score',
+};
+const links = linked.map((name): [string, string] => {
+  const it = byProperty.find(([n]) => n === name);
+  if (!it) throw new Error(`design/forms.ts: no property "${name}" in the table`);
+  return [SHORT[name] ?? name, it[1]];
+});
+
+const unlike = (a: string, b: string, title: string, text: string) =>
+  `<div class="card"><div class="night duo">${a}<span>≠</span>${b}</div><p><b>${title}</b><br>${text}</p></div>`;
+
+const FIVE = ['rock', 'trunk', 'person', 'mountain', 'moon'];
+const ON: [matter: string, where: string, name: string][] = [
+  ['gold', 'lines', 'Gold, along lines'],
+  ['snow', 'high', 'Snow, above a height'],
+  ['moss', 'patches', 'Moss, in patches'],
+  ['glass', 'all', 'Glass, everywhere'],
+  ['ember', 'steep', 'Ember, where it is steep'],
+];
+const everyOnEvery = `<div class="scroll" tabindex="0"><div class="weave"><span></span>${['Rock', 'Birch', 'Person', 'Mountain', 'Moon', 'Word'].map((n) => `<b>${n}</b>`).join('')}${ON.map(
+  ([matter, where, name]) =>
+    `<b class="row">${name}</b>${[...FIVE, 'letter'].map((s) => `<div class="night">${drawn(s, matter, where)}</div>`).join('')}`,
+).join('')}</div></div>`;
+
+type Part = [title: string, sections: Section[]];
+const parts: Part[] = [
+  [
+    'The proposal',
+    [
+      [
+        'idea',
+        'The idea',
+        `<div class="night hero" role="img" aria-label="Glowing gold lines on a rock, a birch, a person, a mountain and the moon">${FIVE.map((s) => drawn(s, 'gold', 'lines', 'breath')).join('')}</div>
+<p><b>One matter, said once: gold, along lines, with the breath.</b> It works on a rock, a birch, a person, a mountain and the moon, because it was never written for any of them.</p>
+<div class="sum"><div class="card"><div class="night">${bare('mountain')}</div><p><b>A shape</b></p></div><span>+</span><div class="card"><div class="night">${drawn('swatch', 'gold', 'lines')}</div><p><b>A matter</b></p></div><span>=</span><div class="card"><div class="night">${drawn('mountain', 'gold', 'lines')}</div><p><b>A form</b></p></div></div>
+<p>Today those lines exist twice: in the cracks of the glowing stone, and as the meridians of a person. Each is its own code. Nothing else can have them.</p>
+<p><b>The proposal is to build one tiny kernel beside today’s, prove it on the hardest cases, then move every form over and delete the old code as it goes.</b> It should end up far simpler, far more expressive, at least as beautiful, and faster.</p>
+<p class="small">Status, 26 December 2026: proposed, and waiting for a yes. Nothing is built. The words <i>glow</i>, <i>lines</i> and <i>halo</i> are descriptions, not settled names. The opinions are Claude’s.</p>`,
+      ],
+      [
+        'make',
+        'Make one',
+        `<p>Four questions, and most answers go with most others. The sky has no steep part, so there the language should refuse and say why. (This sketch draws it anyway. The real ones would be drawn as Arising is.)</p>${mixer}`,
+      ],
+      [
+        'why',
+        'Why change course?',
+        `<p><b>Because every pairing is made by hand.</b> Each line below is a form that has a property today.</p>${tangle(FORMS, links)}
+<p><b>And because it is big for what it says.</b> Arising is about ${thousands(Math.round(lines / 100) * 100)} lines, and the scene and its library are ${thousands(WRITTEN[4]?.[1] ?? 0)} of them.</p>
+${bars(WRITTEN.map(([name, n]) => [name, thousands(n), n / 21163, name.startsWith('The scene') ? 'good' : '']))}
+<p><b>Merging forms one at a time inside today’s code isn’t shrinking it.</b> When the plants moved into the language, seven builders went. But the evaluator, the part that works the language out, grew from 3,580 lines to about 4,440 over the same four steps. The gain was generality, not size.</p>`,
+      ],
+    ],
+  ],
+  [
+    'The pieces',
+    [
+      [
+        'form',
+        'Form',
+        `<p><b>A form is anything that can appear:</b> a mountain, a word, a warmth, a button. If you can attend to it, if it can arise and dissolve, and if you can say “the same one, but different”, it is a form.</p>
+<div class="three-ways"><div><h3>A form</h3><p>is present to you.</p>${chips(['a birch', 'the moon', 'the word “here”', 'a bell’s sound', 'a forest'])}</div><div><h3>A property</h3><p>answers a question about a form.</p>${chips(['how tall', 'what colour', 'how loud', 'of what matter'])}</div><div><h3>A happening</h3><p>is what forms do over time.</p>${chips(['ringing the bell', 'a silence', 'a score', 'a becoming'])}</div></div>
+<p>“Red” is nothing you can point at until something is red. And a silence has a length but no width. The language writes all three in the same way, so they can be named, copied and passed alike. (There, a property is written as an <code>input</code>.)</p>${scene}`,
+      ],
+      [
+        'shape',
+        'Shape',
+        `<p><b>A shape says where a form is, and how it is bent.</b> It knows nothing about colour or light. A handful of ways to make one seem to be enough:</p>
+${cards([
+  [bare('mountain'), 'A surface that lies', 'Land, a river, the sea: one height at each place.'],
+  [bare('trunk'), 'Strands and leaves', 'Whatever grows from a root.'],
+  [bare('person'), 'A body with joints', 'One shape, bent into a pose.'],
+  [bare('rock'), 'A rounded thing', 'Stones, mushrooms, the moon.'],
+  [bare('letter'), 'Letters', 'Words you can still read.'],
+  [bare('sky'), 'The dome of the sky', 'A direction with no distance.'],
+  [bare('cloud'), 'Air you can see', 'Mist and cloud: no surface at all. The hardest one.'],
+])}
+<p><b>Each has to answer one question: where on yourself is this spot?</b> A trunk answers with how far up and how far round. A person answers with the place on the skin at rest, so that a line stays on the arm when the arm moves. A mountain answers in metres, and the sky with a direction.</p>
+<h3 id="border">Where does shape end?</h3>${border}`,
+      ],
+      [
+        'matter',
+        'Matter',
+        `<p><b>Matter is what a form seems to be made of: how it answers light.</b> There is no physics beneath it, no weight and no chemistry. It doesn’t bring back matter as a substance beneath everything. It doesn’t know what it is on. It is only asked: at this spot, at this moment, what are you like?</p>
+<div class="chart"><ul class="chips big"><li class="has">Colour</li><li class="has">Roughness</li><li class="has">Light shining through</li><li class="has">Other matter on top</li><li>Glow</li></ul><p class="small">Filled: in the language today, though most forms use only a part of it. Outlined: proposed. A halo is glow seen through the air, so it belongs to the drawing and not to the matter.</p></div>
+<p>Any matter, on any form:</p>${everyOnEvery}
+<p class="small">Thirty forms from six shapes and five matters. A seventh shape would add five more at once.</p>`,
+      ],
+      [
+        'where',
+        'Where on it',
+        `<p><b>Any part of a matter can depend on the spot.</b> Then cracks, veins, contours, snow lines and meridians are one idea. Some spots are found on the form, as a meridian is, and move with it. Others are found in the world, as a snow line is, and stay level when the form bends.</p>
+<p><i>Where</i> and <i>when</i> are questions here, not new words in the language.</p>
+${cards(
+  (['all', 'lines', 'high', 'steep', 'patches', 'path'] as const).map((w): [string, string, string] => [
+    drawn('rock', 'gold', w),
+    DRAWN.wheres[w]?.name.replace(/^./, (c) => c.toUpperCase()) ?? '',
+    {
+      all: 'Gold leaf',
+      lines: 'Cracks, veins, a web',
+      high: 'Snow, frost, a tide mark',
+      steep: 'Bare rock, worn edges',
+      patches: 'Moss, lichen, freckles',
+      path: 'A meridian, a river of light',
+    }[w],
+  ]),
+  'six',
+)}
+<p>A path has a direction, so light can run along it. A crack has none, so it can only pulse.</p>`,
+      ],
+      [
+        'when',
+        'When',
+        `<p><b>And any part of it can depend on the moment:</b> the season, the hour, the breath, a touch, a score. Today a score can change 17 values, and no colour, size or place of any one form.</p>
+<div class="sides"><figure>${often}<figcaption>Each mark is one time that something is worked out. A picture of the idea, not a measurement.</figcaption></figure><div><p><b>This is also where the speed comes from.</b> The kernel can see what every value depends on. So it can work each out only when its answer could have changed, with nobody deciding by hand what to keep.</p><p>A hill is worked out when you write it. Its shadow moves with the hour. Only what the wind and the breath touch is worked out all the time.</p><p>You never move from your place, so far more can be known ahead here than in a game.</p></div></div>`,
+      ],
+      [
+        'drawing',
+        'How they become a picture',
+        `<p><b>A form never draws itself.</b> For each point of the picture where there is a surface, the same four steps are taken.</p>${wide(looking, 'Shape, matter and light meet at one spot, and nowhere else.')}${spot}
+<p><b>Three things don’t fit that neatly.</b> Air has many spots along one line. Water shows a second place as well as its own. Far grass is the average of many blades. The trial has to show that these can fit.</p>
+<p>Today each kind of form has its own version of all four steps. That is why a rock ignores the snow you lay on it, and why a person uses only the colour of their matter.</p>`,
+      ],
+    ],
+  ],
+  [
+    'The forms',
+    [
+      [
+        'gathered',
+        'What could be merged',
+        `<p><b>Today’s forms, gathered by how their shape is made.</b> The words all stay: you still say “pine” and “rock”. Only the kernel stops needing to know them.</p>${wide(gathered, 'The seed becomes a rounded thing that glows. The menu becomes a plant whose leaves have words. Weather becomes values of the sky. The circle, footprints, drops and the bell’s ring aren’t placed yet.')}
+<p><b>Later</b>, in the tables, means after the trial.</p>${fold('Twelve merges, with what each gains and costs', full('merge'))}${fold('Every form there is today', full('today'))}`,
+      ],
+      [
+        'apart',
+        'What should stay apart',
+        `<p>Merging these is possible, and would do harm.</p><div class="cards three-up">${[
+          unlike(
+            bare('mountain'),
+            bare('rock'),
+            'The ground, and what stands on it',
+            'What stands asks the ground how high it is. The ground can’t ask itself.',
+          ),
+          unlike(
+            bare('trunk'),
+            bare('person'),
+            'Growing, and posing',
+            'One is written from the root up. The other bends at its joints.',
+          ),
+          unlike(
+            SIGNS.sun,
+            SIGNS.daylight,
+            'The sun, and daylight',
+            'A sun that becomes a word shouldn’t put out the day, unless you say so.',
+          ),
+          unlike(
+            bare('rock'),
+            SIGNS.score,
+            'What appears, and what happens',
+            '“How wide is a silence?” has no answer.',
+          ),
+          unlike(
+            SIGNS.sound,
+            bare('moon'),
+            'What is heard, and what is seen',
+            'Loudness isn’t size. But both have a place, a beginning and an end.',
+          ),
+          unlike(bare('person'), SIGNS.eye, 'Someone, and you', 'They are seen. You are who sees.'),
+        ].join('')}</div>${fold('All of them, and what each pair can still share', full('apart'))}`,
+      ],
+      [
+        'more',
+        'What else could be a form',
+        `${chips(['one cloud', 'mist', 'a rainbow', 'rain', 'fire', 'a sound', 'a thought', 'an ache', 'a hand', 'one branch', 'a shadow', 'a remembered face', 'a heron', 'a lamp', 'a button', 'an agent’s presence'])}
+${fold('What each opens, and its price', full('could'))}
+<h3 id="not">And what shouldn’t be</h3>${chips(['the Eye', 'a view', 'attention', 'colour', 'size', 'matter', 'time', 'wind', 'daylight', 'a score', 'weather', 'a random seed'].map((x) => `<s>${x}</s>`))}
+<p>You never see wind, only grass bending. Causes, properties and happenings are all sayable. They just aren’t things you could point at.</p>${fold('Why not, one by one', full('not'))}`,
+      ],
+    ],
+  ],
+  [
+    'The properties',
+    [
+      [
+        'spread',
+        'How widely each is shared',
+        `<p><b>Of ${all} pairings of a form with a property, ${counts.y} work today,</b> ${counts.p} work partly, ${counts.c} could, and only ${counts.n} make little sense.</p>${spreadKey}
+<div class="sides"><div><h3>Each property, over all forms</h3>${spread(byProperty)}</div><div><h3>Each form, over all properties</h3>${spread(byForm)}<p>Plant, flowers and rock are nearest to complete. Sound, the sky and the seed are nearest to empty. <b>No property is shared by every form, not even colour.</b></p></div></div>`,
+      ],
+      [
+        'table',
+        'Every form, every property',
+        `<p>Read a row to see how widely a property is shared. Read a column to see how complete a form is.</p>${theMatrix}`,
+      ],
+      [
+        'sharing',
+        'What to share, and what not to',
+        `<div class="three-ways"><div><h3>${verdict('Do it')}</h3><p>Clearly worth it.</p>${chips(['changing over time', 'glow', 'lines and patterns', 'matter on top', 'touch', 'attention', 'a height in the air', 'facing and tilt'])}</div><div><h3>${verdict('Try it')}</h3><p>A small test first.</p>${chips(['halo', 'growing, for each', 'its own sound', 'being one of many', 'holding other forms', 'wind'])}</div><div><h3>${verdict('Later')}</h3><p>Right, and hard.</p>${chips(['light shining through', 'its own style'])}</div></div>
+${fold('What each gives you, and its consequences', full('share'))}${fold('What is shared today, and where it stops', full('shared'))}
+<h3 id="unshared">Not to share</h3>${chips(['a place for the ground', 'a surface for the sky', 'a pose for everything', 'a colour for a sound', 'fading', 'shadows set by hand', 'quality set by hand'].map((x) => `<s>${x}</s>`))}
+<p>A property that nine in ten forms ignore is a trap: you say it, and nothing happens.</p>${fold('Why not, one by one', full('unshared'))}`,
+      ],
+    ],
+  ],
+  [
+    'The plan',
+    [
+      [
+        'plan',
+        'Four steps',
+        `<ol class="road"><li><b>Set the bar</b><p>A set of views to hold it to: day, night, snow, near and far. A benchmark on the iPhone. Line counts. No new features meanwhile.</p><p class="done">Done when any change can be held against it.</p></li>
+<li><b>Try to break the idea</b><p>A tiny kernel beside the live version, with the hardest cases first.</p><p class="done">Done when it is as beautiful and as fast, or we know why it can’t be.</p></li>
+<li><b>Move the forms over</b><p>One family at a time. Each move deletes the old way in the same change.</p><p class="done">Done when nothing is drawn by the old code.</p></li>
+<li><b>Delete the old kernel</b><p>And everything that only it needed.</p><p class="done">Done when there is one of everything.</p></li></ol>`,
+      ],
+      [
+        'trial',
+        'The trial decides',
+        `<p><b>Three tests, picked because they are likely to fail.</b></p>${cards(
+          [
+            [
+              `<div class="mini">${FIVE.map((s) => drawn(s, 'gold', 'lines')).join('')}</div>`,
+              'One matter on five shapes',
+              'The same few words light a rock, a birch, a person, a mountain and the moon.',
+            ],
+            [
+              SIGNS.meadow,
+              'Meadow and forest, near to far',
+              'A great many blades and leaves, moving, with no visible change as they get smaller.',
+            ],
+            [
+              drawn('cloud', 'gold', 'lines'),
+              'Mist or a cloud',
+              'No surface to put a matter on. Does the idea still hold?',
+            ],
+          ],
+          'three-up',
+        )}${wide(gate, 'The limits are set before starting: no slower on the iPhone, no visible difference in the set views, and less code for the same forms. If a second try misses them, stop and keep today’s kernel.')}`,
+      ],
+      [
+        'order',
+        'The order of moving',
+        `<p>Light first, because everything needs it. Water last, because it reflects everything.</p>${cards(
+          [
+            [SIGNS.sun, '1. Light and air', 'shared by every form'],
+            [bare('rock'), '2. Rocks', 'with words and the glowing stone'],
+            [bare('mountain'), '3. Land', 'mountains, hills, shore'],
+            [SIGNS.meadow, '4. Plants', 'trees, ferns and grass'],
+            [bare('person'), '5. People', 'body, clothes, meridians'],
+            [bare('sky'), '6. Sky', 'sun, moon, stars, clouds'],
+            [SIGNS.wave, '7. Water', 'river and sea as one'],
+          ],
+          'moves',
+        )}
+<div class="sides"><figure>${shrink}<figcaption>How the lines of code should go. A sketch of the intention, not a forecast.</figcaption></figure><div><h3>What to aim for</h3>${bars(
+          [
+            [
+              'All of Arising today',
+              `${thousands(Math.round(lines / 1000))},000`.replace(',000,000', ',000'),
+              1,
+              'warn',
+            ],
+            ['All of it, after', 'under 12,000', 12000 / lines, 'good'],
+            ['The kernel, evaluator included, after', 'under 3,000', 3000 / lines, 'good'],
+          ],
+        )}${bars([
+          ['Names the evaluator knows today', 'at least 20', 1, 'warn'],
+          ['After', '0', 0, 'good'],
+        ])}<p class="small">These are ambitions, not estimates.</p></div></div>`,
+      ],
+      [
+        'risks',
+        'What could go wrong',
+        `<div class="cards two risks">${(
+          [
+            [
+              'Beauty is in the detail',
+              'Bark, water and clouds hold numbers that were hard to find. They are carried over exactly, into the library. So some code will move, and not vanish.',
+            ],
+            [
+              'What works for everything can be slow',
+              'Grass and leaves are quick because they are special. They may keep their own way of making a shape, but never their own matter.',
+            ],
+            [
+              'Much of the picture moves',
+              'The wind is nearly always blowing. Doing only what changed helps less there.',
+            ],
+            [
+              'Two systems at once',
+              'Each move has to delete the old way at once, or we end with more than we began with.',
+            ],
+          ] as [string, string][]
+        )
+          .map(([t, x]) => `<div class="card"><p><b>${t}</b><br>${x}</p></div>`)
+          .join('')}</div>
+<p><b>What this isn’t:</b> a rewrite in one go, or one way of drawing forced on every shape.</p>
+<h3 id="open">Three questions it can’t settle</h3>${ul([
+          '<b>If the sun turns black, does the day go dark?</b> The vision says no. Should you be able to say yes?',
+          '<b>If everything answers a touch, how do you know what to touch?</b> A glow would be one answer, and a stone in the grass already does it.',
+          '<b>Is a feeling a form with a place in the body, or something that colours all the rest?</b> It may be both.',
+        ])}`,
+      ],
+      ['found', 'Found along the way', full('found')],
+    ],
+  ],
+];
+
+const part = ([id, title, body]: Section, opens: string) =>
+  `<section class="part">${opens && `<p class="of">${opens}</p>`}<h2 id="${id}">${title}</h2>${body}</section>`;
 const STYLE = `
+.doc details>summary{cursor:pointer;font-weight:600;padding:9px 0;min-height:44px}.doc details{border-top:1px solid var(--hair)}.doc details+details{border-top:0;box-shadow:inset 0 1px var(--hair)}
+.doc .of{font:600 15px/1.4 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);margin:0 0 .4em}
+.night{background:radial-gradient(120% 130% at 50% 0,#28345a,#141a2c);border-radius:9px;padding:8px}.night svg{display:block;width:100%;height:auto}
+.hero{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.5%;padding:26px 22px;margin:0 0 1.2em}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 18px;margin:1.4em 0}.cards.two{grid-template-columns:repeat(2,minmax(0,1fr))}.cards.three-up{grid-template-columns:repeat(3,minmax(0,1fr))}.cards.four{grid-template-columns:repeat(4,minmax(0,1fr))}.cards.six{grid-template-columns:repeat(6,minmax(0,1fr))}.cards.moves{grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+.card p{margin:.6em 0 0;font-size:16px;line-height:1.4}.two .night svg{max-width:190px;margin:auto}.risks .card{border-left:3px solid var(--warn);padding-left:16px}.risks p{margin:0}
+.night.duo{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;color:#fff;font:700 26px var(--sans)}
+.mini{display:grid;grid-template-columns:repeat(3,1fr)}
+.sum{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center;max-width:620px;margin:1.4em 0;text-align:center}.sum>span{font:700 30px var(--sans);padding-bottom:30px}.sum p{max-width:none}
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin:1.4em 0}.sides figure{margin:0}.sides h3{margin-top:0}
+.three-ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px;margin:1.4em 0}.three-ways>div{border-top:3px solid var(--good);padding-top:12px}.three-ways h3{margin:0 0 .3em}
+.doc .chips{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.2em}.chips li{margin:0;padding:3px 13px;border:1.5px solid var(--hair);border-radius:20px;font:16px/1.5 var(--sans)}.chips s{opacity:.75}.chips.big li{font-size:18px;padding:7px 18px;border:2px dashed var(--good)}.chips.big .has{border-style:solid;background:color-mix(in srgb,var(--good) 20%,var(--bg))}
+.bars,.spread{display:grid;gap:9px;margin:1em 0 1.4em;font:15px/1.3 var(--sans)}.bars>div{display:grid;grid-template-columns:minmax(0,13em) 1fr 6.5em;gap:12px;align-items:center}.spread>div{display:grid;grid-template-columns:minmax(0,12em) 1fr;gap:12px;align-items:center}
+.track{display:flex;height:17px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink2) 12%,var(--bg))}.track i{display:block;height:100%;background:var(--ink2)}.track i.good{background:var(--good)}.track i.warn{background:var(--warn)}
+.track .s-y,.key .s-y{background:var(--good)}.track .s-p,.key .s-p{background:color-mix(in srgb,var(--good) 50%,var(--bg))}.track .s-c,.key .s-c{background:color-mix(in srgb,var(--ink2) 26%,var(--bg))}.track .s-n,.key .s-n{background:repeating-linear-gradient(45deg,var(--ink2) 0 1px,var(--bg) 1px 5px)}
+.key i{display:inline-block;width:20px;height:13px;border-radius:3px;margin-right:5px;border:1px solid var(--hair)}
+.weave{display:grid;grid-template-columns:8.5em repeat(6,minmax(82px,1fr));gap:9px;align-items:center;font:600 15px/1.3 var(--sans);text-align:center;min-width:690px}.weave .row{text-align:left}
+.doc .road{margin-top:44px;list-style:none;counter-reset:s;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.road li{counter-increment:s;margin:0;max-width:none;border-top:4px solid var(--good);padding-top:14px}.road li::before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--good);color:var(--bg);font:700 19px var(--sans);margin:-34px 0 12px}.road p{font-size:16px;line-height:1.45;margin:.5em 0}.road .done{color:var(--ink2);font-style:italic}
+.mixer{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px 28px;align-items:start;margin:1.2em 0}.mixer .night{padding:26px}.mixer fieldset{border:0;padding:0;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:7px}.mixer legend{font:700 15px var(--sans);margin-bottom:6px;padding:0}.mixer label{position:relative;cursor:pointer}.mixer input{position:absolute;opacity:0;inset:0}.mixer label span{display:block;padding:7px 14px;border:1.5px solid var(--hair);border-radius:20px;font:16px/1.4 var(--sans)}.mixer input:checked+span{background:var(--good);border-color:var(--good);color:var(--bg);font-weight:600}.mixer input:focus-visible+span{outline:3px solid var(--link);outline-offset:2px}.mixer .said{grid-column:1/-1;border:0;padding:0;margin:0;font-size:1.25em;max-width:none}
+.when-touch{opacity:.1;transition:opacity .5s}svg:hover>.when-touch,.night:active .when-touch{opacity:1}
+@media(prefers-reduced-motion:no-preference){.when-breath{animation:breath 9s ease-in-out infinite}.when-score{animation:little 14s linear infinite}}
+@keyframes breath{0%,100%{opacity:.35}45%{opacity:1}}@keyframes little{0%{opacity:0}85%,100%{opacity:1}}
+.wide svg.inset{min-width:640px}.narrow{max-width:460px}
+@media(max-width:700px){.cards,.cards.three-up,.cards.four,.cards.six,.cards.moves{grid-template-columns:repeat(2,minmax(0,1fr))}.cards.two.risks,.sides,.three-ways,.doc .road,.mixer{grid-template-columns:minmax(0,1fr)}.doc .road{gap:44px;margin-top:30px}.hero{padding:16px 8px}.bars>div{grid-template-columns:minmax(0,8em) 1fr 5.6em}.spread>div{grid-template-columns:minmax(0,9.5em) 1fr}.sum{gap:7px}.sum>span{font-size:22px}}
 .scene{margin:1.4em 0}.scene svg{display:block;width:100%;height:auto;border-radius:6px}
-.wide svg{min-width:680px}
 .say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .grid{position:relative}.grid table{border-collapse:separate;border-spacing:0;width:auto;font-size:15px}
 .grid td,.grid tbody th{border:0;border-bottom:1px solid var(--hair);padding:5px 4px}
@@ -860,20 +1193,20 @@ const STYLE = `
 /** the page, for docs/phylomorph/forms/index.html */
 export const forms = () =>
   shell({
-    title: 'Forms and properties · Phylomorph',
+    title: 'Form, shape, matter · Phylomorph',
     description:
       'Every form in Arising and every property it can have: what is shared, what could be, and what shouldn’t.',
     head: '<link rel="icon" href="../img/mark.svg" type="image/svg+xml">',
     home: ['../', 'Phylomorph, home'],
     art: '../img/shore/',
     landscape: 'low',
-    nav: `<span class="label">Forms and properties</span><ul>${sections.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul>
+    nav: `${parts.map(([title, list]) => `<span class="label">${title}</span><ul>${list.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join('')}</ul>`).join('')}
 <span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li><li><a href="../vision/">The vision</a></li></ul>`,
     main: `<article class="doc">
-<div class="head"><h1>Forms and properties</h1></div>
-<p class="lead"><b>A rock can be touched and the moon can’t. A person has glowing lines and a mountain doesn’t. Why?</b> This page lays every form in Arising beside every property, to find what is shared, what could be, and what is better left apart.</p>
-${sections.map(part).join('\n')}
+<div class="head"><h1>Form, shape, matter</h1></div>
+<p class="lead"><b>A person has glowing lines and a mountain can’t. The moon can’t be touched, and a rock can. Why?</b> Because each was made by its own code. This page proposes one way for all of them: a form you can see is a shape and a matter, and a property works on every form where it means something. (A sound or a warmth is a form too, and still needs its own answer.)</p>
+${parts.map(([title, list]) => list.map((s, i) => part(s, i ? '' : title)).join('\n')).join('\n')}
 </article>`,
     style: fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') + STYLE,
-    script: searchTheDesign('../design/'),
+    script: `${searchTheDesign('../design/')}\n${MIXER}`,
   });
