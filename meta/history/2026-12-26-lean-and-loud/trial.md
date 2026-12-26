@@ -274,6 +274,12 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
   So they have the light of the place, begin once one has seen the person, and one looks a little wider (57°, where it was 40° to 60°).
 - **Not yet:** a person's own numbers, such as `age`, can't be read there. The people are laid at the build, so none can be typed on the page.
 - **Seen:** the sitter in bands, and leaving as drops into flowers.
+- **Orin's reading of it** found two faults that blocked, both mended. A becoming begun while another held the same person looked for them while they
+  were away: its places are found when its turn comes now, for every form. And a score counted a person's becoming 2.6 s too short.
+- **Left:** a person's region is a wide cylinder (1.6 m round the sitter), so in tall grass some drops would be the grass's: one small region for each
+  bone is the mend. The lowest 10 cm gives no drops. `drawn.ts` has a second table of what can't be drawn. A child's clothes keep an adult's heights.
+- **Mist is not done by this form,** as Orin advised: it is an amount in the air along a ray, with no surface to paint. Its word is a field, as the
+  grass's `damping` has. **The trial ends here.**
 
 ## After the trial: Rust or TypeScript?
 

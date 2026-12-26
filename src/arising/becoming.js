@@ -329,7 +329,7 @@ function paired(a, b, keeps, takes) {
   );
 }
 
-/** @typedef {{began: number, from: any, to: any, stones: Set<any> | undefined, river: boolean, drops: Float32Array | null, grows: boolean, leaves: boolean, waits: number,
+/** @typedef {{began: number, from: any, to: any, stones: Set<any> | undefined, river: boolean, drops: Float32Array | null, grows: boolean, leaves: boolean, lay: () => void, waits: number,
  *   home: number, most: number, time: import('./time.js').Time, alone: (work: () => void) => void}} Going one going on: when it began and when it goes home (s), and
  *   how far out it is by then (1: all the way) */
 
@@ -461,7 +461,7 @@ export async function createBecoming(
     left = 0;
     haste = 1;
     if (now?.bends) bending.begin(now.stones, now.to.words, land);
-    if (now?.drops) start(now.drops);
+    now?.lay();
   }
   /** its drops are laid, and it goes */
   function start(laid) {
@@ -555,39 +555,38 @@ export async function createBecoming(
       // (a stone has a shape to bend: the words come out of it, and it needs no drops)
       const bends = to.words !== undefined && only && bending.can(stones, land);
       const pair = ([one, other]) => paired(one, other, [a.keeps, b.keeps], takes);
-      const known = bends || both.every((one) => one.places);
-      const atOnce = bends
-        ? new Float32Array(0)
-        : known
-          ? pair(both.map((one) => one.places(v, looks, land, chance)))
-          : null;
       const grows = !leaves && a.grows === true;
       const going = {
         ...{ from, to, bends, ...gone },
-        drops: atOnce,
+        drops: null,
+        lay: () => {},
         ...{ grows, leaves },
         waits: a.waits ?? 0,
         ...{ began: 0, home: 0, most: 1, time, alone },
       };
-      const drop = () => {
-        if (next === going) next = null;
-        else if (now === going) begin(next);
+      const go = (laid) => {
+        going.drops = laid;
+        start(laid);
       };
-      if (!known)
-        Promise.all(both.map((one) => placesOf(one, v, looks, land, chance, picture)))
+      // Its places are found when its turn comes: until then what was becoming something may still be away.
+      going.lay = () => {
+        if (bends) return go(new Float32Array(0));
+        if (both.every((one) => one.places)) return go(pair(both.map((one) => one.places(v, looks, land, chance))));
+        // (after this picture is drawn, as finding them draws another)
+        Promise.resolve()
+          .then(() => Promise.all(both.map((one) => placesOf(one, v, looks, land, chance, picture))))
           .then((laid) => {
-            if (laid.some((all) => all.length === 0)) {
-              const side = laid[0].length === 0 ? 'comes from' : 'becomes';
-              message(`Nothing shows from here of what it ${side}, so it did not begin.`);
-              return drop();
-            }
-            going.drops = pair(laid);
-            if (now === going) start(going.drops);
+            if (now !== going) return;
+            if (laid.every((all) => all.length > 0)) return go(pair(laid));
+            const side = laid[0].length === 0 ? 'comes from' : 'becomes';
+            message(`Nothing shows from here of what it ${side}, so it did not begin.`);
+            begin(next);
           })
           .catch((error) => {
-            drop();
+            if (now === going) begin(next);
             fail(error, 'Finding what shows of it');
           });
+      };
       // (one that is going on goes home first, and quickly)
       if (now) {
         now.time.resume();

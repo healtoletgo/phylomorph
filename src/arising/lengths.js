@@ -22,8 +22,10 @@ const LASTS = {
   attending: ({ on, breaths, inhale, exhale }) => on.length * breaths * (inhale + exhale),
   walking: ({ count, interval }) => count * interval,
   becoming({ from }) {
-    const waits = from.words !== undefined || from.shown !== undefined;
-    return 2 * DROPS.out + DROPS.stay + (waits ? DROPS.read : 0) + (waits || GROWN.includes(from) ? DROPS.grows : 0);
+    const grows = from.words !== undefined || from.shown !== undefined;
+    // (a person is looked at first too, and leaves as their drops go)
+    const waits = grows || from.person !== undefined;
+    return 2 * DROPS.out + DROPS.stay + (waits ? DROPS.read : 0) + (grows || GROWN.includes(from) ? DROPS.grows : 0);
   },
 };
 
