@@ -612,3 +612,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-26 | orin (Opus) | Lean and loud against the forms plan: the rest of the viewer | 351,364 | vision |
 | 2026-12-26 | orin (Opus) | One list of forms: the design, before it is built | 100,586 | vision |
 | 2026-12-26 | orin (Opus) | One list of forms: what was built, against the design | 108,139 | vision |
+| 2026-12-26 | orin (Opus) | The trial, one birch in the wind: the design, before it is built | 114,977 | vision |
