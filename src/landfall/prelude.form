@@ -114,8 +114,8 @@ let river = object {
   input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.8)
 }
 
-// What stands on the ground. A rock stands where it is written; its shape is its one number's (a `number` is used as
-// written; an omitted one is a hash of its path).
+// What stands on the ground. A rock stands where it is written; its shape follows from its random seed, which is made
+// from its name and can't be given yet.
 let rock = object {
   input where: Place
   input height: Length

@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
 import { DiagError, evaluate, worldOf } from '../src/landfall/form/eval.ts';
 import { meetings, type Things } from './arising-meetings.ts';
+import { undrawnIn } from './arising-undrawn.ts';
 
 type World = ReturnType<typeof worldOf>;
 
@@ -43,9 +44,12 @@ const PRELUDE = text('src/landfall/prelude.form');
 /** what the language, and then the build, say against a scene; nothing when both take it. `also` sees its world */
 const against = (source: string, also?: (world: World) => void): string | undefined => {
   try {
-    const world = worldOf(evaluate(source, {}, PRELUDE));
+    const scene = evaluate(source, {}, PRELUDE);
+    const world = worldOf(scene);
     if (world.notDrawn.length > 0) return `nothing draws ${world.notDrawn.join(', ')}`;
     if (world.stands.length > 1) return `only the first of ${world.stands.length} meadows is drawn`;
+    const { refused } = undrawnIn(scene);
+    if (refused.length > 0) return refused.join('\n');
     also?.(world);
     return undefined;
   } catch (e) {

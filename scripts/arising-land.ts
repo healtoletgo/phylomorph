@@ -8,6 +8,7 @@ import { type Flower, lookup, type Obj, read, worldOf } from '../src/landfall/fo
 import { DU, NT, NU, R0 } from '../src/landfall/grid.ts';
 import { sceneOf } from '../src/landfall/world.ts';
 import { forPage } from './arising-leaves.ts';
+import { undrawnIn } from './arising-undrawn.ts';
 
 const source = 'src/landfall/scenes/bellstone-estuary.form';
 const prelude = 'src/landfall/prelude.form';
@@ -28,7 +29,12 @@ function groups(values: readonly number[], stride: number) {
 }
 
 function expect(node: Node | undefined, kind: Node['kind']) {
-  if (node?.kind !== kind) throw new Error(`Expected ${kind}, found ${node?.kind}`);
+  if (node?.kind !== kind)
+    throw new Error(
+      `${source}: Arising can shape one ground only: the library's, with one river and two ranges in its masses. ` +
+        `Where it needs "${kind}" this one has "${node?.kind ?? 'nothing'}". ` +
+        "Write the ground's height, rivers and masses as they were.",
+    );
   return node;
 }
 
@@ -69,6 +75,12 @@ function range(node: Node, name: string, authored: Obj) {
 const ground = object(scene, 'ground');
 const alpine = object(ground, 'alpine');
 const hills = object(ground, 'hills');
+const rivers = read(ground, 'rivers', span);
+const riverCount = rivers.t === 'list' ? rivers.items.length : 0;
+if (riverCount !== 1)
+  throw new Error(
+    `${source}: Arising draws one river, and the ground has ${riverCount}. Write rivers = [river] in it.`,
+  );
 const trench = expect(world.height, 'trench');
 const controls = expect(trench.kids[0]?.kids[0], 'bump');
 const shore = expect(trench.kids[0]?.kids[1], 'shore');
@@ -125,7 +137,10 @@ if (!weather) throw new Error(`${source}: the scene says no weather. Write part 
 if (!opening) throw new Error(`${source}: the scene says no opening. Write part opening = moment { ... } in it.`);
 const [rock, snow] = world.matter.layers;
 if (!rock || !snow || rock.by !== 'slope' || snow.by !== 'height' || !world.meadow)
-  throw new Error('Unexpected materials');
+  throw new Error(
+    `${source}: Arising draws a ground of one matter, rock where it is steep and snow where it is high, ` +
+      'and a meadow. Write its matter as higher(steeper(grass, rock, 52°, 0.2), snow, 1700m, 0.3).',
+  );
 const meadow = world.meadow;
 const five = ({ color, transmission }: Flower['petals']) => ({
   color: color.map((c) => c.map((x) => Number(x.toPrecision(5)))),
@@ -164,17 +179,12 @@ const fixture = {
     soil: world.soil.color,
     pebbles: world.pebbles.color,
     meadow: meadow.matter.color,
-    water: world.ocean.color,
-    sky: { air: world.air.color, horizon: world.horizon, zenith: world.zenith },
   },
   weather: { ...weather, visibility: weather.visibility / 1000 },
   meadow: {
     seed: meadow.number,
     height: meadow.height,
-    tuftWidth: meadow.tuftWidth,
     where: meadow.where,
-    damping: meadow.damping,
-    lean: meadow.lean,
     transmission: meadow.matter.transmission,
     flowers: meadow.flowers.map(({ petals, middle, ...shape }) => ({
       ...shape,
@@ -205,6 +215,10 @@ const fixture = {
     authored: course(object(scene, 'river')),
   },
 };
+// (all that is drawn has been read now)
+const { notes, refused } = undrawnIn(scene);
+for (const one of notes) process.stderr.write(`${source}:${one}\n`);
+if (refused.length) throw new Error(`${source} says what nothing draws:\n${refused.join('\n')}`);
 /** bellstone-estuary.json's text */
 export const landText = execFileSync(
   'node_modules/.bin/biome',

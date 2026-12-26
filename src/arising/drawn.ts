@@ -1,7 +1,64 @@
 // What the rocks' and the words' layers are given of a scene's own: the build writes it into things.json, and the page works
-// it out in the same way for what a line adds to the scene (added.js).
-import type { Ends, Grown, Look, World } from '../landfall/form/eval.ts';
+// it out in the same way for what a line adds to the scene (added.js). And what a scene says that nothing here draws, so that
+// it is refused and never dropped without a word.
+import {
+  type Ends,
+  type Grown,
+  type Look,
+  type Matter,
+  type Obj,
+  straysIn,
+  type World,
+} from '../landfall/form/eval.ts';
 import { Mistake } from './mistake.ts';
+
+/** What the drawing of each of the library's forms uses of a matter besides its colour. A form that isn't here is given its
+ * colour alone. What is not used can't be changed from what the form has: it would be said, and nothing would happen. */
+const USES: Record<string, { roughness?: true; transmission?: true; layers?: number }> = {
+  ground: { layers: 2 },
+  river: { roughness: true, transmission: true },
+  ocean: { roughness: true, transmission: true },
+  rock: { roughness: true },
+  words: { roughness: true },
+  grass: { transmission: true },
+  flower: { transmission: true },
+  plant: { transmission: true },
+};
+/** What a scene says that nothing draws, each with where it is written and what to do. Asked when all that is drawn of its
+ * world has been read. */
+export function undrawn(scene: Obj): { path: string; line: number; col: number; problem: string; help: string }[] {
+  const { unread, matters } = straysIn(scene);
+  const told = unread.map(({ path, span, part }) => ({
+    ...{ path, line: span.line, col: span.col, problem: `Nothing draws ${path}.` },
+    help: part ? 'Write it as a part of the world, with its own place, or take it out.' : 'Take it out.',
+  }));
+  const through = (m: Matter): string => JSON.stringify(m.ends?.transmission ?? m.transmission);
+  for (const { path, span, madeFrom, matter, usual } of matters) {
+    const uses = USES[madeFrom.find((name) => USES[name]) ?? ''] ?? {};
+    const wrong = (problem: string, help: string): void => {
+      told.push({ path, line: span.line, col: span.col, problem, help });
+    };
+    const compare = (m: Matter, had: Matter, of: string): void => {
+      if (!uses.roughness && m.roughness !== had.roughness)
+        wrong(`Nothing draws the roughness of ${of} yet.`, `Write ${had.roughness} for it, as the form has.`);
+      if (!uses.transmission && through(m) !== through(had))
+        wrong(`Nothing draws the light ${of} lets through yet.`, `Write ${through(had)} for it, as the form has.`);
+    };
+    compare(matter, usual, path);
+    const most = uses.layers ?? 0;
+    if (matter.layers.length > most)
+      wrong(
+        most
+          ? `${path} has ${matter.layers.length} matters lying on it, and ${most} can be drawn there yet.`
+          : `${path} has another matter lying on it, and nothing draws that yet.`,
+        most ? `Leave ${most}.` : 'Write one matter(...).',
+      );
+    else
+      for (const [i, one] of matter.layers.entries())
+        compare(one.matter, usual.layers[i]?.matter ?? one.matter, `what lies on ${path}`);
+  }
+  return told;
+}
 
 /** to the centimetre */
 export const cm = (n: number): number => Math.round(n * 100) / 100;
@@ -17,6 +74,11 @@ export function rockDrawn({ matter, ...rock }: World['rocks'][number]) {
     throw new Mistake(
       `A ${rock.radii ? 'round thing' : 'rock'} ${rock.height} m high is made of matter that lets light through, ` +
         'and nothing draws that yet. Write 0 for its transmission: matter(color(...), 0.7, 0).',
+    );
+  if (matter.layers.length > 0)
+    throw new Mistake(
+      `A ${rock.radii ? 'round thing' : 'rock'} ${rock.height} m high has another matter lying on its own, and nothing ` +
+        'draws that yet. Write one matter(...) for it.',
     );
   return { ...rounded(rock), colour: matter.color, roughness: matter.roughness };
 }

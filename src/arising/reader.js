@@ -4,7 +4,7 @@
 // it keeps only the latest reading. The page asks it in a worker (reader-worker.js), for a scene takes tenths of a second to read.
 import { DiagError, diag } from '../landfall/form/diagnostics.ts';
 import { evaluate, isNamed, readLine, worldOf } from '../landfall/form/eval.ts';
-import { plantDrawn, rockDrawn, wordsDrawn } from './drawn.ts';
+import { plantDrawn, rockDrawn, undrawn, wordsDrawn } from './drawn.ts';
 import { sourceOf } from './said-lines.js';
 
 /** @typedef {import('./kept.js').Part} Part */
@@ -53,7 +53,8 @@ export function createReader(source, library) {
   /** @param {string} lines */
   function reading(lines) {
     const scene = evaluate(source.slice(0, end) + lines + source.slice(end), {}, library);
-    return { lines, scene, world: /** @type {any} */ (worldOf(scene)) };
+    const world = /** @type {any} */ (worldOf(scene));
+    return { lines, scene, world, undrawn: undrawn(scene) };
   }
   const base = reading('');
   const known = Object.fromEntries(Object.entries(base.world).map(([name, value]) => [name, told(value)]));
@@ -74,8 +75,10 @@ export function createReader(source, library) {
     /** What the layers draw besides the file's when it has these parts; what no layer takes yet is a mistake.
      * @param {Part[]} parts @returns {Added} */
     added(parts) {
-      const { world } = sceneWith(parts);
+      const { world, undrawn: all } = sceneWith(parts);
       const last = parts.at(-1)?.name;
+      const stray = all.find((one) => !base.undrawn.some((had) => had.path === one.path));
+      if (stray) throw mistake(stray.problem, stray.help);
       for (const [name, value] of Object.entries(world)) {
         if (name === 'words' || name === 'rocks' || name === 'plants' || told(value) === known[name]) continue;
         if (name === 'notDrawn')

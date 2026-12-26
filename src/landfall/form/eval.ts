@@ -395,11 +395,33 @@ function resolve(env: Env | null, name: string, at: Span): Value {
   );
 }
 
+/** What was read of a scene, so that what nobody reads can be told (straysIn): the members that something outside the
+ * language asked for, and which others each one's value was worked out from. */
+interface Asked {
+  used: Set<Member>;
+  from: Map<Member, Set<Member>>;
+  /** the members being worked out now, the innermost last */
+  now: Member[];
+  /** the checker reads everything there is, which uses nothing */
+  checking: boolean;
+}
+const nobody = (): Asked => ({ used: new Set(), from: new Map(), now: [], checking: false });
+let asking = nobody();
+const askedOf = new WeakMap<Obj, Asked>();
+function note(m: Member): void {
+  const by = asking.now.at(-1);
+  if (by) {
+    const had = asking.from.get(by);
+    if (had) had.add(m);
+    else asking.from.set(by, new Set([m]));
+  } else if (!asking.checking) asking.used.add(m);
+}
 /** The value of a member of `o`, evaluated once per receiving object (late-bound self). */
 export function read(o: Obj, name: string, at: Span): Value {
+  const m = lookup(o, name);
+  if (m) note(m);
   const hit = o.cache.get(name);
   if (hit) return hit;
-  const m = lookup(o, name);
   if (!m)
     return fail(
       'no-member',
@@ -416,6 +438,7 @@ export function read(o: Obj, name: string, at: Span): Value {
       `Give it a default, or write ${name} = value where the form is used.`,
     );
   o.busy.add(name);
+  asking.now.push(m);
   try {
     let v = evalExpr(m.expr, { self: o, layer: layerOf(o, name) ?? o, parent: m.env });
     if (m.type) v = settled(v);
@@ -423,6 +446,7 @@ export function read(o: Obj, name: string, at: Span): Value {
     o.cache.set(name, v);
     return v;
   } finally {
+    asking.now.pop();
     o.busy.delete(name);
   }
 }
@@ -1511,6 +1535,93 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
   }
 }
 
+/** the outermost scope of each document read, which its own lets are in: what is written under it is the scene's */
+const documents = new WeakSet<Env>();
+/** what the library calls each of its forms */
+const libraryNames = new WeakMap<Obj, string>();
+/** the forms that are nothing themselves and only hold their parts (worldOf walks through them) */
+const holders = new WeakSet<Obj>();
+/** something the scene says that nothing reads: its path, and where it is written */
+export interface Stray {
+  path: string;
+  span: Span;
+  part: boolean;
+}
+/** a matter the scene gives a form of the library: what this is made from, nearest first; and its usual matter */
+export interface Dressed {
+  path: string;
+  span: Span;
+  madeFrom: string[];
+  name: string;
+  matter: Matter;
+  usual: Matter;
+}
+/**
+ * What a scene says that nothing read, and the matters it gives. Asked once its world has been read and used: what is
+ * asked of the world later (a getter of World or Stand) counts only from then on. Of what holds others, its own inputs
+ * count too, whoever wrote them: a second ground is a holder with a level nobody asks for.
+ */
+export function straysIn(scene: Obj): { unread: Stray[]; matters: Dressed[] } {
+  const its = askedOf.get(scene);
+  if (!its) throw new Error('straysIn: the scene must come from evaluate.');
+  const reached = new Set<Member>();
+  const next = [...its.used];
+  for (let m = next.pop(); m; m = next.pop()) {
+    if (reached.has(m)) continue;
+    reached.add(m);
+    next.push(...(its.from.get(m) ?? []));
+  }
+  const written = ({ env }: Member): boolean => {
+    for (let e: Env | null = env; e; e = e.parent) if (documents.has(e)) return true;
+    return false;
+  };
+  const [unread, matters]: [Stray[], Dressed[]] = [[], []];
+  // (what is written once may be in many places, as a sky is in each leaf that changes it: it is told once)
+  const told = new Set<Member>();
+  const stray = (m: Member, path: string): void => {
+    if (!told.has(m)) unread.push({ path, span: m.span, part: m.kind === 'part' });
+    told.add(m);
+  };
+  const seen = new Set<Obj>();
+  const walk = (o: Obj, path: string): void => {
+    if (seen.has(o)) return;
+    seen.add(o);
+    for (const n of memberNames(o)) {
+      const m = lookup(o, n) as Member;
+      if (!m.expr || m.kind === 'let' || m.kind === 'output') continue;
+      if (!reached.has(m)) {
+        if (written(m) || (holders.has(o) && m.kind === 'input')) stray(m, `${path}${n}`);
+        continue;
+      }
+      const v = o.cache.get(n);
+      const inside = v?.t === 'obj' && m.kind === 'part' && o !== scene && !holders.has(o) ? memberNames(v) : [];
+      const said = inside
+        .map((it) => lookup(v as Obj, it) as Member)
+        .filter((it) => it.expr && it.kind !== 'let' && written(it));
+      // (a part of something that holds none, none of whose values anyone asks for, is not there at all)
+      if (said.length > 0 && !said.some((it) => reached.has(it))) stray(m, `${path}${n}`);
+      else if (v?.t === 'obj') walk(v, `${path}${n}.`);
+      else if (v?.t === 'list') {
+        for (const [i, it] of v.items.entries()) if (it.t === 'obj') walk(it, `${path}${n}[${i}].`);
+      } else if (v?.t === 'matter' && written(m) && !told.has(m)) {
+        told.add(m);
+        const names: string[] = [];
+        let usual: Value | undefined;
+        for (let l: Obj | null = o; l; l = l.base) {
+          const name = libraryNames.get(l);
+          if (name === undefined) continue;
+          names.push(name);
+          if (!usual && lookup(l, n)?.expr) usual = read(l, n, m.span);
+        }
+        if (usual?.t === 'matter')
+          matters.push({ path: `${path}${n}`, span: m.span, madeFrom: names, name: n, matter: v, usual });
+      }
+    }
+  };
+  walk(scene, '');
+  return { unread, matters };
+}
+
 /** where each evaluated scene was written, so the world's mistakes are shown there and not at line 1 */
 const sceneSpans = new WeakMap<Obj, Span>();
 /** the prelude's own list of scores, for each evaluated scene */
@@ -1535,6 +1646,7 @@ function libraryOf(prelude: string | undefined): Env {
         if (kind && v.t === 'obj') thingForms.set(v, kind);
         if (l.name === 'flower' && v.t === 'obj') flowerForms.add(v);
         if (v.t === 'obj') library.add(v);
+        if (v.t === 'obj' && !libraryNames.has(v)) libraryNames.set(v, l.name);
         const piece = PIECES.find((k) => k === l.name);
         if (piece && v.t === 'obj') pieceForms.set(v, piece);
         const leaf = LEAVES.find((k) => k === l.name);
@@ -1554,9 +1666,11 @@ function libraryOf(prelude: string | undefined): Env {
 /** Evaluate a document to its scene object; the document's lets are visible to every expression. */
 export function evaluate(src: string, overrides: Overrides = {}, prelude?: string): Obj {
   afresh();
+  asking = nobody();
   const doc = parse(src);
   const parent = libraryOf(prelude);
   const env: Env = { vars: new Map(), parent };
+  documents.add(env);
   const scores = parent.vars?.get('scores');
   for (const l of doc.lets) env.vars?.set(l.name, evalExpr(l.expr, env));
   if (!doc.scene) fail('no-scene', doc.span, 'The document has no final expression.', 'End it with the form to show.');
@@ -1581,7 +1695,10 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
     });
     scene = extend(scene, { decls, span: doc.scene.span }, env);
   }
+  asking.checking = true;
   check(scene, doc.scene.span);
+  asking.checking = false;
+  askedOf.set(scene, asking);
   sceneSpans.set(scene, doc.scene.span);
   if (scores) preludeScores.set(scene, scores);
   return scene;
@@ -2092,13 +2209,20 @@ function standOf(v: Obj, path: string, at: Span): Stand {
   return {
     path,
     height: rg('height'),
-    tuftWidth: rg('tuftWidth'),
+    // (read when asked for: not every page draws these, and what nobody asks for is told, straysIn)
+    get tuftWidth() {
+      return rg('tuftWidth');
+    },
     number: numberOf(v, path, at),
     matter: bladesOf(v, path, at),
     flowers: flowersIn(v, path, at),
     where: share('where'),
-    damping: share('damping'),
-    lean: share('lean'),
+    get damping() {
+      return share('damping');
+    },
+    get lean() {
+      return share('lean');
+    },
   };
 }
 /** a plant the scene writes, and what it looks like */
@@ -2572,6 +2696,7 @@ function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Om
     return wrong('where', 'a field that ends somewhere', 'where = within(@N/100m, 30m), or a sum with one in it');
   if (laid === 'too many')
     return wrong('spacing', `fewer than ${MOST_CELLS} places to look in`, 'a wider spacing, or a smaller where');
+  if (laid.length === 0) return wrong('where', 'room for one at least', 'a wider where, or a smaller spacing');
   if ('rock' in thing) {
     const grown = ({ x, z, number, scale: by }: (typeof laid)[number]) => ({
       ...{ ...thing.rock, x, z, number, height: thing.rock.height * by, width: thing.rock.width * by },
@@ -3115,8 +3240,24 @@ function viewsIn(scene: Obj, at: Span): World['views'] {
     return { name: nm.v, pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
   });
 }
+/** the views, the scores and what plays from the start. Every leaf in them, and in what answers a touch, is checked;
+ * the people are given the round of poses that they are put through */
+function leavesOf(scene: Obj, touches: Leaf[], people: Person[], peopleForms: Obj[], sky: Obj, at: Span) {
+  const views = viewsIn(scene, at);
+  const own = lookup(scene, 'scores');
+  const scores = {
+    anywhere: scoresIn(preludeScores.get(scene), 'the prelude', at),
+    here: scoresIn(own ? read(scene, 'scores', at) : undefined, 'the world', own?.span ?? at),
+  };
+  const playing = playingIn(scene);
+  for (const leaves of [scores.anywhere, scores.here, playing, touches]) listed(leaves, views, peopleForms, sky, at);
+  const begun = [...scores.here, ...playing, ...touches];
+  for (const [i, one] of people.entries()) one.round = roundOf(begun, i, one.pose, noWay(at));
+  return { views, scores, playing };
+}
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
   afresh();
+  asking = askedOf.get(scene) ?? asking;
   const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
     const v = read(o, name, at);
@@ -3151,7 +3292,11 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const unread = (o: Obj, path: string, from = EYE): void => {
     for (const n of objParts(o)) {
       const v = read(o, n, at);
-      if (v.t !== 'obj' || (path === '' && read1.has(n))) continue;
+      if (path === '' && read1.has(n)) continue;
+      if (v.t !== 'obj') {
+        notDrawn.push(`${path}${n}`);
+        continue;
+      }
       const alone = (what: string): void => {
         if (from !== EYE)
           fail(
@@ -3224,6 +3369,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         );
       const carries = carriesFrom(v, at);
       if (carries) {
+        holders.add(v);
         unread(v, `${path}${n}.`, { x: from.x + carries.x, z: from.z + carries.z });
         continue;
       }
@@ -3236,10 +3382,14 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
           'Write a place with no height, as where = @N/10m.',
         );
       if (where?.t === 'place' && where.h !== undefined) alone('a pin of the ground');
-      if (where?.t === 'place' && where.h !== undefined) continue; // a pin: the ground holds to it
+      // (a pin: the ground holds to its own)
+      if (where?.t === 'place' && where.h !== undefined && path.startsWith('ground.')) continue;
       if (where?.t === 'place') notDrawn.push(`${path}${n}`);
       else if (objParts(v).length === 0) notDrawn.push(`${path}${n}`);
-      else unread(v, `${path}${n}.`, from);
+      else {
+        holders.add(v);
+        unread(v, `${path}${n}.`, from);
+      }
     }
   };
   carry(scene, at);
@@ -3247,16 +3397,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   unread(ground, 'ground.');
   const rivers = lookup(ground, 'rivers') ? get(ground, 'rivers', 'list').items : [];
   const first = rivers[0];
-  const views = viewsIn(scene, at);
-  const own = lookup(scene, 'scores');
-  const scores = {
-    anywhere: scoresIn(preludeScores.get(scene), 'the prelude', at),
-    here: scoresIn(own ? read(scene, 'scores', at) : undefined, 'the world', own?.span ?? at),
-  };
-  const playing = playingIn(scene);
-  for (const leaves of [scores.anywhere, scores.here, playing, touches]) listed(leaves, views, peopleForms, sky, at);
-  const begun = [...scores.here, ...playing, ...touches];
-  for (const [i, one] of people.entries()) one.round = roundOf(begun, i, one.pose, noWay(at));
+  const { views, scores, playing } = leavesOf(scene, touches, people, peopleForms, sky, at);
   stood.set(scene, { people: peopleForms, rounds: people.map((one) => one.round), sky });
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? plain(first, 'A river') : undefined,
@@ -3280,9 +3421,15 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     pebbles: bareIn(ground, 'pebbles', "The ground's pebbles", at),
     sea: get(ocean, 'level', 'num').v,
     ocean: plain(ocean, 'The sea'),
-    air: plain(sky, 'The air'),
-    horizon: get(sky, 'horizon', 'color').rgb,
-    zenith: get(sky, 'zenith', 'color').rgb,
+    get air() {
+      return plain(sky, 'The air');
+    },
+    get horizon() {
+      return get(sky, 'horizon', 'color').rgb;
+    },
+    get zenith() {
+      return get(sky, 'zenith', 'color').rgb;
+    },
   };
 }
 
