@@ -2,7 +2,8 @@ import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { project } from './lens.js';
 import { NOISE } from './noise.js';
-import { depthOf, ROCK_LIT, ROCK_SKIN, rockConstants, SHAPE } from './rocks.js';
+import { programAt, programsIn } from './painted.ts';
+import { depthOf, ROCK_LIT, ROCK_PAINTED, ROCK_SKIN, rockConstants, SHAPE } from './rocks.js';
 import { drawBoxes } from './shadow.js';
 import { estuary } from './shape.js';
 import { lettersOf, lettersOn, standingAt, WORDS, WORDS_SHADE } from './words.js';
@@ -18,7 +19,7 @@ export const PIECES = 4;
 const MAP = 384;
 const RADII = 129;
 /** numbers of a piece: its middle and height; its lean and half its width; its half extents and its turn; its offsets in
- * the noise and how fine it is; its colour and roughness; whether it is round, how fine its mesh is and its width; and how
+ * the noise and how fine it is; its colour and roughness; whether it is round, how fine its mesh is, its width and the program that paints it; and how
  * the ground under it climbs, and how high it is in its middle */
 const PIECE = 28;
 /** the smallest the words stand, a share of how far they are */
@@ -195,7 +196,7 @@ struct Seen { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
   let over = up / one.middle.w;
   let low = smoothstep(-0.05, 0.35, over);
   let grain = 1.0 / max(1.0, one.how.z * 0.4);
-  let colour = pow(one.colour.rgb, vec3f(2.2));
+  let colour = rockAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, over, facing.y, pixelSize() * t);
   let place = (w + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * grain;
   let skin = rockSkin(colour, north(facing), place, slow, open, low, pixelSize() * t * grain, seed);
   var n = north(skin.facing);
@@ -212,7 +213,7 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 /** A rock's numbers as it lies on the land: what rocks.js works out when it bakes one. */
-function pieceOf(r, land) {
+function pieceOf(r, land, programs) {
   const high = (x, z) => land.height(x, -z);
   const round = r.radii !== undefined;
   const [, , , , ...rest] = rockConstants(r);
@@ -238,15 +239,15 @@ function pieceOf(r, land) {
     ...[half * (1 + long), 1.3 * r.height, half * (1 - long), turn],
     ...[ox, oy, oz, edge * half],
     ...[...r.colour, r.roughness],
-    ...[Number(round), edge, r.width, 0],
+    ...[Number(round), edge, r.width, programAt(programs, r.program)],
     ...(round ? [0, 0] : climbs),
     ...[high(r.x, r.z) - land.eye, 0],
   ];
 }
 
 /** What bends one thing into words, for the layer of becomings.
- * @param {import('./light.js').LayerContext} context @param {(name: string) => any} layer */
-export async function createBending({ device, code, layout, group, formats, depth, shade, stats }, layer) {
+ * @param {import('./light.js').LayerContext} context @param {(name: string) => any} layer @param {any[]} standing the scene's rocks */
+export async function createBending({ device, code, layout, group, formats, depth, shade, stats }, layer, standing) {
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -258,23 +259,31 @@ export async function createBending({ device, code, layout, group, formats, dept
       { binding: 4, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float', viewDimension: '2d-array' } },
     ],
   });
-  const [module, shading, mapper] = await Promise.all([
-    compileWGSL(device, 'Arising bending', code + NOISE + ROCK_SKIN + ROCK_LIT + WORDS + PARTS + BEND),
+  const [shading, mapper] = await Promise.all([
     compileWGSL(device, "Arising bending's shadow", shade.code + WORDS + WORDS_SHADE),
     compileWGSL(device, "Arising rocks' maps", NOISE + SHAPE + PARTS + MAPPING),
   ]);
-  const pipelines = new Map();
-  const building = formats.map(async (format) => {
-    const pipeline = await device.createRenderPipelineAsync({
-      label: `Arising bending ${format}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
-      vertex: { module, entryPoint: 'vs' },
-      fragment: { module, entryPoint: 'fs', targets: [{ format }] },
-      primitive: { cullMode: 'front' },
-      depthStencil: depth.solid,
+  /** What draws rocks painted by these as they bend, for each format. @param {string[]} known */
+  const drawing = async (known) => {
+    const all = code + NOISE + ROCK_SKIN + ROCK_LIT + ROCK_PAINTED(known) + WORDS + PARTS + BEND;
+    const module = await compileWGSL(device, 'Arising bending', all);
+    const made = new Map();
+    const building = formats.map(async (format) => {
+      const pipeline = await device.createRenderPipelineAsync({
+        label: `Arising bending ${format}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+        vertex: { module, entryPoint: 'vs' },
+        fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+        primitive: { cullMode: 'front' },
+        depthStencil: depth.solid,
+      });
+      made.set(format, pipeline);
     });
-    pipelines.set(format, pipeline);
-  });
+    await Promise.all(building);
+    return made;
+  };
+  let programs = programsIn(standing);
+  const first = drawing(programs);
   const shadow = await device.createRenderPipelineAsync({
     label: "Arising bending's shadow",
     layout: device.createPipelineLayout({ bindGroupLayouts: [shade.layout, own] }),
@@ -289,7 +298,7 @@ export async function createBending({ device, code, layout, group, formats, dept
     vertex: { module: mapper, entryPoint: 'vs' },
     fragment: { module: mapper, entryPoint: 'fs', targets: [{ format: 'rgba32float' }] },
   });
-  await Promise.all(building);
+  let pipelines = await first;
   stats.pipelineBuilds += formats.length + 2;
   const filter = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
   const buffer = (label, numbers) =>
@@ -323,6 +332,12 @@ export async function createBending({ device, code, layout, group, formats, dept
   /** letters and maps no longer drawn: the picture being made may still read the last of them @type {GPUTexture[][]} */
   const spent = [];
   return {
+    /** Be ready to bend these too. @param {{program: string}[]} all every rock there is */
+    async learn(all) {
+      const known = programsIn(all);
+      if (known.some((one) => !programs.includes(one))) pipelines = await drawing(known);
+      programs = known;
+    },
     /** Whether these rocks can bend: few, and on dry land, for the water's edge is drawn on a rock and not here. */
     can: (rocks, land) =>
       rocks.size > 0 &&
@@ -342,7 +357,7 @@ export async function createBending({ device, code, layout, group, formats, dept
       const pieces = new Float32Array(PIECE * PIECES);
       const radii = new Float32Array(4 * Math.ceil((RADII * PIECES) / 4));
       for (const [i, r] of all.entries()) {
-        pieces.set(pieceOf(r, land), PIECE * i);
+        pieces.set(pieceOf(r, land, programs), PIECE * i);
         if (r.radii) radii.set(r.radii, RADII * i);
       }
       device.queue.writeBuffer(bendBuffer, 0, Float32Array.of(0, all.length, estuary.meadow.seed, 0));

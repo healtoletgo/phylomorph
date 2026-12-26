@@ -1,0 +1,34 @@
+// What a form is of at a spot, as the scene's language says it (language/eval.ts, lookOf): each way is a program that the
+// graphics card runs, and what draws a form asks `paintedBy` for it. A plain matter is one of them, for every form alike.
+
+/** Each program these have, once. */
+export const programsIn = (all: readonly { program: string }[]): string[] => [
+  ...new Set(all.map((one) => one.program)),
+];
+
+/** The number a program has among those there are. */
+export function programAt(programs: readonly string[], program: string): number {
+  const which = programs.indexOf(program);
+  if (which < 0) throw new Error(`No program draws this matter: ${program}`);
+  return which;
+}
+
+/** What a form gives to be painted: its own colours, and what they turn to. A spot says what its form has: the rest is 0. */
+export const PAINTED_WGSL = (programs: readonly string[]) => /* wgsl */ `
+struct Paint { from_: vec3f, to: vec3f, letsFrom: vec3f, letsTo: vec3f }   // its colour and what it lets by, each from one to another
+struct Painted { tint: vec3f, lets: vec3f }   // its colour, and what it lets through toward the eye when the light is behind
+struct Spot { height: f32, upward: f32, chance: f32, plantChance: f32, turns: bool, falls: bool,
+  around: f32, width: f32, finest: f32 }
+${programs
+  .map(
+    (lines, i) => `fn painted${i}(foliage: Paint, autumn: Paint, height: f32, spot: Spot, season: Season) -> Painted {
+${lines}
+}`,
+  )
+  .join('\n')}
+fn paintedBy(program: u32, foliage: Paint, autumn: Paint, height: f32, spot: Spot, season: Season) -> Painted {
+  switch program {
+${programs.map((_, i) => `    case ${i}u: { return painted${i}(foliage, autumn, height, spot, season); }`).join('\n')}
+    default: { return Painted(vec3f(1.0, 0.0, 1.0), vec3f(0.0)); }   // (none has another number: it would show)
+  }
+}`;

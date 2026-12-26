@@ -471,7 +471,7 @@ export async function createBecoming(
 ) {
   const { device, group, pictureValues } = context;
   const { gpu, drops, uniform, bound, pipelines } = await dropPipelines(context);
-  const bending = await createBending(context, layer);
+  const bending = await createBending(context, layer, rocks);
   const thing = thingsOf(people, bodies);
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   let now = /** @type {Going|null} */ (null);
@@ -569,6 +569,7 @@ export async function createBecoming(
       pass.setVertexBuffer(0, drops);
       pass.draw(4, DROPS);
     },
+    learn: bending.learn,
     solid: bending.solid,
     shade: bending.shade,
     setLand(given) {

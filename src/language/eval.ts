@@ -1805,6 +1805,8 @@ export interface World {
     width: number;
     number: number;
     matter: PlainMatter;
+    /** what paints it, as lines of a program for the graphics chip (lookOf) */
+    program: string;
     form?: string;
   }[];
   /** the words that stand in it */
@@ -2210,8 +2212,28 @@ function bareIn(o: Obj, n: string, what: string, at: Span): PlainMatter {
     );
   return m;
 }
-/** a rock's matter, and what lies on it: of a range of colours, the one its number gives it */
-const ownIn = (m: Matter, number: number, at: Span): PlainMatter => plainIn(m, 'A rock', at, (number * 0.618034) % 1);
+/** What these rocks of one form are of: of a range of colours each has the one its number gives it, and a
+ * function of the spot is a program they share. `usual`: what they are of when the form doesn't say. */
+function rocksOf<T extends { number: number; height: number }>(
+  v: Obj,
+  all: readonly T[],
+  at: Span,
+  usual: () => Matter,
+) {
+  const m = given(v, 'matter', at);
+  if (m?.t !== 'fn') {
+    const its = m?.t === 'matter' ? m : usual();
+    return all.map((one) => ({
+      ...{ ...one, program: PLAIN, matter: plainIn(its, 'A rock', at, (one.number * 0.618034) % 1) },
+    }));
+  }
+  const { program, tries, roughness } = lookOf('rock', v, v, ['where', 'width', 'number'], at);
+  const heights = all.map((one) => one.height);
+  for (const height of [Math.min(...heights), Math.max(...heights)]) tries(height);
+  // (its program has every colour it is of: this one is read by nothing, and would show)
+  const matter: PlainMatter = { color: [1, 0, 1], roughness, transmission: 0, layers: [] };
+  return all.map((one) => ({ ...one, program, matter }));
+}
 /** a colour and the light it lets by, each between two, in linear light */
 interface Ended {
   color: Ends;
@@ -2353,7 +2375,7 @@ function thingOf(
   from: Spot = EYE,
 ):
   | { plant: Grown; trunkWidth: TrunkWidth; tries: Tries }
-  | { rock: Omit<Rock, 'matter'> }
+  | { rock: Omit<Rock, 'matter' | 'program'> }
   | { person: Person }
   | { seed: Seed }
   | undefined {
@@ -2611,8 +2633,15 @@ function writtenOnce(
   programsOf.set(contents, [one, ...had].slice(0, PROGRAMS));
   return of;
 }
-/** the roughness each is drawn with */
-const ROUGHNESS = { shoot: 0.8, strand: 0.9 };
+/** What a spot says on each kind of form that a function of it can paint, and its unit. */
+const SPOTS = {
+  shoot: { height: 'length', upward: 'none', chance: 'none', plantChance: 'none', turns: 'bool', falls: 'bool' },
+  strand: { height: 'length', upward: 'none', plantChance: 'none', around: 'angle', width: 'length', finest: 'length' },
+  rock: { height: 'length', upward: 'none', finest: 'length' },
+} as const satisfies Record<string, Record<string, Dim | 'bool'>>;
+type Painted = keyof typeof SPOTS;
+/** the one roughness each is drawn with; a rock is drawn with its own */
+const ROUGHNESS: Partial<Record<Painted, number>> = { shoot: 0.8, strand: 0.9 };
 type Tries = (height: number) => void;
 /** what a spot is tried with, where that isn't 0 to 1 */
 const FROM: Record<string, (level: number, height: number) => number> = {
@@ -2622,23 +2651,22 @@ const FROM: Record<string, (level: number, height: number) => number> = {
   'spot.width': (x) => 0.002 + x,
   'spot.finest': (x) => 1e-4 + 0.2 * x,
 };
-/** a strand is solid: no light goes through it */
-function solidOf(lets: readonly Color[], at: Span): void {
+/** what is solid: no light goes through it */
+function solidOf(on: Painted, lets: readonly Color[], at: Span): void {
   if (lets.some((end) => end.of.some((n) => n.code !== undefined || n.v !== 0)))
-    fail(
-      'type-mismatch',
-      at,
-      'A strand lets no light by, and its matter does.',
-      'Write a matter whose last part is 0.',
-    );
+    fail('type-mismatch', at, `A ${on} lets no light by, and its matter does.`, 'Write a matter whose last part is 0.');
 }
-/** the one matter that a shoot or a strand is of, as what draws it can */
-function bareOf(on: 'shoot' | 'strand', made: Value, at: Span): Matter {
-  const eg = 'matter = (spot) => matter(along(foliage.color, spot.plantChance), 0.8, 0)';
+/** the one matter that a form is of, as what draws it can */
+function bareOf(on: Painted, made: Value, at: Span): Matter {
+  const eg =
+    on === 'rock'
+      ? 'matter = (spot) => matter(color(0.6, 0.05, 80°, 1) * (0.5 + 0.5 * spot.upward), 0.6, 0)'
+      : 'matter = (spot) => matter(along(foliage.color, spot.plantChance), 0.8, 0)';
   if (made.t !== 'matter' || made.layers.length)
     return fail('type-mismatch', at, `This gives ${describe(made)}, and must give one matter.`, eg);
-  if (made.roughness !== ROUGHNESS[on])
-    return fail('not-yet', at, `Nothing draws the roughness of a ${on} yet.`, `Write ${ROUGHNESS[on]} for it.`);
+  const drawn = ROUGHNESS[on];
+  if (drawn !== undefined && made.roughness !== drawn)
+    return fail('not-yet', at, `Nothing draws the roughness of a ${on} yet.`, `Write ${drawn} for it.`);
   return made;
 }
 /** whether all of a matter is known before anything is drawn */
@@ -2648,18 +2676,19 @@ const isPlain = (m: Value): m is Matter =>
 /** how many spots a look is tried at, to find what makes no sense before it is on the graphics chip, which can't say */
 const TRIED = 64;
 /**
- * How a shoot or a strand looks, from the `matter` of `o`, itself or its plant `one`: lines of a program for the
- * graphics chip, which give its colour and the light it lets by. Its plant's height, foliage and autumn have names
- * there (plant-looks.ts), so plants that say the same share them. `closed`: what else is each plant's own, not to
- * be read there yet. And what tries it for a plant so high, in metres.
+ * How a shoot, a strand or a rock looks, from the `matter` of `o`, itself or its plant `one`: lines of a program
+ * for the graphics chip, which give its colour and the light it lets by. Its plant's height, foliage and autumn
+ * have names there (plant-looks.ts), so plants that say the same share them. `closed`: what else is each plant's
+ * own, not to be read there yet. And what tries it for a plant so high, in metres.
  */
 function lookOf(
-  on: 'shoot' | 'strand',
+  on: Painted,
   o: Obj,
   one: Obj,
   closed: string[],
   from: Span,
-): { program: string; tries: Tries } {
+): { program: string; tries: Tries; roughness: number } {
+  let roughness = 0;
   const at = lookup(o, 'matter')?.span ?? from;
   type Give = (name: string, dim: Dim) => Num;
   const seen = (its: Record<string, Value>, give: Give, yes: (name: string) => Bool): (Value | undefined)[] => {
@@ -2674,38 +2703,38 @@ function lookOf(
       };
       apart.set(one, new Map(Object.entries(its)));
       const shares = (of: string, all: string[]) => Object.fromEntries(all.map((n) => [n, give(`${of}.${n}`, 'none')]));
-      const plantChance = give('spot.plantChance', 'none');
+      const says = Object.entries<Dim | 'bool'>(SPOTS[on]).map(([n, dim]): [string, Value] => [
+        n,
+        dim === 'bool' ? yes(`spot.${n}`) : give(`spot.${n}`, dim),
+      ]);
       const spot = holding({
-        ...{ ...shares('spot', ['upward']), plantChance, height: give('spot.height', 'length') },
-        ...(on === 'shoot'
-          ? { ...shares('spot', ['chance']), turns: yes('spot.turns'), falls: yes('spot.falls') }
-          : {
-              around: give('spot.around', 'angle'),
-              width: give('spot.width', 'length'),
-              finest: give('spot.finest', 'length'),
-            }),
+        ...Object.fromEntries(says),
         season: holding(shares('season', ['young', 'turned', 'snow'])),
       });
       const v = read(o, 'matter', at);
       const made = v.t === 'fn' ? settled(applied(v, [spot], at)) : v;
       const m = bareOf(on, made, at);
       const [color, lets] = ['color', 'transmission'].map((part) => partOf(m, part) as Color | Colors);
-      if (on === 'strand') solidOf(m.transmission, at);
-      return [color, lets].map((part) => along(part as Value, plantChance));
+      if (on !== 'shoot') solidOf(on, m.transmission, at);
+      roughness = m.roughness;
+      if (!('plantChance' in SPOTS[on]) && color?.t === 'colors')
+        return fail('not-yet', at, `A ${on}'s function gives one colour for a spot, not a range.`, 'Write one color.');
+      return [color, lets].map((part) => along(part as Value, give('spot.plantChance', 'none')));
     } finally {
       apart = before;
     }
   };
   const lightIn = (of: string): Color => colour(['x', 'y', 'z'].map((k) => onChip(`${of}.${k}`, 'none')));
   const paint = (n: string): Matter => ({
-    ...{ t: 'matter', roughness: ROUGHNESS[on], layers: [] },
+    ...{ t: 'matter', roughness: ROUGHNESS[on] ?? 0, layers: [] },
     color: [lightIn(`${n}.from_`), lightIn(`${n}.to`)],
     transmission: [lightIn(`${n}.letsFrom`), lightIn(`${n}.letsTo`)],
   });
   const vec = (v: Value | undefined): string => `vec3f(${(v as Color).of.map(codeOf).join(', ')})`;
   const program = chipProgramOf(() => {
-    const own = Object.fromEntries(closed.map((n) => [n, notOnChip(`its plant's ${n}`)]));
-    const its = { ...own, height: onChip('height', 'length'), foliage: paint('foliage'), autumn: paint('autumn') };
+    const own = Object.fromEntries(closed.map((n) => [n, notOnChip(`its ${on === 'rock' ? 'rock' : 'plant'}'s ${n}`)]));
+    const dress = { foliage: paint('foliage'), autumn: paint('autumn') };
+    const its = { ...own, height: onChip('height', 'length'), ...(on !== 'rock' && dress) };
     const [color, lets] = seen(its, onChip, askedOnChip);
     return `return Painted(${vec(color)}, ${vec(lets)});`;
   });
@@ -2720,6 +2749,7 @@ function lookOf(
   };
   return {
     program,
+    roughness,
     tries(height) {
       if (tall.has(height)) return;
       for (let i = 0; i < TRIED; i++) tryAt(height, i);
@@ -2775,7 +2805,7 @@ function madeOf(
     // (a strand that doesn't say is of its plant's foliage, and a shoot of its plant's own matter)
     if (!says && on === 'strand') {
       const its = read(v, 'foliage', from);
-      if (its.t === 'matter') solidOf(its.transmission, from);
+      if (its.t === 'matter') solidOf(on, its.transmission, from);
       return plainOf(foliage);
     }
     if (!says && mine) return mine;
@@ -2784,7 +2814,7 @@ function madeOf(
     const m = read(its, 'matter', from);
     let made: PlantMatter;
     if (isPlain(m)) {
-      if (on === 'strand') solidOf(m.transmission, at_);
+      if (on === 'strand') solidOf(on, m.transmission, at_);
       made = plainOf(endedOf(bareOf(on, m, at_)));
     } else {
       const { program, tries } = lookOf(on, its, planted, closed, from);
@@ -2908,7 +2938,11 @@ function laidOnce(asked: Parameters<typeof lay>[0]): ReturnType<typeof lay> {
   return laid;
 }
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
-function membersOf(v: Obj, path: string, at: Span): { plants: Grown[]; rocks: Omit<Rock, 'matter'>[]; of: Obj } {
+function membersOf(
+  v: Obj,
+  path: string,
+  at: Span,
+): { plants: Grown[]; rocks: Omit<Rock, 'matter' | 'program'>[]; of: Obj } {
   const wrong = wrongIn(v, 'population', path, at);
   const of = given(v, 'of', at);
   const written = 'something that stands in a place: a rock, a tree or another plant';
@@ -3433,13 +3467,8 @@ function placedProfile(v: Obj, path: string, own: Span, from: Spot): Rock | unde
     if (where?.t !== 'place' || where.h !== undefined)
       fail('type-mismatch', own, `Give ${path} a place on the ground.`, 'Write where = @N/10m.');
     const number = numberOf(v, `${path}`, own);
-    return {
-      ...profile,
-      x: from.x + where.x,
-      z: from.z + where.z,
-      number,
-      matter: matterIn(v, 'matter', path, own),
-    };
+    const one = { ...profile, x: from.x + where.x, z: from.z + where.z, number };
+    return rocksOf(v, [one], own, () => worldValue(v, 'matter', 'matter', own))[0];
   }
 
   return undefined;
@@ -3555,10 +3584,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
   const plain = (o: Obj, what: string): PlainMatter => matterIn(o, 'matter', what, at);
-  const itsMatter = (v: Obj): Matter => {
-    const m = given(v, 'matter', at);
-    return m?.t === 'matter' ? m : get(ground, 'matter', 'matter');
-  };
+  const groundMatter = (): Matter => get(ground, 'matter', 'matter');
   const stands: Stand[] = [];
   const unread = (o: Obj, path: string, from = EYE): void => {
     for (const n of objParts(o)) {
@@ -3600,7 +3626,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         const its = answering(forms, `${path}${n}`);
         const moved = <T extends Spot>(one: T): T => ({ ...one, ...its, x: one.x + from.x, z: one.z + from.z });
         const many = { ...laid, plants: laid.plants.map(moved), rocks: laid.rocks.map(moved) };
-        rocks.push(...many.rocks.map((r) => ({ ...r, matter: ownIn(itsMatter(many.of), r.number, own) })));
+        if (many.rocks.length) rocks.push(...rocksOf(many.of, many.rocks, own, groundMatter));
         // (one that laid no rocks is told of as one whose plants have nowhere to stand is)
         if (!many.rocks.length) populations.push({ name: `${path}${n}`, plants: many.plants });
         continue;
@@ -3628,7 +3654,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
           people.push({ ...thing.person, ...touch });
           peopleForms.push(v);
         } else if ('seed' in thing) seeds.push({ ...thing.seed, ...touch });
-        else rocks.push({ ...thing.rock, ...touch, matter: ownIn(itsMatter(v), thing.rock.number, own) });
+        else rocks.push(...rocksOf(v, [{ ...thing.rock, ...touch }], own, groundMatter));
         continue;
       }
       const carries = carriesFrom(v, at);

@@ -3,6 +3,7 @@
 // the list holds, and in what order, is said here alone.
 
 import type { Look, PlantMatter } from '../language/eval.ts';
+import { PAINTED_WGSL, programAt, programsIn } from './painted.ts';
 
 type Matter = PlantMatter & { turns: boolean; falls: number };
 
@@ -29,9 +30,7 @@ export function placed(looks: readonly Look[]): { all: Matter[]; first: number[]
 }
 export const mattersOf = (looks: readonly Look[]): Matter[] => placed(looks).all;
 /** Each program they have, once. */
-export const programsOf = (looks: readonly Look[]): string[] => [
-  ...new Set(mattersOf(looks).map((one) => one.program)),
-];
+export const programsOf = (looks: readonly Look[]): string[] => programsIn(mattersOf(looks));
 
 /** The list as the graphics card has it, with room for so many matters. `programs`: those there are. */
 export function mattersIn(
@@ -47,11 +46,9 @@ export function mattersIn(
   const values = new Float32Array(ROW * room);
   values.set(
     mattersOf(looks).flatMap(({ program, paints, turns, falls }) => {
-      const which = programs.indexOf(program);
-      if (which < 0) throw new Error(`No program draws this matter: ${program}`);
       return [
         ...paints.flatMap(({ color, transmission }) => [...color, ...transmission].flatMap((c) => [...c, 0])),
-        ...[Number(turns), falls, which, 0],
+        ...[Number(turns), falls, programAt(programs, program), 0],
       ];
     }),
   );
@@ -60,25 +57,13 @@ export function mattersIn(
 
 /** The list in a program, and `paintedAt`: what a shoot or a strand is of at a spot, as its plant's form says it.
  * `count`: how many it holds. */
-export const MATTERS_WGSL = (binding: number, count: number, programs: readonly string[]) => /* wgsl */ `
-struct Paint { from_: vec3f, to: vec3f, letsFrom: vec3f, letsTo: vec3f }   // its colour and what it lets by, each from one to another
+export const MATTERS_WGSL = (
+  binding: number,
+  count: number,
+  programs: readonly string[],
+) => /* wgsl */ `${PAINTED_WGSL(programs)}
 struct Matter { foliage: Paint, autumn: Paint, turns: f32, falls: f32, program: f32 }   // (a plain one's own colours stand as its foliage)
 @group(1) @binding(${binding}) var<uniform> matters: array<Matter, ${count}>;
-struct Painted { tint: vec3f, lets: vec3f }   // its colour, and what it lets through toward the eye when the light is behind
-struct Spot { height: f32, upward: f32, chance: f32, plantChance: f32, turns: bool, falls: bool,
-  around: f32, width: f32, finest: f32 }   // (the last three are a strand's)
-${programs
-  .map(
-    (lines, i) => `fn painted${i}(foliage: Paint, autumn: Paint, height: f32, spot: Spot, season: Season) -> Painted {
-${lines}
-}`,
-  )
-  .join('\n')}
 fn paintedAt(matter: u32, height: f32, spot: Spot, season: Season) -> Painted {
-  let foliage = matters[matter].foliage;
-  let autumn = matters[matter].autumn;
-  switch i32(matters[matter].program) {
-${programs.map((_, i) => `    case ${i}: { return painted${i}(foliage, autumn, height, spot, season); }`).join('\n')}
-    default: { return Painted(vec3f(1.0, 0.0, 1.0), vec3f(0.0)); }   // (none has another number: it would show)
-  }
+  return paintedBy(u32(matters[matter].program), matters[matter].foliage, matters[matter].autumn, height, spot, season);
 }`;

@@ -54,7 +54,7 @@ export async function things(): Promise<{
     rehearse(begun, i, (w.people[i] as Person).round, moves.stretches),
   );
   const { runs, bin: inside } = await within(bodies);
-  // each way of looking once, and each plant's number among them (src/arising/plant-looks.js)
+  // each way of looking once, and each plant's number among them (src/arising/plant-looks.ts)
   const looks = new Map<string, number>();
   const numbered = (plant: Grown): Record<string, unknown> => {
     const { look, ...drawn } = plantDrawn(plant);

@@ -250,6 +250,16 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
 - **Shawn, having been asked whether the gold lines look right as the birch moves on his iPhone:** "yep it looks good, go ahead". So a rock and a
   person come next.
 
+## Part 4: a rock by the same form, 26 December
+
+- **A rock's `matter` may be a function of the spot,** with `height`, `upward`, `finest` and `season`; so may a round form's whose own input says
+  `Matter<Spot>`. It is the stone beneath its lichen and snow, where it stands and as it bends into words: the bands of a rock go into the letters.
+- **Shared with the plants:** what writes and tries a program, the one plain program, and what runs them (`painted.ts`). One table (`SPOTS`) says
+  what a spot has on a shoot, a strand and a rock. A rock needs no place in the plants' list, as it carries its own colour.
+- **By the way:** a round form's matter may be a range of colours now, as a rock's could; both are read by one function.
+- **Not yet:** a rock's function gives one colour, not a range, until a chance of the whole form is settled. As it bends, `upward` is the bent form's.
+- **Seen:** two painted rocks typed on the page, and one bent into "still".
+
 ## After the trial: Rust or TypeScript?
 
 Shawn, 26 December 2026: run the trial in JavaScript, prove that it works, then step back and take this as a decision of its own. It comes

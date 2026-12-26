@@ -1,6 +1,7 @@
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE, STREAM } from './noise.js';
+import { PAINTED_WGSL, programAt, programsIn } from './painted.ts';
 import { CREST } from './regions.js';
 import { drawBoxes } from './shadow.js';
 import { estuary } from './shape.js';
@@ -16,6 +17,7 @@ const STRIDE = 12;
 /** a corner: its place from the Eye and its height over the ground (in heights) with the wet edge in the fraction; then the
  * way it faces, its stone's slow tone and its cleft */
 const CORNER_BYTES = 32;
+const ROCK_BYTES = 36; // a rock's: its place and size, its colour and roughness, and which program paints it
 /** the finest mesh a rock gets: an icosphere's edge splits */
 const MAX_DEPTH = 5;
 /** the finest angle a pixel may span (5 degrees over 1000 pixels): a rock's mesh is fixed by it, never by the zoom of the moment */
@@ -185,6 +187,13 @@ fn rockSkin(stone_: vec3f, facing: vec3f, m: vec3f, slow: f32, open: f32, low: f
 `;
 
 /** How a boulder's or a stone's rough surface takes the light (shaders.ts lit, shade). */
+/** What a rock is of at a spot, beneath its skin: standing, and as it bends. @param {string[]} programs */
+export const ROCK_PAINTED = (programs) => /* wgsl */ `${PAINTED_WGSL(programs)}
+fn rockAt(program: f32, own: vec3f, height: f32, over: f32, upward: f32, finest: f32) -> vec3f {
+  let its = Paint(own, own, vec3f(0.0), vec3f(0.0));
+  let spot = Spot(max(over, 0.0) * height, upward, 0.0, 0.0, false, false, 0.0, 0.0, finest);
+  return paintedBy(u32(program), its, its, height, spot, seasonNow()).tint;
+}`;
 export const ROCK_LIT = /* wgsl */ `
 // the sun on a face whose bumps (slope variance) are too small to draw: Oren-Nayar's diffuse and the bumps' own shadow
 fn litRough(n: vec3f, l: vec3f, v: vec3f, variance: f32) -> f32 {
@@ -248,10 +257,11 @@ struct Corner {
   @location(8) @interpolate(flat) grain: f32,
   @location(9) skin: vec3f,
   @location(10) past: f32,
+  @location(11) @interpolate(flat) of_: vec2f,    // which program paints it, how high it is
 }
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
 fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
-@vertex fn rock_vs(@location(0) place: vec4f, @location(1) face: vec4f, @location(2) size: vec4f, @location(3) stone: vec4f) -> Corner {
+@vertex fn rock_vs(@location(0) place: vec4f, @location(1) face: vec4f, @location(2) size: vec4f, @location(3) stone: vec4f, @location(4) program: f32) -> Corner {
   var out: Corner;
   out.at = north(place.xyz);
   out.facing = north(face.xyz);
@@ -261,6 +271,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   out.slow = floor(face.w) / 255.0;
   out.cleft_ = fract(face.w) / 0.99;
   out.colour = pow(stone.rgb, vec3f(2.2));
+  out.of_ = vec2f(program, size.z);
   out.variance = 0.4 * (1.0 - exp(-stone.w * stone.w / 0.4));
   // Larger outcrops show broad seams at the same scale as the ridges in their baked shape.
   out.grain = 1.0 / max(1.0, size.w * 0.4);
@@ -281,7 +292,8 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   let low = smoothstep(-0.05, 0.35, p.over);
   let open = 1.0 - 0.55 * p.cleft_;
   let wet = mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * p.slow, p.dry));
-  let skin = rockSkin(p.colour * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
+  let stone = rockAt(p.of_.x, p.colour, p.of_.y, p.over, normalize(p.facing).y, pixel(p.at));
+  let skin = rockSkin(stone * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
   let snowy = snowedOn(skin.colour, normalize(p.facing).y, skin.colour.g * 7.0 - floor(skin.colour.g * 7.0));
@@ -473,14 +485,24 @@ function visibleMeshes(meshes, land) {
 }
 /** Makes rocks ready to draw, some at a time: the scene's own, and those added since. */
 function lotsBy({ device, gpu, bake, group, levels, seed, made }) {
-  /** Rocks and what they are drawn from. @param {any[]} own */
-  return function lotOf(own) {
+  /** Rocks and what they are drawn from. @param {any[]} own @param {string[]} programs those that paint them */
+  return function lotOf(own, programs) {
     const { meshes, indices, corner } = meshesOf(own);
     const indexBuffer = made('Arising rock indices', indices, GPUBufferUsage.INDEX);
     const instances = made(
       'Arising rock constants',
       Float32Array.from(
-        meshes.flatMap((m) => m.rocks.flatMap((r) => [r.x, r.z, r.height, r.width, ...r.colour, r.roughness])),
+        meshes.flatMap((m) =>
+          m.rocks.flatMap((r) => [
+            r.x,
+            r.z,
+            r.height,
+            r.width,
+            ...r.colour,
+            r.roughness,
+            programAt(programs, r.program),
+          ]),
+        ),
       ),
       GPUBufferUsage.VERTEX,
     );
@@ -543,8 +565,7 @@ export async function createRocks(
 ) {
   const { seed } = estuary.meadow;
   const gpu = allocator(device, stats);
-  const [module, baker, shadeModule] = await Promise.all([
-    compileWGSL(device, 'Arising rocks', code + NOISE + ROCK_SKIN + ROCK_LIT + CREST + DRAW),
+  const [baker, shadeModule] = await Promise.all([
     compileWGSL(device, 'Arising rock shapes', code + NOISE + SHAPE + BAKE),
     compileWGSL(device, "Arising rocks' shadows", shade.code + ROCK_SHADE),
   ]);
@@ -568,28 +589,38 @@ export async function createRocks(
   const seedGroup = withSeed(seedBuffer);
   const away = withSeed(parting);
   const attributes = (first) => [0, 1].map((n) => ({ shaderLocation: first + n, offset: 16 * n, format: 'float32x4' }));
-  const pipelines = new Map();
-  const building = formats.map(async (format) => {
-    pipelines.set(
-      format,
-      await device.createRenderPipelineAsync({
-        label: `Arising rocks ${format}`,
-        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, seedLayout] }),
-        vertex: {
-          module,
-          entryPoint: 'rock_vs',
-          buffers: [
-            { arrayStride: CORNER_BYTES, attributes: attributes(0) },
-            { arrayStride: CORNER_BYTES, stepMode: 'instance', attributes: attributes(2) },
-          ],
-        },
-        fragment: { module, entryPoint: 'rock_fs', targets: [{ format }] },
-        primitive: { cullMode: 'none' },
-        depthStencil: depth.solid,
-      }),
-    );
-    stats.pipelineBuilds++;
-  });
+  /** What draws rocks painted by these, for each format. @param {string[]} known */
+  const drawing = async (known) => {
+    const all = code + NOISE + ROCK_SKIN + ROCK_LIT + ROCK_PAINTED(known) + CREST + DRAW;
+    const module = await compileWGSL(device, 'Arising rocks', all);
+    const pipelines = new Map();
+    const building = formats.map(async (format) => {
+      pipelines.set(
+        format,
+        await device.createRenderPipelineAsync({
+          label: `Arising rocks ${format}`,
+          layout: device.createPipelineLayout({ bindGroupLayouts: [layout, seedLayout] }),
+          vertex: {
+            module,
+            entryPoint: 'rock_vs',
+            buffers: [
+              { arrayStride: CORNER_BYTES, attributes: attributes(0) },
+              {
+                ...{ arrayStride: ROCK_BYTES, stepMode: 'instance' },
+                attributes: [...attributes(2), { shaderLocation: 4, offset: 32, format: 'float32' }],
+              },
+            ],
+          },
+          fragment: { module, entryPoint: 'rock_fs', targets: [{ format }] },
+          primitive: { cullMode: 'none' },
+          depthStencil: depth.solid,
+        }),
+      );
+      stats.pipelineBuilds++;
+    });
+    await Promise.all(building);
+    return pipelines;
+  };
   const baking = device.createComputePipelineAsync({
     label: 'Arising rock shapes',
     layout: device.createPipelineLayout({
@@ -614,17 +645,18 @@ export async function createRocks(
     vertex: {
       module: shadeModule,
       entryPoint: 'vs',
-      buffers: [{ arrayStride: CORNER_BYTES, stepMode: 'instance', attributes: attributes(0).slice(0, 1) }],
+      buffers: [{ arrayStride: ROCK_BYTES, stepMode: 'instance', attributes: attributes(0).slice(0, 1) }],
     },
     fragment: { module: shadeModule, entryPoint: 'fs', targets: [shade.solid.target] },
     primitive: { topology: 'triangle-strip' },
     depthStencil: shade.solid.depthStencil,
   });
-  const [bake, shading] = await Promise.all([baking, shadowing, ...building]);
+  let programs = programsIn(rocks);
+  let [bake, shading, pipelines] = await Promise.all([baking, shadowing, drawing(programs)]);
   stats.pipelineBuilds += 2;
   const lotOf = lotsBy({ device, gpu, bake, group, levels, seed, made });
   /** the scene's own rocks, and those added since, if any */
-  const lots = [lotOf(rocks)];
+  const lots = [lotOf(rocks, programs)];
   let ground = null;
   function setLand(land) {
     ground = land;
@@ -666,7 +698,7 @@ export async function createRocks(
       for (const { inOrder, instances } of lots)
         for (const [i, r] of inOrder.entries())
           if (which.has(r))
-            device.queue.writeBuffer(instances, i * CORNER_BYTES + 8, Float32Array.of(r.height * size, r.width * size));
+            device.queue.writeBuffer(instances, i * ROCK_BYTES + 8, Float32Array.of(r.height * size, r.width * size));
       shade.renew();
     },
     solid,
@@ -678,9 +710,12 @@ export async function createRocks(
       }
     },
     /** Stands these beside the scene's own, in place of those added before. @param {any[]} added */
-    add(added) {
+    async add(added) {
+      const known = programsIn([...rocks, ...added]);
+      if (known.some((one) => !programs.includes(one))) pipelines = await drawing(known);
+      programs = known;
       const gone = lots.splice(1);
-      if (added.length > 0) lots.push(lotOf(added));
+      if (added.length > 0) lots.push(lotOf(added, programs));
       if (ground) lots[1]?.settle(ground);
       // (what the card is drawing now may still be of them)
       device.queue.onSubmittedWorkDone().finally(() => {
