@@ -207,6 +207,19 @@ stopped falling. Then, for fewer ideas:
 3. **The words for a spot on a strand, proposed:** `around` (an angle from a fixed bearing, the one new word), `width`, and `finest`, the smallest
    length worth drawing there. To decide first: is the matter the paint under the bark's picture, or the last colour? Orin says under.
 
+## Part 2: gold lines on the birch's bark, 26 December
+
+- **The form is the same one:** a strand's `matter`, and so a tree's `bark`, may be a function of the spot. A spot on a strand has `around`, `width` and
+  `finest`, in the words Orin proposed, and no `turns` or `falls`. It is worked out at each pixel, under the bark's own marks and flakes.
+- **One list of written looks** serves the leaves, the bark and the trees in the water, by one `switch` (`paintedAt` in `plant-looks.js`).
+- **On this Mac, against plain bark on the same tree:** at 6 m the lines run up the trunk and turn with it; at 62 m they melt into the bark. Over 24 frames
+  in the wind, a pixel there changes as much with them as without (5.68 of 255 for both); close by a little more (5.7 against 4.9), as lines on a trunk that
+  sways must.
+- **Speed on this Mac,** the build before the trial and this one in turn, three runs each: plants 0.89 ms and 0.92, all there after 1.0 s and 1.1.
+- **The nine views are the same as before.** A gold birch typed on the page stood after 1.4 s, the longest frame 17 ms.
+- **Not yet:** gold here is a colour, with no shine: nothing draws a metal. What `line` says (how wide, how it thins far off) is written out by who
+  wants it; a word in the library for it waits for Orin. Shawn hasn't seen it, nor has his iPhone.
+
 ## After the trial: Rust or TypeScript?
 
 Shawn, 26 December 2026: run the trial in JavaScript, prove that it works, then step back and take this as a decision of its own. It comes

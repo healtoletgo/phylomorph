@@ -250,7 +250,10 @@ let plant = object {
 // "cedar bark" or "birch bark"; with none it is a smooth blade.
 let strand = object {
   input through: List
-  input matter: Matter
+  // A function of the spot too, worked out at each pixel. There a spot has no `turns` or `falls`, and has how far it is
+  // `around` the strand, -180° to 180° from the north of an upright one, the strand's `width` there, and the `finest`
+  // length worth drawing there. With a bark's `picture` it is the paint beneath its marks.
+  input matter: Matter<Spot>
   input picture: Text
   input starts: Length = 0m
   input pace: Number = 1
@@ -281,7 +284,7 @@ let tree = plant {
   aboveWater = 0.5m..1386m
   trunkWidth = 0.05 * height
   input stems: Number = 1
-  input bark: Matter = barkMatter
+  input bark: Matter<Spot> = barkMatter
   input barkPicture: Text = "plain bark"
   input roots: Number = 7
   // how far its tip leans, how far its foot sweeps out before it rises, how far several lean apart: shares of its
@@ -739,7 +742,7 @@ let shrub = plant {
   input stems: Number = 5
   foliage = matter(color(0.4958, 0.0836, 132.1°, 1)..color(0.5548, 0.0787, 121°, 1), 0.8,
     color(0.6279, 0.143, 121.4°, 1))
-  input bark: Matter = barkMatter
+  input bark: Matter<Spot> = barkMatter
   autumn = matter(color(0.4738, 0.125, 34.7°, 1)..color(0.5895, 0.1013, 72.5°, 1), 0.8,
     color(0.4575, 0.1207, 34.7°, 1)..color(0.5692, 0.0978, 72.5°, 1))
   leafFall = 1

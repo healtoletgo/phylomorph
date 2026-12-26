@@ -140,7 +140,7 @@ struct Lit {
   widths: u32,    // in halves: half its width at each end as it is drawn
   sideA: u32,     // the way across it at each end (wayIn)
   sideB: u32,     // (foliage: how far its middle is from the Eye, in the order they are listed)
-  // first 32 x its bark's picture + its own picture + 2, and 128 x (wood: its plant; foliage: its share of a pixel, of 65535);
+  // first 32 x its bark's picture + its own picture + 2, and 128 x (wood: which of its matters, if that is a function, and 4 x its plant; foliage: its share of a pixel, of 65535);
   // wood: its colour (paintIn), the air before it, and metres over the plant's foot at a and up its strand, each / 64;
   // foliage: how it lies (threeIn: toward the sun, up, and its length)
   look: vec4u,
@@ -194,13 +194,19 @@ fn matterOf(last: f32) -> u32 { return u32(last / 256.0); }
 fn sheds(look: u32, shoot: f32) -> bool { return fract(shoot * 13.37) < looks[look].falls; }
 /** how far a shoot of a plant that sheds its leaves is out: each opens in its own week and falls in its own */
 fn opened(shoot: f32, season: Season) -> f32 { return smoothstep(0.7 * shoot, 0.7 * shoot + 0.3, season.leaf); }`;
+/** A shoot now: its phase, its plant's chance, how far up the plant it is and how tall that is, how much it faces up. */
+const SHOOT = /* wgsl */ `
+fn shootOf(look: u32, matter: u32, shoot: f32, own: f32, up: f32, height: f32, faces: f32, season: Season) -> Painted {
+  let spot = Spot(up, faces, shoot, own, looks[look].turns > 0.0, sheds(look, shoot), 0.0, 0.0, 0.0);
+  return paintedAt(look, matter, height, spot, season);
+}`;
 
 /** Lights every piece in view: `runs` says which (plants.js, visible). @param {number} looks how many
  * @param {string[]} leaves each way their shoots look */
 export const LIT_WGSL = (
   looks,
   leaves,
-) => /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}${LOOKS_WGSL(10, looks)}${TINT}${LEAVES_WGSL(leaves)}
+) => /* wgsl */ `${NOISE}${MIST}${RING}${PLANT}${SWAY}${LIT}${LOOKS_WGSL(10, looks)}${TINT}${LEAVES_WGSL(leaves)}${SHOOT}
 @group(1) @binding(9) var<uniform> ring: Ring;
 @group(1) @binding(0) var<storage, read> plants: array<Plant>;
 @group(1) @binding(1) var<storage, read> limbs: array<vec4f>;    // its base; 64 x (limbs back to its parent) + length
@@ -410,7 +416,9 @@ fn pieceOf(place: u32) -> u32 {
     let two = lightAt(b, plant, false, piece.on.xyz, shoot);
     sideA = normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0));
     sideB = normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0));
-    o.look = vec4u(which + 128u * number, paintIn(tint), paintIn(0.5 * (one.air + two.air)),
+    // (what a function says it is of is worked out at each pixel)
+    let painted = select(0u, matter, looks[look].shoots[matter] >= 0.0);
+    o.look = vec4u(which + 128u * painted + 512u * number, paintIn(tint), paintIn(0.5 * (one.air + two.air)),
       pack2x16snorm(vec2f(a.y - foot.y, piece.on.w % 64.0) / 64.0));
     o.light = vec4u(paintIn(one.sun), paintIn(two.sun), paintIn(one.sky), paintIn(two.sky));
     o.rest = pack4x8unorm(vec4f(0.0, 0.0, fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1)))));
@@ -443,7 +451,12 @@ export const WOOD_PLACES_WGSL = /* wgsl */ `
 
 /** the least half width of a leaf that hides others, and is drawn in its outline, in pixels */
 export const LEAF_HIDES = 12;
-export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
+/** @param {number} looks how many @param {string[]} leaves each way their shoots and strands look */
+export const PLANTS_WGSL = (
+  looks,
+  leaves,
+) => /* wgsl */ `${NOISE}${PLANT}${LIT}${LOOKS_WGSL(8, looks)}${LEAVES_WGSL(leaves)}
+@group(1) @binding(7) var<storage, read> plants: array<Plant>;
 @group(1) @binding(0) var<storage, read> lit: array<Lit>;
 @group(1) @binding(1) var foliage: texture_2d_array<f32>;
 @group(1) @binding(2) var bark: texture_2d_array<f32>;
@@ -451,7 +464,6 @@ export const PLANTS_WGSL = /* wgsl */ `${NOISE}${LIT}
 @group(1) @binding(4) var repeating: sampler;
 @group(1) @binding(5) var<uniform> outline: array<vec4f, 64>;   // two corners each, eight a picture
 @group(1) @binding(6) var<storage, read> places: array<u32>;    // where each piece of wood is among the lit
-fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 
 struct Corner {
   @builtin(position) @invariant position: vec4f,
@@ -562,8 +574,27 @@ fn seenAt(c: Corner) -> Seen {
   let least = max(wide, 0.5 * px);
   v.widths = vec3f(least, px, wide / least);
   v.high = 64.0 * unpack2x16snorm(look.w).x + t * way.y;
-  v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), f32(look.x >> 7u));
+  v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), f32(look.x >> 9u));
+  let matter = (look.x >> 7u) & 3u;
+  if matter > 0u { v.tint = barkPainted(v, matter, normalize(way), wide); }
   return v;
+}
+/** What wood is of here, where its form says it as a function of the spot. How far around is measured from the north of an
+ * upright limb, which leans with it: so it is the limb's own, wherever it is seen from. */
+fn barkPainted(v: Seen, matter: u32, axis: vec3f, wide: f32) -> vec3f {
+  let x = clamp(v.uv.x / v.widths.x, -1.0, 1.0);
+  let side = normalize(v.side);
+  let n = side * x + normalize(cross(side, axis)) * sqrt(1.0 - x * x);
+  let lean = vec3f(axis.z, 0.0, -axis.x);
+  let less = 1.0 / max(1.0 + axis.y, 1e-3);
+  let north = vec3f(0.0, 0.0, -1.0);
+  let east = vec3f(1.0, 0.0, 0.0);
+  let north_ = north + cross(lean, north) + less * cross(lean, cross(lean, north));
+  let east_ = east + cross(lean, east) + less * cross(lean, cross(lean, east));
+  let plant = plants[u32(v.skin.w)];
+  let around = degrees(atan2(dot(n, east_), dot(n, north_)));
+  let spot = Spot(v.high, n.y, v.skin.x, fract(v.skin.w * 0.754877), false, false, around, 2.0 * wide, v.widths.y);
+  return paintedAt(u32(plant.crown.w), matter, plant.height, spot, seasonNow()).tint;
 }
 // what is so much a leaf's is wholly its: what is behind it is not drawn
 const WHOLE = 0.9;
@@ -697,7 +728,7 @@ export const TREE_PICTURE_WGSL = (
   side,
   looks,
   leaves,
-) => /* wgsl */ `${PLANT}${LOOKS_WGSL(5, looks)}${TINT}${LEAVES_WGSL(leaves)}
+) => /* wgsl */ `${PLANT}${LOOKS_WGSL(5, looks)}${TINT}${LEAVES_WGSL(leaves)}${SHOOT}
 ${PICTURED}
 @group(1) @binding(0) var<storage, read> pieces: array<Piece>;
 @group(1) @binding(1) var<storage, read> plants: array<Plant>;
@@ -733,7 +764,12 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   let px = 2.0 * row.half / ${side}.0;
   let wide = select(mix(halves.x, halves.y, c.y), halves.x, leaf);
   let least = max(wide, select(0.5, 1.0, leaf) * px);
-  var tint = colourOf(looks[look].paints[matter], own) * 0.6;
+  var tint = colourOf(looks[look].paints[matter], own);
+  if !leaf && looks[look].shoots[matter] >= 0.0 {
+    let spot = Spot(a.y + c.y * way.y, 0.0, own, own, false, false, 0.0, 2.0 * wide, px);
+    tint = paintedAt(look, matter, plants[u32(tree)].height, spot, season).tint;
+  }
+  tint *= 0.6;
   if leaf {
     // (a tuft is dark beneath and within)
     tint = shootOf(look, matter, shoot, own, a.y + 0.5 * way.y, plants[u32(tree)].height, piece.on.y, season).tint

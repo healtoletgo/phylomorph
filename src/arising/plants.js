@@ -251,7 +251,7 @@ export function visible(view, plants, reach, first, behind) {
 
 /** The ways a piece is drawn, for each target format: solid wood, the depth of whole leaves, and the rest,
  * blended, the leaves of near plants in their outlines. */
-async function createPipelines({ device, code, layout, formats, depth, stats }, own) {
+async function createPipelines({ device, code, layout, formats, depth, stats }, own, looks, leaves) {
   const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
   const ways = {
@@ -261,7 +261,7 @@ async function createPipelines({ device, code, layout, formats, depth, stats }, 
     outlined: { corners: 'leaf_vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
   };
   const pipelines = { solid: new Map(), hiding: new Map(), blended: new Map(), outlined: new Map() };
-  const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL);
+  const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL(looks, leaves));
   await Promise.all(
     formats.flatMap((format) =>
       Object.entries(ways).map(async ([way, { corners, pixels, target }]) => {
@@ -296,6 +296,8 @@ function drawnLayout(device) {
       ...[3, 4].map((binding) => ({ binding, visibility: FRAGMENT, sampler: {} })),
       { binding: 5, visibility: VERTEX, buffer: {} },
       { binding: 6, visibility: VERTEX, buffer: { type: 'read-only-storage' } },
+      { binding: 7, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } },
+      { binding: 8, visibility: FRAGMENT, buffer: {} },
     ],
   });
 }
@@ -348,8 +350,10 @@ async function buildShade({ device, shade }) {
   });
   return { shadeLayout, shading };
 }
-const shadedBy = (device, layout, table) =>
-  device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: table } }] });
+const linear = /** @type {const} */ ({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' });
+/** what a program is given, in the order of its bindings */
+const boundTo = (device, layout, given) =>
+  device.createBindGroup({ layout, entries: given.map((resource, binding) => ({ binding, resource })) });
 
 /**
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
@@ -358,24 +362,24 @@ const shadedBy = (device, layout, table) =>
 export async function createPlants(context, { things, land, river }) {
   const { device, group } = context;
   const gpu = allocator(device, context.stats);
-  const start = performance.now();
-  const own = drawnLayout(device);
-  const linear = { minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' };
+  const [start, own] = [performance.now(), drawnLayout(device)];
   const { shade } = context;
+  const ofLooks = /** @type {const} */ ([things.looks.length + MORE_LOOKS, leavesIn(things.looks)]);
   const bark = pictures(gpu, 'Arising bark', BARK_SIDE, BARKS);
-  const [[laid, laidAt], [[pipelines, forSway, lights, { shadeLayout, shading }], builtAt]] = await Promise.all([
+  const [[laid, laidAt], [[drawnBy, forSway, lights, { shadeLayout, shading }], builtAt]] = await Promise.all([
     timed(layPlants({ plants: things.plants, looks: things.looks, ...land, water: river.levels })),
     timed(
       Promise.all([
-        createPipelines(context, own),
+        createPipelines(context, own, ...ofLooks),
         buildSway(context),
-        buildLit(context, things.looks.length + MORE_LOOKS, leavesIn(things.looks)),
+        buildLit(context, ...ofLooks),
         buildShade(context),
       ]),
     ),
     skin(device, bark),
   ]);
-  const { all, outlines, leaves: shoots } = laid;
+  const { all } = laid;
+  const outline = outlineOf(device, gpu, laid.outlines);
   const stats = {
     layMs: laid.ms,
     /** when the leaves and branches were laid out, and the programs built, ms from the page's start */
@@ -385,37 +389,38 @@ export async function createPlants(context, { things, land, river }) {
     pieces: all.first.at(-1),
     drawn: 0,
   };
-  let forLit = lights;
+  let [pipelines, forLit] = [drawnBy, lights];
   const drawn = (table, lists, held, ways) => {
     const sway = createSway(context, forSway, {
       ...{ table, limbs: held.limbs, owners: lists.owners, plants: lists.behind.length },
     });
     const light = createLit(context, forLit, { table, sway, looks: ways, ...held });
-    return { sway, light, shadeGroup: shadedBy(device, shadeLayout, table) };
+    return { sway, light, shadeGroup: boundTo(device, shadeLayout, [{ buffer: table }]) };
   };
   const stand = createStand({ context, gpu, laid, things, land, river }, drawn, async (ways) => {
-    const [light, use] = await Promise.all([buildLit(context, stand.ways, ways), mirrored?.learn(ways)]);
-    forLit = light;
+    const [drawing, light, use] = await Promise.all([
+      createPipelines(context, own, stand.ways, ways),
+      buildLit(context, stand.ways, ways),
+      mirrored?.learn(ways),
+    ]);
+    [pipelines, forLit] = [drawing, light];
     use?.();
   });
-  const outline = outlineOf(device, gpu, outlines);
-  const leaves = await foliageOf(device, gpu, shoots);
-  const samplers = [
-    device.createSampler(linear),
-    device.createSampler({ ...linear, addressModeU: 'repeat', addressModeV: 'repeat' }),
-  ];
+  const leaves = await foliageOf(device, gpu, laid.leaves);
+  const samplers = [{}, { addressModeU: 'repeat', addressModeV: 'repeat' }].map((over) =>
+    device.createSampler({ ...linear, ...over }),
+  );
   const bind = () =>
-    device.createBindGroup({
-      layout: own,
-      entries: [
-        { buffer: stand.now.light.lit },
-        leaves.createView({ dimension: '2d-array' }),
-        bark.createView({ dimension: '2d-array' }),
-        ...samplers,
-        { buffer: outline },
-        { buffer: stand.now.light.places },
-      ].map((resource, binding) => ({ binding, resource })),
-    });
+    boundTo(device, own, [
+      { buffer: stand.now.light.lit },
+      leaves.createView({ dimension: '2d-array' }),
+      bark.createView({ dimension: '2d-array' }),
+      ...samplers,
+      { buffer: outline },
+      { buffer: stand.now.light.places },
+      { buffer: stand.now.table },
+      { buffer: stand.looks },
+    ]);
   let bindings = bind();
   stats.readyMs = performance.now() - start;
 

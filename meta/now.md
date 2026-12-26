@@ -17,12 +17,11 @@ deletes the old way.
 Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README.md`) are done. Still to mend, the review's plain faults that need no choice: sound that stops without a
 word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
 
-**The trial has Shawn's yes (2026-12-26): one birch in the wind, from near to far.** It is held to
-`meta/history/2026-12-26-lean-and-loud/iphone-baseline.md`, his iPhone's numbers. Its design, limits and
-Orin's changes are in `trial.md` beside that. Shawn chose the way in: the language
-(`later.ts`) writes the graphics code, not `expr.rs`. The language's new forms are live
-(`colour.ts`). A plant's or shoot's `matter` may now be a function
-of the spot (“second try” in `trial.md`). **Shawn: simple ideas far before fewer lines; no line limit for now.** A matter is one kind inside now, not three. Next: gold lines on the birch's bark by the pixel, which decide the trial. Then his iPhone.
+**The trial has Shawn's yes (2026-12-26): one birch in the wind, from near to far.** Its design, limits, results and Orin's changes are in
+`meta/history/2026-12-26-lean-and-loud/trial.md`; his iPhone's numbers before it are in `iphone-baseline.md` beside that. The language (`later.ts`)
+writes the graphics code. A matter is one kind inside, and a plant's, a shoot's or a strand's may be a function of the spot: gold lines run on a
+birch's bark (“Part 2”). **Shawn: simple ideas far before fewer lines; no line limit for now.** Next: Orin on part 2, his iPhone with the old build
+and the new in turn, then a rock and a person by the same form.
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 

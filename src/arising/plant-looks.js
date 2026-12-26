@@ -59,24 +59,23 @@ struct Look { paints: array<Paint, ${MATTERS}>, turns: f32, falls: f32, shoots: 
 fn colourOf(paint: Paint, at: f32) -> vec3f { return mix(paint.from_, paint.to, at); }
 fn letsOf(paint: Paint, at: f32) -> vec3f { return mix(paint.letsFrom, paint.letsTo, at); }`;
 
-/** How a shoot looks, as each plant's form says it: `shootOf`. @param {string[]} leaves each way, as lines of a program */
+/** What a shoot or a strand is of at a spot, as its plant's form says it. @param {string[]} leaves each way, as lines of a program */
 export const LEAVES_WGSL = (leaves) => /* wgsl */ `
-struct Shoot { tint: vec3f, lets: vec3f }   // its colour, and what it lets through toward the eye when the light is behind
-struct Spot { height: f32, upward: f32, chance: f32, plantChance: f32, turns: bool, falls: bool }
+struct Painted { tint: vec3f, lets: vec3f }   // its colour, and what it lets through toward the eye when the light is behind
+struct Spot { height: f32, upward: f32, chance: f32, plantChance: f32, turns: bool, falls: bool,
+  around: f32, width: f32, finest: f32 }   // (the last three are a strand's)
 ${leaves
   .map(
-    (lines, i) => `fn shoot${i}(foliage: Paint, autumn: Paint, height: f32, spot: Spot, season: Season) -> Shoot {
+    (lines, i) => `fn painted${i}(foliage: Paint, autumn: Paint, height: f32, spot: Spot, season: Season) -> Painted {
 ${lines}
 }`,
   )
   .join('\n')}
-/** A shoot now: its phase, its plant's chance, how far up the plant it is and how tall that is, how much it faces up. */
-fn shootOf(look: u32, matter: u32, shoot: f32, own: f32, up: f32, height: f32, faces: f32, season: Season) -> Shoot {
+fn paintedAt(look: u32, matter: u32, height: f32, spot: Spot, season: Season) -> Painted {
   let first = looks[look].paints[0];
   let then = looks[look].paints[1];
-  let spot = Spot(up, faces, shoot, own, looks[look].turns > 0.0, sheds(look, shoot));
   switch i32(looks[look].shoots[matter]) {
-${leaves.map((_, i) => `    case ${i}: { return shoot${i}(first, then, height, spot, season); }`).join('\n')}
-    default: { return Shoot(vec3f(1.0, 0.0, 1.0), vec3f(0.0)); }   // (none has another number: it would show)
+${leaves.map((_, i) => `    case ${i}: { return painted${i}(first, then, height, spot, season); }`).join('\n')}
+    default: { return Painted(vec3f(1.0, 0.0, 1.0), vec3f(0.0)); }   // (none has another number: it would show)
   }
 }`;
