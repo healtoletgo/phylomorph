@@ -3,12 +3,11 @@
 import { ease } from './curves.js';
 import { Mistake } from './mistake.ts';
 import { withMore } from './painted.ts';
-import { MORE_MATTERS, mattersIn, mattersOf, programsOf } from './plant-looks.ts';
+import { MORE_MATTERS, mattersIn, mattersOf, PLANT, programsOf } from './plant-looks.ts';
 import { together } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { mirroredTrees } from './plants-mirrored.js';
 
-const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 const PIECE = 16; // numbers a piece (plants-wgsl.js, Piece)
 const NEAR = 60; // metres to the farthest plant whose leaves are looked through one at a time
 /** How far along a way (east, up, north) it first meets a leaf that is out, metres; Infinity: none.

@@ -281,6 +281,16 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
 - **Mist is not done by this form,** as Orin advised: it is an amount in the air along a ray, with no surface to paint. Its word is a field, as the
   grass's `damping` has. **The trial ends here.**
 
+## One chance for a whole form, from its number, 26 December (Shawn's yes)
+
+- **`spot.formChance`** takes the place of `plantChance`, and is there on a rock, a skin and clothes too. It is drawn from the form's `number` alone, by
+  a stream of its own (`FORM_CHANCE`, `hash.ts`). A tree's came from its place in the table before, so one tree more recoloured those after it.
+- **Bark too:** where it begins and its patches come from the plant's number, and each limb's from its own length; both came from places in tables.
+- **What falls** has the autumn colour of its own tree now, by the same chance.
+- **A rock and a person may be of a range of colours,** plain or from a function, and may be given a `number`, as a plant could.
+- **Changed once:** the shades of trees, and of rocks with a range, each within its range. No shape moved.
+- **Still by a place in a table:** the beat of a tree's sway in the wind.
+
 ## After the trial: Rust or TypeScript?
 
 Shawn, 26 December 2026: run the trial in JavaScript, prove that it works, then step back and take this as a decision of its own. It comes

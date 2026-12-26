@@ -3,6 +3,7 @@
 // land's heights; it answers with the pieces laid out for the shader, and the leaves' pictures.
 
 import type { Look } from '../language/eval.ts';
+import { formChance, hash3, STREAM, streamSalt } from '../language/hash.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 import {
@@ -103,6 +104,13 @@ function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<A
   return owners;
 }
 
+/** What a plant's number gives what draws it, whatever stands beside it: its chance, where in its bark's picture it
+ * begins, and what the patches on its bark are drawn by (a whole number that a float holds). */
+function ownOf(number: number): number[] {
+  const bark = streamSalt(number | 0, STREAM.TREE_BARK);
+  const begins = [0, 1].map((k) => (hash3(bark, k, 0) >>> 8) / 16777216);
+  return [formChance(number), ...begins, bark >>> 8];
+}
 /** The plants that stand on this land, those of one share with their pieces. */
 function layPlants(plants: readonly Given[], land: Ground, { at, of }: Asked['share']): Laid {
   let [hidden, turn] = [0, 0];
@@ -143,7 +151,7 @@ function layPlants(plants: readonly Given[], land: Ground, { at, of }: Asked['sh
       // (what stands is what was asked for, with its foot: standing.ts)
       (order as ((typeof order)[number] & { matters: number })[]).flatMap((t, i) => {
         const drawn = first[i] === first[i + 1] ? 0 : 1;
-        return [...t.foot, t.height, ...crownOf(t), t.matters, t.trunkWidth / 2, drawn, 1, 1];
+        return [...t.foot, t.height, ...crownOf(t), t.matters, t.trunkWidth / 2, drawn, 1, 1, ...ownOf(t.number)];
       }),
     ),
     reach,

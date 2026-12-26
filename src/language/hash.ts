@@ -74,8 +74,12 @@ export const STREAM = {
   FLOWER_TRAIT: 49, // a flower's start, kind, height and turn
   AIRBORNE_SEED: 50, // a seed's launch cell and flight
   FIREFLY: 51, // a firefly's path and flashes
+  FORM_CHANCE: 52, // where a form is in what it may be: in a range of colours, first of all
   TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
+
+/** The form's own chance, 0 to 1, by its number alone: `spot.formChance`, the same on every kind of form. */
+export const formChance = (number: number): number => (hash3(number | 0, STREAM.FORM_CHANCE, 0) >>> 8) / 16777216;
 
 /** The hash as GLSL, and one value noise built on it. Idempotent: any chunk may include it. */
 export const HASH = /* glsl */ `

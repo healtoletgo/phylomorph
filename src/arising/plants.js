@@ -3,15 +3,13 @@ import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
-import { MORE_MATTERS, mattersOf, programsOf } from './plant-looks.ts';
+import { MORE_MATTERS, mattersOf, PLANT, programsOf } from './plant-looks.ts';
 import { inOrder } from './plants-added.js';
 import { layPlants } from './plants-laid.js';
 import { createMirroredTrees, mirroredTrees } from './plants-mirrored.js';
 import { createStand } from './plants-stand.js';
 import { LEAF_HIDES, LIT_WGSL, PLANTS_WGSL, SHADE_WGSL, SWAY_WGSL, WOOD_PLACES_WGSL } from './plants-wgsl.js';
 import { drawBoxes } from './shadow.js';
-
-const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 
 /**
  * How the wind moves the plants, made anew when the clock has moved: the wind at each plant, and each limb's swing.

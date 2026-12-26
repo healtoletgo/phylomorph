@@ -72,7 +72,6 @@ test('a mistake in a look is refused, with what to write', () => {
     [tree('pine', 'barkPicture = "oak bark"'), /no picture "oak bark"/, /"pine bark"/],
     [tree('paperBirch', 'leafFall = 1.4'), /leafFall from 0 to 1/, /leafFall = 1/],
     ['part odd = pin { where = 1m..color(0.5, 0, 0°, 1) }', /two numbers or two colors/, /color/],
-    ['part odd = person { where = @N/9m; clothes = ranged }', /clothes takes one color/, /matter\(/],
     ['part odd = grass { matter = ranged }', /Grass takes one color/, /matter\(/],
     [tree('pine', 'bark = glowing'), /No light goes through a strand/, /last part is 0/],
     ['part odd = rock { where = @N/9m; height = 1m; width = 1m; matter = glowing }', /plain transmission/, /number/],

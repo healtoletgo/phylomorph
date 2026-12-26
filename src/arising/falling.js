@@ -1,3 +1,4 @@
+import { formChance } from '../language/hash.ts';
 import { smooth } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
@@ -74,8 +75,8 @@ fn about() -> vec3f {
   out.clip = clipOf(to);
   out.at = corner;
   let n = normalize(cross(along, across));
-  // (of all its kind's autumn: where in it this one tree is, only the plants' own table knows)
-  let turned_ = mix(tree.autumn[0].rgb, tree.autumn[1].rgb, own.z) * (0.7 + 0.5 * own.w);
+  // (where in its kind's autumn this tree is and this leaf of it, as the leaves on it: prelude.form)
+  let turned_ = mix(tree.autumn[0].rgb, tree.autumn[1].rgb, fract(1.7 * tree.autumn[0].w + 0.45 * own.z)) * (0.7 + 0.5 * own.w);
   let facing = abs(dot(n, lightWay()));
   let light = about() + direct_evaluate(vec3f(0.0)) * (0.25 + 0.5 * facing);
   let there = smoothstep(0.0, 0.02, life) * min(1.0, small * small / (half_ * half_) * 1.6);
@@ -208,7 +209,7 @@ export async function createFalling(context, { things: { plants, looks }, state,
         const up = land.height(x, -z) - land.eye;
         const { leafFall, autumn, foliage } = looks[look];
         const [from, to] = (autumn ?? foliage).color;
-        rows.set([x, up, -z, height, width, crownBase, leafFall, 0, ...from, 0, ...to], TREE * i);
+        rows.set([x, up, -z, height, width, crownBase, leafFall, 0, ...from, formChance(number), ...to], TREE * i);
         numbers[TREE * i + 7] = number;
       }
       device.queue.writeBuffer(trees, 0, rows);

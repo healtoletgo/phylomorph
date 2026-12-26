@@ -114,15 +114,17 @@ let river = object {
   input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.8)
 }
 
-// What stands on the ground. A rock stands where it is written; its shape follows from its random seed, which is made
-// from its name and can't be given yet.
+// What stands on the ground. A rock stands where it is written; its shape and its chance follow from its
+// `number`, its random seed: when none is written, one is made from its name.
 let rock = object {
   input where: Place
   input height: Length
   input width: Length
-  // A function of the spot too, as a strand's is. There a spot has its `height` over the ground (a rock's rough top may
-  // be over the rock's own `height`, by up to 0.4 of it), how much it faces up
-  // (`upward`), the `finest` length worth drawing there, and the `season`. It is the stone beneath its lichen and snow.
+  input number: Number
+  // A function of the spot too, as a strand's is. There a spot has its `height` over the ground (a rock's rough top
+  // may be over the rock's own `height`, by up to 0.4 of it), how much it faces up (`upward`), the `finest` length
+  // worth drawing there, the `season`, and the whole form's own chance (`formChance`, 0 to 1), which is the same all
+  // over it and comes from its number, written or not. It is the stone beneath its lichen and snow.
   input matter: Matter<Spot> = rockMatter
 }
 // A stroke of foam on the water. Bend is its midpoint's offset to the right of its direction.
@@ -223,14 +225,14 @@ let plant = object {
   input needleLitter: Number = 0
   input contents: List
   // What its shoots are of, when they don't say: a function of the spot. A spot has its `height` over the plant's foot,
-  // how much it faces up (`upward`, -1 to 1), its own `chance` and its plant's (`plantChance`), 0 to 1, whether its
+  // how much it faces up (`upward`, -1 to 1), its own `chance` and the whole form's (`formChance`), 0 to 1, whether its
   // plant `turns` and whether it is one that `falls`, and the `season`: how much is `young`, `turned` and under `snow`,
   // each 0 to 1. (What has fallen is still of its `autumn`, whatever is said here.)
   input matter: Matter<Spot> = leafy(foliage, autumn, true)
   // Leaves: no two as bright, pale while young, turning from the top down, and white where snow lies on what faces up.
   // `of` a matter, and `late` in the year, if it `turns`.
   let leafy = (of, late, turns) => (spot) => object {
-    let green = along(of.color, spot.plantChance) * (0.6 + 0.8 * spot.chance)
+    let green = along(of.color, spot.formChance) * (0.6 + 0.8 * spot.chance)
     let young = if spot.falls then spot.season.young else 0
     let fresh = between(green, 1.55 * (green * color(0.96142, 0.03185, 76.1°, 1)), young)
     // (the turning ends with the year: a shoot that doesn't fall stays brown while there is snow)
@@ -238,11 +240,11 @@ let plant = object {
     let up = high([0, low([1, spot.height / height])])
     let starts = 0.8 * (0.55 * fraction(7.31 * spot.chance) + 0.35 * (1 - up))
     let gone = if turns then (if spot.turns then smoothstep(starts, starts + 0.25, year) else 0) else 0
-    let at = fraction(1.7 * spot.plantChance + 0.45 * spot.chance)
+    let at = fraction(1.7 * spot.formChance + 0.45 * spot.chance)
     let bright = 0.7 + 0.5 * spot.chance
     let holds = spot.season.snow * smoothstep(-0.1, 0.7, spot.upward + 0.5 * (spot.chance - 0.5))
     let tint = between(fresh, along(late.color, at) * bright, gone)
-    let lets = between(along(of.transmission, spot.plantChance), along(late.transmission, at) * bright, gone)
+    let lets = between(along(of.transmission, spot.formChance), along(late.transmission, at) * bright, gone)
     let white = between(tint, color(0.91074, 0.01199, 257.45°, 1), 0.72 * holds)
     output made: Matter = matter(white, 0.8, lets * (1 - holds))
   }.made
@@ -799,7 +801,7 @@ let reed = plant {
   // its stems and leaves: straw at the foot and green above, until it dries with the year
   let blade = (spot) => object {
     let dry = high([spot.season.turned, spot.season.snow])
-    let green = between(along(foliage.color, spot.plantChance), along(autumn.color, spot.plantChance), dry)
+    let green = between(along(foliage.color, spot.formChance), along(autumn.color, spot.formChance), dry)
     let straw = color(0.5516, 0.0612, 97.7°, 1)
     output made: Matter = matter(between(straw, green, smoothstep(0.05, 0.4, spot.height / height)), 0.9, 0)
   }.made
@@ -1020,6 +1022,8 @@ let person = object {
   input facing: Angle = 0°
   input pose: Text = "standing"
   input age: Number = 30
+  // their own chance follows from it; when none is written, one is made from their name
+  input number: Number
   // Functions of the spot too, as a rock's matter is. There `height` is over the foot of the body at rest, so what is
   // painted at a height stays on the same flesh as they sit or bend; `upward` is how much it faces up as they are now.
   input skin: Matter<Spot> = skinMatter

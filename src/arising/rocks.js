@@ -1,3 +1,4 @@
+import { formChance } from '../language/hash.ts';
 import { frustum } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE, STREAM } from './noise.js';
@@ -17,7 +18,7 @@ const STRIDE = 12;
 /** a corner: its place from the Eye and its height over the ground (in heights) with the wet edge in the fraction; then the
  * way it faces, its stone's slow tone and its cleft */
 const CORNER_BYTES = 32;
-const ROCK_BYTES = 36; // a rock's: its place and size, its colour and roughness, and which program paints it
+const ROCK_BYTES = 40; // a rock's: its place and size, its colour and roughness, which program paints it and its chance
 /** the finest mesh a rock gets: an icosphere's edge splits */
 const MAX_DEPTH = 5;
 /** the finest angle a pixel may span (5 degrees over 1000 pixels): a rock's mesh is fixed by it, never by the zoom of the moment */
@@ -250,11 +251,11 @@ struct Corner {
   @location(8) @interpolate(flat) grain: f32,
   @location(9) skin: vec3f,
   @location(10) past: f32,
-  @location(11) @interpolate(flat) of_: vec2f,    // which program paints it, how high it is
+  @location(11) @interpolate(flat) of_: vec3f,    // which program paints it, its own chance, how high it is
 }
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
 fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
-@vertex fn rock_vs(@location(0) place: vec4f, @location(1) face: vec4f, @location(2) size: vec4f, @location(3) stone: vec4f, @location(4) program: f32) -> Corner {
+@vertex fn rock_vs(@location(0) place: vec4f, @location(1) face: vec4f, @location(2) size: vec4f, @location(3) stone: vec4f, @location(4) painted: vec2f) -> Corner {
   var out: Corner;
   out.at = north(place.xyz);
   out.facing = north(face.xyz);
@@ -264,7 +265,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   out.slow = floor(face.w) / 255.0;
   out.cleft_ = fract(face.w) / 0.99;
   out.colour = pow(stone.rgb, vec3f(2.2));
-  out.of_ = vec2f(program, size.z);
+  out.of_ = vec3f(painted, size.z);
   out.variance = 0.4 * (1.0 - exp(-stone.w * stone.w / 0.4));
   // Larger outcrops show broad seams at the same scale as the ridges in their baked shape.
   out.grain = 1.0 / max(1.0, size.w * 0.4);
@@ -285,7 +286,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   let low = smoothstep(-0.05, 0.35, p.over);
   let open = 1.0 - 0.55 * p.cleft_;
   let wet = mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * p.slow, p.dry));
-  let stone = solidAt(p.of_.x, p.colour, p.of_.y, p.over * p.of_.y, normalize(p.facing).y, pixel(p.at));
+  let stone = solidAt(p.of_.x, p.colour, p.of_.z, p.over * p.of_.z, normalize(p.facing).y, p.of_.y, pixel(p.at));
   let skin = rockSkin(stone * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
@@ -494,6 +495,7 @@ function lotsBy({ device, gpu, bake, group, levels, seed, made }) {
             ...r.colour,
             r.roughness,
             programAt(programs, r.program),
+            formChance(r.number),
           ]),
         ),
       ),
@@ -600,7 +602,7 @@ export async function createRocks(
               { arrayStride: CORNER_BYTES, attributes: attributes(0) },
               {
                 ...{ arrayStride: ROCK_BYTES, stepMode: 'instance' },
-                attributes: [...attributes(2), { shaderLocation: 4, offset: 32, format: 'float32' }],
+                attributes: [...attributes(2), { shaderLocation: 4, offset: 32, format: 'float32x2' }],
               },
             ],
           },

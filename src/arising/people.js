@@ -6,7 +6,7 @@ import { programAt, programsIn, SOLID_PAINTED_WGSL } from './painted.ts';
 // is in, laid over its bones in every picture (bodies.js). The light sees them first, in a small picture of its own: how
 // far it goes to each of them (shadow.js keeps it). An arm shades a side by it, and they shade the ground and what grows there.
 
-const CONSTANTS = 48;
+const CONSTANTS = 64;
 
 /** how lightsPlace places them: the shadows' own (shadow.wgsl, in every layer's code), for the pass that draws the picture it reads */
 const lightsPlaceOf = (/** @type {string} */ code) => {
@@ -42,6 +42,7 @@ struct Person {
   clothes: vec4f,   // w: how tall they ever are
   left: vec4f,      // x: how much of them has left as drops (becoming.js); y: which of the people they are; z, w: what paints their
                     // skin and their clothes (painted.ts)
+  own: vec4f,       // x: their own chance
 }
 @group(2) @binding(0) var<uniform> person: Person;
 struct Corner {
@@ -85,7 +86,7 @@ fn colouredAt(p: Corner) -> vec3f {
   let cloth = p.what < 0.0;
   let own = pow(select(person.skin.rgb, person.clothes.rgb, cloth), vec3f(2.2));
   let finest = pixelSize() * length(p.at);
-  let skin = solidAt(select(person.left.z, person.left.w, cloth), own, 0.0, p.high, normalize(p.facing).y, finest);
+  let skin = solidAt(select(person.left.z, person.left.w, cloth), own, 0.0, p.high, normalize(p.facing).y, person.own.x, finest);
   if cloth { return skin; }
   if p.what > 0.75 {
     let lips = mix(skin, skin * vec3f(0.72, 0.42, 0.42), max(p.rest.w, 0.0));
@@ -200,6 +201,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       Float32Array.of(
         ...[...person.skin.color, 0, ...person.clothes.color, person.height, 0, i],
         ...[person.skin, person.clothes].map((one) => programAt(programs, one.program)),
+        ...[person.chance, 0, 0, 0],
       ),
     );
     const bound = device.createBindGroup({

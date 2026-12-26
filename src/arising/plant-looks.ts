@@ -5,6 +5,9 @@
 import type { Look, PlantMatter } from '../language/eval.ts';
 import { PAINTED_WGSL, programAt, programsIn } from './painted.ts';
 
+/** numbers a plant in the table: its foot, height, crown, stem, and what its number gives it (plant-pieces.ts, ownOf) */
+export const PLANT = 16;
+
 type Matter = PlantMatter & { turns: boolean; falls: number };
 
 const ROW = 4 * (2 * 4 + 1); // numbers a matter

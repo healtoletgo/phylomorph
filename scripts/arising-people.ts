@@ -30,6 +30,7 @@ export interface Person {
   facing: number;
   round: readonly string[];
   age: number;
+  chance: number;
   skin: Paint;
   clothes: Paint;
 }
@@ -54,6 +55,8 @@ export interface Shown {
   middle: [number, number];
   height: number;
   width: number;
+  /** their own chance, 0 to 1 (src/language/hash.ts, formChance) */
+  chance: number;
   skin: Paint;
   clothes: Paint;
   /** the poses they go through, in turn from the one they open in */
@@ -338,7 +341,7 @@ export function people(
     const breath = both(skin.breath ?? new Int16Array(3 * count), clothes.breath ?? new Int16Array(clothes.pos.length));
     return {
       ...{ x: person.x, z: person.z, facing: person.facing, middle, height: tall, width: 2 * reach },
-      ...{ skin: paint(person.skin), clothes: paint(person.clothes) },
+      ...{ chance: person.chance, skin: paint(person.skin), clothes: paint(person.clothes) },
       ...{ round: person.round, shapes: person.round.map((name) => names.indexOf(name)) },
       corners,
       runs: {

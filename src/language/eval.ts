@@ -64,6 +64,7 @@ import {
   trenchOf,
   withinOf,
 } from './field.ts';
+import { formChance } from './hash.ts';
 import {
   afresh,
   askedOnChip,
@@ -1863,6 +1864,8 @@ export interface Person {
   pose: string;
   round: string[];
   age: number;
+  /** their own, 0 to 1, by their number */
+  chance: number;
   skin: Painting;
   clothes: Painting;
 }
@@ -2241,7 +2244,7 @@ function rocksOf<T extends Pick<Rock, 'number' | 'height'>>(v: Obj, all: readonl
   const tall = all.map((one) => one.height);
   const heights = [Math.min(...tall), Math.max(...tall)];
   const its = solidIn('rock', v, 'matter', at, { closed: ['where', 'width', 'number'], heights, usual });
-  return all.map((one) => ({ ...one, ...its((one.number * 0.618034) % 1) }));
+  return all.map((one) => ({ ...one, ...its(formChance(one.number)) }));
 }
 /** a colour and the light it lets by, each between two, in linear light */
 interface Ended {
@@ -2264,8 +2267,8 @@ export interface Look extends Kin {
 }
 /** The program of every plain matter: it is of its own colours, each plant somewhere between their ends. */
 const PLAIN =
-  'return Painted(mix(foliage.from_, foliage.to, spot.plantChance), ' +
-  'mix(foliage.letsFrom, foliage.letsTo, spot.plantChance));';
+  'return Painted(mix(foliage.from_, foliage.to, spot.formChance), ' +
+  'mix(foliage.letsFrom, foliage.letsTo, spot.formChance));';
 const endedOf = (m: Matter): Ended => ({ color: lightOf(m.color), transmission: lightOf(m.transmission) });
 const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** with more, each has patches finer than a far pixel (crates/arising/src/meadow.rs, MOST) */
@@ -2403,7 +2406,7 @@ function thingOf(
     return x?.t === 'num' && x.dim === 'length' && x.v > 0 ? x.v : wrong(n, `a ${n} in metres, over 0`, write);
   };
   const { x, z } = stands();
-  if (kind === 'person') return { person: personOf(v, x, z, at, wrong) };
+  if (kind === 'person') return { person: personOf(v, path, x, z, at, wrong) };
   if (kind === 'seed') {
     if (!given(v, 'touched', at)) wrong('touched', 'touched, for it is there to be touched', 'touched = bell {}');
     return { seed: { x, z } };
@@ -2642,29 +2645,31 @@ function writtenOnce(
   programsOf.set(contents, [one, ...had].slice(0, PROGRAMS));
   return of;
 }
+/** what a spot says on what is solid */
+const SOLID = { height: 'length', upward: 'none', formChance: 'none', finest: 'length' } as const;
 /** What a function of the spot can paint: what each is called and is part of, what a spot says there and its unit, the
  * one roughness it is drawn with (a rock, with its own), and how high it may stand in heights of its form: a rock's
  * rough top stands over the rock's own, as it is cut from a ball of 1.3 (rocks.js). */
 const PAINTED = {
   shoot: {
     ...{ called: 'a shoot', of: 'plant', roughness: 0.8, past: 1 },
-    spot: { height: 'length', upward: 'none', chance: 'none', plantChance: 'none', turns: 'bool', falls: 'bool' },
+    spot: { height: 'length', upward: 'none', chance: 'none', formChance: 'none', turns: 'bool', falls: 'bool' },
   },
   strand: {
     ...{ called: 'a strand', of: 'plant', roughness: 0.9, past: 1 },
-    spot: { height: 'length', upward: 'none', plantChance: 'none', around: 'angle', width: 'length', finest: 'length' },
+    spot: { height: 'length', upward: 'none', formChance: 'none', around: 'angle', width: 'length', finest: 'length' },
   },
   rock: {
     ...{ called: 'a rock', of: 'rock', roughness: null, past: 1.4 },
-    spot: { height: 'length', upward: 'none', finest: 'length' },
+    spot: SOLID,
   },
   skin: {
     ...{ called: "a person's skin", of: 'person', roughness: 0.6, past: 1 },
-    spot: { height: 'length', upward: 'none', finest: 'length' },
+    spot: SOLID,
   },
   clothes: {
     ...{ called: "a person's clothes", of: 'person', roughness: 0.9, past: 1 },
-    spot: { height: 'length', upward: 'none', finest: 'length' },
+    spot: SOLID,
   },
 } as const satisfies Record<
   string,
@@ -2696,7 +2701,7 @@ function bareOf(on: Painted, name: string, made: Value, at: Span): Matter {
   const eg =
     PAINTED[on].of !== 'plant'
       ? `${name} = (spot) => matter(color(0.6, 0.05, 80°, 1) * (0.5 + 0.5 * spot.upward), ${rough}, 0)`
-      : 'matter = (spot) => matter(along(foliage.color, spot.plantChance), 0.8, 0)';
+      : 'matter = (spot) => matter(along(foliage.color, spot.formChance), 0.8, 0)';
   if (made.t !== 'matter')
     return fail('type-mismatch', at, `This gives ${describe(made)}, and must give one matter.`, eg);
   if (made.layers.length)
@@ -2756,14 +2761,7 @@ function lookOf(
       const [color, lets] = ['color', 'transmission'].map((part) => partOf(m, part) as Color | Colors);
       if (on !== 'shoot') solidOf(on, m.transmission, at);
       roughness = m.roughness;
-      if (kind.of !== 'plant' && color?.t === 'colors')
-        return fail(
-          'not-yet',
-          at,
-          `A function of ${kind.called} gives one colour for a spot, not a range.`,
-          'Write one color.',
-        );
-      return [color, lets].map((part) => along(part as Value, give('spot.plantChance', 'none')));
+      return [color, lets].map((part) => along(part as Value, give('spot.formChance', 'none')));
     } finally {
       apart = before;
     }
@@ -2957,22 +2955,22 @@ const between = (
 const AGES = [1, 90] as const;
 /** metres: no body of those ages stands higher, at rest */
 const TALLEST = 2.2;
-function personOf(v: Obj, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
+function personOf(v: Obj, path: string, x: number, z: number, at: Span, wrong: ReturnType<typeof wrongIn>): Person {
   const pose = valueIn(v, 'pose', at, wrong) as string;
-  if (lookup(v, 'number')) wrong('number', 'no number, as nothing about them is drawn by one', 'no number in it');
+  const chance = formChance(numberOf(v, path, at));
   const matter = (n: 'skin' | 'clothes'): Painting => {
     const its = solidIn(n, v, n, at, {
-      closed: ['where', 'facing', 'pose', 'age', 'height'],
+      closed: ['where', 'facing', 'pose', 'age', 'height', 'number'],
       heights: [TALLEST],
       usual: () => wrong(n, `${n} made of a matter`, `${n} = matter(color(0.6, 0.05, 60°, 1), 0.8, 0)`),
-    })();
+    })(chance);
     return { ...its.matter, program: its.program };
   };
   return {
     ...{ x, z, pose, round: [pose] },
     facing: between(v, 'facing', [-360, 360], 'angle', at, wrong, 'facing = 90°'),
     age: between(v, 'age', AGES, 'none', at, wrong, 'age = 30'),
-    ...{ skin: matter('skin'), clothes: matter('clothes') },
+    ...{ chance, skin: matter('skin'), clothes: matter('clothes') },
   };
 }
 /** Where a population's members are follows from these numbers alone, and is most of the work of reading a scene. One

@@ -1,3 +1,4 @@
+import { formChance } from '../language/hash.ts';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { project } from './lens.js';
@@ -196,7 +197,7 @@ struct Seen { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
   let over = up / one.middle.w;
   let low = smoothstep(-0.05, 0.35, over);
   let grain = 1.0 / max(1.0, one.how.z * 0.4);
-  let colour = solidAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, over * one.middle.w, facing.y, pixelSize() * t);
+  let colour = solidAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, over * one.middle.w, facing.y, one.lean.z, pixelSize() * t);
   let place = (w + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * grain;
   let skin = rockSkin(colour, north(facing), place, slow, open, low, pixelSize() * t * grain, seed);
   var n = north(skin.facing);
@@ -235,7 +236,7 @@ function pieceOf(r, land, programs) {
   const edge = round ? 0 : 1.1 / 2 ** depthOf(r);
   return [
     ...[r.x, high(r.x, r.z) + sunk - land.eye, r.z, r.height],
-    ...[...lean, 0, half],
+    ...[...lean, formChance(r.number), half],
     ...[half * (1 + long), 1.3 * r.height, half * (1 - long), turn],
     ...[ox, oy, oz, edge * half],
     ...[...r.colour, r.roughness],

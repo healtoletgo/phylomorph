@@ -1,10 +1,11 @@
 // @ts-check
 // The plants' pieces, worked out by several workers at once and joined: each lays every n-th plant (plant-pieces.ts).
+
 import { ground } from './ground.js';
+import { PLANT } from './plant-looks.ts';
 import { NOBODY } from './plants-wgsl.js';
 import { ask } from './worker.js';
 
-const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem; the tenth: whether it is drawn
 const PIECE = 16; // numbers a piece (plants-wgsl.js, Piece); the twelfth: its limb, or less than none
 /** workers at most: past it each gains less than its own start costs */
 const MOST = 4;

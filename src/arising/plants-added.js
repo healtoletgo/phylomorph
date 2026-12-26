@@ -1,9 +1,9 @@
 // @ts-check
 // Plants that lines add to those of the scene's file (reader.js). The file's are laid out once and never again: the added ones
 // are laid by themselves, come after them in every list, and are drawn among them by how far they are.
+import { PLANT } from './plant-looks.ts';
 import { NOBODY } from './plants-wgsl.js';
 
-const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem (plant-pieces.ts)
 const PIECE = 16; // numbers a piece; the eleventh is its plant, the twelfth its limb, or less than none
 
 /** @typedef {Awaited<ReturnType<typeof import('./plants-laid.js').layPlants>>} Laid */

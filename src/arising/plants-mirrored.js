@@ -1,5 +1,6 @@
 import { allocator, compileWGSL } from './gpu.js';
 import { pictures, shrinking } from './pictures.js';
+import { PLANT } from './plant-looks.ts';
 import { ASIDE, PICTURED_ROW, TREE_PICTURE_WGSL } from './plants-wgsl.js';
 import { columns, du, r0, rings, sea } from './radial.js';
 
@@ -11,7 +12,6 @@ const TALL = 0.04; // the least height over distance of a tree that is pictured 
 const WAVES = 0.12; // how much lower than off a level surface the waves may send a ray, its climb a metre
 const LEAST = 2; // metres, the least of a tree: a fern has the pine's number, and is lower
 const ROOM = 1.08; // how much larger than the tree its picture is, so its edge is never the picture's
-const PLANT = 12; // numbers a plant in the table: its foot, height, crown, stem
 /**
  * The trees that some water the Eye sees can turn back to it, by their numbers in the table, the farthest first.
  * @param {{plants: Float32Array, reach: Float32Array, behind: Uint8Array}} laid

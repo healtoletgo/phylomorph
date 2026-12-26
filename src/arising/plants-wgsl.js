@@ -12,7 +12,8 @@ import { RING } from './ring.js';
 export const NOBODY = 0xffffffff;
 
 const PLANT = /* wgsl */ `
-struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f }   // the crown: its middle over the foot, its radii, the first of its matters; the stem: its radius, 1 if it is drawn, the share of its leaves that are out, how tall it has grown (1: all it will)
+struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f, own: vec4f }   // the crown: its middle over the foot, its radii, the first of its matters; the stem: its radius, 1 if it is drawn, the share of its leaves that are out, how tall it has grown (1: all it will);
+// its own, by its number: its chance, where its bark begins, and what the bark's patches are drawn by
 fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
 // how much of the light a metre of crown takes (a wide crown is thinner stuff than a narrow one)
 fn crownTakes(radii: vec3f) -> f32 { return min(0.5, 1.2 / radii.x); }
@@ -216,7 +217,7 @@ fn strandAt(tree: u32, matter: u32, x: f32, side: vec3f, axis: vec3f, toEye: vec
   let east_ = east + cross(lean, east) + less * cross(lean, cross(lean, east));
   let around = degrees(atan2(dot(n, east_), dot(n, north_)));
   let plant = plants[tree];
-  let spot = Spot(max(high, 0.0), n.y, 0.0, fract(f32(tree) * 0.754877), false, false, around, wide, px);
+  let spot = Spot(max(high, 0.0), n.y, 0.0, plant.own.x, false, false, around, wide, px);
   return paintedAt(matter, plant.height, spot, seasonNow()).tint;
 }`;
 
@@ -387,7 +388,7 @@ fn pieceOf(place: u32) -> u32 {
   let px = pixelSize() * far;
   let toEye = -mid / far;
   let sunward = turned(lightWay());
-  let own = fract(tree * 0.754877);
+  let own = plant.own.x;
   var tint: vec3f;
   var through = vec3f(0.0);
   if leaf {
@@ -432,7 +433,10 @@ fn pieceOf(place: u32) -> u32 {
     o.look = vec4u(which + 128u * number, of_, paintIn(0.5 * (one.air + two.air)),
       bitcast<u32>(piece.on.w % 64.0));
     o.light = vec4u(paintIn(one.sun), paintIn(two.sun), paintIn(one.sky), paintIn(two.sky));
-    o.rest = pack4x8unorm(vec4f(0.0, 0.0, fract(vec2f(0.618, 0.754877) * (tree + 7.0 * f32(limb + 1)))));
+    // (each limb begins elsewhere in it, by its own length)
+    var long_ = 0.0;
+    if limb >= 0 { long_ = limbs[limb].w - 64.0 * floor(limbs[limb].w / 64.0); }
+    o.rest = pack4x8unorm(vec4f(0.0, 0.0, fract(plant.own.yz + vec2f(61.8, 75.4877) * long_)));
   }
   let way = b - a;
   o.a = a;
@@ -584,7 +588,7 @@ fn seenAt(c: Corner) -> Seen {
   let least = max(wide, 0.5 * px);
   v.widths = vec3f(least, px, wide / least);
   v.high = at.y - plants[look.x >> 7u].foot.y;
-  v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), f32(look.x >> 7u));
+  v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), plants[look.x >> 7u].own.w);
   let x = clamp(v.uv.x / v.widths.x, -1.0, 1.0);
   v.tint = strandAt(look.x >> 7u, look.y, x, normalize(v.side), normalize(way), v.toEye, v.high, 2.0 * wide, px);
   return v;
@@ -635,7 +639,7 @@ fn woodSeen(v: Seen, skin: vec4f, closer: vec4f) -> vec3f {
   let about = normalize(v.side) * round_ - normalize(v.toEye) * x;
   n = normalize(n * 0.75 + (about * f.x + along * f.y) * mix(0.6, 1.15, stout));
   // grey plates, some paler, rust where they have flaked, near black in the furrows; lichen, and moss low down
-  let salt = streamSalt(u32(v.skin.w), S_TREE_BARK);
+  let salt = u32(v.skin.w);
   let patch_ = vnoise(q * vec2f(5.0, 3.2) + 9.0, salt);
   let tone = skin.w + 0.5 * (closer.w - 0.5);
   if v.skin.z > 2.5 {
@@ -740,7 +744,7 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   let picture = i32(piece.which.x & 31u) - 2;
   let shoot = bitcast<f32>(piece.which.y);
   let of_ = u32(plants[u32(tree)].crown.w) + matterOf(piece.on.w);
-  let own = fract(tree * 0.754877);
+  let own = plants[u32(tree)].own.x;
   let season = seasonNow();
   let leaf = picture >= 0;
   let away = normalize(row.foot.xz);
