@@ -1,7 +1,7 @@
 // @ts-check
 // What of the world can be given another value: by a leaf, a part of a score, or a line one says. Whatever form gives one of
 // these is a change of it, so no kind of change is known by name (meta/design/changes.md). The language checks what is
-// written by them (src/landfall/form/eval.ts), and the page brings its state to them (motion.js).
+// written by them (src/language/eval.ts), and the page brings its state to them (motion.js).
 import { BODY_LAYERS } from './body-layers.js';
 import { LOOKS } from './looks.js';
 

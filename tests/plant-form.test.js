@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { evaluate, worldOf } from '../src/landfall/form/eval.ts';
-import { plantOf } from '../src/landfall/trees.ts';
+import { plantOf } from '../src/arising/plant-shapes.ts';
+import { evaluate, worldOf } from '../src/language/eval.ts';
 
-const file = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
-const [estuary, prelude] = [file('scenes/bellstone-estuary.form'), file('prelude.form')];
+const file = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+const [estuary, prelude] = [file('arising/bellstone-estuary.form'), file('language/prelude.form')];
 const REEDS = 'of = reed { height = 1.9m; width = 1m }';
 const plants = (of) => {
   assert.ok(estuary.includes(REEDS));

@@ -1,5 +1,5 @@
 // The fair-weather cumulus of Landfall's sky (src/landfall/sky/sky: pass/low.glsl, clouds.glsl, cloudlight.glsl) in WGSL.
-// The model is takustaqu/atmosphere's (MIT, src/landfall/sky/LICENSE), whose reasons stand beside the original. This is
+// The model is takustaqu/atmosphere's (MIT, src/arising/LICENSE-sky), whose reasons stand beside the original. This is
 // what is left of it for a sky whose only cloud is cumulus, drawn dry and with no storm: the terms the other genera, the
 // rain and the lightning bring are nothing here and left out. Its colours are the screen's, as there: a cloud is laid over
 // the picture as the screen shows it.

@@ -1,5 +1,5 @@
 // Which of the scene's plants stand on this land, and where their feet are: the plants' shapes and the meadow both read it.
-import type { Kin, Plant, Standing } from '../landfall/trees.ts';
+import type { Kin, Plant, Standing } from './plant-shapes.ts';
 
 /** `written`: the scene places it itself, so it stands there whatever the ground; the others only where the ground suits */
 export type Given = Plant & { written?: boolean };

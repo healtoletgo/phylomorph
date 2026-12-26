@@ -1,10 +1,10 @@
 // The people of the scene as the page needs them: the Human Form's body (scripts/phylomorph-body/body.bin,
 // MakeHuman's, CC0) at an age, at rest, with the shape each of their poses gives it, its bones, and its routes between
-// those poses, read by the code the earlier pages drew it with (src/phylomorph/body.ts). The page works out the bones
+// those poses, read by the code the earlier pages drew it with (src/arising/body.ts). The page works out the bones
 // for every picture (src/arising/bodies.js) and lays the skin and the clothes over them (people.js).
 import { readFileSync } from 'node:fs';
+import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/arising/body.ts';
 import { FLESH, type Played, played } from '../src/arising/playback.ts';
-import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
 import { motionOf } from './arising-motion.ts';
 import type { Within } from './arising-within.ts';
 

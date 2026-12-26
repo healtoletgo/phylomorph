@@ -1,7 +1,7 @@
 // @ts-check
 // What lines add to the scene, by their names: added, said again, taken away, and there again when the page opens. The text the
 // language reads for them is said-lines.js's, and what the layers draw is added.js's; here is what is told, and what is kept.
-import { DiagError, diag } from '../landfall/form/diagnostics.ts';
+import { DiagError, diag } from '../language/diagnostics.ts';
 import { createAdded } from './added.js';
 import { answered, happened, message, recalled, storyOf, told as toldAgain } from './messages.js';
 import { givesItself, madeFrom, madeOf, mentions, saidIn } from './said-lines.js';
@@ -16,7 +16,7 @@ const turn = ([right, up]) =>
     ? `${Math.round(Math.abs(right))}° to the ${right > 0 ? 'right' : 'left'}`
     : `${Math.round(Math.abs(up))}° ${up > 0 ? 'up' : 'down'}`;
 /** A line's thing with a place written into it, if it says none; and a height, if its words leave that to the scene.
- * @param {import('../landfall/form/eval.ts').Addition} thing @param {string} made @param {import('./room.js').Spot} at */
+ * @param {import('../language/eval.ts').Addition} thing @param {string} made @param {import('./room.js').Spot} at */
 function placed(thing, made, at) {
   if (thing.placed) return made;
   const [away, way] = [Math.hypot(at.x, at.z), (Math.atan2(at.x, -at.z) * 180) / Math.PI];
@@ -39,7 +39,7 @@ export function createParts({ reader, current, room, kept, show, inTurn }) {
     const fresh = await added.set(parts);
     return { fresh, unkept: kept.write(change(kept.read())) };
   }
-  /** Add a part to the scene. @param {import('../landfall/form/eval.ts').Addition} thing @param {string} line
+  /** Add a part to the scene. @param {import('../language/eval.ts').Addition} thing @param {string} line
    * @param {RegExpExecArray | null} part @param {import('./messages.js').Message} by */
   async function add(thing, line, part, by) {
     if (!room.ready()) throw mistaken('The scene is still loading.', 'Say it again when it is there.');
@@ -69,7 +69,7 @@ export function createParts({ reader, current, room, kept, show, inTurn }) {
     answered(by, [seen, whole, instead, unkept].filter(Boolean).join('\n'));
     return { added: name };
   }
-  /** Say again what a part is. In the line its name means what it was. @param {import('../landfall/form/eval.ts').Addition} thing
+  /** Say again what a part is. In the line its name means what it was. @param {import('../language/eval.ts').Addition} thing
    * @param {string} line @param {string} name @param {import('./messages.js').Message} by */
   async function sayAgain(thing, line, name, by) {
     const [all, saved] = [added.parts(), kept.read().parts];

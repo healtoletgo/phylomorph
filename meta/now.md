@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after the lean and loud review.
+**Written by** Claude, 2026-12-26, on `main`, after the old demos were frozen.
 
 ## The goal
 
@@ -41,9 +41,12 @@ deletes the old way.
 ## At work
 
 - Claude, main checkout, since 2026-12-26: “clear the ground and make the one list of forms” (steps 0 and 1 of the changed plan).
-  Step 0 is live but for the freeze: the faults, the dead code, and refusing what a scene says and nothing draws
-  (`undrawn` in `src/arising/drawn.ts`, `straysIn` in `eval.ts`). Step 1: the design is
-  `meta/history/2026-12-26-lean-and-loud/one-list.md`. Orin says build it with the changes at its end. Not begun. Attention already rests on any form with a place (`sightOf` in `regions.js`); touch and the list by path are left. **Shawn, 2026-12-26: freeze the old demos; Arising shares no code with them (taking a copy is fine), and is never held back by them.** The trial still waits for his yes.
+  Step 0 is live: the faults, the dead code, refusing what a scene says and nothing draws, and the freeze. **Shawn, 2026-12-26:
+  freeze the old demos; Arising shares no code with them (taking a copy is fine), and is never held back by them.** Every older demo
+  is its last build (5bddeba6), and their sources are in `archive/2026-12-26-demos/`. Left of it: the four old scenes in Arising's
+  viewer (`day`, `pair`, `headland`, `mountains` in `scenes.js`, with `coast.js`, `coast.rs`), which `/arising-first/` now keeps.
+  Step 1: the design is `meta/history/2026-12-26-lean-and-loud/one-list.md`; build it with Orin's changes at its end. Attention
+  already rests on any form with a place (`sightOf` in `regions.js`); touch and the list by path are left. The trial still waits for his yes.
 
 ## Messages
 
@@ -53,10 +56,9 @@ None.
 
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
 - What stands or appears is a **form**, never a “thing”, in words to Shawn.
-- `docs/phylomorph/landfall/meadow/` and `landfall/next/*` show as new files. They are built output: don't commit them.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
   Stop browser work and tell Shawn.
-- The meadow's `damping` and `lean` in the estuary are drawn by Bedrock alone, which is built from the same file: don't take them out.
+- The meadow's `damping` and `lean` in the estuary are Shawn's dreamed patches. Only Bedrock drew them; Arising doesn't yet.
 - The Mac's timings say which change helps, not how much it helps on the phone.
 
 ## Lessons to file

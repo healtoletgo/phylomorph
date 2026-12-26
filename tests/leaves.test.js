@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isOf, nearIn } from '../src/arising/regions.js';
-import { evaluate, worldOf } from '../src/landfall/form/eval.ts';
+import { evaluate, worldOf } from '../src/language/eval.ts';
 
 // What a leaf of the seed may say, and that what it may not is refused by name (meta/design/brought-forward.md).
-const read = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
-const prelude = read('prelude.form');
+const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+const prelude = read('language/prelude.form');
 /** a small world whose seed has this leaf */
 const withLeaf = (leaf, how = '', more = '') =>
   worldOf(

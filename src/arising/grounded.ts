@@ -2,8 +2,9 @@
 // lifts goes over it and comes down onto it, and nothing is under it (meta/design/grounded.md). This is run when the
 // scene is built and by the tests; the page blends between the moments kept of it (playback.ts) and nothing there moves
 // the flesh but its bones.
-import { type Body, fk, type Pose, type Skeleton } from '../phylomorph/body.ts';
+
 import { type Bearer, bearerOf, type Hand, type Stance } from './bearing.ts';
+import { type Body, fk, type Pose, type Skeleton } from './body.ts';
 import type { LimbShape, Points, Shapes } from './flesh.ts';
 import { bend, kneeling, STRAIGHT } from './limbs.ts';
 import {

@@ -128,7 +128,6 @@ const chrome = launchChrome(
   ],
   { stdio: 'ignore' },
 );
-const shaderLib = import('./shader-test.ts'); // bundles gl.ts while Chrome starts
 const finish = (code: number): never => {
   chrome.kill('SIGKILL');
   server.close();
@@ -878,25 +877,9 @@ async function tour(
   return `${ran} of ${count} steps, from #${start} "${plan[start]?.[0]}"${part}${next}`;
 }
 
-// ---- the shaders: compiled and linked in a tab of this Chrome (no second browser for it) ----
-async function shaderPage(): Promise<Result> {
-  const start = since();
-  const fails: string[] = [];
-  const notes: string[] = [];
-  const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
-  const { shaderTest, shaderVerdict } = await shaderLib;
-  const r = await call('Runtime.evaluate', { expression: shaderTest, returnByValue: true }, sessionId as string);
-  const v = shaderVerdict(r['result']?.value ?? r['exceptionDetails']?.text);
-  if (v.ok) notes.push(v.text);
-  else fails.push(v.text);
-  await call('Target.closeTarget', { targetId }).catch((e) => notes.push(`could not close the tab: ${e}`));
-  return { page: 'shaders', fails, notes, ms: since() - start, steps: '' };
-}
-
 // ---- run ----
 const smoke = (p: string): Promise<Result> =>
-  (p === 'shaders' ? shaderPage() : smokePage(p)).catch(
+  smokePage(p).catch(
     (e): Result => ({
       page: p,
       fails: [`the smoke test itself failed: ${e instanceof Error ? (e.stack ?? e.message) : e}`],
@@ -925,7 +908,7 @@ await inLanes(
   pages.filter((p) => WORLDS.includes(p)),
   1,
 );
-await inLanes([...(only ? [] : ['shaders']), ...pages.filter((p) => p !== TOUR && !WORLDS.includes(p))]);
+await inLanes(pages.filter((p) => p !== TOUR && !WORLDS.includes(p)));
 await toured;
 let bad = 0 as number;
 for (const r of results.sort((a, b) => a.page.localeCompare(b.page))) {

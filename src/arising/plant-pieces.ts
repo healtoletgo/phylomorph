@@ -1,6 +1,9 @@
 // The plants' shapes, made by Landfall's own code (src/landfall/trees.ts): every plant is a list of pieces that face the
 // Eye, sorted once, the farthest first. This is a worker: a forest takes seconds. plants.js sends it the plants and the
 // land's heights; it answers with the pieces laid out for the shader, and the leaves' pictures.
+
+// @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
+import { ground } from './ground.js';
 import {
   addLimbs,
   byDistance,
@@ -14,9 +17,7 @@ import {
   sizeAt,
   startsOf,
   tallEnough,
-} from '../landfall/trees.ts';
-// @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
-import { ground } from './ground.js';
+} from './plant-shapes.ts';
 // @ts-expect-error (the same)
 import { NOBODY } from './plants-wgsl.js';
 // @ts-expect-error (the same)

@@ -1,7 +1,8 @@
 // What of a body meets the ground, taken once from its skin and bones: each limb end's shape as its joint carries it,
 // the trunk's and knees' surface, and how its limbs hang at rest (meta/design/grounded.md).
-import { type Body, type Clip, fk, poseOf } from '../phylomorph/body.ts';
+
 import type { Bearer } from './bearing.ts';
+import { type Body, type Clip, fk, poseOf } from './body.ts';
 import { about, cross, less, long, type Q, qmul, times, turned, undo, unit, type V } from './turns.ts';
 
 /** the body's skin at rest, as far as standing on the ground asks of it */

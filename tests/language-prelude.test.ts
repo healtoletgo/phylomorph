@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { DiagError } from '../src/language/diagnostics.ts';
+import { evaluate, lookup, type Value } from '../src/language/eval.ts';
 import {
   add,
   blur,
@@ -14,14 +16,12 @@ import {
   shapeHash,
   shoreOf,
   valueHash,
-} from '../src/landfall/field.ts';
-import { DiagError } from '../src/landfall/form/diagnostics.ts';
-import { evaluate, lookup, type Value } from '../src/landfall/form/eval.ts';
-import { world } from '../src/landfall/world.ts';
+} from '../src/language/field.ts';
+import { world } from '../src/language/read.ts';
 
-const file = (p: string) => readFileSync(new URL(`../src/landfall/${p}`, import.meta.url), 'utf8');
-const prelude = file('prelude.form');
-const estuary = file('scenes/bellstone-estuary.form');
+const file = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+const prelude = file('language/prelude.form');
+const estuary = file('arising/bellstone-estuary.form');
 const read = (src: string, name = 'out'): Value => {
   const o = evaluate(src);
   assert.ok(lookup(o, name), `no member ${name}`);

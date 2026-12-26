@@ -1,13 +1,13 @@
-// What stands on the estuary: Landfall's own scene (src/landfall/scenes/bellstone-estuary.form), evaluated once at
+// What stands on the estuary: the scene (src/arising/bellstone-estuary.form), evaluated once at
 // build time, in Landfall's coordinates (metres from the Eye: x east, z south). Positions keep the centimetre.
 
 import { readFileSync } from 'node:fs';
 import { plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
 // @ts-expect-error -- plain JS, no types: all that stands, whatever kind
 import { standing } from '../src/arising/touched.js';
-import type { Grown, Leaf, Person, Seed } from '../src/landfall/form/eval.ts';
-import type { WhitewaterStroke } from '../src/landfall/waters.ts';
-import { WAVE_TILES, wavesOf } from '../src/landfall/waves.ts';
+import { WAVE_TILES, wavesOf } from '../src/arising/waves.ts';
+import type { WhitewaterStroke } from '../src/arising/whitewater.ts';
+import type { Grown, Leaf, Person, Seed } from '../src/language/eval.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
 import { forPage, rehearse } from './arising-leaves.ts';

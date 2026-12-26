@@ -1,7 +1,7 @@
 // @ts-check
 // The page's side of the language's worker (reader-worker.js): it asks, and an answer or an error comes back as if it had been
 // read here. A worker that fails, or never answers, is ended, and the next question starts another: it had nothing to lose.
-import { DiagError } from '../landfall/form/diagnostics.ts';
+import { DiagError } from '../language/diagnostics.ts';
 import { waitFor } from './messages.js';
 import { Mistake } from './mistake.ts';
 

@@ -4,17 +4,17 @@
 // own field, hash and trunks. The grass stops where the coast, the river, a small rock or a tree's roots stop
 // it (the picture takes the steep and the snowy ground off it), and the bare ground, the small stones and the flowers all
 // read that here. It is worked out when the scene is compiled (scripts/arising-cover.ts): half a million points.
-// The stones are placed and shaped by Landfall's own code (src/landfall/stone-forms.ts); stones.js draws them.
-import { evalField, type Node, standsWhere } from '../landfall/field.ts';
-import { hash3, STREAM, streamSalt } from '../landfall/hash.ts';
-import type { Rock } from '../landfall/populations.ts';
-import { form, NEAR_FINE, placeStones, VARIANTS } from '../landfall/stone-forms.ts';
-import { type Kin, ROOTS } from '../landfall/trees.ts';
+// The stones are placed and shaped by Landfall's own code (src/arising/stone-forms.ts); stones.js draws them.
+import { evalField, type Node, standsWhere } from '../language/field.ts';
+import { hash3, STREAM, streamSalt } from '../language/hash.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
+import { type Kin, ROOTS } from './plant-shapes.ts';
 // @ts-expect-error (the same)
 import { columns, du, r0, rings, sea } from './radial.js';
+import type { Rock } from './rock-shapes.ts';
 import { type Shown, standing, withLooks } from './standing.ts';
+import { form, NEAR_FINE, placeStones, VARIANTS } from './stone-forms.ts';
 
 /** metres: grass keeps this far off the water */
 const RIVER_MARGIN = 0.65;

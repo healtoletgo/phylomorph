@@ -1,17 +1,17 @@
 // The estuary as the Eye's shaders read it (src/arising/bellstone-estuary.json), from the authored scene,
-// src/landfall/scenes/bellstone-estuary.form.
+// src/arising/bellstone-estuary.form.
 // `npm run arising` writes it anew each time: change the scene, never the JSON. Parameters and control geometry only.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import type { Node } from '../src/landfall/field.ts';
-import { type Flower, lookup, type Obj, read, worldOf } from '../src/landfall/form/eval.ts';
-import { DU, NT, NU, R0 } from '../src/landfall/grid.ts';
-import { sceneOf } from '../src/landfall/world.ts';
+import { DU, NT, NU, R0 } from '../src/arising/grid.ts';
+import { type Flower, lookup, type Obj, read, worldOf } from '../src/language/eval.ts';
+import type { Node } from '../src/language/field.ts';
+import { sceneOf } from '../src/language/read.ts';
 import { forPage } from './arising-leaves.ts';
 import { undrawnIn } from './arising-undrawn.ts';
 
-const source = 'src/landfall/scenes/bellstone-estuary.form';
-const prelude = 'src/landfall/prelude.form';
+const source = 'src/arising/bellstone-estuary.form';
+const prelude = 'src/language/prelude.form';
 const scene = sceneOf(readFileSync(source, 'utf8'), readFileSync(prelude, 'utf8'), 'bellstone-estuary.form');
 /** the scene, read once for the land and for what stands on it */
 export const world = worldOf(scene);

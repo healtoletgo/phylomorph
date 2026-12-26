@@ -6,8 +6,8 @@ import { createReader } from '../src/arising/reader.js';
 import { createSaying } from '../src/arising/saying.js';
 
 // A line said to the running scene (src/arising/saying.js), on the estuary itself.
-const read = (name) => readFileSync(new URL(`../src/landfall/${name}`, import.meta.url), 'utf8');
-const files = [read('scenes/bellstone-estuary.form'), read('prelude.form')];
+const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+const files = [read('arising/bellstone-estuary.form'), read('language/prelude.form')];
 /** a page whose weather is `now`, and on its way to `coming` */
 async function page(more = {}, before = { next: 1, parts: [] }) {
   const now = { cumulus: 0.28, windSpeed: 7, windFrom: 81.5, windGust: 0.75, visibility: 300, aurora: 0.45, mist: 0 };

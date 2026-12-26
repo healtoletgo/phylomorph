@@ -1,12 +1,12 @@
 // @ts-check
 // Where a form of the scene is in the world, and whether a point one sees belongs to it. The build works the regions out from
-// what the form says of itself (regionsOf in src/landfall/form/eval.ts); a becoming finds its drops with them (becoming.js).
+// what the form says of itself (regionsOf in src/language/eval.ts); a becoming finds its drops with them (becoming.js).
 
 import { estuary } from './shape.js';
 
 /** how far off a form is looked for, metres */
 const FARTHEST = 12000;
-/** @typedef {{x: number, z: number, r: number, on: 'water' | 'sea' | 'land' | number}} Region (src/landfall/form/eval.ts) */
+/** @typedef {{x: number, z: number, r: number, on: 'water' | 'sea' | 'land' | number}} Region (src/language/eval.ts) */
 /** Whether what one sees at a height there is the region's own.
  * @param {Region} region @param {number} up its height @param {number} ground the land's there
  * @param {number} level the water's there @param {number} sea the sea's @param {number} slack how far off it may be */

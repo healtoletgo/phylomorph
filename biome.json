@@ -8,7 +8,7 @@
   "files": {
     "includes": [
       "src/**",
-      "!src/landfall/sky/sky/{clouds,celestial,ephemeris,weather,camera,lights,parhelia,noise,turrets}.ts",
+      "!src/arising/{cloud-mix,cloud-noise,weather}.ts",
       "!src/sound/bells/{compile,generate,math,measure,presets,render,residual,room,types,validate}.ts",
       "!src/sound/body/engine.ts",
       "scripts/**",
@@ -121,19 +121,5 @@
       "whitespaceSensitivity": "css"
     }
   },
-  "overrides": [
-    {
-      "includes": ["src/phylomorph/**", "src/ink/**", "src/engine/**", "src/studio/**"],
-      "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off" } } }
-    },
-    {
-      "includes": ["src/phylomorph/growth.ts"],
-      "linter": {
-        "enabled": false
-      },
-      "formatter": {
-        "enabled": false
-      }
-    }
-  ]
+  "overrides": []
 }

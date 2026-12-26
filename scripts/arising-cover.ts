@@ -21,7 +21,7 @@ import { shaping } from '../src/arising/shaping-wgsl.js';
 import type { Ground } from '../src/arising/standing.ts';
 // @ts-expect-error (the same)
 import { waterOf } from '../src/arising/water-store.js';
-import type { WhitewaterStroke } from '../src/landfall/waters.ts';
+import type { WhitewaterStroke } from '../src/arising/whitewater.ts';
 
 const OUT = 'docs/phylomorph/arising';
 const HEIGHTS = 'src/arising/bellstone-estuary-heights.bin';

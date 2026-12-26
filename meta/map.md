@@ -1,13 +1,14 @@
 # Map of the frozen parts
 
 What `CLAUDE.md` used to say about everything that isn't Arising, kept for whoever has to open it again (moved here
-2026-12-25). Landfall, Bedrock and the older demos are frozen: they stay published and nobody works on them. The language
-in `src/landfall/form/` is the exception: Arising uses it. Line numbers have drifted; search for the name.
+2026-12-25). Landfall, Bedrock and the older demos are frozen: they stay published and nobody works on them. **Their sources, scripts and
+tests are in `archive/2026-12-26-demos/`**, at the paths below; nothing builds or tests them there. The language Arising uses is its
+own copy, `src/language/`. Line numbers have drifted; search for the name.
 
 **Every historic demo must keep running** (2026-12-21). A demo whose source no longer builds it right is frozen: its last working build is committed as it was, with the commit named at the top of its index.html (`scene.html`, `water/`, `water2/`, `water-pool/`, `terrain-first/`, `landfall-first/` in docs/phylomorph). Arising's own retired scenes (First light, Two moons, Invisible Mountain) are not kept on the site, only in git at 1fdb0990 (Shawn, 2026-12-23). When a change breaks an old demo, freeze it; add any new demo to `DEMOS` in `design/home.ts`.
 
 **Since 2026-12-26 all of them are frozen so,** at commit 2639b971: Bedrock, Terrain, the coastal world, the seven ink pages, and Arising's own
-first scenes at `/arising-first/`. Nothing builds them, and the scripts that did are in git there. Their sources under `src/` are read by nothing
+first scenes at `/arising-first/`. Nothing builds them, and the scripts that did are in git there. Their sources are read by nothing
 that is published; take a copy of what is useful.
 
 Bedrock's unfinished grass shader is on the branch `bedrock-grass-wip`; its smoke test is `npm run smoke -- --only bedrock`.

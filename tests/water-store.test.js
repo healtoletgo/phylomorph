@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { ground } from '../src/arising/ground.js';
 import { columns, du, r0, readLayout, rings } from '../src/arising/radial.js';
 import { NO_WATER, waterOf } from '../src/arising/water-store.js';
-import { riverLevelAt } from '../src/landfall/field.ts';
+import { riverLevelAt } from '../src/language/field.ts';
 
 const estuary = JSON.parse(readFileSync('src/arising/bellstone-estuary.json', 'utf8'));
 readLayout([556, 912, 2, estuary.sea, 1.7]);

@@ -1,7 +1,7 @@
 import { allocator } from './gpu.js';
 import { columns, rings } from './radial.js';
 
-/** squares to a side of the stones' table, which wraps (src/landfall/stone-forms.ts STONE_SIDE) */
+/** squares to a side of the stones' table, which wraps (src/arising/stone-forms.ts STONE_SIDE) */
 const STONE_SIDE = 512;
 
 /**

@@ -2,10 +2,11 @@
 // blends between them (meta/design/grounded.md). The build and the tests keep them; the page only reads. A run of bytes:
 // the length of the words, the words (JSON), then for the moments kept their times, where the root is, and each moving
 // joint's turn, a channel after the other, each moment as its step from the one before, which packs small.
-import { fk, type Skeleton } from '../phylomorph/body.ts';
-import type { Bearer, Hand } from './bearing.ts';
 
-export { skinned } from '../phylomorph/body.ts';
+import type { Bearer, Hand } from './bearing.ts';
+import { fk, type Skeleton } from './body.ts';
+
+export { skinned } from './body.ts';
 
 /** metres of flesh over a joint, at most */
 export const FLESH = 0.13;

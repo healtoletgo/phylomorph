@@ -1,6 +1,6 @@
 //! Port of Landfall's `sky/when.ts` and `sky/sky/ephemeris.ts` at c3f410f.
 //! The Meeus series comes from takustaqu/atmosphere, MIT, Copyright (c) 2026
-//! Harada Moses Kiyohide. See src/landfall/sky/sky/LICENSE.
+//! Harada Moses Kiyohide. See src/arising/LICENSE-sky.
 //! The displayed radii and visibility follow `src/bedrock/air.ts` at the same revision.
 
 use std::f64::consts::PI;

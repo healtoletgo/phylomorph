@@ -1,0 +1,13 @@
+// Round 1's ground, in the kernel: hills of noise and three peaks of cones.
+// The page's settings extend this form (peak = ...).
+object {
+  input hillAmp: Length = 60m
+  input hillScale: Length = 5000m
+  input peak: Length = 900m
+  output height: Field = sum([
+    noise(hillScale, hillAmp, 18, 3),
+    cone(7000m, -1500m, peak, 6000m),
+    cone(4000m, 3000m, peak / 3, 2500m),
+    cone(-3000m, -2000m, peak / 2, 3500m)
+  ])
+}

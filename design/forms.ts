@@ -1092,7 +1092,7 @@ ${fold('What each gives you, and its consequences', full('share'))}${fold('What 
       [
         'plan',
         'Six steps',
-        `<p>Changed after the review. The first two make things simpler today, and need no new kernel.</p><ol class="road"><li><b>Clear the ground</b><p>Mend what fails without a word. Refuse what isn’t drawn. Take out dead code.</p><p class="done">Live, but for one part that waits for a yes: freezing Landfall and the old scenes as built pages, about 3,200 lines.</p></li>
+        `<p>Changed after the review. The first two make things simpler today, and need no new kernel.</p><ol class="road"><li><b>Clear the ground</b><p>Mend what fails without a word. Refuse what isn’t drawn. Take out dead code.</p><p class="done">Live. The older demos are kept as they were last built, and Arising shares no code with them.</p></li>
 <li><b>Make one list of forms</b><p>Every form says where it is. Touch, attention and becoming all use that.</p><p class="done">Under way. Done when you can touch or attend to the river, a hill or one birch.</p></li>
 <li><b>Set the bar</b><p>A benchmark on the iPhone, and still views to hold it to. The forms that nothing times yet get timed.</p><p class="done">Done when any change can be held against it.</p></li>
 <li><b>Try to break the idea</b><p>One birch in the wind, from near to far. This needs its own yes.</p><p class="done">Done when it is as beautiful and as fast, with less code, or we know why it can’t be.</p></li>

@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { DiagError } from '../src/landfall/form/diagnostics.ts';
-import { world } from '../src/landfall/world.ts';
+import { DiagError } from '../src/language/diagnostics.ts';
+import { world } from '../src/language/read.ts';
 
-const file = (p: string) => readFileSync(new URL(`../src/landfall/${p}`, import.meta.url), 'utf8');
-const [scene, prelude] = [file('scenes/bellstone-estuary.form'), file('prelude.form')];
+const file = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+const [scene, prelude] = [file('arising/bellstone-estuary.form'), file('language/prelude.form')];
 /** the scene with more in its world, and more above it */
 const built = (more = '', above = '') => world(`${above}\n${scene.replace(/\}\s*$/, () => `${more}\n}\n`)}`, prelude);
 const diagOf = (...asked: Parameters<typeof built>): DiagError['diag'] => {

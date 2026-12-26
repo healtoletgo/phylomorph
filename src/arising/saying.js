@@ -7,7 +7,7 @@
 // The line is read in the world as it is now, or as it is coming to be, so what it leaves out stays as it was going to be. The
 // language itself reads it (reader.js), so its ranges, units and errors are the scene's own. This file, the language and
 // its library come only when a first line is said. Lines are taken one at a time, in the order they were said.
-import { DiagError, diag, formatDiagnostic } from '../landfall/form/diagnostics.ts';
+import { DiagError, diag, formatDiagnostic } from '../language/diagnostics.ts';
 import { kindOf, lengthOf } from './lengths.js';
 import { answered, said, storyOf } from './messages.js';
 import { Mistake } from './mistake.ts';

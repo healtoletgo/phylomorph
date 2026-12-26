@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { readBody } from '../src/arising/body.ts';
 import { movesOf } from '../src/arising/moves.ts';
 import { bake, bodySum, played } from '../src/arising/playback.ts';
-import { readBody } from '../src/phylomorph/body.ts';
 
 const file = readFileSync('scripts/phylomorph-body/body.bin');
 const body = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);

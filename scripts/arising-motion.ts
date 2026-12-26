@@ -2,11 +2,11 @@
 // takes seconds, so what was solved is kept until something it is made from changes: the person, their round, the
 // land's heights, the body or the solver. A change anywhere else in the scene costs nothing here.
 import { readFileSync } from 'node:fs';
+import type { Body } from '../src/arising/body.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { REST } from '../src/arising/follows.js';
 import { movesOf, type Rig, smooth } from '../src/arising/moves.ts';
 import { bake, bodySum, type Made, PLACES } from '../src/arising/playback.ts';
-import type { Body } from '../src/phylomorph/body.ts';
 import { clear, hashOf, keep, modulesOf, sealed, unsealed } from './arising-kept.ts';
 
 const KEPT = 'node_modules/.cache/arising-motion';

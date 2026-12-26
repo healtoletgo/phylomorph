@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
-import { DiagError, evaluate, worldOf } from '../src/landfall/form/eval.ts';
+import { DiagError, evaluate, worldOf } from '../src/language/eval.ts';
 import { meetings, type Things } from './arising-meetings.ts';
 import { undrawnIn } from './arising-undrawn.ts';
 
@@ -39,8 +39,8 @@ const files = (folder: string, end: RegExp): string[] =>
     .map((f) => `${folder}/${f}`);
 const lines = (source: string): number => source.split('\n').filter((l) => l.trim() !== '').length;
 
-const ESTUARY = text('src/landfall/scenes/bellstone-estuary.form');
-const PRELUDE = text('src/landfall/prelude.form');
+const ESTUARY = text('src/arising/bellstone-estuary.form');
+const PRELUDE = text('src/language/prelude.form');
 /** what the language, and then the build, say against a scene; nothing when both take it. `also` sees its world */
 const against = (source: string, also?: (world: World) => void): string | undefined => {
   try {
@@ -89,7 +89,7 @@ if (option === '--try') {
 }
 
 // ---- what the source says
-const EVAL = 'src/landfall/form/eval.ts';
+const EVAL = 'src/language/eval.ts';
 /** the names in one of the evaluator's own lists of kinds */
 const listed = (path: string, name: string): string[] => {
   const found = new RegExp(`^(?:export )?const ${name}\\b[^=]*= (\\[.*?\\]|[[{][\\s\\S]*?^[\\]}])`, 'm').exec(
@@ -137,7 +137,7 @@ const rows: [idea: string, what: string, value: string, better: string][] = [
   [
     '5',
     'lines of the evaluator and parser',
-    String(files('src/landfall/form', /\.ts$/).reduce((n, path) => n + lines(text(path)), 0)),
+    String(files('src/language', /\.ts$/).reduce((n, path) => n + lines(text(path)), 0)),
     'fewer',
   ],
   ['5', 'graphics lines written by hand (.wgsl, and in .js)', String(byHand), 'fewer: said in the language'],

@@ -1,13 +1,13 @@
-// Round 2 of Landfall: the kernel evaluator (src/landfall/form/eval.ts): objects with late-bound self, extend, omit, functions,
+// Round 2 of Landfall: the kernel evaluator (src/language/eval.ts): objects with late-bound self, extend, omit, functions,
 // application, and the checker's errors at spans.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { evalField, shapeHash, valueHash } from '../src/landfall/field.ts';
-import { DiagError } from '../src/landfall/form/diagnostics.ts';
-import { evaluate, groundOf, lookup, type Value } from '../src/landfall/form/eval.ts';
+import { DiagError } from '../src/language/diagnostics.ts';
+import { evaluate, groundOf, lookup, type Value } from '../src/language/eval.ts';
+import { evalField, shapeHash, valueHash } from '../src/language/field.ts';
 
-const source = readFileSync(new URL('../src/landfall/scenes/round2.form', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./round2.form', import.meta.url), 'utf8');
 const world = (src: string, s: { hillAmp: number; hillScale: number; peak: number }) => {
   const n = (v: number) => ({ v, dim: 'length' as const });
   return groundOf(evaluate(src, { hillAmp: n(s.hillAmp), hillScale: n(s.hillScale), peak: n(s.peak) }));

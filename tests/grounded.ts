@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { bearerOf, STANCES, type Stance, stanceOf } from '../src/arising/bearing.ts';
+import { atAge, readBody, skinned } from '../src/arising/body.ts';
 import { movesOf } from '../src/arising/moves.ts';
 import { bake, played, type Solved } from '../src/arising/playback.ts';
-import { atAge, readBody, skinned } from '../src/phylomorph/body.ts';
 
-// (the person of src/landfall/scenes/bellstone-estuary.form)
+// (the person of src/arising/bellstone-estuary.form)
 const LOOP = 'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle'.split(' ');
 const HOLD = 2;
 type Surface = (x: number, z: number) => number;

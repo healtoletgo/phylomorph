@@ -36,7 +36,7 @@ docs/phylomorph/**/*.js.map
 /.codex/hooks.json
 /.codex/phylomorph-usage-*.py
 target/
-crates/bedrock/src/generated/
+archive/2026-12-26-demos/crates/bedrock/src/generated/
 docs/phylomorph/arising/
 # who leads this minute (scripts/lead.ts)
 .lead.json*

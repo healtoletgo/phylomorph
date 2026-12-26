@@ -1,7 +1,7 @@
 // @ts-check
 // The text a scene's file would have for a part that was said, and said again. A line is read in the world before it, so in
 // `part b = b { height = 20m }` the second b is what b was: that stands above it, as `let b_0 = …`, which draws nothing.
-import { lex } from '../landfall/form/lex.ts';
+import { lex } from '../language/lex.ts';
 
 /** @typedef {import('./kept.js').Part} Part */
 

@@ -1,15 +1,7 @@
 // What the rocks' and the words' layers are given of a scene's own: the build writes it into things.json, and the page works
 // it out in the same way for what a line adds to the scene (added.js). And what a scene says that nothing here draws, so that
 // it is refused and never dropped without a word.
-import {
-  type Ends,
-  type Grown,
-  type Look,
-  type Matter,
-  type Obj,
-  straysIn,
-  type World,
-} from '../landfall/form/eval.ts';
+import { type Ends, type Grown, type Look, type Matter, type Obj, straysIn, type World } from '../language/eval.ts';
 import { Mistake } from './mistake.ts';
 
 /** What the drawing of each of the library's forms uses of a matter besides its colour. A form that isn't here is given its

@@ -65,6 +65,6 @@ await Promise.all([
 ]);
 writeFileSync(`${out}/things.json`, scene.things);
 // the moon's face, Landfall's (its moon.ts says where it is from), packed as the scene's own files are
-writeFileSync(`${out}/moon.bin`, gzipSync(readFileSync('src/phylomorph/terrain/moon.bin')));
+writeFileSync(`${out}/moon.bin`, gzipSync(readFileSync('src/arising/moon.bin')));
 for (const [name, bin] of Object.entries(scene.bins)) writeFileSync(`${out}/${name}.bin`, bin);
 writeFileSync(`${out}/built.txt`, `${id}\n`);

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { DiagError } from '../src/language/diagnostics.ts';
+import { evaluate, lookup, type Value } from '../src/language/eval.ts';
 import {
   add,
   cone,
@@ -14,13 +16,11 @@ import {
   standsWhere,
   trenchOf,
   valueHash,
-} from '../src/landfall/field.ts';
-import { DiagError } from '../src/landfall/form/diagnostics.ts';
-import { evaluate, lookup, type Value } from '../src/landfall/form/eval.ts';
-import { world } from '../src/landfall/world.ts';
+} from '../src/language/field.ts';
+import { world } from '../src/language/read.ts';
 
-const file = (p: string) => readFileSync(new URL(`../src/landfall/${p}`, import.meta.url), 'utf8');
-const prelude = file('prelude.form');
+const file = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+const prelude = file('language/prelude.form');
 const read = (src: string, name = 'out'): Value => {
   const o = evaluate(src);
   assert.ok(lookup(o, name), `no member ${name}`);
@@ -112,7 +112,7 @@ test('a trench lowers to one program: no pass when the levels are written, a pas
 });
 
 test('the whole estuary scene: its river is cut into the ground, its views are written, the rocks and the meadow are drawn, the trees too', () => {
-  const w = world(file('scenes/bellstone-estuary.form'), prelude, 'bellstone-estuary.form');
+  const w = world(file('arising/bellstone-estuary.form'), prelude, 'bellstone-estuary.form');
   assert.equal(w.views.length, 20);
   const v = w.views.find((x) => x.name === 'River valley');
   assert.deepEqual([v?.pan, v?.tilt, v?.fov], [146, -2, 27]);
@@ -133,9 +133,9 @@ test('the whole estuary scene: its river is cut into the ground, its views are w
   const names = new Set(w.plants.map((t) => t.look.name));
   assert.deepEqual([...names].sort(), ['Fern', 'Paper birch', 'Pine', 'Shrub', 'Tree', 'White cedar']);
   const clump = 'stems = 3';
-  assert.ok(file('scenes/bellstone-estuary.form').includes(clump));
+  assert.ok(file('arising/bellstone-estuary.form').includes(clump));
   assert.throws(
-    () => world(file('scenes/bellstone-estuary.form').replace(clump, 'stems = 2.5'), prelude),
+    () => world(file('arising/bellstone-estuary.form').replace(clump, 'stems = 2.5'), prelude),
     /“Paper birch”.*each counts 0 to 10000, whole, not 2.5/,
   );
   // a plant is told by the form it is made from: a reed and a shrub both write their stems
@@ -143,7 +143,7 @@ test('the whole estuary scene: its river is cut into the ground, its views are w
   assert.deepEqual([...kinds].sort(), ['Paper birch', 'Pine', 'Reed', 'Shrub', 'White cedar']);
   // and a form made from neither a rock nor a plant is neither, whatever it writes
   const reeds = 'of = reed { height = 1.9m; width = 1m }';
-  const estuary = file('scenes/bellstone-estuary.form');
+  const estuary = file('arising/bellstone-estuary.form');
   assert.ok(estuary.includes(reeds));
   const own = estuary.replace(reeds, 'of = object { input height: Length = 1.9m; input width: Length = 1m }');
   assert.throws(() => world(own, prelude), /a rock, a tree or another plant/);

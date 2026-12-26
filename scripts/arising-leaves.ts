@@ -7,8 +7,8 @@ import { lengthOf } from '../src/arising/lengths.js';
 import type { Stretch } from '../src/arising/playback.ts';
 // @ts-expect-error (the same)
 import { clockOf } from '../src/arising/score.js';
-import type { Leaf } from '../src/landfall/form/eval.ts';
-import { begunIn, posesIn } from '../src/landfall/form/rounds.ts';
+import type { Leaf } from '../src/language/eval.ts';
+import { begunIn, posesIn } from '../src/language/rounds.ts';
 
 /** Whether a person has the time to come to each pose a score gives them before it gives the next: a rehearsal of two
  * rounds tells. One who has not would fall further behind with every round. */

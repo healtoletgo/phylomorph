@@ -71,7 +71,7 @@ them leads at a time. `npm run lead` says who, and how much of each one's usage 
 - The design document is published at `/design/`; its source is `design/` (`design/README.md` says how to edit it).
   `design/shore.ts` is the site's look (`meta/design/shore.md`), and `design/home.ts` its home page.
 - Two backlogs are in `meta/backlog.md`: Arising's, and Landfall's, which is frozen.
-- [`meta/map.md`](meta/map.md) maps the frozen parts: Landfall, Bedrock, the ink core and the older demos.
+- [`meta/map.md`](meta/map.md) maps the frozen parts, whose sources are in `archive/2026-12-26-demos/`.
 
 ## Rules
 
@@ -144,9 +144,10 @@ Shawn's 3x iPhone, which he tests himself.
 - `crates/arising/`: the kernel, in Rust, with some of the graphics programs (`.wgsl`).
 - `src/arising/`: the viewer and the rest of the graphics programs. `scenes.js` lists the scenes, `mountains.js` puts the
   Eye together, `draw.js` draws a frame, `viewer.js` holds the page, `messages.js` its messages.
-- `src/landfall/form/` and `src/landfall/prelude.form`: **the language and its library, which Arising uses**, with the scene
-  itself in `src/landfall/scenes/bellstone-estuary.form`. `npm run arising` compiles it (`scripts/arising-land.ts`).
-- `scripts/`: the commands above. `tests/`: `*.test.js` are Arising's. `meta/history/`: older handoffs. `archive/`.
+- `src/language/`: **the language, and its library `prelude.form`**. The scene itself is
+  `src/arising/bellstone-estuary.form`. `npm run arising` compiles it (`scripts/arising-land.ts`).
+- `scripts/`: the commands above. `tests/`: `*.test.js` are Arising's. `meta/history/`: older handoffs. `archive/`: the frozen
+  demos' sources. Arising shares nothing with them: take a copy of what is useful.
 - `docs/phylomorph/`: the site. Most of it is written by the build and ignored by git: never edit that by hand. The other
   folders of `docs/` are other projects' pages: leave them.
 

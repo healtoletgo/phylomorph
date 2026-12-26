@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { atAge, type Body, fk, poseOf, readBody } from '../src/phylomorph/body.ts';
+import { atAge, type Body, fk, poseOf, readBody } from '../src/arising/body.ts';
 
 const file = readFileSync(new URL('../docs/phylomorph/body.bin', import.meta.url));
 const body = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);

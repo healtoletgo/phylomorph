@@ -1,6 +1,6 @@
 // @ts-check
 // The worker the scene's language is read in (reader.js); the page's side of it is reading.js.
-import { DiagError } from '../landfall/form/diagnostics.ts';
+import { DiagError } from '../language/diagnostics.ts';
 import { Mistake } from './mistake.ts';
 import { createReader } from './reader.js';
 

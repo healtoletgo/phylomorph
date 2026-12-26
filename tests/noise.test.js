@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NOISE, STREAM } from '../src/arising/noise.js';
-import { HASH, STREAM as LANDFALL } from '../src/landfall/hash.ts';
+import { HASH, STREAM as LANDFALL } from '../src/language/hash.ts';
 
 test('the ported streams are Landfall streams, by name and id', () => {
   for (const [name, id] of Object.entries(STREAM)) assert.equal(id, LANDFALL[name], `stream ${name}`);

@@ -2,15 +2,15 @@
 // What the language says, for the page: the scene's file with the lines added to it, read whole, so that a line's names, ranges
 // and errors are the scene's own and any kind of thing comes by the one path. All it answers follows from what it is asked, and
 // it keeps only the latest reading. The page asks it in a worker (reader-worker.js), for a scene takes tenths of a second to read.
-import { DiagError, diag } from '../landfall/form/diagnostics.ts';
-import { evaluate, isNamed, readLine, worldOf } from '../landfall/form/eval.ts';
+import { DiagError, diag } from '../language/diagnostics.ts';
+import { evaluate, isNamed, readLine, worldOf } from '../language/eval.ts';
 import { plantDrawn, rockDrawn, undrawn, wordsDrawn } from './drawn.ts';
 import { sourceOf } from './said-lines.js';
 
 /** @typedef {import('./kept.js').Part} Part */
 /** @typedef {{words: any[], rocks: any[], plants: any[]}} Added what the layers draw besides the file's */
-/** @typedef {import('../landfall/form/eval.ts').Addition} Addition */
-/** @typedef {import('../landfall/form/eval.ts').Weather} Weather */
+/** @typedef {import('../language/eval.ts').Addition} Addition */
+/** @typedef {import('../language/eval.ts').Weather} Weather */
 /** @template {(...asked: any[]) => any} F @typedef {(...asked: Parameters<F>) => Promise<ReturnType<F>>} Asked */
 /** @typedef {ReturnType<typeof createReader>} Reader */
 /** what the page has of it: each answer comes when it comes @typedef {{[K in keyof Reader]: Asked<Reader[K]>}} Asks */

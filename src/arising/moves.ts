@@ -1,8 +1,8 @@
 // How a person goes through their poses: each held a while, then the Human Form's own route to the next, over and over
 // (meta/design/brought-forward.md, A person who moves). The routes are each played where the last one ended.
 
-import { type Body, type Clip, framesOf, hasClip, type Pose, poseOf, type Skeleton } from '../phylomorph/body.ts';
 import { bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
+import { type Body, type Clip, framesOf, hasClip, type Pose, poseOf, type Skeleton } from './body.ts';
 import { type Flesh, shapesOf } from './flesh.ts';
 import { gapsOf, type Key, keyOf, knelt, laidOnKnees, type Maker, made, type Surface } from './grounded.ts';
 import type { Floating, Solved } from './playback.ts';
