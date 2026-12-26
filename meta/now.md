@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, during the trial.
+**Written by** Claude, 2026-12-26, on `main`, after the trial.
 
 ## The goal
 
@@ -17,11 +17,11 @@ deletes the old way.
 Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README.md`) are done. Still to mend, the review's plain faults that need no choice: sound that stops without a
 word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
 
-**The trial has Shawn's yes (2026-12-26): one birch in the wind, from near to far.** Its design, limits, results and Orin's changes are in
-`meta/history/2026-12-26-lean-and-loud/trial.md`; his iPhone's numbers before it are in `iphone-baseline.md` beside that. The language (`later.ts`)
-writes the graphics code. A matter is one kind inside, and a plant's, a shoot's or a strand's may be a function of the spot: gold lines run on a
-birch's bark (“Part 2”). **Shawn: simple ideas far before fewer lines; no line limit for now.** **Then: simplicity far before
-performance, common mechanisms by preference.** He likes the gold lines. The matters of plants, rocks and people are live; the trial ends (“Part 5”).
+**The trial is done and live (step 3):** plants, rocks and people say what they are of in the language, which writes the graphics code (`later.ts`).
+`meta/history/2026-12-26-lean-and-loud/trial.md` has it all, and what is left. Every form has one chance, from its `number` (`formChance`).
+**Shawn: simple ideas far before fewer lines, simplicity far before performance, common mechanisms by preference.**
+**TypeScript it is (Shawn, 2026-12-26):** the language, the page and the drawing. The Rust that works stays.
+Next is step 4, the forms one family at a time. Claude proposed the meadow first; it waits for his yes.
 
 **Paused:** new features, and the standing loop of 2026-12-25 (`loop-toward-the-vision` in the lessons).
 
@@ -36,15 +36,14 @@ performance, common mechanisms by preference.** He likes the gold lines. The mat
 
 ## Waiting for Shawn
 
-- **When the trial is done, before any forms move: Rust or TypeScript?** He asked (2026-12-26) to step back then and talk it through as a decision
-  of its own. Bring it to him, whatever the trial shows; don't settle it by drift. The facts are in `trial.md`, “After the trial”.
+- Step 4: the meadow first?
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.
 - Words marked “To choose” at the end of `/vision/`. Whether the hour and weather one leaves are there on return.
 
 ## At work
 
-Claude, the lead, on the trial, in the main checkout. What was settled: **the old demos are frozen (Shawn, 2026-12-26); Arising shares no code with them (taking a copy is fine) and is
+Claude, the lead, in the main checkout. What was settled: **the old demos are frozen (Shawn, 2026-12-26); Arising shares no code with them (taking a copy is fine) and is
 never held back by them.** Their sources, and Arising's four first scenes, are in `archive/2026-12-26-demos/`.
 Any form with a place can have `touched` (`formsOf` in `eval.ts`, `answers.js`), and attention can rest on it.
 In the estuary the seed, the river and `birchNear` answer (Shawn's yes, 2026-12-26); the last two rest attention there.

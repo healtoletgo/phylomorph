@@ -296,6 +296,9 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
 
 ## After the trial: Rust or TypeScript?
 
+**Decided by Shawn, 26 December 2026: TypeScript,** for the language, the page and the drawing. The Rust that works stays where it is. To look at
+again if an app without a web view is wanted, or if his iPhone is slow to read the scene in a way TypeScript can't mend (not measured yet).
+
 Shawn, 26 December 2026: run the trial in JavaScript, prove that it works, then step back and take this as a decision of its own. It comes
 before step 5, moving the forms over, and whether the trial passes or not.
 
