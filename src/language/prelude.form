@@ -1026,6 +1026,7 @@ let person = object {
   input number: Number
   // Functions of the spot too, as a rock's matter is. There `height` is over the foot of the body at rest, so what is
   // painted at a height stays on the same flesh as they sit or bend; `upward` is how much it faces up as they are now.
+  // Both have the one chance of the whole person (`formChance`), so ranges of the two go together.
   input skin: Matter<Spot> = skinMatter
   input clothes: Matter<Spot> = clothesMatter
 }

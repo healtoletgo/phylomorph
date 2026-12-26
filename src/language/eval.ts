@@ -1922,7 +1922,18 @@ export interface Stand {
  */
 const numberOf = (o: Obj, path: string, at: Span): number => {
   const v = given(o, 'number', at);
-  if (v?.t === 'num') return v.v;
+  if (v) {
+    // (the seed is 32 bits on the graphics card: any other number would be drawn as one it isn't)
+    if (v.t === 'num' && v.dim === 'none' && Number.isInteger(v.v) && Math.abs(v.v) < 2 ** 31) return v.v;
+    const what = v.t === 'num' && v.dim === 'none' ? `${v.v}` : describe(v);
+    const whole = 'a whole number under 2147483648, as it is a random seed';
+    fail(
+      'type-mismatch',
+      lookup(o, 'number')?.span ?? at,
+      `The number of "${path}" must be ${whole}, and it is ${what}.`,
+      'Write number = 7, or leave it out.',
+    );
+  }
   return Number.parseInt(cyrb53(path).slice(-7), 16) % 1_000_003;
 };
 const worldValue = <K extends Value['t']>(o: Obj, name: string, t: K, at: Span): Extract<Value, { t: K }> => {

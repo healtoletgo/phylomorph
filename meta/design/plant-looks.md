@@ -99,9 +99,9 @@ Step 1, 2026-12-24. Different from the page Orin approved:
 - **Two more names in the prelude**, since two kinds share each: `needleMatter` (the pine and the fern) and `barkMatter` (broad leaves and the shrub), named as `grassMatter` and `rockMatter` are.
 - **A matter is written above the world**, as the scene's `mossStone` is: within the world, and within anything that has a `matter`, that word is its own. It was so before. The message now says it.
 - **`leafFall` between 0 and 1** is the share of the shoots that fall, each by its own chance. The others stay, and turn if there is an `autumn`.
-- **Falling leaves** still fall from trees and not from shrubs, as before. They have all the colours of their kind's autumn, where one tree has about half of them.
+- **Falling leaves** still fall from trees and not from shrubs, as before. Each has a colour its own tree has (since 2026-12-26; before, any of its kind's autumn).
 - **`Colors` is a kind of value, and a type**: `a..b` between two colours. The page said there was no new kind; this is one. An input may be `Colors`, and a `Range` still means numbers.
-- **Where a plant is in its range** is by its place in the list of plants, as before, not by its `number`: one more tree far off changes the others a little. To go by the number would recolour the scene once, and is Shawn's to decide.
+- **Where a plant is in its range** is by its `number` alone since 2026-12-26 (Shawn's yes), so one more tree changes no other. It was by its place in the list of plants.
 - **What nothing reads is refused:** light through bark or through a reed's stems, light of more than one colour through a rock, a transmission outside 0 to 1.
 - The page has each way of looking once (7 of them, for 13,069 plants) and each plant's number among them: `src/arising/plant-looks.js`.
 

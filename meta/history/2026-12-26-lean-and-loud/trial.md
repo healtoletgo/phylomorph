@@ -289,7 +289,10 @@ Shawn asked for it, and during it: **simplicity far before performance; prefer c
 - **What falls** has the autumn colour of its own tree now, by the same chance.
 - **A rock and a person may be of a range of colours,** plain or from a function, and may be given a `number`, as a plant could.
 - **Changed once:** the shades of trees, and of rocks with a range, each within its range. No shape moved.
-- **Still by a place in a table:** the beat of a tree's sway in the wind.
+- **A written number** must be whole and under 2147483648, or it is refused: Orin found that `1/0` and `7.5` were drawn as seeds they are not.
+- **Left:** a tree's sway and its limbs' go by places in tables, and the gaps in its shade by where it stands. One mend for all three: carry the number
+  itself to the graphics card and draw each by its stream there. A rock's shape is of four near numbers and not four streams; mending that reshapes
+  every rock, so it is Shawn's to decide.
 
 ## After the trial: Rust or TypeScript?
 
