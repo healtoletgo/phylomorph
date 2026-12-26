@@ -280,13 +280,11 @@ function viewControls({ study, views, aim, following, choose }, current, update)
   const opening = viewOf(current());
   selector.add(new Option('Opening', 'opening'));
   for (const view of views) selector.add(new Option(view.name, view.name));
-  if (study) {
-    const group = document.createElement('optgroup');
-    group.label = 'Perspectives';
-    for (const i of new Set([0, 2, 4, 11, ...study.views.keys()]))
-      group.append(new Option(study.views[i].name, `view-${i}`));
-    selector.append(group);
-  }
+  const group = document.createElement('optgroup');
+  group.label = 'Perspectives';
+  for (const i of new Set([0, 2, 4, 11, ...study.views.keys()]))
+    group.append(new Option(study.views[i].name, `view-${i}`));
+  selector.append(group);
   selector.onchange = () => {
     const named = views.find((item) => item.name === selector.value);
     choose();
@@ -313,7 +311,7 @@ function viewControls({ study, views, aim, following, choose }, current, update)
       return;
     }
     const atOpening = Object.entries(opening).every(([axis, value]) => view[axis] === value);
-    const index = study?.views.findIndex((v) => v.pan === view.pan && v.tilt === view.tilt) ?? -1;
+    const index = study.views.findIndex((v) => v.pan === view.pan && v.tilt === view.tilt);
     selector.value = atOpening ? 'opening' : index >= 0 ? `view-${index}` : '';
   };
 }
@@ -327,7 +325,7 @@ function axisGrid(selector, setMode) {
     hour: 'Set the clock',
     date: 'Change the season',
     latitude: 'North or south',
-    views: 'Switch scene or view',
+    views: 'Switch view',
   };
   function show(open) {
     grid.hidden = !open;
@@ -339,7 +337,7 @@ function axisGrid(selector, setMode) {
     const icon = selector.querySelector('svg').cloneNode(true);
     icon.querySelector('path').setAttribute('d', icons[axis]);
     const name = document.createElement('strong');
-    name.textContent = ranges[axis]?.[0] ?? 'Scene & view';
+    name.textContent = ranges[axis]?.[0] ?? 'View';
     const description = document.createElement('small');
     description.textContent = descriptions[axis];
     button.append(icon, name, description);
@@ -364,7 +362,7 @@ function axisGrid(selector, setMode) {
   );
   return (axis) => {
     for (const button of grid.children) button.setAttribute('aria-pressed', String(button.value === axis));
-    selector.title = ranges[axis]?.[0] ?? 'Scene & view';
+    selector.title = ranges[axis]?.[0] ?? 'View';
     selector.setAttribute('aria-label', `Choose axis · ${selector.title}`);
   };
 }

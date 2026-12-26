@@ -1,13 +1,13 @@
 // The encounter supplies signed distance plus one surface attribute (height
 // and east/north slopes). Pigment and relief never enter the height provider.
 use crate::{
-    coast::{eye_background, ocean, reflected, Ephemeris},
     cover,
     day::{self, product, Daylight},
     grass, land, light,
     meadow::Meadow,
-    night, season,
-    noise::noise,
+    night::{self, eye_background},
+    orbit::Ephemeris,
+    season,
     sky::{lens_project, lens_ray},
     wind, Arena, Plan, F, V, VERTEX,
 };
@@ -26,26 +26,6 @@ const LIGHT: usize = SEASON + season::ROWS;
 /// the camera and the lights (7 rows), the season, and the moon
 const VIEW_MOON: usize = 7 + season::ROWS;
 const VIEW_ROWS: usize = VIEW_MOON + 3;
-
-/// The meadow's broad warmer and cooler patches at the place `p` (metres from the Eye): the coast's, where no
-/// blade is drawn.
-fn grain_at(a: &Arena, p: V, height: F, footprint: F, size: f32, shift: f32) -> F {
-    let c = |x| a.f(x);
-    let u = a.add(c(shift), a.div(a.x(p), c(size)));
-    let v = a.div(a.add(a.z(p), a.mul(height, c(0.43))), c(size));
-    let resolved = a.sub(c(1.), a.smooth(c(0.25 * size), c(size), footprint));
-    a.mul(resolved, a.sub(noise(a, u, v), c(0.5)))
-}
-fn patches_at(a: &Arena, p: V, height: F, footprint: F) -> F {
-    let c = |x| a.f(x);
-    a.add(
-        c(1.),
-        a.add(
-            a.mul(c(0.29), grain_at(a, p, height, footprint, 76., 0.)),
-            a.mul(c(0.07), grain_at(a, p, height, footprint, 1.8, 7.)),
-        ),
-    )
-}
 
 /// The share of ground of this slope (east and north) that steep rock leaves to the meadow (shaders.ts, grassCover).
 fn level_share(a: &Arena, slope: [F; 2], angle: f32, width: f32) -> F {
@@ -68,9 +48,7 @@ const ALL: Switches = Switches { grass: true };
 
 fn landscape(
     a: &Arena,
-    palette: &[f32],
     sea: f32,
-    windy: bool,
     meadow: &Meadow,
     on: Switches,
 ) -> V {
@@ -84,11 +62,7 @@ fn landscape(
     let distance = a.abs(hit);
     let water = a.less(c(0.), hit);
     // (the Eye's own water is laid over its sea, water.js: the sea here shows only until that has come)
-    let sky_ray = match windy {
-        true => ray,
-        false => a.when(water, ray, || reflected(a, ray, pixel)),
-    };
-    let sky = Daylight::new(a, sky_ray);
+    let sky = Daylight::new(a, ray);
     let arriving = light::Arriving::new(a, LIGHT);
     let (way, direct) = (arriving.way, arriving.direct);
     let weather = a.input3(WEATHER, "extinction, daylight");
@@ -98,69 +72,27 @@ fn landscape(
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
     let background = eye_background(a, &sky, pixel);
     let surface = a.when(a.less(hit, c(0.)), background, || {
-        let [r, g, b, rr, rg, rb, mr, mg, mb, sr, sg, sb, _, _, _, _, _, _, angle, width, blend] =
-        *palette
-    else {
-            panic!("invalid landscape palette")
-        };
         let p = a.scale(ray, distance);
         let footprint = a.mul(distance, pixel);
         // the ground: its colour, the way it faces, and (`open`) the share of the sky's light it takes, the share that is
         // meadow and the share of the sun's its own shape lets by
-        let (albedo, n, open) = if windy {
-            let plain = a.y(a.input3(EYE, "eye height above the sea; 1: the ground's means alone"));
-            let seen = a.add(footprint, a.mul(plain, c(1e6)));
-            let paint = a.input3(WEATHER + 1, "snow line, cover");
-            let snow = a.x(a.input3(SEASON + 1, "season: snow, leaves out, turned"));
-            // where the grass has not come up yet the ground under it is bare
-            let high = a.z(a.input3(SEASON + 2, "season: flowers, growth, the grass's height"));
-            let ungrown = a.sub(c(1.), high);
-            let land = land::shown(
-                a,
-                a.vec(a.x(p), height, a.z(p)),
-                a.vec(a.y(attr), a.z(attr), seen),
-                a.vec(a.x(paint), a.add(a.mul(c(2.), a.y(paint)), ungrown), snow),
-                way,
-            );
-            (land.colour, land.facing, land.open)
-        } else {
-            let grain = |size: f32, shift: f32| grain_at(a, p, height, footprint, size, shift);
-            let detail = |s| a.add(a.mul(c(0.32), grain(45., s)), a.mul(c(0.23), grain(3., s)));
-            let n = a.norm(a.vec(
-                a.sub(detail(9.), a.y(attr)),
-                c(1.),
-                a.sub(detail(-13.), a.z(attr)),
-            ));
-            let slope = a.acos(a.clamp(a.y(n), c(0.), c(1.)));
-            let wr = a.smooth(c(angle * (1. - width)), c(angle * (1. + width)), slope);
-            let paint = a.input3(WEATHER + 1, "snow line, cover");
-            let snow = a.x(paint);
-            let ws = a.mul(
-                a.y(paint),
-                a.smooth(
-                    a.mul(snow, c(1. - blend)),
-                    snow,
-                    a.add(height, a.mul(c(170.), grain(97., 22.))),
-                ),
-            );
-            // its patches: broad warmer and cooler stands
-            let patches = patches_at(a, p, height, footprint);
-            let meadow = a.scale(a.v([1.2 * mr, 1.14 * mg, 1.24 * mb]), patches);
-            let ground = a.mix(
-                a.v([r, g, b]),
-                meadow,
-                a.sub(c(1.), a.smooth(c(250.), c(1050.), height)),
-            );
-            let colour = a.mix(a.mix(ground, a.v([rr, rg, rb]), wr), a.v([sr, sg, sb]), ws);
-            let lin = |x| a.pow(x, c(2.2));
-            let albedo = a.vec(lin(a.x(colour)), lin(a.y(colour)), lin(a.z(colour)));
-            (albedo, n, a.v([1., 0., 1.]))
-        };
+        let plain = a.y(a.input3(EYE, "eye height above the sea; 1: the ground's means alone"));
+        let seen = a.add(footprint, a.mul(plain, c(1e6)));
+        let paint = a.input3(WEATHER + 1, "snow line, cover");
+        let snow = a.x(a.input3(SEASON + 1, "season: snow, leaves out, turned"));
+        // where the grass has not come up yet the ground under it is bare
+        let high = a.z(a.input3(SEASON + 2, "season: flowers, growth, the grass's height"));
+        let ungrown = a.sub(c(1.), high);
+        let land = land::shown(
+            a,
+            a.vec(a.x(p), height, a.z(p)),
+            a.vec(a.y(attr), a.z(attr), seen),
+            a.vec(a.x(paint), a.add(a.mul(c(2.), a.y(paint)), ungrown), snow),
+            way,
+        );
+        let (albedo, n, open) = (land.colour, land.facing, land.open);
         // the Eye's shadows: the share of the sun that reaches a place so far over its ground
-        let past = |above: f32| match windy {
-            true => a.x(a.lookup("shadowed", &[p, a.v([above, 0., 0.])], unshadowed)),
-            false => c(1.),
-        };
+        let past = |above: f32| a.x(a.lookup("shadowed", &[p, a.v([above, 0., 0.])], unshadowed));
         let lit = a.mul(a.clamp(a.dot(n, way), c(0.), c(1.)), past(0.));
         let lit = a.mul(lit, a.z(open));
         let fill = arriving.fill(a, n);
@@ -170,7 +102,7 @@ fn landscape(
             a.plus(a.scale(fill, a.x(open)), a.scale(direct, lit)),
         );
         // The Eye's far grass: the blades' mean over the stand's share of the ground.
-        let seen = if windy && on.grass {
+        let seen = if on.grass {
             let stand = a.y(open);
             // (the stand stands on the ground's slope, not on its crumbs)
             let n = a.norm(a.vec(a.sub(c(0.), a.y(attr)), c(1.), a.sub(c(0.), a.z(attr))));
@@ -241,12 +173,18 @@ fn landscape(
         };
         arriving.by_night(a, seen)
     });
-    let far = a.when(water, surface, || {
-        let mirrored = if windy { horizon } else { background };
-        ocean(a, ray, mirrored, day, [0.94, 0.99, 1.])
-    });
+    let far = a.when(water, surface, || ocean(a, ray, horizon, day, [0.94, 0.99, 1.]));
     let seen = light::aerial(a, far, horizon, a.x(weather), distance, height);
     sky.expose(a, seen)
+}
+
+/// The sea: the sky it sends back over the water's own colour.
+fn ocean(a: &Arena, ray: V, reflected_light: V, daylight: F, tint: [f32; 3]) -> V {
+    let c = |x| a.f(x);
+    let grazing = a.pow(a.add(c(1.), a.y(ray)), c(5.));
+    let fresnel = a.add(c(0.021), a.mul(c(0.979), grazing));
+    let deep = a.scale(a.v([0.008, 0.033, 0.053]), a.add(c(0.15), daylight));
+    a.mix(deep, product(a, reflected_light, a.v(tint)), fresnel)
 }
 
 /// The CPU knows no shadows: its colours are what the picture shows with the shadow map cleared.
@@ -320,11 +258,11 @@ pub struct Mountains {
     /// the ground's detail is drawn (a bench compares the CPU's means with the picture's, without it)
     detail: bool,
     /// the Eye's blades, drawn as shapes: `bend_`, `drawn_` and the lens
-    blades: Option<[Plan; 3]>,
+    blades: [Plan; 3],
     /// a bench's variants of the picture (see `Switches`), built by `addVariant`; the page builds none
     variants: Vec<(Switches, Plan)>,
-    /// what the picture is built from, kept for the variants
-    made: (Vec<f32>, f32, bool),
+    /// the sea's level (m), which the variants are built from
+    sea: f32,
     /// the light on the land, worked out when the sun or the moon has moved
     lamp: light::Lamp,
     blade_view: [[f32; 4]; VIEW_ROWS],
@@ -340,15 +278,14 @@ impl Mountains {
     pub fn new(
         palette: &[f32],
         sea: f32,
-        windy: bool,
         grass: &[f32],
         seed: u32,
         flowers: &[f32],
     ) -> Result<Self, JsError> {
-        if palette.len() != 21 {
+        if palette.len() != 18 {
             return Err(crate::input::length(
                 "Mountain palette",
-                "21",
+                "18",
                 palette.len(),
             ));
         }
@@ -356,9 +293,6 @@ impl Mountains {
             "Mountain palette",
             palette,
             &[
-                "base red",
-                "base green",
-                "base blue",
                 "rock red",
                 "rock green",
                 "rock blue",
@@ -380,9 +314,9 @@ impl Mountains {
             ],
         )?;
         crate::input::check("Mountains", &[sea], &["sea level"])?;
-        let meadow = Meadow::new([palette[6], palette[7], palette[8]], grass, flowers)?;
+        let meadow = Meadow::new([palette[3], palette[4], palette[5]], grass, flowers)?;
         let ground = {
-            let &[_, _, _, rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] = palette
+            let &[rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] = palette
             else {
                 unreachable!()
             };
@@ -398,10 +332,15 @@ impl Mountains {
                 seed,
             }
         };
-        if windy {
-            land::set(ground);
-        }
+        land::set(ground);
         let a = Arena::default();
+        let (bend, drawn) = blade_plans(&a, palette, meadow.height);
+        let rows = light::Rows {
+            weather: WEATHER,
+            wind: WIND,
+            eye: EYE,
+            light: LIGHT,
+        };
         Ok(Self {
             ephemeris: Ephemeris::default(),
             wind: [0.; 5],
@@ -412,29 +351,16 @@ impl Mountains {
             moon: true,
             ground,
             detail: true,
-            blades: windy.then(|| {
-                let (bend, drawn) = blade_plans(&a, palette, meadow.height);
-                [
-                    a.compile(bend),
-                    a.compile(drawn),
-                    a.compile(lens_project(&a)),
-                ]
-            }),
+            blades: [
+                a.compile(bend),
+                a.compile(drawn),
+                a.compile(lens_project(&a)),
+            ],
             variants: Vec::new(),
-            made: (palette.to_vec(), sea, windy),
+            sea,
             blade_view: [[0.; 4]; VIEW_ROWS],
-            lights: if windy {
-                let rows = light::Rows {
-                    weather: WEATHER,
-                    wind: WIND,
-                    eye: EYE,
-                    light: LIGHT,
-                };
-                light::plans(&a, &rows, sea).map(|v| a.compile(v)).into()
-            } else {
-                Vec::new()
-            },
-            image: a.compile(landscape(&a, palette, sea, windy, &meadow, ALL)),
+            lights: light::plans(&a, &rows, sea).map(|v| a.compile(v)).into(),
+            image: a.compile(landscape(&a, sea, &meadow, ALL)),
             meadow,
             rays: a.compile(lens_ray(&a)),
             lamp: light::Lamp::new(&a),
@@ -516,9 +442,7 @@ impl Mountains {
     /// grid, 5 the rings.
     #[wasm_bindgen(js_name=bladeCode)]
     pub fn blade_code(&self) -> String {
-        let Some([bend, drawn, lens]) = &self.blades else {
-            return String::new();
-        };
+        let [bend, drawn, lens] = &self.blades;
         // the meadow's light: the land's own (light.rs)
         let lights: String = (11..)
             .zip(self.meadow_lights())
@@ -550,9 +474,7 @@ impl Mountains {
     /// the way to the sun, and the way to the light on the land), then `bend_`'s, `drawn_`'s, the lens's and the meadow's light's values; their lengths are `bladeLengths`.
     #[wasm_bindgen(js_name=bladeValues)]
     pub fn blade_values(&self) -> Vec<f32> {
-        let Some([bend, drawn, lens]) = &self.blades else {
-            return vec![];
-        };
+        let [bend, drawn, lens] = &self.blades;
         self.blade_view
             .concat()
             .into_iter()
@@ -567,9 +489,7 @@ impl Mountains {
     }
     #[wasm_bindgen(js_name=bladeLengths)]
     pub fn blade_lengths(&self) -> Vec<u32> {
-        let Some([bend, drawn, lens]) = &self.blades else {
-            return vec![];
-        };
+        let [bend, drawn, lens] = &self.blades;
         [
             4 * VIEW_ROWS,
             bend.uniforms().len(),
@@ -581,13 +501,10 @@ impl Mountains {
         .map(|n| n as u32)
         .collect()
     }
-    /// The WGSL a layer that stands on the land is written on (light.wgsl), over the kernel's functions; empty when the
-    /// scene has none. Its bindings, in group 0: 0 the view, 1 the terrain's grid, from 2 the functions' values.
+    /// The WGSL a layer that stands on the land is written on (light.wgsl), over the kernel's functions.
+    /// Its bindings, in group 0: 0 the view, 1 the terrain's grid, from 2 the functions' values.
     #[wasm_bindgen(js_name=lightCode)]
     pub fn light_code(&self) -> String {
-        if self.lights.is_empty() {
-            return String::new();
-        }
         let functions: String = (2..)
             .zip(self.lights.iter().zip(light::NAMES))
             .map(|(binding, (plan, name))| plan.function_with(name, binding))
@@ -614,21 +531,15 @@ impl Mountains {
             .chain(self.lights.iter().map(|plan| plan.uniforms().len() as u32))
             .collect()
     }
-    /// Bench only: compile one more picture without the grass and wind (when false), once, before the timing. The Eye's windy picture only. Its code is `variantCode`.
+    /// Bench only: compile one more picture without the grass and wind (when false), once, before the timing. Its code is `variantCode`.
     #[wasm_bindgen(js_name=addVariant)]
     pub fn add_variant(&mut self, grass: bool) -> Result<(), JsError> {
         let on = Switches { grass };
-        let (palette, sea, windy) = &self.made;
-        if !*windy {
-            return Err(JsError::new(
-                "Mountains.addVariant: only the Eye's windy picture has switches. Open the Eye scene.",
-            ));
-        }
         if on == ALL || self.variants.iter().any(|(known, _)| *known == on) {
             return Ok(());
         }
         let a = Arena::default();
-        let plan = a.compile(landscape(&a, palette, *sea, *windy, &self.meadow, on));
+        let plan = a.compile(landscape(&a, self.sea, &self.meadow, on));
         self.variants.push((on, plan));
         Ok(())
     }
@@ -722,10 +633,8 @@ impl Mountains {
         rows[day::SUN_SHAPE][0] /= sun_disc * sun_disc;
         rows[day::MOON_SHAPE][0] *= moon_disc;
         let moon_radius = rows[day::MOON_SHAPE][0];
-        if self.blades.is_some() {
-            // (the Eye's moon has its face, and is a layer: moons.js)
-            rows[day::MOON_SHAPE][..2].fill(0.);
-        }
+        // (the Eye's moon has its face, and is a layer: moons.js)
+        rows[day::MOON_SHAPE][..2].fill(0.);
         rows[night::BASE..WEATHER].copy_from_slice(&night::inputs(light, 23., 1.));
         rows[WEATHER] = [k as f32, ((light.sun.y + 0.035) * 7.).clamp(0., 1.), 0., 0.];
         rows[WEATHER + 1] = [snow as f32, cover as f32, 0., 0.];
@@ -744,31 +653,29 @@ impl Mountains {
         for plan in &mut self.lights {
             plan.update(&rows);
         }
-        if let Some(blades) = &mut self.blades {
-            for plan in blades {
-                plan.update(&rows);
-            }
-            self.blade_view[..4].copy_from_slice(&self.camera);
-            self.blade_view[5] = [
-                light.sun.x,
-                light.sun.y,
-                light.sun.z,
-                falloff,
-            ];
-            // the way to the light, and how far the eye sees by night
-            self.blade_view[6] = rows[LIGHT];
-            self.blade_view[6][3] = rows[LIGHT + light::ROWS - 1][0];
-            self.blade_view[7..VIEW_MOON].copy_from_slice(&season);
-            // (the sun's light stays as it is while its disc shrinks)
-            self.blade_view[9][3] = sun_disc;
-            self.blade_view[7][3] = self.mist;
-            let lit = light.phase * (1. - 0.9 * light.eclipse);
-            self.blade_view[VIEW_MOON] = light.moon.extend(lit).to_array();
-            self.blade_view[VIEW_MOON + 1][0] = moon_radius;
-            self.blade_view[VIEW_MOON + 2] = light.moon_pole.extend(light.eclipse).to_array();
-            let high = season[2][2].max(0.01);
-            self.blade_view[4] = [self.wind[4], self.wind[0], high * self.meadow.height[0], high * self.meadow.height[1]];
+        for plan in &mut self.blades {
+            plan.update(&rows);
         }
+        self.blade_view[..4].copy_from_slice(&self.camera);
+        self.blade_view[5] = [
+            light.sun.x,
+            light.sun.y,
+            light.sun.z,
+            falloff,
+        ];
+        // the way to the light, and how far the eye sees by night
+        self.blade_view[6] = rows[LIGHT];
+        self.blade_view[6][3] = rows[LIGHT + light::ROWS - 1][0];
+        self.blade_view[7..VIEW_MOON].copy_from_slice(&season);
+        // (the sun's light stays as it is while its disc shrinks)
+        self.blade_view[9][3] = sun_disc;
+        self.blade_view[7][3] = self.mist;
+        let lit = light.phase * (1. - 0.9 * light.eclipse);
+        self.blade_view[VIEW_MOON] = light.moon.extend(lit).to_array();
+        self.blade_view[VIEW_MOON + 1][0] = moon_radius;
+        self.blade_view[VIEW_MOON + 2] = light.moon_pole.extend(light.eclipse).to_array();
+        let high = season[2][2].max(0.01);
+        self.blade_view[4] = [self.wind[4], self.wind[0], high * self.meadow.height[0], high * self.meadow.height[1]];
         Ok(self.image.uniforms().to_vec())
     }
     pub fn hits(&self) -> Vec<f32> {
@@ -809,14 +716,10 @@ impl Mountains {
             "{VERTEX}{}{}{}@group(0) @binding(1) var saved:texture_2d<f32>;{fs}",
             day::DISPLAY,
             image.function(),
-            if self.blades.is_some() {
-                shadow_code(2)
-                    + &cover::code(4, self.ground.seed)
-                    + &self.land_code()
-                    + include_str!("land_picture.wgsl")
-            } else {
-                String::new()
-            }
+            shadow_code(2)
+                + &cover::code(4, self.ground.seed)
+                + &self.land_code()
+                + include_str!("land_picture.wgsl")
         )
     }
     #[wasm_bindgen(js_name=hitsCode)]

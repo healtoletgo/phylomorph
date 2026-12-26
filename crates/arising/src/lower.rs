@@ -47,25 +47,19 @@ impl Plan {
 
     /// Let a caller choose the sample lattice, reduction and output representation.
     pub(crate) fn function(&self) -> String {
-        self.emit(false, "", 0)
+        self.emit("", 0)
     }
     pub(crate) fn function_with(&self, prefix: &str, binding: usize) -> String {
-        self.emit(false, prefix, binding)
+        self.emit(prefix, binding)
     }
-    pub(crate) fn field(&self) -> String {
-        assert!(self.slots.iter().all(Option::is_none));
-        self.emit(true, "", 0)
-    }
-    fn emit(&self, field: bool, prefix: &str, binding: usize) -> String {
+    fn emit(&self, prefix: &str, binding: usize) -> String {
         let mut code = String::new();
-        if !field {
-            writeln!(
-                code,
-                "@group(0) @binding({binding}) var<uniform> {prefix}bindings: array<vec4f, {}>;",
-                self.uniforms.len() / 4
-            )
-            .unwrap();
-        }
+        writeln!(
+            code,
+            "@group(0) @binding({binding}) var<uniform> {prefix}bindings: array<vec4f, {}>;",
+            self.uniforms.len() / 4
+        )
+        .unwrap();
         let needs = |check: fn(Op) -> bool| {
             self.nodes
                 .iter()
@@ -81,9 +75,6 @@ impl Plan {
  return f32((h^(h>>16u))>>8u)/16777216.0;
 }}\n",
             ));
-        }
-        if needs(|op| matches!(op, Op::Lookup("image", ..))) {
-            code.push_str("@group(0) @binding(1) var image_field: texture_2d<f32>;\n@group(0) @binding(2) var field_filter:sampler;\nfn image(uv:vec3f)->vec3f { return textureSampleLevel(image_field,field_filter,uv.xy,0.0).xyz; }\n");
         }
         if needs(|op| matches!(op, Op::Div)) {
             writeln!(
@@ -119,11 +110,7 @@ impl Plan {
             )
             .unwrap();
         }
-        if field {
-            code.push_str(
-                "fn field(uv:vec2f, seed:f32)->vec4f {\n let sample_point=vec3f(uv,seed);\n",
-            );
-        } else if needs(|op| matches!(op, Op::Attribute)) {
+        if needs(|op| matches!(op, Op::Attribute)) {
             writeln!(
                 code,
                 "fn {prefix}evaluate(sample_point:vec3f, sample_data:vec3f)->vec3f {{"
@@ -133,13 +120,9 @@ impl Plan {
             writeln!(code, "fn {prefix}evaluate(sample_point: vec3f) -> vec3f {{").unwrap();
         }
         let mut opened = vec![false; self.scopes.len()];
-        self.emit_scope(&mut code, None, field, prefix, &mut opened);
+        self.emit_scope(&mut code, None, prefix, &mut opened);
         let output = self.symbol(self.root);
-        if field {
-            writeln!(code, "  return vec4f({output}, 1.0);\n}}").unwrap();
-        } else {
-            writeln!(code, "  return {output};\n}}").unwrap();
-        }
+        writeln!(code, "  return {output};\n}}").unwrap();
         code
     }
 
@@ -148,7 +131,6 @@ impl Plan {
         &self,
         code: &mut String,
         scope: Option<ScopeId>,
-        field: bool,
         prefix: &str,
         opened: &mut Vec<bool>,
     ) {
@@ -168,7 +150,7 @@ impl Plan {
                     Op::When(s, _) => {
                         if !opened[s] {
                             opened[s] = true;
-                            self.emit_when(code, s, field, prefix, opened);
+                            self.emit_when(code, s, prefix, opened);
                         }
                         continue;
                     }
@@ -220,7 +202,6 @@ impl Plan {
         &self,
         code: &mut String,
         scope: ScopeId,
-        field: bool,
         prefix: &str,
         opened: &mut Vec<bool>,
     ) {
@@ -239,7 +220,7 @@ impl Plan {
             .unwrap();
         }
         writeln!(code, "  if {} {{", self.symbol(self.scopes[scope].test)).unwrap();
-        self.emit_scope(code, Some(scope), field, prefix, opened);
+        self.emit_scope(code, Some(scope), prefix, opened);
         for &w in &whens {
             writeln!(
                 code,

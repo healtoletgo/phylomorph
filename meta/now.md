@@ -43,8 +43,8 @@ deletes the old way.
 - Claude, main checkout, since 2026-12-26: “clear the ground and make the one list of forms” (steps 0 and 1 of the changed plan).
   Step 0 is live: the faults, the dead code, refusing what a scene says and nothing draws, and the freeze. **Shawn, 2026-12-26:
   freeze the old demos; Arising shares no code with them (taking a copy is fine), and is never held back by them.** Every older demo
-  is its last build (5bddeba6), and their sources are in `archive/2026-12-26-demos/`. Left of it: the four old scenes in Arising's
-  viewer (`day`, `pair`, `headland`, `mountains` in `scenes.js`, with `coast.js`, `coast.rs`), which `/arising-first/` now keeps.
+  is its last build (5bddeba6), and their sources are in `archive/2026-12-26-demos/`. Arising is one scene now:
+  its four first ones, and the kernel code only they used, are at `/arising-first/` and in the archive. **Step 0 is done.**
   Step 1: the design is `meta/history/2026-12-26-lean-and-loud/one-list.md`; build it with Orin's changes at its end. Attention
   already rests on any form with a place (`sightOf` in `regions.js`); touch and the list by path are left. The trial still waits for his yes.
 

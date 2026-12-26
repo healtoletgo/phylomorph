@@ -1,4 +1,3 @@
-mod coast;
 mod cover;
 mod day;
 mod example;
@@ -12,10 +11,8 @@ mod meadow;
 mod mountains;
 mod night;
 mod noise;
-mod observation;
 mod orbit;
 mod radial;
-mod ridge;
 mod scalar;
 mod season;
 mod sky;

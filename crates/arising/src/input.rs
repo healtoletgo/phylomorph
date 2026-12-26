@@ -46,14 +46,3 @@ pub fn view([w, h, yaw, pitch, focal, mode]: [f64; 6]) -> crate::sky::View {
 pub fn sun(operation: &str, angles: &[f64]) -> Result<(), JsError> {
     check(operation, angles, &["sun bearing", "sun elevation"])
 }
-
-pub fn direction(operation: &str, values: &[f32]) -> Result<glam::Vec3, JsError> {
-    let &[x, y, z] = values else {
-        return Err(length(operation, "3", values.len()));
-    };
-    glam::Vec3::new(x, y, z).try_normalize().ok_or_else(|| {
-        JsError::new(&format!(
-      "{operation} received [{x}, {y}, {z}]. Supply a finite nonzero direction [east, up, north]."
-    ))
-    })
-}

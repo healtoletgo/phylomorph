@@ -52,9 +52,9 @@ function list(id, rows) {
   );
 }
 
-/** Open the sheet. `written` is where the scene is written and a way to read it; a study without one shows its settings.
+/** Open the sheet. `written` is where the scene is written and a way to read it.
  * @param {{title: string}} definition @param {Record<string, any>} now the page's `view`
- * @param {{file: string, read: () => Promise<string>}|undefined} written @param {(error: unknown, doing: string) => void} fail */
+ * @param {{file: string, read: () => Promise<string>}} written @param {(error: unknown, doing: string) => void} fail */
 export async function openScene(definition, now, written, fail) {
   const rows = (names) =>
     Object.entries(names)
@@ -67,15 +67,12 @@ export async function openScene(definition, now, written, fail) {
   el('scene-name').textContent = definition.title;
   list('scene-view', rows(VIEW));
   list('scene-state', [...rows(STATE), ...others]);
-  el('scene-file').textContent = written
-    ? `${written.file}, as its author wrote it`
-    : 'This study has no scene file. These are its settings, from src/arising/scenes.js';
+  el('scene-file').textContent = `${written.file}, as its author wrote it`;
   const source = el('source');
-  source.textContent = written ? 'Loading the scene…' : JSON.stringify(definition, null, 2);
+  source.textContent = 'Loading the scene…';
   const sheet = el('description');
   sheet.showModal();
   sheet.scrollTop = 0;
-  if (!written) return;
   try {
     source.textContent = await written.read();
   } catch (error) {

@@ -302,8 +302,7 @@ impl Arena {
         select(test: B, yes: F, no: F) -> F = Op::Select;
     }
 
-    /// `name(at)` in the WGSL, `read(at)` on the CPU. `image` is the retained field (lower.rs writes it); the stage that
-    /// holds the code declares any other.
+    /// `name(at)` in the WGSL, `read(at)` on the CPU. The stage that holds the code declares it.
     pub(crate) fn lookup(&self, name: &'static str, at: &[V], read: Read) -> V {
         let args: Vec<Id> = at
             .iter()

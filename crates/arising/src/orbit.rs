@@ -5,6 +5,7 @@
 
 use std::f64::consts::PI;
 
+use crate::sky::{self, angles};
 use glam::Vec3;
 
 const RAD: f64 = PI / 180.0;
@@ -24,8 +25,6 @@ pub struct Orbit {
     pub phase: f32,
     /// Fraction of the lunar disc in Earth's umbra.
     pub eclipse: f32,
-    /// Horizon fade times the fraction of the Moon outside Earth's umbra.
-    pub moon_visible: f32,
     /// Falloff of Bedrock's exponential solar core.
     pub sun_core: f32,
     /// Columns of the east/up/north to J2000 equatorial transform.
@@ -41,7 +40,6 @@ impl Orbit {
             sun_core,
             phase: (1. - sun.dot(self.moon)) * 0.5,
             eclipse: 0.,
-            moon_visible: smoothstep(-0.02, 0.02, f64::from(self.moon.y)) as f32,
             ..self.clone()
         }
     }
@@ -385,7 +383,6 @@ pub fn orbit(unix_days: f64, hour: f64, latitude: f64) -> Orbit {
     let moon = place(&moon_body);
     let phase = (1.0 - dot(sun, moon)) / 2.0;
     let eclipse = lunar_umbra(&sun_body, &moon_body);
-    let moon_visible = smoothstep(-0.02, 0.02, moon[1]) * (1.0 - eclipse);
     let moon_radius = (1737.4 / moon_body.distance).asin() * 10.0;
     let (sun_radius, sun_core) = solar_shape(sun[1] as f32);
     let [px, py, pz] = precession(ut_centuries);
@@ -401,9 +398,62 @@ pub fn orbit(unix_days: f64, hour: f64, latitude: f64) -> Orbit {
         moon_radius: moon_radius as f32,
         phase: phase as f32,
         eclipse: eclipse as f32,
-        moon_visible: moon_visible as f32,
         sun_core,
         eq,
+    }
+}
+
+/// The Sun and Moon as they stand now: worked out again only when the time or place changes, or a hand moves the Sun.
+pub(crate) struct Ephemeris {
+    key: [f64; 3],
+    natural: Orbit,
+    manual: Option<Orbit>,
+    /// how many times the orbit was worked out afresh
+    pub(crate) evaluations: u32,
+}
+
+impl Default for Ephemeris {
+    fn default() -> Self {
+        let key = [Self::DAY, 0., Self::LATITUDE];
+        Self {
+            key,
+            natural: orbit(key[0], key[1], key[2]),
+            manual: None,
+            evaluations: 0,
+        }
+    }
+}
+
+impl Ephemeris {
+    /// The day (days since 2000 as the orbit counts them) and latitude every page opens on.
+    pub(crate) const DAY: f64 = 20625.;
+    pub(crate) const LATITUDE: f64 = 40.;
+    pub(crate) fn current(&self) -> &Orbit {
+        self.manual.as_ref().unwrap_or(&self.natural)
+    }
+    pub(crate) fn body(&self, index: u32) -> Result<Vec<f32>, wasm_bindgen::JsError> {
+        let light = self.current();
+        match index {
+            0 => Ok(angles(light.sun)),
+            1 => Ok(angles(light.moon)),
+            _ => Err(wasm_bindgen::JsError::new(&format!(
+                "body({index}) names no body here. Use 0 for the Sun or 1 for the Moon."
+            ))),
+        }
+    }
+
+    pub(crate) fn light(&mut self, key: [f64; 3], override_sun: Option<[f64; 2]>) -> &Orbit {
+        if key != self.key {
+            self.natural = orbit(key[0], key[1], key[2]);
+            self.evaluations += 1;
+            self.key = key;
+            self.manual = None;
+        }
+        let sun = override_sun.map(|[az, alt]| sky::Direction::degrees(az as f32, alt as f32).0);
+        if sun != self.manual.as_ref().map(|light| light.sun) {
+            self.manual = sun.map(|sun| self.natural.with_sun(sun));
+        }
+        self.manual.as_ref().unwrap_or(&self.natural)
     }
 }
 
@@ -412,7 +462,7 @@ mod tests {
     use super::orbit;
 
     const FIXTURES: &str = include_str!("../../../meta/history/2026-12-19-day/orbit.csv");
-    const FIELDS: [&str; 21] = [
+    const FIELDS: [&str; 20] = [
         "sun_e",
         "sun_u",
         "sun_n",
@@ -423,7 +473,6 @@ mod tests {
         "moon_radius_rad",
         "phase",
         "umbra",
-        "moon_visible",
         "sun_core",
         "eq_e_x",
         "eq_e_y",
@@ -436,7 +485,7 @@ mod tests {
         "eq_n_z",
     ];
 
-    fn values(orbit: super::Orbit) -> [f32; 21] {
+    fn values(orbit: super::Orbit) -> [f32; 20] {
         let [sun_e, sun_u, sun_n] = orbit.sun.to_array();
         let [moon_e, moon_u, moon_n] = orbit.moon.to_array();
         let [east, up, north] = orbit.eq.map(|axis| axis.to_array());
@@ -451,7 +500,6 @@ mod tests {
             orbit.moon_radius,
             orbit.phase,
             orbit.eclipse,
-            orbit.moon_visible,
             orbit.sun_core,
             east[0],
             east[1],
@@ -475,9 +523,10 @@ mod tests {
             let name = fields.next().unwrap();
             let _date = fields.next().unwrap();
             let numbers: Vec<f64> = fields.map(|field| field.parse().unwrap()).collect();
-            assert_eq!(numbers.len(), 3 + FIELDS.len());
+            // (the reference also says whether the Moon shows, which nothing here asks)
+            assert_eq!(numbers.len(), 4 + FIELDS.len());
             let got = values(orbit(numbers[0], numbers[1], numbers[2]));
-            let reference = &numbers[3..];
+            let reference = &[&numbers[3..13], &numbers[14..]].concat();
             for ((actual, &expected), field) in got.into_iter().zip(reference).zip(FIELDS) {
                 let error = (f64::from(actual) - expected).abs() / expected.abs().max(1.0);
                 assert!(error < 2e-7, "{name} {field}: {actual} vs {expected}");

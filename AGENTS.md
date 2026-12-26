@@ -127,7 +127,7 @@ minute, checks two), say so and fix that first.
 | `npm run lead` | who leads, Claude or Codex, and how much usage each has left | 1 s |
 | `npm run agents` | whether Codex and Claude Code are really given all of this | 3 s |
 | `npm run arising` then `npm run build` | builds Arising, then the site, into `docs/phylomorph/` | 5 s |
-| `npm run quick` | the gate before a push: types, lint, Arising's tests and every Arising scene in Chrome; stopped at 10 s | 4 s |
+| `npm run quick` | the gate before a push: types, lint, Arising's tests and Arising in Chrome; stopped at 10 s | 4 s |
 | `npm run check` | everything, with longer limits; writes `.check-status` | 15 s |
 | `npm run shot -- 'arising/index.html?eye' --out /abs/x.png` | a picture of a built page (`--phone`, `--size 1400x900`, `--el id`, `--wait ms`, `--js code`) | 4 s |
 | `npm run bench` | the Eye's own benchmark, at the iPhone's size | 15 s |
@@ -142,7 +142,7 @@ Shawn's 3x iPhone, which he tests himself.
 ## Where things live
 
 - `crates/arising/`: the kernel, in Rust, with some of the graphics programs (`.wgsl`).
-- `src/arising/`: the viewer and the rest of the graphics programs. `scenes.js` lists the scenes, `mountains.js` puts the
+- `src/arising/`: the viewer and the rest of the graphics programs. `scenes.js` reads the address, `mountains.js` puts the
   Eye together, `draw.js` draws a frame, `viewer.js` holds the page, `messages.js` its messages.
 - `src/language/`: **the language, and its library `prelude.form`**. The scene itself is
   `src/arising/bellstone-estuary.form`. `npm run arising` compiles it (`scripts/arising-land.ts`).

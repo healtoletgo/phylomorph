@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     >
     <meta name="theme-color" content="#101d38">
-    <title>Day &amp; night · Arising</title>
+    <title>Bellstone Estuary · Arising</title>
     <link rel="stylesheet" href="viewer.css?v=BUILD_ID">
     <link rel="stylesheet" href="orient.css?v=BUILD_ID">
     <link rel="stylesheet" href="thoughts.css?v=BUILD_ID">
@@ -128,7 +128,6 @@
           <strong id="subject"></strong>
           <div id="coast-probe" hidden>
             <output id="coast-sample"></output>
-            <button type="button" id="compare" hidden>Compare</button>
             <button type="button" id="coast-unpin" aria-label="Clear selection">×</button>
           </div>
 
@@ -137,12 +136,7 @@
         </div>
         <details class="needs-scene" open>
           <summary>Forms</summary>
-          <label
-            >Night glow<input type="range" id="brightness" min="0" max="3" step="0.05"><output
-              id="glow"
-            ></output></label
-          >
-          <div id="mountain" hidden>
+          <div id="mountain">
             <label
               >Summit<input id="lift" type="range" min="-800" max="1400" step="25" value="0"><output for="lift"
                 >0 m</output
@@ -177,17 +171,12 @@
             <label>Snow<input id="snow" type="checkbox"></label>
           </div>
           <label
-            >Ridge height<input id="coast-ridge" type="range" min="0.25" max="2" step="0.01"><output
-              for="coast-ridge"
-            ></output></label
-          >
-          <label
             >Haze<input id="coast-haze" type="range" min="0" max="3" step="0.01"><output
               for="coast-haze"
             ></output></label
           >
 
-          <button type="button" id="natural" hidden>Restore snow</button>
+          <button type="button" id="natural">Restore snow</button>
         </details>
         <details class="needs-scene">
           <summary>Source</summary>
@@ -274,7 +263,6 @@
           <div class="orient-stage">
             <div class="orient-page">
               <div class="orient-views" hidden>
-                <label>Scene<select id="studies" autocomplete="off"></select></label>
                 <label
                   >View<select id="views">
                     <option disabled value="">Custom</option>

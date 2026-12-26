@@ -31,20 +31,16 @@ function output(input) {
   return result;
 }
 function syncControls(view) {
-  for (const id of /** @type {const} */ (['ridge', 'haze'])) {
-    if (!(id in view)) continue;
-    const input = el(`coast-${id}`);
-    input.valueAsNumber = view[id];
-    output(input).value = `${view[id].toFixed(2)}×`;
-  }
+  const input = el('coast-haze');
+  input.valueAsNumber = view.haze;
+  output(input).value = `${view.haze.toFixed(2)}×`;
 }
 
 async function showSample(canvas, runtime, x, y, way) {
-  const mountains = !!runtime.study;
   const px = Math.min(canvas.width - 1, Math.max(0, Math.floor(x)));
   const py = Math.min(canvas.height - 1, Math.max(0, Math.floor(y)));
-  const { rgb, transmission, height, ...land } = runtime.probe(px, py);
-  const found = runtime.select ? await runtime.select(way, land.distance, px, py) : land;
+  const { rgb, height, ...land } = runtime.probe(px, py);
+  const found = await runtime.select(way, land.distance, px, py);
   if (!found) return null;
   const { owner, distance } = found;
   const hex = hexOf(rgb);
@@ -53,21 +49,8 @@ async function showSample(canvas, runtime, x, y, way) {
   const detail = document.createElement('span');
   const chip = document.createElement('i');
   chip.style.backgroundColor = hex;
-  detail.append(
-    chip,
-    mountains && owner === 'Land'
-      ? `${hex} · ${height.toFixed(1)} m above sea`
-      : distance > 0 && !mountains
-        ? `${hex} · Air transmission ${(100 * transmission).toFixed(1)}%`
-        : hex,
-  );
+  detail.append(chip, owner === 'Land' ? `${hex} · ${height.toFixed(1)} m above sea` : hex);
   el('coast-sample').replaceChildren(name, detail);
-  const compare = el('compare');
-  compare.hidden = !runtime.api?.compareProbe;
-  compare.onclick = async () => {
-    const [gpu] = await runtime.api.compareProbe([[px, py]]);
-    detail.textContent = `${hex} · GPU ${hexOf(gpu)}`;
-  };
   const pin = el('coast-pin');
   pin.style.left = `${(x * canvas.clientWidth) / canvas.width}px`;
   pin.style.top = `${(y * canvas.clientHeight) / canvas.height}px`;
@@ -122,10 +105,7 @@ function mountainControls(study, runtime, change, fail) {
   for (const name of NAMES) el(name).oninput = () => change({ [name]: Number(el(name).value) });
   el('snowLine').oninput = () => change({ snowLine: Number(el('snowLine').value) });
   el('snow').onchange = () => change({ snow: el('snow').checked });
-  el('natural').hidden = false;
   el('natural').onclick = () => change({ ...study.snowDefaults });
-  document.body.classList.add('mountains');
-  el('mountain').hidden = false;
   el('lift').oninput = () => {
     liftTo(Number(el('lift').value)).catch((error) => fail(error, 'Rebuilding the summit'));
   };
@@ -176,7 +156,6 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
 
   function unpin() {
     el('coast-pin').hidden = true;
-    el('compare').hidden = true;
     consciousness.present(null);
   }
   let lastDraw = 0,
@@ -325,7 +304,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     if (canvas.height !== h) canvas.height = h;
     syncControls(view);
     syncEye(view);
-    syncTime(view);
+    el('orbit').hidden = !view.sun;
     // (one picture in four is timed: reading the time back is a second piece of work for the GPU)
     const timed = gpuTimed && !gpuBusy && drawCount % 4 === 0 && gpu.startTiming(1);
     const start = performance.now();
@@ -369,8 +348,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     await change(viewOf(saved));
   };
   const consciousness = startConsciousness({
-    // Day and its two-moon variation have always shared private notes.
-    id: definition.second ? 'day' : definition.id,
+    id: definition.id,
     current: () => viewOf(current()),
     restore,
     close: ui.close,
@@ -513,9 +491,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     const paused = play.day();
     const day = paused === null ? [] : [choice(paused ? 'Let the day go on' : 'Pause the day', play.toggleDay)];
     // (some wait for what plays them to be made)
-    const scores = [...estuary.scores.anywhere, ...(study?.scores.here ?? []), ...(study?.playing ?? [])].filter(
-      play.can,
-    );
+    const scores = [...estuary.scores.anywhere, ...study.scores.here, ...study.playing].filter(play.can);
     const legend = /** @type {Element} */ (menu.querySelector('legend'));
     menu.replaceChildren(legend, ...day, ...scores.map((leaf) => choice(leaf.name, () => play.begin(leaf, home))));
     menu.hidden = false;
@@ -551,10 +527,8 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     consciousness.select(null);
     el('selection').hidden = true;
   };
-  el('coast-ridge').oninput = () => change({ ridge: Number(el('coast-ridge').value) });
   el('coast-haze').oninput = () => change({ haze: Number(el('coast-haze').value) });
-  for (const name of /** @type {const} */ (['ridge', 'haze'])) showSetting(el(`coast-${name}`), name in view);
-  const controls = study ? mountainControls(study, runtime, change, fail) : null;
+  const controls = mountainControls(study, runtime, change, fail);
   const syncEye = eyeControls(change, cancel, unpin, current, momentum, {
     study,
     views: definition.views,
@@ -569,7 +543,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       void change({});
     },
   });
-  const syncTime = timeControls(definition, change);
+  el('orbit').onclick = () => change({ sun: null });
   const snapshot = () => ({ ...definition, view: { ...view } });
   el('inspect').onclick = () => openScene(definition, view, runtime.written, fail);
   /** the last benchmark's time and stop, for the copied report */
@@ -701,7 +675,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     let row = 1;
     let measuring;
     try {
-      const setup = Promise.all([import('./eye-test.js'), controls?.pending, runtime.furnished, runtime.idle()]);
+      const setup = Promise.all([import('./eye-test.js'), controls.pending, runtime.furnished, runtime.idle()]);
       const [bench] = await Promise.race([setup, stopped]);
       signal.throwIfAborted();
       measuring = bench.measure(runtime, canvas, view, {
@@ -781,7 +755,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     );
   /** What lines added to the scene before stands there again. (The language comes for it only if there is any.) */
   function addAgain() {
-    if (!runtime.written || kept.read().parts.length === 0) return;
+    if (kept.read().parts.length === 0) return;
     saying ??= sayingFrom();
     saying.catch((error) => {
       saying = null; // (the next line asks for it again)
@@ -796,8 +770,6 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       answered(by, why, { wrong: true, ...(cause ? { more: storyOf(cause) } : {}) });
       return new Error(why, { cause });
     };
-    if (!runtime.written || !definition.wind)
-      throw refuse(`${definition.title} has no weather to speak to. Open ?eye and say it there.`);
     saying ??= sayingFrom();
     // (one that did not load is asked for again by the next line)
     const read = await saying.catch((error) => {
@@ -808,7 +780,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     play.processes.giveWay();
     return read(line, by);
   }
-  if (runtime.written && definition.wind) consciousness.listens(say);
+  consciousness.listens(say);
   const api = {
     say,
     result: /** @type {unknown} */ (undefined),
@@ -846,21 +818,16 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
         if (deviceLost) return;
         furnished();
         addAgain();
-        if (study) play.open(study.playing, home, query.has('benchmark'));
+        play.open(study.playing, home, query.has('benchmark'));
         ready();
       })
       .catch((error) => fail(error, 'Preparing scene layers'))
       .finally(() => monitor.preparing(false));
   } else ready();
   enableReport(report);
-  if (!definition.benchmark) el('run-benchmark').hidden = true;
-  else
-    el('run-benchmark').onclick = () =>
-      showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
-  if (query.has('benchmark')) {
-    if (definition.benchmark) await showBenchmark(api, copyReport);
-    else message(`${definition.title} has no benchmark. Open ?eye&benchmark: only that scene has one.`);
-  }
+  el('run-benchmark').onclick = () =>
+    showBenchmark(api, copyReport).catch((error) => fail(error, 'Running the benchmark'));
+  if (query.has('benchmark')) await showBenchmark(api, copyReport);
 }
 const COPY_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>';
@@ -956,24 +923,4 @@ async function showBenchmark(api, copyReport) {
     result.stopped ? `Benchmark stopped at row ${result.stopped}` : 'Benchmark complete',
     copyReport,
   );
-}
-
-/** @param {HTMLInputElement} input @param {boolean} show */
-function showSetting(input, show) {
-  const label = input.closest('label');
-  if (label) label.hidden = !show;
-}
-/** @param {import('./scenes.js').Scene} scene */
-function timeControls(scene, change) {
-  const orbit = !scene.terrain;
-  showSetting(el('brightness'), orbit);
-  el('brightness').oninput = () => change({ brightness: Number(el('brightness').value) });
-  el('orbit').onclick = () => change({ sun: null });
-  return (v) => {
-    el('orbit').hidden = !v.sun;
-    if (orbit) {
-      el('brightness').value = v.brightness;
-      el('glow').value = `${Math.round(v.brightness * 100)}%`;
-    }
-  };
 }

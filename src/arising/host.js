@@ -2,8 +2,7 @@ import init, { terrainLayout } from './arising.js';
 import { el, instruments } from './instruments.js';
 import { message, messages, reported, status, storyOf, waitFor } from './messages.js';
 import { readLayout } from './radial.js';
-import { compile } from './runtime.js';
-import { readScene, retired, scenes } from './scenes.js';
+import { movedTo, readScene, retired } from './scenes.js';
 import { enableReport, showFailureBar, startViewer } from './viewer.js';
 
 const canvas = document.querySelector('canvas');
@@ -63,28 +62,22 @@ window.addEventListener('unhandledrejection', (event) => fail(event.reason));
 window.addEventListener('error', (event) => fail(event.error ?? event.message));
 
 const query = new URLSearchParams(location.search);
-function studies(scene) {
-  const studyTitle = el('study'),
-    menu = el('studies');
-  studyTitle.textContent = scene.title;
-  document.title = `${scene.title} · Arising`;
-  for (const [id, { title }] of Object.entries(scenes)) {
-    menu.add(new Option(title, id, id === scene.id, id === scene.id));
-  }
-  // A history restore can resurrect the destination in the old page's select.
-  window.addEventListener('pageshow', () => {
-    menu.value = scene.id;
-  });
-  menu.onchange = () => {
-    const destination = menu.value;
-    menu.value = scene.id;
-    if (destination !== scene.id) location.assign(`?${destination}`);
-  };
+/** @param {import('./scenes.js').Scene} scene */
+async function compile(scene) {
+  const study = await import('./mountains.js');
+  const still = () => el('still').checked || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const runtime = await study.createMountains(canvas, fail, { view: scene.view, still });
+  return { ...runtime, study, still };
 }
 
 async function start() {
+  const moved = movedTo(query);
+  if (moved) {
+    location.replace(moved);
+    return;
+  }
   const scene = readScene(query, location.hash);
-  studies(scene);
+  el('study').textContent = scene.title;
   const ui = instruments(canvas);
   enableReport(() => startupReport(operation));
   el('headland').hidden = false;
@@ -107,7 +100,7 @@ async function openScene(scene, ui) {
   message(`${operation} · ${scene.title}`);
   statusLine.textContent = `Preparing ${scene.title}…`;
   ui.monitor.stage(operation, statusLine);
-  const runtime = await waitFor('the scene renderer', compile(scene, canvas, fail), 60);
+  const runtime = await waitFor('the scene renderer', compile(scene), 60);
   operation = 'Starting the viewer';
   message(operation);
   // for measurement: the page's scene, its work counts and timings

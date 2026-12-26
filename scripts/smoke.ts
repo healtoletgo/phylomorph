@@ -201,13 +201,9 @@ const pages = [
       .map((f) => `${d}/${f}`),
   ),
 ].filter((p) => (only ? p.includes(only) : !p.startsWith('bedrock/')));
-if (pages.includes('arising/index.html')) {
-  // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
-  const { scenes } = await import('../src/arising/scenes.js');
-  for (const id of Object.keys(scenes)) {
-    if (id !== 'day') pages.push(`arising/index.html?${id}`);
-  }
-}
+// (each of its first scenes; without one it opens Day & night)
+if (pages.includes('arising-first/index.html'))
+  for (const id of ['pair', 'headland', 'mountains']) pages.push(`arising-first/index.html?${id}`);
 // the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts);
 // the redirect is a page's work
 const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
@@ -443,7 +439,7 @@ async function smokePage(name: string): Promise<Result> {
     else if (got.includes('?') || !got.includes('%22land%22%3A%5B%5D'))
       fail(`the redirect kept the query or lost the hash: ${got.slice(0, 120)}`);
   }
-  if (base.startsWith('arising/')) {
+  if (base.startsWith('arising')) {
     // what the page itself caught and shows: its Review errors button, and the messages behind it (host.js, fail)
     const problem = `const problem=()=>{
       const button=document.getElementById('problems');
@@ -459,10 +455,9 @@ async function smokePage(name: string): Promise<Result> {
         const wrong=problem();
         if(wrong)return no(wrong);
         if(window.arising?.diagnostics().submissions>0){
-          const expected=location.search.slice(1)||'day';
-          const menu=document.getElementById('studies');
-          if(window.arising.study!==expected||menu.value!==expected)
-            return no(new Error('the page opened '+window.arising.study+' / '+menu.value+', not '+expected));
+          const expected=location.pathname.includes('arising-first')?location.search.slice(1)||'day':'eye';
+          if(window.arising.study!==expected)
+            return no(new Error('the page opened '+window.arising.study+', not '+expected));
           return ok();
         }
         if(performance.now()-start>4500)return no(new Error(document.getElementById('status').textContent));
@@ -483,7 +478,7 @@ async function smokePage(name: string): Promise<Result> {
       await window.arisingRuntime.furnished;
       await new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(r)));
       await window.arisingRuntime.idle?.();
-      if(location.search==='?eye'){
+      if(window.arising.study==='eye'){
         // a press and a look each add a pass to the picture: draw a few of each
         const frames=async(n)=>{for(let i=0;i<n;i++)await new Promise((r)=>requestAnimationFrame(r))};
         const canvas=document.querySelector('canvas');
@@ -895,7 +890,7 @@ const LANES = 8;
 const TOUR = 'terrain/index.html';
 // (land.html too: in four checks of 2026-12-23 and 24 the GPU hung and was reset while it was open among seven others,
 // it was the only page to fail, and the reset took the GPU from every other program on the Mac)
-const WORLDS = ['landfall/index.html', 'arising/index.html?eye', 'land.html'];
+const WORLDS = ['landfall/index.html', 'arising/index.html', 'land.html'];
 const results: Result[] = [];
 const inLanes = (names: string[], lanes = LANES) =>
   Promise.all(

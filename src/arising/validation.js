@@ -9,10 +9,7 @@ const ranges = {
   fov: [0, 360],
   latitude: [-90, 90],
   hour: [0, 24],
-  brightness: [0, 3],
   haze: [0, 3],
-  ridge: [0.25, 2],
-  tint: [0, 3],
   lift: [-800, 1400],
   snowLine: [250, 3500],
   grown: [0, 1],
@@ -80,16 +77,4 @@ export function validatePatch(patch, opening) {
         `Unknown view field "${key.slice(0, 64)}". Available fields include ${Object.keys(opening).join(', ')}.`,
       );
   }
-}
-
-export function unitDirection(d) {
-  if (
-    d?.length !== 3 ||
-    !Number.isFinite(d[0]) ||
-    !Number.isFinite(d[1]) ||
-    !Number.isFinite(d[2]) ||
-    Math.abs(Math.hypot(d[0], d[1], d[2]) - 1) > 0.001
-  )
-    throw new RangeError(`Sky sample received ${describe(d)}. Supply a finite unit direction [east, up, north].`);
-  return new Float32Array(d);
 }

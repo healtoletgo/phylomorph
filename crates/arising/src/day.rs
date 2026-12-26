@@ -15,16 +15,8 @@ pub(crate) const SUN_SHAPE: usize = 5;
 const PIXEL: usize = 6;
 const MOON: usize = 7;
 pub const MOON_SHAPE: usize = 8;
-const SECOND: usize = 9;
-const SECOND_SHAPE: usize = 10;
-const COOL_TINT: [f32; 3] = [0.58, 0.76, 1.];
-const WARM_TINT: [f32; 3] = [1., 0.47, 0.21];
-pub const INPUTS: usize = SECOND_SHAPE + 1;
+pub const INPUTS: usize = MOON_SHAPE + 1;
 const SKY_INPUTS: usize = PIXEL + 1;
-
-pub fn second_moon() -> Vec3 {
-    crate::sky::Direction::degrees(208., 27.).0
-}
 
 fn sky_inputs(camera: [[f32; 4]; 4], sun: Vec3, core: f32, edge: f32) -> [[f32; 4]; SKY_INPUTS] {
     let mut rows = [[0.; 4]; SKY_INPUTS];
@@ -36,20 +28,12 @@ fn sky_inputs(camera: [[f32; 4]; 4], sun: Vec3, core: f32, edge: f32) -> [[f32; 
 }
 
 pub fn inputs(camera: [[f32; 4]; 4], orbit: &Orbit, edge: f32) -> [[f32; 4]; INPUTS] {
-    let second = second_moon();
     let mut rows = [[0.; 4]; INPUTS];
     rows[..SKY_INPUTS].copy_from_slice(&sky_inputs(camera, orbit.sun, orbit.sun_core, edge));
     rows[MOON..].copy_from_slice(&[
         orbit.moon.extend(0.).to_array(),
         // Eclipse dims the whole face. The horizon clips individual rays below.
         [orbit.moon_radius, 1. - orbit.eclipse, orbit.phase, 0.],
-        second.extend(0.).to_array(),
-        [
-            2_f32.to_radians(),
-            1.,
-            (1. - orbit.sun.dot(second)) * 0.5,
-            0.,
-        ],
     ]);
     rows
 }
@@ -62,7 +46,6 @@ pub struct Daylight {
     pub air: V,
     sun: V,
     day: F,
-    sunset: F,
     darkness: F,
 }
 impl Daylight {
@@ -80,7 +63,6 @@ impl Daylight {
             air,
             sun,
             day,
-            sunset,
             darkness,
         }
     }
@@ -94,23 +76,8 @@ impl Daylight {
             behind,
             a.input3(MOON, "moon direction"),
             a.input3(MOON_SHAPE, "moon radius, visibility and phase"),
-            a.v([1.; 3]),
         )
     }
-    pub fn finish(&self, a: &Arena, light: V) -> V {
-        let Self { ray, .. } = *self;
-        // The Sun fades through the haze with the sky. Only the added
-        // bodies and stars need a geometric horizon.
-        let light = if light == self.light {
-            light
-        } else {
-            let pixel = a.input(PIXEL, "pixel angular width");
-            let above = unit(a, a.add(a.f(0.5), a.div(a.y(ray), pixel)));
-            a.mix(self.light, light, above)
-        };
-        self.expose(a, light)
-    }
-
     pub fn expose(&self, a: &Arena, light: V) -> V {
         let (day, darkness) = (self.day, self.darkness);
         // Bedrock sRGB-encodes and decodes the sky shoulder before adding glow.
@@ -129,39 +96,6 @@ impl Daylight {
             a.sub(a.f(1.4), a.mul(a.f(0.4), day)),
         )
     }
-}
-
-pub fn compose(
-    a: &Arena,
-    ray: V,
-    night: impl FnOnce(V) -> V,
-    second: bool,
-) -> (V, Option<V>) {
-    let sky = Daylight::new(a, ray);
-    let Daylight {
-        sun,
-        sunset,
-        darkness,
-        ..
-    } = sky;
-    let light = a.plus(sky.light, night(ray));
-    let light = sky.moonlight(a, light);
-    let second_tint = second.then(|| a.mix(a.v(COOL_TINT), a.v(WARM_TINT), sunset));
-    let light = if let Some(tint) = second_tint {
-        lunar(
-            a,
-            ray,
-            sun,
-            darkness,
-            light,
-            a.input3(SECOND, "second moon direction"),
-            a.input3(SECOND_SHAPE, "second moon radius, visibility and phase"),
-            tint,
-        )
-    } else {
-        light
-    };
-    (sky.finish(a, light), second_tint)
 }
 
 fn gradient(a: &Arena, ray: V, sun: V, day: F, sunset: F) -> V {
@@ -311,7 +245,7 @@ fn solar(a: &Arena, ray: V, sun: V, sunset: F, air: V) -> V {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn lunar(a: &Arena, ray: V, sun: V, darkness: F, behind: V, moon: V, shape: V, tint: V) -> V {
+fn lunar(a: &Arena, ray: V, sun: V, darkness: F, behind: V, moon: V, shape: V) -> V {
     let radius = a.x(shape);
     let keep = a.mul(a.y(shape), a.f(1. - COVER * 0.9 - GLOOM));
     let phase = a.z(shape);
@@ -371,7 +305,7 @@ fn lunar(a: &Arena, ray: V, sun: V, darkness: F, behind: V, moon: V, shape: V, t
         );
         a.plus(
             behind,
-            a.scale(product(a, tint, a.plus(shine, face)), a.mul(cov, keep)),
+            a.scale(a.plus(shine, face), a.mul(cov, keep)),
         )
     })
 }
@@ -442,13 +376,26 @@ fn display(rgb: vec3f) -> vec3f {
 mod tests {
     use super::*;
     use crate::orbit::orbit;
+    use crate::night;
     use crate::sky::Direction;
+
+    /// The sky as the estuary draws it, with no stars out.
+    fn sky(a: &Arena, ray: V) -> V {
+        let sky = Daylight::new(a, ray);
+        let pixel = a.input(PIXEL, "pixel angular width");
+        sky.expose(a, night::eye_background(a, &sky, pixel))
+    }
+    fn rows(orbit: &Orbit, edge: f32) -> [[f32; 4]; night::END] {
+        let mut rows = [[0.; 4]; night::END];
+        rows[..INPUTS].copy_from_slice(&inputs([[0.; 4]; 4], orbit, edge));
+        rows
+    }
 
     #[test]
     fn sun_fades_through_twilight_while_moon_sets_behind_horizon() {
         let a = Arena::default();
         let ray = a.norm(a.point());
-        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false);
+        let root = sky(&a, ray);
         let mut plan = a.compile(root);
         for solar in [true, false] {
             let mut state = orbit(20625., if solar { 19.5 } else { 0. }, 40.);
@@ -460,9 +407,8 @@ mod tests {
                 state.sun = -Vec3::Z;
                 state.phase = 1.;
                 state.eclipse = 0.;
-                state.moon_visible = 0.;
             }
-            let mut rows = inputs([[0.; 4]; 4], &state, 0.0005);
+            let mut rows = rows(&state, 0.0005);
             plan.update(&rows);
             let sample = |plan: &crate::Plan, pitch| {
                 plan.at(ray, Direction::degrees(0., pitch).0.to_array())[0]
@@ -500,7 +446,7 @@ mod tests {
         // of view, latitude 40 on 2026-06-21. Dither is a one-code tolerance.
         let a = Arena::default();
         let ray = a.norm(a.point());
-        let (root, _) = compose(&a, ray, |_| a.v([0.; 3]), false);
+        let root = sky(&a, ray);
         let mut plan = a.compile(root);
         let focal = 320. / 25_f32.to_radians().tan();
         for (hour, yaw, pitch, y, expected) in [
@@ -510,7 +456,7 @@ mod tests {
             (19.5, 301., 18., 320, [212, 133, 70]),
         ] {
             let state = orbit(20625., hour, 40.);
-            let rows = inputs([[0.; 4]; 4], &state, (0.5_f32 / focal).atan());
+            let rows = rows(&state, (0.5_f32 / focal).atan());
             plan.update(&rows);
             let forward = Direction::degrees(yaw, pitch).0;
             let (sin, cos) = yaw.to_radians().sin_cos();

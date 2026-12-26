@@ -1,7 +1,6 @@
 import { createBlades } from './blades.js';
 import { createCover } from './cover.js';
 import { createFloor, createMask, createReach, DEPTH, FORMAT } from './depth.js';
-import { createField } from './field.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { ground } from './ground.js';
 import { createHits } from './hits.js';
@@ -9,10 +8,10 @@ import { createLight } from './light.js';
 import { clearance, columns, rings } from './radial.js';
 import { createShadow } from './shadow.js';
 
-/** @typedef {{source:string,width:number,height:number,seed:number} |
- * {hits:string,values:Float32Array,format?:string,gridBytes?:number}} DrawSpec */
-/** @param {DrawSpec|null} fieldSpec */
-export async function createDraw(canvas, code, uniforms, fail = (error) => reportError(error), fieldSpec = null) {
+/** `landSpec`: the land and all that stands on it; without one the code draws the whole picture (design/live.js)
+ * @param {{hits: string, values: Float32Array, format: string, gridBytes: number, blades: string,
+ * light: {code: string, lengths: Uint32Array}} | null} [landSpec] */
+export async function createDraw(canvas, code, uniforms, fail = (error) => reportError(error), landSpec = null) {
   if (!navigator.gpu) throw new Error('Sky draw requires WebGPU.');
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Sky draw could not find a WebGPU adapter.');
@@ -28,7 +27,7 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
       fail(new Error(`GPU device lost (${reason}). ${message} Reload the scene to reconnect.`), 'Rendering the scene');
   });
   try {
-    const renderer = await setup(device, info, canvas, code, uniforms, fieldSpec, fail);
+    const renderer = await setup(device, info, canvas, code, uniforms, landSpec, fail);
     return {
       ...renderer,
       device,
@@ -44,7 +43,7 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the renderer's pipelines, hits and blades are built together
-async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
+async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   const stats = {
     adapter: info,
     uploadedBytes: 0,
@@ -69,8 +68,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   let uniformBuffer;
   let lastWidth = 0;
   let lastHeight = 0;
-  const hitsSpec = fieldSpec?.hits ? fieldSpec : null;
-  const field = fieldSpec && !hitsSpec ? createField(device, updateBindings) : null;
   let hits;
   let blades = null;
   let light = null;
@@ -84,9 +81,8 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   let copied = false;
   /** the depth of what is solid in the picture being made, for a blended layer that says it `reads` it */
   let solidDepth = /** @type {GPUTextureView | null} */ (null);
-  const reach = fieldSpec?.blades ? createReach(device, stats) : null;
+  const reach = landSpec ? createReach(device, stats) : null;
   let mask = null;
-  stats.field = field?.stats ?? null;
 
   function updateBindings(view, sampler) {
     retained = [view, sampler];
@@ -98,7 +94,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
       if (shadow) resources.push(...shadow.people.entries);
       if (cover) resources.push({ binding: 4, resource: cover.map }, { binding: 5, resource: cover.table });
       entry.bindings =
-        (field || hitsSpec) && !view
+        landSpec && !view
           ? null
           : device.createBindGroup({ layout: entry.pipeline.getBindGroupLayout(0), entries: resources });
     }
@@ -118,28 +114,24 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     });
 
     // (before the picture's layout, which has its bindings)
-    if (hitsSpec && fieldSpec?.light) shadow = await createShadow(device, stats);
+    if (landSpec) shadow = await createShadow(device, stats);
     // The retained image supports exact texel loads and needs no filtering feature.
-    const layout = hitsSpec
+    const layout = landSpec
       ? device.createPipelineLayout({
           bindGroupLayouts: [
             device.createBindGroupLayout({
               entries: [
                 { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
                 { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
-                ...(fieldSpec.light
-                  ? [
-                      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
-                      { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
-                      { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: {} },
-                      {
-                        binding: 5,
-                        visibility: GPUShaderStage.FRAGMENT,
-                        texture: { sampleType: 'unfilterable-float' },
-                      },
-                      ...shadow.people.layout(GPUShaderStage.FRAGMENT),
-                    ]
-                  : []),
+                { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+                { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+                { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+                {
+                  binding: 5,
+                  visibility: GPUShaderStage.FRAGMENT,
+                  texture: { sampleType: 'unfilterable-float' },
+                },
+                ...shadow.people.layout(GPUShaderStage.FRAGMENT),
               ],
             }),
           ],
@@ -151,7 +143,7 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
         layout,
         vertex: { module: source, entryPoint: 'vs' },
         fragment: { module: source, entryPoint: 'fs', targets: [{ format: targetFormat }] },
-        depthStencil: fieldSpec?.blades ? DEPTH.behind : undefined,
+        depthStencil: landSpec ? DEPTH.behind : undefined,
       });
       into.set(targetFormat, { pipeline, bindings: null });
       stats.pipelineBuilds++;
@@ -159,18 +151,17 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
 
     mainModule = module;
     compileFor = compile;
-    if (fieldSpec?.light) {
+    if (landSpec) {
       cover = createCover(device, stats);
     }
     const prepareHits = async () => {
-      if (field) await field.prepare(fieldSpec);
-      else if (hitsSpec) hits = await createHits(device, hitsSpec, stats, updateBindings);
-      if (!fieldSpec?.blades) return;
+      if (!landSpec) return;
+      hits = await createHits(device, landSpec, stats, updateBindings);
       if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
       [floor, mask, blades] = await Promise.all([
         createFloor(device, formats, stats),
         createMask(device, formats, stats),
-        createBlades(device, fieldSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
+        createBlades(device, landSpec.blades, hits.grid, shadow, cover, formats, stats, (error) =>
           fail(error, 'Drawing the meadow'),
         ),
       ]);
@@ -178,14 +169,13 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
     // The picture's pipeline and the blades' are the longest to build when the browser has not kept them: side by side.
     await Promise.all([compile(format), prepareHits()]);
     updateBindings(...retained);
-    if (fieldSpec?.light) {
+    if (landSpec) {
       const now = { hits: () => retained[0], solids: () => solidDepth };
-      light = createLight(device, fieldSpec.light, hits.grid, shadow, cover, now, formats, stats);
+      light = createLight(device, landSpec.light, hits.grid, shadow, cover, now, formats, stats);
     }
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
   } catch (error) {
-    field?.destroy();
     hits?.destroy();
     blades?.destroy();
     light?.destroy();
@@ -334,7 +324,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   const idle = () => device.queue.onSubmittedWorkDone();
 
   function draw(values, width = canvas.width, height = canvas.height) {
-    if (field && !field.stats.handle) return false;
     const resized = width !== lastWidth || height !== lastHeight;
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
     if (!resized && !hitsChanged && !reach?.wanted() && values.every((value, index) => value === last[index]))
@@ -349,7 +338,6 @@ async function setup(device, info, canvas, code, uniforms, fieldSpec, fail) {
   }
 
   function destroy() {
-    field?.destroy();
     hits?.destroy();
     blades?.destroy();
     for (const layer of layers) layer.destroy();

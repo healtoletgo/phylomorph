@@ -90,23 +90,20 @@ const stateOf = (view) =>
   });
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
-export async function createMountains(canvas, fail, { view = {}, wind = false, still = () => Boolean(false) } = {}) {
+export async function createMountains(canvas, fail, { view = {}, still = () => Boolean(false) } = {}) {
   if (estuary.eyeHeight !== clearance)
     throw new Error(
       `bellstone-estuary.form says eyeHeight = ${estuary.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
     );
   // Downloads overlap compilation. Observe rejection immediately even if the land is still being made.
-  const coming = wind
-    ? loadThings().then(
-        (things) => ({ things }),
-        (error) => ({ error }),
-      )
-    : null;
-  const { base, rock, meadow, snow, soil, pebbles, rockAt, snowAt } = estuary.materials;
+  const coming = loadThings().then(
+    (things) => ({ things }),
+    (error) => ({ error }),
+  );
+  const { rock, meadow, snow, soil, pebbles, rockAt, snowAt } = estuary.materials;
   const model = new Mountains(
-    new Float32Array([...base, ...rock, ...meadow, ...snow, ...soil, ...pebbles, ...rockAt, snowAt[1]]),
+    new Float32Array([...rock, ...meadow, ...snow, ...soil, ...pebbles, ...rockAt, snowAt[1]]),
     estuary.sea,
-    wind,
     new Float32Array([...estuary.meadow.height, estuary.meadow.transmission]),
     estuary.meadow.seed,
     flowersIn(estuary.meadow.flowers),
@@ -166,25 +163,21 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       v.latitude,
       ...sun,
     ];
-    if (wind) {
-      const { windSpeed, windFrom, windGust } = v;
-      observed = v;
-      const at = clock() - rest.missed;
-      // (all the time since the last picture was rest, if it was drawn at rest)
-      if (rest.on && windClock.held === null) rest.missed += Math.max(0, at - windClock.at);
-      rest.on = still();
-      const now = windClock.held ?? clock() - rest.missed;
-      // (a breath in draws the air back, and in still air there is none to draw)
-      const speed = Math.max(0, windSpeed + windClock.breath);
-      if (windClock.held === null) windClock.gone += speed * Math.max(0, now - windClock.at);
-      windClock.at = now;
-      model.setWind(now, speed, windFrom, windGust, windClock.held === null ? windClock.gone : speed * now);
-    }
+    const { windSpeed, windFrom, windGust } = v;
+    observed = v;
+    const at = clock() - rest.missed;
+    // (all the time since the last picture was rest, if it was drawn at rest)
+    if (rest.on && windClock.held === null) rest.missed += Math.max(0, at - windClock.at);
+    rest.on = still();
+    const now = windClock.held ?? clock() - rest.missed;
+    // (a breath in draws the air back, and in still air there is none to draw)
+    const speed = Math.max(0, windSpeed + windClock.breath);
+    if (windClock.held === null) windClock.gone += speed * Math.max(0, now - windClock.at);
+    windClock.at = now;
+    model.setWind(now, speed, windFrom, windGust, windClock.held === null ? windClock.gone : speed * now);
     model.setGrown(v.grown);
-    if (wind) {
-      model.setMist(v.mist);
-      model.setMoon(v.moons > 0);
-    }
+    model.setMist(v.mist);
+    model.setMoon(v.moons > 0);
     model.setLeft(becoming?.left('sun') ?? 0, becoming?.left('moon') ?? 0);
     const values = model.observe(new Float64Array(args));
     return current ? model.variantUniforms(...current) : values;
@@ -196,12 +189,11 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   const start = performance.now();
   const geometry = radial();
   // the Eye's ground is made from Landfall's noise, and its rock has the boulders' skin (land.wgsl)
-  const picture = (code) => (wind ? geometry + NOISE + ROCK_SKIN + code : code);
+  const picture = (code) => geometry + NOISE + ROCK_SKIN + code;
   const shader = picture(model.code());
-  const blades = model.bladeCode();
   const spec = {
-    blades: blades ? geometry + NOISE + blades : null,
-    light: blades ? { code: geometry + model.lightCode(), lengths: model.lightLengths() } : null,
+    blades: geometry + NOISE + model.bladeCode(),
+    light: { code: geometry + model.lightCode(), lengths: model.lightLengths() },
     hits: geometry + model.hitsCode(),
     values: model.hits(),
     format: 'rgba32float',
@@ -291,7 +283,6 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
   /** What stands on the land comes when it is made, seconds after the land itself. */
   async function furnish() {
     const result = await coming;
-    if (!result) return;
     if ('error' in result) throw result.error;
     const { things } = result;
     world = things;
@@ -494,13 +485,12 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
     opening,
     stats,
     /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */
-    furnished: wind ? furnish() : Promise.resolve(),
+    furnished: furnish(),
     shownAt: () => shownAt,
     came: layers.came,
     /** The wind moves the grass and the waves: a view that shows neither land nor sea needs a frame for it only while
      * something is in the air. With Reduce motion it moves nothing, and only what someone began does. */
     moving: (v) =>
-      wind &&
       windClock.held === null &&
       ((!still() && !(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing)))) ||
         target.moving()),
@@ -529,7 +519,7 @@ export async function createMountains(canvas, fail, { view = {}, wind = false, s
       return {
         shipped: lines(shader),
         noGrass: lines(picture(model.variantCode(false))),
-        blades: lines(spec.blades ?? ''),
+        blades: lines(spec.blades),
       };
     },
     /** Bench only: the picture of `buildPicture(grass)`'s switches. */

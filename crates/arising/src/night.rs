@@ -57,33 +57,6 @@ fn distribution(a: &Arena, point: V) -> V {
     let clamp = |n| a.clamp(n, c(0.), c(1.));
     a.vec(clamp(band), clamp(a.mul(profile, dust)), clamp(glow))
 }
-fn source() -> Plan {
-    let a = Arena::default();
-    a.compile(distribution(&a, a.point()))
-}
-pub fn kernel() -> String {
-    source().field()
-}
-pub const SIZE: [usize; 2] = [1024, 512];
-fn filtered([[u, v, seed], ..]: [[f32; 3]; 3]) -> [f32; 3] {
-    thread_local! {static FIELD:Plan=source();}
-    FIELD.with(|p| {
-        let [w, h] = SIZE.map(|v| v as f32);
-        let (x, y) = (u * w - 0.5, v * h - 0.5);
-        let fetch = |i: f32, j: f32| {
-            glam::Vec3::from(p.texel([
-                (i.rem_euclid(w) + 0.5) / w,
-                (j.clamp(0., h - 1.) + 0.5) / h,
-                seed,
-            ]))
-        };
-        let row = |j| fetch(x.floor(), j).lerp(fetch(x.floor() + 1., j), x - x.floor());
-        row(y.floor())
-            .lerp(row(y.floor() + 1.), y - y.floor())
-            .to_array()
-    })
-}
-
 // Project to the dominant cube face. Distinct offsets keep opposite faces independent.
 fn grid(a: &Arena, d: V) -> (F, F, F) {
     let [x, y, z] = [a.x(d), a.y(d), a.z(d)];
@@ -116,8 +89,8 @@ fn grain(a: &Arena, coords: (F, F, F), width: F, n: f32, density: F) -> V {
     let tint = a.mix(a.v([0.67, 0.78, 1.]), a.v([1., 0.85, 0.7]), hash(13.));
     a.scale(tint, a.mul(disc, a.mul(sq(a, mag), density)))
 }
-/// `direct` works the galaxy out at every pixel, for the scenes that hold no picture of it.
-pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
+/// The stars and the galaxy, worked out at every pixel.
+fn sample(a: &Arena, ray: V, footprint: F) -> V {
     let c = |n| a.f(n);
     let params = a.input3(BASE + 3, "night gate, seed, brightness");
     let gain = a.mul(a.x(params), a.z(params));
@@ -140,11 +113,7 @@ pub fn sample(a: &Arena, ray: V, footprint: F, direct: bool) -> V {
             a.add(a.div(lat, c(PI)), c(0.5)),
             a.y(params),
         );
-        let field = if direct {
-            distribution(a, uv)
-        } else {
-            a.lookup("image", &[uv], filtered)
-        };
+        let field = distribution(a, uv);
         let band = a.x(field);
         let density = a.y(field);
         let glow = a.z(field);
@@ -184,4 +153,16 @@ pub fn inputs(sky: &crate::orbit::Orbit, seed: f32, brightness: f32) -> [[f32; 4
     let gate = t * t * (3. - 2. * t) * (1. - 1.4 * day::COVER) * (1. - day::GLOOM);
     inputs[3] = [gate, seed, brightness, 0.];
     inputs
+}
+
+/// The night's sky behind the land, down to the horizon.
+pub(crate) fn eye_background(a: &Arena, env: &day::Daylight, pixel: F) -> V {
+    let stars = sample(a, env.ray, pixel);
+    let sky = env.moonlight(a, a.plus(env.light, stars));
+    let above = a.clamp(
+        a.add(a.f(0.5), a.div(a.y(env.ray), pixel)),
+        a.f(0.),
+        a.f(1.),
+    );
+    a.mix(env.light, sky, above)
 }
