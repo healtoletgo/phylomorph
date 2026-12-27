@@ -6,13 +6,14 @@ Two things are here: the **movement library**, which brings in recordings and te
 
 One command, in this order. Recordings and what one person did stay in `refs/mocap/`, which git ignores. Only what was learned from them is committed, in [library/](library/).
 
-| Command                                                                           | What it does                                                                                                                   | Time                                                 |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos` | fetches sources, going on where it stopped, and checks each file against its published sum                                     | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
-| `… read cmu stances umons kyokushin videos`                                       | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name | seconds; a video takes about a quarter of its length |
-| `… index`                                                                         | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                | 10 s                                                 |
-| `… learn`                                                                         | learns how people move, tries it on people left out, and writes `library/rules.json`                                           | 15 s                                                 |
-| `… show`                                                                          | the page, at this machine only: poses to go to, takes to play, and the webcam                                                  |                                                      |
+| Command                                                                           | What it does                                                                                                                                     | Time                                                 |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
+| `… read cmu stances umons kyokushin videos`                                       | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length |
+| `… index`                                                                         | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                                  | 50 s                                                 |
+| `… learn`                                                                         | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 65 s                                                 |
+| `… link`                                                                          | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 35 s                                                 |
+| `… show`                                                                          | the page, at this machine only: poses to go to, takes to play, and the webcam                                                                    |                                                      |
 
 It needs Node 22.18 or newer and `uv` (which gets Python and its packages by itself).
 
@@ -25,6 +26,9 @@ It needs Node 22.18 or newer and `uv` (which gets Python and its packages by its
 - **UMONS-TAICHI**: 12 people, 13 techniques of tai chi, about 2,200 samples. C3D, 68 markers. Its authors ask for no sale and the same terms on what is made of it, so its poses are in a file of their own, `library/poses-umons.json`, under CC BY-NC-SA 4.0.
 - **Kyokushin**: 37 people, 3,229 punches and kicks. C3D, 39 markers, with the joints that Vicon worked out from them.
 - **Open Yoga Poses**: 291 poses, fitted from photographs and refined by hand on the rig our body has. They are shared on the same terms, so they too are a file of their own, `library/poses-yoga.json`, under CC BY-SA 4.0. They need no `read`: `index` takes them as they are.
+
+What is recorded under a licence that asks for the same terms (its name has “-SA” in it) is found by itself and goes to a file of its own, `library/poses-SOURCE.json`. `index` sees to that by the licence that each take carries. Four of the videos are such, and no pose of theirs is held long enough to be kept, so there is no file of them.
+
 - **Videos** from Wikimedia Commons: yoga, karate kata, tai chi forms. Each has its own terms.
 
 ### Bring in something new
@@ -38,7 +42,7 @@ A file that cannot be read is named with the reason, the others go on, and the c
 
 ### What is in the library
 
-1,276 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 359 from karate, stretching and everyday movement, 176 of them by two or more; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
+1,272 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 355 from karate, stretching and everyday movement, 172 of them by two or more; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
 
 To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body is in and gives the way: which poses it goes by, how long it takes and the body at each moment. It uses nothing of Node, so a page can use it.
 

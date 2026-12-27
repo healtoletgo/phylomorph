@@ -19,8 +19,9 @@ import { told } from './told.ts';
 import { weigher } from './weight.ts';
 
 const AT_ONCE = 6;
-/** the database whose terms ask that what is made of it be shared alike and not sold: its poses are a file of their own */
-const APART = 'umons';
+/** a licence that asks for the same terms on what is made of it. Such poses are found by themselves, and are a file of their own
+ * for each source, so that no other pose comes under its terms */
+const ALIKE = /-SA\b/;
 /** one person's pose is kept if they held it this long, seconds, or came back to it */
 const HELD = 0.5;
 
@@ -160,18 +161,25 @@ export async function indexAll(): Promise<void> {
   fs.writeFileSync(kept('index', 'holds.json'), JSON.stringify(holds, short));
   const folder = fileURLToPath(new URL('library/', import.meta.url));
   fs.mkdirSync(folder, { recursive: true });
-  for (const [file, mine] of [
-    ['poses.json', holds.filter((hold) => hold.source !== APART)],
-    [`poses-${APART}.json`, holds.filter((hold) => hold.source === APART)],
-  ] as const) {
-    if (!mine.length) continue;
+  const licences = new Map(known.map(({ name, licence }) => [name, licence]));
+  const apart = new Map<string, Placed[]>();
+  for (const hold of holds) {
+    const licence = licences.get(hold.take);
+    if (!licence)
+      throw new Error(`${hold.take} has no licence, so it is not known on which terms its poses are. Read it again.`);
+    const file = ALIKE.test(licence) ? `poses-${hold.source}.json` : 'poses.json';
+    apart.set(file, [...(apart.get(file) ?? []), hold]);
+  }
+  for (const [file, mine] of [...apart].sort(([a], [b]) => a.localeCompare(b))) {
     const groups = grouped(mine);
     const entries = groups.filter(stands).map(entryOf).filter(stays);
     const used = new Set(groups.filter(stands).flatMap((group) => group.holds.map((hold) => hold.take)));
     const from = [...new Map(known.filter((one) => used.has(one.name)).map((one) => [one.url, one])).values()]
       .map(({ url, licence, credit }) => ({ url, licence, credit }))
       .sort((a, b) => a.url.localeCompare(b.url));
-    written(file, from, entries);
+    if (entries.length) written(file, from, entries);
+    // (nor one left from before, whose poses are no longer found)
+    else fs.rmSync(new URL(`library/${file}`, import.meta.url), { force: true });
     const many = entries.filter((entry) => entry.people > 1).length;
     process.stdout.write(
       `${file}: ${entries.length} poses, ${many} of them held by two people or more, out of ${mine.length} holds\n`,
