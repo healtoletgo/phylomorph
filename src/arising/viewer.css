@@ -580,7 +580,7 @@ pre,
   padding-right: 104px;
 }
 
-/* The buttons over a seed's leaves (choices.js): the picture takes a pointer's press, so these are for a keyboard and a
+/* The buttons over a menu's leaves (choices.js): the picture takes a pointer's press, so these are for a keyboard and a
    screen reader, and are seen only when they have the focus. */
 .choices {
   position: fixed;

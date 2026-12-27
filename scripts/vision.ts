@@ -60,7 +60,7 @@ const against = (source: string, also?: (world: World) => void): string | undefi
 /** Says what stands in something else, as the build does, on the scene's own land. */
 async function met(world: World): Promise<void> {
   const { cover } = await import('./arising-cover.ts');
-  const { land } = await cover({ rocks: [], plants: [], looks: [], people: [], seeds: [], strokes: world.whitewater });
+  const { land } = await cover({ rocks: [], plants: [], looks: [], people: [], strokes: world.whitewater });
   const things = {
     plants: world.plants.map((one) => ({ ...plantDrawn(one), written: true })),
     words: world.words.map(wordsDrawn),

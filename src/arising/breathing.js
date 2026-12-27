@@ -1,4 +1,4 @@
-// Someone breathing: a drop of light comes from the seed's stone and hangs before the Eye; it swells on the breath in, and
+// Someone breathing: a drop of light comes from a stone and hangs before the Eye; it swells on the breath in, and
 // on each breath out it lays its share of a circle. When the last is laid the circle closes, turns once, gathers back into
 // the drop, and the drop goes home (meta/design/brought-forward.md; docs/explorers/ten-breaths.html).
 import { BREATHING, FLIGHT } from './breathing-wgsl.js';

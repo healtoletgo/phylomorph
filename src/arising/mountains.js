@@ -366,6 +366,13 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
     const trees = picturedTrees();
     await waitFor('the practice layers', layers.after(scene), 60);
+    // (made before they are asked for, so that a first touch doesn't wait for their programs)
+    const menus = world.forms.filter((/** @type {any} */ one) => one.touched.menu && answers.oneOf(one));
+    await waitFor(
+      'the menus',
+      Promise.all(menus.map((/** @type {any} */ one) => layers.opens(one, answers.oneOf(one), scene))),
+      60,
+    );
     becoming = made.becoming;
     // (a heart draws nothing, so it is no layer)
     kinds = {
@@ -429,9 +436,9 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   const built = new Set();
   return {
     model,
-    seeds: layers.seeds,
+    menus: layers.menus,
     /** the layers' names */
-    layerNames: () => [...Object.keys(made), ...(layers.seeds.length ? ['seed'] : [])],
+    layerNames: () => [...Object.keys(made), ...(layers.menus.length ? ['menu'] : [])],
     /** What is selected answers in itself: water, and the grass on the land, with rings that run out through both; the land, a tree, a rock and a person with a ring of light
      * over them, and a light where they were touched. It says what is there, where that is more than the land's probe can
      * tell, or null when it was unselected or another was selected meanwhile.
@@ -501,6 +508,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       const shows = others && (await made.plants.add(added.plants));
       await made['words'].add(added.words);
       await made['rocks'].add(added.rocks);
+      await made['halos'].add(added.rocks);
       await becoming?.learn(added.rocks);
       for (const kind of /** @type {const} */ (['words', 'rocks', 'plants', 'forms', 'stirs']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);

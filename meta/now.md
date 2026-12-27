@@ -2,19 +2,22 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`, after the review. All work is committed. Nobody is at work.
+**Written by** Claude, 2026-12-27, on `main`. All work is committed. Nobody is at work.
 
-## Next: Shawn chooses
+## Next: remove more forms that the evaluator knows by name (Shawn, 27 December: “start working on removing them”)
 
-The full review he asked for is done: the seventh entry of `meta/vision-log.md`. Scores unchanged, 1, 2, 2, 2, 2, 2. The 26th came closer, the 27th
-mostly polished; Arising is larger, and about 17% slower on this Mac. The advice, in order: find the 17% (from `bf1fedfe`; +10% on the 26th, +7% on
-the 27th), then step 3 below. Put to him: a body of one's own when one looks down, which one line of the scene already gives.
+`seed` is gone and published ([`no-seed.md`](design/no-seed.md)). **The next cut is `menu`:** the leaves of any plant bear words and
+have `touched`, so a menu is a plant, and `menu.js`, `growth.js` and `choices.js` shrink. Design it on paper, then Orin, then build. After it:
+the rest of `THINGS` and the other names in `eval.ts`.
+
+The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
+since `bf1fedfe`, and a body of one's own.
 
 ## The plan, unless he chooses otherwise
 
 [`clearing-and-tour.md`](design/clearing-and-tour.md): steps 1 (one breath), 2 (the clearing) and 5 (the tour, third cut, `score-as-film.md`) are live.
 
-- **Step 3, no more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
+- **Step 3, no more `seed`:** the form is gone. Left: `menu`, above.
 - **Step 4, how thoughts look.** The tour has captions; the design isn't settled.
 - **The rest of the unification:** the end of that page. Also `painted-waves.md`, `grasses.md`, `meadow.md`, `glow-and-lines.md`.
 - **To mend, needing no choice:** sound that stops without a word (`sounds.js`); a person who stands still if `motion.bin` fails; no
@@ -24,7 +27,7 @@ The person: stop there unless he asks. **Paused:** other new features, and the s
 
 ## Waiting for Shawn
 
-- Not judged yet: the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
+- Not judged yet: the new glowing stone, and the light that glowing rocks now have round them by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).
 - Stirs and a touch's rings on his iPhone, and his benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
@@ -44,7 +47,7 @@ never a “thing”, in words to Shawn.
 
 ## Messages
 
-None.
+Codex 01a2b7be is publishing the movement study from /private/tmp/movement-site, branch movement-site, in design/home.ts, design/site.ts, design/movement, scripts/movement and .gitignore. Please fetch and rebase before pushing if main advances.
 
 ## Traps
 

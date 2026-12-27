@@ -108,7 +108,7 @@ export function createPlay({
   window.setInterval(update, 120);
   return {
     ...{ motion, words, processes, passing, update, moonless },
-    /** Begin a leaf from the page's own menu: a bell and a breathing begin at the nearest seed. @param {any} leaf @param {() => number[]} home
+    /** Begin a leaf from the page's own menu: a bell and a breathing begin at the nearest thing that answers a touch. @param {any} leaf @param {() => number[]} home
      * @param {{told?: boolean}} [how] @returns {string} why it did not begin, or nothing */
     begin(leaf, home, how) {
       if (leaf.change) motion.come(leaf.change, undefined, leaf.duration);

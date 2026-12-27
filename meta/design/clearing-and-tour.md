@@ -42,6 +42,8 @@ night, the phone's shape by day, and four other views by day. The phone by night
 
 ## 3. There is no seed
 
+**Built, 27 December: the form `seed` is gone** ([no-seed.md](no-seed.md)). Left: a menu as a plant whose leaves bear words and touch.
+
 **Asked.** The form `seed` goes, and so does the name. What it does is put together from parts that work anywhere:
 
 | What it does now | What it becomes |

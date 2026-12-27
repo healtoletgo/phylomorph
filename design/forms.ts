@@ -36,7 +36,6 @@ const NAMED: [x: number, y: number, name: string][] = [
   [636, 640, 'person'],
   [836, 775, 'rock'],
   [765, 440, 'words'],
-  [968, 715, 'seed'],
   [1130, 130, 'mountains'],
   [1225, 440, 'hills'],
   [770, 120, 'clouds'],
@@ -45,19 +44,19 @@ const NAMED: [x: number, y: number, name: string][] = [
   [1190, 610, 'flowers'],
   [875, 575, 'drop of light'],
 ];
-const scene = `<figure class="scene"><svg viewBox="0 0 1400 800" role="img" aria-label="Arising’s opening view, with twelve of its forms named: ${NAMED.map(([, , n]) => n).join(', ')}"><image href="forms-scene.jpg" width="1400" height="800"/>${NAMED.map(
+const scene = `<figure class="scene"><svg viewBox="0 0 1400 800" role="img" aria-label="Arising’s opening view, with eleven of its forms named: ${NAMED.map(([, , n]) => n).join(', ')}"><image href="forms-scene.jpg" width="1400" height="800"/>${NAMED.map(
   ([x, y, name]) => {
     const w = name.length * 13 + 30;
     return `<rect x="${x - w / 2}" y="${y - 21}" width="${w}" height="34" rx="17" fill="#17131f" fill-opacity=".82"/><text x="${x}" y="${y + 4}" text-anchor="middle" fill="#fff" style="font-size:24px">${name}</text>`;
   },
 ).join(
   '',
-)}</svg><figcaption>Twelve of the forms in Arising’s opening view. The river, the sea and the sun are behind you. The ground is under everything.</figcaption></figure>`;
+)}</svg><figcaption>Eleven of the forms in Arising’s opening view. The river, the sea and the sun are behind you. The ground is under everything.</figcaption></figure>`;
 
 // ---- the table of tables: a letter for each form, in order
 const FORMS = [
   ...['Rock', 'Plant', 'Person', 'Words', 'Ground', 'Mountains', 'River, sea'],
-  ...['Grass', 'Flowers', 'Sun, moon, stars', 'Sky', 'Clouds', 'Seed', 'Sound'],
+  ...['Grass', 'Flowers', 'Sun, moon, stars', 'Sky', 'Clouds', 'Sound'],
 ];
 const MARKS = {
   y: ['●', 'today'],
@@ -69,51 +68,51 @@ const PROPERTIES: [group: string, rows: [name: string, marks: string][]][] = [
   [
     'Where and how big',
     [
-      ['A place', 'yyyynppyycncyc'],
-      ['A height in the air', 'cccpnccncynycc'],
-      ['A size', 'yyppnypyycnccn'],
-      ['A way it faces', 'ccycnnncccnpcn'],
+      ['A place', 'yyyynppyycncc'],
+      ['A height in the air', 'cccpnccncynyc'],
+      ['A size', 'yyppnypyycncn'],
+      ['A way it faces', 'ccycnnncccnpn'],
     ],
   ],
   [
     'Shape',
     [
-      ['A shape said in the language', 'pyppyypcpcnccc'],
-      ['A random seed you can set', 'cyccccccccnccc'],
-      ['Other forms inside it', 'ccccpycpnccccn'],
-      ['Being one of many', 'yyccnpcyypnpcp'],
+      ['A shape said in the language', 'pyppyypcpcncc'],
+      ['A random seed you can set', 'cyccccccccncc'],
+      ['Other forms inside it', 'ccccpycpncccn'],
+      ['Being one of many', 'yyccnpcyypnpp'],
     ],
   ],
   [
     'Matter',
     [
-      ['Colour', 'yyyyycyyycpccn'],
-      ['Roughness', 'yccyccycccnncn'],
-      ['Light shining through', 'cyccccyyycnccn'],
-      ['Matter on top, such as snow', 'ypccpcccccnncn'],
-      ['Glow', 'yypccccccppcpn'],
-      ['Glowing lines', 'yppccccnccccpn'],
-      ['A halo', 'ccpccccccpncpn'],
+      ['Colour', 'yyyyycyyycpcn'],
+      ['Roughness', 'yccyccycccnnn'],
+      ['Light shining through', 'cyccccyyycncn'],
+      ['Matter on top, such as snow', 'ypccpcccccnnn'],
+      ['Glow', 'yypccccccppcn'],
+      ['Glowing lines', 'yppccccnccccn'],
+      ['A halo', 'ycpccccccpncn'],
     ],
   ],
   [
     'Nature',
     [
-      ['Seasons and snow', 'yycyyycyypcccn'],
-      ['Moving in the wind', 'nyccnnpyynnypc'],
-      ['Growing', 'cycccccyynnccn'],
+      ['Seasons and snow', 'yycyyycyypccn'],
+      ['Moving in the wind', 'nyccnnpyynnyc'],
+      ['Growing', 'cycccccyynncn'],
     ],
   ],
   [
     'What can happen to it',
     [
-      ['Answer a touch', 'yyyycyyyycccyn'],
-      ['Become something else', 'yyypypypyycccc'],
-      ['Be attended to', 'yyyycyyyyycccc'],
-      ['Change during a score', 'cppccccppppycc'],
-      ['Be added while it runs', 'yycycccyyccccc'],
-      ['Make its own sound', 'ccpcncccnccccy'],
-      ['Be drawn in its own style', 'cccccccccccccn'],
+      ['Answer a touch', 'yyyycyyyycccn'],
+      ['Become something else', 'yyypypypyyccc'],
+      ['Be attended to', 'yyyycyyyyyccc'],
+      ['Change during a score', 'cppccccppppyc'],
+      ['Be added while it runs', 'yycycccyycccc'],
+      ['Make its own sound', 'ccpcncccncccy'],
+      ['Be drawn in its own style', 'ccccccccccccn'],
     ],
   ],
 ];
@@ -306,7 +305,7 @@ const inFull: Section[] = [
           ],
           [
             '<b>A control</b>: a button, a dial, the menu',
-            'Controls that grow, glow and become like all the rest. The seed’s menu already does.',
+            'Controls that grow, glow and become like all the rest. A menu’s leaves already do.',
             'It must stay readable and quick to reach, however odd it looks.',
           ],
           [
@@ -380,9 +379,9 @@ const inFull: Section[] = [
           [
             '<b>Seed</b>',
             'A rock that glows and answers a touch',
-            'One kind fewer. Any form can open a menu already, so the seed has nothing left but its looks. The word stops colliding with the random seed.',
-            'Rocks must learn to glow first. Its outline may change a little.',
-            verdict('Do it'),
+            'One kind fewer. Any form could open a menu already, so the seed had nothing left but its looks. The word no longer collides with the random seed.',
+            'Its cracks run a little differently, and it no longer glows steadily while its menu is open.',
+            '<b>Done, 27 December</b>',
           ],
           [
             '<b>Weather, moment, growth, body</b>',
@@ -548,7 +547,7 @@ const inFull: Section[] = [
         [
           '<b>Becoming</b>',
           'Nearly everything with a place, and the sun, moon, stars and flowers',
-          'Grass, a whole range, the sky and the seed can’t. Nothing can become words that already stand in the scene.',
+          'Grass, a whole range and the sky can’t. Nothing can become words that already stand in the scene.',
         ],
         [
           '<b>Seasons</b>',
@@ -596,7 +595,7 @@ const inFull: Section[] = [
           ],
           [
             '<b>Halo</b>',
-            'A soft light in the air round anything that glows. One in place of the five separate ones: seed, meridians, chakras, breath and becoming.',
+            'A soft light in the air round anything that glows. Since 27 December every rock that glows has it. Still separate: meridians, chakras, breath and becoming.',
             'Likely one more pass over the whole picture. It has to be measured on the iPhone. Too much of it and everything looks like a dream sequence in a film.',
             verdict('Try it'),
           ],
@@ -651,7 +650,7 @@ const inFull: Section[] = [
           [
             '<b>Holding other forms</b>',
             'A bird on a branch, a flower in a hand, a lamp in a tree.',
-            'What is held must move with its holder: the wind, a pose, a becoming. A group of stones already holds others. A rock, plant, person, words or seed drops what is written inside it, without a word.',
+            'What is held must move with its holder: the wind, a pose, a becoming. A group of stones already holds others. A rock, plant, person or words refuses what is written inside it.',
             verdict('Try it'),
           ],
           [
@@ -772,7 +771,7 @@ const inFull: Section[] = [
       ul([
         'A <b>range</b> or a <b>coast</b> took a matter and ignored it.',
         'A <b>rock</b> took layers, such as snow over stone, and drew only the stone.',
-        'A <b>form written inside a rock, plant, person, words or seed</b> disappeared.',
+        'A <b>form written inside a rock, plant, person or words</b> disappeared.',
         'A <b>second ground</b> was accepted and never mentioned again.',
         'A <b>person’s</b> skin and clothes took roughness, layers and light through them, and only the colour was drawn.',
         'The <b>roughness</b> of a flower, a plant, a pebble or the ground wasn’t used.',
@@ -1017,7 +1016,7 @@ ${cards(
       [
         'gathered',
         'What could be merged',
-        `<p><b>Today’s forms, gathered by how their shape is made.</b> The words all stay: you still say “pine” and “rock”. Only the kernel stops needing to know them.</p>${wide(gathered, 'The seed becomes a rounded thing that glows. The menu becomes a plant whose leaves have words. Weather becomes values of the sky. The circle, footprints, drops and the bell’s ring aren’t placed yet.')}
+        `<p><b>Today’s forms, gathered by how their shape is made.</b> The words all stay: you still say “pine” and “rock”. Only the kernel stops needing to know them.</p>${wide(gathered, 'The menu becomes a plant whose leaves have words. Weather becomes values of the sky. The circle, footprints, drops and the bell’s ring aren’t placed yet.')}
 <p><b>Later</b>, in the tables, means after the trial.</p>${fold('Twelve merges, with what each gains and costs', full('merge'))}${fold('Every form there is today', full('today'))}`,
       ],
       [
@@ -1074,7 +1073,7 @@ ${fold('What each opens, and its price', full('could'))}
         'spread',
         'How widely each is shared',
         `<p><b>Of ${all} pairings of a form with a property, ${counts.y} work today,</b> ${counts.p} work partly, ${counts.c} could, and only ${counts.n} make little sense.</p>${spreadKey}
-<div class="sides"><div><h3>Each property, over all forms</h3>${spread(byProperty)}</div><div><h3>Each form, over all properties</h3>${spread(byForm)}<p>Plant, flowers and rock are nearest to complete. Sound, the sky and the seed are nearest to empty. <b>No property is shared by every form, not even colour.</b></p></div></div>`,
+<div class="sides"><div><h3>Each property, over all forms</h3>${spread(byProperty)}</div><div><h3>Each form, over all properties</h3>${spread(byForm)}<p>Plant, flowers and rock are nearest to complete. Sound and the sky are nearest to empty. <b>No property is shared by every form, not even colour.</b></p></div></div>`,
       ],
       [
         'table',

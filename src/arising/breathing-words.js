@@ -18,8 +18,7 @@ export function createWords(processes) {
   document.body.append(spoken);
   const button = document.getElementById('breathe');
   button.hidden = true;
-  const written = ({ leaf, seed }) =>
-    leaf.breathing ? [{ leaf, seed }] : (leaf.menu ?? []).flatMap((inner) => written({ leaf: inner, seed }));
+  const written = (leaf) => (leaf.breathing ? [leaf] : (leaf.menu ?? []).flatMap(written));
   const breathing = () =>
     processes()
       .going()
@@ -28,15 +27,15 @@ export function createWords(processes) {
   /** something to say for a few seconds, and when it was said (ms) */
   let note = { text: '', at: 0 };
   return {
-    /** Give the button the first breathing among what a scene's seeds begin; `begin` starts one from its seed.
-     * @param {{leaf: any, seed: any}[]} leaves @param {(leaf: any, seed: any) => void} begin */
+    /** Give the button the first breathing among what a touch of the scene's forms begins; `begin` starts one.
+     * @param {any[]} leaves @param {(leaf: any) => void} begin */
     offer(leaves, begin) {
       const [first] = leaves.flatMap(written);
       button.hidden = !first;
       button.onclick = () => {
         const one = breathing();
         if (one) processes().stop(one);
-        else begin(first.leaf, first.seed);
+        else begin(first);
       };
     },
     /** Say why something did not come; it is kept among the page's messages too. */

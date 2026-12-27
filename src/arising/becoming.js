@@ -492,7 +492,7 @@ export async function createBecoming(
       const i = Math.ceil((share * DROPS) / LATE);
       const height = i === 0 ? 2 : i >= DROPS ? -2 : crest([...now.drops.subarray(i * 2 * ROW, i * 2 * ROW + 3)]);
       if (now.river) layer('water').leave(height);
-      if (now.stones?.size) layer('rocks').leave(now.stones, height);
+      if (now.stones?.size) layer('rocks').leave(now.stones, height, left);
       if (now.letters?.size) layer('words').leave(now.letters, height, left);
       if (now.trees?.size) layer('plants').leave(now.trees, Math.min(1, i / DROPS));
     }

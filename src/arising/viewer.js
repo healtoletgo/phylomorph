@@ -381,11 +381,12 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     ...{ unpin: () => el('coast-unpin').click(), fail, told },
   });
   function furnished() {
-    if (runtime.seeds)
+    if (runtime.menus)
       choices = createChoices({
         ...{
           canvas,
-          seeds: runtime.seeds,
+          menus: runtime.menus,
+          home,
           answers: runtime.answers,
           opens: runtime.opens,
           within: runtime.within(),
@@ -487,10 +488,13 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     };
     return button;
   }
-  /** where the nearest seed's stone is, for what begins from one */
+  /** where what the page begins starts from: the nearest thing that answers a touch */
   const home = () => {
-    const homes = (runtime.seeds ?? []).filter((seed) => seed.stone).map((seed) => seed.home());
-    return homes.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0] ?? [0, 0, 0];
+    const homes = (runtime.answers?.() ?? []).filter(({ reach }) => reach > 0).map(({ at }) => at);
+    const nearest = homes.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    if (!nearest)
+      message('Nothing here answers a touch, for a bell or a breath to begin at. It begins just north of you.');
+    return nearest ?? [0, -1, 2];
   };
   /** The same scores, first in the page's own menu, which goes away as one begins so that it is seen. */
   function offerScores() {
@@ -522,7 +526,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     true,
   );
   // Escape, before anything else that takes it: an open dialog, list or panel keeps its own; then it stops the newest that goes on;
-  // then it leads back out of the seed's leaves. (The bar of the axes is always there, and is no such panel.)
+  // then it leads back out of a menu's leaves. (The bar of the axes is always there, and is no such panel.)
   window.addEventListener(
     'keydown',
     (event) => {

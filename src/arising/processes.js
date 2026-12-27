@@ -119,7 +119,7 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
     stop,
     pause,
     resume,
-    /** Begin what a leaf gives, looked at from a view; `home` is where its seed's stone is. Why it did not begin (what is
+    /** Begin what a leaf gives, looked at from a view; `home` is where it starts from. Why it did not begin (what is
      * out of sight cannot, and the page says so), or nothing when it did.
      * `unasked`: no one began it, so it never turns the view, nor does any part of it. `told`: whoever began it is told so
      * already, as the answer to their line.

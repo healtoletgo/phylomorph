@@ -27,8 +27,6 @@ const OUT = 'docs/phylomorph/arising';
 const HEIGHTS = 'src/arising/bellstone-estuary-heights.bin';
 /** a hash's bytes, which each of these files starts with */
 const HASH = 32;
-/** metres kept clear of grass round a stone that opens into leaves */
-const SEED_WIDTH = 0.55;
 
 /** where each run starts in cover.bin, in bytes, and its numbers */
 type Run = [number, number];
@@ -132,7 +130,6 @@ export async function cover(given: {
   plants: unknown[];
   looks: unknown[];
   people: { x: number; z: number; width: number }[];
-  seeds: { x: number; z: number }[];
   strokes: WhitewaterStroke[];
 }): Promise<{ cover: Cover; bin: Uint8Array; land: Ground }> {
   const { heights, courseLevels } = await grid();
@@ -144,10 +141,7 @@ export async function cover(given: {
     ...{ rocks: given.rocks as Asked['rocks'], plants: given.plants as Asked['plants'] },
     looks: given.looks as Asked['looks'],
     // (they clear as much as they go over)
-    people: [
-      ...given.people.map(({ x, z, width }) => ({ x, z, width: width / 2 })),
-      ...given.seeds.map(({ x, z }) => ({ x, z, width: SEED_WIDTH })),
-    ],
+    people: given.people.map(({ x, z, width }) => ({ x, z, width: width / 2 })),
   });
   let bytes = HASH;
   const parts: [Run, Uint8Array][] = [];

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { formDrawn, plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/drawn.ts';
 import { WAVE_TILES, wavesOf } from '../src/arising/waves.ts';
 import type { WhitewaterStroke } from '../src/arising/whitewater.ts';
-import type { Grown, Person, Seed, Stir } from '../src/language/eval.ts';
+import type { Grown, Person, Stir } from '../src/language/eval.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
 import { forPage, rehearse } from './arising-leaves.ts';
@@ -32,7 +32,6 @@ interface Matter {
 export async function things(): Promise<{
   json: {
     forms: unknown[];
-    seeds: Seed[];
     plants: unknown[];
     looks: unknown[];
     rocks: unknown[];
@@ -68,7 +67,6 @@ export async function things(): Promise<{
   );
   const json = {
     forms: w.forms.map(formDrawn),
-    seeds: w.seeds,
     ...{
       people: shown.map((one, i) => ({
         ...{ ...one, within: runs[i] as Within, form: (w.people[i] as Person).form },

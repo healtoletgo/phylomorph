@@ -1068,7 +1068,7 @@ let heart = object {
   input variability: Time = 0.06s
   input coherence: Number = 0.9
 }
-// A bell: one stroke. The seed's stone sounds, and a ring of light runs out over the land. (A score has more of them.)
+// A bell: one stroke. What it begins at sounds, and a ring of light runs out over the land. (A score has more.)
 // pitch: times its own frequency; 2 is an octave up.
 let bell = object {
   input name: Text
@@ -1098,12 +1098,8 @@ let breathing = object {
   input inhale: Time = 4s
   input exhale: Time = 6s
 }
-// A seed: a stone on the ground that glows, to be touched. Like whatever stands somewhere, it says what happens then: a
-// leaf, which is anything that can be played, or that gives another value to something of the world's.
-let seed = object {
-  input where: Place
-}
-// A menu: a leaf that opens. A stem grows with these leaves, each with a name; one that is a menu itself grows a shoot.
+// A menu: a leaf that opens. A stem grows from what was touched, with these leaves, each with a name;
+// one that is a menu itself grows a shoot.
 let menu = object {
   input name: Text
   input contents: List

@@ -5,7 +5,7 @@
 // (The land came from the eighth version of an earlier world, V8, kept in docs/phylomorph/coastal/v8. This file was
 // v8.form until 2026-12-24.)
 let streamMatter = matter { color = color(0.55, 0.086, 225°, 1); roughness = 0.035; transmission = 0.39 }
-// (views that are also leaves of the seed's menu)
+// (views that are also leaves of the stone's menu)
 let summit = view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° }
 let riverValley = view { name = "River valley"; pan = 146°; tilt = -2°; fov = 27° }
 let coastView = view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° }
@@ -21,6 +21,17 @@ let boulder = view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov 
 let gold = color(0.8, 0.15, 80°, 1)
 let emberIn = (spot, size, width) => (spot.night * (0.3 + 0.7 * spot.breath) * cracks(spot, size, width)) * gold
 let ember = (spot) => rockMatter { glow = emberIn(spot, 40cm, 2cm) }
+let hearth = (spot) => matter {
+  color = color(0.43, 0.015, 60°, 1); roughness = 0.85
+  // (three nets of fine lines, one over another so that they meet)
+  let net = (n) => object {
+    output where: Place = spot.where
+    output finest: Length = spot.finest
+    output formChance: Number = fraction(spot.formChance + 0.37 * n)
+  }
+  let lines = high([cracks(net(0), 26cm, 4mm), cracks(net(1), 22cm, 4mm), cracks(net(2), 24cm, 4mm)])
+  glow = ((0.25 + 1.3 * spot.breath) * (0.05 + lines)) * gold
+}
 let mossStone = matter { color = color(0.39, 0.055, 114°, 1); roughness = 0.89 }
 // a mushroom: a stem and a cap, each a height and how wide it is at each height
 let mushroom = object {
@@ -50,7 +61,7 @@ let stones = object {
   part broad = rock { where = @E/0.95m; height = 0.5m; width = 1.2m }
   part small = rock { where = @SW/0.8m; height = 0.26m; width = 0.42m; matter = mossStone }
 }
-// (a score that the page's menu and the seed's both begin)
+// (a score that the page's menu and the stone's both begin)
 let settling = score { name = "Settling"; contents = [
   hillside, bell {}, silence { duration = 20s }, breathing { name = "Six breaths"; count = 6 }, bell {}] }
 // The small clearing before the Eye, on a low rise: someone sits there, and the stone lies beside them.
@@ -536,10 +547,13 @@ world {
     keep("tree", 8s), keep("warrior", 11.7s), keep("triangle", 8.6s), keep("warrior", 8s),
     keep("standing", 9s)] }
 
-  // A seed in the grass beside them: pressed, it opens into leaves.
-  part opener = seed {
-    where = @14.5°/6.9m
-    touched = menu { contents = [
+  // A stone beside them, lit in its cracks by day too, as full as the breath is: touched, it opens into leaves.
+  part opener = object {
+    let where = @14.5°/6.9m
+    let height = 14cm
+    let radius = (y) => 21cm * power(high([0, 1 - (y / 10.5cm - 1 / 3) * (y / 10.5cm - 1 / 3)]), 0.5)
+    let matter = hearth
+    touched = menu { name = "The glowing stone"; contents = [
       tour,
       menu { name = "Places"; contents = [summit, hillside, riverValley, coastView, refuge] },
       menu { name = "The day"; contents = [

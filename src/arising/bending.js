@@ -399,7 +399,7 @@ export async function createBending({ device, code, layout, group, formats, dept
       // (their shadow is thinner than they are until they are whole)
       words[13] = (1 - ease(share)) * words[7];
       device.queue.writeBuffer(wordsBuffer, 0, Float32Array.from(words));
-      layer('rocks').leave(share > 0 ? rocks : null, -2);
+      layer('rocks').leave(share > 0 ? rocks : null, -2, ease(share));
       layer('rocks').shadows(rocks, 1 - ease(share));
     },
     /** The thing is whole again. */

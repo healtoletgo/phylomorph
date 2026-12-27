@@ -1,6 +1,6 @@
 import { createBellSound } from './bell-sound.js';
 
-// The bell: the seed's stone sounds, a light blooms on it, and one ring of light runs out over the land; where the ring
+// The bell: a stone sounds, a light blooms on it, and one ring of light runs out over the land; where the ring
 // meets the water, rings go out there. The sound is a bell of Bell & Silence, worked out from its
 // resonances with no recording (src/sound; meta/design/brought-forward.md).
 

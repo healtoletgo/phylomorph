@@ -7,14 +7,16 @@ import { createBell } from './bell.js';
 import { createBreathing } from './breathing.js';
 import { createClouds } from './clouds.js';
 import { createFalling } from './falling.js';
+import { LOW } from './growth.js';
+import { createHalos } from './halos.js';
 import { createLook } from './look.js';
+import { createMenu } from './menu.js';
 import { createMist } from './mist.js';
 import { createMoons } from './moons.js';
 import { createNight } from './night.js';
 import { createPeople } from './people.js';
 import { createPlants } from './plants.js';
 import { createRocks } from './rocks.js';
-import { createSeed } from './seed.js';
 import { createStones } from './stones.js';
 import { createWalking } from './walking.js';
 import { createWater } from './water.js';
@@ -47,7 +49,7 @@ const SHOWN = [
   [createWater],
   // (the lights of the upper air are nearer than the moon, and the clouds than they)
   [createMoons, createNight, createClouds],
-  [createRocks],
+  [createRocks, createHalos],
   [createWords],
   [createStones],
   [createPeople],
@@ -67,14 +69,14 @@ const AFTER = [
  * @param {() => boolean} gone whether the page has let the scene go: what is made then is taken away again
  */
 export function createLayers(target, gone) {
-  /** those laid, by name; not the seeds, which are many
+  /** those laid, by name; not the menus, which are many
    * @type {{[name: string]: any, plants?: any, water?: any, attention?: any, within?: any, becoming?: any}} */
   const made = {};
   /** when each layer that shows as the scene opens was made, ms from the page's start @type {Record<string, number>} */
   const came = {};
-  /** @type {Awaited<ReturnType<typeof createSeed>>[]} */
-  const seeds = [];
-  /** what each form opens into, and where, by the form @type {Map<any, {seed: Promise<typeof seeds[number]>, x: number, z: number}>} */
+  /** @type {Awaited<ReturnType<typeof createMenu>>[]} */
+  const menus = [];
+  /** what each form opens into, and where, by the form @type {Map<any, {plant: Promise<typeof menus[number]>, x: number, z: number}>} */
   const opened = new Map();
   /** @param {any} form @param {any} thing what it grows before: a thing that stands there, or a place @param {Scene} scene */
   async function open({ touched }, thing, scene) {
@@ -82,23 +84,24 @@ export function createLayers(target, gone) {
     const far = Math.hypot(x, z);
     if (far < 0.5)
       throw new Error('It stands where you are, with no room for a plant before it. Place it 1 m away or more.');
-    // (before a trunk, not before its crown)
-    const out = Math.min(0.6 * (thing.trunkWidth ? 0.1 * thing.height : (thing.width ?? 0)) + 0.3, far / 2);
+    // (out of what is lower than its first leaf; before a trunk, not before its crown)
+    const low = thing.height < LOW;
+    const out = low ? 0 : Math.min(0.6 * (thing.trunkWidth ? 0.1 * thing.height : (thing.width ?? 0)) + 0.3, far / 2);
     const foot = { x: x * (1 - out / far), z: z * (1 - out / far), touched };
-    const seed = await createSeed(target.light, scene, foot, false);
-    lay(seed);
-    seeds.push(seed);
-    return seed;
+    const plant = await createMenu(target.light, scene, foot);
+    lay(plant);
+    menus.push(plant);
+    return plant;
   }
   /** @param {any} form */
   async function letGo(form) {
-    const making = opened.get(form)?.seed;
+    const making = opened.get(form)?.plant;
     opened.delete(form);
     // (one that failed was told of at its touch)
-    const seed = await making?.catch(() => null);
-    if (!seed) return;
-    seeds.splice(seeds.indexOf(seed), 1);
-    target.removeLayer(seed);
+    const plant = await making?.catch(() => null);
+    if (!plant) return;
+    menus.splice(menus.indexOf(plant), 1);
+    target.removeLayer(plant);
   }
   /** @param {import('./light.js').Layer} layer */
   const lay = (layer) => (gone() ? layer.destroy() : target.addLayer(layer));
@@ -117,7 +120,7 @@ export function createLayers(target, gone) {
   return {
     made,
     came,
-    seeds,
+    menus,
     /** @param {string} name */
     layer(name) {
       if (!made[name])
@@ -128,31 +131,21 @@ export function createLayers(target, gone) {
     },
     // Everything of a stage asks for its programs at once, for a browser builds many in about the time of one.
     /** @param {Scene} scene */
-    shown: (scene) =>
-      Promise.all([
-        ...SHOWN.map((creates) => group(creates, scene)),
-        ...scene.things.seeds.map(async (/** @type {any} */ stone) => {
-          const form = scene.things.forms.find((/** @type {any} */ one) => one.path === stone.form);
-          const seed = await createSeed(target.light, scene, { ...stone, touched: form.touched });
-          lay(seed);
-          seeds.push(seed);
-          opened.set(form, { seed: Promise.resolve(seed), x: stone.x, z: stone.z });
-        }),
-      ]),
+    shown: (scene) => Promise.all(SHOWN.map((creates) => group(creates, scene))),
     /** What a form opens into, made the first time it is touched: it grows from the ground before what was touched. One that has
      * closed grows again where the form is touched next. @param {any} form @param {any} thing @param {Scene} scene */
     async opens(form, thing, scene) {
       const had = opened.get(form);
       if (had) {
-        const seed = await had.seed;
-        if (Math.hypot(had.x - thing.x, had.z - thing.z) < 1 || seed.growth.isOpen()) return seed;
+        const plant = await had.plant;
+        if (Math.hypot(had.x - thing.x, had.z - thing.z) < 1 || plant.growth.isOpen()) return plant;
         await letGo(form);
       }
-      const seed = open(form, thing, scene);
-      opened.set(form, { seed, x: thing.x, z: thing.z });
+      const plant = open(form, thing, scene);
+      opened.set(form, { plant, x: thing.x, z: thing.z });
       // (one that could not be made is tried again at the next touch)
-      seed.catch(() => opened.delete(form));
-      return seed;
+      plant.catch(() => opened.delete(form));
+      return plant;
     },
     /** Let go of what these opened into: they are no more. @param {(form: any) => boolean} stands */
     async close(stands) {

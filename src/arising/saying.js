@@ -1,6 +1,6 @@
 // @ts-check
 // A line of the language, said to the scene while it runs: `weather { mist = 0.6 }`, `moment { hour = 21 }`, or
-// `becoming { from = river; to = words { text = "home" } }`. It is any leaf a seed may have, and does what pressing that leaf
+// `becoming { from = river; to = words { text = "home" } }`. It is any leaf a menu may have, and does what pressing that leaf
 // does. Whoever says it is told what changes or begins, or what was wrong with it; and the answer is the
 // next line of the conversation (messages.js), after the line itself.
 //

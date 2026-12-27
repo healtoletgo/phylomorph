@@ -259,7 +259,7 @@ export const STATUS: Status[] = [
     id: 'practices-ten-breaths',
     feature: 'Ten breaths',
     state: 'built',
-    note: 'From the seed, or the Breathe button',
+    note: 'From the glowing stone, or the Breathe button',
     page: 'practices',
   },
   {
@@ -370,7 +370,7 @@ export const STATUS: Status[] = [
     id: 'runs-scenes-written-in-a',
     feature: 'Scenes written in a language',
     state: 'partial',
-    note: 'The land, the river, what stands there, the weather and what the seed offers are written in a scene file. How most things look is not',
+    note: 'The land, the river, what stands there, the weather and what the glowing stone offers are written in a scene file. How most things look is not',
     page: 'runs',
   },
   {
@@ -453,7 +453,7 @@ export const STATUS: Status[] = [
     id: 'runtime-writing-a-scene-in',
     feature: 'Writing a scene in the language',
     state: 'partial',
-    note: 'The land, the things on it, the weather and the seed’s leaves, in a scene file. Programmers build the graphs that draw sky and land in Rust',
+    note: 'The land, the things on it, the weather and the glowing stone’s leaves, in a scene file. Programmers build the graphs that draw sky and land in Rust',
     page: 'runtime',
   },
   {

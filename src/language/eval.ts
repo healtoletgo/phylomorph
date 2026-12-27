@@ -1931,9 +1931,8 @@ export interface World {
   /** the forms that say what a touch does: what each does, and where it is. What is drawn of one, or of a part
    * of one, names it by its path (`form`) */
   forms: { path: string; touched: Leaf; regions: Region[] }[];
-  /** the people the scene writes, and the seeds that open into leaves */
+  /** the people the scene writes */
   people: Person[];
-  seeds: Seed[];
   /** how high the Eye stands over the ground, metres, and how far north (degrees) the world lies */
   eyeHeight: number;
   latitude: number;
@@ -2008,11 +2007,6 @@ type Given =
   | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { breathing: { count: number; inhale: number; exhale: number } }
   | { menu: Leaf[] };
-export interface Seed {
-  x: number;
-  z: number;
-  form?: string;
-}
 /** a kind of flower of the meadow: how many petals, how wide one is for its length, how far they stand up (degrees),
  * the flower's width (m), its middle's share of that; its petals and its middle, each somewhere between two colours */
 export interface Flower {
@@ -2111,12 +2105,12 @@ const wrongIn =
 /** what a form gives for a member; nothing where an input is declared and nobody gave it a value */
 const given = (v: Obj, n: string, at: Span): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
 /** the prelude's forms that stand somewhere, by the form itself: whatever is made from one is that thing */
-const THINGS = ['rock', 'person', 'seed', 'plant', 'stir'] as const;
+const THINGS = ['rock', 'person', 'plant', 'stir'] as const;
 const thingForms = new WeakMap<Obj, (typeof THINGS)[number]>();
 const PIECES = ['strand', 'shoot'] as const;
 /** what a plant is drawn as: the prelude's forms, by the form itself */
 const pieceForms = new WeakMap<Obj, (typeof PIECES)[number]>();
-/** the prelude's forms a seed's leaf may be, by the form itself, beside what gives other values (values.js) */
+/** the prelude's forms a leaf may be, by the form itself, beside what gives other values (values.js) */
 const LEAVES = [
   'breathing',
   'becoming',
@@ -2313,8 +2307,8 @@ function placedIn(o: Obj, at: Span, path = '', from: Spot = EYE): { path: string
 /** Those that say what a touch does. One with no place is left out, and drawn.ts tells of it. */
 function formsOf(scene: Obj, at: Span): World['forms'] {
   const all = placedIn(scene, at);
-  // (a person is where they are now, and a seed is as large as its stone: neither has regions, nor has a group of them)
-  const alive = all.filter(({ v }) => ['person', 'seed'].includes(kindOf(v) ?? '')).map(({ path }) => `${path}.`);
+  // (a person is where they are now, and has no regions, nor has a group of them)
+  const alive = all.filter(({ v }) => kindOf(v) === 'person').map(({ path }) => `${path}.`);
   return all
     .filter(({ v }) => lookup(v, 'touched')?.expr)
     .flatMap(({ path, v, from, span }) => {
@@ -2586,7 +2580,6 @@ function thingOf(
   | { plant: Grown; trunkWidth: TrunkWidth; tries: Tries }
   | { rock: Omit<Rock, 'matter' | 'program'> }
   | { person: Person }
-  | { seed: Seed }
   | { stir: Stir }
   | undefined {
   const kind = kindOf(v);
@@ -2605,10 +2598,6 @@ function thingOf(
   };
   const { x, z } = stands();
   if (kind === 'person') return { person: personOf(v, path, x, z, at, wrong) };
-  if (kind === 'seed') {
-    if (!given(v, 'touched', at)) wrong('touched', 'touched, for it is there to be touched', 'touched = bell {}');
-    return { seed: { x, z } };
-  }
   if (kind === 'stir') return { stir: stirOf(v, x, z, at, wrong) };
   const number = numberOf(v, path, at);
   const height = metres('height', 'height = 1m');
@@ -3363,10 +3352,10 @@ function membersOf(
   if (given(of, 'touched', at))
     wrong('of', 'nothing touched in it: the population answers for them all', 'touched on the population itself');
   const thing = thingOf(of, `${path}.of`, v.members.get('of')?.span ?? at, { x: 0, z: 0 });
-  if (thing && ('person' in thing || 'seed' in thing || 'stir' in thing))
+  if (thing && ('person' in thing || 'stir' in thing))
     return wrong(
       'of',
-      `${written}; a person, a seed or a stir is written on its own`,
+      `${written}; a person or a stir is written on its own`,
       'part someone = person { ... } for each',
     );
   if (!thing) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
@@ -4051,7 +4040,6 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const stirs: Stir[] = [];
   const people: Person[] = [];
   const peopleForms: Obj[] = [];
-  const seeds: Seed[] = [];
   const forms = formsOf(scene, at);
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
@@ -4116,7 +4104,6 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
           people.push({ ...thing.person, ...touch });
           peopleForms.push(v);
         } else if ('stir' in thing) addStir(stirs, thing.stir, `${path}${n}`, own);
-        else if ('seed' in thing) seeds.push({ ...thing.seed, ...touch });
         else rocks.push(...rocksOf(v, [{ ...thing.rock, ...touch }], own, groundMatter));
         continue;
       }
@@ -4168,7 +4155,6 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     forms,
     people,
     words,
-    seeds,
     ...standsIn(scene, part, at),
     plants,
     populations,

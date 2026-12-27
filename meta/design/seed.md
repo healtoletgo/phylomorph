@@ -1,5 +1,7 @@
 # A seed that opens
 
+*Since 2026-12-27 there is no `seed`: the stone is a round form whose matter glows, and any form can open a menu ([no-seed.md](no-seed.md)). Where this page says `seed.js`, read `menu.js`.*
+
 *Since 2026-12-25 it is written `touched = menu { contents = […] }`, and anything can be touched: `changes.md`, step 3.*
 
 Shawn, 2026-12-23: "maybe a glowing rock on the ground or something that if you hit it [opens] up into a plant with leaves, translucent leaves that show through the sun ... and then you can interact with those things, and then they would grow out". From the early demos: docs/vegetation/study.html ("An organic interface") and docs/ink/guide.html (leaves that unroll, tip last). (Tulku)

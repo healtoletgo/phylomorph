@@ -433,15 +433,38 @@ function revolved(r, land) {
   }
   return data;
 }
+/** The ways to join its corners, the finest first: every so many of its rings, and of its sides. */
+const JOINED = [
+  { rings: 1, turn: 1 },
+  { rings: 4, turn: 1 },
+  { rings: 8, turn: 2 },
+  { rings: 8, turn: 4 },
+];
 function surfaceOf(rows) {
+  /** @type {number[]} */
   const triangles = [];
-  for (let i = 0; i < rows - 1; i++)
-    for (let j = 0; j < sides; j++) {
-      const a = i * sides + j,
-        b = i * sides + ((j + 1) % sides);
-      triangles.push(a, a + sides, b, b, a + sides, b + sides);
-    }
-  return { triangles, corners: rows * sides };
+  const parts = JOINED.map(({ rings, turn }) => {
+    const first = triangles.length;
+    // (both ends, and between them the first ring, the last, and every so many)
+    const used = Array.from({ length: rows }, (_, i) => i).filter(
+      (i) => i === 0 || i >= rows - 2 || (i - 1) % rings === 0,
+    );
+    for (const [n, i] of used.slice(0, -1).entries())
+      for (let j = 0; j < sides; j += turn) {
+        const [here, over] = [i * sides, used[n + 1] * sides];
+        const k = (j + turn) % sides;
+        triangles.push(here + j, over + j, here + k, here + k, over + j, over + k);
+      }
+    return { first, count: triangles.length - first };
+  });
+  return { triangles, corners: rows * sides, parts };
+}
+/** Which of them draws a round form so many pixels wide and high: the coarsest that strays under a third of a pixel from a circle,
+ * and whose rings are two pixels apart or less. */
+function joinedFor(wide, high, rings) {
+  const turns = Math.PI * Math.sqrt(wide / 2 / 0.6);
+  const close = (one) => sides / one.turn >= turns && (high * one.rings) / rings <= 2;
+  return Math.max(0, JOINED.findLastIndex(close));
 }
 function meshesOf(rocks) {
   // the rocks by the depth of their mesh, each depth's corners one run of the forms
@@ -453,8 +476,9 @@ function meshesOf(rocks) {
   }))
     .filter((m) => m.rocks.length > 0)
     .map((m) => {
-      const { ways, triangles, corners } = m.d > MAX_DEPTH ? surfaceOf(m.rocks[0].radii.length + 2) : icosphere(m.d);
-      const mesh = { ...m, ways, triangles, corners, first: corner, firstIndex: index };
+      const { ways, triangles, corners, parts } =
+        m.d > MAX_DEPTH ? surfaceOf(m.rocks[0].radii.length + 2) : icosphere(m.d);
+      const mesh = { ...m, ways, triangles, corners, parts, first: corner, firstIndex: index };
       corner += mesh.corners * m.rocks.length;
       index += triangles.length;
       return mesh;
@@ -475,6 +499,13 @@ function visibleMeshes(meshes, land) {
         draw: [m.triangles.length, 1, m.firstIndex, m.first + k * m.corners, instance++],
         box: [east - out, east + out, up - tall, up + tall, north - out, north + out],
         angle: Math.max(r.width, r.height) / Math.max(1e-3, Math.hypot(east, up, north) - out - tall),
+        parts: m.parts?.map(({ first, count }) => [
+          count,
+          1,
+          m.firstIndex + first,
+          m.first + k * m.corners,
+          instance - 1,
+        ]),
       };
       return land.hides(east, north, out, up + tall) ? [] : [rock];
     }),
@@ -579,6 +610,7 @@ export async function createRocks(
   const seedBuffer = made('Arising rock seed', Uint32Array.of(seed, 0, 0, 0), GPUBufferUsage.UNIFORM);
   const parting = made('Arising parting rocks', Uint32Array.of(seed, 1, 0, 0), GPUBufferUsage.UNIFORM);
   let leaving = null;
+  let left = 0;
   const withSeed = (buffer) =>
     device.createBindGroup({
       layout: seedLayout,
@@ -672,11 +704,12 @@ export async function createRocks(
       pass.setVertexBuffer(0, lot.forms);
       pass.setVertexBuffer(1, lot.instances);
       pass.setIndexBuffer(lot.indexBuffer, 'uint16');
-      for (const { r, draw, box, angle } of lot.standing())
+      for (const { r, draw, parts, box, angle } of lot.standing())
         if (angle >= pixel && !outside(...box)) {
           const goes = leaving?.has(r);
           if (goes) pass.setBindGroup(1, away);
-          pass.drawIndexed(...draw);
+          const size = angle / pixel / Math.max(r.width, r.height);
+          pass.drawIndexed(...(parts?.[joinedFor(r.width * size, r.height * size, r.radii.length)] ?? draw));
           if (goes) pass.setBindGroup(1, seedGroup);
         }
     }
@@ -687,10 +720,14 @@ export async function createRocks(
   }
   return {
     name: 'rocks',
-    leave(which, height) {
+    /** Draw these only so high, as they leave. @param {Set<any> | null} which @param {number} height @param {number} [share] how much of them has gone */
+    leave(which, height, share = 0) {
       leaving = which;
+      left = which ? share : 0;
       if (which) device.queue.writeBuffer(parting, 8, Float32Array.of(height));
     },
+    /** how much of a rock has gone, 0 to 1 @param {any} rock */
+    left: (rock) => (leaving?.has(rock) ? left : 0),
     /** Draw these rocks' shadows so much smaller. @param {Set<any>} which @param {number} size 0 to 1 */
     shadows(which, size) {
       for (const { inOrder, instances } of lots)

@@ -1,9 +1,9 @@
 import { allocator, compileWGSL } from './gpu.js';
-import { createGrowth, RISEN, SHOOT, TOP } from './growth.js';
+import { createGrowth, RISEN, SHOOT, TOP, UNDER } from './growth.js';
 import { focal, project } from './lens.js';
 import { breathIn, darkness } from './light.js';
 
-// A seed: a stone that glows on the ground and, pressed, grows a stem whose leaves are choices, each with its name in it.
+// A menu: a stem that grows from what was touched, whose leaves are choices, each with its name in it.
 // The leaves are those of the early studies (docs/vegetation/study.html, docs/ink/guide.html): they unroll base first and
 // tip last, a midrib and side veins stand dark against the sun, and the light behind comes through. How far each has grown
 // is growth.js's; here they are drawn, and the places a press is tried against are worked out as the shader has them.
@@ -18,9 +18,6 @@ const ACROSS = 10;
 /** the stem's: rings, and sides */
 const RISE = 28;
 const SIDES = 8;
-/** the stone's */
-const ROUND = 40;
-const DOWN = 20;
 /** a name's place in the picture of names, pixels; how many stand side by side; and how many sizes of it are kept */
 const ROW = [512, 160];
 const COLUMNS = 2;
@@ -28,7 +25,7 @@ const SIZES = 5;
 /** the share of a leaf its name is written along: from, and how much */
 const WRITTEN = [0.19, 0.66];
 
-/** The seed's own shaders, for the most leaves and stems its plant can have at once. */
+/** Its own shaders, for the most leaves and stems its plant can have at once. */
 const shaders = (most, tallest) => /* wgsl */ `
 struct Plant {
   foot: vec4f,     // on the ground, from the Eye (east, up, north); how far into a slow breath
@@ -236,50 +233,7 @@ struct Stalk {
   return glowing(colour, p.at, vec3f(1.0, 0.66, 0.2) * (0.55 * rise + thread) + plant.right.w * vec3f(0.02, 0.045, 0.01));
 }
 
-struct Stone { @builtin(position) clip: vec4f, @location(0) at: vec3f, @location(1) facing: vec3f, @location(2) p: vec3f }
-@vertex fn stone_vs(@builtin(vertex_index) id: u32) -> Stone {
-  let a = 6.283185307 * f32(id % ${ROUND + 1}u) / ${ROUND}.0;
-  let b = 3.14159265 * f32(id / ${ROUND + 1}u) / ${DOWN}.0;
-  let ball = vec3f(sin(b) * cos(a), cos(b), sin(b) * sin(a));
-  let uneven = 1.0 + 0.05 * sin(3.0 * ball.x + 1.0) + 0.04 * sin(4.0 * ball.z + 2.0 * ball.x);
-  let size = vec3f(0.215, 0.105, 0.165) * uneven;
-  var s: Stone;
-  s.at = stand(ball * size + UP * 0.035);
-  let n = normalize(ball / size);
-  s.facing = plant.right.xyz * n.x + UP * n.y + plant.toward.xyz * n.z;
-  s.p = ball;
-  s.clip = clipOf(s.at);
-  return s;
-}
-@fragment fn stone_fs(s: Stone) -> @location(0) vec4f {
-  let n = normalize(s.facing);
-  let colour = vec3f(0.115, 0.1, 0.09) * lightOn(n, max(dot(n, lightWay()), 0.0) * groundPast(s.at, max(s.at.y - plant.foot.y, 0.0)), 0.8, s.at);
-  // light in its cracks, and through it all round them
-  let q = s.p * 2.6;
-  let w = q + 0.55 * vec3f(sin(2.1 * q.y + 1.0), sin(1.9 * q.z), sin(2.3 * q.x + 2.0));
-  let crack = abs(sin(1.7 * w.x + 0.6) * sin(1.9 * w.z + 0.3) + 0.35 * sin(1.3 * w.y + w.x));
-  let px = pixelSize() * length(s.at) / 0.1;
-  let light = 1.0 - smoothstep(0.012, 0.06 + px, crack);
-  // closed, it pulses slowly; it glows steadily while the plant is up
-  let breath = mix(mix(0.2, 1.5, plant.foot.w), 1.3, plant.toward.w);
-  let own = vec3f(1.0, 0.63, 0.2) * breath * (0.9 * light + 0.22 * exp(-5.0 * crack) + 0.03);
-  return glowing(colour, s.at, own);
-}
-
-struct Halo { @builtin(position) clip: vec4f, @location(0) p: vec2f }
-@vertex fn halo_vs(@builtin(vertex_index) id: u32) -> Halo {
-  let p = vec2f(f32(id & 1u), f32(id >> 1u)) * 2.0 - 1.0;
-  var h: Halo;
-  h.p = p;
-  // (drawn nearer along the same rays, so that the ground before the stone does not cut it off)
-  h.clip = clipOf((stand(vec3f(0.0, 0.1, 0.0)) + plant.right.xyz * p.x * 1.1 + UP * p.y * 0.6) * 0.7);
-  return h;
-}
-@fragment fn halo_fs(h: Halo) -> @location(0) vec4f {
-  let r = dot(h.p, h.p);
-  let light = max(exp(-4.5 * r) - 0.0111, 0.0) * mix(mix(0.12, 1.3, plant.foot.w), 0.8, plant.toward.w) * mix(0.3, 0.62, plant.right.w);
-  return vec4f(vec3f(1.0, 0.62, 0.2) * light, 0.0);   // added to what is there
-}`;
+`;
 
 /** The names as a picture, in sizes each half the last. */
 function writeNames(device, gpu, names) {
@@ -351,7 +305,7 @@ function gridOf(along, across) {
 
 /** Where a plant is on the screen: what a press finds, and the view that holds it all. `up` and `hidden` are the land's
  * word on it, asked each time. */
-function reachOf({ east, north, right, toward, away, up, hidden, growth, stone: shows }) {
+function reachOf({ east, north, right, toward, away, up, hidden, growth }) {
   // What a press finds. The leaves are where the shader has them, without the wind and the last of the roll.
   /** the place, from the Eye, of a place on the plant: its own right, up and toward */
   const stand = ([r, y, t]) => [east + right[0] * r + toward[0] * t, up() + y, north + right[2] * r + toward[2] * t];
@@ -385,18 +339,14 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth, stone: 
       return [{ shown: s, points, middle, half: (0.5 * s.width * scale) / Math.hypot(...stand(s.at)) }];
     });
   }
-  const stoneOn = (v, w, h) => {
-    const middle = project(v, stand([0, 0.05, 0]), w, h);
-    return middle && { middle, half: (0.2 * focal(v, w, h)) / Math.hypot(east, up(), north) };
-  };
   const toLine = ([x, y], [ax, ay], [bx, by]) => {
     const [dx, dy] = [bx - ax, by - ay];
     const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(x - ax - t * dx, y - ay - t * dy);
   };
   /**
-   * What is under a point of the picture: a leaf, the stone, or nothing. `finger` is the least reach of either, pixels.
-   * @returns {import('./growth.js').Shown | 'stone' | null}
+   * The leaf under a point of the picture, or null. `finger` is its least reach, pixels.
+   * @returns {import('./growth.js').Shown | null}
    */
   function find(v, w, h, x, y, finger) {
     if (hidden()) return null;
@@ -407,16 +357,12 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth, stone: 
         Math.min(toLine([x, y], points[0], points[1]), toLine([x, y], points[1], points[2])) / Math.max(half, finger);
       if (d < least) [best, least] = [shown, d];
     }
-    if (best) return best;
-    const stone = shows && stoneOn(v, w, h);
-    return stone && Math.hypot(x - stone.middle[0], y - stone.middle[1]) < Math.max(stone.half, finger)
-      ? 'stone'
-      : null;
+    return best;
   }
   /** The view that holds the whole plant as it will stand. */
   function frame(w, h) {
     const { left, right: end, top } = growth.room();
-    // (its stone stands clear of the line one writes in, at the foot of the picture)
+    // (its foot stands clear of the line one writes in, at the foot of the picture)
     const under = 0.12 + 0.13 * top;
     const tall = top + 0.18 + under;
     const aside = 0.5 * (left + end);
@@ -435,23 +381,16 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth, stone: 
 }
 
 /**
- * What a thing opens into when it is touched, as a layer of the picture, and what a press finds on it: a stem with leaves, and for a
- * seed its stone. It rests while the scene's clock is held.
+ * What a form opens into when it is touched, as a layer of the picture, and what a press finds on it: a stem with leaves. It rests while the scene's clock is held.
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
- * @param {{x: number, z: number, touched: import('./growth.js').Leaf}} seed things.json's, in Landfall's coordinates
- * @param {boolean} [stone] whether it is a seed: the plant of another thing has no stone
+ * @param {{x: number, z: number, touched: import('./growth.js').Leaf}} foot where it grows, in Landfall's coordinates, and what it is the menu of
  */
-export async function createSeed(
-  { device, code, layout, group, formats, depth, stats, pictureValues },
-  scene,
-  seed,
-  stone = true,
-) {
+export async function createMenu({ device, code, layout, group, formats, depth, stats, pictureValues }, scene, foot) {
   const still = () => scene.still() || scene.wind.held !== null;
   const gpu = allocator(device, stats);
-  const leaves = seed.touched.menu ?? [];
+  const leaves = foot.touched.menu ?? [];
   const growth = createGrowth(leaves);
-  const [east, north] = [seed.x, -seed.z];
+  const [east, north] = [foot.x, -foot.z];
   const away = Math.hypot(east, north);
   const right = [north / away, 0, -east / away];
   const toward = [-east / away, 0, -north / away];
@@ -460,12 +399,12 @@ export async function createSeed(
   /** the leaf under the pointer or the focus: it holds still, and is lighter */
   let held = /** @type {import('./growth.js').Leaf|null} */ (null);
 
-  // (a seed that opens nothing has no leaves, and a buffer needs room for one)
+  // (a buffer needs room for one)
   const most = { leaves: Math.max(1, growth.most.leaves), stems: growth.most.stems };
-  const module = await compileWGSL(device, 'Arising seed', code + shaders(most.leaves, most.stems));
+  const module = await compileWGSL(device, 'Arising menu', code + shaders(most.leaves, most.stems));
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
-    label: 'Arising seed',
+    label: 'Arising menu',
     entries: [
       ...[0, 1, 2].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: {} })),
       { binding: 3, visibility: FRAGMENT, texture: {} },
@@ -475,7 +414,7 @@ export async function createSeed(
   const values = [16, EACH * most.leaves, EACH_STEM * most.stems].map((n) => new Float32Array(n));
   const [plantValues, leafValues, stemValues] = /** @type {[Float32Array, Float32Array, Float32Array]} */ (values);
   const buffers = values.map((v) =>
-    gpu.buffer({ label: 'Arising seed', size: v.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+    gpu.buffer({ label: 'Arising menu', size: v.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
   );
   const names = writeNames(device, gpu, growth.names);
   const bound = device.createBindGroup({
@@ -494,35 +433,32 @@ export async function createSeed(
       },
     ],
   });
-  const meshes = { leaf: gridOf(ALONG, ACROSS), stem: gridOf(RISE, SIDES), stone: gridOf(DOWN, ROUND) };
+  const meshes = { leaf: gridOf(ALONG, ACROSS), stem: gridOf(RISE, SIDES) };
   const all = Uint16Array.from(Object.values(meshes).flat());
   const indexBuffer = gpu.buffer({
-    label: 'Arising seed triangles',
+    label: 'Arising menu triangles',
     size: all.byteLength + (all.byteLength % 4),
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(indexBuffer, 0, all.length % 2 ? Uint16Array.from([...all, 0]) : all);
-  const starts = { leaf: 0, stem: meshes.leaf.length, stone: meshes.leaf.length + meshes.stem.length };
+  const starts = { leaf: 0, stem: meshes.leaf.length };
 
-  const add = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   /** @type {Map<string, GPURenderPipeline>} */
   const pipelines = new Map();
   const building = formats.flatMap((format) =>
-    ['leaf', 'stem', 'stone', 'halo'].map(async (part) => {
-      const soft = part === 'halo';
+    ['leaf', 'stem'].map(async (part) => {
       pipelines.set(
         `${part} ${format}`,
         await device.createRenderPipelineAsync({
-          label: `Arising seed, ${part} ${format}`,
+          label: `Arising menu, ${part} ${format}`,
           layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
           vertex: { module, entryPoint: `${part}_vs` },
           fragment: {
             module,
             entryPoint: `${part}_fs`,
-            targets: [soft ? { format, blend: { color: add, alpha: add } } : { format }],
+            targets: [{ format }],
           },
-          primitive: { topology: soft ? 'triangle-strip' : 'triangle-list' },
-          depthStencil: soft ? depth.blended : depth.solid,
+          depthStencil: depth.solid,
         }),
       );
       stats.pipelineBuilds++;
@@ -576,30 +512,22 @@ export async function createSeed(
     pass.drawIndexed(meshes[part].length, count, starts[part]);
   }
 
-  const reached = reachOf({ east, north, right, toward, away, up: () => up, hidden: () => hidden, growth, stone });
+  const reached = reachOf({ east, north, right, toward, away, up: () => up, hidden: () => hidden, growth });
 
   return {
-    name: 'seed',
+    name: 'menu',
     prepare,
     solid(pass, format) {
       if (hidden) return;
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
       pass.setIndexBuffer(indexBuffer, 'uint16');
-      drawPart(pass, format, 'stone', Number(stone));
       drawPart(pass, format, 'stem', stemCount);
       drawPart(pass, format, 'leaf', leafCount);
     },
-    blended(pass, format) {
-      if (hidden || !stone) return;
-      pass.setPipeline(pipelines.get(`halo ${format}`));
-      pass.setBindGroup(0, group);
-      pass.setBindGroup(1, bound);
-      pass.draw(4);
-    },
     setLand(land) {
-      // (a stem starts on the stone, and with none it starts in the ground)
-      up = land.height(east, north) - land.eye - (stone ? 0 : TOP + 0.03);
+      // (it starts in the ground, and comes up through what is low)
+      up = land.height(east, north) - land.eye - (TOP + UNDER);
       hidden = land.hides(east, north, 0.7, up + 2.2);
     },
     destroy() {
@@ -607,9 +535,9 @@ export async function createSeed(
       gpu.free(names);
     },
     growth,
-    ...{ stone, touched: seed.touched },
-    /** where its stone is, from the Eye */
-    home: () => [east, up + 0.1, north],
+    touched: foot.touched,
+    /** where it grows from, from the Eye: a little over the ground */
+    home: () => [east, up + TOP + UNDER + 0.1, north],
     ...reached,
     /** @param {import('./growth.js').Leaf|null} leaf */
     hold(leaf) {

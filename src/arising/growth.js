@@ -1,15 +1,18 @@
 // @ts-check
 import { smooth } from './curves.js';
 
-// How a seed's plant stands at a moment: its stem, the shoots out of its side, and each leaf's place, how far it has
-// unrolled, and how much of its name is written. seed.js draws what is worked out here, and a press is tried against the same leaves.
+// How a menu's plant stands at a moment: its stem, the shoots out of its side, and each leaf's place, how far it has
+// unrolled, and how much of its name is written. menu.js draws what is worked out here, and a press is tried against the same leaves.
 // Leaves stand to the two sides of the stem and face the Eye, so that they can be read. Metres; the plant's own axes are
 // the Eye's right (`right`), up, and toward the Eye.
 
-/** the first stem's first leaf over its foot, and one leaf over the next; the stone's top, where the first stem starts */
+/** the first stem's first leaf over its foot, and one leaf over the next; where the first stem starts */
 const FIRST = 0.3;
 const STEP = 0.19;
 export const TOP = 0.1;
+/** how far under the ground that is, and what is low enough for its leaves to come out over it: it grows through that */
+export const UNDER = 0.03;
+export const LOW = FIRST - UNDER;
 export const LEAF = { length: 0.54, width: 0.27, lift: 0.36 };
 /**
  * A shoot runs out from the side of its stem, where its leaf was, and turns up clear of the leaves on both: how far out,
@@ -34,7 +37,7 @@ const own = (a, b) => {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-/** how far a stem strays at a height: a little to the right, a little toward the Eye (seed.js has the same in WGSL) */
+/** how far a stem strays at a height: a little to the right, a little toward the Eye (menu.js has the same in WGSL) */
 const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(1.7 * y)];
 
 /**
@@ -42,7 +45,7 @@ const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(
  *   breathing?: import('./breathing.js').Breathing,
  *   menu?: Leaf[]}} Leaf
  * @typedef {{leaves: Leaf[], under: Stem|null, from: Leaf|null, foot: [number, number], side: number, long: number, grown: number,
- *   wanted: boolean, open: number}} Stem `under` is the stem it grows from, and `from` the leaf there (null: the stone);
+ *   wanted: boolean, open: number}} Stem `under` is the stem it grows from, and `from` the leaf there (null: what was touched);
  *   `foot` is where it starts, right and up, before it strays; `side` the way it runs out, 0 for straight up; `long` its
  *   length; `grown` 0 to 1; `open` the leaf a shoot has grown from (-1: none)
  * @typedef {{leaf: Leaf, stem: Stem, index: number, row: number, at: number[], side: number, lift: number, turn: number,
@@ -51,7 +54,7 @@ const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(
 
 /** How far along a stem its leaf stands. @param {Stem} stem @param {number} index */
 const nodeOf = (stem, index) => (stem.side ? SHOOT.long + 0.05 : FIRST) + STEP * index;
-/** A place along a stem before it strays: right, and up (seed.js has the same in WGSL).
+/** A place along a stem before it strays: right, and up (menu.js has the same in WGSL).
  * @param {{foot: [number, number], side: number}} stem @param {number} s metres along it @returns {[number, number]} */
 function along({ foot: [right, up], side }, s) {
   if (!side) return [right, up + s];
@@ -101,7 +104,7 @@ export function createGrowth(leaves) {
         close(over);
       }
   }
-  /** Grow the plant out of the stone, or draw all of it back in. */
+  /** Grow the plant, or draw all of it back in. */
   function toggle() {
     const [first] = stems;
     if (!first) return add(leaves, null, 0);

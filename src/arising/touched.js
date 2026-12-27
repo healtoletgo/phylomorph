@@ -9,7 +9,7 @@ import { wideOf } from './room.js';
 
 const GRASS = 1.1; // metres over the land that a blade beside a trunk may reach
 const ROCK = 0.8; // of a rock's width, how far from its middle its shape may reach, as it leans
-const TRUNK = 0.06; // of a tree's height, how far from its middle its trunk and roots may be
+export const TRUNK = 0.06; // of a tree's height, how far from its middle its trunk and roots may be
 const LEANS = 1.25; // times its half width, how far out a branch may reach
 
 /** A form that says what a touch does. What is drawn of it, or of a part of it, names it by its path.
@@ -17,7 +17,7 @@ const LEANS = 1.25; // times its half width, how far out a branch may reach
  * the water and the land that are its own */
 
 /** All that stands. @param {any} world things.json's */
-export const standing = ({ seeds, rocks, plants, words, people }) => [seeds, rocks, plants, words, people].flat();
+export const standing = ({ rocks, plants, words, people }) => [rocks, plants, words, people].flat();
 
 /**
  * @param {{people: any[], rocks: any[], plants: any[], looks?: any[], words?: any[]}} things things.json's
