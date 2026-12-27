@@ -37,7 +37,7 @@ export const movedTo = (query) => (FIRST.some((id) => query.has(id)) ? `../arisi
 /** @typedef {ReturnType<typeof readScene>} Scene */
 /** (when and where it opens is the scene's own to say: mountains.js) @param {URLSearchParams} query @param {string} [hash] */
 export function readScene(query, hash = '') {
-  const lens = query.has('canvas') ? { lens: 'canvas', fov: 78 } : { lens: 'perspective', fov: 57 };
+  const lens = query.has('canvas') ? { lens: 'canvas', fov: 78 } : { lens: 'perspective', fov: 60 };
   return {
     ...scene,
     view: { sun: null, ...lens, ...readView(hash) },

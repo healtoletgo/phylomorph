@@ -416,11 +416,13 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth, stone: 
   /** The view that holds the whole plant as it will stand. */
   function frame(w, h) {
     const { left, right: end, top } = growth.room();
-    const tall = top + 0.3;
+    // (its stone stands clear of the line one writes in, at the foot of the picture)
+    const under = 0.12 + 0.13 * top;
+    const tall = top + 0.18 + under;
     const aside = 0.5 * (left + end);
     const far = Math.hypot(away, up());
     const reach = Math.min(w / (end - left + 0.4), h / tall) * 0.94; // pixels a metre
-    const middle = up() + 0.5 * tall - 0.12;
+    const middle = up() + 0.5 * tall - under;
     return {
       pan: (Math.atan2(east + right[0] * aside, north + right[2] * aside) * 180) / Math.PI,
       tilt: (Math.atan2(middle, away) * 180) / Math.PI,

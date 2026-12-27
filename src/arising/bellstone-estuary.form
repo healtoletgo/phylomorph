@@ -532,7 +532,7 @@ world {
 
   // A seed in the grass beside them: pressed, it opens into leaves.
   part opener = seed {
-    where = @17°/7.7m
+    where = @14.5°/6.9m
     touched = menu { contents = [
       tour,
       menu { name = "Places"; contents = [summit, hillside, riverValley, coastView, refuge] },
@@ -624,7 +624,7 @@ world {
 
   // Where the eye turns; these never move it.
   views = [
-    view { name = "Framed saddle"; pan = 9°; tilt = 6.5°; fov = 40° },
+    view { name = "Framed saddle"; pan = 9°; tilt = 5.5°; fov = 40° },
     inClearing,
     closeBy,
     nightSky,

@@ -20,7 +20,7 @@ at once and hard, ahead of the rest of the unification. Read it whole, then buil
 2. **The clearing, the quiet opening, scores first in the menu:** built and live. Shawn hasn't judged it yet.
 3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
 4. **How thoughts look**, for captions.
-5. **The tour:** a first cut is live, with no captions. What it lacks is listed in its part of that page.
+5. **The tour (asked first, 27 December, second time):** the first cut left him flat. He wants a story with captions, faster, under 90 s, cut to the breath in beats, bells in sequence, far more happening at once, spectacular and dramatic.
 
 Then the unification goes on: what is left is at the end of that page. TypeScript is decided; the working Rust stays. Painted waves:
 `meta/design/painted-waves.md`; populations: `grasses.md`, `meadow.md`; matter and glow: `glow-and-lines.md`.
@@ -38,7 +38,7 @@ limit on showing an added form. Keep `/forms/` true.
 
 ## Waiting for Shawn
 
-- The new opening, on his iPhone: the person, the stone, the clearing's edge, the trees. And the tour's first cut: which moments earn their seconds.
+- The opening again: he liked it better, but the text box hid the person, and the plant's leaves went behind them.
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

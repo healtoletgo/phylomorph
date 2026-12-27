@@ -20,7 +20,7 @@
   "moons": 1,
   "poses": ["lotus"],
   "views": [
-    { "name": "Framed saddle", "pan": 9, "tilt": 6.5, "fov": 40 },
+    { "name": "Framed saddle", "pan": 9, "tilt": 5.5, "fov": 40 },
     { "name": "The clearing", "pan": 10, "tilt": 0, "fov": 50 },
     { "name": "Someone, close by", "pan": 4.5, "tilt": -6, "fov": 19 },
     { "name": "The high sky", "pan": 243, "tilt": 17, "fov": 78 },
