@@ -1,6 +1,7 @@
 // The movement library's one command (meta/design/movement-library.md).
 import { fetchAll } from './fetch.ts';
 import { readAll } from './read.ts';
+import { show } from './show.ts';
 import { DATABASES, type Database } from './sources.ts';
 
 const databases: Record<string, Database> = DATABASES;
@@ -17,6 +18,10 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
   read: {
     does: 'read a source’s files into takes: cmu, stances, videos',
     run: readAll,
+  },
+  show: {
+    does: 'serve the library’s page to this machine: show [port]',
+    run: show,
   },
 };
 const [verb, ...rest] = process.argv.slice(2);
