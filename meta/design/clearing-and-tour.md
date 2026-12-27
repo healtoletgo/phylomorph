@@ -1,0 +1,117 @@
+# The clearing, the stone and the tour
+
+*Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Nothing here is built yet.
+“Asked” is his. “Suggested” is Claude's, and may be changed.*
+
+**The aim.** Arising is a beautiful place one enters, looks about in and touches a little. A tour, begun by choice, then shows that it
+is a dream. All of it is made of parts any scene can use.
+
+## 1. One breath
+
+**Asked.** There is one breath in the scene, the person's own. While a guided breathing runs, everything that breathes follows it.
+Another being's breath may come some day; not now.
+
+**Today.** `breathNow()` in `painted.ts` and `breath` in `seed.js` (`prepare`) each work out a 9 s breath from a clock. `breathing.js`
+has its own, with its wind and sound. `heart` has a `coherence` with the breath: look at what it follows.
+
+**Done when** one place says how full the breath is, all of these read it, and `spot.breath` follows “Ten breaths”. Suggested: it eases
+from the slow breath into the guided one and back, with no jump.
+
+## 2. The clearing
+
+**Asked.**
+- The opening view has the person larger, because they and what is round them are nearer the eye.
+- The person and the glowing stone share one small bare clearing, so the eye goes to both.
+- The grass gets shorter toward its edge. It is no sudden hole in tall grass, and nobody seems to stand waist-deep.
+- A few boulders are set round it with care. The big ones there now are good.
+- Trees near the person are smaller. Massive ones stay, further off.
+- The other views are looked at too. What the tour can turn on may be off when the scene opens.
+- The scene no longer begins with “Three breaths”. The yoga goes on, looping.
+
+**Today** (`bellstone-estuary.form`; opening picture looked at, 1400x900). The person is at `@6°/19.5m`, about a thirteenth of the
+picture high. `groveNearTrunk`, an 11.5 m pine 7.5 m from the eye, fills the left third. `northFrameRight` hides half of the word
+“here”. The stone, `opener` at `@20.5°/18m`, can't be seen for grass and flowers: only its glow. `playing` has the yoga and “Three
+breaths”. The bare ground by the person seems to be the pines' needles, not a clearing: check before relying on it.
+
+**Suggested.** The person at 8 to 10 m, the stone 1.5 to 2 m from them. Height and bareness of the grass come from a field over the
+ground, as `where` and `edge` do now, so any meadow can have a clearing; wild flowers thin with it. Moving the person moves the shadows,
+rests and views that name them: search for `someone`.
+
+**Done when** at the phone's shape and the desktop's, by day and by night, one sees the person first and the stone second.
+
+## 3. There is no seed
+
+**Asked.** The form `seed` goes, and so does the name. What it does is put together from parts that work anywhere:
+
+| What it does now | What it becomes |
+|---|---|
+| a stone with glowing cracks | a `rock` with an ordinary matter: `glow`, `cracks`, `spot.breath` |
+| pressing it | `touched`, which any form has |
+| a bell, then a plant grows | a score: a touch may ring a bell, grow a plant, or both |
+| a stem with leaves | an ordinary plant, which can grow anywhere, out of a rock too |
+| leaves spread to be read | a way for any plant's shape to lay itself out: every leaf in sight and facing the eye, as a tree diagram is |
+| words on leaves | a leaf of any plant can bear words |
+| choosing a leaf | a leaf can have `touched` |
+| a leaf that opens into more | a touched leaf can replace itself with another subtree |
+
+Each works without the others: a tree whose leaves can be touched; a plant laid out this way that answers nothing; leaves with words
+and no touch. Today's general look is kept, and the parts are extended until they reach it.
+
+**Today.** `seed.js` (608 lines), `growth.js` (189), `choices.js` (267); `seed` and `menu` in `prelude.form`; `answers.js` (`touched`,
+`formsOf`); a score can hold a `bell`. Written up in `meta/design/seed.md`, `processes.md`, `world-that-answers.md`. The breathing's drop
+and the page's bell start “at the nearest seed” (`play.js`): they need another way to say where.
+
+**Also.** `seed` as a number for chance keeps the word, which then has one meaning. Decide what `menu` becomes. The whole goes
+through Orin, on paper, before it is built. The pieces are likely: the stone's matter (then its hand-written cracks are deleted), the
+shape, words on leaves, touch on leaves, replacing a leaf, the score, and deleting the old files last.
+
+**Done when** `seed.js` is gone, no form is called `seed`, and one line typed into the page puts words and touch on a birch's leaves.
+
+## 4. Scores in the page's menu
+
+**Asked.** The scene's scores are listed in the main menu, as one of the first things there. The tour is among them, and so are the
+breaths.
+
+**Today.** `viewer.js` (about 495) already lists them, after the day's choices, the world's own ones first. Suggested: a heading of their
+own at the top, the scene's own first, the tour the first of all.
+
+## 5. The tour
+
+**Asked.** A score, part of the scene, begun from a leaf of the stone's plant or from the menu. It turns the view, changes day and night,
+and shows what Phylomorph can do: what Shawn has been given to type, played instead. Forms grow and shrink, glow, move and are touched.
+It has captions: thoughts that appear on the screen, made beautiful, which may mean showing thoughts another way. It is not a
+story, but it holds together, and one part leads to the next. It wastes none of the viewer's time or attention: often several
+features at once, wide in range, never boring, spectacular and fun. Some ink that belongs to the camera is part of it (the breaths' own
+circle needn't be). It uses the meadow and the mountains, and ends with one knowing that this is a dream.
+
+**Suggested.**
+- About 90 seconds, in 8 to 10 moments of 6 to 12 s, each with one caption of a few words.
+- A first line of moments: the person breathes and the stone breathes with them; a touch, and rings run through grass and river alike;
+  a plant grows from the stone; a birch lights up; the day turns to night in one sweep; the cracks brighten as five moons rise;
+  meridians show in the person; they part into stars; ink draws round the view, then the picture turns to ink and back; dawn, the bell,
+  and all as it was. Write the script on paper first, then cut what doesn't earn its seconds.
+- What a score lacks, so far as is known: a view that glides, a value that changes over a time, captions with a time. Look at what
+  `score`, `moment`, `passing` and `words` do first. New words go through Orin.
+- Anyone can stop it at once, and touching or turning the view takes it back. The scene is then as they left it. With movement off, it
+  says so and shows still moments.
+- Things of the camera don't zoom with the scene (his ruling, 26 December). No crossfades.
+
+**Done when** it has been watched whole on film, by the lead and by a critic, with no pause or jump at any join, and it keeps up with
+the frame on the Mac. Shawn judges it on his iPhone.
+
+## Order
+
+1. One breath (small). 2. The clearing, the quiet opening and the menu's list: seen at once, and today's seed can simply be moved. 3. No
+seed. 4. How thoughts look. 5. The tour, using all of it. Publish after each.
+
+## After these: what is left of the unification
+
+In his order (26 December), each deleting the old way as it goes:
+
+- **Light and matter**, the rest: glow and matter by the spot on grass, flowers, words and the ground (then `steeper` and `higher` on
+  everything, and a mountain with glowing lines); snow or moss on top of any form; the halo; meridians and travelling light
+  (`glow-and-lines.md`). A glowing tree's picture in the water is unlit, and a fallen leaf doesn't glow.
+- **Land**: a second river. **Sky**: sun, moon, stars and clouds. **Water**: river and sea as one. **People** added while the scene
+  runs. Then the old code goes.
+- Small ones: two roughnesses can't be mixed; leaves have no `spot.where`; a meadow's `spacing` is 7 cm only; drifts cover only the
+  whole meadow; a sown grass can't have its own `transmission` or roughness.

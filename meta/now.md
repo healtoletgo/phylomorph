@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after the meadow became a population.
+**Written by** Claude, 2026-12-27, on `main`, handing over to a fresh session. Glow is live (`302c3a10`); nothing is half done.
 
 ## The goal
 
@@ -13,20 +13,23 @@ moves at a time, and each move deletes the old way.
 
 ## Next
 
-Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README.md`) are done. Still to mend, the review's plain faults that need no choice: sound that stops without a
-word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
+**Start here: [`meta/design/clearing-and-tour.md`](design/clearing-and-tour.md).** Shawn asked for all of it on 27 December, to be pursued
+at once and hard, ahead of the rest of the unification. Read it whole, then build in this order, publishing after each:
 
-**The trial is live (step 3):** what plants, rocks and people are of is said in the language, which writes the graphics code (`later.ts`; `meta/history/2026-12-26-lean-and-loud/trial.md`).
-**TypeScript it is (Shawn, 2026-12-26):** the language, the page and the drawing. The Rust that works stays.
-Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
-one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
-Live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one: its rings run
-through grass as through water.
-**`population { of = poppy }`**, and of a grass, up to 4 of each,
-in the file or typed (`meta/design/grasses.md`). The meadow is one too, and `grass` is one tuft (`meta/design/meadow.md`).
-**His yes, 26 December, to all of these in order:** glow, lines, halo and matter on top, on every form (`glow-and-lines.md`; cracks, mixed matters, named parts and glow are in for rocks, plants and people; next the seed's stone, then grass, flowers, words and ground); land; sky; water; people and seeds; delete the old. `damping` is left, by his word.
+1. **One breath** for everything in the scene; a guided breathing leads it.
+2. **The clearing:** the person nearer and larger, the glowing stone beside them, short grass round both, smaller trees near. The scene
+   opens without “Three breaths”; the yoga stays. Scores are listed first in the page's menu.
+3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
+4. **How thoughts look**, for captions.
+5. **The tour:** a short, scripted, spectacular score that shows what Phylomorph can do.
 
-**Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
+Then the unification goes on: what is left is at the end of that page. TypeScript is decided; the working Rust stays. Painted waves:
+`meta/design/painted-waves.md`; populations: `grasses.md`, `meadow.md`; matter and glow: `glow-and-lines.md`.
+
+Still to mend, needing no choice: sound that stops without a word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time
+limit on showing an added form. Keep `/forms/` true.
+
+**Paused:** new features besides these, and the standing loop (`loop-toward-the-vision`).
 
 ## What is known
 
