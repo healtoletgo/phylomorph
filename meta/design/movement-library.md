@@ -59,7 +59,32 @@ to any pose in it, and the webcam.
   and accelerations stay in the range the recordings show.
 - Contacts, in centimetres: what touched in the take and does not on our body.
 
-The numbers cannot say that it moves like a person. Shawn's eye does.
+
+## What people's movement teaches
+
+Shawn, 27 December: that it looks human can be more than his judgement. Many recordings show general truths of how people move, and
+these both drive our made movements and measure them. Each one below is a question put to the recordings, not a fact taken as known. It
+is kept only if it holds in people it was not learned from, and it is kept as a range, by kind of movement, since tai chi and a karate
+strike do not move alike.
+
+- **Time:** how long a move takes for how far it goes, and how its speed rises and falls.
+- **Order:** which part starts first (eyes and head, hips, trunk, arm, hand), and by how much.
+- **Together:** which joints turn together, and so how few patterns make most poses and moves.
+- **Path:** how much a hand's or foot's way curves, and how it slows where it curves.
+- **Weight:** where the body's centre is over the feet, and that it goes over one before the other lifts.
+- **Steps:** how high, how long and how fast a foot goes, and that a planted one stays.
+- **Stillness:** how much a person who holds a pose still sways and breathes.
+- **Smoothness:** how much the movement jerks, for its length and size.
+
+**To drive:** a made move takes its time, order, path and weight from what was learned for a move like it.
+
+**To measure:** leave some people out of all the learning. Make the moves they made, from the same start to the same end, and
+compare ours with theirs on each truth. Two real people differ too: how far apart they are is the yardstick, and ours is good when
+it is no further from a person than another person is. Then try to tell ours from theirs with a small classifier that sees neither names nor
+sources. Near half right means that it cannot. A measure that drives a move cannot be the only one that judges it, so some are kept
+for judging alone. Recorded moves go through the same retargeting first, or it would learn to spot our body and not our movement.
+
+Numbers find what is wrong and where. Shawn still says whether it is beautiful.
 
 ## Open
 
