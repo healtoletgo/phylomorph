@@ -1,4 +1,5 @@
 import { createBlades } from './blades.js';
+import { buildInTurns } from './builds.js';
 import { createCover } from './cover.js';
 import { createFloor, createMask, createReach, DEPTH, FORMAT } from './depth.js';
 import { allocator, compileWGSL, readTexture } from './gpu.js';
@@ -18,6 +19,7 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
   if (!adapter) throw new Error('Sky draw could not find a WebGPU adapter.');
   const timestamp = adapter.features.has('timestamp-query');
   const device = await adapter.requestDevice({ requiredFeatures: timestamp ? ['timestamp-query'] : [] });
+  const turns = buildInTurns(device);
   const { vendor, architecture, device: deviceName, description } = adapter.info ?? {};
   const info = { vendor, architecture, device: deviceName, description };
   device.addEventListener('uncapturederror', ({ error }) =>
@@ -29,6 +31,7 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
   });
   try {
     const renderer = await setup(device, info, canvas, code, uniforms, landSpec, fail);
+    renderer.stats.turns = turns;
     return {
       ...renderer,
       device,
