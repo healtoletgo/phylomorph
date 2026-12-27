@@ -8,6 +8,9 @@
 // share of the light behind that comes through, 0 to 1. The colour may be a range, `one..another`: each plant and each
 // rock is somewhere between the two. A plant's foliage or plume lets some colours by more than others, so its
 // transmission may be a colour, or a range of either. All else takes one colour and a plain transmission.
+// Its `glow` is the light it gives off, a colour, or a number for white: 1 is as bright as the screen goes, at
+// midnight as at noon, and it lights nothing round it yet. A rock, a plant, skin and clothes can glow. A function of
+// the spot can have it follow the breath, or lie along cracks.
 // A form that says nothing is plain grey stuff.
 let plain = matter { color = color(0.5, 0, 0°, 1); roughness = 0.5 }
 // The land's three matters (Terrain's materials, the grass's colour seen from far, the rock's blue grey, the snow)
@@ -288,7 +291,8 @@ let plant = object {
     let tint = between(fresh, along(late.color, at) * bright, gone)
     let lets = between(along(of.transmission, spot.formChance), along(late.transmission, at) * bright, gone)
     let white = between(tint, color(0.91074, 0.01199, 257.45°, 1), 0.72 * holds)
-    output made: Matter = matter { color = white; transmission = lets * (1 - holds) }
+    let light = between(along(of.glow, spot.formChance), along(late.glow, at), gone)
+    output made: Matter = matter { color = white; transmission = lets * (1 - holds); glow = light }
   }.made
 }
 // A line that narrows and widens through places, each `{ where; width }`. What it contains bends with it in the wind.

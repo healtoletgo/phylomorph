@@ -206,6 +206,8 @@ export interface Matter {
   color: [Color, Color];
   roughness: number;
   transmission: [Color, Color];
+  /** the light it gives off, over what the eye has set itself to: 1 is the screen's white */
+  glow: [Color, Color];
   layers: Layer<Matter>[];
 }
 interface Layer<M> {
@@ -657,20 +659,34 @@ function ofLight<T>(span: Span, make: () => T, help = 'Give it another share of 
     throw err;
   }
 }
-const MATTER_EG = 'matter { color = color(0.5, 0.05, 90°, 1); roughness = 0.8; transmission = 0 }';
+const MATTER_EG = 'matter { color = color(0.5, 0.05, 90°, 1); roughness = 0.8; transmission = 0; glow = 0 }';
+const NO_LIGHT = colourOf([0, 0, 0]);
 /** what a matter is where it doesn't say: it has no colour until it is given one */
 const NO_MATTER: Matter = {
   ...{ t: 'matter', roughness: 0.8, layers: [] },
   color: [colour([]), colour([])],
-  transmission: [colourOf([0, 0, 0]), colourOf([0, 0, 0])],
+  transmission: [NO_LIGHT, NO_LIGHT],
+  glow: [NO_LIGHT, NO_LIGHT],
 };
+/** Refuses a glow that takes light away, or has no end. */
+function lightGiven(glow: readonly Color[], at: Span): void {
+  if (glow.some(({ of }) => of.some((n) => n.code === undefined && !(n.v >= 0 && n.v < 1e4))))
+    fail(
+      'type-mismatch',
+      at,
+      'A glow is light given off: 0 or more, and 1 is white.',
+      'Write glow = 0.4 * color(...).',
+    );
+}
+/** whether a matter gives off any light, as far as is known */
+const glows = (m: Matter): boolean => m.glow.some(({ of }) => of.some((n) => n.code !== undefined || n.v !== 0));
 /** A matter with some of its parts written anew: `basalt { roughness = 0.4 }`. */
 function matterWith(m: Matter, body: Body, env: Env, at: Span): Matter {
   if (m.layers.length)
     fail('type-mismatch', at, 'This is several matters, one on another.', 'Change one of them, before it is laid.');
   // (its parts as a form's inputs, so that a wrong name is told as a form's is)
   const had = newObj(null);
-  for (const name of ['color', 'roughness', 'transmission']) {
+  for (const name of ['color', 'roughness', 'transmission', 'glow']) {
     had.members.set(name, { kind: 'input', span: at, env });
   }
   const made = extend(had, body, env);
@@ -680,11 +696,15 @@ function matterWith(m: Matter, body: Body, env: Env, at: Span): Matter {
       ? { v: settled(read(made, name, wrote.span)), span: wrote.span }
       : { v: partOf(m, name) as Value, span: at };
   };
-  const ends = (name: 'color' | 'transmission'): [Color, Color] => {
+  const ends = (name: 'color' | 'transmission' | 'glow'): [Color, Color] => {
     const { v, span } = part(name);
     const its = endsOf(v);
     if (its) return its;
-    const what = name === 'color' ? 'a color, or one..another' : 'a share of the light, 0 to 1, or a color';
+    const what = {
+      color: 'a color, or one..another',
+      transmission: 'a share of the light, 0 to 1, or a color',
+      glow: 'a color, or a number for white light',
+    }[name];
     return fail(
       'type-mismatch',
       span,
@@ -702,6 +722,8 @@ function matterWith(m: Matter, body: Body, env: Env, at: Span): Matter {
       'A transmission is a share of the light, from 0 to 1.',
       'Write a number from 0 to 1.',
     );
+  const glow = ends('glow');
+  lightGiven(glow, part('glow').span);
   const { v: roughness, span } = part('roughness');
   if (roughness.t !== 'num' || roughness.dim !== 'none')
     return fail(
@@ -712,13 +734,13 @@ function matterWith(m: Matter, body: Body, env: Env, at: Span): Matter {
     );
   return ofLight(part('color').span, () => ({
     ...{ t: 'matter', roughness: nn(roughness), layers: [] },
-    ...{ color: [possible(color[0]), possible(color[1])], transmission },
+    ...{ color: [possible(color[0]), possible(color[1])], transmission, glow },
   }));
 }
 /** what a matter says of itself, by name */
 function partIn(m: Matter, name: string, span: Span): Value {
   const part = partOf(m, name);
-  const help = 'Write its color, its roughness or its transmission.';
+  const help = 'Write its color, roughness, transmission or glow.';
   if (!part) return fail('no-member', span, `A matter has no "${name}".`, help);
   if (!m.layers.length) return part;
   return fail('no-member', span, 'This is several matters, one on another.', 'Ask one of them for its parts.');
@@ -2328,8 +2350,11 @@ const kindOf = (v: Obj): (typeof THINGS)[number] | undefined => {
   }
   return undefined;
 };
+const GLOWS_ON = 'Write no glow in it. A rock, a plant, skin and clothes can glow.';
 /** A matter as what draws it has it. Between two colours it is `share` of the way, 0 to 1; with none it must be one. */
 function plainIn(m: Matter, what: string, at: Span, share?: number): PlainMatter {
+  if (glows(m))
+    fail('not-yet', at, `Nothing draws the glow of ${what.charAt(0).toLowerCase() + what.slice(1)} yet.`, GLOWS_ON);
   const [least, ...others] = lightOf(m.transmission).flat();
   const color = partOf(m, 'color') as Color | Colors;
   if (others.some((x) => x !== least) || (color.t === 'colors' && share === undefined))
@@ -2383,7 +2408,7 @@ function solidIn(
   { closed, heights, usual }: { closed: string[]; heights: number[]; usual: () => Matter },
 ): (chance?: number) => { matter: PlainMatter; program: string } {
   const m = given(v, name, at);
-  if (m?.t !== 'fn') {
+  if (m?.t !== 'fn' && !(m?.t === 'matter' && glows(m))) {
     const its = m?.t === 'matter' ? m : usual();
     const { called } = PAINTED[on];
     const what = called.charAt(0).toUpperCase() + called.slice(1);
@@ -2424,7 +2449,7 @@ export interface Look extends Kin {
 /** The program of every plain matter: it is of its own colours, each plant somewhere between their ends. */
 const PLAIN =
   'return Painted(mix(foliage.from_, foliage.to, spot.formChance), ' +
-  'mix(foliage.letsFrom, foliage.letsTo, spot.formChance));';
+  'mix(foliage.letsFrom, foliage.letsTo, spot.formChance), vec3f(0.0));';
 const endedOf = (m: Matter): Ended => ({ color: lightOf(m.color), transmission: lightOf(m.transmission) });
 const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** with more, each has patches finer than a far pixel (crates/arising/src/meadow.rs, MOST) */
@@ -2464,6 +2489,7 @@ function flowerOf(v: Obj, path: string, own: Span): Flower {
     const m = given(v, n, own);
     const eg = `${n} = mine, with let mine = matter { color = color(0.63, 0.2, 35°, 1) } above the world`;
     if (m?.t !== 'matter' || m.layers.length) return wrong(n, `${n} made of one matter`, eg);
+    if (glows(m)) return wrong(n, `no glow in its ${n}, which nothing draws yet`, `${n} without its glow`);
     const { color, transmission } = endedOf(m);
     if (new Set(transmission.flat()).size > 1) return wrong(n, `${n} with a plain transmission`, eg);
     return { color, transmission: transmission[0][0] };
@@ -2881,6 +2907,7 @@ function bareOf(on: Painted, name: string, made: Value, at: Span): Matter {
 /** whether all of a matter is known before anything is drawn */
 const isPlain = (m: Value): m is Matter =>
   m.t === 'matter' &&
+  !glows(m) &&
   [m.color, m.transmission].every((range) => range.every((end) => end.of.every((n) => n.code === undefined)));
 /** how many spots a look is tried at, to find what makes no sense before it is on the graphics chip, which can't say */
 const TRIED = 64;
@@ -2928,28 +2955,32 @@ function lookOf(
       const made = v.t === 'fn' ? settled(applied(v, [spot], at)) : v;
       const m = bareOf(on, name, made, at);
       ofLight(at, () => [...m.color, ...m.transmission].forEach(possible)); // (a sum of matters may be none)
-      const [color, lets] = ['color', 'transmission'].map((part) => partOf(m, part) as Color | Colors);
+      lightGiven(m.glow, at);
+      const parts = ['color', 'transmission', 'glow'].map((part) => partOf(m, part) as Color | Colors);
       if (on !== 'shoot') solidOf(on, m.transmission, at);
       roughness = m.roughness;
-      return [color, lets].map((part) => along(part as Value, give('spot.formChance', 'none')));
+      return parts.map((part) => along(part as Value, give('spot.formChance', 'none')));
     } finally {
       apart = before;
     }
   };
   const lightIn = (of: string): Color => colour(['x', 'y', 'z'].map((k) => onChip(`${of}.${k}`, 'none')));
-  const paint = (n: string): Matter => ({
+  // (their colours are in the table of looks, and a glow, which few have, is written in the program)
+  const said = (n: string): Value | undefined => (lookup(one, n)?.expr ? read(one, n, at) : undefined);
+  const paint = (n: 'foliage' | 'autumn', own: Value | undefined): Matter => ({
     ...{ t: 'matter', roughness: kind.roughness ?? 0, layers: [] },
+    glow: own?.t === 'matter' ? own.glow : [NO_LIGHT, NO_LIGHT],
     color: [lightIn(`${n}.from_`), lightIn(`${n}.to`)],
     transmission: [lightIn(`${n}.letsFrom`), lightIn(`${n}.letsTo`)],
   });
   const vec = (v: Value | undefined): string => `vec3f(${(v as Color).of.map(codeOf).join(', ')})`;
+  const dyed = kind.of === 'plant' ? [said('foliage'), said('autumn')] : [];
   const program = chipProgramOf(() => {
     const own = Object.fromEntries(closed.map((n) => [n, notOnChip(`its ${kind.of}'s ${n}`)]));
-    const dress = { foliage: paint('foliage'), autumn: paint('autumn') };
+    const dress = { foliage: paint('foliage', dyed[0]), autumn: paint('autumn', dyed[1]) };
     const tall = kind.of !== 'person' && { height: onChip('height', 'length') };
     const its = { ...own, ...tall, ...(kind.of === 'plant' && dress) };
-    const [color, lets] = seen(its, onChip, askedOnChip);
-    return `return Painted(${vec(color)}, ${vec(lets)});`;
+    return `return Painted(${seen(its, onChip, askedOnChip).map(vec).join(', ')});`;
   });
   /** the heights that made sense */
   const tall = new Set<number>();
@@ -3020,7 +3051,10 @@ function madeOf(
     if (!says && on === 'strand') {
       const its = read(v, 'foliage', from);
       if (its.t === 'matter') solidOf(on, its.transmission, from);
-      return plainOf(foliage);
+      if (its.t !== 'matter' || !glows(its)) return plainOf(foliage);
+      const { program, tries } = lookOf(on, 'foliage', planted, planted, closed, from);
+      looks.set(program, tries);
+      return { program, paints: [foliage, turned] };
     }
     if (!says && mine) return mine;
     const its = says ? o : planted;

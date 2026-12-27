@@ -290,12 +290,12 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   let wet = mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * p.slow, p.dry));
   let on = vec3f(p.on_.x, p.over * p.of_.z, p.on_.y);
   let stone = solidAt(p.of_.x, p.colour, p.of_.z, on, normalize(p.facing).y, p.of_.y, pixel(p.at));
-  let skin = rockSkin(stone * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
+  let skin = rockSkin(stone.tint * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }
   let snowy = snowedOn(skin.colour, normalize(p.facing).y, skin.colour.g * 7.0 - floor(skin.colour.g * 7.0));
   let lit = shadeRough(snowy, n, v, p.variance, mix(-0.6, 0.6, low) * open, p.past, p.at);
-  return vec4f(shown(weathered(lit, p.at)), 1.0);
+  return glowing(weathered(lit, p.at), stone.glow);
 }
 `;
 

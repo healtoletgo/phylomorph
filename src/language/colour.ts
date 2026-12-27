@@ -45,10 +45,14 @@ export function matterSum(op: string, l: Value, r: Value): Matter | undefined {
   if (!a || !SUMS[op]) return undefined;
   if (matters.some((m) => m.layers.length))
     throw new FieldError('This is several matters, one on another, and a sum takes one alone');
-  const each = (sum: (of: 'color' | 'transmission', end: 0 | 1) => Color | undefined, roughness: number): Matter => ({
+  const each = (
+    sum: (of: 'color' | 'transmission' | 'glow', end: 0 | 1) => Color | undefined,
+    roughness: number,
+  ): Matter => ({
     ...{ t: 'matter', roughness, layers: [] },
     color: [sum('color', 0) as Color, sum('color', 1) as Color],
     transmission: [sum('transmission', 0) as Color, sum('transmission', 1) as Color],
+    glow: [sum('glow', 0) as Color, sum('glow', 1) as Color],
   });
   if (b) {
     if (op !== '+' && op !== '-') return undefined;
@@ -111,7 +115,7 @@ const same = (a: Color, b: Color): boolean =>
  * colour, a grey one where it was written as a number. */
 export function partOf(m: Matter, name: string): Value | undefined {
   if (name === 'roughness') return plain(m.roughness);
-  if (name !== 'color' && name !== 'transmission') return undefined;
+  if (name !== 'color' && name !== 'transmission' && name !== 'glow') return undefined;
   return same(...m[name]) ? m[name][0] : { t: 'colors', ends: m[name] };
 }
 /** One of two numbers, places or colours, by a test that isn't known yet; anything else stays a choice (Either). */

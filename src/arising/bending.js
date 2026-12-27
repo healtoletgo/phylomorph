@@ -199,13 +199,13 @@ struct Seen { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
   let grain = 1.0 / max(1.0, one.how.z * 0.4);
   let colour = solidAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, vec3f(w.x - one.middle.x, over * one.middle.w, w.z - one.middle.z), facing.y, one.lean.z, pixelSize() * t);
   let place = (w + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * grain;
-  let skin = rockSkin(colour, north(facing), place, slow, open, low, pixelSize() * t * grain, seed);
+  let skin = rockSkin(colour.tint, north(facing), place, slow, open, low, pixelSize() * t * grain, seed);
   var n = north(skin.facing);
   if (dot(n, -way) < 0.02) { n = normalize(n - way * (0.02 + dot(n, way))); }
   let snowy = snowedOn(skin.colour, facing.y, skin.colour.g * 7.0 - floor(skin.colour.g * 7.0));
   let variance = 0.4 * (1.0 - exp(-one.colour.w * one.colour.w / 0.4));
   let lit = shadeRough(snowy, n, -way, variance, mix(-0.6, 0.6, low) * open, groundPast(at, max(up * bend.stretch.y, 0.0)), at);
-  return Seen(vec4f(shown(weathered(lit, at)), 1.0), t / (t + 50.0));
+  return Seen(glowing(weathered(lit, at), colour.glow), t / (t + 50.0));
 }
 `;
 

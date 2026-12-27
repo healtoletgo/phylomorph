@@ -82,19 +82,19 @@ fn freeOf(at: vec3f, n: vec3f, l: vec3f) -> f32 {
 }
 /** what they are coloured there: clothes, or skin with its lips and brows, or an eye, its iris and pupil by the angle from
  *  the way it looks (the Human Form explorer's angles) */
-fn colouredAt(p: Corner) -> vec3f {
+fn colouredAt(p: Corner) -> Painted {
   let cloth = p.what < 0.0;
   let own = pow(select(person.skin.rgb, person.clothes.rgb, cloth), vec3f(2.2));
   let finest = pixelSize() * length(p.at);
   let skin = solidAt(select(person.left.z, person.left.w, cloth), own, 0.0, p.on, normalize(p.facing).y, person.own.x, finest);
   if cloth { return skin; }
   if p.what > 0.75 {
-    let lips = mix(skin, skin * vec3f(0.72, 0.42, 0.42), max(p.rest.w, 0.0));
-    return mix(lips, skin * 0.22, 0.75 * max(-p.rest.w, 0.0));
+    let lips = mix(skin.tint, skin.tint * vec3f(0.72, 0.42, 0.42), max(p.rest.w, 0.0));
+    return Painted(mix(lips, skin.tint * 0.22, 0.75 * max(-p.rest.w, 0.0)), skin.lets, skin.glow);
   }
   let off = acos(clamp(normalize(p.rest.xyz).z, -1.0, 1.0));
   let iris = mix(vec3f(0.36, 0.32, 0.29), vec3f(0.055, 0.03, 0.018), 1.0 - smoothstep(0.40, 0.47, off));
-  return mix(iris, vec3f(0.006), 1.0 - smoothstep(0.12, 0.17, off));
+  return Painted(mix(iris, vec3f(0.006), 1.0 - smoothstep(0.12, 0.17, off)), vec3f(0.0), vec3f(0.0));
 }
 @fragment fn person_fs(p: Corner) -> @location(0) vec4f {
   if person.left.x > 0.0 {
@@ -118,7 +118,7 @@ fn colouredAt(p: Corner) -> vec3f {
   let open = 0.25 + 0.75 * p.open;
   let colour = colouredAt(p);
   let light = direct_evaluate(vec3f(0.0)) * lit + fill_evaluate(n) * open;
-  let seen = shown(weathered(colour * light, p.at));
+  let seen = glowing(weathered(colour.tint * light, p.at), colour.glow).rgb;
   if person.skin.w <= 0.0 { return vec4f(seen, 1.0); }
   // clear dark glass: its rim catches the light, and it is dark enough for what shines within
   let rim = pow(1.0 - max(dot(n, v), 0.0), 2.5);

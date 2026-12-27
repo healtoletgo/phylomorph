@@ -44,6 +44,12 @@ Orin's review is at the end; where it differs from what is above it, it holds. S
 - **Second paths:** closes the seed's own cracks, and the ground's own layers in c. Opens none.
 - **Holes:** glow lights nothing round it; `higher` on a form; the sky and mist, which have no spot; a rock's roughness stays one for all of it.
 
+## Glow, built 26 December
+
+On rocks, wood, leaves, skin and clothes, by the function of the spot that they have: `basalt { glow = cracks(spot, 50cm, 2cm) * gold }`. Seen by night and by day on
+the first three. A form that can't glow yet refuses it by name. **Not there yet:** a glowing tree's picture in the water is unlit; a fallen leaf doesn't glow; a leaf's
+glow over about 0.8 is dulled a little, for it is added before the eye's exposure.
+
 ## After Orin's review (“change first, then build”)
 
 1. **A matter with named parts,** `matter { color = …; roughness = 0.9; glow = … }`, so that `basalt { glow = … }` changes one part, and not a fourth number in a row.

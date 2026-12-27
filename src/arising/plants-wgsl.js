@@ -206,7 +206,7 @@ fn shootOf(matter: u32, shoot: f32, own: f32, up: f32, height: f32, faces: f32, 
  * the way it goes, its height over the plant's foot (none is under it), how wide it is and a pixel there. How far around is
  * measured from the north of an upright strand, which leans with it. */
 const STRAND = /* wgsl */ `
-fn strandAt(tree: u32, matter: u32, x: f32, side: vec3f, axis: vec3f, toEye: vec3f, high: f32, wide: f32, px: f32) -> vec3f {
+fn strandAt(tree: u32, matter: u32, x: f32, side: vec3f, axis: vec3f, toEye: vec3f, high: f32, wide: f32, px: f32) -> Painted {
   let front = normalize(cross(side, axis));
   let n = side * x + front * select(-1.0, 1.0, dot(front, toEye) >= 0.0) * sqrt(max(1.0 - x * x, 0.0));
   let lean = vec3f(axis.z, 0.0, -axis.x);
@@ -220,7 +220,7 @@ fn strandAt(tree: u32, matter: u32, x: f32, side: vec3f, axis: vec3f, toEye: vec
   // (as if it stood upright on the foot, so that what is on it goes with it in the wind)
   let on = vec3f(0.5 * wide * sin(turn), max(high, 0.0), -0.5 * wide * cos(turn));
   let spot = Spot(on.y, n.y, 0.0, plant.own.x, false, false, degrees(turn), wide, px, on);
-  return paintedAt(matter, plant.height, spot, seasonNow()).tint;
+  return paintedAt(matter, plant.height, spot, seasonNow());
 }`;
 
 /** Lights every piece in view: `runs` says which (plants.js, visible). @param {number} count how many matters
@@ -393,9 +393,13 @@ fn pieceOf(place: u32) -> u32 {
   let own = plant.own.x;
   var tint: vec3f;
   var through = vec3f(0.0);
+  var glow = vec3f(0.0);
   if leaf {
     let shoots = shootOf(of_, shoot, own, mid.y - foot.y, plant.height, piece.on.y, season);
     tint = shoots.tint;
+    // (it is added with the air's own light, before the eye's exposure, which is a factor but for what is very bright: so it
+    // is divided by that here)
+    glow = 0.5 * shoots.glow / (expose_evaluate(vec3f(0.5)) - expose_evaluate(vec3f(0.0)));
     through = shoots.lets * (0.25 + 1.6 * pow(max(dot(-toEye, sunward), 0.0), 4.0));
   }
   let which = 32u * barkOf(piece.on.w) + u32(picture + 2);
@@ -425,7 +429,7 @@ fn pieceOf(place: u32) -> u32 {
     let share = pack2x16unorm(vec2f(1.0 / (k * k), 0.0));
     o.look = vec4u(which + 128u * share, threeIn(vec3f(dot(across, sunward), dot(along, sunward), dot(middle, sunward))),
       threeIn(vec3f(across.y, along.y, middle.y)), threeIn(vec3f(dot(across, middle), dot(along, middle), dot(middle, middle))));
-    o.light = vec4u(paintIn(tint * one.sun), paintIn(tint * one.sky), paintIn(through * one.sun), paintIn(one.air));
+    o.light = vec4u(paintIn(tint * one.sun), paintIn(tint * one.sky), paintIn(through * one.sun), paintIn(one.air + glow));
     o.rest = pack2x16float(vec2f(0.0, px));
   } else {
     let one = lightAt(a, plant, false, piece.on.xyz, shoot);
@@ -558,6 +562,7 @@ struct Seen {
   uv: vec2f,
   picture: i32,
   tint: vec3f,
+  glow: vec3f,         // the light of its own
   widths: vec3f,       // half its width, a pixel, the share of it that is there
   sun: vec3f,          // both lights as they are after the air between, and the air's own
   sky: vec3f,
@@ -592,7 +597,9 @@ fn seenAt(c: Corner) -> Seen {
   v.high = at.y - plants[look.x >> 7u].foot.y;
   v.skin = vec4f(unpack4x8unorm((*l).rest).zw, f32((look.x >> 5u) & 3u), plants[look.x >> 7u].own.w);
   let x = clamp(v.uv.x / v.widths.x, -1.0, 1.0);
-  v.tint = strandAt(look.x >> 7u, look.y, x, normalize(v.side), normalize(way), v.toEye, v.high, 2.0 * wide, px);
+  let its = strandAt(look.x >> 7u, look.y, x, normalize(v.side), normalize(way), v.toEye, v.high, 2.0 * wide, px);
+  v.tint = its.tint;
+  v.glow = its.glow;
   return v;
 }
 // what is so much a leaf's is wholly its: what is behind it is not drawn
@@ -611,7 +618,7 @@ fn leafSeen(piece: u32, texel: vec4f) -> vec4f {
   let up = dot(f, threeOut(look.z)) * unit;
   let col = (0.45 + 0.9 * t.r) * (paintOut(light.x) * max(0.85 * face + 0.15, 0.0) + paintOut(light.y) * (0.85 + 0.3 * up))
     + paintOut(light.z) * t.r * (0.6 - 0.4 * face);
-  return vec4f(finished(col, paintOut(light.w)), share);
+  return vec4f(finished(col, paintOut(light.w), vec3f(0.0)), share);
 }
 fn woodShare(v: Seen) -> f32 {
   var rim = v.widths.x;
@@ -677,13 +684,13 @@ fn barkAt(v: Seen) -> vec2f {
   let which = i32(v.skin.z);
   return Skin(textureSampleBias(bark, repeating, at, which, -0.7), textureSample(bark, repeating, at * 3.3 + 0.37, which));
 }
-fn finished(col: vec3f, air: vec3f) -> vec3f { return shown(byNight(col) + air); }
+fn finished(col: vec3f, air: vec3f, glow: vec3f) -> vec3f { return display(expose_evaluate(byNight(col) + air) + glow); }
 // the solid wood, which hides what is behind it; its edges and its thin twigs are blended after
 @fragment fn solid(c: Corner) -> @location(0) vec4f {
   let v = seenAt(c);
   let s = skinOf(v);
   if woodShare(v) <= 0.99 { discard; return vec4f(0.0); }
-  return vec4f(finished(woodSeen(v, s.skin, s.closer), v.air), 1.0);
+  return vec4f(finished(woodSeen(v, s.skin, s.closer), v.air, v.glow), 1.0);
 }
 // (it blends and writes no depth, so a pixel with nothing to show gives nothing and stops there: a good part of a leaf's
 // square is empty. Leaf or wood is the same over a whole piece, so a texture read behind that branch has its neighbours)
@@ -707,7 +714,7 @@ fn finished(col: vec3f, air: vec3f) -> vec3f { return shown(byNight(col) + air);
     let which = i32(v.skin.z);
     let s = Skin(textureSampleGrad(bark, repeating, on, which, x * BARK_SHARP, y * BARK_SHARP),
       textureSampleGrad(bark, repeating, on * 3.3 + 0.37, which, x * 3.3, y * 3.3));
-    col = finished(woodSeen(v, s.skin, s.closer), v.air);
+    col = finished(woodSeen(v, s.skin, s.closer), v.air, v.glow);
   }
   return vec4f(col * share, share);
 }`;
@@ -784,7 +791,7 @@ struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(
   if c.picture < 0 {
     // (seen level, from the Eye, which stands at the middle of the world)
     let toEye = -vec3f(plants[c.of_.x].foot.x, 0.0, plants[c.of_.x].foot.z);
-    col = 0.6 * strandAt(c.of_.x, c.of_.y, c.uv.x, normalize(c.side), normalize(c.way.xyz), toEye, c.way.w, c.wide.x, c.wide.y);
+    col = 0.6 * strandAt(c.of_.x, c.of_.y, c.uv.x, normalize(c.side), normalize(c.way.xyz), toEye, c.way.w, c.wide.x, c.wide.y).tint;
   }
   if c.picture >= 0 {
     share *= texel.a;

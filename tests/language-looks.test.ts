@@ -115,6 +115,21 @@ test('a matter is written with its parts by name, and one part can be changed', 
   }
 });
 
+test('a rock and a plant can glow, and what cannot yet says so', () => {
+  const lit = 'let lit = matter { color = color(0.4, 0, 0°, 1); roughness = 0.7; glow = 0.5 }';
+  const rock = (matter: string) => `part odd = rock { where = @N/411m; height = 1m; width = 1m; matter = ${matter} }`;
+  const program = (matter: string) => built(rock(matter), lit).rocks.find((r) => Math.round(r.z) === -411)?.program;
+  assert.match(program('lit') ?? '', /vec3f\(0\.5, 0\.5, 0\.5\)\);$/);
+  assert.match(program('(spot) => lit { glow = spot.breath * color(0.8, 0.1, 80°, 1) }') ?? '', /breathNow\(\)/);
+  for (const [more, said] of [
+    [rock('lit { glow = -1 }'), /0 or more/],
+    ['part odd = words { where = @N/9m; text = "hi"; height = 1m; matter = lit }', /glow of .* yet/],
+    ['part odd = population { of = grass { matter = lit }; where = within(@N/9m, 3m); spacing = 9cm }', /glow of/],
+    ['part odd = population { of = poppy { petals = lit }; where = within(@N/9m, 3m); spacing = 9cm }', /no glow/],
+  ] as const)
+    assert.match(diagOf(more, lit).message, said, more);
+});
+
 test('a transmission is a share, and what lies on a rock has a colour of its own too', () => {
   for (const t of ['7', '-1..0.5'])
     assert.match(
