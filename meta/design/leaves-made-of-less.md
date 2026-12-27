@@ -70,7 +70,7 @@ what fills has no end (`forever` is another name for `fill`). What is left out, 
 | One made from another, and so on | any depth | the same |
 | Undoing a change | Restore | take the line out |
 | Changing a part inside | by hand; the list then becomes a copy, whose parts still follow the library's | give the part a name (`part rest = …`) or an `input`; the list stays shared. Otherwise write the list again |
-| Adding a part to an inherited list | the same as above | write the list again: `[contents, bell {}]` is refused in a score, though it works for the leaves of a plant |
+| Adding a part to an inherited list | insert it; the list then becomes a copy | `contents = [contents, bell {}]`: all it had, and a bell. The list stays shared. A list in a list is read in its place |
 
 ## What stays
 

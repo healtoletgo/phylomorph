@@ -1069,6 +1069,7 @@ let silence = object {
 // as fit. Then silences that fill share the rest, and what comes after them ends as the score does. In a round of
 // a repeat nothing is left to fill.
 // `score { duration = 20min; contents = [bell {}, silence { duration = fill }, bell {}] }`
+// `sit { contents = [contents, bell {}] }` is all that sit has, and a bell.
 // With no `duration`, what fills has no end: forever is fill's other name. A bell right after a bell waits a
 // second.
 let forever = fill

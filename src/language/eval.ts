@@ -2885,8 +2885,7 @@ function piecesFrom<L>(
         'A strand runs through two places or more.',
         'through = [{ where; width }, ...]',
       );
-    const all = (l: List): Value[] => l.items.flatMap((k) => (k.t === 'list' ? all(k) : [k]));
-    const knots = all(line).map((k) =>
+    const knots = flatly(line).map((k) =>
       k.t === 'obj'
         ? `[${place(k, 'where')},${number(k, 'width', 'length')}]`
         : fail('type-mismatch', from, `A strand runs through { where; width }, not ${describe(k)}.`, 'Give both.'),
@@ -3828,12 +3827,15 @@ function namedLeaf(item: Value, wrong: (written: string) => never, path: string,
   const name = nameOf(item, at) ?? wrong(`a name for each leaf (a ${leaf} has none)`);
   return { name, ...givenBy(item, leaf, name, `${path}: ${name}`, at) };
 }
+/** what is in a list, and in the lists in it: `[contents, bell {}]` is all there was, and a bell */
+const flatly = (l: List): Value[] => l.items.flatMap((item) => (item.t === 'list' ? flatly(item) : [item]));
 /** what a score plays, in order */
 function scoreOf(v: Obj, path: string, at: Span, wrong: ReturnType<typeof wrongIn>): Played {
   const eg = 'contents = [bell {}, silence { duration = 30s }]';
   const [list, repeat] = [given(v, 'contents', at), given(v, 'repeat', at)];
-  if (list?.t !== 'list' || !list.items.length) return wrong('contents', 'one leaf or more', eg);
-  const contents = list.items.map((item, i): Part => {
+  const items = list?.t === 'list' ? flatly(list) : [];
+  if (!items.length) return wrong('contents', 'one leaf or more', eg);
+  const contents = items.map((item, i): Part => {
     if (item.t === 'obj' && takesPart(item) === 'words') return captionOf(item, `${path}: part ${i + 1}`, at);
     if (item.t === 'obj' && takesPart(item) === 'circle') return { circle: {} };
     const leaf = leafOf(item);

@@ -338,3 +338,16 @@ test('a circle is laid by the breaths beside it, for as long as its score lasts'
     { count: 3, inhale: 5, exhale: 6, from: 0 },
   ]);
 });
+
+test('a score made from another can keep its parts and add to them', () => {
+  const sit = 'score { name = "Sit"; duration = 5min; contents = [bell {}, silence { duration = fill }, bell {}] }';
+  const partsOf = (list) => {
+    const [first] = withLeaf('north', '', `let sit = ${sit}; scores = [sit { contents = ${list} }]`).scores.here;
+    assert.equal(first.score.duration, 300);
+    return first.score.contents.map((part) => Object.keys(part)[0]).join(' ');
+  };
+  assert.equal(partsOf('[contents, bell {}]'), 'bell silence bell bell');
+  assert.equal(partsOf('[silence { duration = 5s }, contents]'), 'silence bell silence bell');
+  assert.equal(partsOf('[contents, [heart {}, [bell {}]]]'), 'bell silence bell heart bell');
+  assert.throws(() => partsOf('[[]]'), /one leaf or more/);
+});
