@@ -492,6 +492,10 @@ world {
     lean = 0.9 * disc(@100°/30m, 5m)
   }
 
+  // Two kinds sown over one another in the open grass, and over the wild ones.
+  part poppies = population { of = poppy; where = within(@62°/15m, 5m); spacing = 32cm; edge = 2.5m }
+  part daisies = population { of = oxeyeDaisy; where = within(@78°/18m, 6m); spacing = 28cm; edge = 3m }
+
   // Someone else, among the same mountains.
   part someone = person {
     where = @6°/19.5m

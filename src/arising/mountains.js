@@ -7,7 +7,7 @@ import { createBreathSound } from './breath-sound.js';
 import { sunAngles } from './clock.js';
 import { readCover } from './cover.js';
 import { createDraw } from './draw.js';
-import { flowersIn } from './flowers.js';
+import { bedsIn, flowersIn } from './flowers.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
 import { aboveGround, focal, lenses } from './lens.js';
@@ -109,6 +109,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     new Float32Array([...estuary.meadow.height, estuary.meadow.transmission]),
     estuary.meadow.seed,
     flowersIn(estuary.meadow.flowers),
+    bedsIn(estuary.meadow.beds),
   );
   const opened = performance.now();
   // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).

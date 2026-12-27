@@ -16,27 +16,27 @@ moves at a time, and each move deletes the old way.
 Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README.md`) are done. Still to mend, the review's plain faults that need no choice: sound that stops without a
 word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
 
-**The trial is done and live (step 3):** plants, rocks and people say what they are of in the language, which writes the graphics code (`later.ts`).
-All of it: `meta/history/2026-12-26-lean-and-loud/trial.md`. Every form has one chance, from its `number` (`formChance`).
+**The trial is live (step 3):** what plants, rocks and people are of is said in the language, which writes the graphics code (`later.ts`; `meta/history/2026-12-26-lean-and-loud/trial.md`).
 **Shawn: simple ideas far before fewer lines, simplicity far before performance, common mechanisms by preference.**
 **TypeScript it is (Shawn, 2026-12-26):** the language, the page and the drawing. The Rust that works stays.
 Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
 one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
 Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one too: its rings run
 through grass as through water. The first load of a new build froze his phone; `builds.js` makes the programs take turns, and he has still to see it.
-**Next:** grass and flowers as populations on shared ground, colours from the language (step 3). `damping` is left for now, by his word.
+Step 3 has begun: **`population { of = poppy }`**, up to 4 over the
+same ground (`meta/design/shared-ground.md`); two are sown in the scene. **Next:** grass itself as a population; a patch typed on the page. `damping` is left, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
 ## What is known
 
-- Under 12,000 lines isn't reachable with today's features: about 45,000 to 48,000 now, some 32,000 after.
 - Safari takes 0.25 s or more to build any program it has not kept, however small (some 65 of them): fewer programs, not shorter ones, would open sooner.
   A change to what all share (`light.wgsl`, group 0) makes every one new. `navigator.hardwareConcurrency` sets how many at once.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
 
 ## Waiting for Shawn
 
+- The poppies and daisies sown at 62° and 78°: keep them, or somewhere else?
 - Stirs and a touch's rings on his iPhone: the look and the movement (judged in stills only). His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

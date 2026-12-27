@@ -146,7 +146,7 @@ test('the whole estuary scene: its river is cut into the ground, its views are w
   const estuary = file('arising/bellstone-estuary.form');
   assert.ok(estuary.includes(reeds));
   const own = estuary.replace(reeds, 'of = object { input height: Length = 1.9m; input width: Length = 1m }');
-  assert.throws(() => world(own, prelude), /a rock, a tree or another plant/);
+  assert.throws(() => world(own, prelude), /a rock, a tree, a flower or another plant/);
   assert.ok(w.rocks.length > 83, 'the rocks it writes and those of the banks');
   assert.ok(w.meadow, 'the meadow is drawn');
   // the meadow stands inland of the coast: its share is positive on the land and none at sea, and the field Landfall

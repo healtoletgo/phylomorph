@@ -17,6 +17,7 @@
 // is a `not-lowerable` error at its span; the
 // evaluation is lazy, so `check` forces every member and that is the checker.
 
+import { BEDS_MOST, TUFTS } from '../arising/beds.ts';
 import { BARK_PICTURES, type Kin, type Plant, plantOf, SHOOT_PICTURES } from '../arising/plant-shapes.ts';
 import { STIRS_MOST } from '../arising/stirs-most.ts';
 // biome-ignore lint/suspicious/noTsIgnore: an error to one tsconfig and none to the other
@@ -41,12 +42,14 @@ import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './d
 import {
   add,
   blur,
+  boxOf,
   calc,
   cone,
   curve,
   cyrb53,
   discOf,
   distanceOf,
+  evalField,
   FieldError,
   flat,
   gullies,
@@ -1840,6 +1843,8 @@ export interface World {
    * own number; it stands where `where` is positive
    */
   meadow?: Stand | undefined;
+  /** the populations of flowers */
+  beds: Bed[];
   /** every grass stand the scene writes, in the scene's order (`meadow` is the first) */
   stands: Stand[];
 }
@@ -1905,6 +1910,18 @@ export interface Flower {
   middleWidth: number;
   petals: { color: Ends; transmission: number };
   middle: { color: Ends; transmission: number };
+}
+/** a population of flowers among the grass: one stands to each `spacing` squared where `where` is over 0,
+ * thinning within `edge` metres of where it ends; `scale` is of the flower's width. `from`: what `where` is
+ * measured from, metres */
+export interface Bed {
+  name: string;
+  flower: Flower;
+  where: Node;
+  from: { x: number; z: number };
+  spacing: number;
+  edge: number;
+  scale: [number, number];
 }
 /** one grass stand: `where`, `damping` and `lean` are shares (0..1) painted over the ground, none reading time */
 export interface Stand {
@@ -2066,6 +2083,21 @@ function profileOf(v: Obj, at: Span) {
   return { height: h.v, width, radii };
 }
 
+/** the ground a field is over 0 on, in rounds; none, where it ends nowhere */
+function patchOf(where: Node): Region[] {
+  const box = boxOf(where);
+  if (!box) return [];
+  const [x0, z0, x1, z1] = box;
+  const step = Math.max(x1 - x0, z1 - z0) / 12;
+  if (!(step > 0)) return [];
+  const places = Array.from({ length: 144 }, (_, i) => [
+    x0 + ((i % 12) + 0.5) * step,
+    z0 + (Math.floor(i / 12) + 0.5) * step,
+  ]);
+  return (places as [number, number][])
+    .filter((place) => evalField(where, place) > 0)
+    .map(([x, z]) => ({ x, z, r: 0.75 * step, on: 'land' }));
+}
 function regionsIn(v: Obj, at: Span, path: string): Region[] {
   const has = (n: string): Value | undefined => (lookup(v, n)?.expr ? read(v, n, at) : undefined);
   const metres = (n: string): number | undefined => {
@@ -2095,6 +2127,8 @@ function regionsIn(v: Obj, at: Span, path: string): Region[] {
     });
   if (lookup(v, 'level') && !lookup(v, 'where') && !lookup(v, 'shoreline')) return [{ x: 0, z: 0, r: 1e6, on: 'sea' }];
   if (lookup(v, 'of')) {
+    const of = given(v, 'of', at);
+    if (of?.t === 'obj' && isFlower(of)) return patchOf(spreadOf(v, at, wrongIn(v, 'population', path, at)).where);
     const { plants, rocks } = membersOf(v, path, at);
     return [...plants, ...rocks].map(standing);
   }
@@ -2293,37 +2327,39 @@ function flowersIn(grass: Obj, path: string, at: Span): Flower[] {
   const list = given(grass, 'flowers', at);
   if (list?.t !== 'list' || list.items.length > FLOWERS_MOST)
     return wrongList('flowers', `a list of flowers, at most ${FLOWERS_MOST}`, 'flowers = [poppy, cornflower]');
-  return list.items.map((v, i) => {
-    if (v.t !== 'obj' || !isFlower(v))
-      return wrongList(
-        'flowers',
-        `each of its flowers made from flower, not ${describe(v)}`,
-        'flowers = [poppy, cornflower]',
-      );
-    const own = grass.members.get('flowers')?.span ?? at;
-    const wrong = wrongIn(v, 'flower', `${path}.flowers[${i}]`, own);
-    const share = (n: string, range: readonly [number, number], eg: string): number =>
-      between(v, n, range, 'none', own, wrong, `${n} = ${eg}`);
-    const matter = (n: string): Flower['petals'] => {
-      const m = given(v, n, own);
-      const eg = `${n} = mine, with let mine = matter(color(0.63, 0.2, 35°, 1), 0.8, 0.9) above the world`;
-      if (m?.t !== 'matter' || m.layers.length) return wrong(n, `${n} made of one matter`, eg);
-      const { color, transmission } = endedOf(m);
-      if (new Set(transmission.flat()).size > 1) return wrong(n, `${n} with a plain transmission`, eg);
-      return { color, transmission: transmission[0][0] };
-    };
-    const petalCount = share('petalCount', [1, 10], '5');
-    if (!Number.isInteger(petalCount)) return wrong('petalCount', 'a whole number of petals', 'petalCount = 5');
-    return {
-      petalCount,
-      petalWidth: share('petalWidth', [0.01, 4], '0.85'),
-      cup: between(v, 'cup', [0, 90], 'angle', own, wrong, 'cup = 20°'),
-      width: between(v, 'width', [0.001, 1], 'length', own, wrong, 'width = 6cm'),
-      middleWidth: share('middleWidth', [0, 1], '0.2'),
-      petals: matter('petals'),
-      middle: matter('middle'),
-    };
-  });
+  return list.items.map((v, i) =>
+    v.t === 'obj' && isFlower(v)
+      ? flowerOf(v, `${path}.flowers[${i}]`, grass.members.get('flowers')?.span ?? at)
+      : wrongList(
+          'flowers',
+          `each of its flowers made from flower, not ${describe(v)}`,
+          'flowers = [poppy, cornflower]',
+        ),
+  );
+}
+function flowerOf(v: Obj, path: string, own: Span): Flower {
+  const wrong = wrongIn(v, 'flower', path, own);
+  const share = (n: string, range: readonly [number, number], eg: string): number =>
+    between(v, n, range, 'none', own, wrong, `${n} = ${eg}`);
+  const matter = (n: string): Flower['petals'] => {
+    const m = given(v, n, own);
+    const eg = `${n} = mine, with let mine = matter(color(0.63, 0.2, 35°, 1), 0.8, 0.9) above the world`;
+    if (m?.t !== 'matter' || m.layers.length) return wrong(n, `${n} made of one matter`, eg);
+    const { color, transmission } = endedOf(m);
+    if (new Set(transmission.flat()).size > 1) return wrong(n, `${n} with a plain transmission`, eg);
+    return { color, transmission: transmission[0][0] };
+  };
+  const petalCount = share('petalCount', [1, 10], '5');
+  if (!Number.isInteger(petalCount)) return wrong('petalCount', 'a whole number of petals', 'petalCount = 5');
+  return {
+    petalCount,
+    petalWidth: share('petalWidth', [0.01, 4], '0.85'),
+    cup: between(v, 'cup', [0, 90], 'angle', own, wrong, 'cup = 20°'),
+    width: between(v, 'width', [0.001, 1], 'length', own, wrong, 'width = 6cm'),
+    middleWidth: share('middleWidth', [0, 1], '0.2'),
+    petals: matter('petals'),
+    middle: matter('middle'),
+  };
 }
 /** what a stand of grass is: its blades' matter, one with nothing on it */
 function bladesOf(v: Obj, path: string, at: Span): PlainMatter {
@@ -3047,6 +3083,46 @@ function laidOnce(asked: Parameters<typeof lay>[0]): ReturnType<typeof lay> {
   if (laidBefore.size > LAID) laidBefore.delete(laidBefore.keys().next().value as string);
   return laid;
 }
+/** where a population stands, and how thick */
+function spreadOf(
+  v: Obj,
+  at: Span,
+  wrong: ReturnType<typeof wrongIn>,
+): Pick<Bed, 'where' | 'spacing' | 'edge' | 'scale'> {
+  const where = given(v, 'where', at);
+  if (where?.t !== 'field') return wrong('where', 'a field to stand in', 'where = within(@N/100m, 30m)');
+  const gap = given(v, 'spacing', at);
+  if (gap?.t !== 'num' || gap.dim !== 'length' || !(gap.v > 0))
+    return wrong('spacing', 'a spacing in metres, over 0', 'spacing = 10m');
+  const edge = given(v, 'edge', at); // (0: it ends at once)
+  if (edge?.t !== 'num' || edge.dim !== 'length' || edge.v < 0)
+    return wrong('edge', 'an edge in metres, 0 or more', 'edge = 10m');
+  const scale = given(v, 'scale', at);
+  if (scale?.t !== 'range' || scale.dim !== 'none' || !(scale.lo > 0))
+    return wrong('scale', 'a range of plain numbers over 0 to scale by', 'scale = 0.7..1.3');
+  return { where: where.node, spacing: gap.v, edge: edge.v, scale: [scale.lo, scale.hi] };
+}
+/** Adds a population of flowers; false: it is of something else. They stand by the tufts of the grass (meadow.wgsl), so
+ * nothing is laid here. */
+function addBed(all: Bed[], v: Obj, name: string, at: Span, from: Bed['from']): boolean {
+  const of = given(v, 'of', at);
+  if (of?.t !== 'obj' || !isFlower(of)) return false;
+  const wrong = wrongIn(v, 'population', name, at);
+  const spread = spreadOf(v, at, wrong);
+  if (!boxOf(spread.where))
+    wrong('where', 'a field that ends somewhere', 'where = within(@N/100m, 30m), or a sum with one in it');
+  if (1 / (spread.spacing ** 2 * TUFTS) > 1)
+    wrong('spacing', 'a spacing of 7 cm or more: one flower to a tuft of the grass', 'spacing = 20cm');
+  if (all.length === BEDS_MOST)
+    fail(
+      'type-mismatch',
+      at,
+      `"${name}" is one population of flowers too many: a scene can have ${BEDS_MOST}.`,
+      `Take one out, or write one of them wider: ${all.map((one) => one.name).join(', ')}.`,
+    );
+  all.push({ name, flower: flowerOf(of, `${name}.of`, at), from: { x: from.x, z: from.z }, ...spread });
+  return true;
+}
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
 function membersOf(
   v: Obj,
@@ -3055,7 +3131,7 @@ function membersOf(
 ): { plants: Grown[]; rocks: Omit<Rock, 'matter' | 'program'>[]; of: Obj } {
   const wrong = wrongIn(v, 'population', path, at);
   const of = given(v, 'of', at);
-  const written = 'something that stands in a place: a rock, a tree or another plant';
+  const written = 'something that stands in a place: a rock, a tree, a flower or another plant';
   if (of?.t !== 'obj') return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   if (lookup(of, 'of')) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
   for (const n of ['where', 'number'])
@@ -3071,24 +3147,8 @@ function membersOf(
       'part someone = person { ... } for each',
     );
   if (!thing) return wrong('of', written, 'of = rock { height = 40cm; width = 70cm }');
-  const where = given(v, 'where', at);
-  if (where?.t !== 'field') return wrong('where', 'a field to stand in', 'where = within(@N/100m, 30m)');
-  const gap = given(v, 'spacing', at);
-  if (gap?.t !== 'num' || gap.dim !== 'length' || !(gap.v > 0))
-    return wrong('spacing', 'a spacing in metres, over 0', 'spacing = 10m');
-  const edge = given(v, 'edge', at); // (0: it ends at once)
-  if (edge?.t !== 'num' || edge.dim !== 'length' || edge.v < 0)
-    return wrong('edge', 'an edge in metres, 0 or more', 'edge = 10m');
-  const scale = given(v, 'scale', at);
-  if (scale?.t !== 'range' || scale.dim !== 'none' || !(scale.lo > 0))
-    return wrong('scale', 'a range of plain numbers over 0 to scale by', 'scale = 0.7..1.3');
-  const laid = laidOnce({
-    where: where.node,
-    spacing: gap.v,
-    edge: edge.v,
-    scale: [scale.lo, scale.hi],
-    number: numberOf(v, path, at),
-  });
+  const { spacing, ...rest } = spreadOf(v, at, wrong);
+  const laid = laidOnce({ ...rest, spacing, number: numberOf(v, path, at) });
   if (laid === 'boundless')
     return wrong('where', 'a field that ends somewhere', 'where = within(@N/100m, 30m), or a sum with one in it');
   if (laid === 'too many')
@@ -3672,7 +3732,8 @@ function notAFlower(v: Obj, path: string, at: Span): void {
       'type-mismatch',
       at,
       `"${path}" is a flower, which grows in grass and not by itself.`,
-      'Write its let above the world, and its name in the flowers of the grass.',
+      `Write a population of it, as part ${path.split('.').at(-1)} = ` +
+        'population { of = poppy; where = within(@N/20m, 5m); spacing = 30cm }.',
     );
 }
 export function worldOf(scene: Obj, sceneSpan?: Span): World {
@@ -3703,6 +3764,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const forms = formsOf(scene, at);
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
+  const beds: Bed[] = [];
   const plain = (o: Obj, what: string): PlainMatter => matterIn(o, 'matter', what, at);
   const groundMatter = (): Matter => get(ground, 'matter', 'matter');
   const stands: Stand[] = [];
@@ -3736,6 +3798,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
       const own = lookup(o, n)?.span ?? at;
       notAFlower(v, `${path}${n}`, own);
       if (lookup(v, 'of')) {
+        if (addBed(beds, v, `${path}${n}`, own, from)) continue;
         const laid = membersOf(v, `${path}${n}`, own);
         const its = answering(forms, `${path}${n}`);
         const moved = <T extends Spot>(one: T): T => ({ ...one, ...its, x: one.x + from.x, z: one.z + from.z });
@@ -3823,6 +3886,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     ...standsIn(scene, part, at),
     plants,
     populations,
+    beds,
     meadow: stands[0],
     stands,
     views,

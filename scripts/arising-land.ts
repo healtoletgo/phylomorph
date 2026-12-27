@@ -146,6 +146,7 @@ const five = ({ color, transmission }: Flower['petals']) => ({
   color: color.map((c) => c.map((x) => Number(x.toPrecision(5)))),
   transmission,
 });
+const flowerOut = ({ petals, middle, ...shape }: Flower) => ({ ...shape, petals: five(petals), middle: five(middle) });
 const fixture = {
   provenance: { source, prelude },
   units: {
@@ -185,11 +186,8 @@ const fixture = {
     height: meadow.height,
     where: meadow.where,
     transmission: meadow.matter.transmission,
-    flowers: meadow.flowers.map(({ petals, middle, ...shape }) => ({
-      ...shape,
-      petals: five(petals),
-      middle: five(middle),
-    })),
+    flowers: meadow.flowers.map(flowerOut),
+    beds: world.beds.map(({ flower, ...bed }) => ({ ...bed, ...flowerOut(flower) })),
   },
   primarySummit: 'summit',
   pins,

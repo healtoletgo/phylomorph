@@ -18,7 +18,7 @@ export function readCover({ stamp, bytes, runs, draws }, bin) {
     );
   const run = (Kind, [at, length]) => new Kind(bin, at, length);
   return {
-    ...{ map: run(Uint8Array, runs.map), table: run(Float32Array, runs.table) },
+    ...{ map: run(Uint8Array, runs.map), beds: run(Uint8Array, runs.beds), table: run(Float32Array, runs.table) },
     stones: {
       ...{ corners: run(Float32Array, runs.corners), indices: run(Uint16Array, runs.indices) },
       ...{ stones: run(Float32Array, runs.stones), draws },
@@ -35,15 +35,21 @@ export function createCover(device, stats) {
   const gpu = allocator(device, stats);
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
   const size = [rings + 1, columns];
-  const map = gpu.texture({ label: 'Arising ground cover', size, format: 'rgba8unorm', usage });
+  // (the populations of flowers lie after it, a point to a point: cover.wgsl, bedsAt)
+  const map = gpu.texture({
+    label: 'Arising ground cover',
+    size: [rings + 1, 2 * columns],
+    format: 'rgba8unorm',
+    usage,
+  });
   const table = gpu.texture({
     label: 'Arising small stones',
     size: [STONE_SIDE, STONE_SIDE],
     format: 'rgba32float',
     usage,
   });
-  const write = (texture, data, bytes, [w, h]) =>
-    device.queue.writeTexture({ texture }, data, { bytesPerRow: w * bytes }, [w, h]);
+  const write = (texture, data, bytes, [w, h], y = 0) =>
+    device.queue.writeTexture({ texture, origin: [0, y] }, data, { bytesPerRow: w * bytes }, [w, h]);
   const grass = new Uint8Array(size[0] * size[1] * 4);
   for (let i = 0; i < grass.length; i += 4) grass.set([255, 0, 0, 128], i);
   write(map, grass, 4, size);
@@ -52,10 +58,11 @@ export function createCover(device, stats) {
     version: 0,
     map: map.createView(),
     table: table.createView(),
-    /** @param {{map: Uint8Array, table: Float32Array}} made */
+    /** @param {{map: Uint8Array, beds: Uint8Array, table: Float32Array}} made */
     set(made) {
       this.version++;
       write(map, made.map, 4, size);
+      if (made.beds.length) write(map, made.beds, 4, size, columns);
       write(table, made.table, 16, [STONE_SIDE, STONE_SIDE]);
     },
     destroy() {

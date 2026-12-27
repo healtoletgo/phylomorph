@@ -26,9 +26,10 @@ struct Flower {
     let by = standingAt(TUFT * (nth / least) * least + nth % least, cell);
     if !by.alive || by.cover.z > 0.05 { return; }
     let band = by.keep / max(by.share, 1e-6);
-    if by.rank >= FLOWER_SHARE * band { return; }
+    if by.rank >= FLOWER_MOST * band { return; }
     let place = vec3f(by.root.x, by.surface.x, -by.root.z);
-    let most = view[9].x * min(FLOWER_SHARE * flowerDrift(place, 0.0) * band, by.keep);
+    let there = floweringAt(place, 0.0);
+    let most = view[9].x * min(flowerThick(there) * band, by.keep);
     if most <= 0.0 || by.rank >= most { return; }
     let seen = flowerSeen(by.footprint) * clamp((most - by.rank) / (THIN_BAND * most), 0.0, 1.0);
     if seen <= 0.0 { return; }
@@ -37,7 +38,7 @@ struct Flower {
     let corners = FLOWER_CORNERS[job.shape];
     let at = roomFor(corners);
     if at == NO_ROOM { return; }
-    let own = packNormal(by.surface.yz) | (u32(flowerKind(place, more.y)) << 18u) | (min(u32(by.s.z * 256.0), 255u) << 24u);
+    let own = packNormal(by.surface.yz) | (u32(kindOf(there, place, more.x, more.y)) << 18u) | (min(u32(by.s.z * 256.0), 255u) << 24u);
     flowersPicked[at] = Flower(packPlace(by.root), own, pack4x8unorm(vec4f(by.tall, seen, by.r.xy)), pack2x16unorm(more.zw),
         pack2x16unorm(by.s.xy));
 }
@@ -103,7 +104,7 @@ struct Flower {
         let ax = normalize(cross(axis, vec3f(face.y, 0.0, -face.x)));
         let ay = cross(axis, ax);
         // (a blade of grass is never drawn under a pixel wide, and hides more of a small flower than it would)
-        let R = 0.5 * FLOWER_SIZE * ACROSS[kind] * (0.8 + 0.4 * look.z) * seen * (1.0 + 0.3 * smoothstep(0.05, 0.3, f / FLOWER_SIZE));
+        let R = 0.5 * FLOWER_SIZE * ACROSS[kind] * mix(SMALLEST[kind], LARGEST[kind], look.z) * seen * (1.0 + 0.3 * smoothstep(0.05, 0.3, f / FLOWER_SIZE));
         let many = PETALS[kind];
         let each = select(6u, 3u, level == 1u);
         let e = (k - stem) / each;

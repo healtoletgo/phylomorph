@@ -99,7 +99,7 @@ fn slopeAt(r: f32, bearing: f32) -> vec2f {
   var colour = mix(land.colour, grass, stands);
   if (stands > 0.01) {
     let place = vec3f(p.x, ground.x, -p.y);
-    colour = mix(colour, flowerMean(place), flowerCovers(place, 1.0, 0.2) * view[9].x * stands);
+    colour = mix(colour, flowerMean(place, 1.0), flowerCovers(place, 1.0, 0.2) * view[9].x * stands);
   }
   textureStore(made, id.xy, ${COLOUR}, vec4f(colour, slopeAt(r, bearing).x));
 }

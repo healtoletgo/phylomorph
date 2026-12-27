@@ -36,7 +36,7 @@ export interface Cover {
   /** what cover.bin starts with, so that one from another build is known */
   stamp: string;
   bytes: number;
-  runs: Record<'map' | 'table' | 'corners' | 'indices' | 'stones', Run>;
+  runs: Record<'map' | 'beds' | 'table' | 'corners' | 'indices' | 'stones', Run>;
   draws: Stones['draws'];
 }
 
@@ -137,9 +137,10 @@ export async function cover(given: {
 }): Promise<{ cover: Cover; bin: Uint8Array; land: Ground }> {
   const { heights, courseLevels } = await grid();
   const { levels } = waterOf({ sections: estuary.river.sections, levels: [...courseLevels], strokes: given.strokes });
-  const { map, stones, table } = groundCover({
+  const { map, beds, stones, table } = groundCover({
     ...{ heights, eye: (heights[0] as number) + estuary.eyeHeight, water: levels },
-    ...{ where: estuary.meadow.where, seed: estuary.meadow.seed },
+    ...{ where: estuary.meadow.where, seed: estuary.meadow.seed, beds: estuary.meadow.beds },
+    rockAt: estuary.materials.rockAt[0],
     ...{ rocks: given.rocks as Asked['rocks'], plants: given.plants as Asked['plants'] },
     looks: given.looks as Asked['looks'],
     // (they clear as much as they go over)
@@ -157,8 +158,15 @@ export async function cover(given: {
     return run;
   };
   const { corners, indices, stones: lying, draws } = stones;
-  const [grass, squares] = [put(map), put(table)];
-  const runs = { map: grass, table: squares, corners: put(corners), indices: put(indices), stones: put(lying) };
+  const [grass, flowers, squares] = [put(map), put(beds), put(table)];
+  const runs = {
+    map: grass,
+    beds: flowers,
+    table: squares,
+    corners: put(corners),
+    indices: put(indices),
+    stones: put(lying),
+  };
   const bin = new Uint8Array(bytes);
   for (const [[at], data] of parts) bin.set(data, at);
   const stamp = createHash('sha256').update(bin.subarray(HASH)).digest();

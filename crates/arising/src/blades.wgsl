@@ -360,7 +360,7 @@ fn alongCurve(root: vec3f, c: Curve, t: f32) -> vec3f {
     var flowers = 0u;
     if it.cover.z <= 0.05 {
         let covers = flowerCovers(place, it.footprint, it.facing) * view[9].x;
-        if covers > 0.0 { flowers = pack4x8unorm(vec4f(sqrt(flowerMean(place)), covers)); }
+        if covers > 0.0 { flowers = pack4x8unorm(vec4f(sqrt(flowerMean(place, it.footprint)), covers)); }
     }
     let corners = BLADE_CORNERS[job.shape];
     let at = roomFor(corners);

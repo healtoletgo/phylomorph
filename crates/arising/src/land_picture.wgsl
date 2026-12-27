@@ -52,7 +52,7 @@ fn flowersAt(at: vec3f, how: vec3f) -> vec3f {
     if how.z > 0.5 && coverAt(at.xz).z <= 0.05 { flowers_there = flowerCovers(place, how.x, how.y); }
     // (so few change no colour by a step)
     if flowers_there <= 0.002 { flowers_there = 0.0; return vec3f(0.0); }
-    return flowerMean(place);
+    return flowerMean(place, how.x);
 }
 /** the share of the grass they cover */
 fn flowersShare(colour: vec3f) -> vec3f { return vec3f(flowers_there); }

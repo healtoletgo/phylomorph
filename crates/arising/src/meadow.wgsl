@@ -8,7 +8,7 @@ const PX_REF = 0.00104;
 const PIXEL_BLADES = 0.5;
 const FACING_REF = 0.25;
 const DENSITY = 624.0; // blades a square metre: 195 * GRASS_DENSITY (3.2)
-const FLOWER_SHARE = 0.6; // one tuft in so many has a flower, where they stand thickest
+// WILD_SHARE (0.6): the share of the tufts with a wild flower, where they stand thickest and no population is
 const STRAY = 1.3;
 // The kinds of flower are the scene's (grass { flowers }, written here by meadow.rs), SPECIES of them, a list for each thing
 // one is told by: neighbours in it mingle, and their mixtures are colours too. PETALS: how many; WIDE: how wide one is for its
@@ -93,9 +93,43 @@ fn flowerLead(g: vec3f) -> f32 {
     return max(lead, 0.0) + mix(0.8, 0.6, out_) * vnoise(g.xz * 0.31, salt);
 }
 fn flowerKind(g: vec3f, own: f32) -> i32 { return i32(flowerLead(g) + STRAY * own) % SPECIES; }
-/** the mean colour of the flowers there: each kind by the share of the numbers that choose it, and by its size */
-fn flowerMean(g: vec3f) -> vec3f {
-    if !FLOWERS_ANY { return vec3f(0.0); }
+// What flowers at a place: here alone the populations (population { of = poppy }) and the wild kinds share the tufts out.
+/** the share of the tufts at a flower: of each population's, and of the wild ones, which take what those leave */
+struct Flowering { beds: vec4f, wild: f32 }
+fn floweringAt(g: vec3f, f: f32) -> Flowering {
+    var it = Flowering(vec4f(0.0), 0.0);
+    if BEDS > 0 { it.beds = bedsAt(vec2f(g.x, -g.z)) * BED_SHARES; }
+    it.wild = WILD_SHARE * flowerDrift(g, f) * max(1.0 - dot(it.beds, vec4f(1.0)), 0.0);
+    return it;
+}
+fn flowerThick(it: Flowering) -> f32 { return it.wild + dot(it.beds, vec4f(1.0)); }
+/** the kind of one that stands there, by two numbers of its own */
+fn kindOf(it: Flowering, g: vec3f, whose: f32, own: f32) -> i32 {
+    var left = whose * flowerThick(it);
+    for (var i = 0; i < BEDS; i++) {
+        left -= it.beds[i];
+        if left < 0.0 { return SPECIES + i; }
+    }
+    // (a last step of rounding, where there are no wild ones)
+    if WILD_SHARE == 0.0 { return SPECIES + BEDS - 1; }
+    return flowerKind(g, own);
+}
+/** the mean colour of the flowers there: each by how many there are, and by what one covers */
+fn flowerMean(g: vec3f, f: f32) -> vec3f {
+    if BEDS == 0 { return wildMean(g); }
+    let it = floweringAt(g, f);
+    let seen = it.beds * BED_FACES;
+    let wild = it.wild * FLOWER_FACE;
+    let all_ = dot(seen, vec4f(1.0)) + wild;
+    if all_ <= 0.0 { return vec3f(0.0); }
+    var sum = vec3f(0.0);
+    if wild > 0.0 { sum = wild * wildMean(g); }
+    for (var i = 0; i < BEDS; i++) { sum += seen[i] * flowerCol(SPECIES + i, 1.0, 0.5); }
+    return sum / all_;
+}
+/** and of the wild ones: each kind by the share of the numbers that choose it, and by its size */
+fn wildMean(g: vec3f) -> vec3f {
+    if WILD_SHARE == 0.0 { return vec3f(0.0); }
     let from_ = flowerLead(g);
     var sum = vec3f(0.0);
     var all_ = 0.0;
@@ -115,11 +149,13 @@ fn flowerSeen(f: f32) -> f32 { return resolved(0.7 * FLOWER_SIZE, f); }
  * they cover of the ground there, seen at the sine `facing` */
 fn flowerCovers(g: vec3f, f: f32, facing: f32) -> f32 {
     if !FLOWERS_ANY || f < 0.01 { return 0.0; }
-    let thick = FLOWER_SHARE * flowerDrift(g, f);
+    let it = floweringAt(g, f);
+    let thick = flowerThick(it);
+    if thick <= 0.0 { return 0.0; }
     var kept = meadowCount(f);
     kept *= meadowThin(facing, f, DENSITY * kept);
     let seen = flowerSeen(f);
     let lost = 1.0 - seen * seen * min(1.0, kept / thick); // (seen narrows it both ways)
-    let many = DENSITY / 3.0 * thick;
-    return lost * (1.0 - exp(-many * FLOWER_FACE * FLOWER_SIZE * FLOWER_SIZE / clamp(facing, 0.25, 1.0)));
+    let faces = DENSITY / 3.0 * (it.wild * FLOWER_FACE + dot(it.beds, BED_FACES));
+    return lost * (1.0 - exp(-faces * FLOWER_SIZE * FLOWER_SIZE / clamp(facing, 0.25, 1.0)));
 }

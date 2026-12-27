@@ -283,6 +283,7 @@ impl Mountains {
         grass: &[f32],
         seed: u32,
         flowers: &[f32],
+        beds: &[f32],
     ) -> Result<Self, JsError> {
         if palette.len() != 18 {
             return Err(crate::input::length(
@@ -316,7 +317,7 @@ impl Mountains {
             ],
         )?;
         crate::input::check("Mountains", &[sea], &["sea level"])?;
-        let meadow = Meadow::new([palette[3], palette[4], palette[5]], grass, flowers)?;
+        let meadow = Meadow::new([palette[3], palette[4], palette[5]], grass, flowers, beds)?;
         let ground = {
             let &[rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] = palette
             else {

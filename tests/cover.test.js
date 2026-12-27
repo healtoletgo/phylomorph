@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readCover } from '../src/arising/cover.js';
 
 const stamp = 'ab'.repeat(32);
-const runs = { map: [32, 4], table: [36, 2], corners: [44, 1], indices: [48, 2], stones: [52, 1] };
+const runs = { map: [32, 4], beds: [32, 4], table: [36, 2], corners: [44, 1], indices: [48, 2], stones: [52, 1] };
 const cover = { stamp, bytes: 56, runs, draws: [] };
 function file() {
   const bin = new ArrayBuffer(56);
@@ -14,8 +14,9 @@ function file() {
 }
 
 test('the cover is read from the runs things.json names', () => {
-  const { map, table, stones } = readCover(cover, file());
+  const { map, beds, table, stones } = readCover(cover, file());
   assert.deepEqual([...map], [1, 2, 3, 4]);
+  assert.deepEqual([...beds], [1, 2, 3, 4]);
   assert.equal(table.length, 2);
   assert.deepEqual([...stones.indices], [7, 8]);
 });

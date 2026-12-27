@@ -61,9 +61,7 @@ Not moved by a stir yet: falling leaves, airborne seeds, mist and clouds.
 
 1. **Done:** `stir` and its names, on grass (near and far), flowers, plants and water, and typed on the page.
 2. Left for now (Shawn, 26 December): `damping` on all that moves: grass has it and nothing draws it; river, ocean and plants get it.
-3. Scattered plants as one kind: grass and flowers as populations, several on the same ground, their colours from the language. In the way:
-   far flowers are mixed inside the grass's share of the ground, `flower_shapes.wgsl` bends its stems by numbers of its own, and `eval.ts` refuses a
-   flower outside grass.
+3. **Begun:** a population of flowers, several on the same ground (`shared-ground.md`). Left: grass itself as one, and flowers off the grass.
 
 ## Language check
 

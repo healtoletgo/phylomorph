@@ -166,6 +166,7 @@ let calm = stir { damping = 1 }
 // A flower of the meadow: its petals round its middle, `width` across the whole of it. A petal is `petalWidth` of its
 // own length wide and stands up from flat by `cup`; the middle is `middleWidth` of the flower's width. Where a color is
 // a range, each flower is somewhere between the two. (No flower's roughness is read yet.)
+// It grows among the grass, a little over it: in the grass's own `flowers`, or in a population of it.
 let flower = object {
   input petalCount: Number        // a whole number, 1 to 10
   input petalWidth: Number
@@ -883,6 +884,9 @@ let reed = plant {
 // `scale` times the thing's lengths. `where` must end somewhere, as within(a place or a course, a reach) does, whatever
 // is added to it. Rocks lie anywhere; plants stand where the ground is no steeper than 45 degrees, and as
 // high over the water as their `aboveWater` says.
+// Flowers stand by the tufts of the grass, wherever grass is, so their `spacing` is how thick they grow on the
+// whole, and `scale` is of their width. Up to 4 populations of flowers may share the ground; the wild ones take
+// what they leave.
 let population = object {
   input of: Form
   input where: Field
