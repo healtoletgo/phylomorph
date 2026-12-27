@@ -1,5 +1,5 @@
 import { allocator, compileWGSL } from './gpu.js';
-import { createGrowth, RISEN, SHOOT, TOP, UNDER } from './growth.js';
+import { createGrowth, lineOf, RISEN, TOP, UNDER } from './growth.js';
 import { focal, project } from './lens.js';
 import { breathIn, darkness } from './light.js';
 
@@ -10,14 +10,14 @@ import { breathIn, darkness } from './light.js';
 
 /** numbers a leaf is drawn with */
 const EACH = 16;
-/** and a stem */
-const EACH_STEM = 8;
 /** a leaf's mesh: steps along it, and across */
 const ALONG = 24;
 const ACROSS = 10;
 /** the stem's: rings, and sides */
 const RISE = 28;
 const SIDES = 8;
+/** numbers a stem is drawn with: how far it has grown, its length, and its places */
+const EACH_STEM = 4 + 4 * (RISE + 1);
 /** a name's place in the picture of names, pixels; how many stand side by side; and how many sizes of it are kept */
 const ROW = [512, 160];
 const COLUMNS = 2;
@@ -40,8 +40,8 @@ struct Leaf {
   lit: f32, open: f32, spare2: vec2f,
 }
 struct Stem {
-  foot: vec2f, side: f32, long: f32,   // where it starts, right and up; the way it runs out, 0 for straight up; its length
-  grown: f32, spare: f32, spare2: vec2f,
+  grown: f32, long: f32, spare: vec2f,
+  line: array<vec4f, ${RISE + 1}>,     // the places it runs through, evenly: right, up, toward, and half its width (growth.js lineOf)
 }
 @group(1) @binding(0) var<uniform> plant: Plant;
 @group(1) @binding(1) var<uniform> leaves: array<Leaf, ${most}>;
@@ -51,14 +51,13 @@ struct Stem {
 const UP = vec3f(0.0, 1.0, 0.0);
 /** the place of the plant's own right, up and toward */
 fn stand(p: vec3f) -> vec3f { return plant.foot.xyz + plant.right.xyz * p.x + UP * p.y + plant.toward.xyz * p.z; }
-/** a place along a stem before it strays: right, and up (growth.js along) */
-fn along(one: Stem, s: f32) -> vec2f {
-  if one.side == 0.0 { return one.foot + vec2f(0.0, s); }
-  let a = min(1.0, s / ${SHOOT.long}) * 1.57079633;
-  return one.foot + vec2f(one.side * ${SHOOT.out} * sin(a), ${SHOOT.up} * (1.0 - cos(a)) + max(0.0, s - ${SHOOT.long}));
+/** a place along a stem's line, and half its width there, at a share of its length */
+fn along(k: u32, s: f32) -> vec4f {
+  let at = clamp(s, 0.0, 1.0) * ${RISE}.0;
+  let i = min(u32(at), ${RISE - 1}u);
+  return mix(stems[k].line[i], stems[k].line[i + 1u], at - f32(i));
 }
-/** how far a stem strays at a height, with the height (growth.js bendAt), and how far the wind has it there */
-fn bendAt(y: f32) -> vec3f { return vec3f(0.05 * sin(2.3 * y + 0.4) - 0.0195, y, 0.03 * sin(1.7 * y)); }
+/** how far the wind has it at a height */
 fn sway(y: f32) -> vec3f {
   let wind = windAt(plant.foot.xyz, 0.6);
   return vec3f(wind.x, 0.0, wind.z) * 0.0035 * y * y * plant.air.x;
@@ -200,23 +199,23 @@ struct Stalk {
   @location(4) @interpolate(flat) grown: f32,
 }
 @vertex fn stem_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) k: u32) -> Stalk {
-  let one = stems[k];
+  let grown = stems[k].grown;
   let s = f32(id / ${SIDES + 1}u) / ${RISE}.0;
   let a = 6.283185307 * f32(id % ${SIDES + 1}u) / ${SIDES}.0;
-  let end = one.long * smoothstep(0.0, ${RISEN}, one.grown);
-  let on = along(one, end * s);
-  let ahead = normalize(along(one, end * s + 0.01) - on);
+  let risen = smoothstep(0.0, ${RISEN}, grown);
+  let end = stems[k].long * risen;
+  let on = along(k, risen * s);
+  let ahead = normalize((along(k, risen * s + ${0.5 / RISE}) - along(k, risen * s - ${0.5 / RISE})).xy);
   let y = on.y;
-  // thinner the farther along, a shoot thinner than the first stem, and a point at the end
-  let thick = select(vec2f(0.0085, 0.005), vec2f(0.0135, 0.0055), one.side == 0.0);
-  let r = mix(thick.x, thick.y, end * s / one.long) * smoothstep(0.0, 0.09, end * (1.0 - s));
+  // (a point at the end)
+  let r = on.w * smoothstep(0.0, 0.09, end * (1.0 - s));
   let round = (plant.right.xyz * ahead.y - UP * ahead.x) * cos(a) + plant.toward.xyz * sin(a);
   var p: Stalk;
-  p.at = stand(bendAt(y) + vec3f(on.x, 0.0, 0.0)) + round * r + sway(y);
+  p.at = stand(on.xyz) + round * r + sway(y);
   p.facing = round;
   p.y = y;
   p.tip = end * (1.0 - s);
-  p.grown = one.grown;
+  p.grown = grown;
   p.clip = clipOf(p.at);
   return p;
 }
@@ -503,7 +502,7 @@ export async function createMenu({ device, code, layout, group, formats, depth, 
         ],
         i * EACH,
       );
-    for (const [i, s] of stems.entries()) stemValues.set([...s.foot, s.side, s.long, s.grown], EACH_STEM * i);
+    for (const [i, s] of stems.entries()) stemValues.set([s.grown, s.long, 0, 0, ...lineOf(s, RISE)], EACH_STEM * i);
     for (const [i, v] of values.entries()) device.queue.writeBuffer(/** @type {GPUBuffer} */ (buffers[i]), 0, v);
   }
   function drawPart(pass, format, part, count) {

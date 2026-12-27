@@ -2,7 +2,7 @@
 import { smooth } from './curves.js';
 
 // How a menu's plant stands at a moment: its stem, the shoots out of its side, and each leaf's place, how far it has
-// unrolled, and how much of its name is written. menu.js draws what is worked out here, and a press is tried against the same leaves.
+// unrolled, and how much of its name is written. menu.js draws what is worked out here, and knows none of it itself.
 // Leaves stand to the two sides of the stem and face the Eye, so that they can be read. Metres; the plant's own axes are
 // the Eye's right (`right`), up, and toward the Eye.
 
@@ -18,7 +18,7 @@ export const LEAF = { length: 0.54, width: 0.27, lift: 0.36 };
  * A shoot runs out from the side of its stem, where its leaf was, and turns up clear of the leaves on both: how far out,
  * how far up by then, and about how long that is. `RISEN`: the share of its time by which a stem is at its full length.
  */
-export const SHOOT = { out: 1.14, up: 0.34, long: 1.3 };
+const SHOOT = { out: 1.14, up: 0.34, long: 1.3 };
 export const RISEN = 0.62;
 /** seconds the first stem takes to grow and to draw back, and a shoot */
 const STEM_TIME = { grows: 2.6, back: 1.1 };
@@ -37,7 +37,7 @@ const own = (a, b) => {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
-/** how far a stem strays at a height: a little to the right, a little toward the Eye (menu.js has the same in WGSL) */
+/** how far a stem strays at a height: a little to the right, a little toward the Eye */
 const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(1.7 * y)];
 
 /**
@@ -54,12 +54,24 @@ const bendAt = (y) => [0.05 * Math.sin(2.3 * y + 0.4) - 0.0195, 0.03 * Math.sin(
 
 /** How far along a stem its leaf stands. @param {Stem} stem @param {number} index */
 const nodeOf = (stem, index) => (stem.side ? SHOOT.long + 0.05 : FIRST) + STEP * index;
-/** A place along a stem before it strays: right, and up (menu.js has the same in WGSL).
+/** A place along a stem before it strays: right, and up.
  * @param {{foot: [number, number], side: number}} stem @param {number} s metres along it @returns {[number, number]} */
 function along({ foot: [right, up], side }, s) {
   if (!side) return [right, up + s];
   const a = (Math.min(1, s / SHOOT.long) * Math.PI) / 2;
   return [right + side * SHOOT.out * Math.sin(a), up + SHOOT.up * (1 - Math.cos(a)) + Math.max(0, s - SHOOT.long)];
+}
+
+/** The places a stem is drawn through, `steps` + 1 from its foot to its end, evenly: right, up, toward the Eye, and half its
+ * width there, thinner the farther along, a shoot thinner than the first stem.
+ * @param {Stem} stem @param {number} steps @returns {number[]} four numbers a place */
+export function lineOf(stem, steps) {
+  const [foot, tip] = stem.side ? [0.0085, 0.005] : [0.0135, 0.0055];
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const [right, up] = along(stem, (stem.long * i) / steps);
+    const [aside, toward] = /** @type {[number, number]} */ (bendAt(up));
+    return [right + aside, up, toward, foot + ((tip - foot) * i) / steps];
+  }).flat();
 }
 
 /** @param {Leaf[]} leaves the first stem's */

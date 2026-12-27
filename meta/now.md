@@ -2,13 +2,12 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`. All work is committed. Nobody is at work.
+**Written by** Claude, 2026-12-27, on `main`. At work: Claude, main checkout, on cut 1 below.
 
-## Next: remove more forms that the evaluator knows by name (Shawn, 27 December: “start working on removing them”)
+## Next: `menu` becomes a plant (Shawn, 27 December: yes)
 
-`seed` is gone and published ([`no-seed.md`](design/no-seed.md)). **The next cut is `menu`:** the leaves of any plant bear words and
-have `touched`, so a menu is a plant, and `menu.js`, `growth.js` and `choices.js` shrink. Design it on paper, then Orin, then build. After it:
-the rest of `THINGS` and the other names in `eval.ts`.
+`seed` is gone and published ([`no-seed.md`](design/no-seed.md)). The next cut is designed in [`menu-is-a-plant.md`](design/menu-is-a-plant.md). Orin
+accepted it with changes (at its end; they win). Cut 0 is live: the stem's layout is only in `growth.js`. **Next is cut 1.** After it: cut 2 there, then the other names in `LEAVES` and `THINGS` (`eval.ts`).
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.
@@ -51,6 +50,7 @@ Codex 01a2b7be is publishing the movement study from /private/tmp/movement-site,
 
 ## Traps
 
+- A failed `npm run build` leaves the site without `host.js`: run `npm run arising`, then build, before a picture.
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
 - `npm run quick` takes 7 s of its 10; a busy machine can still push it over. `npm run smoke` for all pages needs `-- --budget 25000`.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
