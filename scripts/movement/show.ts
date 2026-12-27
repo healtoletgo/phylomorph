@@ -1,0 +1,229 @@
+// The movement library's page, served to this machine only (meta/design/movement-library.md). The page asks nothing of any other
+// host: the pose model and its wasm are served from here, and a Content-Security-Policy holds the page to it.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { kept } from './kept.ts';
+import { everyPose } from './link.ts';
+import { POINTS, type Point } from './points.ts';
+import { checked, type Take } from './take.ts';
+
+const PORT = 4747;
+/** the largest take the page may send, bytes: half an hour of one camera */
+const LARGEST = 64 * 2 ** 20;
+const POLICY = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self'",
+  "connect-src 'self'",
+  "img-src 'self' data:",
+  "media-src 'self' blob:",
+  "worker-src 'self' blob:",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+const here = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
+const WASM = here('../../node_modules/@mediapipe/tasks-vision/wasm');
+
+interface Listed {
+  source: string;
+  file: string;
+  name: string;
+  says: string;
+  seconds: number;
+}
+class Refused extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const listed = new Map<string, { at: number; listed: Listed }>();
+/** every take there is now; one that cannot be read is named on stderr and left out, and the page is told */
+function takes(): { takes: Listed[]; broken: string[] } {
+  const out: Listed[] = [];
+  const broken: string[] = [];
+  const root = kept('takes');
+  if (!fs.existsSync(root)) return { takes: out, broken };
+  for (const source of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!source.isDirectory()) continue;
+    for (const file of fs.readdirSync(path.join(root, source.name)).sort()) {
+      if (!file.endsWith('.json')) continue;
+      const full = path.join(root, source.name, file);
+      try {
+        const at = fs.statSync(full).mtimeMs;
+        let entry = listed.get(full);
+        if (entry?.at !== at) {
+          const take = checked(JSON.parse(fs.readFileSync(full, 'utf8')) as Take);
+          const seconds = take.times.at(-1) ?? 0;
+          entry = { at, listed: { source: source.name, file, name: take.name, says: take.says, seconds } };
+          listed.set(full, entry);
+        }
+        out.push(entry.listed);
+      } catch (error) {
+        process.stderr.write(`show: ${full}: ${(error as Error).stack}\n`);
+        broken.push(`${source.name}/${file}: ${(error as Error).message}`);
+      }
+    }
+  }
+  return { takes: out, broken };
+}
+
+/** A take the page recorded, as it sent it: its name, times and points. Where it came from is said here, not by the page. */
+function recorded(text: string): Take {
+  let sent: unknown;
+  try {
+    sent = JSON.parse(text);
+  } catch (error) {
+    throw new Refused(400, `The recording is not JSON: ${(error as Error).message}`);
+  }
+  const { name, points, times, frames } = (sent ?? {}) as Record<string, unknown>;
+  if (typeof name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/.test(name))
+    throw new Refused(400, 'A name is 1 to 60 letters, digits, spaces, "-" or "_", and begins with a letter or digit.');
+  if (!Array.isArray(points) || !points.every((p) => POINTS.includes(p as Point)))
+    throw new Refused(400, 'The recording’s points are not a list of a body’s points.');
+  if (!Array.isArray(times) || !times.every((t) => Number.isFinite(t)))
+    throw new Refused(400, 'The recording’s times are not a list of numbers.');
+  if (!Array.isArray(frames) || !frames.every((f) => Array.isArray(f)))
+    throw new Refused(400, 'The recording’s frames are not a list of lists.');
+  if (!(frames as unknown[][]).some((f) => f.some(Boolean)))
+    throw new Refused(400, 'Nobody is seen in the recording, so it is not kept.');
+  const take: Take = {
+    ...{ format: 'take 1', name: `webcam ${name}`, person: 'webcam', says: name, sizes: 'estimated' },
+    source: {
+      url: 'webcam',
+      licence: 'private: recorded here',
+      credit: 'recorded on this machine',
+      // (there is no file that was read: this is of the frames themselves)
+      sha256: createHash('sha256').update(JSON.stringify(frames)).digest('hex'),
+    },
+    ...{ worked: points as Point[], points: points as Point[], times: times as number[] },
+    frames: frames as Take['frames'],
+  };
+  try {
+    return checked(take);
+  } catch (error) {
+    throw new Refused(400, (error as Error).message);
+  }
+}
+async function bodyOf(req: IncomingMessage): Promise<string> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of req) {
+    size += (part as Buffer).length;
+    // (read to the end, and keep nothing past the cap, so that the answer reaches the page)
+    if (size <= LARGEST) parts.push(part as Buffer);
+  }
+  if (size > LARGEST) throw new Refused(413, `The recording is over ${LARGEST / 2 ** 20} MB. Record a shorter one.`);
+  return Buffer.concat(parts).toString('utf8');
+}
+
+export async function show(words: string[]): Promise<void> {
+  const asked = words[0] === undefined ? PORT : Number(words[0]);
+  if (!Number.isInteger(asked) || asked < 0 || asked > 65535)
+    throw new Error(`"${words[0]}" is no port. Write movement.ts show, or show and a number from 0 to 65535.`);
+  const bundled = await build({
+    entryPoints: [here('page/main.ts')],
+    ...{ bundle: true, format: 'esm', target: 'es2023', write: false, sourcemap: 'inline' },
+    alias: { 'mediapipe-vision': '@mediapipe/tasks-vision' },
+  });
+  const script = bundled.outputFiles[0];
+  if (!script) throw new Error('esbuild made no script for the page.');
+  const fixed: Record<string, [type: string, read: () => Buffer | string | Uint8Array]> = {
+    '/': ['text/html; charset=utf-8', () => fs.readFileSync(here('page/index.html'))],
+    '/style.css': ['text/css', () => fs.readFileSync(here('page/style.css'))],
+    '/main.js': ['text/javascript', () => script.contents],
+    '/body.bin': ['application/octet-stream', () => fs.readFileSync(here('../phylomorph-body/body.bin'))],
+    '/links.json': ['application/json', () => fs.readFileSync(here('library/links.json'))],
+    '/rules.json': ['application/json', () => fs.readFileSync(here('library/rules.json'))],
+    '/poses.json': ['application/json', () => JSON.stringify({ poses: everyPose() })],
+    '/takes.json': ['application/json', () => JSON.stringify(takes())],
+  };
+  let address = '';
+
+  const send = (res: ServerResponse, status: number, type: string, body: Buffer | string | Uint8Array) => {
+    res.writeHead(status, {
+      'content-type': type,
+      'content-security-policy': POLICY,
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+    });
+    res.end(body);
+  };
+  async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (req.headers.host !== address) throw new Refused(403, `This page is only at http://${address}/.`);
+    const url = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+    if (req.method === 'POST' && url === '/take') {
+      if (req.headers.origin !== `http://${address}` || req.headers['content-type'] !== 'application/json')
+        throw new Refused(403, 'Only this page may save a take.');
+      const take = recorded(await bodyOf(req));
+      fs.mkdirSync(kept('takes', 'webcam'), { recursive: true });
+      const to = kept('takes', 'webcam', `${take.says}.json`);
+      try {
+        fs.writeFileSync(to, JSON.stringify(take), { flag: 'wx' });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        throw new Refused(409, `There is already a recording called "${take.says}". Give this one another name.`);
+      }
+      process.stdout.write(`show: kept ${to}\n`);
+      send(res, 201, 'application/json', JSON.stringify({ file: `${take.says}.json` }));
+      return;
+    }
+    if (req.method !== 'GET') throw new Refused(405, `${req.method} is not done here.`);
+    const known = fixed[url];
+    if (known) return send(res, 200, known[0], known[1]());
+    // (a name from the address is only ever looked up among the names there are, never made into a path)
+    const [, kind, first, second] = url.split('/');
+    if (kind === 'wasm' && second === undefined && fs.readdirSync(WASM).includes(first ?? '')) {
+      const type = first?.endsWith('.wasm') ? 'application/wasm' : 'text/javascript';
+      return send(res, 200, type, fs.readFileSync(path.join(WASM, first as string)));
+    }
+    if (kind === 'take') {
+      const found = takes().takes.find((t) => t.source === first && t.file === second);
+      if (found) return send(res, 200, 'application/json', fs.readFileSync(kept('takes', found.source, found.file)));
+    }
+    if (url === '/model.task') {
+      const model = kept('videos', 'pose_landmarker_heavy.task');
+      if (!fs.existsSync(model))
+        throw new Refused(404, 'The pose model is not here. Run: node scripts/movement/movement.ts fetch videos');
+      return send(res, 200, 'application/octet-stream', fs.readFileSync(model));
+    }
+    throw new Refused(404, `Nothing is at ${url}.`);
+  }
+  const server = createServer((req, res) => {
+    answer(req, res).catch((error: unknown) => {
+      const status = error instanceof Refused ? error.status : 500;
+      process.stderr.write(
+        `show: ${req.method} ${req.url}: ${status}: ${error instanceof Error ? error.stack : error}\n`,
+      );
+      if (res.headersSent) res.destroy();
+      else send(res, status, 'text/plain; charset=utf-8', (error as Error).message);
+    });
+  });
+  const listen = (port: number) =>
+    new Promise<void>((done, fail) => {
+      server.once('error', fail);
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', fail);
+        done();
+      });
+    });
+  try {
+    await listen(asked);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || words[0] !== undefined) throw error;
+    process.stderr.write(`show: port ${asked} is in use, so another is taken.\n`);
+    await listen(0);
+  }
+  const at = server.address();
+  if (!at || typeof at === 'string') throw new Error('The server has no address.');
+  address = `127.0.0.1:${at.port}`;
+  server.on('error', (error) => process.stderr.write(`show: ${error.stack}\n`));
+  process.stdout.write(`The movement library is at http://${address}/ (Ctrl-C ends it)\n`);
+}

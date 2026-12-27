@@ -1,0 +1,108 @@
+# The movement library
+
+Shawn, 27 December 2026: import poses and movement sequences from video and from other people's motion capture, with a local
+page that captures from the webcam. Out of it comes a very large library, so that the body can be asked for any pose in it
+and goes there as a person would. What is repeated in many sources matters most: tai chi, yoga, karate and others.
+
+It follows [the study](../../design/movement/study.html). Everything here is offline, in `scripts/movement/`. The language
+gains no word: a pose is still `pose = "chair"`.
+
+## What is published, and what stays on this machine
+
+Shawn, 27 December: what is learned belongs in the repository; copies of other people's databases and videos do not. This
+replaces his ruling of 4 December, which kept back everything derived from recordings.
+
+| In the repository, and published | Only on this machine, in `refs/mocap/`, which git ignores |
+|---|---|
+| The tools | Downloaded databases and videos |
+| For each source: what it is, its licence and credit, how to fetch it, and the SHA-256 of its files | Takes, and takes retargeted to our body |
+| The library's poses, each made from many people's holds | Each person's own holds and moves |
+| What was learned about movement: ranges, orders, timings, patterns of joints | Webcam recordings of anybody |
+
+- **A published pose is made, not copied.** It is the middle of the holds of that pose from several people, with its contacts then
+  solved on our body. It says how many people and sources it came from, and which.
+- **A pose seen in one source only** is published only if that source's licence allows changed versions to be shared, with its
+  credit and under its terms (Open Yoga Poses is CC BY-SA). Otherwise it stays here until others are found.
+- **A source that forbids sharing what is derived from it, or needs a signature,** is not used for anything published, unless Shawn
+  says so for that source. The library is made so that one source can be left out and the rest made again.
+
+## One path for every source
+
+```
+BVH, AMC, …, video file ─ read ─┐
+webcam ─────────────────────────┴→ take ─ retarget ─→ our body, moving ─ index ─→ library ─ route ─→ any pose
+```
+
+- **A take** is one recording, whatever it came from: where named points of a body were, at each time, y up. A point that was
+  not seen is `null`, never a guess. It is the only file kind between a source and everything else, so a new source needs one
+  reader and nothing more. It says how it knows its sizes: `measured` (motion capture, metres) or `estimated` (one camera,
+  whose scale and travel over the floor are the model's guess).
+- **Its points** are `head`, `nose`, `neck`, and, on each side, `ear`, `shoulder`, `elbow`, `wrist`, `knuckle.index`,
+  `knuckle.little`, `hip`, `knee`, `ankle`, `heel` and `toe`, written as the rig writes a side: `knee.L`. Two knuckles, because one
+  would lose which way the palm faces. Each reader says which of them it worked out and did not read.
+- **Retarget** turns a take into turns of our own rig's bones, in two steps. First each limb goes the way the performer's went, so
+  that a tall performer and a short one give the same pose. Then what touched, touches: soles, palms, seat, and hand to hand. It says
+  what each limb gave up for that. It is TypeScript, and the same code runs in Node over files and in the page on the webcam.
+- **Index** looks for holds, where the whole body is nearly still, and for the moves between them. A hold belongs to a pose when it
+  is near that pose's real example (not near another hold that is near it, so that near ones cannot chain) and has the
+  same contacts on the same sides. The example is one real hold and stays on this machine: it decides what belongs together. The pose
+  that is published is the middle of all that belong. A pose counts the takes and people it was seen in.
+- **Route** takes the body from where it is to any pose in the library: by a made move, which
+  takes its time, order, path and weight from what was learned of moves like it, and steps the feet that must move one at a time.
+  Recorded moves are what it is compared with; they are not played. Where it
+  finds no believable way it says which two poses have none.
+
+## Names
+
+A pose has an id of its own; names are other ways to find it. It is called what its source calls it. A hold nobody
+named has only its take and time (`cmu 12_04 at 31.2 s`), and is never given a guessed name. A name that several shapes have lists
+them all and picks none.
+
+## Commands
+
+`node scripts/movement/movement.ts fetch | read | retarget | index | show`. `show` opens the page: the library, the body going
+to any pose in it, and the webcam.
+
+## What says it works
+
+- A known pose goes through take and fit and comes back: joint directions within a few degrees.
+- The same recording read from two formats gives the same take.
+- A recorded take fitted, against its own points: the error in degrees for each limb, in numbers, for each source.
+- Video against motion capture: how far apart the same pose is from the two kinds of source.
+- For ways between random pairs of poses: no joint jumps, a planted foot does not slide, nothing goes through the floor, and speeds
+  and accelerations stay in the range the recordings show.
+- Contacts, in centimetres: what touched in the take and does not on our body.
+
+
+## What people's movement teaches
+
+Shawn, 27 December: that it looks human can be more than his judgement. Many recordings show general truths of how people move, and
+these both drive our made movements and measure them. Each one below is a question put to the recordings, not a fact taken as known. It
+is kept only if it holds in people it was not learned from, and it is kept as a range, by kind of movement, since tai chi and a karate
+strike do not move alike.
+
+- **Time:** how long a move takes for how far it goes, and how its speed rises and falls.
+- **Order:** which part starts first (eyes and head, hips, trunk, arm, hand), and by how much.
+- **Together:** which joints turn together, and so how few patterns make most poses and moves.
+- **Path:** how much a hand's or foot's way curves, and how it slows where it curves.
+- **Weight:** where the body's centre is over the feet, and that it goes over one before the other lifts.
+- **Steps:** how high, how long and how fast a foot goes, and that a planted one stays.
+- **Stillness:** how much a person who holds a pose still sways and breathes.
+- **Smoothness:** how much the movement jerks, for its length and size.
+
+**To drive:** a made move takes its time, order, path and weight from what was learned for a move like it.
+
+**To measure:** leave some people out of all the learning. Make the moves they made, from the same start to the same end, and
+compare ours with theirs on each truth. Two real people differ too: how far apart they are is the yardstick, and ours is good when
+it is no further from a person than another person is. Then try to tell ours from theirs with a small classifier that sees neither names nor
+sources. Near half right means that it cannot. A measure that drives a move cannot be the only one that judges it, so some are kept
+for judging alone. Recorded moves go through the same retargeting first, or it would learn to spot our body and not our movement.
+
+Numbers find what is wrong and where. Shawn still says whether it is beautiful.
+
+## Orin's review, 27 December
+
+Accepted with seven changes, all taken above: contacts after directions, two knuckles, `measured` or `estimated`, the words
+`retarget` and `index` (`fit` was taken, `find` did two jobs), ids beside names, a route that can fail, and `refs/mocap/`. Changed since, by Shawn's
+ruling on what is published: a published pose is the middle of many holds, where the review had one real example. To come back to
+Orin: that, and words for hand to hand and for lying on the back, which `bearing.ts` lacks.

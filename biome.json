@@ -14,7 +14,8 @@
       "scripts/**",
       "design/**/*.ts",
       "tests/**",
-      "*.json"
+      "*.json",
+      "!scripts/movement/library"
     ]
   },
   "formatter": {

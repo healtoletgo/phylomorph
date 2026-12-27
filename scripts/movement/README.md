@@ -1,10 +1,58 @@
 # Human movement
 
+Two things are here: the **movement library**, which brings in recordings and teaches the body to go to any pose, and, further down, the offline **grounding study** that came before it. The design is [movement-library.md](../../meta/design/movement-library.md).
+
+## The movement library
+
+One command, in this order. Recordings and what one person did stay in `refs/mocap/`, which git ignores. Only what was learned from them is committed, in [library/](library/).
+
+| Command                                                                           | What it does                                                                                                                   | Time                                                 |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos` | fetches sources, going on where it stopped, and checks each file against its published sum                                     | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
+| `… read cmu stances umons videos`                                                 | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name | seconds; a video takes about a quarter of its length |
+| `… index`                                                                         | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                | 10 s                                                 |
+| `… learn`                                                                         | learns how people move, tries it on people left out, and writes `library/rules.json`                                           | 15 s                                                 |
+| `… show`                                                                          | the page, at this machine only: poses to go to, takes to play, and the webcam                                                  |                                                      |
+
+It needs Node 22.18 or newer and `uv` (which gets Python and its packages by itself).
+
+### Where recordings come from
+
+[sources.ts](sources.ts) lists every source, with its page, licence, the credit it asks for and its files. Nothing of theirs is in this repository. **Read a source's terms before you fetch it.**
+
+- **CMU**: 116 takes of tai chi, yoga, karate, stretching and everyday movement. BVH.
+- **Karate stances**: 12 people, three stances and a reverse punch. C3D, made from video by Theia.
+- **UMONS-TAICHI**: 12 people, 13 techniques of tai chi, about 2,200 samples. C3D, 68 markers. Its authors ask for no sale and the same terms on what is made of it, so its poses are in a file of their own, `library/poses-umons.json`, under CC BY-NC-SA 4.0.
+- **Kyokushin**: 37 people, 3,229 punches and kicks. C3D, 39 markers. It is fetched; nothing reads it yet.
+- **Open Yoga Poses**: 291 poses, fitted from photographs and refined by hand on the rig our body has. They are shared on the same terms, so they too are a file of their own, `library/poses-yoga.json`, under CC BY-SA 4.0. They need no `read`: `index` takes them as they are.
+- **Videos** from Wikimedia Commons: yoga, karate kata, tai chi forms. Each has its own terms.
+
+### Bring in something new
+
+- **A video:** add it to `videos` in `sources.ts` with its page, licence, credit, person and what it shows. Then `fetch videos` and `read videos/name`. One person, all of them in the picture, and a camera that keeps still work best.
+- **BVH files:** say in `layouts.ts` which joint is which point (`LAYOUTS`), and add a reader to `read.ts`, as `cmu` is.
+- **C3D files:** say in `layouts.ts` which markers make which point (`MARKS`), and add a reader, as `umons` is.
+- **Yourself:** `show`, then Webcam, then Record. The video is never saved; the points are kept in `refs/mocap/takes/webcam` and never go into the library.
+
+A file that cannot be read is named with the reason, the others go on, and the command fails. Readings that no body can do, such as a leg taken for the other, are left out and counted.
+
+### What is in the library
+
+1,153 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 236 from karate, stretching and everyday movement; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
+
+To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body is in and gives the way: which poses it goes by, how long it takes and the body at each moment. It uses nothing of Node, so a page can use it.
+
+### How well it moves
+
+`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,798 moves ours are 5.1° from the person, all through the move, and two people doing the same are 12.7° apart. The plainest way, all parts together at one speed, is as near (4.6°), but its feet slide. What was learned helps most in karate (10.3° against 12.6°). How long a move takes is off by 1.7 times, as people differ in it that much, so the page has a pace to set.
+
+## The grounding study
+
 [Read the illustrated study](https://phylomorph.healtoletgo.com/movement/) · [Report source](../../design/movement/study.html) · [Measurements](results/)
 
 These are offline experiments. The site build needs only the report and two Eye pictures. None of these tools runs in the viewer. The reference measurements use Phylomorph at `afde87a1` on 27 December 2026. Changes to the current rig or solver may change them.
 
-## Try the grounding study
+### Try it
 
 From the repository root, with Node 22.18 or newer, run
 
@@ -16,7 +64,7 @@ No download is needed. The probe reads the project's body and [15 converted fram
 
 The pose rows use the body file's root position in metres and its packed parent-relative rotations in moving-bone order. The two-sole assumption is a stress test. Do not promote these rows to the live catalogue without checking their actual supports and appearance.
 
-## Reproduce the source analysis
+### Reproduce the source analysis
 
 Python 3.10+ with the standard library and Node suffice. The remaining scripts are for the **original research inputs**. They check the exact 27 December study archive by SHA-256. The archive, third-party recordings and personal video stay outside the repository. The ZIP is needed only for these source comparisons. Keep the inputs local. No script fetches them.
 
@@ -38,7 +86,7 @@ python3 "$tools/verify.py" "$bundle" "$take"
 - **reach.py** writes reach.csv. Each of three takes by one person is predicted from the other two. Distances are in shin lengths. The comparison is exploratory.
 - **verify.py** additionally needs the [pinned CMU take](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/144/144_30.bvh). It checks the digest, reads that specific BVH hierarchy and compares positions with 1,240 sparse frames. It is intentionally limited to this fixture.
 
-## Sources and credit
+### Sources and credit of the study
 
 [Open Yoga Poses](https://github.com/syntithenai/open-yoga-poses/tree/36b699fb4c7b05d707094539077a7270bc07f11e), © Steve Ryan and Open Yoga Poses contributors. The catalogue extract, converted pose samples and derived pose measurements here are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes include selection, coordinate conversion, mapping to the Phylomorph rig, packing and grounding. See [upstream attribution](https://github.com/syntithenai/open-yoga-poses/blob/36b699fb4c7b05d707094539077a7270bc07f11e/ATTRIBUTION.md).
 

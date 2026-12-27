@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`. All work is committed. Nobody is at work.
+**Written by** Claude, 2026-12-27, on `main`. **Lead** (Claude): `attending` as a score: `leaves-made-of-less.md`, `eval.ts`, `prelude.form`, `attending.js`, `circled.js`. **Mudra** (Claude, `../phylomorph-mudra`): `scripts/movement/`, `tests/movement.test.js`; a download runs into `refs/mocap/`: leave it.
 
 ## Next: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
