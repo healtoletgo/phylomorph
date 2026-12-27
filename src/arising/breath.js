@@ -88,3 +88,20 @@ export function createBreath(clock, still) {
     },
   };
 }
+
+/** What plays a `breath`: it leads the one there is, and draws nothing. @param {ReturnType<typeof createBreath>} breath
+ * @returns {import('./processes.js').Kind} */
+export const createLed = (breath) => ({
+  needs: ['breath'],
+  uses: [],
+  /** @param {{inhale: number, exhale: number}} of */
+  begin({ inhale, exhale }, _state, _view, { time }) {
+    let over = false;
+    const letGo = breath.lead({ count: Infinity, inhale, exhale }, 0, time);
+    const end = () => {
+      if (!over) letGo();
+      over = true;
+    };
+    return { moving: () => !over, stop: end, end, progress: () => `a breath of ${inhale + exhale} s` };
+  },
+});

@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`, at work on the clearing and the tour. Steps 1 and 2 and a first cut of the tour are live. Next is step 3, on paper, for Orin.
+**Written by** Claude, 2026-12-27, on `main`, at work on the clearing and the tour. Steps 1, 2 and 5 are live. Next is step 3, on paper, for Orin.
 
 ## The goal
 
@@ -17,10 +17,10 @@ moves at a time, and each move deletes the old way.
 at once and hard, ahead of the rest of the unification. Read it whole, then build in this order, publishing after each:
 
 1. **One breath:** built and live (`c8adaf40`).
-2. **The clearing, the quiet opening, scores first in the menu:** built and live. Shawn hasn't judged it yet.
+2. **The clearing, the quiet opening, scores first in the menu:** live; recomposed after his first look.
 3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
 4. **How thoughts look**, for captions.
-5. **The tour (asked first, 27 December, second time):** the first cut left him flat. He wants a story with captions, faster, under 90 s, cut to the breath in beats, bells in sequence, far more happening at once, spectacular and dramatic.
+5. **The tour:** the second cut is live, a captioned film of 87 s cut to a 6 s breath, with what the language gained for it: `meta/design/score-as-film.md`.
 
 Then the unification goes on: what is left is at the end of that page. TypeScript is decided; the working Rust stays. Painted waves:
 `meta/design/painted-waves.md`; populations: `grasses.md`, `meadow.md`; matter and glow: `glow-and-lines.md`.
@@ -38,7 +38,7 @@ limit on showing an added form. Keep `/forms/` true.
 
 ## Waiting for Shawn
 
-- The opening again: he liked it better, but the text box hid the person, and the plant's leaves went behind them.
+- The opening's new composition, and the tour's second cut: sound, pace and story, on his iPhone. (Filmed silent on the Mac only.)
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

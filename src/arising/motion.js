@@ -53,8 +53,8 @@ export function createMotion({ current, change, owners, still, busy }) {
     const [{ fields, also = [], thing }, one, now] = [TOGETHER[name], going[name], current()];
     return [...fields, ...also].some((f) => now[f] !== one.expected[f]) || (thing ? one.hand.taken(thing) : false);
   }
-  /** @param {string} name @param {any} given @param {Hand} hand @param {number} [seconds] */
-  function bring(name, given, hand, seconds = TOGETHER[name].seconds) {
+  /** @param {string} name @param {any} given @param {Hand} hand @param {number} [whole] seconds for all of the way */
+  function bring(name, given, hand, whole) {
     const { thing, even } = TOGETHER[name];
     // (what was on its way still is, beside what is new)
     const to = going[name] && !lost(name) ? { ...going[name].to, ...given } : given;
@@ -65,7 +65,8 @@ export function createMotion({ current, change, owners, still, busy }) {
     if (!fields.length) return;
     const at = (/** @type {number} */ t) => Object.fromEntries(fields.map((f) => [f, between(f, from[f], to[f], t)]));
     if (still()) return void hand.change(at(1));
-    const long = 1000 * seconds * (even ? Math.max(...fields.map((f) => Math.abs(to[f] - from[f]))) : 1);
+    const units = even ? Math.max(...fields.map((f) => Math.abs(to[f] - from[f]))) : 1;
+    const long = 1000 * (whole ?? TOGETHER[name].seconds * units);
     let began = performance.now();
     let before = began;
     const one = { frame: 0, to, expected: from, hand };
@@ -87,8 +88,9 @@ export function createMotion({ current, change, owners, still, busy }) {
     one.frame = requestAnimationFrame(step);
   }
   return {
-    /** Give the scene and the view other values. @param {any} to @param {Hand} [hand] */
-    come({ date, poses, ...to }, hand = person) {
+    /** Give the scene and the view other values. @param {any} to @param {Hand} [hand] @param {number} [seconds] all of the way takes, if not its
+     *   own time */
+    come({ date, poses, ...to }, hand = person, seconds = undefined) {
       if (date || to.hour !== undefined) {
         // (before the first step, for a passing hour would be moved by then)
         stop('day');
@@ -102,7 +104,7 @@ export function createMotion({ current, change, owners, still, busy }) {
       for (const [name, { fields }] of Object.entries(TOGETHER)) {
         const own = Object.entries(to).filter(([f]) => fields.includes(f));
         for (const [f] of own) delete to[f];
-        if (own.length) bring(name, Object.fromEntries(own), hand);
+        if (own.length) bring(name, Object.fromEntries(own), hand, seconds);
       }
       if (Object.keys(to).length) hand.change(to);
     },

@@ -123,7 +123,7 @@ export function createChoices({ canvas, seeds, answers, opens, within, play, cur
       if (!processes.begin(leaf, before ?? current(), home)) back.hidden = before === null;
     } else {
       const { change } = leaf;
-      play.motion.come(change);
+      play.motion.come(change, undefined, leaf.duration);
       play.moonless(leaf);
       const seen = seenFrom(change, before, current(), () => within.frame(canvas.width, canvas.height));
       if (seen) glide(seen, TURN * 1.4);

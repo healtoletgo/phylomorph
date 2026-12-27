@@ -10,23 +10,40 @@ export interface Given {
 /** the most of one score that is looked at: more would take the build minutes to solve */
 const MOST = 100;
 
+/** how long a leaf is, one time through what goes on forever */
+function longOf(leaf: Leaf | Part, lengthOf: (leaf: Leaf | Part) => number): number {
+  if (!('score' in leaf)) return lengthOf(leaf);
+  const { contents, repeat, together } = leaf.score;
+  const all = contents.map((part) => longOf(part, lengthOf));
+  const once = together ? Math.max(...all) : all.reduce((sum, one) => sum + one, 0);
+  return once * (repeat === 'forever' ? 1 : repeat);
+}
 /** The poses one leaf gives a person, one time through what goes on forever. `lengthOf`: the seconds a leaf that is no
  * score lasts. */
 export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf | Part) => number = () => 0): Given[] {
   const all: Given[] = [];
+  const wait = (seconds: number): void => {
+    const last = all.at(-1);
+    if (last) last.lasts += seconds;
+  };
   const play = (one: Leaf | Part): void => {
     if ('change' in one) {
       const pose = one.change.poses?.[person];
       if (pose) all.push({ pose, lasts: 0 });
+      wait(lengthOf(one));
+    } else if ('score' in one && one.score.together) {
+      // (all at once: the part that gives poses, then what is left of the longest)
+      const parts = one.score.contents;
+      const giver = parts.find((part) => posesIn(part, person).length > 0);
+      const longest = Math.max(...parts.map((part) => longOf(part, lengthOf)));
+      if (giver) play(giver);
+      wait(longest - (giver ? longOf(giver, lengthOf) : 0));
     } else if ('score' in one) {
       const times = one.score.repeat === 'forever' ? 1 : one.score.repeat;
       const before = all.length;
       for (let i = 0; i < times && (i === 0 || all.length > before) && all.length <= MOST; i++)
         one.score.contents.forEach(play);
-    } else {
-      const last = all.at(-1);
-      if (last) last.lasts += lengthOf(one);
-    }
+    } else wait(lengthOf(one));
   };
   play(leaf);
   return all;

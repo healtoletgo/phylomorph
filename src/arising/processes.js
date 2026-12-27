@@ -16,7 +16,7 @@ import { createTime } from './time.js';
  *   pause?: () => void, resume?: () => void, stage?: () => any, progress?: () => string, controls?: (HTMLInputElement | HTMLSelectElement)[],
  *   find?: (v: any, w: number, h: number, x: number, y: number, finger: number) => boolean}} Playing
  * @typedef {{time: import('./time.js').Time, lit: () => boolean, another: (thing: Thing) => boolean, alone: (work: () => void) => void,
- *   lead: (view: View) => void, say: (text: string) => void, home: () => number[]}} With what one that begins is given: its
+ *   lead: (view: View, seconds?: number) => void, say: (text: string) => void, home: () => number[]}} With what one that begins is given: its
  *   time, whether the light is its own, whether another has a thing, and `alone`, in which an error ends it and nothing else
  * `ahead`: it sounds ahead, so it may be begun before its time is 0. `controls` are those of every one of its kind.
  * @typedef {{needs: Thing[], uses: Thing[], ahead?: boolean, controls?: HTMLInputElement[],
@@ -30,7 +30,7 @@ export const isYours = (/** @type {Thing} */ thing) => YOURS.includes(thing);
 
 /**
  * @param {{kinds: Record<string, Kind>, clock: () => number, owners: ReturnType<typeof import('./owners.js').createOwners>,
- *   current: () => any, turn: (view: View, taken: () => boolean) => void, unpin: () => void,
+ *   current: () => any, turn: (view: View, taken: () => boolean, seconds?: number) => void, unpin: () => void,
  *   say: (text: string) => void, speak: (text: string) => void, fail: (error: unknown, action: string) => void}} given
  *   `turn` turns the view until it is `taken`, `unpin` clears the selection,
  *   whose light a process takes; `say` tells of something, and `speak` tells a screen reader
@@ -97,8 +97,12 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
     alone(one, () => one.playing.resume?.());
   }
   /** Turn to where one looks, while the view is its own to turn. */
-  const lead = (/** @type {Process} */ one, /** @type {View} */ to) => {
-    if (owners.has('view', one)) turn(to, () => owners.taken('view') && !owners.has('view', one));
+  const lead = (
+    /** @type {Process} */ one,
+    /** @type {View} */ to,
+    /** @type {number | undefined} */ seconds = undefined,
+  ) => {
+    if (owners.has('view', one)) turn(to, () => owners.taken('view') && !owners.has('view', one), seconds);
   };
   /** the kind of practice a leaf gives, or undefined */
   const kindOf = (/** @type {import('./score.js').Leaf} */ leaf) => {
@@ -128,7 +132,7 @@ export function createProcesses({ kinds, clock, owners, current, turn, unpin, sa
       const time = createTime(clock);
       const name = leaf.name ?? kind;
       const playing = layer.begin(leaf[kind], current(), view, {
-        ...{ time, say, home, lead: (to) => lead(one, to) },
+        ...{ time, say, home, lead: (to, seconds) => lead(one, to, seconds) },
         lit: () => owners.has('light', one),
         another: (thing) => owners.taken(thing) && !owners.has(thing, one),
         alone: (work) => void alone(one, work),

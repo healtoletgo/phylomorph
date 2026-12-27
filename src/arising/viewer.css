@@ -840,6 +840,18 @@ body:not(.say-open, .thoughts-open) {
   clip-path: inset(50%);
 }
 
+/* a caption of a score (captions.js) */
+.caption {
+  position: fixed;
+  top: calc(11vh + env(safe-area-inset-top));
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  z-index: 2;
+  max-width: none;
+  pointer-events: none;
+}
+
 .breathing-words {
   position: fixed;
   bottom: calc(132px + env(safe-area-inset-bottom));

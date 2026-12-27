@@ -8,6 +8,8 @@ import { createBellSound } from './bell-sound.js';
 const STRUCK = 0.05;
 /** seconds after it is due that a ring is still sent */
 const LATE = 1;
+/** crest to crest of the wave it sends through the grass from the stone, metres */
+const STIRS = 4;
 const RING = { far: 170, long: 11 }; // metres the light runs, and in how many seconds
 
 /** the water nearest the stone, and when the ring gets there, seconds after the stroke
@@ -36,13 +38,13 @@ export function createBell(_context, { clock, still, layer, sounds, volume, send
   const bells = new Set();
   const bellSound = createBellSound(sounds);
   /** seconds a stroke goes on: as long as it rings, or, with no sound, as its light runs */
-  const long = () => bellSound.long() ?? RING.long;
+  const long = (/** @type {number} */ pitch) => (bellSound.long() ?? RING.long) / pitch;
   /** the last struck of those that have the light */
   const ringingLast = () => [...bells].findLast((one) => one.lights());
-  /** One bell, going on. @param {number[]} stone @param {import('./processes.js').With} with_ */
-  function ringing(stone, with_) {
+  /** One bell, going on. @param {number[]} stone @param {import('./processes.js').With} with_ @param {number} pitch */
+  function ringing(stone, with_, pitch) {
     const { time, lit, alone } = with_;
-    const sound = bellSound.begin(STRUCK, with_);
+    const sound = bellSound.begin(STRUCK, with_, pitch);
     const shore = shoreOf(land, stone);
     const { way, distance } = toward(stone);
     /** when it was struck, by the scene's clock: it rings out by that, though the bell is paused */
@@ -55,10 +57,11 @@ export function createBell(_context, { clock, still, layer, sounds, volume, send
         if (late < 0) return;
         struckAt = clock() - late;
         // (one struck while the page was out of sight has rung, and its ring has gone)
+        if (late < LATE) sendRings(stone, STIRS);
         if (late < LATE && !still() && lit()) layer('attention').runOut(way, distance, RING.far, RING.long);
       }
       const since = clock() - struckAt;
-      if (since > long()) return end();
+      if (since > long(pitch)) return end();
       if (shore && meets && since >= shore.after) {
         meets = false;
         if (since < shore.after + LATE) sendRings(shore.place);
@@ -100,11 +103,11 @@ export function createBell(_context, { clock, still, layer, sounds, volume, send
     destroy() {
       for (const one of bells) one.end();
     },
-    /** Ring it once. @param {unknown} _of @param {any} _state @param {{pan: number, tilt: number, fov: number}} view
+    /** Ring it once. @param {{pitch?: number}} of @param {any} _state @param {{pan: number, tilt: number, fov: number}} view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing} */
-    begin(_of, _state, view, with_) {
+    begin({ pitch = 1 }, _state, view, with_) {
       const stone = with_.home();
-      const one = ringing(stone, with_);
+      const one = ringing(stone, with_, pitch);
       bells.add(one);
       // (one looks its way, with the stone low in the picture and the land it lights before one)
       const degrees = 180 / Math.PI;

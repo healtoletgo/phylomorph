@@ -114,7 +114,7 @@ function sizesOf(face) {
 // The night's other moons. Each goes the moon's own way across the sky some hours before it or after it, and the same sun
 // lights them all, so each has its own phase. They light nothing on the land. How one looks is Arising's own moon (day.rs, lunar),
 // with some dark ground on it.
-const APART = 1.8; // hours between two of them
+const APART = 1.2; // hours between two of them
 const RADIUS = 0.045; // radians: the moon's, as it is drawn
 const ROW = 8; // numbers a moon: the way to it and its radius; its colour
 

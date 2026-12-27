@@ -36,7 +36,7 @@ import { createWords } from './words.js';
  *   picture: (v: any) => Promise<{width: number, height: number, colours: Uint8Array, far: Float32Array}>,
  *   far: (way: number[]) => number, load: (name: string) => Promise<ArrayBuffer>,
  *   fail: (error: unknown, action: string) => void, layer: (name: string) => any,
- *   sendRings: (place: number[]) => void}} Scene
+ *   sendRings: (place: number[], long?: number) => void}} Scene
  */
 
 // The layers, the first underneath. Those of a group are laid in order, when all of it is made; the groups in any.

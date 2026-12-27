@@ -38,6 +38,7 @@ playing = [yoga, breathing { name = "Three breaths"; count = 3 }]
 - **A thing written from one that stands in the world is a change of that thing**, in a list of leaves and in a line you say. One
   written from a library form is a new thing; another like one that stands is a part: `part rock4 = rock3 { where = … }`. In this step
   only a person's `pose` may differ; any other member is refused by name.
+- (Since 27 December one that travels may have a `duration`, its length in its score: score-as-film.md.)
 - **A change is true at once and has no length**, like every state (processes.md, Time). The body comes to it by the way it knows,
   and is held there till the next change. So `duration` runs from the change, and includes the way there.
 - **The body follows.** It goes on round its solved round to the next place with that pose, never backwards and never by a jump. If it

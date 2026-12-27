@@ -3,7 +3,7 @@
 import { createAnswers } from './answers.js';
 import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
 import { createBodies } from './bodies.js';
-import { createBreath } from './breath.js';
+import { createBreath, createLed } from './breath.js';
 import { createBreathSound } from './breath-sound.js';
 import { sunAngles } from './clock.js';
 import { readCover } from './cover.js';
@@ -368,7 +368,11 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     await waitFor('the practice layers', layers.after(scene), 60);
     becoming = made.becoming;
     // (a heart draws nothing, so it is no layer)
-    kinds = { ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)), heart };
+    kinds = {
+      ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)),
+      heart,
+      breath: createLed(breath),
+    };
     await waitFor('reflections', Promise.all([mirrored, trees]), 60);
   }
   /** Pictures the trees the water can show, again whenever others stand. */

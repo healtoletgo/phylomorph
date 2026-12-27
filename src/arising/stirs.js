@@ -27,10 +27,10 @@ export function createTouches(clock, still) {
   /** @type {Touch[]} */
   let all = [];
   return {
-    /** @param {number[]} place east, up and north of the Eye */
-    send([east, up, north]) {
+    /** @param {number[]} place east, up and north of the Eye @param {number} [long] crest to crest, m: as it is seen, unless given */
+    send([east, up, north], long = TOUCH.long * Math.hypot(east, up, north)) {
       if (still()) return;
-      all = [...all, { east, north, long: TOUCH.long * Math.hypot(east, up, north), at: clock() }].slice(-TOUCH.most);
+      all = [...all, { east, north, long, at: clock() }].slice(-TOUCH.most);
     },
     now() {
       const t = clock();

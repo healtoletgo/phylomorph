@@ -26,6 +26,11 @@ const takenBy = ({ hour, date, poses = {} }) => [
 /** The leaves of a score that are no score. @param {Leaf} leaf @returns {Leaf[]} */
 const leavesOf = (leaf) => (leaf.score ? leaf.score.contents.flatMap(leavesOf) : [leaf]);
 
+const silent = (/** @type {Leaf} */ leaf) => kindOf(leaf) === 'silence';
+
+/** Seconds a change has still to come in, begun so late; nothing when it says no duration. @param {any} leaf @param {number} late */
+const stillTo = ({ duration }, late) => (duration === undefined ? undefined : Math.max(0.001, duration - late));
+
 /** @param {Leaf[]} leaves @param {(leaf: Leaf) => boolean} can */
 function validateParts(leaves, can) {
   for (const leaf of leaves)
@@ -81,11 +86,12 @@ function createCursor(read) {
 /**
  * What plays a `score`.
  * @param {{kinds: Record<string, import('./processes.js').Kind>, clock: () => number, current: () => any,
- *   set: (values: any, another: (thing: Thing) => boolean) => void}} given
+ *   set: (values: any, another: (thing: Thing) => boolean, seconds?: number) => void}} given
  *   `clock` is the page's, seconds; `current` gives the authored state; `set` gives the scene other values
  * @returns {import('./processes.js').Kind}
  */
 export function createScorePlayer({ kinds, clock: page, current, set }) {
+  const ahead = (/** @type {Leaf} */ leaf) => Boolean(kinds[kindOf(leaf)]?.ahead);
   const needsOf = (/** @type {any} */ leaf) =>
     leaf.change ? takenBy(leaf.change) : (kinds[kindOf(leaf)]?.needs ?? []);
   const usesOf = (/** @type {any} */ leaf) =>
@@ -100,7 +106,6 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
       const score = /** @type {Leaf} */ ({ score: of });
       const clock = clockOf(score, lengthOf);
       const leaves = leavesOf(score);
-      const silent = (/** @type {Leaf} */ leaf) => kindOf(leaf) === 'silence';
       validateParts(leaves, (leaf) => Boolean(leaf['change'] || kinds[kindOf(leaf)]));
       const needs = [...new Set(leaves.flatMap(needsOf))];
       const uses = [...new Set(leaves.flatMap(usesOf))].filter((thing) => !needs.includes(thing));
@@ -115,7 +120,6 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
        * @typedef {{part: import('./score.js').Part, kind: string, playing: Playing, let: boolean, time: ReturnType<typeof createTime>, until: number,
        *   view: import('./processes.js').View | null}} On */
       let on = /** @type {On[]} */ ([]);
-      const ahead = (/** @type {Leaf} */ leaf) => Boolean(kinds[kindOf(leaf)]?.ahead);
       const count = (/** @type {Leaf} */ leaf) =>
         leaf['change'] || lengthOf(leaf) === 'beside' ? undefined : Number(free(leaf) && !silent(leaf));
       const due = createCursor(clock.select((leaf) => !ahead(leaf), count));
@@ -140,9 +144,11 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
       };
       /** when the last written view began: what begins with it does not turn the view from it */
       let viewed = -1;
-      /** @param {import('./processes.js').View} to */
-      function look(to) {
-        with_.lead(to);
+      /** whether that view has a duration: from then on only the score's own views turn the eye */
+      let held = false;
+      /** @param {import('./processes.js').View} to @param {number} [seconds] */
+      function look(to, seconds) {
+        with_.lead(to, seconds);
         looks = to;
       }
       /** Begin a part, unless its time has gone. @param {import('./score.js').Part} part @returns {'missed' | undefined} */
@@ -153,11 +159,13 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
         if (!free(leaf)) return undefined;
         if (leaf['change']) {
           const { pan, tilt, fov, ...to } = /** @type {any} */ (leaf['change']);
-          if (Object.keys(to).length) set(to, (thing) => lost.has(thing) || another(thing));
+          const seconds = stillTo(leaf, now - began);
+          if (Object.keys(to).length) set(to, (thing) => lost.has(thing) || another(thing), seconds);
           given = Object.values(to.poses ?? {}).at(-1) ?? given;
           if (!usesOf(leaf).length) return undefined;
-          look({ pan: pan ?? looks.pan, tilt: tilt ?? looks.tilt, fov: fov ?? looks.fov });
+          look({ pan: pan ?? looks.pan, tilt: tilt ?? looks.tilt, fov: fov ?? looks.fov }, seconds);
           viewed = began;
+          held = seconds !== undefined;
           return undefined;
         }
         const beside = lengthOf(leaf) === 'beside';
@@ -219,7 +227,7 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
         // (one begun ahead is looked at when it comes)
         for (const one of on) {
           if (!one.view || one.part.began > now) continue;
-          if (one.part.began !== viewed) look(one.view);
+          if (!held && one.part.began !== viewed) look(one.view);
           one.view = null;
         }
         reached = now;
@@ -244,9 +252,7 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
         },
         end() {
           stopped = true;
-          const ending = on;
-          on = [];
-          endAll(ending);
+          endAll(on.splice(0));
         },
         pause() {
           for (const one of on)

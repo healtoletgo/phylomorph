@@ -1994,13 +1994,16 @@ export type Leaf = { name: string } & Given;
 /** a part of a score: a leaf that need not have a name */
 export type Part = { name?: string } & Exclude<Given, { leaves: Leaf[] }>;
 type Given =
-  | { change: Change }
-  | { becoming: { from: Thing; to: Thing } }
-  | { bell: object }
+  /** `duration`: how long it is, in seconds, in the score it is a part of */
+  | { change: Change; duration?: number }
+  | { becoming: { from: Thing; to: Thing; duration?: number } }
+  | { words: { text: string; duration: number } }
+  | { breath: { inhale: number; exhale: number } }
+  | { bell: { pitch: number } }
   | { walking: { count: number; interval: number } }
   | { passing: { rate: number } }
   | { silence: { duration: number } }
-  | { score: { contents: Part[]; repeat: number | 'forever' } }
+  | { score: { contents: Part[]; repeat: number | 'forever'; together?: true } }
   | { heart: { interval: number; variability: number; coherence: number } }
   | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { breathing: { count: number; inhale: number; exhale: number } }
@@ -2122,6 +2125,7 @@ const LEAVES = [
   'attending',
   'passing',
   'heart',
+  'breath',
   'silence',
   'score',
   'menu',
@@ -2949,6 +2953,7 @@ function lookOf(
       const spot = holding({
         ...Object.fromEntries(says),
         breath: give('breathNow()', 'none'),
+        night: give('nightNow()', 'none'),
         season: holding(shares('season', ['young', 'turned', 'snow'])),
       });
       const v = read(o, name, at);
@@ -3522,21 +3527,56 @@ function scoreOf(
   path: string,
   at: Span,
   wrong: ReturnType<typeof wrongIn>,
-): { contents: Part[]; repeat: number | 'forever' } {
+): { contents: Part[]; repeat: number | 'forever'; together?: true } {
   const eg = 'contents = [bell {}, silence { duration = 30s }]';
   const [list, repeat] = [given(v, 'contents', at), given(v, 'repeat', at)];
   if (list?.t !== 'list' || !list.items.length) return wrong('contents', 'one leaf or more', eg);
   const contents = list.items.map((item, i): Part => {
+    if (item.t === 'obj' && takesPart(item) === 'words') return captionOf(item, `${path}: part ${i + 1}`, at);
     const leaf = leafOf(item);
     if (item.t !== 'obj' || !leaf || leaf === 'menu') {
-      return wrong('contents', `each part to be one of ${MAY}${leaf === 'menu' ? ', and no menu' : ''}`, eg);
+      return wrong('contents', `each part to be one of words, ${MAY}${leaf === 'menu' ? ', and no menu' : ''}`, eg);
     }
     const name = nameOf(item, at);
     const part = givenBy(item, leaf, name ?? `part ${i + 1}`, `${path}: ${name ?? `part ${i + 1}`}`, at) as Part;
     return { ...(name && { name }), ...part };
   });
   const forever = repeat?.t === 'num' && repeat.v === Number.POSITIVE_INFINITY;
-  return { contents, repeat: forever ? 'forever' : wholeOf(v, 'repeat', 1, at, wrong) };
+  const together = given(v, 'together', at);
+  if (together?.t !== 'bool') return wrong('together', '"together" to be true or false', 'together = true');
+  if (together.v) apartIn(contents, (what) => wrong('contents', what, 'the two one after the other'));
+  return {
+    contents,
+    repeat: forever ? 'forever' : wholeOf(v, 'repeat', 1, at, wrong),
+    ...(together.v && { together: true as const }),
+  };
+}
+/** the values a part of a score gives, its own parts' too */
+const gives = (part: Part): string[] =>
+  'change' in part
+    ? Object.keys(part.change).filter((n) => n !== 'poses')
+    : 'score' in part
+      ? part.score.contents.flatMap(gives)
+      : [];
+/** Parts played at once give different values, or one would undo another. */
+function apartIn(parts: readonly Part[], wrong: (what: string) => never): void {
+  const seen = new Set<string>();
+  for (const part of parts) {
+    const own = new Set(gives(part));
+    for (const n of own) if (seen.has(n)) wrong(`parts that give different values at once: two of them give "${n}"`);
+    for (const n of own) seen.add(n);
+  }
+}
+/** words as a part of a score: a caption, over the picture for so long */
+function captionOf(v: Obj, path: string, at: Span): Part {
+  const wrong = wrongIn(v, 'caption', path, at);
+  const eg = 'words { text = "Look closer."; duration = 4s }';
+  for (let l: Obj | null = v; l && !namedForms.has(l); l = l.base)
+    for (const more of ['where', 'height', 'matter'])
+      if (l.members.has(more)) return wrong(more, `no ${more}: words in a score are over the picture`, eg);
+  const text = given(v, 'text', at);
+  if (text?.t !== 'str' || !text.v.trim()) return wrong('text', 'words that say something', eg);
+  return { words: { text: text.v, duration: secondsOf(v, 'duration', at, wrong) } };
 }
 /** a thing by the places it is at, to the centimetre: they are written out for the page */
 function shownBy(one: Obj, all: Region[]): { shown: Region[] } {
@@ -3562,7 +3602,8 @@ const wordsRegion = ({ text, x, z, height }: Standing): Region => {
 };
 /** the numbers of what goes on for a time: how many, how long, or from one number to another */
 const SETTINGS = {
-  bell: {},
+  bell: { pitch: [0.25, 4, 'none', '1.5'] },
+  breath: { inhale: 'time', exhale: 'time' },
   silence: { duration: 'time' },
   walking: { count: 'whole', interval: 'time' },
   breathing: { count: 'whole', inhale: 'time', exhale: 'time' },
@@ -3589,7 +3630,9 @@ function settingsOf(v: Obj, leaf: keyof typeof SETTINGS, at: Span, wrong: Return
 /** what a leaf gives, by its form */
 function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: string, path: string, at: Span): Given {
   const own = wrongIn(item, leaf, path, at);
-  if (leaf === 'change') return { change: changeOf(item, at, own) };
+  const duration = lookup(item, 'duration')?.expr ? secondsOf(item, 'duration', at, own) : undefined;
+  const lasts = duration === undefined ? {} : { duration };
+  if (leaf === 'change') return { change: changeOf(item, at, own), ...lasts };
   if (leaf === 'menu') return { menu: menuOf(item, path, at) };
   if (leaf === 'score') return { score: scoreOf(item, path, at, own) };
   if (leaf === 'attending') {
@@ -3640,7 +3683,7 @@ function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: stri
     const who = (one: Thing) => (typeof one !== 'object' ? one : 'words' in one ? one.words : whose.get(one));
     const same = typeof from === typeof to && who(from) === who(to);
     if (same) fail('type-mismatch', at, `The leaf "${name}" would become what it is.`, 'Write another thing for to.');
-    return { becoming: { from, to } };
+    return { becoming: { from, to, ...lasts } };
   }
   return { [leaf]: settingsOf(item, leaf, at, own) } as Given;
 }
@@ -3714,9 +3757,15 @@ function changed(change: Change, name: string, people: readonly Obj[], sky: Obj,
   const eg = 'Write a part that is a person, and their pose: someone { pose = "tree" }.';
   if (change.poses && !one) fail('type-mismatch', at, 'The one given a pose stands nowhere in the world.', eg);
   if (v === one) fail('type-mismatch', at, 'This is a person as they are, which changes nothing.', eg);
+  // (what is so at once has no length of its own)
+  const travels = ['pan', 'tilt', 'fov', 'hour', 'grown', ...AIR].some((n) => n in change);
+  if (lookup(v, 'duration')?.expr && !travels) {
+    const no = `The leaf "${name}" has a duration, but what it gives is so at once.`;
+    fail('type-mismatch', lookup(v, 'duration')?.span ?? at, no, 'Write silence { duration = 2s } after it.');
+  }
   for (let l: Obj | null = v; l && l !== one && l !== sky && l !== bare && !library.has(l); l = l.base)
     for (const [n, member] of l.members)
-      if (n !== 'name' && !VALUES[n])
+      if (n !== 'name' && n !== 'duration' && !VALUES[n])
         fail(
           'not-yet',
           member?.span ?? at,
@@ -3827,6 +3876,12 @@ export function readLine(scene: Obj, now: Weather, line: string): Leaf | Additio
     scene.cache.set('weather', authored);
   }
 }
+/** a world's own weather, which is no part of a score and has no length */
+function always(v: Obj): Obj {
+  const own = lookup(v, 'duration');
+  if (own?.expr) fail('type-mismatch', own.span, "The world's own weather has no duration.", 'Take duration out.');
+  return v;
+}
 /** the world's own numbers beside its parts: the Eye's height and latitude, its weather and when it opens */
 function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
   const own = wrongIn(scene, 'world', 'world', at);
@@ -3836,7 +3891,7 @@ function standsIn(scene: Obj, part: (o: Obj, name: string) => Obj, at: Span) {
     latitude: between(scene, 'latitude', [-90, 90], 'angle', at, own, 'latitude = 45°'),
     weather: !lookup(scene, 'weather')
       ? undefined
-      : numbersOf<keyof Weather>(part(scene, 'weather'), AIR, at, says('weather')),
+      : numbersOf<keyof Weather>(always(part(scene, 'weather')), AIR, at, says('weather')),
     // (a world that says no growth is full grown)
     growth: lookup(scene, 'growth') ? numbersOf(part(scene, 'growth'), ['grown'], at, says('growth')) : { grown: 1 },
     moons: numbersOf(part(scene, 'sky'), ['moons'], at, says('sky')).moons,

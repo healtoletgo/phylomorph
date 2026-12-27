@@ -7,14 +7,14 @@ import { kindOf } from './lengths.js';
 /**
  * A leaf as the scene's data has it. One that is a score holds others; one with no end of its own, such as a passing, goes on beside
  * what comes after it; every other has a length of its own or none.
- * @typedef {{name?: string, score?: {contents: readonly Leaf[], repeat?: number | 'forever'}, [kind: string]: unknown}} Leaf
+ * @typedef {{name?: string, score?: {contents: readonly Leaf[], repeat?: number | 'forever', together?: true}, [kind: string]: unknown}} Leaf
  * A part that is on, or begins: the leaf, where it is written (its place in each `contents` on the way), and when it began and
  * ends, both from the score's own beginning; none: it ends with what it began. One that goes on beside others
  * ends then at the latest, and sooner if another of its kind begins.
  * @typedef {{leaf: Leaf, path: readonly number[], began: number, ends: number | null}} Part
  * A leaf laid out: when each of `parts` begins in a round, how long a round is, and how many there are. A leaf that is no score has
  * no parts, and one round.
- * @typedef {{leaf: Leaf, path: readonly number[], parts: Laid[], starts: number[], beside: boolean, round: number, repeat: number, length: number}} Laid
+ * @typedef {{leaf: Leaf, path: readonly number[], parts: Laid[], starts: number[], beside: boolean, together: boolean, round: number, repeat: number, length: number}} Laid
  */
 
 /** Inside, times are whole millionths of a second, whose sums are exact: a part ends just when the next begins, in the millionth
@@ -48,9 +48,9 @@ function layOut(leaf, path, lengthOf) {
         `Score: ${who} is ${length} seconds long. A part's length is a number of seconds: 0, or a millionth or more.`,
       );
     const whole = Math.round(length * FINE);
-    return { leaf, path, parts: [], starts: [], beside, round: whole, repeat: 1, length: whole };
+    return { leaf, path, parts: [], starts: [], beside, together: false, round: whole, repeat: 1, length: whole };
   }
-  const { contents, repeat: times = 1 } = leaf.score;
+  const { contents, repeat: times = 1, together = false } = leaf.score;
   const repeat = times === 'forever' ? Infinity : times;
   if (!Array.isArray(contents) || !contents.length)
     throw new Error(`Score: ${who} has no contents. Write at least one leaf: contents = [bell {}].`);
@@ -60,6 +60,11 @@ function layOut(leaf, path, lengthOf) {
   const starts = [];
   let round = 0;
   for (const part of parts) {
+    if (together) {
+      starts.push(0);
+      round = Math.max(round, part.length);
+      continue;
+    }
     if (round === Infinity)
       throw new Error(
         `Score: ${called(part.leaf, part.path)} comes after a part that goes on forever, so it never begins.`,
@@ -73,7 +78,17 @@ function layOut(leaf, path, lengthOf) {
     throw new Error(
       `Score: ${who} repeats, but ${round ? 'in less than a tenth of a second' : 'takes no time'}. Put a silence in it: silence { duration = 30s }.`,
     );
-  return { leaf, path, parts, starts, beside: false, round, repeat, length: repeat === 1 ? round : round * repeat };
+  return {
+    leaf,
+    path,
+    parts,
+    starts,
+    beside: false,
+    together,
+    round,
+    repeat,
+    length: repeat === 1 ? round : round * repeat,
+  };
 }
 
 /** Which round of a score that began at `base` a time is in, the last if it is over. @param {Laid} of */
@@ -154,20 +169,32 @@ function* begun(
 /** @returns {Generator<Part | number>} */
 function* inRound(/** @type {Laid} */ of, base, outer, k, from, to, /** @type {Skip} */ skip) {
   const start = roundFrom(of, base, k);
-  for (const [i, part] of of.parts.entries())
-    yield* begun(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), from, to, skip);
+  const each = of.parts.map((part, i) =>
+    begun(part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), from, to, skip),
+  );
+  if (of.together) yield* inTurn(each);
+  else for (const one of each) yield* one;
+}
+/** What parts played at once begin, the earliest first; of those that begin at once, as they are written.
+ * @param {Generator<Part | number>[]} each @returns {Generator<Part | number>} */
+function* inTurn(each) {
+  const heads = each.map((from) => ({ from, next: from.next() })).filter(({ next }) => !next.done);
+  while (heads.length) {
+    const when = heads.map(({ next }) => (typeof next.value === 'object' ? next.value.began : -1));
+    const i = when.indexOf(Math.min(...when));
+    const head = /** @type {(typeof heads)[number]} */ (heads[i]);
+    yield/** @type {Part | number} */ (head.next.value);
+    head.next = head.from.next();
+    if (head.next.done) heads.splice(i, 1);
+  }
 }
 
-/** The part with a length that is on at a time, if there is one. @returns {Part | null} */
+/** The parts with a length that are on at a time: one, or none, but for those played together. @returns {Part[]} */
 function lasting(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {number} */ time) {
-  if (!(time >= base && time < base + of.length)) return null;
-  if (!of.leaf.score) return { leaf: of.leaf, path: of.path, began: base, ends: base + of.length };
+  if (!(time >= base && time < base + of.length)) return [];
+  if (!of.leaf.score) return [{ leaf: of.leaf, path: of.path, began: base, ends: base + of.length }];
   const start = roundFrom(of, base, roundAt(of, base, time));
-  for (const [i, part] of of.parts.entries()) {
-    const found = lasting(part, start + /** @type {number} */ (of.starts[i]), time);
-    if (found) return found;
-  }
-  return null;
+  return of.parts.flatMap((part, i) => lasting(part, start + /** @type {number} */ (of.starts[i]), time));
 }
 /** The kinds in it that go on beside others. @returns {string[]} */
 const besides = (/** @type {Laid} */ of) => (of.beside ? [kindOf(of.leaf)] : of.parts.flatMap(besides));
@@ -184,11 +211,14 @@ function lastOf(
   // (each round begins the same ones, so one before this says all)
   for (let k = roundAt(of, base, time), least = Math.max(0, k - 1); k >= least; k--) {
     const start = roundFrom(of, base, k);
+    let last = /** @type {Part | null} */ (null);
     for (let i = of.parts.length - 1; i >= 0; i--) {
       const part = /** @type {Laid} */ (of.parts[i]);
       const found = lastOf(kind, part, start + /** @type {number} */ (of.starts[i]), endOf(of, i, base, outer), time);
-      if (found) return found;
+      if (found && !of.together) return found;
+      if (found && (!last || found.began > last.began)) last = found;
     }
+    if (last) return last;
   }
   return null;
 }
@@ -224,7 +254,7 @@ export function clockOf(leaf, lengthOf) {
     /** The parts on at a time: the one with a length, and what goes on beside it. What has no length only begins. @returns {Part[]} */
     at(/** @type {number} */ time) {
       const now = fine(time, 'at');
-      return [lasting(laid, 0, now), ...kinds.map((kind) => lastOf(kind, laid, 0, null, now))].flatMap((part) =>
+      return [...lasting(laid, 0, now), ...kinds.map((kind) => lastOf(kind, laid, 0, null, now))].flatMap((part) =>
         part && (part.ends === null || now < part.ends) ? [told(part)] : [],
       );
     },

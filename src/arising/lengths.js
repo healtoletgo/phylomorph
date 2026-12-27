@@ -12,29 +12,35 @@ const GROWN = ['stars', 'flowers', 'circle'];
 
 /** @typedef {import('./score.js').Leaf} Leaf */
 /** by its kind: seconds, or `beside` for what has no end of its own and goes on beside what comes after it
- * @type {Record<string, 'beside' | ((of: any) => number)>} */
+ * @type {Record<string, 'beside' | ((of: any, leaf: any) => number)>} */
 const LASTS = {
   passing: 'beside',
+  breath: 'beside',
   heart: 'beside',
   silence: ({ duration }) => duration,
+  words: ({ duration }) => duration,
+  // (none, unless it is given one: what only sets how things are holds nothing up)
+  change: (_, { duration = 0 }) => duration,
   // (the last breath's circle is whole for one more, and gathers on a breath out)
   breathing: ({ count, inhale, exhale }) => DROP.comes + (count + 1) * (inhale + exhale) + exhale + DROP.home,
   attending: ({ on, breaths, inhale, exhale }) => on.length * breaths * (inhale + exhale),
   walking: ({ count, interval }) => count * interval,
-  becoming({ from }) {
-    const grows = from.words !== undefined || from.shown !== undefined;
-    // (a person is looked at first too, and leaves as their drops go)
-    const waits = grows || from.person !== undefined;
-    return 2 * DROPS.out + DROPS.stay + (waits ? DROPS.read : 0) + (grows || GROWN.includes(from) ? DROPS.grows : 0);
-  },
+  becoming: (of) => of.duration ?? becomes(of),
 };
+/** seconds a becoming takes when nothing says how long @param {{from: any}} of */
+export function becomes({ from }) {
+  const grows = from.words !== undefined || from.shown !== undefined;
+  // (a person is looked at first too, and leaves as their drops go)
+  const waits = grows || from.person !== undefined;
+  return 2 * DROPS.out + DROPS.stay + (waits ? DROPS.read : 0) + (grows || GROWN.includes(from) ? DROPS.grows : 0);
+}
 
 /** which kind a leaf is: the one word on it beside its name @param {Leaf} leaf */
 export const kindOf = (leaf) => Object.keys(leaf).find((key) => key !== 'name') ?? '';
 /** @param {Leaf} leaf @returns {number | 'beside'} */
 export function lengthOf(leaf) {
   const lasts = LASTS[kindOf(leaf)];
-  // (a bell's stroke, and what only sets how things are, hold nothing up)
+  // (a bell's stroke holds nothing up)
   if (lasts === undefined || lasts === 'beside') return lasts ?? 0;
-  return lasts(leaf[kindOf(leaf)]);
+  return lasts(leaf[kindOf(leaf)], leaf);
 }

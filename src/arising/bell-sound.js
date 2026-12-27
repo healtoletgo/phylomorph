@@ -20,8 +20,9 @@ export function createBellSound(sounds) {
     return sound;
   }
   /** The sound of one stroke. It is given to the sound's own clock well before it is due, so a picture that falls behind never holds
-   * it up. @param {number} struck when it is due, by its own time @param {import('./processes.js').With} with_ */
-  function begin(struck, with_) {
+   * it up. @param {number} struck when it is due, by its own time @param {import('./processes.js').With} with_
+   * @param {number} [pitch] times its own frequency */
+  function begin(struck, with_, pitch = 1) {
     const { time, alone } = with_;
     let on = /** @type {{context: AudioContext, sound: AudioBuffer, out: GainNode}|null} */ (null);
     let timer = 0;
@@ -34,7 +35,7 @@ export function createBellSound(sounds) {
       if (due > AHEAD) return;
       clearInterval(timer);
       if (due < -LATE) return;
-      const source = new AudioBufferSourceNode(context, { buffer: sound });
+      const source = new AudioBufferSourceNode(context, { buffer: sound, playbackRate: pitch });
       source.connect(out);
       const at = context.currentTime + Math.max(0, due);
       source.start(at);

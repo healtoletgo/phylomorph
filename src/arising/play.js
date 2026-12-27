@@ -2,6 +2,7 @@
 // All that goes on in a scene: the processes, what they say, and their rows in Messages; and the motions of the view that a press
 // begins. Every scene has them; what may be begun grows as what stands in it is made (choices.js).
 import { createWords } from './breathing-words.js';
+import { createCaptions } from './captions.js';
 import { kindOf } from './lengths.js';
 import { message } from './messages.js';
 import { createMotion } from './motion.js';
@@ -67,20 +68,21 @@ export function createPlay({
       },
     },
     silence: createSilence(),
+    words: createCaptions({ still, speak: words.speak }),
   };
   kinds['score'] = createScorePlayer({
     ...{ kinds, clock, current: authored },
     // (the hour is the score's own to move: a passing of its own goes on from there, and only another's takes it, though the score end)
-    set({ date, hour, ...rest }, another) {
+    set({ date, hour, ...rest }, another, seconds) {
       const day = { ...(date && { date }), ...(hour !== undefined && { hour }) };
       const passes = passing.reached() && Object.keys(day).length > 0;
       if (passes) passing.set(day);
-      motion.come(passes ? rest : { ...day, ...rest }, { change: move, take() {}, taken: another });
+      motion.come(passes ? rest : { ...day, ...rest }, { change: move, take() {}, taken: another }, seconds);
     },
   });
   const processes = createProcesses({
     ...{ kinds, clock, owners, current: authored, unpin, fail, say: words.say, speak: words.speak },
-    turn: (view, taken) => motion.glide(view, TURN, { change: move, take() {}, taken }),
+    turn: (view, taken, seconds = TURN) => motion.glide(view, seconds, { change: move, take() {}, taken }),
   });
   const shown = createRows(rows, processes);
   /** what the day passes by, unless it is ending: a passing, or a score with one */
@@ -109,7 +111,7 @@ export function createPlay({
     /** Begin a leaf from the page's own menu: a bell and a breathing begin at the nearest seed. @param {any} leaf @param {() => number[]} home
      * @param {{told?: boolean}} [how] @returns {string} why it did not begin, or nothing */
     begin(leaf, home, how) {
-      if (leaf.change) motion.come(leaf.change);
+      if (leaf.change) motion.come(leaf.change, undefined, leaf.duration);
       moonless(leaf);
       const why = leaf.change ? '' : processes.begin(leaf, current(), home, how);
       update();

@@ -946,6 +946,7 @@ let view = object {
   input pan: Angle
   input tilt: Angle = 0°
   input fov: Angle = 40°
+  input duration: Time
 }
 
 let ocean = object {
@@ -980,6 +981,7 @@ let weather = object {
   input visibility: Length
   input aurora: Number
   input mist: Number
+  input duration: Time
 }
 // A moment: a day, and the Sun's hour of it.
 // (on a leaf of a seed it has a name, and what it leaves out stays as it is; a world's opening needs both)
@@ -987,12 +989,14 @@ let moment = object {
   input name: Text
   input date: Text
   input hour: Number
+  input duration: Time
 }
 // A growth: how much of its growth everything living has, 0 (bare earth) to 1 (as it stands). A world without one is
 // full grown. (It is not the season: a bare tree in winter is a grown tree.)
 let growth = object {
   input name: Text
   input grown: Number
+  input duration: Time
 }
 // A body: what the people's bodies show of what is within them, any of "bones", "meridians", "chakras" and "roots". An
 // empty list is a body as it usually is.
@@ -1003,6 +1007,7 @@ let body = object {
 // What can become something else, beside the people: the lights of the sky, the flowers of the meadow before you, and
 // the breathing's circle; and words, hung in the air before you, on as many lines as they are written with. Words with
 // a `where` stand there instead, as a rock does: `height` from the ground to their top, of their matter, turned to you.
+// In a score, words with a `duration` are a caption: they are over the picture for so long.
 let sun = object {}
 let moon = object {}
 let stars = object {}
@@ -1013,6 +1018,7 @@ let words = object {
   input where: Place
   input height: Length = 1m
   input matter: Matter = letterMatter
+  input duration: Time
 }
 // A becoming: one thing gives itself up as drops, and they settle as another; after a while they go home, and it is
 // whole. A person, the sun and the moon leave as they go; anything else stays where it is, and sheds drops.
@@ -1020,6 +1026,7 @@ let becoming = object {
   input name: Text
   input from: Form
   input to: Form
+  input duration: Time
 }
 // A look: how the whole picture is drawn. style: "ink" (washes on paper), "outline" (its edges alone), "glow" (light on
 // the dark) or "none", the picture as it is.
@@ -1043,12 +1050,15 @@ let silence = object {
   input name: Text
   input duration: Time
 }
-// A score: leaves played in order, all of them so many times over; forever is until it is stopped.
+// A score: leaves played in order, all of them so many times over; forever is until it is stopped. With `together` they
+// all begin at once, and it is as long as the longest. In a score, `duration` is how long a part is, whatever the part:
+// a silence, a becoming, words, or a change, which takes all of it to come (with none, a change holds nothing up).
 let forever = 1/0
 let score = object {
   input name: Text
   input contents: List
   input repeat: Number = 1
+  input together: Bool = false
 }
 // A heart that beats, and is only heard: from one beat to the next on average, how far one differs
 // from the next, and how much of that follows the breath.
@@ -1059,8 +1069,16 @@ let heart = object {
   input coherence: Number = 0.9
 }
 // A bell: one stroke. The seed's stone sounds, and a ring of light runs out over the land. (A score has more of them.)
+// pitch: times its own frequency; 2 is an octave up.
 let bell = object {
   input name: Text
+  input pitch: Number = 1
+}
+// A breath: the one breath of the scene, led, and nothing drawn. It goes on beside what comes after it in its score.
+let breath = object {
+  input name: Text
+  input inhale: Time = 4s
+  input exhale: Time = 6s
 }
 // An attending: attention rests on one thing after another, so many breaths on each. on: people, the sun, the moon, the
 // stars, the flowers, and views the world lists.

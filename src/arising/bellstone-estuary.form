@@ -13,9 +13,17 @@ let refuge = view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55
 let hillside = view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° }
 let inClearing = view { name = "The clearing"; pan = 10°; tilt = 0°; fov = 50° }
 let closeBy = view { name = "Someone, close by"; pan = 4.5°; tilt = -6°; fov = 19° }
-let nightSky = view { name = "The high sky"; pan = 243°; tilt = 17°; fov = 78° }
+let nightSky = view { name = "The high sky"; pan = 174°; tilt = 14°; fov = 82° }
+let sunset = view { name = "The sun into the sea"; pan = 292°; tilt = 3°; fov = 62° }
+let skyAbove = view { name = "The sky over the clearing"; pan = 6°; tilt = 9°; fov = 66° }
+let byTheRiver = view { name = "Trees by the river"; pan = 203°; tilt = 3°; fov = 62° }
+let hereNow = view { name = "The clearing, closer"; pan = 12°; tilt = 1°; fov = 45° }
 let layered = view { name = "Layered mountains"; pan = 42°; tilt = 11°; fov = 32° }
 let boulder = view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov = 40° }
+// By night the stones round the clearing glow in their cracks, as full as the breath is.
+let gold = color(0.8, 0.15, 80°, 1)
+let emberIn = (spot, size, width) => (spot.night * (0.3 + 0.7 * spot.breath) * cracks(spot, size, width)) * gold
+let ember = (spot) => rockMatter { glow = emberIn(spot, 40cm, 2cm) }
 let mossStone = matter { color = color(0.39, 0.055, 114°, 1); roughness = 0.89 }
 // a mushroom: a stem and a cap, each a height and how wide it is at each height
 let mushroom = object {
@@ -323,11 +331,11 @@ world {
       spacing = 1.5m; scale = 0.3..1.6 }
     // low broad boulders in loose groups, a large one and a few smaller, as the photographed references have them
     part inTheGrass = object {
-      part fieldRock1 = rock { where = @355.5°/10.4m; height = 0.80m; width = 1.45m }
+      part fieldRock1 = rock { where = @355.5°/10.4m; height = 0.80m; width = 1.45m; matter = ember }
       part fieldRock2 = rock { where = @25.5°/8.7m; height = 0.42m; width = 0.95m }
-      part fieldRock3 = rock { where = @350.5°/8.4m; height = 0.49m; width = 1.07m }
-      part fieldRock4 = rock { where = @N.6667/17.0m; height = 1.00m; width = 1.78m }
-      part fieldRock5 = rock { where = @N.5427/19.9m; height = 0.66m; width = 0.96m }
+      part fieldRock3 = rock { where = @350.5°/8.4m; height = 0.49m; width = 1.07m; matter = ember }
+      part fieldRock4 = rock { where = @N.6667/17.0m; height = 1.00m; width = 1.78m; matter = ember }
+      part fieldRock5 = rock { where = @N.5427/19.9m; height = 0.66m; width = 0.96m; matter = ember }
       part fieldRock6 = rock { where = @N.2805/16.8m; height = 0.37m; width = 0.81m }
       part fieldRock7 = rock { where = @N.0444/25.0m; height = 0.95m; width = 1.76m }
       part fieldRock8 = rock { where = @N.2041/22.3m; height = 0.61m; width = 1.02m }
@@ -596,27 +604,64 @@ world {
     ] }
   }
 
-  // What Phylomorph can do, in a minute and a half: someone breathes and is seen into; a rock says a word; night comes
-  // with five moons, and they part into stars; dawn; the picture turns to ink; and with the bell all is as it was.
-  // (A first cut: no captions yet, and nothing of it touches the stone. meta/design/clearing-and-tour.md)
+  // The tour: what can be done here, as a short film (meta/design/score-as-film.md). It is cut to the breath, which is
+  // six seconds long all through it, and everything that breathes goes by that.
   let still = (time) => silence { duration = time }
+  let after = (time, leaf) => score { contents = [still(time), leaf] }
   let tour = score { name = "The tour"; contents = [
-    // one breath: theirs, the stone's and the light's
-    look { style = "none" }, body { layers = [] }, sky { moons = 1 }, weather {}, moment { hour = 10 },
-    inClearing, bell {}, attending { on = [someone]; breaths = 1 },
-    // what is within them
-    body { layers = ["meridians", "chakras"] }, closeBy, still(8s), body { layers = [] },
-    // a rock becomes a word, and a rock again
-    inClearing, becoming { from = rocks.inTheGrass.fieldRock4; to = words { text = "here" } },
-    // the day goes down in one sweep, and five moons stand over the sea
-    moment { hour = 21.5 }, sky { moons = 5 }, nightSky, still(9s),
-    // they part into stars, and come home
-    inClearing, still(3s), becoming { from = someone; to = stars },
-    // the sun comes up through mist
-    sky { moons = 1 }, moment { hour = 5.6 }, weather { mist = 0.35 }, boulder, still(8s),
-    // the same mountains in ink, and back
-    weather {}, moment { hour = 10 }, layered, still(3s), look { style = "ink" }, still(5s), look { style = "none" },
-    inClearing, still(4s), bell {}] }
+    breath { inhale = 3s; exhale = 3s },
+    look { style = "none" }, body { layers = [] }, sky { moons = 1 },
+    score { together = true; contents = [
+      words { text = "A meadow. A stone. Someone breathing."; duration = 6s },
+      inClearing { duration = 4s }, weather { duration = 4s }, moment { hour = 10; duration = 4s }, bell {}] },
+    score { together = true; contents = [
+      words { text = "Look closer."; duration = 6s }, closeBy { duration = 4s },
+      after(1.5s, bell { pitch = 1.5 }), after(1.5s, body { layers = ["meridians", "chakras"] })] },
+    score { together = true; contents = [
+      words { text = "One breath moves all of it."; duration = 6s }, inClearing { duration = 3s }, body { layers = [] },
+      weather { cumulus = 0.15; windSpeed = 20m/s; windGust = 1; duration = 2s }, bell { pitch = 0.75 }] },
+    score { together = true; contents = [
+      words { text = "Let the day go."; duration = 6s },
+      sunset { duration = 3s }, moment { hour = 19.5; duration = 6s }] },
+    score { together = true; contents = [
+      words { text = "The dark has a light of its own."; duration = 6s }, skyAbove { duration = 3s },
+      moment { date = "2026-06-26"; hour = 21; duration = 2.5s }, weather { cumulus = 0.05; aurora = 1; duration = 4s },
+      after(1.5s, body { layers = ["meridians", "chakras"] }), after(2s, bell { pitch = 0.5 })] },
+    score { together = true; contents = [
+      words { text = "One moon?"; duration = 6s }, nightSky { duration = 2.5s },
+      score { contents = [still(1s), bell {},
+        still(1s), sky { moons = 2 }, bell { pitch = 1.125 }, still(0.9s), sky { moons = 3 }, bell { pitch = 1.25 },
+        still(0.8s), sky { moons = 4 }, bell { pitch = 1.5 }, still(0.7s), sky { moons = 5 }, bell { pitch = 2 }] }] },
+    score { together = true; contents = [
+      skyAbove { duration = 2.5s }, after(2.5s, becoming { from = someone; to = stars; duration = 10.5s }),
+      after(1s, words { text = "You were never only one thing."; duration = 8s }),
+      after(3s, bell { pitch = 1.5 }), after(9s, bell {})] },
+    score { together = true; contents = [
+      words { text = "Let go of everything."; duration = 6s }, inClearing { duration = 3s }, sky { moons = 1 },
+        body { layers = [] },
+      weather { cumulus = 0.3; mist = 0.3; duration = 5s }, growth { grown = 0; duration = 4.5s },
+      moment { date = "2026-06-21"; hour = 4.6; duration = 6s }] },
+    score { together = true; contents = [
+      words { text = "Begin again."; duration = 6s }, growth { grown = 1; duration = 5s },
+      moment { hour = 8; duration = 6s }, weather { duration = 6s },
+      bell {}, after(1.5s, bell { pitch = 1.25 }), after(3s, bell { pitch = 1.5 })] },
+    score { together = true; contents = [
+      words { text = "A year is a breath."; duration = 8s }, byTheRiver { duration = 2s },
+      score { contents = [still(1.4s), moment { date = "2026-10-08" }, bell { pitch = 1.5 },
+        still(1.6s), moment { date = "2026-12-21" }, bell { pitch = 1.25 },
+        still(1.6s), moment { date = "2026-05-08" }, bell { pitch = 1.125 },
+        still(1.6s), moment { date = "2026-06-21" }, bell {}] }] },
+    score { together = true; contents = [
+      words { text = "It can be dreamed any way at all."; duration = 8s }, layered { duration = 2s },
+      score { contents = [still(1.4s), look { style = "ink" }, bell { pitch = 1.125 },
+        still(1.8s), look { style = "outline" }, bell { pitch = 1.5 },
+        still(1.8s), look { style = "glow" }, bell { pitch = 2 },
+        still(1.8s), look { style = "none" }] }] },
+    score { together = true; contents = [
+      hereNow { duration = 3s }, moment { hour = 10; duration = 4s },
+      words { text = "You were always"; duration = 7s },
+      becoming { from = rocks.inTheGrass.fieldRock4; to = words { text = "here" }; duration = 11s },
+      after(3s, bell {}), after(3.2s, bell { pitch = 0.5 })] }] }
 
   // What is being played as it opens.
   playing = [yoga]
@@ -627,6 +672,10 @@ world {
     view { name = "Framed saddle"; pan = 9°; tilt = 5.5°; fov = 40° },
     inClearing,
     closeBy,
+    sunset,
+    skyAbove,
+    byTheRiver,
+    hereNow,
     nightSky,
     summit,
     layered,

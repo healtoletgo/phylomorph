@@ -3,7 +3,7 @@ import { AWAY, brush, onCircle } from './breathing.js';
 import { body, outOfSight } from './clock.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
-import { DROPS as DROPS_LAST } from './lengths.js';
+import { becomes, DROPS as DROPS_LAST } from './lengths.js';
 import { direction, focal, project } from './lens.js';
 import { darkness } from './light.js';
 import { message } from './messages.js';
@@ -537,9 +537,12 @@ export async function createBecoming(
       bending.destroy();
       for (const one of [drops, uniform]) gpu.free(one);
     },
-    /** Begin. @param {{from: any, to: any}} of @param {any} v the scene as it is @param {{pan: number, tilt: number, fov: number}} view
+    /** Begin. @param {{from: any, to: any, duration?: number}} of @param {any} v the scene as it is @param {{pan: number, tilt: number, fov: number}} view
      *   where one looked before @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin({ from, to }, v, view, { time, alone }) {
+    begin({ from, to, duration }, v, view, { time: given, alone }) {
+      // (given a length, all of it goes so much faster or slower)
+      const pace = duration === undefined ? 1 : becomes({ from }) / duration;
+      const time = { ...given, now: () => pace * given.now() };
       if (!land) throw new Error('Becoming: set the land (setLand) before it starts.');
       const [a, b] = [thing(from), thing(to)];
       const hidden = unseen(a, 'comes from', v, land) ?? unseen(b, 'becomes', v, land);

@@ -227,7 +227,7 @@ test('a score plays leaves, over and over, and never a menu', () => {
   assert.deepEqual(leaf, {
     name: 'A',
     score: {
-      contents: [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }, { bell: {} }],
+      contents: [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }, { bell: { pitch: 1 } }],
       repeat: 'forever',
     },
   });
@@ -279,7 +279,7 @@ test('a form with no inputs says to write its name alone', () => {
 test('whatever stands may answer a touch, with one leaf', () => {
   const rock = (touched) => `part b = rock { where = @N/9m; height = 1m; width = 1m; touched = ${touched} }`;
   const one = withLeaf('bell { name = "A" }', '', rock('bell {}'));
-  assert.deepEqual([one.rocks[0].form, touchOf(one, 'b')], ['b', { name: 'b', bell: {} }]);
+  assert.deepEqual([one.rocks[0].form, touchOf(one, 'b')], ['b', { name: 'b', bell: { pitch: 1 } }]);
   const world = withLeaf('bell { name = "A" }', 'touched = menu { contents = [north] }');
   assert.deepEqual(touchOf(world, 'someone').menu, [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }]);
   const no = (more, says) =>

@@ -1,5 +1,7 @@
 # The clearing, the stone and the tour
 
+*27 December, later: the tour's second cut and its new words are in [score-as-film.md](score-as-film.md), which wins over the tour described here. The person sits at @4°/8m and the stone at @14.5°/6.9m, nearer the eye.*
+
 *Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Steps 1 and 2 are built, the menu's list, and a first cut of the tour.
 “Asked” is his. “Suggested” is Claude's, and may be changed.*
 

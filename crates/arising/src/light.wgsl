@@ -28,6 +28,8 @@ fn moonPhase() -> f32 { return view[10].w; }
 fn moonRadius() -> f32 { return view[11].x; }
 /** how full the breath of the scene is, 0 to 1: the one breath, which all that breathes follows (breath.js) */
 fn breathNow() -> f32 { return view[11].y; }
+/** how dark it is, 0 by day to 1 a little after sunset (light.js, darkness) */
+fn nightNow() -> f32 { return 1.0 - smoothstep(-0.06, 0.1, sunWay().y); }
 /** the way of the moon's north pole, by which its face turns; and how much of it is in the earth's shadow, 0 to 1 */
 fn moonPole() -> vec3f { return view[12].xyz; }
 fn moonEclipse() -> f32 { return view[12].w; }
