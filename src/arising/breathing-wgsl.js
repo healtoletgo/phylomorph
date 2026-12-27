@@ -5,9 +5,9 @@ export const FLIGHT = 24; // drops a breath sends out, or the circle sends home
 
 export const BREATHING = /* wgsl */ `
 struct Ink {
-  at: vec4f,       // the drop's place, from the Eye (east, up, north), and its radius, metres
-  right: vec4f,    // the picture's right; how dark it is, 0 by day to 1
-  up: vec4f,       // its up; the breath, 0 to 1
+  at: vec4f,       // the drop's place, from the Eye (east, up, north), metres; its radius, in its own measure
+  right: vec4f,    // the picture's right, as long as one of its own measure is there; how dark it is, 0 by day to 1
+  up: vec4f,       // its up, as long; the breath, 0 to 1
   ring: vec4f,     // the circle's radius; the share of it that is laid; how far it has turned (radians); how thick it still is
   heart: vec4f,    // where the circle's middle is from the drop, right and up; how warm it glows; how far all of it reaches
   flight: array<vec4f, ${FLIGHT}>,   // from the circle's middle, right and up; its radius
@@ -62,7 +62,8 @@ fn surface(p: vec2f) -> f32 {
 }
 @fragment fn ink_fs(s: Sheet) -> @location(0) vec4f {
   let d = surface(s.p);
-  let px = pixelSize() * length(s.at);
+  let measure = length(ink.right.xyz);
+  let px = pixelSize() * length(s.at) / measure;
   let night = ink.right.w;
   let breath = ink.up.w;
   let warm = ink.heart.z;
@@ -80,7 +81,7 @@ fn surface(p: vec2f) -> f32 {
   let deep = clamp(-d / 0.06, 0.0, 1.0);
   let stand = sqrt(1.0 - (1.0 - deep) * (1.0 - deep));
   let ray = normalize(s.at);
-  let n = normalize((ink.right.xyz * slope.x + ink.up.xyz * slope.y) * (1.0 - stand) - ray * (stand + 0.15));
+  let n = normalize((ink.right.xyz * slope.x + ink.up.xyz * slope.y) / measure * (1.0 - stand) - ray * (stand + 0.15));
   // the brush runs dry toward its end, in streaks along the stroke
   var ink_ = 1.0;
   if ink.ring.y > 0.001 && ink.ring.w > 0.5 {
@@ -96,7 +97,7 @@ fn surface(p: vec2f) -> f32 {
   // deep amber at its edge, where one looks through the most of it, and lit from within
   let own = mix(vec3f(0.62, 0.20, 0.02), vec3f(1.0, 0.66, 0.22), stand * stand) * (0.62 + 0.3 * breath + 0.5 * warm)
     * mix(1.0, 0.72, night);
-  let wet = pow(max(dot(n, normalize(ink.up.xyz * 1.1 - ink.right.xyz * 0.6 - ray)), 0.0), 60.0) * 0.55;
+  let wet = pow(max(dot(n, normalize((ink.up.xyz * 1.1 - ink.right.xyz * 0.6) / measure - ray)), 0.0), 60.0) * 0.55;
   let colour = expose_evaluate(sky * (0.04 + 0.5 * bend) + sun) + own + vec3f(1.0, 0.9, 0.7) * wet;
   let there = clamp(0.5 - d / px, 0.0, 1.0) * ink_;
   return vec4f(display(colour) * there + light * (1.0 - there), there);

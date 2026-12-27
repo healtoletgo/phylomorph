@@ -5,11 +5,11 @@ import { BREATHING, FLIGHT } from './breathing-wgsl.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { DROP as BREATHING_DROP } from './lengths.js';
-import { focal, project } from './lens.js';
+import { comfortable, focal, project } from './lens.js';
 import { darkness } from './light.js';
 
 const { comes: COMES, home: GOES_HOME } = BREATHING_DROP;
-/** metres before the Eye, the circle's radius, and the drop's at rest and with all its ink */
+/** metres before the Eye, the circle's radius, and the drop's at rest and with all its ink, as a comfortable view shows them */
 export const AWAY = 3.2;
 const RADIUS = 0.5;
 const DROP = { small: 0.045, full: 0.1 };
@@ -56,15 +56,21 @@ export function stageAt({ count, inhale, exhale }, time) {
   return home < 1 ? { doing: 'home', breath: count, share: home } : { doing: 'over', breath: count, share: 1 };
 }
 
-/** Where it hangs, and the picture's right and up there: always at the same place of the picture, wherever one looks.
- * @param {ArrayLike<number>} forward where one looks (east, up, north) */
-export function hangs(forward) {
-  const a = Math.atan2(forward[0], forward[2]);
-  const b = Math.asin(Math.max(-1, Math.min(1, forward[1]))) + OVER;
+/** Where it hangs, and the picture's right and up there. It is at the camera and not in the world: always at the same place of
+ * the picture and as large in it, wherever one looks and however far one zooms. `grows` is how much larger it is there for
+ * that than in a comfortable view.
+ * @param {ArrayLike<number>} v the picture's values: where one looks (east, up, north), a pixel's right, half its size */
+export function hangs(v) {
+  const a = Math.atan2(v[0], v[2]);
+  const b = Math.asin(Math.max(-1, Math.min(1, v[1])));
+  const up = [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)];
+  const half = Math.hypot(v[4], v[5], v[6]) * Math.max(v[12], v[13]);
+  const grows = half / Math.tan((comfortable * Math.PI) / 360);
   return {
-    at: [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)].map((x) => AWAY * x),
+    at: up.map((x, i) => AWAY * (v[i] + Math.tan(OVER) * grows * x)),
     right: [Math.cos(a), 0, -Math.sin(a)],
-    up: [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)],
+    up,
+    grows,
   };
 }
 
@@ -179,14 +185,18 @@ export async function createBreathing(
     else if (doing === 'home') way *= 1 - ease(share);
     const along = quiet ? 1 : way;
     const lift = 0.5 * Math.sin(Math.PI * along);
-    const { at, right, up } = hangs(pictureValues());
+    const { at, right, up, grows } = hangs(pictureValues());
+    // (it leaves the world's size for the picture's on its way)
+    const scale = 1 + (grows - 1) * along;
     drop = at.map((x, i) => now.home[i] + (x - now.home[i]) * along + (i === 1 ? lift : 0));
-    size = Math.max(DROP.small, Math.sqrt(ink)) * (1 + SWELLS * (quiet ? 0 : swell)) * (0.2 + 0.8 * way);
+    const broad = Math.max(DROP.small, Math.sqrt(ink)) * (1 + SWELLS * (quiet ? 0 : swell)) * (0.2 + 0.8 * way);
+    size = broad * scale;
     drawn = { laid, way, turn, warm, swell };
     const night = darkness(pictureValues());
 
     values.fill(0);
-    values.set([...drop, size, ...right, night, ...up, swell]);
+    const [across, upward] = [right, up].map((axis) => axis.map((x) => x * scale));
+    values.set([...drop, broad, ...across, night, ...upward, swell]);
     values.set([RADIUS, laid, turn, thick, 0, 0, warm, 1.55 * RADIUS], 12);
     // what is in flight: on a breath out from the drop to its places, one after another; gathering, the other way
     if (!quiet && (doing === 'out' || doing === 'gathering'))
@@ -226,13 +236,12 @@ export async function createBreathing(
       pass.draw(4);
     },
     destroy: () => gpu.free(uniform),
-    /** Begin. The drop hangs before whoever breathes, wherever they turn; the view comes level at first, and wide enough for the
-     * circle.
+    /** Begin. The drop hangs before whoever breathes, wherever they turn and however they zoom; the view comes level at first.
      * @param {Breathing} of @param {any} _state @param {{pan: number, tilt: number, fov: number}} view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
     begin(of, _state, { pan, tilt, fov }, with_) {
       const { time, alone, home } = with_;
-      const view = { pan, tilt: Math.min(12, Math.max(4, tilt)), fov: Math.max(45, fov) };
+      const view = { pan, tilt: Math.min(12, Math.max(4, tilt)), fov };
       const mine = {
         ...{ time, alone, of, home: home(), let: null },
         sound: breathSound.begin(of, COMES, with_),
