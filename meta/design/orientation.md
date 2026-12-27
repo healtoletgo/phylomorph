@@ -2504,3 +2504,18 @@ Language check
 - Kinds: none. The small date and time are buttons for an axis, as the grid's are.
 - Second paths: the date and the time are a second way to select an axis, asked for by Shawn; both call the one `setMode`.
 - Holes: January's label was the year; it is "Jan" now that the year is always there.
+
+## The sliders' Now and Here (Shawn, 2026-12-27)
+
+The bar opens on the time. Two fingers scroll a slider as a drag moves it. What stands over a slider begins at its left end.
+
+A red dot marks where the person at the page really is: the day and the time by their own clock, and their latitude.
+While the slider is elsewhere, a link at the right end points the way, and pressing it slides there: **Now ›** on the time
+and the date, **Here ›** on the latitude. Now is one moment from either slider, day and time together. Direction, tilt and
+zoom have no such place. From further than a day or a year it sets out from that near, as days would flicker by; any touch
+stops it. The code is `src/arising/present.js` and `slide` in `eye.js`.
+
+The browser is asked for the location only when Here is pressed, and it is kept to a tenth of a degree, in the page. Once
+someone goes there it is the scene's latitude like any other, so a saved note or a copied report has it.
+
+Orin reviewed the design before it was built; "Today" for the date slider was put aside for Shawn's own word.

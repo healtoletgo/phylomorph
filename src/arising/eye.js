@@ -1,7 +1,9 @@
 import { body } from './clock.js';
+import { ease } from './curves.js';
 import { el } from './instruments.js';
 import { clamp, detailField, expansive, maxField, viewOf, wrap } from './lens.js';
 import { annualAngle, compassRotation, dailyAngle, daysIn, describe } from './orientation.js';
+import { createPresent } from './present.js';
 import { zoomStrip } from './zoom-strip.js';
 
 const day = 86400000;
@@ -72,9 +74,22 @@ function adjust(axis, view, delta) {
   return { [axis]: axis === 'pan' ? wrap(value, max) : clamp(value, min, max) };
 }
 
+/** How far along its slider one view is from another, in the slider's own pixels: over 0 to the right. */
+function distance(axis, from, to) {
+  const gain = ranges[axis][4];
+  if (axis !== 'hour') return (valueAt(to, axis) - valueAt(from, axis)) / gain;
+  return ((Date.parse(to.date) - Date.parse(from.date)) / (day / 24) + to.hour - from.hour) / gain;
+}
+/** the furthest it slides, pixels: past a day, or a year, it sets out from that near, as days or years would flicker by */
+const FURTHEST = { hour: 24 / ranges.hour[4], date: (365 * day) / ranges.date[4], latitude: Infinity };
+
+/** ms after which a scroll is a new one */
+const SCROLL_ENDS = 200;
 function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
   let drag = null;
   let frame;
+  /** two fingers' scroll along it, which moves it as a drag does: from the view it began in, so that no part of a step is lost */
+  let scroll = null;
   function cancel() {
     cancelAnimationFrame(frame);
     drag = null;
@@ -102,6 +117,27 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
       if (fov !== current().fov) update({ fov });
     } else update(adjust(gesture.axis, gesture.view, delta));
   }
+  ruler.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      if (event.ctrlKey) return; // (a pinch)
+      const axis = getMode();
+      if (!scroll || scroll.axis !== axis || scroll.now !== current() || event.timeStamp - scroll.at > SCROLL_ENDS)
+        scroll = { axis, view: current(), delta: 0, strip: axis === 'fov' ? getStrip() : null };
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? ruler.clientWidth : 1;
+      const along = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      scroll.delta += along * unit;
+      move(scroll, scroll.delta);
+      scroll.now = current();
+      scroll.at = event.timeStamp;
+      // (at an end nothing is saved up, so that it comes away as soon as the fingers turn back)
+      const [, min, max] = ranges[axis];
+      const value = valueAt(scroll.now, axis);
+      if ((axis === 'date' || axis === 'latitude' || axis === 'tilt') && (value <= min || value >= max)) scroll = null;
+    },
+    { passive: false },
+  );
   ruler.addEventListener('pointermove', (event) => {
     if (!drag || drag.id !== event.pointerId) return;
     const delta = drag.x - event.clientX;
@@ -152,6 +188,27 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
   ruler.addEventListener('lostpointercapture', (event) => {
     if (drag?.id === event.pointerId) drag = null;
   });
+  /** Slide it to a view of its axis; whoever touches anything meanwhile stops it. */
+  return function slide(axis, to) {
+    cancel();
+    const from = current();
+    const far = clamp(distance(axis, from, to), -FURTHEST[axis], FURTHEST[axis]);
+    if (el('still').checked || Math.abs(far) < 1) return update(to);
+    const start = performance.now();
+    const long = clamp(400 + Math.abs(far), 500, 1600);
+    let expected = from;
+    const go = (now) => {
+      if (current() !== expected) return;
+      const share = clamp((now - start) / long, 0, 1);
+      if (share === 1) return update(to);
+      const patch = adjust(axis, to, far * (ease(share) - 1));
+      if (axis === 'date') patch.hour = from.hour + (to.hour - from.hour) * ease(share);
+      update(patch);
+      expected = current();
+      frame = requestAnimationFrame(go);
+    };
+    frame = requestAnimationFrame(go);
+  };
 }
 
 const icons = {
@@ -387,6 +444,28 @@ function otherControl(setMode) {
   };
 }
 
+/** Now, or Here: where the one at the page really is, marked on the slider, and the way there while it is not there. */
+function presentControl(ruler, present) {
+  const button = el('orient-present');
+  const mark = ruler.querySelector('.present');
+  let last = '';
+  return (axis, v) => {
+    const to = present.of(axis);
+    const far = to && distance(axis, v, to);
+    mark.hidden = far === null || Math.abs(far) > ruler.clientWidth / 2 + 8;
+    if (!mark.hidden) mark.style.translate = `${far}px`;
+    button.hidden = !(axis in FURTHEST) || (far !== null && Math.abs(far) < 1);
+    const place = axis === 'latitude';
+    const name = place ? 'Here' : 'Now';
+    const text = present.looking() && place ? 'Looking…' : !to ? name : far < 0 ? `‹ ${name}` : `${name} ›`;
+    if (`${axis} ${text}` === last) return;
+    last = `${axis} ${text}`;
+    button.textContent = text;
+    button.title = place ? 'Go to the latitude where you are' : 'Go to the day and the time it is now';
+    button.setAttribute('aria-label', `${name}: ${button.title.toLowerCase()}`);
+  };
+}
+
 /** Make a change to what the bar holds: what it held goes out to one side as the new comes in from the other. */
 function slideTo(stage, side, change) {
   const page = stage.firstElementChild;
@@ -449,6 +528,7 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
     views.hidden = axis !== 'views';
     lenses.hidden = axis !== 'fov';
     sync(current());
+    if (axis === 'latitude') void present.allowed();
   };
   function sync(v) {
     syncOrientation(v);
@@ -460,6 +540,7 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
     }
     if (axis === 'views') syncViews(v);
     syncOther(axis, v);
+    syncPresent(axis, v);
     if (!(axis in ranges)) return;
     drawScale(axis, v, fieldLimit());
   }
@@ -475,11 +556,33 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
       });
     } else update({ [axis]: value });
   };
-  panel.addEventListener('pointerdown', () => {
+  for (const type of ['pointerdown', 'wheel'])
+    panel.addEventListener(
+      type,
+      () => {
+        cancel();
+        unpin();
+      },
+      { passive: true, capture: true },
+    );
+  const syncOther = otherControl(setMode);
+  const present = createPresent(() => sync(current()));
+  const syncPresent = presentControl(ruler, present);
+  // (its own clock goes on)
+  setInterval(() => {
+    if (!panel.hidden && !document.hidden) syncPresent(selector.value, current());
+  }, 20_000);
+  let touched = 0;
+  for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, () => touched++, true);
+  el('orient-present').onclick = async () => {
+    const axis = selector.value;
+    const at = touched;
     cancel();
     unpin();
-  });
-  const syncOther = otherControl(setMode);
+    // (an answer that comes after they went on only marks the slider)
+    if (!present.of(axis) && (!(await present.look()) || at !== touched)) return;
+    slide(axis, present.of(axis));
+  };
   // (what the picture moves up by, while this is the sheet at the foot: orient.css)
   const push = () => document.body.style.setProperty('--orient-height', `${panel.hidden ? 0 : panel.offsetHeight}px`);
   new MutationObserver(push).observe(panel, { attributeFilter: ['hidden'] });
@@ -489,7 +592,7 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
     sync(current());
   }).observe(panel);
   const highlight = axisGrid(selector, setMode);
-  bindScrub(ruler, current, () => selector.value, update, getStrip, momentum);
-  setMode('pan');
+  const slide = bindScrub(ruler, current, () => selector.value, update, getStrip, momentum);
+  setMode('hour');
   return sync;
 }

@@ -176,20 +176,55 @@ canvas,
   align-items: center;
   gap: 0.5rem;
 }
-/* the other of the day and the time, small over the slider's end, and the year at the other */
-.orient-other {
+/* what stands small over the slider, from its left end: the year, and the other of the day and the time */
+.orient-over {
   position: absolute;
-  top: 0;
+  inset: 0 0 auto;
   z-index: 1;
+  display: flex;
   height: 20px;
-  min-height: 0;
-  padding: 0 4px;
-  border: 0;
-  background: none;
   font-size: 13px;
   line-height: 20px;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.orient-over > * {
+  position: relative;
+  min-height: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+}
+.orient-over button {
+  pointer-events: auto;
+  outline-offset: -2px !important; /* (nothing shows past the stage's edge) */
+}
+/* where that is on the slider */
+.orient-ruler .present {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: #d8342b;
+  border: 1.5px solid #fff8e9;
+  pointer-events: none;
+}
+/* (a finger needs more than the text: to its free side, and over the top of the slider) */
+.orient-over button::after {
+  content: "";
+  position: absolute;
+  inset: 0 -44px -14px 0;
+}
+/* now, or here: at the other end */
+#orient-present {
+  margin-left: auto;
+}
+#orient-present::after {
+  inset: 0 0 -14px -28px;
 }
 .orient-scale {
   position: relative;
@@ -197,19 +232,6 @@ canvas,
   min-width: 0;
   height: 100%;
   display: flex;
-}
-.orient-year {
-  left: 0;
-}
-.orient-to {
-  right: 0;
-  outline-offset: -2px !important; /* (nothing shows past the stage's edge) */
-}
-/* (a finger needs more than the text: to either side, and over the top of the slider) */
-.orient-to::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 -14px -44px;
 }
 
 .axis-picker {
@@ -255,7 +277,7 @@ canvas,
   touch-action: none;
   user-select: none;
 }
-.orient-ruler:is([data-axis="hour"], [data-axis="date"]) {
+.orient-ruler:is([data-axis="hour"], [data-axis="date"], [data-axis="latitude"]) {
   align-self: end;
   height: 36px;
 }

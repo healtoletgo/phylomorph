@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { annualAngle, compassRotation, dailyAngle, daysIn, describe } from '../src/arising/orientation.js';
+import { annualAngle, compassRotation, dailyAngle, daysIn, describe, momentOf } from '../src/arising/orientation.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
 
@@ -35,4 +35,9 @@ test('a leap year has a day more', () => assert.deepEqual([daysIn('2026-12-24'),
 test('description reads heading, time and date', () => {
   assert.equal(describe(35, 14, '2026-08-14'), 'Heading northeast, 35 degrees. Time 14:00. August 14.');
   assert.equal(describe(-10, 0.5, '2026-01-02'), 'Heading north, 350 degrees. Time 00:30. January 2.');
+});
+
+test('the moment it is now is the day and the time of the clock on the wall', () => {
+  assert.deepEqual(momentOf(new Date(2026, 11, 27, 23, 45)), { date: '2026-12-27', hour: 23.75 });
+  assert.deepEqual(momentOf(new Date(2026, 0, 1, 0, 0)), { date: '2026-01-01', hour: 0 });
 });

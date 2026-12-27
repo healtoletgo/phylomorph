@@ -296,11 +296,15 @@
                 </select>
               </div>
               <div class="orient-scale">
-                <span class="orient-other orient-year" id="orient-year"></span>
-                <button type="button" class="orient-other orient-to" id="orient-other"></button>
+                <div class="orient-over">
+                  <span id="orient-year"></span>
+                  <button type="button" id="orient-other"></button>
+                  <button type="button" id="orient-present"></button>
+                </div>
                 <div class="orient-ruler">
                   <div aria-hidden="true"></div>
                   <input type="range" aria-label="Direction">
+                  <i class="present" aria-hidden="true" hidden></i>
                 </div>
               </div>
               <button

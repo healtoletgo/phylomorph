@@ -628,3 +628,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-26 | orin (Opus) | The meadow as a population: the design, before it is built | 65,103 | vision |
 | 2026-12-26 | orin (Opus) | Glow, lines and matter on top: the design, before it is built | 69,955 | vision |
 | 2026-12-27 | orin (Opus) | A score that can be a short film: the design, before it is built | 71,958 | vision |
+| 2026-12-27 | orin (Opus) | Now and Here on the sliders: the design, before it is built | 56,969 | vision |

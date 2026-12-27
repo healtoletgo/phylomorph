@@ -50,3 +50,10 @@ export function describe(heading, hour, date) {
   if (!(month >= 0 && month < 12)) throw new Error(`orientation: date "${date}" has no month. Write YYYY-MM-DD.`);
   return `Heading ${name}, ${h} degrees. Time ${time}. ${MONTHS[month]} ${Number(date.slice(8, 10))}.`;
 }
+
+/** The moment it is by the clock of whoever is here, as the scene has its own. @param {Date} clock */
+export function momentOf(clock) {
+  const two = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  const date = `${String(clock.getFullYear()).padStart(4, '0')}-${two(clock.getMonth() + 1)}-${two(clock.getDate())}`;
+  return { date, hour: clock.getHours() + clock.getMinutes() / 60 };
+}
