@@ -19,6 +19,7 @@ import { ROCK_SKIN } from './rocks.js';
 import { createRoom, wideOf } from './room.js';
 import { createShape, estuary } from './shape.js';
 import { createSounds } from './sounds.js';
+import { createTouches } from './stirs.js';
 import { holding, touched } from './touched.js';
 import { validate } from './validation.js';
 import { waterOf } from './water-store.js';
@@ -121,6 +122,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   const owners = createOwners();
   /** the layer by which one thing becomes another, once it is made (becoming.js) @type {any} */
   let becoming = null;
+  const touches = createTouches(() => windClock.at, still);
   const clock = () => windClock.held ?? (performance.now() - opened) / 1000;
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
@@ -323,7 +325,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         const [width, height] = [canvas.width, canvas.height].map((x) => Math.max(1, Math.round(x * least)));
         return { width, height, ...(await target.seen(prepare(v, width, height), width, height)) };
       },
-      ...{ load: unpacked, layer: layers.layer },
+      ...{ load: unpacked, layer: layers.layer, sendRings: touches.send },
     };
     sceneNow = scene;
     await waitFor('the visible layers', layers.shown(scene), 60);
@@ -366,7 +368,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     target.setHits(camera);
     target.setBlades?.(model.bladeValues(), model.bladeLengths());
     target.setLight?.(model.lightValues());
-    target.setStirs?.(world?.stirs ?? [], windClock.at);
+    target.setStirs?.(world?.stirs ?? [], windClock.at, touches.now());
     return values;
   }
   function probe(x, y) {
@@ -403,7 +405,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     seeds: layers.seeds,
     /** the layers' names */
     layerNames: () => [...Object.keys(made), ...(layers.seeds.length ? ['seed'] : [])],
-    /** What is selected answers in itself: water with rings; the land, a tree, a rock and a person with a ring of light
+    /** What is selected answers in itself: water, and the grass on the land, with rings that run out through both; the land, a tree, a rock and a person with a ring of light
      * over them, and a light where they were touched. It says what is there, where that is more than the land's probe can
      * tell, or null when it was unselected or another was selected meanwhile.
      * @param {number[]} way there, east, up and north @param {number} distance metres to the land or the sea, 0 for the sky
@@ -427,11 +429,13 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
           return { owner: met.name, distance: shows, form: answers.formOf(met.thing), at: [east, up, north] };
         }
       }
-      const wet = made.water?.touch(way, distance) ?? null;
+      const wet = made.water?.meets(way, distance) ?? null;
       made.attention?.rest(way, distance, wet === null);
       const there = wet ?? { owner: distance ? 'Land' : 'Sky', distance };
-      if (!landNow || !there.distance) return there;
+      if (!there.distance) return there;
       const at = way.map((n) => n * there.distance);
+      touches.send(at);
+      if (!landNow) return there;
       return { ...there, form: holding(world.forms, landNow, at), at };
     },
     /** what answers a touch, and where (answers.js) */

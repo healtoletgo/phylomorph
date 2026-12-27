@@ -11,7 +11,6 @@ import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 // the picture that shades the pixels whose ray meets the ground under it. Its waves are a small picture made once a
 // frame and what each place makes of its water, worked out once a terrain; nothing is simulated.
 const PICTURE = 'rgba16float';
-const LONG = 0.03; // a touch's rings, crest to crest, as a share of how far they are: seen alike near and far
 
 /** each wave as the shader takes it, its phase worked out here, exact at any time */
 function setPhases(phases, waves, t) {
@@ -47,19 +46,15 @@ function samplersOf(device) {
   return { smoothly, repeating };
 }
 
-/** where a way (east, up, north) meets the water (x, z), and how long the rings from there are; null: it meets none
+/** The water a way (east, up, north) meets, and how far its surface is; null: none
  * @param {import('./ground.js').Ground} land @param {number[]} way @param {number} distance metres, to the bed or the sea */
-function touchOf(land, way, distance) {
+function meeting(land, way, distance) {
   if (!(distance > 0)) return null;
   const [east, up, north] = way.map((x) => x * distance);
   const level = land.water(east, north) - land.eye;
   if (up > level + 0.02) return null;
   const at = way[1] < 0 ? Math.min(1, level / up) : 1;
-  return {
-    place: [east * at, -north * at],
-    long: LONG * distance * at,
-    there: { owner: level + land.eye > sea ? 'River' : 'Sea', distance: distance * at },
-  };
+  return { owner: level + land.eye > sea ? 'River' : 'Sea', distance: distance * at };
 }
 
 const array = (texture) => texture.createView({ dimension: '2d-array' });
@@ -149,10 +144,10 @@ async function programsOf(
 
 /**
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
- * @returns {Promise<import('./light.js').Layer & {mirrorLand: (of: {land: string, snow: () => number[]}) => Promise<void>, mirrorTrees: (trees: Trees) => void, touch: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `touch` sends rings
- *   out from the place so far along a way (east, up, north), if it is water, and says which water it is and how far its surface is
+ * @returns {Promise<import('./light.js').Layer & {mirrorLand: (of: {land: string, snow: () => number[]}) => Promise<void>, mirrorTrees: (trees: Trees) => void, meets: (way: number[], distance: number) => {owner: string, distance: number} | null}>} `meets` says
+ *   which water is met so far along a way (east, up, north), and how far its surface is
  */
-export async function createWater(context, { things: { water, rocks }, river: { store }, state, still }) {
+export async function createWater(context, { things: { water, rocks }, river: { store }, state }) {
   const { device, group, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
@@ -174,9 +169,7 @@ export async function createWater(context, { things: { water, rocks }, river: { 
   device.queue.writeBuffer(rockBuffer, 0, rockValues);
   /** the land and its water's level @type {import('./ground.js').Ground|null} */
   let land = null;
-  /** the last touch: its place (x, z), when on the clock, and its rings' length, metres */
-  let touched = { place: [0, 0], at: 0, long: 0 };
-  const values = new Float32Array(28);
+  const values = new Float32Array(24);
   const uniform = buffer('Arising water', values.byteLength, GPUBufferUsage.UNIFORM);
 
   const { smoothly, repeating } = samplersOf(device);
@@ -277,7 +270,6 @@ export async function createWater(context, { things: { water, rocks }, river: { 
       values.set(swellAt(now));
       // (the ripples' clock wraps, to stay exact for hours)
       values.set([...air, now % 4096], 4);
-      values.set([...touched.place, now - touched.at, touched.long], 24);
       values.set([...matter(water.river), ...matter(water.sea)], 8);
       values.set([water.river.clear, water.sea.clear, sea - eye, eye], 16);
       new Uint32Array(values.buffer)[20] = estuary.meadow.seed;
@@ -297,11 +289,7 @@ export async function createWater(context, { things: { water, rocks }, river: { 
       pass.setBindGroup(2, hitsGroup);
       pass.draw(3);
     },
-    touch(way, distance) {
-      const now = land && touchOf(land, way, distance);
-      if (now && !still()) touched = { place: now.place, long: now.long, at: clockIn(pictureValues()) };
-      return now?.there ?? null;
-    },
+    meets: (way, distance) => land && meeting(land, way, distance),
     /** Makes the mirror of the land (mirror.js), which shows from the next picture on; until then the water shows the sky. */
     async mirrorLand(of) {
       const made = await createMirror(context, { river, ...of });

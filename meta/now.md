@@ -22,9 +22,9 @@ All of it: `meta/history/2026-12-26-lean-and-loud/trial.md`. Every form has one 
 **TypeScript it is (Shawn, 2026-12-26):** the language, the page and the drawing. The Rust that works stays.
 Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
 one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
-Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). **Under way: the first load of a new build froze his phone** (37 s, the page dead for 10.5 s at a time). Safari builds as many programs at once as it is
-asked for, on every core; `builds.js` makes them take turns. Then (Shawn, 2026-12-26): **leave `damping`, make water and grass work the same.** Grass and flowers
-as populations come after.
+Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one too: its rings run
+through grass as through water. The first load of a new build froze his phone; `builds.js` makes the programs take turns, and he has still to see it.
+**Next:** grass and flowers as populations on shared ground, colours from the language (step 3). `damping` is left for now, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
@@ -37,7 +37,7 @@ as populations come after.
 
 ## Waiting for Shawn
 
-- Stirs on his iPhone: the look and the movement (judged in stills only). His benchmark: no slower.
+- Stirs and a touch's rings on his iPhone: the look and the movement (judged in stills only). His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.

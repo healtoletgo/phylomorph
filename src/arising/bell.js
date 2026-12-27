@@ -30,7 +30,7 @@ const toward = (place) => {
 };
 
 /** @param {import('./light.js').LayerContext} _context @param {import('./layers.js').Scene} scene */
-export function createBell(_context, { clock, still, layer, sounds, volume }) {
+export function createBell(_context, { clock, still, layer, sounds, volume, sendRings }) {
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
   /** the bells going on, each by itself @type {Set<ReturnType<typeof ringing>>} */
   const bells = new Set();
@@ -61,8 +61,7 @@ export function createBell(_context, { clock, still, layer, sounds, volume }) {
       if (since > long()) return end();
       if (shore && meets && since >= shore.after) {
         meets = false;
-        const to = toward(shore.place);
-        if (since < shore.after + LATE && !still()) layer('water').touch(to.way, to.distance);
+        if (since < shore.after + LATE) sendRings(shore.place);
       }
       const bloom = Math.min(1, since / 0.12) * Math.exp(-since / 2.6);
       // (of bells that ring at once, the light is on the last struck)

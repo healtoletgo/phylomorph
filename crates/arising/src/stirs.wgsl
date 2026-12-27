@@ -3,9 +3,10 @@
 // Places are metres from the Eye: east, up, north.
 struct Stir {
     place: vec4f,   // its middle, east and north; its radius; the share of what moves there already that it takes away
-    flow: vec4f,    // round its middle, clockwise from above, and out from it, m/s; how far it has turned, radians
+    flow: vec4f,    // round its middle, clockwise from above, and out from it, m/s; how far it has turned, radians; how far out its waves have run
     wave: vec4f,    // the way its crests face, east and north (0, 0: rings round its middle); radians a metre; how steep
-    beat: vec4f,    // the waves' phase; how broken they are, 0 to 1; a slow clock for that, radians
+    beat: vec4f,    // the waves' phase; how broken they are, 0 to 1; a slow clock for that, radians;
+                    // how wide the band of waves is that runs out, 0 where they fill the place
 }
 // (a picture of numbers, and not a uniform block: a stage may have twelve of those, and the plants' has all twelve). Its first
 // row holds how many there are; then a row each.
@@ -46,6 +47,11 @@ fn stirredAt(at: vec2f, footprint: f32) -> Stirred {
         }
         if one.wave.w > 0.0 {
             let rings = all(one.wave.xy == vec2f(0.0));
+            // a touch's few rings run out as one band, clean and round (stirs.js, createTouches)
+            let band = one.beat.w > 0.0;
+            let off = select(0.0, (r - one.flow.w) / max(one.beat.w, 1e-3), band);
+            if abs(off) > 3.0 { continue; }
+            let uneven = select(1.0, 0.0, band);
             let way = select(one.wave.xy, out_, rings);
             let across = dot(d, vec2f(one.wave.y, -one.wave.x));
             // no crest is straight or as high all along; broken, they bend and part more, and two shorter trains cross them
@@ -55,11 +61,11 @@ fn stirredAt(at: vec2f, footprint: f32) -> Stirred {
             let sway = one.beat.z;
             let bent = (0.9 + 0.5 * broken) * sin(0.17 * k * across + 0.11 * k * along + sway)
                 + (0.5 + 0.5 * broken) * sin(0.43 * k * across - 0.07 * k * along - 2.0 * sway + 1.7);
-            let phase = k * along - one.beat.x + bent;
-            let steep = one.wave.w * edge;
+            let phase = k * along - one.beat.x + uneven * bent;
+            let steep = one.wave.w * edge * exp(-off * off);
             let shows = 1.0 - smoothstep(0.5, 1.0, footprint * k / 6.2831853);
             let high = sin(0.31 * k * across + 0.19 * k * along - sway) + sin(0.23 * k * across - 0.37 * k * along + sway + 2.4);
-            let whole = 0.65 + (0.25 + 0.1 * broken) * high;
+            let whole = mix(1.0, 0.65 + (0.25 + 0.1 * broken) * high, uneven);
             all_.slope += way * steep * shows * whole * stirTrain(phase);
             if broken > 0.0 {
                 let a = vec2f(0.8 * way.x - 0.6 * way.y, 0.6 * way.x + 0.8 * way.y);

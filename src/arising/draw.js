@@ -401,8 +401,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     setHits: hits?.setHits,
     /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
     setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
-    /** What is painted to move there, `t` seconds on the clock (stirs.js). */
-    setStirs: stirs ? (all, t) => stirs.set(all, t) : undefined,
+    /** What is painted to move there, `t` seconds on the clock, and the touches whose rings run (stirs.js). */
+    setStirs: stirs ? (all, t, touches) => stirs.set(all, t, touches) : undefined,
     /** What a layer is made with (light.js), and the light's values for the next picture (Mountains.lightValues). */
     light: light?.context,
     setLight: light

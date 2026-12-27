@@ -50,6 +50,9 @@ river, the ocean and the plants too. So a stir over a shore moves both, and damp
   the grass sees the slope 2.5 times as steep (`SHEEN`). The blades and the far mean read the same numbers, through the whole hand-off.
 - **Plants** sway by `pushAt` (`light.wgsl`). **Water** adds the flow to its current and the slope to its surface.
 - **The hollow of a swirl** follows from how fast it turns (v²/gr), and its arms are carried round, so that grass in it is never still.
+- **A touch is a stir too** (26 December, Shawn: “make water and grass work the same”): a band of rings that runs out for 7 seconds, over water, grass and what
+  stands there alike (`createTouches`, `stirs.js`). The water had its own; that is gone. Its rings are longer than they were, a tenth of the distance from
+  crest to crest and not 3%: shorter than a blade, a wave doesn't show in grass. The bell's rings on the shore go the same way.
 - `whitewater` stays foam painted on the water. Foam follows the river's own current, not a stir's.
 
 Not moved by a stir yet: falling leaves, airborne seeds, mist and clouds.
@@ -57,7 +60,7 @@ Not moved by a stir yet: falling leaves, airborne seeds, mist and clouds.
 ## Steps, each published by itself
 
 1. **Done:** `stir` and its names, on grass (near and far), flowers, plants and water, and typed on the page.
-2. `damping` on all that moves: grass has it and nothing draws it; river, ocean and plants get it.
+2. Left for now (Shawn, 26 December): `damping` on all that moves: grass has it and nothing draws it; river, ocean and plants get it.
 3. Scattered plants as one kind: grass and flowers as populations, several on the same ground, their colours from the language. In the way:
    far flowers are mixed inside the grass's share of the ground, `flower_shapes.wgsl` bends its stems by numbers of its own, and `eval.ts` refuses a
    flower outside grass.
