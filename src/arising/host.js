@@ -10,10 +10,19 @@ const canvas = document.querySelector('canvas');
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
 }
+/** whether what is under the pointer scrolls sideways itself */
+const scrollsAcross = (/** @type {EventTarget | null} */ target) => {
+  for (let at = target instanceof Element ? target : null; at; at = at.parentElement)
+    if (at.scrollWidth > at.clientWidth && /auto|scroll/.test(getComputedStyle(at).overflowX)) return true;
+  return false;
+};
+// Nor does the browser zoom, or go back a page, by a scroll anywhere on it: over a control as over the canvas, and before
+// the scene is ready.
 document.addEventListener(
   'wheel',
   (event) => {
-    if (event.ctrlKey || event.metaKey) event.preventDefault();
+    const across = Math.abs(event.deltaX) > Math.abs(event.deltaY) && !scrollsAcross(event.target);
+    if (event.ctrlKey || event.metaKey || across) event.preventDefault();
   },
   { passive: false },
 );

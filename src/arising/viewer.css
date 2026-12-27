@@ -24,6 +24,11 @@
 #status:empty {
   display: none !important;
 }
+/* a sideways scroll turns the view: it is never the browser's way back (host.js) */
+html,
+body {
+  overscroll-behavior: none;
+}
 body {
   margin: 0;
   overflow: hidden;

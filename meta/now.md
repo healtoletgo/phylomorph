@@ -16,11 +16,11 @@ moves at a time, and each move deletes the old way.
 **Start here: [`meta/design/clearing-and-tour.md`](design/clearing-and-tour.md).** Shawn asked for all of it on 27 December, ahead of the
 rest of the unification. Build in this order, publishing after each:
 
-1. **One breath:** built and live (`c8adaf40`).
+1. **One breath:** built and live.
 2. **The clearing, the quiet opening, scores first in the menu:** live; recomposed after his first look.
 3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
 4. **How thoughts look**, for captions.
-5. **The tour:** the third cut is live: one person, one evening, one loss, 91 s on a 9 s breath: `meta/design/score-as-film.md`. (The second left him unmoved.)
+5. **The tour:** the third cut is live: one person, one evening, one loss, 91 s on a 9 s breath: `meta/design/score-as-film.md`. 
 
 **The person (Shawn, 27 December):** posture, light, cloth, skin and a longer exhale are live (`grounded.md`, “At rest”); he hasn't judged them. Stop
 there unless he asks. `npm run quick` takes 9.5 s of its 10: mend that next (`tests/moves*.test.js` are the slowest).
