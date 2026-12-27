@@ -2,12 +2,13 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`. At work: Claude, main checkout, on cut 1 below.
+**Written by** Claude, 2026-12-27, on `main`. All work is committed. Nobody is at work.
 
 ## Next: `menu` becomes a plant (Shawn, 27 December: yes)
 
 `seed` is gone and published ([`no-seed.md`](design/no-seed.md)). The next cut is designed in [`menu-is-a-plant.md`](design/menu-is-a-plant.md). Orin
-accepted it with changes (at its end; they win). Cut 0 is live: the stem's layout is only in `growth.js`. **Next is cut 1.** After it: cut 2 there, then the other names in `LEAVES` and `THINGS` (`eval.ts`).
+accepted it with changes (at its end; they win). Cut 0 is live: the stem's layout is only in `growth.js`. **Next is cut 1,** not begun.
+After it: cut 2 there, then the other names in `LEAVES` and `THINGS` (`eval.ts`).
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.

@@ -69,6 +69,14 @@ let menu = plant {
 
 A birch's own small leaves are too small to read, so cut 2's test puts a `"broad leaf"` on the birch.
 
+## Where cut 1 begins
+
+- **Evaluator** (`eval.ts`): `piecesFrom` gives the pen numbers only, so `text` and `touched` go in a table beside `matters`, with an index in
+  `pen.shoot`. `toward` is a place: three open numbers put together as `slope` is, in `madeOf`. `touchedIn`, `menuOf`, `givenBy` and `LEAVES` change.
+- **Growth** (`growth.js`): `lineOf`, `nodeOf`, `along` and `bendAt` are the layout to move into `prelude.form`. `createGrowth` keeps the time.
+- **Drawing** (`menu.js`): a stem already takes any line of 29 places with their widths; a leaf already takes any place.
+- **To compare:** with motion reduced, open the stone's menu and then Places, before and after. Cut 0 left 8 pixels more than 8 levels apart.
+
 ## Done when
 
 The evaluator has no `menu`; no layout is in JavaScript or WGSL; the stone's menu looks and answers as it does now, by day, by night and on a phone; a
