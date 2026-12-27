@@ -3,6 +3,57 @@
 One entry a review, newest first, written as [`review.md`](review.md) says. Scores run from 0 to 4. A score that changes
 has a probe that shows why. Probes are kept word for word, so that the next review can run them again.
 
+## 2026-12-27 · c3ec9c4b · the seventh entry, with a lean and loud
+
+**The 26th came closer; the 27th mostly polished. More can be said, but it is neither smaller nor faster.** By Bardo, who led that work,
+so not a fresh pair of eyes. Scores 1, 2, 2, 2, 2, 2 (before: the same).
+
+- 1, opening: the clearing reads at once, person first, stone second. All of it is still the world. The guided breath no longer opens
+  it, and “So are you” is only in the tour. A 2: something of one's own body or mind is there unasked.
+- 2, said: “make it rain”, “rain” and “hello” are answered as in the third entry. A person can't be added live. A 3: as before.
+- 3, becoming: `ground.hills`, refused last time, begins; but the hill stays, and gold beads spell “home” before it. `sky` is refused.
+- 4, meeting: “birch” said at 14 m stands behind the pine, half hidden, untold.
+- 5, language: **a lantern stands accepted for the first time,** round and glowing, but only by knowing `high([…])`: the error says “Check the
+  arguments of high”. `ember`, written for the scene's stones, worked on a new rock at the first try. Refused: on words, and on bark.
+- 6, work: 60 pictures a second, 0 with motion reduced, 1.2 s, 81 programs, 6.2 MB. Low wind no longer stops the picture.
+
+| Number | bf1fedfe | 56f5cd91 (26th) | c3ec9c4b (27th) |
+|---|---|---|---|
+| Picture, turning at 78°, blades off, this Mac, ms (2 or 3 runs each, in turn) | 4.95 to 4.98 | 5.47 | 5.79 to 5.97 |
+| A day's light, ms | 4.65 to 4.92 | 5.18, 5.31 | 5.70 to 5.73 |
+| `eval.ts`, lines | 3,304 | | 4,206 |
+| Kinds the evaluator lists | 20 | | 22: `stir` and `breath` |
+| Graphics lines by hand | 5,395 | | 5,645 |
+| Words, estuary + library | 3,207 + 5,154 | | 3,684 + 5,668 |
+
+**About 17% slower, and the cause isn't found:** `rocks` rose from 0.1 to 0.4 ms on the 27th; the 26th's half millisecond is unplaced.
+**The growth:** 15,861 lines was mostly the language being copied in from Landfall. Written new, source, scripts and tests: 5,010 added and 2,489
+removed on the 26th; 3,457 and 1,049 on the 27th (tour 1,261, person 1,112, bar 824, breath and clearing 260 added). `npm run vision` now counts all of
+`src/language`, so its 7,514 can't be held against 4,442.
+
+**In the way:** a matter is said once and drawn by each kind for itself. `PAINTED` (`eval.ts:2852`) lists who can take one; words, a round form and
+the seed have paths of their own, and the seed has cracks of its own (`seed.js:260`) beside the language's `cracks`.
+
+**Moves:** 1, no more `seed` (step 3 of the clearing plan): touch, words and growth for any form. Lifts 5 and 2; removes most of `seed.js`,
+`growth.js` and `choices.js`, 1,075 lines. First proof: words and touch on a birch's leaves, in one line. Risk: old and new both stay. 2, saying
+a part again is its becoming, and stays (the sixth entry's first move, not taken). Lifts 2 and 3. 3, find the 17%, before more is drawn.
+
+**Wild idea, tried, and it works:** you have a body. `part me = person { where = @0°/20cm; facing = 0°; pose = "lotus" }` in the scene, then
+look down: your own crossed legs, in the grass, with no new code. Lifts 1. Not tried: the head and shadow in other views, or the one breath
+in your own chest. An hour: does a stranger looking down say “that's me”?
+
+**Stop:** the orientation bar, the person's cloth and joints, more cuts of the tour.
+
+**Craft.** Errors DRIFTING, Speed DRIFTING, Size ENTANGLED. Mended since the 26th: added things lost, vanishing messages, the failure bar,
+and things said but not drawn, where tried. Still open: sound that stops untold (`sounds.js:84`); motion that fails is only a message
+(`mountains.js:331`); the Breathe button's text is written 8 times a second, changed or not (`breathing-words.js:57`). Seen: the aurora ends in
+flat, level hems, at the tour's height.
+
+**Probes new here:** `part r = rock { where = @12°/9m; height = 1m; width = 1.4m; matter = ember }`: glows. `part w = words { text = "home"; where =
+@5°/9m; matter = rockMatter { glow = 0.8 } }`: refused. `part bb = paperBirch { where = @N/14m; bark = ember }`: refused, roughness. `part lamp =
+object { let where = @348°/7m; let height = 60cm; let radius = (y) => high([2cm, 20cm * (1 - y / height)]); let matter = rockMatter { glow = 0.8 } }`:
+accepted; not seen in a picture. Not checked: an iPhone, sound, the sliders, the tour but for one moment, a reload.
+
 ## 2026-12-26 · bf1fedfe · numbers only
 
 **Not scored: a lean and loud review of the code and of the plan at `/forms/`, not of the experience.** It is

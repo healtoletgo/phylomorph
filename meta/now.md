@@ -2,24 +2,15 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`, at a handoff. All work is committed; `2ae7fe9c` is live. Nobody is at work.
+**Written by** Claude, 2026-12-27, on `main`, after the review. All work is committed. Nobody is at work.
 
-## Next: a full Lean and loud review
+## Next: Shawn chooses
 
-Shawn asked for it on 27 December (“lean and loud” is my reading of a dictated “loud NLE”): **has the work of the last day or two
-brought us closer to the project's stated objectives?** It is a review: change nothing in the code.
+The full review he asked for is done: the seventh entry of `meta/vision-log.md`. Scores unchanged, 1, 2, 2, 2, 2, 2. The 26th came closer, the 27th
+mostly polished; Arising is larger, and about 17% slower on this Mac. The advice, in order: find the 17% (from `bf1fedfe`; +10% on the 26th, +7% on
+the 27th), then step 3 below. Put to him: a body of one's own when one looks down, which one line of the scene already gives.
 
-- **How:** skill `lean-and-loud`, which runs `meta/review.md` first. The whole of Arising, scored on the six ideas, then the craft.
-- **Against:** the vision (`design/vision.ts`), and his priority of 26 December: unify, merge and simplify, aggressively: radically
-  simpler and more expressive, as good to look at or better, much faster (`/forms/`, `design/forms.ts`).
-- **Compare with:** the last scores, 1, 2, 2, 2, 2, 2 at `03da12b7`; and the last lean and loud, `bf1fedfe`, not scored
-  (`meta/history/2026-12-26-lean-and-loud/`). Run the sixth entry's probes again, word for word.
-- **Look hard at:** from `1d467bf5` (the night of the 25th) to `2ae7fe9c`, `src/arising`, `src/language` and `crates/arising` grew by
-  15,861 lines and lost 2,952. What did they buy? Did each move delete the old way? On the 27th the work was the clearing, the tour, the person and
-  the orientation bar: did it serve the vision, or polish? I led that work, so test my claims.
-- **Then:** an entry in `meta/vision-log.md`, and a plain answer to Shawn. What to do next is his choice.
-
-## After it, unless he chooses otherwise
+## The plan, unless he chooses otherwise
 
 [`clearing-and-tour.md`](design/clearing-and-tour.md): steps 1 (one breath), 2 (the clearing) and 5 (the tour, third cut, `score-as-film.md`) are live.
 
