@@ -15,6 +15,7 @@ import {
   qmul,
   slerp,
   turned,
+  turnTo,
   undo,
   unit,
   type V,
@@ -31,6 +32,10 @@ const RISES = [-0.3, 0.95] as const;
 const SHRUG = 0.42;
 /** the farthest a hand is rolled from its elbow's hinge, radians: the forearm's and the upper arm's together */
 const FARTHEST = 4.2;
+/** the most a limb rolls about its own length from one frame to the next, radians: 900 degrees a second */
+const ROLLS = 0.52;
+/** and the most a hand or foot turns on its limb while it is caught up with after it was not seen, radians */
+const CATCHES = 0.35;
 const SPINE = ['spine05', 'spine04', 'spine03', 'spine02', 'spine01'];
 const NECK = ['neck01', 'neck02', 'neck03'];
 
@@ -45,6 +50,47 @@ const turnAbout = (axis: V, angle: number): Q => {
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
 };
 
+/** Which way each limb's hinge goes, remembered from frame to frame as its trunk stands. */
+function hinging() {
+  const hinges = new Map<string, { way: V; hinge: V }>();
+  /** The way a limb's hinge goes: as its bend shows, or for a straight one as it was, carried along by the limb.
+   * @param hint what else shows it, for a limb too straight to @param sure how surely, 0 to 1 */
+  return (limb: string, carrier: Q, first: V, second: V, start: [V, V], hint?: V, sure = 0): V => {
+    const back = undo(carrier);
+    const way = turned(back, first);
+    const last = hinges.get(limb) ?? { way: start[0], hinge: start[1] };
+    const square = (v: V): V => unit(plus(v, way, -dot(v, way)));
+    const was = square(turned(turnTo(last.way, way), last.hinge));
+    const seen = cross(first, second);
+    const says = ease(SAYS[0], SAYS[1], long(seen));
+    let to = hint && sure > 0 ? unit(mix(was, square(turned(back, hint)), sure)) : was;
+    if (says > 0) to = unit(mix(to, square(turned(back, seen)), says));
+    // (turned about the limb, never through it, and no faster than a limb rolls)
+    const angle = Math.atan2(dot(cross(was, to), way), dot(was, to));
+    const hinge = square(turned(turnAbout(way, Math.max(-ROLLS, Math.min(ROLLS, angle))), was));
+    hinges.set(limb, { way, hinge });
+    return turned(carrier, hinge);
+  };
+}
+/** Hands and feet as they are on their limbs: one that is not seen stays as it was, and one that comes back is caught up with. */
+function ending() {
+  const last = new Map<string, Q>();
+  const behind = new Set<string>();
+  return (name: string, limb: Q, seen: Q | null): Q | null => {
+    const was = last.get(name);
+    let own = seen ? qmul(undo(limb), seen) : was;
+    if (!own) return null;
+    if (!seen) behind.add(name);
+    else if (was && behind.has(name)) {
+      const near = Math.abs(was[0] * own[0] + was[1] * own[1] + was[2] * own[2] + was[3] * own[3]);
+      const far = 2 * Math.acos(Math.min(1, near));
+      if (far > CATCHES) own = slerp(was, own, CATCHES / far);
+      else behind.delete(name);
+    }
+    last.set(name, own);
+    return qmul(limb, own);
+  };
+}
 /** A retargeter for one performer in one take: what is not seen stays as it was in the frame before, so frames are given in order. */
 export function retargeter(body: Body) {
   const { bones, parents } = body.h;
@@ -58,9 +104,9 @@ export function retargeter(body: Body) {
   const atRest = fk(body, { p: [0, 0, 0], q: still });
   const rest = pointsOf(body, atRest) as Required<Points>;
   const [restHips, restChest] = [middle(rest, 'hip') as V, middle(rest, 'shoulder') as V];
-  /** which way each limb's hinge goes, as its trunk stands, when last it was seen */
-  const hinges = new Map<string, V>();
+  const hingeOf = hinging();
   const rolls = new Map<Side, number>();
+  const endOf = ending();
   let before: Map<number, Q> | null = null;
 
   return function retarget(points: Points): Retargeted {
@@ -74,6 +120,11 @@ export function retargeter(body: Body) {
       return parent < 0 ? NONE : of(parent);
     };
     const give = (name: string, turn: Q) => whole.set(bone(name), turn);
+    /** a hand or a foot on its limb, which goes by `turn` */
+    const end = (name: string, turn: Q, seen: Q | null) => {
+      const now = endOf(name, turn, seen);
+      if (now) give(name, now);
+    };
     const missing = (what: string, ...names: string[]) => {
       unseen.push(what);
       for (const name of names) {
@@ -114,14 +165,6 @@ export function retargeter(body: Body) {
       give('head', to);
     } else missing('head', ...NECK, 'head');
 
-    const hingeOf = (limb: string, carrier: Q, first: V, second: V, usual: V): V => {
-      const seen = cross(first, second);
-      const says = ease(SAYS[0], SAYS[1], long(seen));
-      const was = turned(carrier, hinges.get(limb) ?? usual);
-      const now = unit(mix(was, long(seen) > 1e-6 ? unit(seen) : was, says));
-      hinges.set(limb, turned(undo(carrier), now));
-      return now;
-    };
     for (const side of SIDES) {
       arm(side);
       leg(side);
@@ -148,7 +191,7 @@ export function retargeter(body: Body) {
       const lift = SHRUG * ease(RISES[0], RISES[1], dot(upper, turned(high, [0, 1, 0])));
       give(`clavicle.${side}`, qmul(high, turnAbout([0, 0, 1], side === 'L' ? lift : -lift)));
       const usual = unit(cross(restUpper, restFore));
-      const hinge = hingeOf(`arm.${side}`, high, upper, fore, usual);
+      const hinge = hingeOf(`arm.${side}`, high, upper, fore, [restUpper, usual]);
       give(`upperarm01.${side}`, frameTo(restUpper, usual, upper, hinge));
       const turn = frameTo(restFore, usual, fore, hinge);
       give(`lowerarm01.${side}`, turn);
@@ -156,6 +199,8 @@ export function retargeter(body: Body) {
       const [index, little] = [points[`knuckle.index.${side}`], points[`knuckle.little.${side}`]];
       if (!index || !little) {
         unseen.push(`hand.${side}`);
+        end(`lowerarm02.${side}`, turn, null);
+        end(`wrist.${side}`, turn, null);
         return;
       }
       const [restIndex, restLittle, restWrist] = [
@@ -169,15 +214,17 @@ export function retargeter(body: Body) {
         unit(less(mix(index, little, 0.5), wrist)),
         less(index, little),
       );
-      give(`wrist.${side}`, palm);
+      end(`wrist.${side}`, turn, palm);
       // (the hand is rolled by the forearm's two bones, one over the other: the half of it by the wrist goes half way)
       const [x, y, z, w] = qmul(undo(turn), palm);
       const measured = 2 * Math.atan2(dot([x, y, z], restFore), w);
       // (the same roll is a whole turn more or less: the one nearest to the frame before, unless no forearm goes so far)
       const near = measured + 2 * Math.PI * Math.round(((rolls.get(side) ?? 0) - measured) / (2 * Math.PI));
-      const roll = Math.abs(near) > FARTHEST ? measured : near;
+      const had = rolls.get(side);
+      const to = Math.abs(near) > FARTHEST ? measured : near;
+      const roll = had === undefined ? to : had + Math.max(-ROLLS, Math.min(ROLLS, to - had));
       rolls.set(side, roll);
-      give(`lowerarm02.${side}`, qmul(turnAbout(fore, roll / 2), turn));
+      end(`lowerarm02.${side}`, turn, qmul(turnAbout(fore, roll / 2), turn));
     }
     function leg(side: Side): void {
       const [hip, knee, ankle] = [points[`hip.${side}`], points[`knee.${side}`], points[`ankle.${side}`]];
@@ -188,17 +235,21 @@ export function retargeter(body: Body) {
       const [thigh, shin] = [unit(less(knee, hip)), unit(less(ankle, knee))];
       const restThigh = unit(less(rest[`knee.${side}`], rest[`hip.${side}`]));
       const restShin = unit(less(rest[`ankle.${side}`], rest[`knee.${side}`]));
-      const hinge = hingeOf(`leg.${side}`, low, thigh, shin, X);
+      // (a knee points where its foot does, unless the foot is stretched along the shin)
+      const toe = points[`toe.${side}`];
+      const across = toe ? cross(unit(less(toe, ankle)), shin) : undefined;
+      const sure = across ? ease(0.3, 0.7, long(across)) : 0;
+      const hinge = hingeOf(`leg.${side}`, low, thigh, shin, [restThigh, X], across, sure);
       give(`upperleg01.${side}`, frameTo(restThigh, X, thigh, hinge));
       const turn = frameTo(restShin, X, shin, hinge);
       give(`lowerleg01.${side}`, turn);
-      const toe = points[`toe.${side}`];
       if (!toe) {
         unseen.push(`foot.${side}`);
+        end(`foot.${side}`, turn, null);
         return;
       }
       const restFoot = unit(less(rest[`toe.${side}`], rest[`ankle.${side}`]));
-      give(`foot.${side}`, frameTo(restFoot, X, unit(less(toe, ankle)), turned(turn, X)));
+      end(`foot.${side}`, turn, qmul(turnTo(turned(turn, restFoot), unit(less(toe, ankle))), turn));
     }
 
     const q = new Float32Array(bones.length * 4);

@@ -1,0 +1,34 @@
+// The movement library's one command (meta/design/movement-library.md).
+import { fetchAll } from './fetch.ts';
+import { readAll } from './read.ts';
+import { DATABASES, type Database } from './sources.ts';
+
+const databases: Record<string, Database> = DATABASES;
+const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<void> }> = {
+  fetch: {
+    does: `fetch a source's files: ${Object.keys(databases).join(', ')}`,
+    async run(words) {
+      if (!words.length) throw new Error(`fetch what? Write one or more of ${Object.keys(databases).join(', ')}.`);
+      for (const id of words)
+        if (!databases[id]) throw new Error(`No source is "${id}". They are ${Object.keys(databases).join(', ')}.`);
+      for (const id of words) await fetchAll(id, databases[id] as Database);
+    },
+  },
+  read: {
+    does: 'read a source’s files into takes: cmu',
+    run: readAll,
+  },
+};
+const [verb, ...rest] = process.argv.slice(2);
+const chosen = VERBS[verb ?? ''];
+if (!chosen) {
+  const list = Object.entries(VERBS).map(([name, { does }]) => `  ${name}  ${does}`);
+  process.stderr.write(
+    `${verb ? `No verb is "${verb}". ` : ''}node scripts/movement/movement.ts\n${list.join('\n')}\n`,
+  );
+  process.exitCode = 1;
+} else
+  await chosen.run(rest).catch((error: unknown) => {
+    process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
+    process.exitCode = 1;
+  });
