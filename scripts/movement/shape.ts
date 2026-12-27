@@ -4,7 +4,7 @@ import type { Body, Skeleton } from '../../src/arising/body.ts';
 import { less, type Q, turned, unit, type V } from '../../src/arising/turns.ts';
 
 /** the parts, each from one bone to another, and how much each counts: the limbs near the trunk most */
-const PARTS: readonly (readonly [from: string, to: string, counts: number])[] = [
+export const PARTS: readonly (readonly [from: string, to: string, counts: number])[] = [
   ['root', 'neck01', 2],
   ['upperarm01.R', 'upperarm01.L', 1.5],
   ['upperleg01.R', 'upperleg01.L', 1.5],

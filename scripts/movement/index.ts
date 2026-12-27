@@ -8,6 +8,7 @@ import { plus, times, type V } from '../../src/arising/turns.ts';
 import { moving } from './contacts.ts';
 import { type Group, grouped, type Hold, holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
+import { type Entry, poseOf } from './library.ts';
 import { middle, type Point, type Points, pointsOf } from './points.ts';
 import { body } from './rig.ts';
 import { facing, shaper } from './shape.ts';
@@ -74,22 +75,6 @@ function centre(group: Group): [Point, V][] {
 }
 const round = (x: number, to: number): number => Math.round(x * to) / to;
 
-/** one pose of the library */
-export interface Entry {
-  name: string;
-  /** what is down */
-  on: string;
-  people: number;
-  holds: number;
-  /** seconds, the middle one of how long it was held */
-  long: number;
-  /** what the recordings it comes from say of themselves, the commonest first */
-  seen: string[];
-  sources: string[];
-  /** how high the root is, metres, and each turned bone's own turn, ten-thousandths */
-  root: [number, number, number];
-  turns: Record<string, [number, number, number, number]>;
-}
 function entryOf(group: Group): Entry {
   const { example, holds, people } = group;
   const pose = solved(centre(group), example.take);
@@ -115,25 +100,32 @@ function entryOf(group: Group): Entry {
     turns,
   };
 }
+/** how high the lowest bone of a pose is */
+const lowest = (entry: Entry): number => Math.min(...fk(body, poseOf(body, entry)).wp.map((at) => at[1]));
 /** what may stand in the library: what two people or more hold, or one held or came back to, if it was measured */
 const stands = ({ holds, people }: Group): boolean =>
   people > 1 || ((holds.length > 1 || (holds[0] as Hold).long >= HELD) && holds[0]?.source !== 'videos');
 
-export async function indexAll(): Promise<void> {
-  const began = performance.now();
+/** the takes there are, as source/name.json, without what was recorded at this machine's own camera */
+export function takeFiles(): string[] {
   const files = fs
     .readdirSync(kept('takes'))
     .filter((source) => source !== 'webcam')
     .flatMap((source) => fs.readdirSync(kept('takes', source)).map((name) => `${source}/${name}`))
     .filter((name) => name.endsWith('.json'));
   if (!files.length) throw new Error('There are no takes. Run movement.ts fetch, then movement.ts read.');
+  return files;
+}
+export async function indexAll(): Promise<void> {
+  const began = performance.now();
+  const files = takeFiles();
   const parts = await Promise.all(
     Array.from(
       { length: AT_ONCE },
       (_, part) =>
         new Promise<{ holds: Placed[]; known: Known[] }>((done, fail) => {
           const mine = files.filter((_name, i) => i % AT_ONCE === part);
-          const run = new Worker(new URL(import.meta.url), { workerData: { files: mine } });
+          const run = new Worker(new URL(import.meta.url), { workerData: { index: true, files: mine } });
           run.on('message', done);
           run.on('error', fail);
           run.on('exit', (code) => code && fail(new Error(`A worker of the index ended with ${code}.`)));
@@ -154,7 +146,11 @@ export async function indexAll(): Promise<void> {
   ] as const) {
     if (!mine.length) continue;
     const groups = grouped(mine);
-    const entries = groups.filter(stands).map(entryOf);
+    // (what touches the floor nowhere is a leap at its height, which nobody can hold)
+    const entries = groups
+      .filter(stands)
+      .map(entryOf)
+      .filter((entry) => lowest(entry) < 0.1);
     const times_ = new Map<string, number>();
     for (const entry of entries) {
       const nth = (times_.get(entry.name) ?? 0) + 1;
@@ -177,7 +173,7 @@ export async function indexAll(): Promise<void> {
   }
   process.stdout.write(`${files.length} takes in ${((performance.now() - began) / 1000).toFixed(1)} s\n`);
 }
-if (!isMainThread) {
+if (!isMainThread && (workerData as { index?: true }).index) {
   const shape = shaper(body);
   const out: { holds: Placed[]; known: Known[] } = { holds: [], known: [] };
   for (const file of (workerData as { files: string[] }).files) {

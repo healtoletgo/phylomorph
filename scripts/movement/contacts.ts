@@ -63,7 +63,7 @@ const share = (list: readonly number[], at: number): number => {
   return sorted[Math.floor(at * (sorted.length - 1))] ?? NaN;
 };
 
-function limbsOf(body: Body, rest: V[]) {
+export function limbsOf(body: Body, rest: V[]) {
   const at = (name: string) => body.h.bones.indexOf(name);
   const of = (upper: string, lower: string[], end: string): Limb => {
     const [a, b, c] = [at(upper), at(lower[0] as string), at(end)];
@@ -82,7 +82,7 @@ function limbsOf(body: Body, rest: V[]) {
   };
 }
 /** Move a limb's end to a place, turned so; the joint between bends the way it bent. Only as far as the limb is long. */
-function reach(body: Body, pose: Pose, limb: Limb, to: V, turn: Q | null): void {
+export function reach(body: Body, pose: Pose, limb: Limb, to: V, turn: Q | null): void {
   const { parents } = body.h;
   const sk = fk(body, pose);
   const [root, mid, end] = [limb.upper, limb.lower[0] as number, limb.end].map((i) => sk.wp[i] as V) as [V, V, V];
@@ -145,7 +145,7 @@ function smoothed(list: readonly V[], t: readonly number[], over: number): V[] {
   });
 }
 /** Nothing is under the floor: hands that would be are raised by their arms, and for the rest the whole body is, smoothly. */
-function lifted(body: Body, poses: Pose[], limbs: ReturnType<typeof limbsOf>, t: readonly number[]): void {
+export function lifted(body: Body, poses: Pose[], limbs: ReturnType<typeof limbsOf>, t: readonly number[]): void {
   const needs = body.h.bones.map((name) => FLESH.find(([which]) => which.test(name))?.[1]);
   const hand = body.h.bones.map((name) => /^(wrist|finger|metacarpal)/.test(name));
   const under = (pose: Pose, hands: boolean, side = ''): number => {
@@ -183,7 +183,7 @@ function legOf(points: Points, side: Side): number {
   return hip && knee && ankle ? long(less(hip, knee)) + long(less(knee, ankle)) : NaN;
 }
 /** the rig at rest, on its own place */
-function standing(body: Body): Skeleton {
+export function standing(body: Body): Skeleton {
   const still = new Float32Array(body.h.bones.length * 4);
   for (let i = 0; i < body.h.bones.length; i++) still[4 * i + 3] = 1;
   return fk(body, { p: [body.rest[0] ?? 0, body.rest[1] ?? 0, body.rest[2] ?? 0], q: still });

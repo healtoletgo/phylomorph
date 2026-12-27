@@ -137,3 +137,27 @@ video,
   flex-direction: column;
   gap: 8px;
 }
+
+#kinds {
+  display: flex;
+  gap: 6px;
+}
+#kinds button {
+  flex: 1;
+}
+#kinds button[aria-pressed="true"] {
+  background: #33465f;
+}
+#going {
+  padding: 10px;
+}
+#going label {
+  margin-left: 12px;
+}
+#way {
+  margin-top: 6px;
+  color: #a9afb8;
+}
+#list small {
+  color: #a9afb8;
+}

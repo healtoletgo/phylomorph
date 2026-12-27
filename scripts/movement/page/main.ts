@@ -1,11 +1,13 @@
 // The movement library's page: our body, the takes there are, and the webcam (meta/design/movement-library.md).
-import { readBody, type Skeleton } from '../../../src/arising/body.ts';
+import { fk, readBody, type Skeleton } from '../../../src/arising/body.ts';
 import type { V } from '../../../src/arising/turns.ts';
+import type { Entry } from '../library.ts';
 import type { Points } from '../points.ts';
-import { retargeter } from '../retarget.ts';
+import type { Rules } from '../route.ts';
 import type { Take } from '../take.ts';
 import { stageOn } from './gl.ts';
-import { type Listed, showList } from './list.ts';
+import { going } from './going.ts';
+import { type Listed, showList, showPoses } from './list.ts';
 import { element, get, say, words } from './messages.ts';
 import { cameraPanel, type Live } from './panel.ts';
 import { player } from './player.ts';
@@ -26,8 +28,7 @@ async function start(): Promise<void> {
     element<HTMLInputElement>('figure'),
   ];
 
-  // What the body is doing. A fourth thing, going to a pose chosen from the library, is one more of these: it sets the
-  // body with `stand` from the frame loop, as a take and the camera do.
+  // What the body is doing: going to a pose of the library, unless a take plays or the camera is open.
   let playing: { take: Listed; play: ReturnType<typeof player>; seconds: number; going: boolean } | null = null;
   let lift = 0;
   let over: V = [0, 0.85, 0];
@@ -41,12 +42,37 @@ async function start(): Promise<void> {
     const root = sk.wp[body.h.parents.indexOf(-1)] as V;
     over = [root[0], 0.85, root[2]];
   }
-  // (nothing seen: the body as it stands at rest)
-  stand(retargeter(body)({}).sk, null);
+
+  // the poses
+  let kind: 'poses' | 'takes' = 'poses';
+  const poses = ((await (await get('poses.json')).json()) as { poses: Entry[] }).poses;
+  const rules = (await (await get('rules.json')).json()) as Rules;
+  const trip = going(body, rules, poses, () => {
+    playing = null;
+    picked++;
+    figure = null;
+    cam.stop();
+    element('player').hidden = true;
+    element('going').hidden = false;
+    listTakes();
+  });
+  stand(fk(body, trip.now()), 0);
+  element('going').hidden = false;
+  for (const one of ['poses', 'takes'] as const)
+    element(one).onclick = () => {
+      kind = one;
+      for (const each of ['poses', 'takes']) element(each).setAttribute('aria-pressed', String(each === one));
+      listTakes();
+    };
 
   // the takes
   let takes: Listed[] = [];
   const listTakes = () => {
+    if (kind === 'poses') {
+      const here = playing || cam.live() ? null : trip.entry();
+      count.textContent = showPoses(list, poses, search.value, here, trip.go);
+      return;
+    }
     count.textContent = showList(list, takes, search.value, playing?.take ?? null, (t) => {
       pick(t).catch((error: unknown) => say(`${t.name} could not be played: ${words(error)}`));
     });
@@ -68,6 +94,7 @@ async function start(): Promise<void> {
     playing = { take: t, play: player(body, take), seconds: 0, going: true };
     seek.max = String(playing.play.seconds);
     element('player').hidden = false;
+    element('going').hidden = true;
     element('about').textContent =
       `${take.says || take.name} · sizes ${take.sizes} · source: ${take.source.url} · ` +
       `licence: ${take.source.licence} · credit: ${take.source.credit}`;
@@ -91,6 +118,7 @@ async function start(): Promise<void> {
       picked++;
       figure = null;
       element('player').hidden = true;
+      element('going').hidden = true;
       element('messages').replaceChildren();
       listTakes();
     },
@@ -139,6 +167,13 @@ async function start(): Promise<void> {
             element('seen').textContent = made.unseen.length ? `Not seen: ${made.unseen.join(', ')}` : '';
           }
           if (live.record) element('seen').textContent += ` · recording, ${live.record.frames()} frames`;
+        }
+      }
+      if (!playing && !cam.live()) {
+        const pose = trip.after(dt);
+        if (pose) {
+          stand(fk(body, pose), 0);
+          worked = true;
         }
       }
       stage.draw(lift, figure, over);

@@ -1,0 +1,81 @@
+// The movement library: what is committed stands on our body, and the body gets to it (meta/design/movement-library.md).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { poseOf, traveller } from '../scripts/movement/library.ts';
+import { pointsOf } from '../scripts/movement/points.ts';
+import { retargeter } from '../scripts/movement/retarget.ts';
+import { body } from '../scripts/movement/rig.ts';
+import { between, shaper } from '../scripts/movement/shape.ts';
+import { checked } from '../scripts/movement/take.ts';
+import { fk } from '../src/arising/body.ts';
+
+const folder = new URL('../scripts/movement/library/', import.meta.url);
+const read = (name) => JSON.parse(fs.readFileSync(new URL(name, folder), 'utf8'));
+const files = fs.readdirSync(folder).filter((name) => name.startsWith('poses'));
+const poses = files.flatMap((name) => read(name).poses);
+const shape = shaper(body);
+
+test('every pose of the library stands on the floor, and says where it comes from', () => {
+  for (const name of files)
+    for (const from of read(name).from) assert.ok(from.url && from.licence && from.credit, name);
+  assert.equal(
+    new Set(files.flatMap((name) => read(name).poses.map((pose) => `${name} ${pose.name}`))).size,
+    poses.length,
+  );
+  for (const pose of poses) {
+    const low = Math.min(...fk(body, poseOf(body, pose)).wp.map((at) => at[1]));
+    assert.ok(low > 0.005 && low < 0.1, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
+  }
+});
+test('the other side of a pose has each hand and foot as high as the other one was', () => {
+  for (const pose of poses) {
+    const [a, b] = [poseOf(body, pose), poseOf(body, pose, true)].map((made) => pointsOf(body, fk(body, made)));
+    for (const name of ['wrist', 'ankle', 'knee', 'elbow'])
+      assert.ok(Math.abs(a[`${name}.L`][1] - b[`${name}.R`][1]) < 0.03, `${pose.name}: ${name}`);
+  }
+});
+test('the body gets to a pose from another, over the floor and without a jump', () => {
+  const travel = traveller(body, read('rules.json'), poses);
+  let now = poseOf(body, poses[0]);
+  for (let k = 1; k <= 8; k++) {
+    const entry = (k * 37) % poses.length;
+    const trip = travel.to(now, entry, k % 2 === 0);
+    assert.ok(trip.seconds > 0.2 && trip.seconds < 20);
+    let last = null;
+    for (let t = 0; t < trip.seconds + 1 / 60; t += 1 / 60) {
+      now = trip.at(Math.min(t, trip.seconds));
+      const { wp } = fk(body, now);
+      assert.ok(
+        Math.min(...wp.map((at) => at[1])) > 0.005,
+        `${poses[entry].name}: under the floor at ${t.toFixed(2)} s`,
+      );
+      if (last) {
+        const far = Math.max(
+          ...wp.map((at, i) => Math.hypot(at[0] - last[i][0], at[1] - last[i][1], at[2] - last[i][2])),
+        );
+        assert.ok(far < 0.3, `${poses[entry].name}: a bone jumps ${far.toFixed(2)} m at ${t.toFixed(2)} s`);
+      }
+      last = wp;
+    }
+    const there = shape(fk(body, now));
+    assert.ok(between(there, shape(fk(body, poseOf(body, poses[entry], k % 2 === 0)))) < 1, poses[entry].name);
+  }
+});
+test('the points of our own body put it back in the pose they are of', () => {
+  const retarget = retargeter(body);
+  const sk = fk(body, poseOf(body, poses[0]));
+  const made = fk(body, retarget(pointsOf(body, sk)).pose);
+  assert.ok(between(shape(made), shape(sk)) < 6);
+});
+test('a take that is not whole is refused, and says what is wrong', () => {
+  const take = {
+    ...{ format: 'take 1', name: 'one', person: 'one', says: '', sizes: 'measured', worked: [], points: ['head'] },
+    source: { url: 'a', licence: 'b', credit: 'c', sha256: '0'.repeat(64) },
+    ...{ times: [0, 1], frames: [[[0, 1, 0]], [[0, 1, 0]]] },
+  };
+  assert.equal(checked(take), take);
+  assert.throws(() => checked({ ...take, source: { ...take.source, licence: '' } }), /licence/);
+  assert.throws(() => checked({ ...take, times: [1, 0] }), /time/);
+  assert.throws(() => checked({ ...take, frames: [[[0, 1, 0]]] }), /frame/);
+});
