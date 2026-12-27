@@ -352,7 +352,7 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Angle: (v) => v.t === 'num' && v.dim === 'angle',
   Speed: (v) => v.t === 'num' && v.dim === 'speed',
   Time: (v) => v.t === 'num' && v.dim === 'time',
-  Duration: (v) => v.t === 'fill' || (v.t === 'num' && v.dim === 'time'),
+  Duration: (v) => v.t === 'fill' || ((v.t === 'num' || v.t === 'range') && v.dim === 'time'),
   Repeat: (v) => v.t === 'fill' || (v.t === 'num' && v.dim === 'none'),
   Text: (v) => v.t === 'str',
   Bool: (v) => v.t === 'bool',
@@ -371,7 +371,7 @@ const KINDS: Record<string, (v: Value) => boolean> = {
 const WRITTEN: Record<string, string> = {
   Length: 'a number with a unit, like 5000m',
   Forms: 'a form, or a list of nothing but forms,',
-  Duration: 'a time, like 30s or 10min, or fill for the time that is left,',
+  Duration: 'a time, like 30s or 10min, two to be drawn between, like 2min..5min, or fill for the time that is left,',
   Repeat: 'a whole number, forever, or fill for as many times as fit,',
 };
 function checkType(t: TypeRef, v: Value, at: Span): void {
@@ -2083,17 +2083,19 @@ type Given =
   | { bell: { pitch: number } }
   | { walking: { count: number; interval: number } }
   | { passing: { rate: number } }
-  | { silence: { duration: number | 'fill' } }
+  | { silence: { duration: Length } }
   | { score: Played }
   | { heart: { interval: number; variability: number; coherence: number } }
   | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { breathing: { count: number; inhale: number; exhale: number } }
   | { plant: Opening };
-/** what a score plays; `duration`: seconds, all its rounds together */
+/** seconds; two that it is drawn between, anew each round; or the time that is left */
+type Length = number | [number, number] | 'fill';
+/** what a score plays; `duration`: all its rounds together */
 interface Played {
   contents: Part[];
   repeat: number | 'forever' | 'fill';
-  duration?: number;
+  duration?: Exclude<Length, 'fill'>;
   together?: true;
 }
 /** A plant that opens at a touch, as its form says it: laid out as the Eye has it from the south, so that a place is to
@@ -3569,10 +3571,11 @@ function secondsOf(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn
   const x = given(v, n, at);
   return x?.t === 'num' && x.dim === 'time' && x.v > 0 ? x.v : wrong(n, `"${n}" to be a time over 0 s`, `${n} = 4s`);
 }
-/** a time, or what is left of one */
-function durationOf(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn>): number | 'fill' {
+/** a time, two between which it is drawn, or what is left of one */
+function durationOf(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn>): Length {
   const x = given(v, n, at);
   if (x?.t === 'fill') return 'fill';
+  if (x?.t === 'range' && x.dim === 'time' && x.lo > 0 && Number.isFinite(x.hi)) return [x.lo, x.hi];
   if (x?.t === 'num' && x.dim === 'time' && x.v > 0 && Number.isFinite(x.v)) return x.v;
   return wrong(n, `"${n}" to be a time over 0 s, or fill for the time that is left`, `${n} = 30s`);
 }

@@ -1054,7 +1054,7 @@ let passing = object {
   input rate: Number = 1000
 }
 // A silence: nothing begins for so long. `duration = fill` is the time that is left of what its score is given; those
-// that fill share it.
+// that fill share it. `duration = 2min..5min` is drawn between the two, anew each round.
 let silence = object {
   input name: Text
   input duration: Duration

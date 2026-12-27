@@ -86,11 +86,18 @@ function createCursor(read) {
 /**
  * What plays a `score`.
  * @param {{kinds: Record<string, import('./processes.js').Kind>, clock: () => number, current: () => any,
- *   set: (values: any, another: (thing: Thing) => boolean, seconds?: number) => void}} given
- *   `clock` is the page's, seconds; `current` gives the authored state; `set` gives the scene other values
+ *   seed?: () => number, set: (values: any, another: (thing: Thing) => boolean, seconds?: number) => void}} given
+ *   `clock` is the page's, seconds; `current` gives the authored state; `set` gives the scene other values; `seed` is one
+ *   playing's own, which what it draws by chance comes from
  * @returns {import('./processes.js').Kind}
  */
-export function createScorePlayer({ kinds, clock: page, current, set }) {
+export function createScorePlayer({
+  kinds,
+  clock: page,
+  current,
+  set,
+  seed = () => Math.floor(Math.random() * 2 ** 32),
+}) {
   const ahead = (/** @type {Leaf} */ leaf) => Boolean(kinds[kindOf(leaf)]?.ahead);
   const needsOf = (/** @type {any} */ leaf) =>
     leaf.change ? takenBy(leaf.change) : (kinds[kindOf(leaf)]?.needs ?? []);
@@ -104,7 +111,7 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
     begin(of, _state, view, with_) {
       const { time, say, another } = with_;
       const score = /** @type {Leaf} */ ({ score: of });
-      const clock = clockOf(score, lengthOf);
+      const clock = clockOf(score, lengthOf, seed());
       const leaves = leavesOf(score);
       validateParts(leaves, (leaf) => Boolean(leaf['change'] || kinds[kindOf(leaf)]));
       const needs = [...new Set(leaves.flatMap(needsOf))];

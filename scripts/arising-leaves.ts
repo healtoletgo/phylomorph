@@ -18,8 +18,11 @@ export function rehearse(
   round: readonly string[],
   stretches: readonly Stretch[],
 ) {
-  for (const leaf of begunIn(leaves)) {
-    const all = posesIn(settled(leaf, lengthOf), person, (one) => (lengthOf(one) === 'beside' ? 0 : lengthOf(one)));
+  // (with what is drawn by chance at its shortest, and at its longest, when what fills is at its shortest)
+  for (const [leaf, chance] of begunIn(leaves).flatMap((one) => [0, 1].map((u) => [one, u] as const))) {
+    const all = posesIn(settled(leaf, lengthOf, chance), person, (one) =>
+      lengthOf(one) === 'beside' ? 0 : lengthOf(one),
+    );
     const body = createFollowing(round, stretches);
     for (const [i, { pose, lasts }] of [...all, ...all].entries()) {
       body.take(pose);

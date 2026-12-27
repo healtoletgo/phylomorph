@@ -179,3 +179,41 @@ test('a time that can not be kept is refused, with what it needs', () => {
   no(given(60, [score([bell, silence(3)], 'forever')]), /goes on forever/);
   no(given(60, [fill, passing(1)]), /begins just as it ends/);
 });
+
+test('a silence between two times is drawn anew each round, the same whenever it is asked about', () => {
+  const sometime = score([silence([15, 45]), bell], 'forever');
+  const one = clockOf(sometime, lengthOf, 7);
+  const at = [...one.between(0, 3600)].flatMap((part) => (kind(part) === 'bell' ? [part.began] : []));
+  const waits = at.map((when, i) => when - (at[i - 1] ?? 0));
+  assert.ok(waits.every((wait) => wait >= 15 && wait <= 45) && new Set(waits).size > 0.9 * waits.length);
+  // however it is cut, and begun again with the same seed; another playing is another
+  const again = clockOf(sometime, lengthOf, 7);
+  const cut = [];
+  for (let k = 0; k < 360; k++) cut.push(...again.between(10 * k, 10 * (k + 1)));
+  assert.deepEqual(cut, [...one.between(0, 3600)]);
+  assert.notDeepEqual([...clockOf(sometime, lengthOf, 8).between(0, 3600)], cut);
+  for (const part of cut.filter(({ ends }) => ends !== null))
+    assert.deepEqual(one.at((part.began + part.ends) / 2), [part]);
+});
+test('chance never moves the end, nor makes what was said to fit not fit', () => {
+  for (let seed = 0; seed < 50; seed++) {
+    const whole = given(1000, [bell, score([silence([90, 200]), bell], 'fill'), silence([5, 50]), fill, bell]);
+    const told = [...clockOf(whole, lengthOf, seed).between(0, 2000)];
+    assert.equal(told.at(-1).began, 1000);
+    assert.equal(kind(told.at(-1)), 'bell');
+    for (const { leaf, began, ends } of told)
+      if (leaf.silence) assert.ok(Math.abs(ends - began - leaf.silence.duration) < 1e-9);
+  }
+  assert.throws(() => clock(given(60, [silence([10, 90]), fill])), /needs at least 90 s/);
+  assert.throws(() => clock(given(60, [silence([10, 60]), bell])), /its parts take 10 s/);
+});
+test('whether a score can be played never hangs on chance', () => {
+  // (the breath comes last there only when one round fits)
+  const inner = given([104, 451], [{ breath: {} }, silence([7, 9]), score([silence(25)], 2), bell], 'fill');
+  const shares = score([bell, fill], 3);
+  for (let seed = 0; seed < 50; seed++) {
+    clockOf(given(735, [silence(26), inner], 'fill'), lengthOf, seed);
+    assert.equal(rings(given(60, [silence([1, 59]), shares])).length, 3);
+    assert.throws(() => clockOf(given(60, [silence([1, 60]), shares]), lengthOf, seed), /needs at least 60.3 s/);
+  }
+});

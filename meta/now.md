@@ -8,7 +8,7 @@
 
 `seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), all cuts live). Any plant's broad
 leaves can have words and answer a touch, and a definition can include what it replaces: `contents = [contents, …]`. That page lists the
-known faults. **Next, not begun:** the names left in `LEAVES`, `THINGS` and `NAMED` (`eval.ts`): the proposal is [`leaves-made-of-less.md`](design/leaves-made-of-less.md), from Bell & Silence's scores, which Shawn pointed to. He said yes, and to drive on. Its rules are Orin's. **Live:** a score's `duration`, `silence { duration = fill }`, `repeat = fill`. **Next:** a silence between two times, then `circle`, and `breathing` as a library score.
+known faults. **Next, not begun:** the names left in `LEAVES`, `THINGS` and `NAMED` (`eval.ts`): the proposal is [`leaves-made-of-less.md`](design/leaves-made-of-less.md), from Bell & Silence's scores, which Shawn pointed to. He said yes, and to drive on. Its rules are Orin's. **Live:** a score's `duration`, `silence { duration = fill }`, `repeat = fill`, and lengths by chance (`2min..5min`). **Next:** `circle`, and `breathing` as a library score.
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.

@@ -1,6 +1,6 @@
 # The leaves, made of less
 
-Status: **Shawn said yes, 27 December 2026. Orin has reviewed it; `duration`, `fill` and `repeat = fill` are built**, lengths by chance and `breathing` are not. Shawn asked for the special names to go (“start removing them”), and
+Status: **Shawn said yes, 27 December 2026. Orin has reviewed it; `duration`, `fill`, `repeat = fill` and lengths by chance are built**; `breathing` is not. Shawn asked for the special names to go (“start removing them”), and
 then to look at the scores of Bell & Silence, whose meaning “was iterated on and worked out intuitively”. That overturned the first draft.
 
 ## What Bell & Silence settled
@@ -49,8 +49,9 @@ Both apps would then speak of time in one way, and a practice made in one could 
    the rest is quiet after its last round.
 5. What fills needs a time from around it. With `together`, each part has all of it. `passing`, `heart` and `breath` end with a score that has a time;
    a bell rings on.
-6. **Next:** `2min..5min` is drawn anew each round, from one seed for each playing. Whether it fits is checked with the silences at their longest.
-7. **Then `breathing`:** `circle {}` is a part beside others, as `breath` is; its shares are the breaths led before it ends. `breathing` stays in the
+6. `2min..5min` is drawn anew each round, from one seed for each playing. Whether it fits is checked with the silences at their longest. A score's
+   own `duration` may be drawn too.
+7. **Next, `breathing`:** `circle {}` is a part beside others, as `breath` is; its shares are the breaths led before it ends. `breathing` stays in the
    library as a score of those. **For Shawn, once it can be seen:** the drop would come during the first breath and close after the last, so ten
    breaths last 100 s, not 121.6.
 8. Two bells in a row sound at once: write the second between them.
