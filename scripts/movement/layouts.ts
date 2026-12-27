@@ -115,4 +115,40 @@ function umons(): Marks {
   const worked = SIDES.flatMap((side): Point[] => [`shoulder.${side}`, `hip.${side}`]);
   return { up: 'z', at, worked: ['nose', ...worked] };
 }
-export const MARKS = { theia: theia(), umons: umons() } satisfies Record<string, Marks>;
+/** Vicon's Plug-in Gait, which works out where the joints are from its 39 markers: each part of the body has an origin (O) and the
+ * tips of three axes: ahead or along (A), left (L) and up toward the body (P). Measured on the files. */
+function gait(): Marks {
+  /** so far along a part's axes from its origin, in axes' lengths */
+  const off = (part: string, a: number, l: number, p: number): Mix => [
+    [`${part}O`, 1 - a - l - p],
+    [`${part}A`, a],
+    [`${part}L`, l],
+    [`${part}P`, p],
+  ];
+  const at: Marks['at'] = { head: off('HED', 0, 0, 0.2), neck: half('C7', 'CLAV'), nose: off('HED', 0.4, 0, 0.12) };
+  for (const side of SIDES) {
+    const out = side === 'L' ? 1 : -1;
+    /** the hand's middle, and from there toward the thumb's side of the wrist or away from it */
+    const hand = (way: number): Mix => [
+      [`${side}HNO`, 1],
+      [`${side}WRA`, 0.4 * way],
+      [`${side}WRB`, -0.4 * way],
+    ];
+    Object.assign(at, {
+      [`ear.${side}`]: off('HED', 0, 0.25 * out, 0.17),
+      [`shoulder.${side}`]: [[`${side}CLO`, 1]],
+      [`elbow.${side}`]: [[`${side}HUO`, 1]],
+      [`wrist.${side}`]: [[`${side}RAO`, 1]],
+      [`knuckle.index.${side}`]: hand(1),
+      [`knuckle.little.${side}`]: hand(-1),
+      [`hip.${side}`]: [[`${side}FEP`, 1]],
+      [`knee.${side}`]: [[`${side}FEO`, 1]],
+      [`ankle.${side}`]: [[`${side}TIO`, 1]],
+      [`heel.${side}`]: [[`${side}HEE`, 1]],
+      [`toe.${side}`]: [[`${side}TOE`, 1]],
+    });
+  }
+  const worked = SIDES.flatMap((side): Point[] => [`ear.${side}`, `knuckle.index.${side}`, `knuckle.little.${side}`]);
+  return { up: 'z', at, worked: ['head', 'nose', ...worked] };
+}
+export const MARKS = { theia: theia(), umons: umons(), gait: gait() } satisfies Record<string, Marks>;

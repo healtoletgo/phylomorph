@@ -67,7 +67,7 @@ export function pointsAt(take: Take, frame: number): Points {
 
 /** the fastest a foot turns on its shin or a hand on its forearm, degrees a second, with room to spare: past it the file is wrong,
  * and not the person */
-const FASTEST = 1800;
+const FASTEST = 3000;
 /** how near to where it was, degrees, a foot or hand must come back to be believed again, and after how long it is believed anyway,
  * seconds */
 const BACK = 60;
