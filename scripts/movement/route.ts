@@ -1,8 +1,22 @@
 // How our body goes from any pose to any other: the way people were found to (learn.ts). Each part starts and ends when it does in
 // people, a foot that has somewhere to go steps there while the other bears the body, and what is planted stays.
 import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
-import { ease, less, long, mix, plus, type Q, qmul, slerp, times, turned, type V } from '../../src/arising/turns.ts';
-import { lifted, limbsOf, reach, standing } from './contacts.ts';
+import {
+  ease,
+  less,
+  long,
+  mix,
+  plus,
+  type Q,
+  qmul,
+  slerp,
+  times,
+  turned,
+  undo,
+  unit,
+  type V,
+} from '../../src/arising/turns.ts';
+import { hingeOf, lifted, limbsOf, reach, standing } from './contacts.ts';
 import { SIDES, type Side } from './points.ts';
 import { between, facing, type Shape, shaper } from './shape.ts';
 
@@ -25,8 +39,12 @@ export interface Rules {
     high: [number, number, number];
   };
 }
+/** a metre up or down is as far as so many degrees: to the floor and back takes a person their time */
+const DOWN = 160;
 /** a foot this near to where it goes stays where it is, metres */
 const STAYS = 0.05;
+/** how high a foot on its way clears the floor, metres */
+const CLEARS = 0.05;
 
 /** how much of its speed a body keeps through a pose it passes */
 const PASSES = 0.7;
@@ -151,8 +169,9 @@ export function router(body: Body, rules: Rules) {
     const steps = stepsOf(a, b);
     const turn = round(facing(body, a), facing(body, b));
     const gone = Math.max(...steps.map((step) => step.far));
-    // (a turn and a stride are ways to go as well as a change of shape)
-    const whole = Math.hypot(far, (Math.abs(turn) * 180) / Math.PI / 3, 40 * gone);
+    // (a turn, a stride and going down are ways to go as well as a change of shape)
+    const down = Math.abs((b.wp[root] as V)[1] - (a.wp[root] as V)[1]);
+    const whole = Math.hypot(far, (Math.abs(turn) * 180) / Math.PI / 3, 40 * gone, DOWN * down);
     const usual = rules.time.one * (Math.max(whole, 3) / 30) ** rules.time.grows;
     const [hipsA, hipsB] = [a.wp[root] as V, b.wp[root] as V];
     const [rootA, rootB] = [a.wq[root] as Q, b.wq[root] as Q];
@@ -171,6 +190,10 @@ export function router(body: Body, rules: Rules) {
       const lets = (passes.from ? 1 - share : 0) + (passes.to ? share : 0);
       return way + PASSES * lets * (share - way);
     };
+    // (which way each knee bends, by its thigh: carried from the one pose to the other, as one nearly straight on the way cannot say)
+    const hinges = steps.map(({ side }) =>
+      [a, b].map((sk) => turned(undo(sk.wq[limbs.foot[side].upper] as Q), hingeOf(sk, limbs.foot[side]))),
+    ) as [V, V][];
     const at = (share: number): Pose => {
       if (share <= 0) return from;
       if (share >= 1) return to;
@@ -200,8 +223,15 @@ export function router(body: Body, rules: Rules) {
         const holds = downA && downB ? 1 : downA ? 1 - ease(0, 0.3, way.shin) : ease(0.7, 1, way.shin);
         const bound = downA && downB ? place : downA ? was.ankle : is.ankle;
         const goal = mix(free, plus(bound, [0, high, 0]), holds);
+        // (a foot off its place is off the floor: it lifts before it goes, and comes down when it is there)
+        if (!(downA && downB)) {
+          const clears = bound[1] + Math.min(CLEARS, 0.8 * long(flat(less(goal, bound))));
+          goal[1] += Math.max(0, clears - goal[1]) * ease(0, 0.2, share) * (1 - ease(0.8, 1, share));
+        }
         const own = now.wq[limbs.foot[side].end] as Q;
-        reach(body, pose, limbs.foot[side], goal, slerp(own, downA && downB ? q : downA ? was.q : is.q, holds));
+        const [hingeA, hingeB] = hinges[steps.indexOf(step)] as [V, V];
+        const hinge = turned(now.wq[limbs.foot[side].upper] as Q, unit(mix(hingeA, hingeB, way.thigh)));
+        reach(body, pose, limbs.foot[side], goal, slerp(own, downA && downB ? q : downA ? was.q : is.q, holds), hinge);
       }
       lifted(body, [pose], limbs, [0]);
       return pose;

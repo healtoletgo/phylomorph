@@ -36,6 +36,16 @@ It needs Node 22.18 or newer and `uv` (which gets Python and its packages by its
 
 A file that cannot be read is named with the reason, the others go on, and the command fails. Readings that no body can do, such as a leg taken for the other, are left out and counted.
 
+### What is in the library
+
+1,153 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 236 from karate, stretching and everyday movement; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
+
+To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body is in and gives the way: which poses it goes by, how long it takes and the body at each moment. It uses nothing of Node, so a page can use it.
+
+### How well it moves
+
+`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,798 moves ours are 5.1° from the person, all through the move, and two people doing the same are 12.7° apart. The plainest way, all parts together at one speed, is as near (4.6°), but its feet slide. What was learned helps most in karate (10.3° against 12.6°). How long a move takes is off by 1.7 times, as people differ in it that much, so the page has a pace to set.
+
 ## The grounding study
 
 [Read the illustrated study](https://phylomorph.healtoletgo.com/movement/) · [Report source](../../design/movement/study.html) · [Measurements](results/)

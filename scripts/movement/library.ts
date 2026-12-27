@@ -4,6 +4,7 @@ import { type Body, fk, type Pose } from '../../src/arising/body.ts';
 import type { V } from '../../src/arising/turns.ts';
 import { beside, type Route, type Rules, router } from './route.ts';
 import { between, type Shape, shaper } from './shape.ts';
+import { weigher } from './weight.ts';
 
 /** one pose of the library */
 export interface Entry {
@@ -49,51 +50,103 @@ export function poseOf(body: Body, entry: Entry, mirrored = false): Pose {
 const REACH = 60;
 /** what each more pose on the way costs, beside one move as far as that */
 const STOP = 0.25;
-/** the most moves one after another */
-const LINKS = 6;
+/** a metre up or down is as far as so many degrees */
+const UPWARD = 60;
 
-/** Ways from where the body is to any pose, by way of others where it is far. */
-export function traveller(body: Body, rules: Rules, entries: readonly Entry[]) {
+/** how far outside what bears it, metres, a body's weight may go on the way without cost: 95 of 100 moments of tai chi are nearer */
+const LEANS = 0.11;
+/** how much a further metre costs, squared: at 0.3 outside as much as a long move */
+const FALLS = 60;
+
+/** Which poses each pose goes to well, found beforehand (link.ts), as every pair is too many to ask while someone waits: for
+ * each entry, others by twice their place in the list, and one more for their other side, each with its cost. */
+export interface Links {
+  format: 'links 1';
+  /** the names of the entries, in the order the numbers mean */
+  poses: string[];
+  links: [to: number, cost: number][][];
+}
+/** the other side of a pose, and of its other side the pose */
+const across = (i: number): number => i ^ 1;
+
+/** what it costs to go from one pose straight to another */
+export function coster(body: Body, rules: Rules) {
   const shape = shaper(body);
   const route = router(body, rules);
-  const all = entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]);
-  const shapes: Shape[] = all.map((pose) => shape(fk(body, pose)));
-  const low = all.map((pose) => fk(body, pose).wp[body.h.parents.indexOf(-1)] as V).map((at) => at[1]);
-  // (how hard it is to go straight there: further is worse than in proportion, and up or down is far as well)
-  const cost = (a: Shape, b: Shape, up: number): number => (Math.hypot(between(a, b), 60 * up) / REACH) ** 2.2;
+  const weight = weigher(body);
+  const root = body.h.parents.indexOf(-1);
+  return {
+    seen(pose: Pose): { shape: Shape; high: number } {
+      const sk = fk(body, pose);
+      return { shape: shape(sk), high: (sk.wp[root] as V)[1] };
+    },
+    /** how hard it is by how far: further is worse than in proportion, and up or down is far as well */
+    far: (a: { shape: Shape; high: number }, b: { shape: Shape; high: number }): number =>
+      (Math.hypot(between(a.shape, b.shape), UPWARD * (a.high - b.high)) / REACH) ** 2.2,
+    /** and by how far the weight goes outside what bears it on the way */
+    falls(from: Pose, to: Pose): number {
+      const way = route(from, beside(body, from, to));
+      return [0.2, 0.35, 0.5, 0.65, 0.8].reduce((sum, share) => {
+        const out = weight(fk(body, way.at(share))) ?? 0.4;
+        return sum + FALLS * Math.max(0, out - LEANS) ** 2;
+      }, 0);
+    },
+  };
+}
+/** how many of the nearest poses are asked for a first step from where the body is */
+const NEAREST = 24;
 
-  /** which of the library's poses to go by, the last of them where it goes */
-  function by(from: Pose, to: number): number[] {
-    const sk = fk(body, from);
-    const [start, height] = [shape(sk), (sk.wp[body.h.parents.indexOf(-1)] as V)[1]];
-    const least = shapes.map((one, i) => cost(start, one, height - (low[i] as number)) + (i === to ? 0 : STOP));
-    const before = shapes.map(() => -1);
+/** Ways from where the body is to any pose, by way of others where that is better. */
+export function traveller(body: Body, rules: Rules, entries: readonly Entry[], links: Links) {
+  if (links.poses.length !== entries.length || entries.some((entry, i) => entry.name !== links.poses[i]))
+    throw new Error('The links are of another library than these poses. Run movement.ts link.');
+  const route = router(body, rules);
+  const cost = coster(body, rules);
+  const all = entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]);
+  const seen = all.map(cost.seen);
+  // (each link goes both ways, and between the other sides of both as well)
+  const from: [number, number][][] = all.map(() => []);
+  links.links.forEach((list, k) => {
+    for (const [to, c] of list)
+      for (const [a, b] of [
+        [2 * k, to],
+        [across(2 * k), across(to)],
+      ] as const) {
+        from[a]?.push([b, c]);
+        from[b]?.push([a, c]);
+      }
+  });
+
+  /** which of the library's poses to go by, the last of them where it goes: the cheapest way */
+  function by(start: Pose, to: number): number[] {
+    const here = cost.seen(start);
+    const near = seen.map((one, i) => [i, cost.far(here, one)] as const).sort((a, b) => a[1] - b[1]);
+    const least = all.map(() => Infinity);
+    const before = all.map(() => -1);
+    for (const [i, c] of near.slice(0, NEAREST))
+      least[i] = c + cost.falls(start, all[i] as Pose) + (i === to ? 0 : STOP);
     const done = new Set<number>();
     while (!done.has(to)) {
       let next = -1;
       for (let i = 0; i < least.length; i++)
         if (!done.has(i) && (next < 0 || (least[i] as number) < (least[next] as number))) next = i;
+      if (least[next] === Infinity) break; // (nothing leads there: it goes straight)
       done.add(next);
-      for (let i = 0; i < least.length; i++) {
-        if (done.has(i)) continue;
-        const through =
-          (least[next] as number) +
-          cost(shapes[next] as Shape, shapes[i] as Shape, (low[next] as number) - (low[i] as number)) +
-          (i === to ? 0 : STOP);
+      for (const [i, c] of from[next] as [number, number][]) {
+        const through = (least[next] as number) + c + (i === to ? 0 : STOP);
         if (through < (least[i] as number)) [least[i], before[i]] = [through, next];
       }
     }
     const way = [to];
-    while ((before[way[0] as number] as number) >= 0 && way.length < LINKS)
-      way.unshift(before[way[0] as number] as number);
+    while ((before[way[0] as number] as number) >= 0) way.unshift(before[way[0] as number] as number);
     return way;
   }
   return {
     /** the way to an entry, or to its other side */
-    to(from: Pose, entry: number, mirrored = false): { seconds: number; by: string[]; at: (seconds: number) => Pose } {
-      const way = by(from, 2 * entry + (mirrored ? 1 : 0));
+    to(start: Pose, entry: number, mirrored = false): { seconds: number; by: string[]; at: (seconds: number) => Pose } {
+      const way = by(start, 2 * entry + (mirrored ? 1 : 0));
       const legs: Route[] = [];
-      let here = from;
+      let here = start;
       way.forEach((i, k) => {
         const there = beside(body, here, all[i] as Pose);
         legs.push(route(here, there, { from: k > 0, to: k < way.length - 1 }));

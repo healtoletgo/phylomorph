@@ -1,8 +1,6 @@
 // What people's moves teach, learned from three people in four and tried on the fourth: how long a move takes, when each part goes,
 // and how a foot steps (meta/design/movement-library.md, "What people's movement teaches"). `movement.ts learn`.
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
 import { dot, less, long, type V } from '../../src/arising/turns.ts';
@@ -22,6 +20,8 @@ const AT_ONCE = 6;
 const LOOKS = 21;
 /** a move whose way is longer than this for its ends went by way of something else, and does not teach how one goes there */
 const DIRECT = 1.6;
+/** the most takes of one source that are tried */
+const TRIES = 360;
 const RULES = new URL('library/rules.json', import.meta.url);
 
 interface Seen {
@@ -271,7 +271,12 @@ export async function learnAll(): Promise<void> {
   const rules = Array.from({ length: FOLDS }, (_, fold) =>
     rulesFrom(seen.filter(({ person }) => foldOf(person) !== fold)),
   );
-  const { tried } = await inParts(files, rules);
+  // (so many takes of each source, evenly through it, say as much as all of them and take a third of the time)
+  const some = files.filter((file, i) => {
+    const same = files.filter((other) => other.split('/')[0] === file.split('/')[0]);
+    return (i - files.indexOf(same[0] as string)) % Math.ceil(same.length / TRIES) === 0;
+  });
+  const { tried } = await inParts(some, rules);
   say('each tried by rules learned without its person. Degrees from the person, all through the move:');
   const by = new Map<string, Tried[]>();
   for (const one of tried) by.set(one.source, [...(by.get(one.source) ?? []), one]);
@@ -309,9 +314,8 @@ export async function learnAll(): Promise<void> {
   }
   // (what is kept is learned from everybody, now that it has been tried)
   const whole = rulesFrom(seen);
-  fs.writeFileSync(RULES, JSON.stringify(whole));
-  // (laid out as every other file here is)
-  execFileSync('npx', ['biome', 'format', '--write', fileURLToPath(RULES)], { stdio: ['ignore', 'ignore', 'inherit'] });
+  // (a list of numbers to a line)
+  fs.writeFileSync(RULES, `${JSON.stringify(whole, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`);
   say(`library/rules.json: ${JSON.stringify({ time: whole.time, step: whole.step })}`);
   say(`${((performance.now() - began) / 1000).toFixed(1)} s`);
 }

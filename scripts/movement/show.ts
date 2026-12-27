@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { kept } from './kept.ts';
+import { everyPose } from './link.ts';
 import { POINTS, type Point } from './points.ts';
 import { checked, type Take } from './take.ts';
 
@@ -123,16 +124,6 @@ async function bodyOf(req: IncomingMessage): Promise<string> {
   return Buffer.concat(parts).toString('utf8');
 }
 
-/** every pose of the library's files, as one */
-function library(): { poses: unknown[] } {
-  const files = fs.readdirSync(here('library')).filter((name) => /^poses.*\.json$/.test(name));
-  if (!files.length) throw new Error('There is no library. Run movement.ts index.');
-  return {
-    poses: files
-      .sort()
-      .flatMap((name) => (JSON.parse(fs.readFileSync(here(`library/${name}`), 'utf8')) as { poses: unknown[] }).poses),
-  };
-}
 export async function show(words: string[]): Promise<void> {
   const asked = words[0] === undefined ? PORT : Number(words[0]);
   if (!Number.isInteger(asked) || asked < 0 || asked > 65535)
@@ -149,8 +140,9 @@ export async function show(words: string[]): Promise<void> {
     '/style.css': ['text/css', () => fs.readFileSync(here('page/style.css'))],
     '/main.js': ['text/javascript', () => script.contents],
     '/body.bin': ['application/octet-stream', () => fs.readFileSync(here('../phylomorph-body/body.bin'))],
+    '/links.json': ['application/json', () => fs.readFileSync(here('library/links.json'))],
     '/rules.json': ['application/json', () => fs.readFileSync(here('library/rules.json'))],
-    '/poses.json': ['application/json', () => JSON.stringify(library())],
+    '/poses.json': ['application/json', () => JSON.stringify({ poses: everyPose() })],
     '/takes.json': ['application/json', () => JSON.stringify(takes())],
   };
   let address = '';

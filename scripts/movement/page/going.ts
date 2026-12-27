@@ -1,14 +1,14 @@
 // The body goes to any pose of the library, from wherever it is.
 import type { Body, Pose } from '../../../src/arising/body.ts';
-import { type Entry, poseOf, traveller } from '../library.ts';
+import { type Entry, type Links, poseOf, traveller } from '../library.ts';
 import type { Rules } from '../route.ts';
 import { element } from './messages.ts';
 
 /** seconds a pose is held before going on by itself */
 const HOLDS = 1.2;
 
-export function going(body: Body, rules: Rules, poses: readonly Entry[], chosen: () => void) {
-  const travel = traveller(body, rules, poses);
+export function going(body: Body, rules: Rules, poses: readonly Entry[], links: Links, chosen: () => void) {
+  const travel = traveller(body, rules, poses, links);
   const [pace, wander, way, other] = [
     element<HTMLInputElement>('pace'),
     element<HTMLInputElement>('wander'),

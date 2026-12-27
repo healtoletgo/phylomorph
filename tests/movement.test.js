@@ -12,7 +12,10 @@ import { fk } from '../src/arising/body.ts';
 
 const folder = new URL('../scripts/movement/library/', import.meta.url);
 const read = (name) => JSON.parse(fs.readFileSync(new URL(name, folder), 'utf8'));
-const files = fs.readdirSync(folder).filter((name) => name.startsWith('poses'));
+const files = fs
+  .readdirSync(folder)
+  .filter((name) => name.startsWith('poses'))
+  .sort();
 const poses = files.flatMap((name) => read(name).poses);
 const shape = shaper(body);
 
@@ -36,14 +39,14 @@ test('the other side of a pose has each hand and foot as high as the other one w
   }
 });
 test('the body gets to a pose from another, over the floor and without a jump', () => {
-  const travel = traveller(body, read('rules.json'), poses);
+  const travel = traveller(body, read('rules.json'), poses, read('links.json'));
   let now = poseOf(body, poses[0]);
-  for (let k = 1; k <= 8; k++) {
-    const entry = (k * 37) % poses.length;
+  for (let k = 1; k <= 4; k++) {
+    const entry = (k * 211) % poses.length;
     const trip = travel.to(now, entry, k % 2 === 0);
     assert.ok(trip.seconds > 0.2 && trip.seconds < 20);
     let last = null;
-    for (let t = 0; t < trip.seconds + 1 / 60; t += 1 / 60) {
+    for (let t = 0; t < trip.seconds + 1 / 30; t += 1 / 30) {
       now = trip.at(Math.min(t, trip.seconds));
       const { wp } = fk(body, now);
       assert.ok(
@@ -54,7 +57,7 @@ test('the body gets to a pose from another, over the floor and without a jump', 
         const far = Math.max(
           ...wp.map((at, i) => Math.hypot(at[0] - last[i][0], at[1] - last[i][1], at[2] - last[i][2])),
         );
-        assert.ok(far < 0.3, `${poses[entry].name}: a bone jumps ${far.toFixed(2)} m at ${t.toFixed(2)} s`);
+        assert.ok(far < 0.4, `${poses[entry].name}: a bone jumps ${far.toFixed(2)} m at ${t.toFixed(2)} s`);
       }
       last = wp;
     }

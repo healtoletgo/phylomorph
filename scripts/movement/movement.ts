@@ -2,6 +2,7 @@
 import { fetchAll } from './fetch.ts';
 import { indexAll } from './index.ts';
 import { learnAll } from './learn.ts';
+import { linkAll } from './link.ts';
 import { readAll } from './read.ts';
 import { show } from './show.ts';
 import { DATABASES, type Database } from './sources.ts';
@@ -28,6 +29,10 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
   learn: {
     does: 'learn from the takes how people move, and try it on people left out',
     run: learnAll,
+  },
+  link: {
+    does: 'find which poses go well to which, after index and learn',
+    run: linkAll,
   },
   show: {
     does: 'serve the library’s page to this machine: show [port]',

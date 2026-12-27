@@ -50,7 +50,7 @@ export interface Moving {
   /** metres, the mean over the frames that touch: how far feet slid and hands were from each other's true place, before and after */
   said: Record<'slid' | 'apart', { before: number; after: number; frames: number }>;
 }
-interface Limb {
+export interface Limb {
   upper: number;
   lower: number[];
   end: number;
@@ -81,14 +81,20 @@ export function limbsOf(body: Body, rest: V[]) {
     },
   };
 }
-/** Move a limb's end to a place, turned so; the joint between bends the way it bent. Only as far as the limb is long. */
-export function reach(body: Body, pose: Pose, limb: Limb, to: V, turn: Q | null): void {
-  const { parents } = body.h;
-  const sk = fk(body, pose);
+/** the side a limb's middle joint bends about, in the world: as it is bent, or as it bends at rest if it is nearly straight */
+export function hingeOf(sk: Skeleton, limb: Limb): V {
   const [root, mid, end] = [limb.upper, limb.lower[0] as number, limb.end].map((i) => sk.wp[i] as V) as [V, V, V];
   const bent = cross(unit(less(end, root)), unit(less(mid, root)));
   const usual = turned(sk.wq[limb.upper] as Q, limb.hinge);
-  const hinge = unit(mix(usual, long(bent) > 1e-6 ? unit(bent) : usual, ease(0.02, 0.12, long(bent))));
+  return unit(mix(usual, long(bent) > 1e-6 ? unit(bent) : usual, ease(0.02, 0.12, long(bent))));
+}
+/** Move a limb's end to a place, turned so; the joint between bends the way it bent. Only as far as the limb is long.
+ * @param given the side to bend about, if it is not to be told from the pose */
+export function reach(body: Body, pose: Pose, limb: Limb, to: V, turn: Q | null, given?: V): void {
+  const { parents } = body.h;
+  const sk = fk(body, pose);
+  const [root, mid, end] = [limb.upper, limb.lower[0] as number, limb.end].map((i) => sk.wp[i] as V) as [V, V, V];
+  const hinge = given ?? hingeOf(sk, limb);
   const laid = bend(root, to, limb.lengths[0], limb.lengths[1], hinge);
   const up = turnTo(unit(less(mid, root)), unit(less(laid.mid, root)));
   const low = turnTo(unit(less(end, mid)), unit(less(laid.end, laid.mid)));
@@ -122,7 +128,7 @@ function holds(run: readonly [number, number], times_: readonly number[], i: num
 }
 
 /** how far a joint's middle is over the floor when its flesh rests on it, metres, by the bone's name */
-const FLESH: readonly (readonly [RegExp, number])[] = [
+export const FLESH: readonly (readonly [RegExp, number])[] = [
   [/^toe/, 0.012],
   [/^(foot|wrist|finger|metacarpal)/, 0.015],
   [/^lowerleg/, 0.055],

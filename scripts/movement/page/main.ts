@@ -1,7 +1,7 @@
 // The movement library's page: our body, the takes there are, and the webcam (meta/design/movement-library.md).
 import { fk, readBody, type Skeleton } from '../../../src/arising/body.ts';
 import type { V } from '../../../src/arising/turns.ts';
-import type { Entry } from '../library.ts';
+import type { Entry, Links } from '../library.ts';
 import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
 import type { Take } from '../take.ts';
@@ -47,7 +47,8 @@ async function start(): Promise<void> {
   let kind: 'poses' | 'takes' = 'poses';
   const poses = ((await (await get('poses.json')).json()) as { poses: Entry[] }).poses;
   const rules = (await (await get('rules.json')).json()) as Rules;
-  const trip = going(body, rules, poses, () => {
+  const links = (await (await get('links.json')).json()) as Links;
+  const trip = going(body, rules, poses, links, () => {
     playing = null;
     picked++;
     figure = null;

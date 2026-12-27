@@ -16,6 +16,7 @@ import { facing, shaper } from './shape.ts';
 import { DATABASES } from './sources.ts';
 import { believable, checked, type Take } from './take.ts';
 import { told } from './told.ts';
+import { weigher } from './weight.ts';
 
 const AT_ONCE = 6;
 /** the database whose terms ask that what is made of it be shared alike and not sold: its poses are a file of their own */
@@ -102,8 +103,11 @@ function entryOf(group: Group): Entry {
     turns,
   };
 }
-/** how high the lowest bone of a pose is */
-const lowest = (entry: Entry): number => Math.min(...fk(body, poseOf(body, entry)).wp.map((at) => at[1]));
+/** a pose with its weight further than this outside what bears it is a moment of a leap or a fall, metres: of a hundred moments of
+ * tai chi, one is */
+const FALLS = 0.2;
+const weight = weigher(body);
+const stays = (entry: Entry): boolean => (weight(fk(body, poseOf(body, entry))) ?? Infinity) < FALLS;
 /** what may stand in the library: what two people or more hold, or one held or came back to, if it was measured */
 const stands = ({ holds, people }: Group): boolean =>
   people > 1 || ((holds.length > 1 || (holds[0] as Hold).long >= HELD) && holds[0]?.source !== 'videos');
@@ -162,11 +166,7 @@ export async function indexAll(): Promise<void> {
   ] as const) {
     if (!mine.length) continue;
     const groups = grouped(mine);
-    // (what touches the floor nowhere is a leap at its height, which nobody can hold)
-    const entries = groups
-      .filter(stands)
-      .map(entryOf)
-      .filter((entry) => lowest(entry) < 0.1);
+    const entries = groups.filter(stands).map(entryOf).filter(stays);
     const used = new Set(groups.filter(stands).flatMap((group) => group.holds.map((hold) => hold.take)));
     const from = [...new Map(known.filter((one) => used.has(one.name)).map((one) => [one.url, one])).values()]
       .map(({ url, licence, credit }) => ({ url, licence, credit }))
