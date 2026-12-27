@@ -1,5 +1,6 @@
 // The movement library's one command (meta/design/movement-library.md).
 import { fetchAll } from './fetch.ts';
+import { indexAll } from './index.ts';
 import { readAll } from './read.ts';
 import { DATABASES, type Database } from './sources.ts';
 
@@ -15,8 +16,12 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
     },
   },
   read: {
-    does: 'read a source’s files into takes: cmu, stances, videos',
+    does: 'read a source’s files into takes: cmu, stances, umons, videos',
     run: readAll,
+  },
+  index: {
+    does: 'find the poses that the takes share, and write the library',
+    run: indexAll,
   },
 };
 const [verb, ...rest] = process.argv.slice(2);

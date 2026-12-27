@@ -1,6 +1,6 @@
 // Find the poses that recordings share. A hold is a moment at which a whole body is nearly still, or turns back or on, as a slow
 // form does without stopping. Holds of one shape, on the same ground, are one pose (meta/design/movement-library.md).
-import type { Touch } from './contacts.ts';
+import { type Points, SIDES } from './points.ts';
 import { between, type Shape } from './shape.ts';
 
 /** degrees a second, over all parts: slower than this at its slowest is a hold */
@@ -20,13 +20,18 @@ export interface Hold {
   long: number;
   frame: number;
   shape: Shape;
-  /** what is down, in one word for comparing: `foot.L sole, hand.R palm` */
+  /** what is down, in one word for comparing: `foot.L, hand.R` */
   on: string;
 }
-export const onWhat = (down: Partial<Record<string, Touch>>, together: boolean): string =>
-  [...Object.entries(down).map(([limb, touch]) => `${limb} ${touch}`), ...(together ? ['hands together'] : [])]
-    .sort()
-    .join(', ');
+/** what a pose stands on, by where our body's points are: a foot or hand this near the floor is down, metres */
+const DOWN = { foot: 0.055, hand: 0.09 };
+export function onWhat(points: Points, together: boolean): string {
+  const on = SIDES.flatMap((side) => [
+    ...((points[`toe.${side}`]?.[1] ?? 1) < DOWN.foot ? [`foot.${side}`] : []),
+    ...((points[`knuckle.index.${side}`]?.[1] ?? 1) < DOWN.hand ? [`hand.${side}`] : []),
+  ]);
+  return [...on, ...(together ? ['hands together'] : [])].sort().join(', ');
+}
 
 /** the holds in one take */
 export function holdsIn(

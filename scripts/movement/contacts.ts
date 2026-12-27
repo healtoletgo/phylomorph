@@ -35,6 +35,8 @@ const MEET = 0.16;
 /** the shortest time a touch lasts, and over how long it comes and goes, seconds */
 const LASTS = 0.12;
 const COMES = 0.12;
+/** no two frames that belong together are this far apart, seconds */
+const BREAK = 0.5;
 
 export type Touch = 'sole' | 'ball' | 'palm';
 export interface Moving {
@@ -104,8 +106,11 @@ function runs(on: readonly boolean[], times_: readonly number[]): [number, numbe
   for (let i = 0; i < on.length; i++) {
     if (!on[i]) continue;
     const from = i;
-    while (i < on.length && on[i]) i++;
+    // (a break in the recording ends a touch: nobody saw what was between)
+    i++;
+    while (i < on.length && on[i] && (times_[i] as number) - (times_[i - 1] as number) < BREAK) i++;
     if ((times_[i - 1] as number) - (times_[from] as number) >= LASTS) out.push([from, i]);
+    i--;
   }
   return out;
 }
