@@ -2,6 +2,7 @@
 // body is. The page and the scene both read it.
 import { type Body, fk, type Pose } from '../../src/arising/body.ts';
 import { less, long, type V } from '../../src/arising/turns.ts';
+import { hash3 } from '../../src/language/hash.ts';
 import { beside, type Route, type Rules, router } from './route.ts';
 import { between, type Shape, shaper } from './shape.ts';
 import { weigher } from './weight.ts';
@@ -58,8 +59,10 @@ const LEANS = 0.11;
 /** how much a further metre costs, squared: at 0.3 outside as much as a long move */
 const FALLS = 60;
 
-/** how fast a knee or an elbow may go, metres in the time of the whole move, and in how many looks that is seen */
+/** how fast a knee, a foot or an elbow may go, metres in the time of the whole move, and in how many looks that is seen */
 const WHIPS = 8;
+/** and in a way that is drawn: 99 of 100 usual ways are slower */
+const DRAWN_WHIPS = 4;
 const WHIP_LOOKS = 40;
 
 /** Which poses each pose goes to well, found beforehand (link.ts), as every pair is too many to ask while someone waits: for
@@ -79,7 +82,7 @@ export function coster(body: Body, rules: Rules) {
   const route = router(body, rules);
   const weight = weigher(body);
   const root = body.h.parents.indexOf(-1);
-  const bends = body.h.bones.flatMap((bone, k) => (/^lower(leg|arm)01/.test(bone) ? [k] : []));
+  const bends = body.h.bones.flatMap((bone, k) => (/^(lower(leg|arm)01|foot)/.test(bone) ? [k] : []));
   return {
     seen(pose: Pose): { shape: Shape; high: number } {
       const sk = fk(body, pose);
@@ -96,20 +99,24 @@ export function coster(body: Body, rules: Rules) {
         return sum + FALLS * Math.max(0, out - LEANS) ** 2;
       }, 0);
     },
-    /** whether a knee or an elbow whips round on the way, as it does where a limb would have to pass through the body */
+    /** whether a knee, a foot or an elbow whips round on the way, as it does where a limb would have to pass through the body */
     whips(from: Pose, to: Pose): boolean {
-      const way = route(from, beside(body, from, to));
+      return this.whipping(route(from, beside(body, from, to)), WHIPS);
+    },
+    whipping(way: Route, limit: number): boolean {
       let last: V[] | null = null;
       for (let i = 0; i <= WHIP_LOOKS; i++) {
         const { wp } = fk(body, way.at(i / WHIP_LOOKS));
         const now = bends.map((k) => wp[k] as V);
-        if (last?.some((was, k) => long(less(now[k] as V, was)) * WHIP_LOOKS > WHIPS)) return true;
+        if (last?.some((was, k) => long(less(now[k] as V, was)) * WHIP_LOOKS > limit)) return true;
         last = now;
       }
       return false;
     },
   };
 }
+/** how many ways are drawn for a move before it goes the usual one */
+const DRAWS = 6;
 /** how many of the nearest poses are asked for a first step from where the body is */
 const NEAREST = 24;
 
@@ -164,14 +171,29 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
     return way;
   }
   return {
-    /** the way to an entry, or to its other side */
-    to(start: Pose, entry: number, mirrored = false): { seconds: number; by: string[]; at: (seconds: number) => Pose } {
+    /** the way to an entry, or to its other side; a seed makes it one of the many ways a person might go */
+    to(
+      start: Pose,
+      entry: number,
+      mirrored = false,
+      seed?: number,
+    ): { seconds: number; by: string[]; at: (seconds: number) => Pose } {
       const way = by(start, 2 * entry + (mirrored ? 1 : 0));
       const legs: Route[] = [];
       let here = start;
       way.forEach((i, k) => {
         const there = beside(body, here, all[i] as Pose);
-        legs.push(route(here, there, { from: k > 0, to: k < way.length - 1 }));
+        const going = {
+          passes: { from: k > 0, to: k < way.length - 1 },
+          sources: (entries[i >> 1] as Entry).sources,
+        };
+        let leg: Route | null = null;
+        // (nobody goes a way that whips a limb round: another is drawn, and if none will do it is the usual one)
+        for (let draw = 0; seed !== undefined && !leg && draw < DRAWS; draw++) {
+          const one = route(here, there, { ...going, seed: hash3(seed, draw, k) });
+          if (!cost.whipping(one, DRAWN_WHIPS)) leg = one;
+        }
+        legs.push(leg ?? route(here, there, going));
         here = there;
       });
       const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0);

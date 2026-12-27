@@ -100,9 +100,25 @@ for judging alone. Recorded moves go through the same retargeting first, or it w
 
 Numbers find what is wrong and where. Shawn still says whether it is beautiful.
 
+## How people vary, measured on 27 December
+
+From 7,941 moves by 76 people. The numbers are in `rules.json`, and `scripts/movement/README.md` says how they are used.
+
+- **How far the hips stray goes with how far they go,** and hardly with how long it takes.
+- **The finer a wave of it is, the smaller,** by much the same steps in every joint: about a third, a sixth, a twelfth of the first in tai chi.
+- **It is uneven.** Some moves go nearly straight and others wander, so one middling amount for all looks made.
+- **People linger on the way and do not go back.**
+- **The arts differ in all of it:** pace, order, steps and strays. So each has rules of its own.
+- **Hips and lean hardly make up for each other** (they agree by about 0.2 of 1), so there is no rule for that.
+
 ## Orin's review, 27 December
 
 Accepted with seven changes, all taken above: contacts after directions, two knuckles, `measured` or `estimated`, the words
 `retarget` and `index` (`fit` was taken, `find` did two jobs), ids beside names, a route that can fail, and `refs/mocap/`. Changed since, by Shawn's
 ruling on what is published: a published pose is the middle of many holds, where the review had one real example. To come back to
 Orin: that, and words for hand to hand and for lying on the back, which `bearing.ts` lacks.
+
+Reviewed again the same day, for variation: accepted with the words `variation`, `timing`, `shared`, `aside` with `least` and `slope`,
+`harmonics`, `spread`, and `passes` as an option beside `seed`. One pace for each source became rules for each source, as they differ in
+all of it. Still to change, from the same review: hands together leaves `on` (which is what is down) for a word of its own; `people: 0`
+becomes a missing `held`; `Signs` becomes `Features`; and the two functions named `told` become `classify` and `describe`.

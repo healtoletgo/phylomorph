@@ -24,10 +24,12 @@ export function going(body: Body, rules: Rules, poses: readonly Entry[], links: 
   let at = { entry: first, mirrored: false };
   let trip: { to: ReturnType<typeof travel.to>; gone: number } | null = null;
   let still = 0;
+  // (every move has its own seed, so that none is like the last)
+  let seed = Math.floor(Math.random() * 2 ** 31);
 
   function go(entry: number, mirrored: boolean): void {
     at = { entry, mirrored };
-    trip = { to: travel.to(now, entry, mirrored), gone: 0 };
+    trip = { to: travel.to(now, entry, mirrored, seed++), gone: 0 };
     way.textContent = `${trip.to.by.join(' → ')} · ${trip.to.seconds.toFixed(1)} s at a usual pace`;
     chosen();
   }

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
-import { dot, less, long, type V } from '../../src/arising/turns.ts';
+import { dot, less, long, type Q, type V } from '../../src/arising/turns.ts';
 import { moving } from './contacts.ts';
 import { takeFiles } from './index.ts';
 import { holdsIn, onWhat } from './index-poses.ts';
@@ -11,31 +11,20 @@ import { kept } from './kept.ts';
 import { movesIn } from './moves.ts';
 import { pointsOf, SIDES } from './points.ts';
 import { body } from './rig.ts';
-import { GROUPS, type Part, type Rules, router } from './route.ts';
+import { GROUPS, type Part, type Rules, router, STRAYS, type Way } from './route.ts';
+import { LOOKS, mean, rulesFrom, type Seen, share } from './rules-from.ts';
 import { between, facing, PARTS, type Shape, shaper } from './shape.ts';
 import { believable, checked, type Take } from './take.ts';
 import { type Shown, signer, told } from './tell.ts';
+import { HARMONICS, harmonicsIn, NOWHERE, placesAside, turnsAside } from './variation.ts';
 
 const AT_ONCE = 6;
-/** the times through a move at which it is looked at */
-const LOOKS = 21;
 /** a move whose way is longer than this for its ends went by way of something else, and does not teach how one goes there */
 const DIRECT = 1.6;
 /** the most takes of one source that are tried */
 const TRIES = 360;
 const RULES = new URL('library/rules.json', import.meta.url);
 
-interface Seen {
-  person: string;
-  source: string;
-  seconds: number;
-  far: number;
-  /** how far each part was on its way at each look; none: it hardly moved */
-  order: Partial<Record<Part, number[]>>;
-  /** each foot that stepped: when it left and came down, how high its toes went and how far */
-  steps: { when: [number, number]; high: number; far: number }[];
-  feet: string;
-}
 /** a made move beside a person's, degrees apart at each look, by way of making it */
 interface Tried {
   person: string;
@@ -49,6 +38,9 @@ interface Tried {
   hips: Record<string, number>;
   /** what the feet do: stay, one steps, both step, one goes up or comes down */
   feet: string;
+  /** what ours showed of itself, to learn from again */
+  again: Seen;
+  theirs: Seen;
   /** the person's own way */
   shape: Shape[];
 }
@@ -58,10 +50,6 @@ const foldOf = (person: string): number => {
   let sum = 7;
   for (const letter of person) sum = (sum * 31 + letter.charCodeAt(0)) % 9973;
   return sum % FOLDS;
-};
-const share = (list: readonly number[], at: number): number => {
-  const sorted = [...list].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(at * sorted.length))] ?? NaN;
 };
 /** which part of the body each of a shape's ways tells of */
 const TELLS: Part[] = PARTS.map(([from, to]) => {
@@ -135,105 +123,27 @@ function stepsOf(sks: readonly Skeleton[]): Seen['steps'] {
     return [{ when: [Math.max(0, mid - half), Math.min(1, mid + half)] as [number, number], high, far }];
   });
 }
-/** learn the rules from what was seen: every person counts the same, however much of them there is */
-function rulesFrom(list: readonly Seen[]): Rules {
-  const counts = new Map<string, number>();
-  for (const { person } of list) counts.set(person, (counts.get(person) ?? 0) + 1);
-  // (every source counts the same, and in it every person: no art outweighs another by how many people it had recorded)
-  const crowd = new Map<string, Set<string>>();
-  for (const { source, person } of list) crowd.set(source, (crowd.get(source) ?? new Set()).add(person));
-  const weigh = ({ person, source }: Seen): number =>
-    1 / (counts.get(person) as number) / (crowd.get(source) as Set<string>).size;
-  /** the value that so much of the weight is below */
-  const middle = (values: readonly (readonly [value: number, weight: number])[], below = 0.5): number => {
-    const sorted = [...values].sort((a, b) => a[0] - b[0]);
-    let left = sorted.reduce((sum, [, w]) => sum + w, 0) * below;
-    for (const [value, w] of sorted) {
-      left -= w;
-      if (left <= 0) return value;
-    }
-    throw new Error('Nothing was seen that a rule could be learned from.');
+/** the middle size of what is drawn evenly to every side, in deviations: to the two sides of a way, and to three */
+const SIDEWAYS = { two: 1.177, three: 1.538 };
+/** how far each part strayed to the side of its way */
+function asideOf(poses: readonly Pose[], places: readonly V[]): Seen['aside'] {
+  const of = (part: Part, { gone, aside }: { gone: V; aside: V[] }, nowhere: number): Seen['aside'][number] => {
+    const axes = ([0, 1, 2] as const).map((axis) => harmonicsIn(aside.map((v) => v[axis])));
+    const size = long(gone) < nowhere ? SIDEWAYS.three : SIDEWAYS.two;
+    const each = Array.from(
+      { length: HARMONICS },
+      (_, k) => Math.hypot(...axes.map((axis) => axis[k] as number)) / size,
+    );
+    return { part, gone: long(gone), each };
   };
-  // time: how it grows with the way, each person beside themself only, as people and arts differ in how fast they go
-  const own = new Map<string, { x: number; y: number }>();
-  for (const move of list) {
-    const sum = own.get(move.person) ?? { x: 0, y: 0 };
-    const part = 1 / (counts.get(move.person) as number);
-    sum.x += Math.log(move.far / 30) * part;
-    sum.y += Math.log(move.seconds) * part;
-    own.set(move.person, sum);
-  }
-  let [sxx, sxy] = [0, 0];
-  for (const move of list) {
-    const { x, y } = own.get(move.person) as { x: number; y: number };
-    const [dx, dy] = [Math.log(move.far / 30) - x, Math.log(move.seconds) - y];
-    [sxx, sxy] = [sxx + weigh(move) * dx * dx, sxy + weigh(move) * dx * dy];
-  }
-  const grows = sxy / sxx;
-  const one = middle(list.map((move) => [move.seconds / (move.far / 30) ** grows, weigh(move)] as const));
-  const off = list.map((move) => [move.seconds / (one * (move.far / 30) ** grows), weigh(move)] as const);
-  const orderIn = (feet: 'still' | 'going') =>
-    Object.fromEntries(
-      GROUPS.map((part) => {
-        const those = list.filter((move) => (move.feet === 'stay+stay') === (feet === 'still') && move.order[part]);
-        // (too few to say: then by all of them)
-        const having = those.length < 12 ? list.filter((move) => move.order[part]) : those;
-        if (having.length < 12)
-          throw new Error(`Only ${having.length} moves show when the ${part} goes. Read more takes.`);
-        const curve = Array.from({ length: LOOKS }, (_, i) =>
-          middle(having.map((move) => [(move.order[part] as number[])[i] as number, weigh(move)] as const)),
-        );
-        // (each number leans on those beside it: a middle of few people is rough, and no body moves so)
-        for (let pass = 0; pass < 3; pass++)
-          curve.splice(
-            0,
-            LOOKS,
-            ...curve.map((x, k) =>
-              k && k < LOOKS - 1 ? ((curve[k - 1] as number) + 2 * x + (curve[k + 1] as number)) / 4 : x,
-            ),
-          );
-        const [low, high] = [curve[0] as number, curve.at(-1) as number];
-        let most = 0;
-        // (a middle of many can step back a little where they differ; no part does)
-        return [part, curve.map((x) => (most = Math.max(most, Math.round(((x - low) / (high - low)) * 1e3) / 1e3)))];
-      }),
-    ) as Record<Part, number[]>;
-  const order: Rules['order'] = { still: orderIn('still'), going: orderIn('going') };
-  const lone = list.filter((move) => move.steps.length === 1);
-  const both = list.filter((move) => move.steps.length === 2);
-  const when = (moves: readonly Seen[], of: (move: Seen) => Seen['steps'][number]): [number, number] =>
-    [0, 1].map((k) => middle(moves.map((move) => [of(move).when[k] as number, weigh(move)] as const))) as [
-      number,
-      number,
-    ];
-  const sorted = (move: Seen) => [...move.steps].sort((a, b) => a.when[0] + a.when[1] - b.when[0] - b.when[1]);
-  const all = list.flatMap((move) => move.steps.map((step) => [step, weigh(move)] as const));
-  const fine = (x: number): number => Math.round(x * 1e3) / 1e3;
-  return {
-    format: 'rules 1',
-    time: { one: fine(one), grows: fine(grows), quick: fine(middle(off, 0.1)), slow: fine(middle(off, 0.9)) },
-    order,
-    step: {
-      only: when(lone, (move) => move.steps[0] as Seen['steps'][number]).map(fine) as [number, number],
-      first: when(both, (move) => sorted(move)[0] as Seen['steps'][number]).map(fine) as [number, number],
-      second: when(both, (move) => sorted(move)[1] as Seen['steps'][number]).map(fine) as [number, number],
-      high: [
-        fine(middle(all.map(([step, w]) => [step.high / step.far, w] as const))),
-        fine(
-          share(
-            all.map(([step]) => step.high),
-            0.15,
-          ),
-        ),
-        fine(
-          share(
-            all.map(([step]) => step.high),
-            0.85,
-          ),
-        ),
-      ],
-    },
-  };
+  return [
+    of('place', placesAside(places), NOWHERE.place),
+    ...STRAYS.map(([part, [bone]]) => {
+      const i = body.h.bones.indexOf(bone as string);
+      const turns = poses.map(({ q }) => [...q.subarray(4 * i, 4 * i + 4)] as unknown as Q);
+      return of(part, turnsAside(turns), NOWHERE.turn);
+    }),
+  ];
 }
 type Job = { files: string[]; rules?: Rules[] };
 type Made = { seen: Seen[]; tried: Tried[]; shown: Shown[] };
@@ -257,7 +167,6 @@ async function inParts(files: readonly string[], rules?: Rules[]): Promise<Made>
     shown: parts.flatMap((part) => part.shown),
   };
 }
-const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
 
 /** how far two different people are apart in the same move: the yardstick */
 function yardstick(tried: readonly Tried[]): { apart: number; pairs: number } {
@@ -324,11 +233,29 @@ export async function learnAll(): Promise<void> {
     );
   }
   say((await told(shown)).trimEnd());
+  // (a rule that is drawn as it was learned is learned again from what was drawn)
+  const [drawn, first] = [rulesFrom(tried.map(({ again }) => again)), rulesFrom(tried.map(({ theirs }) => theirs))];
+  const beside = (of: (way: Way) => number[]): string => {
+    const [a, b] = [of(first), of(drawn)];
+    return share(
+      a.flatMap((x, i) => (x > 0 ? [(b[i] as number) / x] : [])),
+      0.5,
+    ).toFixed(2);
+  };
+  say(
+    `learned again from ours, for what was learned from people (1 is the same): timing ${beside(({ variation }) =>
+      Object.values(variation.timing),
+    )}, aside ${beside(({ variation }) => Object.entries(variation.aside).map(([part, { least, slope }]) => least + slope * (part === 'place' ? 0.1 : 30)))}, ` +
+      `finer harmonics ${beside(({ variation }) => [...variation.harmonics.timing.slice(1), ...variation.harmonics.aside.slice(1)])}, ` +
+      `unevenness ${beside(({ variation }) => Object.values(variation.spread))}`,
+  );
   // (what is kept is learned from everybody, now that it has been tried)
   const whole = rulesFrom(seen);
   // (a list of numbers to a line)
   fs.writeFileSync(RULES, `${JSON.stringify(whole, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`);
-  say(`library/rules.json: ${JSON.stringify({ time: whole.time, step: whole.step })}`);
+  say(
+    `library/rules.json: ${JSON.stringify({ time: whole.time, step: whole.step, variation: whole.variation, sources: Object.keys(whole.sources) })}`,
+  );
   say(`${((performance.now() - began) / 1000).toFixed(1)} s`);
 }
 /** a plain way there, to compare with: every part together, at one speed or as a hand reaches (`smooth`) */
@@ -358,6 +285,26 @@ if (!isMainThread) {
       order: { still: evenly, going: evenly },
     }),
   }));
+  /** what a move shows, a person's or ours, from the body at even times through it */
+  const seenIn = (looks: readonly Pose[], about: Pick<Seen, 'person' | 'source' | 'seconds' | 'far'>): Seen => {
+    const at = looks.map((pose) => fk(body, pose));
+    let last = facing(body, at[0] as Skeleton);
+    let sum = 0;
+    const turns = at.map((sk) => {
+      const yaw = facing(body, sk);
+      sum += Math.atan2(Math.sin(yaw - last), Math.cos(yaw - last));
+      last = yaw;
+      return sum;
+    });
+    const places = at.map((sk) => sk.wp[root] as V);
+    return {
+      ...about,
+      order: orderOf(at.map(shape), turns, places),
+      steps: stepsOf(at),
+      aside: asideOf(looks, places),
+      feet: feetIn(at),
+    };
+  };
   const out: Made = { seen: [], tried: [], shown: [] };
   const sign = signer(body);
   for (const file of files) {
@@ -381,36 +328,21 @@ if (!isMainThread) {
       const looks = Array.from({ length: LOOKS }, (_, k) => {
         const t = start + (move.seconds * k) / (LOOKS - 1);
         let i = move.from;
-        while (i < move.to && Math.abs((take.times[i + 1] as number) - t) <= Math.abs((take.times[i] as number) - t))
-          i++;
-        return i;
+        while (i < move.to - 1 && (take.times[i + 1] as number) < t) i++;
+        const [a, b] = [take.times[i], take.times[i + 1]] as [number, number];
+        return plain(poses[i] as Pose, poses[i + 1] as Pose, Math.max(0, Math.min(1, (t - a) / (b - a))));
       });
       const about = { person: take.person, source, seconds: move.seconds, far: move.far };
-      const at = looks.map((i) => sks[i] as Skeleton);
-      const now = looks.map((i) => shapes[i] as Shape);
+      const at = looks.map((pose) => fk(body, pose));
+      const now = at.map(shape);
       if (!go) {
-        let last = facing(body, at[0] as Skeleton);
-        let sum = 0;
-        const turns = at.map((sk) => {
-          const yaw = facing(body, sk);
-          sum += Math.atan2(Math.sin(yaw - last), Math.cos(yaw - last));
-          last = yaw;
-          return sum;
-        });
-        out.seen.push({
-          ...about,
-          order: orderOf(
-            now,
-            turns,
-            at.map((sk) => sk.wp[root] as V),
-          ),
-          steps: stepsOf(at),
-          feet: feetIn(at),
-        });
+        out.seen.push(seenIn(looks, about));
         continue;
       }
       const [from, to] = [poses[move.from], poses[move.to]] as [Pose, Pose];
-      const route = go.ours(from, to);
+      const route = go.ours(from, to, { sources: [source] });
+      // (one of the many ways, picked by the number of the move)
+      const varying = go.ours(from, to, { sources: [source], seed: out.tried.length + 1 });
       const ways: Record<string, (x: number) => Pose> = {
         ours: route.at,
         'without order': go['without order'](from, to).at,
@@ -434,15 +366,28 @@ if (!isMainThread) {
         );
       };
       const made = {
-        ours: signed(route.at, route.seconds),
-        'ours, in their time': signed(route.at, move.seconds),
+        ours: signed(varying.at, varying.seconds),
+        'ours, in their time': signed(varying.at, move.seconds),
+        'ours, the usual way': signed(route.at, move.seconds),
         'all together': signed(ways['all together'] as (x: number) => Pose, move.seconds),
         'one speed': signed(ways['one speed'] as (x: number) => Pose, move.seconds),
       };
       // (a move too short to say anything of, theirs or ours, is asked of nobody)
       if (theirs && Object.values(made).every(Boolean))
         out.shown.push({ person: take.person, source, take: take.name, theirs, made: made as Shown['made'] });
-      out.tried.push({ ...about, said: route.seconds, apart, hips, feet: feetIn(at), shape: now });
+      out.tried.push({
+        ...about,
+        said: route.seconds,
+        theirs: seenIn(looks, about),
+        again: seenIn(
+          Array.from({ length: LOOKS }, (_, k) => varying.at(k / (LOOKS - 1))),
+          { ...about, seconds: varying.seconds },
+        ),
+        apart,
+        hips,
+        feet: feetIn(at),
+        shape: now,
+      });
     }
   }
   parentPort?.postMessage(out);

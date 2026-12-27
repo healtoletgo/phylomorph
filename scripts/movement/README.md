@@ -11,7 +11,7 @@ One command, in this order. Recordings and what one person did stay in `refs/moc
 | `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
 | `… read cmu stances umons kyokushin videos`                                       | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length |
 | `… index`                                                                         | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                                  | 50 s                                                 |
-| `… learn`                                                                         | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 65 s                                                 |
+| `… learn`                                                                         | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 85 s                                                 |
 | `… link`                                                                          | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 35 s                                                 |
 | `… show`                                                                          | the page, at this machine only: poses to go to, takes to play, and the webcam                                                                    |                                                      |
 
@@ -48,7 +48,23 @@ To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body
 
 ### How well it moves
 
-`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,970 moves ours are 5.3° from the person, all through the move, and two people doing the same are 12.9° apart. The plainest way, all parts together at one speed, is as near (4.9°), but its feet slide. What was learned helps most in karate stances (10.2° against 12.6°). How long a move takes is off by 1.7 times, as people differ in it that much, so the page has a pace to set. Every source counts the same in what is learned, and every person in it: otherwise the 37 fighters, whose strikes are quick, would set the pace for all.
+`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,831 moves ours are 5.3° from the person, all through the move, and two people doing the same are 12.1° apart. The plainest way, all parts together at one speed, is as near (5.3°), but its feet slide. Our time is off by 1.28 times, in the middle case.
+
+`rules.json` holds how everybody goes, and under `sources` how the people of each source do, because the arts differ: over the same way tai chi takes about twice as long as karate, and strays about half as far. A pose is gone to as the people of its source go. Every source counts the same in what everybody does, and every person in it.
+
+A move begins when the body stirs and ends when it is still. Before, it began once the body had left, and so ours set off at full speed.
+
+### No two moves are the same
+
+Give `traveller.to` a seed, and it draws one of the many ways a person might go: the same way each time for the same seed. Without a seed it is the usual way. What is drawn was learned ([variation.ts](variation.ts), `variation` in the rules):
+
+- **time:** how much one person's moves differ in pace.
+- **timing:** how far each part is ahead of where it usually is, or behind; `shared` is how much of that all parts have in common.
+- **aside:** how far each part goes to the side of its straight way, `least` and `slope` times how far it goes.
+- **harmonics:** how large the finer waves of both are beside the first.
+- **spread:** how uneven it is. Some whole moves stray far more than others, and some parts of a move.
+
+Hands that bear the body and hands that are together stay so. A drawn way that would whip a knee, a foot or an elbow round is drawn again. As a check, `learn` learns the rules once more from the moves it drew, and says how near the same numbers they are.
 
 Kicks and punches are never held, so they are not poses. They are learned from as moves, and can be played as takes.
 
@@ -58,7 +74,7 @@ Kicks and punches are never held, so they are not poses. They are learned from a
 
 `learn` ends with a blind test ([tell.ts](tell.ts), [tell.py](tell.py)). Each of a person's moves is made again by us, from the same start to the same end. Both are turned into the same numbers: when each part moves, how round its path is, how smooth it goes, where the weight is, what the feet do. A classifier learns from some people which moves are ours, and is then asked about people it has not seen. 50% right means that it cannot tell.
 
-On 27 December 2026 it was right 98 times in 100. It tells one real person from another 67 times in 100, so that is the mark to come down to. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
+On 27 December 2026 it was right 87 times in 100 (83 to 90), and 98 times for the usual way, without a seed. It tells one real person from another 66 times in 100, so that is the mark to come down to. By source it is 64 for the videos, 81 to 87 for karate and the CMU recordings, and 93 for tai chi. Giving our moves the very strays of the person they are compared with, in place of drawn ones, was still told 87 times in 100 when drawn ones were told 92 times, so most of what is left is in how the body carries a move out and not in how it varies. What tells most is that ours are less smooth than the smoothest people. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
 
 These numbers judge. A rule may be learned to mend what they show, but from the recordings, never by trying values until the classifier is fooled.
 

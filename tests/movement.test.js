@@ -65,6 +65,22 @@ test('the body gets to a pose from another, over the floor and without a jump', 
     assert.ok(between(there, shape(fk(body, poseOf(body, poses[entry], k % 2 === 0)))) < 1, poses[entry].name);
   }
 });
+test('a seed draws a way of its own, the same each time, between the same poses', () => {
+  const travel = traveller(body, read('rules.json'), poses, read('links.json'));
+  const from = poseOf(body, poses[0]);
+  const far = (a, b) => between(shape(fk(body, a)), shape(fk(body, b)));
+  const [usual, one, again, other] = [undefined, 1, 1, 2].map((seed) => travel.to(from, 211, false, seed));
+  assert.deepEqual(one.by, usual.by);
+  assert.equal(one.seconds, again.seconds);
+  assert.notEqual(one.seconds, other.seconds);
+  const half = (trip) => trip.at(trip.seconds / 2);
+  assert.deepEqual(half(one), half(again));
+  assert.ok(far(half(one), half(other)) > 0.5);
+  for (const trip of [one, other]) {
+    assert.ok(far(trip.at(0), from) < 0.01);
+    assert.ok(far(trip.at(trip.seconds), usual.at(usual.seconds)) < 1);
+  }
+});
 test('the points of our own body put it back in the pose they are of', () => {
   const retarget = retargeter(body);
   const sk = fk(body, poseOf(body, poses[0]));
