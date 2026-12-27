@@ -371,7 +371,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     kinds = {
       ...Object.fromEntries(Object.entries(made).filter(([, layer]) => layer.begin)),
       heart,
-      breath: createLed(breath),
+      breath: createLed({ breathSound, volume }),
     };
     await waitFor('reflections', Promise.all([mirrored, trees]), 60);
   }

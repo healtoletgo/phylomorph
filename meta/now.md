@@ -20,7 +20,7 @@ at once and hard, ahead of the rest of the unification. Read it whole, then buil
 2. **The clearing, the quiet opening, scores first in the menu:** live; recomposed after his first look.
 3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
 4. **How thoughts look**, for captions.
-5. **The tour:** the second cut is live, a captioned film of 87 s cut to a 6 s breath, with what the language gained for it: `meta/design/score-as-film.md`.
+5. **The tour:** the third cut is live: one person, one evening, one loss, 91 s on a 9 s breath: `meta/design/score-as-film.md`. (The second left him unmoved.)
 
 Then the unification goes on: what is left is at the end of that page. TypeScript is decided; the working Rust stays. Painted waves:
 `meta/design/painted-waves.md`; populations: `grasses.md`, `meadow.md`; matter and glow: `glow-and-lines.md`.
@@ -38,7 +38,8 @@ limit on showing an added form. Keep `/forms/` true.
 
 ## Waiting for Shawn
 
-- The opening's new composition, and the tour's second cut: sound, pace and story, on his iPhone. (Filmed silent on the Mac only.)
+- The opening's new composition, and the tour's third cut: does it move him? Sound and pace on his iPhone. (Filmed silent on the Mac only.)
+- How the person sits down and stands up: no turn, no leg folded behind (`grounded.md`).
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

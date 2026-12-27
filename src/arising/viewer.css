@@ -843,7 +843,7 @@ body:not(.say-open, .thoughts-open) {
 /* a caption of a score (captions.js) */
 .caption {
   position: fixed;
-  top: calc(11vh + env(safe-area-inset-top));
+  top: calc(8vh + env(safe-area-inset-top));
   right: auto;
   bottom: auto;
   left: 50%;

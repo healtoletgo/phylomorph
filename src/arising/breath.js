@@ -89,19 +89,24 @@ export function createBreath(clock, still) {
   };
 }
 
-/** What plays a `breath`: it leads the one there is, and draws nothing. @param {ReturnType<typeof createBreath>} breath
+/** What plays a `breath`: it leads the one there is, is heard, and draws nothing.
+ * @param {{breathSound: ReturnType<typeof import('./breath-sound.js').createBreathSound>, volume: HTMLInputElement}} given
  * @returns {import('./processes.js').Kind} */
-export const createLed = (breath) => ({
+export const createLed = ({ breathSound, volume }) => ({
   needs: ['breath'],
   uses: [],
+  controls: [volume],
   /** @param {{inhale: number, exhale: number}} of */
-  begin({ inhale, exhale }, _state, _view, { time }) {
+  begin({ inhale, exhale }, _state, _view, with_) {
     let over = false;
-    const letGo = breath.lead({ count: Infinity, inhale, exhale }, 0, time);
+    const sound = breathSound.begin({ count: Infinity, inhale, exhale }, 0, with_);
     const end = () => {
-      if (!over) letGo();
+      if (!over) sound.end();
       over = true;
     };
-    return { moving: () => !over, stop: end, end, progress: () => `a breath of ${inhale + exhale} s` };
+    return {
+      ...{ moving: () => !over, stop: end, end, pause: sound.pause, resume: sound.resume },
+      progress: () => `a breath of ${inhale + exhale} s`,
+    };
   },
 });

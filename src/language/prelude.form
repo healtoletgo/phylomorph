@@ -1074,7 +1074,8 @@ let bell = object {
   input name: Text
   input pitch: Number = 1
 }
-// A breath: the one breath of the scene, led, and nothing drawn. It goes on beside what comes after it in its score.
+// A breath: the one breath of the scene, led and heard, and nothing drawn. It goes on beside what comes after it in its
+// score.
 let breath = object {
   input name: Text
   input inhale: Time = 4s

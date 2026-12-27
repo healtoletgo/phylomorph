@@ -19,13 +19,21 @@ export interface Place {
 }
 interface Part {
   clip: Clip;
+  /** the way this part goes, where it is one */
+  way: Way | null;
   /** seconds */
   long: number;
   place: Place;
   from: number;
   to: number;
   /** the route that came to this pose: where it left off is settled from */
-  after: Clip | null;
+  after: Way | null;
+}
+/** A way from one pose to another: where the body is, so many frames on. */
+interface Way {
+  /** the number of its last frame */
+  last: number;
+  at: (frame: number) => Pose;
 }
 const SETTLES = 1.2; // seconds a hand takes to let go what a route left it in
 
@@ -47,14 +55,58 @@ function turnFrom(a: Float32Array, b: Float32Array): number {
 /** a turn, by the shorter way about */
 const short = (yaw: number): number => yaw - 2 * Math.PI * Math.round(yaw / (2 * Math.PI));
 
+/** a turn about the vertical, and then the turn `q` */
+const turnedBy = (yaw: number, q: readonly number[]): [number, number, number, number] => {
+  const [s, c] = [Math.sin(yaw / 2), Math.cos(yaw / 2)];
+  const [x, y, z, w] = q as [number, number, number, number];
+  return [c * x + s * z, c * y + s * w, c * z - s * x, c * w - s * y];
+};
+/** The way between two poses, or null if the body knows none. From standing, to sit down is to stand up backwards, and neither turns them:
+ * the Human Form's own ways between the two swing round on the seat, and one leg folds behind (Shawn, 2026-12-27). */
+function wayOf(body: Body, from: string, to: string): Way | null {
+  const sits = (pose: string) => bearerOf(stanceOf(pose), 'seat') !== null;
+  const back = sits(to) && from === 'standing';
+  const clip: Clip = { kind: 'route', from: back ? to : from, to: back ? from : to };
+  if (!hasClip(body, clip)) return null;
+  const last = framesOf(body, clip) - 1;
+  if (!back && !(sits(from) && to === 'standing')) return { last, at: (frame) => poseOf(body, clip, frame) };
+  // (each step goes the way it would have gone, had they not turned)
+  const all: Pose[] = [];
+  for (let i = 0; i <= last; i++) {
+    const { p, q } = poseOf(body, clip, i);
+    const was = poseOf(body, clip, Math.max(0, i - 1));
+    const yaw = -turnFrom(poseOf(body, clip, 0).q, q);
+    const [x, z] = about(yaw, p[0] - was.p[0], p[2] - was.p[2]);
+    const before = all[i - 1] ?? { p, q };
+    const turned = q.slice();
+    turned.set(turnedBy(yaw, [...q.slice(0, 4)]));
+    all.push({ p: [before.p[0] + x, p[1], before.p[2] + z], q: turned });
+  }
+  // (it sets out from where the pose it leaves stands)
+  const [stood, sets] = [poseOf(body, { kind: 'pose', key: from }, 0).p, (all[back ? last : 0] as Pose).p];
+  const off = [stood[0] - sets[0], 0, stood[2] - sets[2]];
+  return {
+    last,
+    at(frame) {
+      const at = Math.min(last, Math.max(0, back ? last - frame : frame));
+      const low = Math.min(last - 1, Math.floor(at));
+      const [a, b] = [all[low] as Pose, all[low + 1] as Pose];
+      const share = at - low;
+      const mixed = between(a, b, share);
+      const p = a.p.map((x, k) => x + ((b.p[k] as number) - x) * share + (off[k] as number)) as unknown as Pose['p'];
+      return { p, q: mixed.q };
+    },
+  };
+}
+
 /** the parts of the round, each pose held and then the way to the next, and where each is played */
 function partsOf(body: Body, rig: Rig, poses: readonly string[], hold: number) {
   const parts: Part[] = [];
   let place: Place = { yaw: 0, x: 0, z: 0 };
-  let after: Clip | null = null;
+  let after: Way | null = null;
   poses.forEach((name, from) => {
     const to = (from + 1) % poses.length;
-    parts.push({ clip: { kind: 'pose', key: name }, long: hold, place, from, to: from, after });
+    parts.push({ clip: { kind: 'pose', key: name }, way: null, long: hold, place, from, to: from, after });
     const next = poses[to] as string;
     // (from a pose to itself there is no way to go)
     if (next === name) {
@@ -62,16 +114,16 @@ function partsOf(body: Body, rig: Rig, poses: readonly string[], hold: number) {
       return;
     }
     const clip: Clip = { kind: 'route', from: name, to: next };
-    if (!hasClip(body, clip)) throw new Error(`The body has no route from "${name}" to "${next}".`);
-    const last = framesOf(body, clip) - 1;
-    parts.push({ clip, long: last / rig.h.fps, place, from, to, after: null });
-    const ends = poseOf(body, clip, last);
+    const way = wayOf(body, name, next);
+    if (!way) throw new Error(`The body has no route from "${name}" to "${next}".`);
+    parts.push({ clip, way, long: way.last / rig.h.fps, place, from, to, after: null });
+    const ends = way.at(way.last);
     const starts = poseOf(body, { kind: 'pose', key: next }, 0);
     // the next clip starts at its pose as it is known: laid where this one ends
     const yaw = turnFrom(starts.q, ends.q);
     const [x, z] = about(yaw, starts.p[0], starts.p[2]);
     place = then({ yaw, x: ends.p[0] - x, z: ends.p[2] - z }, place);
-    after = clip;
+    after = way;
   });
   return { parts, after, place };
 }
@@ -175,16 +227,12 @@ export function movesOf(
       }
       const route = part.clip.kind === 'route';
       const frame = route ? Math.min(left, part.long) * rig.h.fps : 0;
-      let pose = poseOf(body, part.clip, frame);
+      let pose = part.way ? part.way.at(frame) : poseOf(body, part.clip, frame);
       if (part.after && left < SETTLES) {
         const settled = left / SETTLES;
         // (the root keeps to the pose: the route ended turned and moved, which `place` says)
         const root = pose.q.slice(0, 4);
-        pose = between(
-          poseOf(body, part.after, framesOf(body, part.after) - 1),
-          pose,
-          settled * settled * (3 - 2 * settled),
-        );
+        pose = between(part.after.at(part.after.last), pose, settled * settled * (3 - 2 * settled));
         pose.q.set(root);
       }
       const at = then(then(part.place, undone(share(part, route ? left : 0))), stands);

@@ -22,12 +22,9 @@
   "views": [
     { "name": "Framed saddle", "pan": 9, "tilt": 5.5, "fov": 40 },
     { "name": "The clearing", "pan": 10, "tilt": 0, "fov": 50 },
-    { "name": "Someone, close by", "pan": 4.5, "tilt": -6, "fov": 19 },
-    { "name": "The sun into the sea", "pan": 292, "tilt": 3, "fov": 62 },
+    { "name": "Someone, close by", "pan": 5, "tilt": -4.5, "fov": 24 },
     { "name": "The sky over the clearing", "pan": 6, "tilt": 9, "fov": 66 },
-    { "name": "Trees by the river", "pan": 203, "tilt": 3, "fov": 62 },
-    { "name": "The clearing, closer", "pan": 12, "tilt": 1, "fov": 45 },
-    { "name": "The high sky", "pan": 174, "tilt": 14, "fov": 82 },
+    { "name": "High over the clearing", "pan": 5, "tilt": 30, "fov": 62 },
     { "name": "Single summit", "pan": 26, "tilt": 14, "fov": 24 },
     { "name": "Layered mountains", "pan": 42, "tilt": 11, "fov": 32 },
     { "name": "Boulder and mountain", "pan": 63, "tilt": 3, "fov": 40 },
@@ -66,224 +63,76 @@
         "name": "The tour",
         "score": {
           "contents": [
-            { "breath": { "inhale": 3, "exhale": 3 } },
             { "change": { "look": "none" } },
             { "change": { "layers": [] } },
             { "change": { "moons": 1 } },
+            { "change": { "grown": 1 } },
+            { "change": { "poses": { "0": "lotus" } } },
+            { "breath": { "inhale": 4, "exhale": 5 } },
             {
               "score": {
                 "contents": [
-                  { "words": { "text": "A meadow. A stone. Someone breathing.", "duration": 6 } },
-                  { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 }, "duration": 4 },
+                  { "name": "Someone, close by", "change": { "pan": 5, "tilt": -4.5, "fov": 24 }, "duration": 9 },
+                  { "change": { "date": "2026-06-21", "hour": 11 }, "duration": 7 },
                   {
                     "change": {
-                      "cumulus": 0.28,
-                      "windSpeed": 7.326819764473624,
+                      "cumulus": 0.2,
+                      "windSpeed": 2.5,
                       "windFrom": 81.5,
-                      "windGust": 0.75,
+                      "windGust": 0.2,
                       "visibility": 300,
                       "aurora": 0.45,
                       "mist": 0
-                    },
-                    "duration": 4
-                  },
-                  { "change": { "hour": 10 }, "duration": 4 },
-                  { "bell": { "pitch": 1 } }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "words": { "text": "Look closer.", "duration": 6 } },
-                  { "name": "Someone, close by", "change": { "pan": 4.5, "tilt": -6, "fov": 19 }, "duration": 4 },
-                  {
-                    "score": {
-                      "contents": [{ "silence": { "duration": 1.5 } }, { "bell": { "pitch": 1.5 } }],
-                      "repeat": 1
-                    }
-                  },
-                  {
-                    "score": {
-                      "contents": [
-                        { "silence": { "duration": 1.5 } },
-                        { "change": { "layers": ["meridians", "chakras"] } }
-                      ],
-                      "repeat": 1
-                    }
-                  }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "words": { "text": "One breath moves all of it.", "duration": 6 } },
-                  { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 }, "duration": 3 },
-                  { "change": { "layers": [] } },
-                  {
-                    "change": {
-                      "cumulus": 0.15,
-                      "windSpeed": 20,
-                      "windFrom": 81.5,
-                      "windGust": 1,
-                      "visibility": 300,
-                      "aurora": 0.45,
-                      "mist": 0
-                    },
-                    "duration": 2
-                  },
-                  { "bell": { "pitch": 0.75 } }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "words": { "text": "Let the day go.", "duration": 6 } },
-                  { "name": "The sun into the sea", "change": { "pan": 292, "tilt": 3, "fov": 62 }, "duration": 3 },
-                  { "change": { "hour": 19.5 }, "duration": 6 }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "words": { "text": "The dark has a light of its own.", "duration": 6 } },
-                  { "name": "The sky over the clearing", "change": { "pan": 6, "tilt": 9, "fov": 66 }, "duration": 3 },
-                  { "change": { "date": "2026-06-26", "hour": 21 }, "duration": 2.5 },
-                  {
-                    "change": {
-                      "cumulus": 0.05,
-                      "windSpeed": 7.326819764473624,
-                      "windFrom": 81.5,
-                      "windGust": 0.75,
-                      "visibility": 300,
-                      "aurora": 1,
-                      "mist": 0
-                    },
-                    "duration": 4
-                  },
-                  {
-                    "score": {
-                      "contents": [
-                        { "silence": { "duration": 1.5 } },
-                        { "change": { "layers": ["meridians", "chakras"] } }
-                      ],
-                      "repeat": 1
-                    }
-                  },
-                  {
-                    "score": {
-                      "contents": [{ "silence": { "duration": 2 } }, { "bell": { "pitch": 0.5 } }],
-                      "repeat": 1
-                    }
-                  }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "words": { "text": "One moon?", "duration": 6 } },
-                  { "name": "The high sky", "change": { "pan": 174, "tilt": 14, "fov": 82 }, "duration": 2.5 },
-                  {
-                    "score": {
-                      "contents": [
-                        { "silence": { "duration": 1 } },
-                        { "bell": { "pitch": 1 } },
-                        { "silence": { "duration": 1 } },
-                        { "change": { "moons": 2 } },
-                        { "bell": { "pitch": 1.125 } },
-                        { "silence": { "duration": 0.9 } },
-                        { "change": { "moons": 3 } },
-                        { "bell": { "pitch": 1.25 } },
-                        { "silence": { "duration": 0.8 } },
-                        { "change": { "moons": 4 } },
-                        { "bell": { "pitch": 1.5 } },
-                        { "silence": { "duration": 0.7 } },
-                        { "change": { "moons": 5 } },
-                        { "bell": { "pitch": 2 } }
-                      ],
-                      "repeat": 1
-                    }
-                  }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  {
-                    "name": "The sky over the clearing",
-                    "change": { "pan": 6, "tilt": 9, "fov": 66 },
-                    "duration": 2.5
-                  },
-                  {
-                    "score": {
-                      "contents": [
-                        { "silence": { "duration": 2.5 } },
-                        { "becoming": { "from": { "person": 0 }, "to": "stars", "duration": 10.5 } }
-                      ],
-                      "repeat": 1
-                    }
-                  },
-                  {
-                    "score": {
-                      "contents": [
-                        { "silence": { "duration": 1 } },
-                        { "words": { "text": "You were never only one thing.", "duration": 8 } }
-                      ],
-                      "repeat": 1
-                    }
-                  },
-                  {
-                    "score": {
-                      "contents": [{ "silence": { "duration": 3 } }, { "bell": { "pitch": 1.5 } }],
-                      "repeat": 1
-                    }
-                  },
-                  {
-                    "score": { "contents": [{ "silence": { "duration": 9 } }, { "bell": { "pitch": 1 } }], "repeat": 1 }
-                  }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "words": { "text": "Let go of everything.", "duration": 6 } },
-                  { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 }, "duration": 3 },
-                  { "change": { "moons": 1 } },
-                  { "change": { "layers": [] } },
-                  {
-                    "change": {
-                      "cumulus": 0.3,
-                      "windSpeed": 7.326819764473624,
-                      "windFrom": 81.5,
-                      "windGust": 0.75,
-                      "visibility": 300,
-                      "aurora": 0.45,
-                      "mist": 0.3
                     },
                     "duration": 5
                   },
-                  { "change": { "grown": 0 }, "duration": 4.5 },
-                  { "change": { "date": "2026-06-21", "hour": 4.6 }, "duration": 6 }
+                  {
+                    "score": {
+                      "contents": [
+                        { "silence": { "duration": 1 } },
+                        { "words": { "text": "Someone is breathing.", "duration": 8 } }
+                      ],
+                      "repeat": 1
+                    }
+                  }
+                ],
+                "repeat": 1,
+                "together": true
+              }
+            },
+            { "heart": { "interval": 1.07, "variability": 0.06, "coherence": 0.9 } },
+            {
+              "score": {
+                "contents": [{ "silence": { "duration": 1 } }, { "words": { "text": "So are you.", "duration": 8 } }],
+                "repeat": 1
+              }
+            },
+            {
+              "score": {
+                "contents": [
+                  { "name": "The sky over the clearing", "change": { "pan": 6, "tilt": 9, "fov": 66 }, "duration": 9 },
+                  { "change": { "hour": 22 }, "duration": 9 },
+                  {
+                    "change": {
+                      "cumulus": 0,
+                      "windSpeed": 2,
+                      "windFrom": 81.5,
+                      "windGust": 0.2,
+                      "visibility": 300,
+                      "aurora": 0,
+                      "mist": 0
+                    },
+                    "duration": 8
+                  },
+                  {
+                    "score": {
+                      "contents": [
+                        { "silence": { "duration": 1 } },
+                        { "words": { "text": "The light goes.", "duration": 8 } }
+                      ],
+                      "repeat": 1
+                    }
+                  }
                 ],
                 "repeat": 1,
                 "together": true
@@ -292,13 +141,109 @@
             {
               "score": {
                 "contents": [
-                  { "words": { "text": "Begin again.", "duration": 6 } },
-                  { "change": { "grown": 1 }, "duration": 5 },
-                  { "change": { "hour": 8 }, "duration": 6 },
+                  { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 }, "duration": 9 },
+                  { "change": { "grown": 0 }, "duration": 8 },
+                  {
+                    "score": {
+                      "contents": [
+                        { "silence": { "duration": 1 } },
+                        { "words": { "text": "Everything goes.", "duration": 8 } }
+                      ],
+                      "repeat": 1
+                    }
+                  },
+                  {
+                    "score": {
+                      "contents": [
+                        { "silence": { "duration": 4 } },
+                        { "change": { "layers": ["meridians", "chakras"] } }
+                      ],
+                      "repeat": 1
+                    }
+                  }
+                ],
+                "repeat": 1,
+                "together": true
+              }
+            },
+            {
+              "score": {
+                "contents": [
+                  { "becoming": { "from": { "person": 0 }, "to": "stars", "duration": 26 } },
+                  {
+                    "score": {
+                      "contents": [
+                        { "breath": { "inhale": 4, "exhale": 5 } },
+                        { "heart": { "interval": 1.07, "variability": 0.06, "coherence": 0.9 } },
+                        { "silence": { "duration": 9 } }
+                      ],
+                      "repeat": 1
+                    }
+                  },
+                  { "words": { "text": "And so will you.", "duration": 8 } },
+                  {
+                    "score": {
+                      "contents": [
+                        { "silence": { "duration": 6 } },
+                        {
+                          "change": {
+                            "cumulus": 0,
+                            "windSpeed": 2,
+                            "windFrom": 81.5,
+                            "windGust": 0.2,
+                            "visibility": 300,
+                            "aurora": 1,
+                            "mist": 0
+                          },
+                          "duration": 9
+                        }
+                      ],
+                      "repeat": 1
+                    }
+                  },
+                  {
+                    "score": {
+                      "contents": [
+                        { "silence": { "duration": 4 } },
+                        {
+                          "name": "High over the clearing",
+                          "change": { "pan": 5, "tilt": 30, "fov": 62 },
+                          "duration": 8
+                        },
+                        { "silence": { "duration": 6 } },
+                        { "breath": { "inhale": 4, "exhale": 5 } },
+                        { "bell": { "pitch": 0.5 } },
+                        { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 }, "duration": 8 }
+                      ],
+                      "repeat": 1
+                    }
+                  },
+                  {
+                    "score": {
+                      "contents": [
+                        { "silence": { "duration": 18 } },
+                        { "words": { "text": "Breathe in.", "duration": 8 } }
+                      ],
+                      "repeat": 1
+                    }
+                  }
+                ],
+                "repeat": 1,
+                "together": true
+              }
+            },
+            { "breath": { "inhale": 4, "exhale": 5 } },
+            { "heart": { "interval": 1.07, "variability": 0.06, "coherence": 0.9 } },
+            {
+              "score": {
+                "contents": [
+                  { "name": "The sky over the clearing", "change": { "pan": 6, "tilt": 9, "fov": 66 }, "duration": 11 },
+                  { "change": { "hour": 8.2 }, "duration": 11 },
+                  { "change": { "grown": 1 }, "duration": 9 },
                   {
                     "change": {
-                      "cumulus": 0.28,
-                      "windSpeed": 7.326819764473624,
+                      "cumulus": 0.4,
+                      "windSpeed": 6,
                       "windFrom": 81.5,
                       "windGust": 0.75,
                       "visibility": 300,
@@ -307,44 +252,36 @@
                     },
                     "duration": 6
                   },
+                  {
+                    "score": {
+                      "contents": [{ "silence": { "duration": 3 } }, { "change": { "layers": [] } }],
+                      "repeat": 1
+                    }
+                  },
                   { "bell": { "pitch": 1 } },
                   {
                     "score": {
-                      "contents": [{ "silence": { "duration": 1.5 } }, { "bell": { "pitch": 1.25 } }],
+                      "contents": [{ "silence": { "duration": 2.25 } }, { "bell": { "pitch": 1.25 } }],
                       "repeat": 1
                     }
                   },
                   {
                     "score": {
-                      "contents": [{ "silence": { "duration": 3 } }, { "bell": { "pitch": 1.5 } }],
+                      "contents": [{ "silence": { "duration": 4.5 } }, { "bell": { "pitch": 1.5 } }],
                       "repeat": 1
                     }
-                  }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "words": { "text": "A year is a breath.", "duration": 8 } },
-                  { "name": "Trees by the river", "change": { "pan": 203, "tilt": 3, "fov": 62 }, "duration": 2 },
+                  },
+                  {
+                    "score": {
+                      "contents": [{ "silence": { "duration": 6.75 } }, { "bell": { "pitch": 2 } }],
+                      "repeat": 1
+                    }
+                  },
                   {
                     "score": {
                       "contents": [
-                        { "silence": { "duration": 1.4 } },
-                        { "change": { "date": "2026-10-08" } },
-                        { "bell": { "pitch": 1.5 } },
-                        { "silence": { "duration": 1.6 } },
-                        { "change": { "date": "2026-12-21" } },
-                        { "bell": { "pitch": 1.25 } },
-                        { "silence": { "duration": 1.6 } },
-                        { "change": { "date": "2026-05-08" } },
-                        { "bell": { "pitch": 1.125 } },
-                        { "silence": { "duration": 1.6 } },
-                        { "change": { "date": "2026-06-21" } },
-                        { "bell": { "pitch": 1 } }
+                        { "silence": { "duration": 3 } },
+                        { "words": { "text": "And here it all is.", "duration": 9 } }
                       ],
                       "repeat": 1
                     }
@@ -357,50 +294,32 @@
             {
               "score": {
                 "contents": [
-                  { "words": { "text": "It can be dreamed any way at all.", "duration": 8 } },
-                  { "name": "Layered mountains", "change": { "pan": 42, "tilt": 11, "fov": 32 }, "duration": 2 },
+                  { "name": "Someone, close by", "change": { "pan": 5, "tilt": -4.5, "fov": 24 }, "duration": 10 },
+                  { "change": { "hour": 10 }, "duration": 10 },
+                  {
+                    "change": {
+                      "cumulus": 0.28,
+                      "windSpeed": 7.326819764473624,
+                      "windFrom": 81.5,
+                      "windGust": 0.75,
+                      "visibility": 300,
+                      "aurora": 0.45,
+                      "mist": 0
+                    },
+                    "duration": 10
+                  },
                   {
                     "score": {
                       "contents": [
-                        { "silence": { "duration": 1.4 } },
-                        { "change": { "look": "ink" } },
-                        { "bell": { "pitch": 1.125 } },
-                        { "silence": { "duration": 1.8 } },
-                        { "change": { "look": "outline" } },
-                        { "bell": { "pitch": 1.5 } },
-                        { "silence": { "duration": 1.8 } },
-                        { "change": { "look": "glow" } },
-                        { "bell": { "pitch": 2 } },
-                        { "silence": { "duration": 1.8 } },
-                        { "change": { "look": "none" } }
+                        { "silence": { "duration": 3 } },
+                        { "words": { "text": "And here you are.", "duration": 10 } }
                       ],
                       "repeat": 1
                     }
-                  }
-                ],
-                "repeat": 1,
-                "together": true
-              }
-            },
-            {
-              "score": {
-                "contents": [
-                  { "name": "The clearing, closer", "change": { "pan": 12, "tilt": 1, "fov": 45 }, "duration": 3 },
-                  { "change": { "hour": 10 }, "duration": 4 },
-                  { "words": { "text": "You were always", "duration": 7 } },
-                  {
-                    "becoming": {
-                      "from": { "shown": [{ "x": 4.4, "z": -16.42, "r": 0.89, "on": 1 }] },
-                      "to": { "words": "here" },
-                      "duration": 11
-                    }
-                  },
-                  {
-                    "score": { "contents": [{ "silence": { "duration": 3 } }, { "bell": { "pitch": 1 } }], "repeat": 1 }
                   },
                   {
                     "score": {
-                      "contents": [{ "silence": { "duration": 3.2 } }, { "bell": { "pitch": 0.5 } }],
+                      "contents": [{ "silence": { "duration": 4 } }, { "bell": { "pitch": 0.75 } }],
                       "repeat": 1
                     }
                   }
@@ -508,6 +427,18 @@
           {
             "score": {
               "contents": [{ "change": { "poses": { "0": "triangle" } } }, { "silence": { "duration": 8.6 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "poses": { "0": "warrior" } } }, { "silence": { "duration": 8 } }],
+              "repeat": 1
+            }
+          },
+          {
+            "score": {
+              "contents": [{ "change": { "poses": { "0": "standing" } } }, { "silence": { "duration": 9 } }],
               "repeat": 1
             }
           }

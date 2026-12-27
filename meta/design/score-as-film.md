@@ -25,19 +25,24 @@ what also draws a circle (`breathing`) or a light (`attending`); and nothing can
 
 Every bell now also sends a wave through the grass from its stone. The night's moons stand 1.2 hours apart, not 1.8, so that five are seen at once.
 
-## The film: beats of a 6 s breath, 87 s in all (the last three are a little longer)
+Since the third cut, `breath` is also heard: the ocean breath that the guided breathings have.
 
-| | On the screen | What happens |
-|---|---|---|
-| 1 | A meadow. A stone. Someone breathing. | the clearing; a low bell, and its ring runs through the grass |
-| 2 | Look closer. | close by them, meridians and chakras light; a second bell |
-| 3 | One breath moves all of it. | a gale crosses the hills on the breath out |
-| 4 | Let the day go. | the sun falls into the sea |
-| 5 | The dark has a light of its own. | night, the aurora; stones light along their cracks, with the breath, and the person's meridians |
-| 6 | One moon? | five, on five rising bells |
-| 7, 8 | You were never only one thing. | they part into stars, and come home |
-| 9 | Let go of everything. | the whole land goes bare |
-| 10 | Begin again. | sunrise, and the meadow surges up |
-| 11 | A year is a breath. | autumn, winter, spring, summer, a bell each |
-| 12 | It can be dreamed any way at all. | ink, outline, glow, and as it is |
-| 13 | You were always | the boulder becomes the word “here”; the low bell |
+## The film, third cut: one person, one evening, about 91 s, on a 9 s breath
+
+The second cut had thirteen beats, each showing something the scene can do. Read as a film critic would: there was nobody to care about;
+its events followed each other and none caused the next; the viewer wasn't in it; nothing was ever quiet; the captions named features;
+and words and wind came too fast to feel. So the year, the moons, the looks and the gale are out (the stone's menu still has them), and one thing is lost and comes back.
+
+| Words | What happens |
+|---|---|
+| Someone is breathing. | slowly in to them, by day, in a light wind; their breath is heard |
+| So are you. | a heart begins |
+| The light goes. | day falls to a clear night |
+| Everything goes. | grass, flowers and trees go back into the ground; the person's meridians and chakras light |
+| And so will you. | they part into stars; the breath and the heart stop |
+| (none) | silence; the eye lifts to the sky, and the aurora rises where they went |
+| Breathe in. | one breath, one low bell, and they gather again |
+| And here it all is. | dawn, the whole meadow at once, four rising bells |
+| And here you are. | close by them again, by day; a last bell |
+
+Captions take 3 s to gather and 2.8 s to go, in a larger, serif letter.

@@ -9,7 +9,8 @@ import { bearing, held, stood } from './grounded.ts';
 
 const HOLD = 2;
 const OFF = 0.01;
-const LOOP = 'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle'.split(' ');
+const LOOP =
+  'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle warrior standing'.split(' ');
 const file = readFileSync('scripts/phylomorph-body/body.bin');
 const raw = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
 const body = atAge(raw, 45);
@@ -80,4 +81,17 @@ test('hands that lie on the knees go where the knees go, on any ground and at an
         );
       }
     }
+});
+
+test('they sit down and stand up without turning round', () => {
+  const moves = movesOf(body, flesh, ['lotus', 'standing'], HOLD);
+  const facing = (t: number): number => {
+    const [x, y, z, w] = moves.at(t).bones.wq[0] as [number, number, number, number];
+    return (Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y)) * 180) / Math.PI;
+  };
+  const first = facing(0);
+  for (let t = 0; t < moves.long; t += 0.1) {
+    const turned = Math.abs(((facing(t) - first + 540) % 360) - 180);
+    assert.ok(turned < 6, `turned ${turned.toFixed(1)} degrees at ${t.toFixed(1)} s`);
+  }
 });

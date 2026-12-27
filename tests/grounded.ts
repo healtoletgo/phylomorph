@@ -10,7 +10,8 @@ import { movesOf } from '../src/arising/moves.ts';
 import { bake, played, type Solved } from '../src/arising/playback.ts';
 
 // (the person of src/arising/bellstone-estuary.form)
-const LOOP = 'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle'.split(' ');
+const LOOP =
+  'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle warrior standing'.split(' ');
 const HOLD = 2;
 type Surface = (x: number, z: number) => number;
 export const SURFACES: Record<string, Surface> = {

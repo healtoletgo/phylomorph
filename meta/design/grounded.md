@@ -26,6 +26,12 @@ input it could float a body from.
 5. **Nothing under.** The skin, carried as it is drawn, is measured against the ground: a hand or foot goes up by what would
    sink, anything else takes the body up, and the limbs are laid again.
 
+## Sitting down and standing up (Shawn, 27 December 2026)
+The Human Form's own ways between sitting and standing swung round a quarter turn on the seat, and from the triangle down to the lotus one
+leg folded behind. Now, between standing and a seat, a way is played without its turn, and sitting down is standing up backwards
+(`wayOf`, `moves.ts`). The yoga goes back from the triangle through the warrior to standing, and sits from there. A test refuses more
+than 6° of turn. Ways between a seat and any other pose than standing are as they were, turn and all.
+
 ## Solved when the scene is built, played on the page
 
 The solver is too slow for a phone, so `npm run arising` runs it on the real land (`scripts/arising-motion.ts`) and keeps

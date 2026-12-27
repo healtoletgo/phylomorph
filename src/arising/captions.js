@@ -4,19 +4,21 @@
 // words, so there is no moment when one is changed for the other.
 import { ease } from './curves.js';
 
-/** seconds the pieces take to gather, and to go: no more than this share of the whole */
-const COMES = 0.9;
-const GOES = 0.7;
-const MOST = 0.3;
-/** a piece, and how far it comes from, in the page's pixels; and the share of the way the last waits before it sets out */
-const PIECE = 3;
-const FROM = 90;
-const LATE = 0.55;
+/** seconds the pieces take to gather, about a breath in, and to go; no more than this share of the whole */
+const COMES = 3;
+const GOES = 2.8;
+const MOST = 0.38;
+/** a piece, in the page's pixels, larger when there would be more than so many; how far it drifts; and the share of the way
+ * the last waits before it sets out */
+const PIECE = { least: 2.5, most: 7000 };
+const FROM = 70;
+const LATE = 0.5;
 /** how large the letters are: a share of the page's width, between two sizes */
-const SIZE = { share: 0.052, least: 25, most: 46 };
-const FONT = (/** @type {number} */ px) => `600 ${px}px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif`;
+const SIZE = { share: 0.075, least: 38, most: 88 };
+const FONT = (/** @type {number} */ px) =>
+  `400 ${px}px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`;
 /** room round the letters for their shade */
-const ROOM = 16;
+const ROOM = 30;
 
 /** The lines of a text, none wider than there is room for. @param {string} text @param {CanvasRenderingContext2D} pen @param {number} wide */
 function linesOf(text, pen, wide) {
@@ -52,7 +54,7 @@ function pictureOf(text) {
   const px = Math.min(SIZE.most, Math.max(SIZE.least, SIZE.share * page));
   const measure = canvasOf(1, 1).pen;
   measure.font = FONT(px);
-  const room = page - 4 * ROOM;
+  const room = page - 2 * ROOM;
   let lines = linesOf(text, measure, room);
   // (as many lines as it needs, and as even as they go, so that no word is left alone)
   for (let share = 0.95; share > 0.4; share -= 0.05) {
@@ -68,14 +70,14 @@ function pictureOf(text) {
   pen.font = FONT(px);
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
-  pen.fillStyle = '#fff8ea';
-  pen.shadowColor = 'rgb(0 0 0 / 75%)';
-  pen.shadowBlur = 9 * dpr;
+  pen.fillStyle = '#fff6e4';
+  pen.shadowColor = 'rgb(10 14 24 / 60%)';
+  pen.shadowBlur = 22 * dpr;
   pen.shadowOffsetY = dpr;
   // (twice, for the shade: they are read over snow and over paper)
   for (let twice = 0; twice < 2; twice++)
     lines.forEach((line, i) => void pen.fillText(line, width / 2, ROOM + (i + 0.5) * tall));
-  const size = Math.round(PIECE * dpr);
+  const size = Math.round(dpr * Math.max(PIECE.least, Math.sqrt((width * height) / PIECE.most)));
   const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
   const pieces = [];
   for (let y = 0; y < canvas.height; y += size)
@@ -89,7 +91,7 @@ function pictureOf(text) {
       const [a, r] = [2 * Math.PI * chance(n), Math.sqrt(chance(n + 0.37))];
       // (from left to right, as they are read)
       const late = LATE * (0.75 * (x / canvas.width) + 0.25 * chance(n + 0.71));
-      pieces.push({ x, y, late, dx: FROM * dpr * r * Math.cos(a), dy: FROM * dpr * (0.5 + 0.6 * r * Math.sin(a)) });
+      pieces.push({ x, y, late, dx: FROM * dpr * r * Math.cos(a), dy: FROM * dpr * (0.8 + 0.5 * r * Math.sin(a)) });
     }
   return { canvas, pieces, size, dpr, width, height };
 }
