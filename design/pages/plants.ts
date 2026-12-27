@@ -29,8 +29,8 @@ export const page: Page = {
         ['What&nbsp;it&nbsp;is', 'Grass, flowers and trees, each one itself, and the one wind that moves them.'],
         [
           'How&nbsp;it&nbsp;is&nbsp;written',
-          `<pre>part meadow = grass { where = @*/2m..300m
-                      height = 30cm * (1 - 0.5 * shade.depth) }</pre>`,
+          `<pre>part meadow = population { where = @*/2m..300m
+  of = grass { height = 30cm * (1 - 0.5 * shade.depth) } }</pre>`,
         ],
         [
           'At&nbsp;each&nbsp;distance',

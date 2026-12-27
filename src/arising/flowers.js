@@ -24,7 +24,8 @@ export const BED_ROW = 32;
 const GRASS_AT = 24;
 /** @typedef {{spacing: number, scale: number[], flower?: Flower, grass?: {height: number[], color: number[]}}} Bed a population of
  * one of them, or of a grass */
-const WILD = estuary.meadow.flowers;
+const { flowers: WILD, wild } = estuary.meadow;
+const [WILD_SHARE, , WILD_LARGEST] = wild;
 /** what the populations there now change of what is listed: the most of the tufts with a flower, the widest, and the tallest
  * blade of a sown grass (m) */
 const now = { most: 0, widest: 0, tallest: 0 };
@@ -48,8 +49,12 @@ export function bedValues(all) {
       i * BED_ROW,
     );
   }
-  now.most = mostOf(beds, WILD.length > 0);
-  now.widest = Math.max(...WILD.map((one) => one.width), ...beds.map((one) => (one.width * one.scale[1]) / 1.2), 0);
+  now.most = mostOf(beds, WILD_SHARE);
+  now.widest = Math.max(
+    ...WILD.map((one) => (one.width * WILD_LARGEST) / 1.2),
+    ...beds.map((one) => (one.width * one.scale[1]) / 1.2),
+    0,
+  );
   values.set([beds.length, now.most], BEDS_MOST * BED_ROW);
   // (the last: how much of the ground a blade of it hides, of what one of the scene's own does)
   const own = estuary.meadow.height[0] + estuary.meadow.height[1];

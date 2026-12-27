@@ -72,7 +72,11 @@ test('a mistake in a look is refused, with what to write', () => {
     [tree('pine', 'barkPicture = "oak bark"'), /no picture "oak bark"/, /"pine bark"/],
     [tree('paperBirch', 'leafFall = 1.4'), /leafFall from 0 to 1/, /leafFall = 1/],
     ['part odd = pin { where = 1m..color(0.5, 0, 0°, 1) }', /two numbers or two colors/, /color/],
-    ['part odd = grass { matter = ranged }', /Grass takes one color/, /matter\(/],
+    [
+      'part odd = population { of = grass { matter = ranged }; where = within(@N/9m, 3m); spacing = 9cm }',
+      /Grass takes one color/,
+      /matter\(/,
+    ],
     [tree('pine', 'bark = glowing'), /No light goes through a strand/, /last part is 0/],
     ['part odd = rock { where = @N/9m; height = 1m; width = 1m; matter = glowing }', /plain transmission/, /number/],
     ['part odd = object { input c: Range = ranged2 }', /Range/, /Range/],
@@ -119,20 +123,26 @@ test('the ground says its soil and its pebbles', () => {
   );
   const of = (soil: string) => () => world(scene.replace('= ground {', `= ground { soil = ${soil};`), prelude);
   assert.match(scene, /= ground \{/);
-  assert.match(diagOf('part odd = grass { matter = ranged }', ranged).help, /let mine = .* above the world/);
+  assert.match(
+    diagOf('part odd = population { of = grass { matter = ranged }; where = within(@N/9m, 3m); spacing = 9cm }', ranged)
+      .help,
+    /let mine = .* above the world/,
+  );
   for (const soil of ['grassMatter', 'streamMatter']) assert.throws(of(soil), /takes one matter that lets no light by/);
 });
 
-test('the meadow says its flowers, and a mistake in one is refused', () => {
+test('the wild flowers are a population in drifts, and a mistake in one is refused', () => {
+  const WILD = /of = \[poppy, buttercup.*\]; drifts = true/;
+  assert.match(scene, WILD);
   const flowers = (more: string, above = '') =>
-    world(`${above}\n${scene.replace('part meadow = grass {', (was) => `${was} ${more}`)}`, prelude).meadow?.flowers;
+    world(`${above}\n${scene.replace(WILD, () => more)}`, prelude).wild?.flowers;
   const w = built();
-  assert.equal(w.meadow?.flowers.length, 5);
-  near(w.meadow?.flowers[0]?.petals.color[0] ?? [], [0.8, 0.075, 0.02]);
-  assert.deepEqual(flowers('flowers = []'), []);
+  assert.equal(w.wild?.flowers.length, 5);
+  near(w.wild?.flowers[0]?.petals.color[0] ?? [], [0.8, 0.075, 0.02]);
+  assert.equal(world(scene.replace(/part wildflowers = population \{[^}]*\}/, ''), prelude).wild, undefined);
   const [blue] =
     flowers(
-      'flowers = [flax]',
+      'of = [flax]; drifts = true',
       'let flax = cornflower { petalCount = 5; petals = matter(color(0.4, 0.1, 270°, 1)..color(0.6, 0.1, 270°, 1), 0.8, 0.5) }',
     ) ?? [];
   assert.ok(blue && blue.petalCount === 5 && blue.petals.transmission === 0.5);
@@ -148,16 +158,30 @@ test('the meadow says its flowers, and a mistake in one is refused', () => {
     return assert.fail(more);
   };
   for (const [more, wrong] of [
-    ['flowers = [pine]', /made from flower, .* flowers = \[/],
-    ['flowers = 3', /Expected List.* Write a List/],
-    ['flowers = [poppy { petalCount = 11 }]', /petalCount from 1 to 10.* petalCount = 5/],
-    ['flowers = [poppy { petalCount = 4.5 }]', /a whole number of petals/],
-    ['flowers = [poppy { cup = 0.5 }]', /Expected Angle/],
-    ['flowers = [poppy { cup = 100° }]', /cup from 0 to 90°.* cup = 20°/],
-    ['flowers = [poppy { petals = needleMatter }]', /petals with a plain transmission.* let mine = .* above the world/],
-    ['matter = steeper(grassMatter, rockMatter, 30°, 0.2)', /one matter for its blades.* above the world/],
-    ['flowers = [flower { petalCount = 5 }]', /petalWidth from/],
+    ['of = [pine]; drifts = true', /made from flower, .* of = \[/],
+    ['of = [poppy]', /drifts = true/],
+    ['of = []; drifts = true', /one to 12 kinds/],
+    ['of = poppy; drifts = true', /a list of kinds/],
+    ['of = [poppy]; drifts = true; edge = 1m', /no edge of its own/],
+    ['of = [poppy { petalCount = 11 }]; drifts = true', /petalCount from 1 to 10.* petalCount = 5/],
+    ['of = [poppy { petalCount = 4.5 }]; drifts = true', /a whole number of petals/],
+    ['of = [poppy { cup = 0.5 }]; drifts = true', /Expected Angle/],
+    ['of = [poppy { cup = 100° }]; drifts = true', /cup from 0 to 90°.* cup = 20°/],
+    [
+      'of = [poppy { petals = needleMatter }]; drifts = true',
+      /petals with a plain transmission.* let mine = .* above the world/,
+    ],
+    ['of = [flower { petalCount = 5 }]; drifts = true', /petalWidth from/],
   ] as const)
     assert.match(said(more), wrong, more);
   assert.match(diagOf('part lone = poppy { cup = 3° }').message, /grows in grass/);
+  assert.match(diagOf('part lone = grass').message, /one tuft of grass/);
+  const meadow = (from: string, to: string) => () =>
+    world(
+      scene.replace(from, () => to),
+      prelude,
+    );
+  const [thin, old] = ['edge = 50cm; spacing = 9cm', 'part meadow = grass { where = 1 }\n  part other = population {'];
+  assert.throws(meadow('edge = 50cm; spacing = 7cm', thin), /every tuft/);
+  assert.throws(meadow('part meadow = population {', old), /no input "where"/);
 });

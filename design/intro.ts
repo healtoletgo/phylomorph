@@ -97,8 +97,8 @@ ${h2('scene')}
 <pre>let ridge = mountain { where = @NE/4km..9km  height = 900m..1200m }
 part summit = ridge.peak { height = 1150m }
 part shade = shadow { of = summit  toward = sun }
-part meadow = grass { where = @*/2m..300m
-                      height = 30cm * (1 - 0.5 * shade.depth) }
+part meadow = population { where = @*/2m..300m
+  of = grass { height = 30cm * (1 - 0.5 * shade.depth) } }
 part memory = thought { about = summit  site = @N/40m  text = "we camped here" }
 part glow = moonlight { reaches = memory.site }</pre>
 <p class="cap">A sketch. The spelling is not settled, and the scene does not run yet.</p>

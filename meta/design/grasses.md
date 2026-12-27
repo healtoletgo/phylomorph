@@ -31,7 +31,7 @@ Grass may be what a population is of. Nothing else in the language changes.
   show (`grassMean`).
 - No new graphics program. With no grass sown, nothing more is read.
 
-## Considered, and the next one for Shawn
+## Considered (the second is built: `meadow.md`)
 
 - **Several `grass { where = … }` parts, each its own stand.** No new use of population. But then flowers say where they are one way and grass another, and which stand wins where two overlap
   has to be said by order.

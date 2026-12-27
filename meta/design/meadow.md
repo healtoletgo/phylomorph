@@ -1,7 +1,7 @@
 # The meadow is a population too (2026-12-26)
 
-Status: **proposed**, for Orin. Shawn: “yes, meadow should be a population. Everything the same.” So the picture must not change by a pixel's worth.
-It follows `grasses.md` and `shared-ground.md`.
+Status: **built**, 26 December 2026. Shawn: “yes, meadow should be a population. Everything the same.” Orin reviewed it before it was built
+(“change first, then build”) and all of it was taken. It follows `grasses.md` and `shared-ground.md`.
 
 ## Today
 
@@ -19,23 +19,31 @@ It follows `grasses.md` and `shared-ground.md`.
       of = grass { damping = disc(@85°/25m, 5m); lean = 0.9 * disc(@100°/30m, 5m) }
       where = inland(coast.course, 2m); edge = 50cm; spacing = 7cm
     }
-    part wildflowers = population { of = [poppy, buttercup, oxeyeDaisy, cornflower, mallow]; where = meadow.where; spacing = 9cm }
+    part wildflowers = population {
+      of = [poppy, buttercup, oxeyeDaisy, cornflower, mallow]; drifts = true
+      where = meadow.where; spacing = 8.95cm; scale = 0.8..1.2
+    }
 
-- **`grass` is one tuft, always.** It loses `where` and `flowers`, and `tuftWidth`, which nothing ever drew. A grass that stands by itself is refused, as a flower is, with the population to write.
-- **`of` may be a list**: a mixture. Neighbours in the list grow mingled, in drifts, and the last with the first, as `flowers` had it. Up to 12.
-- **The meadow is the one grass whose `where` has no end.** A scene has one at most; the others are sown in it, as now. Its `spacing` is 7 cm until something draws a thinner one, and that is said.
-- **A mixture grows over the whole meadow** until something draws a smaller one: its `where` is the meadow's, and only flowers may be mixed. Its `spacing` is how thick they grow where they are thickest.
-  Leave the part out, and there are no wild flowers; today they come unasked.
-- Sown flowers and grasses take their share first, and the wild flowers and the meadow what they leave. That doesn't depend on the order they are written in.
+- **`grass` is one tuft, always.** It loses `where` and `flowers`, and `tuftWidth`, which nothing ever drew. Whoever writes the old
+  way is told both populations to write. `damping` and `lean` stay on it, read where each tuft stands.
+- **The first grass written is the meadow.** It may go on without end; any later one is sown in it and must end. (Not “the one without an
+  end”: a `disc` has none that the evaluator can prove, so a small patch would have become the meadow.)
+- **Its `spacing` is 7 cm,** every tuft, until something draws a thinner one. Its seed is still from its path, `meadow`.
+- **`of` may be a list, with `drifts = true`,** the gardener's word for what the wild flowers always did. `spacing` is then how thick they
+  grow where they are thickest: 8.95 cm is the 0.6 of the tufts they had.
+- **Drifts grow over the whole meadow** until something draws a smaller patch, and only flowers may. Leave them out, and there are
+  no wild flowers; before, they came unasked.
 
 ## Built so
 
-The evaluator gives the drawing the same numbers it has today, from the new words. No graphics program changes but for the wild flowers' share, now from `spacing` (0.6 of the tufts today; 9 cm gives 0.594).
+The drawing is handed the same numbers, compared one by one with those of the build before. The wild flowers' share and sizes were
+constants in the graphics programs, and are now the scene's.
 
 ## Language check
 
-- **Words:** none new; `flowers` (in grass), `tuftWidth` and `where` (in grass) go.
-- **Kinds:** a population's `of` is a form or a list of them.
+- **Words:** `drifts` (Orin). A type, `Forms`, a form or a list of them, as `Colors` is beside `Color`; it came while building, and Orin
+  hasn't seen it. `flowers` and `where` in grass go, and `tuftWidth`.
 - **Kernel:** all that grows by the thousand is a population: trees, rocks, flowers, grass.
-- **Second paths:** one closed: a grass is said one way.
-- **Holes:** a mixture of trees, or of flowers over a small patch; two meadows with bare ground between; a thinner meadow.
+- **Second paths:** one closed: a grass is said one way. One left: the meadow's edge eases, and a sown one's is straight.
+- **Holes:** a list scattered evenly; a mixture of trees, or of flowers over a small patch; two meadows with bare ground between; a
+  thinner meadow; `damping` and `lean` drawn.

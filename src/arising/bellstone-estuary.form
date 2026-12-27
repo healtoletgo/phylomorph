@@ -486,10 +486,14 @@ world {
   // (the water's own surface says where that is).
   // Two dreamed patches (the language's proof; Arising does not draw them yet): the grass round
   // @85°/25m takes none of the wind's push, and round @100°/30m it lies nearly flat.
-  part meadow = grass {
-    where = smoothstep(0m, 50cm, inland(coast.course, 2m))
-    damping = disc(@85°/25m, 5m)
-    lean = 0.9 * disc(@100°/30m, 5m)
+  part meadow = population {
+    of = grass { damping = disc(@85°/25m, 5m); lean = 0.9 * disc(@100°/30m, 5m) }
+    where = inland(coast.course, 2m); edge = 50cm; spacing = 7cm
+  }
+  // The wild flowers, all over it.
+  part wildflowers = population {
+    of = [poppy, buttercup, oxeyeDaisy, cornflower, mallow]; drifts = true
+    where = meadow.where; spacing = 8.95cm; scale = 0.8..1.2
   }
 
   // Two kinds sown over one another in the open grass, and over the wild ones.

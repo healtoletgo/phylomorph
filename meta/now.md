@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after a second grass.
+**Written by** Claude, 2026-12-26, on `main`, after the meadow became a population.
 
 ## The goal
 
@@ -21,10 +21,11 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 **TypeScript it is (Shawn, 2026-12-26):** the language, the page and the drawing. The Rust that works stays.
 Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
 one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
-Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one too: its rings run
+Live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one: its rings run
 through grass as through water. A new build froze his phone; `builds.js` takes turns: 9 s, not 37.
 Step 3 has begun: **`population { of = poppy }`**, and of a grass, up to 4 of each,
-in the file or typed (`meta/design/grasses.md`). **Next, his yes:** the meadow itself (`meta/design/meadow.md`). `damping` is left, by his word.
+in the file or typed (`meta/design/grasses.md`). The meadow is one too, and `grass` is one tuft (`meta/design/meadow.md`).
+**His yes, 26 December, to all of these in order:** glow, lines, halo and matter on top, on every form; land; sky; water; people and seeds; delete the old. `damping` is left, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
@@ -36,8 +37,7 @@ in the file or typed (`meta/design/grasses.md`). **Next, his yes:** the meadow i
 
 ## Waiting for Shawn
 
-
-- Stirs and a touch's rings on his iPhone: the look and the movement (judged in stills only). His benchmark: no slower.
+- Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.
 - Three questions at the end of `/forms/`: a black sun and the day; how one knows what to touch; what a feeling is.

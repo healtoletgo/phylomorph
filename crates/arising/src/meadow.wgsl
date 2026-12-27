@@ -8,9 +8,10 @@ const PX_REF = 0.00104;
 const PIXEL_BLADES = 0.5;
 const FACING_REF = 0.25;
 const DENSITY = 624.0; // blades a square metre: 195 * GRASS_DENSITY (3.2)
-// WILD_SHARE (0.6): the share of the tufts with a wild flower, where they stand thickest and no population is
+// WILD_SHARE: the share of the tufts with a wild flower, where they stand thickest and no population is; WILD_SCALE: the
+// least and the most of their sizes
 const STRAY = 1.3;
-// The kinds of flower are the scene's (grass { flowers }, written here by meadow.rs), SPECIES of them, a list for each thing
+// The kinds of flower are the scene's (its population in drifts, written here by meadow.rs), SPECIES of them, a list for each thing
 // one is told by: neighbours in it mingle, and their mixtures are colours too. PETALS: how many; WIDE: how wide one is for its
 // length; CUP: how far they stand up from flat; ACROSS: the flower's size, of the mean one's (FLOWER_SIZE, metres); INNER: its
 // middle's share of it; its colours, each from one to another. FLOWER_FACE: how much of its square one covers as it is seen.
@@ -79,7 +80,6 @@ struct Kind {
     petals: f32, wide: f32, cup: f32, across: f32, inner: f32, through: f32, middleThrough: f32,
     petalFrom: vec3f, petalTo: vec3f, middleFrom: vec3f, middleTo: vec3f, scale: vec2f,
 }
-const WILD_SCALE = vec2f(0.8, 1.2);
 fn wildKind(i: i32) -> Kind {
     return Kind(PETALS[i], WIDE[i], CUP[i], ACROSS[i], INNER[i], PETAL_THROUGH[i], MIDDLE_THROUGH[i],
         PETAL_FROM[i], PETAL_TO[i], MIDDLE_FROM[i], MIDDLE_TO[i], WILD_SCALE);

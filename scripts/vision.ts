@@ -47,7 +47,6 @@ const against = (source: string, also?: (world: World) => void): string | undefi
     const scene = evaluate(source, {}, PRELUDE);
     const world = worldOf(scene);
     if (world.notDrawn.length > 0) return `nothing draws ${world.notDrawn.join(', ')}`;
-    if (world.stands.length > 1) return `only the first of ${world.stands.length} meadows is drawn`;
     const { refused } = undrawnIn(scene);
     if (refused.length > 0) return refused.join('\n');
     also?.(world);

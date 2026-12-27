@@ -184,9 +184,8 @@ const detail: Section[] = [
 <pre tabindex="0"><code>randomSeed = 7
 part river = river { course = course([@NE/4km, @N/60m, @SW/300m]) }
 part rough = whitewater { from = @N/60m; to = @N/52m; width = 1m }
-part meadow = grass {
-  where = disc(@W/20m, 15m); flowers = [poppy, cornflower]
-}
+part meadow = population { of = grass; where = within(@W/20m, 15m); spacing = 7cm }
+part flowers = population { of = [poppy, cornflower]; drifts = true; where = meadow.where; spacing = 9cm }
 part sun = sun { matter = black }  // and it still gives light
 part memory = thought { about = river; text = "we swam here" }</code></pre>
 <p class="small"><code>@N/60m</code> means 60 metres away, to the north.</p>` +

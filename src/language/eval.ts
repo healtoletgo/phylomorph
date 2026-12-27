@@ -349,6 +349,12 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Color: (v) => v.t === 'color',
   Colors: (v) => v.t === 'colors',
   Form: (v) => v.t === 'obj',
+  Forms: (v) => v.t === 'obj' || (v.t === 'list' && v.items.every((one) => one.t === 'obj')), // one, or a list of them
+};
+/** how to write one, where its name does not say */
+const WRITTEN: Record<string, string> = {
+  Length: 'a number with a unit, like 5000m',
+  Forms: 'a form, or a list of nothing but forms,',
 };
 function checkType(t: TypeRef, v: Value, at: Span): void {
   // (a matter that is of a spot may be a function of it)
@@ -362,7 +368,7 @@ function checkType(t: TypeRef, v: Value, at: Span): void {
       'type-mismatch',
       at,
       `Expected ${t.name}, found ${describe(v)}.`,
-      isOpen(v) ? ROUND : `Write ${t.name === 'Length' ? 'a number with a unit, like 5000m' : `a ${t.name}`} here.`,
+      isOpen(v) ? ROUND : `Write ${WRITTEN[t.name] ?? `a ${t.name}`} here.`,
     );
   }
 }
@@ -867,7 +873,9 @@ function declare(o: Obj, base: Obj, d: Decl, env: Env): void {
           g
             ? `Did you mean "${g}"?`
             : known().some((n) => !bare.members.has(n))
-              ? `Its inputs are ${known().join(', ')}.`
+              ? isGrass(base) && ['where', 'flowers'].includes(d.name)
+                ? GRASS_IS_A_TUFT
+                : `Its inputs are ${known().join(', ')}.`
               : 'It has no inputs: write its name alone, with no { }.',
         );
       }
@@ -1847,7 +1855,8 @@ export interface World {
   /** the populations of flowers */
   beds: Bed[];
   /** every grass stand the scene writes, in the scene's order (`meadow` is the first) */
-  stands: Stand[];
+  /** the flowers that grow over all of the meadow */
+  wild: Drifts | undefined;
 }
 /** the clouds as shares (0 to 1), the wind in metres a second and the bearing it comes from, how much it gusts
  * (a share), and how far one sees, metres */
@@ -1926,17 +1935,24 @@ export interface Bed {
   edge: number;
   scale: [number, number];
 }
-/** one grass stand: `where`, `damping` and `lean` are shares (0..1) painted over the ground, none reading time */
+/** The meadow: the first grass written. `where` is a share (0..1) of the ground; `damping` and `lean` are shares
+ * painted over it, none reading time. */
 export interface Stand {
   path: string;
   height: [number, number];
-  tuftWidth: [number, number];
   number: number;
   matter: PlainMatter;
-  flowers: Flower[];
   where: Node;
+  /** the field it was written with, over 0 where the meadow is */
+  over: Node;
   damping: Node;
   lean: Node;
+}
+/** kinds of flower that grow mingled over the meadow, in drifts; no kinds: none do */
+export interface Drifts {
+  flowers: Flower[];
+  spacing: number;
+  scale: [number, number];
 }
 /**
  * One number per thing (decided: round 6 item 32): a written `number` is used;
@@ -2131,7 +2147,7 @@ function regionsIn(v: Obj, at: Span, path: string): Region[] {
   if (lookup(v, 'level') && !lookup(v, 'where') && !lookup(v, 'shoreline')) return [{ x: 0, z: 0, r: 1e6, on: 'sea' }];
   if (lookup(v, 'of')) {
     const of = given(v, 'of', at);
-    if (of?.t === 'obj' && (isFlower(of) || isGrass(of)))
+    if (of?.t === 'list' || (of?.t === 'obj' && (isFlower(of) || isGrass(of))))
       return patchOf(spreadOf(v, at, wrongIn(v, 'population', path, at)).where);
     const { plants, rocks } = membersOf(v, path, at);
     return [...plants, ...rocks].map(standing);
@@ -2218,6 +2234,11 @@ const flowerForms = new WeakSet<Obj>();
 const isFlower = (v: Obj): boolean => flowerForms.has(v) || (v.base !== null && isFlower(v.base));
 const grassForms = new WeakSet<Obj>();
 const isGrass = (v: Obj): boolean => grassForms.has(v) || (v.base !== null && isGrass(v.base));
+/** (told to whoever writes it as it was until 2026-12-26: a whole meadow, with its flowers) */
+const GRASS_IS_A_TUFT =
+  'A grass is one tuft. Write part meadow = population { of = grass; where = inland(coast.course, 2m); edge = 50cm; ' +
+  'spacing = 7cm } and part wildflowers = population { of = [poppy, cornflower]; drifts = true; ' +
+  'where = meadow.where; spacing = 9cm }.';
 /** whether the scene itself writes a member of a form, and not the prelude */
 const wrote = (v: Obj, n: string): boolean =>
   !library.has(v) && (Boolean(v.members.get(n)?.expr) || (v.base !== null && wrote(v.base, n)));
@@ -2330,21 +2351,32 @@ const endedOf = (m: Matter): Ended => ({ color: lightOf(m.color), transmission: 
 const alike = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** with more, each has patches finer than a far pixel (crates/arising/src/meadow.rs, MOST) */
 const FLOWERS_MOST = 12;
-/** the kinds of flower a stand of grass has */
-function flowersIn(grass: Obj, path: string, at: Span): Flower[] {
-  const wrongList = wrongIn(grass, 'grass', path, at);
-  const list = given(grass, 'flowers', at);
-  if (list?.t !== 'list' || list.items.length > FLOWERS_MOST)
-    return wrongList('flowers', `a list of flowers, at most ${FLOWERS_MOST}`, 'flowers = [poppy, cornflower]');
-  return list.items.map((v, i) =>
-    v.t === 'obj' && isFlower(v)
-      ? flowerOf(v, `${path}.flowers[${i}]`, grass.members.get('flowers')?.span ?? at)
-      : wrongList(
-          'flowers',
-          `each of its flowers made from flower, not ${describe(v)}`,
-          'flowers = [poppy, cornflower]',
-        ),
+/** The kinds a population in drifts is of. Nothing draws a smaller patch yet, so they grow where the meadow does. */
+function driftsOf(v: Obj, list: Value[], meadow: Stand | undefined, path: string, at: Span): Drifts {
+  const wrong = wrongIn(v, 'population', path, at);
+  const eg = 'of = [poppy, cornflower]';
+  if (list.length === 0 || list.length > FLOWERS_MOST)
+    return wrong('of', `one to ${FLOWERS_MOST} kinds of flower in its list`, eg);
+  const drifts = given(v, 'drifts', at);
+  if (drifts?.t !== 'bool' || !drifts.v)
+    return wrong('drifts', 'a list to grow in drifts, for nothing scatters one evenly yet', 'drifts = true');
+  const flowers = list.map((one, i) =>
+    one.t === 'obj' && isFlower(one)
+      ? flowerOf(one, `${path}.of[${i}]`, v.members.get('of')?.span ?? at)
+      : wrong('of', `each in its list made from flower, not ${describe(one)}`, eg),
   );
+  if (!meadow)
+    return wrong('where', 'a meadow to grow in, written before it', 'part meadow = population { of = grass; ... }');
+  if (wrote(v, 'edge')) wrong('edge', 'no edge of its own: it ends as the meadow does', 'it without its edge');
+  const { where, spacing, scale } = spreadOf(v, at, wrong);
+  if (!alike(where, meadow.over))
+    wrong(
+      'where',
+      'to grow where the meadow does, for nothing draws drifts over less yet',
+      `where = ${meadow.path}.where`,
+    );
+  tuftsFor(spacing, 'one flower to a tuft of the grass', wrong);
+  return { flowers, spacing, scale };
 }
 function flowerOf(v: Obj, path: string, own: Span): Flower {
   const wrong = wrongIn(v, 'flower', path, own);
@@ -2394,40 +2426,33 @@ function rangeIn(v: Obj, n: string, at: Span): [number, number] {
     ? [r.lo, r.hi]
     : fail('type-mismatch', at, `"${n}" must be a range, found ${describe(r)}.`, `Write ${n} = 10cm..36cm.`);
 }
-/** what one tuft of a grass is */
-const grassOf = (v: Obj, path: string, at: Span) => ({ height: rangeIn(v, 'height', at), ...bladesOf(v, path, at) });
-function standOf(v: Obj, path: string, at: Span): Stand {
-  const rg = (n: string): [number, number] => rangeIn(v, n, at);
+/** The meadow, from the population that says it: `of`, one tuft of it. */
+function meadowOf(v: Obj, of: Obj, path: string, at: Span): Stand {
+  const wrong = wrongIn(v, 'population', path, at);
+  const { where, spacing, edge } = spreadOf(v, at, wrong);
+  if (Math.abs(spacing - 0.07) > 1e-6)
+    wrong('spacing', 'the meadow to have every tuft, 7 cm apart, for nothing draws it thinner yet', 'spacing = 7cm');
+  if (!(edge > 0)) wrong('edge', 'an edge over 0 m for the meadow', 'edge = 50cm');
   // a share: a field of plain numbers, or a plain number (every place)
   const share = (n: string): Node => {
-    const r = read(v, n, lookup(v, n)?.span ?? at);
-    const sp = lookup(v, n)?.span ?? at;
-    const node =
-      r.t === 'num' && r.dim === 'none'
-        ? flat(r.v)
-        : r.t === 'field' && r.dim === 'none'
-          ? r.node
-          : fail(
-              'dimension-mismatch',
-              sp,
-              `${path}.${n} must be a share (a plain number or a field of plain numbers), found ${describe(r)}.`,
-              n === 'where'
-                ? 'Write smoothstep(0m, 50cm, <a field of lengths>) to make a share of a length.'
-                : 'Write a number from 0 to 1, or a field of them.',
-            );
-    return node;
+    const sp = lookup(of, n)?.span ?? at;
+    const r = read(of, n, sp);
+    if (r.t === 'num' && r.dim === 'none') return flat(r.v);
+    if (r.t === 'field' && r.dim === 'none') return r.node;
+    return fail(
+      'dimension-mismatch',
+      sp,
+      `${path}.of.${n} must be a share (a plain number or a field of plain numbers), found ${describe(r)}.`,
+      'Write a number from 0 to 1, or a field of them.',
+    );
   };
   return {
     path,
-    height: rg('height'),
-    // (read when asked for: not every page draws these, and what nobody asks for is told, straysIn)
-    get tuftWidth() {
-      return rg('tuftWidth');
-    },
     number: numberOf(v, path, at),
-    matter: bladesOf(v, path, at),
-    flowers: flowersIn(v, path, at),
-    where: share('where'),
+    ...tuftOf(v, of, path, at),
+    where: smoothstepOf(0, edge, where),
+    over: where,
+    // (read when asked for: not every page draws these, and what nobody asks for is told, straysIn)
     get damping() {
       return share('damping');
     },
@@ -3116,8 +3141,8 @@ function spreadOf(
     return wrong('scale', 'a range of plain numbers over 0 to scale by', 'scale = 0.7..1.3');
   return { where: where.node, spacing: gap.v, edge: edge.v, scale: [scale.lo, scale.hi] };
 }
-/** a grass sown in the meadow: a tuft of it takes the place of one of the meadow's */
-function sownGrass(v: Obj, of: Obj, name: string, at: Span): NonNullable<Bed['grass']> {
+/** what one tuft of a grass is, the meadow's or one sown in it */
+function tuftOf(v: Obj, of: Obj, name: string, at: Span): Pick<Stand, 'height' | 'matter'> {
   const wrong = wrongIn(of, 'grass', `${name}.of`, at);
   if (wrote(v, 'scale'))
     wrongIn(
@@ -3126,34 +3151,43 @@ function sownGrass(v: Obj, of: Obj, name: string, at: Span): NonNullable<Bed['gr
       name,
       at,
     )('scale', 'no scale: a grass has its range of heights', 'height = 60cm..100cm in the grass');
-  for (const n of ['where', 'number', 'touched'])
+  for (const n of ['number', 'touched'])
     if (wrote(of, n)) wrong(n, `no ${n} of its own: the population has it`, `${n} on the population itself`);
-  if (wrote(of, 'flowers'))
-    wrong(
-      'flowers',
-      'no flowers of its own: the meadow’s grow in it',
-      'a population of flowers over the same where, such as population { of = poppy; ... }',
-    );
-  for (const n of ['damping', 'lean', 'tuftWidth'])
-    if (wrote(of, n)) wrong(n, `no ${n}, which nothing draws yet`, `the grass without its ${n}`);
-  const { height, color, transmission } = grassOf(of, `${name}.of`, at);
+  const height = rangeIn(of, 'height', at);
   if (!(height[0] > 0) || height[1] > GRASS_HIGHEST)
     wrong('height', `a height over 0 and up to ${GRASS_HIGHEST} m`, 'height = 60cm..100cm');
-  return { height, color, transmission };
+  return { height, matter: bladesOf(of, `${name}.of`, at) };
+}
+/** one stands at a tuft of the grass, so they are no closer than those are */
+function tuftsFor(spacing: number, one: string, wrong: ReturnType<typeof wrongIn>): void {
+  if (1 / (spacing ** 2 * TUFTS) > 1) wrong('spacing', `a spacing of 7 cm or more: ${one}`, 'spacing = 20cm');
+}
+/** a grass sown in the meadow: a tuft of it takes the place of one of the meadow's */
+function sownGrass(v: Obj, of: Obj, name: string, at: Span): NonNullable<Bed['grass']> {
+  const { height, matter } = tuftOf(v, of, name, at);
+  return { height, color: matter.color, transmission: matter.transmission };
 }
 /** Adds a population of flowers or of a grass; false: it is of something else. They stand by the tufts of the grass
  * (meadow.wgsl), so nothing is laid here. */
 function addBed(all: Bed[], v: Obj, name: string, at: Span, from: Bed['from']): boolean {
   const of = given(v, 'of', at);
   if (of?.t !== 'obj' || !(isFlower(of) || isGrass(of))) return false;
+  if (wrote(v, 'drifts'))
+    wrongIn(v, 'population', name, at)('drifts', 'a list of kinds to grow in drifts', 'of = [poppy, cornflower]');
   const [sort, one] = isGrass(of)
     ? ['grass', 'one tuft in the place of each']
     : ['flowers', 'one flower to a tuft of the grass'];
   const wrong = wrongIn(v, 'population', name, at);
   const spread = spreadOf(v, at, wrong);
   if (!boxOf(spread.where))
-    wrong('where', 'a field that ends somewhere', 'where = within(@N/100m, 30m), or a sum with one in it');
-  if (1 / (spread.spacing ** 2 * TUFTS) > 1) wrong('spacing', `a spacing of 7 cm or more: ${one}`, 'spacing = 20cm');
+    wrong(
+      'where',
+      isGrass(of)
+        ? 'a field that ends somewhere: the first grass written is the meadow, and this one is sown in it'
+        : 'a field that ends somewhere',
+      'where = within(@N/100m, 30m), or a sum with one in it',
+    );
+  tuftsFor(spread.spacing, one, wrong);
   const same = all.filter((bed) => Boolean(bed.grass) === isGrass(of));
   if (same.length === BEDS_MOST)
     fail(
@@ -3164,6 +3198,34 @@ function addBed(all: Bed[], v: Obj, name: string, at: Span, from: Bed['from']): 
     );
   const kind = isGrass(of) ? { grass: sownGrass(v, of, name, at) } : { flower: flowerOf(of, `${name}.of`, at) };
   all.push({ name, ...kind, from: { x: from.x, z: from.z }, ...spread });
+  return true;
+}
+/** all that grows by the thousand: the meadow, the flowers over all of it, and what is sown in it */
+interface Green {
+  meadow?: Stand;
+  wild?: Drifts;
+  beds: Bed[];
+}
+/** Adds a population of grass or of flowers; false: it is of something else. `alone` refuses one that is carried. */
+function growsIn(
+  green: Green,
+  v: Obj,
+  path: string,
+  at: Span,
+  from: Bed['from'],
+  alone: (what: string) => void,
+): boolean {
+  const of = given(v, 'of', at);
+  if (of?.t === 'list') {
+    alone('a population in drifts');
+    if (green.wild)
+      fail('type-mismatch', at, `"${path}" is a second population in drifts.`, 'Write all their kinds in one list.');
+    green.wild = driftsOf(v, of.items, green.meadow, path, at);
+    return true;
+  }
+  if (green.meadow || of?.t !== 'obj' || !isGrass(of)) return addBed(green.beds, v, path, at, from);
+  alone('the meadow');
+  green.meadow = meadowOf(v, of, path, at);
   return true;
 }
 /** A population writes what it is many `of`. Its members: the thing again, each at its spot and scale. */
@@ -3769,27 +3831,25 @@ function answering(forms: World['forms'], path: string): { form?: string } {
     if (forms.some((one) => one.path === own)) return { form: own };
   return {};
 }
-function notAFlower(v: Obj, path: string, at: Span): void {
-  if (isFlower(v))
-    fail(
-      'type-mismatch',
-      at,
-      `"${path}" is a flower, which grows in grass and not by itself.`,
-      `Write a population of it, as part ${path.split('.').at(-1)} = ` +
-        'population { of = poppy; where = within(@N/20m, 5m); spacing = 30cm }.',
-    );
+/** Refuses a flower or a grass that is no population of them. */
+function notAlone(v: Obj, path: string, at: Span): void {
+  const flower = isFlower(v);
+  if (!flower && !isGrass(v)) return;
+  const [is, where] = flower
+    ? ['a flower, which grows in grass and not by itself', 'within(@N/20m, 5m); spacing = 30cm']
+    : ['one tuft of grass, which does not grow by itself', 'within(@N/20m, 5m); spacing = 7cm'];
+  fail(
+    'type-mismatch',
+    at,
+    `"${path}" is ${is}.`,
+    `Write a population of it, as part ${path.split('.').at(-1)} = ` +
+      `population { of = ${flower ? 'poppy' : 'grass'}; where = ${where} }.`,
+  );
 }
-/** Refuses a sown grass with no meadow to be in, or that lets another share of the light through. */
-function inMeadow(beds: Bed[], meadow: Stand | undefined, at: Span): void {
+/** Refuses a sown grass that lets another share of the light through than the meadow it is in. */
+function inMeadow({ beds, meadow }: Green, at: Span): void {
   for (const { name, grass } of beds) {
-    if (!grass) continue;
-    if (!meadow)
-      fail(
-        'type-mismatch',
-        at,
-        `"${name}" is a grass sown in the meadow, and the scene has none.`,
-        'Write part meadow = grass {} too.',
-      );
+    if (!grass || !meadow) continue; // (the first grass is the meadow, so one that is sown has one)
     if (grass.transmission !== meadow.matter.transmission)
       fail(
         'type-mismatch',
@@ -3827,10 +3887,9 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const forms = formsOf(scene, at);
   const plants: Grown[] = [];
   const populations: World['populations'] = [];
-  const beds: Bed[] = [];
+  const green: Green = { beds: [] };
   const plain = (o: Obj, what: string): PlainMatter => matterIn(o, 'matter', what, at);
   const groundMatter = (): Matter => get(ground, 'matter', 'matter');
-  const stands: Stand[] = [];
   const unread = (o: Obj, path: string, from = EYE): void => {
     for (const n of objParts(o)) {
       const v = read(o, n, at);
@@ -3859,9 +3918,9 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         continue;
       }
       const own = lookup(o, n)?.span ?? at;
-      notAFlower(v, `${path}${n}`, own);
+      notAlone(v, `${path}${n}`, own);
       if (lookup(v, 'of')) {
-        if (addBed(beds, v, `${path}${n}`, own, from)) continue;
+        if (growsIn(green, v, `${path}${n}`, own, from, alone)) continue;
         const laid = membersOf(v, `${path}${n}`, own);
         const its = answering(forms, `${path}${n}`);
         const moved = <T extends Spot>(one: T): T => ({ ...one, ...its, x: one.x + from.x, z: one.z + from.z });
@@ -3869,11 +3928,6 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
         if (many.rocks.length) rocks.push(...rocksOf(many.of, many.rocks, own, groundMatter));
         // (one that laid no rocks is told of as one whose plants have nowhere to stand is)
         if (!many.rocks.length) populations.push({ name: `${path}${n}`, plants: many.plants });
-        continue;
-      }
-      if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
-        alone('a meadow');
-        stands.push(standOf(v, `${path}${n}`, at));
         continue;
       }
       const touch = answering(forms, `${path}${n}`);
@@ -3936,7 +3990,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     at,
   );
   stood.set(scene, { people: peopleForms, rounds: people.map((one) => one.round), sky });
-  inMeadow(beds, stands[0], at);
+  inMeadow(green, at);
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? plain(first, 'A river') : undefined,
     notDrawn,
@@ -3950,9 +4004,9 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     ...standsIn(scene, part, at),
     plants,
     populations,
-    beds,
-    meadow: stands[0],
-    stands,
+    beds: green.beds,
+    meadow: green.meadow,
+    wild: green.wild,
     views,
     scores,
     playing,

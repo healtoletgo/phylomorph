@@ -881,7 +881,7 @@ const parts: Part[] = [
 <div class="sum"><div class="card"><div class="night">${bare('mountain')}</div><p><b>A shape</b></p></div><span>+</span><div class="card"><div class="night">${drawn('swatch', 'gold', 'lines')}</div><p><b>A matter</b></p></div><span>=</span><div class="card"><div class="night">${drawn('mountain', 'gold', 'lines')}</div><p><b>A form</b></p></div></div>
 <p>Today those lines exist twice: in the cracks of the glowing stone, and as the meridians of a person. Each is its own code. Nothing else can have them.</p>
 <p><b>The proposal is to grow one small kernel from the best part of today’s, prove it on the hardest cases, then move every form over and delete the old code as it goes.</b> It should end up simpler, far more expressive, and at least as beautiful. Making it faster is work of its own.</p>
-<p class="small">Status, 26 December 2026: reviewed against the code, and the plan is changed. The first two steps are done. The trial passed, and the meadow is being moved now. There is no separate new kernel: today’s code is being unified in place, one family at a time. The words <i>glow</i>, <i>lines</i> and <i>halo</i> are descriptions, not settled names. The opinions are Claude’s.</p>`,
+<p class="small">Status, 26 December 2026: reviewed against the code, and the plan is changed. The first two steps are done. The trial passed, and the meadow is a population now, as its trees and flowers are. There is no separate new kernel: today’s code is being unified in place, one family at a time. The words <i>glow</i>, <i>lines</i> and <i>halo</i> are descriptions, not settled names. The opinions are Claude’s.</p>`,
       ],
       [
         'review',

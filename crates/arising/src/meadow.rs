@@ -47,20 +47,26 @@ pub(crate) struct Meadow {
     /// the most of the sun that comes through a blade, and through the flowers in the mean
     pub through: f32,
     pub flowers_through: f32,
+    /// the wild flowers' share of the tufts where they are thickest, and the least and the most of their sizes
+    wild: [f32; 3],
     flowers: Vec<Flower>,
 }
 
 impl Meadow {
-    /// `matter`: the grass's colour, display-encoded; `grass`: its blades' height, least and most, and its transmission;
+    /// `matter`: the grass's colour, display-encoded; `grass`: its blades' height, least and most, and its transmission, then
+    /// the wild flowers' share of the tufts and the range of their sizes;
     /// `flowers`: FIELDS of each kind.
     pub fn new(matter: [f32; 3], grass: &[f32], flowers: &[f32]) -> Result<Self, JsError> {
-        let &[low, high, through] = grass else {
-            return Err(crate::input::length("Mountains grass", "3", grass.len()));
+        let &[low, high, through, share, least, most] = grass else {
+            return Err(crate::input::length("Mountains grass", "6", grass.len()));
         };
         crate::input::check(
             "Mountains",
-            &[low, high, through],
-            &["grass height, low", "grass height, high", "grass transmission"],
+            grass,
+            &[
+                "grass height, low", "grass height, high", "grass transmission",
+                "wild flowers' share", "wild flowers' least size", "wild flowers' greatest size",
+            ],
         )?;
         let n = FIELDS.len();
         if !flowers.len().is_multiple_of(n) || flowers.len() > n * MOST {
@@ -95,6 +101,7 @@ impl Meadow {
             tip: TIP,
             through,
             flowers_through: if all > 0. { lets / all } else { 0.9 },
+            wild: [share, least, most],
             flowers,
         })
     }
@@ -120,7 +127,8 @@ impl Meadow {
             format!("const MEADOW_SEED = {seed}u;\nconst MEADOW_ROOT = {};\nconst MEADOW_TIP = {};\n", v(&self.root), v(&self.tip)),
             format!("const MEADOW_COLOUR = {};\nconst MEADOW_HIGH = {:?};\n", v(&self.colour), self.height[1]),
             format!("const MEADOW_THROUGH = {:?};\nconst MEADOW_HIDES = {HIDES:?};\nconst FLOWERS_THROUGH = {:?};\n", self.through, self.flowers_through),
-            format!("const SPECIES = {many};\nconst WILD_SHARE = {:?};\n", if any { 0.6 } else { 0. }),
+            format!("const SPECIES = {many};\nconst WILD_SHARE = {:?};\n", if any { self.wild[0] } else { 0. }),
+            format!("const WILD_SCALE = vec2f({:?}, {:?});\n", self.wild[1], self.wild[2]),
             format!("const FLOWER_SIZE = {size:?};\nconst FLOWER_FACE = {:?};\nconst FACES = {FACES:?};\n", FACES * covers),
             number("PETALS", 0),
             number("WIDE", 1),

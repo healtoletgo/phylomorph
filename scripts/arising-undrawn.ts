@@ -4,7 +4,7 @@ import type { Obj } from '../src/language/eval.ts';
 
 /** What the scene keeps for later: said each time it is compiled, and not refused. They are the meadow's two dreamed
  * patches, which only Bedrock drew. */
-const LATER = ['meadow.damping', 'meadow.lean'];
+const LATER = ['meadow.of.damping', 'meadow.of.lean'];
 
 /** `notes`: what waits to be drawn; `refused`: the rest that isn't drawn, with what to write. Asked when all that is
  * drawn has been read. */

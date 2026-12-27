@@ -1,8 +1,10 @@
 // The estuary as the Eye's shaders read it (src/arising/bellstone-estuary.json), from the authored scene,
 // src/arising/bellstone-estuary.form.
 // `npm run arising` writes it anew each time: change the scene, never the JSON. Parameters and control geometry only.
+
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { shareOf } from '../src/arising/beds.ts';
 import { bedDrawn, flowerDrawn } from '../src/arising/drawn.ts';
 import { DU, NT, NU, R0 } from '../src/arising/grid.ts';
 import { lookup, type Obj, read, worldOf } from '../src/language/eval.ts';
@@ -124,13 +126,6 @@ const pins = groups(controls.k, 4).map(([x, z, correction, radius]) => {
   return { ...authored, correction, radius };
 });
 const { weather, opening, growth, moons, notDrawn } = world;
-const [first, ...others] = world.stands.map((one) => one.path);
-if (others.length)
-  throw new Error(
-    `${source}: Arising draws one meadow, ${first}, and would leave out ${others.join(', ')}. ` +
-      'Sow each other one in it: ' +
-      'population { of = grass { height = 60cm..100cm }; where = within(@N/20m, 5m); spacing = 7cm }.',
-  );
 if (notDrawn.length)
   throw new Error(
     `${source}: nothing draws ${notDrawn.join(', ')}. Take it out, or make it from a form the prelude has.`,
@@ -183,7 +178,9 @@ const fixture = {
     height: meadow.height,
     where: meadow.where,
     transmission: meadow.matter.transmission,
-    flowers: meadow.flowers.map(flowerDrawn),
+    flowers: world.wild?.flowers.map(flowerDrawn) ?? [],
+    // (how thick the flowers grow where they are thickest, as a share of the tufts, and of what sizes)
+    wild: world.wild ? [Number(shareOf(world.wild).toFixed(3)), ...world.wild.scale] : [0, 1, 1],
     beds: world.beds.map(bedDrawn),
   },
   primarySummit: 'summit',
