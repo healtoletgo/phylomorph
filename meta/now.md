@@ -24,7 +24,7 @@ one thing, painted and not simulated, on everything. The design and its steps: *
 Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one too: its rings run
 through grass as through water. A new build froze his phone; `builds.js` takes turns: 9 s, not 37.
 Step 3 has begun: **`population { of = poppy }`**, and of a grass, up to 4 of each,
-in the file or typed (`meta/design/grasses.md`). **Next, if he says yes:** the meadow itself said so. `damping` is left, by his word.
+in the file or typed (`meta/design/grasses.md`). **Next, his yes:** the meadow itself (`meta/design/meadow.md`). `damping` is left, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
@@ -36,8 +36,7 @@ in the file or typed (`meta/design/grasses.md`). **Next, if he says yes:** the m
 
 ## Waiting for Shawn
 
-- The meadow itself as a population of grass (`grasses.md`, “Considered”)? Orin and I say yes.
-- `featherGrass` at 97°: keep it?
+
 - Stirs and a touch's rings on his iPhone: the look and the movement (judged in stills only). His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

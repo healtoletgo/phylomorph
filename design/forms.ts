@@ -69,7 +69,7 @@ const PROPERTIES: [group: string, rows: [name: string, marks: string][]][] = [
   [
     'Where and how big',
     [
-      ['A place', 'yyyynppypcncyc'],
+      ['A place', 'yyyynppyycncyc'],
       ['A height in the air', 'cccpnccncynycc'],
       ['A size', 'yyppnypyycnccn'],
       ['A way it faces', 'ccycnnncccnpcn'],
@@ -107,11 +107,11 @@ const PROPERTIES: [group: string, rows: [name: string, marks: string][]][] = [
   [
     'What can happen to it',
     [
-      ['Answer a touch', 'yyyyccccccccyn'],
-      ['Become something else', 'yyypypycyycccc'],
-      ['Be attended to', 'ccycccccyycccc'],
+      ['Answer a touch', 'yyyycyyyycccyn'],
+      ['Become something else', 'yyypypypyycccc'],
+      ['Be attended to', 'yyyycyyyyycccc'],
       ['Change during a score', 'cppccccppppycc'],
-      ['Be added while it runs', 'yycycccccccccc'],
+      ['Be added while it runs', 'yycycccyyccccc'],
       ['Make its own sound', 'ccpcncccnccccy'],
       ['Be drawn in its own style', 'cccccccccccccn'],
     ],
@@ -213,7 +213,12 @@ const inFull: Section[] = [
             'A height, a tuft, a count of petals',
             'Drawn by the hundred thousand',
           ],
-          ['<b>Population</b>', 'Wherever a rule says so', 'Another form, many times', 'Takes rocks and plants only'],
+          [
+            '<b>Population</b>',
+            'Wherever a rule says so',
+            'Another form, many times',
+            'Takes rocks, plants, flowers and grasses',
+          ],
           [
             '<b>Sun</b>, <b>moon</b>, <b>stars</b>',
             'Worked out from the date, hour and latitude',
@@ -876,7 +881,7 @@ const parts: Part[] = [
 <div class="sum"><div class="card"><div class="night">${bare('mountain')}</div><p><b>A shape</b></p></div><span>+</span><div class="card"><div class="night">${drawn('swatch', 'gold', 'lines')}</div><p><b>A matter</b></p></div><span>=</span><div class="card"><div class="night">${drawn('mountain', 'gold', 'lines')}</div><p><b>A form</b></p></div></div>
 <p>Today those lines exist twice: in the cracks of the glowing stone, and as the meridians of a person. Each is its own code. Nothing else can have them.</p>
 <p><b>The proposal is to grow one small kernel from the best part of today’s, prove it on the hardest cases, then move every form over and delete the old code as it goes.</b> It should end up simpler, far more expressive, and at least as beautiful. Making it faster is work of its own.</p>
-<p class="small">Status, 26 December 2026: reviewed against the code, and the plan is changed. The first two steps are done. The trial has a yes and is being designed. The new kernel isn’t built. The words <i>glow</i>, <i>lines</i> and <i>halo</i> are descriptions, not settled names. The opinions are Claude’s.</p>`,
+<p class="small">Status, 26 December 2026: reviewed against the code, and the plan is changed. The first two steps are done. The trial passed, and the meadow is being moved now. There is no separate new kernel: today’s code is being unified in place, one family at a time. The words <i>glow</i>, <i>lines</i> and <i>halo</i> are descriptions, not settled names. The opinions are Claude’s.</p>`,
       ],
       [
         'review',
@@ -1093,9 +1098,9 @@ ${fold('What each gives you, and its consequences', full('share'))}${fold('What 
         'plan',
         'Six steps',
         `<p>Changed after the review. The first two make things simpler today, and need no new kernel.</p><ol class="road"><li><b>Clear the ground</b><p>Mend what fails without a word. Refuse what isn’t drawn. Take out dead code.</p><p class="done">Live. The older demos are kept as they were last built, and Arising shares no code with them.</p></li>
-<li><b>Make one list of forms</b><p>Every form says where it is. Touch, attention and becoming all use that.</p><p class="done">Live. The river, a hill or one birch can say what a touch of it does, and attention can rest on any of them. The meadow, the coast and white water can’t be touched yet.</p></li>
+<li><b>Make one list of forms</b><p>Every form says where it is. Touch, attention and becoming all use that.</p><p class="done">Live. The river, a hill or one birch can say what a touch of it does, and attention can rest on any of them. The scene’s own meadow, the coast and white water can’t be touched yet.</p></li>
 <li><b>Set the bar</b><p>A benchmark on the iPhone, and still views to hold it to. The forms that nothing times yet get timed.</p><p class="done">Done when any change can be held against it.</p></li>
-<li><b>Try to break the idea</b><p>One birch in the wind, from near to far. It has its yes, and its limits are set.</p><p class="done">Done when it is as beautiful and as fast, with less code, or we know why it can’t be.</p></li>
+<li><b>Try to break the idea</b><p>One birch in the wind, from near to far. It passed on this Mac and on the iPhone: what plants, rocks and people are of is now said in the language.</p><p class="done">Done when it is as beautiful and as fast, with less code, or we know why it can’t be.</p></li>
 <li><b>Move the forms over</b><p>One family at a time, the slowest first. Each move deletes the old way in the same change.</p><p class="done">Done when nothing is drawn by the old code.</p></li>
 <li><b>Delete the rest</b><p>And everything that only it needed.</p><p class="done">Done when there is one of everything.</p></li></ol>`,
       ],
