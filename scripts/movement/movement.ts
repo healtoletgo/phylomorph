@@ -15,7 +15,7 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
     },
   },
   read: {
-    does: 'read a source’s files into takes: cmu',
+    does: 'read a source’s files into takes: cmu, stances',
     run: readAll,
   },
 };

@@ -34,3 +34,42 @@ function cmu(): Layout {
   return { unit: 0.0254 / 0.45, skip: 1, at };
 }
 export const LAYOUTS = { cmu: cmu() } satisfies Record<string, Layout>;
+
+/** Where labelled places (markers, or segments and the tips of their axes: c3d.py) have the points of a body. */
+export interface Marks {
+  up: 'y' | 'z';
+  /** each point is so much of one label and so much of another, the shares adding to one */
+  at: Partial<Record<Point, readonly (readonly [label: string, share: number])[]>>;
+  /** the points that are not simply a joint the file has */
+  worked: readonly Point[];
+}
+/** Theia's segments: each begins at its joint, with z back along the limb, y forward and x to the right (measured on the files) */
+function theia(): Marks {
+  const from = (name: string) => [[`${name}_4X4.o`, 1]] as const;
+  /** so many metres along a segment's axes from its origin */
+  const off = (name: string, x: number, z: number) =>
+    [
+      [`${name}_4X4.o`, 1 - x - z],
+      [`${name}_4X4.x`, x],
+      [`${name}_4X4.z`, z],
+    ] as const;
+  const at: Marks['at'] = { head: off('head', 0, 0.08), neck: from('head') };
+  for (const side of SIDES) {
+    const s = side === 'L' ? 'l' : 'r';
+    const thumb = side === 'L' ? -1 : 1;
+    Object.assign(at, {
+      [`shoulder.${side}`]: from(`${s}_uarm`),
+      [`elbow.${side}`]: from(`${s}_larm`),
+      [`wrist.${side}`]: from(`${s}_hand`),
+      [`knuckle.index.${side}`]: off(`${s}_hand`, 0.03 * thumb, -0.08),
+      [`knuckle.little.${side}`]: off(`${s}_hand`, -0.03 * thumb, -0.07),
+      [`hip.${side}`]: from(`${s}_thigh`),
+      [`knee.${side}`]: from(`${s}_shank`),
+      [`ankle.${side}`]: from(`${s}_foot`),
+      [`toe.${side}`]: from(`${s}_toes`),
+    });
+  }
+  const worked = SIDES.flatMap((side): Point[] => [`knuckle.index.${side}`, `knuckle.little.${side}`]);
+  return { up: 'z', at, worked: ['head', ...worked] };
+}
+export const MARKS = { theia: theia() } satisfies Record<string, Marks>;

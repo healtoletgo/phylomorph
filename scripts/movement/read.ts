@@ -1,38 +1,89 @@
 // Read the files of a source into takes, several at once. A file that cannot be read is named with its reason, the others go on, and
 // the command fails.
-import { fork } from 'node:child_process';
+import { execFileSync, fork } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kept } from './kept.ts';
-import { LAYOUTS } from './layouts.ts';
+import { LAYOUTS, MARKS } from './layouts.ts';
 import { takeOfBvh } from './read-bvh.ts';
+import { takesOfC3d } from './read-c3d.ts';
 import { DATABASES } from './sources.ts';
 import { believable, type Take } from './take.ts';
 
 const AT_ONCE = 4;
 const SELF = fileURLToPath(import.meta.url);
 
+type Read = { name: string; take?: Take; error?: Error };
 interface Reader {
   /** the names of the takes there are */
   names: () => string[];
-  read: (name: string) => Take;
+  read: (names: string[]) => AsyncIterable<Read> | Iterable<Read>;
 }
+const sumOf = (source: string, name: string): string => {
+  const sum = (JSON.parse(fs.readFileSync(new URL('fetched.json', import.meta.url), 'utf8')) as Record<string, string>)[
+    `${source}/${name}`
+  ];
+  if (!sum) throw new Error(`${source}/${name} is not fetched. Run movement.ts fetch ${source}.`);
+  return sum;
+};
+/** the files in a zip, without what a Mac adds */
+const inside = (zip: string): string[] =>
+  execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8', maxBuffer: 1 << 28 })
+    .split('\n')
+    .filter((name) => name && !name.endsWith('/') && !name.includes('__MACOSX'));
 function cmu(): Reader {
   const { page, licence, credit, files } = DATABASES.cmu;
   const index = fs.readFileSync(kept('cmu', 'index.txt'), 'utf8');
   const says = new Map([...index.matchAll(/^(\d+_\d+)\s+(.+?)\s*$/gm)].map(([, id, words]) => [id, words]));
   return {
     names: () => files.map((file) => file.name).filter((name) => name.endsWith('.bvh')),
-    read(name) {
-      const id = name.replace('.bvh', '');
-      return takeOfBvh(fs.readFileSync(kept('cmu', name)), LAYOUTS.cmu, {
-        ...{ name: `cmu ${id}`, person: `cmu ${id.split('_')[0]}`, says: says.get(id) ?? '' },
-        source: { url: page, licence, credit },
-      });
+    *read(names) {
+      for (const name of names) {
+        const id = name.replace('.bvh', '');
+        try {
+          const take = takeOfBvh(fs.readFileSync(kept('cmu', name)), LAYOUTS.cmu, {
+            ...{ name: `cmu ${id}`, person: `cmu ${id.split('_')[0]}`, says: says.get(id) ?? '' },
+            source: { url: page, licence, credit },
+          });
+          yield { name, take };
+        } catch (error) {
+          yield { name, error: error as Error };
+        }
+      }
     },
   };
 }
-const READERS: Record<string, () => Reader> = { cmu };
+const STANCE: Record<string, string> = {
+  ZEN: 'zenkutsu-dachi',
+  KUK: 'kokutsu-dachi',
+  KOK: 'kokutsu-dachi',
+  KIB: 'kiba-dachi',
+};
+function stances(): Reader {
+  const { page, licence, credit } = DATABASES.stances;
+  const file = 'KDS_kinematic_raw_c3d.zip';
+  const zip = kept('stances', file);
+  const source = { url: page, licence, credit, sha256: sumOf('stances', file) };
+  return {
+    // (many trials are in the zip twice, in their own folder and in one of all)
+    names: () => [
+      ...new Map(
+        inside(zip)
+          .filter((name) => name.endsWith('_pose_filt_0.c3d'))
+          .map((name) => [path.basename(name), name]),
+      ).values(),
+    ],
+    read: (names) =>
+      takesOfC3d(zip, names, MARKS.theia, (name) => {
+        const [who, base, trial] = path.basename(name).split('_') as [string, string, string];
+        const stance = STANCE[base];
+        const says = stance ? `${stance}, gyaku-tsuki (reverse punch)` : 'standing still, for reference';
+        return { name: `stances ${who} ${base} ${trial}`, person: `stances ${who}`, says, source };
+      }),
+  };
+}
+const READERS: Record<string, () => Reader> = { cmu, stances };
 export const takeFile = (source: string, name: string): string =>
   kept('takes', source, `${name.replace(/\.\w+$/, '').replaceAll('/', ' ')}.json`);
 
@@ -62,21 +113,19 @@ export async function readAll(sources: string[]): Promise<void> {
 if (process.argv[1] === SELF) {
   const [source, part] = process.argv.slice(2) as [string, string];
   const reader = (READERS[source] as () => Reader)();
-  for (const [i, name] of reader.names().entries()) {
-    if (i % AT_ONCE !== Number(part)) continue;
-    try {
-      const to = takeFile(source, name);
-      const { take, out } = believable(reader.read(name));
-      for (const [what, frames] of out)
-        process.stdout.write(`${take.name}: ${what} not believed in ${frames} of ${take.times.length} frames\n`);
-      fs.writeFileSync(
-        `${to}.part`,
-        JSON.stringify(take, (_, x) => (typeof x === 'number' ? Math.round(x * 1e5) / 1e5 : x)),
-      );
-      fs.renameSync(`${to}.part`, to);
-    } catch (error) {
-      process.stderr.write(`${source} ${name}: ${error instanceof Error ? error.message : String(error)}\n`);
+  const mine = reader.names().filter((_, i) => i % AT_ONCE === Number(part));
+  for await (const { name, take: whole, error } of reader.read(mine)) {
+    if (!whole) {
+      process.stderr.write(`${source} ${name}: ${error?.message}\n`);
       process.exitCode = 1;
+      continue;
     }
+    const to = takeFile(source, path.basename(name));
+    const { take, out } = believable(whole);
+    for (const [what, frames] of out)
+      process.stdout.write(`${take.name}: ${what} not believed in ${frames} of ${take.times.length} frames\n`);
+    const short = (_: string, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e5) / 1e5 : x);
+    fs.writeFileSync(`${to}.part`, JSON.stringify(take, short));
+    fs.renameSync(`${to}.part`, to);
   }
 }
