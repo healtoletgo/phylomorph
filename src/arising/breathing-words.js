@@ -54,14 +54,20 @@ export function createWords(processes) {
       spoken.textContent = text;
     },
     tell() {
-      const now = processes().going().map(processes().stage).findLast(Boolean);
+      // (a breath is said where attention is guided by it, or a drop shows it; led by itself, it is only heard)
+      const now = processes()
+        .going()
+        .map((one) => ({ ...processes().stage(one), guides: one.needs.includes('light') }))
+        .findLast(({ doing, drop, guides }) => doing && (drop || guides));
       const line = now ? SAID[now.doing] : '';
 
       const noted = performance.now() - note.at < 5000 ? note.text : '';
-      const next = ['in', 'out'].includes(now?.doing) ? `${line} · ${now.breath + 1} of ${now.count}` : line;
+      const next = ['in', 'out'].includes(now?.doing)
+        ? [line, [now.breath + 1, now.count].filter(Boolean).join(' of ')].join(' · ')
+        : line;
       button.textContent = breathing() ? 'Stop breathing' : 'Breathe';
       const shown = noted || next;
-      // (these breaths are seen in a drop, and said only to whoever can't see it; an attending has no drop)
+      // (these breaths are seen in a drop, and said only to whoever can't see it; attention has no drop)
       words.className = now?.drop && !noted ? 'spoken' : 'breathing-words';
       if (shown !== told) {
         told = shown;

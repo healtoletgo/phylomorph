@@ -1101,14 +1101,23 @@ let breath = object {
   input inhale: Time = 4s
   input exhale: Time = 6s
 }
-// An attending: attention rests on one thing after another, so many breaths on each. on: people, the sun, the moon, the
-// stars, the flowers, and views the world lists.
-let attending = object {
+// Attention: it rests on one form, and the view turns there, until another takes it or its score is over. Its light
+// follows the scene's breath. on: a person, the sun, the moon, the stars, the flowers, a form with a place, or a view
+// the world lists.
+let attention = object {
   input name: Text
+  input on: Form
+}
+// An attending: attention rests on one form after another, so many breaths on each.
+let attending = score {
   input on: List
   input breaths: Number = 1
   input inhale: Time = 4s
   input exhale: Time = 6s
+  contents = [
+    breath { inhale = inhale; exhale = exhale },
+    each(count(on), (i) => [attention { on = on[i] }, silence { duration = breaths * (inhale + exhale) }]),
+  ]
 }
 // A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
 // share of a circle, which closes once the last is laid.

@@ -460,12 +460,12 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         const land = terrain.height(east, north) - terrain.height(0, 0) - clearance;
         const met = touched({ ...world, people: peopleNow() }, [east, up - land, north]);
         if (met) {
-          made.attention?.feel(way, shows, met.size, met.person);
+          made.light?.feel(way, shows, met.size, met.person);
           return { owner: met.name, distance: shows, form: answers.formOf(met.thing), at: [east, up, north] };
         }
       }
       const wet = made.water?.meets(way, distance) ?? null;
-      made.attention?.rest(way, distance, wet === null);
+      made.light?.rest(way, distance, wet === null);
       const there = wet ?? { owner: distance ? 'Land' : 'Sky', distance };
       if (!there.distance) return there;
       const at = way.map((n) => n * there.distance);
@@ -481,7 +481,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     /** Nothing is selected now. */
     unselect: () => {
       selected++;
-      made.attention?.clear();
+      made.light?.clear();
     },
     /** where there is room for a thing a line adds, and how it is seen (room.js) */
     room: createRoom({

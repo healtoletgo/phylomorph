@@ -123,7 +123,7 @@ export async function createAttention(context, { still, clock }) {
     wave = { from: way.map((x) => x * distance), began: clock(), long, far, size };
   };
   return {
-    name: 'attention',
+    name: 'light',
     prepare() {
       const now = clock();
       const step = still() ? 1 : Math.min(0.1, Math.max(0, now - at)) / COMES;

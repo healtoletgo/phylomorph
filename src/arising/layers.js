@@ -69,7 +69,7 @@ const AFTER = [
  */
 export function createLayers(target, gone) {
   /** those laid, by name; not the menus, which are many
-   * @type {{[name: string]: any, plants?: any, water?: any, attention?: any, within?: any, becoming?: any}} */
+   * @type {{[name: string]: any, plants?: any, water?: any, light?: any, within?: any, becoming?: any}} */
   const made = {};
   /** when each layer that shows as the scene opens was made, ms from the page's start @type {Record<string, number>} */
   const came = {};

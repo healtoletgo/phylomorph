@@ -17,12 +17,12 @@ const LASTS = {
   passing: 'beside',
   breath: 'beside',
   circle: 'beside',
+  attention: 'beside',
   heart: 'beside',
   silence: ({ duration }) => duration,
   words: ({ duration }) => duration,
   // (none, unless it is given one: what only sets how things are holds nothing up)
   change: (_, { duration = 0 }) => duration,
-  attending: ({ on, breaths, inhale, exhale }) => on.length * breaths * (inhale + exhale),
   walking: ({ count, interval }) => count * interval,
   becoming: (of) => of.duration ?? becomes(of),
 };

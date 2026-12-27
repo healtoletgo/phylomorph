@@ -103,6 +103,15 @@ export const createLed = ({ breathSound, volume }) => ({
   /** @param {{inhale: number, exhale: number}} of */
   begin({ inhale, exhale }, _state, _view, with_) {
     let over = false;
+    const { time, until = Infinity } = with_;
+    const each = inhale + exhale;
+    /** how many there are till its score is over (undefined: there is no end) */
+    const count = until === Infinity ? undefined : Math.max(1, Math.round(until / each));
+    /** which one it is, and whether in or out */
+    function stage() {
+      const t = time.now();
+      return over ? null : { doing: t % each < inhale ? 'in' : 'out', breath: Math.floor(t / each), count };
+    }
     const sound = breathSound.begin({ count: Infinity, inhale, exhale }, 0, with_);
     const end = () => {
       if (!over) sound.end();
@@ -110,7 +119,11 @@ export const createLed = ({ breathSound, volume }) => ({
     };
     return {
       ...{ moving: () => !over, stop: end, end, pause: sound.pause, resume: sound.resume },
-      progress: () => `a breath of ${inhale + exhale} s`,
+      stage,
+      progress() {
+        const at = stage();
+        return at && count ? `breath ${Math.min(count, at.breath + 1)} of ${count}` : `a breath of ${each} s`;
+      },
     };
   },
 });

@@ -220,6 +220,14 @@ export function clockOf(leaf, lengthOf, seed = 0) {
         part && (part.ends === null || now < part.ends) ? [told(part)] : [],
       );
     },
+    /** The next of its kind to begin after a part, or null. @param {Part} part @returns {Part | null} */
+    next({ leaf: its, began }) {
+      const selected = select(laid, (other) => kindOf(other) === kindOf(its));
+      if (!selected) return null;
+      for (const part of begun(selected, 0, null, fine(began, 'began') + 1, Infinity))
+        if (typeof part !== 'number') return told(part);
+      return null;
+    },
     /** The leaves that may still begin at a time or after it, each once. @returns {Leaf[]} */
     left: (/** @type {number} */ time) => [...new Set(left(laid, 0, fine(time, 'left')))],
     /** What begins from a time up to, and not at, another: in order, and each once however the time is cut. It is asked one by

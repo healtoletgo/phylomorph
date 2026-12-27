@@ -72,6 +72,23 @@ what fills has no end (`forever` is another name for `fill`). What is left out, 
 | Changing a part inside | by hand; the list then becomes a copy, whose parts still follow the library's | give the part a name (`part rest = …`) or an `input`; the list stays shared. Otherwise write the list again |
 | Adding a part to an inherited list | insert it; the list then becomes a copy | `contents = [contents, bell {}]`: all it had, and a bell. The list stays shared. A list in a list is read in its place |
 
+## `attending` is a score too
+
+*Built, 27 December, after Orin's review.* An attending was three things at once: a breath that is led, a time, and a light that rests on each form in turn. The first two were parts
+already. So there is one new part, `attention { on = river }`, and `attending` is a score of the library, written as before:
+
+`[breath {…}, each(count(on), (i) => [attention { on = on[i] }, silence { duration = breaths * (inhale + exhale) }])]`
+
+1. **`attention` is a part beside others:** it takes no time, and rests until the next one, or until its score is over. So the light can stay while a bell rings, or rest for `2min..5min`, or go
+   round while a circle is laid.
+2. **It follows the scene's one breath,** led or the person's own, so it needs no breath beside it.
+3. **What is out of sight keeps its time.** The breath goes on with no light, and the page says why. This is judged when its turn comes, not at the press. With everything out of
+   sight an attending still begins, as a breath; before, it did not begin.
+4. **A selection takes the light, and the breath goes on.** An attending used to end.
+5. **The breath says which it is,** of the whole: “2 of 15”; with no end, only “2”. A breath led with no light and no drop is still only heard.
+6. **While attention rests, a bell neither lights nor turns the view.** In general: a part that only uses the light leaves it to one that needs it.
+7. Two that rest at once, in `together`, are refused: there is one light.
+
 ## What stays
 
 `score`, `silence`, `bell`, `breath` and `heart` are the pieces. `becoming` is the one transformation. `passing` has a rate and no end, which `moment` has not.

@@ -64,9 +64,10 @@ test('leaves that say what they may', () => {
     withLeaf(leaf);
 });
 test('an attending takes only what has a place', () => {
-  for (const on of ['', 'circle', '"sun"', 'growth { name = "g"; grown = 1 }'])
-    refused(`attending { name = "A"; on = [${on}] }`, /a list of one form or more/);
-  refused('attending { name = "A"; on = [sun]; breaths = 0.5 }', /"breaths" to be a whole number/);
+  refused('attending { name = "A"; on = [] }', /one form or more in "on"/);
+  for (const on of ['circle', 'growth { name = "g"; grown = 1 }'])
+    refused(`attending { name = "A"; on = [${on}] }`, /one form to rest on/);
+  refused('attending { name = "A"; on = ["sun"] }', /Expected Form/);
   refused('attending { name = "A"; on = [person { where = @N/4m }] }', /stands nowhere/);
   refused('attending { name = "A"; on = [view { name = "X"; pan = 3°; tilt = 0°; fov = 20° }] }', /does not list/);
 });
@@ -74,7 +75,7 @@ test('words say something, and a becoming changes something', () => {
   refused('becoming { name = "A"; from = sun; to = words { text = " " } }', /words that say something/);
   refused('becoming { name = "A"; from = words { text = "a" }; to = words { text = "a" } }', /become what it is/);
   refused('becoming { name = "A"; from = someone; to = someone }', /become what it is/);
-  refused('attending { name = "A"; on = [words { text = "a" }] }', /a list of one form or more/);
+  refused('attending { name = "A"; on = [words { text = "a" }] }', /one form to rest on/);
   refused('bell { name = "A"; count = 3 }', /no input "count"/);
 });
 test('anything with a place can become another thing', () => {
@@ -350,4 +351,20 @@ test('a score made from another can keep its parts and add to them', () => {
   assert.equal(partsOf('[silence { duration = 5s }, contents]'), 'silence bell silence bell');
   assert.equal(partsOf('[contents, [heart {}, [bell {}]]]'), 'bell silence bell heart bell');
   assert.throws(() => partsOf('[[]]'), /one leaf or more/);
+});
+
+test('attention rests on one form until the next, for as long as the score says', () => {
+  const [one] = withLeaf('north', '', 'scores = [attending { name = "A"; on = [someone, north]; breaths = 2 }]').scores
+    .here;
+  const clock = clockOf(one, lengthOf);
+  assert.equal(clock.length, 40);
+  const [first, second] = [...clock.between(0, 100)].filter(({ leaf }) => 'attention' in leaf);
+  assert.deepEqual([first.began, second.began, clock.next(first)?.began, clock.next(second)], [0, 20, 20, null]);
+  // over a repeat, the next is the next round's
+  const round = { score: { contents: one.score.contents, repeat: 'fill' } };
+  assert.equal(clockOf(round, lengthOf).next({ ...second })?.began, 40);
+  refused(
+    'score { name = "A"; together = true; contents = [attention { on = sun }, attention { on = moon }] }',
+    /two of them give "attention"/,
+  );
 });

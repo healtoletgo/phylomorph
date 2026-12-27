@@ -61,8 +61,8 @@ function page(t, still, hour) {
     },
   });
   play.add({
-    // (what attends to the stars asks what hour it is, and there are none by day)
-    attending: {
+    // (what is played asks what hour it is)
+    walking: {
       ...{ needs: ['breath'], uses: [] },
       begin(_of, state) {
         given.push(state.hour);
@@ -100,7 +100,7 @@ for (const still of [false, true]) {
   });
   test(`${how}: what follows a written hour begins at that hour`, (t) => {
     const one = page(t, still, 12);
-    one.begin([midnight, { attending: { on: ['stars'], breaths: 1, inhale: 4, exhale: 6 } }]);
+    one.begin([midnight, { walking: { count: 1, interval: 10 } }]);
     one.pass(10);
     assert.equal(one.given.length, 1);
     assert.ok(near(one.given[0], 0), `it was told ${one.given[0]}`);

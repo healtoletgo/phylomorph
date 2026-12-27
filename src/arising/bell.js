@@ -58,7 +58,7 @@ export function createBell(_context, { clock, still, layer, sounds, volume, send
         struckAt = clock() - late;
         // (one struck while the page was out of sight has rung, and its ring has gone)
         if (late < LATE) sendRings(stone, STIRS);
-        if (late < LATE && !still() && lit()) layer('attention').runOut(way, distance, RING.far, RING.long);
+        if (late < LATE && !still() && lit()) layer('light').runOut(way, distance, RING.far, RING.long);
       }
       const since = clock() - struckAt;
       if (since > long(pitch)) return end();
@@ -68,12 +68,12 @@ export function createBell(_context, { clock, still, layer, sounds, volume, send
       }
       const bloom = Math.min(1, since / 0.12) * Math.exp(-since / 2.6);
       // (of bells that ring at once, the light is on the last struck)
-      if (lit() && ringingLast() === one) layer('attention').lead({ way, distance, wide: 1.1, solid: false }, bloom);
+      if (lit() && ringingLast() === one) layer('light').lead({ way, distance, wide: 1.1, solid: false }, bloom);
     }
     function end() {
       bells.delete(one);
       sound.end();
-      if (lit() && !ringingLast()) layer('attention').clear();
+      if (lit() && !ringingLast()) layer('light').clear();
     }
     const one = {
       sound,

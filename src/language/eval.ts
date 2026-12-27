@@ -2086,7 +2086,7 @@ type Given =
   | { silence: { duration: Length } }
   | { score: Played }
   | { heart: { interval: number; variability: number; coherence: number } }
-  | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
+  | { attention: { on: Attended } }
   /** (laid by the breaths beside it: arising/circled.js) */
   | { circle: Record<string, never> }
   | { plant: Opening };
@@ -2221,7 +2221,7 @@ const PIECES = ['strand', 'shoot'] as const;
 /** what a plant is drawn as: the prelude's forms, by the form itself */
 const pieceForms = new WeakMap<Obj, (typeof PIECES)[number]>();
 /** the prelude's forms a leaf may be, by the form itself, beside what gives other values (values.js) */
-const LEAVES = ['becoming', 'walking', 'bell', 'attending', 'passing', 'heart', 'breath', 'silence', 'score'] as const;
+const LEAVES = ['becoming', 'walking', 'bell', 'attention', 'passing', 'heart', 'breath', 'silence', 'score'] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
 const NAMED = {
   ...{ sun: 'placed', moon: 'placed', stars: 'placed', flowers: 'placed' },
@@ -3833,6 +3833,10 @@ const flatly = (l: List): Value[] => l.items.flatMap((item) => (item.t === 'list
 function scoreOf(v: Obj, path: string, at: Span, wrong: ReturnType<typeof wrongIn>): Played {
   const eg = 'contents = [bell {}, silence { duration = 30s }]';
   const [list, repeat] = [given(v, 'contents', at), given(v, 'repeat', at)];
+  for (const n of memberNames(v)) {
+    const own = n !== 'contents' && lookup(v, n)?.kind === 'input' ? given(v, n, at) : undefined;
+    if (own?.t === 'list' && !own.items.length) return wrong(n, `one form or more in "${n}"`, `${n} = [river]`);
+  }
   const items = list?.t === 'list' ? flatly(list) : [];
   if (!items.length) return wrong('contents', 'one leaf or more', eg);
   const contents = items.map((item, i): Part => {
@@ -3868,7 +3872,9 @@ const gives = (part: Part): string[] =>
     ? Object.keys(part.change).filter((n) => n !== 'poses')
     : 'score' in part
       ? part.score.contents.flatMap(gives)
-      : [];
+      : 'attention' in part
+        ? ['attention']
+        : [];
 /** Parts played at once give different values, or one would undo another. */
 function apartIn(parts: readonly Part[], wrong: (what: string) => never): void {
   const seen = new Set<string>();
@@ -3917,7 +3923,6 @@ const SETTINGS = {
   breath: { inhale: 'time', exhale: 'time' },
   silence: { duration: 'duration' },
   walking: { count: 'whole', interval: 'time' },
-  attending: { breaths: 'whole', inhale: 'time', exhale: 'time' },
   passing: { rate: 'rate' },
   heart: {
     interval: [0.5, 1.5, 'time', '1s'],
@@ -3938,6 +3943,21 @@ function settingsOf(v: Obj, leaf: keyof typeof SETTINGS, at: Span, wrong: Return
   });
   return Object.fromEntries(all);
 }
+/** what attention rests on */
+function attendedOf(v: Obj, at: Span, wrong: ReturnType<typeof wrongIn>): Attended {
+  const of = `a form it can tell the place of (by ${PLACED}), ${NAMES.filter(isPlaced).join(', ')} or a view`;
+  const no = (): never => wrong('on', `one form to rest on: ${of}`, 'on = river');
+  const one = given(v, 'on', at);
+  if (one?.t !== 'obj') return no();
+  const taken = takesPart(one);
+  if (taken === 'words' && lookup(one, 'where')?.expr) {
+    const stands = standingWords(one, 'on', at, carriedAt.get(one)?.[0] ?? EYE);
+    return stands ? shownBy(one, [wordsRegion(stands)]) : no();
+  }
+  if (taken) return typeof taken === 'object' || isPlaced(taken) ? taken : no();
+  if (lookup(one, 'pan')) return { view: viewOf(one, at, wrong) };
+  return shownAt(one, at) ?? no();
+}
 /** what a leaf gives, by its form */
 function givenBy(
   item: Obj,
@@ -3955,24 +3975,7 @@ function givenBy(
   if (leaf === 'change') return { change: changeOf(item, at, own), ...lasts };
   if (leaf === 'plant') return { plant: openingOf(item, path, at, toward) };
   if (leaf === 'score') return { score: scoreOf(item, path, at, own) };
-  if (leaf === 'attending') {
-    const written = given(item, 'on', at);
-    const of = `a form it can tell the place of (by ${PLACED}), ${NAMES.filter(isPlaced).join(', ')} or a view`;
-    const no = (): never => own('on', `a list of one form or more, each of them ${of}`, 'on = [river, flowers]');
-    if (written?.t !== 'list' || !written.items.length) return no();
-    const on = written.items.map((one): Attended => {
-      if (one.t !== 'obj') return no();
-      const taken = takesPart(one);
-      if (taken === 'words' && lookup(one, 'where')?.expr) {
-        const stands = standingWords(one, 'on', at, carriedAt.get(one)?.[0] ?? EYE);
-        return stands ? shownBy(one, [wordsRegion(stands)]) : no();
-      }
-      if (taken) return typeof taken === 'object' || isPlaced(taken) ? taken : no();
-      if (lookup(one, 'pan')) return { view: viewOf(one, at, own) };
-      return shownAt(one, at) ?? no();
-    });
-    return { attending: { on, ...settingsOf(item, leaf, at, own) } } as Given;
-  }
+  if (leaf === 'attention') return { attention: { on: attendedOf(item, at, own) } };
   if (leaf === 'becoming') {
     const thing = (n: 'from' | 'to'): Thing => {
       const one = given(item, n, at);
@@ -4048,7 +4051,7 @@ function listed(
       if (views && [pan, tilt, fov].some((x) => x !== undefined))
         inViews({ pan, tilt, fov }, name, (v) => !leaf.name || v.name === leaf.name, views, at);
     }
-    const things = 'becoming' in leaf ? Object.values(leaf.becoming) : 'attending' in leaf ? leaf.attending.on : [];
+    const things = 'becoming' in leaf ? Object.values(leaf.becoming) : 'attention' in leaf ? [leaf.attention.on] : [];
     for (const thing of things) {
       if (typeof thing !== 'object' || 'words' in thing) continue;
       if ('shown' in thing) {

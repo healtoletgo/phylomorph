@@ -31,11 +31,15 @@ const silent = (/** @type {Leaf} */ leaf) => kindOf(leaf) === 'silence';
 
 /** a seed for one playing: none is as another was */
 const anew = () => Math.floor(Math.random() * 2 ** 32);
-/** How far it is, in a few words: the pose given last, while nothing else is on; or the part that is.
- * @param {{part: Part, playing: Playing} | undefined} one @param {string} given */
-function progressOf(one, given) {
-  if (given && (!one || silent(one.part.leaf))) return given;
-  return one ? [one.part.leaf.name, one.playing.progress?.()].filter(Boolean).join(', ') : '';
+/** How far it is, in a few words: the pose given last, while nothing else is on; or the last part that has something to say, and a
+ * silence only when no other has. @param {{part: Part, playing: Playing}[]} on @param {string} given */
+function progressOf(on, given) {
+  const last = on.at(-1);
+  if (given && (!last || silent(last.part.leaf))) return given;
+  const quiet = on.filter(({ part }) => silent(part.leaf));
+  const told = (/** @type {{part: Part, playing: Playing}} */ { part, playing }) =>
+    [part.leaf.name, playing.progress?.()].filter(Boolean).join(', ');
+  return [...quiet, ...on.filter((one) => !quiet.includes(one))].map(told).findLast(Boolean) ?? '';
 }
 /** Seconds a change has still to come in, begun so late; nothing when it says no duration. @param {any} leaf @param {number} late */
 const stillTo = ({ duration }, late) => (duration === undefined ? undefined : Math.max(0.001, duration - late));
@@ -92,6 +96,30 @@ function createCursor(read) {
   };
 }
 
+/** When a part ends, seconds after it begins, and what of its kind comes next. @param {Part} part @param {Part | null} next */
+const lasting = ({ began, ends }, next) => ({
+  until: Math.min(ends ?? Infinity, next?.began ?? Infinity) - began,
+  ...(next && { next: next.leaf }),
+});
+/** What the leaves of a score take, by their kinds. @param {Record<string, import('./processes.js').Kind>} kinds */
+function takingBy(kinds) {
+  const needsOf = (/** @type {any} */ leaf) =>
+    leaf.change ? takenBy(leaf.change) : (kinds[kindOf(leaf)]?.needs ?? []);
+  const usesOf = (/** @type {any} */ leaf) =>
+    ['pan', 'tilt', 'fov'].some((one) => one in (leaf.change ?? {}))
+      ? [/** @type {Thing} */ ('view')]
+      : (kinds[kindOf(leaf)]?.uses ?? []);
+  return {
+    ...{ needsOf, usesOf },
+    ahead: (/** @type {Leaf} */ leaf) => Boolean(kinds[kindOf(leaf)]?.ahead),
+    /** Whether another part that is on needs the light, which this one only uses: then it neither lights nor turns the view (a bell,
+     * while attention rests). @param {{part: Part}} one @param {{part: Part, let: boolean}[]} on @param {number} now */
+    outshone: ({ part: { leaf } }, on, now) =>
+      usesOf(leaf).includes('light') &&
+      on.some((other) => !other.let && other.part.began <= now && needsOf(other.part.leaf).includes('light')),
+  };
+}
+
 /**
  * What plays a `score`.
  * @param {{kinds: Record<string, import('./processes.js').Kind>, clock: () => number, current: () => any,
@@ -101,13 +129,7 @@ function createCursor(read) {
  * @returns {import('./processes.js').Kind}
  */
 export function createScorePlayer({ kinds, clock: page, current, set, seed = anew }) {
-  const ahead = (/** @type {Leaf} */ leaf) => Boolean(kinds[kindOf(leaf)]?.ahead);
-  const needsOf = (/** @type {any} */ leaf) =>
-    leaf.change ? takenBy(leaf.change) : (kinds[kindOf(leaf)]?.needs ?? []);
-  const usesOf = (/** @type {any} */ leaf) =>
-    ['pan', 'tilt', 'fov'].some((one) => one in (leaf.change ?? {}))
-      ? [/** @type {Thing} */ ('view')]
-      : (kinds[kindOf(leaf)]?.uses ?? []);
+  const { ahead, needsOf, usesOf, outshone } = takingBy(kinds);
   return {
     needs: [],
     uses: [],
@@ -141,6 +163,8 @@ export function createScorePlayer({ kinds, clock: page, current, set, seed = ane
       let given = '';
       /** where one looks as the parts of a step begin: at first as the score was begun from */
       let looks = view;
+      /** where the score last said to look; at first, as it was begun from */
+      let written = view;
       let reached = 0; // the time all that was due by has begun
       let boundary = Infinity; // while applying a leaf, a passing is read at that leaf's time
       /** Let one go: what is still to go of it goes on, though the score is paused. */
@@ -175,6 +199,7 @@ export function createScorePlayer({ kinds, clock: page, current, set, seed = ane
           given = Object.values(to.poses ?? {}).at(-1) ?? given;
           if (!usesOf(leaf).length) return undefined;
           look({ pan: pan ?? looks.pan, tilt: tilt ?? looks.tilt, fov: fov ?? looks.fov }, seconds);
+          written = looks;
           viewed = began;
           held = seconds !== undefined;
           return undefined;
@@ -202,7 +227,8 @@ export function createScorePlayer({ kinds, clock: page, current, set, seed = ane
           state,
           { pan: looks.pan, tilt: looks.tilt, fov: looks.fov },
           {
-            ...with_,
+            ...{ ...with_, written, lit: () => with_.lit() && !outshone(one, on, time.now()) },
+            ...lasting(part, beside ? clock.next(part) : null),
             time: {
               ...own,
               now: () => Math.min(kinds[kind]?.rings ? Infinity : one.until, own.now() + since, boundary - began),
@@ -244,7 +270,7 @@ export function createScorePlayer({ kinds, clock: page, current, set, seed = ane
         // (one begun ahead is looked at when it comes)
         for (const one of on) {
           if (!one.view || one.part.began > now) continue;
-          if (!held && one.part.began !== viewed) look(one.view);
+          if (!held && one.part.began !== viewed && !outshone(one, on, time.now())) look(one.view);
           one.view = null;
         }
         reached = now;
@@ -255,7 +281,6 @@ export function createScorePlayer({ kinds, clock: page, current, set, seed = ane
         stopped ||
         (!due.pending() && !sounds.pending() && reached >= clock.length) ||
         ((lost.size > 0 || unseen.size > 0) && !goesOn());
-      const shown = () => on.findLast(({ part, let: gone }) => !gone && part.began <= time.now());
       return {
         ...{ needs, uses, step },
         controls: [...new Set(leaves.flatMap((leaf) => kinds[kindOf(leaf)]?.controls ?? []))],
@@ -292,7 +317,11 @@ export function createScorePlayer({ kinds, clock: page, current, set, seed = ane
         },
         stage: () => on.map(({ playing }) => playing.stage?.()).findLast(Boolean) ?? null,
         find: (...at) => on.some(({ playing }) => playing.find?.(...at)),
-        progress: () => progressOf(shown(), given),
+        progress: () =>
+          progressOf(
+            on.filter(({ part, let: gone }) => !gone && part.began <= time.now()),
+            given,
+          ),
       };
     },
   };
