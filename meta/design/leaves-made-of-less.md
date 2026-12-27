@@ -1,0 +1,51 @@
+# The leaves, made of less
+
+Status: **proposal, 27 December 2026; waits for Shawn.** Nothing here is built. Shawn asked for the special names to go (“start removing them”), and
+then to look at the scores of Bell & Silence, whose meaning “was iterated on and worked out intuitively”. That overturned the first draft.
+
+## What Bell & Silence settled
+
+From `bellandsilence`: `src/score/time.ts`, `src/score/kinds.ts` and `DESIGN.md` (“Time”); tried by running its own layout.
+
+| Question | There | Arising now |
+|---|---|---|
+| What takes time | **A silence** (and a recording). A bell, a text, an image, a breath and a heart take none: each goes on over what follows | The same for bell, breath, heart. Words and practices have lengths of their own |
+| A silence's length | exact, between two times by chance, or **fill**: what is left | exact |
+| A score's `duration` | **The time the whole is given.** Its silences that fill share it. Inside another score, its place there decides | none |
+| `repeat` | once, *up to* n times, or as many as **fit** | n times, or `forever` |
+| The end | What closes a score ends at its end: time left over goes before the closing | parts just follow one another |
+| Too little time | Said (“needs at least 12 min”), and it can't be played. Nothing is shortened | – |
+| Two bells in a row | A second between them | at once |
+| Several things at once | – | `together` |
+
+`[bell, silence that fills, bell]` given 600 s rings at 0 and at 600. `[bell]` alone, given 600 s, lasts no time: only a silence can take it up.
+
+## What was wrong in the first draft
+
+It made a silence an empty score with a `duration`, for one round. Bell & Silence says otherwise on both counts, and so does use:
+
+- **A silence is one of the few true pieces.** It is the piece that takes time. It stays.
+- **`duration` is the whole's.** That is also what Arising's library says already: “`duration` is how long a part is, whatever the part”.
+  Orin accepted the draft, one round included, but was not shown Bell & Silence.
+- **Time left over must be seen.** The draft left it as unwritten quiet at the end of a round. There, a person sees it as a silence that fills, and can move it.
+
+## What is proposed instead
+
+1. **A score can be given a time, and a silence can fill.** `score { duration = 20min; contents = [bell {}, silence { duration = fill }, bell {}] }`. Fills share
+   what is left equally; what comes after the last of them ends at the end; too little time is refused, saying how much it needs.
+2. **Then `repeat = fill`** (as many as fit), and a silence between two times by chance, `duration = 2min..5min`, drawn when it is begun.
+3. **Then the first name goes: `breathing`.** In Bell & Silence it is not a kind: it is a breath and a silence, `[breath {}, silence { duration = fill }]`. What
+   Arising adds is the drop that lays a circle. `attending` is the same breath, with attention resting on things.
+
+Both apps would then speak of time in one way, and a practice made in one could be played in the other.
+
+**Still open**
+- A nested score that has its own `duration`: there, its place decides and its own is not used. Here that would be a silent change, so it should be kept or refused.
+- `repeat = 5` means “up to five” there and “five” here. Proposed: five, and refused if they don't fit; `fill` for as many as do.
+- `together`, `forever` and practices with lengths of their own have no counterpart there.
+- The words `fill` and a time drawn by chance are new here, so Orin reviews them before they are built, with Bell & Silence in hand.
+
+## What stays
+
+`score`, `silence`, `bell`, `breath` and `heart` are the pieces. `becoming` is the one transformation. `passing` has a rate and no end, which `moment` has not.
+`walking` could be a repeated score, once one footprint is a thing.

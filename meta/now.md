@@ -8,7 +8,7 @@
 
 `seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), all cuts live). Any plant's broad
 leaves can have words and answer a touch, and a definition can include what it replaces: `contents = [contents, …]`. That page lists the
-known faults. **Next, not begun:** the names left in `LEAVES`, `THINGS` and `NAMED` (`eval.ts`): design which goes first, then Orin.
+known faults. **Next, not begun:** the names left in `LEAVES`, `THINGS` and `NAMED` (`eval.ts`): the proposal is [`leaves-made-of-less.md`](design/leaves-made-of-less.md), from Bell & Silence's scores, which Shawn pointed to. **It waits for his yes:** a score given a `duration`, and a silence that fills it; then `breathing` goes. Then Orin, with Bell & Silence in hand.
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.
@@ -21,7 +21,7 @@ since `bf1fedfe`, and a body of one's own.
 - **Step 4, how thoughts look.** The tour has captions; the design isn't settled.
 - **The rest of the unification:** the end of that page. Also `painted-waves.md`, `grasses.md`, `meadow.md`, `glow-and-lines.md`.
 - **To mend, needing no choice:** sound that stops without a word (`sounds.js`); a person who stands still if `motion.bin` fails; no
-  time limit on showing an added form. Keep `/forms/` true.
+  time limit on showing an added form; `posesIn` (`rounds.ts`) counts a repeated score that gives no pose once, so its wait comes out short. Keep `/forms/` true.
 
 The person: stop there unless he asks. **Paused:** other new features, and the standing loop.
 

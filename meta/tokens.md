@@ -633,3 +633,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-27 | orin (Opus) | A menu is a plant: the design, before it is built | 122,312 | vision |
 | 2026-12-27 | orin (Opus) | Asking a place for its bearing, distance and height, before it is published | 45,441 | vision |
 | 2026-12-27 | orin (Opus) | A definition that includes what it replaces: before it is built | 47,495 | vision |
+| 2026-12-27 | orin (Opus) | Silence as an empty score: before it is built; overturned by Bell & Silence | 79,139 | vision |
