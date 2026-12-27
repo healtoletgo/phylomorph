@@ -442,27 +442,16 @@ canvas,
   border-color: var(--gold);
   background: #f5cf8d18;
 }
-.orient-views {
-  display: flex;
-  align-items: end;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
+.orient-views span {
+  padding: 18px 0;
+  cursor: pointer;
 }
-.orient-views label {
-  display: grid;
-  flex: 1;
-  gap: 3px;
-  min-width: 0;
-  font-size: 12px;
+.orient-views.rests span {
+  transition: left 0.25s ease-out;
+}
+.orient-views .selected {
   color: var(--gold);
-}
-.orient-views select {
-  min-width: 0;
-  width: 100%;
-  font-size: 14px;
-  color: #fff8e9;
-  text-overflow: ellipsis;
+  font-weight: 600;
 }
 @media (max-width: 540px) {
   #axis-grid {

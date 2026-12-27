@@ -1,9 +1,9 @@
-import { body } from './clock.js';
 import { ease } from './curves.js';
 import { el } from './instruments.js';
-import { clamp, detailField, expansive, maxField, viewOf, wrap } from './lens.js';
+import { clamp, detailField, expansive, maxField, wrap } from './lens.js';
 import { annualAngle, compassRotation, dailyAngle, daysIn, describe } from './orientation.js';
 import { createPresent } from './present.js';
+import { viewSlider } from './view-slider.js';
 import { zoomStrip } from './zoom-strip.js';
 
 const day = 86400000;
@@ -91,15 +91,20 @@ const FURTHEST = { hour: 24 / ranges.hour[4], date: (365 * day) / ranges.date[4]
 
 /** ms after which a scroll is a new one */
 const SCROLL_ENDS = 200;
-function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
+function bindScrub(ruler, current, getMode, update, getStrip, momentum, slider) {
   let drag = null;
   let frame;
   /** two fingers' scroll along it, which moves it as a drag does: from the view it began in, so that no part of a step is lost */
   let scroll = null;
+  /** when a scroll of the views has ended */
+  let ends;
   function cancel() {
     cancelAnimationFrame(frame);
+    clearTimeout(ends);
+    slider.cancel();
     drag = null;
   }
+  const holds = (axis) => (axis === 'views' ? slider.hold() : null);
   for (const type of ['pointerdown', 'wheel', 'keydown', 'change']) window.addEventListener(type, cancel, true);
   ruler.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
@@ -113,11 +118,13 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
       delta: 0,
       velocity: 0,
       strip: axis === 'fov' ? getStrip() : null,
-      target: event.target.dataset.field,
+      held: holds(axis),
+      target: event.target.dataset.field ?? event.target.dataset.view,
     };
     ruler.setPointerCapture(event.pointerId);
   });
   function move(gesture, delta) {
+    if (gesture.held) return gesture.held(delta);
     if (gesture.strip) {
       const now = current().fov;
       const pulled = gesture.strip.pull(gesture.view.fov, delta);
@@ -132,8 +139,16 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
       event.preventDefault();
       if (event.ctrlKey) return; // (a pinch)
       const axis = getMode();
-      if (!scroll || scroll.axis !== axis || scroll.now !== current() || event.timeStamp - scroll.at > SCROLL_ENDS)
-        scroll = { axis, scrolls: true, view: current(), delta: 0, strip: axis === 'fov' ? getStrip() : null };
+      const goesOn = scroll && scroll.axis === axis && event.timeStamp - scroll.at <= SCROLL_ENDS;
+      if (!goesOn || scroll.now !== current())
+        scroll = {
+          axis,
+          scrolls: true,
+          view: current(),
+          delta: 0,
+          strip: axis === 'fov' ? getStrip() : null,
+          held: holds(axis),
+        };
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? ruler.clientWidth : 1;
       const along = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
       scroll.delta += along * unit;
@@ -141,6 +156,10 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
       scroll.now = current();
       scroll.at = event.timeStamp;
       // (at an end nothing is saved up, so that it comes away as soon as the fingers turn back)
+      if (scroll.held) {
+        ends = setTimeout(slider.rest, SCROLL_ENDS);
+        return;
+      }
       const [, min, max] = ranges[axis];
       const value = valueAt(scroll.now, axis);
       if ((axis === 'date' || axis === 'latitude' || axis === 'tilt') && (value <= min || value >= max)) scroll = null;
@@ -163,6 +182,11 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
     const gesture = drag;
     drag = null;
     const { strip, view, delta, velocity, target } = gesture;
+    if (gesture.held) {
+      if (Math.abs(delta) >= 4) slider.rest(momentum('pan') && event.timeStamp - gesture.at <= 80 ? velocity * 180 : 0);
+      else if (target) slider.to(Number(target));
+      return;
+    }
     if (strip && target && Math.abs(delta) < 4) {
       const field = Number(target);
       if (
@@ -273,7 +297,7 @@ function labels(axis, v, width) {
   return marks;
 }
 function scaleStrip(ruler, getStrip) {
-  const track = ruler.firstElementChild;
+  const track = ruler.querySelector('.orient-marks');
   const input = ruler.querySelector('input');
   let last = '';
   let origin = 0;
@@ -288,10 +312,6 @@ function scaleStrip(ruler, getStrip) {
     if (last !== key) {
       last = key;
       origin = strip ? 0 : offset;
-      input.setAttribute('aria-label', name);
-      input.min = min;
-      input.max = axis === 'fov' ? limit : max;
-      input.step = step;
       track.replaceChildren(
         ...(strip?.marks ?? labels(axis, v, width)).map(({ x, text, strong, field, red }) => {
           const label = document.createElement(strong ? 'strong' : 'span');
@@ -316,72 +336,17 @@ function scaleStrip(ruler, getStrip) {
       ruler.style.backgroundSize = `${cycle}px 100%`;
       ruler.style.backgroundPosition = `${width / 2 - share * cycle}px 0`;
     }
+    // (the views have the same input: view-slider.js)
+    input.setAttribute('aria-label', name);
+    input.min = min;
+    input.max = axis === 'fov' ? limit : max;
+    input.step = step;
     input.value = value;
     input.setAttribute(
       'aria-valuetext',
       axis === 'date' ? v.date : axis === 'hour' ? clockText(value) : `${value.toFixed(1)}°`,
     );
     track.style.transform = `translateX(${origin - offset}px)`;
-  };
-}
-
-// Keep a body in view as the day advances. If it is below the horizon,
-// find a visible time, preferring a dark sky for the Moon.
-function aimBody(index, view, update, aim) {
-  if (body(view, index)[1] < 0) {
-    let best = -Infinity,
-      hour = view.hour;
-    for (let j = 0; j < 48; j++) {
-      const t = { ...view, sun: null, hour: j / 2 };
-      const score = body(t, index)[1] - (index ? Math.max(0, body(t, 0)[1] + 10) * 2 : 0);
-      if (score > best) {
-        best = score;
-        hour = t.hour;
-      }
-    }
-    update({ hour });
-  }
-  aim(index);
-}
-
-function viewControls({ study, views, aim, following, choose }, current, update) {
-  const selector = el('views');
-  const opening = viewOf(current());
-  selector.add(new Option('Opening', 'opening'));
-  for (const view of views) selector.add(new Option(view.name, view.name));
-  const group = document.createElement('optgroup');
-  group.label = 'Perspectives';
-  for (const i of new Set([0, 2, 4, 11, ...study.views.keys()]))
-    group.append(new Option(study.views[i].name, `view-${i}`));
-  selector.append(group);
-  selector.onchange = () => {
-    const named = views.find((item) => item.name === selector.value);
-    choose();
-    if (named) {
-      if (named.observation) update(named.observation);
-      else aimBody(named.follow, current(), update, aim);
-      return;
-    }
-    if (selector.value.startsWith('view-')) {
-      const { pan, tilt } = study.views[Number(selector.value.slice(5))];
-      update({ pan, tilt });
-      return;
-    }
-    update(opening);
-  };
-  return (view) => {
-    const named = views.find((item) =>
-      item.observation
-        ? Object.entries(item.observation).every(([k, v]) => view[k] === v)
-        : item.follow === following(),
-    );
-    if (named) {
-      selector.value = named.name;
-      return;
-    }
-    const atOpening = Object.entries(opening).every(([axis, value]) => view[axis] === value);
-    const index = study.views.findIndex((v) => v.pan === view.pan && v.tilt === view.tilt);
-    selector.value = atOpening ? 'opening' : index >= 0 ? `view-${index}` : '';
   };
 }
 
@@ -394,7 +359,7 @@ function axisGrid(selector, setMode) {
     hour: 'Set the clock',
     date: 'Change the season',
     latitude: 'North or south',
-    views: 'Switch view',
+    views: 'From one to the next',
   };
   function show(open) {
     grid.hidden = !open;
@@ -505,9 +470,7 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
   const update = (patch) => void change(patch);
   const selector = el('orient-dimension');
 
-  const views = panel.querySelector('.orient-views');
   const lenses = panel.querySelector('.lens-picker');
-  const syncViews = viewControls(sceneViews, current, update);
   const lens = el('lens');
   lens.onchange = () => update({ lens: lens.value });
   const ruler = panel.querySelector('.orient-ruler');
@@ -524,6 +487,7 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
     return cached.strip;
   }
   const drawScale = scaleStrip(ruler, getStrip);
+  const slider = viewSlider(ruler, sceneViews, current, update);
   const stage = panel.querySelector('.orient-stage');
   const setMode = (axis) => {
     const [from, to] = [selector.value, axis].map((name) => order.indexOf(name));
@@ -534,10 +498,10 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
     icon.setAttribute('d', icons[axis]);
     highlight(axis);
     ruler.dataset.axis = axis;
-    ruler.hidden = !(axis in ranges);
+    ruler.querySelector('.orient-marks').hidden = axis === 'views';
+    ruler.querySelector('.orient-views').hidden = axis !== 'views';
     el('coast-play').hidden = axis !== 'hour';
     el('sun-controls').hidden = axis !== 'hour';
-    views.hidden = axis !== 'views';
     lenses.hidden = axis !== 'fov';
     sync(current());
     if (axis === 'latitude') void present.allowed();
@@ -550,16 +514,16 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
       lens.value = v.lens;
       lens.title = lens.selectedOptions[0].textContent;
     }
-    if (axis === 'views') syncViews(v);
     syncOther(axis, v);
     syncPresent(axis, v);
-    if (!(axis in ranges)) return;
-    drawScale(axis, v, fieldLimit());
+    if (axis === 'views') slider.draw(v);
+    else drawScale(axis, v, fieldLimit());
   }
   input.oninput = () => {
     const axis = selector.value;
     const value = input.valueAsNumber;
-    if (axis === 'date') update({ date: new Date(value).toISOString().slice(0, 10) });
+    if (axis === 'views') slider.to(value);
+    else if (axis === 'date') update({ date: new Date(value).toISOString().slice(0, 10) });
     else if (axis === 'hour') update(adjust(axis, current(), (value - current().hour) / ranges.hour[4]));
     else if (axis === 'fov') {
       const start = current().fov;
@@ -604,7 +568,14 @@ export function eyeControls(change, cancel, unpin, current, momentum, sceneViews
     sync(current());
   }).observe(panel);
   const highlight = axisGrid(selector, setMode);
-  const slide = bindScrub(ruler, current, () => selector.value, update, getStrip, momentum);
+  const slide = bindScrub(ruler, current, () => selector.value, update, getStrip, momentum, slider);
+  // (from the last view on to the first)
+  input.addEventListener('keydown', (event) => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+    if (selector.value !== 'views' || !by) return;
+    event.preventDefault();
+    slider.step(by);
+  });
   setMode('hour');
   return sync;
 }

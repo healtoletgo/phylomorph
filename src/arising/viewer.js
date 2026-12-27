@@ -545,12 +545,8 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
   el('coast-haze').oninput = () => change({ haze: Number(el('coast-haze').value) });
   const controls = mountainControls(study, runtime, change, fail);
   const syncEye = eyeControls(change, cancel, unpin, current, momentum, {
-    study,
-    views: definition.views,
+    views: study.views,
     following: () => follow,
-    choose() {
-      follow = null;
-    },
     aim(index) {
       // (a practice that leads the view would turn away from it)
       play.motion.halt();

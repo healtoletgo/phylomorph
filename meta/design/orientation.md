@@ -2521,3 +2521,12 @@ The browser is asked for the location only when Here is pressed, and it is kept 
 someone goes there it is the scene's latitude like any other, so a saved note or a copied report has it.
 
 Orin reviewed the design before it was built; "Today" for the date slider was put aside for Shawn's own word.
+
+## The views are a slider too (Shawn, 2026-12-27)
+
+All the scene's views lie side by side in one loop, and one is always selected: the nearest, when the eye was turned by
+hand. The eye turns with the slider from each to the next, and let go it rests at the nearest. The order is the shortest
+loop through them all, worked out from where they look (`src/arising/view-loop.js`), going round to the right as the
+compass does. So a scene's views may be written in any order. The Sun and the Moon are among them while they are up, each
+between the views it is nearest to, and resting there follows it. "Opening" (the menu has Reset) and "Midnight" (the
+menu's day has it) are no longer in the list.

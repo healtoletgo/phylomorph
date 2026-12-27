@@ -266,13 +266,6 @@
           </button>
           <div class="orient-stage">
             <div class="orient-page">
-              <div class="orient-views" hidden>
-                <label
-                  >View<select id="views">
-                    <option disabled value="">Custom</option>
-                  </select></label
-                >
-              </div>
               <div class="axis-picker lens-picker" hidden>
                 <svg
                   viewBox="0 0 24 24"
@@ -302,7 +295,8 @@
                   <button type="button" id="orient-present"></button>
                 </div>
                 <div class="orient-ruler">
-                  <div aria-hidden="true"></div>
+                  <div class="orient-marks" aria-hidden="true"></div>
+                  <div class="orient-views" aria-hidden="true" hidden></div>
                   <input type="range" aria-label="Direction">
                   <i class="present" aria-hidden="true" hidden></i>
                 </div>

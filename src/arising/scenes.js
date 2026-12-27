@@ -41,10 +41,5 @@ export function readScene(query, hash = '') {
   return {
     ...scene,
     view: { sun: null, ...lens, ...readView(hash) },
-    views: [
-      { name: 'Sun', follow: 0 },
-      { name: 'Moon', follow: 1 },
-      { name: 'Midnight', observation: { hour: 0, pan: 175, tilt: 37, fov: 52 } },
-    ],
   };
 }
