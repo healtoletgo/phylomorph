@@ -7,12 +7,24 @@ and goes there as a person would. What is repeated in many sources matters most:
 It follows [the study](../../design/movement/study.html). Everything here is offline, in `scripts/movement/`. The language
 gains no word: a pose is still `pose = "chair"`.
 
-## What stays on this machine
+## What is published, and what stays on this machine
 
-Shawn's ruling of 4 December stands: recorded motion, and anything derived from it, is never committed or published. The
-tools are in the repository. Downloads and the library are in `.movement/`, which git ignores. Each recording keeps its
-source, its licence in the source's own words, its credit and its SHA-256, so that a later choice to publish some of them can be made
-from facts.
+Shawn, 27 December: what is learned belongs in the repository; copies of other people's databases and videos do not. This
+replaces his ruling of 4 December, which kept back everything derived from recordings.
+
+| In the repository, and published | Only on this machine, in `refs/mocap/`, which git ignores |
+|---|---|
+| The tools | Downloaded databases and videos |
+| For each source: what it is, its licence and credit, how to fetch it, and the SHA-256 of its files | Takes, and takes retargeted to our body |
+| The library's poses, each made from many people's holds | Each person's own holds and moves |
+| What was learned about movement: ranges, orders, timings, patterns of joints | Webcam recordings of anybody |
+
+- **A published pose is made, not copied.** It is the middle of the holds of that pose from several people, with its contacts then
+  solved on our body. It says how many people and sources it came from, and which.
+- **A pose seen in one source only** is published only if that source's licence allows changed versions to be shared, with its
+  credit and under its terms (Open Yoga Poses is CC BY-SA). Otherwise it stays here until others are found.
+- **A source that forbids sharing what is derived from it, or needs a signature,** is not used for anything published, unless Shawn
+  says so for that source. The library is made so that one source can be left out and the rest made again.
 
 ## One path for every source
 
@@ -33,9 +45,11 @@ webcam ────────────────────────�
   what each limb gave up for that. It is TypeScript, and the same code runs in Node over files and in the page on the webcam.
 - **Index** looks for holds, where the whole body is nearly still, and for the moves between them. A hold belongs to a pose when it
   is near that pose's real example (not near another hold that is near it, so that near ones cannot chain) and has the
-  same contacts on the same sides. The example is one real hold, never an average. A pose counts the takes and people it was seen in.
-- **Route** takes the body from where it is to any pose in the library: along recorded moves where some start and end near enough,
-  bent to meet both ends; otherwise by a made move that shifts the weight and steps the feet that must move, one at a time. Where it
+  same contacts on the same sides. The example is one real hold and stays on this machine: it decides what belongs together. The pose
+  that is published is the middle of all that belong. A pose counts the takes and people it was seen in.
+- **Route** takes the body from where it is to any pose in the library: by a made move, which
+  takes its time, order, path and weight from what was learned of moves like it, and steps the feet that must move one at a time.
+  Recorded moves are what it is compared with; they are not played. Where it
   finds no believable way it says which two poses have none.
 
 ## Names
@@ -86,12 +100,9 @@ for judging alone. Recorded moves go through the same retargeting first, or it w
 
 Numbers find what is wrong and where. Shawn still says whether it is beautiful.
 
-## Open
-
-Whether any of the library may be published, and so whether the published Eye can hold any of it, is Shawn's to say.
-
 ## Orin's review, 27 December
 
 Accepted with seven changes, all taken above: contacts after directions, two knuckles, `measured` or `estimated`, the words
-`retarget` and `index` (`fit` was taken, `find` did two jobs), ids beside names, a route that can fail, and `refs/mocap/`. To come
-back to Orin: words for hand to hand and for lying on the back, which `bearing.ts` lacks.
+`retarget` and `index` (`fit` was taken, `find` did two jobs), ids beside names, a route that can fail, and `refs/mocap/`. Changed since, by Shawn's
+ruling on what is published: a published pose is the middle of many holds, where the review had one real example. To come back to
+Orin: that, and words for hand to hand and for lying on the back, which `bearing.ts` lacks.
