@@ -3,20 +3,21 @@
 // Any form may be a part of any other; nothing here knows a kind. A form that states a height in its place holds the
 // ground to it.
 
-// What a form is made of (matter): colour, roughness, transmission, one shape on every form. Transmission is the
-// share of the light behind that comes through, 0 to 1. The colour may be a range, `one..another`: each plant and
-// each rock is somewhere between the two. A plant's foliage or plume lets some colours by more than others, so its
+// What a form is made of: `matter { color = ...; roughness = 0.8; transmission = 0 }`, the same on every form. Only its
+// colour must be said, and `rockMatter { roughness = 0.3 }` is another with one part changed. Transmission is the
+// share of the light behind that comes through, 0 to 1. The colour may be a range, `one..another`: each plant and each
+// rock is somewhere between the two. A plant's foliage or plume lets some colours by more than others, so its
 // transmission may be a colour, or a range of either. All else takes one colour and a plain transmission.
 // A form that says nothing is plain grey stuff.
-let plain = matter(color(0.5, 0, 0°, 1), 0.5, 0)
+let plain = matter { color = color(0.5, 0, 0°, 1); roughness = 0.5 }
 // The land's three matters (Terrain's materials, the grass's colour seen from far, the rock's blue grey, the snow)
 // the meadow's green (2026-12-14, from Shawn's meadow photos; the blades' MD_BASE..MD_TIP at 0.4)
-let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.9)
-let rockMatter = matter(color(0.54, 0.027, 78°, 1), 0.6, 0)
-let letterMatter = matter(color(0.9, 0.035, 85°, 1), 0.7, 0)
-let soilMatter = matter(color(0.5376, 0.0409, 79.8°, 1), 0.9, 0)
-let pebbleMatter = matter(color(0.5882, 0.0234, 86.7°, 1), 0.8, 0)
-let snowMatter = matter(color(0.9335, 0.0074, 264.1363°, 1), 0.3, 0.1)
+let grassMatter = matter { color = color(0.4717, 0.0874, 124.93°, 1); transmission = 0.9 }
+let rockMatter = matter { color = color(0.54, 0.027, 78°, 1); roughness = 0.6 }
+let letterMatter = matter { color = color(0.9, 0.035, 85°, 1); roughness = 0.7 }
+let soilMatter = matter { color = color(0.5376, 0.0409, 79.8°, 1); roughness = 0.9 }
+let pebbleMatter = matter { color = color(0.5882, 0.0234, 86.7°, 1) }
+let snowMatter = matter { color = color(0.9335, 0.0074, 264.1363°, 1); roughness = 0.3; transmission = 0.1 }
 
 // A pin holds the ground at a place to the place's height, over `radius` metres:
 // a summit, a saddle, a ridge, a hill, a control.
@@ -111,7 +112,7 @@ let river = object {
   input depth: Length = 1m
   input valleyWidth: Length = 80m
   // the water: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
-  input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.8)
+  input matter: Matter = matter { color = color(0.5375, 0.0625, 209.98°, 1); roughness = 0; transmission = 0.8 }
 }
 
 // What stands on the ground. A rock stands where it is written; its shape and its chance follow from its
@@ -178,28 +179,28 @@ let flower = object {
 }
 let poppy = flower {
   petalCount = 4; petalWidth = 1.25; cup = 31.5°; width = 8.91cm; middleWidth = 0.17
-  petals = matter(color(0.6304, 0.1966, 34.8°, 1), 0.8, 0.9)
-  middle = matter(color(0.2558, 0.014, 326°, 1), 0.8, 0.9)
+  petals = matter { color = color(0.6304, 0.1966, 34.8°, 1); transmission = 0.9 }
+  middle = matter { color = color(0.2558, 0.014, 326°, 1); transmission = 0.9 }
 }
 let buttercup = flower {
   petalCount = 5; petalWidth = 0.95; cup = 28.6°; width = 4.62cm; middleWidth = 0.24
-  petals = matter(color(0.8414, 0.1639, 90.6°, 1), 0.8, 0.9)
-  middle = matter(color(0.7294, 0.1437, 89.3°, 1), 0.8, 0.9)
+  petals = matter { color = color(0.8414, 0.1639, 90.6°, 1); transmission = 0.9 }
+  middle = matter { color = color(0.7294, 0.1437, 89.3°, 1); transmission = 0.9 }
 }
 let oxeyeDaisy = flower {
   petalCount = 10; petalWidth = 0.34; cup = 3.4°; width = 6.93cm; middleWidth = 0.3
-  petals = matter(color(0.9183, 0.0106, 106.6°, 1), 0.8, 0.9)
-  middle = matter(color(0.7753, 0.1493, 85.5°, 1), 0.8, 0.9)
+  petals = matter { color = color(0.9183, 0.0106, 106.6°, 1); transmission = 0.9 }
+  middle = matter { color = color(0.7753, 0.1493, 85.5°, 1); transmission = 0.9 }
 }
 let cornflower = flower {
   petalCount = 8; petalWidth = 0.55; cup = 25.8°; width = 5.94cm; middleWidth = 0.24
-  petals = matter(color(0.5656, 0.1964, 272.3°, 1), 0.8, 0.9)
-  middle = matter(color(0.4171, 0.1617, 294.1°, 1), 0.8, 0.9)
+  petals = matter { color = color(0.5656, 0.1964, 272.3°, 1); transmission = 0.9 }
+  middle = matter { color = color(0.4171, 0.1617, 294.1°, 1); transmission = 0.9 }
 }
 let mallow = flower {
   petalCount = 5; petalWidth = 0.85; cup = 17.2°; width = 6.6cm; middleWidth = 0.14
-  petals = matter(color(0.6399, 0.194, 334.1°, 1), 0.8, 0.9)
-  middle = matter(color(0.8416, 0.0349, 36.3°, 1), 0.8, 0.9)
+  petals = matter { color = color(0.6399, 0.194, 334.1°, 1); transmission = 0.9 }
+  middle = matter { color = color(0.8416, 0.0349, 36.3°, 1); transmission = 0.9 }
 }
 // One tuft of grass: what a population of grass is `of`. Its blades' heights are drawn from this range by each blade's
 // own number, never by its distance.
@@ -259,7 +260,7 @@ let plant = object {
   input aboveWater: Range = 0.1m..1386m
   // what a strand is of when it doesn't say, and its shoots are made from; what that turns to in autumn; the share of
   // the shoots that fall
-  input foliage: Matter = matter(color(0.4618, 0.0839, 136.1°, 1)..color(0.5169, 0.0856, 126.5°, 1), 0.8, 0)
+  input foliage: Matter = matter { color = color(0.4618, 0.0839, 136.1°, 1)..color(0.5169, 0.0856, 126.5°, 1) }
   input autumn: Matter = foliage
   input leafFall: Number = 0
   // how much of the ground beneath it lies under needles, 0 to 1
@@ -287,7 +288,7 @@ let plant = object {
     let tint = between(fresh, along(late.color, at) * bright, gone)
     let lets = between(along(of.transmission, spot.formChance), along(late.transmission, at) * bright, gone)
     let white = between(tint, color(0.91074, 0.01199, 257.45°, 1), 0.72 * holds)
-    output made: Matter = matter(white, 0.8, lets * (1 - holds))
+    output made: Matter = matter { color = white; transmission = lets * (1 - holds) }
   }.made
 }
 // A line that narrows and widens through places, each `{ where; width }`. What it contains bends with it in the wind.
@@ -319,9 +320,11 @@ let shoot = object {
   input starts: Length = 0m
 }
 
-let needleMatter = matter(color(0.4298, 0.0692, 134.7°, 1)..color(0.4732, 0.077, 124.4°, 1), 0.8,
-  color(0.391, 0.0655, 122.2°, 1))
-let barkMatter = matter(color(0.567, 0.0162, 80.2°, 1)..color(0.5465, 0.0124, 82.5°, 1), 0.9, 0)
+let needleMatter = matter {
+  color = color(0.4298, 0.0692, 134.7°, 1)..color(0.4732, 0.077, 124.4°, 1)
+  transmission = color(0.391, 0.0655, 122.2°, 1)
+}
+let barkMatter = matter { color = color(0.567, 0.0162, 80.2°, 1)..color(0.5465, 0.0124, 82.5°, 1); roughness = 0.9 }
 // A tree: `stems` that rise from one root, each a trunk with its roots, and what a kind of tree has on it:
 // `crown(i)`, what the i-th holds, and `bole(i)`, how high its trunk goes. `height` is the tallest's, `width` that of
 // all their crowns.
@@ -423,7 +426,7 @@ let pine = tree {
   apart = 0.08
   needleLitter = 1
   foliage = needleMatter
-  bark = matter(color(0.5335, 0.0187, 62.4°, 1)..color(0.5255, 0.0118, 66.2°, 1), 0.9, 0)
+  bark = matter { color = color(0.5335, 0.0187, 62.4°, 1)..color(0.5255, 0.0118, 66.2°, 1); roughness = 0.9 }
   barkPicture = "pine bark"
   let leeward = 360° * random(number, 92)
   let uneven = 0.18 + 0.17 * random(number, 93)
@@ -530,9 +533,11 @@ let whiteCedar = tree {
   lean = 0.2
   sweep = 0.05
   narrows = 0.9
-  foliage = matter(color(0.4312, 0.0647, 130.1°, 1)..color(0.4718, 0.0667, 121.2°, 1), 0.8,
-    color(0.4266, 0.0797, 118.3°, 1))
-  bark = matter(color(0.6122, 0.0114, 63°, 1)..color(0.5814, 0.0168, 60.5°, 1), 0.9, 0)
+  foliage = matter {
+    color = color(0.4312, 0.0647, 130.1°, 1)..color(0.4718, 0.0667, 121.2°, 1)
+    transmission = color(0.4266, 0.0797, 118.3°, 1)
+  }
+  bark = matter { color = color(0.6122, 0.0114, 63°, 1)..color(0.5814, 0.0168, 60.5°, 1); roughness = 0.9 }
   barkPicture = "cedar bark"
   let spray = shoot { picture = "sprays" }
   let rows = (i) => whole((tall(i) - base(i)) / high([34cm, 0.6 * size]) + 0.5) + 1
@@ -610,12 +615,16 @@ let paperBirch = tree {
   sweep = 0.02
   apart = 0.17
   narrows = 0.8
-  foliage = matter(color(0.4654, 0.0886, 134.2°, 1)..color(0.5078, 0.091, 128.6°, 1), 0.8,
-    color(0.5815, 0.1246, 123.7°, 1))
-  bark = matter(color(0.8655, 0.0026, 39.7°, 1)..color(0.9016, 0.0017, 345.1°, 1), 0.9, 0)
+  foliage = matter {
+    color = color(0.4654, 0.0886, 134.2°, 1)..color(0.5078, 0.091, 128.6°, 1)
+    transmission = color(0.5815, 0.1246, 123.7°, 1)
+  }
+  bark = matter { color = color(0.8655, 0.0026, 39.7°, 1)..color(0.9016, 0.0017, 345.1°, 1); roughness = 0.9 }
   barkPicture = "birch bark"
-  autumn = matter(color(0.7039, 0.1348, 91.1°, 1)..color(0.7542, 0.141, 95°, 1), 0.8,
-    color(0.6796, 0.1301, 91.1°, 1)..color(0.7282, 0.1362, 95°, 1))
+  autumn = matter {
+    color = color(0.7039, 0.1348, 91.1°, 1)..color(0.7542, 0.141, 95°, 1)
+    transmission = color(0.6796, 0.1301, 91.1°, 1)..color(0.7282, 0.1362, 95°, 1)
+  }
   leafFall = 1
   let spray = shoot { picture = "small leaves" }
   let bole = (i) => 0.97 * tall(i)
@@ -682,10 +691,14 @@ let broadleaf = tree {
   lean = 0.3
   apart = 0.16
   narrows = 0.5
-  foliage = matter(color(0.4821, 0.093, 130.5°, 1)..color(0.5155, 0.0914, 122.7°, 1), 0.8,
-    color(0.5799, 0.1199, 119.3°, 1))
-  autumn = matter(color(0.5218, 0.1488, 38.5°, 1)..color(0.6366, 0.1285, 70.6°, 1), 0.8,
-    color(0.5038, 0.1436, 38.5°, 1)..color(0.6146, 0.124, 70.6°, 1))
+  foliage = matter {
+    color = color(0.4821, 0.093, 130.5°, 1)..color(0.5155, 0.0914, 122.7°, 1)
+    transmission = color(0.5799, 0.1199, 119.3°, 1)
+  }
+  autumn = matter {
+    color = color(0.5218, 0.1488, 38.5°, 1)..color(0.6366, 0.1285, 70.6°, 1)
+    transmission = color(0.5038, 0.1436, 38.5°, 1)..color(0.6146, 0.124, 70.6°, 1)
+  }
   leafFall = 1
   // its waist is halfway up; it widens again into the fork
   let bole = (i) => 0.85 * base(i)
@@ -787,11 +800,15 @@ let shrub = plant {
   height = 1.2m
   width = 1.5 * height
   input stems: Number = 5
-  foliage = matter(color(0.4958, 0.0836, 132.1°, 1)..color(0.5548, 0.0787, 121°, 1), 0.8,
-    color(0.6279, 0.143, 121.4°, 1))
+  foliage = matter {
+    color = color(0.4958, 0.0836, 132.1°, 1)..color(0.5548, 0.0787, 121°, 1)
+    transmission = color(0.6279, 0.143, 121.4°, 1)
+  }
   input bark: Matter<Spot> = barkMatter
-  autumn = matter(color(0.4738, 0.125, 34.7°, 1)..color(0.5895, 0.1013, 72.5°, 1), 0.8,
-    color(0.4575, 0.1207, 34.7°, 1)..color(0.5692, 0.0978, 72.5°, 1))
+  autumn = matter {
+    color = color(0.4738, 0.125, 34.7°, 1)..color(0.5895, 0.1013, 72.5°, 1)
+    transmission = color(0.4575, 0.1207, 34.7°, 1)..color(0.5692, 0.0978, 72.5°, 1)
+  }
   leafFall = 1
   let half = 0.5 * width
   let size = low([high([0.3 * low([height, half]) + 8cm, finest]), 0.6 * low([height, width])])
@@ -836,15 +853,20 @@ let reed = plant {
   height = 1.8m
   input stems: Number = 12
   aboveWater = -0.5m..0.25m
-  autumn = matter(color(0.5518, 0.0537, 89.7°, 1), 0.8, 0)
-  input plume: Matter = matter(color(0.4879, 0.034, 56.1°, 1)..color(0.5794, 0.0437, 77°, 1), 0.8,
-    color(0.6279, 0.143, 121.4°, 1))
+  autumn = matter { color = color(0.5518, 0.0537, 89.7°, 1) }
+  input plume: Matter = matter {
+    color = color(0.4879, 0.034, 56.1°, 1)..color(0.5794, 0.0437, 77°, 1)
+    transmission = color(0.6279, 0.143, 121.4°, 1)
+  }
   // its stems and leaves: straw at the foot and green above, until it dries with the year
   let blade = (spot) => object {
     let dry = high([spot.season.turned, spot.season.snow])
     let green = between(along(foliage.color, spot.formChance), along(autumn.color, spot.formChance), dry)
     let straw = color(0.5516, 0.0612, 97.7°, 1)
-    output made: Matter = matter(between(straw, green, smoothstep(0.05, 0.4, spot.height / height)), 0.9, 0)
+    output made: Matter = matter {
+      color = between(straw, green, smoothstep(0.05, 0.4, spot.height / height))
+      roughness = 0.9
+    }
   }.made
   // (a far one's leaves are fewer, and as much wider)
   let coarse = low([2.5, high([1, finest / 15.75cm])])
@@ -925,7 +947,7 @@ let view = object {
 let ocean = object {
   input level: Length
   // the sea: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
-  input matter: Matter = matter(color(0.4961, 0.0796, 235.29°, 1), 0, 0.7)
+  input matter: Matter = matter { color = color(0.4961, 0.0796, 235.29°, 1); roughness = 0; transmission = 0.7 }
 }
 
 // The sky: by day Terrain's gradient, its horizon and zenith (display-encoded, in OKLCH here); by night its moons.
@@ -937,7 +959,7 @@ let sky = object {
   input horizon: Color = color(0.8493, 0.0651, 241.45°, 1)
   input zenith: Color = color(0.4807, 0.1723, 260.37°, 1)
   // the colour of the air: it tints what the distance takes (white leaves the haze as the gradient has it)
-  input matter: Matter = matter(color(1, 0, 0°, 1), 0, 0)
+  input matter: Matter = matter { color = color(1, 0, 0°, 1); roughness = 0 }
 }
 
 // The weather: how much of the sky is fair-weather cloud, how fast the wind blows and the bearing it comes from, how
@@ -1066,8 +1088,8 @@ let menu = object {
 // A person: where they are, the bearing they face, the pose they are in, and their age in years, 1 to 90, which their
 // height follows. A score can give them another pose: someone { pose = "tree" }. where and facing are the pose's they
 // open in. The poses' names are the body's; one it does not know is refused with the full list.
-let skinMatter = matter(color(0.56, 0.0823, 54.67°, 1), 0.6, 0)
-let clothesMatter = matter(color(0.7577, 0.0486, 72.25°, 1), 0.9, 0)
+let skinMatter = matter { color = color(0.56, 0.0823, 54.67°, 1); roughness = 0.6 }
+let clothesMatter = matter { color = color(0.7577, 0.0486, 72.25°, 1); roughness = 0.9 }
 let person = object {
   input where: Place
   input facing: Angle = 0°

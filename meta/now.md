@@ -24,7 +24,7 @@ Live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` m
 through grass as through water.
 **`population { of = poppy }`**, and of a grass, up to 4 of each,
 in the file or typed (`meta/design/grasses.md`). The meadow is one too, and `grass` is one tuft (`meta/design/meadow.md`).
-**His yes, 26 December, to all of these in order:** glow, lines, halo and matter on top, on every form (`glow-and-lines.md`; cracks and mixed matters are in); land; sky; water; people and seeds; delete the old. `damping` is left, by his word.
+**His yes, 26 December, to all of these in order:** glow, lines, halo and matter on top, on every form (`glow-and-lines.md`; cracks, mixed matters and named parts are in; glow is next); land; sky; water; people and seeds; delete the old. `damping` is left, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
@@ -36,7 +36,6 @@ in the file or typed (`meta/design/grasses.md`). The meadow is one too, and `gra
 
 ## Waiting for Shawn
 
-- Is a matter written with named parts, `matter { color = …; glow = … }`? Orin and I say yes; glow waits for it.
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

@@ -398,7 +398,7 @@ function namesIn(env: Env | null): string[] {
 }
 const NOWHERE: Span = { start: 0, end: 0, line: 1, col: 1 };
 /** What a call means by a name, when the nearest thing of that name can't be called: a strand has a `matter`, and there
- * matter() is still a function. */
+ * `matter { ... }` still makes one. */
 function callable(env: Env | null, name: string): Value | undefined {
   const built = natives().get(name);
   if (built?.t !== 'native') return undefined;
@@ -657,6 +657,64 @@ function ofLight<T>(span: Span, make: () => T, help = 'Give it another share of 
     throw err;
   }
 }
+const MATTER_EG = 'matter { color = color(0.5, 0.05, 90°, 1); roughness = 0.8; transmission = 0 }';
+/** what a matter is where it doesn't say: it has no colour until it is given one */
+const NO_MATTER: Matter = {
+  ...{ t: 'matter', roughness: 0.8, layers: [] },
+  color: [colour([]), colour([])],
+  transmission: [colourOf([0, 0, 0]), colourOf([0, 0, 0])],
+};
+/** A matter with some of its parts written anew: `basalt { roughness = 0.4 }`. */
+function matterWith(m: Matter, body: Body, env: Env, at: Span): Matter {
+  if (m.layers.length)
+    fail('type-mismatch', at, 'This is several matters, one on another.', 'Change one of them, before it is laid.');
+  // (its parts as a form's inputs, so that a wrong name is told as a form's is)
+  const had = newObj(null);
+  for (const name of ['color', 'roughness', 'transmission']) {
+    had.members.set(name, { kind: 'input', span: at, env });
+  }
+  const made = extend(had, body, env);
+  const part = (name: string): { v: Value; span: Span } => {
+    const wrote = made.members.get(name);
+    return wrote
+      ? { v: settled(read(made, name, wrote.span)), span: wrote.span }
+      : { v: partOf(m, name) as Value, span: at };
+  };
+  const ends = (name: 'color' | 'transmission'): [Color, Color] => {
+    const { v, span } = part(name);
+    const its = endsOf(v);
+    if (its) return its;
+    const what = name === 'color' ? 'a color, or one..another' : 'a share of the light, 0 to 1, or a color';
+    return fail(
+      'type-mismatch',
+      span,
+      `The ${name} of a matter is ${what}, found ${describe(v)}.`,
+      `Write ${MATTER_EG}.`,
+    );
+  };
+  const color = ends('color');
+  if (color[0].of.length === 0) fail('unbound-input', at, 'This matter has no color.', `Write ${MATTER_EG}.`);
+  const transmission = ends('transmission');
+  if (transmission.some(({ of }) => of.some((n) => n.code === undefined && !(n.v >= 0 && n.v <= 1))))
+    fail(
+      'type-mismatch',
+      part('transmission').span,
+      'A transmission is a share of the light, from 0 to 1.',
+      'Write a number from 0 to 1.',
+    );
+  const { v: roughness, span } = part('roughness');
+  if (roughness.t !== 'num' || roughness.dim !== 'none')
+    return fail(
+      'type-mismatch',
+      span,
+      `Its roughness is a number, found ${describe(roughness)}.`,
+      `Write ${MATTER_EG}.`,
+    );
+  return ofLight(part('color').span, () => ({
+    ...{ t: 'matter', roughness: nn(roughness), layers: [] },
+    ...{ color: [possible(color[0]), possible(color[1])], transmission },
+  }));
+}
 /** what a matter says of itself, by name */
 function partIn(m: Matter, name: string, span: Span): Value {
   const part = partOf(m, name);
@@ -760,7 +818,10 @@ function evalExpr(e: Expr, env: Env): Value {
       return o;
     }
     case 'derive': {
-      const base = evalExpr(e.base, env);
+      // (`matter` is what makes one, wherever it is written: a form that has a matter of its own calls it that too)
+      const makes = e.base.k === 'name' && e.base.name === 'matter' && callable(env, 'matter') !== undefined;
+      const base = makes ? NO_MATTER : evalExpr(e.base, env);
+      if (base.t === 'matter') return matterWith(base, e.body, env, e.span);
       if (base.t !== 'obj')
         return fail(
           'not-a-form',
@@ -1421,21 +1482,15 @@ const NATIVES: [string, Value][] = [
     dim: 'length',
     node: round((a[0] as Field).node, nn(a[1])),
   })),
-  fn('matter', ['colors', 'none', 'share or colors'], 0, ([color, roughness, transmission], spans, at) => {
-    const lets = endsOf(transmission) as [Color, Color];
-    if (lets.some(({ of }) => of.some((n) => n.code === undefined && !(n.v >= 0 && n.v <= 1))))
-      fail(
-        'type-mismatch',
-        spans[2] ?? at,
-        'A transmission is a share of the light, from 0 to 1.',
-        'Write a number from 0 to 1.',
-      );
-    const [lo, hi] = endsOf(color) as [Color, Color];
-    return {
-      ...{ t: 'matter', roughness: nn(roughness), layers: [] },
-      ...{ color: [possible(lo), possible(hi)], transmission: lets },
-    };
-  }),
+  [
+    'matter',
+    {
+      t: 'native',
+      name: 'matter',
+      call: (_a, _spans, at) =>
+        fail('bad-call', at, 'A matter is written with its parts by name.', `Write ${MATTER_EG}.`),
+    },
+  ],
   [
     'along',
     {
@@ -2284,7 +2339,7 @@ function plainIn(m: Matter, what: string, at: Span, share?: number): PlainMatter
       `${what} takes ${share === undefined ? 'one color and ' : ''}a plain transmission.`,
       'Write a plain number for it, such as 0' +
         (share === undefined
-          ? ': let mine = matter(color(0.5, 0.05, 90°, 1), 0.8, 0) above the world, and mine here. ' +
+          ? ': let mine = matter { color = color(0.5, 0.05, 90°, 1) } above the world, and mine here. ' +
             'Ranges are for plants and rocks.'
           : '.'),
     );
@@ -2314,7 +2369,7 @@ function bareIn(o: Obj, n: string, what: string, at: Span): PlainMatter {
       'type-mismatch',
       o.members.get(n)?.span ?? at,
       `${what} takes one matter that lets no light by.`,
-      `Write ${n} = mine, with let mine = matter(color(0.54, 0.04, 80°, 1), 0.9, 0) above the world.`,
+      `Write ${n} = mine, with let mine = matter { color = color(0.54, 0.04, 80°, 1) } above the world.`,
     );
   return m;
 }
@@ -2407,7 +2462,7 @@ function flowerOf(v: Obj, path: string, own: Span): Flower {
     between(v, n, range, 'none', own, wrong, `${n} = ${eg}`);
   const matter = (n: string): Flower['petals'] => {
     const m = given(v, n, own);
-    const eg = `${n} = mine, with let mine = matter(color(0.63, 0.2, 35°, 1), 0.8, 0.9) above the world`;
+    const eg = `${n} = mine, with let mine = matter { color = color(0.63, 0.2, 35°, 1) } above the world`;
     if (m?.t !== 'matter' || m.layers.length) return wrong(n, `${n} made of one matter`, eg);
     const { color, transmission } = endedOf(m);
     if (new Set(transmission.flat()).size > 1) return wrong(n, `${n} with a plain transmission`, eg);
@@ -2437,7 +2492,7 @@ function bladesOf(v: Obj, path: string, at: Span): PlainMatter {
       )(
         'matter',
         'one matter for its blades, with nothing lying on it',
-        'matter = mine, with let mine = matter(color(0.47, 0.09, 125°, 1), 0.8, 0.9) above the world',
+        'matter = mine, with let mine = matter { color = color(0.47, 0.09, 125°, 1) } above the world',
       )
     : m;
 }
@@ -2594,7 +2649,7 @@ function matterOf(o: Obj, n: string, from: Span): Ended {
         'type-mismatch',
         lookup(o, n)?.span ?? from,
         `The ${n} is ${describe(m)}, and must be one matter.`,
-        isOpen(m) ? ROUND : 'Use matter().',
+        isOpen(m) ? ROUND : 'Use matter { ... }.',
       );
 }
 /** Writes a plant's pieces in its program: what draws one on a limb, a number of it, and the matters they are of. */
@@ -2805,20 +2860,15 @@ const FROM: Record<string, (level: number, height: number) => number> = {
 /** what is solid: no light goes through it */
 function solidOf(on: Painted, lets: readonly Color[], at: Span): void {
   if (lets.some((end) => end.of.some((n) => n.code !== undefined || n.v !== 0)))
-    fail(
-      'type-mismatch',
-      at,
-      `No light goes through ${PAINTED[on].called} yet.`,
-      'Write a matter whose last part is 0.',
-    );
+    fail('type-mismatch', at, `No light goes through ${PAINTED[on].called} yet.`, 'Write no transmission in it, or 0.');
 }
 /** the one matter that a form is of, as what draws it can */
 function bareOf(on: Painted, name: string, made: Value, at: Span): Matter {
   const rough = PAINTED[on].roughness ?? 0.6;
   const eg =
     PAINTED[on].of !== 'plant'
-      ? `${name} = (spot) => matter(color(0.6, 0.05, 80°, 1) * (0.5 + 0.5 * spot.upward), ${rough}, 0)`
-      : 'matter = (spot) => matter(along(foliage.color, spot.formChance), 0.8, 0)';
+      ? `${name} = (spot) => matter { color = spot.upward * color(0.6, 0.05, 80°, 1); roughness = ${rough} }`
+      : 'matter = (spot) => matter { color = along(foliage.color, spot.formChance) }';
   if (made.t !== 'matter')
     return fail('type-mismatch', at, `This gives ${describe(made)}, and must give one matter.`, eg);
   if (made.layers.length)
@@ -3128,7 +3178,7 @@ function personOf(v: Obj, path: string, x: number, z: number, at: Span, wrong: R
     const its = solidIn(n, v, n, at, {
       closed: ['where', 'facing', 'pose', 'age', 'height', 'number'],
       heights: [TALLEST],
-      usual: () => wrong(n, `${n} made of a matter`, `${n} = matter(color(0.6, 0.05, 60°, 1), 0.8, 0)`),
+      usual: () => wrong(n, `${n} made of a matter`, `${n} = matter { color = color(0.6, 0.05, 60°, 1) }`),
     })(chance);
     return { ...its.matter, program: its.program };
   };
@@ -3884,7 +3934,7 @@ function inMeadow({ beds, meadow }: Green, at: Span): void {
         'type-mismatch',
         at,
         `"${name}" lets another share of the light through than the meadow, and nothing draws that yet.`,
-        `Write ${meadow.matter.transmission} for the last number of its matter, its transmission.`,
+        `Write transmission = ${meadow.matter.transmission} in its matter.`,
       );
   }
 }

@@ -1,6 +1,6 @@
 # Glow, lines, matter on top, halo (2026-12-26)
 
-Status: **part 1 is built**, 26 December: sums on matters, `spot.where`, `spot.breath`, `noiseAt` and `cracks`. Glow waits for Shawn on how a matter is written.
+Status: **part 1 is built**, 26 December: sums on matters, `spot.where`, `spot.breath`, `noiseAt` and `cracks`. Part 2, a matter's parts by name, too.
 Orin's review is at the end; where it differs from what is above it, it holds. Shawn said yes to all seven steps of the plan in order; this is the second. It serves the vision's “every property on every form”.
 
 ## Today
@@ -47,7 +47,7 @@ Orin's review is at the end; where it differs from what is above it, it holds. S
 ## After Orin's review (“change first, then build”)
 
 1. **A matter with named parts,** `matter { color = …; roughness = 0.9; glow = … }`, so that `basalt { glow = … }` changes one part, and not a fourth number in a row.
-   Every `matter(…)` would move first, in a change of its own with the same pictures. **It is more than Shawn asked, so it is his to say.**
+   Every `matter(…)` would move first, in a change of its own with the same pictures. *Built*, on Shawn's yes.
 2. **No `lying`.** Matters add, subtract and scale, so the library's `between(stone, moss, share)` mixes them. *Built.* Two of different roughness are refused by name.
 3. **`steeper` and `higher` stay the ground's** until its program is written from the scene. They then need `spot.slope` and `spot.elevation`, and must take functions.
 4. **`noiseAt(where, size, seed)`,** not `grain`, and with a seed, so that no two rocks crack alike; **`cracks`,** not `lines`, which is kept for a path. *Built*, with an even

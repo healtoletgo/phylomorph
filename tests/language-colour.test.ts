@@ -9,7 +9,7 @@ const given = (what: string): Value => {
   const scene = evaluate(`let a = color(0.5, 0.1, 140°, 1)
     let b = color(0.7, 0.1, 40°, 1)
     let between = (a, b, f) => a + (b - a) * f
-    let leaf = matter(a..b, 0.8, 0.2..0.4)
+    let leaf = matter { color = a..b; transmission = 0.2..0.4 }
     object { output out: List = [${what}] }`);
   const out = read(scene, 'out', span);
   return out.t === 'list' ? (out.items[0] as Value) : assert.fail('no list');
@@ -34,8 +34,8 @@ test('colours add, scale and filter in linear light, and mix as a range does', (
   near('2 * a / 2', 'a');
   near('between(a, b, 0.3)', 'along(a..b, 0.3)');
   near('a * color(1, 0, 0°, 1)', 'a');
-  refused('matter(4 * b, 0.8, 0)', /more than all of the light/);
-  refused('matter(a - b, 0.8, 0)', /less than none of the light/);
+  refused('matter { color = 4 * b }', /more than all of the light/);
+  refused('matter { color = a - b }', /less than none of the light/);
   refused('(4 * b)..a', /more than all/);
   refused('a + 1', /needs two numbers/);
 });

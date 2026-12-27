@@ -13,7 +13,7 @@ const touchOf = (world, path) => world.forms.find((one) => one.path === path).to
 const withLeaf = (leaf, how = '', more = '') =>
   worldOf(
     evaluate(
-      `let plain = matter(color(0.5, 0.05, 100°, 1), 0.9, 0)
+      `let plain = matter { color = color(0.5, 0.05, 100°, 1); roughness = 0.9 }
       let north = view { name = "North"; pan = 0°; tilt = 0°; fov = 40° }
       world {
         seaLevel = 0m

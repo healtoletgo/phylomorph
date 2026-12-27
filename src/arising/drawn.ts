@@ -64,7 +64,7 @@ export function undrawn(scene: Obj): { path: string; line: number; col: number; 
         most
           ? `${path} has ${matter.layers.length} matters lying on it, and ${most} can be drawn there yet.`
           : `${path} has another matter lying on it, and nothing draws that yet.`,
-        most ? `Leave ${most}.` : 'Write one matter(...).',
+        most ? `Leave ${most}.` : 'Write one matter { ... }.',
       );
     else
       for (const [i, one] of matter.layers.entries())
@@ -106,12 +106,12 @@ export function rockDrawn({ matter, ...rock }: World['rocks'][number]) {
   if (matter.transmission > 0)
     throw new Mistake(
       `A ${rock.radii ? 'round thing' : 'rock'} ${rock.height} m high is made of matter that lets light through, ` +
-        'and nothing draws that yet. Write 0 for its transmission: matter(color(...), 0.7, 0).',
+        'and nothing draws that yet. Write 0 for its transmission: matter { color = color(...); roughness = 0.7 }.',
     );
   if (matter.layers.length > 0)
     throw new Mistake(
       `A ${rock.radii ? 'round thing' : 'rock'} ${rock.height} m high has another matter lying on its own, and nothing ` +
-        'draws that yet. Write one matter(...) for it.',
+        'draws that yet. Write one matter { ... } for it.',
     );
   return { ...rounded(rock), colour: matter.color, roughness: matter.roughness };
 }

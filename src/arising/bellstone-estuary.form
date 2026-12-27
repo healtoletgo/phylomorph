@@ -4,14 +4,14 @@
 // pins, which hold the ground to their heights. What a form leaves out is in ../prelude.form.
 // (The land came from the eighth version of an earlier world, V8, kept in docs/phylomorph/coastal/v8. This file was
 // v8.form until 2026-12-24.)
-let streamMatter = matter(color(0.55, 0.086, 225°, 1), 0.035, 0.39)
+let streamMatter = matter { color = color(0.55, 0.086, 225°, 1); roughness = 0.035; transmission = 0.39 }
 // (views that are also leaves of the seed's menu)
 let summit = view { name = "Single summit"; pan = 26°; tilt = 14°; fov = 24° }
 let riverValley = view { name = "River valley"; pan = 146°; tilt = -2°; fov = 27° }
 let coastView = view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° }
 let refuge = view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55° }
 let hillside = view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° }
-let mossStone = matter(color(0.39, 0.055, 114°, 1), 0.89, 0)
+let mossStone = matter { color = color(0.39, 0.055, 114°, 1); roughness = 0.89 }
 // a mushroom: a stem and a cap, each a height and how wide it is at each height
 let mushroom = object {
   input where: Place
@@ -20,7 +20,7 @@ let mushroom = object {
     input where: Place = @N/0m
     let height = 0.8 * mushroom.height
     let radius = (y) => 5cm + 3cm * (1 - y / height) * (1 - y / height)
-    let matter = matter(color(0.86, 0.03, 90°, 1), 0.7, 0)
+    let matter = matter { color = color(0.86, 0.03, 90°, 1); roughness = 0.7 }
   }
   part cap = object {
     input where: Place = @N/0m
@@ -30,7 +30,7 @@ let mushroom = object {
     // nothing up to its rim, at 0.6 of the height, then a dome
     let under = (t) => 1 / (1 + square(eighth(0.6 / t)))
     let radius = (y) => 0.5 * height * under(y / height + 0.001) * (1 - eighth(y / height))
-    let matter = matter(color(0.6, 0.19, 32°, 1), 0.5, 0)
+    let matter = matter { color = color(0.6, 0.19, 32°, 1); roughness = 0.5 }
   }
 }
 // three stones that keep company; wherever they are put, their own places are measured from there
@@ -501,7 +501,7 @@ world {
   part daisies = population { of = oxeyeDaisy; where = within(@78°/18m, 6m); spacing = 28cm; edge = 3m }
   // A paler, taller grass on the rise behind them, thinning into the meadow's own.
   part featherGrass = population {
-    of = grass { height = 60cm..105cm; matter = matter(color(0.6, 0.05, 100°, 1), 0.8, 0.9) }
+    of = grass { height = 60cm..105cm; matter = matter { color = color(0.6, 0.05, 100°, 1); transmission = 0.9 } }
     where = within(@97°/24m, 8m); spacing = 8cm; edge = 5m
   }
 
