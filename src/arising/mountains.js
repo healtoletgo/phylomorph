@@ -365,6 +365,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       .then(() => target.redraw())
       .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
     const trees = picturedTrees();
+    await waitFor('the leaves with words', layers.wear(scene), 60);
     await waitFor('the practice layers', layers.after(scene), 60);
     // (made before they are asked for, so that a first touch doesn't wait for their programs)
     const menus = world.forms.filter((/** @type {any} */ one) => one.touched.plant && answers.oneOf(one));
@@ -506,6 +507,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       const sowing = await sow(added.beds);
       const others = added.plants.length > 0 || world.plants.length > authored.plants;
       const shows = others && (await made.plants.add(added.plants));
+      if (others) await layers.wear(/** @type {import('./layers.js').Scene} */ (sceneNow));
       await made['words'].add(added.words);
       await made['rocks'].add(added.rocks);
       await made['halos'].add(added.rocks);

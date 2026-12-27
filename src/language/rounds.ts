@@ -51,6 +51,9 @@ export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf
 
 /** What the leaves of a plant that opens do. */
 export const leavesOn = ({ shoots }: Opening): Leaf[] => shoots.flatMap(({ touched }) => (touched ? [touched] : []));
+/** What the broad leaves of the plants that stand do. */
+export const wornBy = (plants: readonly { leaves?: { touched?: Leaf }[] }[]): Leaf[] =>
+  plants.flatMap(({ leaves = [] }) => leaves.flatMap(({ touched }) => (touched ? [touched] : [])));
 /** Every leaf that can be begun, those on plants that open too. */
 export const begunIn = (leaves: readonly Leaf[]): Leaf[] =>
   leaves.flatMap((one) => ('plant' in one ? begunIn(leavesOn(one.plant)) : [one]));

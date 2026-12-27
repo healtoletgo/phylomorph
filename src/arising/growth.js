@@ -198,3 +198,38 @@ export function createGrowth(opening, steps = 28) {
     },
   };
 }
+
+/** the share of a plant's growth a broad leaf of one that stands takes to unroll */
+const OPENS = 0.06;
+/** The broad leaves of a plant that stands, as createGrowth has those of one that opens: they come where the plant has grown to
+ * them, and roll up as its own leaves fall. Its strands are the plant's own (plants.js).
+ * @param {{foot: number[], leaves: any[], now: () => {out: number, up: number}}} plant @param {number[]} right the plant's own
+ *   axes, from the Eye: east, up, north @param {number[]} toward */
+export function createStanding({ foot, leaves, now }, right, toward) {
+  /** on the plant's own axes, from Landfall's (z runs south) */
+  const turned = ([x, y, z]) => [right[0] * x - right[2] * z, y, toward[0] * x - toward[2] * z];
+  const texts = /** @type {string[]} */ ([]);
+  const all = leaves.map((one, index) => ({
+    ...{ shoot: { text: one.text, touched: one.touched }, born: one.born, limb: one.limb },
+    ...{ at: turned(one.at.map((x, k) => x - foot[k])), way: turned(one.way), length: one.length },
+    ...{ row: one.text === undefined ? -1 : texts.push(one.text) - 1, own: own(index, 3), open: false, wanted: true },
+  }));
+  return {
+    texts,
+    /** what touches of them do */
+    touches: leaves.flatMap(({ touched }) => (touched ? [touched] : [])),
+    most: { leaves: all.length, strands: 0 },
+    key: () => Object.values(now()).join(),
+    isOpen: () => true,
+    advance() {},
+    strands: () => [],
+    grown: () => now().up,
+    shown() {
+      const { out, up } = now();
+      return all.map((one) => {
+        const unrolled = smooth(one.born, one.born + OPENS, up) * out;
+        return { ...one, unrolled, written: Math.max(0, (unrolled - WRITES) / (1 - WRITES)) };
+      });
+    },
+  };
+}

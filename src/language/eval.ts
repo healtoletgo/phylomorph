@@ -18,7 +18,7 @@
 // evaluation is lazy, so `check` forces every member and that is the checker.
 
 import { BEDS_MOST, TUFTS } from '../arising/beds.ts';
-import { BARK_PICTURES, type Kin, type Plant, plantOf, SHOOT_PICTURES } from '../arising/plant-shapes.ts';
+import { BARK_PICTURES, type Kin, type Plant, plantOf, type Said, SHOOT_PICTURES } from '../arising/plant-shapes.ts';
 import { STIRS_MOST } from '../arising/stirs-most.ts';
 // biome-ignore lint/suspicious/noTsIgnore: an error to one tsconfig and none to the other
 // @ts-ignore (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
@@ -96,7 +96,7 @@ import {
 } from './later.ts';
 import { lay, MOST_CELLS } from './lay.ts';
 import { parse } from './parse.ts';
-import { leavesOn, posesIn, roundOf } from './rounds.ts';
+import { leavesOn, posesIn, roundOf, wornBy } from './rounds.ts';
 import { scatterCones } from './scatter.ts';
 
 // ---- values ----
@@ -257,6 +257,10 @@ export interface Env {
   self?: Obj;
   /** which layer of `self` what is read is written in: itself, or what it is made from */
   layer?: Obj;
+  /** the member of it that is being worked out */
+  of?: string;
+  /** whether its vars are what a function was given */
+  called?: true;
   parent: Env | null;
 }
 
@@ -417,19 +421,27 @@ function resolve(env: Env | null, name: string, at: Span): Value {
   let loop: Obj | undefined;
   // (a let is its form's own: whoever makes something from the form can use it, but no name of theirs gives way to it)
   let inherited: Obj | undefined;
+  /** the member of this name that this is written straight in the definition of: in the body of another form there,
+   * or in a function, the name means the finished thing (river { touched = attending { on = [river] } }) */
+  let own: Env | undefined;
+  let [called, inside] = [false, false];
   for (let e = env; e; e = e.parent) {
+    called ||= e.called === true;
     const v = e.vars?.get(name);
     if (v && !(inherited && natives().get(name) === v)) return v;
     if (e.self) {
       const wrote = layerOf(e.self, name);
       const m = wrote?.members.get(name);
-      // a name inside its own definition means the one outside (part ground = ground { ...
-      // }); with none outside, it is a loop
-      if (m && e.self.busy.has(name)) loop ??= e.self;
+      // a name inside its own definition means the one outside (part ground = ground { ... }); with none outside, the
+      // one it replaces (contents = [contents, ...]); with neither, it is a loop
+      if (m && !called && e.of === name && (own || !inside)) own ??= e;
+      else if (m && e.self.busy.has(name)) loop ??= e.self;
       else if (m && wrote && m.kind === 'let' && e.layer && isUnder(e.layer, wrote)) inherited ??= e.self;
       else if (m) return read(e.self, name, at);
+      inside = true;
     }
   }
+  if (own) return replacedOf(own, name, at);
   if (inherited ?? loop) return read((inherited ?? loop) as Obj, name, at);
   const guess = nearest(name, namesIn(env));
   return fail(
@@ -439,6 +451,39 @@ function resolve(env: Env | null, name: string, at: Span): Value {
     guess ? `Did you mean "${guess}"?` : 'Define it with let, input or part.',
   );
 }
+
+/** What a member that is being defined replaces: the same member of what the form is made from, for the form
+ * as it is now. */
+function replacedOf({ self, layer }: Env, name: string, at: Span): Value {
+  const o = self as Obj;
+  const from = layer?.base ? layerOf(layer.base, name) : null;
+  const m = from?.members.get(name);
+  if (!from || !m) return read(o, name, at); // (nothing: it is a loop, and that says so)
+  note(m);
+  let deep = 0;
+  for (let l = from.base; l; l = l.base) deep++;
+  const key = `${name} of layer ${deep}`;
+  const had = cacheOf(o).get(key);
+  if (had) return had;
+  if (!m.expr) return unbound(name, m.span);
+  asking.now.push(m);
+  try {
+    let v = evalExpr(m.expr, { self: o, layer: from, of: name, parent: m.env });
+    if (m.type) v = settled(v);
+    if (m.type) checkType(m.type, v, m.expr.span);
+    cacheOf(o).set(key, v);
+    return v;
+  } finally {
+    asking.now.pop();
+  }
+}
+const unbound = (name: string, at: Span): never =>
+  fail(
+    'unbound-input',
+    at,
+    `The input "${name}" has no value.`,
+    `Give it a default, or write ${name} = value where the form is used.`,
+  );
 
 /** What was read of a scene, so that what nobody reads can be told (straysIn): the members that something outside the
  * language asked for, and which others each one's value was worked out from. */
@@ -483,17 +528,11 @@ export function read(o: Obj, name: string, at: Span): Value {
       `Its members are ${memberNames(o).join(', ') || '(none)'}.`,
     );
   if (o.busy.has(name)) return fail('cycle', m.span, `"${name}" depends on itself.`, 'Break the loop.');
-  if (m.expr === undefined)
-    return fail(
-      'unbound-input',
-      at,
-      `The input "${name}" has no value.`,
-      `Give it a default, or write ${name} = value where the form is used.`,
-    );
+  if (m.expr === undefined) return unbound(name, at);
   o.busy.add(name);
   asking.now.push(m);
   try {
-    let v = evalExpr(m.expr, { self: o, layer: layerOf(o, name) ?? o, parent: m.env });
+    let v = evalExpr(m.expr, { self: o, layer: layerOf(o, name) ?? o, of: name, parent: m.env });
     if (m.type) v = settled(v);
     if (m.type) checkType(m.type, v, m.expr.span);
     cacheOf(o).set(name, v);
@@ -640,7 +679,8 @@ function applied(f: Fn, args: Value[], at: Span): Value {
   deep++;
   try {
     spend(1);
-    return evalExpr(f.body, { vars: new Map(f.params.map((p, i) => [p, args[i] as Value])), parent: f.env });
+    const vars = new Map(f.params.map((p, i) => [p, args[i] as Value]));
+    return evalExpr(f.body, { vars, called: true, parent: f.env });
   } catch (e) {
     if (e instanceof FieldError) fail('bad-call', at, `${e.message}.`, 'Check what this function is given.');
     throw e;
@@ -2658,7 +2698,7 @@ function thingOf(
       `its crown to begin below its top: crownBase is ${crownBase.v} m, and height ${height} m`,
       `crownBase = ${Number((height / 4).toPrecision(2))}m`,
     );
-  const { look, given: own, trunkWidth, tries } = madeOf(v, at, wrong);
+  const { look, given: own, trunkWidth, tries, leaves } = madeOf(v, at, wrong);
   const one = {
     kind,
     x,
@@ -2669,6 +2709,7 @@ function thingOf(
     number,
     look,
     given: own,
+    ...(leaves.length > 0 && { leaves }),
   };
   const plant = { ...one, trunkWidth: trunkWidth(one) };
   tried(plant, at);
@@ -2721,23 +2762,26 @@ function matterOf(o: Obj, n: string, from: Span): Ended {
 const BROAD = 'broad leaf';
 const SHOOTS = [...SHOOT_PICTURES, BROAD];
 /** Writes a plant's pieces in its program: what draws one on a limb, a number of it, and the matters they are of. */
-function piecesFrom(
+function piecesFrom<L>(
   from: Span,
   foliage: PlantMatter,
   matterFor: (on: 'shoot' | 'strand', o: Obj) => PlantMatter,
-  /** a broad leaf's number among its plant's, whose texts and touches are no numbers and so in no program */
-  leafFor: (o: Obj) => number,
+  /** what a broad leaf says and does: no numbers, so the program has only its number among its plant's */
+  leafFor: (o: Obj) => L,
 ): {
+  leaves: L[];
   draw: (one: Value, limb: string) => void;
   number: (o: Obj, n: string, dim: Dim) => string;
   matters: PlantMatter[];
   kept: () => () => void;
 } {
   const matters = [foliage];
+  const leaves: L[] = [];
   const kept = (): (() => void) => {
-    const many = matters.length;
+    const [many, said] = [matters.length, leaves.length];
     return () => {
       matters.length = many;
+      leaves.length = said;
     };
   };
   /** which of the plant's matters a piece is of */
@@ -2794,7 +2838,13 @@ function piecesFrom(
         'Write strand {...}.',
       );
     if (piece === 'shoot' && picture(one, SHOOTS) === SHOOT_PICTURES.length) {
-      const its = [place(one, 'where'), place(one, 'toward'), number(one, 'length', 'length'), limb, leafFor(one)];
+      const its = [
+        place(one, 'where'),
+        place(one, 'toward'),
+        number(one, 'length', 'length'),
+        limb,
+        leaves.push(leafFor(one)) - 1,
+      ];
       doing(`pen.leaf(${its.join()});`);
       return;
     }
@@ -2854,7 +2904,7 @@ function piecesFrom(
     doing(`${holds ? `const ${held}=` : ''}pen.strand([${knots.join()}],${limb},${how.join()});`);
     through(inside, (x) => draw(x, held), kept);
   };
-  return { draw, number, matters, kept };
+  return { draw, number, matters, leaves, kept };
 }
 /** a form's programs, the matters its pieces are of, and the members they were written from */
 interface Written {
@@ -2863,6 +2913,8 @@ interface Written {
   tries: Map<string, Tries>;
   trunk: (one: Record<string, number>, w: typeof WORK) => number;
   matters: PlantMatter[];
+  /** what its broad leaves say and do, by the numbers the program has them by */
+  leaves: Said[];
 }
 /** what one plant's programs may read beside its open numbers: another that has the same can share them */
 interface Read {
@@ -3068,7 +3120,7 @@ function madeOf(
   v: Obj,
   at: Span,
   wrong: ReturnType<typeof wrongIn>,
-): { look: Look; given: Record<string, number>; trunkWidth: TrunkWidth; tries: Tries } {
+): { look: Look; given: Record<string, number>; trunkWidth: TrunkWidth; tries: Tries; leaves: Said[] } {
   const list = lookup(v, 'contents');
   if (!list?.expr)
     return wrong('contents', 'contents: the strands and shoots it is made of', 'contents = [strand {...}]');
@@ -3130,14 +3182,22 @@ function madeOf(
     if (!says) mine = made;
     return made;
   };
-  const { draw, number, matters, kept } = piecesFrom(from, plainOf(foliage), matterOn, (o) =>
-    fail(
-      'not-yet',
-      lookup(o, 'picture')?.span ?? from,
-      'Nothing draws a "broad leaf" on a plant that stands in the scene yet.',
-      'Write it on a plant that opens at a touch, such as a menu.',
-    ),
-  );
+  const { draw, number, matters, leaves, kept } = piecesFrom(from, plainOf(foliage), matterOn, (o): Said => {
+    undrawn(o, 'shoot', 'that is a "broad leaf"', from);
+    const { text: words, its } = leafSaid(o, wrong, from);
+    if (its && leafOf(its) === 'plant')
+      fail(
+        'not-yet',
+        lookup(o, 'touched')?.span ?? from,
+        'Nothing can grow from a leaf of a plant that stands in the scene yet.',
+        'Let its touch do something else, or write touched on the plant itself.',
+      );
+    const name = text('name');
+    return {
+      ...(words !== undefined && { text: words }),
+      ...(its && { touched: touchedLeaf(its, words, wrong, name, from) }),
+    };
+  });
   /** a program of the form with its numbers left open */
   const written = (left: Record<string, Dim>, reads: Set<string>, write: (one: Obj) => void): string =>
     programOf(left, (known) => {
@@ -3169,7 +3229,13 @@ function madeOf(
     );
   try {
     const every = { ...open, trunkWidth: 'length', finest: 'length', climbEast: 'none', climbSouth: 'none' } as const;
-    const { trunk, program, tries, ...rest } = writtenOnce(v, open, plainOf(foliage), (reads) => {
+    const {
+      trunk,
+      program,
+      tries,
+      leaves: worn,
+      ...rest
+    } = writtenOnce(v, open, plainOf(foliage), (reads) => {
       const wide = written(open, reads, (one) => doing(`return ${number(one, 'trunkWidth', 'length')};`));
       return {
         trunk: new Function('one', 'w', wide) as Written['trunk'],
@@ -3177,6 +3243,7 @@ function madeOf(
           through(read(one, 'contents', from), (x) => draw(x, '-1'), kept);
         }),
         matters,
+        leaves,
         tries: looks,
       };
     });
@@ -3195,7 +3262,7 @@ function madeOf(
     const all: Tries = (height) => {
       for (const one of tries.values()) one(height);
     };
-    return { look, given: numbers(true), trunkWidth, tries: all };
+    return { look, given: numbers(true), trunkWidth, tries: all, leaves: worn };
   } catch (e) {
     if (e instanceof FieldError) return fail('bad-call', from, `${e.message}.`, 'Work it out from what is known.');
     throw e;
@@ -3444,6 +3511,12 @@ function membersOf(
     return { of, plants: [], rocks: laid.map(grown) };
   }
   const { plant, trunkWidth, tries } = thing;
+  if (plant.leaves)
+    wrong(
+      'of',
+      'no "broad leaf" in it: one plant has them, not many yet',
+      'a part of its own for the plant that has them',
+    );
   const plants = laid.map(({ x, z, number, scale: by }) => {
     const [height, width, crownBase] = [plant.height * by, plant.width * by, plant.crownBase * by];
     const its = Object.fromEntries(Object.entries(plant.given).map(([n, length]) => [n, length * by]));
@@ -3546,6 +3619,21 @@ const UNDRAWN = {
   shoot: ['matter', 'outward', 'starts'],
   plant: ['foliage', 'autumn', 'matter', 'facing'],
 } as const;
+const OPENS = 'that opens at a touch';
+/** Refuses what a form says that the library's own doesn't, and that isn't drawn. `which`: of which of its kind. */
+function undrawn(o: Obj, part: keyof typeof UNDRAWN, which: string, at: Span): void {
+  let usual = o;
+  while (usual.base && !pieceForms.has(usual) && !thingForms.has(usual)) usual = usual.base;
+  for (const n of UNDRAWN[part])
+    if (lookup(o, n) !== lookup(usual, n))
+      fail('not-yet', lookup(o, n)?.span ?? at, `Nothing draws the ${n} of a ${part} ${which} yet.`, `Take ${n} out.`);
+}
+/** what a broad leaf says, and what a touch of it is to do, once it is known to be a leaf */
+function leafSaid(o: Obj, wrong: ReturnType<typeof wrongIn>, at: Span) {
+  const its = lookup(o, 'touched')?.expr ? read(o, 'touched', at) : undefined;
+  if (its && !leafOf(its)) notALeaf(wrong);
+  return { text: textOf(o, its, wrong, at), its };
+}
 /** what lays such a plant out, as its program calls it: its strands, each on another or on none (-1), and its leaves */
 interface OpeningPen {
   strand: (knots: [Way, number][], on: number) => number;
@@ -3566,21 +3654,8 @@ function openingOf(v: Obj, path: string, at: Span, toward: Place): Opening {
   give('slope', { t: 'native', name: 'slope', call: () => num(0) });
   if (!wrote(v, 'toward')) give('toward', toward);
   const spanOf = (o: Obj, n: string): Span => lookup(o, n)?.span ?? at;
-  /** says what of a form's differs from the library's own and isn't drawn */
-  const undrawn = (o: Obj, usual: Obj, part: keyof typeof UNDRAWN): void => {
-    for (const n of UNDRAWN[part])
-      if (lookup(o, n) !== lookup(usual, n))
-        fail(
-          'not-yet',
-          spanOf(o, n),
-          `Nothing draws the ${n} of a ${part} that opens at a touch yet.`,
-          `Take ${n} out.`,
-        );
-  };
-  const usualOf = (o: Obj): Obj => (pieceForms.has(o) || !o.base ? o : usualOf(o.base));
   const foliage = matterOf(v, 'foliage', at);
-  const said: { text: string | undefined; its: Value | undefined }[] = [];
-  const { draw, kept } = piecesFrom(
+  const { draw, leaves, kept } = piecesFrom(
     at,
     { program: PLAIN, paints: [foliage, foliage] },
     (on, o) => {
@@ -3591,14 +3666,12 @@ function openingOf(v: Obj, path: string, at: Span, toward: Place): Opening {
           `A plant that opens at a touch is drawn with strands and "${BROAD}" shoots only, and "${path}" has another.`,
           `Write picture = "${BROAD}", or let a touch open a menu.`,
         );
-      undrawn(o, usualOf(o), 'strand');
+      undrawn(o, 'strand', OPENS, at);
       return { program: PLAIN, paints: [foliage, foliage] };
     },
     (o) => {
-      undrawn(o, usualOf(o), 'shoot');
-      const its = lookup(o, 'touched')?.expr ? read(o, 'touched', at) : undefined;
-      if (its && !leafOf(its)) notALeaf(wrong);
-      return said.push({ text: textOf(o, its, wrong, at), its }) - 1;
+      undrawn(o, 'shoot', OPENS, at);
+      return leafSaid(o, wrong, at);
     },
   );
   const program = programOf({}, () => through(read(one, 'contents', at), (x) => draw(x, '-1'), kept));
@@ -3622,7 +3695,7 @@ function openingOf(v: Obj, path: string, at: Span, toward: Place): Opening {
       if (!strand) return fail('not-yet', at, 'A broad leaf grows on a strand.', "Write it in a strand's contents.");
       const far = Math.hypot(...goes);
       if (!far) return fail('type-mismatch', at, 'The toward of a leaf goes nowhere.', 'toward = place(90°, 1m, 40cm)');
-      const { text, its } = said[k] as (typeof said)[number];
+      const { text, its } = leaves[k] as (typeof leaves)[number];
       const way = { t: 'place', x: goes[0], z: goes[2], h: goes[1] } as const;
       opening.shoots.push({
         ...{ at: where, way: goes.map((x) => x / far) as Way, length: sized('The length of a leaf', length) },
@@ -3637,9 +3710,7 @@ function openingOf(v: Obj, path: string, at: Span, toward: Place): Opening {
       'one leaf or more that does something when touched',
       'touched = bell { name = "The bell" }',
     );
-  let plain = v;
-  while (plain.base && !thingForms.has(plain)) plain = plain.base;
-  undrawn(v, plain, 'plant');
+  undrawn(v, 'plant', OPENS, at);
   // (what the scene wrote in it was read here, in a copy: straysIn looks for it in the form)
   for (const n of v.members.keys()) {
     const x = one.cache.get(n);
@@ -3681,7 +3752,7 @@ function touchedLeaf(
   wrong: ReturnType<typeof wrongIn>,
   path: string,
   at: Span,
-  toward: Place,
+  toward?: Place,
 ): Leaf {
   const leaf = leafOf(its);
   if (its.t !== 'obj' || !leaf) return notALeaf(wrong);
@@ -4378,7 +4449,7 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
   const first = rivers[0];
   const { views, scores, playing } = leavesOf(
     scene,
-    forms.map((one) => one.touched),
+    [...forms.map((one) => one.touched), ...wornBy(plants)],
     people,
     peopleForms,
     sky,

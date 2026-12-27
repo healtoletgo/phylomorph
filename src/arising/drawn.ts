@@ -125,13 +125,13 @@ export const formDrawn = ({ regions, ...form }: World['forms'][number]) => ({
 });
 
 /** A plant, with how it looks: many share one, and the build and the page number them (plant-looks.ts). */
-export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown) {
+export function plantDrawn({ look, given, kind: _, trunkWidth, leaves, ...plant }: Grown) {
   const matter = ({ color, transmission }: Look['foliage']) => ({
     ...{ color: five(color), transmission: five(transmission) },
   });
   const { foliage, autumn, matters, ...rest }: Look = look;
   return {
-    ...rounded(plant),
+    ...{ ...rounded(plant), ...(leaves && { leaves }) },
     ...{ trunkWidth: Number(trunkWidth.toFixed(4)), ...(Object.keys(given).length > 0 && { given: rounded(given) }) },
     look: {
       ...rest,

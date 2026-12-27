@@ -4,13 +4,11 @@
 
 **Written by** Claude, 2026-12-27, on `main`. All work is committed. Nobody is at work.
 
-## Next: `menu` becomes a plant (Shawn, 27 December: yes)
+## Next: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
-`seed` is gone and published ([`no-seed.md`](design/no-seed.md)). The next cut is designed in [`menu-is-a-plant.md`](design/menu-is-a-plant.md). Orin
-accepted it with changes (at its end; they win). **Cuts 0 and 1 are live:** a menu is a plant in the library, any plant of strands and `"broad leaf"`
-shoots opens at a touch, and the evaluator has no `menu`. **Next is the rest of cut 2,** not begun: words and touch on a plant that stands. A plant is
-already read one way, whether it stands or opens. “Where cut 2 begins” there says what to settle first. Not tried yet: the new menu on his iPhone.
-After it: the other names in `LEAVES` and `THINGS` (`eval.ts`).
+`seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), all cuts live). Any plant's broad
+leaves can have words and answer a touch, and a definition can include what it replaces: `contents = [contents, …]`. That page lists the
+known faults. **Next, not begun:** the names left in `LEAVES`, `THINGS` and `NAMED` (`eval.ts`): design which goes first, then Orin.
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.
@@ -19,7 +17,7 @@ since `bf1fedfe`, and a body of one's own.
 
 [`clearing-and-tour.md`](design/clearing-and-tour.md): steps 1 (one breath), 2 (the clearing) and 5 (the tour, third cut, `score-as-film.md`) are live.
 
-- **Step 3, no more `seed`:** the form is gone. Left: `menu` on what stands, above.
+- **Step 3, no more `seed`:** done, with `menu`.
 - **Step 4, how thoughts look.** The tour has captions; the design isn't settled.
 - **The rest of the unification:** the end of that page. Also `painted-waves.md`, `grasses.md`, `meadow.md`, `glow-and-lines.md`.
 - **To mend, needing no choice:** sound that stops without a word (`sounds.js`); a person who stands still if `motion.bin` fails; no
@@ -49,7 +47,7 @@ never a “thing”, in words to Shawn.
 
 ## Messages
 
-Codex 01a2b7be is publishing the movement study from /private/tmp/movement-site, branch movement-site, in design/home.ts, design/site.ts, design/movement, scripts/movement and .gitignore. Please fetch and rebase before pushing if main advances.
+None.
 
 ## Traps
 

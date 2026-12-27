@@ -70,6 +70,12 @@ function thingAt(canvas, v, all, x, y, small) {
   return null;
 }
 
+/** What a touch does, of each form and of each leaf of a plant that stands. @param {{form: any}[]} answers @param {any[]} menus */
+const touchesOf = (answers, menus) => [
+  ...answers.map(({ form }) => form.touched),
+  ...menus.flatMap(({ touched, growth }) => (touched ? [] : growth.touches)),
+];
+
 /** Where to look at what a leaf changes: at the bodies, at the moon, or from where one was. The day is seen from anywhere.
  * @param {any} change @param {any} before @param {any} now @param {() => any} bodies */
 function seenFrom(change, before, now, bodies) {
@@ -130,10 +136,7 @@ export function createChoices({ canvas, menus, home, answers, opens, within, pla
     }
     drawn();
   }
-  words.offer(
-    answers().map(({ form }) => form.touched),
-    (leaf) => processes.begin(leaf, current(), home),
-  );
+  words.offer(touchesOf(answers(), menus), (leaf) => processes.begin(leaf, current(), home));
   /** Do what a leaf says, from where it is: a leaf of a plant, or all that touching a thing does. */
   function act(leaf, from) {
     if (processes.kindOf(leaf)) {

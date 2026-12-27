@@ -244,7 +244,8 @@ let cracks = (spot, size, width) => object {
 }.share
 // The part of a number that is over its whole
 let fraction = (x) => x - whole(x - 0.5)
-// Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. Its
+// Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. To
+// add to what a plant has, include it: `paperBirch { contents = [contents, strand {...}] }`. Its
 // numbers and lengths may be used there, and what is given to it where it stands: `finest`, the smallest length worth
 // drawing at its distance, and `slope(bearing)`, how many metres the ground climbs that way for each metre.
 let plant = object {
@@ -317,7 +318,7 @@ let strand = object {
   input contents: List = []
 }
 // A picture of a tuft of leaves, from `where`, reaching `toward`: "needles", "leaves", "sprays" or "small leaves"; or
-// one "broad leaf", which only a plant that opens at a touch has yet. It
+// one "broad leaf", held by its strand, which can have words on it and answer a touch. It
 // is lit as a part of something round: `outward` is where it is in that, 0 at its middle and 1 m at its outside.
 let shoot = object {
   input where: Place

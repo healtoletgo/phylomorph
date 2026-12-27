@@ -127,6 +127,9 @@ export async function layPlants(asked, { few = false } = {}) {
   );
   return {
     ...{ plants, reach, starts, late, sizes, limbs, owners, behind, ceiling },
+    broad: parts.flatMap((part, k) =>
+      part.broad.filter(({ plant }) => !behind[plant]).map((one) => ({ ...one, limb: one.limb + bases[k] })),
+    ),
     all,
     wood: woodOf(parts, behind, all.first),
     hidden: parts.reduce((sum, part) => sum + part.hidden, 0),

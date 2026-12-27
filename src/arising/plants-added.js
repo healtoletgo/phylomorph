@@ -45,6 +45,7 @@ export function together(file, more) {
       file.owners,
       more.owners.map((plant) => (plant === NOBODY ? NOBODY : plant + count)),
     ),
+    broad: [...file.broad, ...more.broad.map((one) => ({ ...one, plant: one.plant + count, limb: one.limb + limbs }))],
     ceiling: Math.max(file.ceiling, more.ceiling),
     /** the first of the file's plants that is nearer than each added one: it is drawn before that */
     before: Array.from({ length: more.behind.length }, (_, i) => {

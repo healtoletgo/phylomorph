@@ -114,6 +114,7 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
   const alone = () => ({
     ...{ plants: asLaid.plants.slice(), reach: laid.reach, starts: laid.starts, late: laid.late, sizes: laid.sizes },
     ...{ behind: laid.behind, owners: laid.owners, ceiling: laid.ceiling, count: laid.behind.length },
+    broad: laid.broad,
     ...{
       first: all.first,
       firstWood: wood.first,
@@ -233,6 +234,19 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
           ? { plants: which === asked && leaving ? leaving.plants : numbersOf(which), share }
           : undefined;
       asked = which;
+    },
+    /** The plants that have broad leaves (menu.js draws those): where each stands, how tall it will be, its leaves, and how
+     * it is now: `out`, the share of its leaves that are; `up`, how tall it has grown, 0 to 1. */
+    broad() {
+      const { broad: leaves } = now;
+      return [...new Set(leaves.map(({ plant }) => plant))].map((plant) => {
+        const row = () => now.plants.subarray(plant * PLANT, (plant + 1) * PLANT);
+        const [x, y, z, tall] = row();
+        return {
+          ...{ plant, foot: [x, y, z], tall, leaves: leaves.filter((one) => one.plant === plant) },
+          now: () => ({ out: row()[10], up: row()[11] }),
+        };
+      });
     },
     /** What the year and the growth are now. @param {number} out @param {number} grown */
     grow: (out, grown) => now.setGrowth(out, grown, leaving),

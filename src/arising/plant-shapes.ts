@@ -4,6 +4,7 @@
 // changes with the zoom and nothing is handed over: how finely a tree is made is fixed by its distance, for the most
 // zoom.
 // The pictures hold no light: leaf tint, the way each leaf faces, and coverage. Light, air and wind are the frame's.
+import type { Leaf } from '../language/eval.ts';
 import { FieldError } from '../language/field.ts';
 import { hash3, STREAM } from '../language/hash.ts';
 import { afresh, WORK } from '../language/later.ts';
@@ -36,6 +37,23 @@ export interface Plant {
   look: Kin;
   /** the lengths its form has beside these */
   given: Record<string, number>;
+  /** what its broad leaves say and do, by the numbers its program has them by */
+  leaves?: Said[];
+}
+/** what is written on a broad leaf, and what a touch of it does */
+export interface Said {
+  text?: string;
+  touched?: Leaf;
+}
+/** a broad leaf where it stands: from the Eye (x east, y up, z south), the way it goes, the limb it is on, the share of its
+ * plant's growth at which it opens, and which of the plant's `leaves` it is */
+export interface Broad {
+  at: V3;
+  way: V3;
+  length: number;
+  limb: number;
+  born: number;
+  said: number;
 }
 /** a plant where it stands: its foot, in metres from the eye */
 export type Standing<T extends Plant = Plant> = T & {
@@ -52,7 +70,7 @@ const draws = (number: number, part: number): (() => number) => {
 };
 
 // ---- the shape ----
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const sub = (a: V3, b: V3): V3 => add(a, b, -1);
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -143,6 +161,8 @@ const LAST = 0.94;
 /** the pictures a strand and a shoot may have, by name: each strand's its number, each shoot's the first of its four */
 export const BARK_PICTURES = ['pine bark', 'plain bark', 'cedar bark', 'birch bark'] as const;
 export const SHOOT_PICTURES = ['needles', 'leaves', 'sprays', 'small leaves'] as const;
+/** (each is drawn by itself, from a list of this many: menu.js) */
+const LEAVES_MOST = 400;
 /** What a plant's program draws with: places from its foot, the limb a piece is on, which of its matters it is of. */
 interface MadePen {
   strand: (
@@ -164,6 +184,7 @@ interface MadePen {
     picture: number,
     outward: V3,
   ) => void;
+  leaf: (where: V3, toward: V3, length: number, limb: number, said: number) => void;
 }
 type Program = (one: Record<string, number>, w: typeof WORK, pen: MadePen) => void;
 /** each program once, by what it says */
@@ -186,9 +207,12 @@ const placeIn = (what: string, p: V3): void => {
 };
 
 /** A plant's pieces and its limbs, drawn by its form's program. */
-function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
+function build(t: Standing): { pieces: Piece[]; limbs: Limb[]; leaves: Broad[] } {
   const out: Piece[] = [];
   const limbs: Limb[] = [];
+  const leaves: Broad[] = [];
+  /** when each limb is somewhere */
+  const grew: Born[] = [];
   const far = Math.hypot(...t.foot);
   const next = draws(t.number, 3);
   const share = (metres: number): number => LAST * Math.min(1, Math.max(0, metres / t.height));
@@ -235,6 +259,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
         const [root, tip] = [(line[0] as Knot)[0], (line[line.length - 1] as Knot)[0]];
         const own = holds ? limbs.push({ base: root, long: lengthOf(sub(tip, root)), from: on }) - 1 : on;
         const born: Born = spreads ? () => 0 : (p) => starts + pace * lengthOf(sub(p, root));
+        if (holds) grew[own] = born;
         strand(line, spreads ? ROOTED : own, born, matter, picture);
         return own;
       },
@@ -254,6 +279,17 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
         const [what, phase] = [pictureOf(4 * picture, length, next()), next()];
         out.push({ at, way, w0, w1: w0, picture: what, bark, matter, phase, on, limb, grows, along: 0, away: 0 });
       },
+      leaf(where, toward, length, limb, said) {
+        sound('The length of a leaf', length);
+        placeIn('The where of a leaf', where);
+        placeIn('The toward of a leaf', toward);
+        if (lengthOf(toward) === 0) throw new FieldError('The toward of a leaf goes nowhere');
+        const born = grew[limb];
+        if (!born) throw new FieldError("A broad leaf grows on a strand: write it in a strand's contents");
+        if (leaves.length === LEAVES_MOST) throw new FieldError(`A plant has ${LEAVES_MOST} broad leaves at most`);
+        const at = add(t.foot, where);
+        leaves.push({ at, way: unit(toward), length, limb, born: share(born(at)), said });
+      },
     });
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
@@ -262,7 +298,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
     if (e instanceof FieldError) throw new FieldError(all);
     throw new Error(`${all}.`, { cause: e });
   }
-  return { pieces: out, limbs };
+  return { pieces: out, limbs, leaves };
 }
 /**
  * One plant's pieces, the farthest first, its limbs, how many of the pieces are wood, and how far it comes: out from
@@ -271,12 +307,13 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[] } {
 export interface Built {
   pieces: Piece[];
   limbs: Limb[];
+  leaves: Broad[];
   woody: number;
   out: number;
   up: number;
 }
 export function plantOf(t: Standing): Built {
-  const { pieces, limbs } = build(t);
+  const { pieces, limbs, leaves } = build(t);
   let [woody, out, up] = [0, 0, 0];
   const [fx, fy, fz] = t.foot;
   // (a quarter of a million pieces: no arrays made on the way, and no Math.hypot, which is several times slower)
@@ -292,8 +329,12 @@ export function plantOf(t: Standing): Built {
     out = Math.max(out, Math.sqrt(x * x + z * z) + wide, Math.sqrt(ex * ex + ez * ez) + wide);
     up = Math.max(up, y + wide, y + wy + wide);
   }
+  for (const { at, way, length } of leaves) {
+    out = Math.max(out, Math.hypot(at[0] - fx, at[2] - fz) + length);
+    up = Math.max(up, at[1] - fy + length * Math.max(0, way[1]));
+  }
   pieces.sort((a, b) => b.away - a.away);
-  return { pieces, limbs, woody, out, up };
+  return { pieces, limbs, leaves, woody, out, up };
 }
 /** The farthest first. */
 export const byDistance = (trees: readonly Standing[]): Standing[] =>
