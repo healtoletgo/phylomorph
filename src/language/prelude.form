@@ -1053,20 +1053,25 @@ let passing = object {
   input name: Text
   input rate: Number = 1000
 }
-// A silence: nothing begins for so long.
+// A silence: nothing begins for so long. `duration = fill` is the time that is left of what its score is given; those
+// that fill share it.
 let silence = object {
   input name: Text
-  input duration: Time
+  input duration: Duration
 }
 // A score: leaves played in order, all of them so many times over; forever is until it is stopped. With `together` they
 // all begin at once, and it is as long as the longest. In a score, `duration` is how long a part is, whatever the part:
 // a silence, a becoming, words, or a change, which takes all of it to come (with none, a change holds nothing up).
+// Given a `duration`, all of a score is that long, every round of it: a silence that fills takes what its other parts
+// leave, and what comes after the last of those ends as the score does. `repeat = fill` is as many times as fit.
+// `score { duration = 20min; contents = [bell {}, silence { duration = fill }, bell {}] }`
 let forever = 1/0
 let score = object {
   input name: Text
   input contents: List
-  input repeat: Number = 1
+  input repeat: Repeat = 1
   input together: Bool = false
+  input duration: Duration
 }
 // A heart that beats, and is only heard: from one beat to the next on average, how far one differs
 // from the next, and how much of that follows the breath.

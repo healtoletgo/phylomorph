@@ -119,7 +119,7 @@ export async function createSaying({ reader, current, room, kept, show, motion, 
   }
   /** One that begins something: what the page does when it is pressed. @param {any} leaf @param {string} line */
   function other(leaf, line) {
-    if (leaf.score) playable(leaf);
+    playable(leaf);
     if (!play.can(leaf)) {
       const why = `Nothing here plays a ${kindOf(leaf)} yet: the scene may still be loading.`;
       answer(why, { wrong: true });

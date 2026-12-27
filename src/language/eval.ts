@@ -116,7 +116,12 @@ export type Value =
   | Matter
   | Color
   | Many
-  | Either;
+  | Either
+  | Fill;
+/** the time that is left, which a silence can take; or as many times as fit in it */
+interface Fill {
+  t: 'fill';
+}
 export interface Num {
   t: 'num';
   v: number;
@@ -304,11 +309,13 @@ const describe = (v: Value): string =>
                         ? 'text'
                         : v.t === 'bool'
                           ? 'a yes/no'
-                          : v.t === 'many'
-                            ? unknownYet('a list counted only as each one is made')
-                            : v.t === 'either'
-                              ? unknownYet('an if settled only as each one is made')
-                              : 'a list';
+                          : v.t === 'fill'
+                            ? 'fill, the time that is left'
+                            : v.t === 'many'
+                              ? unknownYet('a list counted only as each one is made')
+                              : v.t === 'either'
+                                ? unknownYet('an if settled only as each one is made')
+                                : 'a list';
 
 // ---- objects ----
 const newObj = (base: Obj | null): Obj => ({ t: 'obj', base, members: new Map(), cache: new Map(), busy: new Set() });
@@ -345,6 +352,8 @@ const KINDS: Record<string, (v: Value) => boolean> = {
   Angle: (v) => v.t === 'num' && v.dim === 'angle',
   Speed: (v) => v.t === 'num' && v.dim === 'speed',
   Time: (v) => v.t === 'num' && v.dim === 'time',
+  Duration: (v) => v.t === 'fill' || (v.t === 'num' && v.dim === 'time'),
+  Repeat: (v) => v.t === 'fill' || (v.t === 'num' && v.dim === 'none'),
   Text: (v) => v.t === 'str',
   Bool: (v) => v.t === 'bool',
   Field: (v) => v.t === 'field' || (v.t === 'num' && v.dim === 'none'),
@@ -362,6 +371,8 @@ const KINDS: Record<string, (v: Value) => boolean> = {
 const WRITTEN: Record<string, string> = {
   Length: 'a number with a unit, like 5000m',
   Forms: 'a form, or a list of nothing but forms,',
+  Duration: 'a time, like 30s or 10min, or fill for the time that is left,',
+  Repeat: 'a whole number, forever, or fill for as many times as fit,',
 };
 function checkType(t: TypeRef, v: Value, at: Span): void {
   // (a matter that is of a spot may be a function of it)
@@ -1261,6 +1272,7 @@ function extreme(name: 'high' | 'low', of: typeof high, l: List, at: Span): Valu
   return worked(name, (first as Num).dim, ...(l.items as Num[]));
 }
 const NATIVES: [string, Value][] = [
+  ['fill', { t: 'fill' }],
   [
     'noise',
     native('noise', ['length', 'length', 'none', 'none'], ([scale, amp, octaves, seed]) =>
@@ -2071,12 +2083,19 @@ type Given =
   | { bell: { pitch: number } }
   | { walking: { count: number; interval: number } }
   | { passing: { rate: number } }
-  | { silence: { duration: number } }
-  | { score: { contents: Part[]; repeat: number | 'forever'; together?: true } }
+  | { silence: { duration: number | 'fill' } }
+  | { score: Played }
   | { heart: { interval: number; variability: number; coherence: number } }
   | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { breathing: { count: number; inhale: number; exhale: number } }
   | { plant: Opening };
+/** what a score plays; `duration`: seconds, all its rounds together */
+interface Played {
+  contents: Part[];
+  repeat: number | 'forever' | 'fill';
+  duration?: number;
+  together?: true;
+}
 /** A plant that opens at a touch, as its form says it: laid out as the Eye has it from the south, so that a place is to
  * the Eye's right, up and toward the Eye, metres from its foot. `long`: the longest way along its strands. */
 export interface Opening {
@@ -3550,6 +3569,13 @@ function secondsOf(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn
   const x = given(v, n, at);
   return x?.t === 'num' && x.dim === 'time' && x.v > 0 ? x.v : wrong(n, `"${n}" to be a time over 0 s`, `${n} = 4s`);
 }
+/** a time, or what is left of one */
+function durationOf(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn>): number | 'fill' {
+  const x = given(v, n, at);
+  if (x?.t === 'fill') return 'fill';
+  if (x?.t === 'num' && x.dim === 'time' && x.v > 0 && Number.isFinite(x.v)) return x.v;
+  return wrong(n, `"${n}" to be a time over 0 s, or fill for the time that is left`, `${n} = 30s`);
+}
 /** What a form gives for one of the world's values. (A pose's name is the body's own: arising-people.ts, which
  * has it, refuses one it does not know.) */
 function valueIn(v: Obj, n: string, at: Span, wrong: ReturnType<typeof wrongIn>): string | number | string[] {
@@ -3810,12 +3836,7 @@ function namedLeaf(item: Value, wrong: (written: string) => never, path: string,
   return { name, ...givenBy(item, leaf, name, `${path}: ${name}`, at) };
 }
 /** what a score plays, in order */
-function scoreOf(
-  v: Obj,
-  path: string,
-  at: Span,
-  wrong: ReturnType<typeof wrongIn>,
-): { contents: Part[]; repeat: number | 'forever'; together?: true } {
+function scoreOf(v: Obj, path: string, at: Span, wrong: ReturnType<typeof wrongIn>): Played {
   const eg = 'contents = [bell {}, silence { duration = 30s }]';
   const [list, repeat] = [given(v, 'contents', at), given(v, 'repeat', at)];
   if (list?.t !== 'list' || !list.items.length) return wrong('contents', 'one leaf or more', eg);
@@ -3834,12 +3855,16 @@ function scoreOf(
     return { ...(name && { name }), ...part };
   });
   const forever = repeat?.t === 'num' && repeat.v === Number.POSITIVE_INFINITY;
+  const long = given(v, 'duration', at) && durationOf(v, 'duration', at, wrong);
+  if (long === 'fill')
+    return wrong('duration', 'a time for its "duration": what fills is a silence in it', 'duration = 10min');
   const together = given(v, 'together', at);
   if (together?.t !== 'bool') return wrong('together', '"together" to be true or false', 'together = true');
   if (together.v) apartIn(contents, (what) => wrong('contents', what, 'the two one after the other'));
   return {
     contents,
-    repeat: forever ? 'forever' : wholeOf(v, 'repeat', 1, at, wrong),
+    repeat: repeat?.t === 'fill' ? 'fill' : forever ? 'forever' : wholeOf(v, 'repeat', 1, at, wrong),
+    ...(long !== undefined && { duration: long }),
     ...(together.v && { together: true as const }),
   };
 }
@@ -3896,7 +3921,7 @@ const wordsRegion = ({ text, x, z, height }: Standing): Region => {
 const SETTINGS = {
   bell: { pitch: [0.25, 4, 'none', '1.5'] },
   breath: { inhale: 'time', exhale: 'time' },
-  silence: { duration: 'time' },
+  silence: { duration: 'duration' },
   walking: { count: 'whole', interval: 'time' },
   breathing: { count: 'whole', inhale: 'time', exhale: 'time' },
   attending: { breaths: 'whole', inhale: 'time', exhale: 'time' },
@@ -3912,6 +3937,7 @@ function settingsOf(v: Obj, leaf: keyof typeof SETTINGS, at: Span, wrong: Return
   const all = each.map(([n, is]) => {
     if (is === 'whole') return [n, wholeOf(v, n, 1, at, wrong)];
     if (is === 'time') return [n, secondsOf(v, n, at, wrong)];
+    if (is === 'duration') return [n, durationOf(v, n, at, wrong)];
     if (typeof is !== 'string') return [n, between(v, n, [is[0], is[1]], is[2], at, wrong, `${n} = ${is[3]}`)];
     const x = given(v, n, at);
     if (x?.t === 'num' && x.dim === 'none' && Number.isFinite(x.v) && x.v !== 0) return [n, x.v];
@@ -3930,7 +3956,8 @@ function givenBy(
   toward: Place = { t: 'place', x: 0, z: 0, h: 1 },
 ): Given {
   const own = wrongIn(item, leaf, path, at);
-  const duration = lookup(item, 'duration')?.expr ? secondsOf(item, 'duration', at, own) : undefined;
+  const travels = leaf === 'change' || leaf === 'becoming';
+  const duration = travels && lookup(item, 'duration')?.expr ? secondsOf(item, 'duration', at, own) : undefined;
   const lasts = duration === undefined ? {} : { duration };
   if (leaf === 'change') return { change: changeOf(item, at, own), ...lasts };
   if (leaf === 'plant') return { plant: openingOf(item, path, at, toward) };

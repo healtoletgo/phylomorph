@@ -43,6 +43,7 @@ const UNITS: Record<string, [number, Dim]> = {
   '°': [1, 'angle'],
   'm/s': [1, 'speed'],
   s: [1, 'time'],
+  min: [60, 'time'],
 };
 
 const OPS3 = ['..', '=>', '&&', '||', '==', '!=', '<=', '>='];

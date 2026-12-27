@@ -1,6 +1,6 @@
 # The leaves, made of less
 
-Status: **proposal, 27 December 2026; waits for Shawn.** Nothing here is built. Shawn asked for the special names to go (“start removing them”), and
+Status: **Shawn said yes, 27 December 2026. Orin has reviewed it; `duration`, `fill` and `repeat = fill` are built**, lengths by chance and `breathing` are not. Shawn asked for the special names to go (“start removing them”), and
 then to look at the scores of Bell & Silence, whose meaning “was iterated on and worked out intuitively”. That overturned the first draft.
 
 ## What Bell & Silence settled
@@ -39,11 +39,21 @@ It made a silence an empty score with a `duration`, for one round. Bell & Silenc
 
 Both apps would then speak of time in one way, and a practice made in one could be played in the other.
 
-**Still open**
-- A nested score that has its own `duration`: there, its place decides and its own is not used. Here that would be a silent change, so it should be kept or refused.
-- `repeat = 5` means “up to five” there and “five” here. Proposed: five, and refused if they don't fit; `fill` for as many as do.
-- `together`, `forever` and practices with lengths of their own have no counterpart there.
-- The words `fill` and a time drawn by chance are new here, so Orin reviews them before they are built, with Bell & Silence in hand.
+## The rules, as Orin settled them
+
+1. `fill` is a value of its own, for a silence's `duration` and a score's `repeat`. `silence {}` says nothing, and is refused.
+2. A score's `duration` is for all its rounds. With nothing in it that fills, or too little time, it is refused with what it needs. In `repeat = n`,
+   what fills shares each round's time (in Bell & Silence it gets nothing, which here would be a silent nothing).
+3. A nested score keeps a `duration` of its own. One without, that has something to fill in it, fills as one silence would.
+4. `repeat = 5` is five. `repeat = fill` takes at least one round, then as many as fit, before silences share the rest. With no such silence,
+   the rest is quiet after its last round.
+5. What fills needs a time from around it. With `together`, each part has all of it. `passing`, `heart` and `breath` end with a score that has a time;
+   a bell rings on.
+6. **Next:** `2min..5min` is drawn anew each round, from one seed for each playing. Whether it fits is checked with the silences at their longest.
+7. **Then `breathing`:** `circle {}` is a part beside others, as `breath` is; its shares are the breaths led before it ends. `breathing` stays in the
+   library as a score of those. **For Shawn, once it can be seen:** the drop would come during the first breath and close after the last, so ten
+   breaths last 100 s, not 121.6.
+8. Two bells in a row sound at once: write the second between them.
 
 ## What stays
 

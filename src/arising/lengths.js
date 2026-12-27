@@ -11,8 +11,8 @@ export const DROPS = { out: 4, stay: 8, read: 2.6, grows: 0.6 };
 const GROWN = ['stars', 'flowers', 'circle'];
 
 /** @typedef {import('./score.js').Leaf} Leaf */
-/** by its kind: seconds, or `beside` for what has no end of its own and goes on beside what comes after it
- * @type {Record<string, 'beside' | ((of: any, leaf: any) => number)>} */
+/** by its kind: seconds, `beside` for what has no end of its own and goes on beside what comes after it, or `fill` for what takes the time
+ * that is left @type {Record<string, 'beside' | ((of: any, leaf: any) => number | 'fill')>} */
 const LASTS = {
   passing: 'beside',
   breath: 'beside',
@@ -37,7 +37,7 @@ export function becomes({ from }) {
 
 /** which kind a leaf is: the one word on it beside its name @param {Leaf} leaf */
 export const kindOf = (leaf) => Object.keys(leaf).find((key) => key !== 'name') ?? '';
-/** @param {Leaf} leaf @returns {number | 'beside'} */
+/** @param {Leaf} leaf @returns {number | 'beside' | 'fill'} */
 export function lengthOf(leaf) {
   const lasts = LASTS[kindOf(leaf)];
   // (a bell's stroke holds nothing up)

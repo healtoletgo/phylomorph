@@ -8,7 +8,7 @@ const passing = (rate) => ({ passing: { rate } });
 const score = (contents, repeat) => ({ score: { contents, ...(repeat && { repeat }) } });
 const heart = { heart: {} };
 const lengthOf = (leaf) =>
-  leaf.passing || leaf.heart ? 'beside' : (leaf.silence?.duration ?? leaf.breathing?.lasts ?? 0);
+  leaf.passing || leaf.heart || leaf.breath ? 'beside' : (leaf.silence?.duration ?? leaf.breathing?.lasts ?? 0);
 const clock = (leaf) => clockOf(leaf, lengthOf);
 const kind = ({ leaf }) => Object.keys(leaf)[0];
 const begins = (of, from, to) => [...clock(of).between(from, to)].map((part) => [part.began, kind(part)]);
@@ -147,4 +147,35 @@ test('what may still begin', () => {
   const twice = score([bell, silence(5)], 2);
   assert.deepEqual(left(twice, 3), ['bell', 'silence']);
   assert.deepEqual(left(twice, 8), []);
+});
+
+// (as Bell & Silence lays them out: ~/projects/bellandsilence/src/score/time.ts)
+const given = (duration, contents, repeat) => ({ score: { contents, duration, ...(repeat && { repeat }) } });
+const rings = (of) => begins(of, 0, 1e5).flatMap(([at, what]) => (what === 'bell' ? [at] : []));
+const fill = silence('fill');
+
+test('a silence that fills takes the time that is left, and what closes ends at the end', () => {
+  assert.deepEqual(rings(given(600, [bell, fill, bell])), [0, 600]);
+  assert.deepEqual(rings(given(600, [bell, fill, bell, fill, bell])), [0, 300, 600]);
+  assert.deepEqual(rings(given(100, [score([bell, fill], 4), bell])), [0, 25, 50, 75, 100]);
+  assert.deepEqual(rings(given(600, [given(300, [bell, fill, bell]), fill, bell])), [0, 300, 600]);
+  assert.equal(clock(given(100, [bell, fill], 7)).length, 100);
+  assert.deepEqual(on(given(60, [{ breath: {} }, fill]), 60), []);
+});
+test('a score repeats as many times as fit, and the rest comes before what closes', () => {
+  const each = score([silence(240), bell], 'fill');
+  assert.deepEqual(rings(given(1000, [each, bell])), [240, 480, 720, 960, 1000]);
+  assert.deepEqual(rings(given(1000, [each, fill, bell])), [240, 480, 720, 960, 1000]);
+  assert.deepEqual(on(given(1000, [each, bell]), 980), []);
+});
+test('a time that can not be kept is refused, with what it needs', () => {
+  const no = (of, says) => assert.throws(() => clock(of), says);
+  no(given(600, [silence(700), fill, bell]), /given 10 min, and needs at least 11 min 40 s/);
+  no(given(600, [bell]), /its parts take 0 s/);
+  no(score([bell, fill]), /nothing it is in has a time/);
+  no(fill, /nothing it is in has a time/);
+  no(score([bell, fill], 'forever'), /repeats forever/);
+  no(given(60, [bell, fill], 'fill'), /how long one time is must be known/);
+  no(given(60, [score([bell, silence(3)], 'forever')]), /goes on forever/);
+  no(given(60, [fill, passing(1)]), /begins just as it ends/);
 });
