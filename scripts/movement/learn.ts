@@ -14,6 +14,7 @@ import { body } from './rig.ts';
 import { GROUPS, type Part, type Rules, router } from './route.ts';
 import { between, facing, PARTS, type Shape, shaper } from './shape.ts';
 import { believable, checked, type Take } from './take.ts';
+import { type Shown, signer, told } from './tell.ts';
 
 const AT_ONCE = 6;
 /** the times through a move at which it is looked at */
@@ -138,10 +139,15 @@ function stepsOf(sks: readonly Skeleton[]): Seen['steps'] {
 function rulesFrom(list: readonly Seen[]): Rules {
   const counts = new Map<string, number>();
   for (const { person } of list) counts.set(person, (counts.get(person) ?? 0) + 1);
-  const weigh = ({ person }: Seen): number => 1 / (counts.get(person) as number);
-  const middle = (values: readonly (readonly [value: number, weight: number])[]): number => {
+  // (every source counts the same, and in it every person: no art outweighs another by how many people it had recorded)
+  const crowd = new Map<string, Set<string>>();
+  for (const { source, person } of list) crowd.set(source, (crowd.get(source) ?? new Set()).add(person));
+  const weigh = ({ person, source }: Seen): number =>
+    1 / (counts.get(person) as number) / (crowd.get(source) as Set<string>).size;
+  /** the value that so much of the weight is below */
+  const middle = (values: readonly (readonly [value: number, weight: number])[], below = 0.5): number => {
     const sorted = [...values].sort((a, b) => a[0] - b[0]);
-    let left = sorted.reduce((sum, [, w]) => sum + w, 0) / 2;
+    let left = sorted.reduce((sum, [, w]) => sum + w, 0) * below;
     for (const [value, w] of sorted) {
       left -= w;
       if (left <= 0) return value;
@@ -152,8 +158,9 @@ function rulesFrom(list: readonly Seen[]): Rules {
   const own = new Map<string, { x: number; y: number }>();
   for (const move of list) {
     const sum = own.get(move.person) ?? { x: 0, y: 0 };
-    sum.x += Math.log(move.far / 30) * weigh(move);
-    sum.y += Math.log(move.seconds) * weigh(move);
+    const part = 1 / (counts.get(move.person) as number);
+    sum.x += Math.log(move.far / 30) * part;
+    sum.y += Math.log(move.seconds) * part;
     own.set(move.person, sum);
   }
   let [sxx, sxy] = [0, 0];
@@ -164,7 +171,7 @@ function rulesFrom(list: readonly Seen[]): Rules {
   }
   const grows = sxy / sxx;
   const one = middle(list.map((move) => [move.seconds / (move.far / 30) ** grows, weigh(move)] as const));
-  const off = list.map((move) => move.seconds / (one * (move.far / 30) ** grows));
+  const off = list.map((move) => [move.seconds / (one * (move.far / 30) ** grows), weigh(move)] as const);
   const orderIn = (feet: 'still' | 'going') =>
     Object.fromEntries(
       GROUPS.map((part) => {
@@ -204,7 +211,7 @@ function rulesFrom(list: readonly Seen[]): Rules {
   const fine = (x: number): number => Math.round(x * 1e3) / 1e3;
   return {
     format: 'rules 1',
-    time: { one: fine(one), grows: fine(grows), quick: fine(share(off, 0.1)), slow: fine(share(off, 0.9)) },
+    time: { one: fine(one), grows: fine(grows), quick: fine(middle(off, 0.1)), slow: fine(middle(off, 0.9)) },
     order,
     step: {
       only: when(lone, (move) => move.steps[0] as Seen['steps'][number]).map(fine) as [number, number],
@@ -229,7 +236,7 @@ function rulesFrom(list: readonly Seen[]): Rules {
   };
 }
 type Job = { files: string[]; rules?: Rules[] };
-type Made = { seen: Seen[]; tried: Tried[] };
+type Made = { seen: Seen[]; tried: Tried[]; shown: Shown[] };
 async function inParts(files: readonly string[], rules?: Rules[]): Promise<Made> {
   const parts = await Promise.all(
     Array.from(
@@ -244,7 +251,11 @@ async function inParts(files: readonly string[], rules?: Rules[]): Promise<Made>
         }),
     ),
   );
-  return { seen: parts.flatMap((part) => part.seen), tried: parts.flatMap((part) => part.tried) };
+  return {
+    seen: parts.flatMap((part) => part.seen),
+    tried: parts.flatMap((part) => part.tried),
+    shown: parts.flatMap((part) => part.shown),
+  };
 }
 const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
 
@@ -276,7 +287,7 @@ export async function learnAll(): Promise<void> {
     const same = files.filter((other) => other.split('/')[0] === file.split('/')[0]);
     return (i - files.indexOf(same[0] as string)) % Math.ceil(same.length / TRIES) === 0;
   });
-  const { tried } = await inParts(some, rules);
+  const { tried, shown } = await inParts(some, rules);
   say('each tried by rules learned without its person. Degrees from the person, all through the move:');
   const by = new Map<string, Tried[]>();
   for (const one of tried) by.set(one.source, [...(by.get(one.source) ?? []), one]);
@@ -312,6 +323,7 @@ export async function learnAll(): Promise<void> {
           .join(', ')} cm`,
     );
   }
+  say((await told(shown)).trimEnd());
   // (what is kept is learned from everybody, now that it has been tried)
   const whole = rulesFrom(seen);
   // (a list of numbers to a line)
@@ -346,7 +358,8 @@ if (!isMainThread) {
       order: { still: evenly, going: evenly },
     }),
   }));
-  const out: Made = { seen: [], tried: [] };
+  const out: Made = { seen: [], tried: [], shown: [] };
+  const sign = signer(body);
   for (const file of files) {
     const { take } = believable(checked(JSON.parse(fs.readFileSync(kept('takes', file), 'utf8')) as Take));
     const go = routes?.[foldOf(take.person)];
@@ -411,6 +424,24 @@ if (!isMainThread) {
         apart[name] = mean(made.slice(1, -1).map((sk, k) => between(shape(sk), now[k + 1] as Shape)));
         hips[name] = mean(made.slice(1, -1).map((sk, k) => long(less(sk.wp[root] as V, at[k + 1]?.wp[root] as V))));
       }
+      const theirs = sign(take.times.slice(move.from, move.to + 1), sks.slice(move.from, move.to + 1));
+      /** the same move as it is made, in so many seconds */
+      const signed = (way: (x: number) => Pose, seconds: number) => {
+        const times = Array.from({ length: Math.max(3, Math.ceil(seconds * 30) + 1) }, (_, i) => i / 30);
+        return sign(
+          times,
+          times.map((t) => fk(body, way(Math.min(1, t / seconds)))),
+        );
+      };
+      const made = {
+        ours: signed(route.at, route.seconds),
+        'ours, in their time': signed(route.at, move.seconds),
+        'all together': signed(ways['all together'] as (x: number) => Pose, move.seconds),
+        'one speed': signed(ways['one speed'] as (x: number) => Pose, move.seconds),
+      };
+      // (a move too short to say anything of, theirs or ours, is asked of nobody)
+      if (theirs && Object.values(made).every(Boolean))
+        out.shown.push({ person: take.person, source, take: take.name, theirs, made: made as Shown['made'] });
       out.tried.push({ ...about, said: route.seconds, apart, hips, feet: feetIn(at), shape: now });
     }
   }

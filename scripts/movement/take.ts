@@ -1,5 +1,5 @@
 // A take: one recording of a body, whatever it came from (meta/design/movement-library.md).
-import { dot, frameTo, less, type Q, turned, undo, unit, type V } from '../../src/arising/turns.ts';
+import { dot, frameTo, less, type Q, turned, turnTo, undo, unit, type V } from '../../src/arising/turns.ts';
 import { POINTS, type Point, type Points, SIDES } from './points.ts';
 
 export interface Source {
@@ -67,7 +67,7 @@ export function pointsAt(take: Take, frame: number): Points {
 
 /** the fastest a foot turns on its shin or a hand on its forearm, degrees a second, with room to spare: past it the file is wrong,
  * and not the person */
-const FASTEST = 1800;
+const FASTEST = 3000;
 /** how near to where it was, degrees, a foot or hand must come back to be believed again, and after how long it is believed anyway,
  * seconds */
 const BACK = 60;
@@ -90,7 +90,7 @@ export function believable(take: Take): { take: Take; out: Map<string, number> }
       const other = at(what === 'foot' ? 'hip' : 'shoulder');
       const [a, b, tips] = [at(root), at(joint), ends.map(at).filter((k) => k >= 0)];
       if (a < 0 || b < 0 || other < 0 || !tips.length) continue;
-      let last: { way: V; across: V | null; t: number } | null = null;
+      let last: { way: V; across: V | null; t: number; shin: V; tip: V; over: V | null } | null = null;
       take.times.forEach((t, i) => {
         const frame = frames[i] as (V | null)[];
         const [p, q, o] = [frame[a], frame[b], frame[other]];
@@ -100,10 +100,21 @@ export function believable(take: Take): { take: Take; out: Map<string, number> }
         const along = unit(less(q, p));
         const carried: Q = undo(frameTo([0, -1, 0], [1, 0, 0], along, less(o, p)));
         const way = turned(carried, unit(less(tip, q)));
-        const across = second && what === 'hand' ? turned(carried, unit(less(tip, second))) : null;
+        const over = second && what === 'hand' ? unit(less(tip, second)) : null;
+        const across = over && turned(carried, over);
+        const now = { way, across, t, shin: along, tip: unit(less(tip, q)), over };
         if (last) {
           const off = (x: V, y: V) => (Math.acos(Math.max(-1, Math.min(1, dot(x, y)))) * 180) / Math.PI;
-          const far = Math.max(off(way, last.way), across && last.across ? off(across, last.across) : 0);
+          // (a straight limb does not say which way it is turned, so its foot or hand is also taken along the shortest way from
+          // where the limb was: what is wrong is far off both ways)
+          const brought = turnTo(last.shin, along);
+          const far = Math.min(
+            Math.max(off(way, last.way), across && last.across ? off(across, last.across) : 0),
+            Math.max(
+              off(now.tip, turned(brought, last.tip)),
+              over && last.over ? off(over, turned(brought, last.over)) : 0,
+            ),
+          );
           const gone = t - last.t;
           const steps = take.times[i - 1] === last.t;
           if (gone < ANYWAY && far > (steps ? FASTEST * gone : BACK)) {
@@ -112,7 +123,7 @@ export function believable(take: Take): { take: Take; out: Map<string, number> }
             return;
           }
         }
-        last = { way, across, t };
+        last = now;
       });
     }
   return { take: { ...take, frames }, out };

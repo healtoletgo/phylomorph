@@ -30,8 +30,12 @@ function takeOf(head: Head, data: Float32Array, marks: Marks, about: About): Tak
   const points = Object.keys(marks.at) as Point[];
   const places = points.map((point) =>
     (marks.at[point] ?? []).map(([label, share]) => {
-      const k = head.labels.indexOf(label);
-      if (k < 0) throw new Error(`${head.name} has no "${label}" for ${point}. It has ${head.labels.join(', ')}.`);
+      // (with other things in the room, each label has whose it is before it: B0368:LTOE)
+      const k = head.labels.findIndex((one) => one === label || one.endsWith(`:${label}`));
+      if (k < 0)
+        throw new Error(
+          `${head.name} has no "${label}" for ${point}. It has ${head.labels.length} labels, first ${head.labels.slice(0, 12).join(', ')}.`,
+        );
       return [k, share] as const;
     }),
   );

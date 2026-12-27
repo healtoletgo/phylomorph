@@ -103,6 +103,30 @@ function umons(): Reader {
       }),
   };
 }
+/** three files that their makers say are named wrongly, and what they are (its page, 2 March 2023) */
+const MISNAMED: Record<string, string> = {
+  'B0388-S05-E01-T02': 'B0388-S05-E02-T01',
+  'B0388-S05-E02-T01': 'B0388-S05-E01-T02',
+  'B0396-S03-E02-T01': 'B0396-S03-E01-T03',
+};
+function kyokushin(): Reader {
+  const { page, licence, credit } = DATABASES.kyokushin;
+  const file = 'Karate.zip';
+  const zip = kept('kyokushin', file);
+  const source = { url: page, licence, credit, sha256: sumOf('kyokushin', file) };
+  return {
+    names: () => inside(zip).filter((name) => name.endsWith('.c3d')),
+    read: (names) =>
+      takesOfC3d(zip, names, MARKS.gait, (name) => {
+        const given = /B\d+-S\d+-E\d+-T\d+/.exec(path.basename(name))?.[0];
+        if (!given) throw new Error(`${name} is not named by person, set, exercise and try as its database says.`);
+        const id = MISNAMED[given] ?? given;
+        const [who, set, exercise] = id.split('-') as [string, string, string];
+        const says = `Kyokushin karate, punches and kicks (${set}, ${exercise})`;
+        return { name: `kyokushin ${id}`, person: `kyokushin ${who}`, says, source };
+      }),
+  };
+}
 function videos(): Reader {
   const files = DATABASES.videos.files.filter((file) => file.own);
   const model = kept('videos', 'pose_landmarker_heavy.task');
@@ -125,7 +149,7 @@ function videos(): Reader {
     },
   };
 }
-const READERS: Record<string, () => Reader> = { cmu, stances, umons, videos };
+const READERS: Record<string, () => Reader> = { cmu, stances, umons, kyokushin, videos };
 export const takeFile = (source: string, name: string): string =>
   kept('takes', source, `${name.replace(/\.\w+$/, '').replaceAll('/', ' ')}.json`);
 

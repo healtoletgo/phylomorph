@@ -54,12 +54,17 @@ if (!isMainThread && (workerData as { link?: number }).link !== undefined) {
       .sort((a, b) => a[1] - b[1]);
     // (the nearest are much alike: past the first half, every few are asked, so that some lead away)
     const some = [...near.slice(0, TRIED / 2), ...near.slice(TRIED / 2, TRIED * 5).filter((_, i) => i % 9 === 0)];
-    out.push(
-      some
-        .map(([i, c]): [number, number] => [i, Math.round((c + cost.falls(from, all[i] as Pose)) * 1e3) / 1e3])
-        .sort((a, b) => a[1] - b[1])
-        .slice(0, KEPT),
-    );
+    const best = some
+      .map(([i, c]): [number, number] => [i, Math.round((c + cost.falls(from, all[i] as Pose)) * 1e3) / 1e3])
+      .sort((a, b) => a[1] - b[1]);
+    const kept: Links['links'][number] = [];
+    // (a link is used both ways)
+    for (const one of best) {
+      if (kept.length === KEPT) break;
+      const to = all[one[0]] as Pose;
+      if (!cost.whips(from, to) && !cost.whips(to, from)) kept.push(one);
+    }
+    out.push(kept);
   }
   parentPort?.postMessage(out);
 }
