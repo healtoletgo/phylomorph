@@ -187,14 +187,6 @@ export const DATABASES = {
           'karate basics (kihon)',
         ],
         [
-          'e/e4/Wushu_Basics.ogv',
-          11985467,
-          'd3ee777c37ea390b6a01b50dd0579fde1dc87c12',
-          'CC BY-SA 3.0',
-          'Atoomenergie',
-          'wushu basics',
-        ],
-        [
           'e/e4/Alex_Chui_Quan_-_drunken_form.webm',
           29497455,
           '6d089d4b8d18727858a63879c2761595af9f80a3',

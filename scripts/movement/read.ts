@@ -114,20 +114,23 @@ export const takeFile = (source: string, name: string): string =>
 
 export async function readAll(sources: string[]): Promise<void> {
   if (!sources.length) throw new Error(`read what? Write one or more of ${Object.keys(READERS).join(', ')}.`);
-  for (const source of sources) {
+  for (const asked of sources) {
+    // (a source, or some of it: `videos/Alex` is those of its files with that in their names)
+    const [source, only = ''] = asked.split('/') as [string, string?];
     const reader = READERS[source];
     if (!reader)
       throw new Error(`Nothing reads "${source}" yet. These can be read: ${Object.keys(READERS).join(', ')}.`);
     fs.mkdirSync(kept('takes', source), { recursive: true });
     const { alone, names: namesOf } = reader();
-    const names = namesOf();
+    const names = namesOf().filter((name) => name.includes(only));
+    if (!names.length) throw new Error(`Nothing in ${source} has "${only}" in its name.`);
     const parts = alone ? 1 : AT_ONCE;
     const ended = await Promise.all(
       Array.from(
         { length: parts },
         (_, part) =>
           new Promise<number>((done, fail) => {
-            const run = fork(SELF, [source, String(part), String(parts)], { stdio: 'inherit' });
+            const run = fork(SELF, [source, String(part), String(parts), only], { stdio: 'inherit' });
             run.on('error', fail);
             run.on('close', (code) => done(code ?? 1));
           }),
@@ -138,9 +141,12 @@ export async function readAll(sources: string[]): Promise<void> {
   }
 }
 if (process.argv[1] === SELF) {
-  const [source, part, parts] = process.argv.slice(2) as [string, string, string];
+  const [source, part, parts, only] = process.argv.slice(2) as [string, string, string, string];
   const reader = (READERS[source] as () => Reader)();
-  const mine = reader.names().filter((_, i) => i % Number(parts) === Number(part));
+  const mine = reader
+    .names()
+    .filter((name) => name.includes(only))
+    .filter((_, i) => i % Number(parts) === Number(part));
   for await (const { name, take: whole, error } of reader.read(mine)) {
     if (!whole) {
       process.stderr.write(`${source} ${name}: ${error?.message}\n`);
