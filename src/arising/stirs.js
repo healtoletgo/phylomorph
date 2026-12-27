@@ -1,5 +1,7 @@
 // The stirs of a scene, as the graphics programs read them (crates/arising/src/stirs.wgsl): one list, at one binding, for all
 // that they move. Every wave's phase is wrapped here, so that it stays exact for hours.
+import { BEDS_MOST } from './beds.ts';
+import { BED_ROW, bedValues } from './flowers.js';
 import { STIRS_MOST } from './stirs-most.ts';
 
 /** @typedef {import('../language/eval.ts').Stir} Stir metres east and south, m/s, degrees */
@@ -86,8 +88,15 @@ export function stirValues(all, t, touches = []) {
 /** @param {GPUDevice} device @param {ReturnType<typeof import('./gpu.js').allocator>} gpu */
 export function createStirs(device, gpu) {
   const size = [EACH / 4, ROWS];
+  // (the populations of flowers lie beside them: meadow.wgsl, bedTexel)
+  const beds = [BED_ROW / 4, BEDS_MOST + 1];
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
-  const texture = gpu.texture({ label: 'Arising stirs', size, format: 'rgba32float', usage });
+  const texture = gpu.texture({
+    label: 'Arising stirs',
+    size: [size[0] + beds[0], ROWS],
+    format: 'rgba32float',
+    usage,
+  });
   let none = true;
   return {
     /** the one binding all share, in group 0 @param {number} visibility */
@@ -101,6 +110,10 @@ export function createStirs(device, gpu) {
       if (none && nothing) return;
       none = nothing;
       device.queue.writeTexture({ texture }, stirValues(all, t, touches), { bytesPerRow: 4 * EACH }, size);
+    },
+    /** the populations of flowers there are now @param {import('./flowers.js').Bed[]} all */
+    setBeds(all) {
+      device.queue.writeTexture({ texture, origin: [size[0], 0] }, bedValues(all), { bytesPerRow: 4 * BED_ROW }, beds);
     },
     destroy: () => gpu.free(texture),
   };

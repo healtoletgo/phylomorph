@@ -60,7 +60,12 @@ await Promise.all([
   // (design/live.js)
   build({
     ...joined,
-    entryPoints: ['src/arising/plant-pieces.ts', 'src/arising/reader-worker.js', 'src/arising/draw.js'],
+    entryPoints: [
+      'src/arising/plant-pieces.ts',
+      'src/arising/reader-worker.js',
+      'src/arising/flower-beds.ts',
+      'src/arising/draw.js',
+    ],
   }),
 ]);
 writeFileSync(`${out}/things.json`, scene.things);

@@ -37,14 +37,49 @@ fn meadowThin(facing: f32, f: f32, n: f32) -> f32 {
     return min(by, PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9));
 }
 
+/** a kind of flower: the names are the lists' above; its colours each from one to another; its least and greatest scale */
+struct Kind {
+    petals: f32, wide: f32, cup: f32, across: f32, inner: f32, through: f32, middleThrough: f32,
+    petalFrom: vec3f, petalTo: vec3f, middleFrom: vec3f, middleTo: vec3f, scale: vec2f,
+}
+const WILD_SCALE = vec2f(0.8, 1.2);
+fn wildKind(i: i32) -> Kind {
+    return Kind(PETALS[i], WIDE[i], CUP[i], ACROSS[i], INNER[i], PETAL_THROUGH[i], MIDDLE_THROUGH[i],
+        PETAL_FROM[i], PETAL_TO[i], MIDDLE_FROM[i], MIDDLE_TO[i], WILD_SCALE);
+}
+// The populations' are numbers beside the stirs' (stirs.js, setBeds), so that one can come while the scene runs: a row each,
+// then how many there are and the most of the tufts that may have a flower.
+fn bedTexel(bed: i32, i: i32) -> vec4f { return textureLoad(stirs, vec2i(4 + i, bed), 0); }
+fn bedKind(bed: i32) -> Kind {
+    let a = bedTexel(bed, 0);
+    let b = bedTexel(bed, 1);
+    let c = bedTexel(bed, 2);
+    let d = bedTexel(bed, 3);
+    return Kind(a.x, a.y, a.z, a.w / FLOWER_SIZE, b.x, b.y, b.z,
+        c.xyz, d.xyz, bedTexel(bed, 4).xyz, bedTexel(bed, 5).xyz, vec2f(c.w, d.w));
+}
+fn bedShare(bed: i32) -> f32 { return bedTexel(bed, 1).w; }
+fn bedsMany() -> i32 { return i32(bedTexel(4, 0).x); }
+fn flowerMost() -> f32 { return max(bedTexel(4, 0).y, WILD_SHARE); }
+/** a kind by its number: the wild ones, then the populations' */
+fn kindAt(i: i32) -> Kind {
+    if i < SPECIES { return wildKind(i); }
+    return bedKind(i - SPECIES);
+}
 // petals' area and middle's, in squares of the flower's radius; its middle's share; its mean colour
-fn petalsArea(kind: i32) -> f32 { return 0.45 * PETALS[kind] * WIDE[kind]; }
-fn middleArea(kind: i32) -> f32 { return 2.6 * INNER[kind] * INNER[kind]; }
-fn middleShare(kind: i32) -> f32 { return middleArea(kind) / (petalsArea(kind) + middleArea(kind)); }
+fn petalsArea(kind: Kind) -> f32 { return 0.45 * kind.petals * kind.wide; }
+fn middleArea(kind: Kind) -> f32 { return 2.6 * kind.inner * kind.inner; }
+fn middleShare(kind: Kind) -> f32 { return middleArea(kind) / (petalsArea(kind) + middleArea(kind)); }
+/** how much of the mean flower's square one of a population's covers as it is seen */
+fn bedFace(kind: Kind) -> f32 {
+    let square = dot(kind.scale, kind.scale) + kind.scale.x * kind.scale.y;
+    let wild = dot(WILD_SCALE, WILD_SCALE) + WILD_SCALE.x * WILD_SCALE.y;
+    return FACES * kind.across * kind.across * (petalsArea(kind) + middleArea(kind)) * square / wild;
+}
 /** a flower's petals and its middle, `own` of the way from one of their colours to the other */
-fn petalCol(kind: i32, own: f32) -> vec3f { return mix(PETAL_FROM[kind], PETAL_TO[kind], own); }
-fn middleCol(kind: i32, own: f32) -> vec3f { return mix(MIDDLE_FROM[kind], MIDDLE_TO[kind], own); }
-fn flowerCol(kind: i32, tone: f32, own: f32) -> vec3f {
+fn petalCol(kind: Kind, own: f32) -> vec3f { return mix(kind.petalFrom, kind.petalTo, own); }
+fn middleCol(kind: Kind, own: f32) -> vec3f { return mix(kind.middleFrom, kind.middleTo, own); }
+fn flowerCol(kind: Kind, tone: f32, own: f32) -> vec3f {
     return mix(0.9 * tone * petalCol(kind, own), middleCol(kind, own), middleShare(kind));
 }
 
@@ -98,7 +133,11 @@ fn flowerKind(g: vec3f, own: f32) -> i32 { return i32(flowerLead(g) + STRAY * ow
 struct Flowering { beds: vec4f, wild: f32 }
 fn floweringAt(g: vec3f, f: f32) -> Flowering {
     var it = Flowering(vec4f(0.0), 0.0);
-    if BEDS > 0 { it.beds = bedsAt(vec2f(g.x, -g.z)) * BED_SHARES; }
+    let many = bedsMany();
+    if many > 0 {
+        let whole = bedsAt(vec2f(g.x, -g.z));
+        for (var i = 0; i < many; i++) { if whole[i] > 0.0 { it.beds[i] = whole[i] * bedShare(i); } }
+    }
     it.wild = WILD_SHARE * flowerDrift(g, f) * max(1.0 - dot(it.beds, vec4f(1.0)), 0.0);
     return it;
 }
@@ -106,26 +145,34 @@ fn flowerThick(it: Flowering) -> f32 { return it.wild + dot(it.beds, vec4f(1.0))
 /** the kind of one that stands there, by two numbers of its own */
 fn kindOf(it: Flowering, g: vec3f, whose: f32, own: f32) -> i32 {
     var left = whose * flowerThick(it);
-    for (var i = 0; i < BEDS; i++) {
+    var last = 0;
+    for (var i = 0; i < 4; i++) {
+        if it.beds[i] <= 0.0 { continue; }
         left -= it.beds[i];
-        if left < 0.0 { return SPECIES + i; }
+        last = SPECIES + i;
+        if left < 0.0 { return last; }
     }
     // (a last step of rounding, where there are no wild ones)
-    if WILD_SHARE == 0.0 { return SPECIES + BEDS - 1; }
+    if WILD_SHARE == 0.0 { return last; }
     return flowerKind(g, own);
+}
+/** what the populations' flowers there cover, as a sum over them (w), and their colours' by it */
+fn flowersOver(it: Flowering) -> vec4f {
+    var sum = vec4f(0.0);
+    for (var i = 0; i < 4; i++) {
+        if it.beds[i] <= 0.0 { continue; }
+        let kind = bedKind(i);
+        sum += it.beds[i] * bedFace(kind) * vec4f(flowerCol(kind, 1.0, 0.5), 1.0);
+    }
+    return sum;
 }
 /** the mean colour of the flowers there: each by how many there are, and by what one covers */
 fn flowerMean(g: vec3f, f: f32) -> vec3f {
-    if BEDS == 0 { return wildMean(g); }
+    if bedsMany() == 0 { return wildMean(g); }
     let it = floweringAt(g, f);
-    let seen = it.beds * BED_FACES;
-    let wild = it.wild * FLOWER_FACE;
-    let all_ = dot(seen, vec4f(1.0)) + wild;
-    if all_ <= 0.0 { return vec3f(0.0); }
-    var sum = vec3f(0.0);
-    if wild > 0.0 { sum = wild * wildMean(g); }
-    for (var i = 0; i < BEDS; i++) { sum += seen[i] * flowerCol(SPECIES + i, 1.0, 0.5); }
-    return sum / all_;
+    var sum = flowersOver(it);
+    if it.wild > 0.0 { sum += it.wild * FLOWER_FACE * vec4f(wildMean(g), 1.0); }
+    return sum.xyz / max(sum.w, 1e-9);
 }
 /** and of the wild ones: each kind by the share of the numbers that choose it, and by its size */
 fn wildMean(g: vec3f) -> vec3f {
@@ -135,8 +182,8 @@ fn wildMean(g: vec3f) -> vec3f {
     var all_ = 0.0;
     for (var i = 0; i < 4; i++) {
         let k = floor(from_) + f32(i);
-        let kind = i32(k) % SPECIES;
-        let part = max(0.0, min(from_ + STRAY, k + 1.0) - max(from_, k)) * ACROSS[kind] * ACROSS[kind]
+        let kind = wildKind(i32(k) % SPECIES);
+        let part = max(0.0, min(from_ + STRAY, k + 1.0) - max(from_, k)) * kind.across * kind.across
             * (petalsArea(kind) + middleArea(kind));
         all_ += part;
         sum += part * flowerCol(kind, 1.0, 0.5);
@@ -148,7 +195,7 @@ fn flowerSeen(f: f32) -> f32 { return resolved(0.7 * FLOWER_SIZE, f); }
 /** the share of the meadow's colour that is flowers not drawn, too small or thinned with the blades they stand by: what
  * they cover of the ground there, seen at the sine `facing` */
 fn flowerCovers(g: vec3f, f: f32, facing: f32) -> f32 {
-    if !FLOWERS_ANY || f < 0.01 { return 0.0; }
+    if f < 0.01 { return 0.0; }
     let it = floweringAt(g, f);
     let thick = flowerThick(it);
     if thick <= 0.0 { return 0.0; }
@@ -156,6 +203,6 @@ fn flowerCovers(g: vec3f, f: f32, facing: f32) -> f32 {
     kept *= meadowThin(facing, f, DENSITY * kept);
     let seen = flowerSeen(f);
     let lost = 1.0 - seen * seen * min(1.0, kept / thick); // (seen narrows it both ways)
-    let faces = DENSITY / 3.0 * (it.wild * FLOWER_FACE + dot(it.beds, BED_FACES));
+    let faces = DENSITY / 3.0 * (it.wild * FLOWER_FACE + flowersOver(it).w);
     return lost * (1.0 - exp(-faces * FLOWER_SIZE * FLOWER_SIZE / clamp(facing, 0.25, 1.0)));
 }

@@ -58,12 +58,16 @@ export function createCover(device, stats) {
     version: 0,
     map: map.createView(),
     table: table.createView(),
-    /** @param {{map: Uint8Array, beds: Uint8Array, table: Float32Array}} made */
+    /** @param {{map: Uint8Array, table: Float32Array}} made */
     set(made) {
       this.version++;
       write(map, made.map, 4, size);
-      if (made.beds.length) write(map, made.beds, 4, size, columns);
       write(table, made.table, 16, [STONE_SIDE, STONE_SIDE]);
+    },
+    /** where the populations of flowers grow (bed-map.ts) @param {Uint8Array} beds */
+    setBeds(beds) {
+      this.version++;
+      if (beds.length) write(map, beds, 4, size, columns);
     },
     destroy() {
       gpu.free(map);

@@ -2,7 +2,17 @@
 // it out in the same way for what a line adds to the scene (added.js). And what a scene says that nothing here draws, so that
 // it is refused and never dropped without a word.
 import { lightOf } from '../language/colour.ts';
-import { type Ends, type Grown, type Look, type Matter, type Obj, straysIn, type World } from '../language/eval.ts';
+import {
+  type Ends,
+  type Flower,
+  type Grown,
+  type Look,
+  type Matter,
+  type Obj,
+  straysIn,
+  type World,
+} from '../language/eval.ts';
+import { boxOf } from '../language/field.ts';
 import { Mistake } from './mistake.ts';
 
 /** What the drawing of each of the library's forms uses of a matter besides its colour. A form that isn't here is given its
@@ -63,6 +73,20 @@ export function undrawn(scene: Obj): { path: string; line: number; col: number; 
   return told;
 }
 
+const five = (ends: Ends) => ends.map((c) => c.map((x) => Number(x.toPrecision(5))));
+/** a kind of flower, its colours linear */
+export const flowerDrawn = ({ petals, middle, ...shape }: Flower) => ({
+  ...shape,
+  petals: { color: five(petals.color), transmission: petals.transmission },
+  middle: { color: five(middle.color), transmission: middle.transmission },
+});
+/** a population of flowers, and the middle of the ground it is on */
+export function bedDrawn({ flower, ...bed }: World['beds'][number]) {
+  const [x0, z0, x1, z1] = boxOf(bed.where) as [number, number, number, number];
+  const middle = { x: cm(bed.from.x + (x0 + x1) / 2), z: cm(bed.from.z + (z0 + z1) / 2) };
+  return { ...bed, ...middle, ...flowerDrawn(flower) };
+}
+
 /** to the centimetre */
 export const cm = (n: number): number => Math.round(n * 100) / 100;
 export const rounded = (thing: object): Record<string, unknown> =>
@@ -96,7 +120,6 @@ export const formDrawn = ({ regions, ...form }: World['forms'][number]) => ({
 
 /** A plant, with how it looks: many share one, and the build and the page number them (plant-looks.ts). */
 export function plantDrawn({ look, given, kind: _, trunkWidth, ...plant }: Grown) {
-  const five = (ends: Ends) => ends.map((c) => c.map((x) => Number(x.toPrecision(5))));
   const matter = ({ color, transmission }: Look['foliage']) => ({
     ...{ color: five(color), transmission: five(transmission) },
   });

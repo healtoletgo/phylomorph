@@ -7,11 +7,12 @@ import { createBreathSound } from './breath-sound.js';
 import { sunAngles } from './clock.js';
 import { readCover } from './cover.js';
 import { createDraw } from './draw.js';
-import { bedsIn, flowersIn } from './flowers.js';
+import { flowersIn } from './flowers.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
 import { aboveGround, focal, lenses } from './lens.js';
 import { message, waitFor } from './messages.js';
+import { Mistake } from './mistake.ts';
 import { NOISE } from './noise.js';
 import { createOwners } from './owners.js';
 import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
@@ -23,6 +24,7 @@ import { createTouches } from './stirs.js';
 import { holding, touched } from './touched.js';
 import { validate } from './validation.js';
 import { waterOf } from './water-store.js';
+import { ask } from './worker.js';
 
 export const snowDefaults = { snowLine: estuary.materials.snowAt[0], snow: true };
 export const { views, scores, playing } = estuary;
@@ -109,7 +111,6 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     new Float32Array([...estuary.meadow.height, estuary.meadow.transmission]),
     estuary.meadow.seed,
     flowersIn(estuary.meadow.flowers),
-    bedsIn(estuary.meadow.beds),
   );
   const opened = performance.now();
   // The wind's clock: seconds since the scene opened, until it is held still (a measurement, or a still picture).
@@ -255,6 +256,23 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   /** how far along a way it meets a leaf, once there are plants @type {(way: number[]) => number} */
   let leafAlong = () => Infinity;
   let selected = 0; // each selection's own number, so that a late answer is known
+  /** the populations of flowers there are now: the scene's own, then those lines have added @type {any[]} */
+  let sown = estuary.meadow.beds;
+  /** Lays the populations of flowers, if they are others than there are now, and gives what shows them.
+   * @param {any[]} added */
+  async function sow(added) {
+    const beds = [...estuary.meadow.beds, ...added];
+    if (beds.length === sown.length && beds.every((one, i) => one === sown[i])) return () => {};
+    const { map, mistake } = await ask('flower-beds', 'Sowing the flowers', {
+      ...{ beds, heights: landHeights, map: world.cover.map, rockAt: estuary.materials.rockAt[0] },
+      layout: terrainLayout(),
+    });
+    if (mistake) throw new Mistake(mistake);
+    return () => {
+      sown = beds;
+      target.setBeds(beds, map);
+    };
+  }
   /** what stands there, things.json's, once it has come */
   let world = /** @type {any} */ (null);
   /** what answers a touch, once what stands is there @type {ReturnType<typeof createAnswers>} */
@@ -315,6 +333,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       .catch((error) => fail(error, 'Playing the people’s motion'));
     target.setCover(things.cover);
     setCover(things.cover.map);
+    target.setBeds(sown, things.cover.beds);
     /** @type {import('./layers.js').Scene} */
     const scene = {
       ...{ things, river, bodies, state, clock, wind: windClock, still, sounds, breathSound, volume, fail },
@@ -469,7 +488,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         forms: world.forms.length,
         stirs: world.stirs.length,
       };
-      // (the plants first: they are laid out before anything changes)
+      // (the flowers and the plants first: they are laid out before anything changes)
+      const flower = await sow(added.beds);
       const others = added.plants.length > 0 || world.plants.length > authored.plants;
       const shows = others && (await made.plants.add(added.plants));
       await made['words'].add(added.words);
@@ -477,6 +497,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       await becoming?.learn(added.rocks);
       for (const kind of /** @type {const} */ (['words', 'rocks', 'plants', 'forms', 'stirs']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
+      flower();
       near = null;
       standing = made.plants.ceiling;
       const stands = new Set(world.forms);

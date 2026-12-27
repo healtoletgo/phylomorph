@@ -13,9 +13,14 @@ const FEWEST = 2;
 export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4) {
   let room = Math.max(FEWEST, Math.floor(cores / 2));
   let most = Math.max(FEWEST, cores - 2);
-  /** for the report: the most at once, and how often the page's turn came late */
-  const turns = { most, late: 0 };
+  /** for the report: the most at once, how often the page's turn came late, and the longest wait with what was being built */
+  const turns = { most, late: 0, longest: 0, during: '' };
   let building = 0;
+  /** what has been built since the page's last beat, or still is: after a long wait most of it has ended @type {Set<string>} */
+  const lately = new Set();
+  /** @type {string[]} */
+  const now = [];
+  let atOnce = 0;
   /** built since there was last room for one more */
   let built = 0;
   /** @type {(() => void)[]} */
@@ -26,17 +31,23 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
   function beat() {
     let last = performance.now();
     beating = window.setInterval(() => {
-      const now = performance.now();
-      const late = now - last > BEAT + LATE;
-      last = now;
+      const waited = performance.now() - last - BEAT;
+      last += waited + BEAT;
+      // (a page nobody looks at has its beats a second apart)
+      if (waited > LATE && atOnce > 0 && !document.hidden) {
+        turns.late++;
+        if (waited > turns.longest) Object.assign(turns, { longest: waited, during: [...lately].join(', ') });
+        if (atOnce >= FEWEST) {
+          most = room = turns.most = Math.max(FEWEST, Math.floor(atOnce / 2));
+          built = 0;
+        }
+      }
+      lately.clear();
+      for (const label of now) lately.add(label);
+      atOnce = building;
       if (building === 0) {
         clearInterval(beating);
         beating = 0;
-        // (a page nobody looks at has its beats a second apart)
-      } else if (late && building >= FEWEST && !document.hidden) {
-        turns.late++;
-        most = room = turns.most = Math.max(FEWEST, Math.floor(building / 2));
-        built = 0;
       }
     }, BEAT);
   }
@@ -48,6 +59,7 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
       beginning = false;
       if (building < room) {
         building++;
+        atOnce = Math.max(atOnce, building);
         if (!beating) beat();
         waiting.shift()?.();
       }
@@ -70,9 +82,13 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
       waiting.push(go);
       begin();
     });
+    const label = String(/** @type {any} */ (descriptor)?.label || 'a program with no name');
+    now.push(label);
+    lately.add(label);
     try {
       return await build.call(device, descriptor);
     } finally {
+      now.splice(now.indexOf(label), 1);
       ended();
     }
   };

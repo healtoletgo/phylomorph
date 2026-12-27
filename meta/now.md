@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after painted waves, step 1.
+**Written by** Claude, 2026-12-26, on `main`, after flowers typed on the page.
 
 ## The goal
 
@@ -22,9 +22,9 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
 one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
 Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one too: its rings run
-through grass as through water. The first load of a new build froze his phone; `builds.js` makes the programs take turns, and he has still to see it.
+through grass as through water. The first load of a new build froze his phone; `builds.js` makes the programs take turns: 9 s, not 37, on it.
 Step 3 has begun: **`population { of = poppy }`**, up to 4 over the
-same ground (`meta/design/shared-ground.md`); two are sown in the scene. **Next:** grass itself as a population; a patch typed on the page. `damping` is left, by his word.
+same ground, in the file or typed on the page (`meta/design/shared-ground.md`). **Next:** grass itself as a population. `damping` is left, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 

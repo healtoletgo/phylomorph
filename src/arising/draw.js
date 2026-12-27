@@ -481,6 +481,12 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       cover.set(made);
       lastWidth = 0;
     },
+    /** The populations of flowers there are now, and the map of where they grow. */
+    setBeds(all, map) {
+      stirs.setBeds(all);
+      cover.setBeds(map);
+      lastWidth = 0;
+    },
     setGrid(data) {
       hits.setGrid(data);
       shadow?.setTerrain(hits.grid);

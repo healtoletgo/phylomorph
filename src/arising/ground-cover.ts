@@ -8,7 +8,7 @@
 import type { Bed, Look } from '../language/eval.ts';
 import { evalField, type Node, standsWhere } from '../language/field.ts';
 import { hash3, STREAM, streamSalt } from '../language/hash.ts';
-import { BEDS_MOST, shareOf, TUFTS } from './beds.ts';
+import { bedsMap } from './bed-map.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { ground } from './ground.js';
 import { ROOTS } from './plant-shapes.ts';
@@ -174,54 +174,6 @@ export function meadowMap(asked: Asked): Uint8Array<ArrayBuffer> {
   return map;
 }
 
-/** Where each population of flowers grows. One that shows none, or more than the grass has tufts for, is a mistake. */
-export function bedsMap({ beds, heights, rockAt }: Asked, map: Uint8Array): Uint8Array<ArrayBuffer> {
-  const wide = rings + 1;
-  const out = new Uint8Array(beds.length ? wide * columns * BEDS_MOST : 0);
-  if (!beds.length) return out;
-  const fields = beds.map((one) => standsWhere(one.where));
-  const shares = beds.map(shareOf);
-  const grown = beds.map(() => 0);
-  const height = (i: number, j: number): number => heights[i * columns + ((j + columns) % columns)] as number;
-  for (let i = 0; i < wide; i++) {
-    const r = r0 * Math.expm1(i * du);
-    const step = (r + r0) * du;
-    for (let j = 0; j < columns; j++) {
-      const [x, z] = [r * Math.cos(j * du), r * Math.sin(j * du)];
-      const at = (j * wide + i) * CHANNELS;
-      let all = 0;
-      for (const [k, { from, edge }] of beds.entries()) {
-        const inside = evalField(fields[k] as Node, [x - from.x, z - from.z]);
-        const whole = inside > 0 ? Math.min(1, edge > 0 ? inside / edge : 1) : 0;
-        if (whole === 0) continue;
-        out[at + k] = Math.round(255 * whole);
-        all += whole * (shares[k] as number);
-        // (as the page has it: no flower on rock, nor among the rushes)
-        const out_ = (height(Math.min(i + 1, rings), j) - height(Math.max(i - 1, 0), j)) / (2 * step);
-        const round = (height(i, j + 1) - height(i, j - 1)) / Math.max(2 * r * du, 1e-6);
-        if (i === 0 || Math.atan(Math.hypot(out_, round)) > rockAt || (map[at + 2] as number) > 12) continue;
-        const grass = (map[at] as number) / 255;
-        grown[k] = (grown[k] as number) + whole * (shares[k] as number) * grass * TUFTS * r * du * step;
-      }
-      if (all > 1.001) {
-        const here = beds.filter((_, k) => (out[at + k] as number) > 0).map((one) => one.name);
-        const [east, bearing] = [Math.hypot(x, z), ((Math.atan2(x, -z) * 180) / Math.PI + 360) % 360];
-        throw new Error(
-          `${here.join(' and ')} ask for ${(all * TUFTS).toFixed(0)} flowers a square metre at ` +
-            `@${bearing.toFixed(0)}°/${east.toFixed(0)}m, and the grass has ${TUFTS} tufts there. Give them a wider spacing.`,
-        );
-      }
-    }
-  }
-  for (const [k, { name }] of beds.entries())
-    if ((grown[k] as number) < 1)
-      throw new Error(
-        `${name}: no flower of it would grow. Its where meets no grass (or is narrower than the ground's map can hold), ` +
-          'or its spacing is too wide for its size. Move it onto the meadow, widen its where, or write a smaller spacing.',
-      );
-  return out;
-}
-
 /** The stones on this land, each in the list of its mesh (src/landfall/stones.ts, Stones.lay). */
 function layStones(asked: Asked, map: Uint8Array): Pick<Answer, 'stones' | 'table'> {
   const { water, seed } = asked;
@@ -294,5 +246,5 @@ function layStones(asked: Asked, map: Uint8Array): Pick<Answer, 'stones' | 'tabl
 /** All of it. (The grid's layout is read before: radial.js, readLayout.) */
 export function groundCover(asked: Asked): Answer {
   const map = meadowMap(asked);
-  return { map, beds: bedsMap(asked, map), ...layStones(asked, map) };
+  return { map, beds: bedsMap({ ...asked, map }), ...layStones(asked, map) };
 }

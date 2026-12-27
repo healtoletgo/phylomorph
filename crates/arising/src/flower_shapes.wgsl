@@ -26,7 +26,7 @@ struct Flower {
     let by = standingAt(TUFT * (nth / least) * least + nth % least, cell);
     if !by.alive || by.cover.z > 0.05 { return; }
     let band = by.keep / max(by.share, 1e-6);
-    if by.rank >= FLOWER_MOST * band { return; }
+    if by.rank >= flowerMost() * band { return; }
     let place = vec3f(by.root.x, by.surface.x, -by.root.z);
     let there = floweringAt(place, 0.0);
     let most = view[9].x * min(flowerThick(there) * band, by.keep);
@@ -54,7 +54,7 @@ struct Flower {
     let k = index - nth * corners;
     let by = flowers[nth];
     let root = unpackPlace(by.root);
-    let kind = i32((by.own >> 18u) & 63u);
+    let kind = kindAt(i32((by.own >> 18u) & 63u));
     let leaning = (f32(by.own >> 24u) + 0.5) / 256.0;
     let look = unpack4x8unorm(by.look);
     let seen = look.y;
@@ -104,8 +104,8 @@ struct Flower {
         let ax = normalize(cross(axis, vec3f(face.y, 0.0, -face.x)));
         let ay = cross(axis, ax);
         // (a blade of grass is never drawn under a pixel wide, and hides more of a small flower than it would)
-        let R = 0.5 * FLOWER_SIZE * ACROSS[kind] * mix(SMALLEST[kind], LARGEST[kind], look.z) * seen * (1.0 + 0.3 * smoothstep(0.05, 0.3, f / FLOWER_SIZE));
-        let many = PETALS[kind];
+        let R = 0.5 * FLOWER_SIZE * kind.across * mix(kind.scale.x, kind.scale.y, look.z) * seen * (1.0 + 0.3 * smoothstep(0.05, 0.3, f / FLOWER_SIZE));
+        let many = kind.petals;
         let each = select(6u, 3u, level == 1u);
         let e = (k - stem) / each;
         let c = (k - stem) % each;
@@ -114,26 +114,26 @@ struct Flower {
         let between = fract(61.0 * more.y);
         let petal = petalCol(kind, between);
         let middle = middleCol(kind, between);
-        through = PETAL_THROUGH[kind];
+        through = kind.through;
         if level == 2u {
             let q = vec2f(select(1.0, -1.0, c == 0u || c == 2u || c == 3u), select(-1.0, 1.0, c == 2u || c == 3u || c == 5u));
             p = top + 0.5 * sqrt(petalsArea(kind) + middleArea(kind)) * R * (ax * q.x + ay * q.y);
             n = axis;
             col = flowerCol(kind, tone, between);
-            through = mix(through, MIDDLE_THROUGH[kind], middleShare(kind));
+            through = mix(through, kind.middleThrough, middleShare(kind));
         } else if near && k >= 72u {
             // the middle: four triangles, a little raised
             let v = k - 72u;
             let w = v % 3u;
             let q = 1.0471976 * f32(select(v / 3u + w, 0u, w == 0u));
-            p = top + R * INNER[kind] * (ax * cos(q) + ay * sin(q) + axis * 0.5);
+            p = top + R * kind.inner * (ax * cos(q) + ay * sin(q) + axis * 0.5);
             n = axis;
             col = middle;
-            through = MIDDLE_THROUGH[kind];
+            through = kind.middleThrough;
         } else if f32(e) < many {
             // a petal: a kite from the middle; its corners the root, the two sides, the end
             let q = 6.2831853 * (f32(e) + 0.25 * (fract(more.y * f32(7u + 3u * e)) - 0.5)) / many;
-            let rise = CUP[kind];
+            let rise = kind.cup;
             let out_ = ax * cos(q) + ay * sin(q);
             let lat = -ax * sin(q) + ay * cos(q);
             var at = vec2f(1.0, 0.0);
@@ -141,7 +141,7 @@ struct Flower {
             else if c == 1u || c == 3u { at = vec2f(0.68, -0.5); }
             else if c == 2u || c == 4u { at = vec2f(0.68, 0.5); }
             if !near && c > 0u { at = vec2f(0.86, select(0.59, -0.59, c == 1u)); } // (as large as the kite)
-            p = top + R * ((out_ * cos(rise) + axis * sin(rise)) * at.x + lat * at.y * WIDE[kind]);
+            p = top + R * ((out_ * cos(rise) + axis * sin(rise)) * at.x + lat * at.y * kind.wide);
             n = normalize(axis * cos(rise) - out_ * sin(rise) + 0.35 * lat * at.y);
             col = petal * tone * mix(0.6, 1.05, at.x);
             // one triangle for the petal and its part of the middle: a corner is a third of its colour

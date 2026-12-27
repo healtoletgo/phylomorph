@@ -136,7 +136,7 @@ function openedWhen(first, shown, { came, stats }) {
   return [
     `Opened: the first picture after ${after(first)}, all that shows after ${after(shown)}, everything after ${after(performance.now())}.`,
     `The last to come: ${last.join(', ')}. The plants' leaves were laid out after ${after(laidAt)}, their programs built after ${after(builtAt)}.`,
-    `Programs were built ${stats.turns.most} at a time at most; the page's turn came late ${stats.turns.late} times.`,
+    `Programs were built ${stats.turns.most} at a time at most; the page's turn came late ${stats.turns.late} times.${stats.turns.late ? ` The longest wait was ${after(stats.turns.longest)}, while these were built: ${stats.turns.during}.` : ''}`,
   ].join(' ');
 }
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental viewer orchestration

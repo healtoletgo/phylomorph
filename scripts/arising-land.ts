@@ -3,8 +3,9 @@
 // `npm run arising` writes it anew each time: change the scene, never the JSON. Parameters and control geometry only.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { bedDrawn, flowerDrawn } from '../src/arising/drawn.ts';
 import { DU, NT, NU, R0 } from '../src/arising/grid.ts';
-import { type Flower, lookup, type Obj, read, worldOf } from '../src/language/eval.ts';
+import { lookup, type Obj, read, worldOf } from '../src/language/eval.ts';
 import type { Node } from '../src/language/field.ts';
 import { sceneOf } from '../src/language/read.ts';
 import { forPage } from './arising-leaves.ts';
@@ -142,11 +143,6 @@ if (!rock || !snow || rock.by !== 'slope' || snow.by !== 'height' || !world.mead
       'and a meadow. Write its matter as higher(steeper(grass, rock, 52°, 0.2), snow, 1700m, 0.3).',
   );
 const meadow = world.meadow;
-const five = ({ color, transmission }: Flower['petals']) => ({
-  color: color.map((c) => c.map((x) => Number(x.toPrecision(5)))),
-  transmission,
-});
-const flowerOut = ({ petals, middle, ...shape }: Flower) => ({ ...shape, petals: five(petals), middle: five(middle) });
 const fixture = {
   provenance: { source, prelude },
   units: {
@@ -186,8 +182,8 @@ const fixture = {
     height: meadow.height,
     where: meadow.where,
     transmission: meadow.matter.transmission,
-    flowers: meadow.flowers.map(flowerOut),
-    beds: world.beds.map(({ flower, ...bed }) => ({ ...bed, ...flowerOut(flower) })),
+    flowers: meadow.flowers.map(flowerDrawn),
+    beds: world.beds.map(bedDrawn),
   },
   primarySummit: 'summit',
   pins,

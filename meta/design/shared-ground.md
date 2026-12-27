@@ -20,13 +20,14 @@ A flower may be what a population is of. Nothing else in the language changes.
 - Flowers stand among the grass, a little over it, and take its height. A population of which none would grow is refused when the scene is built, as are ones that
   together ask for more than a flower to each tuft (208 a square metre), with their names and the place.
 - `grass { flowers }` stays: the wild mixture that grows by itself over the whole meadow, in drifts. A population is one kind where you put it.
-- All colours are the flower's own, from the language. A patch can be touched, attended to and become something, as any form with a place. One can't be typed on the page
-  yet, which says so: its kinds are written into the graphics programs.
+- All colours are the flower's own, from the language. A patch can be touched, attended to and become something, as any form with a place. One can be typed on the page,
+  changed and taken away, as a stir can.
 
 ## Built so
 
-- The scene's compiler works out how whole each population is at each point of the ground's map (`ground-cover.ts`, `bedsMap`), kept after the grass's own cover in
-  the same picture: 4 populations at most (`beds.ts`). How thick they grow is a constant beside it, so a sparse one isn't rounded away.
+- The scene's compiler works out how whole each population is at each point of the ground's map (`bed-map.ts`; a worker does it again, `flower-beds.ts`, when a line adds one), kept after the grass's own cover in
+  the same picture: 4 populations at most (`beds.ts`). What kind each is, and how thick they grow, are numbers beside the stirs'
+  (`stirs.js`, `setBeds`), so one can come and go with no graphics program built, and a sparse one isn't rounded away.
 - One function (`floweringAt`, `meadow.wgsl`) says what flowers at a place: how thick, and which kind for a tuft's own number. The flowers drawn near, the colour of those too
   small to draw, and the mirror in the water all ask it. So they thin, sway, lie in snow and answer stirs as the meadow's do.
 - No new graphics program and no new list of positions.

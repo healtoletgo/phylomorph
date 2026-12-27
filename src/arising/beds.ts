@@ -13,11 +13,11 @@ interface Spaced {
 }
 /** the share of the tufts one has a flower at, where it is whole */
 export const shareOf = ({ spacing }: Spaced): number => 1 / (spacing * spacing * TUFTS);
-/** the most of the tufts that may have a flower anywhere: the wild ones take what the populations leave */
-export function mostOf(beds: Spaced[]): number {
+/** the most of the tufts that may have a flower anywhere: the wild ones, if there are any, take what the populations leave */
+export function mostOf(beds: Spaced[], wild = true): number {
   const all = Math.min(
     1,
     beds.reduce((sum, one) => sum + shareOf(one), 0),
   );
-  return all + WILD * (1 - all);
+  return wild ? all + WILD * (1 - all) : all;
 }
