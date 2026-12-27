@@ -1,11 +1,13 @@
 // How a person goes through their poses: each held a while, then the Human Form's own route to the next, over and over
 // (meta/design/brought-forward.md, A person who moves). The routes are each played where the last one ended.
 
+import { partsOf as barsOf, meetings, type Parts } from './apart.ts';
 import { bearerOf, LIMB_NAMES, stanceOf } from './bearing.ts';
 import { type Body, type Clip, framesOf, hasClip, type Pose, poseOf, type Skeleton } from './body.ts';
+import { type Aside, asideAt, asideOf, heldAside, type Look, looksIn, meets, ROOMS, sameAside } from './clears.ts';
 import { type Flesh, shapesOf } from './flesh.ts';
 import { gapsOf, type Key, keyOf, knelt, laidOnKnees, type Maker, made, type Surface } from './grounded.ts';
-import type { Floating, Solved } from './playback.ts';
+import { type Floating, type Now, RATE, type Solved } from './playback.ts';
 
 /** what of a body its moves need */
 export type Rig = Pick<Body, 'rest' | 'still' | 'clips' | 'lift'> & {
@@ -193,13 +195,13 @@ export function movesOf(
   if (!first) throw new Error('A person goes through one pose or more, and was given none.');
   first.after = after;
   const long = parts.reduce((sum, one) => sum + one.long, 0);
-  const { share, undone } = closing(parts, poses, place);
+  const { share: closes, undone } = closing(parts, poses, place);
   const make: Maker = { body, surface, shapes: shapesOf(body, flesh, LIMB_NAMES) };
   const keys: Key[] = [];
   const floating: Floating[] = [];
   poses.forEach((name, i) => {
     const part = parts.find((one) => one.from === i) as Part;
-    const where = then(then(part.place, undone(share(part, 0))), stands);
+    const where = then(then(part.place, undone(closes(part, 0))), stands);
     const still = poseOf(body, { kind: 'pose', key: name }, 0);
     const key = { ...keyOf(make, stanceOf(name), still, where, keys[i - 1] ?? null), fit: flesh.fit(name) };
     const moment = { pose: still, ...where, from: key, to: key, share: 0 };
@@ -210,14 +212,64 @@ export function movesOf(
     for (const { bearer, gap } of [...gapsOf(make, moment), ...hands])
       if (gap > FLOATS) floating.push({ pose: name, bearer, gap });
   });
+  /** how each limb keeps clear of the rest of the body, in each pose and on each way between two: legs first, then arms */
+  const bars = barsOf(body, flesh);
+  type Asides = (Aside | null)[];
+  const lookAt = (part: Part, share: number, aside: Asides): Look => {
+    const { way, clip, place: at_, from, to } = part;
+    const pose = way ? way.at(share * way.last) : poseOf(body, clip, 0);
+    const at = then(then(at_, undone(closes(part, way ? share * part.long : 0))), stands);
+    const moment = { pose, ...at, from: keys[from] as Key, to: keys[to] as Key, share, aside };
+    return { moment, bones: made(make, moment) };
+  };
+  const eased = poses.map((_, i) => {
+    const aside: Asides = [null, null, null, null];
+    const part = parts.find((one) => one.from === i) as Part;
+    for (const limb of aside.keys()) aside[limb] = heldAside(make, bars, limb, lookAt(part, 0, aside));
+    return aside;
+  });
+  const clears = new Map<Part, (Aside[] | null)[]>();
+  for (const part of parts.filter((one) => one.way)) {
+    const asides: (Aside[] | null)[] = [null, null, null, null];
+    const steps = looksIn(part.long);
+    /** (a moment at which nothing is held otherwise than before is not solved again) */
+    const looked = (before: readonly Look[]): Look[] =>
+      Array.from({ length: steps + 1 }, (_, k) => {
+        const aside = asides.map((one) => one && asideAt(one, k / steps));
+        const was = before[k];
+        const same = was && aside.every((one, i) => sameAside(one, was.moment.aside?.[i] ?? null));
+        return same ? was : lookAt(part, k / steps, aside);
+      });
+    let looks = looked([]);
+    for (const limb of asides.keys()) {
+      const [leaves, goes] = [eased[part.from]?.[limb] ?? null, eased[part.to]?.[limb] ?? null];
+      if (!leaves && !goes && !meets(make, bars, limb, looks)) continue;
+      const bare = looks;
+      let least = Infinity;
+      for (const room of ROOMS) {
+        const before = asides[limb] as Aside[] | null;
+        asides[limb] = asideOf(make, bars, limb, bare, leaves, goes, room);
+        const now = looked(looks);
+        const still = meets(make, bars, limb, now);
+        if (still < least) [least, looks] = [still, now];
+        else asides[limb] = before;
+        if (!still) break;
+      }
+    }
+    clears.set(part, asides);
+  }
   /** a pose held still is made once: nothing of it changes while it is held */
   const held = new Map<Part, Skeleton>();
+  /** and what was asked for is kept: a round is looked at to be checked, and again to be kept */
+  const asked = new Map<number, Now>();
   return {
     long,
     floating,
     stretches: parts.map((one) => ({ long: one.long, from: one.from, to: one.to, route: one.clip.kind === 'route' })),
     /** t: seconds since they began the first pose */
     at(t) {
+      const known = asked.get(t);
+      if (known) return known;
       let left = t - long * Math.floor(t / long);
       let part = first;
       for (const one of parts) {
@@ -235,42 +287,55 @@ export function movesOf(
         pose = between(part.after.at(part.after.last), pose, settled * settled * (3 - 2 * settled));
         pose.q.set(root);
       }
-      const at = then(then(part.place, undone(share(part, route ? left : 0))), stands);
+      const at = then(then(part.place, undone(closes(part, route ? left : 0))), stands);
       const amount = route && part.long ? Math.min(1, left / part.long) : 0;
       const [a, b] = [keys[part.from] as Key, keys[part.to] as Key];
+      const aside = route ? clears.get(part)?.map((one) => one && asideAt(one, amount)) : eased[part.from];
       const still = !route && !(part.after && left < SETTLES);
       const kept = still ? held.get(part) : undefined;
-      const bones = kept ?? made(make, { pose, ...at, from: a, to: b, share: amount });
+      const bones = kept ?? made(make, { pose, ...at, from: a, to: b, share: amount, aside });
       if (still) held.set(part, bones);
-      return {
-        bones,
-        ...{ from: part.from, to: part.to, amount },
-      };
+      const now = { bones, from: part.from, to: part.to, amount };
+      asked.set(t, now);
+      return now;
     },
   };
 }
 
+/** metres that one part of the body may be deeper in another than flesh gives (apart.ts), before the round is refused */
+const THROUGH = 0.03;
 /** metres that a joint may go in a tenth of a second: past that it is not moving but jumping */
 const JUMP = 0.4;
-/** Refuse a round in which something jumps: between some poses a leg folds so tight that its knee has no one way to point.
- * @param poses the names in the order they were given to `movesOf` */
-export function smooth(moves: Solved, poses: readonly string[]): void {
+/** Refuse a round in which something jumps, or the body passes through itself: between some poses a leg folds so tight that
+ * its knee has no one way to point, or a limb has no way round.
+ * @param poses the names in the order they were given to `movesOf` @param bars the body's parts (apart.ts) */
+export function smooth(moves: Solved, poses: readonly string[], bars: Parts): void {
   const worst = new Map<string, number>();
+  const through = new Map<string, number>();
   let began = 0;
   let before = moves.at(0).bones.wp;
   for (const { long, from, to, route } of moves.stretches) {
-    const looks = Math.ceil(long * 10);
+    // (at the very moments it is kept at: playback.ts, bake)
+    const looks = Math.ceil(long * RATE);
     for (let i = 1; i <= looks; i++) {
       const now = moves.at(began + (long * i) / looks).bones.wp;
       const far = Math.max(...now.map((at, k) => Math.hypot(...at.map((x, axis) => x - (before[k]?.[axis] ?? x)))));
       const move = `"${poses[from]}" to "${poses[to]}"`;
-      if (route && far > JUMP) worst.set(move, Math.max(far, worst.get(move) ?? 0));
+      const tenth = (far * RATE) / 10;
+      if (route && tenth > JUMP) worst.set(move, Math.max(tenth, worst.get(move) ?? 0));
       before = now;
+      for (const { a, b, deep } of meetings(bars, now)) {
+        const what = `${route ? `from ${move}` : `in "${poses[from]}"`} the ${bars.all[a]?.name} goes through the ${bars.all[b]?.name}`;
+        if (deep > THROUGH) through.set(what, Math.max(deep, through.get(what) ?? 0));
+      }
     }
     began += long;
   }
-  if (!worst.size) return;
-  const said = [...worst].map(([move, far]) => `from ${move} a joint jumps ${far.toFixed(2)} m in a tenth of a second`);
+  if (!worst.size && !through.size) return;
+  const said = [
+    ...[...worst].map(([move, far]) => `from ${move} a joint jumps ${far.toFixed(2)} m in a tenth of a second`),
+    ...[...through].map(([what, deep]) => `${what}, ${(100 * deep).toFixed(0)} cm deeper than flesh gives`),
+  ];
   throw new Error(
     `These poses cannot follow each other: ${said.join('; ')}. Write another pose between them, such as "standing".`,
   );

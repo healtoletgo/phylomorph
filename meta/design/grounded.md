@@ -32,6 +32,16 @@ leg folded behind. Now, between standing and a seat, a way is played without its
 (`wayOf`, `moves.ts`). The yoga goes back from the triangle through the warrior to standing, and sits from there. A test refuses more
 than 6° of turn. Ways between a seat and any other pose than standing are as they were, turn and all.
 
+## Never through themselves (Shawn, 27 December 2026)
+The solver knew the ground and not the body: both arms went through the legs as they sat or stood, and a thigh through the chest from
+the dog to the fold. Now the body is sixteen rounded bars about its bones, as thick as its skin (`apart.ts`), and two that no joint joins may
+be no nearer than 70 % of their thickness: the rest is flesh that gives. For each move the whole way is looked at first, eight moments a
+second, and each limb takes the way that meets least, goes least aside and turns least (`clears.ts`): legs, then arms. What bears
+stays where it is. If that still touches once smoothed, it is chosen again with more room. A held pose is eased the same way.
+The build refuses a round where one part is more than 3 cm deeper in another than flesh gives, and names the poses and the parts; the tests allow
+1.5 cm, on all three grounds. The bars are rough: fingers, and folds within one limb, are not looked at. The breath, laid on by the page
+after, is not either: it moves an arm 2 cm at most. A foot set down is now worked out once, which paid for most of the time this takes.
+
 ## Breathing (Shawn, 27 December 2026: their chest should rise and fall)
 The one breath moves them, as in the Human Form explorer. The skin and clothes swell over the chest, ribs and belly by the explorer's
 own shapes, near its deepest (`deep`, `scripts/phylomorph-body/bake.js`): the chest comes about 25 mm forward. Its natural depth, which was baked before,

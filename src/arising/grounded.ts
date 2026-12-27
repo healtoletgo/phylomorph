@@ -5,6 +5,7 @@
 
 import { type Bearer, bearerOf, type Hand, type Stance } from './bearing.ts';
 import { type Body, fk, type Pose, type Skeleton } from './body.ts';
+import type { Aside } from './clears.ts';
 import type { LimbShape, Points, Shapes } from './flesh.ts';
 import { bend, kneeling, STRAIGHT } from './limbs.ts';
 import {
@@ -71,6 +72,8 @@ export interface Moment {
   from: Key;
   to: Key;
   share: number;
+  /** how far each limb is held aside to keep clear of the rest of the body (clears.ts); none: not at all */
+  aside?: readonly (Aside | null)[] | undefined;
 }
 
 const q4 = (of: Float32Array, i: number): Q => [...of.subarray(4 * i, 4 * i + 4)] as unknown as Q;
@@ -162,8 +165,15 @@ function rocked(surface: Surface, limb: LimbShape, q: Q, x: number, z: number): 
   }
   return turn;
 }
+/** where each end that a pose sets down lies: it is the same at every moment of the moves to and from it */
+const lying = new WeakMap<Placed, End>();
 /** a limb's end where it is set down */
 function setDown(make: Maker, limb: LimbShape, set: Placed, own: Q): End {
+  const known = lying.get(set) ?? laidDown(make, limb, set, own);
+  lying.set(set, known);
+  return { ...known };
+}
+function laidDown(make: Maker, limb: LimbShape, set: Placed, own: Q): End {
   const { surface } = make;
   const [x, z] = set.at;
   const kind = set.word.split('.')[0];
@@ -231,9 +241,10 @@ function carrying(rest: V[], sk: Skeleton): Float64Array {
   return dq;
 }
 /** the least a set of the body's points stands over the ground, shaped by the poses and carried as the body is drawn
- * (body.ts, `skinned`; here without its normals, as this is asked several times a frame) */
-function over(make: Maker, moment: Moment, sk: Skeleton, points: Points): number {
-  const dq = carrying(make.shapes.rest, sk);
+ * (body.ts, `skinned`; here without its normals, as this is asked several times a frame).
+ * @param by what carries the skin, if it is known: `carrying` */
+function over(make: Maker, moment: Moment, sk: Skeleton, points: Points, by?: Float64Array): number {
+  const dq = by ?? carrying(make.shapes.rest, sk);
   const [a, b] = [moment.from.fit, moment.to.fit];
   const share = moment.share;
   const { pos, skinI, skinW } = points;
@@ -285,17 +296,17 @@ export function gapsOf(make: Maker, held: Moment): { bearer: Bearer; gap: number
 }
 /** how far the body has to come down, its limbs now laid, for what bears it to meet the ground, metres: its seat or
  * hips, whose skin the legs pull as they turn; or with neither, a knee (the knees beside a seat are turned, knelt) */
-function toRest(make: Maker, moment: Moment, sk: Skeleton): number {
+function toRest(make: Maker, moment: Moment, sk: Skeleton, by: Float64Array): number {
   const [seat, hips] = [sits(moment, 'seat'), sits(moment, 'hips')];
   const weight = Math.max(seat, hips);
   if (weight > 0)
-    return weight * (over(make, moment, sk, seat >= hips ? make.shapes.seat : make.shapes.hips) + GIVE.trunk);
+    return weight * (over(make, moment, sk, seat >= hips ? make.shapes.seat : make.shapes.hips, by) + GIVE.trunk);
   let down = 0;
   for (const side of ['L', 'R'] as const) {
     const share = sits(moment, `knee.${side}`);
     if (!share) continue;
     const [points] = make.shapes.patches.get(`knee.${side}`) as [Points];
-    down = Math.max(down, share * over(make, moment, sk, points));
+    down = Math.max(down, share * over(make, moment, sk, points, by));
   }
   return down;
 }
@@ -416,11 +427,25 @@ function unswivelled(limb: LimbShape, i: number, way: V): V {
  * the swivel is taken part way between theirs, the short way round, for the line as it now is */
 function hingeOf(moment: Moment, sk: Skeleton, limb: LimbShape, i: number, to: V): V {
   const [a, b] = [moment.from.limbs[i]?.swivel as number, moment.to.limbs[i]?.swivel as number];
-  const by = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * ease(0, 1, moment.share);
+  const aside = moment.aside?.[i]?.[3] ?? 0;
+  const by = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * ease(0, 1, moment.share) + aside;
   const girdle = sk.wq[limb.girdle] as Q;
   const way = unit(turned(undo(girdle), to));
   const side = unswivelled(limb, i, way);
   return turned(girdle, plus(times(side, Math.cos(by)), cross(way, side), Math.sin(by)));
+}
+/** how free a limb's end is to be held aside at this moment: 0 where it bears, 1 where nothing keeps it */
+export function freed(make: Maker, moment: Moment, i: number): number {
+  const end: End = { at: [0, 0, 0], q: [0, 0, 0, 1], weight: 0, toes: null, toed: 0 };
+  return 1 - endOf(make, make.shapes.limbs[i] as LimbShape, i, moment, end).weight;
+}
+/** a limb's joints if its end were at a place and its knee or elbow `round` radians further round */
+export function reaching(make: Maker, moment: Moment, sk: Skeleton, i: number, end: V, round: number) {
+  const limb = make.shapes.limbs[i] as LimbShape;
+  const root = sk.wp[limb.bones[0]] as V;
+  const aside: Aside = [0, 0, 0, round];
+  const side = hingeOf({ ...moment, aside: [0, 1, 2, 3].map(() => aside) }, sk, limb, i, less(end, root));
+  return { root, ...bend(root, end, limb.lengths[0], limb.lengths[1], side) };
 }
 const local = (parent: Q, world: Q): Q => qmul(undo(parent), world);
 /** one limb's turns, written into the pose */
@@ -469,7 +494,12 @@ export function made(make: Maker, moment: Moment): Skeleton {
     const at = plus(plus(sk.wp[0] as V, turned(carry, less(clip.wp[joint] as V, clip.wp[0] as V))), by);
     const q = qmul(carry, clip.wq[joint] as Q);
     at[1] = Math.max(at[1], resting(make.surface, limb, q, null, 0, at[0], at[2]));
-    return endOf(make, limb, i, moment, { at, q, weight: 0, toes: null, toed: 0 });
+    const end = endOf(make, limb, i, moment, { at, q, weight: 0, toes: null, toed: 0 });
+    const aside = moment.aside?.[i];
+    if (!aside) return end;
+    // (what bears stays where it was set down)
+    const off = turned(sk.wq[0] as Q, [i % 2 === 0 ? aside[0] : -aside[0], aside[1], aside[2]]);
+    return { ...end, at: plus(end.at, off, 1 - end.weight) };
   });
   within(make, moment, sk, ends);
   return laidOn(make, moment, sk, ends);
@@ -489,19 +519,20 @@ function laidOn(make: Maker, moment: Moment, sk: Skeleton, ends: End[]): Skeleto
       layLimb(make, moment, sk, i, ends[i] as End, q);
     });
     done = fk(make.body, { p: sk.wp[0] as V, q });
+    const by = carrying(make.shapes.rest, done);
     // (a thigh a person sits by gives further, as the seat beside it does)
-    const thighs = over(make, moment, done, make.shapes.limbed) + SPREADS * sits(moment, 'seat');
-    const body = Math.min(thighs, over(make, moment, done, make.shapes.trunk));
+    const thighs = over(make, moment, done, make.shapes.limbed, by) + SPREADS * sits(moment, 'seat');
+    const body = Math.min(thighs, over(make, moment, done, make.shapes.trunk, by));
     // (what sinks comes first; then what bears the trunk is brought down to the ground, as far as nothing else
     // would sink for it)
     const sinks = -(body + GIVE.trunk);
     // (a seat comes down only as far as its thighs let it; a knee leads the body down)
     const trunked = sits(moment, 'seat') || sits(moment, 'hips');
-    const down = Math.max(toRest(make, moment, done), 0);
+    const down = Math.max(toRest(make, moment, done, by), 0);
     const rise = sinks > 0.002 ? sinks : -(trunked ? Math.min(down, Math.max(-sinks, 0)) : down);
     let again = Math.abs(rise) > 0.002;
     make.shapes.ends.forEach((points, i) => {
-      const sunk = -(over(make, moment, done, points) + GIVE.trunk);
+      const sunk = -(over(make, moment, done, points, by) + GIVE.trunk);
       if (sunk <= 0.002) return;
       (ends[i] as End).at = plus((ends[i] as End).at, [0, sunk, 0]);
       again = true;

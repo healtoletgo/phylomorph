@@ -123,7 +123,9 @@ export function breathing(names: readonly string[], parents: readonly number[], 
       // the elbow keeps to its side of the line from shoulder to hand
       const along = (a * a - b * b + far * far) / (2 * far);
       const off = minus(elbow, shoulder);
-      const side = and(off, way, -dot(off, way));
+      // (one nearly straight has none to speak of: it goes the way an elbow folds)
+      const folds = and(off, turned(wq[upper] as Q, [0, 0, -1]), 0.03);
+      const side = and(folds, way, -dot(folds, way));
       const out = Math.sqrt(Math.max(0, a * a - along * along)) / Math.max(long(side), 1e-6);
       const bend = and(and(shoulder, way, along), side, out);
       const holds = and(shoulder, way, far);

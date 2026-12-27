@@ -1,8 +1,9 @@
 // What the tests of a person's moves share. Those that go all through a round are a file each, so that they run at once.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { partsOf } from '../src/arising/apart.ts';
 import { readBody } from '../src/arising/body.ts';
-import { movesOf } from '../src/arising/moves.ts';
+import { movesOf, smooth } from '../src/arising/moves.ts';
 
 const file = readFileSync('scripts/phylomorph-body/body.bin');
 export const body = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
@@ -25,3 +26,7 @@ export function closes(poses) {
   assert.ok(most(moves, 0, moves.long) < 1e-4);
   assert.ok(most(moves, 1, moves.long + 1) < 1e-4);
 }
+
+/** refuses a round that jumps, or in which the body passes through itself */
+export const checked = (...poses) =>
+  smooth(movesOf(body, { ...body.skin, fit: () => undefined }, poses, 1), poses, partsOf(body, body.skin));

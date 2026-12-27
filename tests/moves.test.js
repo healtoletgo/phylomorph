@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { movesOf, smooth } from '../src/arising/moves.ts';
+import { movesOf } from '../src/arising/moves.ts';
 import { body, closes, most } from './moves.js';
 
 test('a round that does not close by itself never jumps, and is where it began after each time round', () => {
@@ -21,12 +21,4 @@ test('a pose the body does not know is refused by name', () => {
     /"handstand".*standing/s,
   );
   assert.throws(() => movesOf(body, { ...body.skin, fit: () => undefined }, [], 3), /none/);
-});
-test('poses that cannot follow each other without a jump are refused by name', () => {
-  const round = (...poses) => smooth(movesOf(body, { ...body.skin, fit: () => undefined }, poses, 1), poses);
-  assert.throws(
-    () => round('lotus', 'dog', 'standing'),
-    /from "lotus" to "dog" a joint jumps .*Write another pose between/,
-  );
-  round('lotus', 'standing', 'dog', 'standing');
 });

@@ -113,7 +113,7 @@ test('a trench lowers to one program: no pass when the levels are written, a pas
 
 test('the whole estuary scene: its river is cut into the ground, its views are written, the rocks and the meadow are drawn, the trees too', () => {
   const w = world(file('arising/bellstone-estuary.form'), prelude, 'bellstone-estuary.form');
-  assert.equal(w.views.length, 20);
+  assert.equal(w.views.length, 24);
   const v = w.views.find((x) => x.name === 'River valley');
   assert.deepEqual([v?.pan, v?.tilt, v?.fov], [146, -2, 27]);
   assert.ok(w.river, 'the river has a matter');

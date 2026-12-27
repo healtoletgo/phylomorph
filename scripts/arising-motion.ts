@@ -2,6 +2,7 @@
 // takes seconds, so what was solved is kept until something it is made from changes: the person, their round, the
 // land's heights, the body or the solver. A change anywhere else in the scene costs nothing here.
 import { readFileSync } from 'node:fs';
+import { partsOf } from '../src/arising/apart.ts';
 import type { Body } from '../src/arising/body.ts';
 // @ts-expect-error (Arising's own modules are JavaScript, checked by tsconfig.arising.json)
 import { REST } from '../src/arising/follows.js';
@@ -52,7 +53,7 @@ function solved(from: Body, person: Mover, middle: readonly [number, number], he
   };
   const flesh = { ...from.skin, fit: (pose: string) => from.fits.skin.get(pose) };
   const moves = movesOf(from as Rig, flesh, person.round, REST, stands, surface);
-  smooth(moves, person.round);
+  smooth(moves, person.round, partsOf(from, flesh));
   const frame = { rest: from.rest, parents: from.h.parents };
   return { whole: bake(frame, moves, made), opens: bake(frame, moves, made, true) };
 }

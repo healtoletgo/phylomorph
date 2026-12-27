@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`, at work on the clearing and the tour. Steps 1, 2 and 5 are live. Next is step 3, on paper, for Orin.
+**Written by** Claude, 2026-12-27, on `main`. Steps 1, 2 and 5 of the clearing are live. At work on the person; then step 3, for Orin.
 
 ## The goal
 
@@ -13,14 +13,17 @@ moves at a time, and each move deletes the old way.
 
 ## Next
 
-**Start here: [`meta/design/clearing-and-tour.md`](design/clearing-and-tour.md).** Shawn asked for all of it on 27 December, to be pursued
-at once and hard, ahead of the rest of the unification. Read it whole, then build in this order, publishing after each:
+**Start here: [`meta/design/clearing-and-tour.md`](design/clearing-and-tour.md).** Shawn asked for all of it on 27 December, ahead of the
+rest of the unification. Build in this order, publishing after each:
 
 1. **One breath:** built and live (`c8adaf40`).
 2. **The clearing, the quiet opening, scores first in the menu:** live; recomposed after his first look.
 3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
 4. **How thoughts look**, for captions.
 5. **The tour:** the third cut is live: one person, one evening, one loss, 91 s on a 9 s breath: `meta/design/score-as-film.md`. (The second left him unmoved.)
+
+**First, though, the person (Shawn, 27 December):** weight and rest in the seated pose; soft light from sky and ground on them; clothes that read as
+cloth; the breath; warmer, varied skin. Baked or nearly free, no new passes, no finer than the meadow; then stop.
 
 Then the unification goes on: what is left is at the end of that page. TypeScript is decided; the working Rust stays. Painted waves:
 `meta/design/painted-waves.md`; populations: `grasses.md`, `meadow.md`; matter and glow: `glow-and-lines.md`.
@@ -39,7 +42,7 @@ limit on showing an added form. Keep `/forms/` true.
 ## Waiting for Shawn
 
 - The opening's new composition, and the tour's third cut: does it move him? Sound and pace on his iPhone. (Filmed silent on the Mac only.)
-- How the person sits down, stands up and breathes (`grounded.md`).
+- How the person moves and breathes; nothing goes through itself now (`grounded.md`).
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

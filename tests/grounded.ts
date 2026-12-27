@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { meetings, partsOf } from '../src/arising/apart.ts';
 import { bearerOf, STANCES, type Stance, stanceOf } from '../src/arising/bearing.ts';
 import { atAge, readBody, skinned } from '../src/arising/body.ts';
 import { movesOf } from '../src/arising/moves.ts';
@@ -218,6 +219,9 @@ function swings(before: ReturnType<typeof about>[], now: ReturnType<typeof about
     return speed > SWING ? [`${name} swings ${speed.toFixed(0)}°/s at ${t.toFixed(2)} s`] : [];
   });
 }
+/** the body's own parts, and metres one may be deeper in another than flesh gives */
+const BARS = partsOf(body, flesh);
+const THROUGH = 0.015;
 /** the solved round as the build keeps it and the page plays it (playback.ts) */
 function playedBack(surface: Surface): Moves {
   const frame = { rest: body.rest, parents: body.h.parents };
@@ -244,6 +248,11 @@ function round(surface: Surface, off: number): string[] {
     const now = moves.at(t);
     const limbs = CHAINS.map(({ joints }) => about(now.bones.wp, joints));
     faults.push(...swings(before, limbs, t), ...jumps(was, now.bones.wp, t));
+    for (const { a, b, deep } of meetings(BARS, now.bones.wp))
+      if (deep > THROUGH)
+        faults.push(
+          `${BARS.all[a]?.name} is ${deep.toFixed(3)} m into ${BARS.all[b]?.name} at ${t.toFixed(1)} s (${LOOP[now.from]} to ${LOOP[now.to]})`,
+        );
     was = now.bones.wp;
     before = limbs;
     if (step % EVERY) continue;
