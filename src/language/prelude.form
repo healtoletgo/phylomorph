@@ -1044,10 +1044,10 @@ let look = object {
   input name: Text
   input style: Text
 }
-// A walking: footprints of light, one each interval, on the land before you.
-let walking = object {
+// Footprints: prints of light on the land before you, left and right in turn, one each interval, until their score is
+// over. The last go out by themselves.
+let footprints = object {
   input name: Text
-  input count: Number = 12
   input interval: Time = 1.2s
 }
 // The day passing: so many seconds of it for each second; below 0 it runs back.
@@ -1118,6 +1118,12 @@ let attending = score {
     breath { inhale = inhale; exhale = exhale },
     each(count(on), (i) => [attention { on = on[i] }, silence { duration = breaths * (inhale + exhale) }]),
   ]
+}
+// A walking: so many footprints.
+let walking = score {
+  input count: Number = 12
+  input interval: Time = 1.2s
+  contents = [footprints { interval = interval }, silence { duration = count * interval }]
 }
 // A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
 // share of a circle, which closes once the last is laid.

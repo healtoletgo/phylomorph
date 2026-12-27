@@ -89,7 +89,19 @@ already. So there is one new part, `attention { on = river }`, and `attending` i
 6. **While attention rests, a bell neither lights nor turns the view.** In general: a part that only uses the light leaves it to one that needs it.
 7. Two that rest at once, in `together`, are refused: there is one light.
 
+## `walking` is a score too
+
+*Built, 27 December, after Orin's review.* The part is `footprints { interval }`, which goes on beside others, as a heart does, and `walking` is
+`[footprints { interval = interval }, silence { duration = count * interval }]`, written as before. The first draft had one `footfall`, repeated by its score. But each would have had to
+know where the last one fell, and lost count in a nested score or while the page slept.
+
+1. **Where and when each falls follows from its number,** along the way one looked as it began. So a pause, a repeat and a page that slept change nothing.
+2. **A step on water or in a rock is not laid, and keeps its time.** With none to lay, the page says so once.
+3. **They go out by themselves,** after their score is over, as a bell rings on. Let go early, they are put out.
+4. **At most 120 are laid,** some 80 m; past that they could hardly be seen, and the page says so. The view is of the middle of the first twelve.
+5. **What it cannot say:** steps between `1s..2s`, and two walks at once, as with the breath. `count = 2.5` is three steps, the third cut short of its time.
+
 ## What stays
 
-`score`, `silence`, `bell`, `breath` and `heart` are the pieces. `becoming` is the one transformation. `passing` has a rate and no end, which `moment` has not.
-`walking` could be a repeated score, once one footprint is a thing.
+`score`, `silence`, `bell`, `breath`, `heart`, `attention`, `circle` and `footprints` are the pieces. `becoming` is the one transformation. `passing` has a rate and no end, which
+`moment` has not. Of the practices, none is known by name any more: `breathing`, `attending` and `walking` are scores that anyone could have written.

@@ -12,7 +12,7 @@ function page(others = {}) {
   let at = 0;
   const did = [];
   const set = [];
-  const LONG = { walking: 20, bell: 11, passing: Infinity, heart: Infinity };
+  const LONG = { becoming: 20, bell: 11, passing: Infinity, heart: Infinity };
   const plays = (name, needs, more = {}) => ({
     ...{ needs, uses: [], ...more },
     begin(of, _state, _view, { time }) {
@@ -23,7 +23,7 @@ function page(others = {}) {
         ...{ view: of.view, moving: () => time.now() < ends },
         stop() {
           did.push([at, name, 'is let go']);
-          ends = time.now() + (name === 'walking' ? 1 : 0);
+          ends = time.now() + (name === 'becoming' ? 1 : 0);
         },
         end: () => did.push([at, name, 'is ended']),
         pause: () => did.push([at, name, 'pauses']),
@@ -33,7 +33,7 @@ function page(others = {}) {
     },
   });
   const kinds = {
-    walking: plays('walking', ['breath']),
+    becoming: plays('becoming', ['breath']),
     bell: plays('bell', [], { uses: ['light', 'view'], ahead: true }),
     passing: plays('passing', ['hour']),
     heart: plays('heart', ['heart']),
@@ -71,19 +71,19 @@ function page(others = {}) {
   };
 }
 const silence = (duration) => ({ silence: { duration } });
-const walking = { walking: { count: 1, interval: 31.6 } }; // (as long as that: lengths.js)
+const becoming = { becoming: { duration: 31.6 } }; // (as long as that: lengths.js)
 const [bell, passing, heart] = [{ bell: {} }, { passing: {} }, { heart: {} }];
 
 test('parts begin when they are due, and a bell is told ahead', () => {
   const one = page();
-  one.begin([bell, silence(30), walking, bell]);
+  one.begin([bell, silence(30), becoming, bell]);
   one.pass(200);
   assert.deepEqual(
     one.did.filter(([, , what]) => what === 'begins').map(([due, name, , at]) => [Math.round(due * 10) / 10, name, at]),
     [
       [0, 'bell', 0],
       [61.6, 'bell', 0],
-      [30, 'walking', 30],
+      [30, 'becoming', 30],
     ],
   );
   assert.deepEqual(one.names(), []);
@@ -132,16 +132,16 @@ test('a passing after a silence goes on by itself, and ends beside what has a le
 });
 test('what another takes passes as silence, and with nothing else left the score ends', () => {
   const one = page();
-  one.begin([walking, bell, walking]);
+  one.begin([becoming, bell, becoming]);
   one.pass(5);
-  one.processes.begin({ name: 'Another', walking: {} }, {}, () => [0, 0, 0]);
+  one.processes.begin({ name: 'Another', becoming: {} }, {}, () => [0, 0, 0]);
   one.pass(1);
   assert.ok(one.names().includes('A score'));
   assert.match(messages.at(-1).label, /goes on without the breath: Another took it/);
   one.pass(80);
-  assert.equal(one.did.filter(([, name, what]) => name === 'walking' && what === 'begins').length, 2);
+  assert.equal(one.did.filter(([, name, what]) => name === 'becoming' && what === 'begins').length, 2);
   const two = page();
-  two.begin([walking, silence(500), walking], 'fill');
+  two.begin([becoming, silence(500), becoming], 'fill');
   two.pass(5);
   two.owners.act('breath');
   two.pass(2);
@@ -170,19 +170,19 @@ test('what only says how things are is so at its time, unless its hour is taken'
 });
 test('a score of what is out of sight ends', () => {
   const one = page();
-  one.begin([{ walking: { ...walking.walking, hidden: 'The sun is down.' } }], 'fill');
+  one.begin([{ becoming: { ...becoming.becoming, hidden: 'The sun is down.' } }], 'fill');
   one.pass(1);
   assert.deepEqual([one.told, one.names()], [['The sun is down.'], []]);
 });
 test('what was out of sight once is played when it comes round again', () => {
   const one = page();
-  const seen = { ...walking.walking, hidden: 'The sun is down.' };
-  one.begin([bell, silence(30), { walking: seen }], 'fill');
+  const seen = { ...becoming.becoming, hidden: 'The sun is down.' };
+  one.begin([bell, silence(30), { becoming: seen }], 'fill');
   one.pass(35);
   assert.deepEqual(one.told, ['The sun is down.']);
   seen.hidden = undefined;
   one.pass(70);
-  assert.ok(one.did.some(([, name]) => name === 'walking'));
+  assert.ok(one.did.some(([, name]) => name === 'becoming'));
 });
 /** a page's select, as far as the rate's control needs it */
 globalThis.document ??= { createElement: () => ({ add() {}, append() {} }) };
@@ -202,13 +202,13 @@ test('a passing that ended while the page slept has still moved the hour', () =>
 });
 test('one let go while its score is paused still goes', () => {
   const one = page();
-  one.begin([walking, bell]);
+  one.begin([becoming, bell]);
   one.pass(3);
   one.processes.pause(one.processes.going()[0]);
   one.owners.act('breath');
   one.pass(5);
   one.processes.resume(one.processes.going()[0]);
-  assert.ok(!one.did.some(([, name, what]) => name === 'walking' && what === 'goes on'));
+  assert.ok(!one.did.some(([, name, what]) => name === 'becoming' && what === 'goes on'));
   assert.ok(one.did.some(([, name, what]) => name === 'bell' && what === 'goes on'));
 });
 test('a written view is not turned from by what begins with it, and a later bell is looked at when it rings', () => {

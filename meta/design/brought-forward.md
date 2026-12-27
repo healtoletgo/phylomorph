@@ -87,6 +87,8 @@ A press already selects what is under it. The light marks the selection: it come
 `look { name; style }` is a leaf: how the whole picture is drawn. `style` is one of the ink core's own words: `"ink"` (washes on paper), `"outline"` (only the edges, brushed on paper), `"glow"` (what is bright shines, on the dark), or `"none"`, the picture as it is. (`silhouette` and `transparent` say how one thing hides another, and a whole picture has nothing behind it.) Nothing in the world changes and everything keeps moving. It is a state of the view, comes at once, and applies to all things alike.
 
 ## Walking
+*Since 27 December 2026 it is a score of the library, made of `footprints` and a silence: [`leaves-made-of-less.md`](leaves-made-of-less.md). Where the two differ, that page is right.*
+
 `walking { name; count = 12; interval = 1.2s }` is a leaf and, like `breathing`, a practice with a length: `count` steps, a whole number of 1 or more, one each `interval`, which is over 0. Pressed, footprints of light come one after another, left and right, on the land, from before you along the bearing you were looking; `count` alone says where they end. A step that would fall on water or in a rock is not laid, and the next is. Each lights the grass it falls in and goes out after a while. The Eye stays where it is. Escape or a press on them ends it, and only one practice goes on at a time. With Still they come at once and stay for the length of the walk.
 
 ## Passing

@@ -3,14 +3,18 @@ import { allocator, compileWGSL } from './gpu.js';
 import { project } from './lens.js';
 import { darkness } from './light.js';
 
-// Footfalls: prints of light laid one after another, left and right, on the land before the Eye. Each is light and not a
-// thing: it is added to what is there, warm by day and by night, and it goes out after a while.
+// What plays `footprints`: prints of light laid one after another, left and right, on the land before the Eye. Each is light and not a
+// thing: it is added to what is there, warm by day and by night, and it goes out after a while, though its score is over. Where each
+// falls, and when, follows from its number alone (meta/design/leaves-made-of-less.md).
 const FIRST = 4; // metres before the Eye to the first
 const STRIDE = 0.66;
 const ASIDE = 0.16; // metres each foot is from the middle of the way
 const COMES = 0.5; // seconds to come, to stay, and to go
 const STAYS = 7;
 const GOES = 2.5;
+const EARLY = 1.2; // seconds to go out, let go early
+const FAR = 120; // the most that are laid in one walk: the last are some 80 m away, and hardly seen
+const SEEN = 12; // the view is of the middle of so many
 const REACH = 0.55; // metres its light goes
 const ROW = 8; // numbers a print: its place from the Eye, its share; the way it points, which foot, how dark it is
 const rad = Math.PI / 180;
@@ -74,111 +78,135 @@ export async function createWalking(context, { things: { rocks }, still }) {
     stats.pipelineBuilds++;
   }
   let land = /** @type {import('./ground.js').Ground|null} */ (null);
-  /** @type {{at: number[], way: number[], side: number, falls: number}[]} each print, and when it falls: seconds from the first */
-  let prints = [];
-  /** the walk they are of @type {{time: import('./time.js').Time, alone: (work: () => void) => void}|null} */
-  let now = null;
-  let long = 0;
-  /** when it was let go, seconds (Infinity: it was not) */
-  let gone = Infinity;
-  let held = /** @type {GPUBuffer|null} */ (null);
+  /** the walks going on, each by itself: one's prints still fade as the next begins @type {Set<ReturnType<typeof createWalk>>} */
+  const walks = new Set();
   let bound = /** @type {GPUBindGroup|null} */ (null);
   let seen = /** @type {GPUTextureView|null} */ (null);
-  /** the share of a print that is lit */
-  function lit({ falls }, at) {
-    const t = at;
-    if (still()) return Number(at < gone && t < long);
-    const last = 1 - ease((at - gone) / 1.2);
-    return ease((t - falls) / COMES) * (1 - ease((t - falls - COMES - STAYS) / GOES)) * last;
-  }
-  function end() {
-    prints = [];
-    now = null;
-  }
-  function prepare() {
-    if (!now || !held) return;
-    const at = now.time.now();
-    if (at > long || at > gone + 1.2) return end();
+  /** what the prints are laid on, as the picture now has it */
+  function onLand() {
     const picture = hits();
-    if (picture && picture !== seen) {
-      seen = picture;
-      bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: picture }] });
+    if (!picture || picture === seen) return;
+    seen = picture;
+    bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: picture }] });
+  }
+
+  /** One walk. @param {{at: number[], way: number[], side: number, falls: number}[]} prints each, and when it falls: seconds from the first
+   * @param {number} until when no more fall @param {import('./processes.js').With} with_ */
+  function createWalk(prints, until, { time, alone }) {
+    const { VERTEX, COPY_DST } = GPUBufferUsage;
+    const held = gpu.buffer({
+      ...{ label: 'Arising footprints', size: 4 * ROW * prints.length, usage: VERTEX | COPY_DST },
+    });
+    const long = /** @type {{falls: number}} */ (prints.at(-1)).falls + COMES + STAYS + GOES;
+    /** when it was let go early, seconds (Infinity: it was not) */
+    let gone = Infinity;
+    let shown = 0;
+    /** the share of a print that is lit */
+    function lit(/** @type {{falls: number}} */ { falls }, /** @type {number} */ t) {
+      if (still()) return Number(t < gone && t < Math.min(until, long));
+      const last = 1 - ease((t - gone) / EARLY);
+      return ease((t - falls) / COMES) * (1 - ease((t - falls - COMES - STAYS) / GOES)) * last;
     }
-    const dark = darkness(pictureValues());
-    const values = prints.flatMap((one) => [...one.at, lit(one, at), ...one.way, one.side, dark]);
-    device.queue.writeBuffer(held, 0, Float32Array.from(values));
+    function end() {
+      if (walks.delete(one)) gpu.free(held);
+    }
+    function step() {
+      const t = time.now();
+      if (t > gone + EARLY || t > long) return end();
+      const dark = darkness(pictureValues());
+      const rows_ = prints.flatMap((print) => {
+        const share = lit(print, t);
+        return share > 0 ? [[...print.at, share, ...print.way, print.side, dark]] : [];
+      });
+      shown = rows_.length;
+      if (shown) device.queue.writeBuffer(held, 0, Float32Array.from(rows_.flat()));
+      return undefined;
+    }
+    const one = {
+      prepare: () => alone(step),
+      /** @param {GPURenderPassEncoder} pass */
+      draw(pass) {
+        if (!shown) return;
+        pass.setVertexBuffer(0, held);
+        pass.draw(4, shown);
+      },
+      moves: () => !time.paused(),
+      end,
+      /** (they are put out early) */
+      stop() {
+        if (gone === Infinity) gone = time.now();
+      },
+      /** Whether a point of the picture is on a print that is lit; `finger` is its least reach, pixels. */
+      find: (v, w, h, x, y, finger) =>
+        walks.has(one) &&
+        prints.some((print) => {
+          const place = /** @type {[number, number, number]} */ (print.at);
+          const at = lit(print, time.now()) > 0.1 && project(v, place, w, h);
+          return at && Math.hypot(x - at[0], y - at[1]) < finger;
+        }),
+    };
+    return one;
   }
   return {
-    name: 'walking',
+    name: 'footprints',
     /** what one takes when it begins (processes.js) */
-    ...{ needs: ['steps'], uses: ['view'] },
-    prepare: () => now?.alone(prepare),
+    ...{ needs: ['steps'], uses: ['view'], rings: true },
+    prepare() {
+      if (walks.size) onLand();
+      for (const one of walks) one.prepare();
+    },
     blended(pass, format) {
-      if (!prints.length || !held || !bound) return;
+      if (!walks.size || !bound) return;
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
-      pass.setVertexBuffer(0, held);
-      pass.draw(4, prints.length);
+      for (const one of walks) one.draw(pass);
     },
     setLand(given) {
       land = given;
     },
     destroy() {
-      if (held) gpu.free(held);
+      for (const one of walks) one.end();
     },
-    /** Walk along the bearing of `view`. @param {{count: number, interval: number}} of @param {any} _state
+    /** Walk along the bearing of `view`. @param {{interval: number}} of @param {any} _state
      * @param {{pan: number, tilt: number, fov: number}} view @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin({ count, interval }, _state, view, { time, alone }) {
-      if (!land) throw new Error('Walking: set the land (setLand) before it starts.');
+    begin({ interval }, _state, view, with_) {
+      if (!land) throw new Error('Footprints: set the land (setLand) before they start.');
       const { height, water, eye } = land;
+      const { time, until = Infinity } = with_;
+      /** how many fall before their score is over (a thousandth of one is no step) */
+      const count = Math.max(1, Math.ceil(until / interval - 0.001));
       const way = [Math.sin(view.pan * rad), Math.cos(view.pan * rad)];
       // (a long rock's end is farther out than half its width: rocks.js)
       const inRock = (east, north) => rocks.some((r) => Math.hypot(east - r.x, north + r.z) < 0.62 * r.width + 0.1);
-      const steps = Array.from({ length: count }, (_, i) => {
+      const prints = Array.from({ length: Math.min(count, FAR) }, (_, i) => {
         const [on, side] = [FIRST + i * STRIDE, i % 2 ? 1 : -1];
         const east = way[0] * on + way[1] * ASIDE * side;
         const north = way[1] * on - way[0] * ASIDE * side;
         return { east, north, side, falls: i * interval };
-      });
-      const dry = steps.filter(({ east, north }) => height(east, north) > water(east, north) && !inRock(east, north));
-      if (!dry.length) return { hidden: 'There is no ground to walk on that way.' };
-      prints = dry.map(({ east, north, side, falls }) => ({
-        ...{ at: [east, height(east, north) - eye + 0.02, north], way },
-        ...{ side, falls },
-      }));
-      const size = 4 * ROW * prints.length;
-      if (!held || held.size < size) {
-        if (held) gpu.free(held);
-        const { VERTEX, COPY_DST } = GPUBufferUsage;
-        held = gpu.buffer({ label: 'Arising footprints', size, usage: VERTEX | COPY_DST });
-      }
-      const mine = { time, alone };
-      now = mine;
-      long = (count - 1) * interval + COMES + STAYS + GOES;
-      gone = Infinity;
-      const middle = prints[Math.floor(prints.length / 2)].at;
+      })
+        .filter(({ east, north }) => height(east, north) > water(east, north) && !inRock(east, north))
+        .map(({ east, north, side, falls }) => ({
+          ...{ at: [east, height(east, north) - eye + 0.02, north], way },
+          ...{ side, falls },
+        }));
+      if (!prints.length) return { hidden: 'There is no ground to walk on that way.' };
+      const walk = createWalk(prints, until, with_);
+      walks.add(walk);
+      const middle = prints[Math.floor(Math.min(SEEN, prints.length) / 2)].at;
       const tilt = Math.atan2(middle[1], Math.hypot(middle[0], middle[2])) / rad + 5;
+      const at = () => Math.min(count, Math.floor(time.now() / interval) + 1);
       return {
         view: { pan: view.pan, tilt, fov: Math.max(46, view.fov) },
-        moving: () => now === mine,
-        progress: () => `step ${Math.min(count, Math.floor(time.now() / interval) + 1)} of ${count}`,
-        /** (they are put out early) */
-        stop() {
-          if (now === mine && gone === Infinity) gone = time.now();
-        },
-        end: () => now === mine && end(),
-        /** Whether a point of the picture is on a print that is lit; `finger` is its least reach, pixels. */
-        find: (v, w, h, x, y, finger) =>
-          now === mine &&
-          prints.some((one) => {
-            const place = /** @type {[number, number, number]} */ (one.at);
-            const at = lit(one, time.now()) > 0.1 && project(v, place, w, h);
-            return at && Math.hypot(x - at[0], y - at[1]) < finger;
-          }),
+        ...(count > FAR && { passed: `The footprints go out of sight after ${FAR}.` }),
+        moving: () => walks.has(walk),
+        progress: () => (count === Infinity ? `step ${at()}` : `step ${at()} of ${count}`),
+        ...{ stop: walk.stop, end: walk.end, find: walk.find },
+        // (their score is over: those laid go out by themselves)
+        finish() {},
       };
     },
     /** Whether one is going on. */
-    moving: () => now !== null && !now.time.paused(),
+    moving: () => [...walks].some((one) => one.moves()),
   };
 }

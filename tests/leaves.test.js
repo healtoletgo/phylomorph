@@ -368,3 +368,12 @@ test('attention rests on one form until the next, for as long as the score says'
     /two of them give "attention"/,
   );
 });
+
+test('a walking is footprints, for as long as so many take', () => {
+  const [one] = withLeaf('north', '', 'scores = [walking { name = "A"; count = 5; interval = 2s }]').scores.here;
+  const clock = clockOf(one, lengthOf);
+  assert.equal(clock.length, 10);
+  const [first] = [...clock.between(0, 100)];
+  assert.deepEqual([first.leaf, first.ends], [{ footprints: { interval: 2 } }, 10]);
+  refused('footprints { name = "A"; interval = 0s }', /interval/);
+});

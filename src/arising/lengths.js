@@ -18,12 +18,12 @@ const LASTS = {
   breath: 'beside',
   circle: 'beside',
   attention: 'beside',
+  footprints: 'beside',
   heart: 'beside',
   silence: ({ duration }) => duration,
   words: ({ duration }) => duration,
   // (none, unless it is given one: what only sets how things are holds nothing up)
   change: (_, { duration = 0 }) => duration,
-  walking: ({ count, interval }) => count * interval,
   becoming: (of) => of.duration ?? becomes(of),
 };
 /** seconds a becoming takes when nothing says how long @param {{from: any}} of */

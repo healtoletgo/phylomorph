@@ -49,7 +49,7 @@ Two new leaves:
 | `silence` | `duration` |
 | `breathing` | the drop's coming, `count` breaths, one of rest, and the drop's gathering and going home |
 | `attention` | beside others: until the next, or the end of its score. `attending` is a score of the library |
-| `walking` | `count` × `interval` |
+| `footprints` | beside others: until the end of its score. `walking` is a score of the library |
 | `becoming` | until its drops are home |
 | `score` | its parts' lengths, times `repeat` |
 | a bell's stroke, a `passing`, a state (`view`, `moment`, `weather`, `look` ...) | none: the next part begins with it |
@@ -93,7 +93,7 @@ Four verbs, the same for every process: **begin, pause, resume, stop**. Stop is 
 | `passing` | the hour | |
 | `breathing` | the breath | the view |
 | `attention` | the light | the view |
-| `walking` | the steps | the view |
+| `footprints` | the steps | the view |
 | `becoming` | the drops | the view |
 | `bell` | | the light, the view |
 | a state | what it sets | |

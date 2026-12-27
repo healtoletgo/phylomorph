@@ -2081,7 +2081,7 @@ type Given =
   | { words: { text: string; duration: number } }
   | { breath: { inhale: number; exhale: number } }
   | { bell: { pitch: number } }
-  | { walking: { count: number; interval: number } }
+  | { footprints: { interval: number } }
   | { passing: { rate: number } }
   | { silence: { duration: Length } }
   | { score: Played }
@@ -2221,7 +2221,17 @@ const PIECES = ['strand', 'shoot'] as const;
 /** what a plant is drawn as: the prelude's forms, by the form itself */
 const pieceForms = new WeakMap<Obj, (typeof PIECES)[number]>();
 /** the prelude's forms a leaf may be, by the form itself, beside what gives other values (values.js) */
-const LEAVES = ['becoming', 'walking', 'bell', 'attention', 'passing', 'heart', 'breath', 'silence', 'score'] as const;
+const LEAVES = [
+  'becoming',
+  'footprints',
+  'bell',
+  'attention',
+  'passing',
+  'heart',
+  'breath',
+  'silence',
+  'score',
+] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
 const NAMED = {
   ...{ sun: 'placed', moon: 'placed', stars: 'placed', flowers: 'placed' },
@@ -3922,7 +3932,7 @@ const SETTINGS = {
   bell: { pitch: [0.25, 4, 'none', '1.5'] },
   breath: { inhale: 'time', exhale: 'time' },
   silence: { duration: 'duration' },
-  walking: { count: 'whole', interval: 'time' },
+  footprints: { interval: 'time' },
   passing: { rate: 'rate' },
   heart: {
     interval: [0.5, 1.5, 'time', '1s'],
