@@ -1,0 +1,7 @@
+id,age,grade,minSkinMM,leftFootMM,rightFootMM,floating,check
+standing,25,0,-4.39,-4.39,-4.27,0,"pass"
+standing,25,0.08,-4.39,-4.39,-4.28,0,"pass"
+standing,45,0,-4.63,-4.63,-4.59,0,"pass"
+standing,45,0.08,-4.63,-4.63,-4.59,0,"pass"
+standing,70,0,-4.89,-4.86,-4.89,0,"pass"
+standing,70,0.08,-4.89,-4.86,-4.89,0,"pass"

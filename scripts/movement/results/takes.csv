@@ -1,0 +1,11 @@
+take,frames,seconds,source,source_sha256
+111_38,661,21.991579,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_38.bvh,22024f2e8c1e4076c8a360c8e5942ccfd3f75716b1b6d8bd1fbbd59609bdc2f2
+111_39,1025,34.108197,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_39.bvh,e05b93768ee9783141d8a7728173c31ceb468cdc95356115a4e0836d82a7da99
+111_40,78,2.54999,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_40.bvh,05840391e6fcf5e9b882d5fa682c57761c2f5538d44b80d0f7a7202deac37bb3
+111_41,925,30.799877,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/111/111_41.bvh,b3a80b538dc390d38e5fe92f370e9649cf09d99e05baf67f4f2c005c2797c416
+113_28,1289,42.933162,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/113/113_28.bvh,bab0b19847e10974bd1443a24546593778c8ab341b7b95917ae6791567892970
+113_29,1081,35.974856,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/113/113_29.bvh,e47116c1caebc103692e48d66966ed60fe24ac9085cd01a85804db943ffbbfa3
+12_04,4451,148.316073,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/012/12_04.bvh,5af1a866848ea5b82a2539a69e3b93a786b795174dacc01afad11b6a28fc2f8a
+144_30,1240,41.283168,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/144/144_30.bvh,1ed9aa4d8ceaec05b8a2a3b1c73676ef32d5ef577714ebe4e33ee1fe2bc0eaab
+144_31,1209,40.266506,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/144/144_31.bvh,daeff0c91fa6a8bea2baa380ed1f17fb424de2b3146f8bf179099b3575d3410b
+144_32,1302,43.341493,https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/144/144_32.bvh,94b54b6fb416b8d9b161eef016c2ef4418770549b895f579a88006bc0df94c18

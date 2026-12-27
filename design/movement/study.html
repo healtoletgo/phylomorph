@@ -1,0 +1,517 @@
+<section>
+<p class="lead"><strong>A person in the clearing holds Chair Pose.</strong> The pose came from Open Yoga Poses. We imported
+it into a local copy of Arising. The Eye supplied the body, clothes, light, breath and ground. The scene
+needed only an ordinary pose name and a one-pose score. No new browser code was needed.</p>
+<figure>
+<img src="chair.png"
+alt="Chair Pose (Utkatasana) from Open Yoga Poses, rendered by the Eye. This is an actual local build, with the opening and score changed for the experiment." />
+<figcaption aria-hidden="true">Chair Pose (Utkatasana) from Open Yoga Poses, rendered by the Eye. This is an
+actual local build, with the opening and score changed for the experiment.</figcaption>
+</figure>
+<p><a href="https://github.com/healtoletgo/phylomorph/tree/main/scripts/movement">Offline tools and
+measurements</a> · <a href="../arising/?eye">Open Arising</a></p>
+</section>
+<section class="part"><h2 id="the-decision">The decision</h2>
+<p>Keep the movement library on the author’s machine. Give the Eye only the performance the scene calls
+for.</p>
+<p>Spend the next effort on an offline converter and a way to check the result. Start with one approved pose,
+then a recorded lift and lowering of the arms. The useful unit of progress is a movement you can recognize in
+another body. A catalogue entry alone proves very little.</p>
+<ul>
+<li><strong>Ready to try now</strong> — the private Chair Pose study, a repeatable screen for similar poses,
+and a verified route from a particular full motion file to measured joint positions.</li>
+<li><strong>Needs work</strong> — faithful hand placement, lying on the ground, recorded motion on the target
+skeleton, and recognition that can say “unknown”. No new route has played in the Eye yet.</li>
+<li><strong>Deferred</strong> — live camera input, a browser catalogue, model training and a second animation
+player. The public Eye still plays its original sequence.</li>
+</ul>
+<p>The strongest alternative is to prepare a complete animation for one fixed body and piece of ground
+offline. Use that as a visual reference if grounding keeps destroying a pose. It cannot substitute for the
+same movement on a different body or slope. If the existing solver repeatedly loses a particular contact,
+isolate that constraint before adding more poses. If direct examples already look right, stop there.</p>
+</section>
+<section class="part"><h2 id="what-happened-in-the-eye">What happened in the Eye</h2>
+<p>The two trials used the existing MakeHuman body at age 45, the estuary clearing and the current renderer at
+revision <code>afde87a1</code>. The only edits were in a disposable copy. I inserted a converted row beside
+the existing poses, gave it the standing two-sole stance, and changed the opening, repeating score and return
+to agree. Each build held a single pose. Neither needed a way to get there from lotus. The second trial turned
+the person and narrowed the view to inspect the hands.</p>
+<figure>
+<img loading="lazy" src="turn.png"
+alt="Revolved Chair. The palms should press together. The gap is visible even though the body passed the ground and collision checks." />
+<figcaption aria-hidden="true">Revolved Chair. The palms should press together. The gap is visible even though
+the body passed the ground and collision checks.</figcaption>
+</figure>
+<p><strong>A pose is partly a relationship.</strong> The catalogue asks for palms together and an elbow
+outside the other knee. In this picture the hands are apart. The discrepancy might begin in the source,
+conversion, proportions or final solve. Compare those stages before changing any solver. Keep Revolved Chair
+as a failing example. For the same reason, a curled finger near the floor cannot tell us how someone bears
+their weight.</p>
+<h3 id="what-the-source-actually-contains">What the source actually contains</h3>
+<p>We examined the research collection assembled on 27 December 2026. The <a
+href="https://github.com/healtoletgo/phylomorph/tree/main/scripts/movement/results">measurement files</a> give
+the individual records. All counts here describe this snapshot.</p>
+<div class="measurements"><table>
+
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>291 IDs with 291 distinct serialized bone maps. 137 floor, 89 standing, 21 arm balances, 18 inversions, 13
+chair, 10 breath and 3 transition entries.</td>
+<td>Exact data differences do not imply distinct postures. Keep the source ID and the name separate.</td>
+</tr>
+<tr>
+<td>Every pose has 104 rotations. All 12 supplied GLBs have those 104 names in their first skin. 268 poses
+list 76 rest axes, 23 list 104. Largest quaternion length error was under 0.000001.</td>
+<td>Consistent source rig. We did not render these 12 meshes. Phylomorph has 141 bones and 74 moving channels.
+Only 96 names overlap the source.</td>
+</tr>
+<tr>
+<td>Contact name groups give 101 feet only, 26 hands and feet, 9 hands only, 155 other. All 291 pose files
+lack geometric props.</td>
+<td>These are labels from the files. Seated Mountain lists foot contacts and still needs a chair. The teaching
+text may suggest accessories even for unsupported standing.</td>
+</tr>
+<tr>
+<td>Three transition records with empty key lists, four routines. Ten CMU extracts with 13,261 samples, 14
+populated joints per sample.</td>
+<td>Routines give ordering. The recordings give motion. Keep the distinction in every export.</td>
+</tr>
+<tr>
+<td>134 video references. 132 marked unverified, two flagged for a CC BY-SA 3.0 check.</td>
+<td>No video was acquired or treated as licensed training material.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="a-test-that-a-simple-import-would-miss">A test that a simple import would miss</h3>
+<p>We selected 15 plausible two-foot examples from the contact lists and used the <strong>same two-sole
+assumption</strong> for each as a stress test. That assumption can be wrong, especially for lunges. We ran the
+existing <code>movesOf</code> and <code>smooth</code> on age variants 25, 45 and 70, on flat ground and on a
+plane rising 8 cm per metre across the body. These are variations of one rig. They are not three independently
+constructed skeletons. The 90 cases were deterministic, selected examples. They do not estimate a population
+success rate.</p>
+<p>All 90 passed the existing collision check and reported no floating bearer. The lowest skin samples were
+4.39–4.89 mm below the mathematical plane, the same range as the six uncorrected native standing controls. The
+solver allows 4 mm of give at an end. The additional fraction of a millimetre remains measurable. These are
+skin measurements before clothing and breathing, not a guarantee of zero penetration.</p>
+<p>For each case we compared the knee and elbow angles <strong>before and after the ground solve</strong> on
+the target rig. The table shows the largest absolute change across four joints and six conditions. It cannot
+detect a bad conversion already present before grounding.</p>
+<div class="measurements"><table>
+<thead>
+<tr>
+<th>Pose</th>
+<th style="text-align: right;">Largest change</th>
+<th>Pose</th>
+<th style="text-align: right;">Largest change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Revolved Chair</td>
+<td style="text-align: right;">6.26°</td>
+<td>Chair</td>
+<td style="text-align: right;">6.90°</td>
+</tr>
+<tr>
+<td>Garland</td>
+<td style="text-align: right;">7.76°</td>
+<td>Reverse Warrior</td>
+<td style="text-align: right;">17.81°</td>
+</tr>
+<tr>
+<td>Goddess</td>
+<td style="text-align: right;">18.26°</td>
+<td>Tadasana Namaskar</td>
+<td style="text-align: right;">20.55°</td>
+</tr>
+<tr>
+<td>Standing Back Bend</td>
+<td style="text-align: right;">21.80°</td>
+<td>Standing Side Bend</td>
+<td style="text-align: right;">21.54°</td>
+</tr>
+<tr>
+<td>Upward Salute</td>
+<td style="text-align: right;">21.99°</td>
+<td>High Lunge</td>
+<td style="text-align: right;">25.39°</td>
+</tr>
+<tr>
+<td>Bound Side Angle</td>
+<td style="text-align: right;">25.54°</td>
+<td>Warrior I</td>
+<td style="text-align: right;">34.70°</td>
+</tr>
+<tr>
+<td>Warrior II</td>
+<td style="text-align: right;">37.43°</td>
+<td>Mountain</td>
+<td style="text-align: right;">55.23°</td>
+</tr>
+<tr>
+<td>Standing Hinge</td>
+<td style="text-align: right;">88.07°</td>
+<td></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table></div>
+<p>Standing Hinge at age 45 changed the left elbow by 45.84° on the flat and 88.07° across the slope. Look for
+the hand meeting the ground and inspect the clearance adjustment before blaming rotation conversion. Revolved
+Chair shows the opposite weakness of this measure. Small differences in elbow bend can still leave the palms
+apart. <strong>Keep Chair for the first demonstration. Inspect Garland next.</strong> The other rows are
+candidates for review.</p>
+</section>
+<section class="part"><h2 id="what-we-can-learn-from-a-recording">What we can learn from a recording</h2>
+<p>We downloaded the pinned <a
+href="https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/data/144/144_30.bvh">CMU
+144_30 BVH</a> and verified its SHA-256 against the study inventory. An independent reader reconstructed the
+31-joint hierarchy from the file’s declared Z, Y, X rotation channels, including root travel. Of 4,956 rows,
+the first is calibration. We used the remaining time origin, sampled at the packet timestamps, converted to
+(x, −z, y) and divided by the initial left shin length. Across 1,240 frames × 14 points the worst Euclidean
+difference was 0.00000847 shin lengths. This verifies this conversion to rounding precision. It says nothing
+about the accuracy of a camera or the original performer’s anatomy.</p>
+<h3 id="does-an-example-buy-anything-over-easing">Does an example buy anything over easing?</h3>
+<p>We tested the first arm raise in three recordings by <strong>the same person</strong>. From the wrist
+traces we manually selected 1.00–2.00 s in 144_30 and 144_31 and 0.67–1.67 s in 144_32, snapped to the nearest
+samples. Each trial knew its two endpoints. We withheld one take at a time and predicted both wrists relative
+to their respective shoulders at the 29 interior samples. Errors below are mean 3D distance in shin lengths.
+Lower is better.</p>
+<div class="measurements"><table>
+<thead>
+<tr>
+<th>Held out</th>
+<th style="text-align: right;">Straight line</th>
+<th style="text-align: right;">Eased line</th>
+<th style="text-align: right;">Eased arm arcs</th>
+<th style="text-align: right;">Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>144_30</td>
+<td style="text-align: right;">.640</td>
+<td style="text-align: right;">.596</td>
+<td style="text-align: right;">.622</td>
+<td style="text-align: right;">.129</td>
+</tr>
+<tr>
+<td>144_31</td>
+<td style="text-align: right;">.580</td>
+<td style="text-align: right;">.524</td>
+<td style="text-align: right;">.505</td>
+<td style="text-align: right;">.249</td>
+</tr>
+<tr>
+<td>144_32</td>
+<td style="text-align: right;">.596</td>
+<td style="text-align: right;">.543</td>
+<td style="text-align: right;">.525</td>
+<td style="text-align: right;">.336</td>
+</tr>
+<tr>
+<td>Mean</td>
+<td style="text-align: right;">.605</td>
+<td style="text-align: right;">.554</td>
+<td style="text-align: right;">.551</td>
+<td style="text-align: right;">.238</td>
+</tr>
+</tbody>
+</table></div>
+<p>The eased line uses a half cosine. The arc method interpolates the upper arm and forearm directions
+separately along their shorter spherical arcs with that easing. For the last column we subtracted each other
+take’s straight path, averaged the two remaining curves at equal phases, then added that deviation to the
+held-out straight path. See <code>reach.py</code> and <code>reach.csv</code>.</p>
+<p>The examples predicted the travel better in all three comparisons. The remaining error is substantial.
+Selecting boundaries by watching the wrists gives away timing. The takes share one performer, orientation and
+session context, and the example curve need not obey limb lengths. This was a position prediction test, not a
+naturalness judgment or a contest against Arising’s current route. <strong>Try one complete recorded gesture
+first.</strong> Keep a personal take intact. Use averages only to ask which aspects recur.</p>
+<p>An earlier six-cycle alignment experiment is separate. It found lower wrist-height disagreement after time
+warping, with repeated indices and jumps. Preserve the original clock for playback. Use monotone, bounded
+alignment to compare examples offline, and reject any warp that reverses an event or erases a hold. Never play
+a raw matching path.</p>
+</section>
+<section class="part"><h2 id="how-it-should-work-for-you">How it should work for you</h2>
+<p><strong>Working with an existing pose.</strong> Search the offline catalogue by name. “Bhujangasana”
+resolves to the source candidate cobra. Compare it with the current cobra before accepting a mapping. The
+scene can already say <code>someone { pose = "cobra" }</code> or <code>someone { pose = "plank" }</code> when
+that person’s round includes them. Leave those native rows in place. The source cobra lists only four left
+finger bones, whereas Arising uses the hips, palms and insteps. Replacing the frame would also risk reusing
+skin and clothing adjustments made for a different shape.</p>
+<p><strong>Savasana.</strong> The source ID is <code>corpse</code>. The body file already has
+<code>supine</code>, one of two baked poses without a stance here, alongside <code>seated</code>. Compare the
+native supine frame with the source on a flat surface first. Verify face direction, arm position and support
+under the back, pelvis, head and heels. Neither a seat nor a pair of soles describes lying on the back. Keep
+this unavailable until the ground solver can express and verify the necessary contact. If the two shapes are
+equivalent, reuse the native name and resolve the other names in search. Otherwise preserve the distinction. A
+failed request should explain which support is missing.</p>
+<p><strong>A personal recording.</strong> Record standing, raising the arms, then standing again in one uncut
+shot. Show the full body, including the feet, with a fixed view. Retain the source locally. Select the
+performer once, correct switches, mark the three moments and confirm whether the feet stay planted. Preview
+aligned video and skeleton, then the motion on another age variant. Save the two directed intervals separately
+with their original times. Retrieving this performance later should bring back the same example, even after
+more recordings arrive. If the final stance differs, keep it distinct and report the missing return. For a
+still photo, keep a pose candidate only. An unseen wrist or ambiguous depth needs correction or another
+view.</p>
+<p><strong>A third-party clip.</strong> Start from a permitted local file. Preserve who supplied it, the exact
+terms, performer permission, digest, original timestamps, crop, tracks and edits. Split at cuts and tracking
+failures. Keep observations separate from inferred twist, missing joints, smoothing and contact decisions. A
+marked span can become an example even when the rest of the clip is unusable. Raw video, identifying metadata
+and unapproved derivatives stay outside the public repository. Removing a recording must also locate derived
+examples and pending exports.</p>
+<h3 id="the-offline-workbench">The offline workbench</h3>
+<p>Build these as functions in one offline tool, using the team’s existing scripting environment. Begin with
+reports and frame sheets. A dedicated editor is justified when corrections are frequent enough to measure.
+There is no reason to install a pose model to import a file of rotations.</p>
+<ol type="1">
+<li><strong>Read the original once.</strong> Keep source files immutable alongside checksums, licence evidence
+and conversion version. Validate IDs, duplicate names, channel order, hierarchy, finite values, units, time
+order, gaps and lengths before writing anything. Distinguish a missing optional axis from a broken axis. Keep
+raw recordings at full precision.</li>
+<li><strong>Recover what was observed.</strong> For pose files use rotations. For BVH use the declared
+hierarchy, rest offsets, timestamps and channel order. For calibrated markers use their labels and coordinate
+frame. For video preserve presentation times, image points, confidence and visibility. Never assign
+measurement confidence to a generated joint. Retain the evidence needed to redo a fit.</li>
+<li><strong>Mark what matters.</strong> Identify holds and contacts from sustained low speed and distance to
+the support, then confirm against the source. Label start, loading, release, landing, settling and end where
+present. A passing shape can be a landmark without being held. Record which limb and surface, any prop, any
+hand-to-body relationship and uncertainty. Split an interval when contact changes cannot be expressed by its
+endpoints.</li>
+<li><strong>Fit to the selected body.</strong> Use fixed target bone lengths and calibrated rest directions.
+Estimate pelvis orientation and travel from reliable hips, shoulders and planted feet. Solve positions jointly
+over time with strong verified contacts, joint limits and a weaker preference for smooth changes. Inspect
+residuals for each limb. Keep uncertain axial twist near the reference unless the source resolves it. Compare
+left/right and front/back on asymmetric examples. Show the retargeted result beside the observation before
+accepting it.</li>
+<li><strong>Choose an actual example.</strong> Prefer a directed interval whose start, finish, support,
+facing, speed and next action fit. When several are comparable, pick the real example closest to the others
+after alignment. Preserve individual style by allowing the author to select a particular recording offline.
+Compare a direct route with a short chain through a verified common hold. At every join compare positions,
+velocities and support. Reject jumps, sliding or impossible load changes. No credible path means a named gap
+and a request for that specific recording.</li>
+<li><strong>Compile the selection.</strong> Export only reviewed rows and intervals used by the scene. Include
+machine-readable source references privately and required credits with publishable derivatives. Reimport the
+export, compare its joints and timing to the reviewed version, and test it through the Eye. Delete a bad
+candidate from the selection, never its source.</li>
+</ol>
+<p>Example diagnostics for the offline report</p>
+<ul>
+<li>“Revolved Chair, age 45. The palms separate after fitting. Review the wrists against the source before
+export.”</li>
+<li>“Reach to standing is missing. This round returns to standing. Select a recording of the lowering or keep
+a single pose.”</li>
+<li>“Marjaryasana matches cat and seated-cat. Select the intended source ID.” Both names occur in the supplied
+catalogue.</li>
+</ul>
+<h3 id="minimal-link-to-phylomorph">Minimal link to Phylomorph</h3>
+<p>The first maintained change can be smaller than the disposable experiment. Keep the originals and utility
+outside the public tree. In the build, load only the selected approved numeric data and bind it to the
+existing body representation. One reviewed entry supplies the frame and stance. Derive both lookups from it.
+Keep the current built-ins intact.</p>
+<div class="measurements"><table>
+
+<thead>
+<tr>
+<th>Where at afde87a1</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/language/prelude.form</code> near 1119, <code>eval.ts</code> near 3427,
+<code>rounds.ts</code></td>
+<td>Leave the text input and scores alone. The longest applicable sequence determines the round. A live
+request can visit only poses already prepared for that person.</td>
+</tr>
+<tr>
+<td><code>scripts/arising-people.ts</code> near 79 and 316</td>
+<td>After reading and settling the original body, before age selection, attach approved rows to the build’s
+own body. Validate names before shape calculation. A missing lookup in <code>body.ts:347</code> can otherwise
+select row zero. Keep the existing reference plank used to construct hand geometry in
+<code>flesh.ts</code>.</td>
+</tr>
+<tr>
+<td><code>src/arising/body.ts</code> and <code>bearing.ts</code></td>
+<td>Use the existing clip table, pose order and stances. Preserve moving-channel order and fixed channels.
+Check each stance against the actual support. Reject collisions with existing IDs and stale fitted
+meshes.</td>
+</tr>
+<tr>
+<td><code>moves.ts</code>, <code>grounded.ts</code>, <code>apart.ts</code></td>
+<td>Retain the existing solve and collision checks. Validate the last-to-first edge too. Standing to a seat
+can reverse another route and remove turning. Exclude that special case from a measured performance until
+fidelity is verified.</td>
+</tr>
+<tr>
+<td><code>scripts/arising-motion.ts</code> and <code>arising-scene.ts</code></td>
+<td>Include the actual selected data and support decisions in both dependencies. The motion key currently uses
+code, body file, person and centre. A changed external row with the same name must invalidate it. Unselected
+files should never be read by the scene build.</td>
+</tr>
+<tr>
+<td><code>playback.ts</code>, <code>bodies.js</code>, <code>follows.js</code></td>
+<td>Leave the player alone. The opening is already packaged separately. The follower advances to the next
+occurrence in the solved round. A score’s wait includes getting there. Measure the played joints after
+compression.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Conversion detail.</strong> The <a
+href="https://raw.githubusercontent.com/syntithenai/open-yoga-poses/36b699fb4c7b05d707094539077a7270bc07f11e/viewer/pose.js">source
+reader</a> applies an optional rest-axis correction to armature-space deltas and uses the parent delta for
+omitted bones. The probe changed basis from (x, y, z) to (x, z, −y). A source quaternion (w, x, y, z) becomes
+(x, z, −y, w). It removed the root’s vertical twist once for the whole pose, retained height and let the scene
+place it horizontally. For each target bone it computed inverse(parent world delta) × child world delta, then
+packed the 74 moving rotations at scale 32767. This is a static trial. For a recording, remove the initial
+heading once and keep subsequent turns and translation.</p>
+<p>The trial omitted rest-axis corrections, used parent inheritance on unmatched moving bones and retained the
+target’s fixed channels. Source-only pairs are pelvis, upperleg02, lowerleg02 and upperarm02. A name match
+cannot recover a chain split. Next compare mapped joint centres against a posed source GLB. Fit the direction
+across each collapsed segment, preserve twist only where supported and compare with the current simple
+conversion. Require identity, a known quarter turn, one raised left hand and a bent right knee to survive a
+round trip. Check the raw frame, the target before grounding, after grounding and after playback
+separately.</p>
+<p><strong>Language check.</strong> The public words remain <code>person</code>, <code>pose</code>,
+<code>score</code> and <code>silence</code>. Chair is a value of the existing text input. It can be named,
+passed, overridden and combined like any other pose string. The catalogue owns aliases offline. Neither
+Sanskrit labels nor file paths become evaluator cases. The kernel gains no kinds, syntax, controls or file
+formats. A score still orders changes. The body owns compatibility. The gap is that text can name a pose whose
+body, stance or route is absent. Check the effective selection once before compilation. Dynamic requests
+remain limited to the compiled round. The design review found no reason for a new language feature.</p>
+</section>
+<section class="part"><h2 id="recognition-and-learning-offline">Recognition and learning offline</h2>
+<p>Build reference features from the same approved poses by forward kinematics. Compare directions of upper
+and lower limbs, elbow and knee bends, torso orientation to gravity, hand-to-body distances, support and
+left/right configuration. Normalize scale and heading where observable. Keep facing, laterality, root travel
+and support as separate evidence. A mirrored video is a capture correction, never permission to rename the
+left leg.</p>
+<p>Start with a confidence-weighted distance over visible features. Require enough evidence and a margin over
+the runner-up. Fit thresholds on a validation split with unrelated actions and partial views. If the wrists or
+supports that distinguish two poses are missing, return alternatives or unknown. Show the marker overlay and
+the disagreement. An accepted name labels an observation. Replacing it with reference geometry is a separate,
+explicit decision. Preserve the original and compare both.</p>
+<p>For continuous action, group nearby matches in time and compare intervals against directed examples with
+bounded alignment. Hold out whole people and recording sessions before tuning. Score unknown false accepts,
+coverage, top-choice precision, left/right errors, event timing, contact slip, body intersections and
+correction minutes per usable minute. Compare simple nearest examples with a sequence method and keep the
+simpler one unless the other wins on unseen people. Do not count adjacent frames as independent samples.</p>
+<p>The useful test of learning is whether the next recording improves a held-out result. Use Sun Salutation A
+as discovery and B as transfer only after verifying the actual sequence. In B, compare the repeated low plank
+through upward and downward dog before a right step, left step or longer hold. Test whether motion before the
+exit predicts that exit better than order alone. Control for performer and sequence position. Only condition a
+route on the next action if the effect repeats. Use Tai Chi turns as a separate test of heading and weight
+shift. Neither CMU’s labels nor a chapter title certify a traditional sequence.</p>
+</section>
+<section class="part"><h2 id="sources-and-permission-decisions">Sources and permission decisions</h2>
+<p>These are intake decisions based on the linked terms and supplied files. Record the exact revision and
+permissions again when exporting.</p>
+<div class="measurements"><table>
+
+<thead>
+<tr>
+<th>Source</th>
+<th>Use and limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a
+href="https://github.com/syntithenai/open-yoga-poses/tree/36b699fb4c7b05d707094539077a7270bc07f11e">Open Yoga
+Poses</a></td>
+<td>First source for pose geometry. Credit Steve Ryan and contributors, link <a
+href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, identify changes and share adapted
+pose data under the applicable share-alike terms. Keep data and code identifiable. The accompanying
+attribution identifies light bodies as CC0. Check each imported asset separately.</td>
+</tr>
+<tr>
+<td><a href="https://mocap.cs.cmu.edu/faqs.php">CMU</a> and <a
+href="https://mocap.cs.cmu.edu/resources.php">conversions</a></td>
+<td>First source for real timing and travel. CMU permits copying, modification and redistribution, with a
+restriction on resale of the motion itself. Preserve CMU, NSF EIA-0196217 and Bruce Hahne conversion credit.
+Pin and check each file. The study distributes measurements only.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ai4society/sn-yo">SN-YO</a></td>
+<td>Search and vocabulary. Retain its MIT notice for reused material. Check any incorporated external
+vocabulary independently. A shared label does not prove a shared shape.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/numediart/UMONS-TAICHI">UMONS-TAICHI</a></td>
+<td>Best next multi-person source. The authors describe 12 people, 13 technique classes and paired marker and
+Kinect capture. Start with labels and a matched segmented sample. Verify the <a
+href="https://zenodo.org/records/2784581">deposit</a> licence first. We could not confirm the deposit
+directly. These gestures do not establish the full 24-form sequence.</td>
+</tr>
+<tr>
+<td><a href="https://amass.is.tue.mpg.de/license.html">AMASS</a> and <a
+href="https://huggingface.co/datasets/Arko007/Yoga-1M">Yoga-1M</a></td>
+<td>Defer. AMASS requires acceptance and restricts sharing. Obtain written permission for intended
+redistribution and check body-model terms. Yoga-1M describes mixed source rights. Investigate record
+provenance before any export.</td>
+</tr>
+<tr>
+<td><a href="https://www.youtube.com/static?template=terms">Video catalogue</a></td>
+<td>Use the supplied links for screening. For shortlisted demonstrations request original files and explicit
+permission for extraction, analysis and the planned public derivatives. Prefer an authorized local recording
+to downloading from a hosting service.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For personal files compare <a
+href="https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python">MediaPipe Pose
+Landmarker</a> in video mode with <a href="https://github.com/davidpagnon/Sports2D">Sports2D</a> for
+inspectable image tracks. A hip-centred skeleton alone loses travel. If the task needs reliable depth, feet
+behind one another or floor contact, compare two synchronized calibrated views using <a
+href="https://github.com/perfanalytics/pose2sim">Pose2Sim</a>. Check the software and actual model weights
+separately. Keep these tools optional and outside the browser.</p>
+<p><a href="https://graphics.cs.wisc.edu/Papers/2002/KGP02/">Motion Graphs</a> motivates connecting compatible
+captured intervals. <a href="https://graphics.cs.wisc.edu/Papers/2002/KSG02/cleanup.pdf">Footskate cleanup</a>
+explains why continuity and planted contacts need explicit attention. Start with reviewed joins. Defer an
+automatic graph until missing routes recur often enough to justify it.</p>
+</section>
+<section class="part"><h2 id="what-to-build-in-order">What to build in order</h2>
+<ol type="1">
+<li><strong>Repeat Chair from source.</strong> Replace the scratch injection with one checked build import.
+Compare source and target, ordinary and asymmetric poses, on flat and uneven ground. Include native cobra,
+plank, supine and a chair-dependent pose as controls. Stop on changed support, visibly wrong limbs or cloth,
+stale caches, or a bad input that renders a different pose.</li>
+<li><strong>Make the arms rise and lower.</strong> Use 144_30’s first lift and its actual lowering, inspect
+both endpoints and preserve the original timing. Compare the existing standing/reach route, the recorded
+example and the simplest endpoint baseline on the same body. If the start or finish is materially different,
+retain that distinction. Review the loop seam, feet and shoulder motion at normal speed and slowed down. Check
+movement before and after the existing 15 Hz playback sampling. Record joint and timing error, alongside a
+blinded preference comparison.</li>
+<li><strong>Bring in one personal clip.</strong> Save the original, mark the holds, review candidate names,
+correct a wrist, export, reopen and play on another age variant. Compare a second session. If the single view
+cannot settle depth, obtain another view before increasing model complexity.</li>
+<li><strong>Grow by measured gaps.</strong> Collect missing directions, props and performers. As a proposed
+feasibility sample, try six independent performers with two clean repetitions each. Expand only after transfer
+works. Report person-level results and uncertainty. Preserve examples that fail. Add back support for Savasana
+only when its contact tests can be met.</li>
+</ol>
+<p><strong>Performance contract to verify.</strong> For the same scene, adding thousands of unused catalogue
+entries should change neither shipped bytes nor frame work. Compare compiled files, cold and warm builds,
+network requests, active frame times and reduced-motion idle frames before and after. Change one selected row
+without renaming it to test invalidation. The Chair build produced 492,477 bytes of people.bin and 2,600 bytes
+of motion.bin on disk. That is a one-pose observation, not a speedup claim. Target a warm build below one
+minute and the project’s quick check within ten seconds. No phone timings were taken.</p>
+<p><strong>Vision judgment.</strong> The same visible form can express more through the existing language,
+advancing ideas 4 and 5. Idea 6 depends on proving unused work disappears. The fixed Eye, conversation and
+becoming are unchanged. The two pictures are experiments. Neither changes the published opening.</p>
+<p><strong>Open questions.</strong> Which recording should define the first personal movement, whether a
+private performance may ever be distributed, and whether an eventual supine pose is a sufficiently faithful
+Savasana. The proposed defaults are local use, original timing and no automatic equivalence.</p>
+<p><em>Credits.</em> Pose data from Open Yoga Poses, © Steve Ryan and Open Yoga Poses contributors. Catalogue
+extracts and adapted pose data are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC
+BY-SA 4.0</a>. Changes include selection, coordinate conversion, rig mapping, grounding and measurement.
+Motion measurements use CMU Graphics Lab data funded by NSF EIA-0196217, BVH conversion by Bruce Hahne. The
+local inventories and six-cycle observations come from the original research collection. The two pictures,
+pose screen, full-file verification and one-second reach comparisons were made for this study.</p>
+</section>

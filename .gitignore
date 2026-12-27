@@ -29,6 +29,7 @@ docs/phylomorph/img/intro/
 docs/phylomorph/design/
 docs/phylomorph/vision/
 docs/phylomorph/report/
+docs/phylomorph/movement/
 docs/phylomorph/forms/
 docs/phylomorph/**/*.js.map
 /.codex-usage.jsonl
