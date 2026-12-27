@@ -144,6 +144,13 @@ function smoothed(list: readonly V[], t: readonly number[], over: number): V[] {
     return times(sum, 1 / all);
   });
 }
+/** how far to raise a pose, or lower it, for what is lowest of it to rest on the floor */
+export function restsAt(body: Body, pose: Pose): number {
+  const { wp } = fk(body, pose);
+  return Math.max(
+    ...body.h.bones.map((name, i) => (FLESH.find(([which]) => which.test(name))?.[1] ?? -Infinity) - (wp[i] as V)[1]),
+  );
+}
 /** Nothing is under the floor: hands that would be are raised by their arms, and for the rest the whole body is, smoothly. */
 export function lifted(body: Body, poses: Pose[], limbs: ReturnType<typeof limbsOf>, t: readonly number[]): void {
   const needs = body.h.bones.map((name) => FLESH.find(([which]) => which.test(name))?.[1]);

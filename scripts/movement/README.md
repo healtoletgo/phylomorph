@@ -6,15 +6,15 @@ Two things are here: the **movement library**, which brings in recordings and te
 
 One command, in this order. Recordings and what one person did stay in `refs/mocap/`, which git ignores. Only what was learned from them is committed, in [library/](library/).
 
-| Command | What it does | Time |
-|---|---|---|
-| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin videos` | fetches sources, going on where it stopped, and checks each file against its published sum | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
-| `… read cmu stances umons videos` | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name | seconds; a video takes about a quarter of its length |
-| `… index` | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json` | 10 s |
-| `… learn` | learns how people move, tries it on people left out, and writes `library/rules.json` | 15 s |
-| `… show` | the page, at this machine only: poses to go to, takes to play, and the webcam | |
+| Command                                                                           | What it does                                                                                                                   | Time                                                 |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos` | fetches sources, going on where it stopped, and checks each file against its published sum                                     | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
+| `… read cmu stances umons videos`                                                 | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name | seconds; a video takes about a quarter of its length |
+| `… index`                                                                         | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                | 10 s                                                 |
+| `… learn`                                                                         | learns how people move, tries it on people left out, and writes `library/rules.json`                                           | 15 s                                                 |
+| `… show`                                                                          | the page, at this machine only: poses to go to, takes to play, and the webcam                                                  |                                                      |
 
-It needs Node 22.18 or newer, `uv` (which gets Python and its packages by itself) and, for videos, `ffmpeg`.
+It needs Node 22.18 or newer and `uv` (which gets Python and its packages by itself).
 
 ### Where recordings come from
 
@@ -24,6 +24,7 @@ It needs Node 22.18 or newer, `uv` (which gets Python and its packages by itself
 - **Karate stances**: 12 people, three stances and a reverse punch. C3D, made from video by Theia.
 - **UMONS-TAICHI**: 12 people, 13 techniques of tai chi, about 2,200 samples. C3D, 68 markers. Its authors ask for no sale and the same terms on what is made of it, so its poses are in a file of their own, `library/poses-umons.json`, under CC BY-NC-SA 4.0.
 - **Kyokushin**: 37 people, 3,229 punches and kicks. C3D, 39 markers. It is fetched; nothing reads it yet.
+- **Open Yoga Poses**: 291 poses, fitted from photographs and refined by hand on the rig our body has. They are shared on the same terms, so they too are a file of their own, `library/poses-yoga.json`, under CC BY-SA 4.0. They need no `read`: `index` takes them as they are.
 - **Videos** from Wikimedia Commons: yoga, karate kata, tai chi forms. Each has its own terms.
 
 ### Bring in something new

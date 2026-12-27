@@ -19,7 +19,11 @@ export interface Database {
   licence: string;
   credit: string;
   /** what may be published of what is made from it: from the licence, read by us */
-  shares: 'freely' | 'with credit, not for sale' | 'with credit, not for sale, on the same terms';
+  shares:
+    | 'freely'
+    | 'with credit, on the same terms'
+    | 'with credit, not for sale'
+    | 'with credit, not for sale, on the same terms';
   /** what it has, for whoever chooses */
   holds: string;
   files: readonly File[];
@@ -67,6 +71,56 @@ const archive = (id: string, file: string, bytes: number, md5: string, author: s
     ...{ person: author, says },
   },
 });
+
+/** the yoga poses of Open Yoga Poses, by their names there */
+const YOGA = `
+anahata-chakra-natarajasana anantasana aranyasana archers ardha-chandrachapasana-prep ardha-chandrasana-namaskar
+ardha-matsyendrasana-2 ardha-navasana ardha-padmasana ardha-purvottanasana ardha-ushtrasana ardha-vayu-muktyasana
+baddha-hasta-utthita-stiti-vayu-muktyasana-prep baddha-malasana baddha-natarajasana baddha-virabhadrasana-1 banana
+bharadvajasana-1 bhujangasana-1 big-toe bird-dog bird-of-paradise boat both-feet-behind-the-head-i
+both-feet-behind-the-head-ii bound-angle bound-revolved-chair bound-side-angle bow breath-belly breath-bhastrika
+breath-bhramari breath-dirga breath-kapalabhati breath-kumbhaka breath-nadi-shodhana breath-sama-vritti
+breath-sheetali breath-ujjayi bridge camel cat chair chair-eagle-arms chair-figure-four chair-hinge-fold
+chair-mountain chair-pigeon chair-sit-to-stand chair-spine-twist chair-standing-hinge childs chin-stand cobra corpse
+cow cow-face crane cross-legged-forward-fold crow-kakasana crow-prep dancer deaf-mans dolphin downward-facing-dog
+dragonfly eagle easy eight-angle eight-point eka-hasta-parshvasana eka-pada-indudalasana eka-pada-raja-kapotasana-1-b
+eka-pada-setu-bandhasana eka-pada-utkatasana-1 eka-pada-utkatasana-2 eka-pada-uttanasana-2
+eka-padangushta-vasishtasana elbow-balance elephant-trunk embryo-in-womb extended-side-angle extended-side-plank
+extended-standing-hand-to-big-toe extended-supine-hand-to-big-toe figure-four fire-log firefly fish floating-stick
+flying-man flying-pigeon flying-warrior foot-behind-the-head-i foot-behind-the-head-ii forearm-balance
+four-limbed-staff frog front-splits garland gate gherandasana-6 goddess gorakshasana gorilla half-bow half-handstand
+half-pigeon half-splits half-standing-forward-bend handstand happy-baby hasta-pada-parivritta-ardha-chandrachapasana
+head-to-knee head-to-knee-i head-to-knee-ii head-to-knee-iii headstand-prep hero heron high-lunge hindolasana horse
+humble-flamingo indudalasana inverted-staff janu-garudasana jatara-parivartanasana kalyasana kapotasana khanjanasana
+knee-lift kneeling konasana laghuvajrasana legs-up-wall lizard locust-i locust-ii locust-iii lotus low-lunge
+low-lunge-quad lunge makara-dandasana makarasana mat-eagle-arms morning-stretch mountain niralamba-sarvangasana
+niralamba-vyaghrasana noose one-legged-king-pigeon padangushta-dhanurasana paripurna-bhujangasana
+paripurna-matsyendrasana paripurna-navasana parivritta-anjaneyasana parivritta-baddha-sukhasana parivritta-balasana
+parivritta-janu-shirshasana parivritta-krounchasana parivritta-parshva-konasana parivritta-samakonasana
+parivritta-sukhasana parivritta-virasana parshva-anjaneyasana parshva-karnapidasana parshva-kukkutasana
+parshva-sukhasana parshva-uttanasana parshva-vrikshasana parshvasana patan-vrikshasana peacock pendant pigeon plank
+plow prapada-utkatasana prapadasana prasarita-padottanasana-5 puppy pyramid raja-kapotasana reclined-bent-knees
+reclining-butterfly reverse-corpse reverse-warrior revolved-bird-of-paradise revolved-chair revolved-half-moon
+revolved-standing-hand-to-big-toe revolved-triangle revolved-wide-legged-forward-bend rooster sage-gherandas
+sage-marichis-i sage-marichis-ii sage-marichis-iii sage-marichis-iv salamba-parivid-pada-bhujangasana sasangasana
+sayana-dandasana scorpion seated-cactus-arms seated-cat seated-cow seated-forward-bend-i seated-forward-bend-ii
+seated-forward-bend-iii seated-gate seated-half-bound-lotus-forward-bend seated-rest seated-three-limbed-forward-bend
+seated-twist seated-warrior-arms shalabhasana shoulder-pressing side-crow side-lunge side-plank
+side-wide-legged-forward-bend sleeping-yogi snake sphinx staff standing-back-bend standing-foot-behind-the-head
+standing-foot-to-head standing-forward-bend standing-half-bound-lotus-forward-bend standing-hand-to-big-toe
+standing-hinge standing-side-bend standing-splits sukha-matsyasana sukha-pashasana sukha-vrikshasana
+supine-foot-to-head supine-hand-to-big-toe supine-spinal-twist supine-straddle supported-calf-raise
+supported-headstand supported-shoulder-stand supta-padmasana supta-virasana surya-yantrasana-1 table tadasana-namaskar
+tadasana-urdhva-baddha-hastasana tandavasana thread-needle thunderbolt tiger tiryang-mukhottanasana tittibhasana-3-a
+toe-stand tortoise tree trianga-mukhaikapada-paschimottanasana triangle tripod-headstand tulya-baddha-konasana-1
+upavishta-prapadasana upward-facing-dog upward-plank upward-salute urdhva-hasta-prapadasana
+utthita-pada-vishama-salamba-bhujangasana utthita-trikonasana viparita-kurmasana viparita-shalabhasana
+vishama-ashtavakrasana vishama-setu-bandha-sarvangasana vrikshasana-namaskar warrior-i warrior-ii warrior-iii
+waterfall wheel wide-legged-forward-bend-arms-wrapped wide-legged-forward-bend-i wide-legged-forward-bend-ii
+wide-legged-forward-bend-iii wide-legged-forward-bend-iv wide-seated-fold wide-splits wild-thing wind-removing
+`;
+const YOGA_AT =
+  'https://raw.githubusercontent.com/syntithenai/open-yoga-poses/36b699fb4c7b05d707094539077a7270bc07f11e';
 
 export const DATABASES = {
   cmu: {
@@ -138,6 +192,21 @@ export const DATABASES = {
         name: 'motions.zip',
         url: 'https://github.com/google/aistplusplus_dataset/releases/download/v1.0/motions.zip',
       },
+    ],
+  },
+  yoga: {
+    title: 'Open Yoga Poses',
+    page: 'https://github.com/syntithenai/open-yoga-poses',
+    licence: 'CC BY-SA 4.0',
+    credit:
+      'Pose data from Open Yoga Poses (https://github.com/syntithenai/open-yoga-poses), © Steve Ryan and contributors',
+    shares: 'with credit, on the same terms',
+    holds: '291 yoga poses, fitted from photographs and refined by hand, on the same rig as our body. No movement.',
+    files: [
+      { name: 'catalog.json', url: `${YOGA_AT}/catalog.json` },
+      ...YOGA.trim()
+        .split(/\s+/)
+        .map((name) => ({ name: `${name}.json`, url: `${YOGA_AT}/poses/${name}.json` })),
     ],
   },
   videos: {

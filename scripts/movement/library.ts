@@ -10,6 +10,7 @@ export interface Entry {
   name: string;
   /** what is down */
   on: string;
+  /** how many people were seen to hold it; none: it was made by hand, from photographs */
   people: number;
   holds: number;
   /** seconds, the middle one of how long it was held */

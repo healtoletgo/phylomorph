@@ -59,7 +59,7 @@ export function showPoses(
       button.type = 'button';
       button.setAttribute('aria-current', String(chosen === pose));
       const from = document.createElement('small');
-      from.textContent = ` ${pose.people === 1 ? 'one person' : `${pose.people} people`} · ${pose.seen[0] ?? ''}`;
+      from.textContent = ` ${pose.people === 0 ? 'made by hand' : pose.people === 1 ? 'one person' : `${pose.people} people`} · ${pose.people ? (pose.seen[0] ?? '') : pose.seen.join(', ')}`;
       button.append(pose.name, document.createElement('br'), from);
       button.onclick = () => pick(pose);
       item.append(button);
