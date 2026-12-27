@@ -2530,3 +2530,9 @@ loop through them all, worked out from where they look (`src/arising/view-loop.j
 compass does. So a scene's views may be written in any order. The Sun and the Moon are among them while they are up, each
 between the views it is nearest to, and resting there follows it. "Opening" (the menu has Reset) and "Midnight" (the
 menu's day has it) are no longer in the list.
+
+## The foot of the picture (Shawn, 2026-12-27)
+
+Two icons, and between them the line one writes on, are always there. Pressing Orient brings its bar up under all three, and the
+picture rises with them. Pressing the line closes the bar and opens the writing in its place; pressing Orient puts the bar
+back.

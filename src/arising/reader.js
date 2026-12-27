@@ -59,13 +59,15 @@ export function createReader(source, library) {
   }
   const base = reading('');
   const known = Object.fromEntries(Object.entries(base.world).map(([name, value]) => [name, told(value)]));
-  let latest = base;
+  /** the last two read: a part is told by the scene with it and the scene without, one after the other */
+  let latest = [base];
   /** The scene with these parts, one of them perhaps not drawn. @param {Part[]} parts @param {string} [hidden] */
   function sceneWith(parts, hidden) {
     const lines = parts.map((part) => sourceOf(part, part.name !== hidden)).join('');
     if (lines === '') return base;
-    if (lines !== latest.lines) latest = reading(lines);
-    return latest;
+    const read = latest.find((one) => one.lines === lines) ?? reading(lines);
+    latest = [read, ...latest.filter((one) => one !== read)].slice(0, 2);
+    return read;
   }
   return {
     /** What a line says in the scene with these parts: a leaf, or a thing it adds.

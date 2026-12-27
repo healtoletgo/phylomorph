@@ -85,12 +85,8 @@ export function instruments(canvas) {
       true,
     );
   }
-  function write() {
-    // (under the orientation's bar the field is hidden, and what is hidden takes no focus)
-    for (const item of panels) if (item.name === 'orient') set(item, false);
-    written.getBoundingClientRect();
-    written.focus({ preventScroll: true });
-  }
+  /** (the field takes the place of the orientation's bar as it takes the focus) */
+  const write = () => written.focus({ preventScroll: true });
   el('scrim').onclick = close;
   line.addEventListener('focusin', () => {
     for (const item of panels) if (item.name !== 'thoughts' && (compact() || item.name === 'orient')) set(item, false);

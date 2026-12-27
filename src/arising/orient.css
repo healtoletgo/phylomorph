@@ -86,10 +86,15 @@
 }
 /* The bar lies along the bottom edge and pushes the picture up, with all that floats on it. The line said to the scene
    opens into the same place, and only one of them is there at a time (instruments.js): body's --bar is how tall that one is,
-   0 while both are away (--orient-height: eye.js; --say-height: viewer.css). The picture goes up by half of that, so that its middle stays in the middle of what
-   shows; it is moved and never drawn anew for it. */
+   0 while both are away (--orient-height: eye.js; --say-height: viewer.css). The picture is moved and never drawn anew for
+   it. Over the orientation's bar it goes up by all of that, as the line and the icons do, so that they cover no more of it
+   than they did; while one writes, by half, so that its middle stays in the middle of what shows over a keyboard. */
 body {
   --bar: max(var(--orient-height, 0px), var(--say-height, 0px));
+  --lift: calc(var(--bar) / 2);
+}
+.orient-open {
+  --lift: var(--bar);
 }
 .bar {
   position: fixed;
@@ -127,10 +132,10 @@ canvas,
     opacity 2.5s;
 }
 :is(canvas, .choices, .breathing-words) {
-  translate: 0 calc(var(--bar, 0px) / -2);
+  translate: 0 calc(var(--lift) * -1);
 }
 #coast-pin {
-  translate: -50% calc(-50% - var(--bar, 0px) / 2);
+  translate: -50% calc(-50% - var(--lift));
 }
 :is(#orient-toggle, #thoughts-toggle, .choices-back) {
   translate: 0 calc(var(--bar, 0px) * -1);

@@ -634,7 +634,7 @@ body {
   --middle: calc((100vw - var(--dock-left) - var(--dock-right)) / 2);
   --aside: max(var(--left) + 58px, var(--middle) - 220px);
   position: fixed;
-  z-index: 10; /* (the orientation's bar comes up over it) */
+  z-index: 10; /* (what opens from the orientation's bar covers it, as it does the icons beside it) */
   bottom: var(--bottom);
   left: calc(var(--dock-left) + var(--aside));
   right: calc(var(--dock-right) + var(--aside));
@@ -647,6 +647,7 @@ body {
   background: rgb(18 26 18 / 42%);
   color: #f2f5ea;
   transition:
+    translate 0.24s ease-out,
     left 0.24s ease-out,
     right 0.24s ease-out,
     bottom 0.24s ease-out,
@@ -654,8 +655,7 @@ body {
     padding 0.24s ease-out,
     border-radius 0.24s ease-out,
     background-color 0.24s ease-out,
-    border-color 0.24s ease-out,
-    visibility 0.24s;
+    border-color 0.24s ease-out;
 }
 :is(.say-open, .thoughts-open) #say {
   z-index: 11;
@@ -712,9 +712,9 @@ body {
 #say [hidden] {
   display: none;
 }
-/* under the orientation's bar */
-.orient-open #say {
-  visibility: hidden;
+/* over the orientation's bar, between the icons: a press puts it in the bar's place (instruments.js) */
+.orient-open:not(.say-open, .thoughts-open) #say {
+  translate: 0 calc(var(--bar, 0px) * -1);
 }
 .say-inner {
   flex: 1;
