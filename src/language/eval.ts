@@ -2087,7 +2087,8 @@ type Given =
   | { score: Played }
   | { heart: { interval: number; variability: number; coherence: number } }
   | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
-  | { breathing: { count: number; inhale: number; exhale: number } }
+  /** (laid by the breaths beside it: arising/circled.js) */
+  | { circle: Record<string, never> }
   | { plant: Opening };
 /** seconds; two that it is drawn between, anew each round; or the time that is left */
 type Length = number | [number, number] | 'fill';
@@ -2220,18 +2221,7 @@ const PIECES = ['strand', 'shoot'] as const;
 /** what a plant is drawn as: the prelude's forms, by the form itself */
 const pieceForms = new WeakMap<Obj, (typeof PIECES)[number]>();
 /** the prelude's forms a leaf may be, by the form itself, beside what gives other values (values.js) */
-const LEAVES = [
-  'breathing',
-  'becoming',
-  'walking',
-  'bell',
-  'attending',
-  'passing',
-  'heart',
-  'breath',
-  'silence',
-  'score',
-] as const;
+const LEAVES = ['becoming', 'walking', 'bell', 'attending', 'passing', 'heart', 'breath', 'silence', 'score'] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
 const NAMED = {
   ...{ sun: 'placed', moon: 'placed', stars: 'placed', flowers: 'placed' },
@@ -3845,11 +3835,12 @@ function scoreOf(v: Obj, path: string, at: Span, wrong: ReturnType<typeof wrongI
   if (list?.t !== 'list' || !list.items.length) return wrong('contents', 'one leaf or more', eg);
   const contents = list.items.map((item, i): Part => {
     if (item.t === 'obj' && takesPart(item) === 'words') return captionOf(item, `${path}: part ${i + 1}`, at);
+    if (item.t === 'obj' && takesPart(item) === 'circle') return { circle: {} };
     const leaf = leafOf(item);
     if (item.t !== 'obj' || !leaf || leaf === 'plant') {
       return wrong(
         'contents',
-        `each part to be one of words, ${MAY}${leaf === 'plant' ? ', and no plant that opens' : ''}`,
+        `each part to be one of words, circle, ${MAY}${leaf === 'plant' ? ', and no plant that opens' : ''}`,
         eg,
       );
     }
@@ -3926,7 +3917,6 @@ const SETTINGS = {
   breath: { inhale: 'time', exhale: 'time' },
   silence: { duration: 'duration' },
   walking: { count: 'whole', interval: 'time' },
-  breathing: { count: 'whole', inhale: 'time', exhale: 'time' },
   attending: { breaths: 'whole', inhale: 'time', exhale: 'time' },
   passing: { rate: 'rate' },
   heart: {

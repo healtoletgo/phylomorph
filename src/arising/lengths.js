@@ -3,7 +3,7 @@
 // take their own times from here, and the build plays every score of a scene against it, so one that cannot be played is
 // refused there.
 
-/** a breathing's drop: seconds it takes to come, and to go home */
+/** a circle's drop: seconds it takes to come, and to go home */
 export const DROP = { comes: 3, home: 2.6 };
 /** a becoming's drops: to go out, and again to come home; to stay; for words to be read, or a thing to be seen, before they leave; and to grow where they
  * start, when nothing in the world gives them */
@@ -16,13 +16,12 @@ const GROWN = ['stars', 'flowers', 'circle'];
 const LASTS = {
   passing: 'beside',
   breath: 'beside',
+  circle: 'beside',
   heart: 'beside',
   silence: ({ duration }) => duration,
   words: ({ duration }) => duration,
   // (none, unless it is given one: what only sets how things are holds nothing up)
   change: (_, { duration = 0 }) => duration,
-  // (the last breath's circle is whole for one more, and gathers on a breath out)
-  breathing: ({ count, inhale, exhale }) => DROP.comes + (count + 1) * (inhale + exhale) + exhale + DROP.home,
   attending: ({ on, breaths, inhale, exhale }) => on.length * breaths * (inhale + exhale),
   walking: ({ count, interval }) => count * interval,
   becoming: (of) => of.duration ?? becomes(of),

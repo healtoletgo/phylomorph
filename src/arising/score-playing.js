@@ -28,6 +28,14 @@ const leavesOf = (leaf) => (leaf.score ? leaf.score.contents.flatMap(leavesOf) :
 
 const silent = (/** @type {Leaf} */ leaf) => kindOf(leaf) === 'silence';
 
+/** a seed for one playing: none is as another was */
+const anew = () => Math.floor(Math.random() * 2 ** 32);
+/** How far it is, in a few words: the pose given last, while nothing else is on; or the part that is.
+ * @param {{part: Part, playing: Playing} | undefined} one @param {string} given */
+function progressOf(one, given) {
+  if (given && (!one || silent(one.part.leaf))) return given;
+  return one ? [one.part.leaf.name, one.playing.progress?.()].filter(Boolean).join(', ') : '';
+}
 /** Seconds a change has still to come in, begun so late; nothing when it says no duration. @param {any} leaf @param {number} late */
 const stillTo = ({ duration }, late) => (duration === undefined ? undefined : Math.max(0.001, duration - late));
 
@@ -91,13 +99,7 @@ function createCursor(read) {
  *   playing's own, which what it draws by chance comes from
  * @returns {import('./processes.js').Kind}
  */
-export function createScorePlayer({
-  kinds,
-  clock: page,
-  current,
-  set,
-  seed = () => Math.floor(Math.random() * 2 ** 32),
-}) {
+export function createScorePlayer({ kinds, clock: page, current, set, seed = anew }) {
   const ahead = (/** @type {Leaf} */ leaf) => Boolean(kinds[kindOf(leaf)]?.ahead);
   const needsOf = (/** @type {any} */ leaf) =>
     leaf.change ? takenBy(leaf.change) : (kinds[kindOf(leaf)]?.needs ?? []);
@@ -197,7 +199,13 @@ export function createScorePlayer({
           leaf[kind],
           state,
           { pan: looks.pan, tilt: looks.tilt, fov: looks.fov },
-          { ...with_, time: { ...own, now: () => Math.min(one.until, own.now() + since, boundary - began) } },
+          {
+            ...with_,
+            time: {
+              ...own,
+              now: () => Math.min(kinds[kind]?.rings ? Infinity : one.until, own.now() + since, boundary - began),
+            },
+          },
         );
         if ('hidden' in playing) {
           say(playing.hidden);
@@ -282,12 +290,7 @@ export function createScorePlayer({
         },
         stage: () => on.map(({ playing }) => playing.stage?.()).findLast(Boolean) ?? null,
         find: (...at) => on.some(({ playing }) => playing.find?.(...at)),
-        progress() {
-          const one = shown();
-          if (given && (!one || silent(one.part.leaf))) return given;
-          if (!one) return '';
-          return [one.part.leaf.name, one.playing.progress?.()].filter(Boolean).join(', ');
-        },
+        progress: () => progressOf(shown(), given),
       };
     },
   };

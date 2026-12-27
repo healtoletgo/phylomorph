@@ -1020,6 +1020,8 @@ let sun = object {}
 let moon = object {}
 let stars = object {}
 let flowers = object {}
+// In a score, a circle is laid by the breaths beside it, a share on each breath out, and closes once the score is over:
+// `score { duration = 10min; contents = [breath {}, circle, silence { duration = fill }] }`.
 let circle = object {}
 let words = object {
   input text: Text
@@ -1104,12 +1106,16 @@ let attending = object {
   input exhale: Time = 6s
 }
 // A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
-// share of a circle.
-let breathing = object {
-  input name: Text
+// share of a circle, which closes once the last is laid.
+let breathing = score {
   input count: Number = 10
   input inhale: Time = 4s
   input exhale: Time = 6s
+  contents = [
+    breath { inhale = inhale; exhale = exhale },
+    circle,
+    silence { duration = count * (inhale + exhale) }
+  ]
 }
 // A menu: a plant that a touch opens. A stem grows from what was touched, with a leaf to its right and its left by
 // turns for each of these, with its name written on it. One that is a plant itself grows from its leaf: out the way

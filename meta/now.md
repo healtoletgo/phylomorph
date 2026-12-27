@@ -2,13 +2,13 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`. Claude fe8012c2 is at work in the main checkout on scores: `score.js`, `score-playing.js`, `lengths.js`, `rounds.ts`, `eval.ts`, `prelude.form`.
+**Written by** Claude, 2026-12-27, on `main`. All work is committed. Nobody is at work.
 
 ## Next: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
 `seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), all cuts live). Any plant's broad
 leaves can have words and answer a touch, and a definition can include what it replaces: `contents = [contents, …]`. That page lists the
-known faults. **Next, not begun:** the names left in `LEAVES`, `THINGS` and `NAMED` (`eval.ts`): the proposal is [`leaves-made-of-less.md`](design/leaves-made-of-less.md), from Bell & Silence's scores, which Shawn pointed to. He said yes, and to drive on. Its rules are Orin's. **Live:** a score's `duration`, `silence { duration = fill }`, `repeat = fill`, and lengths by chance (`2min..5min`). **Next:** `circle`, and `breathing` as a library score.
+known faults. **Next, not begun:** the names left in `LEAVES`, `THINGS` and `NAMED` (`eval.ts`): the proposal is [`leaves-made-of-less.md`](design/leaves-made-of-less.md), from Bell & Silence's scores, which Shawn pointed to. He said yes, and to drive on; the rules are Orin's. **Live:** a score's `duration`, `silence { duration = fill }`, `repeat = fill`, `2min..5min`, and `circle` as a part, so `breathing` is a library score. **For Shawn to judge:** the drop now comes in the first breath and closes after the last. **Next:** `attending` (a breath, and attention on each thing), then `walking`; design, then Orin.
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.

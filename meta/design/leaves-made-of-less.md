@@ -1,6 +1,7 @@
 # The leaves, made of less
 
-Status: **Shawn said yes, 27 December 2026. Orin has reviewed it; `duration`, `fill`, `repeat = fill` and lengths by chance are built**; `breathing` is not. Shawn asked for the special names to go (“start removing them”), and
+Status: **Shawn said yes, 27 December 2026. Orin has reviewed it; `duration`, `fill`, `repeat = fill` and lengths by chance are built, and `breathing` is no
+name the evaluator knows**: it is a score of the library. Shawn asked for the special names to go (“start removing them”), and
 then to look at the scores of Bell & Silence, whose meaning “was iterated on and worked out intuitively”. That overturned the first draft.
 
 ## What Bell & Silence settled
@@ -34,7 +35,7 @@ It made a silence an empty score with a `duration`, for one round. Bell & Silenc
 1. **A score can be given a time, and a silence can fill.** `score { duration = 20min; contents = [bell {}, silence { duration = fill }, bell {}] }`. Fills share
    what is left equally; what comes after the last of them ends at the end; too little time is refused, saying how much it needs.
 2. **Then `repeat = fill`** (as many as fit), and a silence between two times by chance, `duration = 2min..5min`, drawn when it is begun.
-3. **Then the first name goes: `breathing`.** In Bell & Silence it is not a kind: it is a breath and a silence, `[breath {}, silence { duration = fill }]`. What
+3. **Then the first name goes: `breathing`.** *Done.* In Bell & Silence it is not a kind: it is a breath and a silence, `[breath {}, silence { duration = fill }]`. What
    Arising adds is the drop that lays a circle. `attending` is the same breath, with attention resting on things.
 
 Both apps would then speak of time in one way, and a practice made in one could be played in the other.
@@ -51,9 +52,11 @@ Both apps would then speak of time in one way, and a practice made in one could 
    a bell rings on.
 6. `2min..5min` is drawn anew each round, from one seed for each playing. Whether it fits is checked with the silences at their longest. A score's
    own `duration` may be drawn too.
-7. **Next, `breathing`:** `circle {}` is a part beside others, as `breath` is; its shares are the breaths led before it ends. `breathing` stays in the
-   library as a score of those. **For Shawn, once it can be seen:** the drop would come during the first breath and close after the last, so ten
-   breaths last 100 s, not 121.6.
+7. **`circle` is a part beside others,** as `breath` is. The breaths beside it lay it, one share on each breath out, for as many whole breaths as
+   its round has. With no breath beside it, or under one breath of time, it is refused. When its score is over the circle closes and the drop goes
+   home, as a bell rings on. `breathing` is `[breath, circle, silence { duration = count * (inhale + exhale) }]`, written as before.
+   **What changed:** the drop comes during the first breath in, not before it, and what follows begins after the last breath, not after the drop has gone home.
+   So ten breaths last 100 s in a score, not 121.6. Shawn may want the old times: a silence before and after would give them.
 8. Two bells in a row sound at once: write the second between them.
 
 ## What stays

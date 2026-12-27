@@ -19,7 +19,8 @@ import { createTime } from './time.js';
  *   lead: (view: View, seconds?: number) => void, say: (text: string) => void, home: () => number[]}} With what one that begins is given: its
  *   time, whether the light is its own, whether another has a thing, and `alone`, in which an error ends it and nothing else
  * `ahead`: it sounds ahead, so it may be begun before its time is 0. `controls` are those of every one of its kind.
- * @typedef {{needs: Thing[], uses: Thing[], ahead?: boolean, controls?: HTMLInputElement[],
+ * `rings`: it goes on for a while past its end, as a bell does, by its own time.
+ * @typedef {{needs: Thing[], uses: Thing[], ahead?: boolean, rings?: boolean, controls?: HTMLInputElement[],
  *   begin: (of: any, state: any, view: View, with_: With) => Playing | {hidden: string}}} Kind
  * @typedef {import('./owners.js').Owner & {kind: string, time: import('./time.js').Time, playing: Playing, stopped: boolean, unasked?: boolean}} Process
  */

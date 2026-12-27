@@ -3,6 +3,7 @@
 // (meta/design/processes.md, A score). It keeps nothing and reads no clock: times are seconds since the score began.
 
 import { hash3 } from '../language/hash.ts';
+import { circled } from './circled.js';
 import { kindOf } from './lengths.js';
 
 /**
@@ -202,7 +203,7 @@ function layRound(of, together, time, draw, salt) {
     round = together ? Math.max(round, length) : round + length;
     return from;
   });
-  return { parts, starts, round };
+  return circled({ parts, starts, round }, FINE, draw.same);
 }
 /** Rounds that are each their own, laid out as far as they are asked about: `repeat` of them, or while they fit in a time.
  * @param {(k: number) => Round} lay @param {number} repeat @param {number} time */
@@ -479,7 +480,10 @@ function left(/** @type {Laid} */ of, /** @type {number} */ base, /** @type {num
  */
 export function clockOf(leaf, lengthOf, seed = 0) {
   const { draw, salt } = drawing(seed);
-  const laid = layOut(measure(leaf, [], lengthOf), null, draw, salt);
+  const of = measure(leaf, [], lengthOf);
+  // (what is only known once it is laid out is looked at with what is drawn at its shortest and at its longest, never by chance)
+  for (const u of [0, 1]) layOut(of, null, { u: () => u, whole: () => 0, same: true }, 0);
+  const laid = layOut(of, null, draw, salt);
   const kinds = [...new Set(besides(laid))];
   const told = (/** @type {Part} */ part) => ({
     ...part,
