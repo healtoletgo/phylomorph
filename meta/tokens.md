@@ -642,3 +642,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-27 | orin (Opus) | Design review of attending as a score: the light follows the scene's breath, a bell must leave it alone | 99,586 | attention |
 | 2026-12-27 | orin (Opus) | Design review of walking as a score: footprints that go on beside others, not one footfall repeated | 82,389 | footprints |
 | 2026-12-27 | orin (Opus) | The words of how moves vary, and those of the movement library not yet reviewed | 57,686 | movement |
+| 2026-12-27 | orin (Opus) | Design review of the names left: a population for flowers, a strand for the circle | 135,789 | names |
