@@ -18,7 +18,7 @@ at once and hard, ahead of the rest of the unification. Read it whole, then buil
 
 1. **One breath** for everything in the scene; a guided breathing leads it.
 2. **The clearing:** the person nearer and larger, the glowing stone beside them, short grass round both, smaller trees near. The scene
-   opens without “Three breaths”; the yoga stays. Scores are listed first in the page's menu.
+   opens with natural forms only: no word “here”, no “Three breaths”; the yoga stays. Scores are listed first in the page's menu.
 3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
 4. **How thoughts look**, for captions.
 5. **The tour:** a short, scripted, spectacular score that shows what Phylomorph can do.

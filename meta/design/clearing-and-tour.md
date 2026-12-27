@@ -26,11 +26,12 @@ from the slow breath into the guided one and back, with no jump.
 - A few boulders are set round it with care. The big ones there now are good.
 - Trees near the person are smaller. Massive ones stay, further off.
 - The other views are looked at too. What the tour can turn on may be off when the scene opens.
+- The scene opens with natural forms only. The word “here” on the hill goes (`part thought`, line 272 of the scene). A word on the land,
+  or a rock that turns into one, belongs to the tour.
 - The scene no longer begins with “Three breaths”. The yoga goes on, looping.
 
 **Today** (`bellstone-estuary.form`; opening picture looked at, 1400x900). The person is at `@6°/19.5m`, about a thirteenth of the
-picture high. `groveNearTrunk`, an 11.5 m pine 7.5 m from the eye, fills the left third. `northFrameRight` hides half of the word
-“here”. The stone, `opener` at `@20.5°/18m`, can't be seen for grass and flowers: only its glow. `playing` has the yoga and “Three
+picture high. `groveNearTrunk`, an 11.5 m pine 7.5 m from the eye, fills the left third. The stone, `opener` at `@20.5°/18m`, can't be seen for grass and flowers: only its glow. `playing` has the yoga and “Three
 breaths”. The bare ground by the person seems to be the pines' needles, not a clearing: check before relying on it.
 
 **Suggested.** The person at 8 to 10 m, the stone 1.5 to 2 m from them. Height and bareness of the grass come from a field over the
@@ -82,13 +83,13 @@ and shows what Phylomorph can do: what Shawn has been given to type, played inst
 It has captions: thoughts that appear on the screen, made beautiful, which may mean showing thoughts another way. It is not a
 story, but it holds together, and one part leads to the next. It wastes none of the viewer's time or attention: often several
 features at once, wide in range, never boring, spectacular and fun. Some ink that belongs to the camera is part of it (the breaths' own
-circle needn't be). It uses the meadow and the mountains, and ends with one knowing that this is a dream.
+circle needn't be). It uses the meadow and the mountains, and ends with one knowing that this is a dream. A word may stand on the land in it, or a rock turn into “here”.
 
 **Suggested.**
 - About 90 seconds, in 8 to 10 moments of 6 to 12 s, each with one caption of a few words.
 - A first line of moments: the person breathes and the stone breathes with them; a touch, and rings run through grass and river alike;
   a plant grows from the stone; a birch lights up; the day turns to night in one sweep; the cracks brighten as five moons rise;
-  meridians show in the person; they part into stars; ink draws round the view, then the picture turns to ink and back; dawn, the bell,
+  a boulder becomes the word “here”, and a boulder again; meridians show in the person; they part into stars; ink draws round the view, then the picture turns to ink and back; dawn, the bell,
   and all as it was. Write the script on paper first, then cut what doesn't earn its seconds.
 - What a score lacks, so far as is known: a view that glides, a value that changes over a time, captions with a time. Look at what
   `score`, `moment`, `passing` and `words` do first. New words go through Orin.
