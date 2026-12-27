@@ -553,38 +553,38 @@ world {
     let height = 14cm
     let radius = (y) => 21cm * power(high([0, 1 - (y / 10.5cm - 1 / 3) * (y / 10.5cm - 1 / 3)]), 0.5)
     let matter = hearth
-    touched = menu { name = "The glowing stone"; contents = [
+    touched = menu { name = "The glowing stone"; leaves = [
       tour,
-      menu { name = "Places"; contents = [summit, hillside, riverValley, coastView, refuge] },
-      menu { name = "The day"; contents = [
+      menu { name = "Places"; leaves = [summit, hillside, riverValley, coastView, refuge] },
+      menu { name = "The day"; leaves = [
         moment { name = "Dawn"; hour = 4.8 },
         moment { name = "Noon"; hour = 12 },
         moment { name = "Evening"; hour = 18.6 },
         moment { name = "Midnight"; hour = 0 },
         passing { name = "A day in a minute"; rate = 1440 }] },
-      menu { name = "The year"; contents = [
+      menu { name = "The year"; leaves = [
         moment { name = "Spring"; date = "2026-05-08" },
         moment { name = "Midsummer"; date = "2026-06-21" },
         moment { name = "Autumn"; date = "2026-10-08" },
         moment { name = "Midwinter"; date = "2026-12-21" }] },
-      menu { name = "Growth"; contents = [
+      menu { name = "Growth"; leaves = [
         growth { name = "Bare earth"; grown = 0 },
         growth { name = "Half grown"; grown = 0.5 },
         growth { name = "Full grown"; grown = 1 }] },
-      menu { name = "Weather"; contents = [
+      menu { name = "Weather"; leaves = [
         weather { name = "Clear"; cumulus = 0; windSpeed = 2m/s; windGust = 0.3 },
         weather { name = "Fair" },
         weather { name = "Cloudy"; cumulus = 0.7; windSpeed = 9m/s; windGust = 0.8; visibility = 180km },
         weather { name = "Windy"; cumulus = 0.45; windSpeed = 17m/s; windGust = 1; visibility = 200km },
         weather { name = "Mist"; cumulus = 0.12; windSpeed = 1.5m/s; windGust = 0.2; mist = 0.7 }] },
-      menu { name = "The body"; contents = [
+      menu { name = "The body"; leaves = [
         body { name = "Bones"; layers = ["bones"] },
         body { name = "Meridians"; layers = ["meridians"] },
         body { name = "Chakras"; layers = ["chakras"] },
         body { name = "Roots"; layers = ["roots"] },
         body { name = "All"; layers = ["bones", "meridians", "chakras", "roots"] },
         body { name = "Skin"; layers = [] }] },
-      menu { name = "Becoming"; contents = [
+      menu { name = "Becoming"; leaves = [
         becoming { name = "A meadow"; from = someone; to = flowers },
         becoming { name = "Stars"; from = sun; to = stars },
         becoming { name = "A circle"; from = flowers; to = circle },
@@ -594,17 +594,17 @@ world {
         becoming { name = "Still"; from = rocks.inTheGrass.fieldRock4; to = words { text = "still" } },
         becoming { name = "Just this"; from = flowers; to = words { text = "Just this" } },
         becoming { name = "A thought"; from = words { text = "a thought" }; to = stars }] },
-      menu { name = "The moon"; contents = [
+      menu { name = "The moon"; leaves = [
         sky { name = "One moon" },
         sky { name = "Two moons"; moons = 2 },
         sky { name = "Five moons"; moons = 5 },
         sky { name = "No moon"; moons = 0 }] },
-      menu { name = "Looks"; contents = [
+      menu { name = "Looks"; leaves = [
         look { name = "Ink"; style = "ink" },
         look { name = "Outline"; style = "outline" },
         look { name = "Glow"; style = "glow" },
         look { name = "As it is"; style = "none" }] },
-      menu { name = "Attending"; contents = [
+      menu { name = "Attending"; leaves = [
         attending { name = "Widening"; on = [someone, flowers, hillside, summit, stars] },
         attending { name = "Body scan"; on = [someone]; breaths = 6 },
         attending { name = "The lights"; on = [sun, moon, stars] }] },

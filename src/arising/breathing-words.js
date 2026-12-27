@@ -1,5 +1,6 @@
 // What a breathing or an attending says on the page: when to breathe in and out, and which breath it is; and its button among the page's
 // own controls.
+import { begunIn } from '../language/rounds.ts';
 import { message } from './messages.js';
 
 const SAID = { coming: '', in: 'Breathe in', out: 'Breathe out', closed: 'Rest', gathering: '', home: '' };
@@ -18,7 +19,6 @@ export function createWords(processes) {
   document.body.append(spoken);
   const button = document.getElementById('breathe');
   button.hidden = true;
-  const written = (leaf) => (leaf.breathing ? [leaf] : (leaf.menu ?? []).flatMap(written));
   const breathing = () =>
     processes()
       .going()
@@ -30,7 +30,7 @@ export function createWords(processes) {
     /** Give the button the first breathing among what a touch of the scene's forms begins; `begin` starts one.
      * @param {any[]} leaves @param {(leaf: any) => void} begin */
     offer(leaves, begin) {
-      const [first] = leaves.flatMap(written);
+      const first = begunIn(leaves).find((leaf) => 'breathing' in leaf);
       button.hidden = !first;
       button.onclick = () => {
         const one = breathing();

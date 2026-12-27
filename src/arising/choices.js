@@ -134,7 +134,7 @@ export function createChoices({ canvas, menus, home, answers, opens, within, pla
     answers().map(({ form }) => form.touched),
     (leaf) => processes.begin(leaf, current(), home),
   );
-  /** Do what a leaf says, from where it is: a leaf of a menu, or all that touching a thing does. */
+  /** Do what a leaf says, from where it is: a leaf of a plant, or all that touching a thing does. */
   function act(leaf, from) {
     if (processes.kindOf(leaf)) {
       if (!processes.begin(leaf, before ?? current(), from)) back.hidden = before === null;
@@ -150,15 +150,15 @@ export function createChoices({ canvas, menus, home, answers, opens, within, pla
     lay();
   }
   function give(plant, shown) {
-    if (!shown.leaf.menu) return act(shown.leaf, plant.home);
-    plant.growth.shoot(shown);
+    if (!shown.shoot.touched.plant) return act(shown.shoot.touched, plant.home);
+    plant.growth.openFrom(shown);
     toPlant(plant);
     play.update();
     lay();
   }
   /** A form is touched: it does what it says. @param {any} form @param {number[]} at where, from the Eye */
   function touch(form, at) {
-    if (!form.touched.menu) return act(form.touched, () => at);
+    if (!form.touched.plant) return act(form.touched, () => at);
     opens(form, at).then(toggle, (error) => fail(error, `Growing what “${form.touched.name}” opens into`));
   }
   back.onclick = () => open && toPlant(open);
@@ -206,22 +206,22 @@ export function createChoices({ canvas, menus, home, answers, opens, within, pla
         () => {},
       );
       const grown = menus.find((plant) => plant.touched === touched);
-      if (touched.menu) b.setAttribute('aria-expanded', String(grown?.growth.isOpen() ?? false));
+      if (touched.plant) b.setAttribute('aria-expanded', String(grown?.growth.isOpen() ?? false));
       const half = (reach * focal(current(), w, h)) / Math.hypot(...at);
       putOver(b, project(current(), at, w, h) ?? [w / 2, h], half, scale);
     }
     for (const plant of menus) {
       if (!plant.growth.isOpen()) continue;
       for (const { shown, middle, half } of plant.onScreen(current(), w, h)) {
-        const { leaf } = shown;
-        used.add(leaf);
+        const { shoot } = shown;
+        used.add(shoot);
         const over = button(
-          leaf,
-          leaf.name,
+          shoot,
+          shoot.text,
           () => give(plant, shown),
-          (on) => plant.hold(on ? leaf : null),
+          (on) => plant.hold(on ? shoot : null),
         );
-        if (leaf.menu) over.setAttribute('aria-expanded', String(shown.open));
+        if (shoot.touched.plant) over.setAttribute('aria-expanded', String(shown.open));
         putOver(over, middle, half, scale);
       }
     }
@@ -252,7 +252,7 @@ export function createChoices({ canvas, menus, home, answers, opens, within, pla
     const to = canvas.width / at.width;
     const [x, y] = [(event.clientX - at.left) * to, (event.clientY - at.top) * to];
     const hit = find(x, y);
-    for (const plant of menus) plant.hold(hit?.plant === plant ? hit.found.leaf : null);
+    for (const plant of menus) plant.hold(hit?.plant === plant ? hit.found.shoot : null);
     canvas.style.cursor = hit || thingAt(canvas, current(), answers(), x, y, false) ? 'pointer' : '';
   });
   for (const type of ['pointerdown', 'wheel', 'gesturestart']) canvas.addEventListener(type, halt);

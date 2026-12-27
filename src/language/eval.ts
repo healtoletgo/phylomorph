@@ -96,7 +96,7 @@ import {
 } from './later.ts';
 import { lay, MOST_CELLS } from './lay.ts';
 import { parse } from './parse.ts';
-import { posesIn, roundOf } from './rounds.ts';
+import { leavesOn, posesIn, roundOf } from './rounds.ts';
 import { scatterCones } from './scatter.ts';
 
 // ---- values ----
@@ -745,6 +745,30 @@ function partIn(m: Matter, name: string, span: Span): Value {
   if (!m.layers.length) return part;
   return fail('no-member', span, 'This is several matters, one on another.', 'Ask one of them for its parts.');
 }
+/** What a place says of itself, as measured: its bearing (0° to under 360°), distance and height. */
+function placePart(p: Place, name: string, span: Span): Value {
+  const [x, z, h] = partsOf(p);
+  if (name === 'height') {
+    if (h) return h;
+    return fail('no-member', span, 'This place has no height: it is on the ground.', 'Give it one, as in @N/10m/2m.');
+  }
+  if (name === 'distance') {
+    const square = (n: Num): Num => worked('mul', 'none', n, n);
+    return worked('power', 'length', worked('add', 'none', square(x), square(z)), num(0.5));
+  }
+  if (name !== 'bearing')
+    return fail('no-member', span, `A place has no "${name}".`, 'Write its bearing, distance or height.');
+  if (isOpen(x) || isOpen(z))
+    return fail(
+      'not-yet',
+      span,
+      'The bearing of a place that is worked out as it is drawn is not known.',
+      'Keep the bearing it was made from.',
+    );
+  if (x.v === 0 && z.v === 0)
+    return fail('no-member', span, 'A place at no distance has no bearing.', 'Ask for its distance first.');
+  return num(((Math.atan2(x.v, -z.v) * 180) / Math.PI + 360) % 360, 'angle');
+}
 
 function evalExpr(e: Expr, env: Env): Value {
   switch (e.k) {
@@ -763,7 +787,9 @@ function evalExpr(e: Expr, env: Env): Value {
     case 'member': {
       const o = evalExpr(e.obj, env);
       if (o.t === 'matter') return partIn(o, e.name, e.span);
-      if (o.t !== 'obj') return fail('no-member', e.span, `${describe(o)} has no members.`, 'Only forms have members.');
+      if (o.t === 'place') return placePart(o, e.name, e.span);
+      const have = 'Only forms, matters and places have members.';
+      if (o.t !== 'obj') return fail('no-member', e.span, `${describe(o)} has no members.`, have);
       const m = lookup(o, e.name);
       if (m?.kind === 'let')
         return fail(
@@ -1112,7 +1138,8 @@ const fn = (
   name,
   { t: 'native', name, call: (a, spans, at) => call(checkArgs(name, a, spans, at, ws, optional), spans, at) },
 ];
-/** `object`, which every form is made from. It says one thing: what a touch of it does, any leaf or a menu */
+/** `object`, which every form is made from. It says one thing: what a touch of it
+ * does, any leaf, or a plant that opens */
 const bare: Obj = newObj(null);
 const builtIn: Span = { start: 0, end: 0, line: 1, col: 1 };
 bare.members.set('touched', { kind: 'input', span: builtIn, env: { vars: new Map(), parent: null } });
@@ -1675,6 +1702,7 @@ const NATIVES: [string, Value][] = [
       },
     },
   ],
+  fn('count', ['list'], 0, ([a]) => num((a as List).items.length)),
   fn('whole', ['none'], 0, ([a]) => worked('whole', 'none', a as Num)),
   fn('power', ['none', 'none'], 0, ([a, b]) => worked('power', 'none', a as Num, b as Num)),
   fn('cos', ['angle'], 0, ([a]) => worked('cos', 'none', a as Num)),
@@ -1715,6 +1743,8 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
     if (n === 'touched' && !o.members.has(n)) continue;
     // (a plant's, its trunk's width and the lets it is made with are read with its numbers left open: madeOf)
     if ((n === 'contents' || n === 'trunkWidth' || m.kind === 'let') && kindOf(o) === 'plant') continue;
+    // (one that opens at a touch needs no height, which its usual width is made from; one that stands is asked for it)
+    if (n === 'width' && kindOf(o) === 'plant' && !lookup(o, 'height')?.expr) continue;
     const v = readWritten(o, n, at);
     if (v.t === 'obj') check(v, m.span, seen);
     else if (v.t === 'list') for (const it of v.items) if (it.t === 'obj') check(it, m.span, seen);
@@ -1991,7 +2021,7 @@ export type Change = Record<string, unknown> & { poses?: Record<number, string> 
 /** a leaf is what it gives when pressed: other values, what it begins by its form's own name, or more leaves */
 export type Leaf = { name: string } & Given;
 /** a part of a score: a leaf that need not have a name */
-export type Part = { name?: string } & Exclude<Given, { leaves: Leaf[] }>;
+export type Part = { name?: string } & Exclude<Given, { plant: Opening }>;
 type Given =
   /** `duration`: how long it is, in seconds, in the score it is a part of */
   | { change: Change; duration?: number }
@@ -2006,7 +2036,25 @@ type Given =
   | { heart: { interval: number; variability: number; coherence: number } }
   | { attending: { on: Attended[]; breaths: number; inhale: number; exhale: number } }
   | { breathing: { count: number; inhale: number; exhale: number } }
-  | { menu: Leaf[] };
+  | { plant: Opening };
+/** A plant that opens at a touch, as its form says it: laid out as the Eye has it from the south, so that a place is to
+ * the Eye's right, up and toward the Eye, metres from its foot. `long`: the longest way along its strands. */
+export interface Opening {
+  /** each: its places with its width there, and how far along the plant it starts */
+  strands: { line: [number, number, number, number][]; from: number }[];
+  shoots: Shoot[];
+  long: number;
+}
+/** a broad leaf: where it is, the way it goes (of length 1), how far along the plant, and what a touch of it does */
+export interface Shoot {
+  at: Way;
+  way: Way;
+  length: number;
+  along: number;
+  text?: string;
+  touched?: Leaf;
+}
+type Way = [number, number, number];
 /** a kind of flower of the meadow: how many petals, how wide one is for its length, how far they stand up (degrees),
  * the flower's width (m), its middle's share of that; its petals and its middle, each somewhere between two colours */
 export interface Flower {
@@ -2122,7 +2170,6 @@ const LEAVES = [
   'breath',
   'silence',
   'score',
-  'menu',
 ] as const;
 /** what can become something else beside the people: the prelude's forms, by the form itself */
 const NAMED = {
@@ -2742,6 +2789,14 @@ function piecesFrom(
         `A plant is made of strands and shoots, not ${describe(one)}.`,
         'Write strand {...}.',
       );
+    for (const n of ['text', 'touched'])
+      if (lookup(one, n)?.expr)
+        fail(
+          'not-yet',
+          lookup(one, n)?.span ?? from,
+          `Nothing draws the ${n} of a ${piece} on a plant that stands in the scene yet.`,
+          'Write it on a plant that opens at a touch, such as a menu.',
+        );
     if (piece === 'shoot') {
       const which = picture(one, SHOOT_PICTURES);
       const how = [number(one, 'starts', 'length'), matter('shoot', one), which, place(one, 'outward')].join();
@@ -3449,17 +3504,197 @@ function touchedIn(v: Obj, path: string, at: Span): Leaf {
   const it = read(v, 'touched', at);
   const wrong = (written: string): never => wrongIn(v, 'thing', path, at)('touched', written, 'touched = bell {}');
   const leaf = leafOf(it);
-  if (it.t !== 'obj' || !leaf) return wrong(`touched to be a menu, or one of ${MAY}`);
+  if (it.t !== 'obj' || !leaf) return wrong(`touched to be a plant that opens, such as a menu, or one of ${MAY}`);
   const name = nameOf(it, at) ?? path;
   return { name, ...givenBy(it, leaf, name, `${path}: ${name}`, at) };
 }
-/** the leaves of a menu, one or more */
-function menuOf(v: Obj, path: string, at: Span): Leaf[] {
-  const list = given(v, 'contents', at);
-  const wrong = wrongIn(v, 'menu', path, at);
-  const eg = 'contents = [view { name = "North"; pan = 0° }]';
-  if (list?.t !== 'list' || !list.items.length) return wrong('contents', 'one leaf or more', eg);
-  return list.items.map((item) => namedLeaf(item, (written) => wrong('contents', written, eg), path, at));
+/** how far along a line of places the nearest place on it is, and how long it is */
+function alongLine(line: readonly (readonly number[])[], at: readonly number[]): { along: number; long: number } {
+  let [close, long, least] = [0, 0, Number.POSITIVE_INFINITY];
+  for (const [i, to] of line.entries()) {
+    const from = line[i - 1];
+    if (!from) continue;
+    const step = [0, 1, 2].map((k) => (to[k] as number) - (from[k] as number));
+    const size = Math.hypot(...step);
+    const on = step.reduce((all, x, k) => all + x * ((at[k] as number) - (from[k] as number)), 0) / (size * size || 1);
+    const share = Math.min(1, Math.max(0, on));
+    const off = Math.hypot(...step.map((x, k) => (from[k] as number) + share * x - (at[k] as number)));
+    if (off < least) [close, least] = [long + share * size, off];
+    long += size;
+  }
+  return { along: close, long };
+}
+/** what a piece of a plant that opens may not say yet, for nothing draws it; and what the whole plant may not */
+const UNDRAWN = {
+  strand: ['picture', 'matter', 'starts', 'pace', 'spreads', 'touched'],
+  shoot: ['matter', 'outward', 'starts'],
+  plant: ['foliage', 'autumn', 'matter', 'facing'],
+} as const;
+/** A plant that opens at a touch (meta/design/menu-is-a-plant.md). `toward`: the way it sets out. */
+function openingOf(v: Obj, path: string, at: Span, toward: Place): Opening {
+  const wrong = wrongIn(v, 'plant', path, at);
+  if (lookup(v, 'where')?.expr) return wrong('where', 'no where: it grows where it is touched', 'no where in it');
+  const one = newObj(v);
+  const give = (n: string, x: Value): void => {
+    one.members.set(n, { kind: 'input', span: at, env: { parent: null } });
+    one.cache.set(n, x);
+  };
+  give('number', num(numberOf(v, path, at)));
+  give('finest', num(0.001, 'length'));
+  give('facing', num(180, 'angle'));
+  give('slope', { t: 'native', name: 'slope', call: () => num(0) });
+  if (!wrote(v, 'toward')) give('toward', toward);
+  const spanOf = (o: Obj, n: string): Span => lookup(o, n)?.span ?? at;
+  /** says what of a form's differs from the library's own and isn't drawn */
+  const undrawn = (o: Obj, usual: Obj, part: keyof typeof UNDRAWN): void => {
+    for (const n of UNDRAWN[part])
+      if (lookup(o, n) !== lookup(usual, n))
+        fail(
+          'not-yet',
+          spanOf(o, n),
+          `Nothing draws the ${n} of a ${part} that opens at a touch yet.`,
+          `Take ${n} out.`,
+        );
+  };
+  const metresOf = (o: Obj, n: string): number => {
+    const x = settled(read(o, n, at));
+    return x.t === 'num' && x.dim === 'length' && x.v > 0 && x.v < 100
+      ? x.v
+      : fail(
+          'type-mismatch',
+          spanOf(o, n),
+          `Its ${n} must be a length over 0 and under 100 m, not ${describe(x)}.`,
+          `Write ${n} = 50cm.`,
+        );
+  };
+  const placeIn = (o: Obj, n: string): Place => {
+    const p = settled(read(o, n, at));
+    return p.t === 'place' && [p.x, p.z, p.h ?? 0].every(Number.isFinite)
+      ? p
+      : fail('type-mismatch', spanOf(o, n), `Expected a place, found ${describe(p)}.`, 'Use place().');
+  };
+  const wayOf = ({ x, z, h = 0 }: Place): Way => [x, h, z];
+  const all = (x: Value): Value[] => (x.t === 'list' ? x.items.flatMap(all) : [x]);
+  const opening: Opening = { strands: [], shoots: [], long: 0 };
+  /** @param on the strand a piece is on: its places, and how far along the plant it starts */
+  const draw = (piece: Value, on?: Opening['strands'][number]): undefined => {
+    let form: Obj | null = piece.t === 'obj' ? piece : null;
+    while (form && !pieceForms.has(form)) form = form.base;
+    if (piece.t !== 'obj' || !form)
+      return fail(
+        'type-mismatch',
+        at,
+        `A plant is made of strands and shoots, not ${describe(piece)}.`,
+        'Write strand {...}.',
+      );
+    if (pieceForms.get(form) === 'strand') {
+      undrawn(piece, form, 'strand');
+      const line = all(read(piece, 'through', at)).map((k): [number, number, number, number] =>
+        k.t === 'obj'
+          ? [...wayOf(placeIn(k, 'where')), metresOf(k, 'width')]
+          : fail('type-mismatch', at, `A strand runs through { where; width }, not ${describe(k)}.`, 'Give both.'),
+      );
+      const [foot] = line;
+      if (!foot || line.length < 2)
+        return fail(
+          'type-mismatch',
+          at,
+          'A strand runs through two places or more.',
+          'through = [{ where; width }, ...]',
+        );
+      const strand = { line, from: on ? on.from + alongLine(on.line, foot).along : 0 };
+      opening.strands.push(strand);
+      opening.long = Math.max(opening.long, strand.from + alongLine(line, foot).long);
+      for (const inside of all(read(piece, 'contents', at))) draw(inside, strand);
+      return;
+    }
+    const picture = read(piece, 'picture', at);
+    if (picture.t !== 'str' || picture.v !== 'broad leaf')
+      return fail(
+        'not-yet',
+        spanOf(piece, 'picture'),
+        'A plant that opens at a touch is drawn with strands and "broad leaf" shoots only, and ' +
+          `"${path}" has a shoot of ${picture.t === 'str' ? `"${picture.v}"` : describe(picture)}.`,
+        'Write picture = "broad leaf", or let a touch open a menu.',
+      );
+    undrawn(piece, form, 'shoot');
+    if (!on) return fail('not-yet', at, 'A broad leaf grows on a strand.', "Write it in a strand's contents.");
+    const goes = placeIn(piece, 'toward');
+    const far = Math.hypot(...wayOf(goes));
+    if (!far)
+      return fail(
+        'type-mismatch',
+        spanOf(piece, 'toward'),
+        'Its toward goes nowhere.',
+        'toward = place(90°, 1m, 40cm)',
+      );
+    const its = lookup(piece, 'touched')?.expr ? read(piece, 'touched', at) : undefined;
+    if (its && !leafOf(its)) notALeaf(wrong);
+    const text = textOf(piece, its, wrong, at);
+    const where = wayOf(placeIn(piece, 'where'));
+    opening.shoots.push({
+      ...{ at: where, way: wayOf(goes).map((x) => x / far) as Way, length: metresOf(piece, 'length') },
+      ...{ along: on.from + alongLine(on.line, where).along, ...(text !== undefined && { text }) },
+      ...(its && { touched: touchedLeaf(its, text, wrong, path, at, goes) }),
+    });
+  };
+  for (const piece of all(read(one, 'contents', at))) draw(piece);
+  if (!opening.shoots.some(({ touched }) => touched))
+    return wrong(
+      'contents',
+      'one leaf or more that does something when touched',
+      'touched = bell { name = "The bell" }',
+    );
+  let plain = v;
+  while (plain.base && !thingForms.has(plain)) plain = plain.base;
+  undrawn(v, plain, 'plant');
+  // (what the scene wrote in it was read here, in a copy: straysIn looks for it in the form)
+  for (const n of v.members.keys()) {
+    const x = one.cache.get(n);
+    if (x && n !== 'contents') v.cache.set(n, x);
+  }
+  return opening;
+}
+/** what is written on a leaf: the one mistake told apart is a leaf of a menu that has no name to write */
+function textOf(piece: Obj, its: Value | undefined, wrong: ReturnType<typeof wrongIn>, at: Span): string | undefined {
+  if (!lookup(piece, 'text')?.expr) {
+    if (its)
+      return wrong('contents', 'a text on each leaf that has touched, for whoever cannot see it', 'text = "The bell"');
+    return undefined;
+  }
+  try {
+    const text = read(piece, 'text', at);
+    if (text.t === 'str' && text.v.trim()) return text.v;
+  } catch (e) {
+    const nameless = its?.t === 'obj' && leafOf(its) && !nameOf(its, at);
+    if (!(e instanceof DiagError && e.diag.code === 'unbound-input' && nameless)) throw e;
+    return wrong(
+      'leaves',
+      `a name for each leaf (a ${leafOf(its)} has none)`,
+      'leaves = [view { name = "North"; pan = 0° }]',
+    );
+  }
+  return wrong('contents', 'a text that says something on each leaf', 'text = "The bell"');
+}
+const notALeaf = (wrong: ReturnType<typeof wrongIn>): never =>
+  wrong(
+    'leaves',
+    `each leaf to be a plant that opens, such as a menu, or one of ${MAY}`,
+    'leaves = [bell { name = "The bell" }]',
+  );
+/** what a touch of a leaf of a plant does */
+function touchedLeaf(
+  its: Value,
+  text: string | undefined,
+  wrong: ReturnType<typeof wrongIn>,
+  path: string,
+  at: Span,
+  toward: Place,
+): Leaf {
+  const leaf = leafOf(its);
+  if (its.t !== 'obj' || !leaf) return notALeaf(wrong);
+  const name = nameOf(its, at) ?? text ?? path;
+  return { name, ...givenBy(its, leaf, name, `${path}: ${name}`, at, toward) };
 }
 /** which of the prelude's leaves a value is made from */
 function leafForm(item: Value): (typeof LEAVES)[number] | undefined {
@@ -3470,11 +3705,12 @@ function leafForm(item: Value): (typeof LEAVES)[number] | undefined {
   return undefined;
 }
 /** what a leaf is: one of those, or whatever gives the world other values */
-const leafOf = (item: Value): (typeof LEAVES)[number] | 'change' | undefined =>
-  leafForm(item) ?? (item.t === 'obj' && Object.keys(VALUES).some((n) => lookup(item, n)) ? 'change' : undefined);
+const leafOf = (item: Value): (typeof LEAVES)[number] | 'change' | 'plant' | undefined =>
+  leafForm(item) ??
+  (item.t === 'obj' && kindOf(item) === 'plant' ? 'plant' : undefined) ??
+  (item.t === 'obj' && Object.keys(VALUES).some((n) => lookup(item, n)) ? 'change' : undefined);
 /** what may be written where a leaf is asked for */
-const PLAYED = LEAVES.filter((one) => one !== 'menu').join(', ');
-const MAY = `${PLAYED}, or what gives another value to one of ${Object.keys(VALUES).join(', ')}`;
+const MAY = `${LEAVES.join(', ')}, or what gives another value to one of ${Object.keys(VALUES).join(', ')}`;
 /** the scores a list gives, each with a name to be picked by */
 function scoresIn(list: Value | undefined, owner: string, at: Span): Leaf[] {
   const eg = 'Write scores = [breathing { name = "Ten breaths" }].';
@@ -3482,7 +3718,7 @@ function scoresIn(list: Value | undefined, owner: string, at: Span): Leaf[] {
   if (list === undefined) return [];
   if (list.t !== 'list') return wrong(`a list, not ${describe(list)}`);
   return list.items.map((item) =>
-    leafForm(item) === 'menu' ? wrong('no menu, which cannot be played') : namedLeaf(item, wrong, 'scores', at),
+    leafOf(item) === 'plant' ? wrong('no plant, which cannot be played') : namedLeaf(item, wrong, 'scores', at),
   );
 }
 /** What a scene opens with being played (meta/design/opening-score.md). */
@@ -3494,8 +3730,8 @@ function playingIn(scene: Obj): Leaf[] {
     fail('type-mismatch', own.span, `What the world opens with (playing) needs ${written}.`, eg);
   return worldValue(scene, 'playing', 'list', own.span).items.map((item) => {
     const leaf = leafOf(item);
-    if (leaf === 'change' || leaf === 'menu')
-      wrong(`what goes on for a time, and a ${leaf} does not; a score can hold one, unless it is a menu`);
+    if (leaf === 'change' || leaf === 'plant')
+      wrong(`what goes on for a time, and a ${leaf} does not; a score can hold one, unless it is a plant`);
     return namedLeaf(item, wrong, 'playing', own.span);
   });
 }
@@ -3523,8 +3759,12 @@ function scoreOf(
   const contents = list.items.map((item, i): Part => {
     if (item.t === 'obj' && takesPart(item) === 'words') return captionOf(item, `${path}: part ${i + 1}`, at);
     const leaf = leafOf(item);
-    if (item.t !== 'obj' || !leaf || leaf === 'menu') {
-      return wrong('contents', `each part to be one of words, ${MAY}${leaf === 'menu' ? ', and no menu' : ''}`, eg);
+    if (item.t !== 'obj' || !leaf || leaf === 'plant') {
+      return wrong(
+        'contents',
+        `each part to be one of words, ${MAY}${leaf === 'plant' ? ', and no plant that opens' : ''}`,
+        eg,
+      );
     }
     const name = nameOf(item, at);
     const part = givenBy(item, leaf, name ?? `part ${i + 1}`, `${path}: ${name ?? `part ${i + 1}`}`, at) as Part;
@@ -3617,12 +3857,20 @@ function settingsOf(v: Obj, leaf: keyof typeof SETTINGS, at: Span, wrong: Return
   return Object.fromEntries(all);
 }
 /** what a leaf gives, by its form */
-function givenBy(item: Obj, leaf: (typeof LEAVES)[number] | 'change', name: string, path: string, at: Span): Given {
+function givenBy(
+  item: Obj,
+  leaf: (typeof LEAVES)[number] | 'change' | 'plant',
+  name: string,
+  path: string,
+  at: Span,
+  /** the way a plant that opens sets out: up from the ground, and from a leaf the way that went */
+  toward: Place = { t: 'place', x: 0, z: 0, h: 1 },
+): Given {
   const own = wrongIn(item, leaf, path, at);
   const duration = lookup(item, 'duration')?.expr ? secondsOf(item, 'duration', at, own) : undefined;
   const lasts = duration === undefined ? {} : { duration };
   if (leaf === 'change') return { change: changeOf(item, at, own), ...lasts };
-  if (leaf === 'menu') return { menu: menuOf(item, path, at) };
+  if (leaf === 'plant') return { plant: openingOf(item, path, at, toward) };
   if (leaf === 'score') return { score: scoreOf(item, path, at, own) };
   if (leaf === 'attending') {
     const written = given(item, 'on', at);
@@ -3709,7 +3957,7 @@ function listed(
       const problem = `The leaf "${name}" names a ${what} that stands nowhere in the world.`;
       return fail('type-mismatch', at, problem, `Write ${write}.`);
     };
-    if ('menu' in leaf) listed(leaf.menu, views, people, sky, at);
+    if ('plant' in leaf) listed(leavesOn(leaf.plant), views, people, sky, at);
     if ('score' in leaf) listed(leaf.score.contents, views, people, sky, at);
     if ('change' in leaf) {
       changed(leaf.change, name, people, sky, at);
@@ -3846,7 +4094,7 @@ export function readLine(scene: Obj, now: Weather, line: string): Leaf | Additio
     const adds = v.t === 'obj' && !changes && additionOf(v, said, said.span);
     if (adds) return adds;
     const leaf = leafOf(v);
-    if (v.t !== 'obj' || !leaf || leaf === 'menu') {
+    if (v.t !== 'obj' || !leaf || leaf === 'plant') {
       return fail(
         'type-mismatch',
         said.span,
@@ -3856,7 +4104,7 @@ export function readLine(scene: Obj, now: Weather, line: string): Leaf | Additio
     }
     const name = nameOf(v, said.span) ?? madeFrom(said) ?? leaf;
     const one = { name, ...givenBy(v, leaf, name, 'line', said.span) };
-    // (a menu's views are the page's too; a line may look anywhere)
+    // (the views on a plant's leaves are the page's too; a line may look anywhere)
     listed([one], null, world.people, world.sky, said.span);
     for (const [i, its] of world.rounds.entries())
       for (const { pose } of posesIn(one, i)) if (!its.includes(pose)) noWay(said.span)(pose, its);

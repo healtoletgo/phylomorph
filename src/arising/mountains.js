@@ -367,7 +367,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     const trees = picturedTrees();
     await waitFor('the practice layers', layers.after(scene), 60);
     // (made before they are asked for, so that a first touch doesn't wait for their programs)
-    const menus = world.forms.filter((/** @type {any} */ one) => one.touched.menu && answers.oneOf(one));
+    const menus = world.forms.filter((/** @type {any} */ one) => one.touched.plant && answers.oneOf(one));
     await waitFor(
       'the menus',
       Promise.all(menus.map((/** @type {any} */ one) => layers.opens(one, answers.oneOf(one), scene))),

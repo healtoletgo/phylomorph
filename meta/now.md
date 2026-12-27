@@ -7,8 +7,10 @@
 ## Next: `menu` becomes a plant (Shawn, 27 December: yes)
 
 `seed` is gone and published ([`no-seed.md`](design/no-seed.md)). The next cut is designed in [`menu-is-a-plant.md`](design/menu-is-a-plant.md). Orin
-accepted it with changes (at its end; they win). Cut 0 is live: the stem's layout is only in `growth.js`. **Next is cut 1,** not begun.
-After it: cut 2 there, then the other names in `LEAVES` and `THINGS` (`eval.ts`).
+accepted it with changes (at its end; they win). **Cuts 0 and 1 are live:** a menu is a plant in the library, any plant of strands and `"broad leaf"`
+shoots opens at a touch, and the evaluator has no `menu`. **Next is cut 2,** not begun: words and touch on a plant that stands, and one reading of a
+plant in `eval.ts` where there are now two (`piecesFrom`, `openingOf`). See “Cut 1, as built” there. Not looked at yet: the menu by night and on a phone.
+After it: the other names in `LEAVES` and `THINGS` (`eval.ts`).
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.
@@ -17,7 +19,7 @@ since `bf1fedfe`, and a body of one's own.
 
 [`clearing-and-tour.md`](design/clearing-and-tour.md): steps 1 (one breath), 2 (the clearing) and 5 (the tour, third cut, `score-as-film.md`) are live.
 
-- **Step 3, no more `seed`:** the form is gone. Left: `menu`, above.
+- **Step 3, no more `seed`:** the form is gone. Left: `menu` on what stands, above.
 - **Step 4, how thoughts look.** The tour has captions; the design isn't settled.
 - **The rest of the unification:** the end of that page. Also `painted-waves.md`, `grasses.md`, `meadow.md`, `glow-and-lines.md`.
 - **To mend, needing no choice:** sound that stops without a word (`sounds.js`); a person who stands still if `motion.bin` fails; no

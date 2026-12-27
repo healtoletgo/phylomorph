@@ -8,7 +8,7 @@ import type { Stretch } from '../src/arising/playback.ts';
 // @ts-expect-error (the same)
 import { clockOf } from '../src/arising/score.js';
 import type { Leaf } from '../src/language/eval.ts';
-import { begunIn, posesIn } from '../src/language/rounds.ts';
+import { begunIn, leavesOn, posesIn } from '../src/language/rounds.ts';
 
 /** Whether a person has the time to come to each pose a score gives them before it gives the next: a rehearsal of two
  * rounds tells. One who has not would fall further behind with every round. */
@@ -35,7 +35,7 @@ export function rehearse(
 }
 /** A leaf as it is, once every score in it is known to play. */
 export function forPage(leaf: Leaf): Leaf {
-  if ('menu' in leaf) leaf.menu.forEach(forPage);
+  if ('plant' in leaf) leavesOn(leaf.plant).forEach(forPage);
   if ('score' in leaf) clockOf(leaf, lengthOf);
   return leaf;
 }

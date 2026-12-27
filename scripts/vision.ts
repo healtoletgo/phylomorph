@@ -113,7 +113,7 @@ const UNPREPARED = [
   ['moon', 'ocean'],
   ['words { text = "rain" }', 'weather'],
 ];
-const MENU = 'menu { name = "Becoming"; contents = [';
+const MENU = 'menu { name = "Becoming"; leaves = [';
 if (ESTUARY.split(MENU).length !== 2) fail(`the estuary has no single place that begins ${MENU}`);
 const becomes = UNPREPARED.filter(
   ([from, to]) =>

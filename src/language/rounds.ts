@@ -1,6 +1,6 @@
 // The poses a scene's scores give a person, in turn: what their moves are solved for when the scene is built, and
 // the only poses a line can give them (meta/design/changes.md).
-import type { Leaf, Part } from './eval.ts';
+import type { Leaf, Opening, Part } from './eval.ts';
 
 /** a pose a score gives, and the seconds until the next it gives */
 export interface Given {
@@ -49,9 +49,11 @@ export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf
   return all;
 }
 
-/** Every leaf that can be begun, those on menus too. */
+/** What the leaves of a plant that opens do. */
+export const leavesOn = ({ shoots }: Opening): Leaf[] => shoots.flatMap(({ touched }) => (touched ? [touched] : []));
+/** Every leaf that can be begun, those on plants that open too. */
 export const begunIn = (leaves: readonly Leaf[]): Leaf[] =>
-  leaves.flatMap((one) => ('menu' in one ? begunIn(one.menu) : [one]));
+  leaves.flatMap((one) => ('plant' in one ? begunIn(leavesOn(one.plant)) : [one]));
 
 /**
  * The round a person goes: the longest that any of these leaves gives them, from the pose they open in. `other` is

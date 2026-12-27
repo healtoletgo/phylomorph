@@ -9,6 +9,8 @@ const read = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 
 const prelude = read('language/prelude.form');
 /** what a touch of a form of the world does */
 const touchOf = (world, path) => world.forms.find((one) => one.path === path).touched;
+/** what the leaves of the plant a touch opens do */
+const onIt = (touched) => touched.plant.shoots.map((one) => one.touched);
 /** a small world one of whose stones has this leaf */
 const withLeaf = (leaf, how = '', more = '') =>
   worldOf(
@@ -25,7 +27,7 @@ const withLeaf = (leaf, how = '', more = '') =>
         part sky = sky
         part ocean = ocean { level = 0m }
         part someone = person { where = @N/15m; ${how} }
-        part opener = rock { where = @N/6m; height = 15cm; width = 40cm; touched = menu { contents = [${leaf}] } }
+        part opener = rock { where = @N/6m; height = 15cm; width = 40cm; touched = menu { leaves = [${leaf}] } }
         ${more}
       }`,
       {},
@@ -78,7 +80,7 @@ test('anything with a place can become another thing', () => {
     part a = rock { where = @N/12m; height = 1m; width = 2m }
     part b = rock { where = @E/20m; height = 2m; width = 3m } }`;
   const world = withLeaf('becoming { name = "A"; from = pair; to = ocean }', '', rocks);
-  assert.deepEqual(touchOf(world, 'opener').menu[0].becoming, {
+  assert.deepEqual(onIt(touchOf(world, 'opener'))[0].becoming, {
     from: {
       shown: [
         { x: 0, z: -12, r: 1, on: 1 },
@@ -123,13 +125,13 @@ test('an object with a place carries its parts', () => {
   const carried = (all) => all.filter(({ form }) => form !== 'opener');
   assert.deepEqual(places(carried(rocks)), [...here, ...there]);
   assert.equal(new Set(rocks.map((one) => one.number)).size, 5, 'each rock has a seed of its own');
-  const { from, to } = touchOf(world, 'opener').menu[0].becoming;
+  const { from, to } = onIt(touchOf(world, 'opener'))[0].becoming;
   assert.deepEqual([places(to.shown), places(from.shown)], [here, there]);
   // a group inside goes along, and a carried part named on its own is where it stands
   const nested = `part far = object { input where: Place = @N/100m
     part group = object { part a = rock { where = @E/2m; height = 1m; width = 2m } } }`;
   const deep = withLeaf('becoming { name = "A"; from = far.group.a; to = far.group }', '', nested);
-  const { from: a, to: group } = touchOf(deep, 'opener').menu[0].becoming;
+  const { from: a, to: group } = onIt(touchOf(deep, 'opener'))[0].becoming;
   for (const all of [carried(deep.rocks), a.shown, group.shown]) assert.deepEqual(places(all), [[2, -100]]);
   const wrongly = (part, says) => assert.throws(() => withLeaf('bell { name = "B" }', '', part), says);
   const pin = 'object { input where: Place = @N/3m/2m }';
@@ -203,10 +205,12 @@ test('a sky, a look and a walking say what they need', () => {
   refused('heart { name = "A"; coherence = 2 }', /coherence from 0 to 1/);
 });
 test('any form that gives one of the world’s values changes it, whoever wrote the form', () => {
-  const [leaf] = touchOf(
-    withLeaf('object { input name: Text = "Dusk"; input hour: Number = 19; input mist: Number = 0.5 }'),
-    'opener',
-  ).menu;
+  const [leaf] = onIt(
+    touchOf(
+      withLeaf('object { input name: Text = "Dusk"; input hour: Number = 19; input mist: Number = 0.5 }'),
+      'opener',
+    ),
+  );
   assert.deepEqual(leaf, { name: 'Dusk', change: { hour: 19, mist: 0.5 } });
   refused('object { input name: Text = "Dusk"; input hour: Number = 25 }', /hour from 0 to 24/);
   refused(
@@ -219,13 +223,15 @@ test('a score plays leaves, over and over, and never a menu', () => {
   refused('score { name = "A"; contents = [] }', /one leaf or more/);
   refused('score { contents = [bell {}] }', /a name for each leaf/);
   refused('score { name = "A"; contents = [bell {}]; repeat = 0 }', /"repeat" to be a whole number/);
-  refused('score { name = "A"; contents = [menu { name = "B"; contents = [bell { name = "C" }] }] }', /and no menu/);
+  refused(
+    'score { name = "A"; contents = [menu { name = "B"; leaves = [bell { name = "C" }] }] }',
+    /and no plant that opens/,
+  );
   refused('score { name = "A"; contents = [silence {}] }', /duration/);
   refused('score { name = "A"; contents = [view { pan = 3°; tilt = 0°; fov = 20° }] }', /does not list/);
-  const [leaf] = touchOf(
-    withLeaf('score { name = "A"; repeat = forever; contents = [north, bell {}] }'),
-    'opener',
-  ).menu;
+  const [leaf] = onIt(
+    touchOf(withLeaf('score { name = "A"; repeat = forever; contents = [north, bell {}] }'), 'opener'),
+  );
   assert.deepEqual(leaf, {
     name: 'A',
     score: {
@@ -283,8 +289,8 @@ test('whatever stands may answer a touch, with one leaf', () => {
   const one = withLeaf('bell { name = "A" }', '', rock('bell {}'));
   assert.equal(one.rocks.filter(({ form }) => form === 'b').length, 1);
   assert.deepEqual(touchOf(one, 'b'), { name: 'b', bell: { pitch: 1 } });
-  const world = withLeaf('bell { name = "A" }', 'touched = menu { contents = [north] }');
-  assert.deepEqual(touchOf(world, 'someone').menu, [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }]);
+  const world = withLeaf('bell { name = "A" }', 'touched = menu { leaves = [north] }');
+  assert.deepEqual(onIt(touchOf(world, 'someone')), [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }]);
   const no = (more, says) =>
     assert.throws(
       () => withLeaf('bell { name = "A" }', '', more),
@@ -296,15 +302,15 @@ test('whatever stands may answer a touch, with one leaf', () => {
     name: 'someone',
     change: { poses: { 0: 'tree' } },
   });
-  no(rock('ocean'), /needs touched to be a menu, or one of/);
-  no(rock('menu { contents = [] }'), /one leaf or more/);
-  no(rock('menu { contents = [bell {}] }'), /a name for each leaf/);
+  no(rock('ocean'), /needs touched to be a plant that opens, such as a menu, or one of/);
+  no(rock('menu { leaves = [] }'), /one leaf or more/);
+  no(rock('menu { leaves = [bell {}] }'), /a name for each leaf/);
   no(
     'part some = population { of = rock { height = 1m; width = 1m; touched = bell {} }; where = within(@N/20m, 5m); spacing = 2m }',
     /nothing touched in it/,
   );
   no(
-    'part s = rock { where = @N/9m; height = 15cm; width = 40cm; touched = menu { contents = [weather { name = "A"; mist = 3 }] } }',
+    'part s = rock { where = @N/9m; height = 15cm; width = 40cm; touched = menu { leaves = [weather { name = "A"; mist = 3 }] } }',
     /mist from 0 to 1/,
   );
 });

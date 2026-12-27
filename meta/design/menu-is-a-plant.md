@@ -2,7 +2,7 @@
 
 *Shawn, 27 December 2026, on removing the forms the evaluator knows by name: yes to `menu` next. It follows [no-seed.md](no-seed.md), and is step 3
 of [clearing-and-tour.md](clearing-and-tour.md). Status: accepted by Orin with changes, which are at the end and win over what
-is above them. Cut 0 is built.*
+is above them. Cuts 0 and 1 are built; cut 2 is not.*
 
 ## Today
 
@@ -69,7 +69,19 @@ let menu = plant {
 
 A birch's own small leaves are too small to read, so cut 2's test puts a `"broad leaf"` on the birch.
 
-## Where cut 1 begins
+## Cut 1, as built
+
+- **A place answers for its parts:** `p.bearing`, `p.distance` and `p.height`, for the layout needs to know which way `toward` goes. Orin accepted it with
+  changes: no height, and no bearing at no distance, are refused and never 0. The bearing of a place whose numbers are still open is refused by name.
+- **It is laid out facing south and turned whole toward the Eye** (`openingOf` in `eval.ts`), so a written `facing` is refused for now.
+- **What grows from a shoot's own leaf goes the way that leaf went,** which on the inner side is back over the first stem. It used to go on outward. No
+  scene has a menu three deep.
+- **It cost lines:** the evaluator grew by about 245, `growth.js` and `menu.js` shrank by 17. The evaluator now reads a plant twice, once to be drawn by
+  `plants.js` and once to open. Cut 2 has to make those one, or the last “done when” isn't met.
+- **Compared:** the buttons over the stone's menu and Places are within 12 pixels of where they were, all but one (15). A plant with a leaning
+  stem and two leaves, typed into the page, opened, and a menu grew from its leaf. Not looked at: night, a phone.
+
+## Where cut 1 began
 
 - **Evaluator** (`eval.ts`): `piecesFrom` gives the pen numbers only, so `text` and `touched` go in a table beside `matters`, with an index in
   `pen.shoot`. `toward` is a place: three open numbers put together as `slope` is, in `madeOf`. `touchedIn`, `menuOf`, `givenBy` and `LEAVES` change.

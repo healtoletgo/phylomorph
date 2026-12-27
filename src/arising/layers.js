@@ -7,7 +7,6 @@ import { createBell } from './bell.js';
 import { createBreathing } from './breathing.js';
 import { createClouds } from './clouds.js';
 import { createFalling } from './falling.js';
-import { LOW } from './growth.js';
 import { createHalos } from './halos.js';
 import { createLook } from './look.js';
 import { createMenu } from './menu.js';
@@ -85,7 +84,7 @@ export function createLayers(target, gone) {
     if (far < 0.5)
       throw new Error('It stands where you are, with no room for a plant before it. Place it 1 m away or more.');
     // (out of what is lower than its first leaf; before a trunk, not before its crown)
-    const low = thing.height < LOW;
+    const low = thing.height < Math.min(...touched.plant.shoots.map(({ at }) => at[1]));
     const out = low ? 0 : Math.min(0.6 * (thing.trunkWidth ? 0.1 * thing.height : (thing.width ?? 0)) + 0.3, far / 2);
     const foot = { x: x * (1 - out / far), z: z * (1 - out / far), touched };
     const plant = await createMenu(target.light, scene, foot);

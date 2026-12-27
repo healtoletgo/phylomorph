@@ -254,6 +254,10 @@ let plant = object {
   input width: Length = 0.5 * height
   input number: Number
   input finest: Length
+  // where it opens at a touch: the bearing it faces, toward the Eye, and the way it sets out: up from the ground, and
+  // from a leaf the way that leaf went
+  input facing: Angle
+  input toward: Place = place(0°, 0m, 1m)
   // from the ground to the lowest of its crown, for its shade; and its shape: 0 round, 1 a cone, fullest low down
   input crownBase: Length = 0m
   input crownTaper: Number = 0
@@ -312,7 +316,8 @@ let strand = object {
   input spreads: Bool = false
   input contents: List = []
 }
-// A picture of a tuft of leaves, from `where`, reaching `toward`: "needles", "leaves", "sprays" or "small leaves". It
+// A picture of a tuft of leaves, from `where`, reaching `toward`: "needles", "leaves", "sprays" or "small leaves"; or
+// one "broad leaf", which only a plant that opens at a touch has yet. It
 // is lit as a part of something round: `outward` is where it is in that, 0 at its middle and 1 m at its outside.
 let shoot = object {
   input where: Place
@@ -322,6 +327,8 @@ let shoot = object {
   input picture: Text = "needles"
   input outward: Place = place(0°, 0m, 0.8m)
   input starts: Length = 0m
+  // what is written on it
+  input text: Text
 }
 
 let needleMatter = matter {
@@ -1098,11 +1105,45 @@ let breathing = object {
   input inhale: Time = 4s
   input exhale: Time = 6s
 }
-// A menu: a leaf that opens. A stem grows from what was touched, with these leaves, each with a name;
-// one that is a menu itself grows a shoot.
-let menu = object {
+// A menu: a plant that a touch opens. A stem grows from what was touched, with a leaf to its right and its left by
+// turns for each of these, with its name written on it. One that is a plant itself grows from its leaf: out the way
+// the leaf went, and up clear of the leaves on both.
+let menu = plant {
   input name: Text
-  input contents: List
+  input leaves: List
+  let out = toward.distance > 0.5 * toward.height
+  let first = if out then 1.35m else 27cm
+  let last = first + 19cm * (count(leaves) - 1) + 6cm
+  let foot = if out then 0m else -3cm
+  let thick = if out then [17mm, 10mm] else [27mm, 11mm]
+  // it strays a little as it rises, to the right and toward the Eye
+  let stray = (h) => (place(facing - 90°, 5cm * (cos(132° * (h / 1m) - 50°) - cos(50°)), 0m)
+    + place(facing, 3cm * (cos(97° * (h / 1m) - 77°) - cos(77°)), 0m))
+  let runs = (s) => object {
+    let turned = 90° * low([1, s / 1.3m])
+    let far = 1.14m * cos(90° - turned) / toward.distance
+    let up = 34cm * (1 - cos(turned)) + high([0m, s - 1.3m])
+    output at: Place = toward * far + place(0°, 0m, up - toward.height * far) + stray(up)
+  }.at
+  let at = (s) => if out then runs(s) else place(0°, 0m, s) + stray(s)
+  contents = [strand {
+    through = each(29, (i) => {
+      where = at(foot + (last - foot) * i / 28)
+      width = thick[0] + (thick[1] - thick[0]) * i / 28
+    })
+    contents = each(count(leaves), (i) => shoot {
+      let own = (n) => random(number, i, n)
+      let side = facing - 90° + 360° * fraction(i / 2)
+      let lift = 20.6° + 5.7° * (own(1) - 0.5)
+      let turn = 17.2° * (own(2) - 0.35)
+      picture = "broad leaf"
+      where = at(first + 19cm * i)
+      toward = place(side, 1m * cos(lift) * cos(turn), 1m * cos(90° - lift)) + place(facing, 1m * cos(90° - turn), 0m)
+      length = 54cm * (0.94 + 0.12 * own(3))
+      text = leaves[i].name
+      touched = leaves[i]
+    })
+  }]
 }
 // A person: where they are, the bearing they face, the pose they are in, and their age in years, 1 to 90, which their
 // height follows. A score can give them another pose: someone { pose = "tree" }. where and facing are the pose's they
