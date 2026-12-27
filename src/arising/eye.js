@@ -11,7 +11,7 @@ const firstDay = Date.parse('1000-01-01');
 const lastDay = Date.parse('9999-12-31');
 const ranges = {
   latitude: ['Latitude', -90, 90, 0.1, 0.25],
-  pan: ['Direction', 0, 360, 0.1, 1],
+  pan: ['Direction', 0, 360, 0.1, NaN], // (gainOf)
   tilt: ['Tilt', -89, 89, 0.1, 0.25],
   fov: ['Zoom', 0.1, 360, 0.1, 0.006],
   date: ['Date', firstDay, lastDay, day, day / 4],
@@ -57,8 +57,14 @@ function valueAt(view, axis) {
   return view[axis];
 }
 
-function adjust(axis, view, delta) {
-  const [, min, max, step, gain] = ranges[axis];
+/** How much of it a pixel of its slider is. A turn of the compass is wider than the slider, so that no direction is on it
+ * twice. @param {string} axis @param {number} width the slider's, pixels */
+const gainOf = (axis, width) => (axis === 'pan' ? 360 / Math.max(720, 1.15 * width) : ranges[axis][4]);
+
+/** @param {string} axis @param {number} delta pixels @param {number} [width] the slider's */
+function adjust(axis, view, delta, width = 0) {
+  const [, min, max, step] = ranges[axis];
+  const gain = gainOf(axis, width);
   if (axis === 'hour') {
     const stamp = clamp(
       Date.parse(view.date) + Math.round((view.hour + delta * gain) / step) * step * (day / 24),
@@ -113,9 +119,12 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
   });
   function move(gesture, delta) {
     if (gesture.strip) {
-      const fov = gesture.strip.pull(gesture.view.fov, delta);
+      const now = current().fov;
+      const pulled = gesture.strip.pull(gesture.view.fov, delta);
+      // (only a drag goes into the red: a scroll stops at it, as it does on the view, or comes back out)
+      const fov = gesture.scrolls ? clamp(pulled, Math.min(detailField, now), Math.max(expansive, now)) : pulled;
       if (fov !== current().fov) update({ fov });
-    } else update(adjust(gesture.axis, gesture.view, delta));
+    } else update(adjust(gesture.axis, gesture.view, delta, ruler.clientWidth));
   }
   ruler.addEventListener(
     'wheel',
@@ -124,7 +133,7 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
       if (event.ctrlKey) return; // (a pinch)
       const axis = getMode();
       if (!scroll || scroll.axis !== axis || scroll.now !== current() || event.timeStamp - scroll.at > SCROLL_ENDS)
-        scroll = { axis, view: current(), delta: 0, strip: axis === 'fov' ? getStrip() : null };
+        scroll = { axis, scrolls: true, view: current(), delta: 0, strip: axis === 'fov' ? getStrip() : null };
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? ruler.clientWidth : 1;
       const along = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
       scroll.delta += along * unit;
@@ -135,6 +144,7 @@ function bindScrub(ruler, current, getMode, update, getStrip, momentum) {
       const [, min, max] = ranges[axis];
       const value = valueAt(scroll.now, axis);
       if ((axis === 'date' || axis === 'latitude' || axis === 'tilt') && (value <= min || value >= max)) scroll = null;
+      if (axis === 'fov' && (along < 0 ? value <= detailField : value >= expansive)) scroll = null;
     },
     { passive: false },
   );
@@ -226,7 +236,8 @@ const dayName = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', 
 
 // Locate the labels using the same pixels per unit as the drag gesture.
 function labels(axis, v, width) {
-  const [, min, max, , gain] = ranges[axis];
+  const [, min, max] = ranges[axis];
+  const gain = gainOf(axis, width);
   const value = valueAt(v, axis);
   const marks = [];
   function add(x, text, strong = false) {
@@ -267,9 +278,10 @@ function scaleStrip(ruler, getStrip) {
   let last = '';
   let origin = 0;
   return (axis, v, limit) => {
-    const [name, min, max, step, gain] = ranges[axis];
+    const [name, min, max, step] = ranges[axis];
     const value = valueAt(v, axis);
     const width = ruler.clientWidth;
+    const gain = gainOf(axis, width);
     const strip = axis === 'fov' ? getStrip() : null;
     const offset = strip ? strip.position(value) : value / gain;
     const key = [axis, width, v.lens, limit, strip ? 0 : Math.floor(offset / 60)].join('/');

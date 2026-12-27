@@ -272,10 +272,17 @@ function over(make: Maker, moment: Moment, sk: Skeleton, points: Points, by?: Fl
 }
 /** how far over the ground a point at rest is, moved by a blend of dual quaternions */
 function above(surface: Surface, sum: Float64Array, [px, py, pz]: V): number {
-  const [a, b, c, d, e, f, g, h] = sum as unknown as [number, number, number, number, number, number, number, number];
-  const size = Math.sqrt(a * a + b * b + c * c + d * d) || 1;
-  const [x, y, z, w] = [a / size, b / size, c / size, d / size];
-  const [dx, dy, dz, dw] = [e / size, f / size, g / size, h / size];
+  // (by index: unpacking a typed array walks an iterator, and this is asked for every point of the skin)
+  const at = (k: number): number => sum[k] as number;
+  const size = Math.sqrt(at(0) * at(0) + at(1) * at(1) + at(2) * at(2) + at(3) * at(3)) || 1;
+  const x = at(0) / size;
+  const y = at(1) / size;
+  const z = at(2) / size;
+  const w = at(3) / size;
+  const dx = at(4) / size;
+  const dy = at(5) / size;
+  const dz = at(6) / size;
+  const dw = at(7) / size;
   const tx = 2 * (y * pz - z * py);
   const ty = 2 * (z * px - x * pz);
   const tz = 2 * (x * py - y * px);

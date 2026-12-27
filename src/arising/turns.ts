@@ -23,10 +23,18 @@ export const qmul = (a: Q, b: Q): Q => [
   a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
 ];
 export const undo = (q: Q): Q => [-q[0], -q[1], -q[2], q[3]];
+/** (written out, as it is what a body's solving asks for most) */
 export const turned = (q: Q, v: V): V => {
-  const u: V = [q[0], q[1], q[2]];
-  const c = cross(u, v);
-  return plus(plus(v, c, 2 * q[3]), cross(u, c), 2);
+  const [x, y, z, w] = q;
+  const [a, b, c] = v;
+  const p = y * c - z * b;
+  const r = z * a - x * c;
+  const s = x * b - y * a;
+  return [
+    a + 2 * w * p + 2 * (y * s - z * r),
+    b + 2 * w * r + 2 * (z * p - x * s),
+    c + 2 * w * s + 2 * (x * r - y * p),
+  ];
 };
 const whole = (q: Q): Q => {
   const size = Math.hypot(...q) || 1;

@@ -23,7 +23,7 @@ rest of the unification. Build in this order, publishing after each:
 5. **The tour:** the third cut is live: one person, one evening, one loss, 91 s on a 9 s breath: `meta/design/score-as-film.md`. 
 
 **The person (Shawn, 27 December):** posture, light, cloth, skin and a longer exhale are live (`grounded.md`, “At rest”); he hasn't judged them. Stop
-there unless he asks. `npm run quick` takes 9.5 s of its 10: mend that next (`tests/moves*.test.js` are the slowest).
+there unless he asks. `npm run quick` takes 8 s of its 10, more on a busy machine (`tests/moves*.test.js` are the slowest).
 
 Then the unification goes on: what is left is at the end of that page. TypeScript is decided; the working Rust stays. Painted waves:
 `meta/design/painted-waves.md`; populations: `grasses.md`, `meadow.md`; matter and glow: `glow-and-lines.md`.

@@ -2507,7 +2507,9 @@ Language check
 
 ## The sliders' Now and Here (Shawn, 2026-12-27)
 
-The bar opens on the time. Two fingers scroll a slider as a drag moves it. What stands over a slider begins at its left end.
+The bar opens on the time. Two fingers scroll a slider as a drag moves it. On the zoom a scroll stops at the red,
+as it does on the view: only a drag goes in. A turn of the compass is always wider than its slider (720 pixels at least),
+so no direction is on it twice. What stands over a slider begins at its left end.
 
 A red dot marks where the person at the page really is: the day and the time by their own clock, and their latitude.
 While the slider is elsewhere, a link at the right end points the way, and pressing it slides there: **Now ›** on the time
