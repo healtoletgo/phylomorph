@@ -53,6 +53,8 @@ async function createShade({ device, shade, stats, pictureValues }, { own, bindi
     });
   const light = { format: /** @type {const} */ ('r8unorm') };
   const empty = device.createBindGroupLayout({ entries: [] });
+  // (it is bound though nothing is in it: Chrome 131 on Android draws nothing at all without it, where later ones don't mind)
+  const nothing = device.createBindGroup({ layout: empty, entries: [] });
   const [toPoint, toDisc, fall] = await Promise.all([
     pipeline(making, 'point_fs', [empty, own, read], light),
     pipeline(making, 'disc_fs', [empty, own, read], light),
@@ -122,6 +124,7 @@ async function createShade({ device, shade, stats, pictureValues }, { own, bindi
           pointView,
           toPoint,
           [
+            [0, nothing],
             [1, bindings],
             [2, fromBlank],
           ],
@@ -132,6 +135,7 @@ async function createShade({ device, shade, stats, pictureValues }, { own, bindi
           discView,
           toDisc,
           [
+            [0, nothing],
             [1, bindings],
             [2, fromPoint],
           ],
