@@ -77,7 +77,10 @@ const ANYWAY = 1.5;
  * not seen, and how much it was is returned. */
 export function believable(take: Take): { take: Take; out: Map<string, number> } {
   const out = new Map<string, number>();
-  const frames = take.frames.map((frame) => [...frame]);
+  const frames = take.frames.map((frame): (V | null)[] => frame.map((at) => at && ([...at] as V)));
+  const turnedOver = overturned(take, frames);
+  if (turnedOver) out.set('body', turnedOver);
+  for (const [limb, count] of flung(take, frames)) out.set(limb, count);
   for (const side of SIDES)
     for (const [what, root, joint, ends] of [
       ['foot', 'knee', 'ankle', ['toe', 'heel']],
@@ -113,4 +116,94 @@ export function believable(take: Take): { take: Take; out: Map<string, number> }
       });
     }
   return { take: { ...take, frames }, out };
+}
+
+/** the fastest a part of a limb turns, degrees a second: a hard kick or punch is near 2000 */
+const FLINGS = 2600;
+/** Take out the parts of limbs that go another way from one frame to the next than any limb can, and all beyond them, till they are
+ * back: seen from the side, a camera's model takes one leg for the other. */
+function flung(take: Take, frames: (V | null)[][]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const side of SIDES)
+    for (const chain of [
+      ['hip', 'knee', 'ankle', 'toe', 'heel'],
+      ['shoulder', 'elbow', 'wrist', 'knuckle.index', 'knuckle.little'],
+    ])
+      for (const joint of [1, 2]) {
+        const at = chain.map((name) => take.points.indexOf(`${name}.${side}` as Point));
+        const [a, b] = [at[joint - 1] as number, at[joint] as number];
+        if (a < 0 || b < 0) continue;
+        let last: { way: V; t: number } | null = null;
+        take.times.forEach((t, i) => {
+          const frame = frames[i] as (V | null)[];
+          const [p, q] = [frame[a], frame[b]];
+          if (!p || !q) return;
+          const way = unit(less(q, p));
+          if (last) {
+            const far = (Math.acos(Math.max(-1, Math.min(1, dot(way, last.way)))) * 180) / Math.PI;
+            const gone = t - last.t;
+            if (gone < ANYWAY && far > (take.times[i - 1] === last.t ? FLINGS * gone : BACK)) {
+              for (const k of at.slice(joint)) if (k >= 0) frame[k] = null;
+              const name = `${chain[joint]}.${side}`;
+              out.set(name, (out.get(name) ?? 0) + 1);
+              return;
+            }
+          }
+          last = { way, t };
+        });
+      }
+  return out;
+}
+/** the fastest a trunk turns, degrees a second: a skater's spin is near 1500 */
+const SPINS = 1500;
+/** Take out the frames whose trunk has turned over in one step, as a camera's model does when it takes left for right, till it is
+ * back; how many there were. */
+function overturned(take: Take, frames: (V | null)[][]): number {
+  const at = (name: Point) => take.points.indexOf(name);
+  const pairs = (['hip', 'shoulder'] as const).map((name) => [at(`${name}.L`), at(`${name}.R`)] as const);
+  if (pairs.some(([a, b]) => a < 0 || b < 0)) return 0;
+  let last: { ways: V[]; t: number } | null = null;
+  let count = 0;
+  take.times.forEach((t, i) => {
+    const frame = frames[i] as (V | null)[];
+    const ends = pairs.map(([a, b]) => [frame[a], frame[b]] as const);
+    if (!ends.every(([a, b]) => a && b)) return;
+    const ways = ends.map(([a, b]) => unit(less(a as V, b as V)));
+    if (last) {
+      const { ways: were, t: when } = last;
+      const far = Math.max(
+        ...ways.map((way, k) => (Math.acos(Math.max(-1, Math.min(1, dot(way, were[k] as V)))) * 180) / Math.PI),
+      );
+      const gone = t - when;
+      if (gone < ANYWAY && far > (take.times[i - 1] === when ? SPINS * gone : BACK)) {
+        frame.fill(null);
+        count++;
+        return;
+      }
+    }
+    last = { ways, t };
+  });
+  return count;
+}
+/** Points not seen for a moment, between two times at which they were: put on the line between. Longer gaps stay. */
+export function bridged(take: Take, most = 0.25): Take {
+  const frames = take.frames.map((frame) => [...frame]);
+  for (let k = 0; k < take.points.length; k++) {
+    let last = -1;
+    for (let i = 0; i < frames.length; i++) {
+      const now = frames[i]?.[k];
+      if (!now) continue;
+      const [from, to] = [take.times[last] ?? -Infinity, take.times[i] as number];
+      const was = frames[last]?.[k];
+      if (was && i - last > 1 && to - from <= most)
+        for (let j = last + 1; j < i; j++) {
+          const share = ((take.times[j] as number) - from) / (to - from);
+          (frames[j] as (V | null)[])[k] = [0, 1, 2].map(
+            (x) => (was[x] as number) * (1 - share) + (now[x] as number) * share,
+          ) as V;
+        }
+      last = i;
+    }
+  }
+  return { ...take, frames };
 }
