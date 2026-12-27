@@ -46,6 +46,14 @@ To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body
 
 `learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,798 moves ours are 5.1° from the person, all through the move, and two people doing the same are 12.7° apart. The plainest way, all parts together at one speed, is as near (4.6°), but its feet slide. What was learned helps most in karate (10.3° against 12.6°). How long a move takes is off by 1.7 times, as people differ in it that much, so the page has a pace to set.
 
+### Can it be told from a person?
+
+`learn` ends with a blind test ([tell.ts](tell.ts), [tell.py](tell.py)). Each of a person's moves is made again by us, from the same start to the same end. Both are turned into the same numbers: when each part moves, how round its path is, how smooth it goes, where the weight is, what the feet do. A classifier learns from some people which moves are ours, and is then asked about people it has not seen. 50% right means that it cannot tell.
+
+On 27 December 2026 it was right 98 times in 100. It tells one real person from another 68 times in 100, so that is the mark to come down to. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
+
+These numbers judge. A rule may be learned to mend what they show, but from the recordings, never by trying values until the classifier is fooled.
+
 ## The grounding study
 
 [Read the illustrated study](https://phylomorph.healtoletgo.com/movement/) · [Report source](../../design/movement/study.html) · [Measurements](results/)
