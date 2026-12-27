@@ -1,0 +1,72 @@
+# The movement library
+
+Shawn, 27 December 2026: import poses and movement sequences from video and from other people's motion capture, with a local
+page that captures from the webcam. Out of it comes a very large library, so that the body can be asked for any pose in it
+and goes there as a person would. What is repeated in many sources matters most: tai chi, yoga, karate and others.
+
+It follows [the study](../../design/movement/study.html). Everything here is offline, in `scripts/movement/`. The language
+gains no word: a pose is still `pose = "chair"`.
+
+## What stays on this machine
+
+Shawn's ruling of 4 December stands: recorded motion, and anything derived from it, is never committed or published. The
+tools are in the repository. Downloads and the library are in `.movement/`, which git ignores. Each recording keeps its
+source, its licence in the source's own words, its credit and its SHA-256, so that a later choice to publish some of them can be made
+from facts.
+
+## One path for every source
+
+```
+BVH, AMC, …, video file ─ read ─┐
+webcam ─────────────────────────┴→ take ─ retarget ─→ our body, moving ─ index ─→ library ─ route ─→ any pose
+```
+
+- **A take** is one recording, whatever it came from: where named points of a body were, at each time, y up. A point that was
+  not seen is `null`, never a guess. It is the only file kind between a source and everything else, so a new source needs one
+  reader and nothing more. It says how it knows its sizes: `measured` (motion capture, metres) or `estimated` (one camera,
+  whose scale and travel over the floor are the model's guess).
+- **Its points** are `head`, `nose`, `neck`, and, on each side, `ear`, `shoulder`, `elbow`, `wrist`, `knuckle.index`,
+  `knuckle.little`, `hip`, `knee`, `ankle`, `heel` and `toe`, written as the rig writes a side: `knee.L`. Two knuckles, because one
+  would lose which way the palm faces. Each reader says which of them it worked out and did not read.
+- **Retarget** turns a take into turns of our own rig's bones, in two steps. First each limb goes the way the performer's went, so
+  that a tall performer and a short one give the same pose. Then what touched, touches: soles, palms, seat, and hand to hand. It says
+  what each limb gave up for that. It is TypeScript, and the same code runs in Node over files and in the page on the webcam.
+- **Index** looks for holds, where the whole body is nearly still, and for the moves between them. A hold belongs to a pose when it
+  is near that pose's real example (not near another hold that is near it, so that near ones cannot chain) and has the
+  same contacts on the same sides. The example is one real hold, never an average. A pose counts the takes and people it was seen in.
+- **Route** takes the body from where it is to any pose in the library: along recorded moves where some start and end near enough,
+  bent to meet both ends; otherwise by a made move that shifts the weight and steps the feet that must move, one at a time. Where it
+  finds no believable way it says which two poses have none.
+
+## Names
+
+A pose has an id of its own; names are other ways to find it. It is called what its source calls it. A hold nobody
+named has only its take and time (`cmu 12_04 at 31.2 s`), and is never given a guessed name. A name that several shapes have lists
+them all and picks none.
+
+## Commands
+
+`node scripts/movement/movement.ts fetch | read | retarget | index | show`. `show` opens the page: the library, the body going
+to any pose in it, and the webcam.
+
+## What says it works
+
+- A known pose goes through take and fit and comes back: joint directions within a few degrees.
+- The same recording read from two formats gives the same take.
+- A recorded take fitted, against its own points: the error in degrees for each limb, in numbers, for each source.
+- Video against motion capture: how far apart the same pose is from the two kinds of source.
+- For ways between random pairs of poses: no joint jumps, a planted foot does not slide, nothing goes through the floor, and speeds
+  and accelerations stay in the range the recordings show.
+- Contacts, in centimetres: what touched in the take and does not on our body.
+
+The numbers cannot say that it moves like a person. Shawn's eye does.
+
+## Open
+
+Whether any of the library may be published, and so whether the published Eye can hold any of it, is Shawn's to say.
+
+## Orin's review, 27 December
+
+Accepted with seven changes, all taken above: contacts after directions, two knuckles, `measured` or `estimated`, the words
+`retarget` and `index` (`fit` was taken, `find` did two jobs), ids beside names, a route that can fail, and `refs/mocap/`. To come
+back to Orin: words for hand to hand and for lying on the back, which `bearing.ts` lacks.
