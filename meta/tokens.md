@@ -632,3 +632,7 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-27 | orin (Opus) | No more seed: the design, before it is built | 99,577 | vision |
 | 2026-12-27 | orin (Opus) | A menu is a plant: the design, before it is built | 122,312 | vision |
 | 2026-12-27 | orin (Opus) | Asking a place for its bearing, distance and height, before it is published | 45,441 | vision |
+| 2026-12-27 | orin (Opus) | The movement library: the design, before it is built | 64,380 | movement |
+| 2026-12-27 | general-purpose (Opus) | Which motion capture databases may be used, and how to fetch them | 138,747 | movement |
+| 2026-12-27 | general-purpose (Opus) | Which openly licensed videos show whole bodies moving | 133,732 | movement |
+| 2026-12-27 | builder (Sonnet) | The movement library's page: takes on our body, and the webcam | 142,042 | movement |

@@ -2,6 +2,7 @@
 import { fetchAll } from './fetch.ts';
 import { indexAll } from './index.ts';
 import { readAll } from './read.ts';
+import { show } from './show.ts';
 import { DATABASES, type Database } from './sources.ts';
 
 const databases: Record<string, Database> = DATABASES;
@@ -22,6 +23,10 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
   index: {
     does: 'find the poses that the takes share, and write the library',
     run: indexAll,
+  },
+  show: {
+    does: 'serve the library’s page to this machine: show [port]',
+    run: show,
   },
 };
 const [verb, ...rest] = process.argv.slice(2);

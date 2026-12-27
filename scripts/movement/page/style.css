@@ -1,0 +1,139 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: grid;
+  grid-template-columns: 17rem 1fr 20rem;
+  grid-template-rows: 100%;
+  background: #15181d;
+  color: #d8dce2;
+  font:
+    13px / 1.4 system-ui,
+    sans-serif;
+}
+aside,
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+h1 {
+  font-size: 15px;
+  margin: 0;
+}
+p {
+  margin: 0;
+  color: #9aa2ad;
+}
+#list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+#list h2 {
+  font-size: 12px;
+  margin: 10px 0 4px;
+  color: #9aa2ad;
+}
+#list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 3px 4px;
+}
+#list button[aria-current="true"] {
+  background: #33435a;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: #262b33;
+  border: 1px solid #3a414c;
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+#stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#times {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  color: #9aa2ad;
+  pointer-events: none;
+}
+#messages {
+  position: absolute;
+  top: 28px;
+  left: 10px;
+  right: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40%;
+  overflow: auto;
+}
+#messages li {
+  background: #5a2c2ce6;
+  border-radius: 4px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+}
+#messages li.note {
+  background: #2c3f5ae6;
+}
+#player {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+#player[hidden],
+[hidden] {
+  display: none;
+}
+#about {
+  grid-column: 1 / -1;
+  color: #9aa2ad;
+  max-height: 7em;
+  overflow: auto;
+}
+.picture {
+  position: relative;
+}
+video,
+#marks {
+  display: block;
+  width: 100%;
+}
+#marks {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+#camera {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
