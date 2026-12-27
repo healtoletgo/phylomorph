@@ -11,7 +11,7 @@ import type { Dim } from './ast.ts';
 import { DiagError } from './diagnostics.ts';
 import type { Bool, List, Num, Place, Value } from './eval.ts';
 import { FieldError } from './field.ts';
-import { hash3, STREAM } from './hash.ts';
+import { hash3, noiseAt, STREAM } from './hash.ts';
 
 /** each sum as a program has it: so nothing is called for one, in the middle of ten thousand plants */
 const SUMS = {
@@ -57,6 +57,7 @@ function sumOf(op: Sum): (...a: number[]) => number {
 export const WORK = {
   mix: (a: number, b: number) =>
     Number.isInteger(a) && Number.isInteger(b) ? hash3(a | 0, STREAM.TREE_SHAPE, b) : Number.NaN,
+  noise: noiseAt,
   share: (a: number) => (Number.isNaN(a) ? a : (a >>> 0) / 4294967296),
   sure: (a: number) => {
     if (Number.isNaN(a))
@@ -186,19 +187,26 @@ const line = (code: string, deep: number): string => {
   return name;
 };
 /** One sum: worked out if all it uses is known, else written down. */
-export function worked(op: Sum | 'mix' | 'share' | 'count', dim: Dim, ...of: Num[]): Num {
+export function worked(op: Sum | 'mix' | 'share' | 'count' | 'noise', dim: Dim, ...of: Num[]): Num {
   if (of.every((n) => n.code === undefined)) {
     const sum = op in WORK ? (WORK[op as 'mix'] as (...a: number[]) => number) : sumOf(op as Sum);
     const v = sum(...of.map((n) => n.v));
     if (Number.isNaN(v)) throw new FieldError(`${op} of ${of.map((n) => n.v).join(' and ')} is not a number`);
     return { t: 'num', v, dim };
   }
+  // (none of something is none, and none more is the same: so what lets no light by still says so when it is mixed)
+  const none = of.findIndex((n) => n.code === undefined && n.v === 0);
+  if (chip && of.length === 2 && none >= 0) {
+    const other = of[1 - none] as Num;
+    if (op === 'mul') return { t: 'num', v: 0, dim };
+    if (op === 'add' || (op === 'sub' && none === 1)) return other;
+  }
   const deep = Math.max(...of.map((n) => n.deep ?? 0));
-  if (chip && op in WORK)
+  if (chip && op in WORK && op !== 'noise')
     throw new FieldError('This is worked out on the graphics chip, where nothing is drawn by random or counted yet');
   const code =
     op in WORK
-      ? `w.${op}(${of.map(codeOf).join()})`
+      ? `${chip ? 'spotNoise' : `w.${op}`}(${of.map(codeOf).join()})`
       : ((chip && ON_CHIP[op as Sum]) || (SUMS[op as Sum] as (...a: string[]) => string))(...of.map(codeOf));
   return unknown(line(code, deep), dim, deep);
 }

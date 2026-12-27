@@ -37,6 +37,32 @@ export function colourSum(op: string, l: Value, r: Value): Color | undefined {
   if (number(l) && r.t === 'color' && op === '*') return colour(r.of.map((n) => worked(sum, 'none', l, n)));
   return undefined;
 }
+/** Two matters added or taken away, or one scaled by a number, part by part: so what mixes two numbers mixes two
+ * matters. A sum may be none that a thing can be of; that is asked where it is drawn. Undefined: neither. */
+export function matterSum(op: string, l: Value, r: Value): Matter | undefined {
+  const matters = [l, r].filter((v): v is Matter => v.t === 'matter');
+  const [a, b] = matters;
+  if (!a || !SUMS[op]) return undefined;
+  if (matters.some((m) => m.layers.length))
+    throw new FieldError('This is several matters, one on another, and a sum takes one alone');
+  const each = (sum: (of: 'color' | 'transmission', end: 0 | 1) => Color | undefined, roughness: number): Matter => ({
+    ...{ t: 'matter', roughness, layers: [] },
+    color: [sum('color', 0) as Color, sum('color', 1) as Color],
+    transmission: [sum('transmission', 0) as Color, sum('transmission', 1) as Color],
+  });
+  if (b) {
+    if (op !== '+' && op !== '-') return undefined;
+    const rough = op === '+' ? a.roughness + b.roughness : a.roughness - b.roughness;
+    return each((of, end) => colourSum(op, a[of][end], b[of][end]), rough);
+  }
+  const by = l === a ? r : l;
+  if (op !== '*' || by.t !== 'num' || by.dim !== 'none') return undefined;
+  if (by.code !== undefined && Math.abs(a.roughness) > 1e-9)
+    throw new FieldError(
+      "Two matters of different roughness can't be mixed from spot to spot yet: give both the same roughness",
+    );
+  return each((of, end) => colourSum('*', a[of][end], by), by.code === undefined ? a.roughness * by.v : 0);
+}
 /** A colour, if it is one that a thing can have: what isn't known yet is taken to be. */
 export function possible(c: Color): Color {
   const off = c.of.find((n) => n.code === undefined && (n.v < -1e-9 || n.v > 1 + 1e-9));

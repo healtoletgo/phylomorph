@@ -198,7 +198,7 @@ fn opened(shoot: f32, season: Season) -> f32 { return smoothstep(0.7 * shoot, 0.
 /** A shoot now: its phase, its plant's chance, how far up the plant it is and how tall that is, how much it faces up. */
 const SHOOT = /* wgsl */ `
 fn shootOf(matter: u32, shoot: f32, own: f32, up: f32, height: f32, faces: f32, season: Season) -> Painted {
-  let spot = Spot(up, faces, shoot, own, matters[matter].turns > 0.0, sheds(matter, shoot), 0.0, 0.0, 0.0);
+  let spot = Spot(up, faces, shoot, own, matters[matter].turns > 0.0, sheds(matter, shoot), 0.0, 0.0, 0.0, vec3f(0.0));
   return paintedAt(matter, height, spot, season);
 }`;
 
@@ -215,9 +215,11 @@ fn strandAt(tree: u32, matter: u32, x: f32, side: vec3f, axis: vec3f, toEye: vec
   let east = vec3f(1.0, 0.0, 0.0);
   let north_ = north + cross(lean, north) + less * cross(lean, cross(lean, north));
   let east_ = east + cross(lean, east) + less * cross(lean, cross(lean, east));
-  let around = degrees(atan2(dot(n, east_), dot(n, north_)));
+  let turn = atan2(dot(n, east_), dot(n, north_));
   let plant = plants[tree];
-  let spot = Spot(max(high, 0.0), n.y, 0.0, plant.own.x, false, false, around, wide, px);
+  // (as if it stood upright on the foot, so that what is on it goes with it in the wind)
+  let on = vec3f(0.5 * wide * sin(turn), max(high, 0.0), -0.5 * wide * cos(turn));
+  let spot = Spot(on.y, n.y, 0.0, plant.own.x, false, false, degrees(turn), wide, px, on);
   return paintedAt(matter, plant.height, spot, seasonNow()).tint;
 }`;
 

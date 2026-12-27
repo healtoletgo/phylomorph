@@ -90,7 +90,7 @@ const PROPERTIES: [group: string, rows: [name: string, marks: string][]][] = [
       ['Colour', 'yyyyycyyycpccn'],
       ['Roughness', 'yccyccycccnncn'],
       ['Light shining through', 'cyccccyyycnccn'],
-      ['Matter on top, such as snow', 'ccccpcccccnncn'],
+      ['Matter on top, such as snow', 'ypccpcccccnncn'],
       ['Glow', 'ccpccccccppcpn'],
       ['Glowing lines', 'ccpccccnccccpn'],
       ['A halo', 'ccpccccccpncpn'],

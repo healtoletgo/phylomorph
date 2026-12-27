@@ -219,6 +219,25 @@ let going = (bearing, rise, long) => place(bearing, 1m, 1m * rise) * (long / 1m 
 // the way.
 let between = (a, b, f) => a + (b - a) * f
 let bent = (a, bend, b, at, f) => if f < at then between(a, bend, f / at) else between(bend, b, (f - at) / (1 - at))
+// Cracks on a rock, a body or wood, for a matter that is a function of the spot: 1 on a net of lines so wide, whose
+// meshes are about `size` across, and 0 off them; each form has its own. A line under a pixel is as much fainter, and
+// a net under one is as bright all over as it is on the whole. `between(stone, gold, cracks(spot, 20cm, 6mm))` is gold
+// in the cracks of a stone: two matters, or colors, are mixed as two numbers are.
+let cracks = (spot, size, width) => object {
+  let own = spot.formChance
+  let hills = (at) => noiseAt(at, size, own) + 0.35 * noiseAt(at, size / 3, own + 0.5) - 0.675
+  // (how far off a line is: how far from the middle of the hills, over how steep they are there)
+  let here = hills(spot.where)
+  let step = size / 20
+  let rise = (by) => (hills(spot.where + by) - here) * 20
+  let square = (x) => x * x
+  let level = square(rise(place(90°, step))) + square(rise(place(180°, step)))
+  let steep = power(level + square(rise(place(0°, 0m, step))), 0.5)
+  let off = high([here, -here]) / high([steep, 0.3]) * size
+  let soft = high([0.3 * width, spot.finest])
+  let line = (1 - smoothstep(width / 2, width / 2 + soft, off)) * low([1, 2 * width / (width + spot.finest)])
+  output share: Number = between(line, low([1, 3 * width / size]), smoothstep(size / 8, size / 2, spot.finest))
+}.share
 // The part of a number that is over its whole
 let fraction = (x) => x - whole(x - 0.5)
 // Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. Its

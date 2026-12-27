@@ -139,3 +139,18 @@ vec4 vnoise3Grad(vec3 p, uint salt) {
 }
 #endif
 `;
+
+/** A smooth, uneven number, 0 to 1, at a place in steps of its size: value noise. The graphics chip has the same
+ * (spotNoise, src/arising/painted.ts). `seed`: which one, told apart to a 65536th. */
+export function noiseAt(x: number, y: number, z: number, seed: number): number {
+  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  const [u, v, w] = [x - i, y - j, z - k].map((f) => f * f * (3 - 2 * f)) as [number, number, number];
+  const salt = Math.imul(Math.floor(seed * 65536), 0x85ebca6b);
+  let all = 0;
+  for (let c = 0; c < 8; c++) {
+    const [a, b, d] = [c & 1, (c >> 1) & 1, c >> 2];
+    const share = (a ? u : 1 - u) * (b ? v : 1 - v) * (d ? w : 1 - w);
+    all += (share * (hash3(i + a, j + b, (k + d) ^ salt) >>> 8)) / 16777216;
+  }
+  return all;
+}

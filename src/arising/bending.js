@@ -197,7 +197,7 @@ struct Seen { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
   let over = up / one.middle.w;
   let low = smoothstep(-0.05, 0.35, over);
   let grain = 1.0 / max(1.0, one.how.z * 0.4);
-  let colour = solidAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, over * one.middle.w, facing.y, one.lean.z, pixelSize() * t);
+  let colour = solidAt(one.how.w, pow(one.colour.rgb, vec3f(2.2)), one.middle.w, vec3f(w.x - one.middle.x, over * one.middle.w, w.z - one.middle.z), facing.y, one.lean.z, pixelSize() * t);
   let place = (w + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * grain;
   let skin = rockSkin(colour, north(facing), place, slow, open, low, pixelSize() * t * grain, seed);
   var n = north(skin.facing);

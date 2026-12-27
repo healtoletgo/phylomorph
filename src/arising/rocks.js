@@ -252,6 +252,7 @@ struct Corner {
   @location(9) skin: vec3f,
   @location(10) past: f32,
   @location(11) @interpolate(flat) of_: vec3f,    // which program paints it, its own chance, how high it is
+  @location(12) on_: vec2f,                       // how far from the rock's middle, east and south
 }
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
 fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
@@ -266,6 +267,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   out.cleft_ = fract(face.w) / 0.99;
   out.colour = pow(stone.rgb, vec3f(2.2));
   out.of_ = vec3f(painted, size.z);
+  out.on_ = place.xz - size.xy;
   out.variance = 0.4 * (1.0 - exp(-stone.w * stone.w / 0.4));
   // Larger outcrops show broad seams at the same scale as the ridges in their baked shape.
   out.grain = 1.0 / max(1.0, size.w * 0.4);
@@ -286,7 +288,8 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   let low = smoothstep(-0.05, 0.35, p.over);
   let open = 1.0 - 0.55 * p.cleft_;
   let wet = mix(0.48, 1.0, smoothstep(0.025, 0.11 + 0.08 * p.slow, p.dry));
-  let stone = solidAt(p.of_.x, p.colour, p.of_.z, p.over * p.of_.z, normalize(p.facing).y, p.of_.y, pixel(p.at));
+  let on = vec3f(p.on_.x, p.over * p.of_.z, p.on_.y);
+  let stone = solidAt(p.of_.x, p.colour, p.of_.z, on, normalize(p.facing).y, p.of_.y, pixel(p.at));
   let skin = rockSkin(stone * wet, north(normalize(p.facing)), p.skin, p.slow, open, low, pixel(p.at) * p.grain, seed.x);
   var n = north(skin.facing);
   if (dot(n, v) < 0.02) { n = normalize(n + v * (0.02 - dot(n, v))); }

@@ -32,6 +32,7 @@ import {
   colourSum,
   endsOf,
   lightOf,
+  matterSum,
   partOf,
   possible,
   settled,
@@ -562,7 +563,7 @@ function arith(op: string, left: Value, right: Value, span: Span): Value {
   // places add as steps do: so far east, south and up
   if (l.t === 'place' && r.t === 'place' && (op === '+' || op === '-'))
     return stepped(op === '+' ? 'add' : 'sub', partsOf(l), partsOf(r));
-  const tint = colourSum(op, l, r);
+  const tint = colourSum(op, l, r) ?? ofLight(span, () => matterSum(op, l, r), MIXED);
   if (tint) return tint;
   if (l.t !== 'num' || r.t !== 'num')
     return fail(
@@ -645,13 +646,14 @@ function applied(f: Fn, args: Value[], at: Span): Value {
     deep--;
   }
 }
+const MIXED = 'Mix two matters of one roughness, with nothing lying on them.';
+const NOISE_EG = 'Write noiseAt(spot.where, 20cm, spot.formChance).';
 /** what is made of colours that a thing must be able to have */
-function ofLight<T>(span: Span, make: () => T): T {
+function ofLight<T>(span: Span, make: () => T, help = 'Give it another share of the light.'): T {
   try {
     return make();
   } catch (err) {
-    if (err instanceof FieldError)
-      return fail('bad-call', span, `${err.message}.`, 'Give it another share of the light.');
+    if (err instanceof FieldError) return fail('bad-call', span, `${err.message}.`, help);
     throw err;
   }
 }
@@ -1572,6 +1574,27 @@ const NATIVES: [string, Value][] = [
           'none',
           rest.reduce((h, n) => worked('mix', 'none', h, n), own),
         );
+      },
+    },
+  ],
+  // a smooth, uneven number, 0 to 1, at a place on a form: hills about so far apart, others for each seed
+  [
+    'noiseAt',
+    {
+      t: 'native',
+      name: 'noiseAt',
+      call(args, _spans, at) {
+        const [where, size, seed] = args;
+        if (args.length !== 3 || where?.t !== 'place' || size?.t !== 'num' || size.dim !== 'length')
+          return fail('bad-call', at, 'noiseAt takes a place, a length and a seed.', NOISE_EG);
+        if (seed?.t !== 'num' || seed.dim !== 'none') return fail('bad-call', at, 'Its seed is a number.', NOISE_EG);
+        if (size.code === undefined && !(size.v > 0)) return fail('bad-call', at, 'Its length is over 0.', NOISE_EG);
+        const [x, z, h] = partsOf(where).map((n) => worked('div', 'none', n ?? num(0, 'length'), size)) as [
+          Num,
+          Num,
+          Num,
+        ];
+        return worked('noise', 'none', x, h, z, seed);
       },
     },
   ],
@@ -2737,7 +2760,7 @@ function writtenOnce(
   return of;
 }
 /** what a spot says on what is solid */
-const SOLID = { height: 'length', upward: 'none', formChance: 'none', finest: 'length' } as const;
+const SOLID = { where: 'place', height: 'length', upward: 'none', formChance: 'none', finest: 'length' } as const;
 /** What a function of the spot can paint: what each is called and is part of, what a spot says there and its unit, the
  * one roughness it is drawn with (a rock, with its own), and how high it may stand in heights of its form: a rock's
  * rough top stands over the rock's own, as it is cut from a ball of 1.3 (rocks.js). */
@@ -2748,7 +2771,7 @@ const PAINTED = {
   },
   strand: {
     ...{ called: 'a strand', of: 'plant', roughness: 0.9, past: 1 },
-    spot: { height: 'length', upward: 'none', formChance: 'none', around: 'angle', width: 'length', finest: 'length' },
+    spot: { ...SOLID, around: 'angle', width: 'length' },
   },
   rock: {
     ...{ called: 'a rock', of: 'rock', roughness: null, past: 1.4 },
@@ -2764,12 +2787,15 @@ const PAINTED = {
   },
 } as const satisfies Record<
   string,
-  { called: string; of: string; roughness: number | null; past: number; spot: Record<string, Dim | 'bool'> }
+  { called: string; of: string; roughness: number | null; past: number; spot: Record<string, Dim | 'bool' | 'place'> }
 >;
 type Painted = keyof typeof PAINTED;
 type Tries = (height: number) => void;
 /** what a spot is tried with, where that isn't 0 to 1 */
 const FROM: Record<string, (level: number, height: number) => number> = {
+  'spot.place.x': (x, height) => height * (x - 0.5),
+  'spot.place.y': (x, height) => height * x,
+  'spot.place.z': (x, height) => height * (x - 0.5),
   'spot.height': (x, height) => height * x,
   'spot.upward': (x) => 2 * x - 1,
   'spot.around': (x) => 360 * x - 180,
@@ -2838,17 +2864,20 @@ function lookOf(
       };
       apart.set(one, new Map(Object.entries(its)));
       const shares = (of: string, all: string[]) => Object.fromEntries(all.map((n) => [n, give(`${of}.${n}`, 'none')]));
-      const says = Object.entries<Dim | 'bool'>(kind.spot).map(([n, dim]): [string, Value] => [
-        n,
-        dim === 'bool' ? yes(`spot.${n}`) : give(`spot.${n}`, dim),
-      ]);
+      const away = (k: string): Num => give(`spot.place.${k}`, 'length');
+      const says = Object.entries<Dim | 'bool' | 'place'>(kind.spot).map(([n, dim]): [string, Value] => {
+        if (dim === 'place') return [n, placed(away('x'), away('z'), away('y'))];
+        return [n, dim === 'bool' ? yes(`spot.${n}`) : give(`spot.${n}`, dim)];
+      });
       const spot = holding({
         ...Object.fromEntries(says),
+        breath: give('breathNow()', 'none'),
         season: holding(shares('season', ['young', 'turned', 'snow'])),
       });
       const v = read(o, name, at);
       const made = v.t === 'fn' ? settled(applied(v, [spot], at)) : v;
       const m = bareOf(on, name, made, at);
+      ofLight(at, () => [...m.color, ...m.transmission].forEach(possible)); // (a sum of matters may be none)
       const [color, lets] = ['color', 'transmission'].map((part) => partOf(m, part) as Color | Colors);
       if (on !== 'shoot') solidOf(on, m.transmission, at);
       roughness = m.roughness;

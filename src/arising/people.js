@@ -52,7 +52,7 @@ struct Corner {
   @location(2) open: f32,       // the share of the sky the rest of the body leaves
   @location(3) @interpolate(flat) what: f32,    // as Laid's facing.w
   @location(4) rest: vec4f,     // the way it faces at rest; w: a lip or a brow, as Laid's breath.w
-  @location(5) high: f32,       // how high it is at rest, metres: the same flesh has the same, however they move
+  @location(5) on: vec3f,       // where it is at rest, from their feet, metres: the same flesh has the same, however they move
 }
 @vertex fn person_vs(c: Laid) -> Corner {
   var out: Corner;
@@ -62,7 +62,7 @@ struct Corner {
   out.open = mix(c.leaves.w, c.goes.w, body.shapes.x);
   out.what = c.facing.w;
   out.rest = vec4f(c.facing.xyz, c.breath.w);
-  out.high = c.place.y;
+  out.on = c.place;
   out.clip = clipOf(out.at);
   return out;
 }
@@ -86,7 +86,7 @@ fn colouredAt(p: Corner) -> vec3f {
   let cloth = p.what < 0.0;
   let own = pow(select(person.skin.rgb, person.clothes.rgb, cloth), vec3f(2.2));
   let finest = pixelSize() * length(p.at);
-  let skin = solidAt(select(person.left.z, person.left.w, cloth), own, 0.0, p.high, normalize(p.facing).y, person.own.x, finest);
+  let skin = solidAt(select(person.left.z, person.left.w, cloth), own, 0.0, p.on, normalize(p.facing).y, person.own.x, finest);
   if cloth { return skin; }
   if p.what > 0.75 {
     let lips = mix(skin, skin * vec3f(0.72, 0.42, 0.42), max(p.rest.w, 0.0));

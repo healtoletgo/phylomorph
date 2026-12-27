@@ -17,15 +17,14 @@ Steps 0 and 1 of the changed plan (`meta/history/2026-12-26-lean-and-loud/README
 word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time limit on showing an added form. Keep the steps on `/forms/` true.
 
 **The trial is live (step 3):** what plants, rocks and people are of is said in the language, which writes the graphics code (`later.ts`; `meta/history/2026-12-26-lean-and-loud/trial.md`).
-**Shawn: simple ideas far before fewer lines, simplicity far before performance, common mechanisms by preference.**
 **TypeScript it is (Shawn, 2026-12-26):** the language, the page and the drawing. The Rust that works stays.
 Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
 one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
 Live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one: its rings run
-through grass as through water. A new build froze his phone; `builds.js` takes turns: 9 s, not 37.
-Step 3 has begun: **`population { of = poppy }`**, and of a grass, up to 4 of each,
+through grass as through water.
+**`population { of = poppy }`**, and of a grass, up to 4 of each,
 in the file or typed (`meta/design/grasses.md`). The meadow is one too, and `grass` is one tuft (`meta/design/meadow.md`).
-**His yes, 26 December, to all of these in order:** glow, lines, halo and matter on top, on every form; land; sky; water; people and seeds; delete the old. `damping` is left, by his word.
+**His yes, 26 December, to all of these in order:** glow, lines, halo and matter on top, on every form (`glow-and-lines.md`; cracks and mixed matters are in); land; sky; water; people and seeds; delete the old. `damping` is left, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
@@ -37,6 +36,7 @@ in the file or typed (`meta/design/grasses.md`). The meadow is one too, and `gra
 
 ## Waiting for Shawn
 
+- Is a matter written with named parts, `matter { color = …; glow = … }`? Orin and I say yes; glow waits for it.
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.
