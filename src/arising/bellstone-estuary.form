@@ -11,6 +11,11 @@ let riverValley = view { name = "River valley"; pan = 146°; tilt = -2°; fov = 
 let coastView = view { name = "Sweeping coast"; pan = 247.5°; tilt = -6°; fov = 48° }
 let refuge = view { name = "Woodland refuge"; pan = 332°; tilt = -6°; fov = 55° }
 let hillside = view { name = "Wooded hillside"; pan = 117°; tilt = 5°; fov = 38° }
+let inClearing = view { name = "The clearing"; pan = 10°; tilt = 0°; fov = 50° }
+let closeBy = view { name = "Someone, close by"; pan = 4.5°; tilt = -6°; fov = 19° }
+let nightSky = view { name = "The high sky"; pan = 243°; tilt = 17°; fov = 78° }
+let layered = view { name = "Layered mountains"; pan = 42°; tilt = 11°; fov = 32° }
+let boulder = view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov = 40° }
 let mossStone = matter { color = color(0.39, 0.055, 114°, 1); roughness = 0.89 }
 // a mushroom: a stem and a cap, each a height and how wide it is at each height
 let mushroom = object {
@@ -320,7 +325,7 @@ world {
     part inTheGrass = object {
       part fieldRock1 = rock { where = @355.5°/10.4m; height = 0.80m; width = 1.45m }
       part fieldRock2 = rock { where = @25.5°/8.7m; height = 0.42m; width = 0.95m }
-      part fieldRock3 = rock { where = @NNW.7155/7.8m; height = 0.49m; width = 1.07m }
+      part fieldRock3 = rock { where = @350.5°/8.4m; height = 0.49m; width = 1.07m }
       part fieldRock4 = rock { where = @N.6667/17.0m; height = 1.00m; width = 1.78m }
       part fieldRock5 = rock { where = @N.5427/19.9m; height = 0.66m; width = 0.96m }
       part fieldRock6 = rock { where = @N.2805/16.8m; height = 0.37m; width = 0.81m }
@@ -529,6 +534,7 @@ world {
   part opener = seed {
     where = @17°/7.7m
     touched = menu { contents = [
+      tour,
       menu { name = "Places"; contents = [summit, hillside, riverValley, coastView, refuge] },
       menu { name = "The day"; contents = [
         moment { name = "Dawn"; hour = 4.8 },
@@ -590,16 +596,41 @@ world {
     ] }
   }
 
+  // What Phylomorph can do, in a minute and a half: someone breathes and is seen into; a rock says a word; night comes
+  // with five moons, and they part into stars; dawn; the picture turns to ink; and with the bell all is as it was.
+  // (A first cut: no captions yet, and nothing of it touches the stone. meta/design/clearing-and-tour.md)
+  let still = (time) => silence { duration = time }
+  let tour = score { name = "The tour"; contents = [
+    // one breath: theirs, the stone's and the light's
+    look { style = "none" }, body { layers = [] }, sky { moons = 1 }, weather {}, moment { hour = 10 },
+    inClearing, bell {}, attending { on = [someone]; breaths = 1 },
+    // what is within them
+    body { layers = ["meridians", "chakras"] }, closeBy, still(8s), body { layers = [] },
+    // a rock becomes a word, and a rock again
+    inClearing, becoming { from = rocks.inTheGrass.fieldRock4; to = words { text = "here" } },
+    // the day goes down in one sweep, and five moons stand over the sea
+    moment { hour = 21.5 }, sky { moons = 5 }, nightSky, still(9s),
+    // they part into stars, and come home
+    inClearing, still(3s), becoming { from = someone; to = stars },
+    // the sun comes up through mist
+    sky { moons = 1 }, moment { hour = 5.6 }, weather { mist = 0.35 }, boulder, still(8s),
+    // the same mountains in ink, and back
+    weather {}, moment { hour = 10 }, layered, still(3s), look { style = "ink" }, still(5s), look { style = "none" },
+    inClearing, still(4s), bell {}] }
+
   // What is being played as it opens.
   playing = [yoga]
-  scores = [settling]
+  scores = [tour, settling]
 
   // Where the eye turns; these never move it.
   views = [
     view { name = "Framed saddle"; pan = 9°; tilt = 6.5°; fov = 40° },
+    inClearing,
+    closeBy,
+    nightSky,
     summit,
-    view { name = "Layered mountains"; pan = 42°; tilt = 11°; fov = 32° },
-    view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov = 40° },
+    layered,
+    boulder,
     view { name = "Rolling grass hills"; pan = 90°; tilt = 9°; fov = 30° },
     hillside,
     riverValley,

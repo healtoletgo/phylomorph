@@ -1,6 +1,6 @@
 # The clearing, the stone and the tour
 
-*Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Steps 1 and 2 are built, and the menu's list.
+*Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Steps 1 and 2 are built, the menu's list, and a first cut of the tour.
 “Asked” is his. “Suggested” is Claude's, and may be changed.*
 
 **The aim.** Arising is a beautiful place one enters, looks about in and touches a little. A tour, begun by choice, then shows that it
@@ -94,6 +94,17 @@ circle needn't be). It uses the meadow and the mountains, and ends with one know
 - Anyone can stop it at once, and touching or turning the view takes it back. The scene is then as they left it. With movement off, it
   says so and shows still moments.
 - Things of the camera don't zoom with the scene (his ruling, 26 December). No crossfades.
+
+**First cut, live 27 December,** in the words there were: `tour` in `bellstone-estuary.form`, about 90 s, first in the page's menu and on the
+stone's plant. One breath; meridians and chakras; a boulder becomes “here”; sunset and five moons over the sea; the person parts into stars;
+dawn in mist; ink; home, and the bell. Watched whole on film once, a frame each 2.5 s, 1000x640, by the lead only. What it lacks:
+
+- Captions (step 4), and anything of the stone, a touch, a plant that grows or a birch that lights up (step 3).
+- **The parting isn't seen:** `becoming` turns the view up to the stars before the person leaves. And 17 s of stars is too long;
+  its times are fixed in `lengths.js`.
+- Only two or three of the five moons are in the picture.
+- A leaf can only turn to a view the world lists, so its shots are named views (The clearing; Someone, close by; The high sky).
+- Not yet: its sound, movement turned off, stopping it half way, the phone's shape, and the time a frame takes.
 
 **Done when** it has been watched whole on film, by the lead and by a critic, with no pause or jump at any join, and it keeps up with
 the frame on the Mac. Shawn judges it on his iPhone.

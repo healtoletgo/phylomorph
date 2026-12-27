@@ -21,6 +21,9 @@
   "poses": ["lotus"],
   "views": [
     { "name": "Framed saddle", "pan": 9, "tilt": 6.5, "fov": 40 },
+    { "name": "The clearing", "pan": 10, "tilt": 0, "fov": 50 },
+    { "name": "Someone, close by", "pan": 4.5, "tilt": -6, "fov": 19 },
+    { "name": "The high sky", "pan": 243, "tilt": 17, "fov": 78 },
     { "name": "Single summit", "pan": 26, "tilt": 14, "fov": 24 },
     { "name": "Layered mountains", "pan": 42, "tilt": 11, "fov": 32 },
     { "name": "Boulder and mountain", "pan": 63, "tilt": 3, "fov": 40 },
@@ -55,6 +58,85 @@
       }
     ],
     "here": [
+      {
+        "name": "The tour",
+        "score": {
+          "contents": [
+            { "change": { "look": "none" } },
+            { "change": { "layers": [] } },
+            { "change": { "moons": 1 } },
+            {
+              "change": {
+                "cumulus": 0.28,
+                "windSpeed": 7.326819764473624,
+                "windFrom": 81.5,
+                "windGust": 0.75,
+                "visibility": 300,
+                "aurora": 0.45,
+                "mist": 0
+              }
+            },
+            { "change": { "hour": 10 } },
+            { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 } },
+            { "bell": {} },
+            { "attending": { "on": [{ "person": 0 }], "breaths": 1, "inhale": 4, "exhale": 6 } },
+            { "change": { "layers": ["meridians", "chakras"] } },
+            { "name": "Someone, close by", "change": { "pan": 4.5, "tilt": -6, "fov": 19 } },
+            { "silence": { "duration": 8 } },
+            { "change": { "layers": [] } },
+            { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 } },
+            {
+              "becoming": {
+                "from": { "shown": [{ "x": 4.4, "z": -16.42, "r": 0.89, "on": 1 }] },
+                "to": { "words": "here" }
+              }
+            },
+            { "change": { "hour": 21.5 } },
+            { "change": { "moons": 5 } },
+            { "name": "The high sky", "change": { "pan": 243, "tilt": 17, "fov": 78 } },
+            { "silence": { "duration": 9 } },
+            { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 } },
+            { "silence": { "duration": 3 } },
+            { "becoming": { "from": { "person": 0 }, "to": "stars" } },
+            { "change": { "moons": 1 } },
+            { "change": { "hour": 5.6 } },
+            {
+              "change": {
+                "cumulus": 0.28,
+                "windSpeed": 7.326819764473624,
+                "windFrom": 81.5,
+                "windGust": 0.75,
+                "visibility": 300,
+                "aurora": 0.45,
+                "mist": 0.35
+              }
+            },
+            { "name": "Boulder and mountain", "change": { "pan": 63, "tilt": 3, "fov": 40 } },
+            { "silence": { "duration": 8 } },
+            {
+              "change": {
+                "cumulus": 0.28,
+                "windSpeed": 7.326819764473624,
+                "windFrom": 81.5,
+                "windGust": 0.75,
+                "visibility": 300,
+                "aurora": 0.45,
+                "mist": 0
+              }
+            },
+            { "change": { "hour": 10 } },
+            { "name": "Layered mountains", "change": { "pan": 42, "tilt": 11, "fov": 32 } },
+            { "silence": { "duration": 3 } },
+            { "change": { "look": "ink" } },
+            { "silence": { "duration": 5 } },
+            { "change": { "look": "none" } },
+            { "name": "The clearing", "change": { "pan": 10, "tilt": 0, "fov": 50 } },
+            { "silence": { "duration": 4 } },
+            { "bell": {} }
+          ],
+          "repeat": 1
+        }
+      },
       {
         "name": "Settling",
         "score": {
