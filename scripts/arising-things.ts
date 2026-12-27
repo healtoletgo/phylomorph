@@ -6,6 +6,7 @@ import { formDrawn, plantDrawn, rockDrawn, wordsDrawn } from '../src/arising/dra
 import { WAVE_TILES, wavesOf } from '../src/arising/waves.ts';
 import type { WhitewaterStroke } from '../src/arising/whitewater.ts';
 import type { Grown, Person, Stir } from '../src/language/eval.ts';
+import { wornBy } from '../src/language/rounds.ts';
 import { type Cover, cover, heightOf } from './arising-cover.ts';
 import { world as w } from './arising-land.ts';
 import { forPage, rehearse } from './arising-leaves.ts';
@@ -48,7 +49,7 @@ export async function things(): Promise<{
   const water = (m: { color: readonly number[]; roughness: number; transmission: number }): Matter => ({
     ...{ colour: [...m.color], roughness: m.roughness, clear: m.transmission },
   });
-  const begun = [...w.scores.here, ...w.playing, ...w.forms.map((one) => one.touched)];
+  const begun = [...w.scores.here, ...w.playing, ...w.forms.map((one) => one.touched), ...wornBy(w.plants)];
   begun.forEach(forPage);
   const { shown, bin, motion, bodies } = people(w.people, await heightOf(), (i, moves) =>
     rehearse(begun, i, (w.people[i] as Person).round, moves.stretches),

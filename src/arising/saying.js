@@ -15,10 +15,11 @@ import { createParts, mistaken, short } from './saying-parts.js';
 import { clockOf } from './score.js';
 import { AIR, VALUES } from './values.js';
 
-/** A score that can't be played is the line's mistake, as it is the scene's when the page is built. @param {any} leaf */
+/** What a leaf leaves out when it is played. One that can't be played is the line's mistake, as it is the scene's when the page is built.
+ * @param {any} leaf @returns {string[]} */
 function playable(leaf) {
   try {
-    clockOf(leaf, lengthOf);
+    return clockOf(leaf, lengthOf).notes;
   } catch (error) {
     const start = { start: 0, end: 0, line: 1, col: 1 };
     const words = /** @type {Error} */ (error).message;
@@ -119,7 +120,7 @@ export async function createSaying({ reader, current, room, kept, show, motion, 
   }
   /** One that begins something: what the page does when it is pressed. @param {any} leaf @param {string} line */
   function other(leaf, line) {
-    if (leaf.score) playable(leaf);
+    const notes = playable(leaf);
     if (!play.can(leaf)) {
       const why = `Nothing here plays a ${kindOf(leaf)} yet: the scene may still be loading.`;
       answer(why, { wrong: true });
@@ -129,7 +130,7 @@ export async function createSaying({ reader, current, room, kept, show, motion, 
     const called = leaf.name ?? kindOf(leaf);
     const what = leaf.becoming
       ? `${called}: ${side(leaf.becoming.from, 'from', line)} becomes ${side(leaf.becoming.to, 'to', line)}.`
-      : `${called} began.`;
+      : [`${called} began.`, ...notes].join(' ');
     answer(why || what, { wrong: Boolean(why) });
     return why ? { began: null, why } : { began: leaf.name };
   }

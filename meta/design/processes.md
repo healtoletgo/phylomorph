@@ -135,7 +135,7 @@ The page's `view` loses the date, hour, weather and the rest to the scene's `sta
 - **Kinds.** A leaf is a state, something played (a practice, a silence, a passing, a score) or a shoot. Any but a shoot may be put in a score, repeated, listed and reused with `let`.
 - **Kernel.** Three prelude forms and a number, `forever`. One new mechanism: `scores`, a list the prelude may have as well as the world. The page loses several ways to start and stop for one.
 - **Second paths.** `bell { count = 3; interval = 12s }` and a repeated score would say one thing two ways, so the bell loses both. Breathing and walking keep `count`, because it shapes what is drawn: the circle's share and where the steps end. The page's `yaw` and `pitch` become the language's `pan` and `tilt` (Shawn, 2026-12-24).
-- **Holes left open, on purpose.** A score given a duration, and a silence that fills it (`"fill"` is kept for that); lengths by chance; speech and pictures as parts; two becomings at once; scores made on the page; processes kept over a reload.
+- **Holes left open, on purpose.** (A score given a duration, a silence that fills it, and as many times as fit came on 27 December: `leaves-made-of-less.md`.) Lengths by chance; speech and pictures as parts; two becomings at once; scores made on the page; processes kept over a reload.
 
 ## Build, each about 45 minutes and shippable
 

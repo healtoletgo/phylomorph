@@ -451,7 +451,7 @@ const inFull: Section[] = [
             'A plant whose leaves have words and answer a touch',
             'Any plant could be a menu. The menu becomes something you write and not something you are given.',
             'Names have to stay readable at any size, so its leaves turn to you, as no other leaf does.',
-            '<b>Done for what a touch opens, 27 December.</b> A plant that stands can’t have words on its leaves yet.',
+            '<b>Done, 27 December.</b> A birch can have words on its leaves too, that answer a touch.',
           ],
           [
             '<b>Rock, round thing, words, person, plant</b>',

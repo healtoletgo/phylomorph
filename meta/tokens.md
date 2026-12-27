@@ -636,3 +636,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-27 | general-purpose (Opus) | Which motion capture databases may be used, and how to fetch them | 138,747 | movement |
 | 2026-12-27 | general-purpose (Opus) | Which openly licensed videos show whole bodies moving | 133,732 | movement |
 | 2026-12-27 | builder (Sonnet) | The movement library's page: takes on our body, and the webcam | 142,042 | movement |
+| 2026-12-27 | orin (Opus) | A definition that includes what it replaces: before it is built | 47,495 | vision |
+| 2026-12-27 | orin (Opus) | Silence as an empty score: before it is built; overturned by Bell & Silence | 79,139 | vision |
+| 2026-12-27 | orin (Opus) | Time in scores, against Bell & Silence: before it is built | 126,084 | vision |

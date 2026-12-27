@@ -11,10 +11,12 @@ import { RING } from './ring.js';
 /** a limb no plant in sight has */
 export const NOBODY = 0xffffffff;
 
+/** a place or a way of Landfall's frame in the Eye's, and back */
+const TURNED = /* wgsl */ 'fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }';
 const PLANT = /* wgsl */ `
 struct Plant { foot: vec3f, height: f32, crown: vec4f, stem: vec4f, own: vec4f }   // the crown: its middle over the foot, its radii, the first of its matters; the stem: its radius, 1 if it is drawn, the share of its leaves that are out, how tall it has grown (1: all it will);
 // its own, by its number: its chance, where its bark begins, and what the bark's patches are drawn by
-fn turned(v: vec3f) -> vec3f { return vec3f(v.x, v.y, -v.z); }
+${TURNED}
 // how much of the light a metre of crown takes (a wide crown is thinner stuff than a narrow one)
 fn crownTakes(radii: vec3f) -> f32 { return min(0.5, 1.2 / radii.x); }
 // the metres of a crown (an ellipsoid: its radii) a ray from p, measured from the crown's middle, goes through
@@ -223,6 +225,36 @@ fn strandAt(tree: u32, matter: u32, x: f32, side: vec3f, axis: vec3f, toEye: vec
   return paintedAt(matter, plant.height, spot, seasonNow());
 }`;
 
+/** How the wind carries what is on a limb: given `limbs` and `swings`, by whatever draws it. */
+const CARRY = /* wgsl */ `
+// carries two points of one limb, a and b, as the wind w has its plant and the limb now
+fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, limb: i32, foot: vec3f, tall: f32, w: vec2f, number: f32) {
+  var high = vec2f((*a).y, (*b).y);
+  if limb >= 0 {
+    let l = limbs[limb];
+    let swing = swings[limb];
+    let long_ = l.w - 64.0 * floor(l.w / 64.0);
+    let r = *a - l.xyz;
+    let s = *b - l.xyz;
+    high = vec2f(swing.by.w);
+    *a += cross(swing.turn.xyz, r) * min(length(r) / long_, 1.5) + swing.by.xyz;
+    *b += cross(swing.turn.xyz, s) * min(length(s) / long_, 1.5) + swing.by.xyz;
+  }
+  let up = clamp((high - foot.y) / tall, vec2f(0.0), vec2f(1.0));
+  // the trunk: it gives to the wind and rocks in it, the taller the slower, a little across it too
+  let rock = clock() * 6.5 / sqrt(max(tall, 1.0)) + number;
+  let lean = (vec3f(w.x, 0.0, w.y) * (1.0 + 0.5 * sin(rock)) + vec3f(-w.y, 0.0, w.x) * 0.22 * sin(0.83 * rock + 1.7))
+    * 0.0055 * tall;
+  *a += lean * up.x * up.x;
+  *b += lean * up.y * up.y;
+}`;
+/** the same, for what is drawn on a limb and is no piece of a plant (menu.js), with the bindings it reads from the first on
+ * @param {number} first */
+export const HELD_WGSL = (first) => /* wgsl */ `${TURNED}${SWAY}
+@group(1) @binding(${first}) var<storage, read> limbs: array<vec4f>;
+@group(1) @binding(${first + 1}) var<storage, read> winds: array<vec2f>;
+@group(1) @binding(${first + 2}) var<storage, read> swings: array<Swing>;${CARRY}`;
+
 /** Lights every piece in view: `runs` says which (plants.js, visible). @param {number} count how many matters
  * @param {string[]} programs those they have */
 export const LIT_WGSL = (
@@ -248,27 +280,7 @@ fn unpacked(n: f32) -> vec3f {
   }
   return normalize(d);
 }
-// carries two points of one limb, a and b, as the wind w has its plant and the limb now
-fn carry(a: ptr<function, vec3f>, b: ptr<function, vec3f>, limb: i32, foot: vec3f, tall: f32, w: vec2f, number: f32) {
-  var high = vec2f((*a).y, (*b).y);
-  if limb >= 0 {
-    let l = limbs[limb];
-    let swing = swings[limb];
-    let long_ = l.w - 64.0 * floor(l.w / 64.0);
-    let r = *a - l.xyz;
-    let s = *b - l.xyz;
-    high = vec2f(swing.by.w);
-    *a += cross(swing.turn.xyz, r) * min(length(r) / long_, 1.5) + swing.by.xyz;
-    *b += cross(swing.turn.xyz, s) * min(length(s) / long_, 1.5) + swing.by.xyz;
-  }
-  let up = clamp((high - foot.y) / tall, vec2f(0.0), vec2f(1.0));
-  // the trunk: it gives to the wind and rocks in it, the taller the slower, a little across it too
-  let rock = clock() * 6.5 / sqrt(max(tall, 1.0)) + number;
-  let lean = (vec3f(w.x, 0.0, w.y) * (1.0 + 0.5 * sin(rock)) + vec3f(-w.y, 0.0, w.x) * 0.22 * sin(0.83 * rock + 1.7))
-    * 0.0055 * tall;
-  *a += lean * up.x * up.x;
-  *b += lean * up.y * up.y;
-}
+${CARRY}
 /** when a piece starts to grow and when it is done, as heights of its plant, 0 to 1 */
 fn bornAt(which: u32) -> vec2f { return vec2f(f32((which >> 5u) & 8191u), f32(which >> 18u)) / 8191.0; }
 // A plant grows from its tips (trees.ts, grownTo), and nothing moves: wood lengthens to where the tip has come, and

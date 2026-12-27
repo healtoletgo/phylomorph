@@ -51,11 +51,21 @@
       { "name": "A minute each second", "passing": { "rate": 60 } },
       { "name": "A day in a minute", "passing": { "rate": 1440 } },
       { "name": "Time running back", "passing": { "rate": -1000 } },
-      { "name": "Ten breaths", "breathing": { "count": 10, "inhale": 4, "exhale": 6 } },
+      {
+        "name": "Ten breaths",
+        "score": {
+          "contents": [
+            { "breath": { "inhale": 4, "exhale": 6 } },
+            { "circle": {} },
+            { "silence": { "duration": 100 } }
+          ],
+          "repeat": 1
+        }
+      },
       { "name": "The bell", "bell": { "pitch": 1 } },
       {
         "name": "A bell now and then",
-        "score": { "contents": [{ "bell": { "pitch": 1 } }, { "silence": { "duration": 600 } }], "repeat": "forever" }
+        "score": { "contents": [{ "bell": { "pitch": 1 } }, { "silence": { "duration": 600 } }], "repeat": "fill" }
       }
     ],
     "here": [
@@ -339,7 +349,17 @@
             { "name": "Wooded hillside", "change": { "pan": 117, "tilt": 5, "fov": 38 } },
             { "bell": { "pitch": 1 } },
             { "silence": { "duration": 20 } },
-            { "name": "Six breaths", "breathing": { "count": 6, "inhale": 4, "exhale": 6 } },
+            {
+              "name": "Six breaths",
+              "score": {
+                "contents": [
+                  { "breath": { "inhale": 4, "exhale": 6 } },
+                  { "circle": {} },
+                  { "silence": { "duration": 60 } }
+                ],
+                "repeat": 1
+              }
+            },
             { "bell": { "pitch": 1 } }
           ],
           "repeat": 1
@@ -443,7 +463,7 @@
             }
           }
         ],
-        "repeat": "forever"
+        "repeat": "fill"
       }
     }
   ],

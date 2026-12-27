@@ -2,7 +2,7 @@
 
 *Shawn, 27 December 2026, on removing the forms the evaluator knows by name: yes to `menu` next. It follows [no-seed.md](no-seed.md), and is step 3
 of [clearing-and-tour.md](clearing-and-tour.md). Status: accepted by Orin with changes, which are at the end and win over what
-is above them. Cuts 0 and 1 are built; cut 2 is not.*
+is above them. All its cuts are built.*
 
 ## Today
 
@@ -82,12 +82,22 @@ A birch's own small leaves are too small to read, so cut 2's test puts a `"broad
 - **Compared:** the buttons over the stone's menu and Places are within 12 pixels of where they were, all but one (15). A plant with a leaning
   stem and two leaves, typed into the page, opened, and a menu grew from its leaf. It reads by night, and by day at a phone's size, in Chrome.
 
-## Where cut 2 begins
+## Cut 2, as built
 
-What stands and has a `"broad leaf"` is refused in `madeOf`, by the last thing given to `piecesFrom`. In its place: keep the list, as `matters` is
-kept, and let `build` (`plant-shapes.ts`) give the leaves their places. To settle first, for it shows: `menu.js` turns a leaf's face to the Eye and
-gives it its own wind, and a birch's limbs bend in `plants.js`' wind, so a leaf drawn as now would come off its limb. Growth, too: a tree's is by
-its height and its size, `growth.js`' by the distance along it.
+- **A `"broad leaf"` grows on any plant that stands,** with `text` and `touched`. `paperBirch { …; contents = [contents, strand { …; contents =
+  [shoot { picture = "broad leaf"; text = "Breathe"; touched = breathing {}; … }] }] }`, typed into the page, does it.
+- **Its limb holds it.** Where it starts is carried by the same `carry` that moves the branches (`HELD_WGSL`, `plants-wgsl.js`), not by a wind of its
+  own; only its flutter is its own. It opens when the plant has grown to it, and rolls up as the plant's own leaves fall. It still turns its face to the Eye.
+- **A definition can include what it replaces.** `contents = [contents, …]`, `height = 2 * height`. The rule was: a name inside its own definition means
+  the one outside. Now, with none outside, it means the one it replaces; with neither it is a loop, as before. Orin accepted it with changes: it is told by where
+  it is written, never by what happens to be being worked out, and a function that calls itself is still a function that calls itself. One of his went too
+  far: in the body of another form a name means the finished thing, or `river { touched = attending { on = [river] } }` would break. Outside still wins:
+  under a scene's own `let h = 7`, `h = 2 * h` is 14.
+- **Refused by name:** a plant growing from such a leaf; a broad leaf in a population; `matter`, `outward` or `starts` on one.
+- **Known faults:** a press finds a leaf where it is with no wind, and through what stands before it. The crown's own shade doesn't fall on it. A
+  menu that stands by itself needs `facing`, `height` and `name` written.
+- **Looked at:** three leaves on a birch by day, in 24 m/s of wind and at 45% grown, in Chrome. Not by night, nor on a phone.
+- **“Less code than before” is not met.** The two layouts and the second reading are gone, but what replaced them says more and is longer.
 
 ## Where cut 1 began
 

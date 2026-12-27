@@ -471,7 +471,6 @@ export async function createPlants(context, { things, land, river }) {
     get ceiling() {
       return stand.now.ceiling;
     },
-    leafAlong: stand.leafAlong,
     /** Stands these beside the file's own, in place of those added before. Whether the water may show others than it does: it
      * is to be told by `mirror`. @param {any[]} added each with its look (drawn.ts, plantDrawn) */
     async add(added) {
@@ -483,7 +482,9 @@ export async function createPlants(context, { things, land, river }) {
       shade.renew();
       return shows;
     },
-    leave: stand.leave,
+    ...{ leave: stand.leave, broad: stand.broad, leafAlong: stand.leafAlong },
+    /** what moves the limbs (plants-wgsl.js, CARRY), others whenever plants are added */
+    moves: () => [stand.held.limbs, stand.now.sway.winds, stand.now.sway.swings],
     prepare(encoder) {
       const values = context.pictureValues(); // (light.wgsl, seasonNow and grownNow)
       stand.grow(values[33], values[37]);

@@ -10,16 +10,18 @@ export interface Given {
 /** the most of one score that is looked at: more would take the build minutes to solve */
 const MOST = 100;
 
-/** how long a leaf is, one time through what goes on forever */
+/** one time through what goes on without end */
+const timesOf = (repeat: number | 'fill'): number => (typeof repeat === 'number' ? repeat : 1);
+/** how long a leaf is */
 function longOf(leaf: Leaf | Part, lengthOf: (leaf: Leaf | Part) => number): number {
   if (!('score' in leaf)) return lengthOf(leaf);
   const { contents, repeat, together } = leaf.score;
   const all = contents.map((part) => longOf(part, lengthOf));
   const once = together ? Math.max(...all) : all.reduce((sum, one) => sum + one, 0);
-  return once * (repeat === 'forever' ? 1 : repeat);
+  return once * timesOf(repeat);
 }
-/** The poses one leaf gives a person, one time through what goes on forever. `lengthOf`: the seconds a leaf that is no
- * score lasts. */
+/** The poses one leaf gives a person. `lengthOf`: the seconds a leaf that is no score lasts; with it, the leaf is one
+ * whose every length is known (arising/score.js, settled). */
 export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf | Part) => number = () => 0): Given[] {
   const all: Given[] = [];
   const wait = (seconds: number): void => {
@@ -39,10 +41,9 @@ export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf
       if (giver) play(giver);
       wait(longest - (giver ? longOf(giver, lengthOf) : 0));
     } else if ('score' in one) {
-      const times = one.score.repeat === 'forever' ? 1 : one.score.repeat;
-      const before = all.length;
-      for (let i = 0; i < times && (i === 0 || all.length > before) && all.length <= MOST; i++)
-        one.score.contents.forEach(play);
+      const poses = one.score.contents.some((part) => posesIn(part, person).length > 0);
+      if (!poses) wait(longOf(one, lengthOf));
+      else for (let i = 0; i < timesOf(one.score.repeat) && all.length <= MOST; i++) one.score.contents.forEach(play);
     } else wait(lengthOf(one));
   };
   play(leaf);
@@ -51,6 +52,9 @@ export function posesIn(leaf: Leaf | Part, person: number, lengthOf: (leaf: Leaf
 
 /** What the leaves of a plant that opens do. */
 export const leavesOn = ({ shoots }: Opening): Leaf[] => shoots.flatMap(({ touched }) => (touched ? [touched] : []));
+/** What the broad leaves of the plants that stand do. */
+export const wornBy = (plants: readonly { leaves?: { touched?: Leaf }[] }[]): Leaf[] =>
+  plants.flatMap(({ leaves = [] }) => leaves.flatMap(({ touched }) => (touched ? [touched] : [])));
 /** Every leaf that can be begun, those on plants that open too. */
 export const begunIn = (leaves: readonly Leaf[]): Leaf[] =>
   leaves.flatMap((one) => ('plant' in one ? begunIn(leavesOn(one.plant)) : [one]));

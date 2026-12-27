@@ -244,7 +244,8 @@ let cracks = (spot, size, width) => object {
 }.share
 // The part of a number that is over its whole
 let fraction = (x) => x - whole(x - 0.5)
-// Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. Its
+// Anything that grows from one root and is drawn as strands and shoots: its `contents`, in metres from its foot. To
+// add to what a plant has, include it: `paperBirch { contents = [contents, strand {...}] }`. Its
 // numbers and lengths may be used there, and what is given to it where it stands: `finest`, the smallest length worth
 // drawing at its distance, and `slope(bearing)`, how many metres the ground climbs that way for each metre.
 let plant = object {
@@ -317,7 +318,7 @@ let strand = object {
   input contents: List = []
 }
 // A picture of a tuft of leaves, from `where`, reaching `toward`: "needles", "leaves", "sprays" or "small leaves"; or
-// one "broad leaf", which only a plant that opens at a touch has yet. It
+// one "broad leaf", held by its strand, which can have words on it and answer a touch. It
 // is lit as a part of something round: `outward` is where it is in that, 0 at its middle and 1 m at its outside.
 let shoot = object {
   input where: Place
@@ -1019,6 +1020,8 @@ let sun = object {}
 let moon = object {}
 let stars = object {}
 let flowers = object {}
+// In a score, a circle is laid by the breaths beside it, a share on each breath out, and closes once the score is over:
+// `score { duration = 10min; contents = [breath {}, circle, silence { duration = fill }] }`.
 let circle = object {}
 let words = object {
   input text: Text
@@ -1052,20 +1055,29 @@ let passing = object {
   input name: Text
   input rate: Number = 1000
 }
-// A silence: nothing begins for so long.
+// A silence: nothing begins for so long. `duration = fill` is the time that is left of what its score is given; those
+// that fill share it. `duration = 2min..5min` is drawn between the two, anew each round.
 let silence = object {
   input name: Text
-  input duration: Time
+  input duration: Duration
 }
-// A score: leaves played in order, all of them so many times over; forever is until it is stopped. With `together` they
-// all begin at once, and it is as long as the longest. In a score, `duration` is how long a part is, whatever the part:
-// a silence, a becoming, words, or a change, which takes all of it to come (with none, a change holds nothing up).
-let forever = 1/0
+// A score: leaves played in order, laid out in time as Bell & Silence does. With `together` they all begin at
+// once, and it is as long as the longest. In a score, `duration` is how long a part is: a silence, a becoming,
+// words, or a change, which takes all of it to come (with none, a change holds nothing up).
+// A score that is played has the time its own `duration` says; one inside another takes what its place gives it.
+// First comes what must be there. Then `repeat` takes whole rounds of what is left: 5 is up to five, fill as many
+// as fit. Then silences that fill share the rest, and what comes after them ends as the score does. In a round of
+// a repeat nothing is left to fill.
+// `score { duration = 20min; contents = [bell {}, silence { duration = fill }, bell {}] }`
+// With no `duration`, what fills has no end: forever is fill's other name. A bell right after a bell waits a
+// second.
+let forever = fill
 let score = object {
   input name: Text
   input contents: List
-  input repeat: Number = 1
+  input repeat: Repeat = 1
   input together: Bool = false
+  input duration: Duration
 }
 // A heart that beats, and is only heard: from one beat to the next on average, how far one differs
 // from the next, and how much of that follows the breath.
@@ -1098,12 +1110,16 @@ let attending = object {
   input exhale: Time = 6s
 }
 // A breathing: so many breaths, each with its time in and its time out. On each breath out a drop of light lays its
-// share of a circle.
-let breathing = object {
-  input name: Text
+// share of a circle, which closes once the last is laid.
+let breathing = score {
   input count: Number = 10
   input inhale: Time = 4s
   input exhale: Time = 6s
+  contents = [
+    breath { inhale = inhale; exhale = exhale },
+    circle,
+    silence { duration = count * (inhale + exhale) }
+  ]
 }
 // A menu: a plant that a touch opens. A stem grows from what was touched, with a leaf to its right and its left by
 // turns for each of these, with its name written on it. One that is a plant itself grows from its leaf: out the way

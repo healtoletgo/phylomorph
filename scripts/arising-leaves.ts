@@ -7,6 +7,8 @@ import { lengthOf } from '../src/arising/lengths.js';
 import type { Stretch } from '../src/arising/playback.ts';
 // @ts-expect-error (the same)
 import { clockOf } from '../src/arising/score.js';
+// @ts-expect-error (the same)
+import { settled } from '../src/arising/score-laid.js';
 import type { Leaf } from '../src/language/eval.ts';
 import { begunIn, leavesOn, posesIn } from '../src/language/rounds.ts';
 
@@ -18,8 +20,11 @@ export function rehearse(
   round: readonly string[],
   stretches: readonly Stretch[],
 ) {
-  for (const leaf of begunIn(leaves)) {
-    const all = posesIn(leaf, person, (one) => (lengthOf(one) === 'beside' ? 0 : lengthOf(one)));
+  // (with what is drawn by chance at its shortest, and at its longest, when what fills is at its shortest)
+  for (const [leaf, chance] of begunIn(leaves).flatMap((one) => [0, 1].map((u) => [one, u] as const))) {
+    const all = posesIn(settled(leaf, lengthOf, chance), person, (one) =>
+      lengthOf(one) === 'beside' ? 0 : lengthOf(one),
+    );
     const body = createFollowing(round, stretches);
     for (const [i, { pose, lasts }] of [...all, ...all].entries()) {
       body.take(pose);
@@ -33,9 +38,9 @@ export function rehearse(
     }
   }
 }
-/** A leaf as it is, once every score in it is known to play. */
+/** A leaf as it is, once all that is in it is known to play. */
 export function forPage(leaf: Leaf): Leaf {
   if ('plant' in leaf) leavesOn(leaf.plant).forEach(forPage);
-  if ('score' in leaf) clockOf(leaf, lengthOf);
+  else for (const note of clockOf(leaf, lengthOf).notes) process.stderr.write(`In "${leaf.name}": ${note}\n`);
   return leaf;
 }

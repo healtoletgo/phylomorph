@@ -9,7 +9,7 @@ import { createClouds } from './clouds.js';
 import { createFalling } from './falling.js';
 import { createHalos } from './halos.js';
 import { createLook } from './look.js';
-import { createMenu } from './menu.js';
+import { createMenu, createWorn } from './menu.js';
 import { createMist } from './mist.js';
 import { createMoons } from './moons.js';
 import { createNight } from './night.js';
@@ -77,6 +77,8 @@ export function createLayers(target, gone) {
   const menus = [];
   /** what each form opens into, and where, by the form @type {Map<any, {plant: Promise<typeof menus[number]>, x: number, z: number}>} */
   const opened = new Map();
+  /** the broad leaves of the plants that stand, which are among the menus @type {typeof menus} */
+  let worn = [];
   /** @param {any} form @param {any} thing what it grows before: a thing that stands there, or a place @param {Scene} scene */
   async function open({ touched }, thing, scene) {
     const { x, z } = thing;
@@ -145,6 +147,22 @@ export function createLayers(target, gone) {
       // (one that could not be made is tried again at the next touch)
       plant.catch(() => opened.delete(form));
       return plant;
+    },
+    /** Hang the broad leaves of the plants that stand now, in place of those there were. @param {Scene} scene */
+    async wear(scene) {
+      const { plants } = made;
+      const fresh = await Promise.all(
+        plants.broad().map((/** @type {any} */ one) => createWorn(target.light, scene, one, plants.moves)),
+      );
+      for (const old of worn) {
+        menus.splice(menus.indexOf(old), 1);
+        target.removeLayer(old);
+      }
+      worn = fresh;
+      for (const one of fresh) {
+        lay(one);
+        menus.push(one);
+      }
     },
     /** Let go of what these opened into: they are no more. @param {(form: any) => boolean} stands */
     async close(stands) {

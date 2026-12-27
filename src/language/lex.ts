@@ -43,6 +43,7 @@ const UNITS: Record<string, [number, Dim]> = {
   '°': [1, 'angle'],
   'm/s': [1, 'speed'],
   s: [1, 'time'],
+  min: [60, 'time'],
 };
 
 const OPS3 = ['..', '=>', '&&', '||', '==', '!=', '<=', '>='];
@@ -84,7 +85,7 @@ export function lex(src: string): Tok[] {
           'unknown-unit',
           span(j, j + u[0].length),
           `Unknown unit "${u[0]}".`,
-          'Units are mm cm m km, ° (angle), m/s and s.',
+          'Units are mm cm m km, ° (angle), m/s, s and min.',
         );
       v *= spec[0];
       dim = spec[1];

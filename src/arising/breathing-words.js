@@ -19,18 +19,24 @@ export function createWords(processes) {
   document.body.append(spoken);
   const button = document.getElementById('breathe');
   button.hidden = true;
+  /** what goes on whose breaths lay a circle, until the last is laid */
   const breathing = () =>
     processes()
       .going()
-      .findLast(({ kind }) => kind === 'breathing');
+      .findLast((one) => {
+        const at = processes().stage(one);
+        return at?.drop && at.breath < at.count && at.doing !== 'gathering' && at.doing !== 'home';
+      });
   let told = '';
   /** something to say for a few seconds, and when it was said (ms) */
   let note = { text: '', at: 0 };
   return {
-    /** Give the button the first breathing among what a touch of the scene's forms begins; `begin` starts one.
+    /** Give the button the first leaf whose own breaths lay a circle, of those that a touch of the scene's forms begins; `begin` starts one.
      * @param {any[]} leaves @param {(leaf: any) => void} begin */
     offer(leaves, begin) {
-      const first = begunIn(leaves).find((leaf) => 'breathing' in leaf);
+      const first = begunIn(leaves).find(
+        (leaf) => 'score' in leaf && leaf.score.contents.some((part) => 'circle' in part),
+      );
       button.hidden = !first;
       button.onclick = () => {
         const one = breathing();
@@ -55,8 +61,8 @@ export function createWords(processes) {
       const next = ['in', 'out'].includes(now?.doing) ? `${line} · ${now.breath + 1} of ${now.count}` : line;
       button.textContent = breathing() ? 'Stop breathing' : 'Breathe';
       const shown = noted || next;
-      // (a breathing is seen in its drop, and said only to whoever can't see it; an attending has no drop)
-      words.className = breathing() && !noted ? 'spoken' : 'breathing-words';
+      // (these breaths are seen in a drop, and said only to whoever can't see it; an attending has no drop)
+      words.className = now?.drop && !noted ? 'spoken' : 'breathing-words';
       if (shown !== told) {
         told = shown;
         words.textContent = shown;

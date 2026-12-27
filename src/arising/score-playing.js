@@ -2,6 +2,7 @@
 // A score being played: its parts begun when they are due, each by what plays its kind, as one process (meta/design/processes.md, A
 // score). A part whose thing has been taken, or that is out of sight, passes as silence.
 import { kindOf, lengthOf } from './lengths.js';
+import { happened } from './messages.js';
 import { poseThing } from './owners.js';
 import { clockOf } from './score.js';
 import { createTime } from './time.js';
@@ -28,6 +29,14 @@ const leavesOf = (leaf) => (leaf.score ? leaf.score.contents.flatMap(leavesOf) :
 
 const silent = (/** @type {Leaf} */ leaf) => kindOf(leaf) === 'silence';
 
+/** a seed for one playing: none is as another was */
+const anew = () => Math.floor(Math.random() * 2 ** 32);
+/** How far it is, in a few words: the pose given last, while nothing else is on; or the part that is.
+ * @param {{part: Part, playing: Playing} | undefined} one @param {string} given */
+function progressOf(one, given) {
+  if (given && (!one || silent(one.part.leaf))) return given;
+  return one ? [one.part.leaf.name, one.playing.progress?.()].filter(Boolean).join(', ') : '';
+}
 /** Seconds a change has still to come in, begun so late; nothing when it says no duration. @param {any} leaf @param {number} late */
 const stillTo = ({ duration }, late) => (duration === undefined ? undefined : Math.max(0.001, duration - late));
 
@@ -86,11 +95,12 @@ function createCursor(read) {
 /**
  * What plays a `score`.
  * @param {{kinds: Record<string, import('./processes.js').Kind>, clock: () => number, current: () => any,
- *   set: (values: any, another: (thing: Thing) => boolean, seconds?: number) => void}} given
- *   `clock` is the page's, seconds; `current` gives the authored state; `set` gives the scene other values
+ *   seed?: () => number, set: (values: any, another: (thing: Thing) => boolean, seconds?: number) => void}} given
+ *   `clock` is the page's, seconds; `current` gives the authored state; `set` gives the scene other values; `seed` is one
+ *   playing's own, which what it draws by chance comes from
  * @returns {import('./processes.js').Kind}
  */
-export function createScorePlayer({ kinds, clock: page, current, set }) {
+export function createScorePlayer({ kinds, clock: page, current, set, seed = anew }) {
   const ahead = (/** @type {Leaf} */ leaf) => Boolean(kinds[kindOf(leaf)]?.ahead);
   const needsOf = (/** @type {any} */ leaf) =>
     leaf.change ? takenBy(leaf.change) : (kinds[kindOf(leaf)]?.needs ?? []);
@@ -104,7 +114,8 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
     begin(of, _state, view, with_) {
       const { time, say, another } = with_;
       const score = /** @type {Leaf} */ ({ score: of });
-      const clock = clockOf(score, lengthOf);
+      const clock = clockOf(score, lengthOf, seed());
+      for (const note of clock.notes) happened(note);
       const leaves = leavesOf(score);
       validateParts(leaves, (leaf) => Boolean(leaf['change'] || kinds[kindOf(leaf)]));
       const needs = [...new Set(leaves.flatMap(needsOf))];
@@ -190,7 +201,13 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
           leaf[kind],
           state,
           { pan: looks.pan, tilt: looks.tilt, fov: looks.fov },
-          { ...with_, time: { ...own, now: () => Math.min(one.until, own.now() + since, boundary - began) } },
+          {
+            ...with_,
+            time: {
+              ...own,
+              now: () => Math.min(kinds[kind]?.rings ? Infinity : one.until, own.now() + since, boundary - began),
+            },
+          },
         );
         if ('hidden' in playing) {
           say(playing.hidden);
@@ -275,12 +292,7 @@ export function createScorePlayer({ kinds, clock: page, current, set }) {
         },
         stage: () => on.map(({ playing }) => playing.stage?.()).findLast(Boolean) ?? null,
         find: (...at) => on.some(({ playing }) => playing.find?.(...at)),
-        progress() {
-          const one = shown();
-          if (given && (!one || silent(one.part.leaf))) return given;
-          if (!one) return '';
-          return [one.part.leaf.name, one.playing.progress?.()].filter(Boolean).join(', ');
-        },
+        progress: () => progressOf(shown(), given),
       };
     },
   };

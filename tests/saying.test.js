@@ -48,8 +48,8 @@ test('a mistake changes nothing, and says what was wrong and what to write', asy
   await wrong(say, 'weather { mist = ', /./);
   await wrong(say, 'weather { mist = 0.6', /never closed/);
   await wrong(say, 'wether { mist = 1 }', /Did you mean "weather"/);
-  await wrong(say, 'score { contents = [passing {}]; repeat = 2 }', /./);
-  await wrong(say, 'river', /one of breathing, .*another value to one of pan/);
+  await wrong(say, 'score { contents = [bell {}, silence { duration = 0.01s }]; repeat = fill }', /without end/);
+  await wrong(say, 'river', /one of becoming, .*another value to one of pan/);
   await wrong(say, 'becoming { from = river; to = weather }', /can tell the place of/);
   await wrong(say, 'becoming { from = rock { where = @N/9m; height = 1m; width = 1m }; to = river }', /stands nowhere/);
   await wrong(say, 'let a = 1\nweather { mist = a }', /no let/);

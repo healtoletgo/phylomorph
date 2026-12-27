@@ -1,10 +1,12 @@
 import { allocator, compileWGSL } from './gpu.js';
-import { createGrowth } from './growth.js';
+import { createGrowth, createStanding } from './growth.js';
 import { focal, project } from './lens.js';
 import { breathIn, darkness } from './light.js';
+import { HELD_WGSL } from './plants-wgsl.js';
 
 // A plant that a touch opens, such as a menu: strands that grow from what was touched, whose leaves are choices, each with its
-// text on it. Where all of it is, its form says (language/prelude.form).
+// text on it. Where all of it is, its form says (language/prelude.form). The broad leaves of a plant that stands are drawn here too,
+// each held by its limb.
 // The leaves are those of the early studies (docs/vegetation/study.html, docs/ink/guide.html): they unroll base first and
 // tip last, a midrib and side veins stand dark against the sun, and the light behind comes through. How far each has grown
 // is growth.js's; here they are drawn, and the places a press is tried against are worked out as the shader has them.
@@ -28,19 +30,20 @@ const SIZES = 5;
 /** the share of a leaf its name is written along: from, and how much */
 const WRITTEN = [0.19, 0.66];
 
-/** Its own shaders, for the most leaves and stems its plant can have at once. */
-const shaders = (most, tallest) => /* wgsl */ `
+/** Its own shaders, for the most leaves and stems its plant can have at once. `stands`: its limbs are those of a plant that
+ * stands, and hold its leaves. */
+const shaders = (most, tallest, stands) => /* wgsl */ `
 struct Plant {
   foot: vec4f,     // on the ground, from the Eye (east, up, north); how far into a slow breath
   right: vec4f,    // the Eye's right as it looks at the plant; how dark it is, 0 by day to 1
   toward: vec4f,   // toward the Eye, level; how much of the plant is up
-  air: vec4f,      // how much the air moves it, 0 while a leaf is held still
+  air: vec4f,      // how much the air moves it, 0 while a leaf is held still; of one that stands, its height and its number
 }
 struct Leaf {
   at: vec3f, unrolled: f32,
   way: vec3f, written: f32,        // the way it goes, of length 1, on the same axes as its place
   long: f32, wide: f32, row: f32, own: f32,
-  lit: f32, open: f32, spare2: vec2f,
+  lit: f32, open: f32, limb: f32, spare: f32,   // the limb that holds it, of all the plants that stand
 }
 struct Stem {
   grown: f32, long: f32, up: f32, spare: f32,   // how far its plant has grown, its length, and how much of that is there
@@ -64,6 +67,19 @@ fn along(k: u32, s: f32) -> vec4f {
 fn sway(y: f32) -> vec3f {
   let wind = windAt(plant.foot.xyz, 0.6);
   return vec3f(wind.x, 0.0, wind.z) * 0.0035 * y * y * plant.air.x;
+}
+/** where a leaf starts, as the wind has it */
+${
+  stands
+    ? `${HELD_WGSL(5)}
+fn rooted(one: Leaf) -> vec3f {
+  var a = turned(stand(one.at));
+  var b = a;
+  let wind = winds[u32(plant.air.z)];
+  carry(&a, &b, i32(one.limb), turned(plant.foot.xyz), plant.air.y, wind, fract(plant.air.z * 0.618) * 6.283);
+  return turned(a);
+}`
+    : 'fn rooted(one: Leaf) -> vec3f { return stand(one.at) + sway(one.at.y); }'
 }
 /** light that is the plant's own, over what the eye has set itself to */
 fn glowing(colour: vec3f, at: vec3f, own: vec3f) -> vec4f {
@@ -115,7 +131,7 @@ fn outline(u: f32) -> f32 {
   let ruffle = 0.012 * g * sin(u * 19.0 + one.own * 30.0) * v * v * sin(3.14159 * u);
   p += half_ * (side * sin(cup * v) + n * (1.0 - cos(cup * v))) / cup + n * ruffle;
   var b: Blade;
-  b.at = stand(one.at) + p + sway(one.at.y);
+  b.at = rooted(one) + p;
   b.facing = normalize(n * cos(cup * v) - side * sin(cup * v));
   b.on = vec2f(u, v);
   b.half_ = half_;
@@ -378,27 +394,53 @@ function reachOf({ east, north, right, toward, away, up, hidden, growth }) {
 }
 
 /**
- * What a form opens into when it is touched, as a layer of the picture, and what a press finds on it: a stem with leaves. It rests while the scene's clock is held.
+ * What a form opens into when it is touched, as a layer of the picture, and what a press finds on it: a stem with leaves.
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  * @param {{x: number, z: number, touched: import('./growth.js').Leaf}} foot where it grows, in Landfall's coordinates, and the plant a touch opens
  */
-export async function createMenu({ device, code, layout, group, formats, depth, stats, pictureValues }, scene, foot) {
+export function createMenu(context, scene, { x, z, touched }) {
+  if (!touched.plant) throw new Error(`A touch of “${touched.name}” opens no plant.`);
+  return createLeaves(context, scene, { x, z, touched, growth: createGrowth(touched.plant, RISE) });
+}
+/** The broad leaves of a plant that stands, as such a layer.
+ * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
+ * @param {any} plant one of those plants.js gives (broad) @param {() => GPUBuffer[]} moves what moves its limbs, there too */
+export function createWorn(context, scene, plant, moves) {
+  const [x, y, z] = plant.foot;
+  const { right, toward } = axesAt(x, -z);
+  const growth = createStanding(plant, right, toward);
+  return createLeaves(context, scene, { x, z, growth, stands: { up: y, tall: plant.tall, plant: plant.plant, moves } });
+}
+/** A plant's own axes: the Eye's right as it looks there, and toward the Eye. @param {number} east @param {number} north */
+function axesAt(east, north) {
+  const away = Math.hypot(east, north);
+  return { away, right: [north / away, 0, -east / away], toward: [-east / away, 0, -north / away] };
+}
+/**
+ * It rests while the scene's clock is held.
+ * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
+ * @param {{x: number, z: number, touched?: import('./growth.js').Leaf, growth: any,
+ *   stands?: {up: number, tall: number, plant: number, moves: () => GPUBuffer[]}}} its `stands`: of a plant that stands, how high its
+ *   foot is from the Eye, its height, its number among them all and what moves its limbs
+ */
+async function createLeaves(context, scene, { x, z, touched, growth, stands }) {
+  const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
   const still = () => scene.still() || scene.wind.held !== null;
   const gpu = allocator(device, stats);
-  if (!foot.touched.plant) throw new Error(`A touch of “${foot.touched.name}” opens no plant.`);
-  const growth = createGrowth(foot.touched.plant, RISE);
-  const [east, north] = [foot.x, -foot.z];
-  const away = Math.hypot(east, north);
-  const right = [north / away, 0, -east / away];
-  const toward = [-east / away, 0, -north / away];
-  let up = 0;
+  const [east, north] = [x, -z];
+  const { away, right, toward } = axesAt(east, north);
+  let up = stands?.up ?? 0;
   let hidden = false;
   /** the leaf under the pointer or the focus: it holds still, and is lighter */
   let held = /** @type {import('./growth.js').Shoot|null} */ (null);
 
   // (a buffer needs room for one)
   const most = { leaves: Math.max(1, growth.most.leaves), stems: Math.max(1, growth.most.strands) };
-  const module = await compileWGSL(device, 'Arising menu', code + shaders(most.leaves, most.stems));
+  const module = await compileWGSL(
+    device,
+    'Arising menu',
+    code + shaders(most.leaves, most.stems, stands !== undefined),
+  );
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
     label: 'Arising menu',
@@ -406,6 +448,9 @@ export async function createMenu({ device, code, layout, group, formats, depth, 
       ...[0, 1, 2].map((binding) => ({ binding, visibility: VERTEX | FRAGMENT, buffer: {} })),
       { binding: 3, visibility: FRAGMENT, texture: {} },
       { binding: 4, visibility: FRAGMENT, sampler: {} },
+      ...(stands ? [5, 6, 7] : []).map((binding) => ({
+        ...{ binding, visibility: VERTEX, buffer: { type: /** @type {const} */ ('read-only-storage') } },
+      })),
     ],
   });
   const values = [16, EACH * most.leaves, EACH_STEM * most.stems].map((n) => new Float32Array(n));
@@ -414,22 +459,19 @@ export async function createMenu({ device, code, layout, group, formats, depth, 
     gpu.buffer({ label: 'Arising menu', size: v.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
   );
   const names = writeNames(device, gpu, growth.texts);
-  const bound = device.createBindGroup({
-    layout: own,
-    entries: [
-      ...buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
-      { binding: 3, resource: names.createView() },
-      {
-        binding: 4,
-        resource: device.createSampler({
-          minFilter: 'linear',
-          magFilter: 'linear',
-          mipmapFilter: 'linear',
-          maxAnisotropy: 4,
-        }),
-      },
-    ],
-  });
+  const [view, smoothly] = [
+    names.createView(),
+    device.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4 }),
+  ];
+  const boundTo = (/** @type {GPUBuffer[]} */ moves) =>
+    device.createBindGroup({
+      layout: own,
+      entries: [...buffers.map((buffer) => ({ buffer })), view, smoothly, ...moves.map((buffer) => ({ buffer }))].map(
+        (resource, i) => ({ binding: i, resource }),
+      ),
+    });
+  let moved = stands?.moves() ?? [];
+  let bound = boundTo(moved);
   const meshes = { leaf: gridOf(ALONG, ACROSS), stem: gridOf(RISE, SIDES) };
   const all = Uint16Array.from(Object.values(meshes).flat());
   const indexBuffer = gpu.buffer({
@@ -481,12 +523,18 @@ export async function createMenu({ device, code, layout, group, formats, depth, 
     then = now;
     air = still() ? 0 : Math.min(1, Math.max(0, air + (held ? -3 : 3) * passed));
     plantValues.set([east, up, north, breathIn(pictureValues()), ...right, night, ...toward, growth.grown(), air]);
+    if (stands) {
+      plantValues.set([stands.tall, stands.plant], 13);
+      // (they are others once a plant is added)
+      const newest = stands.moves();
+      if (newest.some((one, i) => one !== moved[i])) [moved, bound] = [newest, boundTo(newest)];
+    }
     leafValues.fill(0);
     for (const [i, s] of shown.entries())
       leafValues.set(
         [
           ...[...s.at, s.unrolled, ...s.way, s.written, s.length, WIDE * s.length, s.row, s.own],
-          ...[Number(s.shoot === held), Number(s.open)],
+          ...[Number(s.shoot === held), Number(s.open), s.limb ?? 0],
         ],
         i * EACH,
       );
@@ -513,6 +561,8 @@ export async function createMenu({ device, code, layout, group, formats, depth, 
       drawPart(pass, format, 'leaf', leafCount);
     },
     setLand(land) {
+      // (what stands is laid with the land, and left out where that hides it)
+      if (stands) return;
       up = land.height(east, north) - land.eye;
       hidden = land.hides(east, north, 0.7, up + 2.1);
     },
@@ -521,7 +571,7 @@ export async function createMenu({ device, code, layout, group, formats, depth, 
       gpu.free(names);
     },
     growth,
-    touched: foot.touched,
+    touched,
     /** where it grows from, from the Eye: a little over the ground */
     home: () => [east, up + 0.1, north],
     ...reached,

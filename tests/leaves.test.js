@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { lengthOf } from '../src/arising/lengths.js';
 import { isOf, nearIn } from '../src/arising/regions.js';
+import { clockOf } from '../src/arising/score.js';
 import { evaluate, worldOf } from '../src/language/eval.ts';
 
 // What a leaf of a menu may say, and that what it may not is refused by name (meta/design/brought-forward.md).
@@ -236,20 +238,20 @@ test('a score plays leaves, over and over, and never a menu', () => {
     name: 'A',
     score: {
       contents: [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }, { bell: { pitch: 1 } }],
-      repeat: 'forever',
+      repeat: 'fill',
     },
   });
 });
 test("the prelude's scores can be begun in any world", () => {
   const { scores } = withLeaf('north');
-  assert.ok(scores.anywhere.some((leaf) => 'score' in leaf && leaf.score.repeat === 'forever'));
+  assert.ok(scores.anywhere.some((leaf) => 'score' in leaf && leaf.score.repeat === 'fill'));
   assert.deepEqual(scores.here, []);
 });
 
 test('a scene says what is being played as it opens', () => {
   assert.deepEqual(withLeaf('north').playing, []);
   const how = (list) => withLeaf('north', '', `playing = ${list}`).playing;
-  assert.equal(how('[breathing { name = "Three"; count = 3 }]')[0].breathing.count, 3);
+  assert.equal(how('[breathing { name = "Three"; count = 3 }]')[0].score.contents[2].silence.duration, 30);
   assert.throws(() => how('[north]'), /goes on for a time, and a change does not/);
   assert.throws(() => how('[bell {}]'), /a name for each leaf/);
   assert.throws(() => how('bell { name = "One" }'), /Expected List/);
@@ -313,4 +315,26 @@ test('whatever stands may answer a touch, with one leaf', () => {
     'part s = rock { where = @N/9m; height = 15cm; width = 40cm; touched = menu { leaves = [weather { name = "A"; mist = 3 }] } }',
     /mist from 0 to 1/,
   );
+});
+
+test('a circle is laid by the breaths beside it, for as long as its score lasts', () => {
+  const told = (more, contents) => {
+    const its = `score { name = "A"; ${more}; contents = [${contents}] }`;
+    const clock = clockOf(withLeaf('north', '', `scores = [${its}]`).scores.here[0], lengthOf);
+    return [...clock.between(0, 1e4)].flatMap(({ leaf }) => (leaf.circle ? [leaf.circle] : []));
+  };
+  const fill = 'silence { duration = fill }';
+  const each = { inhale: 4, exhale: 6, from: 0 };
+  assert.deepEqual(told('duration = 10min', `breath {}, circle, ${fill}`), [{ count: 60, ...each }]);
+  assert.deepEqual(told('duration = 95s', `breath {}, circle, ${fill}`), [{ count: 9, ...each }]);
+  assert.deepEqual(told('duration = 60s', `breath {}, silence { duration = 13s }, circle, ${fill}`), [
+    { count: 4, ...each, from: 7 },
+  ]);
+  assert.throws(() => told('duration = 60s', `circle, ${fill}`), /laid by breaths, and none are led/);
+  assert.throws(() => told('duration = 9s', `breath {}, circle, ${fill}`), /under one of 10 s/);
+  // a breathing is those three, and nothing the evaluator knows by name
+  assert.deepEqual(told('repeat = 2', 'breathing { count = 3; inhale = 5s }'), [
+    { count: 3, inhale: 5, exhale: 6, from: 0 },
+    { count: 3, inhale: 5, exhale: 6, from: 0 },
+  ]);
 });

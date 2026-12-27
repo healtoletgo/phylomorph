@@ -1,6 +1,6 @@
-// Someone breathing: a drop of light comes from a stone and hangs before the Eye; it swells on the breath in, and
-// on each breath out it lays its share of a circle. When the last is laid the circle closes, turns once, gathers back into
-// the drop, and the drop goes home (meta/design/brought-forward.md; docs/explorers/ten-breaths.html).
+// What plays a `circle`: a drop of light comes from a stone and hangs before the Eye; it swells with the breath, and on each breath
+// out it lays its share of a circle. When the last is laid the circle closes, turns once, gathers back into the drop, and the drop
+// goes home, after its score as a bell's ring is (meta/design/leaves-made-of-less.md; docs/explorers/ten-breaths.html).
 import { BREATHING, FLIGHT } from './breathing-wgsl.js';
 import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
@@ -34,15 +34,16 @@ export const onCircle = (u) => {
 export const brush = (u) => 0.42 + 0.58 * Math.max(0, Math.sin(Math.PI * Math.min(1, u * 1.05))) ** 0.7;
 
 /**
- * @typedef {{count: number, inhale: number, exhale: number}} Breathing
+ * The breaths that lay it: `from` seconds after it begins, or before.
+ * @typedef {{count: number, inhale: number, exhale: number, from: number}} Breaths
  * Where the practice is at a time since it began (s): what is going on, which breath, and how far through it.
  * @typedef {{doing: 'coming' | 'in' | 'out' | 'closed' | 'gathering' | 'home' | 'over', breath: number, share: number}} Stage
  */
-/** @param {Breathing} of @param {number} time @returns {Stage} */
-export function stageAt({ count, inhale, exhale }, time) {
-  if (time < COMES) return { doing: 'coming', breath: 0, share: time / COMES };
+/** @param {Breaths} of @param {number} time @returns {Stage} */
+export function stageAt({ count, inhale, exhale, from }, time) {
+  if (time < from) return { doing: 'coming', breath: 0, share: 1 };
   const each = inhale + exhale;
-  const t = time - COMES;
+  const t = time - from;
   const breath = Math.floor(t / each);
   const into = t - breath * each;
   if (breath < count)
@@ -74,54 +75,29 @@ export function hangs(v) {
   };
 }
 
-/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
-export async function createBreathing(
-  { device, code, layout, group, formats, depth, stats, pictureValues },
-  { still, wind, breathSound, volume },
-) {
-  const gpu = allocator(device, stats);
-  const module = await compileWGSL(device, 'Arising breathing', code + BREATHING);
-  const { VERTEX, FRAGMENT } = GPUShaderStage;
-  const own = device.createBindGroupLayout({
-    label: 'Arising breathing',
-    entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }],
-  });
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
-  const pipelines = new Map();
-  for (const format of formats) {
-    pipelines.set(
-      format,
-      await device.createRenderPipelineAsync({
-        label: `Arising breathing ${format}`,
-        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
-        vertex: { module, entryPoint: 'ink_vs' },
-        fragment: { module, entryPoint: 'ink_fs', targets: [{ format, blend: { color: over, alpha: over } }] },
-        primitive: { topology: 'triangle-strip' },
-        // (it is of the view, so nothing in the world stands before it)
-        depthStencil: { ...depth.blended, depthCompare: 'always' },
-      }),
-    );
-    stats.pipelineBuilds++;
-  }
+/** One circle: what draws it, and what it is asked. Another may begin while it still closes.
+ * @param {{device: GPUDevice, gpu: ReturnType<typeof allocator>, own: GPUBindGroupLayout, pictureValues: () => ArrayLike<number>, still: () => boolean}} given */
+function createOne({ device, gpu, own, pictureValues, still }) {
   const values = new Float32Array(20 + 4 * FLIGHT);
   const uniform = gpu.buffer({
-    label: 'Arising breathing',
+    label: 'Arising circle',
     size: values.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const bound = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: uniform } }] });
 
   /** the one going on: what it is, where it hangs and where its stone is
-   * @type {{of: Breathing, home: number[],
-   *   let: ({at: number} & typeof drawn) | null, time: import('./time.js').Time, sound: import('./breath-sound.js').Sounding, alone: (work: () => void) => void} | null} */
+   * @type {{of: Breaths, home: number[],
+   *   let: ({at: number} & typeof drawn) | null, time: import('./time.js').Time, alone: (work: () => void) => void} | null} */
   let now = null;
   let drop = /** @type {number[]|null} */ (null);
   /** as last drawn: the share of the circle laid, how far the drop is on its way from the stone, how far the circle has
    * turned, how warm it glows */
   let drawn = { laid: 0, way: 0, turn: 0, warm: 0 };
-  /** the drop's radius, metres, and when it was last drawn */
+  /** the drop's radius, metres */
   let size = 0;
-  let then = 0;
+  /** what its breath adds to the wind, m/s */
+  let blows = 0;
 
   /** the stage, when it may have been let go early */
   function stage() {
@@ -147,7 +123,7 @@ export async function createBreathing(
   function end() {
     now = null;
     drop = null;
-    wind.breath = 0;
+    blows = 0;
   }
   function prepare() {
     const s = stage();
@@ -160,7 +136,8 @@ export async function createBreathing(
     const thick = doing === 'gathering' ? 1 - ease(share / 0.7) : 1;
     // (it is the one breath that is seen in it)
     let swell = breathIn(pictureValues());
-    let [warm, turn, blows] = [0, before?.turn ?? 0, 0];
+    let [warm, turn] = [0, before?.turn ?? 0];
+    blows = 0;
     if (doing === 'in') {
       blows = -AIR.in * Math.sin(Math.PI * share);
     } else if (doing === 'out') {
@@ -172,16 +149,11 @@ export async function createBreathing(
       swell *= 1 - ease(share);
       warm = (before?.warm ?? 1) * (1 - ease(share));
     } else if (doing === 'home') swell *= before?.laid === 0 ? 1 - ease(share) : 0; // (gathered, it is small already)
-    // (the wind takes a moment to follow, so letting go never stops it at once)
-    const passed = Math.min(0.1, Math.max(0, wind.at - then));
-    then = wind.at;
-    wind.breath += ((quiet || now.time.paused() ? 0 : blows) - wind.breath) * Math.min(1, passed * 8);
 
     const ink = DROP.full ** 2 * (1 - 0.8 * (doing === 'home' || doing === 'coming' ? 0 : laid * thick));
     // it comes in an arc from the stone, and goes home the same way
-    let way = before?.way ?? 1;
-    if (doing === 'coming') way = ease(share);
-    else if (doing === 'home') way *= 1 - ease(share);
+    let way = before?.way ?? ease(clamp(now.time.now() / COMES));
+    if (doing === 'home') way *= 1 - ease(share);
     const along = quiet ? 1 : way;
     const lift = 0.5 * Math.sin(Math.PI * along);
     const { at, right, up, grows } = hangs(pictureValues());
@@ -221,59 +193,120 @@ export async function createBreathing(
     return Math.hypot(x - at[0], y - at[1]) < Math.max(finger, 1.2 * wide);
   }
 
+  function begin(of, _state, { pan, tilt, fov }, with_) {
+    const { time, alone, home } = with_;
+    const view = { pan, tilt: Math.min(12, Math.max(4, tilt)), fov };
+    const mine = { time, alone, of, home: home(), let: null };
+    now = mine;
+    drawn = { laid: 0, way: 0, turn: 0, warm: 0 };
+    const going = () => {
+      const s = now === mine ? stage() : null;
+      return s && s.doing !== 'over' ? { ...s, count: of.count, drop: true } : null;
+    };
+    return {
+      view,
+      moving: () => going() !== null,
+      /** (what is laid gathers, and the drop goes home) */
+      stop() {
+        const doing = going()?.doing;
+        if (!now || !doing || ['gathering', 'home'].includes(doing)) return;
+        now.let = { at: time.now(), ...drawn };
+      },
+      end() {
+        if (now === mine) end();
+      },
+      // (its score is over: it closes, and goes home by itself)
+      finish() {},
+      stage: going,
+      progress() {
+        const at = going();
+        return at && at.breath < of.count ? `breath ${at.breath + 1} of ${of.count}` : '';
+      },
+      find: (...at) => now === mine && find(...at),
+    };
+  }
+
   return {
-    name: 'breathing',
-    /** what one takes when it begins (processes.js) */
-    ...{ needs: ['breath'], uses: ['view'], controls: [volume] },
-    moving: () => Boolean(stage()) && !now?.time.paused(),
-    prepare: () => (now ? now.alone(prepare) : end()),
-    blended(pass, format) {
+    going: () => Boolean(now && stage()?.doing !== 'over'),
+    moves: () => Boolean(stage()) && !now?.time.paused(),
+    prepare: () => now?.alone(prepare),
+    blows: () => (now && !still() && !now.time.paused() ? blows : 0),
+    /** @param {GPURenderPassEncoder} pass */
+    draw(pass) {
       if (!now) return;
-      pass.setPipeline(pipelines.get(format));
-      pass.setBindGroup(0, group);
       pass.setBindGroup(1, bound);
       pass.draw(4);
     },
-    destroy: () => gpu.free(uniform),
+    free: () => gpu.free(uniform),
+    begin,
+  };
+}
+
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+export async function createBreathing(
+  { device, code, layout, group, formats, depth, stats, pictureValues },
+  { still, wind },
+) {
+  const gpu = allocator(device, stats);
+  const module = await compileWGSL(device, 'Arising circle', code + BREATHING);
+  const { VERTEX, FRAGMENT } = GPUShaderStage;
+  const own = device.createBindGroupLayout({
+    label: 'Arising circle',
+    entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }],
+  });
+  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
+  const pipelines = new Map();
+  for (const format of formats) {
+    pipelines.set(
+      format,
+      await device.createRenderPipelineAsync({
+        label: `Arising circle ${format}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
+        vertex: { module, entryPoint: 'ink_vs' },
+        fragment: { module, entryPoint: 'ink_fs', targets: [{ format, blend: { color: over, alpha: over } }] },
+        primitive: { topology: 'triangle-strip' },
+        // (it is of the view, so nothing in the world stands before it)
+        depthStencil: { ...depth.blended, depthCompare: 'always' },
+      }),
+    );
+    stats.pipelineBuilds++;
+  }
+  const given = { device, gpu, own, pictureValues, still };
+  /** those there are, the newest last: each is used again once it is home @type {ReturnType<typeof createOne>[]} */
+  const all = [createOne(given)];
+  /** when they were last drawn */
+  let then = 0;
+
+  return {
+    name: 'circle',
+    /** what one takes when it begins (processes.js) */
+    ...{ needs: ['breath'], uses: ['view'], rings: true },
+    moving: () => all.some((one) => one.moves()),
+    prepare() {
+      for (const one of all) one.prepare();
+      // (the wind is of the newest breath, and takes a moment to follow, so letting go never stops it at once)
+      const passed = Math.min(0.1, Math.max(0, wind.at - then));
+      then = wind.at;
+      const blows = all.at(-1)?.blows() ?? 0;
+      wind.breath += (blows - wind.breath) * Math.min(1, passed * 8);
+    },
+    blended(pass, format) {
+      if (!all.some((one) => one.going())) return;
+      pass.setPipeline(pipelines.get(format));
+      pass.setBindGroup(0, group);
+      for (const one of all) one.draw(pass);
+    },
+    destroy() {
+      for (const one of all) one.free();
+    },
     /** Begin. The drop hangs before whoever breathes, wherever they turn and however they zoom; the view comes level at first.
-     * @param {Breathing} of @param {any} _state @param {{pan: number, tilt: number, fov: number}} view
+     * @param {Breaths} of @param {any} _state @param {{pan: number, tilt: number, fov: number}} view
      * @param {import('./processes.js').With} with_ @returns {import('./processes.js').Playing | {hidden: string}} */
-    begin(of, _state, { pan, tilt, fov }, with_) {
-      const { time, alone, home } = with_;
-      const view = { pan, tilt: Math.min(12, Math.max(4, tilt)), fov };
-      const mine = {
-        ...{ time, alone, of, home: home(), let: null },
-        sound: breathSound.begin(of, COMES, with_),
-      };
-      now = mine;
-      drawn = { laid: 0, way: 0, turn: 0, warm: 0 };
-      const going = () => {
-        const s = now === mine ? stage() : null;
-        return s && s.doing !== 'over' ? { ...s, count: of.count } : null;
-      };
-      return {
-        view,
-        moving: () => going() !== null,
-        /** (what is laid gathers, and the drop goes home) */
-        stop() {
-          mine.sound.end(); // (also when another has taken its place)
-          const doing = going()?.doing;
-          if (!now || !doing || ['gathering', 'home'].includes(doing)) return;
-          now.let = { at: time.now(), ...drawn };
-        },
-        end() {
-          mine.sound.end();
-          if (now === mine) end();
-        },
-        pause: mine.sound.pause,
-        resume: mine.sound.resume,
-        stage: going,
-        progress() {
-          const at = going();
-          return at && at.breath < of.count ? `breath ${at.breath + 1} of ${of.count}` : '';
-        },
-        find: (...at) => now === mine && find(...at),
-      };
+    begin(...args) {
+      const home = all.findIndex((other) => !other.going());
+      const one = home < 0 ? createOne(given) : all.splice(home, 1)[0];
+      all.push(one);
+      return one.begin(...args);
     },
   };
 }

@@ -8,12 +8,14 @@ import { formChance, hash3, STREAM, streamSalt } from '../language/hash.ts';
 import { ground } from './ground.js';
 import {
   addLimbs,
+  type Broad,
   byDistance,
   crownOf,
   drawPicture,
   PICTURES,
   type Piece,
   plantOf,
+  type Said,
   SIDE,
   sizeAt,
   startsOf,
@@ -39,6 +41,8 @@ export interface Laid {
   limbs: Float32Array<ArrayBuffer>;
   /** the plant each limb is of */
   owners: Uint32Array<ArrayBuffer>;
+  /** the broad leaves, each with its plant and what it says */
+  broad: (Broad & Said & { plant: number })[];
   /** each plant's foot and height; its crown's middle over the foot and radii, and the first of its matters; its trunk's radius, whether it is
    * drawn, the share of its leaves that are out, how tall it has grown */
   plants: Float32Array<ArrayBuffer>;
@@ -90,12 +94,13 @@ class Packed {
 const age = (share: number): number => Math.round(Math.min(1, Math.max(0, Math.fround(share))) * AGES);
 
 /** Each limb's plant, from the pieces on it and on the limbs that grow from it (NOBODY: none are left). */
-function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array): Uint32Array<ArrayBuffer> {
+function ownersOf(limbs: ArrayLike<number>, pieces: Float32Array, leaves: Laid['broad']): Uint32Array<ArrayBuffer> {
   const owners = new Uint32Array(Math.max(1, limbs.length / 4)).fill(NOBODY);
   for (let at = 0; at < pieces.length; at += PIECE_FLOATS) {
     const limb = pieces[at + 11] as number;
     if (limb >= 0) owners[limb] = pieces[at + 10] as number;
   }
+  for (const { limb, plant } of leaves) owners[limb] = plant;
   // (what a limb grows from comes before it)
   for (let limb = owners.length - 1; limb > 0; limb--) {
     const back = Math.floor((limbs[4 * limb + 3] ?? 0) / 64);
@@ -120,6 +125,7 @@ function layPlants(plants: readonly Given[], land: Ground, { at, of }: Asked['sh
   const pieces = new Packed();
   const wood: number[] = [];
   const limbs: number[] = [];
+  const leaves: Laid['broad'] = [];
   for (const [i, t] of order.entries()) {
     if (turn++ % of === at) {
       const wide = 0.6 * t.width + 0.15 * t.height;
@@ -128,6 +134,8 @@ function layPlants(plants: readonly Given[], land: Ground, { at, of }: Asked['sh
         const built = plantOf(t);
         const base = limbs.length / 4;
         addLimbs(limbs, built.limbs);
+        for (const one of built.leaves)
+          leaves.push({ ...one, ...t.leaves?.[one.said], limb: base + one.limb, plant: i });
         for (const p of built.pieces) {
           if (p.picture < 0) wood.push(pieces.count);
           pieces.add(p, i, base);
@@ -146,7 +154,8 @@ function layPlants(plants: readonly Given[], land: Ground, { at, of }: Asked['sh
     wood: Uint32Array.from(wood),
     firstWood,
     limbs: limbs.length ? new Float32Array(limbs) : new Float32Array(4),
-    owners: ownersOf(limbs, data),
+    owners: ownersOf(limbs, data, leaves),
+    broad: leaves,
     plants: Float32Array.from(
       // (what stands is what was asked for, with its foot: standing.ts)
       (order as ((typeof order)[number] & { matters: number })[]).flatMap((t, i) => {
