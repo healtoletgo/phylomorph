@@ -1,7 +1,7 @@
 // The library as the body uses it: each entry a pose of our body, any of them found by words, and a way to it from wherever the
 // body is. The page and the scene both read it.
 import { type Body, fk, type Pose } from '../../src/arising/body.ts';
-import type { V } from '../../src/arising/turns.ts';
+import { less, long, type V } from '../../src/arising/turns.ts';
 import { beside, type Route, type Rules, router } from './route.ts';
 import { between, type Shape, shaper } from './shape.ts';
 import { weigher } from './weight.ts';
@@ -58,6 +58,10 @@ const LEANS = 0.11;
 /** how much a further metre costs, squared: at 0.3 outside as much as a long move */
 const FALLS = 60;
 
+/** how fast a knee or an elbow may go, metres in the time of the whole move, and in how many looks that is seen */
+const WHIPS = 8;
+const WHIP_LOOKS = 40;
+
 /** Which poses each pose goes to well, found beforehand (link.ts), as every pair is too many to ask while someone waits: for
  * each entry, others by twice their place in the list, and one more for their other side, each with its cost. */
 export interface Links {
@@ -75,6 +79,7 @@ export function coster(body: Body, rules: Rules) {
   const route = router(body, rules);
   const weight = weigher(body);
   const root = body.h.parents.indexOf(-1);
+  const bends = body.h.bones.flatMap((bone, k) => (/^lower(leg|arm)01/.test(bone) ? [k] : []));
   return {
     seen(pose: Pose): { shape: Shape; high: number } {
       const sk = fk(body, pose);
@@ -90,6 +95,18 @@ export function coster(body: Body, rules: Rules) {
         const out = weight(fk(body, way.at(share))) ?? 0.4;
         return sum + FALLS * Math.max(0, out - LEANS) ** 2;
       }, 0);
+    },
+    /** whether a knee or an elbow whips round on the way, as it does where a limb would have to pass through the body */
+    whips(from: Pose, to: Pose): boolean {
+      const way = route(from, beside(body, from, to));
+      let last: V[] | null = null;
+      for (let i = 0; i <= WHIP_LOOKS; i++) {
+        const { wp } = fk(body, way.at(i / WHIP_LOOKS));
+        const now = bends.map((k) => wp[k] as V);
+        if (last?.some((was, k) => long(less(now[k] as V, was)) * WHIP_LOOKS > WHIPS)) return true;
+        last = now;
+      }
+      return false;
     },
   };
 }
@@ -131,6 +148,11 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
       for (let i = 0; i < least.length; i++)
         if (!done.has(i) && (next < 0 || (least[i] as number) < (least[next] as number))) next = i;
       if (least[next] === Infinity) break; // (nothing leads there: it goes straight)
+      // (the links are known not to whip; a first step from where the body is has to be asked, and only once it is the best)
+      if ((before[next] as number) < 0 && cost.whips(start, all[next] as Pose)) {
+        least[next] = Infinity;
+        continue;
+      }
       done.add(next);
       for (const [i, c] of from[next] as [number, number][]) {
         const through = (least[next] as number) + c + (i === to ? 0 : STOP);

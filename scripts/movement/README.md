@@ -38,19 +38,23 @@ A file that cannot be read is named with the reason, the others go on, and the c
 
 ### What is in the library
 
-1,153 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 236 from karate, stretching and everyday movement; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
+1,276 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 359 from karate, stretching and everyday movement, 176 of them by two or more; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
 
 To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body is in and gives the way: which poses it goes by, how long it takes and the body at each moment. It uses nothing of Node, so a page can use it.
 
 ### How well it moves
 
-`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,798 moves ours are 5.1° from the person, all through the move, and two people doing the same are 12.7° apart. The plainest way, all parts together at one speed, is as near (4.6°), but its feet slide. What was learned helps most in karate (10.3° against 12.6°). How long a move takes is off by 1.7 times, as people differ in it that much, so the page has a pace to set.
+`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,970 moves ours are 5.3° from the person, all through the move, and two people doing the same are 12.9° apart. The plainest way, all parts together at one speed, is as near (4.9°), but its feet slide. What was learned helps most in karate stances (10.2° against 12.6°). How long a move takes is off by 1.7 times, as people differ in it that much, so the page has a pace to set. Every source counts the same in what is learned, and every person in it: otherwise the 37 fighters, whose strikes are quick, would set the pace for all.
+
+Kicks and punches are never held, so they are not poses. They are learned from as moves, and can be played as takes.
+
+`read kyokushin` says that five of its 1,411 files could not be read, and ends as failed. Their makers left the joints out of them. The other 1,406 are read.
 
 ### Can it be told from a person?
 
 `learn` ends with a blind test ([tell.ts](tell.ts), [tell.py](tell.py)). Each of a person's moves is made again by us, from the same start to the same end. Both are turned into the same numbers: when each part moves, how round its path is, how smooth it goes, where the weight is, what the feet do. A classifier learns from some people which moves are ours, and is then asked about people it has not seen. 50% right means that it cannot tell.
 
-On 27 December 2026 it was right 98 times in 100. It tells one real person from another 68 times in 100, so that is the mark to come down to. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
+On 27 December 2026 it was right 98 times in 100. It tells one real person from another 67 times in 100, so that is the mark to come down to. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
 
 These numbers judge. A rule may be learned to mend what they show, but from the recordings, never by trying values until the classifier is fooled.
 

@@ -139,10 +139,15 @@ function stepsOf(sks: readonly Skeleton[]): Seen['steps'] {
 function rulesFrom(list: readonly Seen[]): Rules {
   const counts = new Map<string, number>();
   for (const { person } of list) counts.set(person, (counts.get(person) ?? 0) + 1);
-  const weigh = ({ person }: Seen): number => 1 / (counts.get(person) as number);
-  const middle = (values: readonly (readonly [value: number, weight: number])[]): number => {
+  // (every source counts the same, and in it every person: no art outweighs another by how many people it had recorded)
+  const crowd = new Map<string, Set<string>>();
+  for (const { source, person } of list) crowd.set(source, (crowd.get(source) ?? new Set()).add(person));
+  const weigh = ({ person, source }: Seen): number =>
+    1 / (counts.get(person) as number) / (crowd.get(source) as Set<string>).size;
+  /** the value that so much of the weight is below */
+  const middle = (values: readonly (readonly [value: number, weight: number])[], below = 0.5): number => {
     const sorted = [...values].sort((a, b) => a[0] - b[0]);
-    let left = sorted.reduce((sum, [, w]) => sum + w, 0) / 2;
+    let left = sorted.reduce((sum, [, w]) => sum + w, 0) * below;
     for (const [value, w] of sorted) {
       left -= w;
       if (left <= 0) return value;
@@ -153,8 +158,9 @@ function rulesFrom(list: readonly Seen[]): Rules {
   const own = new Map<string, { x: number; y: number }>();
   for (const move of list) {
     const sum = own.get(move.person) ?? { x: 0, y: 0 };
-    sum.x += Math.log(move.far / 30) * weigh(move);
-    sum.y += Math.log(move.seconds) * weigh(move);
+    const part = 1 / (counts.get(move.person) as number);
+    sum.x += Math.log(move.far / 30) * part;
+    sum.y += Math.log(move.seconds) * part;
     own.set(move.person, sum);
   }
   let [sxx, sxy] = [0, 0];
@@ -165,7 +171,7 @@ function rulesFrom(list: readonly Seen[]): Rules {
   }
   const grows = sxy / sxx;
   const one = middle(list.map((move) => [move.seconds / (move.far / 30) ** grows, weigh(move)] as const));
-  const off = list.map((move) => move.seconds / (one * (move.far / 30) ** grows));
+  const off = list.map((move) => [move.seconds / (one * (move.far / 30) ** grows), weigh(move)] as const);
   const orderIn = (feet: 'still' | 'going') =>
     Object.fromEntries(
       GROUPS.map((part) => {
@@ -205,7 +211,7 @@ function rulesFrom(list: readonly Seen[]): Rules {
   const fine = (x: number): number => Math.round(x * 1e3) / 1e3;
   return {
     format: 'rules 1',
-    time: { one: fine(one), grows: fine(grows), quick: fine(share(off, 0.1)), slow: fine(share(off, 0.9)) },
+    time: { one: fine(one), grows: fine(grows), quick: fine(middle(off, 0.1)), slow: fine(middle(off, 0.9)) },
     order,
     step: {
       only: when(lone, (move) => move.steps[0] as Seen['steps'][number]).map(fine) as [number, number],

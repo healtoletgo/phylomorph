@@ -12,8 +12,8 @@ import {
   slerp,
   times,
   turned,
+  turnTo,
   undo,
-  unit,
   type V,
 } from '../../src/arising/turns.ts';
 import { hingeOf, lifted, limbsOf, reach, standing } from './contacts.ts';
@@ -230,7 +230,9 @@ export function router(body: Body, rules: Rules) {
         }
         const own = now.wq[limbs.foot[side].end] as Q;
         const [hingeA, hingeB] = hinges[steps.indexOf(step)] as [V, V];
-        const hinge = turned(now.wq[limbs.foot[side].upper] as Q, unit(mix(hingeA, hingeB, way.thigh)));
+        // (turned from the one to the other: mixed, two that are nearly opposite would change over in one frame)
+        const bends = turned(slerp([0, 0, 0, 1], turnTo(hingeA, hingeB), way.thigh), hingeA);
+        const hinge = turned(now.wq[limbs.foot[side].upper] as Q, bends);
         reach(body, pose, limbs.foot[side], goal, slerp(own, downA && downB ? q : downA ? was.q : is.q, holds), hinge);
       }
       lifted(body, [pose], limbs, [0]);
